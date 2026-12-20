@@ -377,7 +377,7 @@ impl StaticUi {
                     if !rules.iter().any(|r| {
                         r.class
                             .split_whitespace()
-                            .any(|s| crate::style::selector(s).0.split('.').any(|v| v == class))
+                            .any(|s| crate::style::references(crate::style::selector(s).0, class))
                     }) {
                         return Err((attr.byte, format!("Unknown CSS class {class}")));
                     }

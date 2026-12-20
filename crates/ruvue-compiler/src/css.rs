@@ -204,7 +204,12 @@ fn bind_frames_with(
     for rule in rules {
         let mut invalid = None;
         rule.values.retain_mut(|d| {
-            if !matches!(d.name.as_str(), "animation" | "animation-name") || d.source == "none" {
+            if !matches!(d.name.as_str(), "animation" | "animation-name")
+                || matches!(
+                    d.source.to_ascii_lowercase().as_str(),
+                    "none" | "revert" | "revert-layer"
+                )
+            {
                 return true;
             }
             let dynamic = d.source.contains("var(");
@@ -283,25 +288,7 @@ impl Sheet<'_> {
                 if p.try_parse(|q| q.expect_ident_matching("root")).is_ok() {
                     class.push_str("@root");
                 } else {
-                    let func = p.expect_function()?.to_ascii_lowercase();
-                    if !matches!(&*func, "is" | "where") {
-                        return Err(ParseError::unexpected_token());
-                    }
-                    // Keep the alternatives together. :is uses the maximum
-                    // specificity, including branches that did not match.
-                    let choices = p.parse_nested_block(|args| {
-                        args.parse_comma_separated(|arg| {
-                            if arg.try_parse(|q| q.expect_square_bracket_block()).is_ok() {
-                                arg.parse_nested_block(attribute_atom)
-                            } else if arg.try_parse(|q| q.expect_colon()).is_ok() {
-                                arg.expect_ident_matching("root")?;
-                                Ok("@root".to_string())
-                            } else {
-                                Ok(format!("@{}", simple_name(arg)?))
-                            }
-                        })
-                    })?;
-                    class.push_str(&format!("@{func}({})", choices.join(",")));
+                    class.push_str(&logical(p, 0)?);
                 }
             } else {
                 let is_class = p.try_parse(|p| p.expect_delim('.')).is_ok();
@@ -315,33 +302,9 @@ impl Sheet<'_> {
                 // Keep escaped class colons distinct from pseudo-class separators in the IR.
                 class.push_str(&ident.replace(':', "\u{1f}"));
             }
-            while p
-                .try_parse(|p| {
-                    let t = p.next_including_whitespace_and_comments()?;
-                    if matches!(t, Token::Delim('.')) {
-                        Ok(())
-                    } else {
-                        Err(ParseError::<Error>::unexpected_token())
-                    }
-                })
-                .is_ok()
-            {
+            while let Ok(atom) = p.try_parse(|q| attached_atom(q, 0)) {
                 class.push('.');
-                let atom = p.expect_ident_cloned()?;
-                if atom.contains(['>', ' ', '\u{1f}']) {
-                    return Err(ParseError::unexpected_token());
-                }
-                class.push_str(&atom.replace(':', "\u{1f}"));
-            }
-            while p
-                .try_parse(|q| match q.next_including_whitespace_and_comments()? {
-                    Token::SquareBracketBlock => Ok(()),
-                    _ => Err(ParseError::<Error>::unexpected_token()),
-                })
-                .is_ok()
-            {
-                class.push('.');
-                class.push_str(&p.parse_nested_block(attribute_atom)?);
+                class.push_str(&atom);
             }
             if let Ok(state) = p.try_parse(|p| {
                 p.expect_colon()?;
@@ -418,6 +381,60 @@ impl Sheet<'_> {
         }
         Ok((class, None))
     }
+}
+fn attached_atom(p: &mut Parser<'_>, depth: usize) -> Parsed<String> {
+    match p.next_including_whitespace_and_comments()? {
+        Token::Delim('.') => {
+            let atom = p.expect_ident_cloned()?;
+            if atom.contains(['>', ' ', '\u{1f}']) {
+                return Err(ParseError::unexpected_token());
+            }
+            Ok(atom.replace(':', "\u{1f}"))
+        }
+        Token::SquareBracketBlock => p.parse_nested_block(attribute_atom),
+        Token::Colon => logical(p, depth),
+        _ => Err(ParseError::unexpected_token()),
+    }
+}
+
+// A compound inside a function uses '&' between atoms so the outer
+// descendant and compound delimiters remain unambiguous.
+fn logical(p: &mut Parser<'_>, depth: usize) -> Parsed<String> {
+    if depth >= 16 {
+        return Err(ParseError::unexpected_token());
+    }
+    let func = p.expect_function()?.to_ascii_lowercase();
+    if !matches!(&*func, "is" | "where" | "not") {
+        return Err(ParseError::unexpected_token());
+    }
+    let choices = p.parse_nested_block(|args| {
+        args.parse_comma_separated(|arg| {
+            arg.skip_whitespace();
+            let mut atoms = vec![];
+            if let Ok(tag) = arg.try_parse(simple_name) {
+                atoms.push(format!("@{tag}"));
+            } else if arg.try_parse(|q| q.expect_delim('*')).is_ok() {
+                atoms.push("@*".into());
+            }
+            while !arg.is_exhausted() {
+                let atom = match arg.next_including_whitespace_and_comments()?.clone() {
+                    Token::Delim('.') => simple_name(arg)?,
+                    Token::SquareBracketBlock => arg.parse_nested_block(attribute_atom)?,
+                    Token::Colon if arg.try_parse(|q| q.expect_ident_matching("root")).is_ok() => {
+                        "@root".into()
+                    }
+                    Token::Colon => logical(arg, depth + 1)?,
+                    _ => return Err(ParseError::unexpected_token()),
+                };
+                atoms.push(atom);
+            }
+            if atoms.is_empty() {
+                return Err(ParseError::unexpected_token());
+            }
+            Ok(atoms.join("&"))
+        })
+    })?;
+    Ok(format!("@{func}({})", choices.join(",")))
 }
 fn attribute_atom(p: &mut Parser<'_>) -> Parsed<String> {
     let name = simple_name(p)?;

@@ -350,7 +350,7 @@ pub(crate) fn class_candidate(node: &UiNode, rules: &[StyleRule], class: &str) -
                 continue;
             }
             let name = selector(part).0;
-            if !name.split('.').any(|atom| atom == class)
+            if !references(name, class)
                 || !name
                     .split('.')
                     .all(|atom| matches_atom(node, atom, |_| true))
@@ -905,24 +905,11 @@ impl Style {
             let mut classes = 0;
             let mut tags = 0;
             for part in r.class.split_whitespace() {
-                if matches!(part, "@scope" | "@*") {
-                    continue;
+                for atom in selector(part).0.split('.') {
+                    let (class, tag) = specificity(atom);
+                    classes += class;
+                    tags += tag;
                 }
-                if part.starts_with("@where(") {
-                    // Zero specificity, including its arguments.
-                } else if part.starts_with("@is(")
-                    && (part.contains("@[") || part.contains("@root"))
-                {
-                    classes += 1;
-                } else if part.starts_with('@')
-                    && !part.starts_with("@root")
-                    && !part.starts_with("@[")
-                {
-                    tags += 1
-                } else {
-                    classes += 1
-                }
-                classes += part.matches('.').count();
                 if part.contains("::") {
                     tags += 1;
                 }
@@ -956,6 +943,39 @@ impl Style {
             }
         }
         cascade.sort_by_key(|item| item.0);
+        // Roll back before resolving inherited custom properties, motion or
+        // colors. Keep placeholder, default and author cascades independent.
+        if cascade.iter().any(|v| {
+            v.1.source.eq_ignore_ascii_case("revert-layer")
+                || v.1.source.eq_ignore_ascii_case("revert")
+        }) {
+            let mut origins = std::collections::BTreeSet::new();
+            let mut layers = std::collections::BTreeSet::new();
+            cascade.reverse();
+            cascade.retain(
+                |&((author, important, inline, rank, _, _), d, placeholder, _)| {
+                    let property = (author, placeholder, d.name.as_str());
+                    let layer = (
+                        property,
+                        inline,
+                        if important { usize::MAX - rank } else { rank },
+                    );
+                    if origins.contains(&property) || layers.contains(&layer) {
+                        return false;
+                    }
+                    if d.source.eq_ignore_ascii_case("revert") {
+                        origins.insert(property);
+                        return false;
+                    }
+                    if d.source.eq_ignore_ascii_case("revert-layer") {
+                        layers.insert(layer);
+                        return false;
+                    }
+                    true
+                },
+            );
+            cascade.reverse();
+        }
         let declarations: Vec<_> = cascade.iter().filter(|v| !v.2).map(|v| v.1).collect();
 
         for d in &declarations {
@@ -2675,18 +2695,74 @@ fn matches_at_state(
     state: Option<usize>,
     mut has: impl FnMut(&str) -> bool,
 ) -> bool {
-    if let Some(options) = atom
-        .strip_prefix("@is(")
-        .or_else(|| atom.strip_prefix("@where("))
-        .and_then(|s| s.strip_suffix(')'))
-    {
-        return options
-            .split(',')
-            .any(|item| matches_simple(node, item, state, &mut has));
-    }
-    matches_simple(node, atom, state, &mut has)
+    match_tree(node, atom, state, &mut has)
 }
 
+pub(crate) fn references(name: &str, class: &str) -> bool {
+    name.split(['.', ',', '(', ')', '&'])
+        .any(|part| part == class)
+}
+fn alternatives(atom: &str) -> Option<(&str, &str)> {
+    let (op, args) = atom.split_once('(')?;
+    if !matches!(op, "@is" | "@where" | "@not") {
+        return None;
+    }
+    Some((op, args.strip_suffix(')')?))
+}
+fn branches(input: &str, delimiter: char) -> impl Iterator<Item = &str> {
+    let mut depth = 0usize;
+    input.split(move |c| {
+        match c {
+            '(' => depth += 1,
+            ')' => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+        depth == 0 && c == delimiter
+    })
+}
+fn specificity(atom: &str) -> (usize, usize) {
+    if let Some((op, args)) = alternatives(atom) {
+        if op == "@where" {
+            return (0, 0);
+        }
+        return branches(args, ',')
+            .map(|branch| {
+                branches(branch, '&')
+                    .map(specificity)
+                    .fold((0, 0), |(a, b), (c, d)| (a + c, b + d))
+            })
+            .max()
+            .unwrap_or_default();
+    }
+    if matches!(atom, "@scope" | "@*") {
+        (0, 0)
+    } else if atom.starts_with('@')
+        && !atom.starts_with("@[")
+        && atom != "@root"
+        && !atom.starts_with("@!")
+    {
+        (0, 1)
+    } else {
+        (1, 0)
+    }
+}
+fn match_tree(
+    node: &UiNode,
+    atom: &str,
+    state: Option<usize>,
+    has: &mut dyn FnMut(&str) -> bool,
+) -> bool {
+    if let Some((op, args)) = alternatives(atom) {
+        // Candidate filtering cannot disprove a negative selector using possible classes.
+        if op == "@not" && state.is_none() {
+            return true;
+        }
+        let matched = branches(args, ',')
+            .any(|branch| branches(branch, '&').all(|part| match_tree(node, part, state, has)));
+        return matched != (op == "@not");
+    }
+    matches_simple(node, atom, state, has)
+}
 fn matches_simple(
     node: &UiNode,
     atom: &str,
@@ -2899,6 +2975,44 @@ mod selector_list_tests {
         assert!(!matches_atom(panel, "@body", |_| false));
     }
 
+    #[test]
+    fn rollback_precedes_custom_properties_and_animation_binding() {
+        let mut c = ruvue_compiler::compile(
+            r#"<template><div class="x"/></template>
+          <style>@layer base, next;
+          @layer base { .x {--ink:red; color:var(--ink); background-color:green!important;} }
+          @layer next { .x {--ink:blue; --ink:revert-layer; color:blue; color:revert-layer;
+          animation:revert-layer; background-color:red!important;} }
+          .x {padding:8px; padding:revert;}</style>"#,
+            std::path::Path::new("."),
+        )
+        .unwrap();
+        prepare(&mut c.styles);
+        let refs = c.styles.iter().collect::<Vec<_>>();
+        let style = Style::lower(&c.root, &refs, None, &[], 0, 640.).unwrap();
+        assert_eq!(style.color, Some(0xff0000));
+        assert_eq!(style.background, Some(0x008000));
+        assert!(!style.layout.contains_key("padding.left"));
+    }
+    #[test]
+    fn nested_compound_logic_preserves_specificity() {
+        let c = ruvue_compiler::compile(
+            r#"<template><window><button class="sample" disabled>OK</button></window></template>
+            <style>button:where(.sample):not([title],.other) {color:blue}
+            :is(button.sample[disabled],.other) {color:red}
+            button.sample { color:green }
+            button:where(:not(.other,[title])) { background-color:blue }
+            button:not(.sample) {background-color:red}</style>"#,
+            std::path::Path::new("."),
+        )
+        .unwrap();
+        let refs = c.styles.iter().collect::<Vec<_>>();
+        for (state, expected) in [(0, 0x008000), (8, 0xff0000)] {
+            let style = Style::lower(&c.root.children[0], &refs, None, &[], state, 800.).unwrap();
+            assert_eq!(style.color, Some(expected));
+            assert_eq!(style.background, Some(0x0000ff));
+        }
+    }
     #[test]
     fn selector_lists_keep_function_specificity_and_attributes() {
         let c=ruvue_compiler::compile(r#"<template><window><button class="sample" disabled>OK</button></window></template>
