@@ -2854,7 +2854,7 @@ fn specificity(atom: &str) -> (usize, usize) {
     } else if atom.starts_with('@')
         && !atom.starts_with("@[")
         && atom != "@root"
-        && atom != "@checked"
+        && !matches!(atom, "@checked" | "@indeterminate")
         && !atom.starts_with("@!")
     {
         (0, 1)

@@ -269,7 +269,8 @@ impl Sheet<'_> {
                 class.push_str(
                     &target
                         .replace('&', ".")
-                        .replace("@checked", "@self(@checked)"),
+                        .replace("@checked", "@self(@checked)")
+                        .replace("@indeterminate", "@self(@indeterminate)"),
                 );
                 class.push_str(&format!(".@{op}({source})"));
                 if p.is_exhausted() {
@@ -370,17 +371,10 @@ impl Sheet<'_> {
                     class.push_str(":input-modality(keyboard)");
                 }
             } else if self.allow_media
-                && p.try_parse(|p| {
-                    p.expect_colon()?;
-                    p.expect_function_matching("nth-child")
-                })
-                .is_ok()
+                && let Ok(position) = p.try_parse(position_function)
             {
-                p.parse_nested_block(|arg| match arg.expect_integer()? {
-                    2 => Ok(()),
-                    _ => Err(ParseError::unexpected_token()),
-                })?;
-                class.push_str(":nth-child(2)");
+                class.push(':');
+                class.push_str(&position);
             }
             if p.try_parse(|p| {
                 p.expect_colon()?;
@@ -441,6 +435,11 @@ fn relative_atom(p: &mut Parser<'_>) -> Parsed<String> {
             Token::Delim('.') => simple_name(q),
             Token::SquareBracketBlock => q.parse_nested_block(attribute_atom),
             Token::Colon => {
+                if q.try_parse(|p| p.expect_ident_matching("indeterminate"))
+                    .is_ok()
+                {
+                    return Ok("@indeterminate".into());
+                }
                 q.expect_ident_matching("checked")?;
                 Ok("@checked".into())
             }
@@ -460,6 +459,12 @@ fn logical(p: &mut Parser<'_>, depth: usize) -> Parsed<String> {
     }
     if depth == 0 && p.try_parse(|q| q.expect_ident_matching("checked")).is_ok() {
         return Ok("@self(@checked)".into());
+    }
+    if depth == 0
+        && p.try_parse(|q| q.expect_ident_matching("indeterminate"))
+            .is_ok()
+    {
+        return Ok("@self(@indeterminate)".into());
     }
     let func = p.expect_function()?.to_ascii_lowercase();
     if depth == 0 && func == "has" {
@@ -544,12 +549,34 @@ fn simple_name(p: &mut Parser<'_>) -> Parsed<String> {
     Ok(name.to_string())
 }
 
+fn position_function(p: &mut Parser<'_>) -> Parsed<String> {
+    p.expect_colon()?;
+    p.expect_function_matching("nth-child")?;
+    p.parse_nested_block(|arg| match arg.expect_integer()? {
+        2 => Ok(()),
+        _ => Err(ParseError::unexpected_token()),
+    })?;
+    Ok("nth-child(2)".into())
+}
+
 fn state_name(p: &mut Parser<'_>) -> Parsed<String> {
+    if let Ok(position) = p.try_parse(position_function) {
+        return Ok(position);
+    }
     p.expect_colon()?;
     let name = simple_name(p)?;
     if !matches!(
         name.as_str(),
-        "hover" | "active" | "disabled" | "focus" | "focus-visible" | "focus-within"
+        "hover"
+            | "active"
+            | "disabled"
+            | "focus"
+            | "focus-visible"
+            | "focus-within"
+            | "first-child"
+            | "last-child"
+            | "first-of-type"
+            | "last-of-type"
     ) {
         return Err(ParseError::unexpected_token());
     }
@@ -1216,11 +1243,14 @@ fn nested_branch(p: &mut Parser<'_>, parents: &Selectors, sheet: &Sheet) -> Pars
     }) {
         let subject = relative_atom(p)?
             .replace('&', ".")
-            .replace("@checked", "@self(@checked)");
+            .replace("@checked", "@self(@checked)")
+            .replace("@indeterminate", "@self(@indeterminate)");
         return parents
             .iter()
             .map(|(name, scope)| {
-                let simple = name.replace("@self(@checked)", "@checked");
+                let simple = name
+                    .replace("@self(@checked)", "@checked")
+                    .replace("@self(@indeterminate)", "@indeterminate");
                 if simple.contains([' ', ':', '(', ')', '>']) {
                     return Err(ParseError::unexpected_token());
                 }
@@ -1741,6 +1771,24 @@ mod recovery_tests {
             names,
             ["bar", "bar.selected.@[title]", "next.@prev(bar&@checked)"]
         );
+    }
+    #[test]
+    fn nested_positions_match_flat_selectors() {
+        for state in [
+            "first-child",
+            "last-child",
+            "first-of-type",
+            "last-of-type",
+            "nth-child(2)",
+        ] {
+            let nested = format!(".item {{ &:{state} {{color:red}} }}");
+            let mut report = Recovery::default();
+            let rules = parse_rules(&nested, 0, Some(&mut report)).unwrap();
+            assert_eq!(
+                rules.iter().find(|r| !r.values.is_empty()).unwrap().class,
+                format!("item:{state}")
+            );
+        }
     }
     #[test]
     fn nested_edges_preserve_relation_and_focus_state() {

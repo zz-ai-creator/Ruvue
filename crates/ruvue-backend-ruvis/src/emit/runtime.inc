@@ -1071,7 +1071,7 @@ impl Live {
             for (i,d) in result.iter().enumerate() {
                 let mut sources=[0usize;5];
                 for &[bit,kind,checked,classes] in self.specs[d.key.0].relations.iter(){
-                    if (checked==0 || d.state) && d.classes & classes == classes { sources[kind]|=bit; }
+                    if (checked & 1 == 0 || d.state) && (checked & 2 == 0 || d.semantics.mixed) && d.classes & classes == classes { sources[kind]|=bit; }
                 }
                 bits[i]|=sources[0];
                 let previous=siblings.entry(d.parent.as_ref()).or_insert((0usize,0usize));

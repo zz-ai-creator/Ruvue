@@ -16,12 +16,16 @@ out.mkdir(exist_ok=True, parents=True)
     <button class="theme">Theme</button>
     <button class="inherited">Inherited</button>
     <button class="guard">Guard</button>
+    <input class="tri" type="checkbox" v-model="state" :indeterminate="state" aria-label="Tri"/>
+    <button class="probe">Probe</button>
   </div>
 </window></template>
 <script lang="rust">type State=bool;</script>
 <style>
 .group {display:flex;flex-direction:column;align-items:flex-start;--size:80px;}
 button {width:80px;height:36px;}
+.probe { &:last-child {height:39px;} }
+.tri:indeterminate + .probe {width:113px;}
 input:checked + .near {width:101px;}
 input:checked + .guard {width:120px;}
 input:checked ~ .far {width:102px;}
@@ -39,6 +43,7 @@ for index in range(3):
     checked = index == 1
     if index:
         steps.append({"click": "Ready"})
+    steps.append({"assertBounds":{"label":"Probe","width":113 if checked else 80,"height":39,"tolerance":0}})
     steps.append({"assertBounds":{"label":"Guard","width":80,"tolerance":0}})
     steps.append({"assertSemantics": {"label": "Ready", "checked": checked}})
     for i, label in enumerate(("Near", "Far", "Theme", "Inherited")):

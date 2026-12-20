@@ -299,7 +299,7 @@ impl View {
                     !bit.is_power_of_two()
                         || bit & (1023 << 21) == 0
                         || kind > 4
-                        || checked > 1
+                        || checked > 3
                         || classes & !(255 << 13) != 0
                 })
             {

@@ -20,6 +20,11 @@ fn source(node: &UiNode, q: &Query, possible: bool) -> bool {
         return false;
     }
     q.source.split('&').all(|atom| {
+        if atom == "@indeterminate" {
+            return node.source_tag == "input"
+                && (node.attribute("type") == Some("checkbox")
+                    || node.attribute("role") == Some("checkbox"));
+        }
         if atom == "@checked" {
             return node.source_tag == "input"
                 && (matches!(node.attribute("type"), Some("checkbox" | "radio"))
@@ -115,7 +120,14 @@ pub(super) fn sources(
             Some([
                 1usize << (21 + index),
                 q.kind,
-                usize::from(q.source.split('&').any(|a| a == "@checked")),
+                q.source.split('&').fold(0, |flags, atom| {
+                    flags
+                        | match atom {
+                            "@checked" => 1,
+                            "@indeterminate" => 2,
+                            _ => 0,
+                        }
+                }),
                 required,
             ])
         })
