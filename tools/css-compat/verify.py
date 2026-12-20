@@ -80,6 +80,7 @@ def main():
         run(name, *python, HERE / (name + ".py"), cli, "--browser", browser)
     run("starting-style", *python, HERE / "starting_style.py", cli, "--browser", browser)
     run("starting-scale", *python, HERE / "starting_style.py", cli, "--browser", browser, "--scale")
+    run("starting-ancestor", *python, HERE / "starting_style.py", cli, "--browser", browser, "--scale", "--ancestor")
     run("font-shorthand", *python, HERE / "font_shorthand.py", cli, "--browser", browser)
     run("constraint-focus", *python, HERE / "constraints.py", cli, "--browser", browser, "--focus-chain")
     run("text-background-clipped", *python, HERE / "text_background.py", cli, "--browser", browser, "--clipped")

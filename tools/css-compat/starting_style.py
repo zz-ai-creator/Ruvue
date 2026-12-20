@@ -11,8 +11,13 @@ parser.add_argument("cli", type=Path)
 parser.add_argument("--browser", type=Path, required=True)
 parser.add_argument("--ruvis-path", type=Path)
 parser.add_argument("--scale",action="store_true")
+parser.add_argument("--ancestor",action="store_true")
 args = parser.parse_args()
 out = Path(__file__).resolve().parents[2] / ("target/css-entry-scale" if args.scale else "target/css-entry-tracks" if args.ruvis_path else "target/css-entry")
+if args.scale and args.ruvis_path:
+    out = out.with_name(out.name + "-tracks")
+if args.ancestor:
+    out=out.with_name(out.name+"-ancestor")
 out.mkdir(exist_ok=True, parents=True)
 css = """
 body {margin:0;background:white}
@@ -30,13 +35,18 @@ if args.scale:
     @starting-style {.second {scale:.6}}
     """
 markup = """<div class="row"><div class="box first"></div><div class="box second"></div><div class="box overridden"></div><div class="box inactive"></div></div>"""
+if args.ancestor:
+    markup='<div class="outer">'+markup+'</div>'
+    native=markup.replace('<div class="outer"','<div v-show="shown" class="outer"')
+else:
+    native=markup.replace('<div class="box','<div v-show="shown" class="box')
 source = """<script setup lang="ts">
 const shown=ref(true)
 const count=ref(0)
 function toggle(){shown.value=!shown.value}
 function update(){count.value++}
 </script>
-<template><window width="240px" height="180px">""" + markup.replace('<div class="box','<div v-show="shown" class="box') + """
+<template><window width="240px" height="180px">""" + native + """
 <button @click="toggle()">Toggle</button><button @click="update()">Update {{ count }}</button></window></template><style>""" + css + "</style>"
 (out/"App.rv").write_text(source,encoding="utf8")
 
@@ -50,12 +60,12 @@ with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=args.browser)
     page=browser.new_page(viewport={"width":240,"height":180})
     page.set_content("<!doctype html><style>"+css+"</style>")
-    for cycle in range(2):
+    for cycle in range(3):
         if cycle:
             steps.extend([{"click":"Toggle"},{"advanceMs":50},{"click":"Toggle"}])
-        page.evaluate("""async ([cycle,markup])=>{
+        page.evaluate("""async ([cycle,markup,ancestor])=>{
             if(cycle) {
-                const boxes=document.querySelectorAll('.box');
+                const boxes=document.querySelectorAll(ancestor?'.outer':'.box');
                 for(const el of boxes)el.style.display='none';
                 document.body.offsetHeight;
                 for(const el of boxes)el.style.display='';
@@ -63,9 +73,9 @@ with sync_playwright() as pw:
             window.anim=document.getAnimations();
             for(const a of anim){a.pause();a.currentTime=0}
             await Promise.all(anim.map(a=>a.ready))
-        }""",[cycle,markup])
+        }""",[cycle,markup,args.ancestor])
         assert page.evaluate("anim.length")==2+int(args.scale)
-        for time in [0,500,1000]:
+        for time in ([0,500] if cycle == 1 else [0,500,1000]):
             if time:
                 steps.append({"advanceMs":500})
             if cycle==0 and time==500:
@@ -82,7 +92,7 @@ with sync_playwright() as pw:
             references.append(reference)
     browser.close()
 print("Chrome",references)
-assert references[:3]==references[3:]
+assert references[:3] == references[5:] and references[:2] == references[3:5]
 (out/"steps.json").write_text(json.dumps(steps),encoding="utf8")
 hosts=NativeHosts()
 for mode in ("required","off"):
@@ -99,4 +109,4 @@ for mode in ("required","off"):
             return Image.open(out/f"{name}-{i}.png").convert("RGB").crop((0,0,240,60))
         delta=ImageChops.difference(panel("chrome"),panel(mode))
         assert not delta.getbbox(),(mode,i,delta.getbbox(),delta.getextrema())
-    print(mode,"six RGB panels matched")
+    print(mode,"eight RGB panels matched")

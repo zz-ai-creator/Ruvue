@@ -158,7 +158,7 @@ pub(super) fn capabilities() -> Value {
     });
     capabilities["cssLite"]["fontRelativeLengths"] = json!(["em", "rem"]);
     capabilities["cssLite"]["startingStyle"] = json!({
-        "syntax":["top-level","nested"],"entry":["mount","own display:none to visible"],
+        "syntax":["top-level","nested"],"entry":["mount","own or ancestor display:none to visible"],
         "registry":["opacity","independent scale, rotate and absolute translate with common timing"],
         "tracks":["opacity","scale","rotate","translate","transform"],
         "limitations":["registry requires zero delay and no combined transform list","no discrete display transitions"]

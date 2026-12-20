@@ -567,6 +567,8 @@ struct Mounted {
     width: Dimension,
     height: Dimension,
     rtl: bool,
+    // Suppression by an ancestor affects rendering, never the child's computed display.
+    ancestor_hidden: bool,
     hidden: bool,
     handle: Handle,
     instance: u64,
@@ -2004,9 +2006,11 @@ impl Live {
             {
                 d.inline.push(color.clone());
             }
+            let ancestor_hidden=d.parent.as_ref().is_some_and(|k|self.mounted[k].hidden);
             if !resized
                 && keep.contains(&d.key)
                 && let Some(p) = &prev
+                && p.ancestor_hidden == ancestor_hidden
                 && p.gesture_binding == gesture_binding
                 && p.variant == variant
                 && p.state == d.state
@@ -2163,7 +2167,9 @@ impl Live {
                 match &extra { Extras::Panel(dec,_,_,None,_,_) => dec.border, _=>None },
             ];
             let rtl = layout.direction == ui::taffy::Direction::Rtl;
-            let hidden = layout.display == ui::taffy::Display::None;
+            // A projected box no longer has a native parent to suppress its paint.
+            if ancestor_hidden && is_popover {layout.display=ui::taffy::Display::None;}
+            let hidden = ancestor_hidden || layout.display == ui::taffy::Display::None;
             if t.autofocus && prev.is_none() && !hidden && !d.disabled {autofocus_target=Some(d.key.clone());}
             let tracked=|name:&str|CSS_TRACKS && fx.plan.as_ref().is_some_and(|p|
                 p.transitions.iter().any(|t|t.name=="all"||t.name==name)
@@ -2183,7 +2189,7 @@ impl Live {
                 let restyle = resized
                     || prev
                         .as_ref()
-                        .is_none_or(|p| p.variant != variant || p.inline != d.inline);
+                        .is_none_or(|p| p.variant != variant || p.inline != d.inline || p.hidden != hidden);
                 if restyle && t.popup.is_none() {
                     if let Some(p) = &prev {
                         let animate = !tracked("width") && fx.width_ns > 0 && !hidden && !p.hidden && !resized;
@@ -2354,6 +2360,7 @@ impl Live {
             // initializes transform channels but expects static opacity on the scene.
             let continuous = !hidden && prev.as_ref().is_some_and(|m| !m.hidden && m.handle == h);
             let reappeared = !hidden && old.is_some() && !continuous;
+            let disappeared=hidden && prev.as_ref().is_some_and(|m|!m.hidden && m.handle==h);
             let entering=!hidden && !continuous;
             let mut entry_opacity=None;
             let mut entry_transform=None;
@@ -2392,7 +2399,7 @@ impl Live {
                     ui::Transition::Transform(fx.transform),
                 ),
             ] {
-                if (!changed && !reappeared) || (continuous && old.is_some_and(|o|o.plan.is_some()) && tracked(if index==0{"opacity"}else{"transform"})) {
+                if (!changed && !reappeared && !disappeared) || (continuous && old.is_some_and(|o|o.plan.is_some()) && tracked(if index==0{"opacity"}else{"transform"})) {
                     continue;
                 }
                 if let Some(id) = self.motion.remove(&(h, index)) {
@@ -2798,6 +2805,7 @@ impl Live {
                     width,
                     height,
                     rtl,
+                    ancestor_hidden,
                     hidden,
                     semantics: d.semantics,
                     state: d.state,

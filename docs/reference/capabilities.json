@@ -439,7 +439,7 @@
     "startingStyle": {
       "entry": [
         "mount",
-        "own display:none to visible"
+        "own or ancestor display:none to visible"
       ],
       "limitations": [
         "registry requires zero delay and no combined transform list",
