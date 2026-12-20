@@ -4,8 +4,8 @@
 
 | CLI context 结果 | 基线 | 本轮 |
 |---|---:|---:|
-| 具体值无诊断通过 | 173 | 212 |
-| 具体值拒绝 | 308 | 269 |
+| 具体值无诊断通过 | 173 | 214 |
+| 具体值拒绝 | 308 | 267 |
 | 仅测试全局复位关键字且被拒绝 | 15 | 15 |
 
 每行只测一个值和一个标签。举例来说，`d` 在 div 上通过检查不证明画出了 SVG 路径，单测 `offset-distance` 被拒也不能推断完整路径动画不可用。依赖显示模式的 Flex 样本带有 `display:flex`。按样例单独记录警告和错误码。仅针对下面列出的路径验证行为。
@@ -14,7 +14,7 @@
 
 - **物理和逻辑边框**。支持四边简写、分边 style、block / inline 和两个轴的 start / end 简写及 width、style、color。横排下按计算后的 direction 映射，支持双值、实体色、currentColor、solid、none、hidden 和非负像素宽度。短写允许顺序变化，省略宽度取 medium。dashed、dotted、double 等保留诊断。后端先合并各边级联，再决定实际宽度和颜色。相邻边不同颜色的斜接及圆角仍可能有差异。
 - **文本和布局**。`text-wrap` 与 `text-wrap-mode` 的 wrap / nowrap 复用 TextStyle.wrap。未实现 balance、pretty 或指定词内断行策略。`overflow-inline`、`overflow-block` 在横排下沿用物理 x、y 轴的裁剪及滚动。单元测试检查换行字段和布局轴。wrapping.py 检查背景盒高度 40→20→40 和裁剪区域 48×48→80×80→48×48。
-- **软件合成**。div 布局路径通过 Scene::set_layer_style 处理最多 16 个顺序滤镜。blur 支持 0 至 128 逻辑像素。brightness、contrast、invert、opacity、saturate、grayscale 和 sepia 使用颜色矩阵。backdrop-filter 只接收单个 blur。mix-blend-mode 映射 normal、multiply、screen、overlay、darken、lighten、color-dodge、color-burn、hard-light、soft-light、difference、exclusion、hue、saturation、color、luminosity。none 或 normal 清除对应效果。非法组合整条拒绝，显式 GPU 不支持该图层时返回错误。RVUI Effects 的梯度选项扩展 tag 3，旧 0、1、2 编码保留。
+- **软件合成**。div 布局路径通过 Scene::set_layer_style 处理最多 16 个顺序滤镜。blur 支持 0 至 128 逻辑像素。brightness、contrast、invert、opacity、saturate、grayscale、hue-rotate 和 sepia 使用颜色矩阵。backdrop-filter 只接收单个 blur。mix-blend-mode 映射 normal、multiply、screen、overlay、darken、lighten、color-dodge、color-burn、hard-light、soft-light、difference、exclusion、hue、saturation、color、luminosity。none 或 normal 清除对应效果。非法组合整条拒绝，显式 GPU 不支持该图层时返回错误。RVUI Effects 的梯度选项扩展 tag 3，旧 0、1、2 编码保留。
 
 ## 验收
 
@@ -46,3 +46,11 @@
 同一份 CLI 运行 32 组回归，另验 496 项属性快照和双宿主换行裁剪。六库 101 份 check/emit 和 11 份输出检查通过，警告 2724 条，仍有 56 组根因。Chrome 69 帧原生输出与基线逐像素一致。Gallery 12 帧和 6 个稳定态均达标，18 张原生截图中 15 张未变。
 
 Pure 按钮组的初始、聚焦和稳定帧仍有局部差异。原始规则给非末项设置 1px 半透明右边框。新绘制的分隔线位于已有布局的右边缘。初始帧在 y=420 时，Chrome 在 x=287 和 362 附近出现内部分隔，原生在 x=307 处出现分隔。初始帧与原生基线有 588 个像素变化。局部 MAE 从 5.380 升至 5.412，初始整帧从 1.281 升至 1.288，聚焦与稳定态从 1.283 升至 1.290。需继续核查行内按钮布局及固有尺寸，保留原规则与验收阈值。
+
+## 增量行为验证
+
+- `grid-template` 支持显式行列轨道，保留隐式设置。`grid` 同时重置隐式轨道，支持一侧 auto-flow 与 dense。命名区域字符串简写不在本次范围内。
+- `atomic.py` 原样比较行内独立盒、Grid 和语言继承。后两区双宿主与 Chrome 一致。首区空行内盒换行缺少父字体基线下方的空间，初始和恢复各 320 个像素、切换后 640 个像素不同。保留严格断言，跟踪 Ruvis CSS-42。
+- `editable.py` 对两个脚本宿主切换 readonly 和 disabled，检查编辑器、按钮的 :read-write、:read-only 与 [readonly]。不涵盖 contenteditable。
+- `hue.py` 检查软件颜色矩阵，含角度、负转数、百分度与清除后恢复。硬件渲染能力未扩展。
+- 宽度媒体条件支持正反向比较、等号及同向链式区间。严格边界用宿主逻辑宽度相邻浮点值表示，媒体条件中的 em 与 rem 仍按初始字号计算。

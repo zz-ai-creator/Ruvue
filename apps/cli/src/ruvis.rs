@@ -174,8 +174,20 @@ pub(super) fn capabilities() -> Value {
         "sources":["type","class","static-attribute","input:checked"],
         "maxPredicates":10,"projectedRows":true
     });
+    capabilities["cssLite"]["elementPredicates"] = json!({
+        "editors":[":read-only",":read-write","[readonly]"],
+        "dialogs":[":modal",":open",":popover-open"],
+        "controls":[":enabled"],"links":[":any-link"],"language":"inherited literal :lang with subtag prefix"
+    });
+    capabilities["cssLite"]["atomicLines"] = json!({
+        "children":["inline-block","inline-flex","inline-grid"],
+        "scope":"homogeneous in-flow children of blocks","parentFontStrut":false
+    });
+    capabilities["cssLite"]["gridShorthands"] = json!({
+        "grid-template":"explicit rows / columns","grid":"explicit or one auto-flow axis"
+    });
     capabilities["cssLite"]["conditions"] = json!({
-        "width":{"fractional":true,"screen":true,"and":true,"nested":true,"maxBreakpoints":32},
+        "width":{"fractional":true,"chained":true,"operators":["<","<=","=",">=",">"],"screen":true,"and":true,"nested":true,"maxBreakpoints":32},
         "supports":{"operators":["not","and","or"],"partial":true,"families":["color","background-color","appearance","display","overflow"]}
     });
     capabilities["cssLite"]["cascade"] = json!({"rollback":["revert","revert-layer"],"exactProperty":true,"emptyCustomProperties":true});
@@ -189,7 +201,7 @@ pub(super) fn capabilities() -> Value {
     });
     capabilities["cssLite"]["softwareComposite"] = json!({
         "tag":"div", "clipped":true,"maxFilters":16, "maxBlurPx":128,
-        "filter":["blur","brightness","contrast","invert","opacity","saturate","grayscale","sepia"],
+        "filter":["blur","brightness","contrast","invert","opacity","saturate","grayscale","sepia","hue-rotate"],
         "backdropFilter":["blur"], "mixBlendMode":"normal through luminosity"
     });
     capabilities["cssLite"]["textWrapMode"] = json!(["wrap", "nowrap"]);

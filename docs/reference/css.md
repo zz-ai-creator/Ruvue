@@ -37,7 +37,7 @@ For example, flex-direction alone warns on a block. Set display:flex on the cont
 - selectorFunctions · `{"compound": [":is", ":where", ":not"], "depth": 16}`
 - selectorLists · `true`
 - selectors · `element` `class` `compound` `descendant` `:root`
-- softwareComposite · `{"backdropFilter": ["blur"], "clipped": true, "filter": ["blur", "brightness", "contrast", "invert", "opacity", "saturate", "grayscale", "sepia"], "maxBlurPx": 128, "maxFilters": 16, "mixBlendMode": "normal through luminosity", "tag": "div"}`
+- softwareComposite · `{"backdropFilter": ["blur"], "clipped": true, "filter": ["blur", "brightness", "contrast", "invert", "opacity", "saturate", "grayscale", "sepia", "hue-rotate"], "maxBlurPx": 128, "maxFilters": 16, "mixBlendMode": "normal through luminosity", "tag": "div"}`
 - staticAttributes · `{"flags": ["i", "s"], "operators": ["=", "~=", "|=", "^=", "$=", "*="], "values": "ASCII word, hyphen, underscore or empty"}`
 - staticMath · `calc` `min` `max` `clamp`
 - stylesheets · `{"blocks": ["global", "scoped"], "exports": "package.metadata.ruvue.styles", "important": true, "imports": ["relative", "package"], "layers": true, "multiple": true, "priority": ["specificity", "source-order", "inline"], "scopeEscapes": [":deep()", ":global()"], "src": true}`
@@ -120,7 +120,7 @@ For example, flex-direction alone warns on a block. Set display:flex on the cont
 | div | `display` | `flex` | accepted  |
 | div | `display` | `grid` | accepted  |
 | div | `display` | `block` | accepted  |
-| div | `display` | `inline-block` | rejected RV9001 |
+| div | `display` | `inline-block` | accepted  |
 | div | `display` | `none` | accepted  |
 | div | `filter` | `blur(1px)` | accepted  |
 | div | `filter` | `invert(100%)` | accepted  |
