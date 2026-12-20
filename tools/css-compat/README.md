@@ -184,3 +184,18 @@ The standard verify.py gate also runs these fixtures. Use the same CLI for all t
 - disclosure.py checks two independent disclosures against Chrome using both Rust and script hosts, including keyboard traversal, collapse focus and malformed markup.
 - constraints.py checks single email syntax, required checkboxes, independent ARIA values, readonly and disabled fields and :has() rollback.
 - layers.py checks the conic field, ellipse, subtree mask and removal. Its additional --strict option reports non-identical RGB regions even for one-level quantization differences.
+
+## Property and software paint probes
+
+Run `python tools/css-compat/properties.py target/debug/ruvue target/properties.csv --check`
+to compare 496 sampled declarations with [properties.csv](properties.csv). Each row
+names one tag, one value and the expected CLI context status and diagnostic codes.
+An accepted sample proves only the absence of a diagnostic in that fixture.
+The reset-only probes use CSS-wide keywords. Flex direction, wrapping, flow and
+line count use a flex container. Each tag has a separate empty control.
+
+[Edges](edges.py), [compositing](composite.py) and [blur](blur.py) compare both
+Rust hosts with Chrome. The first two require exact RGB for all three regions
+at rest, after switching and on rollback. The blur probe checks for a softened
+edge, prints every region's mismatch and requires exact removal, an unchanged
+control and equality between hosts. [Wrapping](wrapping.py) checks the line box and both overflow axes. See the [scope and limitations](../../docs/css-properties.zh-CN.md).

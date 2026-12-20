@@ -10,12 +10,16 @@ from pathlib import Path
 parser = argparse.ArgumentParser()
 parser.add_argument("cli", type=Path)
 parser.add_argument("output", type=Path)
+parser.add_argument("--check", action="store_true")
 args = parser.parse_args()
 cli = args.cli.resolve(strict=True)
 source = Path(__file__).with_suffix(".csv")
 with source.open(encoding="utf8", newline="") as f:
     rows = list(csv.DictReader(f))
-assert len(set(r["property"] for r in rows)) == len(rows) == 496
+if len({r["property"] for r in rows}) != 496 or len(rows) != 496:
+    raise ValueError("Expected 496 distinct property names")
+if args.output.resolve() == source.resolve():
+    raise ValueError("Keep measured results separate from the input probes")
 tags = {
     "div": "<div/>",
     "text": "<text>Sample words</text>",
@@ -57,3 +61,8 @@ with args.output.open("w", encoding="utf8", newline="") as f:
     writer.writeheader()
     writer.writerows(rows)
 print(Counter(r["status"] for r in rows))
+if args.check:
+    differences = [r["property"] for r in rows
+                   if (r["expected"], r["diagnostic"]) != (r["status"], r["codes"])]
+    if differences:
+        raise SystemExit("Review changed outcomes for " + ", ".join(differences))

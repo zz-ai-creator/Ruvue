@@ -7,7 +7,7 @@ from native_hosts import NativeHosts
 from PIL import Image, ImageChops
 from playwright.sync_api import sync_playwright
 
-def compare(folder, markup, css, *, blur=False):
+def compare(folder, markup, css, *, blur=False, check_layout=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("cli", type=Path)
     parser.add_argument("--browser", type=Path, required=True)
@@ -52,6 +52,11 @@ def compare(folder, markup, css, *, blur=False):
                 other = Image.open(out / f"required-{name}.png").convert("RGB")
                 assert ImageChops.difference(image, other).getbbox() is None
             expected = Image.open(out / f"chrome-{name}.png").convert("RGB")
+            if check_layout:
+                check_layout(name, expected)
+                check_layout(name, image)
+                print(mode, name, "wrap and logical clipping passed")
+                continue
             for index in range(3):
                 x = index * 104
                 delta = ImageChops.difference(image, expected).crop((x, 0, x+96, 96))

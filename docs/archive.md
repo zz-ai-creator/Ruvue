@@ -2,7 +2,7 @@
 
 Start with [current guides](README.md). Historical milestones describe the revision tested then. Some records only exist in Chinese. The installed CLI and the current reference take precedence.
 
-## Documentation (81)
+## Documentation (82)
 
 - [Ruvue documentation](README.md) · `README.md`
 - [Ruvue 文档](README.zh-CN.md) · `README.zh-CN.md`
@@ -20,6 +20,7 @@ Start with [current guides](README.md). Historical milestones describe the revis
 - [CSS 动画与过渡](css-motion.zh-CN.md) · `css-motion.zh-CN.md`
 - [CSS Lite box comparison](css-parity.md) · `css-parity.md`
 - [CSS Lite 盒模型对照](css-parity.zh-CN.md) · `css-parity.zh-CN.md`
+- [CSS 属性审计与软件图层边界](css-properties.zh-CN.md) · `css-properties.zh-CN.md`
 - [CSS Lite scope for Ruvis](css-scope.md) · `css-scope.md`
 - [面向 Ruvis 的 CSS Lite 范围](css-scope.zh-CN.md) · `css-scope.zh-CN.md`
 - [Ruvue design principles](design.md) · `design.md`

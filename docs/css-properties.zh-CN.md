@@ -1,0 +1,42 @@
+# CSS 属性审计与软件图层边界
+
+基于 Ruvue b2a7fac 和注册表 Ruvis 0.2.3。原始 MDN 清单的 89 条已有样例、88 条源码线索和 319 条待核查记录采用不同证据口径。复测使用[同一组 496 个标签与取值](../tools/css-compat/properties.csv)，每个标签先验证不带声明的空白对照。
+
+| CLI context 结果 | 基线 | 本轮 |
+|---|---:|---:|
+| 具体值无诊断通过 | 173 | 212 |
+| 具体值拒绝 | 308 | 269 |
+| 仅测试全局复位关键字且被拒绝 | 15 | 15 |
+
+每行只测一个值和一个标签。举例来说，`d` 在 div 上通过检查不证明画出了 SVG 路径，单测 `offset-distance` 被拒也不能推断完整路径动画不可用。依赖显示模式的 Flex 样本带有 `display:flex`。按样例单独记录警告和错误码。仅针对下面列出的路径验证行为。
+
+## 已接入
+
+- **物理和逻辑边框**。支持四边简写、分边 style、block / inline 和两个轴的 start / end 简写及 width、style、color。横排下按计算后的 direction 映射，支持双值、实体色、currentColor、solid、none、hidden 和非负像素宽度。短写允许顺序变化，省略宽度取 medium。dashed、dotted、double 等保留诊断。后端先合并各边级联，再决定实际宽度和颜色。相邻边不同颜色的斜接及圆角仍可能有差异。
+- **文本和布局**。`text-wrap` 与 `text-wrap-mode` 的 wrap / nowrap 复用 TextStyle.wrap。未实现 balance、pretty 或指定词内断行策略。`overflow-inline`、`overflow-block` 在横排下沿用物理 x、y 轴的裁剪及滚动。单元测试检查换行字段和布局轴。wrapping.py 检查背景盒高度 40→20→40 和裁剪区域 48×48→80×80→48×48。
+- **软件合成**。div 布局路径通过 Scene::set_layer_style 处理最多 16 个顺序滤镜。blur 支持 0 至 128 逻辑像素。brightness、contrast、invert、opacity、saturate、grayscale 和 sepia 使用颜色矩阵。backdrop-filter 只接收单个 blur。mix-blend-mode 映射 normal、multiply、screen、overlay、darken、lighten、color-dodge、color-burn、hard-light、soft-light、difference、exclusion、hue、saturation、color、luminosity。none 或 normal 清除对应效果。非法组合整条拒绝，显式 GPU 不支持该图层时返回错误。RVUI Effects 的梯度选项扩展 tag 3，旧 0、1、2 编码保留。
+
+## 验收
+
+运行 [CSS 回归说明](../tools/css-compat/README.md) 中的 verify.py，或单独运行 properties.py、edges.py、composite.py 和 blur.py。后面三项使用同一浏览器、两个 Rust 宿主以及初始、切换、复位三个状态。
+
+- 边框固定样例验证逐边绘制、方向反转、颜色覆盖、隐藏与恢复。合成样例验证反色、multiply 和子树亮度。各自 18 个 96×96 区域与 Chrome 严格 RGB 比较。
+- 模糊使用 4px 黑白分界。Ruvis 普通滤镜和背景滤镜在交界处均为 117、138，Chrome 为 115、140。初始及恢复时每个宿主两块区域分别相差 3422 和 1932 个像素，MAE 分别为 5.5085、1.2146。软件层以边界裁剪，普通模糊无法在边界外扩散。移除时和无滤镜对照区零差。模糊行为测试保留全部偏差，不能记作逐像素一致。
+- CLI 严格模式对外部 CSS 的实线边框放行。虚线在同一字节位置保留 RV9102，语法恢复用例独立执行。
+
+## 尚未接入的候选项
+
+以下是现有公开接口与通用 CSS 语义之间的差距。部分可由 Ruvue 后续实现，不能一概归因于渲染器。
+
+| 范围 | 证据和限制 |
+|---|---|
+| visibility、pointer-events | ui/input.rs 的 set_pointer_click 只启用已注册 Group 的主键点击。透明度、禁用和隐藏无障碍节点各自无法提供保留布局、子节点覆盖与命中穿透的组合。 |
+| order | Taffy Style 没有 CSS order 字段。仅修改 z-index 不能改变布局。需要在宿主独立维护布局顺序，同时保留源顺序、焦点和选择器语义。 |
+| word-spacing、overflow-wrap、word-break、text-indent、vertical-align | ui/style.rs 的 Typography 只有字距、特性和字形轴，TextStyle.wrap 是布尔值。整段布局无法用字距替代词距、首行缩进、基线或断行规则。 |
+| text-shadow、text-decoration-color/style、text-underline-offset、caret-color、accent-color | ui/runs.rs 的 TextRun 使用布尔下划线。盒阴影不是字形阴影，编辑器前景色不是插入符颜色，按钮主题无法覆盖所有强调色控件。 |
+| background-size/position/repeat、background-clip/origin、background-blend-mode | ui/layers.rs 的 Field 以边框盒归一化，LayerStyle.blend 合成整个组。图像控件的 fit 和 position 不会建立 CSS 背景定位区、分层裁剪或平铺。 |
+| scroll-behavior、scrollbar-color、touch-action、scroll-snap-type | ui/scroll.rs 的轴、滚动链、位置与可见性缺少独立配色、平滑时序、手势仲裁和吸附目标。 |
+| list-style-type | 当前 li 具有列表项语义，仍需标记盒、计数和缩进。不能通过修改标签文本冒充标记。 |
+| clip-path、isolation、perspective、transform-style、content-visibility | 图层的透明度遮罩不能替代路径命中和裁剪。现有二维变换不能表示三维投影。隔离组、跳过内容但保留盒几何需要独立契约。 |
+
+所有未实现的取值继续按原有严格检查或外部样式诊断处理。维护时同时更新 CLI 能力、双语文档探针与独立行为测试。
