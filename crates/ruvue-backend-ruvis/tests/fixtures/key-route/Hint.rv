@@ -1,16 +1,17 @@
 <script setup lang="ts">
 import HintAnchor from "./HintAnchor.rv"
 const clicks = ref(0)
+const active = ref("")
 function count() { clicks.value++ }
 </script>
 <template>
   <window width="320px" height="220px">
     <div class="page">
       <text id="existing">Existing help</text>
-      <HintAnchor message="Save changes">
+      <HintAnchor v-model="active" message="Save changes">
         <button aria-describedby="existing" @click="count">Save</button>
       </HintAnchor>
-      <HintAnchor message="Copy link" label="Copy link">
+      <HintAnchor v-model="active" message="Copy link" label="Copy link">
         <button>Copy</button>
       </HintAnchor>
       <text>{{ clicks }}</text>

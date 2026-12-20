@@ -49,8 +49,6 @@ struct Bridge {
     session: HostSession<Host>,
     slots: RefCell<Slots>,
     model: Model,
-    observed_focus: Option<Handle>,
-    observed_hover: Vec<Handle>,
     mounted: bool,
     deadline: std::time::Instant,
 }
@@ -81,8 +79,6 @@ impl Bridge {
             timers: BTreeMap::new(),
             slots,
             model: Model::default(),
-            observed_focus: None,
-            observed_hover: vec![],
             mounted: false,
             deadline: std::time::Instant::now() + Duration::from_secs(2),
         })
@@ -170,6 +166,7 @@ impl Bridge {
         Ok(())
     }
     fn keyboard(&mut self, live: &Live, scene: &mut Scene) -> ScriptResult<()> {
+        // @dom_route_focus
         for routed in live.keys.borrow_mut().drain(..) {
             let (event, key, version) = match routed {
                 // @dom_route_dispatch
@@ -467,39 +464,6 @@ impl Bridge {
             slots.values[i] = Value::String(text.into());
             slots.dirty.insert(i);
             self.model.fields.insert(field.into(), text.into());
-        }
-        // Compare paths, so crossing a child boundary does not leave the parent.
-        let mut hover=Vec::new();
-        if !live.focus_listeners.is_empty() && let Some(hit)=scene.hovered_node() {
-            let mut cursor=live.mounted.iter().find(|(_,n)|n.handle==hit).map(|(key,_)|key);
-            while let Some(key)=cursor {
-                let node=&live.mounted[key];
-                let spec=&live.specs[key.0];
-                if spec.pointer_enter.is_some() || spec.pointer_leave.is_some() {hover.push(node.handle);}
-                if spec.popup.is_some(){break;}
-                cursor=node.parent.as_ref();
-            }
-        }
-        let focus=scene.focused().filter(|h|live.focus_listeners.contains_key(h));
-        let mut edge=|h:Handle,index:usize|{
-            let Some(key)=live.focus_listeners.get(&h) else{return};
-            let spec=&live.specs[key.0];
-            let Some(event)=[spec.focus,spec.blur,spec.pointer_enter,spec.pointer_leave][index] else{return};
-            let mut args=Vec::new();
-            if let Some(Some(version))=live.mounted[key].edge_versions.get(index) {
-                args.extend([Value::String(key.1.clone()),Value::String(version.clone())]);
-            }
-            // @row_edge
-            if matches!(index,0|2){args.push(Value::Bool(scene.active_hint().is_some()));}
-            closed.push((event,args));
-        };
-        for h in &self.observed_hover {if !hover.contains(h){edge(*h,3);}}
-        for h in hover.iter().rev(){if !self.observed_hover.contains(h){edge(*h,2);}}
-        self.observed_hover=hover;
-        if focus!=self.observed_focus {
-            if let Some(h)=self.observed_focus {edge(h,1);}
-            if let Some(h)=focus {edge(h,0);}
-            self.observed_focus=focus;
         }
         if slots.dirty.is_empty() && closed.is_empty() && inputs.is_empty() {
             return Ok(false);

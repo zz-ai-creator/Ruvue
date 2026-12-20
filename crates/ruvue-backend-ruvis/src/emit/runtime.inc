@@ -474,20 +474,15 @@ struct TemplateBlock {
     popup: Option<(&'static str, u32, u32, bool)>,
     layout_event: Option<(&'static str, Option<&'static str>)>,
     close: Option<&'static str>,
-    focus: Option<&'static str>,
-    blur: Option<&'static str>,
-    pointer_enter: Option<&'static str>,
     drag: [Option<&'static str>; 3],
-    standard: ViewTable<(&'static str,&'static str)>,
+    standard: ViewTable<(&'static str,&'static str,Option<&'static str>)>,
     gestures: Option<[Option<&'static str>; 2]>,
     scrollbars: bool,
     windowed: bool,
     viewport_event: Option<&'static str>,
-    pointer_leave: Option<&'static str>,
     hint: bool,
     slot_label: Option<(bool,&'static str)>,
     slot_description: Option<(bool,&'static str)>,
-    edge_versions: [Option<&'static str>;4],
     editor_input: Option<&'static str>,
 }
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -531,7 +526,6 @@ struct Desired {
     disabled: bool,
     classes: usize,
     generation: Option<String>,
-    edge_versions: Vec<Option<String>>,
     versions: Vec<Option<String>>,
     semantics: Semantics,
     state: bool,
@@ -569,7 +563,6 @@ struct Mounted {
     disabled: bool,
     classes: usize,
     generation: Option<String>,
-    edge_versions: Vec<Option<String>>,
     versions: Vec<Option<String>>,
     semantics: Semantics,
     state: bool,
@@ -685,7 +678,6 @@ struct Live {
     specs: ViewTable<Template>,
     order: Vec<Key>,
     mounted: BTreeMap<Key, Mounted>,
-    focus_listeners: HashMap<Handle, Key>,
     listeners: HashMap<Handle, Key>,
     navigation: std::rc::Rc<std::cell::RefCell<Navigation>>,
     keys: std::rc::Rc<std::cell::RefCell<Vec<RoutedCall>>>,
@@ -819,7 +811,6 @@ impl Live {
             layout_keys: vec![],
             order: vec![],
             mounted: BTreeMap::new(),
-            focus_listeners: HashMap::new(),
             listeners: HashMap::new(),
             navigation: Default::default(),
             keys: Default::default(),
@@ -1109,13 +1100,11 @@ impl Live {
                         classes,
                         generation,
                         layout_version: t.layout_event.and_then(|(_, v)| v).map(read).transpose()?,
-                        edge_versions: if t.edge_versions.iter().all(Option::is_none) {vec![]} else {
-                            t.edge_versions.iter().map(|v| v.map(read).transpose()).collect::<Result<_,_>>()?
-                        },
                         versions: t
                             .keys
                             .iter()
                             .map(|b| b.generation.map(read).transpose())
+                            .chain(t.standard.iter().map(|b| b.2.map(read).transpose()))
                             .collect::<Result<_, _>>()?,
                         label,
                     });
@@ -1897,14 +1886,12 @@ impl Live {
         self.animations.retain(|(h,_), _| scene.properties(*h).is_ok());
         if branch {
             self.listeners.retain(|_, k| !k.1.is_empty());
-            self.focus_listeners.retain(|_, k| !k.1.is_empty());
             self.order.retain(|k| !k.1.is_empty());
             self.watched.retain(|k| !k.1.is_empty());
             self.layout_keys.retain(|k| !k.1.is_empty());
             self.editors.clear(); // flat_index excludes repeated editors
         } else if !partial {
             self.listeners.clear();
-            self.focus_listeners.clear();
             self.order.clear();
             self.editors.clear();
             self.popups.clear();
@@ -1992,7 +1979,7 @@ impl Live {
                 && p.invalid == d.invalid
                 && p.placeholder == d.placeholder
                 && p.versions == d.versions
-                && p.generation == d.generation && p.edge_versions == d.edge_versions
+                && p.generation == d.generation
                 && p.observation.as_ref().is_none_or(|o| o.version == d.layout_version)
                 && p.label == d.label
                 && p.text == d.text
@@ -2009,9 +1996,6 @@ impl Live {
                 }
                 if t.event.is_some() || t.button_action.is_some() {
                     self.listeners.insert(p.handle, d.key.clone());
-                }
-                if t.focus.is_some() || t.blur.is_some() || t.pointer_enter.is_some() || t.pointer_leave.is_some() {
-                    self.focus_listeners.insert(p.handle, d.key.clone());
                 }
                 if !partial { self.order.push(d.key.clone()); }
                 // @graphics_reuse
@@ -2678,9 +2662,6 @@ impl Live {
             if t.switch.is_some() || t.event.is_some() || t.button_action.is_some() {
                 self.listeners.insert(h, d.key.clone());
             }
-            if t.focus.is_some() || t.blur.is_some() || t.pointer_enter.is_some() || t.pointer_leave.is_some() {
-                self.focus_listeners.insert(h, d.key.clone());
-            }
             if !partial { self.order.push(d.key.clone()); }
             // @graphics_bind
             self.mounted.insert(
@@ -2708,7 +2689,6 @@ impl Live {
                     disabled: d.disabled,
                     classes: d.classes,
                     generation: d.generation,
-                    edge_versions: d.edge_versions,
                     versions: d.versions,
                     width,
                     height,

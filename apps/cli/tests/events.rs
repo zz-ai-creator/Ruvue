@@ -77,3 +77,27 @@ fn contract_matches_cli_and_generated_reference() {
         assert!(include_str!("../../../types/events.d.ts").contains(&format!("  {name}: ")));
     }
 }
+
+#[test]
+fn boundary_handlers_use_the_event_interface_not_hint_visibility() {
+    for (kind, interface) in [
+        ("focus", "FocusEvent"),
+        ("blur", "FocusEvent"),
+        ("pointerenter", "PointerEvent"),
+        ("pointerleave", "PointerEvent"),
+    ] {
+        let compile = |ty: &str| {
+            let source = format!(
+                r#"<script setup lang="ts">
+function edge(event: {ty}) {{}}
+</script>
+<template><window><button @{kind}="edge">One</button></window></template>"#
+            );
+            let mut component = ruvue_compiler::compile(&source, Path::new("."))?;
+            ruvue_compiler::lower_bindings(&mut component, |_, _| None)
+        };
+        compile(interface).unwrap();
+        let error = compile("boolean").expect_err("retired hint boolean");
+        assert!(format!("{error:?}").contains(interface), "{error:?}");
+    }
+}

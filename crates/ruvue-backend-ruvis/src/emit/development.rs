@@ -733,7 +733,6 @@ pub(super) fn worker_source(rust: bool, bindings: bool) -> String {
                     }
                     continue;
                 }"#)
-        .replace("// @row_edge","if !key.1.is_empty(){args.push(Value::String(key.1.clone()));}")
         .replace("// @frame_batch", r#"
         for id in self.tasks.frame_batch() {
             self.session.worker.push("__rvFrameReady",vec![Value::Number(id as f64)],Policy::Ordered)?;

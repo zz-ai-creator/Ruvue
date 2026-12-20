@@ -1,7 +1,7 @@
 #[derive(Default)]
 struct NativeEvents {
     tree:std::rc::Rc<standard_input::InputTree>,
-    bound:BTreeMap<Key,(Handle,u64,ViewTable<(&'static str,&'static str)>,Vec<ui::ListenerId>)>,
+    bound:BTreeMap<Key,(Handle,u64,ViewTable<(&'static str,&'static str,Option<&'static str>)>,Vec<Option<String>>,Vec<ui::ListenerId>)>,
     ready:bool,
     motions:standard_input::MotionQueue,
 }
@@ -17,8 +17,8 @@ impl Live {
             tree.install_editor(scene);
             state.ready=true;
         }
-        state.bound.retain(|key,(h,id,old,tokens)|{
-            if self.mounted.get(key).is_some_and(|m|m.handle==*h && m.instance==*id && self.specs[key.0].standard[..]==old[..]){return true}
+        state.bound.retain(|key,(h,id,old,versions,tokens)|{
+            if self.mounted.get(key).is_some_and(|m|m.handle==*h && m.instance==*id && m.versions==*versions && self.specs[key.0].standard[..]==old[..]){return true}
             for token in tokens.drain(..){scene.unlisten(token);}
             tree.remove(*h);
             false
@@ -27,14 +27,15 @@ impl Live {
             let Some(m)=self.mounted.get(key) else{continue};
             let h=m.handle;
             if state.bound.contains_key(key) && tree.element(h).is_some(){continue}
-            if let Some((_,_,_,tokens))=state.bound.remove(key){for token in tokens{scene.unlisten(token);}}
+            if let Some((_,_,_,_,tokens))=state.bound.remove(key){for token in tokens{scene.unlisten(token);}}
             let parent=m.parent.as_ref().and_then(|k|self.mounted.get(k)).and_then(|m|tree.element(m.handle));
             let el=tree.mount(h,parent).map_err(|e|format!("Event tree: {e:?}"))?;
             let mut ids=Vec::new();
             let mut scroll=false;
             let mut drop_target=false;
             let spec=&self.specs[key.0];
-            for &(name,event) in spec.standard.iter(){
+            for (index,&(name,event,_)) in spec.standard.iter().enumerate(){
+                let version=m.versions[spec.keys.len()+index].clone();
                 let plan=event_binding::lower(&format!("@{name}"),Handler::Any,0).map_err(|e|e.reason.to_string())?;
                 scroll |= matches!(plan.kind,Kind::Scroll|Kind::Scrollend);
                 drop_target |= matches!(plan.kind,Kind::Dragenter|Kind::Dragleave|Kind::Dragover|Kind::Drop);
@@ -43,6 +44,7 @@ impl Live {
                 let mut site=Site::default();
                 site.install(&tree.router,el,plan,move|_,ctx|{
                     let mut values=Vec::new();
+                    if let Some(version)=&version{values.extend([V::String(version.clone()),V::String(row.clone())]);}
                     match ctx.event.data(){
                         Data::Transition{property_name:name,elapsed_time,pseudo_element}|Data::Animation{animation_name:name,elapsed_time,pseudo_element}=>values.extend([V::String(name.clone()),V::Number(*elapsed_time),V::String(pseudo_element.clone())]),
                         Data::Mouse(p)=>{
@@ -69,7 +71,7 @@ impl Live {
             }
             if scroll {ids.extend(tree.observe_scroll(scene,h).map_err(|e|format!("Scroll: {e:?}"))?)}
             if drop_target {ids.push(tree.observe_drop(scene,h).map_err(|e|format!("Drop: {e:?}"))?)}
-            state.bound.insert(key.clone(),(h,m.instance,spec.standard.clone(),ids));
+            state.bound.insert(key.clone(),(h,m.instance,spec.standard.clone(),m.versions.clone(),ids));
         }
         for (&h,clocks) in &self.css_clocks{
             let (Some(el),Some(plan))=(tree.element(h),&clocks.previous) else{continue};

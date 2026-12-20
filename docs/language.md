@@ -188,7 +188,7 @@ Opening moves focus to the first enabled descendant. Tab and Shift+Tab cycle ins
 
 Place `<dialog popover="hint" v-model="shown" width="auto" height="auto" gap="4px">` immediately after the trigger. It defaults to above-center with zero gap when omitted. Put the message inside a noninteractive `<div role="tooltip">`. The hint tracks hover without taking focus or blocking clicks. Escape or replacement sets its model to false before calling `@close`. Only one hint can be open per scene.
 
-A single-root slot forwards `@pointerenter`, `@pointerleave`, `@focus`, `@blur`, `aria-label` and `aria-describedby`. Entry and focus handlers can receive a boolean indicating whether a hint was already visible. Use `ruvue/timers` for delays. Description IDs are merged in order and deduplicated. Reference a mounted `v-show` node for persistent descriptions. CLI tests can use `{"assertHidden":{"label":"Copy link","role":"Tooltip"}}` and the same selector with `assertVisible`.
+A single-root slot forwards `@pointerenter`, `@pointerleave`, `@focus`, `@blur`, `aria-label` and `aria-describedby`. Use a shared model to track the active hint. The candidate event route delivers PointerEvent or FocusEvent projections and rejects boolean parameters. It requires the Ruvis capabilities listed in [the event reference](reference/events.md). Use `ruvue/timers` for delays. Description IDs are merged in order and deduplicated. Reference a mounted `v-show` node for persistent descriptions. CLI tests can use `{"assertHidden":{"label":"Copy link","role":"Tooltip"}}` and the same selector with `assertVisible`.
 
 ### Anchored menus
 

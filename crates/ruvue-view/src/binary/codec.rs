@@ -339,7 +339,7 @@ record!(Bridge {
 });
 record!(Image { literal, paths });
 // Bit 63 introduces optional event fields. Legacy documents retain their byte layout.
-macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($field:ident),*)=>{
+macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($head:ident),* ; $($field:ident),*)=>{
  impl Wire for Bindings{
  fn put(&self,w:&mut Writer){
  let point=self.popup_x.is_some() || self.popup_y.is_some();
@@ -348,6 +348,10 @@ macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($field:ident),*)=>{
  mask.put(w);
  if extra { self.gestures.put(w); self.viewport_event.put(w); ((self.scrollbars as u8) | ((self.windowed as u8)<<1) | ((point as u8)<<2) | ((standard as u8)<<3)).put(w); if standard { self.standard.put(w); } if point {self.popup_x.put(w); self.popup_y.put(w);} }
  $(if let Some(v)=&self.$opt{v.put(w)})*
+ $(self.$head.put(w);)*
+ // Reserved bytes. Retired edge listeners are not a valid source of events.
+ [0u8;4].put(w);
+ self.keys.put(w);
  $(self.$field.put(w);)*
  }
  fn read(r:&mut Reader)->R<Self>{
@@ -358,11 +362,12 @@ macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($field:ident),*)=>{
  // Preserve the old 0/1 byte. Older readers reject windowing instead of losing it.
  let (gestures,viewport_event,flags)=if extra {(r.get()?,r.get()?,r.get::<u8>()?)} else {(None,None,0)};
  if flags>15{return Err(BAD)}
- let standard:Vec<(String,String)>=if flags&8!=0{r.get()?}else{vec![]};
- if standard.iter().any(|(name,handler)|handler.is_empty() || crate::event_binding::native_fields(name).is_none() || crate::event_binding::lower(&format!("@{name}"),crate::event_binding::Handler::Any,0).is_err()){return Err(BAD)}
+ let standard:Vec<(String,String,Option<String>)>=if flags&8!=0{r.get()?}else{vec![]};
+ if standard.iter().any(|(name,handler,_)|handler.is_empty() || crate::event_binding::native_fields(name).is_none() || crate::event_binding::lower(&format!("@{name}"),crate::event_binding::Handler::Any,0).is_err()){return Err(BAD)}
  let (popup_x,popup_y)=if flags&4!=0{match (r.get()?,r.get()?){(Some(x),Some(y))=>(Some(x),Some(y)),_=>return Err(BAD)}}else{(None,None)};
  let (scrollbars,windowed)=(flags&1!=0,flags&2!=0);
- Ok(Self{standard,gestures,viewport_event,scrollbars,windowed,popup_x,popup_y,$($opt:if mask&(1<<$bit)!=0{Some(r.get()?)}else{None},)* $($field:r.get()?,)*})
+ let result=Self{standard,gestures,viewport_event,scrollbars,windowed,popup_x,popup_y,$($opt:if mask&(1<<$bit)!=0{Some(r.get()?)}else{None},)* $($head:r.get()?,)* keys: { if r.get::<[u8;4]>()? != [0;4] { return Err(BAD) } r.get()? }, $($field:r.get()?,)*};
+ Ok(result)
  }
  }
 }}
@@ -386,10 +391,6 @@ bindings!(
     16: text,
     17: click,
     18: close,
-    19: focus,
-    20: blur,
-    21: pointer_enter,
-    22: pointer_leave,
     23: slot_label,
     24: slot_description,
     25: editor_input,
@@ -435,9 +436,7 @@ bindings!(
     byte,
     fragments,
     drag,
-    hint,
-    edge_versions,
-    keys,
+    hint;
     dismiss_clear,
     viewport_modal,
     has_popup,

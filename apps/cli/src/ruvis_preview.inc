@@ -310,10 +310,6 @@ impl Preview {
                 self.bridge
                     .keyboard(&self.live, &mut self.scene)
                     .map_err(|e| e.to_string())?;
-                // Match desktop dispatch: publish blur and focus before click.
-                if self.bridge.observed_focus != self.scene.focused().filter(|h| self.live.focus_listeners.contains_key(h)) {
-                    self.bridge.edits(&self.live, &self.scene).map_err(|e| e.to_string())?;
-                }
                 self.bridge
                     .activate_with(&self.live, h, flags)
                     .map_err(|e| e.to_string())?;
@@ -557,7 +553,7 @@ impl Preview {
                         .edges();
                     let (x, y) = ((l + r) / 2, (t + b) / 2);
                     match op.as_str() {
-                        "hover" => self.scene.pointer_move(x, y),
+                        "hover" => self.move_pointer(x, y),
                         "press" => {
                             self.scene.dispatch(Input::Down(x, y));
                         }

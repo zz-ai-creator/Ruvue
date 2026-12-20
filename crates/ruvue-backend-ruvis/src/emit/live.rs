@@ -71,20 +71,15 @@ struct Link {
     text: Option<String>,
     click: Option<String>,
     close: Option<String>,
-    focus: Option<String>,
-    blur: Option<String>,
-    pointer_enter: Option<String>,
     drag: [Option<String>; 3],
-    standard: Vec<(String, String)>,
+    standard: Vec<(String, String, Option<String>)>,
     gestures: Option<[Option<String>; 2]>,
     scrollbars: bool,
     windowed: bool,
     viewport_event: Option<String>,
-    pointer_leave: Option<String>,
     hint: bool,
     slot_label: Option<(bool, String)>,
     slot_description: Option<(bool, String)>,
-    edge_versions: [Option<String>; 4],
     editor_input: Option<String>,
     keys: Vec<KeyBinding>,
     role: Option<String>,
@@ -1102,7 +1097,7 @@ impl Pass<'_> {
                         return Err(error(a.byte, "Expected a native event handler".into()));
                     }
                     if let Some(key) = KeyBinding::parse(&a.name, a.value.clone())
-                        && link.standard.iter().any(|(name, handler)| {
+                        && link.standard.iter().any(|(name, handler, _)| {
                             KeyBinding::parse(name, handler.clone()).is_some_and(|other| {
                                 other.key == key.key && other.pressed == key.pressed
                             })
@@ -1113,7 +1108,7 @@ impl Pass<'_> {
                             "Duplicate normalized keyboard listener".into(),
                         ));
                     }
-                    link.standard.push((a.name, a.value));
+                    link.standard.push((a.name, a.value, None));
                 }
                 Role::Event if a.name == "viewport" && n.source_tag == "div" && name(&a.value) => {
                     if link.viewport_event.replace(a.value).is_some() {
@@ -1598,19 +1593,6 @@ impl Pass<'_> {
                     link.keys.push(b);
                 }
                 Role::Event
-                    if matches!(a.name.as_str(), "pointerenter" | "pointerleave")
-                        && name(&a.value) =>
-                {
-                    let listener = if a.name == "pointerenter" {
-                        &mut link.pointer_enter
-                    } else {
-                        &mut link.pointer_leave
-                    };
-                    if listener.replace(a.value).is_some() {
-                        return Err(error(a.byte, "Duplicate pointer listener".into()));
-                    }
-                }
-                Role::Event
                     if (button || n.source_tag == "div")
                         && name(&a.value)
                         && matches!(a.name.as_str(), "dblclick" | "contextmenu") =>
@@ -1636,16 +1618,6 @@ impl Pass<'_> {
                     };
                     if link.drag[index].replace(a.value).is_some() {
                         return Err(error(a.byte, "Duplicate drag listener".into()));
-                    }
-                }
-                Role::Event if a.name == "focus" && name(&a.value) => {
-                    if link.focus.replace(a.value).is_some() {
-                        return Err(error(a.byte, "Duplicate focus listener".into()));
-                    }
-                }
-                Role::Event if a.name == "blur" && name(&a.value) => {
-                    if link.blur.replace(a.value).is_some() {
-                        return Err(error(a.byte, "Duplicate blur listener".into()));
                     }
                 }
                 Role::Event if a.name == "close" && link.popup.is_some() && name(&a.value) => {
@@ -1843,8 +1815,6 @@ impl Pass<'_> {
                 && (n.source_tag != "div"
                     || link.tab_index.is_some()
                     || !link.keys.is_empty()
-                    || link.focus.is_some()
-                    || link.blur.is_some()
                     || link.aria_disabled.is_some())
             {
                 return Err(error(n.byte, "Use a pointer-only group on a div without focus or keyboard bindings. Use disabled to suppress clicks".into()));
@@ -2251,38 +2221,10 @@ fn compile_inner(
                 *generation = graph.generations.get(site).cloned();
             }
         }
-        for (kind, listener) in [
-            ("focus", &link.focus),
-            ("blur", &link.blur),
-            ("pointerenter", &link.pointer_enter),
-            ("pointerleave", &link.pointer_leave),
-        ] {
-            let Some(event) = listener else { continue };
+        for (_, event, version) in &mut link.standard {
             if let Some((site, _)) = graph.handlers.get(event) {
-                let index = match kind {
-                    "focus" => 0,
-                    "blur" => 1,
-                    "pointerenter" => 2,
-                    _ => 3,
-                };
-                link.edge_versions[index] = graph.generations.get(site).cloned();
+                *version = graph.generations.get(site).cloned();
             }
-            if c.setup.functions.get(event).is_some_and(|args| {
-                args.is_empty()
-                    || matches!(kind, "focus" | "pointerenter")
-                        && args.len() == 1
-                        && matches!(args[0].as_str(), "_" | "boolean" | "bool")
-            }) {
-                continue;
-            }
-            return Err(Diagnostic::new(
-                path,
-                &src,
-                link.byte,
-                format!(
-                    "Invalid @{kind} listener {event}: use a zero-argument handler or a boolean parameter for focus and pointerenter"
-                ),
-            ));
         }
         for b in &mut link.keys {
             if b.key == "*" {
@@ -2325,8 +2267,6 @@ fn compile_inner(
             .as_ref()
             .or_else(|| link.form_events.iter().flatten().next())
             .or(link.close.as_ref())
-            .or(link.focus.as_ref())
-            .or(link.blur.as_ref())
             .or(link.editor_input.as_ref())
             .or(link.load.as_ref())
             .or(link.error.as_ref())
@@ -2587,6 +2527,7 @@ fn compile_inner(
         && c.rust.is_none()
         && let Some(link) = pass.links.iter().find(|l| {
             !l.keys.is_empty()
+                || !l.standard.is_empty()
                 || !l.inline.is_empty()
                 || l.list.is_some()
                 || l.text.is_some()
@@ -2594,10 +2535,6 @@ fn compile_inner(
                 || l.condition.is_some()
                 || l.form_events.iter().any(Option::is_some)
                 || l.close.is_some()
-                || l.focus.is_some()
-                || l.blur.is_some()
-                || l.pointer_enter.is_some()
-                || l.pointer_leave.is_some()
                 || l.load.is_some()
                 || l.error.is_some()
                 || l.click.as_ref().is_some_and(|e| !e.contains('.'))
@@ -2802,7 +2739,7 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         .unwrap();
         writeln!(
             attrs,
-            "standard:&{:?},pick:{:?},graphics:{:?},drag:{:?},gestures:{:?},viewport_event:{:?},scrollbars:{:?},windowed:{:?},pointer_enter:{:?},pointer_leave:{:?},hint:{:?},slot_label:{:?},slot_description:{:?},edge_versions:{:?},model_owner:{:?},editor:{:?},label:{:?},popup:{:?},close:{:?},focus:{:?},blur:{:?},editor_input:{:?},",
+            "standard:&{:?},pick:{:?},graphics:{:?},drag:{:?},gestures:{:?},viewport_event:{:?},scrollbars:{:?},windowed:{:?},hint:{:?},slot_label:{:?},slot_description:{:?},model_owner:{:?},editor:{:?},label:{:?},popup:{:?},close:{:?},editor_input:{:?},",
             link.standard,link.pick,
             link.graphics,
             link.drag,
@@ -2810,7 +2747,7 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
             link.viewport_event,
             link.scrollbars,
             link.windowed,
-            link.pointer_enter,link.pointer_leave,link.hint,link.slot_label,link.slot_description,link.edge_versions,link.model_owner, link.editor, link.label, link.popup, link.close, link.focus, link.blur, link.editor_input
+            link.hint,link.slot_label,link.slot_description,link.model_owner, link.editor, link.label, link.popup, link.close,   link.editor_input
         )
         .unwrap();
         writeln!(
@@ -3207,10 +3144,6 @@ fn script_module(
             .chain(l.standard.iter().map(|entry| &entry.1))
             .chain(l.gestures.iter().flatten().flatten())
             .chain(l.close.iter())
-            .chain(l.focus.iter())
-            .chain(l.blur.iter())
-            .chain(l.pointer_enter.iter())
-            .chain(l.pointer_leave.iter())
             .chain(l.load.iter())
             .chain(l.error.iter())
             .chain(l.keys.iter().map(|k| &k.handler))
@@ -3306,10 +3239,6 @@ fn script_module(
                 .chain(l.standard.iter().map(|entry| entry.1.as_str()))
                 .chain(l.gestures.iter().flatten().flatten().map(String::as_str))
                 .chain(l.close.as_deref())
-                .chain(l.focus.as_deref())
-                .chain(l.blur.as_deref())
-                .chain(l.pointer_enter.as_deref())
-                .chain(l.pointer_leave.as_deref())
                 .chain(l.load.as_deref())
                 .chain(l.error.as_deref())
                 .chain(l.keys.iter().map(|k| k.handler.as_str()))

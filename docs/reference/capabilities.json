@@ -7134,7 +7134,7 @@
       {
         "bubbles": "No",
         "cancelable": "No",
-        "candidateBinding": "unverified",
+        "candidateBinding": "projected",
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "PointerEvent"
@@ -7179,7 +7179,20 @@
         ],
         "interface": "PointerEvent",
         "name": "pointerenter",
-        "projectedFields": [],
+        "projectedFields": [
+          "clientX",
+          "clientY",
+          "pointerId",
+          "button",
+          "buttons",
+          "shiftKey",
+          "ctrlKey",
+          "altKey",
+          "metaKey",
+          "pointerType",
+          "isPrimary",
+          "pressure"
+        ],
         "requires": "native-input",
         "stage": "E1",
         "target": "element",
@@ -7188,7 +7201,7 @@
       {
         "bubbles": "No",
         "cancelable": "No",
-        "candidateBinding": "unverified",
+        "candidateBinding": "projected",
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "PointerEvent"
@@ -7233,7 +7246,20 @@
         ],
         "interface": "PointerEvent",
         "name": "pointerleave",
-        "projectedFields": [],
+        "projectedFields": [
+          "clientX",
+          "clientY",
+          "pointerId",
+          "button",
+          "buttons",
+          "shiftKey",
+          "ctrlKey",
+          "altKey",
+          "metaKey",
+          "pointerType",
+          "isPrimary",
+          "pressure"
+        ],
         "requires": "native-input",
         "stage": "E1",
         "target": "element",
@@ -7839,7 +7865,7 @@
       {
         "bubbles": "No",
         "cancelable": "No",
-        "candidateBinding": "unverified",
+        "candidateBinding": "projected",
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "FocusEvent"
@@ -7868,7 +7894,7 @@
       {
         "bubbles": "No",
         "cancelable": "No",
-        "candidateBinding": "unverified",
+        "candidateBinding": "projected",
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "FocusEvent"

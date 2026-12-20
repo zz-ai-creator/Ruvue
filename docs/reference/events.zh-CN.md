@@ -15,8 +15,8 @@
 | pointercancel | PointerEvent | element | Yes | No | E1 | projected | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure |
 | gotpointercapture | PointerEvent | element | Yes | No | E1 | projected | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure |
 | lostpointercapture | PointerEvent | element | Yes | No | E1 | projected | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure |
-| pointerenter | PointerEvent | element | No | No | E1 | unverified |  |
-| pointerleave | PointerEvent | element | No | No | E1 | unverified |  |
+| pointerenter | PointerEvent | element | No | No | E1 | projected | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure |
+| pointerleave | PointerEvent | element | No | No | E1 | projected | clientX, clientY, pointerId, button, buttons, shiftKey, ctrlKey, altKey, metaKey, pointerType, isPrimary, pressure |
 | dblclick | MouseEvent | element | Yes | Yes | E1 | unverified |  |
 | mousedown | MouseEvent | element | Yes | Yes | E1 | projected | clientX, clientY, button, buttons, shiftKey, ctrlKey, altKey, metaKey |
 | mouseup | MouseEvent | element | Yes | Yes | E1 | projected | clientX, clientY, button, buttons, shiftKey, ctrlKey, altKey, metaKey |
@@ -28,8 +28,8 @@
 | wheel | WheelEvent | element | Yes | Conditional | E1 | projected | clientX, clientY, deltaX, deltaY, deltaMode |
 | keydown | KeyboardEvent | focus | Yes | Yes | E1 | projected | key, code, repeat, isComposing, shiftKey, ctrlKey, altKey, metaKey |
 | keyup | KeyboardEvent | focus | Yes | Yes | E1 | projected | key, code, repeat, isComposing, shiftKey, ctrlKey, altKey, metaKey |
-| focus | FocusEvent | focus | No | No | E1 | unverified |  |
-| blur | FocusEvent | focus | No | No | E1 | unverified |  |
+| focus | FocusEvent | focus | No | No | E1 | projected |  |
+| blur | FocusEvent | focus | No | No | E1 | projected |  |
 | focusin | FocusEvent | focus | Yes | No | E1 | projected |  |
 | focusout | FocusEvent | focus | Yes | No | E1 | projected |  |
 | scroll | Event | scroll | No | No | E1 | projected |  |

@@ -43,7 +43,7 @@ pub fn native_fields(name: &str) -> Option<&'static [(&'static str, crate::Type)
         return None;
     }
     Some(match kind {
-        Kind::Focusin | Kind::Focusout => &[],
+        Kind::Focus | Kind::Blur | Kind::Focusin | Kind::Focusout => &[],
         Kind::Keydown | Kind::Keyup => &[
             ("key", Text),
             ("code", Text),
@@ -87,6 +87,8 @@ pub fn native_fields(name: &str) -> Option<&'static [(&'static str, crate::Type)
             ("pseudoElement", Text),
         ],
         Kind::Click
+        | Kind::Pointerenter
+        | Kind::Pointerleave
         | Kind::Pointerover
         | Kind::Pointerout
         | Kind::Pointerdown

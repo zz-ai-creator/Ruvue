@@ -93,6 +93,7 @@ impl InputTree {
         let mut suppress = std::collections::HashSet::new();
         let activation = self.clone();
         scene.on_activation_preview(move |s, h, edge, mods| {
+            activation.sync_focus(s);
             let Some(at) = activation.element(h) else {
                 return false;
             };
@@ -110,6 +111,7 @@ impl InputTree {
             activation.fire(at, Kind::Click, Data::Pointer(p), true)
         });
         scene.on_raw_input(move |scene, raw| {
+            tree.sync_focus(scene);
             let scale = f64::from(scene.scale_factor());
             let mut reply = RawReply::default();
             let lookup = |h: Option<Handle>| {

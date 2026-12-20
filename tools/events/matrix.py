@@ -1,0 +1,66 @@
+"""Replay event scenarios and check the actual runtime, engine, and every action."""
+import argparse
+import json
+import os
+from pathlib import Path
+import subprocess
+
+ROOT = Path(__file__).resolve().parents[2]
+HERE = Path(__file__).resolve().parent
+OUT = ROOT / "target/event-matrix"
+
+
+def hosts(case):
+    if case == "Hint":
+        for engine in ("quickjs", "v8"):
+            for mode in ("shared", "compiled"):
+                yield "Hint", engine, mode, ["--engine", engine]
+        return
+    rust = case + ("rust" if case == "Edit" else "")
+    yield rust, "native", "rust-view", []
+    yield rust, "native", "static-rust", ["--release"]
+    for lang in ("TS", "JS"):
+        entry = case + (lang.lower() if case == "Edit" else lang)
+        if not (HERE / f"{entry}.rv").is_file():
+            if case in ("Keys", "Animation"):
+                continue
+            raise FileNotFoundError(entry)
+        for engine in ("quickjs", "v8"):
+            for mode in ("shared", "compiled"):
+                yield entry, engine, mode, ["--engine", engine]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("cli", type=Path)
+    parser.add_argument("ruvis", type=Path)
+    parser.add_argument("--case", action="append", choices=("Hint", "Boundary", "Pointer", "Edit", "Keys", "Animation"))
+    parser.add_argument("--scale", default="1", choices=("1", "1.25", "2"))
+    args = parser.parse_args()
+    out = OUT / f"scale-{args.scale}"
+    out.mkdir(parents=True, exist_ok=True)
+    for case in args.case or ["Hint", "Boundary", "Pointer", "Edit", "Keys", "Animation"]:
+        folder = ROOT / "crates/ruvue-backend-ruvis/tests/fixtures/key-route" if case == "Hint" else HERE
+        scenario = folder / f"{case.lower()}.json"
+        actions = [next(iter(step)) for step in json.loads(scenario.read_text(encoding="utf8"))]
+        for entry, engine, mode, flags in hosts(case):
+            env = os.environ.copy()
+            env.pop("RUVUE_DEV_HOST", None)
+            if engine != "native":
+                env["RUVUE_DEV_HOST"] = "required" if mode == "shared" else "off"
+            path = out / f"{entry}-{engine}-{mode}.json"
+            cmd = [args.cli.resolve(), "test", folder / f"{entry}.rv", "--scenario",
+                   scenario, "--scale", args.scale, "--ruvis-path", args.ruvis.resolve(), "--json", *flags]
+            with path.open("wb") as stream:
+                subprocess.run(cmd, cwd=ROOT, env=env, stdout=stream, check=True)
+            result = json.loads(path.read_bytes())
+            actual = (result["engine"], result["execution"], result["requiresVm"])
+            if actual != (engine, mode, engine != "native"):
+                raise RuntimeError(f"Unexpected host in {path}: {actual}")
+            if not result["ok"] or [s["action"] for s in result["steps"] if s["ok"]] != actions:
+                raise RuntimeError(f"Failed or incomplete scenario in {path}")
+            print(path.name, len(actions), flush=True)
+
+
+if __name__ == "__main__":
+    main()

@@ -188,7 +188,7 @@ const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
 
 把 `<dialog popover="hint" v-model="shown" width="auto" height="auto" gap="4px">` 放在触发器之后。默认位置为上方居中，省略间距时为零。用非交互的 `<div role="tooltip">` 包裹提示文字。提示可检测悬停，保持焦点并允许点击穿透。Escape 或另一提示替换当前提示时，先将模型写回 false，再调用 `@close`。每个场景同时只显示一个提示。
 
-单根插槽支持转发 `@pointerenter`、`@pointerleave`、`@focus`、`@blur`、`aria-label` 和 `aria-describedby`。进入与聚焦处理器可接收布尔参数，表示事件发生时是否已有提示可见。延时使用 `ruvue/timers`。描述 ID 按顺序合并去重。若提示关闭时仍需描述，请引用通过 `v-show` 保持挂载的文字节点。CLI 测试可用 `{"assertHidden":{"label":"Copy link","role":"Tooltip"}}`，`assertVisible` 支持相同选择器。
+单根插槽支持转发 `@pointerenter`、`@pointerleave`、`@focus`、`@blur`、`aria-label` 和 `aria-describedby`。用共享模型记录当前提示。候选事件路由传递 PointerEvent 或 FocusEvent 的投影，拒绝布尔参数。所需 Ruvis 能力见[事件表](reference/events.zh-CN.md)。延时使用 `ruvue/timers`。描述 ID 按顺序合并去重。若提示关闭时仍需描述，请引用通过 `v-show` 保持挂载的文字节点。CLI 测试可用 `{"assertHidden":{"label":"Copy link","role":"Tooltip"}}`，`assertVisible` 支持相同选择器。
 
 ### 锚定菜单
 

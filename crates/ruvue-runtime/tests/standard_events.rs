@@ -480,3 +480,78 @@ fn every_registered_interface_can_dispatch() {
     }
     assert_eq!(count, 69);
 }
+
+#[test]
+fn boundary_events_keep_the_common_ancestor_and_report_the_opposite_target() {
+    use Kind::*;
+    let router = Router::default();
+    let root = router.mount(None).unwrap();
+    let a = router.mount(Some(root)).unwrap();
+    let b = router.mount(Some(root)).unwrap();
+    let log = Rc::new(RefCell::new(Vec::new()));
+    for node in [root, a, b] {
+        for kind in [
+            Pointerout,
+            Pointerleave,
+            Pointerover,
+            Pointerenter,
+            Mouseout,
+            Mouseleave,
+            Mouseover,
+            Mouseenter,
+        ] {
+            let log = log.clone();
+            router
+                .listen(node, kind, Options::default(), move |_, c| {
+                    let (Data::Pointer(p) | Data::Mouse(p)) = c.event.data() else {
+                        panic!()
+                    };
+                    log.borrow_mut()
+                        .push((kind, node, c.target(), p.related_target));
+                })
+                .unwrap();
+        }
+    }
+    let p = Pointer {
+        pointer_type: "mouse",
+        pointer_id: 1,
+        ..Default::default()
+    };
+    router.pointer_boundary(Some(a), Some(a), p);
+    assert!(log.borrow().is_empty());
+    router.pointer_boundary(Some(a), Some(b), p);
+    let mut expected = Vec::new();
+    for [out, leave, over, enter] in [
+        [Pointerout, Pointerleave, Pointerover, Pointerenter],
+        [Mouseout, Mouseleave, Mouseover, Mouseenter],
+    ] {
+        expected.extend([
+            (out, a, a, Some(b)),
+            (out, root, a, Some(b)),
+            (leave, a, a, Some(b)),
+            (over, b, b, Some(a)),
+            (over, root, b, Some(a)),
+            (enter, b, b, Some(a)),
+        ]);
+    }
+    assert_eq!(*log.borrow(), expected);
+    log.borrow_mut().clear();
+    router.pointer_boundary(
+        Some(b),
+        None,
+        Pointer {
+            pointer_type: "touch",
+            pointer_id: 2,
+            ..p
+        },
+    );
+    assert_eq!(
+        *log.borrow(),
+        [
+            (Pointerout, b, b, None),
+            (Pointerout, root, b, None),
+            (Pointerleave, b, b, None),
+            (Pointerleave, root, root, None)
+        ]
+    );
+}
