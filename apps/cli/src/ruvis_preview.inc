@@ -448,7 +448,7 @@ impl Preview {
         }
         fallback
     }
-    fn click_action(&mut self, s: &str) -> Check<Handle> {
+    fn click_action(&mut self, s: &str) -> Check<Option<Handle>> {
         let mut h = self
             .find(s)
             .ok_or_else(|| format!("No visible element labelled {s}"))?;
@@ -466,10 +466,9 @@ impl Preview {
                 .hit_test((l + r) / 2, (t + b) / 2)
                 .ok_or("Element is not actionable")?;
         }
-        let action = self
-            .scene
-            .dispatch(Input::Click(h))
-            .ok_or("Element is outside the active scope")?;
+        let before=self.live.keys.borrow().len();
+        let action=self.scene.dispatch(Input::Click(h));
+        if action.is_none() && self.live.keys.borrow().len()==before{return Err("Element is outside the active scope".into())}
         Ok(action)
     }
     fn step(&mut self, step: &Json) -> Check<Json> {
@@ -576,8 +575,7 @@ impl Preview {
                     self.flush()?;
                 }
                 "click" => {
-                    let action = self.click_action(s)?;
-                    self.activate(action)?;
+                    if let Some(action)=self.click_action(s)?{self.activate(action)?}else{self.flush()?}
                 }
                 _ => return Err(format!("Unknown action {op}")),
             }
@@ -615,8 +613,11 @@ fn execute() -> Check<Json> {
                     return Err("Expected a script worker".into());
                     #[cfg(feature = "script")]
                     {
-                        let action = app.click_action(label)?;
-                        app.bridge.input(&app.live, action).map_err(|e| e.to_string())?;
+                        if let Some(action)=app.click_action(label)? {
+                            app.bridge.input(&app.live, action).map_err(|e| e.to_string())?;
+                        }else{
+                            app.bridge.keyboard(&app.live,&mut app.scene).map_err(|e|e.to_string())?;
+                        }
                         let confirm = step["waitForWorker"].as_bool().unwrap_or(false);
                         if confirm {
                             let worker = &mut app.bridge.session.worker;

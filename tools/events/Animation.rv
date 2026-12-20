@@ -1,0 +1,18 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { n:i32 }
+impl State {
+    fn note(&mut self, seconds:f64){self.n+=(seconds*1000.) as i32;}
+    fn summary(&self)->String{format!("Elapsed {}",self.n)}
+}
+</script>
+<template>
+  <window width="240px" height="160px">
+    <div class="box" @animationiteration="note($event.elapsedTime)" @animationend="note($event.elapsedTime)"/>
+    <text>{{ summary }}</text>
+  </window>
+</template>
+<style>
+@keyframes fade {from{opacity:0}to{opacity:1}}
+.box{width:48px;height:48px;background-color:red;animation:fade 100ms linear 3;}
+</style>

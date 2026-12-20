@@ -1209,7 +1209,7 @@ impl Pass<'_> {
                 Role::Event => {
                     if let Some(fields) = ruvue_view::event_binding::native_fields(&a.name) {
                         use ruvue_view::event_binding::{Handler, lower};
-                        lower(&format!("@{}", a.name), Handler::Any, a.byte)
+                        let plan = lower(&format!("@{}", a.name), Handler::Any, a.byte)
                             .map_err(|d| Error::new(d.byte, d.reason))?;
                         if let Some(m) = self.rust.as_deref_mut() {
                             if !a.value.contains('(')
@@ -1233,6 +1233,24 @@ impl Pass<'_> {
                                 self.scoped_expression(&a.value, a.byte, None, row, false)?;
                             if !ident(&method) || !self.setup.functions.contains_key(&method) {
                                 return Err(Error::new(a.byte, "Unknown event listener"));
+                            }
+                            let signature = &self.setup.functions[&method];
+                            if signature.len() > 1
+                                || signature.first().is_some_and(|ty| {
+                                    ty != "_"
+                                        && ty != "Event"
+                                        && ty != plan.kind.spec().interface
+                                        && !(ty == "MouseEvent"
+                                            && matches!(
+                                                plan.kind.spec().interface,
+                                                "PointerEvent" | "WheelEvent" | "DragEvent"
+                                            ))
+                                })
+                            {
+                                return Err(Error::new(
+                                    a.byte,
+                                    format!("Expected {} listener", plan.kind.spec().interface),
+                                ));
                             }
                             let symbol =
                                 format!("__rvNativeListener{}", self.setup.functions.len());

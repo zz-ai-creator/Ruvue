@@ -172,3 +172,82 @@ impl Router {
         }
     }
 }
+
+impl Router {
+    /// Boundary events compare both paths before any listener can change the tree.
+    pub fn pointer_boundary(&self, old: Option<Element>, next: Option<Element>, p: Pointer) {
+        if old == next {
+            return;
+        }
+        let path = |mut cur: Option<Element>| {
+            let nodes = self.nodes.borrow();
+            let mut path = Vec::new();
+            while let Some(at) = cur {
+                let Some(node) = nodes.get(&at) else { break };
+                path.push(at);
+                cur = node.parent;
+            }
+            path
+        };
+        let mut exits = path(old);
+        let mut entries = path(next);
+        let old = exits.first().copied();
+        let next = entries.first().copied();
+        while !exits.is_empty() && exits.last() == entries.last() {
+            exits.pop();
+            entries.pop();
+        }
+        let emit = |target, kind, related, is_mouse| {
+            let data = Pointer {
+                related_target: related,
+                ..p
+            };
+            let payload = if is_mouse {
+                Data::Mouse(data)
+            } else {
+                Data::Pointer(data)
+            };
+            let spec = Kind::spec(kind);
+            let ev = Event::new(
+                kind,
+                payload,
+                spec.bubbles == Flag::Yes,
+                spec.cancelable == Flag::Yes,
+            )
+            .unwrap();
+            let _ = self.dispatch(target, &ev);
+        };
+        for mouse in [false, true] {
+            if mouse && p.pointer_type != "mouse" {
+                continue;
+            }
+            let [out, leave, over, enter] = if mouse {
+                [
+                    Kind::Mouseout,
+                    Kind::Mouseleave,
+                    Kind::Mouseover,
+                    Kind::Mouseenter,
+                ]
+            } else {
+                [
+                    Kind::Pointerout,
+                    Kind::Pointerleave,
+                    Kind::Pointerover,
+                    Kind::Pointerenter,
+                ]
+            };
+            if let Some(at) = old {
+                emit(at, out, next, mouse)
+            }
+            for &at in &exits {
+                emit(at, leave, next, mouse)
+            }
+            if let Some(at) = next {
+                emit(at, over, old, mouse)
+            }
+            for &at in entries.iter().rev() {
+                emit(at, enter, old, mouse)
+            }
+        }
+    }
+}

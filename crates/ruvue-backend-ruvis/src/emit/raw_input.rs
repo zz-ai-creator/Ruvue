@@ -6,6 +6,7 @@ use std::{cell::RefCell, collections::HashMap, rc::Rc};
 #[derive(Default)]
 pub struct InputTree {
     pub router: Router,
+    last_release: std::cell::Cell<Option<Pointer>>,
     focus: std::cell::Cell<Option<Element>>,
     elements: RefCell<HashMap<Handle, Element>>,
     reverse: RefCell<HashMap<Element, Handle>>,
@@ -88,6 +89,26 @@ impl InputTree {
         let tree = self.clone();
         let mut contacts = HashMap::new();
         let mut serial = 1i32;
+        let mut hovered = HashMap::new();
+        let mut suppress = std::collections::HashSet::new();
+        let activation = self.clone();
+        scene.on_activation_preview(move |s, h, edge, mods| {
+            let Some(at) = activation.element(h) else {
+                return false;
+            };
+            let mut p = match edge {
+                ui::Input::Up(x, y) => activation
+                    .last_release
+                    .take()
+                    .unwrap_or_else(|| point([x.into(), y.into()], s.scale_factor().into(), mods)),
+                _ => Pointer {
+                    pointer_id: -1,
+                    ..point([0.; 2], 1., mods)
+                },
+            };
+            p.button = 0;
+            activation.fire(at, Kind::Click, Data::Pointer(p), true)
+        });
         scene.on_raw_input(move |scene, raw| {
             let scale = f64::from(scene.scale_factor());
             let mut reply = RawReply::default();
@@ -210,11 +231,40 @@ impl InputTree {
                         height: 1.,
                         ..point(contact.position, scale, *modifiers)
                     };
+                    if matches!(contact.phase, Edge::Start | Edge::Cancel) {
+                        tree.last_release.set(None)
+                    }
+                    if kind == Kind::Pointerup {
+                        tree.last_release.set(Some(p))
+                    }
+                    let dest = tree.router.pending_capture(id).unwrap_or(el);
+                    tree.router
+                        .pointer_boundary(hovered.insert(id, dest), Some(dest), p);
                     reply.prevent_default = tree
                         .router
                         .pointer_edge(el, kind, p)
                         .is_ok_and(|o| o.default_prevented);
+                    if mouse {
+                        if kind == Kind::Pointerdown && reply.prevent_default {
+                            suppress.insert(id);
+                        }
+                        if !suppress.contains(&id) && kind != Kind::Pointercancel {
+                            let mk = match contact.phase {
+                                Edge::Start => Kind::Mousedown,
+                                Edge::End => Kind::Mouseup,
+                                _ => Kind::Mousemove,
+                            };
+                            reply.prevent_default |= tree.fire(dest, mk, Data::Mouse(p), true);
+                        }
+                    }
                     if matches!(kind, Kind::Pointerup | Kind::Pointercancel) {
+                        suppress.remove(&id);
+                        if !mouse || kind == Kind::Pointercancel {
+                            tree.router.pointer_boundary(hovered.remove(&id), None, p);
+                        } else {
+                            tree.router
+                                .pointer_boundary(hovered.insert(id, el), Some(el), p);
+                        }
                         contacts.remove(&contact.id);
                     } else if *buttons != 0 {
                         let dest = tree
@@ -421,15 +471,12 @@ impl MotionQueue {
         scene.on_motion_event(move |event| samples.borrow_mut().push(event));
     }
     pub fn track(&mut self, id: ui::ClockId, element: Element, name: String, transition: bool) {
-        self.tracks.insert(
-            id,
-            CssTrack {
-                element,
-                name,
-                transition,
-                last: None,
-            },
-        );
+        self.tracks.entry(id).or_insert(CssTrack {
+            element,
+            name,
+            transition,
+            last: None,
+        });
     }
     pub fn flush(&mut self, tree: &InputTree) {
         use ui::{MotionEventKind as Cause, MotionPhase as Phase};

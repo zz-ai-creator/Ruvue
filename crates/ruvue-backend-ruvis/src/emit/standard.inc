@@ -3,6 +3,7 @@ struct NativeEvents {
     tree:std::rc::Rc<standard_input::InputTree>,
     bound:BTreeMap<Key,(Handle,u64,ViewTable<(&'static str,&'static str)>,Vec<ui::ListenerId>)>,
     ready:bool,
+    motions:standard_input::MotionQueue,
 }
 impl Live {
     fn sync_standard(&mut self,scene:&mut Scene)->Result<(),String>{
@@ -43,6 +44,15 @@ impl Live {
                 site.install(&tree.router,el,plan,move|_,ctx|{
                     let mut values=Vec::new();
                     match ctx.event.data(){
+                        Data::Transition{property_name:name,elapsed_time,pseudo_element}|Data::Animation{animation_name:name,elapsed_time,pseudo_element}=>values.extend([V::String(name.clone()),V::Number(*elapsed_time),V::String(pseudo_element.clone())]),
+                        Data::Mouse(p)=>{
+                            values.extend([p.client_x,p.client_y,p.button as f64,p.buttons as f64].map(V::Number));
+                            values.extend([p.modifiers.shift_key,p.modifiers.ctrl_key,p.modifiers.alt_key,p.modifiers.meta_key].map(V::Bool));
+                        }
+                        Data::Keyboard(k)=>{
+                            values.extend([V::String(k.key.clone()),V::String(k.code.clone())]);
+                            values.extend([k.repeat,k.is_composing,k.modifiers.shift_key,k.modifiers.ctrl_key,k.modifiers.alt_key,k.modifiers.meta_key].map(V::Bool));
+                        }
                         Data::Pointer(p)=>{
                             values.extend([p.client_x,p.client_y,p.pointer_id as f64,p.button as f64,p.buttons as f64].map(V::Number));
                             values.extend([p.modifiers.shift_key,p.modifiers.ctrl_key,p.modifiers.alt_key,p.modifiers.meta_key].map(V::Bool));
@@ -61,6 +71,18 @@ impl Live {
             if drop_target {ids.push(tree.observe_drop(scene,h).map_err(|e|format!("Drop: {e:?}"))?)}
             state.bound.insert(key.clone(),(h,m.instance,spec.standard.clone(),ids));
         }
+        for (&h,clocks) in &self.css_clocks{
+            let (Some(el),Some(plan))=(tree.element(h),&clocks.previous) else{continue};
+            for (&id,a) in clocks.players.iter().zip(&plan.animations){
+                state.motions.track(id,el,a.timing.name.to_string(),false);
+            }
+            for (prop,transition) in &clocks.running {
+                if let Some((key,_))=plan.base.iter().find(|(k,_)|css_property(k)==*prop){
+                    state.motions.track(transition.id,el,key.to_string(),true);
+                }
+            }
+        }
+        state.motions.flush(tree);
         tree.sync_focus(scene);
         Ok(())
     }

@@ -1507,6 +1507,7 @@ impl Live {
     }
 
     fn sync_batch(&mut self, scene: &mut Scene, model: &Model) -> Result<(), String> {
+        // @dom_route_start
         let focus = scene.focused();
         self.sync_view(scene, model)?;
         // Mounting or dismissing an overlay can transfer focus after style selection.

@@ -224,6 +224,7 @@ impl Bridge {
     }
     fn layout_events(&mut self, live: &mut Live, scene: &Scene) -> ScriptResult<bool> {
         let mut sent = false;
+        // @dom_route_flush
         // @frame_batch
         // @clip_index
         for key in &live.layout_keys {

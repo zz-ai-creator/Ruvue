@@ -39,8 +39,57 @@ pub struct Native {
 pub fn native_fields(name: &str) -> Option<&'static [(&'static str, crate::Type)]> {
     use crate::Type::{Bool, F64, String as Text};
     let kind = Kind::parse(name.split('.').next()?)?;
+    if kind == Kind::Click && !name.contains('.') {
+        return None;
+    }
     Some(match kind {
-        Kind::Pointerdown
+        Kind::Focusin | Kind::Focusout => &[],
+        Kind::Keydown | Kind::Keyup => &[
+            ("key", Text),
+            ("code", Text),
+            ("repeat", Bool),
+            ("isComposing", Bool),
+            ("shiftKey", Bool),
+            ("ctrlKey", Bool),
+            ("altKey", Bool),
+            ("metaKey", Bool),
+        ],
+        Kind::Mouseover
+        | Kind::Mouseout
+        | Kind::Mouseenter
+        | Kind::Mouseleave
+        | Kind::Mousedown
+        | Kind::Mouseup
+        | Kind::Mousemove => &[
+            ("clientX", F64),
+            ("clientY", F64),
+            ("button", F64),
+            ("buttons", F64),
+            ("shiftKey", Bool),
+            ("ctrlKey", Bool),
+            ("altKey", Bool),
+            ("metaKey", Bool),
+        ],
+        Kind::Animationstart
+        | Kind::Animationend
+        | Kind::Animationcancel
+        | Kind::Animationiteration => &[
+            ("animationName", Text),
+            ("elapsedTime", F64),
+            ("pseudoElement", Text),
+        ],
+        Kind::Transitionrun
+        | Kind::Transitionstart
+        | Kind::Transitionend
+        | Kind::Transitioncancel => &[
+            ("propertyName", Text),
+            ("elapsedTime", F64),
+            ("pseudoElement", Text),
+        ],
+        Kind::Click
+        | Kind::Pointerover
+        | Kind::Pointerout
+        | Kind::Pointerdown
         | Kind::Pointerup
         | Kind::Pointermove
         | Kind::Pointercancel
@@ -126,7 +175,47 @@ pub fn lower(name: &str, handler: Handler, byte: usize) -> Result<Native, Diagno
             "meta" => Guard::Meta,
             "exact" => Guard::Exact,
             "" => return Err(error("Empty event modifier")),
-            k if keyboard => Guard::Key(k.to_owned()),
+            k if keyboard
+                && (k.chars().count() == 1
+                    || matches!(
+                        k,
+                        "enter"
+                            | "tab"
+                            | "delete"
+                            | "backspace"
+                            | "esc"
+                            | "escape"
+                            | "space"
+                            | "up"
+                            | "down"
+                            | "left"
+                            | "right"
+                            | "arrow-up"
+                            | "arrow-down"
+                            | "arrow-left"
+                            | "arrow-right"
+                            | "home"
+                            | "end"
+                            | "page-up"
+                            | "page-down"
+                            | "insert"
+                            | "context-menu"
+                            | "pause"
+                            | "caps-lock"
+                            | "num-lock"
+                            | "scroll-lock"
+                            | "print-screen"
+                            | "clear"
+                            | "process"
+                            | "dead"
+                            | "unidentified"
+                    )
+                    || k.strip_prefix('f')
+                        .and_then(|n| n.parse::<u8>().ok())
+                        .is_some_and(|n| (1..=24).contains(&n))) =>
+            {
+                Guard::Key(k.to_owned())
+            }
             "left" | "middle" | "right"
                 if matches!(
                     interface,

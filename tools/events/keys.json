@@ -1,0 +1,1 @@
+[{"focus":"Test"},{"keyEdge":{"key":"A","code":"KeyA","pressed":true,"shift":true}},{"assertVisible":"KeyA true"},{"click":"Test"},{"assertVisible":"clicked"}]

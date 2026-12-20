@@ -1614,10 +1614,11 @@ function toggle() {{ opened.value = !opened.value }}
             "{attrs}"
         );
     }
+    // A group may observe a bubbling key without becoming a button or a Tab stop.
+    compile(r#"<div aria-label="Example" role="group" @click="toggle" @keydown.enter.prevent="toggle"><button>Child</button></div>"#).unwrap();
     for attrs in [
         r#"role="separator" @click="toggle""#,
         r#"role="group" @click="toggle" tabindex="0""#,
-        r#"role="group" @click="toggle" @keydown.enter.prevent="toggle""#,
         r#"role="menu" @click="toggle""#,
         r#"role="menuitem""#,
         r#"role="menuitemcheckbox" @click="toggle""#,

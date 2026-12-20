@@ -1101,6 +1101,18 @@ impl Pass<'_> {
                     if !name(&a.value) {
                         return Err(error(a.byte, "Expected a native event handler".into()));
                     }
+                    if let Some(key) = KeyBinding::parse(&a.name, a.value.clone())
+                        && link.standard.iter().any(|(name, handler)| {
+                            KeyBinding::parse(name, handler.clone()).is_some_and(|other| {
+                                other.key == key.key && other.pressed == key.pressed
+                            })
+                        })
+                    {
+                        return Err(error(
+                            a.byte,
+                            "Duplicate normalized keyboard listener".into(),
+                        ));
+                    }
                     link.standard.push((a.name, a.value));
                 }
                 Role::Event if a.name == "viewport" && n.source_tag == "div" && name(&a.value) => {

@@ -312,6 +312,8 @@ pub fn standard_input_host(source: &str) -> String {
         return source.to_owned();
     }
     source.replace("// @dom_route_module",&format!("mod standard_input {{ {} }}\n{}",include_str!("emit/raw_input.rs"),include_str!("emit/standard.inc")))
+    .replace("// @dom_route_start","if !self.native_events.ready && self.specs.iter().any(|s|!s.standard.is_empty()){self.native_events.motions.install(scene);}")
+    .replace("// @dom_route_flush","if live.native_events.ready{live.native_events.motions.flush(&live.native_events.tree);live.native_events.tree.sync_focus(scene);sent|=!live.keys.borrow().is_empty();}")
     .replace("// @dom_route_state","native_events: NativeEvents,")
     .replace("// @dom_route_init","native_events: Default::default(),")
     .replace("// @dom_route_variant","Standard(&'static str,String,&'static str,Vec<ruvue_runtime::Value>),")
