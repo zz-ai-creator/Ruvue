@@ -26,6 +26,8 @@ function showDialog() { modal.value=true }
 <style>
 .stack { display:flex;flex-direction:column }
 button {box-sizing:border-box;width:80px;height:32px}
+button:has(+[popover]:popover-open) {width:96px}
+button:has(+dialog:modal) {width:104px}
 dialog[popover]:popover-open > button {width:130px}
 dialog:modal:open > button {width:150px}
 button:popover-open,button:modal {width:170px}
@@ -35,6 +37,8 @@ for label, target, width in [("Trigger", "Popup", 130), ("Launch", "Modal", 150)
     steps.extend([{"assertBounds": dict(label=label, width=80, height=32, tolerance=0)},
                   {"click": label},
                   {"assertBounds": dict(label=target, width=width, height=32, tolerance=0)},
+                  {"assertBounds": dict(label=label, width=96 if label == "Trigger" else 104,
+                                        height=32, tolerance=0)},
                   {"key": "Escape"}])
 (out / "steps.json").write_text(json.dumps(steps), encoding="utf8")
 hosts = NativeHosts()

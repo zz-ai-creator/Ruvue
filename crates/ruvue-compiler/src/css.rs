@@ -534,6 +534,12 @@ fn relative_predicate(q: &mut Parser<'_>) -> Parsed<String> {
         Token::SquareBracketBlock => q.parse_nested_block(attribute_atom),
         Token::Colon => {
             let name = simple_name(q)?;
+            match name.as_str() {
+                "popover-open" => return Ok("@[$popover=true]".into()),
+                "modal" => return Ok("@[$modal=true]".into()),
+                "open" => return Ok("@[$open=true]".into()),
+                _ => {}
+            }
             if !matches!(
                 name.as_str(),
                 "valid"
@@ -608,6 +614,9 @@ fn relative_exclusion(q: &mut Parser<'_>) -> Parsed<String> {
             if matches!(p.next_including_whitespace_and_comments()?, Token::Colon) {
                 p.reset(&start);
                 let pred = relative_predicate(p)?;
+                if pred.starts_with("@[") {
+                    return Ok(pred);
+                }
                 return Ok(format!("@state({})", &pred[1..]));
             }
             p.reset(&start);
