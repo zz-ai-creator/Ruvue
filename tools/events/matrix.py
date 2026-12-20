@@ -38,16 +38,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cli", type=Path)
     parser.add_argument("ruvis", type=Path)
-    parser.add_argument("--case", action="append", choices=("Transition","AnimationCancel","AnimationSkip","AnimationJump","Scroll", "IntersectScroll", "Intersect", "Observe", "Resize", "Resource", "AutoDrag", "Data", "Capture", "Transfer", "Aria", "Propagation", "Choice", "Commit", "Lazy", "AnchorToggle", "Dialog", "FormData", "FormOwner", "Form", "Reset", "Authored", "SelectParent", "SelectCapture", "SelectEvent", "SelectValidity", "ResetSelect", "ResetChoice", "CheckedDefault", "Radio", "Prevent", "Toggle", "Activation", "SelectionDrag", "Selection", "Clipboard", *KEY_ROUTE, "Boundary", "Pointer", "Edit", "Keys", "Animation"))
+    parser.add_argument("--case", action="append", choices=("AnimationReduce","AnimationDetach","AnimationHide","AnimationRemove","Transition","AnimationCancel","AnimationSkip","AnimationJump","Scroll", "IntersectScroll", "Intersect", "Observe", "Resize", "Resource", "AutoDrag", "Data", "Capture", "Transfer", "Aria", "Propagation", "Choice", "Commit", "Lazy", "AnchorToggle", "Dialog", "FormData", "FormOwner", "Form", "Reset", "Authored", "SelectParent", "SelectCapture", "SelectEvent", "SelectValidity", "ResetSelect", "ResetChoice", "CheckedDefault", "Radio", "Prevent", "Toggle", "Activation", "SelectionDrag", "Selection", "Clipboard", *KEY_ROUTE, "Boundary", "Pointer", "Edit", "Keys", "Animation"))
     parser.add_argument("--scale", default="1", choices=("1", "1.25", "2"))
     args = parser.parse_args()
     out = OUT / f"scale-{args.scale}"
     out.mkdir(parents=True, exist_ok=True)
     for case in args.case or ["Selection", "Hint", "Boundary", "Pointer", "Edit", "Keys", "Animation"]:
         folder = ROOT / "crates/ruvue-backend-ruvis/tests/fixtures/key-route" if case in KEY_ROUTE else HERE
-        scenario = folder / f"{case.lower()}.json"
+        scenario = folder / ("animationcancel.json" if case=="AnimationRemove" else f"{case.lower()}.json")
         actions = [next(iter(step)) for step in json.loads(scenario.read_text(encoding="utf8"))]
-        fixture = {"SelectionDrag":"Selection", "AnimationCancel":"AnimationJump", "AnimationSkip":"AnimationJump"}.get(case,case)
+        fixture = {"SelectionDrag":"Selection", "AnimationReduce":"AnimationJump", "AnimationCancel":"AnimationJump", "AnimationSkip":"AnimationJump"}.get(case,case)
         for entry, engine, mode, flags in hosts(fixture):
             env = os.environ.copy()
             env.pop("RUVUE_DEV_HOST", None)
@@ -56,6 +56,8 @@ def main():
             path = out / f"{case}-{entry}-{engine}-{mode}.json"
             cmd = [args.cli.resolve(), "test", folder / f"{entry}.rv", "--scenario",
                    scenario, "--scale", args.scale, "--ruvis-path", args.ruvis.resolve(), "--json", *flags]
+            if fixture == "AnimationJump":
+                cmd.extend(["--motion", "no-preference"])
             with path.open("wb") as stream:
                 subprocess.run(cmd, cwd=ROOT, env=env, stdout=stream, check=True)
             result = json.loads(path.read_bytes())

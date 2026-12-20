@@ -738,9 +738,43 @@ impl MotionQueue {
             last: None,
         });
     }
+    pub fn flush_removed(&mut self, tree: &InputTree, scene: &ui::Scene) {
+        if !self
+            .samples
+            .borrow()
+            .iter()
+            .any(|e| e.kind == ui::MotionEventKind::Removed)
+        {
+            return;
+        }
+        // Detaching a subtree preserves its internal capture and bubble paths.
+        // Other clocks may not have been associated with their CSS names yet.
+        let removed: std::collections::HashSet<_> = tree
+            .elements
+            .borrow()
+            .iter()
+            .filter_map(|(&h, &el)| scene.properties(h).is_err().then_some(el))
+            .collect();
+        let mut terminal = vec![];
+        self.samples.borrow_mut().retain(|e| {
+            if let Some(el) = tree.element(e.owner)
+                && removed.contains(&el)
+            {
+                tree.router.detach_branch(el, &removed);
+                terminal.push(*e);
+                false
+            } else {
+                true
+            }
+        });
+        self.dispatch_samples(tree, terminal);
+    }
     pub fn flush(&mut self, tree: &InputTree) {
-        use ui::{MotionEventKind as Cause, MotionPhase as Phase};
         let samples = std::mem::take(&mut *self.samples.borrow_mut());
+        self.dispatch_samples(tree, samples);
+    }
+    fn dispatch_samples(&mut self, tree: &InputTree, samples: Vec<ui::MotionEvent>) {
+        use ui::{MotionEventKind as Cause, MotionPhase as Phase};
         for e in samples {
             let Some(t) = self.tracks.get_mut(&e.id) else {
                 continue;

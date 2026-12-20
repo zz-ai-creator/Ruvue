@@ -554,6 +554,7 @@ struct Mounted {
     height: Dimension,
     rtl: bool,
     hidden: bool,
+    ancestor_hidden: bool,
     handle: Handle,
     instance: u64,
     parent: Option<Key>,
@@ -2005,6 +2006,7 @@ impl Live {
             {
                 d.inline.push(color.clone());
             }
+            let ancestor_hidden = d.parent.as_ref().and_then(|p| self.mounted.get(p)).is_some_and(|p| p.hidden);
             if !resized
                 && keep.contains(&d.key)
                 && let Some(p) = &prev
@@ -2022,6 +2024,7 @@ impl Live {
                 // A rejected edit leaves the projection unchanged but the native buffer dirty.
                 && (keep_draft || t.editor.is_none() || scene.editor(p.handle).is_some_and(|e| Some(e.text()) == d.text.as_deref()))
                 && p.sections == d.sections
+                && p.ancestor_hidden == ancestor_hidden
                 && p.inline == d.inline
                 && p.disabled == d.disabled
                 && p.classes == d.classes
@@ -2137,7 +2140,7 @@ impl Live {
                 match &extra { Extras::Panel(dec,_,_,None,_,_) => dec.border, _=>None },
             ];
             let rtl = layout.direction == ui::taffy::Direction::Rtl;
-            let hidden = layout.display == ui::taffy::Display::None;
+            let hidden = ancestor_hidden || layout.display == ui::taffy::Display::None;
             if t.autofocus && prev.is_none() && !hidden && !d.disabled {autofocus_target=Some(d.key.clone());}
             let tracked=|name:&str|CSS_TRACKS && fx.plan.as_ref().is_some_and(|p|
                 p.transitions.iter().any(|t|t.name=="all"||t.name==name)
@@ -2682,6 +2685,7 @@ impl Live {
                     height,
                     rtl,
                     hidden,
+                    ancestor_hidden,
                     semantics: d.semantics,
                     state: d.state,
                     value_text: d.value_text,

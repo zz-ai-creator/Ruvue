@@ -63,6 +63,7 @@ impl Live {
             // @install_selection
             state.selection_configured=true;
         }
+        state.motions.flush_removed(tree,scene);
         state.bound.retain(|key,(h,id,old,versions,tokens)|{
             if self.mounted.get(key).is_some_and(|m|m.handle==*h && m.instance==*id && m.versions==*versions && self.specs[key.0].standard[..]==old[..]){return true}
             for token in tokens.drain(..){scene.unlisten(token);}

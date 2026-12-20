@@ -531,7 +531,7 @@ Run `python tools/events/motion_edges.py --browser <chrome>` to compare
 DOM and Vue listeners. The probe pauses real CSS clocks and seeks them
 across frame boundaries. It records event names, elapsed milliseconds,
 animation or property names and the pseudo-element field. Run
-`matrix.py <cli> <ruvis> --case Animation --case AnimationJump --case AnimationSkip --case AnimationCancel --case Transition`
+`matrix.py <cli> <ruvis> --case Animation --case AnimationJump --case AnimationSkip --case AnimationCancel --case AnimationReduce --case Transition --case AnimationRemove --case AnimationDetach --case AnimationHide`
 at scales 1, 1.25 and 2 with motion-events revision 1.
 
 For three 100 ms iterations, frames at 110 and 210 ms report both
@@ -542,3 +542,16 @@ Removing an already completed animation does not issue a cancellation.
 A 200 ms linear transition with a 20 ms delay reversed at 100 ms reports
 80 ms of active time on cancellation and on completion of the reverse.
 These probes exercise ordinary elements with an empty pseudoElement.
+
+### Animation teardown
+
+At 50 ms, removing the animated element delivers cancellation to its own
+listener. Removing its section keeps the section on the event path but
+excludes the still-mounted main element. Hiding the section keeps both
+ancestors on the path. Restoring the section starts a fresh animation at
+zero and emits one end at 300 ms. The browser probe checks cancellation
+paths in the DOM and Vue. The native matrix also checks restart behavior.
+`AnimationReduce` changes the motion preference while the animation is
+running. The authored media rule removes the animation, and restoring
+the preference starts a new one. The browser probe uses media emulation
+with the same cancellation and completion times.

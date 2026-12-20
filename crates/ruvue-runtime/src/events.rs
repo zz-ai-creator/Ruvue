@@ -337,6 +337,22 @@ impl Router {
         }
         false
     }
+    /// Sever the edge to the still-mounted parent before terminal events.
+    /// Listeners and descendant links remain valid until unmount.
+    #[doc(hidden)]
+    pub fn detach_branch(&self, at: Element, removed: &std::collections::HashSet<Element>) {
+        let mut nodes = self.nodes.borrow_mut();
+        let mut root = at;
+        while let Some(node) = nodes.get_mut(&root) {
+            match node.parent {
+                Some(parent) if removed.contains(&parent) => root = parent,
+                _ => {
+                    node.parent = None;
+                    break;
+                }
+            }
+        }
+    }
     pub fn mounted(&self, at: Element) -> bool {
         self.nodes.borrow().contains_key(&at)
     }

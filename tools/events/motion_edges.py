@@ -4,15 +4,18 @@ import json
 from boundary import OUT, VUE, sync_playwright
 
 
-def sample(browser, vue, times):
-    page = browser.new_page()
+def sample(browser, vue, times, reduce=False):
+    page = browser.new_page(reduced_motion="no-preference")
     page.set_content("""<style>@keyframes fade {from{opacity:0}to{opacity:1}}
-        .play{animation:fade 100ms linear 3 paused}</style>
+        .play{animation:fade 100ms linear 3 paused}
+        @media (prefers-reduced-motion:reduce){.play{animation:none}}</style>
         <main><div></div></main>""")
     if vue:
         page.add_script_tag(path=str(VUE))
         assert page.evaluate("Vue.version") == "3.5.22"
-    trace = page.evaluate("""async ([vue,times])=>{
+    if reduce:
+        page.expose_function("motion", lambda mode: page.emulate_media(reduced_motion=mode))
+    trace = page.evaluate("""async ([vue,times,reduce])=>{
         const log=[]
         const record=e=>log.push([e.type,e.animationName,Math.round(e.elapsedTime*1000),e.pseudoElement])
         const el=document.querySelector("div")
@@ -31,10 +34,56 @@ def sample(browser, vue, times):
             animation.currentTime=time
             await frame()
         }
+        if(reduce){
+            await motion("reduce")
+            await frame()
+            if(node.getAnimations().length) throw Error("animation still active")
+            await motion("no-preference")
+            await frame()
+            node.getAnimations()[0].currentTime=350
+            await frame()
+        }
         node.className=""
         await frame()
         return log
-    }""",[vue,times])
+    }""",[vue,times,reduce])
+    page.close()
+    return trace
+
+
+def removal(browser, vue, hide):
+    page = browser.new_page()
+    page.set_content("""<style>@keyframes fade{from{opacity:0}to{opacity:1}}
+      .play{animation:fade 300ms linear paused}</style><main><section><div></div></section></main>""")
+    if vue:
+        page.add_script_tag(path=str(VUE))
+        assert page.evaluate("Vue.version") == "3.5.22"
+    trace=page.evaluate("""async ([vue,hide])=>{
+        const log=[]
+        const record=e=>log.push([e.currentTarget.tagName,Math.round(e.elapsedTime*1000)])
+        for(const node of document.querySelectorAll('main,section,div')){
+            if(vue) node.setAttribute("v-on:animationcancel","record")
+            else node.addEventListener("animationcancel",record)
+        }
+        let app
+        if(vue){
+            document.querySelector("section").setAttribute(hide?"v-show":"v-if","shown")
+            app=Vue.createApp({data:()=>({shown:true}),methods:{record}}).mount("body")
+        }
+        const section=document.querySelector("section")
+        const el=section.firstChild
+        el.className="play"
+        const animation=el.getAnimations()[0]
+        await animation.ready
+        animation.currentTime=50
+        const frame=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))
+        await frame()
+        if(vue) app.shown=false
+        else if(hide) section.style.display="none"
+        else section.remove()
+        await frame()
+        return log
+    }""",[vue,hide])
     page.close()
     return trace
 
@@ -84,15 +133,22 @@ if __name__ == "__main__":
         traces = [sample(browser, vue, times) for vue in (False,True)
                   for times in ([110,210,350],[250,350],[350],[50])]
         transitions=[transition(browser, vue) for vue in (False,True)]
-        print(browser.version,traces,transitions)
+        removals=[removal(browser,vue,hide) for vue in (False,True) for hide in (False,True)]
+        reduced=[sample(browser,vue,[50],True) for vue in (False,True)]
+        print(browser.version,traces,transitions,removals,reduced)
         browser.close()
     (OUT / "motion_edges.json").write_text(json.dumps(traces))
     (OUT / "transition_edges.json").write_text(json.dumps(transitions))
     assert transitions == [[["transition"+kind, "opacity", ms, ""] for kind,ms in
         [("run",0),("start",0),("cancel",80),("run",0),("start",0),("end",80)]]] * 2
+    (OUT / "removal_edges.json").write_text(json.dumps(removals))
+    detached=[["DIV",50],["SECTION",50]]
+    assert removals==[detached, detached+[["MAIN",50]]] * 2
     def event(kind, ms):
         return ["animation" + kind, "fade", ms, ""]
     start, end = event("start", 0), event("end", 300)
+    (OUT / "reduced_edges.json").write_text(json.dumps(reduced))
+    assert reduced == [[start, event("cancel",50), start, end]] * 2
     assert traces == [
         [start, event("iteration", 100), event("iteration", 200), end],
         [start, event("iteration", 200), end],
