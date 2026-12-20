@@ -39,10 +39,24 @@ pub struct Native {
 pub fn choice_notification(name: &str) -> bool {
     matches!(name.split('.').next(), Some("input" | "change"))
 }
+/// Generated names carry the source byte inside the bracket, separate from
+/// the reactive field. Only the compiler can add this metadata.
+pub fn dynamic_parts(name: &str) -> Option<(&str, usize, &str)> {
+    let (key, mods) = name.strip_prefix('[')?.split_once(']')?;
+    let (field, byte) = if let Some((field, offset)) = key.split_once(':') {
+        if !offset.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        (field, offset.parse().ok()?)
+    } else {
+        (key, 0)
+    };
+    Some((field, byte, mods))
+}
 /// Validate a dynamic listener before its concrete event name is available.
 /// The resolved name must still pass lower() at registration time.
 pub fn dynamic_path(name: &str) -> Option<&str> {
-    let (path, suffix) = name.strip_prefix('[')?.split_once(']')?;
+    let (path, _, suffix) = dynamic_parts(name)?;
     let field = path.strip_prefix('.').unwrap_or(path);
     if field.is_empty()
         || !field
@@ -338,6 +352,12 @@ mod tests {
     #[test]
     fn dynamic_arguments() {
         assert_eq!(dynamic_path("[name].once.capture"), Some("name"));
+        assert_eq!(
+            dynamic_parts("[name:119].once"),
+            Some(("name", 119, ".once"))
+        );
+        assert_eq!(dynamic_path("[.key:70].self"), Some(".key"));
+        assert_eq!(dynamic_path("[name:-1].once"), None);
         assert_eq!(dynamic_path("[.kind].enter"), Some(".kind"));
         for name in [
             "[]",

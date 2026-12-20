@@ -280,7 +280,7 @@ impl Live {
             let mut names=m.versions[spec.keys.len()+spec.standard.len()..].iter().flatten();
             let mut drop_target=false;
             for (i,&(name,event,_)) in spec.standard.iter().enumerate(){
-                let Some((_,mods))=name.strip_prefix('[').and_then(|s|s.split_once(']')) else{
+                let Some((_,byte,mods))=event_binding::dynamic_parts(name) else{
                     drop_target|=matches!(name.split('.').next(),Some("dragover"|"dragenter"|"dragleave"|"drop"));
                     continue
                 };
@@ -288,20 +288,23 @@ impl Live {
                 drop_target|=matches!(ty.as_str(),"dragover"|"dragenter"|"dragleave"|"drop");
                 let (previous,site)=state.dynamic.entry((m.handle,i)).or_default();
                 if ty==previous{continue}
-                if ty.is_empty(){site.clear(&tree.router);previous.clear();continue}
-                let kind=Kind::parse(ty).ok_or_else(||format!("Unknown dynamic event {ty}"))?;
-                if kind==Kind::Resize && spec.source_tag!="window"{return Err("resize targets window only".into())}
-                if kind==Kind::Resize && state.resize.is_none(){state.resize=Some((el,None));}
+                // Never leave a stale callback or a false cache hit after a failed rebind.
+                site.clear(&tree.router);
+                previous.clear();
+                if ty.is_empty(){continue}
+                let kind=Kind::parse(ty).ok_or_else(||format!("Unknown dynamic event {ty} at byte {byte}"))?;
+                if kind==Kind::Resize && spec.source_tag!="window"{return Err(format!("resize targets window only at byte {byte}"))}
                 let queue=self.keys.clone();
                 let row=key.1.clone();
                 let version=m.versions[spec.keys.len()+i].clone();
-                site.bind(&tree.router,el,&format!("@{ty}{mods}"),Handler::Any,0,move|router,ctx|{
+                site.bind(&tree.router,el,&format!("@{ty}{mods}"),Handler::Any,byte,move|router,ctx|{
                     if ctx.apply_controls(event){return}
                     let mut values=Vec::new();
                     if let Some(version)=&version{values.extend([V::String(version.clone()),V::String(row.clone())]);}
                     router.project_common(ctx,&mut values);
                     queue.borrow_mut().push(RoutedCall::Standard(event,row.clone(),name,values));
-                }).map_err(|e|format!("Dynamic listener: {}",e.reason))?;
+                }).map_err(|e|format!("Dynamic listener at byte {}: {}",e.byte,e.reason))?;
+                if kind==Kind::Resize && state.resize.is_none(){state.resize=Some((el,None));}
                 previous.clone_from(ty);
             }
             if let Some((_,_,_,_,tokens))=state.bound.get_mut(key){

@@ -1084,7 +1084,7 @@ impl Pass<'_> {
                     let listener = if let Some((path, mods)) =
                         a.name.strip_prefix('[').and_then(|s| s.split_once(']'))
                     {
-                        format!("[{}]{mods}", binding(path, a.byte)?)
+                        format!("[{}:{}]{mods}", binding(path, a.byte)?, a.byte)
                     } else {
                         a.name
                     };

@@ -1124,6 +1124,7 @@ impl Live {
                             // just the name must not remount the element or reset other sites.
                             .chain(t.standard.iter().filter_map(|(name,_,_)| {
                                 let (field,_)=name.strip_prefix('[')?.split_once(']')?;
+                                let field=field.split(':').next()?;
                                 Some(read(field).map(Some))
                             }))
                             .collect::<Result<_, _>>()?,
