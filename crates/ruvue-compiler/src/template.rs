@@ -1260,16 +1260,24 @@ impl Pass<'_> {
                             )?;
                             continue;
                         }
-                        if (a.name == "drag" && n.tag == "button")
-                            || (matches!(a.name.as_str(), "dblclick" | "contextmenu")
-                                && matches!(n.tag.as_str(), "div" | "button"))
+                        if matches!(
+                            a.name.as_str(),
+                            "drag" | "dragend" | "dblclick" | "contextmenu"
+                        ) && matches!(n.tag.as_str(), "div" | "button")
                         {
-                            a.value = m.handler(
+                            m.scope.pointer_fields = Some(if a.name == "drag" {
+                                ["dx", "dy"]
+                            } else {
+                                ["x", "y"]
+                            });
+                            let registered = m.handler(
                                 self.setup,
                                 &a.value,
                                 &[ruvue_view::Type::F64; 2],
                                 a.byte,
-                            )?;
+                            );
+                            m.scope.pointer_fields = None;
+                            a.value = registered?;
                             continue;
                         }
                         if a.name == "input" {

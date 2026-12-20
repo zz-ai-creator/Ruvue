@@ -2057,6 +2057,11 @@ impl Live {
                 {
                     return Err("Pointer gestures on a div require Ruvis pointer-group-gestures 1".into());
                 }
+                if t.role == Some("group") && t.drag[0].is_some()
+                    && !ui::CAPABILITIES.iter().any(|&(key,rev)|key=="pointer-group-drag" && rev>=1)
+                {
+                    return Err("Dragging a div group requires Ruvis pointer-group-drag 1".into());
+                }
                 let gestures = t.gestures.unwrap_or_default();
                 let handlers = t.drag;
                 let row = d.key.1.clone();
@@ -2079,7 +2084,7 @@ impl Live {
                     if handlers[0].is_none() { return false; }
                     let (index, delta) = match event {
                         ui::Gesture::Drag(dx, dy) => (0, Some([*dx, *dy])),
-                        ui::Gesture::Drop(..) => (1, None),
+                        ui::Gesture::Drop(x,y) => (1, Some([*x,*y])),
                         ui::Gesture::Cancel => (2, None),
                         _ => return false,
                     };
@@ -2262,7 +2267,7 @@ impl Live {
                         },
                     )
                     .map_err(|e| format!("Control: {e:?}"))?;
-                if t.role == Some("group") && (t.event.is_some() || t.gestures.is_some()) {
+                if t.role == Some("group") && (t.event.is_some() || t.gestures.is_some() || t.drag[0].is_some()) {
                     scene.set_pointer_click(h, !d.disabled)
                         .map_err(|e| format!("Group pointer click: {e:?}"))?;
                     if t.dismiss_clear {

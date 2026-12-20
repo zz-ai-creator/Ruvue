@@ -1506,7 +1506,7 @@ impl Pass<'_> {
                 }
                 Role::Event
                     if self.native
-                        && button
+                        && (button || n.source_tag == "div")
                         && name(&a.value)
                         && matches!(a.name.as_str(), "drag" | "dragend" | "dragcancel") =>
                 {
@@ -1580,7 +1580,10 @@ impl Pass<'_> {
                 "Use @dragend and @dragcancel with @drag".into(),
             ));
         }
-        if !button && link.role.as_deref() != Some("button") && link.gestures.is_some() {
+        if !button
+            && link.role.as_deref() != Some("button")
+            && (link.gestures.is_some() || link.drag[0].is_some())
+        {
             if link.role.as_deref().is_some_and(|role| role != "group") {
                 return Err(error(
                     n.byte,
@@ -1717,7 +1720,7 @@ impl Pass<'_> {
                 ));
             }
         } else if role == Some("group") {
-            if (link.click.is_some() || link.gestures.is_some())
+            if (link.click.is_some() || link.gestures.is_some() || link.drag[0].is_some())
                 && (n.source_tag != "div"
                     || link.tab_index.is_some()
                     || !link.keys.is_empty()
