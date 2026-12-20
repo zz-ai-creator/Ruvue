@@ -441,13 +441,20 @@
         "mount",
         "own or ancestor display:none to visible"
       ],
+      "legacy": [
+        "opacity",
+        "independent scale, rotate and absolute translate with common timing"
+      ],
       "limitations": [
-        "registry requires zero delay and no combined transform list",
+        "hosts without motion-tracks 1 require zero delay and no combined transform list",
         "no discrete display transitions"
       ],
       "registry": [
         "opacity",
-        "independent scale, rotate and absolute translate with common timing"
+        "scale",
+        "rotate",
+        "translate",
+        "transform"
       ],
       "syntax": [
         "top-level",

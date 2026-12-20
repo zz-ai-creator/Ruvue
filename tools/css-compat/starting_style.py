@@ -12,12 +12,17 @@ parser.add_argument("--browser", type=Path, required=True)
 parser.add_argument("--ruvis-path", type=Path)
 parser.add_argument("--scale",action="store_true")
 parser.add_argument("--ancestor",action="store_true")
+parser.add_argument("--translate", action="store_true", help="Combine scale with a delayed relative translation")
 args = parser.parse_args()
+if args.translate:
+    args.scale = True
 out = Path(__file__).resolve().parents[2] / ("target/css-entry-scale" if args.scale else "target/css-entry-tracks" if args.ruvis_path else "target/css-entry")
 if args.scale and args.ruvis_path:
     out = out.with_name(out.name + "-tracks")
 if args.ancestor:
     out=out.with_name(out.name+"-ancestor")
+if args.translate:
+    out = out.with_name(out.name + "-translate")
 out.mkdir(exist_ok=True, parents=True)
 css = """
 body {margin:0;background:white}
@@ -33,6 +38,11 @@ if args.scale:
     css+="""
     .second {transition:opacity 1s linear,scale 1s linear;scale:1}
     @starting-style {.second {scale:.6}}
+    """
+if args.translate:
+    css += """
+    .second {transition:opacity 1s linear,scale 1s linear,translate 750ms linear 250ms;translate:0px}
+    @starting-style {.second {translate:-15%}}
     """
 markup = """<div class="row"><div class="box first"></div><div class="box second"></div><div class="box overridden"></div><div class="box inactive"></div></div>"""
 if args.ancestor:
@@ -74,7 +84,7 @@ with sync_playwright() as pw:
             for(const a of anim){a.pause();a.currentTime=0}
             await Promise.all(anim.map(a=>a.ready))
         }""",[cycle,markup,args.ancestor])
-        assert page.evaluate("anim.length")==2+int(args.scale)
+        assert page.evaluate("anim.length")==2+int(args.scale)+int(args.translate)
         for time in ([0,500] if cycle == 1 else [0,500,1000]):
             if time:
                 steps.append({"advanceMs":500})
@@ -83,6 +93,10 @@ with sync_playwright() as pw:
             page.evaluate("""async time=>{for(const a of anim)a.currentTime=time;
                 await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
                 if(!anim.every(a=>a.currentTime===time)) throw Error('Unstable animation clock')}""",time)
+            if args.translate and time == 500:
+                # 250ms elapsed of a 750ms translation from -15% to zero.
+                rect = page.locator(".second").bounding_box()
+                assert abs(rect["x"] - 60) < 0.001 and abs(rect["width"] - 48) < 0.001, rect
             print("opacity",cycle,time,page.evaluate("anim.map(a=>[a.currentTime,getComputedStyle(a.effect.target).opacity])"))
             path=out/f"chrome-{len(references)}.png"
             page.screenshot(path=path)
