@@ -14,6 +14,7 @@ name="e1-joint"
 version="0.0.0"
 edition="2024"
 [dependencies]
+ruvue-compiler={path="../../crates/ruvue-compiler"}
 ruvue-runtime={path="../../crates/ruvue-runtime"}
 ruvis={path=%s,default-features=false,features=["ui"]}
 """ % json.dumps(renderer.as_posix(), ensure_ascii=False), encoding="utf-8")

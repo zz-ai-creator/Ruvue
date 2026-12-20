@@ -283,3 +283,74 @@ fn edit_edges() {
     s.edit(Type("private".into()));
     assert!(log.borrow().contains(&Input));
 }
+
+#[test]
+fn template_drop() {
+    use ruvue_compiler::{
+        Role,
+        event_binding::{Source, compile},
+    };
+    let c=ruvue_compiler::compile(r#"<template><div @dragover.prevent="accept($event)" @drop.prevent="receive($event.dataTransfer)" /></template>"#,std::path::Path::new(".")).unwrap();
+    let mut s = ui::Scene::new(160, 100, 1.).unwrap();
+    let h = s
+        .append(
+            s.root(),
+            Style {
+                size: Size {
+                    width: length(120.),
+                    height: length(64.),
+                },
+                ..Default::default()
+            },
+            ui::Visual::Panel(ui::Ink::Rgb(0xffffff), 0.),
+        )
+        .unwrap();
+    s.render().unwrap();
+    let t = Rc::new(InputTree::default());
+    let el = t.mount(h, None).unwrap();
+    t.observe_drop(&mut s, h).unwrap();
+    let got = Rc::new(std::cell::RefCell::new(Vec::new()));
+    let offer = ui::DragOffer::new(ui::Transfer::Text("hello".into()), None).unwrap();
+    assert!(!s.drop_offer(&offer, [10, 10]));
+    let mut sites = vec![];
+    for a in c
+        .root
+        .descendants()
+        .into_iter()
+        .flat_map(|n| n.attributes())
+        .filter(|a| a.role == Role::Event)
+    {
+        let action = compile(a, &[], Handler::Typed("DragEvent")).unwrap();
+        let Source::Native(plan) = action.source else {
+            panic!()
+        };
+        let mut site = Site::default();
+        let out = got.clone();
+        let method = action.method.to_owned();
+        site.install(&t.router, el, plan, move |_, ctx| {
+            let Data::Drag { transfer, .. } = ctx.event.data() else {
+                panic!()
+            };
+            out.borrow_mut()
+                .push((method.clone(), transfer.strings[0].1.clone()));
+        })
+        .unwrap();
+        sites.push(site);
+    }
+    assert!(s.drag_over(&offer, [10, 10]));
+    assert!(s.drop_offer(&offer, [20, 10]));
+    assert_eq!(
+        *got.borrow(),
+        [
+            ("accept".into(), String::new()),
+            ("accept".into(), String::new()),
+            ("receive".into(), "hello".into())
+        ]
+    );
+    assert!(s.drag_over(&offer, [10, 10]));
+    for site in &mut sites {
+        site.clear(&t.router);
+    }
+    assert!(!s.drop_offer(&offer, [20, 10]));
+    assert_eq!(got.borrow().len(), 4);
+}
