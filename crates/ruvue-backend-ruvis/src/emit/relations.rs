@@ -60,9 +60,10 @@ fn matches_source(node: &UiNode, source: &str, scope: Option<usize>, possible: b
             return crate::style::is_editor_node(node);
         }
         if atom == "@indeterminate" {
-            return node.source_tag == "input"
-                && (node.attribute("type") == Some("checkbox")
-                    || node.attribute("role") == Some("checkbox"));
+            return node.source_tag == "progress" && node.attribute("value").is_none()
+                || node.source_tag == "input"
+                    && (node.attribute("type") == Some("checkbox")
+                        || node.attribute("role") == Some("checkbox"));
         }
         if atom == "@checked" {
             return node.source_tag == "input"

@@ -1086,7 +1086,11 @@ impl Live {
                 let has_text=!leaf && (d.text.as_ref().is_some_and(|v|!v.is_empty())
                     || d.sections.iter().any(|v|!v.is_empty()) || !d.inline.is_empty());
                 let empty=needs_empty && !has_text && !parents.contains(&d.key);
-                (usize::from(empty)<<18) | (flags<<2) | usize::from(d.state) | (usize::from(d.semantics.mixed)<<1) | (usize::from(hint)<<8)
+                // A missing progress value is indeterminate. A numeric zero is
+                // determinate. Do not change checkbox or ARIA semantics.
+                let indeterminate=d.semantics.mixed || (self.specs[d.key.0].source_tag=="progress"
+                    && matches!(d.semantics.range,Some((_,_,None))));
+                (usize::from(empty)<<18) | (flags<<2) | usize::from(d.state) | (usize::from(indeterminate)<<1) | (usize::from(hint)<<8)
             };
             // Rows carry required and forbidden states in two nine-bit
             // fields. Forbidden local classes occupy bits 0..7 of the last

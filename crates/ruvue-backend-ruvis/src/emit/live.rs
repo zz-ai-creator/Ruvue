@@ -962,6 +962,10 @@ impl Pass<'_> {
                     .into(),
             ));
         }
+        // Native choice lowering retains authored literals separately.
+        // Its synthesized accessibility attributes are not CSS attributes.
+        let choice = matches!(n.source_tag.as_str(), "progress" | "select" | "option")
+            || n.source_tag == "input" && matches!(n.attribute("type"), Some("checkbox" | "radio"));
         let mut heading_level = None;
         let choice_checkbox = n.source_tag == "input" && n.attribute("role") == Some("checkbox");
         if n.attributes.iter().any(|a| a.name == "hidden")
@@ -1266,7 +1270,9 @@ impl Pass<'_> {
                                 | "separator"
                         ) =>
                 {
-                    attrs.push(selector_input(&a));
+                    if !choice {
+                        attrs.push(selector_input(&a));
+                    }
                     link.role = Some(a.value)
                 }
                 Role::Binding
@@ -1317,7 +1323,10 @@ impl Pass<'_> {
                     let dynamic = a.role == Role::Binding;
                     // Host bindings consume the value, but literal attributes
                     // remain CSS selector inputs. Never match a binding expression.
-                    if !dynamic && !a.name.starts_with("slot-") {
+                    let synthesized = choice && a.name == "aria-required"
+                        || n.source_tag == "progress"
+                            && matches!(a.name.as_str(), "aria-valuemax" | "aria-valuenow");
+                    if !dynamic && !synthesized {
                         attrs.push(selector_input(&a));
                     }
                     let value = if dynamic {

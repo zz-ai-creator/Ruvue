@@ -151,3 +151,7 @@ ruvue test crates/ruvue-backend-ruvis/examples/Styles.rv --backend ruvis --scena
 嵌套交互状态后可接复合排除、类及属性条件。宿主绑定提取后，为 CSS 保留已验证的 id、tabindex、role、aria-label、aria-current 和已支持的编辑器属性等字面值。Role::Selector 仅由后端标记，不从模板解析。动态绑定表达式不作为字面值，普通容器焦点仍受限。
 
 相邻或后续兄弟选择器的每个来源分支可依赖一个简单后代或直接子元素条件，例如 `label:has(:checked) + .panel`。来源自身条件和后代条件必须在同一投影节点成立。相邻条件遇到下一元素即重置，后续兄弟范围限定在同一父节点。支持简单静态属性排除和嵌套单分支 :is() 的共享祖先路径。单个来源分支中的多个依赖仍会诊断。读取此类 RVUI v3 视图时，应同时处理兄弟行和祖先行上的类型 30 依赖。
+
+原生 progress 未提供值时匹配 `:indeterminate`，数值零为确定状态。自身、支持的祖先和兄弟条件均可使用。静态 value 和 max 保留作者指定值参与 CSS，宿主生成的范围属性和隐式角色不作为作者属性。尚未支持原生进度填充伪元素。
+
+纯色 background 与 background-color 按最终文字颜色解析 currentColor，保留透明度并支持嵌套双端 color-mix()。不扩展插值空间和渐变支持。开启恢复的直引外部样式会单独诊断关键帧中未支持的属性，保留其他有效通道。内联关键帧仍按严格规则处理。

@@ -62,11 +62,25 @@ fn element(tag: &str, at: usize) -> UiNode {
     }
 }
 fn role(n: &mut UiNode, role: &str) -> ResultAt<()> {
-    if let Some(a) = take(n, "role")
-        && (a.role != Role::Literal || a.value != role)
-    {
-        return Err((a.byte, format!("Expected role={role}")));
+    if let Some(a) = take(n, "role") {
+        if a.role != Role::Literal || a.value != role {
+            return Err((a.byte, format!("Expected role={role}")));
+        }
+        n.attributes.push(selector_input(&a));
     }
+    // Keep authored ARIA values distinct from the native defaults created below.
+    let authored = n
+        .attributes
+        .iter()
+        .filter(|a| {
+            a.role == Role::Literal
+                && (a.name == "aria-required"
+                    || n.source_tag == "progress"
+                        && matches!(a.name.as_str(), "aria-valuemax" | "aria-valuenow"))
+        })
+        .map(selector_input)
+        .collect::<Vec<_>>();
+    n.attributes.extend(authored);
     n.tag = "div".into();
     n.attributes.push(attr("role", role, n.byte));
     if let Some(mut required) = take(n, "required") {
@@ -74,6 +88,7 @@ fn role(n: &mut UiNode, role: &str) -> ResultAt<()> {
             if !matches!(required.value.as_str(), "" | "required") {
                 return Err((required.byte, "Use bare required or :required".into()));
             }
+            n.attributes.push(selector_input(&required));
             required.value = "true".into();
         }
         let key = if required.role == Role::Binding {
@@ -292,6 +307,9 @@ fn progress(n: &mut UiNode) -> ResultAt<()> {
     class(n, "rvProgressDefault");
     for (key, target) in [("value", "aria-valuenow"), ("max", "aria-valuemax")] {
         if let Some(a) = take(n, key) {
+            if a.role == Role::Literal {
+                n.attributes.push(selector_input(&a));
+            }
             let name = if a.role == Role::Binding {
                 format!(":{target}")
             } else {

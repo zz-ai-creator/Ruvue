@@ -30,6 +30,7 @@ pub(super) struct Cascade<'a> {
     animation: timing::List,
     transition: timing::List,
     sets: &'a [Keyframes],
+    pub(super) external_frames: Option<(&'a std::path::Path, &'a ruvue_compiler::CssWarnings)>,
     properties: BTreeMap<String, String>,
     has_transition: bool,
     has_animation: bool,
@@ -292,6 +293,26 @@ impl<'a> Cascade<'a> {
                     }
                     for (k, frame) in declarations {
                         if style.important.iter().any(|s| name(s) == k) {
+                            continue;
+                        }
+                        // Only direct external styles opt into recovery. One
+                        // unsupported channel must not discard other tracks.
+                        if !channel(k)
+                            && let Some((file, warnings)) = self.external_frames
+                        {
+                            let message = format!("Unsupported keyframe property {k}");
+                            // Frame bytes are local. Linking offsets declaration bytes only.
+                            if warnings
+                                .lock()
+                                .unwrap()
+                                .insert((frame.byte, message.clone()))
+                            {
+                                eprintln!(
+                                    "warning: {}:{}: skipped declaration: {message}",
+                                    file.display(),
+                                    frame.byte
+                                );
+                            }
                             continue;
                         }
                         let v = resolve(style, frame)?;

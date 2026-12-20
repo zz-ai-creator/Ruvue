@@ -142,3 +142,5 @@ CSS-25 独立复验使用同一 CLI 与隔离缓存，候选 paint.rs 的 SHA-25
 Ruvis CSS-35 / Ruvue CSS-32 普通容器焦点。嵌套的 :focus 和 :focus-within 可以跟随复合否定条件，原版 daisyUI Collapse 减少 24 条解析诊断。普通按钮的 tabindex、id、aria-current、aria-label 与焦点、祖先状态及排除条件已加入独立测试。[原版 Collapse 复现](../tools/css-compat/collapse.py) 保留 div tabindex="0"，Chrome 两次 Tab 的内容色块像素为 0 → 1120 → 0。两种原生执行路径均在编译阶段报 RV9001，未进入绘制。Ruvis 已确认 0.2.2 和候选 14f447e 的 Group 无顺序及程序焦点资格。Ruvue 另行确认 tabindex 为 0 或 -1 的独立普通容器均报 RV9001。独立保留失败，不代换标签、角色或点击事件。
 
 [Tabs 联测](../tools/css-compat/tabs.py) 使用原版 tab.css，显式 span 标题用例检查标签内 checkbox 对相邻面板的控制。Chrome 与两种原生宿主三帧 RGB 相同，内容色块像素 0 → 1120 → 0。保留 appearance、order 和变量等未支持项的诊断，未覆盖全部 Tabs 变体。独立参数 `--mixed` 使用控件后直接跟文本的模板，Chrome 三态正常，原生两路径均报 RV9001，混排缺口已通知双方。
+
+[Progress 联测](../tools/css-compat/progress.py) 使用原版 daisyUI 5.8.3 progress.css。修复缓存复用时遗漏 CSS 属性、宿主默认值误命中以及背景 currentColor 混色后，双宿主整帧一致，轨道背景与 Chrome 相同，整图差异由 3840 降到 1920 像素。附加 `--strict` 仍失败，差异范围 [0,24,160,56)。0%、50%、100% 的前景像素分别为 Chrome 0/640/1280，原生 0/0/0。Ruvis 0.2.2 的 set_progress 提供数值及系统外观，appearance:none 后未复现填充伪元素。该缺口已通知双方。不确定进度状态单独验证，外部未支持的 background-position-x 关键帧按本地字节 12739 诊断，不计为支持动画。

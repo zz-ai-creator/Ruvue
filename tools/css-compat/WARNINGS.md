@@ -206,3 +206,7 @@ Run [collapse.py](collapse.py) separately with the same arguments as menu.py. Bo
 [tabs.py](tabs.py) imports the pinned daisyUI tab.css unchanged. The explicit span fixture checks the marker area (0, 1120, 0 pixels) and asserts full RGB equality in Chrome, rust-view and static-rust for initial, selected and reset states. This tests selection and visibility, not the entire tab component family. Run the same command with `--mixed` for a separate fixture with bare text after a checkbox. Both native paths reject this inline mix with RV9001.
 
 The remaining 14 sibling diagnostics come from Bootstrap selectors using :valid, :invalid or :-webkit-autofill. The final condition is missing even where the sibling combinator is supported. Validator attribute matching does not supply native form validation.
+
+### Progress tracks and fills
+
+[progress.py](progress.py) verifies the original daisyUI progress.css checksum and the byte offset of the external keyframe diagnostic. The gate checks native host equality and compares the background track independently of the browser's foreground mask. Use `--strict` for the full frame. The strict comparison fails on 1,920 pixels. Chrome paints 0, 640 and 1,280 primary pixels at zero, half and full progress. Both native hosts paint zero primary pixels. A separate relation fixture checks value presence, literal attributes and indeterminate matching.

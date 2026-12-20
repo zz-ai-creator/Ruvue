@@ -591,7 +591,7 @@ impl StaticUi {
                 literals: node
                     .attributes
                     .iter()
-                    .filter(|a| a.role == Role::Literal)
+                    .filter(|a| matches!(a.role, Role::Literal | Role::Selector))
                     .map(|a| (a.name.as_str(), a.value.as_str()))
                     .collect(),
                 switches: bindings.clone(),
@@ -986,6 +986,36 @@ mod reuse_tests {
             panels(4)
                 .iter()
                 .all(|v| v.contains(&0xfedcba_u32.to_string()))
+        );
+    }
+
+    #[test]
+    fn projected_selector_values_participate_in_style_reuse() {
+        let src = r#"<template><window width="320px" height="200px">
+            <div data-tone="light"/><div data-tone="dark"/><div data-tone="light"/>
+        </window></template>
+        <style>[data-tone=dark] {background-color:#123456}</style>"#;
+        let mut component = ruvue_compiler::compile(src, Path::new(".")).unwrap();
+        for node in component
+            .root
+            .children
+            .iter_mut()
+            .filter(|node| node.content.is_none())
+        {
+            node.attributes[0].role = Role::Selector;
+        }
+        crate::style::prepare(&mut component.styles);
+        let ui = lower(&component, &[], |at, m| {
+            Diagnostic::new(Path::new("Example.rv"), src, at, m)
+        })
+        .unwrap();
+        let nodes = &ui.nodes;
+        assert_ne!(nodes[1].style_owner, nodes[2].style_owner);
+        assert_eq!(nodes[1].style_owner, nodes[3].style_owner);
+        assert!(
+            nodes[2].live_styles[0]
+                .panel()
+                .contains(&0x123456_u32.to_string())
         );
     }
 

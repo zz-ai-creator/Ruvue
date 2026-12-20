@@ -712,3 +712,26 @@ for keys, on in [([],False), (["Tab","Space"],True), (["Space"],False)]:
         steps.append({"assertBounds":dict(label=label, width=width, height=height, tolerance=0)})
 check_hosts(steps, "dependent sibling source and rollback passed")
 compare_browser(steps, "dependent sibling source")
+
+(out / "App.rv").write_text("""<template>
+<window width="400px" height="400px">
+  <div class="row"><progress aria-label="Waiting"></progress><button>Pending</button></div>
+  <div class="row"><progress aria-label="Zero" value="0" max="4"></progress><button>Started</button></div>
+  <div class="row"><progress aria-label="Done" role="progressbar" value="4" max="4"></progress><button>Finished</button></div>
+</window></template>
+<style>
+window,.row {display:flex;flex-direction:column;align-items:flex-start;}
+progress {appearance:none;width:80px;height:14px;}
+progress:indeterminate {width:130px;}
+progress[value="0"][max="4"] {width:105px;}
+progress[role=progressbar] {height:21px;}
+progress[aria-valuemax],progress[aria-valuenow] {height:29px;}
+button {width:80px;height:32px;}
+.row:has(> progress:indeterminate) button {width:144px;}
+progress:indeterminate + button {height:41px;}
+</style>""", encoding="utf8")
+steps = [{"assertBounds":dict(label=label, width=w, height=h, tolerance=0)}
+         for label,w,h in [("Waiting",130,14), ("Zero",105,14), ("Done",80,21),
+                           ("Pending",144,41), ("Started",80,32), ("Finished",80,32)]]
+check_hosts(steps, "progress value presence and authored attributes passed")
+compare_browser(steps, "progress value presence and authored attributes")

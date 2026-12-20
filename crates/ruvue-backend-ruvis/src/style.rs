@@ -1177,11 +1177,11 @@ impl Style {
             .iter()
             // Direction is a computed input to logical properties regardless of source order.
             .filter(|v| !v.2 && v.1.name == "direction")
-            .chain(
-                cascade
-                    .iter()
-                    .filter(|v| !v.2 && !matches!(v.1.name.as_str(), "direction" | "box-shadow")),
-            )
+            // Background paints, including nested color-mix(), use the winning ink.
+            .chain(cascade.iter().filter(|v| !v.2 && v.1.name == "color"))
+            .chain(cascade.iter().filter(|v| {
+                !v.2 && !matches!(v.1.name.as_str(), "direction" | "color" | "box-shadow")
+            }))
             // Omitted shadow colors and currentColor use the winning text ink.
             .chain(cascade.iter().filter(|v| !v.2 && v.1.name == "box-shadow"))
             .chain(cascade.iter().filter(|v| v.2))
@@ -1667,6 +1667,9 @@ impl Style {
                 }
                 let handled = motion.apply(d, v).ok_or_else(bad)?;
                 if handled {
+                    if matches!(d.name.as_str(), "animation" | "animation-name") {
+                        motion.external_frames = origin.map(|(file, warnings, _)| (file, warnings));
+                    }
                     motion_at = Some(d.byte);
                     motion_dark = use_dark;
                     if d.name == "animation" {
@@ -2127,9 +2130,12 @@ impl Style {
                     self.effects.overlay = None;
                     self.effects.gradient = None
                 }
-                ink(v)?;
-                self.background = rgb(v);
-                self.alpha = rgba(v);
+                let current = self
+                    .text_alpha
+                    .map_or((self.color.unwrap_or(0), 255), |c| (c >> 8, c as u8));
+                let (rgb, a) = perceptual::parse_with_current(v, current)?;
+                self.background = (a == 255).then_some(rgb);
+                self.alpha = (a < 255).then_some((rgb << 8) | u32::from(a));
                 return Some(());
             }
             "object-fit" if matches!(node.tag.as_str(), "img" | "surface") => {
@@ -3650,6 +3656,35 @@ mod selector_list_tests {
     }
 
     #[test]
+    fn unsupported_external_keyframe_channel_keeps_independent_tracks() {
+        let mut c = ruvue_compiler::compile(
+            r#"<template><div class="item"/></template>
+            <style>@keyframes pulse {from {opacity:0; background-position-x:10%} to {opacity:1}}
+            .item {animation:pulse 1s linear}</style>"#,
+            std::path::Path::new("."),
+        )
+        .unwrap();
+        let lower = |c: &ruvue_compiler::Component| {
+            let rules = c.styles.iter().collect::<Vec<_>>();
+            Style::lower(&c.root, &rules, None, &[], 0, 640.)
+        };
+        assert!(lower(&c).unwrap_err().1.contains("background-position-x"));
+        let warnings = ruvue_compiler::CssWarnings::default();
+        for r in &mut c.styles {
+            r.origin = Some("external.css".into());
+            r.css_warnings = Some(warnings.clone());
+        }
+        for _ in 0..2 {
+            let style = lower(&c).unwrap();
+            let tracks = &style.effects.motion.as_ref().unwrap().animations[0].tracks;
+            assert_eq!(tracks.len(), 1);
+            assert_eq!(tracks[0].0, "opacity");
+            assert_eq!(tracks[0].1.len(), 2);
+        }
+        assert_eq!(warnings.lock().unwrap().len(), 1);
+    }
+
+    #[test]
     fn substituted_animation_name_and_timing_bind_after_cascade() {
         let c = ruvue_compiler::compile(
             r#"<template><div class="item"/></template>
@@ -3705,6 +3740,20 @@ mod selector_list_tests {
             800.,
         )
     }
+    #[test]
+    fn background_mix_reads_winning_color_and_alpha() {
+        let style=css_box("color:blue; background-color:color-mix(in oklab, CurrentColor 20%,transparent); color:#be2353").unwrap();
+        assert_eq!(style.alpha, Some(0xbe235333));
+        let style=css_box("background:color-mix(in srgb,color-mix(in srgb,currentColor 50%,transparent),transparent);color:#12345680").unwrap();
+        assert_eq!(style.alpha, Some(0x12345620));
+        assert_eq!(
+            css_box("background:currentColor;color:red")
+                .unwrap()
+                .background,
+            Some(0xff0000)
+        );
+    }
+
     #[test]
     fn shorthand_priority_defaults_and_units() {
         let s=css_box("display:flex; --g:normal 6pt; grid-gap:var(--g); grid-row-gap:1pc!important; row-gap:2px; flex-direction:column; flex-flow:wrap; place-content:center end!important; justify-content:start; padding-left:clamp(1px,calc(1in - 6pt),100px); padding-right:max(2px,min(20px,1pc)); outline:2px solid red;outline:-0.0; color:rebeccapurple").unwrap();
