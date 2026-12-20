@@ -476,6 +476,16 @@
       "max-width",
       "prefers-reduced-motion"
     ],
+    "mediaLogic": {
+      "maxBranches": 128,
+      "maxDepth": 32,
+      "nested": true,
+      "operators": [
+        "not",
+        "and",
+        "or"
+      ]
+    },
     "motionTracks": {
       "clock": "nanoseconds",
       "keyframes": "per-property",

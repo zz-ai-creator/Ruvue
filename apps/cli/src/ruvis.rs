@@ -279,6 +279,8 @@ pub(super) fn capabilities() -> Value {
     capabilities["cssLite"]["textWrapMode"] = json!(["wrap", "nowrap"]);
     capabilities["cssLite"]["logicalOverflow"] = json!({"inline":"x","block":"y"});
     capabilities["cssLite"]["outline"] = json!({"styles":["none","solid","auto (native focus)"],"width":["px","thin","medium","thick"],"defaultColor":"currentColor","textBox":true,"shorthandOrder":"any solid components"});
+    capabilities["cssLite"]["mediaLogic"] =
+        json!({"operators":["not","and","or"],"nested":true,"maxBranches":128,"maxDepth":32});
     capabilities["cssLite"]["outlineOffset"] = json!("signed-px");
     capabilities["cssLite"]["sceneTypography"] = json!([
         "letter-spacing",

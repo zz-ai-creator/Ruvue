@@ -10,8 +10,9 @@ from playwright.sync_api import sync_playwright
 parser = argparse.ArgumentParser()
 parser.add_argument("cli", type=Path)
 parser.add_argument("--browser", type=Path, required=True)
+parser.add_argument("--logical",action="store_true")
 args = parser.parse_args()
-out = Path(__file__).resolve().parents[2] / "target/css-orientation"
+out = Path(__file__).resolve().parents[2] / ("target/css-media-logic" if args.logical else "target/css-orientation")
 out.mkdir(exist_ok=True, parents=True)
 css = """
 body {margin:0;background:white}
@@ -27,6 +28,28 @@ body {margin:0;background:white}
 }
 @media (orientation: portrait) and (width = 240px) {.child {width:64px}}
 @media (prefers-reduced-motion: reduce) {.child {height:24px}}
+"""
+if args.logical:
+    css = """
+body {margin:0;background:white}
+.panel {width:160px;height:96px;background:black}
+.child {height:40px;width:20px;background:blue}
+@media not screen and (240px <= width <= 320px) and (orientation:landscape) {
+  .panel {background:#9030c0}
+}
+@media ((width = 240px) or (height > 300px)) and (not (aspect-ratio:1/1)) {
+  .child {width:96px}
+}
+@media not ((width <= 240px) or (width > 320px)) {
+  .child {height:60px}
+}
+@media screen and ((width > 320px) or (height = 320px)) {
+  .child {background:#208040}
+}
+@media not print and (width = 1px) {
+  .panel {width:152px}
+}
+@media not all { .panel {height:12px} }
 """
 markup = '<div class="panel"><div class="child"></div></div>'
 hosts = NativeHosts()

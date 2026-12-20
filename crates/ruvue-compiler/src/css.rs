@@ -1908,101 +1908,69 @@ fn apply_queries(queries: &[Conditions], rules: &mut Vec<StyleRule>) -> Parsed<(
     }
     Ok(())
 }
-fn media_query(p: &mut Parser<'_>) -> Parsed<Group> {
-    let mut queries = p.parse_comma_separated(media_branch)?;
-    queries.retain(|q| !q.impossible);
-    Ok(Group::Query(queries))
-}
-
-fn media_branch(p: &mut Parser<'_>) -> Parsed<Conditions> {
-    let only = p.try_parse(|q| q.expect_ident_matching("only")).is_ok();
-    let print = p.try_parse(|q| q.expect_ident_matching("print")).is_ok();
-    let mut conditions = Conditions {
-        impossible: print,
-        ..Default::default()
-    };
-    if print
-        || p.try_parse(|q| q.expect_ident_matching("screen")).is_ok()
-        || p.try_parse(|q| q.expect_ident_matching("all")).is_ok()
-    {
-        if p.is_exhausted() {
-            return Ok(conditions);
+mod media_logic;
+use media_logic::media_query;
+fn media_atom(q: &mut Parser<'_>, conditions: &mut Conditions) -> Parsed<()> {
+    for name in ["width", "height", "aspect-ratio", "resolution"] {
+        if let Ok(range) = q.try_parse(|q| viewport_range(q, name)) {
+            conditions.impossible |= range.impossible;
+            let (lo, hi) = match name {
+                "width" => (&mut conditions.lower, &mut conditions.upper),
+                _ => {
+                    let [lo, hi] = &mut conditions.viewport_ranges.0[match name {
+                        "height" => 0,
+                        "aspect-ratio" => 1,
+                        _ => 2,
+                    }];
+                    (lo, hi)
+                }
+            };
+            if let Some(x) = range.lower {
+                *lo = Some(lo.map_or(x, |v| v.max(x)))
+            }
+            if let Some(x) = range.upper {
+                *hi = Some(hi.map_or(x, |v| v.min(x)))
+            }
+            return Ok(());
         }
-        p.expect_ident_matching("and")?;
-    } else if only {
-        return Err(ParseError::unexpected_token());
     }
-    loop {
-        p.expect_parenthesis_block()?;
-        p.parse_nested_block(|q| {
-            for name in ["width", "height", "aspect-ratio", "resolution"] {
-                if let Ok(range) = q.try_parse(|q| viewport_range(q, name)) {
-                    conditions.impossible |= range.impossible;
-                    let (lo, hi) = match name {
-                        "width" => (&mut conditions.lower, &mut conditions.upper),
-                        _ => {
-                            let [lo, hi] = &mut conditions.viewport_ranges.0[match name {
-                                "height" => 0,
-                                "aspect-ratio" => 1,
-                                _ => 2,
-                            }];
-                            (lo, hi)
-                        }
-                    };
-                    if let Some(x) = range.lower {
-                        *lo = Some(lo.map_or(x, |v| v.max(x)))
-                    }
-                    if let Some(x) = range.upper {
-                        *hi = Some(hi.map_or(x, |v| v.min(x)))
-                    }
-                    return Ok(());
-                }
-            }
-            let name = q.expect_ident_cloned()?;
-            if name.eq_ignore_ascii_case("orientation") {
-                q.expect_colon()?;
-                let landscape = match q.expect_ident_cloned()?.to_ascii_lowercase().as_ref() {
-                    "landscape" => true,
-                    "portrait" => false,
-                    _ => return Err(ParseError::unexpected_token()),
-                };
-                conditions.impossible |= conditions
-                    .landscape
-                    .replace(landscape)
-                    .is_some_and(|v| v != landscape);
-                return Ok(());
-            }
-            if name.eq_ignore_ascii_case("prefers-color-scheme") {
-                q.expect_colon()?;
-                let value = q.expect_ident_cloned()?;
-                let dark = value.eq_ignore_ascii_case("dark");
-                if !dark && !value.eq_ignore_ascii_case("light") {
-                    return Err(ParseError::unexpected_token());
-                }
-                conditions.impossible |=
-                    conditions.dark.replace(dark).is_some_and(|old| old != dark);
-                return Ok(());
-            }
-            if name.eq_ignore_ascii_case("prefers-reduced-motion") {
-                q.expect_colon()?;
-                let v = q.expect_ident_cloned()?;
-                if v.eq_ignore_ascii_case("reduce") {
-                    conditions.motion(true);
-                } else if v.eq_ignore_ascii_case("no-preference") {
-                    conditions.motion(false);
-                } else {
-                    return Err(ParseError::unexpected_token());
-                }
-                return Ok(());
-            }
-            Err(ParseError::unexpected_token())
-        })?;
-        if p.is_exhausted() {
-            break;
+    let name = q.expect_ident_cloned()?;
+    if name.eq_ignore_ascii_case("orientation") {
+        q.expect_colon()?;
+        let landscape = match q.expect_ident_cloned()?.to_ascii_lowercase().as_ref() {
+            "landscape" => true,
+            "portrait" => false,
+            _ => return Err(ParseError::unexpected_token()),
+        };
+        conditions.impossible |= conditions
+            .landscape
+            .replace(landscape)
+            .is_some_and(|v| v != landscape);
+        return Ok(());
+    }
+    if name.eq_ignore_ascii_case("prefers-color-scheme") {
+        q.expect_colon()?;
+        let value = q.expect_ident_cloned()?;
+        let dark = value.eq_ignore_ascii_case("dark");
+        if !dark && !value.eq_ignore_ascii_case("light") {
+            return Err(ParseError::unexpected_token());
         }
-        p.expect_ident_matching("and")?;
+        conditions.impossible |= conditions.dark.replace(dark).is_some_and(|old| old != dark);
+        return Ok(());
     }
-    Ok(conditions)
+    if name.eq_ignore_ascii_case("prefers-reduced-motion") {
+        q.expect_colon()?;
+        let v = q.expect_ident_cloned()?;
+        if v.eq_ignore_ascii_case("reduce") {
+            conditions.motion(true);
+        } else if v.eq_ignore_ascii_case("no-preference") {
+            conditions.motion(false);
+        } else {
+            return Err(ParseError::unexpected_token());
+        }
+        return Ok(());
+    }
+    Err(ParseError::unexpected_token())
 }
 fn viewport_range(q: &mut Parser<'_>, name: &str) -> Parsed<Conditions> {
     let mut result = Conditions::default();

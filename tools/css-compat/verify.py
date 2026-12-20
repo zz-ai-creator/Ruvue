@@ -80,6 +80,7 @@ def main():
         run(name, *python, HERE / (name + ".py"), cli, "--browser", browser)
     for name in ("spacing_queries", "grid_keywords", "grid_lines", "grid_implicit", "grid_named"):
         run(name + "-script", *python, HERE / (name + ".py"), cli, "--browser", browser, "--script")
+    run("media-logic", *python, HERE / "orientation.py", cli, "--browser", browser, "--logical")
     run("outline-script", *python, HERE / "outline.py", cli, "--browser", browser, "--script")
     run("progress-parts-script", *python, HERE / "progress_parts.py", cli, "--browser", browser, "--script")
     run("progress-parts-moz", *python, HERE / "progress_parts.py", cli, "--browser", browser, "--moz")

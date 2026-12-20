@@ -40,6 +40,7 @@
 - logicalSelectorAtoms · `type` `class` `static-attribute` `:root` `universal` `compound`
 - manualPopover · `{"actions": ["toggle", "show", "hide"], "invoker": "button[popovertarget]", "limitations": ["no light dismissal", "no toggle listeners on this host", "viewport projection, not a native modal"], "mode": "manual", "scope": "independent div, text or button boxes and layout aliases, literal attributes", "state": ":popover-open"}`
 - media · `min-width` `max-width` `prefers-reduced-motion`
+- mediaLogic · `{"maxBranches": 128, "maxDepth": 32, "nested": true, "operators": ["not", "and", "or"]}`
 - motionTracks · `{"clock": "nanoseconds", "keyframes": "per-property", "multiple": true, "playState": true, "registryDefault": true, "requires": "Ruvis motion-tracks 1", "revision": 1}`
 - outline · `{"defaultColor": "currentColor", "shorthandOrder": "any solid components", "styles": ["none", "solid", "auto (native focus)"], "textBox": true, "width": ["px", "thin", "medium", "thick"]}`
 - outlineOffset · `signed-px`
