@@ -844,3 +844,27 @@ fn batch_reverse(batches: usize, deltas: bool) {
         &text(&(batches * 5000 + 1).to_string())
     );
 }
+
+#[test]
+fn submission_count_tracks_inflight_coalesced_batches_across_profile_drains() {
+    let mut w = mount();
+    assert_eq!(w.profiled_submissions(), 0);
+    queue(&mut w, "inc");
+    queue(&mut w, "inc");
+    w.submit().unwrap();
+    w.submit().unwrap();
+    assert_eq!(w.profiled_submissions(), 1);
+    assert_eq!(w.take_profile().batches, 0);
+    w.set_profiling(false);
+    w.checkpoint(WAIT).unwrap();
+    let p = w.take_profile();
+    assert_eq!((p.batches, p.events), (1, 2));
+    queue(&mut w, "inc");
+    flush(&mut w);
+    assert_eq!(w.take_profile().batches, 0);
+    assert_eq!(w.profiled_submissions(), 1);
+    w.set_profiling(true);
+    queue(&mut w, "inc");
+    flush(&mut w);
+    assert_eq!(w.profiled_submissions(), 2);
+}

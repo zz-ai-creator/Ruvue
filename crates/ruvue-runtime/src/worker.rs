@@ -405,6 +405,7 @@ pub struct Worker {
     rx: Receiver<Response>,
     executing: Option<Arc<AtomicBool>>,
     profile: WorkerProfile,
+    profiled_submissions: u64,
     stop: Arc<AtomicBool>,
     interrupt: Arc<OnceLock<Interrupt>>,
     types: Arc<[Kind]>,
@@ -562,6 +563,7 @@ impl Worker {
             stop,
             executing: None,
             profile: WorkerProfile::default(),
+            profiled_submissions: 0,
             interrupt,
             types: types.into(),
             revisions: vec![0; types.len()],
@@ -730,6 +732,9 @@ impl Worker {
             self.tx
                 .try_send(Message::Events(Request { events, trace }))
                 .map_err(|_| Error::Closed)?;
+            if self.executing.is_some() {
+                self.profiled_submissions += 1;
+            }
             self.bytes = self.inputs.iter().map(|(_, _, v)| size(v) + 16).sum();
             self.busy = true;
         }
@@ -752,6 +757,12 @@ impl Worker {
             .as_ref()
             .is_some_and(|f| f.load(Ordering::Acquire))
     }
+    /// Monotonic count of successfully enqueued, profiled event batches on this worker.
+    /// Unlike take_profile, this includes in-flight events and never resets on read.
+    pub fn profiled_submissions(&self) -> u64 {
+        self.profiled_submissions
+    }
+
     /// Drain profiling totals since the previous read.
     pub fn take_profile(&mut self) -> WorkerProfile {
         std::mem::take(&mut self.profile)

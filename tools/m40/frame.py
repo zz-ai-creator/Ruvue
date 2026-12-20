@@ -20,7 +20,7 @@ for run, mode in enumerate((0, 1, 1, 0), 1):
         assert not frames
         continue
     assert len({f["window"] for f in frames}) == 1
-    events = transaction = 0
+    events = transaction = submitted = completed = 0
     inputs = []
     for number, frame in enumerate(frames, 1):
         assert frame["frame"] == number and frame["lost"] == 0
@@ -28,6 +28,10 @@ for run, mode in enumerate((0, 1, 1, 0), 1):
         assert frame["transaction"] == transaction
         inputs.extend(frame["inputs"])
         worker = frame["worker"]
+        assert submitted <= worker["submittedThrough"]
+        submitted = worker["submittedThrough"]
+        completed += worker["count"]
+        assert completed == worker["completedThrough"] <= submitted
         assert worker["native"]["vmCalls"] == 0
         if worker["events"]:
             assert inputs and worker["patchEntries"] and frame["syncs"]
@@ -36,6 +40,7 @@ for run, mode in enumerate((0, 1, 1, 0), 1):
             events += worker["events"]
             inputs.clear()
     assert events == len(rows)
+    assert completed == submitted
     print(run, len(frames), events, transaction, sum(f["syncs"] == 0 for f in frames))
 for mode, samples in times.items():
     print(mode, len(samples), median(samples), sorted(samples)[math.ceil(.95*len(samples))-1], max(samples))

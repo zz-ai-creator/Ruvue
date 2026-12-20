@@ -2,6 +2,7 @@ use ruvis::desktop;
 #[derive(Default)]
 struct FrameTrace {
     window:u64, frame:u64, transaction:u64, last_record:u64,
+    completed_batches:u64,
     syncs:u64, sync_ns:u64, wakes:Arc<std::sync::atomic::AtomicU64>,
 }
 impl FrameTrace {
@@ -12,7 +13,7 @@ impl FrameTrace {
         scene.set_render_timing(true);
         Some(Self{window:NEXT.fetch_add(1,std::sync::atomic::Ordering::Relaxed),..Self::default()})
     }
-    fn publish(&mut self,s:&Scene,stats:&ui::Stats,mounted:usize,worker:ruvue_runtime::WorkerProfile,binding_ns:u64) {
+    fn publish(&mut self,s:&Scene,stats:&ui::Stats,mounted:usize,submitted:u64,worker:ruvue_runtime::WorkerProfile,binding_ns:u64) {
         use ruvue_runtime::app::payload;
         self.frame+=1;
         let mut inputs=Vec::new();
@@ -35,7 +36,8 @@ impl FrameTrace {
             "queuedLatency":stats.queued_latency.map(ns)});
         // Aggregate only completed worker batches since the previous presentation.
         // Timing a batch and drawing its result may span different input frames.
-        let batches=payload!({"count":worker.batches,"events":worker.events,
+        self.completed_batches+=worker.batches as u64;
+        let batches=payload!({"submittedThrough":submitted,"completedThrough":self.completed_batches,"count":worker.batches,"events":worker.events,
             "patchEntries":worker.patch_entries,"patchBytes":worker.patch_bytes,
             "evaluated":worker.evaluated,"reused":worker.reused,"native":worker.native,
             "ns":{"queue":ns(worker.queue),"execution":ns(worker.execution),
@@ -408,7 +410,7 @@ fn desktop_parts(
         let mounted=view.live.mounted.len();
         let WindowState{frame_trace,bridge,..}=&mut *view;
         if let Some(trace)=frame_trace {
-            trace.publish(s,stats,mounted,bridge.session.worker.take_profile(),bridge.binding_ns.replace(0).unwrap_or_default());
+            trace.publish(s,stats,mounted,bridge.session.worker.profiled_submissions(),bridge.session.worker.take_profile(),bridge.binding_ns.replace(0).unwrap_or_default());
         }
         view.bridge.capture_host(&view.live,s,stats,stats.present_time);
         if view.failure.is_none() && view.bridge.mounted {
