@@ -107,3 +107,9 @@ CSS UI 报告 Chrome 首次 Tab 聚焦 Toggle，Space 切换。注册表 Ruvis 0
 1. 关联 Ruvis docs/limitations.zh-CN.md 的 CSS-32。已确认顺序导航和键盘激活均依赖 ui/input.rs 中 eligible 的 bounds 检查。需区分零面积与隐藏、禁用、裁剪和卸载，保留指针命中边界。
 2. Ruvue 的 apps/cli/src/ruvis_inspect.inc 中 assertFocused 经过 inspect_element，名称与角色查找及几何查询都要求绘制边界。计划分离焦点语义与绘制几何，保留同名歧义检查。不得伪造尺寸或修改第三方样式。
 3. 联验两种真实执行路径，检查首次 Tab、Space 按下与释放、模型及选中语义、继续 Tab 到 Next 和反向返回，另测隐藏禁用与指针负例，最后回归原版 drawer.css。
+
+## CSS-28 抽屉打开后的固定定位（开放）
+
+CSS UI 报告原版 daisyUI drawer.css 中模型驱动的 `.drawer-toggle:checked~.drawer-side` 在 Chrome 和两条原生执行路径均得到标记面积 0→6144→0。打开时 96×64 色块在 Chrome 的左上角为 (0,0)，原生为 (0,22)，相差 4224 个像素。主线基线仍报告不支持 position:fixed。该样本验证了选择器状态变化，定位仍失败，未覆盖 CSS-27 的键盘路径。
+
+合入选择器分支时运行 `python tools/css-compat/filter.py <cli> --browser <chrome> --drawer`，核对两种宿主实际执行路径、三帧面积、左上角和逐像素差异。先以普通元素独立验证固定定位的包含块与滚动行为，再回归原版样本。保留原断言，不按样本偏移补偿。
