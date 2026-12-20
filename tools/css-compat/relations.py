@@ -46,6 +46,9 @@ def compare_browser(steps, label, conditional=False):
                 });
             }""")
         for step in steps:
+            if "type" in step:
+                page.keyboard.type(step["type"])
+                continue
             if "key" in step:
                 page.keyboard.press(step["key"])
                 continue
@@ -53,7 +56,10 @@ def compare_browser(steps, label, conditional=False):
                 page.get_by_label(step["click"], exact=True).click()
                 continue
             ref = step["assertBounds"]
-            box = page.get_by_role("button", name=ref["label"], exact=True).bounding_box()
+            box = page.get_by_role("button", name=ref["label"], exact=True)
+            if not box.count():
+                box = page.get_by_label(ref["label"], exact=True)
+            box = box.bounding_box()
             assert box and all(box[key] == ref[key] for key in ("width","height")), (ref, box)
         browser.close()
     print("Chrome", label, "bounds passed")
@@ -340,3 +346,46 @@ for key, width, height in [(None, 80, 32), ("Tab", 136, 32), ("Space", 136, 56),
     steps.append({"assertBounds": dict(label="Probe", width=width, height=height, tolerance=0)})
 check_hosts(steps, "logical child alternatives, focus, specificity and rank passed")
 compare_browser(steps, "logical child alternatives")
+
+# The condition belongs to the editor, not to the placeholder pseudo-element.
+# Empty text without a placeholder must not affect the group.
+(out / "App.rv").write_text("""<template>
+<window width="400px" height="400px">
+  <div class="fields">
+    <input class="first" aria-label="First" placeholder="First hint" v-model="state.first"/>
+    <button class="probe">Probe</button>
+    <textarea aria-label="Notes" placeholder="Second hint" v-model="state.second"></textarea>
+    <input aria-label="No hint" v-model="state.other"/>
+    <button disabled>Locked</button>
+  </div>
+</window></template>
+<script lang="rust">#[derive(Default)] struct State { first:String, second:String, other:String }</script>
+<style>
+.fields {display:flex;flex-direction:column;align-items:flex-start;}
+.first {width:140px;height:40px;box-sizing:border-box;}
+.first:placeholder-shown {width:170px;}
+.probe {width:80px;height:32px;}
+.first:placeholder-shown + .probe {width:115px;}
+.fields:has(input[disabled]) .probe {min-width:180px;}
+.fields:not(:has(> button[disabled])) .probe {min-height:78px;}
+.fields:has(> textarea:placeholder-shown) .probe {height:46px;}
+.fields:not(:has(input:placeholder-shown, textarea:placeholder-shown)) .probe {width:152px;}
+</style>""", encoding="utf8")
+steps = []
+for action, field, width, height in [
+    (None, 170, 115, 46),
+    ({"key": "Tab"}, 170, 115, 46),
+    ({"type": "x"}, 140, 80, 46),
+    ({"key": "Backspace"}, 170, 115, 46),
+    ({"type": " "}, 140, 80, 46),
+    ({"key": "Tab"}, 140, 80, 46),
+    ({"key": "Tab"}, 140, 80, 46),
+    ({"type": "y"}, 140, 152, 32),
+    ({"key": "Backspace"}, 140, 80, 46),
+]:
+    if action:
+        steps.append(action)
+    steps.append({"assertBounds": dict(label="First", width=field, height=40, tolerance=0)})
+    steps.append({"assertBounds": dict(label="Probe", width=width, height=height, tolerance=0)})
+check_hosts(steps, "placeholder visibility across self, sibling, child and descendant passed")
+compare_browser(steps, "placeholder visibility")

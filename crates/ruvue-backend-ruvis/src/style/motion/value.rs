@@ -2,12 +2,8 @@ use super::data::*;
 use cssparser::{ParseError, Parser, Token};
 
 pub fn length(v: &str) -> Option<[f32; 2]> {
-    let s = v.trim();
-    if let Some(s) = s.strip_suffix('%') {
-        return Some([0., finite(s)? / 100.]);
-    }
-    let px = finite(s.strip_suffix("px").unwrap_or(s))?;
-    (px == 0. || s.ends_with("px")).then_some([px, 0.])
+    let value = crate::style::values::measure(v.trim())?;
+    (value.vw == 0. && value.vh == 0.).then_some([value.px, value.percent])
 }
 fn finite(v: &str) -> Option<f32> {
     v.trim().parse::<f32>().ok().filter(|v| v.is_finite())
@@ -34,7 +30,19 @@ fn angle(v: &str) -> Option<f32> {
     (finite(v)? == 0.).then_some(0.)
 }
 fn position(v: &str, origin: bool) -> Option<[[f32; 2]; 2]> {
-    let parts = v.split_whitespace().collect::<Vec<_>>();
+    // A calc expression occupies one axis even when its terms contain spaces.
+    let mut depth = 0usize;
+    let parts = v
+        .split(|ch: char| {
+            match ch {
+                '(' => depth += 1,
+                ')' => depth = depth.saturating_sub(1),
+                _ => {}
+            }
+            depth == 0 && ch.is_ascii_whitespace()
+        })
+        .filter(|s| !s.is_empty())
+        .collect::<Vec<_>>();
     if !origin {
         return match parts.as_slice() {
             ["none"] => Some([[0.; 2]; 2]),
@@ -67,7 +75,9 @@ fn position(v: &str, origin: bool) -> Option<[[f32; 2]; 2]> {
     Some([axis(x, "left", "right")?, axis(y, "top", "bottom")?])
 }
 fn operation(name: &str, v: &str) -> Option<CssOp> {
-    let parts = v.split(',').map(str::trim).collect::<Vec<_>>();
+    let parts = crate::style::branches(v, ',')
+        .map(str::trim)
+        .collect::<Vec<_>>();
     let z = [0.; 2];
     Some(match (name, parts.as_slice()) {
         ("translate" | "translatex", [x]) => CssOp::Translate([length(x)?, z]),
@@ -299,6 +309,19 @@ mod tests {
                 CssOp::Translate([[0., 0.1], [-5., 0.]])
             ]
         );
+        assert_eq!(
+            position("-12.5% calc(-50% - 1.75px)", false),
+            Some([[0., -0.125], [-1.75, -0.5]])
+        );
+        assert_eq!(
+            position("calc(25% + 8px) center", true),
+            Some([[8., 0.25], [0., 0.5]])
+        );
+        assert_eq!(
+            transform("translate(calc(50% - 3px), 1px)"),
+            Some(vec![CssOp::Translate([[-3., 0.5], [1., 0.]])])
+        );
+        assert!(position("calc(2vw + 1px) 0", false).is_none());
         assert_eq!(position("top left", true), Some([[0.; 2]; 2]));
         assert!(transform("rotate(1px)").is_none());
     }

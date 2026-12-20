@@ -1,0 +1,10 @@
+<template><window width="400px" height="200px">
+<div style="padding:40px">
+<label class="floating-label">
+  <span>Title</span>
+  <input aria-label="Field" placeholder="Example" v-model="state"/>
+</label>
+</div>
+</window></template>
+<script lang="rust">type State=String;</script>
+<style src="library.css"></style>

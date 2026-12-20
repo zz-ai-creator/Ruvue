@@ -300,7 +300,8 @@ impl View {
                     !bit.is_power_of_two()
                         || bit & (1023 << 21) == 0
                         || match kind {
-                            0..=4 | 15..=17 => checked > 255 || classes & !(255 << 13) != 0,
+                            // Eight interaction bits plus the projected placeholder state.
+                            0..=4 | 15..=17 => checked > 511 || classes & !(255 << 13) != 0,
                             5..=8 | 12..=14 | 18..=21 | 24..=27 => {
                                 checked > u32::MAX as usize || classes > u32::MAX as usize
                             }

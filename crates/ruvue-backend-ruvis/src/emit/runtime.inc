@@ -1072,8 +1072,10 @@ impl Live {
             let relation_state=|d:&Desired|{
                 let flags=transient.get(&d.key).copied().unwrap_or_default() & 63;
                 let flags=if d.disabled {(flags & !3)|8} else {flags};
-                let actual=(flags<<2) | usize::from(d.state) | (usize::from(d.semantics.mixed)<<1);
-                actual
+                // Read the projected value, including edits and model resets,
+                // before mounting. An empty editor without a hint is distinct.
+                let hint=d.placeholder.is_some() && d.text.as_deref()==Some("") && self.specs[d.key.0].editor.is_some();
+                (flags<<2) | usize::from(d.state) | (usize::from(d.semantics.mixed)<<1) | (usize::from(hint)<<8)
             };
             // Filter against all projected siblings before applying the subject selector.
             let mut filtered=BTreeMap::new();

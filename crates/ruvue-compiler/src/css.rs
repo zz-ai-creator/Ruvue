@@ -447,8 +447,10 @@ fn relative_target(atoms: &str) -> String {
     atoms
         .split('&')
         .map(|atom| match atom {
-            "@checked" | "@indeterminate" | "@hover" | "@active" | "@focus" | "@focus-visible"
-            | "@focus-within" | "@disabled" => format!("@self({atom})"),
+            "@checked" | "@indeterminate" | "@placeholder-shown" | "@hover" | "@active"
+            | "@focus" | "@focus-visible" | "@focus-within" | "@disabled" => {
+                format!("@self({atom})")
+            }
             _ => atom.to_owned(),
         })
         .collect::<Vec<_>>()
@@ -480,6 +482,7 @@ fn relative_predicate(q: &mut Parser<'_>) -> Parsed<String> {
                 name.as_str(),
                 "checked"
                     | "indeterminate"
+                    | "placeholder-shown"
                     | "hover"
                     | "active"
                     | "focus"
@@ -689,13 +692,10 @@ fn logical(p: &mut Parser<'_>, depth: usize) -> Parsed<String> {
     {
         return Ok(format!("@state({name})"));
     }
-    if p.try_parse(|q| q.expect_ident_matching("checked")).is_ok() {
-        return Ok("@self(@checked)".into());
-    }
-    if p.try_parse(|q| q.expect_ident_matching("indeterminate"))
-        .is_ok()
-    {
-        return Ok("@self(@indeterminate)".into());
+    for name in ["checked", "indeterminate", "placeholder-shown"] {
+        if p.try_parse(|q| q.expect_ident_matching(name)).is_ok() {
+            return Ok(format!("@self(@{name})"));
+        }
     }
     if depth == 0 {
         for (name, kind) in [("only-child", 9), ("only-of-type", 10), ("empty", 11)] {
@@ -1713,7 +1713,8 @@ fn nested_branch(p: &mut Parser<'_>, parents: &Selectors, sheet: &Sheet) -> Pars
     {
         let simple = parent
             .replace("@self(@checked)", "@checked")
-            .replace("@self(@indeterminate)", "@indeterminate");
+            .replace("@self(@indeterminate)", "@indeterminate")
+            .replace("@self(@placeholder-shown)", "@placeholder-shown");
         if simple.contains([' ', ':', '(', ')', '>']) {
             return Err(ParseError::unexpected_token());
         }
@@ -1791,7 +1792,8 @@ fn nested_suffix(p: &mut Parser<'_>, parents: &Selectors, sheet: &Sheet) -> Pars
             .map(|(name, scope)| {
                 let simple = name
                     .replace("@self(@checked)", "@checked")
-                    .replace("@self(@indeterminate)", "@indeterminate");
+                    .replace("@self(@indeterminate)", "@indeterminate")
+                    .replace("@self(@placeholder-shown)", "@placeholder-shown");
                 let (simple, state) = simple
                     .split_once(':')
                     .map_or((simple.as_str(), None), |(base, state)| (base, Some(state)));
@@ -2320,6 +2322,21 @@ mod recovery_tests {
             ]
         );
     }
+    #[test]
+    fn placeholder_visibility_is_separate_from_hint_paint() {
+        let mut report = Recovery::default();
+        let rules=parse_rules("input:placeholder-shown::placeholder, .group:has(> textarea:placeholder-shown), .field:not(:placeholder-shown), input:placeholder-shown() {color:red}",0,Some(&mut report)).unwrap();
+        assert_eq!(report.rules, 1);
+        assert_eq!(
+            rules.iter().map(|r| r.class.as_str()).collect::<Vec<_>>(),
+            [
+                "@input.@self(@placeholder-shown)::placeholder",
+                "group.@child(@textarea&@placeholder-shown)",
+                "field.@not(@self(@placeholder-shown))",
+            ]
+        );
+    }
+
     #[test]
     fn subject_ordinals_do_not_filter_the_counted_siblings() {
         let mut report = Recovery::default();

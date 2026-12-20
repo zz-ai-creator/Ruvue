@@ -39,6 +39,11 @@ fn matches_source(node: &UiNode, source: &str, scope: Option<usize>, possible: b
         ) {
             return true;
         }
+        if atom == "@placeholder-shown" {
+            // The placeholder binding has moved to the live link by now.
+            // Only projection knows whether this editor actually has a hint.
+            return crate::style::is_editor_node(node);
+        }
         if atom == "@indeterminate" {
             return node.source_tag == "input"
                 && (node.attribute("type") == Some("checkbox")
@@ -261,10 +266,21 @@ fn condition(
             | match atom {
                 "@checked" => 1,
                 "@indeterminate" => 2,
+                "@placeholder-shown" => 256,
                 "@hover" => 4,
                 "@active" => 8,
                 "@focus-visible" => 16,
                 "@disabled" => 32,
+                // Candidate selection accepts controls before their disabled
+                // binding is projected. Require the actual flag at match time.
+                "@[disabled]"
+                    if matches!(
+                        node.source_tag.as_str(),
+                        "button" | "input" | "textarea" | "select"
+                    ) =>
+                {
+                    32
+                }
                 "@focus-within" => 64,
                 "@focus" => 128,
                 _ => 0,

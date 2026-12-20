@@ -74,7 +74,7 @@ def main():
     python = [sys.executable, "-X", "utf8", "-u"]
     run("rust", "cargo", "test", "-p", "ruvue-compiler", "-p", "ruvue-backend-ruvis")
     run("imports", *python, HERE / "run.py", cli, out / "imports")
-    for name in ("relations", "computed", "placeholder", "generated", "states", "visual"):
+    for name in ("relations", "computed", "placeholder", "floating", "generated", "states", "visual"):
         run(name, *python, HERE / (name + ".py"), cli, "--browser", browser)
     run("gallery", *python, GALLERY / "gallery.py", "--cli", cli, "--browser", browser)
     for name in ("interaction", "text_case"):

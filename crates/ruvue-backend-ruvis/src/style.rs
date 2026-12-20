@@ -291,9 +291,10 @@ fn has_computed_reset(key: &str, node: &UiNode) -> bool {
     match key {
         "width" | "height" | "min-width" | "min-height" | "max-width" | "max-height" => !node.root,
         "background" | "background-color" | "background-image" => node.tag != "text",
-        "left" | "top" | "bottom" | "right" | "color" | "opacity" | "font" | "font-size"
-        | "font-family" | "font-weight" | "font-style" | "line-height" | "text-align"
-        | "letter-spacing" | "text-transform" => true,
+        "inset-inline" | "inset-inline-start" | "inset-inline-end" | "inset-block"
+        | "inset-block-start" | "inset-block-end" | "left" | "top" | "bottom" | "right"
+        | "color" | "opacity" | "font" | "font-size" | "font-family" | "font-weight"
+        | "font-style" | "line-height" | "text-align" | "letter-spacing" | "text-transform" => true,
         _ => false,
     }
 }
@@ -1246,7 +1247,9 @@ impl Style {
                 if !hint && (v.eq_ignore_ascii_case("initial") || v.eq_ignore_ascii_case("unset")) {
                     match d.name.as_str() {
                         "width" | "height" | "min-width" | "min-height" | "top" | "right"
-                        | "bottom" | "left" => v = "auto",
+                        | "bottom" | "left" | "inset-inline" | "inset-inline-start"
+                        | "inset-inline-end" | "inset-block" | "inset-block-start"
+                        | "inset-block-end" => v = "auto",
                         "max-width" | "max-height" => v = "none",
                         "opacity" => v = "1",
                         "background" | "background-image" => v = "none",
@@ -1957,6 +1960,14 @@ impl Style {
             .get("direction")
             .is_some_and(|v| v.ends_with("::Rtl"));
         let (start, end) = match key {
+            "inset-inline" | "inset-inline-start" | "inset-inline-end" => {
+                if rtl {
+                    ("right", "left")
+                } else {
+                    ("left", "right")
+                }
+            }
+            "inset-block" | "inset-block-start" | "inset-block-end" => ("top", "bottom"),
             "padding-inline" | "padding-inline-start" | "padding-inline-end" => {
                 if rtl {
                     ("padding-right", "padding-left")
@@ -3081,6 +3092,7 @@ fn specificity(atom: &str) -> (usize, usize) {
             atom,
             "@checked"
                 | "@indeterminate"
+                | "@placeholder-shown"
                 | "@hover"
                 | "@active"
                 | "@focus"
@@ -3696,6 +3708,15 @@ mod selector_list_tests {
         ] {
             assert!(css_box(v).is_err());
         }
+    }
+
+    #[test]
+    fn logical_insets_use_computed_direction_and_physical_cascade() {
+        let style=css_box("position:absolute;inset-inline:10px 24px;inset-block:18px 40px;inset-inline-start:7px;inset-block-end:unset;direction:rtl;left:-4px").unwrap();
+        assert_eq!(style.layout["inset.right"], "length(7.0)");
+        assert_eq!(style.layout["inset.left"], "length(-4.0)");
+        assert_eq!(style.layout["inset.top"], "length(18.0)");
+        assert_eq!(style.layout["inset.bottom"], "auto()");
     }
 
     #[test]
