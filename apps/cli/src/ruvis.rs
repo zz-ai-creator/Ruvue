@@ -260,7 +260,7 @@ pub(super) fn capabilities() -> Value {
         "orientation":["portrait","landscape"],
         "viewportRanges":{"features":["width","height","aspect-ratio","resolution"],"resolutionUnits":["dpi","dpcm","dppx","x"],"maxBreakpointsPerAxis":32,"maxCombinedBands":512},
         "width":{"fractional":true,"chained":true,"operators":["<","<=","=",">=",">"],"screen":true,"and":true,"nested":true,"maxBreakpoints":32},
-        "supports":{"operators":["not","and","or"],"partial":true,"families":["color","background-color","appearance","display","overflow","box-sizing","flex-direction","flex-wrap","flex-flow","font","font-variant","text-wrap","text-wrap-mode"]}
+        "supports":{"operators":["not","and","or"],"partial":true,"families":["gap","margin","padding","inset","color","background-color","appearance","display","overflow","box-sizing","flex-direction","flex-wrap","flex-flow","font","font-variant","text-wrap","text-wrap-mode"]}
     });
     capabilities["cssLite"]["cascade"] = json!({"rollback":["revert","revert-layer"],"exactProperty":true,"emptyCustomProperties":true});
     capabilities["cssLite"]["textTransform"] =

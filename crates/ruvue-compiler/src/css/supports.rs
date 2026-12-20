@@ -36,6 +36,65 @@ fn condition(p: &mut Parser<'_>, depth: usize) -> Parsed<bool> {
     }
     Ok(value)
 }
+// Query only families with matching layout paths. Keep unresolved function
+// syntax diagnostic rather than guessing which conditional branch to run.
+pub(super) fn spacing_query(key: &str, p: &mut Parser<'_>) -> Parsed<Option<bool>> {
+    let (family, limit) = match key {
+        "gap" | "grid-gap" => ("gap", 2),
+        "column-gap" | "row-gap" | "grid-column-gap" | "grid-row-gap" => ("gap", 1),
+        "margin" | "padding" | "inset" => (key, 4),
+        "top" | "right" | "bottom" | "left" => ("inset", 1),
+        _ => match key.split_once('-') {
+            Some((kind @ ("margin" | "padding"), "inline" | "block")) => (kind, 2),
+            Some((
+                kind @ ("margin" | "padding"),
+                "left" | "right" | "top" | "bottom" | "inline-start" | "inline-end" | "block-start"
+                | "block-end",
+            )) => (kind, 1),
+            _ => return Ok(None),
+        },
+    };
+    let signed = matches!(family, "margin" | "inset");
+    let mut count = 0;
+    let mut valid = true;
+    let mut wide = false;
+    while !p.is_exhausted() {
+        count += 1;
+        valid &= match p.next()? {
+            Token::Ident(name) => match name.to_ascii_lowercase().as_str() {
+                "inherit" | "initial" | "unset" | "revert" | "revert-layer" => {
+                    wide = true;
+                    true
+                }
+                "normal" => family == "gap",
+                "auto" => signed,
+                _ => false,
+            },
+            Token::Number { value, .. } => *value == 0.,
+            Token::Percentage { unit_value, .. } => {
+                unit_value.is_finite() && (signed || *unit_value >= 0.)
+            }
+            Token::Dimension { unit, value, .. } => {
+                let unit = unit.to_ascii_lowercase();
+                value.is_finite()
+                    && (signed || *value >= 0.)
+                    && (matches!(
+                        unit.as_str(),
+                        "px" | "em" | "rem" | "in" | "cm" | "mm" | "q" | "pc" | "pt"
+                    ) || (family != "gap" && matches!(unit.as_str(), "vw" | "vh")))
+            }
+            Token::Function(_) | Token::Semicolon | Token::Delim('!') => {
+                return Err(ParseError::unexpected_token());
+            }
+            _ => false,
+        };
+    }
+    if count == 0 {
+        return Err(ParseError::unexpected_token());
+    }
+    Ok(Some(valid && count <= limit && (!wide || count == 1)))
+}
+
 fn operand(p: &mut Parser<'_>, depth: usize) -> Parsed<bool> {
     if p.try_parse(|q| q.expect_function_matching("selector"))
         .is_ok()
@@ -69,6 +128,9 @@ fn operand(p: &mut Parser<'_>, depth: usize) -> Parsed<bool> {
         }) else {
             return condition(q, depth + 1);
         };
+        if let Some(result) = spacing_query(&key, q)? {
+            return Ok(result);
+        }
         let property = physical_size(&key);
         if matches!(
             property,
@@ -298,4 +360,20 @@ fn variant_queries_validate_the_same_slots_as_text_shaping() {
             .collect::<Vec<_>>(),
         ["red"]
     );
+}
+
+#[test]
+fn spacing_queries_validate_sides_signs_and_units() {
+    let rules=parse("@supports (gap:normal 2rem) and (grid-row-gap:0) and (grid-column-gap:5%) and (padding-inline:1em 4pt) and (margin: auto -2px 0 3%) and (inset: auto -10vh) and (left:inherit) {.x{color:red}}
+    @supports (gap:-1px) or (gap:1vw) or (column-gap:2px 3px) or (padding:1px -2%) or (padding-top:auto) or (margin-block:0 0 0) or (margin:initial 0) or (inset:1deg) {.x{color:blue}}
+    @supports not (gap:normal auto) {.x{color:green}}",0).unwrap();
+    assert_eq!(
+        rules
+            .iter()
+            .flat_map(|r| &r.values)
+            .map(|v| v.source.as_str())
+            .collect::<Vec<_>>(),
+        ["red", "green"]
+    );
+    assert!(parse("@supports (gap:calc(1px + 2px)) {.x{color:red}}", 0).is_err());
 }

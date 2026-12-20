@@ -3458,12 +3458,12 @@ impl Style {
                     (v, v)
                 };
                 let gap = |v: &str| length(if v == "normal" { "0" } else { v }, false);
-                let val = gap(a)?;
+                let (val, column) = (gap(a)?, gap(b)?);
                 if key != "column-gap" {
                     self.layout.insert("gap.height".into(), val.clone());
                 }
                 if key != "row-gap" {
-                    self.layout.insert("gap.width".into(), gap(b)?);
+                    self.layout.insert("gap.width".into(), column);
                 }
                 return Some(());
             }
@@ -5428,6 +5428,35 @@ mod selector_list_tests {
             assert!(box_shadows(invalid, false, 255).is_none(), "{invalid}");
         }
     }
+    #[test]
+    fn invalid_external_spacing_preserves_all_previous_sides() {
+        let mut c = ruvue_compiler::compile(
+            r#"<template><div class="box"/></template>
+            <style>.box {gap:4px 8px;gap:12px bogus;padding:1px 2px 3px 4px;padding:8px 9px -1px 6px}</style>"#,
+            std::path::Path::new("."),
+        )
+        .unwrap();
+        for rule in &mut c.styles {
+            rule.origin = Some("external.css".into());
+            rule.css_warnings = Some(Default::default());
+        }
+        let refs = c.styles.iter().collect::<Vec<_>>();
+        let actual = Style::lower(&c.root, &refs, None, &[], 0, 640.).unwrap();
+        assert_eq!(actual.layout["gap.height"], "length(4.0)");
+        for (edge, v) in [("top", 1.), ("right", 2.), ("bottom", 3.), ("left", 4.)] {
+            assert_eq!(
+                actual.layout[&format!("padding.{edge}")],
+                format!("length({v:?})")
+            );
+        }
+        assert_eq!(actual.layout["gap.width"], "length(8.0)");
+        assert!(
+            c.styles
+                .iter()
+                .any(|r| !r.css_warnings.as_ref().unwrap().lock().unwrap().is_empty())
+        );
+    }
+
     #[test]
     fn signed_offset_never_creates_shadows_and_diagnostics_are_local() {
         let mut component = ruvue_compiler::compile(

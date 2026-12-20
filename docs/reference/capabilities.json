@@ -124,6 +124,10 @@
       ],
       "supports": {
         "families": [
+          "gap",
+          "margin",
+          "padding",
+          "inset",
           "color",
           "background-color",
           "appearance",

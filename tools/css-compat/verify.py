@@ -76,9 +76,9 @@ def main():
     run("properties", *python, HERE / "properties.py", cli, out / "properties.csv", "--check")
     run("imports", *python, HERE / "run.py", cli, out / "imports")
     run("warning-capabilities", *python, HERE / "warning_capabilities.py", out / "imports")
-    for name in ("relations", "computed", "constraints", "layers", "edges", "composite", "background_stack_bytes", "linear_masks", "hue", "drop_shadow", "drop_shadow_blur", "orientation", "viewport_axes", "resolution", "dimension_inherit", "flex_keywords", "spacing_keywords", "alignment", "grid_keywords", "grid_lines", "grid_implicit", "grid_named", "intrinsic", "blur", "wrapping", "placeholder", "floating", "generated", "states", "siblings", "menu", "tabs", "progress", "progress_parts", "input_direction", "dropdown", "validator", "text_corners", "outline", "shadows", "visual"):
+    for name in ("relations", "computed", "constraints", "layers", "edges", "composite", "background_stack_bytes", "linear_masks", "hue", "drop_shadow", "drop_shadow_blur", "orientation", "viewport_axes", "resolution", "dimension_inherit", "flex_keywords", "spacing_keywords", "spacing_queries", "alignment", "grid_keywords", "grid_lines", "grid_implicit", "grid_named", "intrinsic", "blur", "wrapping", "placeholder", "floating", "generated", "states", "siblings", "menu", "tabs", "progress", "progress_parts", "input_direction", "dropdown", "validator", "text_corners", "outline", "shadows", "visual"):
         run(name, *python, HERE / (name + ".py"), cli, "--browser", browser)
-    for name in ("grid_keywords", "grid_lines", "grid_implicit", "grid_named"):
+    for name in ("spacing_queries", "grid_keywords", "grid_lines", "grid_implicit", "grid_named"):
         run(name + "-script", *python, HERE / (name + ".py"), cli, "--browser", browser, "--script")
     run("outline-script", *python, HERE / "outline.py", cli, "--browser", browser, "--script")
     run("progress-parts-script", *python, HERE / "progress_parts.py", cli, "--browser", browser, "--script")

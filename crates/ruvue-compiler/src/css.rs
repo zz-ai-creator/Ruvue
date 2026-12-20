@@ -3290,7 +3290,16 @@ fn declaration(key: &str, parts: &[&str], at: usize) -> Result<Vec<Declaration>>
     }
 
     match (key, parts) {
-        // Logical pairs need the computed direction and substituted var() tokens.
+        // Split only proven literal pairs. Otherwise retain the entire
+        // declaration so recovery cannot commit a valid prefix on its own.
+        ("gap" | "padding", [_, _, ..])
+            if !matches!(
+                supports::spacing_query(key, &mut Parser::new(val)),
+                Ok(Some(true))
+            ) =>
+        {
+            push(key, val)
+        }
         ("gap", [a, b]) => {
             push("row-gap", a);
             push("column-gap", b);
