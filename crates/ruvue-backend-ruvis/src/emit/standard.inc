@@ -18,11 +18,13 @@ impl Live {
     fn sync_standard(&mut self,scene:&mut Scene)->Result<(),String>{
         use ruvue_runtime::events::{Data,Handler,Kind,Site,event_binding};
         use ruvue_runtime::Value as V;
+        let needs_input=self.needs_standard_input();
         let state=&mut self.native_events;
-        if !state.ready && !self.specs.iter().any(|s|!s.standard.is_empty()){return Ok(())}
+        if !state.ready && !needs_input{return Ok(())}
         let tree=&state.tree;
         if !state.ready {
             tree.install(scene);
+            // @observe_default_actions
             tree.install_editor(scene);
             // @install_clipboard
             state.ready=true;

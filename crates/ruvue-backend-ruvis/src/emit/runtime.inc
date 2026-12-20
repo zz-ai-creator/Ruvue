@@ -1492,6 +1492,10 @@ impl Live {
         None
     }
 
+    fn needs_standard_input(&self)->bool {
+        self.specs.iter().any(|s|!s.standard.is_empty() /* @default_action_input */)
+    }
+
     fn sync(&mut self, scene: &mut Scene, model: &Model) -> Result<(), String> {
         css_batch(scene, |scene| self.sync_batch(scene, model))
     }
@@ -1506,7 +1510,7 @@ impl Live {
             self.sync_view(scene, model)?;
         }
         // @dom_route_sync
-        if self.specs.iter().any(|s|!s.standard.is_empty()){return Err("Standard events require Ruvis raw-input, edit-preview, activation-preview and motion-events revision 1".into())}
+        if self.needs_standard_input(){return Err("Standard events require Ruvis raw-input, edit-preview, activation-preview and motion-events revision 1".into())}
         // @surface_sync
         // @graphics_sync
         // @image_sync

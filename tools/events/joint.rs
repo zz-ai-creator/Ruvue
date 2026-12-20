@@ -4,6 +4,35 @@ use ruvue_runtime::events::*;
 use std::{cell::Cell, rc::Rc};
 
 #[test]
+fn observer_without_authored_listener_can_retire_during_dispatch() {
+    let mut scene = ui::Scene::new(160, 100, 1.).unwrap();
+    let tree = Rc::new(InputTree::default());
+    tree.mount(scene.root(), None).unwrap();
+    tree.install(&mut scene);
+    let weak = Rc::downgrade(&tree);
+    tree.observe_raw(move |_, raw, reply| {
+        if let ui::RawInput::Key { event, .. } = raw
+            && event.key == "Escape"
+        {
+            assert!(!reply.prevent_default);
+            reply.prevent_default = true;
+            weak.upgrade().unwrap().clear_raw_observer();
+        }
+    });
+    let escape = ui::KeyInput {
+        key: "Escape".into(),
+        pressed: true,
+        repeat: false,
+        shift: false,
+        alt: false,
+        ctrl: false,
+        meta: false,
+    };
+    assert!(scene.route_physical_key(&escape, Some("Escape")));
+    assert!(!scene.route_physical_key(&escape, Some("Escape")));
+}
+
+#[test]
 fn raw_edges() {
     for scale in [1., 1.25, 2.] {
         let mut scene = ui::Scene::new(400, 240, scale).unwrap();
@@ -55,6 +84,9 @@ fn raw_edges() {
                             c.prevent_default()
                         }
                         Data::Keyboard(key) => {
+                            if key.key == "Escape" {
+                                return;
+                            }
                             assert_eq!(key.code, "KeyA");
                             c.prevent_default()
                         }
@@ -67,6 +99,20 @@ fn raw_edges() {
             shift: true,
             ..Default::default()
         };
+        let calls = Rc::new(Cell::new(0));
+        let count = calls.clone();
+        tree.observe_raw(move |_, raw, reply| {
+            if let ui::RawInput::Pointer { contact, hit, .. } = raw {
+                count.set(count.get() + 1);
+                if matches!(contact.phase, ui::PointerPhase::Start) {
+                    assert_eq!(*hit, Some(h));
+                    assert!(reply.prevent_default);
+                    assert_eq!(reply.capture, Some(Some(h)));
+                    reply.prevent_default = false;
+                    reply.capture = Some(None);
+                }
+            }
+        });
         let edge = |x, phase| ui::Contact {
             id: u64::MAX,
             device: ui::PointerDevice::Mouse,
@@ -94,6 +140,25 @@ fn raw_edges() {
             Some("KeyA")
         ));
         assert_eq!(seen.get(), 7);
+        assert_eq!(calls.get(), 3);
+        tree.observe_raw(|_, raw, reply| {
+            if matches!(raw,ui::RawInput::Key{event,..} if event.key=="Escape") {
+                assert!(!reply.prevent_default);
+                reply.prevent_default = true;
+            }
+        });
+        let escape = ui::KeyInput {
+            key: "Escape".into(),
+            pressed: true,
+            repeat: false,
+            shift: false,
+            alt: false,
+            ctrl: false,
+            meta: false,
+        };
+        assert!(scene.route_physical_key(&escape, Some("Escape")));
+        tree.clear_raw_observer();
+        assert!(!scene.route_physical_key(&escape, Some("Escape")));
     }
 }
 #[test]

@@ -368,7 +368,7 @@ pub fn standard_input_host(source: &str, clipboard: bool, selection: bool, paren
             return Ok(());
         }
     "#}else{""})
-    .replace("// @dom_route_start","if !self.native_events.ready && self.specs.iter().any(|s|!s.standard.is_empty()){self.native_events.motions.install(scene);}")
+    .replace("// @dom_route_start","if !self.native_events.ready && self.needs_standard_input(){self.native_events.motions.install(scene);}")
     .replace("// @dom_route_focus","if live.native_events.ready{live.native_events.tree.sync_focus(scene);}")
     .replace("// @dom_route_flush","if live.native_events.ready{live.native_events.motions.flush(&live.native_events.tree);live.native_events.toggles.flush(&live.native_events.tree);live.native_events.tree.sync_focus(scene);/* @flush_selection */sent|=!live.keys.borrow().is_empty();}")
     .replace("/* @flush_selection */",if selection {"live.native_events.tree.flush_selection();"}else{""})
@@ -388,7 +388,7 @@ pub fn standard_input_host(source: &str, clipboard: bool, selection: bool, paren
         self.session.worker.push("__rvStandard",args,Policy::Ordered)?;
         continue;
     }"#)
-    .replace(r#"if self.specs.iter().any(|s|!s.standard.is_empty()){return Err("Standard events require Ruvis raw-input, edit-preview, activation-preview and motion-events revision 1".into())}"#,"self.sync_standard(scene)?;")
+    .replace(r#"if self.needs_standard_input(){return Err("Standard events require Ruvis raw-input, edit-preview, activation-preview and motion-events revision 1".into())}"#,"self.sync_standard(scene)?;")
     .replace(r#"Err("auxClick requires raw-input revision 1".into())"#,r#"
         for phase in [ui::PointerPhase::Start,ui::PointerPhase::End] {
             self.scene.preview_pointer(ui::Contact{id:u64::MAX,device:ui::PointerDevice::Mouse,phase,position:[_x as f64,_y as f64],pressure:None,tilt:None},_button,Default::default());

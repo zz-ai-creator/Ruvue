@@ -51,8 +51,10 @@ struct TextChanges {
     baseline: String,
     edited: Option<String>,
 }
+type RawObserver = Rc<dyn Fn(&ui::Scene, &RawInput, &mut RawReply)>;
 #[derive(Default)]
 pub struct InputTree {
+    raw_observer: RefCell<Option<RawObserver>>,
     pub router: Router,
     changes: RefCell<HashMap<Element, TextChanges>>,
     selections: RefCell<Selections>,
@@ -206,6 +208,14 @@ impl InputTree {
     pub fn logical_activation(&self) -> bool {
         self.activations.actionable.get()
     }
+    /// One host-owned default-action observer. Replacing it never replaces
+    /// Ruvis routing. It can veto a default, not clear a veto or steal capture.
+    pub fn observe_raw(&self, callback: impl Fn(&ui::Scene, &RawInput, &mut RawReply) + 'static) {
+        self.raw_observer.replace(Some(Rc::new(callback)));
+    }
+    pub fn clear_raw_observer(&self) {
+        self.raw_observer.take();
+    }
     pub fn install(self: &Rc<Self>, scene: &mut ui::Scene) {
         let tree = self.clone();
         let mut contacts = HashMap::new();
@@ -240,7 +250,8 @@ impl InputTree {
             p.client_y = p.client_y.floor();
             activation.fire(at, Kind::Click, Data::Pointer(p), true)
         });
-        scene.on_raw_input(move |scene, raw| {
+        let observer = self.clone();
+        let mut route = move |scene: &ui::Scene, raw: &RawInput| {
             tree.sync_focus(scene);
             let scale = f64::from(scene.scale_factor());
             let mut reply = RawReply::default();
@@ -528,6 +539,19 @@ impl InputTree {
                         }
                     }
                 }
+            }
+            reply
+        };
+        scene.on_raw_input(move |scene, raw| {
+            let mut reply = route(scene, raw);
+            let callback = observer.raw_observer.borrow().clone();
+            if let Some(callback) = callback {
+                let mut observed = RawReply {
+                    prevent_default: reply.prevent_default,
+                    capture: reply.capture,
+                };
+                callback(scene, raw, &mut observed);
+                reply.prevent_default |= observed.prevent_default;
             }
             reply
         });
