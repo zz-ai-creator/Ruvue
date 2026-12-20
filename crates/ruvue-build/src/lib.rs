@@ -10,6 +10,31 @@ use std::{
 // The framework requires Ruvis 0.2.2. Allow an explicit compatibility
 // runtime for projects testing older standalone emit targets.
 fn cargo_renderer(source: String) -> String {
+    println!("cargo:rerun-if-env-changed=RUVIS_PATH");
+    let mut source = source;
+    if let Some(root) = env::var_os("RUVIS_PATH").map(PathBuf::from) {
+        let nested = root.join("crates/ruvis/Cargo.toml");
+        let file = if nested.is_file() {
+            nested
+        } else {
+            root.join("Cargo.toml")
+        };
+        println!("cargo:rerun-if-changed={}", file.display());
+        if let Some(manifest) = fs::read_to_string(file)
+            .ok()
+            .and_then(|s| s.parse::<toml::Table>().ok())
+            && manifest
+                .get("package")
+                .and_then(|v| v.get("metadata"))
+                .and_then(|v| v.get("ruvis"))
+                .and_then(|v| v.get("capabilities"))
+                .and_then(|v| v.get("list-navigation"))
+                .and_then(toml::Value::as_integer)
+                .is_some_and(|n| n >= 1)
+        {
+            source = ruvue_backend_ruvis::list_navigation_host(&source);
+        }
+    }
     if env::var("RUVUE_MOTION_TRACKS").as_deref() != Ok("0") {
         source
     } else {

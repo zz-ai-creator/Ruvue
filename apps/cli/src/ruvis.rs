@@ -600,6 +600,9 @@ pub fn execute(o: &Options) -> Result<Value> {
             if supports_renderer_capability(renderer.as_deref(), "desktop-events") {
                 code = ruvue_backend_ruvis::desktop_events_host(&code);
             }
+            if supports_renderer_capability(renderer.as_deref(), "list-navigation") {
+                code = ruvue_backend_ruvis::list_navigation_host(&code);
+            }
             if supports_renderer_capability(renderer.as_deref(), "listener-lifecycle") {
                 code = ruvue_backend_ruvis::listener_host(&code);
             }
@@ -1300,6 +1303,13 @@ fn build(
         source
     };
     let upgraded;
+    let navigation;
+    let source = if supports_renderer_capability(ruvis.as_deref(), "list-navigation") {
+        navigation = ruvue_backend_ruvis::list_navigation_host(source);
+        navigation.as_str()
+    } else {
+        source
+    };
     let source = if supports_renderer_capability(ruvis.as_deref(), "listener-lifecycle") {
         upgraded = ruvue_backend_ruvis::listener_host(source);
         upgraded.as_str()

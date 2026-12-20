@@ -72,7 +72,7 @@ fn collection(s:&mut Scene,h:Handle,slot:&mut Slot,cmd:app::Collection)->Option<
             if matches!(cmd,Row(_)){
                 return Some((R::Data(payload!({"key":k,"index":index,"offset":offset,"mounted":s.keyed_row(h,k.into()).is_some()})),false))
             }
-            return moved(s.scroll_to(h,*offset).ok()?)
+            /* @list_navigation */ return moved(s.scroll_to(h,*offset).ok()?)
         }
         Grid{name,size,tracks}=>{
             if slot.collection.is_some(){return None}
