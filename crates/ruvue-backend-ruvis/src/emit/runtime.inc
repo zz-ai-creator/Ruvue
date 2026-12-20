@@ -2127,6 +2127,7 @@ impl Live {
                 layers.backgrounds.insert(0,ui::LayerFill{field:ui::Field::Solid(*color),stops:Vec::new()});
                 *color=ui::Ink::Rgba(0);
             }
+            let authored_transform=fx.transform;
             css_static_transform(&mut fx)?;
             // Image-only keyframes still need a paint surface if the
             // underlying element has neither a background nor a border.
@@ -2353,16 +2354,40 @@ impl Live {
             // initializes transform channels but expects static opacity on the scene.
             let continuous = !hidden && prev.as_ref().is_some_and(|m| !m.hidden && m.handle == h);
             let reappeared = !hidden && old.is_some() && !continuous;
+            let entering=!hidden && !continuous;
+            let mut entry_opacity=None;
+            let mut entry_transform=None;
+            if !CSS_TRACKS && entering && let Some(plan)=fx.plan.as_deref() {
+                for (key,value) in &plan.starting {
+                    let Some(t)=plan.transitions.iter().rev().find(|t|t.name=="all"||t.name==*key) else{continue};
+                    if let ("opacity",CssValue::Scalar(start),0)=(key.as_str(),value,t.delay) {
+                        if *start!=fx.opacity {entry_opacity=Some((*start,t.duration,t.easing));}
+                    }else if t.delay==0 && matches!(key.as_str(),"translate"|"rotate"|"scale") && authored_transform==ui::Affine::default() {
+                        let (affine,duration,easing)=entry_transform.get_or_insert((fx.transform,t.duration,t.easing));
+                        if *duration!=t.duration || *easing!=t.easing {
+                            return Err("Independent entry timings require Ruvis motion-tracks revision 1".into());
+                        }
+                        match (key.as_str(),value) {
+                            ("translate",CssValue::Position([[x,0.],[y,0.]]))=>affine.translate=[*x,*y],
+                            ("scale",CssValue::Pair(pair))=>affine.scale=*pair,
+                            ("rotate",CssValue::Scalar(angle))=>affine.degrees=angle.to_degrees(),
+                            _=>return Err("Relative entry transforms require Ruvis motion-tracks revision 1".into())
+                        }
+                    }else{
+                        return Err("This @starting-style channel or delay requires Ruvis motion-tracks revision 1".into());
+                    }
+                }
+            }
             for (index, changed, ns, target) in [
                 (
                     0,
-                    old.map_or(1., |o| o.opacity) != fx.opacity,
+                    entry_opacity.is_some() || old.map_or(1., |o| o.opacity) != fx.opacity,
                     fx.opacity_ns,
                     ui::Transition::Opacity(fx.opacity),
                 ),
                 (
                     1,
-                    old.map_or_else(ui::Affine::default, |o| o.transform) != fx.transform,
+                    entry_transform.is_some() || old.map_or_else(ui::Affine::default, |o| o.transform) != fx.transform,
                     fx.transform_ns,
                     ui::Transition::Transform(fx.transform),
                 ),
@@ -2375,7 +2400,19 @@ impl Live {
                 }
                 // A display:none interval breaks transition continuity. Without
                 // @starting-style the first rendered frame uses the target.
-                if continuous && ns > 0 {
+                let initial=if index==0 {
+                    if let Some((value,_,_))=entry_opacity {scene.set_opacity(h,value).map_err(|e|format!("Entry opacity: {e:?}"))?;}
+                    entry_opacity.map(|(_,duration,curve)|(duration,curve))
+                }else{
+                    if let Some((value,_,_))=entry_transform {scene.set_transform(h,value).map_err(|e|format!("Entry transform: {e:?}"))?;}
+                    entry_transform.map(|(_,duration,curve)|(duration,curve))
+                };
+                if let Some((duration,curve))=initial {
+                    let easing=curve.map_or(ui::Easing::Linear,|[a,b,c,d]|ui::Easing::CubicBezier(a,b,c,d));
+                    let id=scene.transition_eased(h,target,std::time::Duration::from_nanos(duration),easing)
+                        .map_err(|e|format!("Entry transition: {e:?}"))?;
+                    self.motion.insert((h,index),id);
+                } else if continuous && ns > 0 {
                     let id = scene
                         .transition_eased(
                             h,
@@ -2400,7 +2437,7 @@ impl Live {
                 })).map_err(|e| format!("Background gradient: {e:?}"))?;
             }
             if fx.plan.is_some() || self.css_clocks.contains_key(&h) {
-                css_updates.push((h,fx.plan.clone(),hidden,fx.animation,fx.opacity,paint_targets[0]));
+                css_updates.push((h,fx.plan.clone(),hidden,entering,fx.animation,fx.opacity,paint_targets[0]));
             }
             // Ruvis cancels a claimed drag on listener replacement. Text, class
             // and paint updates must leave the active listener attached.
@@ -2836,9 +2873,9 @@ impl Live {
                 }
             }
         }
-        for (h,plan,hidden,legacy,opacity,paint) in css_updates {
+        for (h,plan,hidden,entering,legacy,opacity,paint) in css_updates {
             let mut state=self.css_clocks.remove(&h).unwrap_or_default();
-            state.apply(scene,h,if hidden {None} else {plan.as_deref()},legacy,opacity,paint).map_err(|e|if CSS_TRACKS{format!("CSS motion: {e:?}")}else{"CSS motion requires Ruvis motion-tracks revision 1. Use --ruvis-path with a compatible renderer.".into()})?;
+            state.apply(scene,h,if hidden {None} else {plan.as_deref()},entering,legacy,opacity,paint).map_err(|e|if CSS_TRACKS{format!("CSS motion: {e:?}")}else{"CSS motion requires Ruvis motion-tracks revision 1. Use --ruvis-path with a compatible renderer.".into()})?;
             if !hidden && plan.is_some(){self.css_clocks.insert(h,state);}
         }
         // Measure intrinsic targets after all children and text styles are in place.

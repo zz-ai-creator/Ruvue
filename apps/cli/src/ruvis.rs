@@ -157,6 +157,12 @@ pub(super) fn capabilities() -> Value {
         "appearance":["button","checkbox","radio","progress","select-indicator"]
     });
     capabilities["cssLite"]["fontRelativeLengths"] = json!(["em", "rem"]);
+    capabilities["cssLite"]["startingStyle"] = json!({
+        "syntax":["top-level","nested"],"entry":["mount","own display:none to visible"],
+        "registry":["opacity","independent scale, rotate and absolute translate with common timing"],
+        "tracks":["opacity","scale","rotate","translate","transform"],
+        "limitations":["registry requires zero delay and no combined transform list","no discrete display transitions"]
+    });
     capabilities["cssLite"]["fontShorthand"] = json!({
         "prefix":["normal","italic","small-caps","bold","integer weight 1-1000"],
         "size":"positive supported length or percentage",

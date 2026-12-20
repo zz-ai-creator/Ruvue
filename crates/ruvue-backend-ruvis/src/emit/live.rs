@@ -3431,7 +3431,12 @@ fn runtime(ui: &StaticUi, links: &[Link], shared: bool) -> String {
     let data = if shared {
         "use ruvue_runtime::view::binary::motion::*;".to_owned()
     } else {
-        ruvue_view::binary::MOTION_SOURCE.replace(", serde::Serialize, serde::Deserialize)]", ")]")
+        ruvue_view::binary::MOTION_SOURCE
+            .lines()
+            .filter(|line| !line.trim_start().starts_with("#[serde("))
+            .collect::<Vec<_>>()
+            .join("\n")
+            .replace(", serde::Serialize, serde::Deserialize)]", ")]")
     };
     let mut out = include_str!("runtime.inc").replace("// @html_popovers",include_str!("popover.inc")).replace("// @css_motion", &format!("{data}\n{}",include_str!("motion.inc"))).replace(
         "// @apply_inset_outline",

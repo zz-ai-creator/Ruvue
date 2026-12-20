@@ -532,6 +532,8 @@ pub struct CssScope {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct StyleRule {
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub starting: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub css_scope: Option<CssScope>,
     /// Boundary markers enter (true) or leave (false) a CSS scope.

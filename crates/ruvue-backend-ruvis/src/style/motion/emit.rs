@@ -75,6 +75,12 @@ impl EmitMotion for CssPlan {
             .map(timing)
             .collect::<Vec<_>>()
             .join(",");
+        let starting = self
+            .starting
+            .iter()
+            .map(|(k, v)| format!("({k:?}.into(),{})", value(v)))
+            .collect::<Vec<_>>()
+            .join(",");
         let base = self
             .base
             .iter()
@@ -82,7 +88,7 @@ impl EmitMotion for CssPlan {
             .collect::<Vec<_>>()
             .join(",");
         format!(
-            "Some(std::sync::Arc::new(CssPlan{{animations:vec![{players}], transitions:vec![{transitions}],base:vec![{base}]}}))"
+            "Some(std::sync::Arc::new(CssPlan{{starting:vec![{starting}],animations:vec![{players}], transitions:vec![{transitions}],base:vec![{base}]}}))"
         )
     }
 }

@@ -1548,6 +1548,7 @@ fn append_rules(
     let mut selectors = selectors.into_iter().peekable();
     while let Some((class, local_prefix)) = selectors.next() {
         rules.push(StyleRule {
+            starting: false,
             css_scope: None,
             scope_boundary: None,
             class,
@@ -1657,7 +1658,22 @@ fn scope_boundaries(out: &mut Vec<StyleRule>, bounds: &CssScope, byte: usize) {
     }
 }
 
+fn mark_starting(rule: &mut StyleRule) -> Parsed<()> {
+    if rule.starting
+        || rule.values.iter().any(|d| {
+            !matches!(
+                d.name.as_str(),
+                "opacity" | "scale" | "rotate" | "translate" | "transform"
+            )
+        })
+    {
+        return Err(ParseError::unexpected_token());
+    }
+    rule.starting = true;
+    Ok(())
+}
 enum Group {
+    Starting,
     Query(Vec<Conditions>),
     Keyframes(String),
     Property(String),
@@ -1688,6 +1704,7 @@ pub(super) fn layer_name(q: &mut Parser<'_>) -> Parsed<Vec<String>> {
 }
 pub(super) fn marker(layer: Vec<String>, byte: usize) -> StyleRule {
     StyleRule {
+        starting: false,
         css_scope: None,
         scope_boundary: None,
         layer,
@@ -2053,6 +2070,10 @@ impl<'i> AtRuleParser<'i> for Sheet<'_> {
         if self.depth >= 32 {
             return Err(ParseError::unexpected_token());
         }
+        if name.eq_ignore_ascii_case("starting-style") {
+            p.expect_exhausted()?;
+            return Ok(Group::Starting);
+        }
         if name.eq_ignore_ascii_case("layer") {
             let names = p.parse_comma_separated(layer_name)?;
             return Ok(Group::Layers(names));
@@ -2238,6 +2259,7 @@ impl<'i> AtRuleParser<'i> for Sheet<'_> {
             }
             for r in &mut rules {
                 match &media {
+                    Group::Starting => mark_starting(r)?,
                     Group::Query(_) => {}
                     Group::Scope(bounds) => {
                         if r.css_scope.is_some()
@@ -2278,7 +2300,7 @@ impl<'i> AtRuleParser<'i> for Sheet<'_> {
                     continue;
                 }
 
-                Group::Scope(_) => return Err(ParseError::unexpected_token()),
+                Group::Starting | Group::Scope(_) => return Err(ParseError::unexpected_token()),
                 Group::Layers(names) => {
                     set.layer.splice(0..0, names[0].clone());
                 }
@@ -2333,6 +2355,7 @@ fn requires_hover(selector: &str) -> bool {
     })
 }
 enum NestedGroup {
+    Starting,
     Scope,
     Layer(Vec<String>),
     Hover,
@@ -2344,6 +2367,11 @@ impl<'i> AtRuleParser<'i> for Properties<'_, '_> {
     type AtRule = Vec<Declaration>;
     type Error = Error;
     fn parse_prelude(&mut self, name: CowRcStr<'i>, p: &mut Parser<'i>) -> Parsed<Self::Prelude> {
+        if name.eq_ignore_ascii_case("starting-style") {
+            p.expect_exhausted()?;
+            return Ok(NestedGroup::Starting);
+        }
+
         if name.eq_ignore_ascii_case("scope")
             && self
                 .parent
@@ -2433,6 +2461,11 @@ impl<'i> AtRuleParser<'i> for Properties<'_, '_> {
         }
         let mut rules = self.nested_rules(selectors, start, p)?;
         match group {
+            NestedGroup::Starting => {
+                for r in &mut rules {
+                    mark_starting(r)?;
+                }
+            }
             NestedGroup::Scope => unreachable!(),
             NestedGroup::Layer(layer) => {
                 self.nested.push(marker(

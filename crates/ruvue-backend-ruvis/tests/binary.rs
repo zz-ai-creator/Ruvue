@@ -311,3 +311,23 @@ fn extra_viewport_axes_round_trip_and_validate() {
         assert!(restored.validate_tables().is_err());
     }
 }
+
+#[test]
+fn starting_values_roundtrip_and_reject_mismatched_tracks() {
+    use binary::motion::{CssPlan, CssValue};
+    let mut view = binary::decode(&example()).unwrap();
+    let mut plan = CssPlan::default();
+    plan.starting
+        .push(("opacity".into(), CssValue::Scalar(0.2)));
+    view.styles[0].effects.motion = Some(plan.clone());
+    let encoded = binary::encode(view).unwrap();
+    let mut restored = binary::decode(&encoded).unwrap();
+    assert_eq!(restored.styles[0].effects.motion.as_ref(), Some(&plan));
+    plan.starting[0].0 = "translate".into();
+    restored.styles[0].effects.motion = Some(plan);
+    assert!(
+        binary::encode(restored)
+            .and_then(|b| binary::decode(&b))
+            .is_err()
+    );
+}

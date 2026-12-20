@@ -600,11 +600,49 @@ record!(CssKey {
     easing
 });
 record!(CssPlayer { timing, tracks });
-record!(CssPlan {
-    animations,
-    transitions,
-    base
-});
+// An impossible animation count prefixes plans with an entry style.
+// Older readers fail closed. Unextended plans retain their original bytes.
+impl Wire for CssPlan {
+    fn put(&self, w: &mut Writer) {
+        if !self.starting.is_empty() {
+            w.bytes.extend_from_slice(&[255; 9]);
+            self.starting.put(w);
+        }
+        self.animations.put(w);
+        self.transitions.put(w);
+        self.base.put(w);
+    }
+    fn read(r: &mut Reader) -> R<Self> {
+        let starting = if r.bytes.starts_with(&[255; 9]) {
+            r.take::<9>()?;
+            let values: Vec<(String, CssValue)> = r.get()?;
+            if values.is_empty()
+                || values.len() > 5
+                || values.iter().enumerate().any(|(i, (name, value))| {
+                    values[..i].iter().any(|(k, _)| k == name)
+                        || !matches!(
+                            (name.as_str(), value),
+                            ("opacity" | "rotate", CssValue::Scalar(_))
+                                | ("scale", CssValue::Pair(_))
+                                | ("translate", CssValue::Position(_))
+                                | ("transform", CssValue::Transform(_))
+                        )
+                })
+            {
+                return Err(BAD);
+            }
+            values
+        } else {
+            vec![]
+        };
+        Ok(Self {
+            starting,
+            animations: r.get()?,
+            transitions: r.get()?,
+            base: r.get()?,
+        })
+    }
+}
 
 record!(ScriptFactory{source,revision,types,events,exposed} skip symbols);
 record!(Plan {

@@ -78,6 +78,8 @@ def main():
     run("warning-capabilities", *python, HERE / "warning_capabilities.py", out / "imports")
     for name in ("relations", "computed", "constraints", "layers", "edges", "composite", "hue", "orientation", "viewport_axes", "intrinsic", "blur", "wrapping", "placeholder", "floating", "generated", "states", "siblings", "menu", "tabs", "progress", "input_direction", "dropdown", "validator", "text_corners", "shadows", "visual"):
         run(name, *python, HERE / (name + ".py"), cli, "--browser", browser)
+    run("starting-style", *python, HERE / "starting_style.py", cli, "--browser", browser)
+    run("starting-scale", *python, HERE / "starting_style.py", cli, "--browser", browser, "--scale")
     run("font-shorthand", *python, HERE / "font_shorthand.py", cli, "--browser", browser)
     run("constraint-focus", *python, HERE / "constraints.py", cli, "--browser", browser, "--focus-chain")
     run("text-background-clipped", *python, HERE / "text_background.py", cli, "--browser", browser, "--clipped")

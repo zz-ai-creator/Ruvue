@@ -436,6 +436,31 @@
       "mixBlendMode": "normal through luminosity",
       "tag": "div"
     },
+    "startingStyle": {
+      "entry": [
+        "mount",
+        "own display:none to visible"
+      ],
+      "limitations": [
+        "registry requires zero delay and no combined transform list",
+        "no discrete display transitions"
+      ],
+      "registry": [
+        "opacity",
+        "independent scale, rotate and absolute translate with common timing"
+      ],
+      "syntax": [
+        "top-level",
+        "nested"
+      ],
+      "tracks": [
+        "opacity",
+        "scale",
+        "rotate",
+        "translate",
+        "transform"
+      ]
+    },
     "staticAttributes": {
       "flags": [
         "i",

@@ -890,7 +890,43 @@ impl Style {
         state: usize,
         viewport: impl Into<Viewport>,
     ) -> Result<Self, Error> {
-        let mut style = Self::cascade(node, rules, parent, active, state, viewport.into())?;
+        let viewport = viewport.into();
+        let regular: Vec<_>;
+        let has_start = rules.iter().any(|r| r.starting);
+        let normal = if has_start {
+            regular = rules.iter().copied().filter(|r| !r.starting).collect();
+            regular.as_slice()
+        } else {
+            rules
+        };
+        let mut style = Self::cascade(node, normal, parent, active, state, viewport)?;
+        if has_start {
+            // The before-change style includes both sets of declarations, with
+            // original specificity, source order, importance and layer order.
+            let initial = Self::cascade(node, rules, parent, active, state, viewport)?;
+            if let (Some(target), Some(source)) =
+                (&mut style.effects.motion, initial.effects.motion.as_ref())
+            {
+                for (key, value) in &source.base {
+                    if !matches!(
+                        key.as_str(),
+                        "opacity" | "scale" | "rotate" | "translate" | "transform"
+                    ) || target.base.iter().any(|(k, v)| k == key && v == value)
+                    {
+                        continue;
+                    }
+                    if target
+                        .transitions
+                        .iter()
+                        .rev()
+                        .find(|t| t.name == "all" || t.name == *key)
+                        .is_some_and(|t| i128::from(t.duration) + i128::from(t.delay) > 0)
+                    {
+                        target.starting.push((key.clone(), value.clone()));
+                    }
+                }
+            }
+        }
         if node.attribute("hidden").is_some() {
             style
                 .layout
@@ -4512,6 +4548,58 @@ mod selector_list_tests {
                 .as_ref()
                 .is_none_or(|m| m.animations.is_empty())
         );
+    }
+    #[test]
+    fn entry_style_uses_the_same_cascade_without_overwriting_target() {
+        use ruvue_view::binary::motion::CssValue;
+        let src = r#"<template><div class="item"/></template><style>
+        .item { --start:.2; opacity:.9; transition:opacity 1s,scale 1s;
+            @starting-style {opacity:var(--start);scale:.5}
+        }
+        @media (height > 200px){@starting-style {.item{opacity:.3!important}}}
+        .item {opacity:.7}
+        </style>"#;
+        let c = ruvue_compiler::compile(src, std::path::Path::new(".")).unwrap();
+        let rules = c.styles.iter().collect::<Vec<_>>();
+        for height in [200., 201.] {
+            let style = Style::lower(
+                &c.root,
+                &rules,
+                None,
+                &[],
+                0,
+                Viewport {
+                    width: 320.,
+                    extra: [height, 320. / height],
+                },
+            )
+            .unwrap();
+            assert_eq!(style.effects.opacity, Some(0.7));
+            let plan = style.effects.motion.unwrap();
+            assert!(
+                plan.starting
+                    .contains(&("scale".into(), CssValue::Pair([0.5, 0.5])))
+            );
+            assert_eq!(
+                plan.starting
+                    .contains(&("opacity".into(), CssValue::Scalar(0.3))),
+                height > 200.
+            );
+        }
+        for bad in [
+            "@starting-style bad{opacity:0}",
+            "@starting-style{display:none}",
+            "@starting-style{@starting-style{opacity:0}}",
+        ] {
+            assert!(
+                ruvue_compiler::compile(
+                    &format!("<template><div/></template><style>div{{{bad}}}</style>"),
+                    std::path::Path::new(".")
+                )
+                .is_err(),
+                "{bad}"
+            );
+        }
     }
     #[test]
     fn measured_transitions_follow_the_final_cascade() {
