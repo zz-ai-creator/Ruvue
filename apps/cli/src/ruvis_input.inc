@@ -166,7 +166,7 @@ impl Preview {
                     .as_object()
                     .filter(|o| {
                         o.keys()
-                            .all(|s| matches!(s.as_str(), "at" | "deltaX" | "deltaY"))
+                            .all(|s| matches!(s.as_str(), "at" | "deltaX" | "deltaY" | "deltaMode" | "shiftKey" | "ctrlKey" | "altKey" | "metaKey"))
                     })
                     .ok_or("Expected at and wheel deltas")?;
                 let (x, y) = self.input_point(&arg["at"])?;
@@ -176,7 +176,27 @@ impl Preview {
                 } else {
                     0.
                 };
-                self.scene.wheel_xy(x, y, dx, dy);
+                let lines=match fields.get("deltaMode").map(Json::as_u64) {
+                    None | Some(Some(0))=>false,
+                    Some(Some(1))=>true,
+                    _=>return Err("Expected wheel deltaMode 0 (pixel) or 1 (line)".into()),
+                };
+                let flag=|name:&str,key:&str| fields.get(name).map_or_else(
+                    ||Ok(self.input.keys.iter().any(|k|k.split('+').any(|m|m==key))),
+                    |v|v.as_bool().ok_or("Expected boolean wheel modifier")
+                );
+                let keys=[flag("shiftKey","Shift")?,flag("ctrlKey","Control")?,flag("altKey","Alt")?,flag("metaKey","Meta")?];
+                let preview:Option<bool>=None /* @wheel_preview */;
+                if preview.is_none() && ["shiftKey","ctrlKey","altKey","metaKey"].iter().any(|k|fields.contains_key(*k)){
+                    return Err("Wheel modifiers require raw-input revision 1".into())
+                }
+                let prevented=preview.unwrap_or(false);
+                if !prevented {
+                    // Match the Ruvis desktop line step. CSS pixel deltas are
+                    // already logical here and must not be scaled a second time.
+                    let step=if lines {36.}else{1.};
+                    self.scene.wheel_xy(x,y,dx*step,dy*step);
+                }
             }
             "contact" => {
                 let (x,y)=self.input_point(&arg["point"])?;

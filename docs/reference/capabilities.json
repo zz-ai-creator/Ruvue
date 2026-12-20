@@ -6545,7 +6545,9 @@
           "isPrimary",
           "pressure",
           "detail",
-          "relatedTarget.id"
+          "relatedTarget.id",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -6615,7 +6617,9 @@
           "isPrimary",
           "pressure",
           "detail",
-          "relatedTarget.id"
+          "relatedTarget.id",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -6685,7 +6689,9 @@
           "isPrimary",
           "pressure",
           "detail",
-          "relatedTarget.id"
+          "relatedTarget.id",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -6755,7 +6761,9 @@
           "isPrimary",
           "pressure",
           "detail",
-          "relatedTarget.id"
+          "relatedTarget.id",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -6825,7 +6833,9 @@
           "isPrimary",
           "pressure",
           "detail",
-          "relatedTarget.id"
+          "relatedTarget.id",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -6895,7 +6905,9 @@
           "isPrimary",
           "pressure",
           "detail",
-          "relatedTarget.id"
+          "relatedTarget.id",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -6965,7 +6977,9 @@
           "isPrimary",
           "pressure",
           "detail",
-          "relatedTarget.id"
+          "relatedTarget.id",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7035,7 +7049,9 @@
           "isPrimary",
           "pressure",
           "detail",
-          "relatedTarget.id"
+          "relatedTarget.id",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7105,7 +7121,9 @@
           "isPrimary",
           "pressure",
           "detail",
-          "relatedTarget.id"
+          "relatedTarget.id",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7175,7 +7193,9 @@
           "isPrimary",
           "pressure",
           "detail",
-          "relatedTarget.id"
+          "relatedTarget.id",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7245,7 +7265,9 @@
           "isPrimary",
           "pressure",
           "detail",
-          "relatedTarget.id"
+          "relatedTarget.id",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7315,7 +7337,9 @@
           "isPrimary",
           "pressure",
           "detail",
-          "relatedTarget.id"
+          "relatedTarget.id",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7385,7 +7409,9 @@
           "isPrimary",
           "pressure",
           "detail",
-          "relatedTarget.id"
+          "relatedTarget.id",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7445,7 +7471,9 @@
           "altKey",
           "metaKey",
           "detail",
-          "relatedTarget.id"
+          "relatedTarget.id",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7505,7 +7533,9 @@
           "altKey",
           "metaKey",
           "detail",
-          "relatedTarget.id"
+          "relatedTarget.id",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7565,7 +7595,9 @@
           "altKey",
           "metaKey",
           "detail",
-          "relatedTarget.id"
+          "relatedTarget.id",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7625,7 +7657,9 @@
           "altKey",
           "metaKey",
           "detail",
-          "relatedTarget.id"
+          "relatedTarget.id",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7685,7 +7719,9 @@
           "altKey",
           "metaKey",
           "detail",
-          "relatedTarget.id"
+          "relatedTarget.id",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7745,7 +7781,9 @@
           "altKey",
           "metaKey",
           "detail",
-          "relatedTarget.id"
+          "relatedTarget.id",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7805,7 +7843,9 @@
           "altKey",
           "metaKey",
           "detail",
-          "relatedTarget.id"
+          "relatedTarget.id",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7865,7 +7905,9 @@
           "altKey",
           "metaKey",
           "detail",
-          "relatedTarget.id"
+          "relatedTarget.id",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7924,7 +7966,14 @@
           "clientY",
           "deltaX",
           "deltaY",
-          "deltaMode"
+          "deltaMode",
+          "deltaZ",
+          "shiftKey",
+          "ctrlKey",
+          "altKey",
+          "metaKey",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -8905,7 +8954,9 @@
           "clientY",
           "dataTransfer",
           "dataTransfer.effectAllowed",
-          "dataTransfer.dropEffect"
+          "dataTransfer.dropEffect",
+          "x",
+          "y"
         ],
         "requires": "activation",
         "stage": "E3",
@@ -8961,7 +9012,9 @@
           "clientY",
           "dataTransfer",
           "dataTransfer.effectAllowed",
-          "dataTransfer.dropEffect"
+          "dataTransfer.dropEffect",
+          "x",
+          "y"
         ],
         "requires": "activation",
         "stage": "E3",
@@ -9017,7 +9070,9 @@
           "clientY",
           "dataTransfer",
           "dataTransfer.effectAllowed",
-          "dataTransfer.dropEffect"
+          "dataTransfer.dropEffect",
+          "x",
+          "y"
         ],
         "requires": "activation",
         "stage": "E3",
@@ -9073,7 +9128,9 @@
           "clientY",
           "dataTransfer",
           "dataTransfer.effectAllowed",
-          "dataTransfer.dropEffect"
+          "dataTransfer.dropEffect",
+          "x",
+          "y"
         ],
         "requires": "activation",
         "stage": "E3",
@@ -9129,7 +9186,9 @@
           "clientY",
           "dataTransfer",
           "dataTransfer.effectAllowed",
-          "dataTransfer.dropEffect"
+          "dataTransfer.dropEffect",
+          "x",
+          "y"
         ],
         "requires": "activation",
         "stage": "E3",
@@ -9185,7 +9244,9 @@
           "clientY",
           "dataTransfer",
           "dataTransfer.effectAllowed",
-          "dataTransfer.dropEffect"
+          "dataTransfer.dropEffect",
+          "x",
+          "y"
         ],
         "requires": "activation",
         "stage": "E3",
@@ -9241,7 +9302,9 @@
           "clientY",
           "dataTransfer",
           "dataTransfer.effectAllowed",
-          "dataTransfer.dropEffect"
+          "dataTransfer.dropEffect",
+          "x",
+          "y"
         ],
         "requires": "activation",
         "stage": "E3",

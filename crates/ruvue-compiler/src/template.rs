@@ -395,6 +395,12 @@ fn listener_properties(kind: &str, interface: &str, fields: &[(&str, ruvue_view:
     {
         properties = "target:{id:args[0]}".into();
     }
+    if fields.starts_with(&[
+        ("clientX", ruvue_view::Type::F64),
+        ("clientY", ruvue_view::Type::F64),
+    ]) {
+        properties.push_str(",x:args[0],y:args[1]");
+    }
     properties
 }
 

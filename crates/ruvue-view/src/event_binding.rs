@@ -225,6 +225,11 @@ pub fn native_fields(name: &str) -> Option<&'static [(&'static str, crate::Type)
             ("deltaX", F64),
             ("deltaY", F64),
             ("deltaMode", F64),
+            ("deltaZ", F64),
+            ("shiftKey", Bool),
+            ("ctrlKey", Bool),
+            ("altKey", Bool),
+            ("metaKey", Bool),
         ],
         Kind::Scroll | Kind::Scrollend => &[
             ("target.scrollLeft", F64),

@@ -315,7 +315,15 @@ pub(super) fn capabilities() -> Value {
                     projection
                         .unwrap_or_default()
                         .iter()
-                        .map(|(k, _)| k)
+                        .map(|(k, _)| *k)
+                        .chain(
+                            projection
+                                .filter(|fields| fields
+                                    .first()
+                                    .is_some_and(|(k, _)| *k == "clientX"))
+                                .into_iter()
+                                .flat_map(|_| ["x", "y"])
+                        )
                         .collect::<Vec<_>>()
                 )
             };

@@ -45,7 +45,7 @@ Vue 官方参考包括[模板语法](https://cn.vuejs.org/guide/essentials/templ
 - 块布局别名保留原标签用于 CSS 匹配。列表有 list 和 listitem 角色，暂不生成项目符号或编号。fieldset 使用 group，需用 aria-label 或 aria-labelledby 指定名称。legend 仍是块，禁用需逐控件设置。output 只显示绑定值，不自动计算或播报。
 - search、email、url、tel 复用单行编辑器，不做专用校验。size、rows、cols 接受 1～65535 的整数，基于既有编辑器度量计算后备尺寸，显式 CSS 尺寸优先。复选框维持布尔模型，由 indeterminate 或 :indeterminate 控制混合状态。
 - 支持一个静态控件在挂载时请求 autofocus。hidden 移除布局盒，:hidden 接受布尔值，不与 v-show 混用。aria-hidden 保留画面并隐藏无障碍子树。aria-current 需要语义目标。aria-describedby 未解析到文本时使用 aria-description。非交互 div 的 role=heading 默认为 2 级。该角色与 h1～h6 支持字面量 aria-level 1～6，不改变标签的字形样式。
-- focus 与 blur 需要可聚焦目标，pointerenter 和 pointerleave 报告指针进出，编辑器 @input 支持受控文本。滚轮滚动由原生处理，未提供通用 @scroll 或 @wheel 回调。
+- focus 与 blur 需要可聚焦目标，pointerenter 和 pointerleave 报告指针进出，编辑器 @input 支持受控文本。[标准事件候选宿主](../reference/events.zh-CN.md) 的 @wheel 在滚动前派发，可用 @wheel.prevent 阻止默认滚动。@scroll 在偏移实际变化后通知，祖先监听用 @scroll.capture。注册表 Ruvis 0.2.3 缺少所需的原始输入接口。
 
 `div` 默认按块布局，横排可写 `display: flex; flex-direction: row`。句内混排可用 `p` 配合 `span`、`strong`、`b` 和 `br`。`canvas` 用于即时绘图，`drawing` 用于保留式图形，`surface` 承载外部窗口、位图或纹理。详见[图形](graphics.zh-CN.md)。
 

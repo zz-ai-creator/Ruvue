@@ -323,6 +323,25 @@ draft, submit via other-send, submit via save, then invalid on first after
 reset. This test covers literal attributes and mounted controls. It does not
 exercise dynamic reassociation or serialization of successful controls.
 
+## Wheel input and default scrolling
+
+Run `python tools/events/wheel.py --browser <chrome> --native-scale` and
+`python tools/events/matrix.py <cli> <ruvis> --case Wheel --case Scroll`
+at each of `--scale 1`, `--scale 1.25` and `--scale 2` for the native matrix.
+[Wheel](Wheel.rv) cancels the first Ctrl wheel, permits the second pixel
+wheel and holds Shift for a line wheel. Scenario coordinates and pixel
+deltas are logical CSS pixels. Mode 1 preserves lines in the event. For
+default scrolling the host uses the Ruvis desktop step of 36 logical pixels.
+The browser comparison covers pixel input only. Page mode is rejected.
+
+Chrome 159.0.8154.108 at process scale (devicePixelRatio checked) passed
+HTML and Vue at all three scales. Keep the separate strict control without
+`--native-scale`. With CDP device emulation the same injected 4/60 deltas
+at 1.25x yield 3.2/48 in the event. Scaling injected deltas by DPR yields
+matching event fields but a different default scroll. For deltaY 28,
+scrollTop is 28/35/56 instead of 28/28/28. This check fails at 1.25x and
+2x on both HTML and Vue. Do not use that result to scale native scrolling.
+
 ## Choice control values
 
 Run `python tools/events/choice_value.py --browser <chrome>` and

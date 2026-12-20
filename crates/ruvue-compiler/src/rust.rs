@@ -1004,6 +1004,11 @@ impl Module {
                     *ty,
                 ));
             }
+            let field = match field {
+                "x" => "clientX",
+                "y" => "clientY",
+                other => other,
+            };
             let (i, (_, ty)) = fields
                 .iter()
                 .enumerate()
