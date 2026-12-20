@@ -1315,6 +1315,25 @@ impl Pass<'_> {
                         use ruvue_view::event_binding::{Handler, lower};
                         let plan = lower(&format!("@{}", a.name), Handler::Any, a.byte)
                             .map_err(|d| Error::new(d.byte, d.reason))?;
+                        // Pointer capture must happen during dispatch, before the next native edge.
+                        if plan.kind.spec().interface == "PointerEvent" {
+                            let expr = a.value.trim().trim_end_matches(';').trim();
+                            let call = expr.split_once('(').and_then(|(method, args)| {
+                                (args.strip_suffix(')')?.trim() == "$event.pointerId")
+                                    .then_some(method.trim_end())
+                            });
+                            match call {
+                                Some("$event.currentTarget.setPointerCapture") => {
+                                    a.value = "@setPointerCapture".into();
+                                    continue;
+                                }
+                                Some("$event.currentTarget.releasePointerCapture") => {
+                                    a.value = "@releasePointerCapture".into();
+                                    continue;
+                                }
+                                _ => {}
+                            }
+                        }
                         if let Some(m) = self.rust.as_deref_mut() {
                             if (!a.value.contains('(')
                                 && !m
@@ -1424,24 +1443,6 @@ impl Pass<'_> {
                                 &[Text, Text, Bool, Bool, Bool, Bool, Bool],
                                 a.byte,
                             )?;
-                            continue;
-                        }
-                        if matches!(a.name.as_str(), "drag" | "dragend")
-                            && matches!(n.tag.as_str(), "div" | "button")
-                        {
-                            m.scope.pointer_fields = Some(if a.name == "drag" {
-                                ["dx", "dy"]
-                            } else {
-                                ["x", "y"]
-                            });
-                            let registered = m.handler(
-                                self.setup,
-                                &a.value,
-                                &[ruvue_view::Type::F64; 2],
-                                a.byte,
-                            );
-                            m.scope.pointer_fields = None;
-                            a.value = registered?;
                             continue;
                         }
                         if a.name == "input" {

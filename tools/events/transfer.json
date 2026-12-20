@@ -1,0 +1,11 @@
+[
+  {"pointerDown":[20,20]},
+  {"pointerMove":[40,90]},
+  {"pointerUp":[40,90]},
+  {"assertVisible":"LogVB"},
+  {"pointerDown":[20,20]},
+  {"pointerMove":[40,90]},
+  {"assertVisible":"LogVBBEA"},
+  {"pointerUp":[40,90]},
+  {"assertVisible":"LogVBBEAMAD40F"}
+]

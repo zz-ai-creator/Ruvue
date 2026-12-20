@@ -224,13 +224,18 @@ fn convert(state: &mut State, tasks: &mut Tasks<State>) {
 
 ## 捕获拖动
 
-在 Rust 组件的原生按钮上使用 `@drag`，同时保留 `@click` 供点击和键盘操作。
+时间轴拖动使用指针事件。按下时记住起点和原值，未按下时忽略悬停移动。
 
 ```html
-<button @click="start" @drag="scrub" @dragend="commit" @dragcancel="revert">Scrub</button>
+<button @pointerdown.capture="begin($event.clientX)"
+        @pointerdown="$event.currentTarget.setPointerCapture($event.pointerId)"
+        @pointermove="scrub($event.clientX)"
+        @pointerup="commit()" @pointercancel="revert()">Scrub</button>
 ```
 
-处理器 `fn scrub(&mut self, dx: f64, dy: f64)` 接收从按下位置算起的逻辑像素偏移。每次移动都使用同一个起点。Ruvis 在任一方向达到 4 个物理像素后开始拖动，捕获期间可以移出按钮，释放不会再激活点击。可选的 `@dragend` 和 `@dragcancel` 无参数，分别处理释放和取消。示例在第一次移动时记住原值，在 Tab 取消时恢复。见 [Timeline.rv](../examples/rust-workbench/kit/src/Timeline.rv)。开发协议已升至 26，旧宿主需先重建一次。
+修饰符 `.capture` 选择事件捕获阶段。内联调用 `setPointerCapture` 同步捕获指针，移出控件后仍可收到移动事件。释放或取消会结束捕获。使用客户区逻辑坐标计算位移。捕获本身不会阻止点击。见 [Timeline.rv](../examples/rust-workbench/kit/src/Timeline.rv)。
+
+数据拖放在源元素声明 `draggable="true"`，在目标声明 `@dragover.prevent`。目标在 `@drop.prevent` 执行操作，源端在 `@dragend` 清理。需要具备 `drag-events=1` 的 Ruvis 候选。当前模板投影提供客户区坐标，Rust 路由器支持同步写入文本。
 
 ## 原生绘图
 

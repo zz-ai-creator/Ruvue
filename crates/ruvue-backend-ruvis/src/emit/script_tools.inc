@@ -120,7 +120,6 @@ fn listen(s: &mut Scene, h: Handle, slot: &mut Slot, spec: &Template, l: Listene
         }
         Listener::ClearShortcuts=>{s.clear_shortcuts(h);slot.registrations.clear_shortcuts();},
         Listener::Gesture=>{
-            if spec.drag[0].is_some(){return None}
             register!(s,slot,scope,ticket,on_gesture,listen_gesture,h,move |target,g|{
                 if target!=h{return false}
                 use ui::Gesture::*;

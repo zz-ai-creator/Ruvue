@@ -75,6 +75,10 @@ pub struct Image {
     pub literal: Option<String>,
     pub paths: BTreeMap<String, (String, String)>,
 }
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(transparent)]
+pub struct DragMode(pub Option<bool>);
+
 #[derive(Serialize, Deserialize)]
 pub struct Bindings {
     pub runs: Vec<(u8, String)>,
@@ -100,7 +104,8 @@ pub struct Bindings {
     pub text: Option<String>,
     pub click: Option<String>,
     pub close: Option<String>,
-    pub drag: [Option<String>; 3],
+    #[serde(default)]
+    pub draggable: DragMode,
     #[serde(default)]
     pub standard: Vec<(String, String, Option<String>)>,
     pub gestures: Option<[Option<String>; 2]>,

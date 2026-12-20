@@ -1,0 +1,20 @@
+<script setup lang="js">
+const message=ref("Log")
+function gained(){message.value += "G"}
+function lost(){message.value += "L"}
+function up(){message.value += "U"}
+function moved(x){if(x>100)message.value += "M"+x}
+</script>
+<template>
+  <window width="480px" height="200px">
+    <div style="width:100px;height:60px;background:#abcdef"
+        @pointerdown="$event.currentTarget.setPointerCapture($event.pointerId)"
+        @gotpointercapture="gained()" @lostpointercapture="lost()"
+        @pointermove="moved($event.clientX)" @pointerup="up()">Hold</div>
+    <div style="width:100px;height:60px;background:#fedcba"
+        @pointerdown="$event.currentTarget.setPointerCapture($event.pointerId)"
+        @pointermove="$event.currentTarget.releasePointerCapture($event.pointerId)"
+        @gotpointercapture="gained()" @lostpointercapture="lost()" @pointerup="up()">Release</div>
+    <text>{{ message }}</text>
+  </window>
+</template>

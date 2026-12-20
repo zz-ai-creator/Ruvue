@@ -3,30 +3,33 @@
     <div class="stack">
       <div class="entry" role="button" tabindex="0" :aria-label="item.name" v-for="item in rows" :key="item.slot"
            @click="select(item.id)" @keydown.prevent="row_key($event.key)" @contextmenu="context(item.id, $event.clientX, $event.clientY)"
-           @drag="dragging(item.id, $event.dx, $event.dy)" @dragend="finish(item.id, $event.x, $event.y)" @dragcancel="cancel(item.id)">
+           @pointerdown="$event.currentTarget.setPointerCapture($event.pointerId)" @pointerdown.capture="press($event.clientX,$event.clientY)"
+           @pointermove="dragging(item.id, $event.clientX, $event.clientY)" @pointerup="finish(item.id, $event.clientX, $event.clientY)" @pointercancel="cancel(item.id)">
         <text>{{ item.name }}</text>
       </div>
       <button @click="reuse()">Reuse</button>
-      <div class="entry" @drag="plain"><text>Plain</text></div>
+      <div class="entry" @pointerdown="$event.currentTarget.setPointerCapture($event.pointerId)" @pointerdown.capture="press($event.clientX,$event.clientY)" @pointermove="plain($event.clientX,$event.clientY)" @pointerup="release()" @pointercancel="release()"><text>Plain</text></div>
       <text>{{ status }}</text>
     </div>
   </window>
 </template>
 <script lang="rust">
 struct Item { slot:i32, id:i32, name:String }
-struct State { rows: Vec<Item>, status:String }
+struct State { rows: Vec<Item>, status:String, origin:Option<(f64,f64)> }
 fn init() -> State {
-    State { rows: vec![Item{slot:0,id:47,name:"First".into()},Item{slot:1,id:85,name:"Second".into()}], status:String::new() }
+    State { rows: vec![Item{slot:0,id:47,name:"First".into()},Item{slot:1,id:85,name:"Second".into()}], status:String::new(),origin:None }
 }
 impl State {
     fn reuse(&mut self) { self.rows[0].id=93; self.rows[1].id=64; }
     fn select(&mut self, id:i32) { self.status=format!("Selected {id}"); }
     fn row_key(&mut self, key:String) { self.status=format!("Key {key}"); }
     fn context(&mut self, id:i32,x:f64,y:f64) { self.status=format!("Menu {id} {x} {y}"); }
-    fn dragging(&mut self,id:i32,x:f64,y:f64) { self.status=format!("Drag {id} {x} {y}"); }
-    fn finish(&mut self,id:i32,x:f64,y:f64) { self.status=format!("End {id} {x} {y}"); }
-    fn cancel(&mut self,id:i32) { self.status=format!("Cancel {id}"); }
-    fn plain(&mut self,x:f64,y:f64) { self.status=format!("Plain {x} {y}"); }
+    fn press(&mut self,x:f64,y:f64){self.origin=Some((x,y));}
+    fn release(&mut self){self.origin=None;}
+    fn dragging(&mut self,id:i32,x:f64,y:f64) { if let Some((a,b))=self.origin{ self.status=format!("Drag {id} {} {}",x-a,y-b); } }
+    fn finish(&mut self,id:i32,x:f64,y:f64) { self.release(); self.status=format!("End {id} {x} {y}"); }
+    fn cancel(&mut self,id:i32) { self.release(); self.status=format!("Cancel {id}"); }
+    fn plain(&mut self,x:f64,y:f64) { if let Some((a,b))=self.origin{ self.status=format!("Plain {} {}",x-a,y-b); } }
 }
 </script>
 <style>

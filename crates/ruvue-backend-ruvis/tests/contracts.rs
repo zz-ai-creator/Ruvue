@@ -134,15 +134,15 @@ impl State {
     assert!(compile(&source.replace("<div ", r#"<div tabindex="0" "#)).is_ok());
     assert!(compile(&source.replace("<div ", r#"<div tabindex="1" "#)).is_err());
     let button = source
-        .replace("<div ", r#"<button @click="next()" @drag="open" "#)
+        .replace("<div ", r#"<button @click="next()" draggable="true" @drag="open($event.clientX,$event.clientY)" "#)
         .replace("</div>", "</button>");
     assert!(compile(&button).is_ok());
 }
 
 #[test]
-fn captured_drag_has_typed_offsets_and_requires_a_move_handler() {
+fn standard_drag_has_client_coordinates_and_no_cancel_alias() {
     let p = Project::new("native-drag");
-    let src = r#"<template><window><button @click="done()" @drag="move_by" @dragend="done" @dragcancel="done">Seek</button></window></template>
+    let src = r#"<template><window><button @click="done()" draggable="TrUe" @drag="move_by($event.clientX,$event.clientY)" @dragend="done()">Seek</button></window></template>
 <script lang="rust">
 #[derive(Default)]
 struct State { offset: f64 }
@@ -159,11 +159,13 @@ impl State {
     let ir = program
         .development_ir("native", "software", "inspect")
         .unwrap();
-    let handlers = ir["nodes"][1]["bindings"]["drag"].as_array().unwrap();
-    assert_eq!(handlers.len(), 3);
-    assert!(handlers.iter().all(serde_json::Value::is_string));
+    let bindings = &ir["nodes"][1]["bindings"];
+    assert_eq!(bindings["draggable"], true);
+    assert_eq!(bindings["standard"][1][0], "drag");
     assert!(compile(&src.replace("x: f64", "x: String")).is_err());
-    assert!(compile(&src.replace(r#"@drag="move_by""#, "")).is_err());
+    assert!(compile(&src.replace("$event.clientX", "$event.dx")).is_err());
+    assert!(compile(&src.replace("@dragend", "@dragcancel")).is_err());
+    assert!(compile(&src.replace(r#"@drag="move_by($event.clientX,$event.clientY)""#, "")).is_ok());
 }
 
 #[test]

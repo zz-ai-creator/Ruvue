@@ -373,3 +373,34 @@ action per settlement, and no multiple selection.
 
 Rebuild hosts for views using reset (RVUI Bindings bit 6, SelectAction tag 7)
 or staged selection (bit 7, Selection tag 3, SelectAction tag 8).
+
+## Pointer capture and drag source
+
+Use Ruvis candidate 67bb1e0 with drag-events revision 1 for the combined run.
+
+```powershell
+python tools/events/capture.py --browser $browser
+python tools/events/transfer.py --browser $browser
+python tools/events/joint.py ../Ruvis/target/drag --drag --selection --clipboard
+python tools/events/matrix.py $cli ../Ruvis/target/drag --case Capture --case Transfer --scale 1.25
+```
+
+Capture tests both implicit release after pointerup and explicit release during
+pointermove. The inline currentTarget methods run synchronously on the input
+thread. The separate capture modifier chooses a listener phase. Chrome 159 and
+Vue 3 produced the same five snapshots in capture.json under target/event-matrix.
+Carry, RowDrag and Marks retain their prior 9, 16 and 6 scenario assertions.
+
+Transfer exercises a vetoed start and an accepted drop. The browser probe
+uses real mouse input, text/plain and Escape. Compare lifecycle and data
+permissions separately from move counts. Chrome can deliver several source
+moves before entry. The native adapter currently emits its first target probe
+at dragstart, then source moves for subsequent positions and release.
+The joint test checks that a canceled start has no end, a rejected drop
+reports failure, Escape has no drop, and a source write only affects one drag.
+The template exposes client coordinates and a literal draggable mode.
+Only explicit true registers a source. Automatic link/image/selection drag,
+dynamic draggable, script DataTransfer methods, effectAllowed/dropEffect
+negotiation and cross-window verification remain open. Transfer.dropped
+records native acceptance only. The Rust router restricts text writes to
+dragstart and reads to dragstart and drop.

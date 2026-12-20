@@ -105,6 +105,24 @@ impl Wire for usize {
         }
     }
 }
+// Preserve the three zero bytes of documents without drag handlers.
+// A leading 2 is invalid for the former optional handler ID.
+impl Wire for DragMode {
+    fn put(&self, w: &mut Writer) {
+        match self.0 {
+            None => [0u8; 3],
+            Some(v) => [2, v as u8, 0],
+        }
+        .put(w)
+    }
+    fn read(r: &mut Reader) -> R<Self> {
+        match r.get::<[u8; 3]>()? {
+            [0, 0, 0] => Ok(Self(None)),
+            [2, v @ 0..=1, 0] => Ok(Self(Some(v == 1))),
+            _ => Err(BAD),
+        }
+    }
+}
 impl Wire for bool {
     fn put(&self, w: &mut Writer) {
         (*self as u8).put(w)
@@ -472,7 +490,7 @@ bindings!(
     inline,
     byte,
     fragments,
-    drag,
+    draggable,
     hint;
     dismiss_clear,
     viewport_modal,

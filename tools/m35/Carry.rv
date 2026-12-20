@@ -1,6 +1,6 @@
 <template>
   <window width="480px" height="200px">
-    <button native-ref="carry" @drag="dragging" @dragend="finish" @dragcancel="cancel">{{ active ? 'Release' : 'Carry' }}</button>
+    <button native-ref="carry" @pointerdown="$event.currentTarget.setPointerCapture($event.pointerId)" @pointerdown.capture="press()" @pointermove="dragging($event.clientX,$event.clientY)" @pointerup="finish()" @pointercancel="cancel()">{{ active ? 'Release' : 'Carry' }}</button>
     <text>{{ status }}</text>
   </window>
 </template>
@@ -8,8 +8,9 @@
 #[derive(Default)]
 struct State { active:bool, status:String, moves:i32 }
 impl State {
+    fn press(&mut self){self.active=true;}
     fn dragging(&mut self, x:f64, y:f64) {
-        self.active=true;
+        if !self.active {return}
         self.moves+=1;
         self.status=format!("Moving {}",self.moves);
     }

@@ -67,9 +67,9 @@ Across both 10k and 100k, each with 48 wheel frames, the first worker list delta
 
 ## Rust pointer replay
 
-Run `ruvue test tools/m35/RowDrag.rv --scenario tools/m35/row-drag.json --engine native --scale 1.25 --ruvis-path ../Ruvis --json`. Repeat with Point.rv and point.json, then Marks.rv and marks.json. Use Ruvis 17458c6 or a compatible checkout. Plain drag groups require pointer-group-drag 1. Point popovers require overlay-point 1. The preceding sibling remains the owner for focus and lifetime.
+Run `ruvue test tools/m35/RowDrag.rv --scenario tools/m35/row-drag.json --engine native --scale 1.25 --ruvis-path ../Ruvis --json`. Repeat with Point.rv and point.json, then Marks.rv and marks.json. Use Ruvis candidate 67bb1e0 with raw input and activation preview. Marks also requires drag-events 1. Point popovers require overlay-point 1. The preceding sibling remains the owner for focus and lifetime.
 
-Use `@drag="move_row(item.id, $event.dx, $event.dy)"` for cumulative logical displacement. Use `$event.x` and `$event.y` in dragend, contextmenu or dblclick for logical client coordinates. Cancel receives no coordinates. Double click normally dispatches click, dblclick, click. Replay the actual nested checkbox hit area before attributing a selection change to bubbling.
+Use pointer capture and subtract the press position from clientX/clientY for displacement. RowDrag.rv exercises capture, cancellation and keyed row actions. Replay the actual nested checkbox hit area before attributing a selection change to bubbling.
 
 ## Native collection navigation
 

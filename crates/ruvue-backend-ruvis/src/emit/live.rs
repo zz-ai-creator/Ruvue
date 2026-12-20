@@ -70,7 +70,7 @@ struct Link {
     text: Option<String>,
     click: Option<String>,
     close: Option<String>,
-    drag: [Option<String>; 3],
+    draggable: Option<bool>,
     standard: Vec<(String, String, Option<String>)>,
     scrollbars: bool,
     windowed: bool,
@@ -1066,7 +1066,12 @@ impl Pass<'_> {
                         || a.name != "click"
                             && ruvue_view::event_binding::native_fields(&a.name).is_some() =>
                 {
-                    if !name(&a.value) {
+                    if !name(&a.value)
+                        && !matches!(
+                            a.value.as_str(),
+                            "@setPointerCapture" | "@releasePointerCapture"
+                        )
+                    {
                         return Err(error(a.byte, "Expected a native event handler".into()));
                     }
                     if let Some(key) = KeyBinding::parse(&a.name, a.value.clone())
@@ -1583,20 +1588,13 @@ impl Pass<'_> {
                     }
                     link.keys.push(b);
                 }
-                Role::Event
-                    if self.native
-                        && (button || n.source_tag == "div")
-                        && name(&a.value)
-                        && matches!(a.name.as_str(), "drag" | "dragend" | "dragcancel") =>
-                {
-                    let index = match a.name.as_str() {
-                        "drag" => 0,
-                        "dragend" => 1,
-                        _ => 2,
+                Role::Literal if a.name == "draggable" => {
+                    attrs.push(selector_input(&a));
+                    link.draggable = match a.value.to_ascii_lowercase().as_str() {
+                        "true" => Some(true),
+                        "false" => Some(false),
+                        _ => None,
                     };
-                    if link.drag[index].replace(a.value).is_some() {
-                        return Err(error(a.byte, "Duplicate drag listener".into()));
-                    }
                 }
                 Role::DefaultAction
                     if a.name == "close" && link.popup.is_some() && name(&a.value) =>
@@ -1660,21 +1658,6 @@ impl Pass<'_> {
         }
         if label_element {
             link.label_for.get_or_insert_with(|| (false, String::new()));
-        }
-        if link.drag[0].is_none() && link.drag[1..].iter().any(Option::is_some) {
-            return Err(error(
-                n.byte,
-                "Use @dragend and @dragcancel with @drag".into(),
-            ));
-        }
-        if !button && link.role.as_deref() != Some("button") && link.drag[0].is_some() {
-            if link.role.as_deref().is_some_and(|role| role != "group") {
-                return Err(error(
-                    n.byte,
-                    "Pointer gestures require a button or pointer-only group".into(),
-                ));
-            }
-            link.role = Some("group".into());
         }
         let activation = link.click.is_some()
             || link.standard.iter().any(|(name, _, _)| {
@@ -1813,9 +1796,7 @@ impl Pass<'_> {
                 ));
             }
         } else if role == Some("group") {
-            if (activation || link.drag[0].is_some())
-                && (n.source_tag != "div" || link.aria_disabled.is_some())
-            {
+            if activation && (n.source_tag != "div" || link.aria_disabled.is_some()) {
                 return Err(error(
                     n.byte,
                     "Use a group on a div. Use disabled to suppress clicks".into(),
@@ -2739,9 +2720,9 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         .unwrap();
         writeln!(
             attrs,
-            "graphics:{:?},drag:{:?},viewport_event:{:?},scrollbars:{:?},windowed:{:?},hint:{:?},slot_label:{:?},slot_description:{:?},model_owner:{:?},editor:{:?},label:{:?},popup:{:?},close:{:?},editor_input:{:?},lazy_editor:{},",
+            "graphics:{:?},draggable:{:?},viewport_event:{:?},scrollbars:{:?},windowed:{:?},hint:{:?},slot_label:{:?},slot_description:{:?},model_owner:{:?},editor:{:?},label:{:?},popup:{:?},close:{:?},editor_input:{:?},lazy_editor:{},",
             link.graphics,
-            link.drag,
+            link.draggable,
             link.viewport_event,
             link.scrollbars,
             link.windowed,
@@ -3138,7 +3119,17 @@ fn script_module(
             .click
             .iter()
             .chain(l.viewport_event.iter())
-            .chain(l.standard.iter().map(|entry| &entry.1))
+            .chain(
+                l.standard
+                    .iter()
+                    .filter(|(_, handler, _)| {
+                        !matches!(
+                            handler.as_str(),
+                            "@setPointerCapture" | "@releasePointerCapture"
+                        )
+                    })
+                    .map(|entry| &entry.1),
+            )
             .chain(l.close.iter())
             .chain(l.reset_action.iter())
             .chain(l.selection.iter().flat_map(|s| s[1..].iter()))
@@ -3233,7 +3224,17 @@ fn script_module(
                 .as_deref()
                 .into_iter()
                 .chain(l.viewport_event.as_deref())
-                .chain(l.standard.iter().map(|entry| entry.1.as_str()))
+                .chain(
+                    l.standard
+                        .iter()
+                        .filter(|(_, handler, _)| {
+                            !matches!(
+                                handler.as_str(),
+                                "@setPointerCapture" | "@releasePointerCapture"
+                            )
+                        })
+                        .map(|entry| entry.1.as_str()),
+                )
                 .chain(l.close.as_deref())
                 .chain(l.reset_action.as_deref())
                 .chain(

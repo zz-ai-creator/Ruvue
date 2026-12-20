@@ -63,7 +63,7 @@ pub(super) fn capabilities() -> Value {
         },
         "loop": true,
         "eventArguments": true,
-        "buttonDrag":{"events":["drag","dragend","dragcancel"],"offsets":"logical-pixels-from-press"},
+        "dragSource":{"attribute":"draggable","events":["dragstart","drag","dragend"],"requires":"drag-events 1"},
         "graphics":{"canvas":"CanvasSource","drawing":"DrawingSource","canvas2d":2,"drawingApi":2,"pathSubmission":1,"drawingHit":"Action::Pick"},
         "tasks": {"parameter":"&mut Tasks<State>", "methods":["once","delay","debounce","throttle","after","every","ordered","latest","cancel","pending","on_notify","after_frame"],"checkpoint":"awaitTasks"},
         "watch": true,
@@ -253,8 +253,7 @@ pub(super) fn capabilities() -> Value {
     capabilities["rustView"]["pointerCoordinates"] = json!({
         "unit":"logical client px",
         "contextmenu":["$event.clientX","$event.clientY"], "dblclick":["$event.clientX","$event.clientY"],
-        "drag":["$event.dx","$event.dy"], "dragend":["$event.x","$event.y"],
-        "dragcancel":[], "groupDragRequires":"pointer-group-drag 1",
+        "drag":["$event.clientX","$event.clientY"], "dragend":["$event.clientX","$event.clientY"],
         "pointPopover":{"bindings":[":anchor-x",":anchor-y"],"requires":"overlay-point 1"}
     });
     capabilities["rustView"]["clickModifiers"] = json!({
@@ -287,6 +286,7 @@ pub(super) fn capabilities() -> Value {
                 "selectionchange" | "select" =>
                     "editor-commands; selection-events=1 for pointer and document",
                 "cancel" | "close" => "dialog popup-events=1",
+                "dragstart" | "drag" | "dragend" => "drag-events=1",
                 "formdata" => "ordered-string-snapshot",
                 "beforetoggle" => "router-only",
                 "toggle" => "details-anchored-popup",

@@ -1,7 +1,7 @@
 #[derive(Default)]
 struct NativeEvents {
     tree:std::rc::Rc<standard_input::InputTree>,
-    bound:BTreeMap<Key,(Handle,u64,ViewTable<(&'static str,&'static str,Option<&'static str>)>,Vec<Option<String>>,Vec<ui::ListenerId>)>,
+    bound:BTreeMap<Key,(Handle,u64,ViewTable<(&'static str,&'static str,Option<&'static str>)>,Vec<Option<String>>,Vec<ui::ListenerId>,Option<bool>)>,
     ready:bool,
     // @dialog_state
     proposals:std::collections::HashMap<ruvue_runtime::events::Element,String>,
@@ -48,8 +48,8 @@ impl Live {
             // @install_selection
             state.selection_configured=true;
         }
-        state.bound.retain(|key,(h,id,old,versions,tokens)|{
-            if self.mounted.get(key).is_some_and(|m|m.handle==*h && m.instance==*id && m.versions==*versions && self.specs[key.0].standard[..]==old[..]){return true}
+        state.bound.retain(|key,(h,id,old,versions,tokens,drag_mode)|{
+            if self.mounted.get(key).is_some_and(|m|m.handle==*h && m.instance==*id && m.versions==*versions && self.specs[key.0].standard[..]==old[..] && self.specs[key.0].draggable==*drag_mode){return true}
             for token in tokens.drain(..){scene.unlisten(token);}
             tree.remove(*h);
             false
@@ -91,7 +91,7 @@ impl Live {
                 continue
             }
             let fresh=tree.element(h).is_none();
-            if let Some((_,_,_,_,tokens))=state.bound.remove(key){for token in tokens{scene.unlisten(token);}}
+            if let Some((_,_,_,_,tokens,_))=state.bound.remove(key){for token in tokens{scene.unlisten(token);}}
             let parent=m.parent.as_ref().and_then(|k|self.mounted.get(k)).and_then(|m|tree.element(m.handle));
             // @dialog_register
             let el=tree.mount(h,parent).map_err(|e|format!("Event tree: {e:?}"))?;
@@ -125,6 +125,7 @@ impl Live {
             let mut ids=Vec::new();
             let mut scroll=false;
             let mut drop_target=false;
+            // @drag_source
             for (index,&(name,event,_)) in spec.standard.iter().enumerate(){
                 let version=m.versions[spec.keys.len()+index].clone();
                 let plan=event_binding::lower(&format!("@{name}"),Handler::Any,0).map_err(|e|e.reason.to_string())?;
@@ -138,6 +139,13 @@ impl Live {
                 let input_tree=(plan.kind==Kind::Input && spec.lazy_editor).then(||std::rc::Rc::downgrade(tree));
                 let mut site=Site::default();
                 site.install(&tree.router,el,plan,move|router,ctx|{
+                    if let Data::Pointer(p)=ctx.event.data(){
+                        match event {
+                            "@setPointerCapture"=>{let _=router.set_pointer_capture(ctx.current_target,p.pointer_id);return;}
+                            "@releasePointerCapture"=>{let _=router.release_pointer_capture(ctx.current_target,p.pointer_id);return;}
+                            _=>{}
+                        }
+                    }
                     let mut values=Vec::new();
                     if let Some(version)=&version{values.extend([V::String(version.clone()),V::String(row.clone())]);}
                     match ctx.event.data(){
@@ -190,7 +198,7 @@ impl Live {
             if fresh && spec.popup.is_some_and(|(..,anchored)|anchored) && spec.close.is_none(){
                 state.toggles.push(tree,h,true,None);
             }
-            state.bound.insert(key.clone(),(h,m.instance,spec.standard.clone(),m.versions.clone(),ids));
+            state.bound.insert(key.clone(),(h,m.instance,spec.standard.clone(),m.versions.clone(),ids,spec.draggable));
         }
         // Finish mounting the path before publishing the two independent events.
         for key in &self.order {

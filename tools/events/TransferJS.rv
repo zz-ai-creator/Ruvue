@@ -1,0 +1,20 @@
+<script setup lang="js">
+const message=ref("Log")
+function veto(){message.value += "V"}
+function begin(){message.value += "B"}
+function moving(){message.value += "M"}
+function finish(){message.value += "F"}
+function enter(){message.value += "E"}
+function accept(){message.value += "A"}
+function receive(x){message.value += "D"+x}
+</script>
+<template>
+  <window width="640px" height="200px">
+    <div class="source" draggable="true" @dragstart.prevent.once="veto()" @dragstart="begin()" @drag="moving()" @dragend="finish()">Source</div>
+    <div class="target" @dragenter="enter()" @dragover.prevent="accept()" @drop.prevent="receive($event.clientX)">Target</div>
+    <text>{{ message }}</text>
+  </window>
+</template>
+<style>
+.source,.target {width:180px;height:60px;background:#aaaaaa;}
+</style>

@@ -183,15 +183,6 @@ impl Bridge {
                     (event,key.1,version)
                 }
                 RoutedCall::Key(event, key, version) => (event, key, version),
-                RoutedCall::Drag(event, key, delta) => {
-                    let mut args = vec![Value::String(event.into()), Value::String(key)];
-                    if let Some(offset) = delta {
-                        let units = f64::from(scene.logical_size()[0]) / f64::from(scene.physical_size()[0]);
-                        args.extend(offset.map(|v| Value::Number(f64::from(v) * units)));
-                    }
-                    // @pointer_payload
-                    continue;
-                }
             };
             let args = if let Some(generation) = version {
                 vec![Value::String(key), Value::String(generation)]

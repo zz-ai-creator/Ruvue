@@ -41,8 +41,10 @@ fn scoped_drag() {
     t.observe_drop(&mut s, b).unwrap();
     let log = Rc::new(RefCell::new(Vec::new()));
     let round = Rc::new(Cell::new(0));
-    for kind in [Dragstart, Drag, Dragend, Dragenter, Dragover, Drop] {
-        let dest = matches!(kind, Dragenter | Dragover | Drop);
+    for kind in [
+        Dragstart, Drag, Dragend, Dragenter, Dragover, Dragleave, Drop,
+    ] {
+        let dest = matches!(kind, Dragenter | Dragover | Dragleave | Drop);
         let out = log.clone();
         let n = round.clone();
         t.router
@@ -86,13 +88,22 @@ fn scoped_drag() {
             )
             .unwrap();
     }
-    for i in 0..3 {
+    for i in 0..4 {
         round.set(i);
         s.dispatch(ui::Input::Down(10, 10));
         s.pointer_move(250, 12);
+        if i == 3 {
+            assert!(s.route_key(&ui::KeyInput {
+                pressed: true,
+                key: "Escape".into(),
+                ..Default::default()
+            }));
+        }
         s.dispatch(ui::Input::Up(250, 12));
         let events = log.take();
-        if i == 2 {
+        if i == 3 {
+            assert_eq!(events, [Dragstart, Dragenter, Dragover, Dragleave, Dragend]);
+        } else if i == 2 {
             assert_eq!(events, [Dragstart]);
         } else {
             assert_eq!(

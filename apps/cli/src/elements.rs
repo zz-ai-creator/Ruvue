@@ -374,11 +374,7 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
             add("@input");
             add(":value");
         }
-        if tag == "button" {
-            for name in ["@drag", "@dragend", "@dragcancel"] {
-                add(name);
-            }
-        }
+        add("draggable");
     }
     if matches!(tag, "time" | "ins") {
         add("datetime");

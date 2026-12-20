@@ -219,19 +219,18 @@ Desktop windows wake automatically. In offline tests, use `{"awaitTasks":true}` 
 
 ## Captured dragging
 
-Keep a click action for ordinary clicks and keyboard activation on a native Rust button.
+Use pointer events for scrubbing. Save the starting coordinate and value on press. Ignore hover moves when there is no active press.
 
 ```html
-<button @click="start" @drag="scrub" @dragend="commit" @dragcancel="revert">Scrub</button>
+<button @pointerdown.capture="begin($event.clientX)"
+        @pointerdown="$event.currentTarget.setPointerCapture($event.pointerId)"
+        @pointermove="scrub($event.clientX)"
+        @pointerup="commit()" @pointercancel="revert()">Scrub</button>
 ```
 
-The handler `fn scrub(&mut self, dx: f64, dy: f64)` receives logical pixel offsets
-from the original press. Ruvis starts the drag at four physical pixels on either
-axis. Capture continues outside the button and release suppresses click.
-Optional zero-argument handlers `@dragend` and `@dragcancel` handle release and
-cancellation. [Timeline.rv](../examples/rust-workbench/kit/src/Timeline.rv) saves
-the starting value on the first move and restores it when Tab cancels the drag.
-Development protocol 26 requires a one-time rebuild of older hosts.
+The capture modifier selects the dispatch phase. The inline method captures the pointer synchronously so moves outside the control still reach it. Release or cancellation ends capture. Use logical client coordinates to compute displacement. Capture alone does not suppress click. See [Timeline.rv](../examples/rust-workbench/kit/src/Timeline.rv).
+
+For data transfer, use `draggable="true"` on the source and `@dragover.prevent` on the target. Handle the operation on `@drop.prevent` and clean up on `@dragend`. This requires the Ruvis candidate with `drag-events=1`. Current template projections provide client coordinates. Synchronous text writes are available through the Rust router.
 
 ## Native graphics
 

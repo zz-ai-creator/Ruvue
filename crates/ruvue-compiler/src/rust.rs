@@ -73,7 +73,6 @@ pub(crate) struct Scope {
     pub payload: Option<Type>,
     pub checkbox_event: bool,
     pub native_fields: Option<&'static [(&'static str, Type)]>,
-    pub pointer_fields: Option<[&'static str; 2]>,
 }
 
 use std::path::PathBuf;
@@ -929,12 +928,6 @@ impl Module {
                 .enumerate()
                 .find(|(_, (key, _))| *key == field)?;
             return Some(Expr::Local(self.local_count() + i, *ty));
-        }
-        if let Some(fields) = self.scope.pointer_fields
-            && let Some(field) = name.strip_prefix("$event.")
-        {
-            let index = fields.iter().position(|key| *key == field)?;
-            return Some(Expr::Local(self.local_count() + index, Type::F64));
         }
         if name == "$event" {
             return self

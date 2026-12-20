@@ -1,0 +1,12 @@
+[
+  {"pointerDown":[20,20]},
+  {"pointerMove":[160,20]},
+  {"assertVisible":"LogGM160"},
+  {"pointerUp":[160,20]},
+  {"assertVisible":"LogGM160UL"},
+  {"pointerDown":[20,90]},
+  {"pointerMove":[180,90]},
+  {"pointerMove":[200,90]},
+  {"pointerUp":[200,90]},
+  {"assertVisible":"LogGM160ULGL"}
+]

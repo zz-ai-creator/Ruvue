@@ -334,6 +334,11 @@ pub fn standard_input_host(
         self.queue_toggle(h,false,None);
         self.native_events.toggles.flush_target(&self.native_events.tree,h);
     }"#)
+    .replace("// @drag_source", if drag {r#"
+        if spec.draggable==Some(true) {
+            let offer=ui::DragOffer::new(ui::Transfer::Text(String::new()),None).map_err(|e|format!("Drag source: {e:?}"))?;
+            ids.push(scene.listen_drag_source(h,offer).map_err(|e|format!("Drag source: {e:?}"))?);
+        }"#}else{r#"if spec.draggable==Some(true){return Err("draggable requires Ruvis drag-events revision 1".into())}"#})
     .replace("// @drag_install",if drag{"tree.install_drag(scene);"}else{""})
     .replace("// @dialog_state",if popup{"dialogs:std::rc::Rc<std::cell::RefCell<std::collections::HashSet<Handle>>>,"}else{""})
     .replace("// @dialog_install",if popup{include_str!("emit/dialog_events.inc")}else{r#"

@@ -1,7 +1,7 @@
 <template>
   <div class="timeline">
     <text>Clip {{ selected }} / gain {{ gain }}</text>
-    <button class="scrub" @click="start()" @drag="scrub" @dragend="commit" @dragcancel="revert">Scrub</button>
+    <button class="scrub" @pointerdown="$event.currentTarget.setPointerCapture($event.pointerId)" @pointerdown.capture="begin($event.clientX)" @pointermove="scrub($event.clientX)" @pointerup="commit()" @pointercancel="revert()" @click="start()">Scrub</button>
     <text>Preview {{ peak }}</text>
     <div class="row">
       <button @click="start()">First</button>
@@ -20,10 +20,10 @@
 </template>
 <script lang="rust">
 use ruvue_runtime::graphics::{DrawingSource, CanvasSource, Path};
-struct State { world: DrawingSource, meter: CanvasSource, project: crate::project::Project, peak: i32, origin: Option<i32> }
+struct State { world: DrawingSource, meter: CanvasSource, project: crate::project::Project, peak: i32, origin: Option<i32>, press_x: Option<f64>, moved: bool }
 fn init() -> State {
     let mut s = State { world: DrawingSource::default(), meter: CanvasSource::default(),
-        project: crate::project::Project::demo(), peak: -1, origin: None };
+        project: crate::project::Project::demo(), peak: -1, origin: None, press_x: None, moved: false };
     s.paint();
     s
 }
@@ -45,20 +45,27 @@ impl State {
     fn gain(&self) -> i32 { self.project.gain() }
     fn start(&mut self, tasks: &mut Tasks<Self>) {
         self.cancel(tasks);
+        if std::mem::take(&mut self.moved) { return; }
         self.project.seek(0); self.paint();
     }
     fn end(&mut self, tasks: &mut Tasks<Self>) {
         self.cancel(tasks);
         self.project.seek(2_399_999); self.paint();
     }
-    fn scrub(&mut self, dx: f64, _dy: f64, tasks: &mut Tasks<Self>) {
+    fn begin(&mut self, x:f64){self.press_x=Some(x); self.moved=false;}
+    fn scrub(&mut self, x: f64, tasks: &mut Tasks<Self>) {
+        let Some(start)=self.press_x else{return};
+        let dx=x-start;
+        if !self.moved && dx.abs()<4.0 {return}
+        self.moved=true;
         self.cancel(tasks);
         let origin = *self.origin.get_or_insert(self.project.index());
         let clip = (f64::from(origin) + dx * 200.0).round().clamp(0.0, 99_999.0);
         self.project.seek(clip as u32 * 24); self.paint();
     }
-    fn commit(&mut self) { self.origin = None; }
+    fn commit(&mut self) { self.press_x=None; self.origin = None; }
     fn revert(&mut self) {
+        self.press_x=None; self.moved=false;
         if let Some(index) = self.origin.take() { self.project.seek(index as u32 * 24); self.paint(); }
     }
     fn raise(&mut self) { self.project.raise(); }

@@ -53,9 +53,9 @@ Partial integration. projected lists compiler projections, native-click covers o
 | toggle | ToggleEvent | disclosure | No | No | E3 | details-anchored-popup | oldState, newState |
 | cancel | Event | dialog | No | Conditional | E3 | dialog popup-events=1 |  |
 | close | Event | dialog | No | No | E3 | dialog popup-events=1 |  |
-| dragstart | DragEvent | drag-source | Yes | Yes | E3 | unverified |  |
-| drag | DragEvent | drag-source | Yes | Yes | E3 | unverified |  |
-| dragend | DragEvent | drag-source | Yes | No | E3 | unverified |  |
+| dragstart | DragEvent | drag-source | Yes | Yes | E3 | drag-events=1 | clientX, clientY |
+| drag | DragEvent | drag-source | Yes | Yes | E3 | drag-events=1 | clientX, clientY |
+| dragend | DragEvent | drag-source | Yes | No | E3 | drag-events=1 | clientX, clientY |
 | dragenter | DragEvent | drop-target | Yes | Yes | E3 | projected | clientX, clientY |
 | dragover | DragEvent | drop-target | Yes | Yes | E3 | projected | clientX, clientY |
 | drop | DragEvent | drop-target | Yes | Yes | E3 | projected | clientX, clientY |

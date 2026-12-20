@@ -240,7 +240,6 @@ enum RoutedCall {
     Keyboard(&'static str, String, ui::KeyInput, String),
     // @dom_route_variant
     Key(&'static str, String, Option<String>),
-    Drag(&'static str, String, Option<[i32; 2]>),
 }
 #[derive(Clone, PartialEq, Default)]
 struct Semantics {
@@ -485,7 +484,7 @@ struct TemplateBlock {
     popup: Option<(&'static str, u32, u32, bool)>,
     layout_event: Option<(&'static str, Option<&'static str>)>,
     close: Option<&'static str>,
-    drag: [Option<&'static str>; 3],
+    draggable: Option<bool>,
     scrollbars: bool,
     windowed: bool,
     viewport_event: Option<&'static str>,
@@ -546,14 +545,9 @@ struct Desired {
     placeholder: Option<String>,
     label: Option<String>,
 }
-#[derive(Clone,Copy,PartialEq)]
-struct GestureBinding {
-    drag: [Option<&'static str>;3],
-}
 struct Mounted {
     reset_editor: std::cell::Cell<bool>,
     css_scroll: bool,
-    gesture_binding: GestureBinding,
     paint_targets: [Option<ui::Ink>; 2],
     inherited_motion: Option<std::sync::Arc<CssPlan>>,
     color_motion: (u64, ui::Easing),
@@ -1519,7 +1513,7 @@ impl Live {
     }
 
     fn needs_standard_input(&self)->bool {
-        self.specs.iter().any(|s|!s.standard.is_empty() /* @default_action_input */)
+        self.specs.iter().any(|s|s.draggable==Some(true) || !s.standard.is_empty() /* @default_action_input */)
     }
 
     fn sync(&mut self, scene: &mut Scene, model: &Model) -> Result<(), String> {
@@ -1975,7 +1969,6 @@ impl Live {
                 }
             }
             let mut prev = old.remove(&d.key);
-            let gesture_binding=GestureBinding{drag:t.drag};
             // A lazy editor owns its draft until change or a distinct model write.
             let same_model=keep.contains(&d.key)
                 && prev.as_ref().is_some_and(|p|p.text==d.text && p.generation==d.generation);
@@ -2023,7 +2016,6 @@ impl Live {
             if !resized
                 && keep.contains(&d.key)
                 && let Some(p) = &prev
-                && p.gesture_binding == gesture_binding
                 && p.variant == variant
                 && p.state == d.state
                 && p.semantics == d.semantics
@@ -2391,36 +2383,6 @@ impl Live {
             if fx.plan.is_some() || self.css_clocks.contains_key(&h) {
                 css_updates.push((h,fx.plan.clone(),hidden,fx.animation,fx.opacity,paint_targets[0]));
             }
-            // Ruvis cancels a claimed drag on listener replacement. Text, class
-            // and paint updates must leave the active listener attached.
-            let same_listener=prev.as_ref().is_some_and(|p| p.handle==h
-                && p.generation==d.generation && p.disabled==d.disabled
-                && p.gesture_binding==gesture_binding);
-            if !same_listener && t.drag[0].is_some() {
-                if t.role == Some("group") && t.drag[0].is_some()
-                    && !ui::CAPABILITIES.iter().any(|&(key,rev)|key=="pointer-group-drag" && rev>=1)
-                {
-                    return Err("Dragging a div group requires Ruvis pointer-group-drag 1".into());
-                }
-                let handlers = t.drag;
-                let row = d.key.1.clone();
-                let queue = self.keys.clone();
-                let disabled = d.disabled;
-                scene.on_gesture(h, move |target, event| {
-                    if disabled || target != h { return false; }
-                    if handlers[0].is_none() { return false; }
-                    let (index, delta) = match event {
-                        ui::Gesture::Drag(dx, dy) => (0, Some([*dx, *dy])),
-                        ui::Gesture::Drop(x,y) => (1, Some([*x,*y])),
-                        ui::Gesture::Cancel => (2, None),
-                        _ => return false,
-                    };
-                    if let Some(action) = handlers[index] {
-                        queue.borrow_mut().push(RoutedCall::Drag(action, row.clone(), delta));
-                    }
-                    true
-                }).map_err(|e| format!("Drag listener: {e:?}"))?;
-            }
             let implicit_submit = t.editor.is_some() && !t.multiline && (t.form_id.is_some() || self.form_owner_for_parent(d.parent.as_ref()).is_some());
             if implicit_submit || !t.keys.is_empty()
                 || matches!(
@@ -2607,7 +2569,7 @@ impl Live {
                     scene.set_focusable(h,Some(d.semantics.index.is_some())).map_err(|e|format!("Element focus: {e:?}"))?;
                     scene.set_keyboard_activation(h,false).map_err(|e|format!("Element keyboard activation: {e:?}"))?;
                 }
-                if t.role == Some("group") && (t.has_activation() || t.drag[0].is_some()) {
+                if t.role == Some("group") && t.has_activation() {
                     scene.set_pointer_click(h, !d.disabled)
                         .map_err(|e| format!("Group pointer click: {e:?}"))?;
                     if t.dismiss_clear {
@@ -2711,7 +2673,6 @@ impl Live {
                 Mounted {
                     reset_editor: std::cell::Cell::new(reset_editor),
                     css_scroll,
-                    gesture_binding,
                     paint_targets,
                     inherited_motion,
                     color_motion,

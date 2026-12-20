@@ -139,9 +139,13 @@ pub fn native_fields(name: &str) -> Option<&'static [(&'static str, crate::Type)
         Kind::Compositionstart | Kind::Compositionupdate | Kind::Compositionend => {
             &[("data", Text)]
         }
-        Kind::Dragover | Kind::Dragenter | Kind::Dragleave | Kind::Drop => {
-            &[("clientX", F64), ("clientY", F64)]
-        }
+        Kind::Dragstart
+        | Kind::Drag
+        | Kind::Dragend
+        | Kind::Dragover
+        | Kind::Dragenter
+        | Kind::Dragleave
+        | Kind::Drop => &[("clientX", F64), ("clientY", F64)],
         _ => return None,
     })
 }
