@@ -1,0 +1,87 @@
+<template>
+  <window title="Windows lab" width="420px" height="440px">
+    <button @click="observe">Observe</button>
+    <button @click="query">Query</button>
+    <button @click="guard">Guard</button>
+    <button @click="request">Request</button>
+    <button @click="keep">Keep</button>
+    <button @click="approve">Approve</button>
+    <button @click="child">Child</button>
+    <button @click="modal">Modal</button>
+    <button @click="independent">Independent</button>
+    <button @click="send">Send</button>
+    <button @click="receive">Receive</button>
+    <button @click="increment">Count</button>
+    <button @click="resize">Resize</button>
+    <button @click="close">Close</button>
+    <text>Count {{ count }}</text>
+  </window>
+</template>
+<script lang="rust">
+use app::{Host, OpenWindow, Window, WindowEvent};
+struct State { count: i32, peer: String }
+fn init() -> State { State { count: 0, peer: String::new() } }
+fn title(h: &Host, text: String) { h.window(Window::Title(text)); }
+impl State {
+    fn observe(&mut self, tasks: &mut Tasks<Self>) {
+        let h = tasks.host();
+        let Some(info) = h.window_info() else { return };
+        let native = h.window_state().map(|s| format!("{}x{}@{} {} {} {}",
+            s.size[0], s.size[1], s.scale, s.monitors.len(), s.owner.is_some(), s.modal))
+            .unwrap_or_else(|| "unavailable".into());
+        title(h, format!("{} {} {} {}", info.id, info.opener.as_deref().unwrap_or("-"), info.data, native));
+    }
+    fn query(&mut self, tasks: &mut Tasks<Self>) {
+        let h = tasks.host();
+        title(h, format!("Query {}", h.query_window()));
+    }
+    fn guard(&mut self, tasks: &mut Tasks<Self>) {
+        let h = tasks.host();
+        title(h, format!("Guard {}", h.guard_close(true)));
+    }
+    fn request(&mut self, tasks: &mut Tasks<Self>) { tasks.host().request_close(); }
+    fn decide(&self, h: &Host, allow: bool) {
+        if let Some(id) = h.window_info().and_then(|w| w.pending_close) {
+            title(h, format!("Resolved {}", h.resolve_close(&id, allow)));
+        }
+    }
+    fn keep(&mut self, tasks: &mut Tasks<Self>) { self.decide(tasks.host(), false); }
+    fn approve(&mut self, tasks: &mut Tasks<Self>) { self.decide(tasks.host(), true); }
+    fn open(&mut self, h: &Host, name: &str, owned: bool, modal: bool) {
+        if let Some(id) = h.open_window(OpenWindow {
+            title: name.into(), size: [420,440], owned, modal, data: name.into()
+        }) { self.peer = id; }
+    }
+    fn child(&mut self, tasks: &mut Tasks<Self>) { self.open(tasks.host(),"Child",true,false); }
+    fn modal(&mut self, tasks: &mut Tasks<Self>) { self.open(tasks.host(),"Modal",true,true); }
+    fn independent(&mut self, tasks: &mut Tasks<Self>) { self.open(tasks.host(),"Independent",false,false); }
+    fn send(&mut self, tasks: &mut Tasks<Self>) {
+        let h = tasks.host();
+        if let Some(w) = h.window_info() {
+            let peer = w.opener.as_deref().unwrap_or(&self.peer);
+            title(h, format!("Sent {}", h.post_window(peer, "Hello")));
+        }
+    }
+    fn receive(&mut self, tasks: &mut Tasks<Self>) {
+        let h = tasks.host();
+        let mut messages = Vec::new();
+        for event in h.take_window_events() {
+            match event {
+                WindowEvent::Message {from,body} => messages.push(format!("{from} {body}")),
+                WindowEvent::ChildReady {id} => messages.push(format!("Ready {id}")),
+                WindowEvent::ChildClosed {id} => messages.push(format!("Closed {id}")),
+                WindowEvent::CloseRequested {..} => messages.push("Closing".into()),
+                WindowEvent::Snapshot => messages.push("Snapshot".into()),
+                _ => {}
+            }
+        }
+        title(h, format!("Events {}", messages.join("/")));
+    }
+    fn increment(&mut self, tasks: &mut Tasks<Self>) {
+        self.count += 1;
+        title(tasks.host(), format!("Count {}", self.count));
+    }
+    fn resize(&mut self, tasks: &mut Tasks<Self>) { tasks.host().window(Window::Resize([480,480])); }
+    fn close(&mut self, tasks: &mut Tasks<Self>) { tasks.host().window(Window::Close); }
+}
+</script>

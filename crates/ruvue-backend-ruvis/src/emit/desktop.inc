@@ -166,19 +166,59 @@ fn arm(scene: &mut Scene, state: Rc<RefCell<WindowState>>) {
         .unwrap();
 }
 
-fn run_desktop(
-    size: (u32, u32),
-    present: impl FnMut(&Scene, &ui::Stats, &desktop::Wake, &WindowState),
-) {
-    run_desktop_with(size, None, |_, _| {}, present);
+
+use ruvue_runtime::app::{DesktopCommand,WindowLease};
+type Presentation=Box<dyn FnMut(&Scene,&ui::Stats,&desktop::Wake,&WindowState)>;
+
+fn dispatch_desktop(w:&desktop::Wake,cmd:DesktopCommand)->bool{
+    match cmd{
+        DesktopCommand::Open(options,lease)=>w.open_window(options.owned,options.modal,move ||{
+            make_window(options.title,(options.size[0],options.size[1]),lease,Box::new(|_,_,_,_|{}))
+        }),
+        DesktopCommand::Notify=>w.update(Vec::new),
+        command=>system_windows::command(w,command)
+    }
 }
 
-fn run_desktop_with(
-    size: (u32, u32),
-    scale: Option<f32>,
-    mut before: impl FnMut(&mut Scene, &mut WindowState) + 'static,
-    mut present: impl FnMut(&Scene, &ui::Stats, &desktop::Wake, &WindowState),
-) {
+// A failing window must not terminate unrelated native clients mid-session.
+thread_local!{static WINDOW_FAILURE:std::cell::Cell<bool>=const{std::cell::Cell::new(false)};}
+struct SessionEnd(Rc<RefCell<WindowState>>);
+impl Drop for SessionEnd{
+    fn drop(&mut self){if !shutdown_window(&self.0){WINDOW_FAILURE.set(true)}}
+}
+fn make_window(title:String,size:(u32,u32),lease:WindowLease,present:Presentation)->desktop::WindowSpec{
+    let (scene,state,activate,prepare_frame,mut presented_frame)=desktop_parts(size,Some(lease),|_,_|{},present);
+    let end=SessionEnd(state);
+    let mut spec=desktop::WindowSpec::new(title,scene);
+    spec.activate=Box::new(activate);
+    spec.before_render=prepare_frame;
+    spec.presented=Box::new(move |s,stats,w|{
+        let _keep=&end;
+        presented_frame(s,stats,w)
+    });
+    spec
+}
+fn initial_title(s:&str)->String{s.to_owned()}
+fn run_desktop(
+    size:(u32,u32),
+    present:impl FnMut(&Scene,&ui::Stats,&desktop::Wake,&WindowState)+'static
+){
+    // A watch process owns a single stdin stream and a single replaceable document.
+    if std::env::var_os("RUVUE_VIEW_WATCH").is_some(){
+        return run_desktop_with(size,None,|_,_|{},present)
+    }
+    let root=make_window(initial_title(TITLE,),size,WindowLease::root(system_windows::AVAILABLE),Box::new(present));
+    system_windows::run(root).unwrap();
+    if WINDOW_FAILURE.replace(false){std::process::exit(1)}
+}
+
+fn desktop_parts(
+    size:(u32,u32),
+    registration:Option<WindowLease>,
+    mut before:impl FnMut(&mut Scene,&mut WindowState)+'static,
+    mut present:impl FnMut(&Scene,&ui::Stats,&desktop::Wake,&WindowState),
+)->(Scene,Rc<RefCell<WindowState>>,impl FnMut(&mut Scene,Handle),
+    Box<dyn FnMut(&mut Scene)>,impl FnMut(&Scene,&ui::Stats,&desktop::Wake)){
     let mut scene = Scene::new(size.0, size.1, 1.).unwrap();
     #[cfg(feature = "gles")]
     scene.prefer_angle(true);
@@ -191,6 +231,7 @@ fn run_desktop_with(
         }
     })
     .unwrap();
+    if let Some(reg)=&registration {reg.bind(&bridge.app);}
     // @startup_state
     let state = Rc::new(RefCell::new(WindowState {
         bridge,
@@ -266,6 +307,11 @@ fn run_desktop_with(
                     Redraw => return proxy.request_redraw(),
                 })
             });
+            if let Some(reg)=&registration{
+                let sender=w.clone();
+                system_windows::attach(w,host.bridge.app.clone());
+                reg.ready(move |cmd| dispatch_desktop(&sender,cmd));
+            }
             match host.bridge.native_message(None){
                 Err(e)=>host.fail(e),
                 Ok(pending)=>if pending||host.live.images.pending()||host.live.has_bitmaps(){w.update(Vec::new);}
@@ -293,6 +339,15 @@ fn run_desktop_with(
             present(s, stats, w, &view);
         }
     };
+    (scene,state,activate,Box::new(prepare_frame),presented_frame)
+}
+fn run_desktop_with(
+    size: (u32, u32),
+    scale: Option<f32>,
+    before: impl FnMut(&mut Scene, &mut WindowState) + 'static,
+    present: impl FnMut(&Scene, &ui::Stats, &desktop::Wake, &WindowState),
+) {
+    let (scene,state,activate,prepare_frame,presented_frame)=desktop_parts(size,None,before,present);
     match scale {
         Some(scale) => desktop::run_with_frame_at_scale(
             TITLE,
@@ -305,12 +360,13 @@ fn run_desktop_with(
         None => desktop::run_with_frame(TITLE, scene, activate, prepare_frame, presented_frame),
     }
     .unwrap();
+    if !shutdown_window(&state){std::process::exit(1)}
+}
+fn shutdown_window(state:&Rc<RefCell<WindowState>>)->bool{
     let mut view = state.borrow_mut();
     if let Err(error) = view.bridge.session.worker.shutdown(std::time::Duration::from_secs(2)) {
         eprintln!("Component shutdown: {error:?}");
-        std::process::exit(1)
+        return false
     }
-    if view.failure.is_some() {
-        std::process::exit(1)
-    }
+    view.failure.is_none()
 }

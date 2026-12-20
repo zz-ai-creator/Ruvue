@@ -178,3 +178,41 @@ function paint() {
 - **解绑**。在 CLI 选择带 `listener-lifecycle` 1 的 Ruvis 时，把注册请求返回的票号转成字符串，交给同一元素的 `Listener::Unlisten` 或 `{listen:{unlisten:ticket}}`。旧票、重复解绑返回 `unchanged`。默认注册表 0.2.2 返回 `unsupported`。旧版可以清空该节点全部快捷键、关闭文本来源或停止接收文本，停止接收不会移除底层槽位。节点销毁会清理监听。
 - **图形**。`paint` 重放完整 Canvas 帧，`draw` 按 ID 增量修改 Drawing。脚本使用 `native-ref` 单独管理空图形叶，Rust `:source` 保持原所有权。每批最多 4096 条。画布用逻辑像素，Drawing 的 `hit` 在世界坐标查询，`unproject` 把视口点转为世界坐标。`export` 必须放在批尾，输出 PNG 最大 512×512。批次顺序执行，后端失败可能保留此前的修改。`submission` 区分路径和位图，不能据此判断 GPU 已显示。
 - **动画**。`animate` 或 `{motion:{play:animation}}` 按毫秒播放，平移用逻辑像素，旋转用弧度。各轨道需有 0 和 1 两个端点。`update` 保留时间线，`play` 替换当前脚本动画。支持暂停、恢复、冻结及取消恢复。`sample` 取当前时钟，`presented` 取最近应用值。减弱动态下提交时延迟和时长归零，仅执行一次。`next_frame()` 或 `request("nextFrame")` 等待下一次宿主快照，不能用来确认显示器刷新。
+
+## 打开窗口与处理关闭请求
+
+[纯 Rust](../../examples/host-api/Windows.rv) 和 [TypeScript](../../examples/host-api/WindowsScript.rv) 示例可直接运行。先点 Child，再在主窗点 Receive，看到 Ready w1 后点 Send，在子窗点 Receive。窗口各有一份组件状态。
+
+```vue
+<template><window><button @click="open">Details</button></window></template>
+<script lang="rust">
+struct State { count: i32 }
+fn init() -> State { State { count: 0 } }
+impl State {
+fn open(&mut self, tasks: &mut Tasks<Self>) {
+    let _id = tasks.host().open_window(app::OpenWindow {
+        title: "Details".into(), size: [420, 440], owned: true,
+        modal: false, data: "item-42".into()
+    });
+}
+}
+</script>
+```
+
+```vue
+<template><window><button @click="open">Details</button></window></template>
+<script setup lang="ts">
+import { openWindow } from "ruvue/host"
+function open() {
+  const id = openWindow({ title: "Details", size: [420,440], owned: true, data: "item-42" })
+}
+</script>
+```
+
+普通桌面构建在首帧呈现时接通命令端口。每次打开同一入口的新实例，按动作中的 `window_info()` / `windowInfo()` 读取启动数据。尺寸是逻辑像素，每轴 1～16384。`owned` 让父窗关闭时回收子窗，`modal` 还要求 owned 并阻塞父窗输入。独立窗口可以在创建者关闭后继续运行。整组最多同时保留 64 个窗口，含创建中。离线测试、单文档 watch 和专用探针没有此端口。
+
+返回 ID 只表示已提交创建。`take_window_events()` / `takeWindowEvents()` 取走本窗事件，子窗首次呈现产生 `ChildReady` / `childReady`。创建者与直接子窗通过 `post_window` / `postWindow` 双向发文本，返回 true 表示已入队。启动数据和每条消息各限 65536 UTF-8 字节。队列容量 128，达到 127 项即拒绝新消息，连续 Changed 合并，满时可淘汰旧通知。请及时消费，窗口关闭后 ID 失效。
+
+注册表 Ruvis 0.2.2 支持多窗口。以下能力另需 CLI 用 `--ruvis-path` 选择声明 `desktop-events = 1` 的版本。先查 `windowInfo()?.desktopEvents`，缺少能力时状态返回空，查询及拦截返回 false。`query_window()` / `queryWindow()` 异步请求 Snapshot，`window_state()` / `windowState()` 读取最近观测。位置与客户区大小是物理像素，最小化时尺寸可能为零。显示器序号限本次快照，平台未知状态为空。
+
+`guard_close(true)` / `guardClose(true)` 开启拦截。系统关闭或 `request_close()` / `requestClose()` 触发待决请求。从 WindowInfo 读取 pending_close / pendingClose，传给 `resolve_close(id, allow)` / `resolveClose(id, allow)`。示例点 Guard、Request 后，Keep 否决或 Approve 允许。请求待决时请确保仍能执行处理动作，隐藏窗口没有绘制保证。直接 Close 和父窗级联关闭绕过拦截。

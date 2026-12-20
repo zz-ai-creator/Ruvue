@@ -1,0 +1,64 @@
+<template>
+  <window title="Windows lab" width="420px" height="440px">
+    <button @click="observe">Observe</button>
+    <button @click="query">Query</button>
+    <button @click="guard">Guard</button>
+    <button @click="request">Request</button>
+    <button @click="keep">Keep</button>
+    <button @click="approve">Approve</button>
+    <button @click="child">Child</button>
+    <button @click="modal">Modal</button>
+    <button @click="independent">Independent</button>
+    <button @click="send">Send</button>
+    <button @click="receive">Receive</button>
+    <button @click="increment">Count</button>
+    <button @click="resize">Resize</button>
+    <button @click="close">Close</button>
+    <text>Count {{ count }}</text>
+  </window>
+</template>
+<script setup lang="ts">
+import { currentWindow, windowInfo, windowState, queryWindow, openWindow, postWindow,
+  guardClose, requestClose, resolveClose, takeWindowEvents } from "ruvue/host"
+const count = ref(0)
+const peer = ref("")
+function observe() {
+  const w = windowInfo()
+  if (!w) return
+  const s = windowState()
+  const native = s ? [s.size.join("x") + "@" + s.scale, s.monitors.length, s.owner !== null, s.modal].join(" ") : "unavailable"
+  currentWindow({title:[w.id, w.opener || "-", w.data, native].join(" ")})
+}
+function query() { currentWindow({title:"Query " + queryWindow()}) }
+function guard() { currentWindow({title:"Guard " + guardClose(true)}) }
+function request() { requestClose() }
+function keep() {
+  const id = windowInfo()?.pendingClose
+  if (id) currentWindow({title:"Resolved " + resolveClose(id,false)})
+}
+function approve() {
+  const id = windowInfo()?.pendingClose
+  if (id) resolveClose(id,true)
+}
+function child() { peer.value = openWindow({title:"Child",data:"Child",size:[420,440],owned:true}) || "" }
+function modal() { peer.value = openWindow({title:"Modal",data:"Modal",size:[420,440],owned:true,modal:true}) || "" }
+function independent() { peer.value = openWindow({title:"Independent",data:"Independent",size:[420,440]}) || "" }
+function send() {
+  const target = windowInfo()?.opener || peer.value
+  currentWindow({title:"Sent " + postWindow(target,"Hello")})
+}
+function receive() {
+  const messages = takeWindowEvents().map(e => {
+    if (e.kind === "message") return e.from + " " + e.body
+    if (e.kind === "childReady") return "Ready " + e.id
+    if (e.kind === "childClosed") return "Closed " + e.id
+    if (e.kind === "closeRequested") return "Closing"
+    if (e.kind === "snapshot") return "Snapshot"
+    return ""
+  }).filter(Boolean)
+  currentWindow({title:"Events " + messages.join("/")})
+}
+function increment() { count.value++; currentWindow({title:"Count " + count.value}) }
+function resize() { currentWindow({resize:[480,480]}) }
+function close() { currentWindow("close") }
+</script>

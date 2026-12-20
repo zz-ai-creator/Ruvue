@@ -260,7 +260,10 @@ impl Backend for Target<'_, '_> {
 /// Rust desktop host for a generated program.
 pub fn desktop_host(script: bool) -> &'static str {
     if script {
-        include_str!("emit/desktop.inc")
+        concat!(
+            include_str!("emit/desktop.inc"),
+            include_str!("emit/desktop_legacy.inc")
+        )
     } else {
         include_str!("emit/native.inc")
     }
@@ -280,5 +283,13 @@ pub fn listener_host(source: &str) -> String {
     source.replace(
         include_str!("emit/listeners_legacy.inc"),
         include_str!("emit/listeners_native.inc"),
+    )
+}
+
+/// Bind native desktop observations only on renderers with desktop-events revision 1.
+pub fn desktop_events_host(source: &str) -> String {
+    source.replace(
+        include_str!("emit/desktop_legacy.inc"),
+        include_str!("emit/desktop_events.inc"),
     )
 }

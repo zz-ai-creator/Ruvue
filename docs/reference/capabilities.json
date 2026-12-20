@@ -6062,6 +6062,15 @@
       "family",
       "debug",
       "currentWindow",
+      "windowInfo",
+      "windowState",
+      "queryWindow",
+      "requestClose",
+      "resolveClose",
+      "guardClose",
+      "openWindow",
+      "takeWindowEvents",
+      "postWindow",
       "viewport",
       "element",
       "elements",
@@ -6369,6 +6378,19 @@
       "format": "text/plain",
       "maxBytes": 1048576
     },
+    "desktop": {
+      "close": "guard request then resolve, close bypasses guard",
+      "coordinates": "physical",
+      "eventCapacity": 128,
+      "eventsRequires": "desktop-events 1",
+      "instances": "same entry, independent workers",
+      "maxWindows": 64,
+      "messageBytes": 65536,
+      "observation": "windowState",
+      "ownership": "opener or direct child",
+      "registryEvents": false,
+      "watch": false
+    },
     "element": {
       "bounds": "logical px",
       "commands": [
@@ -6493,7 +6515,7 @@
       "metrics",
       "text"
     ],
-    "revision": 3,
+    "revision": 4,
     "runtime": [
       "native",
       "quickjs",

@@ -197,7 +197,8 @@ pub(super) fn capabilities() -> Value {
         "cancel"
     ]);
     capabilities["scriptHost"] = json!({
-        "revision":3,"rust":"Tasks::host",
+        "revision":4,"rust":"Tasks::host",
+        "desktop":{"eventsRequires":"desktop-events 1","registryEvents":false,"instances":"same entry, independent workers","watch":false,"maxWindows":64,"eventCapacity":128,"messageBytes":65536,"ownership":"opener or direct child","close":"guard request then resolve, close bypasses guard","coordinates":"physical","observation":"windowState"},
         "input":{"listeners":["shortcut","clearShortcuts","gesture","contact","touch","dragSource","drop","events","unlisten"],"unlistenRequires":"listener-lifecycle 1","eventCapacity":128,"testActions":["contact","dragOverText","dropText"],"scope":"mounted node"},
         "graphics":{"batchLimit":4096,"canvas":"full frame","drawing":"retained","export":"png up to 512x512","units":"logical px"},
         "motion":{"layer":2147483648u32,"tracks":["opacity","translate","rotate","scale"],"rotate":"radians","time":"ms","controls":["play","update","pause","resume","sample","presented","cancel","freeze"],"requires":"motion-tracks 1"},"references":{"scope":"ancestor instance","attribute":"native-ref","identity":"mount","order":"live","results":256,"consumption":"once","subscription":"component clock, latest change only"},"runtime":["native","quickjs","v8"],
@@ -594,6 +595,9 @@ pub fn execute(o: &Options) -> Result<Value> {
         "emit" => {
             let mut code = generate(false)?;
             let renderer = crate_dir(o)?;
+            if supports_renderer_capability(renderer.as_deref(), "desktop-events") {
+                code = ruvue_backend_ruvis::desktop_events_host(&code);
+            }
             if supports_renderer_capability(renderer.as_deref(), "listener-lifecycle") {
                 code = ruvue_backend_ruvis::listener_host(&code);
             }
@@ -1286,6 +1290,13 @@ fn build(
         "app"
     };
     let ruvis = crate_dir(o)?;
+    let desktop_events;
+    let source = if supports_renderer_capability(ruvis.as_deref(), "desktop-events") {
+        desktop_events = ruvue_backend_ruvis::desktop_events_host(source);
+        desktop_events.as_str()
+    } else {
+        source
+    };
     let upgraded;
     let source = if supports_renderer_capability(ruvis.as_deref(), "listener-lifecycle") {
         upgraded = ruvue_backend_ruvis::listener_host(source);

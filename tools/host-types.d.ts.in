@@ -10,6 +10,31 @@ declare module "ruvue/host" {
     | {monitor: [number, Pair]} | {updateInterval: number}
   /** Queue acceptance only. */
   export function currentWindow(command: WindowCommand): boolean
+  export interface OpenWindow { title: string; size: Pair; owned?: boolean; modal?: boolean; data?: string }
+  export interface WindowInfo {
+    id: string; opener: string | null; owned: boolean; modal: boolean; data: string
+    desktopEvents: boolean; pendingClose: string | null
+  }
+  export interface Monitor { name: string | null; position: Pair; size: Pair; scale: number; primary: boolean }
+  export interface WindowSnapshot {
+    index: number; owner: number | null; modal: boolean; blocked: boolean; focused: boolean
+    maximized: boolean; fullscreen: boolean; visible: boolean | null; minimized: boolean | null
+    dark: boolean | null; position: Pair | null; size: Pair; scale: number
+    currentMonitor: number | null; monitors: Monitor[]
+  }
+  export type WindowEvent = {kind:"ready"|"opened"|"changed"|"snapshot"}
+    | {kind:"childReady"|"childClosed"|"openFailed"; id:string}
+    | {kind:"closeRequested"; request:string}
+    | {kind:"message"; from:string; body:string}
+  export function windowInfo(): WindowInfo | null
+  export function windowState(): WindowSnapshot | null
+  export function queryWindow(): boolean
+  export function takeWindowEvents(): WindowEvent[]
+  export function openWindow(options: OpenWindow): string | null
+  export function postWindow(id: string, text: string): boolean
+  export function requestClose(): boolean
+  export function guardClose(enabled: boolean): boolean
+  export function resolveClose(request: string, allow: boolean): boolean
   export function clipboard(command: "read" | {write: string}): boolean
   export function takeClipboard(): {Ok: string | null} | {Err: string} | null
   export interface Viewport {

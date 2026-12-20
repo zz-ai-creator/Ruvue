@@ -154,12 +154,15 @@ pub enum Clipboard {
     Read,
     Write(String),
 }
+mod windows;
+pub use windows::*;
 mod tools;
 pub use tools::*;
 mod references;
 pub use references::*;
 #[derive(Default)]
 struct State {
+    desktop: Option<DesktopPort>,
     revision: u64,
     index: Vec<MountedElement>,
     next: u64,
@@ -377,6 +380,27 @@ impl Host {
         if trial
             && matches!(
                 name.as_str(),
+                "openWindow"
+                    | "takeWindowEvents"
+                    | "postWindow"
+                    | "guardClose"
+                    | "resolveClose"
+                    | "requestClose"
+                    | "queryWindow"
+            )
+        {
+            return Ok(Text(
+                match name.as_str() {
+                    "openWindow" => "null",
+                    "takeWindowEvents" => "[]",
+                    _ => "false",
+                }
+                .into(),
+            ));
+        }
+        if trial
+            && matches!(
+                name.as_str(),
                 "request" | "takeResult" | "act" | "window" | "clipboard" | "takeClipboard"
             )
         {
@@ -412,6 +436,19 @@ impl Host {
             ("pick", [Text(id)]) => serde_json::json!(self.pick(id)),
             ("env", []) => {
                 serde_json::json!({"platform":PLATFORM,"arch":ARCH,"family":FAMILY,"debug":DEBUG})
+            }
+            ("windowInfo", []) => serde_json::json!(self.window_info()),
+            ("windowState", []) => serde_json::json!(self.window_state()),
+            ("openWindow", [Text(raw)]) => {
+                serde_json::json!(self.open_window(serde_json::from_str(raw).map_err(err)?))
+            }
+            ("takeWindowEvents", []) => serde_json::json!(self.take_window_events()),
+            ("postWindow", [Text(id), Text(body)]) => serde_json::json!(self.post_window(id, body)),
+            ("queryWindow", []) => serde_json::json!(self.query_window()),
+            ("guardClose", [crate::Value::Bool(on)]) => serde_json::json!(self.guard_close(*on)),
+            ("requestClose", []) => serde_json::json!(self.request_close()),
+            ("resolveClose", [Text(id), crate::Value::Bool(allow)]) => {
+                serde_json::json!(self.resolve_close(id, *allow))
             }
             ("viewport", []) => serde_json::json!(self.viewport()),
             ("element", [Text(id)]) => serde_json::json!(self.element(id)),

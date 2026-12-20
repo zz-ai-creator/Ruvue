@@ -1,0 +1,66 @@
+
+mod system_windows {
+    use super::*;
+    use desktop::{CloseDecision,DesktopEvent};
+    use ruvue_runtime::app::{Host as Port,WindowEvent as Event,WindowSnapshot,Monitor};
+    pub const AVAILABLE:bool=true;
+    // Opened precedes the first presentation. Keep only the latest observation until binding.
+    #[derive(Default)]
+    struct Routes{
+        pending:BTreeMap<usize,WindowSnapshot>,
+        live:BTreeMap<usize,Port>,
+    }
+    thread_local!{static ROUTES:RefCell<Routes>=RefCell::default();}
+    pub fn attach(w:&desktop::Wake,port:Port){
+        let Some(i)=w.window_index() else{return};
+        ROUTES.with_borrow_mut(|routes|{
+            if let Some(state)=routes.pending.remove(&i){port.observe_window(state,Event::Opened)}
+            routes.live.insert(i,port);
+        })
+    }
+    pub fn command(w:&desktop::Wake,cmd:DesktopCommand)->bool{
+        match cmd{
+            DesktopCommand::Query=>w.query_window(),
+            DesktopCommand::RequestClose=>w.request_close(),
+            DesktopCommand::Resolve(id,ok)=>w.resolve_close(id,ok),
+            _=>false
+        }
+    }
+    fn snapshot(s:desktop::WindowState)->WindowSnapshot{
+        WindowSnapshot{
+            index:s.index,owner:s.owner,modal:s.modal,blocked:s.blocked,focused:s.focused,
+            maximized:s.maximized,fullscreen:s.fullscreen,visible:s.visible,minimized:s.minimized,
+            dark:s.dark,position:s.position,size:s.size,scale:s.scale,current_monitor:s.current_monitor,
+            monitors:s.monitors.into_iter().map(|m|Monitor{name:m.name,position:m.position,size:m.size,scale:m.scale,primary:m.primary}).collect()
+        }
+    }
+    fn observe(w:&desktop::Wake,event:DesktopEvent)->CloseDecision{
+        let Some(i)=w.window_index() else{return CloseDecision::Allow};
+        ROUTES.with_borrow_mut(|routes|{
+            let (state,event)=match event{
+                DesktopEvent::Opened(s)=>(s,Event::Opened),
+                DesktopEvent::Changed(s)=>(s,Event::Changed),
+                DesktopEvent::Snapshot(s)=>(s,Event::Snapshot),
+                DesktopEvent::CloseRequested(id)=>{
+                    if routes.live.get(&i).is_some_and(|p|p.close_requested(id)){
+                        w.update(Vec::new);
+                        return CloseDecision::Defer;
+                    }
+                    return CloseDecision::Allow;
+                }
+                DesktopEvent::Closed=>{
+                    routes.live.remove(&i);routes.pending.remove(&i);return CloseDecision::Allow;
+                }
+            };
+            let state=snapshot(state);
+            if let Some(port)=routes.live.get(&i){port.observe_window(state,event);}
+            else{routes.pending.insert(i,state);}
+            CloseDecision::Allow
+        })
+    }
+    pub fn run(spec:desktop::WindowSpec)->Result<(),String>{
+        let result=desktop::run_windows_with_events(vec![spec],observe);
+        ROUTES.with_borrow_mut(|r|*r=Routes::default());
+        result
+    }
+}

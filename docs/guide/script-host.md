@@ -178,3 +178,41 @@ See [Rust](../../examples/host-api/Studio.rv), [TypeScript](../../examples/host-
 - **Removal**. With CLI renderer capability `listener-lifecycle` 1, pass the registration ticket as a string to `Listener::Unlisten` or `{listen:{unlisten:ticket}}` on the same element. Stale and repeated removals return `unchanged`. Registry 0.2.2 returns `unsupported`. It can clear all shortcuts on the node, disable a drag source or reject text drops. Rejection keeps the underlying slot. Removing the node clears registrations.
 - **Graphics**. `paint` replaces the complete Canvas frame. `draw` updates Drawing objects by ID. Use empty leaves with `native-ref` for script batches. Rust `:source` retains ownership of its own graphics. Each batch accepts up to 4096 commands. Canvas uses logical pixels. Drawing `hit` takes world coordinates. Convert viewport points with `unproject`. Place `export` last for PNG output up to 512×512. A backend failure may leave earlier edits applied. Path or bitmap submission does not confirm GPU presentation.
 - **Motion**. `animate` or `{motion:{play:animation}}` uses milliseconds, logical pixels and radians. Include offsets 0 and 1 on each track. `update` retains the timeline. `play` replaces the script animation. Pause, resume, freeze or cancel to restore. `sample` reads the clock and `presented` reads the last applied values. Reduced motion removes delay and duration and runs once at submission. `next_frame()` or `request("nextFrame")` resolves at the next host snapshot without promising a display refresh.
+
+## Open windows and handle close requests
+
+Run the [Rust](../../examples/host-api/Windows.rv) or [TypeScript](../../examples/host-api/WindowsScript.rv) example. Click Child, then Receive in the original window. After Ready w1, click Send and then Receive in the child. Each instance owns its component state.
+
+```vue
+<template><window><button @click="open">Details</button></window></template>
+<script lang="rust">
+struct State { count: i32 }
+fn init() -> State { State { count: 0 } }
+impl State {
+fn open(&mut self, tasks: &mut Tasks<Self>) {
+    let _id = tasks.host().open_window(app::OpenWindow {
+        title: "Details".into(), size: [420, 440], owned: true,
+        modal: false, data: "item-42".into()
+    });
+}
+}
+</script>
+```
+
+```vue
+<template><window><button @click="open">Details</button></window></template>
+<script setup lang="ts">
+import { openWindow } from "ruvue/host"
+function open() {
+  const id = openWindow({ title: "Details", size: [420,440], owned: true, data: "item-42" })
+}
+</script>
+```
+
+Ordinary desktop builds connect the command port at first presentation. Each open starts another instance of the same entry. Read launch data from `window_info()` / `windowInfo()` in an action. Sizes are logical pixels, 1–16384 per axis. Owned windows close with their owner. Modal windows require ownership and block owner input. Independent windows can outlive their opener. The limit is 64 concurrent windows including reservations. Offline tests, single-document watch and dedicated probes lack this port.
+
+An ID confirms submission only. Drain events with `take_window_events()` / `takeWindowEvents()`. First presentation sends `ChildReady` / `childReady` to the opener. Direct children and openers exchange text via `post_window` / `postWindow`. True means queued. Launch data and each message are limited to 65536 UTF-8 bytes. Each queue holds 128 events and rejects messages at 127. Consecutive Changed events coalesce. Older notifications can expire at capacity. Drain promptly. IDs expire on close.
+
+Registry Ruvis 0.2.2 supports multiple windows. The following operations require the CLI with `--ruvis-path` pointing to a renderer declaring `desktop-events = 1`. Check `windowInfo()?.desktopEvents`. Without support, state is absent and queries and guards return false. `query_window()` / `queryWindow()` requests an asynchronous Snapshot. `window_state()` / `windowState()` reads the last observation. Position and client size use physical pixels. Minimized sizes may be zero. Monitor indices are local to a snapshot. Unknown platform values are absent.
+
+Enable `guard_close(true)` / `guardClose(true)` to defer OS close requests and `request_close()` / `requestClose()`. Read pending_close / pendingClose from WindowInfo and pass it to `resolve_close(id, allow)` / `resolveClose(id, allow)`. In the example click Guard, Request and either Keep or Approve. Keep a way to resolve pending requests even when a hidden window cannot redraw. Direct Close and cascading owner shutdown bypass guards.
