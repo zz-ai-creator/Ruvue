@@ -17,6 +17,25 @@ impl Preview {
     fn input_step(&mut self, op: &str, arg: &Json) -> Check<bool> {
         let text = || arg.as_str().ok_or_else(|| format!("{op} expects a string"));
         match op {
+            "click" if arg.is_object() => {
+                let data=arg.as_object().unwrap();
+                if data.keys().any(|k|!matches!(k.as_str(),"label"|"shift"|"ctrl"|"alt"|"meta")) {
+                    return Err("Unexpected click field".into())
+                }
+                if !ui::CAPABILITIES.iter().any(|&(k,v)|k=="activation-modifiers" && v>=1) {
+                    return Err("Click modifiers require Ruvis activation-modifiers 1".into())
+                }
+                let flag=|key:&str|data.get(key).map(|v|v.as_bool().ok_or("Expected boolean modifier")).unwrap_or(Ok(false));
+                let mut m=self.scene.activation_modifiers();
+                m.shift=flag("shift")?;
+                m.ctrl=flag("ctrl")?;
+                m.alt=flag("alt")?;
+                m.meta=flag("meta")?;
+                let h=self.find(arg["label"].as_str().ok_or("Expected click label")?).ok_or("Missing click target")?;
+                let action=self.scene.dispatch_with_modifiers(Input::Click(h),m).ok_or("Not actionable")?;
+                self.activate(action)?;
+                return Ok(true)
+            }
             "keyEdge" => {
                 let data=arg.as_object().ok_or("Expected a keyboard edge")?;
                 let flag=|name:&str| match data.get(name) {

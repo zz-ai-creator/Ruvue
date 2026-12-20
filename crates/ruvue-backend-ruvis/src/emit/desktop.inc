@@ -306,13 +306,14 @@ fn desktop_parts(
     let presented = state.clone();
     let frame = state.clone();
     let activate = move |s: &mut Scene, h: Handle| {
+        let flags=activation_flags(s);
         let mut view = input.borrow_mut();
         if view.failure.is_some() {
             return;
         }
         observe(&mut view, s);
         let WindowState { bridge, live, .. } = &mut *view;
-        match bridge.input(live, h) {
+        match bridge.activate_with(live, h, flags) {
             Ok(true) => view.sync(s),
             Ok(false) => {}
             Err(e) => view.fail(e),

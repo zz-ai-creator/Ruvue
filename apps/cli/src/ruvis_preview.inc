@@ -302,6 +302,8 @@ impl Preview {
         Ok(())
     }
     fn activate(&mut self, h: Handle) -> Check<()> {
+        #[cfg(feature = "script")]
+        let flags=activation_flags(&self.scene);
         {
             #[cfg(feature = "script")]
             {
@@ -313,7 +315,7 @@ impl Preview {
                     self.bridge.edits(&self.live, &self.scene).map_err(|e| e.to_string())?;
                 }
                 self.bridge
-                    .input(&self.live, h)
+                    .activate_with(&self.live, h, flags)
                     .map_err(|e| e.to_string())?;
             }
             #[cfg(not(feature = "script"))]

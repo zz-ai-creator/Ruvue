@@ -70,6 +70,7 @@ pub(crate) struct Scope {
     pub rows: Vec<Loop>,
     pub guard: Option<usize>,
     pub payload: Option<Type>,
+    pub click_modifiers: Option<std::cell::Cell<bool>>,
 }
 
 use std::path::PathBuf;
@@ -892,6 +893,15 @@ impl Module {
             .map_or(0, |r| r.offset + r.fields.len() + 1)
     }
     fn local(&self, name: &str) -> Option<Expr> {
+        if let Some(used) = &self.scope.click_modifiers
+            && let Some(field) = name.strip_prefix("$event.")
+        {
+            let i = ["shiftKey", "ctrlKey", "altKey", "metaKey"]
+                .iter()
+                .position(|k| *k == field)?;
+            used.set(true);
+            return Some(Expr::Local(self.local_count() + i, Type::Bool));
+        }
         if name == "$event" {
             return self
                 .scope

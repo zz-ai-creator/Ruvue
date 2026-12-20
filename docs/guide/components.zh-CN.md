@@ -62,3 +62,14 @@ fn submit(title: String) -> Emit {
 - 一次 `Changed` 只更新对应父级一次。`v-if` 卸载后引用变为 `None`，重挂从初始值开始。兄弟实例和父级状态保留。
 
 运行 `python tools/check-rust-library.py target/debug/ruvue.exe --composition` 验证两个 Rust 包和插槽错误位置。
+
+## 在 Rust 行事件中读取点击修饰键
+
+[完整样例](../../tools/m35/Modifiers.rv)在同一次点击中读取当前行 ID 和触发该次操作的键盘状态。四个字段都是布尔值。按处理器签名选取需要的字段并决定顺序。普通 `@click="select(item.id)"` 继续可用。此扩展需要 Ruvis `activation-modifiers=1`，旧渲染器挂载时会报告缺失能力。场景可写 `{"click":{"label":"Second","ctrl":true}}`，未指定的修饰键默认关闭。
+
+```vue
+<div role="button" tabindex="0" :aria-label="item.name" v-for="item in rows" :key="item.slot"
+     @click="select(item.id, $event.shiftKey, $event.ctrlKey, $event.altKey, $event.metaKey)">
+  <text>{{ item.name }}</text>
+</div>
+```

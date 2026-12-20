@@ -204,6 +204,22 @@ struct KeyBinding {
     handler: &'static str,
     generation: Option<&'static str>,
 }
+#[allow(dead_code)]
+#[derive(Default)]
+struct LegacyActivation { shift:bool, ctrl:bool, alt:bool, meta:bool }
+#[allow(dead_code)]
+trait ActivationFallback {
+    fn activation_modifiers(&self)->LegacyActivation {LegacyActivation::default()}
+    fn dispatch_with_modifiers(&mut self,_:ui::Input,_:LegacyActivation)->Option<Handle>{None}
+}
+impl ActivationFallback for Scene {}
+fn modifier_handler(name:&str)->bool {
+    false /* @native_click_fields */ && name.starts_with("rvOnModifiers")
+}
+fn activation_flags(scene:&Scene)->[bool;4] {
+    let m=scene.activation_modifiers();
+    [m.shift,m.ctrl,m.alt,m.meta]
+}
 // Older renderers supply the logical edge but no physical code.
 #[allow(dead_code)]
 trait LogicalKeyFallback {
@@ -1405,6 +1421,10 @@ impl Live {
         Ok(())
     }
     fn sync_view(&mut self, scene: &mut Scene, model: &Model) -> Result<(), String> {
+        if self.mounted.is_empty() && self.specs.iter().any(|t|t.event.is_some_and(modifier_handler))
+            && !ui::CAPABILITIES.iter().any(|&(k,v)| k=="activation-modifiers" && v>=1) {
+            return Err("Click modifiers require Ruvis activation-modifiers 1".into());
+        }
         if model.switches >= (1usize << SWITCH_COUNT) {
             return Err("Unknown switch state".into());
         }

@@ -1220,6 +1220,13 @@ impl Pass<'_> {
                         {
                             continue;
                         }
+                        if a.name == "click" {
+                            m.scope.click_modifiers = Some(std::cell::Cell::new(false));
+                            let registered = m.handler(self.setup, &a.value, &[], a.byte);
+                            m.scope.click_modifiers = None;
+                            a.value = registered?;
+                            continue;
+                        }
                         if a.name == "viewport" && n.tag == "div" {
                             use ruvue_view::Type::{Bool, F64};
                             a.value = m.handler(

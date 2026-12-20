@@ -6226,6 +6226,21 @@
       "localConditionLimit": 8,
       "scopedStringTokens": true
     },
+    "clickModifiers": {
+      "fields": [
+        "$event.shiftKey",
+        "$event.ctrlKey",
+        "$event.altKey",
+        "$event.metaKey"
+      ],
+      "requires": "activation-modifiers 1",
+      "scenario": {
+        "click": {
+          "ctrl": true,
+          "label": "Second"
+        }
+      }
+    },
     "componentContracts": {
       "finiteFloats": true,
       "names": "lowerCamelCase",

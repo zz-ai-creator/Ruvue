@@ -215,6 +215,11 @@ pub(super) fn capabilities() -> Value {
         "element":{"lookup":"unique mounted id","selection":"UTF-16","bounds":"logical px","commands":["focus","scroll","select","selectAll","insert","undo","redo","backspace","delete","home","end","left","right","up","down","pick","firstFocus","scrollBy","smooth","stopScroll","top","bottom","reveal","local","measure","extendLeft","extendRight","extendUp","extendDown","extendHome","extendEnd","type","placeCaret","copy","cut","paste","selected","selectText","clearSelection","selectionText","announce","listen","canvas","drawing","motion","collection","profile","report","nextFrame"],"pick":"Rust Drawing viewport"},
         "snapshots":["viewport","element","pick"],"snapshotClock":"last presented frame"
     });
+    capabilities["rustView"]["clickModifiers"] = json!({
+        "requires":"activation-modifiers 1",
+        "fields":["$event.shiftKey","$event.ctrlKey","$event.altKey","$event.metaKey"],
+        "scenario":{"click":{"label":"Second","ctrl":true}}
+    });
     capabilities["keyboard"]["arguments"] =
         json!(["key", "code", "shift", "ctrl", "alt", "meta", "repeat"]);
     capabilities["keyboard"]["code"] = json!({"requires":"physical-key-listener 1","fallback":""});

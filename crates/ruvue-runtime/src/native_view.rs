@@ -1632,6 +1632,20 @@ impl Behavior for NativeView {
             Some(Value::String(k)) => k.as_str(),
             _ => "",
         };
+        if name.starts_with("rvOnModifiers") {
+            let flags = match args {
+                [
+                    Value::String(_),
+                    Value::Bool(s),
+                    Value::Bool(c),
+                    Value::Bool(a),
+                    Value::Bool(m),
+                ] => [*s, *c, *a, *m],
+                [] | [Value::String(_)] => [false; 4],
+                _ => return Err(error("Invalid activation modifiers")),
+            };
+            return self.invoke(name, key, &flags.map(Scalar::Bool));
+        }
         self.invoke(name, key, &[])
     }
     fn settle(&mut self) -> Result<Patch> {

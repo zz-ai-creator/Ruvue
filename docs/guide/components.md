@@ -62,3 +62,14 @@ The [caller](../../tools/m37/App.rv) imports a [library component](../../tools/m
 - One `Changed` reaches its parent once. Removing the instance with `v-if` clears its reference to `None`. Remounting resets its state while the sibling and parent retain theirs.
 
 Run `python tools/check-rust-library.py target/debug/ruvue.exe --composition` to exercise both Rust packages and check the slot diagnostic location.
+
+## Click modifiers in Rust row handlers
+
+The [complete example](../../tools/m35/Modifiers.rv) reads the current row ID together with modifiers from the activating input edge. Pass any of the four boolean fields in the order required by the handler. Plain `@click="select(item.id)"` still works. This extension requires Ruvis `activation-modifiers=1`. Older renderers report the missing capability at mount. Use `{"click":{"label":"Second","ctrl":true}}` in scenarios. Omitted modifiers default to false.
+
+```vue
+<div role="button" tabindex="0" :aria-label="item.name" v-for="item in rows" :key="item.slot"
+     @click="select(item.id, $event.shiftKey, $event.ctrlKey, $event.altKey, $event.metaKey)">
+  <text>{{ item.name }}</text>
+</div>
+```
