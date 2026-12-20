@@ -238,6 +238,30 @@ impl LayerFill {
     }
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub enum LayerFilter {
+    Blur(f32),
+    Matrix([f32; 20]),
+}
+
+#[derive(Debug, Default, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Composite {
+    pub filters: Vec<LayerFilter>,
+    pub backdrop: f32,
+    pub blend: u8,
+}
+impl Composite {
+    fn valid(&self) -> bool {
+        self.blend <= 15
+            && (0.0..=128.).contains(&self.backdrop)
+            && self.filters.len() <= 16
+            && self.filters.iter().all(|f| match f {
+                LayerFilter::Blur(v) => (0.0..=128.).contains(v),
+                LayerFilter::Matrix(m) => m.iter().all(|x| x.is_finite()),
+            })
+    }
+}
+
 #[derive(Serialize, Deserialize)]
 pub struct Effects {
     pub motion: Option<CssPlan>,
@@ -248,6 +272,8 @@ pub struct Effects {
     pub z: i32,
     pub gradient: Option<Gradient>,
     pub layer_background: Option<LayerFill>,
+    #[serde(default)]
+    pub composite: Composite,
     pub layer_mask: Option<LayerFill>,
     pub transform: Option<Transform>,
     pub opacity_ns: u64,
@@ -348,7 +374,8 @@ impl View {
         }
         for paint in &self.styles {
             let fx = &paint.effects;
-            if fx.layer_background.is_some() && (fx.gradient.is_some() || fx.overlay.is_some())
+            if !fx.composite.valid()
+                || fx.layer_background.is_some() && (fx.gradient.is_some() || fx.overlay.is_some())
                 || fx.layer_mask.is_some() && fx.mask.is_some()
                 || fx
                     .layer_background

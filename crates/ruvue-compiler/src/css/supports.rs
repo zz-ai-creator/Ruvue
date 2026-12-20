@@ -149,10 +149,13 @@ fn operand(p: &mut Parser<'_>, depth: usize) -> Parsed<bool> {
             | "content-visibility"
             | "-webkit-overflow-scrolling"
             | "-webkit-nbsp-mode" => false,
-            "overflow" => matches!(
-                lower.as_str(),
-                "visible" | "hidden" | "scroll" | "auto" | "clip"
-            ),
+            "text-wrap" | "text-wrap-mode" => matches!(lower.as_str(), "wrap" | "nowrap"),
+            "overflow" | "overflow-x" | "overflow-y" | "overflow-inline" | "overflow-block" => {
+                matches!(
+                    lower.as_str(),
+                    "visible" | "hidden" | "scroll" | "auto" | "clip"
+                )
+            }
             _ => return Err(ParseError::unexpected_token()),
         })
     })

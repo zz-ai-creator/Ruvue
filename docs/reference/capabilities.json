@@ -113,6 +113,31 @@
       ],
       "remRoot": "html"
     },
+    "edgeBorders": {
+      "edges": [
+        "top",
+        "right",
+        "bottom",
+        "left",
+        "block",
+        "inline",
+        "block-start",
+        "block-end",
+        "inline-start",
+        "inline-end"
+      ],
+      "parts": [
+        "width",
+        "style",
+        "color"
+      ],
+      "style": [
+        "solid",
+        "none",
+        "hidden"
+      ],
+      "writingMode": "horizontal-tb"
+    },
     "fixedLengths": [
       "px",
       "in",
@@ -216,6 +241,10 @@
         "input:checked"
       ]
     },
+    "logicalOverflow": {
+      "block": "y",
+      "inline": "x"
+    },
     "logicalSelectorAtoms": [
       "type",
       "class",
@@ -273,6 +302,26 @@
       "descendant",
       ":root"
     ],
+    "softwareComposite": {
+      "backdropFilter": [
+        "blur"
+      ],
+      "clipped": true,
+      "filter": [
+        "blur",
+        "brightness",
+        "contrast",
+        "invert",
+        "opacity",
+        "saturate",
+        "grayscale",
+        "sepia"
+      ],
+      "maxBlurPx": 128,
+      "maxFilters": 16,
+      "mixBlendMode": "normal through luminosity",
+      "tag": "div"
+    },
     "staticAttributes": {
       "flags": [
         "i",
@@ -323,6 +372,10 @@
       "uppercase",
       "lowercase",
       "capitalize"
+    ],
+    "textWrapMode": [
+      "wrap",
+      "nowrap"
     ],
     "transitions": [
       "opacity",
@@ -973,11 +1026,9 @@
       "value": "none"
     },
     {
-      "codes": [
-        "RV9001"
-      ],
+      "codes": [],
       "property": "filter",
-      "status": "rejected",
+      "status": "accepted",
       "tag": "div",
       "value": "blur(1px)"
     },
@@ -1186,11 +1237,9 @@
       "value": "2px"
     },
     {
-      "codes": [
-        "RV9001"
-      ],
+      "codes": [],
       "property": "border-top",
-      "status": "rejected",
+      "status": "accepted",
       "tag": "div",
       "value": "1px solid #000"
     },
@@ -1209,11 +1258,9 @@
       "value": "2px"
     },
     {
-      "codes": [
-        "RV9001"
-      ],
+      "codes": [],
       "property": "border-left",
-      "status": "rejected",
+      "status": "accepted",
       "tag": "div",
       "value": "1px solid #000"
     },
@@ -1232,11 +1279,9 @@
       "value": "2px"
     },
     {
-      "codes": [
-        "RV9001"
-      ],
+      "codes": [],
       "property": "border-right",
-      "status": "rejected",
+      "status": "accepted",
       "tag": "div",
       "value": "1px solid #000"
     },
@@ -1255,13 +1300,312 @@
       "value": "2px"
     },
     {
-      "codes": [
-        "RV9001"
-      ],
+      "codes": [],
       "property": "border-bottom",
-      "status": "rejected",
+      "status": "accepted",
       "tag": "div",
       "value": "1px solid #000"
+    },
+    {
+      "codes": [],
+      "property": "border-top-width",
+      "status": "accepted",
+      "tag": "div",
+      "value": "3px"
+    },
+    {
+      "codes": [],
+      "property": "border-top-style",
+      "status": "accepted",
+      "tag": "div",
+      "value": "solid"
+    },
+    {
+      "codes": [],
+      "property": "border-top-color",
+      "status": "accepted",
+      "tag": "div",
+      "value": "red"
+    },
+    {
+      "codes": [],
+      "property": "border-right-width",
+      "status": "accepted",
+      "tag": "div",
+      "value": "3px"
+    },
+    {
+      "codes": [],
+      "property": "border-right-style",
+      "status": "accepted",
+      "tag": "div",
+      "value": "solid"
+    },
+    {
+      "codes": [],
+      "property": "border-right-color",
+      "status": "accepted",
+      "tag": "div",
+      "value": "red"
+    },
+    {
+      "codes": [],
+      "property": "border-bottom-width",
+      "status": "accepted",
+      "tag": "div",
+      "value": "3px"
+    },
+    {
+      "codes": [],
+      "property": "border-bottom-style",
+      "status": "accepted",
+      "tag": "div",
+      "value": "solid"
+    },
+    {
+      "codes": [],
+      "property": "border-bottom-color",
+      "status": "accepted",
+      "tag": "div",
+      "value": "red"
+    },
+    {
+      "codes": [],
+      "property": "border-left-width",
+      "status": "accepted",
+      "tag": "div",
+      "value": "3px"
+    },
+    {
+      "codes": [],
+      "property": "border-left-style",
+      "status": "accepted",
+      "tag": "div",
+      "value": "solid"
+    },
+    {
+      "codes": [],
+      "property": "border-left-color",
+      "status": "accepted",
+      "tag": "div",
+      "value": "red"
+    },
+    {
+      "codes": [],
+      "property": "border-inline",
+      "status": "accepted",
+      "tag": "div",
+      "value": "2px solid red"
+    },
+    {
+      "codes": [],
+      "property": "border-inline-width",
+      "status": "accepted",
+      "tag": "div",
+      "value": "3px"
+    },
+    {
+      "codes": [],
+      "property": "border-inline-style",
+      "status": "accepted",
+      "tag": "div",
+      "value": "solid"
+    },
+    {
+      "codes": [],
+      "property": "border-inline-color",
+      "status": "accepted",
+      "tag": "div",
+      "value": "red"
+    },
+    {
+      "codes": [],
+      "property": "border-block",
+      "status": "accepted",
+      "tag": "div",
+      "value": "2px solid red"
+    },
+    {
+      "codes": [],
+      "property": "border-block-width",
+      "status": "accepted",
+      "tag": "div",
+      "value": "3px"
+    },
+    {
+      "codes": [],
+      "property": "border-block-style",
+      "status": "accepted",
+      "tag": "div",
+      "value": "solid"
+    },
+    {
+      "codes": [],
+      "property": "border-block-color",
+      "status": "accepted",
+      "tag": "div",
+      "value": "red"
+    },
+    {
+      "codes": [],
+      "property": "border-inline-start",
+      "status": "accepted",
+      "tag": "div",
+      "value": "2px solid red"
+    },
+    {
+      "codes": [],
+      "property": "border-inline-start-width",
+      "status": "accepted",
+      "tag": "div",
+      "value": "3px"
+    },
+    {
+      "codes": [],
+      "property": "border-inline-start-style",
+      "status": "accepted",
+      "tag": "div",
+      "value": "solid"
+    },
+    {
+      "codes": [],
+      "property": "border-inline-start-color",
+      "status": "accepted",
+      "tag": "div",
+      "value": "red"
+    },
+    {
+      "codes": [],
+      "property": "border-inline-end",
+      "status": "accepted",
+      "tag": "div",
+      "value": "2px solid red"
+    },
+    {
+      "codes": [],
+      "property": "border-inline-end-width",
+      "status": "accepted",
+      "tag": "div",
+      "value": "3px"
+    },
+    {
+      "codes": [],
+      "property": "border-inline-end-style",
+      "status": "accepted",
+      "tag": "div",
+      "value": "solid"
+    },
+    {
+      "codes": [],
+      "property": "border-inline-end-color",
+      "status": "accepted",
+      "tag": "div",
+      "value": "red"
+    },
+    {
+      "codes": [],
+      "property": "border-block-start",
+      "status": "accepted",
+      "tag": "div",
+      "value": "2px solid red"
+    },
+    {
+      "codes": [],
+      "property": "border-block-start-width",
+      "status": "accepted",
+      "tag": "div",
+      "value": "3px"
+    },
+    {
+      "codes": [],
+      "property": "border-block-start-style",
+      "status": "accepted",
+      "tag": "div",
+      "value": "solid"
+    },
+    {
+      "codes": [],
+      "property": "border-block-start-color",
+      "status": "accepted",
+      "tag": "div",
+      "value": "red"
+    },
+    {
+      "codes": [],
+      "property": "border-block-end",
+      "status": "accepted",
+      "tag": "div",
+      "value": "2px solid red"
+    },
+    {
+      "codes": [],
+      "property": "border-block-end-width",
+      "status": "accepted",
+      "tag": "div",
+      "value": "3px"
+    },
+    {
+      "codes": [],
+      "property": "border-block-end-style",
+      "status": "accepted",
+      "tag": "div",
+      "value": "solid"
+    },
+    {
+      "codes": [],
+      "property": "border-block-end-color",
+      "status": "accepted",
+      "tag": "div",
+      "value": "red"
+    },
+    {
+      "codes": [],
+      "property": "overflow-inline",
+      "status": "accepted",
+      "tag": "div",
+      "value": "hidden"
+    },
+    {
+      "codes": [],
+      "property": "overflow-block",
+      "status": "accepted",
+      "tag": "div",
+      "value": "auto"
+    },
+    {
+      "codes": [],
+      "property": "text-wrap",
+      "status": "accepted",
+      "tag": "text",
+      "value": "wrap"
+    },
+    {
+      "codes": [],
+      "property": "text-wrap-mode",
+      "status": "accepted",
+      "tag": "text",
+      "value": "nowrap"
+    },
+    {
+      "codes": [],
+      "property": "filter",
+      "status": "accepted",
+      "tag": "div",
+      "value": "invert(100%)"
+    },
+    {
+      "codes": [],
+      "property": "backdrop-filter",
+      "status": "accepted",
+      "tag": "div",
+      "value": "blur(2px)"
+    },
+    {
+      "codes": [],
+      "property": "mix-blend-mode",
+      "status": "accepted",
+      "tag": "div",
+      "value": "multiply"
     }
   ],
   "directives": [

@@ -400,6 +400,8 @@ mod defaults;
 pub(crate) fn is_editor_node(node: &UiNode) -> bool {
     defaults::is_editor(node)
 }
+mod composite;
+mod edges;
 mod effects;
 mod inline;
 mod layers;
@@ -1288,7 +1290,7 @@ impl Style {
         let mut outline_width = None;
         let mut outline_color = None;
         let mut solid_outline = false;
-        let mut solid_border = None;
+        let mut edges = edges::Edges::default();
         let mut border_current = false;
         let mut generated = false;
         for &(priority, d, hint, origin) in cascade
@@ -1765,36 +1767,29 @@ impl Style {
                         ),
                     )
                 };
-                if d.name == "border-style"
-                    && matches!(v, "solid" | "none" | "hidden" | "initial" | "unset")
-                {
-                    solid_border = Some(v == "solid");
+                if edges.apply(&mut style, &d.name, v).ok_or_else(bad)? {
+                    return Ok(());
+                }
+                if d.name == "border-style" {
+                    edges
+                        .styles(if matches!(v, "initial" | "unset") {
+                            "none"
+                        } else {
+                            v
+                        })
+                        .ok_or_else(bad)?;
                     style.themed_button = false;
                     return Ok(());
                 }
                 if d.name == "border-color" && v.eq_ignore_ascii_case("currentcolor") {
                     style.sides = Default::default();
+                    edges.current.fill(false);
                     border_current = true;
                     style.themed_button = false;
                     return Ok(());
                 }
-                if d.name == "border"
-                    && let Some((width, tail)) = v.split_once(char::is_whitespace)
-                    && matches!(
-                        tail.trim().to_ascii_lowercase().as_str(),
-                        "solid" | "solid currentcolor"
-                    )
-                {
-                    let width = px(width).ok_or_else(bad)?;
-                    for side in ["left", "top", "right", "bottom"] {
-                        style
-                            .layout
-                            .insert(format!("border.{side}"), format!("length({width:?})"));
-                    }
-                    style.sides = Default::default();
-                    solid_border = Some(true);
-                    border_current = true;
-                    style.themed_button = false;
+                if d.name == "border" {
+                    border_current = edges.shorthand(&mut style, v).ok_or_else(bad)?;
                     return Ok(());
                 }
                 let handled = motion
@@ -1846,10 +1841,8 @@ impl Style {
                 } else {
                     style.set(d, first, v, node, use_dark).ok_or_else(bad)?;
                 }
-                if d.name == "border" {
-                    solid_border = Some(v.split_whitespace().any(|word| word == "solid"));
-                }
-                if matches!(d.name.as_str(), "border" | "border-color") {
+                if d.name == "border-color" {
+                    edges.current.fill(false);
                     border_current = false;
                 }
                 Ok(())
@@ -2010,6 +2003,7 @@ impl Style {
         if fills {
             style.content[0] = style.basis[0];
         }
+        edges.finish(&mut style, border_current);
         for (axis, sides) in [["left", "right"], ["top", "bottom"]].iter().enumerate() {
             let auto_width = fills && axis == 0;
             if !auto_width
@@ -2023,10 +2017,7 @@ impl Style {
             for side in sides {
                 for v in ["padding", "border", "margin"]
                     .iter()
-                    .filter(|k| {
-                        (**k != "margin" || auto_width)
-                            && (**k != "border" || solid_border != Some(false))
-                    })
+                    .filter(|k| **k != "margin" || auto_width)
                     .filter_map(|kind| style.layout.get(&format!("{kind}.{side}")))
                 {
                     style.content[axis] = style.content[axis].and_then(|n| {
@@ -2042,27 +2033,6 @@ impl Style {
                         )
                     });
                 }
-            }
-        }
-        if solid_border == Some(false) {
-            for edge in ["left", "top", "right", "bottom"] {
-                style
-                    .layout
-                    .insert(format!("border.{edge}"), "length(0.0)".into());
-            }
-            style.border = None;
-            style.sides = Default::default();
-        } else {
-            if solid_border == Some(true) {
-                for edge in ["left", "top", "right", "bottom"] {
-                    style
-                        .layout
-                        .entry(format!("border.{edge}"))
-                        .or_insert_with(|| "length(3.0)".into());
-                }
-            }
-            if border_current || (solid_border == Some(true) && style.border.is_none()) {
-                style.border = Some(style.text_ink());
             }
         }
         if let Some(at) = motion_at {
@@ -2526,46 +2496,6 @@ impl Style {
                 }
                 return Some(());
             }
-            "border-top-width"
-            | "border-right-width"
-            | "border-bottom-width"
-            | "border-left-width" => {
-                self.layout.insert(
-                    format!("border.{}", key.split('-').nth(1)?),
-                    format!("length({:?})", px(v)?),
-                );
-                return Some(());
-            }
-            "border"
-                if matches!(v, "0" | "none" | "0 solid" | "0px solid")
-                    || v.strip_prefix("none ")
-                        .and_then(|color| ink(color.trim()))
-                        .is_some() =>
-            {
-                self.border = None;
-                self.sides = Default::default();
-                for side in ["top", "right", "bottom", "left"] {
-                    self.layout
-                        .insert(format!("border.{side}"), "length(0.0)".into());
-                }
-                return Some(());
-            }
-            "border" => {
-                let (width, tail) = v.split_once(char::is_whitespace)?;
-                let (kind, color) = tail.trim_start().split_once(char::is_whitespace)?;
-                if kind != "solid" {
-                    return None;
-                }
-                self.border = Some(ink(color.trim())?);
-                self.sides = Default::default();
-                for side in ["top", "right", "bottom", "left"] {
-                    self.layout.insert(
-                        format!("border.{side}"),
-                        format!("length({:?})", px(width)?),
-                    );
-                }
-                return Some(());
-            }
             "border-color" => {
                 if let Some(color) = ink(v) {
                     self.border = Some(color);
@@ -2582,19 +2512,6 @@ impl Style {
                 };
                 self.border = Some(sides[0].clone());
                 self.sides = sides.map(|s| (s != sides[0]).then(|| s.clone()));
-                return Some(());
-            }
-            "border-top-color"
-            | "border-right-color"
-            | "border-bottom-color"
-            | "border-left-color" => {
-                let i = match key {
-                    "border-top-color" => 0,
-                    "border-right-color" => 1,
-                    "border-bottom-color" => 2,
-                    _ => 3,
-                };
-                self.sides[i] = Some(ink(v)?);
                 return Some(());
             }
             "border-top-left-radius"
@@ -2686,6 +2603,18 @@ impl Style {
                 } else {
                     self.layout.remove("text_align");
                 }
+                return Some(());
+            }
+            "filter" | "backdrop-filter" | "mix-blend-mode" if node.tag == "div" => {
+                return composite::apply(&mut self.effects.composite, key, v);
+            }
+            "text-wrap" | "text-wrap-mode" => {
+                self.wrap = match v {
+                    "wrap" | "initial" => true,
+                    "nowrap" => false,
+                    _ => return None,
+                };
+                self.white_space = Some(self.wrap);
                 return Some(());
             }
             "white-space" => {
@@ -2898,8 +2827,10 @@ impl Style {
                 };
                 if key == "border-width" {
                     for (side, val) in ["top", "right", "bottom", "left"].into_iter().zip(sides) {
-                        self.layout
-                            .insert(format!("border.{side}"), format!("length({:?})", px(val)?));
+                        self.layout.insert(
+                            format!("border.{side}"),
+                            format!("length({:?})", edges::width(val)?),
+                        );
                     }
                     return Some(());
                 }
@@ -4186,6 +4117,38 @@ mod selector_list_tests {
         }
     }
 
+    #[test]
+    fn physical_and_logical_edge_cascade() {
+        let s=css_box("border:none;border-inline: solid 2px red; border-block: 1px solid currentcolor; border-inline-start-width:5px!important;border-right-width:9px;direction:rtl;color:blue;border-bottom:none").unwrap();
+        assert_eq!(s.layout["border.right"], "length(5.0)");
+        assert_eq!(s.layout["border.left"], "length(2.0)");
+        assert_eq!(s.layout["border.bottom"], "length(0.0)");
+        assert_eq!(s.sides[0], ink("blue"));
+        assert_eq!(s.sides[3], ink("red"));
+        let b=css_box("border:3px solid green; border-block-color:red blue; border-inline-width:thin thick; border-left-style:none; border-left-style:solid").unwrap();
+        assert_eq!(b.layout["border.left"], "length(1.0)");
+        assert_eq!(b.layout["border.right"], "length(5.0)");
+        assert_eq!(b.sides[2], ink("blue"));
+        let recovered = css_box(
+            "border:none;border-style:solid none; border-left:solid currentColor thin;color:blue",
+        )
+        .unwrap();
+        assert_eq!(recovered.layout["border.top"], "length(3.0)");
+        assert_eq!(recovered.layout["border.right"], "length(0.0)");
+        assert_eq!(recovered.layout["border.left"], "length(1.0)");
+        assert_eq!(recovered.sides[3], ink("blue"));
+        assert!(css_box("border-right: 1px dotted red").is_err());
+        assert!(css_box("border-bottom: solid solid").is_err());
+    }
+    #[test]
+    fn horizontal_overflow_axes_and_line_wrapping() {
+        let s=css_box("overflow-inline:clip;overflow-block:scroll;overflow-x:hidden;white-space:nowrap;text-wrap:wrap").unwrap();
+        assert!(s.wrap);
+        assert_eq!(s.scroll, [false, true]);
+        assert_eq!(s.layout["overflow.x"], "ui::taffy::Overflow::Hidden");
+        assert!(!css_box("text-wrap-mode:nowrap").unwrap().wrap);
+        assert!(css_box("text-wrap:balance").is_err());
+    }
     fn css_box(css: &str) -> Result<Style, Error> {
         let src =
             format!(r#"<template><div class="item"/></template><style>.item {{{css}}}</style>"#);

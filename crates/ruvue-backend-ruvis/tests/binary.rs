@@ -254,3 +254,19 @@ fn dimension_comparison_tables() {
         }
     }
 }
+
+#[test]
+fn compositing_roundtrip_and_bounds() {
+    use binary::{Composite, LayerFilter};
+    let mut view: View = binary::decode(&example()).unwrap();
+    let value = Composite {
+        filters: vec![LayerFilter::Blur(2.), LayerFilter::Matrix([0.5; 20])],
+        backdrop: 8.,
+        blend: 1,
+    };
+    view.styles[0].effects.composite = value.clone();
+    let mut view: View = binary::decode(&binary::encode(view).unwrap()).unwrap();
+    assert_eq!(view.styles[0].effects.composite, value);
+    view.styles[0].effects.composite.blend = 16;
+    assert!(view.validate_tables().is_err());
+}

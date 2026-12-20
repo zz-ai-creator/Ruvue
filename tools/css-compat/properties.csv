@@ -1,0 +1,497 @@
+property,tag,value
+accent-color,input,red
+align-content,div,center
+align-items,div,center
+align-self,div,stretch
+alignment-baseline,div,middle
+all,div,unset
+animation,div,fade 1s
+animation-composition,div,add
+animation-delay,div,1s
+animation-direction,div,reverse
+animation-duration,div,1s
+animation-fill-mode,div,both
+animation-iteration-count,div,2
+animation-name,div,fade
+animation-play-state,div,paused
+animation-timing-function,div,ease
+animation-trigger,div,--trigger
+appearance,button,none
+aspect-ratio,div,2 / 1
+backdrop-filter,div,blur(3px)
+backface-visibility,div,hidden
+background,div,#123456
+background-attachment,div,fixed
+background-blend-mode,div,multiply
+background-clip,div,content-box
+background-color,div,"rgba(0,0,0,0.5)"
+background-image,div,"linear-gradient(to right, red, transparent, blue)"
+background-origin,div,border-box
+background-position,div,center
+background-position-x,div,50%
+background-position-y,div,50%
+background-repeat,div,no-repeat
+background-size,div,50% 50%
+baseline-shift,div,2px
+baseline-source,div,first
+block-size,div,4px
+border,div,1px solid #000
+border-block,div,2px solid red
+border-block-color,div,red
+border-block-end,div,2px solid red
+border-block-end-color,div,red
+border-block-end-style,div,solid
+border-block-end-width,div,3px
+border-block-start,div,2px solid red
+border-block-start-color,div,red
+border-block-start-style,div,solid
+border-block-start-width,div,3px
+border-block-style,div,solid
+border-block-width,div,3px
+border-bottom,div,1px solid #000
+border-bottom-color,div,red
+border-bottom-left-radius,div,4px
+border-bottom-right-radius,div,4px
+border-bottom-style,div,solid
+border-bottom-width,div,3px
+border-collapse,div,collapse
+border-color,div,#123456
+border-end-end-radius,div,4px
+border-end-start-radius,div,4px
+border-image,div,"linear-gradient(red,blue) 10"
+border-image-outset,div,2px
+border-image-repeat,div,round
+border-image-slice,div,30%
+border-image-source,div,none
+border-image-width,div,2px
+border-inline,div,2px solid red
+border-inline-color,div,red
+border-inline-end,div,2px solid red
+border-inline-end-color,div,red
+border-inline-end-style,div,solid
+border-inline-end-width,div,3px
+border-inline-start,div,2px solid red
+border-inline-start-color,div,red
+border-inline-start-style,div,solid
+border-inline-start-width,div,3px
+border-inline-style,div,solid
+border-inline-width,div,3px
+border-left,div,1px solid #000
+border-left-color,div,red
+border-left-style,div,solid
+border-left-width,div,3px
+border-radius,div,6px
+border-right,div,1px solid #000
+border-right-color,div,red
+border-right-style,div,solid
+border-right-width,div,3px
+border-shape,div,initial
+border-spacing,div,10px
+border-start-end-radius,div,4px
+border-start-start-radius,div,4px
+border-style,div,solid
+border-top,div,1px solid #000
+border-top-color,div,red
+border-top-left-radius,div,4px
+border-top-right-radius,div,4px
+border-top-style,div,solid
+border-top-width,div,3px
+border-width,div,1px
+bottom,div,0
+box-decoration-break,div,clone
+box-shadow,div,0 2px 4px #000
+box-sizing,div,border-box
+break-after,div,avoid
+break-before,div,avoid
+break-inside,div,avoid
+caption-side,div,bottom
+caret,div,red
+caret-animation,text,manual
+caret-color,textarea,red
+caret-shape,text,block
+clear,div,both
+clip-path,div,inset(2px)
+clip-rule,div,evenodd
+color,text,#123456
+color-interpolation,div,sRGB
+color-interpolation-filters,div,sRGB
+color-scheme,div,dark
+column-count,div,2
+column-fill,div,balance
+column-gap,div,4px
+column-height,div,10px
+column-rule,div,1px solid red
+column-rule-color,div,red
+column-rule-style,div,solid
+column-rule-width,div,10px
+column-span,div,all
+column-width,div,10px
+column-wrap,div,nowrap
+columns,div,2
+contain,div,paint
+contain-intrinsic-block-size,div,4px
+contain-intrinsic-height,div,10px
+contain-intrinsic-inline-size,div,4px
+contain-intrinsic-size,div,4px
+contain-intrinsic-width,div,10px
+container,div,sample / inline-size
+container-name,div,sample
+container-type,div,size
+content,div,"""sample"""
+content-visibility,div,hidden
+corner-block-end-shape,div,bevel
+corner-block-start-shape,div,bevel
+corner-bottom-left-shape,div,bevel
+corner-bottom-right-shape,div,bevel
+corner-bottom-shape,div,bevel
+corner-end-end-shape,div,bevel
+corner-end-start-shape,div,bevel
+corner-inline-end-shape,div,bevel
+corner-inline-start-shape,div,bevel
+corner-left-shape,div,bevel
+corner-right-shape,div,bevel
+corner-shape,div,bevel
+corner-start-end-shape,div,bevel
+corner-start-start-shape,div,bevel
+corner-top-left-shape,div,bevel
+corner-top-right-shape,div,bevel
+corner-top-shape,div,bevel
+counter-increment,div,sample
+counter-reset,div,sample
+counter-set,div,sample
+cursor,div,crosshair
+cx,div,10px
+cy,div,10px
+d,div,"path(""M0 0 L10 10"")"
+direction,div,rtl
+display,div,none
+dominant-baseline,div,middle
+dynamic-range-limit,div,standard
+empty-cells,div,hidden
+fill,div,red
+fill-opacity,div,0.5
+fill-rule,div,evenodd
+filter,div,invert(100%)
+flex,div,1
+flex-basis,div,12px
+flex-direction,div,column
+flex-flow,div,column wrap
+flex-grow,div,1
+flex-line-count,div,2
+flex-shrink,div,0
+flex-wrap,div,wrap
+float,div,left
+flood-color,div,red
+flood-opacity,div,0.5
+font,text,bold 16px Arial
+font-family,text,Arial
+font-feature-settings,text,"""kern"" 1"
+font-kerning,text,none
+font-language-override,text,"""TRK"""
+font-optical-sizing,text,auto
+font-palette,text,dark
+font-size,text,16px
+font-size-adjust,text,0.5
+font-style,text,italic
+font-synthesis,text,none
+font-synthesis-small-caps,text,none
+font-synthesis-style,text,none
+font-synthesis-weight,text,none
+font-variant,text,small-caps
+font-variant-alternates,text,historical-forms
+font-variant-caps,text,small-caps
+font-variant-east-asian,text,ruby
+font-variant-emoji,text,emoji
+font-variant-ligatures,text,none
+font-variant-numeric,text,tabular-nums
+font-variant-position,text,super
+font-variation-settings,text,"""wght"" 550"
+font-weight,text,600
+forced-color-adjust,div,none
+frame-sizing,div,initial
+gap,div,normal
+grid,div,10px / 20px
+grid-area,div,1 / 1 / 2 / 2
+grid-auto-columns,div,20px
+grid-auto-flow,div,row
+grid-auto-rows,div,20px
+grid-column,div,1 / 2
+grid-column-end,div,2
+grid-column-start,div,2
+grid-row,div,1
+grid-row-end,div,2
+grid-row-start,div,2
+grid-template,div,10px / 20px
+grid-template-areas,div,"""a b"""
+grid-template-columns,div,1fr 1fr
+grid-template-rows,div,20px 30px
+hanging-punctuation,div,first
+height,div,20px
+hyphenate-character,div,"""-"""
+hyphenate-limit-chars,div,6
+hyphens,div,auto
+image-orientation,div,none
+image-rendering,div,pixelated
+initial-letter,div,2
+inline-size,div,4px
+inset,div,2px
+inset-block,div,4px
+inset-block-end,div,4px
+inset-block-start,div,4px
+inset-inline,div,4px
+inset-inline-end,div,4px
+inset-inline-start,div,4px
+interactivity,div,inert
+interest-delay,div,1s
+interest-delay-end,div,1s
+interest-delay-start,div,1s
+isolation,div,isolate
+justify-content,div,space-between
+justify-items,div,center
+justify-self,div,center
+left,div,0
+letter-spacing,text,1px
+lighting-color,div,red
+line-break,div,strict
+line-clamp,div,2
+line-height,text,20px
+list-style,div,square
+list-style-image,div,none
+list-style-position,div,inside
+list-style-type,li,square
+margin,div,"max(1q,min(2pc,4px))"
+margin-block,div,4px
+margin-block-end,div,4px
+margin-block-start,div,4px
+margin-bottom,div,2px
+margin-inline,div,4px
+margin-inline-end,div,4px
+margin-inline-start,div,4px
+margin-left,div,2px
+margin-right,div,2px
+margin-top,div,2px
+marker,div,none
+marker-end,div,none
+marker-mid,div,none
+marker-start,div,none
+mask,div,"radial-gradient(ellipse 50% 50%,black,transparent)"
+mask-border,div,"linear-gradient(red,blue) 10"
+mask-border-mode,div,luminance
+mask-border-outset,div,2px
+mask-border-repeat,div,round
+mask-border-slice,div,30%
+mask-border-source,div,none
+mask-border-width,div,2px
+mask-clip,div,padding-box
+mask-composite,div,intersect
+mask-image,div,"radial-gradient(circle at bottom 6px right 6px, transparent 6.75px, white 7.25px)"
+mask-mode,div,alpha
+mask-origin,div,padding-box
+mask-position,div,50%
+mask-repeat,div,no-repeat
+mask-size,div,4px
+mask-type,div,alpha
+math-depth,div,2
+math-style,div,compact
+max-block-size,div,4px
+max-height,div,100%
+max-inline-size,div,4px
+max-width,div,90vw
+min-block-size,div,4px
+min-height,div,10vh
+min-inline-size,div,4px
+min-width,div,2rem
+mix-blend-mode,div,multiply
+object-fit,img,contain
+object-position,img,left top
+offset,div,"path(""M0 0 L10 10"")"
+offset-anchor,div,center
+offset-distance,div,20%
+offset-path,div,none
+offset-position,div,50%
+offset-rotate,div,20deg
+opacity,div,0.5
+order,div,2
+orphans,div,2
+outline,div,0
+outline-color,div,red
+outline-offset,button,0px
+outline-style,div,solid
+outline-width,div,2px
+overflow,div,hidden
+overflow-anchor,div,none
+overflow-block,div,auto
+overflow-clip-margin,div,10px
+overflow-inline,div,hidden
+overflow-wrap,text,anywhere
+overflow-x,div,scroll
+overflow-y,div,auto
+overscroll-behavior,div,contain
+overscroll-behavior-block,div,contain
+overscroll-behavior-inline,div,contain
+overscroll-behavior-x,div,contain
+overscroll-behavior-y,div,contain
+padding,div,"clamp(2px,1cm,3in)"
+padding-block,div,4px
+padding-block-end,div,4px
+padding-block-start,div,4px
+padding-bottom,div,2px
+padding-inline,div,4px
+padding-inline-end,div,4px
+padding-inline-start,div,4px
+padding-left,div,2px
+padding-right,div,2px
+padding-top,div,2px
+page,div,sample
+paint-order,div,stroke fill
+path-length,div,2
+perspective,div,400px
+perspective-origin,div,50%
+place-content,div,space-between center
+place-items,div,center end
+place-self,div,auto
+pointer-events,div,none
+position,div,relative
+print-color-adjust,div,exact
+quotes,div,"""["" ""]"""
+r,div,10px
+reading-flow,div,initial
+reading-order,div,2
+resize,textarea,none
+right,div,0
+rotate,div,.25turn
+row-gap,div,4px
+ruby-align,div,center
+ruby-overhang,div,none
+ruby-position,div,under
+rx,div,10px
+ry,div,10px
+scale,div,125%
+scroll-axis-lock,div,initial
+scroll-behavior,div,smooth
+scroll-margin,div,6px
+scroll-margin-block,div,6px
+scroll-margin-block-end,div,6px
+scroll-margin-block-start,div,6px
+scroll-margin-bottom,div,6px
+scroll-margin-inline,div,6px
+scroll-margin-inline-end,div,6px
+scroll-margin-inline-start,div,6px
+scroll-margin-left,div,6px
+scroll-margin-right,div,6px
+scroll-margin-top,div,6px
+scroll-marker-group,div,after
+scroll-padding,div,6px
+scroll-padding-block,div,6px
+scroll-padding-block-end,div,6px
+scroll-padding-block-start,div,6px
+scroll-padding-bottom,div,6px
+scroll-padding-inline,div,6px
+scroll-padding-inline-end,div,6px
+scroll-padding-inline-start,div,6px
+scroll-padding-left,div,6px
+scroll-padding-right,div,6px
+scroll-padding-top,div,6px
+scroll-snap-align,div,center
+scroll-snap-stop,div,always
+scroll-snap-type,div,x mandatory
+scroll-target-group,div,none
+scrollbar-color,div,red blue
+scrollbar-gutter,div,stable
+scrollbar-width,div,thin
+shape-image-threshold,div,0.5
+shape-margin,div,10px
+shape-outside,div,circle(50%)
+shape-rendering,div,crispEdges
+stop-color,div,red
+stop-opacity,div,0.5
+stroke,div,red
+stroke-dasharray,div,4 2
+stroke-dashoffset,div,10px
+stroke-linecap,div,round
+stroke-linejoin,div,round
+stroke-miterlimit,div,6
+stroke-opacity,div,0.5
+stroke-width,div,10px
+tab-size,div,4px
+table-layout,div,fixed
+text-align,text,center
+text-align-last,text,center
+text-anchor,text,middle
+text-autospace,text,none
+text-autospace-size,text,4px
+text-box,text,trim-both
+text-box-edge,text,cap alphabetic
+text-box-trim,text,trim-both
+text-combine-upright,text,all
+text-decoration,text,underline
+text-decoration-color,text,red
+text-decoration-inset,text,10px
+text-decoration-line,text,underline
+text-decoration-skip-ink,text,none
+text-decoration-skip-spaces,text,initial
+text-decoration-style,text,wavy
+text-decoration-thickness,text,10px
+text-emphasis,text,filled circle
+text-emphasis-color,text,red
+text-emphasis-position,text,under
+text-emphasis-style,text,filled circle
+text-fit,text,initial
+text-indent,text,4px
+text-justify,text,inter-word
+text-orientation,text,upright
+text-overflow,text,ellipsis
+text-rendering,text,geometricPrecision
+text-shadow,text,1px 2px 3px red
+text-transform,text,uppercase
+text-underline-offset,text,3px
+text-underline-position,text,under
+text-wrap,text,wrap
+text-wrap-mode,text,nowrap
+text-wrap-style,text,balance
+timeline-trigger,div,initial
+timeline-trigger-activation-range,div,initial
+timeline-trigger-activation-range-end,div,initial
+timeline-trigger-activation-range-start,div,initial
+timeline-trigger-active-range,div,initial
+timeline-trigger-active-range-end,div,initial
+timeline-trigger-active-range-start,div,initial
+timeline-trigger-name,div,--trigger
+timeline-trigger-source,div,view()
+top,div,2px
+touch-action,div,none
+transform,div,rotate(100grad)
+transform-box,div,fill-box
+transform-origin,div,top left
+transform-style,div,preserve-3d
+transition,div,opacity 200ms
+transition-behavior,div,allow-discrete
+transition-delay,div,1s
+transition-duration,div,1s
+transition-property,div,opacity
+transition-timing-function,div,linear
+translate,div,0 0.5px
+trigger-scope,div,--trigger
+unicode-bidi,div,isolate
+user-select,text,text
+vector-effect,div,non-scaling-stroke
+vertical-align,text,middle
+view-transition-class,div,sample
+view-transition-group,div,nearest
+view-transition-name,div,sample
+view-transition-scope,div,initial
+visibility,div,hidden
+white-space,text,nowrap
+white-space-collapse,div,preserve
+widows,div,2
+width,div,2em
+will-change,div,opacity
+window-drag,div,none
+word-break,text,break-all
+word-spacing,text,3px
+word-wrap,text,break-word
+writing-mode,div,vertical-rl
+x,div,10px
+y,div,10px
+z-index,div,2
+zoom,div,1.5

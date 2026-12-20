@@ -68,7 +68,11 @@ fn decode_style(v: &ViewPaint, literal: bool, style:Style) -> (Style, Visual, Ex
         stops:fill.stops.iter().map(|&(pos,rgba)|(pos,ui::Ink::Rgba(rgba))).collect(),
     };
     let effects=Effects{
-        layers:css_layers(fx.layer_background.as_ref().map(layer),fx.layer_mask.as_ref().map(layer)),
+        layers:css_layers(fx.layer_background.as_ref().map(layer),fx.layer_mask.as_ref().map(layer),
+            fx.composite.filters.iter().map(|f|match f{
+                rvui::LayerFilter::Blur(r)=>ui::Effect::Blur(*r),
+                rvui::LayerFilter::Matrix(m)=>ui::Effect::ColorMatrix(*m),
+            }).collect(),fx.composite.backdrop,fx.composite.blend),
         plan:fx.motion.clone().map(std::sync::Arc::new),
         animation:fx.animation,
         overlay:fx.overlay,

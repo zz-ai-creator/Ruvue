@@ -479,6 +479,12 @@ variants!(LayerField {
     1=>Radial(center,radii)
 });
 record!(LayerFill { field, stops });
+variants!(LayerFilter { 0=>Blur(radius),1=>Matrix(values) });
+record!(Composite {
+    filters,
+    backdrop,
+    blend
+});
 // Preserve both legacy Option<Gradient> encodings byte for byte. Tag 2
 // carries additional paint fields only when a layer is actually needed.
 impl Wire for Effects {
@@ -489,8 +495,14 @@ impl Wire for Effects {
         self.mask.put(w);
         self.opacity.put(w);
         self.z.put(w);
-        if self.layer_background.is_some() || self.layer_mask.is_some() {
-            2u8.put(w);
+        let composite = self.composite != Composite::default();
+        if composite || self.layer_background.is_some() || self.layer_mask.is_some() {
+            if composite {
+                3u8.put(w);
+                self.composite.put(w);
+            } else {
+                2u8.put(w);
+            }
             self.gradient.put(w);
             self.layer_background.put(w);
             self.layer_mask.put(w);
@@ -517,14 +529,21 @@ impl Wire for Effects {
         let mask = r.get()?;
         let opacity = r.get()?;
         let z = r.get()?;
+        let mut composite = Composite::default();
         let (gradient, layer_background, layer_mask) = match r.get::<u8>()? {
             0 => (None, None, None),
             1 => (Some(r.get()?), None, None),
-            2 => {
+            tag @ (2 | 3) => {
+                if tag == 3 {
+                    composite = r.get()?;
+                    if !composite.valid() || composite == Composite::default() {
+                        return Err(BAD);
+                    }
+                }
                 let gradient: Option<Gradient> = r.get()?;
                 let bg: Option<LayerFill> = r.get()?;
                 let alpha: Option<LayerFill> = r.get()?;
-                if bg.is_none() && alpha.is_none()
+                if tag == 2 && bg.is_none() && alpha.is_none()
                     || bg.is_some() && (gradient.is_some() || Option::is_some(&overlay))
                     || alpha.is_some() && Option::is_some(&mask)
                     || bg.iter().chain(&alpha).any(|v| !v.valid())
@@ -545,6 +564,7 @@ impl Wire for Effects {
             gradient,
             layer_background,
             layer_mask,
+            composite,
             transform: r.get()?,
             opacity_ns: r.get()?,
             transform_ns: r.get()?,

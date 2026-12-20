@@ -16,6 +16,7 @@ For example, flex-direction alone warns on a block. Set display:flex on the cont
 - cascade · `{"emptyCustomProperties": true, "exactProperty": true, "rollback": ["revert", "revert-layer"]}`
 - conditions · `{"supports": {"families": ["color", "background-color", "appearance", "display", "overflow"], "operators": ["not", "and", "or"], "partial": true}, "width": {"and": true, "fractional": true, "maxBreakpoints": 32, "nested": true, "screen": true}}`
 - documentCascade · `{"independentLayout": true, "order": ["html", "body", "window"], "remRoot": "html"}`
+- edgeBorders · `{"edges": ["top", "right", "bottom", "left", "block", "inline", "block-start", "block-end", "inline-start", "inline-end"], "parts": ["width", "style", "color"], "style": ["solid", "none", "hidden"], "writingMode": "horizontal-tb"}`
 - fixedLengths · `px` `in` `cm` `mm` `q` `pt` `pc`
 - fontPercentages · `font-size` `line-height`
 - fontRelativeLengths · `em` `rem`
@@ -25,6 +26,7 @@ For example, flex-direction alone warns on a block. Set display:flex on the cont
 - itemBlockification · `inline-block` `inline-grid` `inline-flex`
 - layoutShorthands · `place-items` `place-content` `place-self` `flex-flow` `gap`
 - liveRelations · `{"maxPredicates": 10, "operators": [":checked", ":has(compound)", ":has(> compound)", "+", "~"], "projectedRows": true, "sources": ["type", "class", "static-attribute", "input:checked"]}`
+- logicalOverflow · `{"block": "y", "inline": "x"}`
 - logicalSelectorAtoms · `type` `class` `static-attribute` `:root` `universal` `compound`
 - media · `min-width` `max-width` `prefers-reduced-motion`
 - motionTracks · `{"clock": "nanoseconds", "keyframes": "per-property", "multiple": true, "playState": true, "registryDefault": true, "requires": "Ruvis motion-tracks 1", "revision": 1}`
@@ -35,10 +37,12 @@ For example, flex-direction alone warns on a block. Set display:flex on the cont
 - selectorFunctions · `{"compound": [":is", ":where", ":not"], "depth": 16}`
 - selectorLists · `true`
 - selectors · `element` `class` `compound` `descendant` `:root`
+- softwareComposite · `{"backdropFilter": ["blur"], "clipped": true, "filter": ["blur", "brightness", "contrast", "invert", "opacity", "saturate", "grayscale", "sepia"], "maxBlurPx": 128, "maxFilters": 16, "mixBlendMode": "normal through luminosity", "tag": "div"}`
 - staticAttributes · `{"flags": ["i", "s"], "operators": ["=", "~=", "|=", "^=", "$=", "*="], "values": "ASCII word, hyphen, underscore or empty"}`
 - staticMath · `calc` `min` `max` `clamp`
 - stylesheets · `{"blocks": ["global", "scoped"], "exports": "package.metadata.ruvue.styles", "important": true, "imports": ["relative", "package"], "layers": true, "multiple": true, "priority": ["specificity", "source-order", "inline"], "scopeEscapes": [":deep()", ":global()"], "src": true}`
 - textTransform · `none` `uppercase` `lowercase` `capitalize`
+- textWrapMode · `wrap` `nowrap`
 - transitions · `opacity` `translate` `rotate` `scale` `transform` `transform-origin` `color` `background-color` `background-image` `border-color` `box-shadow` `border-radius` `width` `height` `left` `right` `top` `bottom` `margin` `padding` `column-gap` `row-gap` `d` `offset-distance`
 - units · `px` `%` `rem` `vw` `vh`
 - dynamicStyles · `{"arrays": true, "keys": ["camelCase", "kebab-case"], "lengthUnits": ["px", "%"], "numericLength": "logical-px", "paint": ["color", "background", "background-color"]}`
@@ -54,17 +58,54 @@ For example, flex-direction alone warns on a block. Set display:flex on the cont
 | div | `align-self` | `stretch` | accepted  |
 | button | `appearance` | `none` | accepted  |
 | div | `aspect-ratio` | `2 / 1` | accepted  |
+| div | `backdrop-filter` | `blur(2px)` | accepted  |
 | div | `background` | `#123456` | accepted  |
 | div | `background-color` | `rgba(0,0,0,0.5)` | accepted  |
 | div | `background-image` | `linear-gradient(to right, red, transparent, blue)` | accepted  |
 | div | `border` | `1px solid #000` | accepted  |
-| div | `border-bottom` | `1px solid #000` | rejected RV9001 |
+| div | `border-block` | `2px solid red` | accepted  |
+| div | `border-block-color` | `red` | accepted  |
+| div | `border-block-end` | `2px solid red` | accepted  |
+| div | `border-block-end-color` | `red` | accepted  |
+| div | `border-block-end-style` | `solid` | accepted  |
+| div | `border-block-end-width` | `3px` | accepted  |
+| div | `border-block-start` | `2px solid red` | accepted  |
+| div | `border-block-start-color` | `red` | accepted  |
+| div | `border-block-start-style` | `solid` | accepted  |
+| div | `border-block-start-width` | `3px` | accepted  |
+| div | `border-block-style` | `solid` | accepted  |
+| div | `border-block-width` | `3px` | accepted  |
+| div | `border-bottom` | `1px solid #000` | accepted  |
+| div | `border-bottom-color` | `red` | accepted  |
+| div | `border-bottom-style` | `solid` | accepted  |
+| div | `border-bottom-width` | `3px` | accepted  |
 | div | `border-color` | `#123456` | accepted  |
-| div | `border-left` | `1px solid #000` | rejected RV9001 |
+| div | `border-inline` | `2px solid red` | accepted  |
+| div | `border-inline-color` | `red` | accepted  |
+| div | `border-inline-end` | `2px solid red` | accepted  |
+| div | `border-inline-end-color` | `red` | accepted  |
+| div | `border-inline-end-style` | `solid` | accepted  |
+| div | `border-inline-end-width` | `3px` | accepted  |
+| div | `border-inline-start` | `2px solid red` | accepted  |
+| div | `border-inline-start-color` | `red` | accepted  |
+| div | `border-inline-start-style` | `solid` | accepted  |
+| div | `border-inline-start-width` | `3px` | accepted  |
+| div | `border-inline-style` | `solid` | accepted  |
+| div | `border-inline-width` | `3px` | accepted  |
+| div | `border-left` | `1px solid #000` | accepted  |
+| div | `border-left-color` | `red` | accepted  |
+| div | `border-left-style` | `solid` | accepted  |
+| div | `border-left-width` | `3px` | accepted  |
 | div | `border-radius` | `6px` | accepted  |
-| div | `border-right` | `1px solid #000` | rejected RV9001 |
+| div | `border-right` | `1px solid #000` | accepted  |
+| div | `border-right-color` | `red` | accepted  |
+| div | `border-right-style` | `solid` | accepted  |
+| div | `border-right-width` | `3px` | accepted  |
 | div | `border-style` | `solid` | accepted  |
-| div | `border-top` | `1px solid #000` | rejected RV9001 |
+| div | `border-top` | `1px solid #000` | accepted  |
+| div | `border-top-color` | `red` | accepted  |
+| div | `border-top-style` | `solid` | accepted  |
+| div | `border-top-width` | `3px` | accepted  |
 | div | `border-width` | `1px` | accepted  |
 | div | `bottom` | `0` | accepted  |
 | div | `box-shadow` | `0 2px 4px #000` | accepted  |
@@ -81,7 +122,8 @@ For example, flex-direction alone warns on a block. Set display:flex on the cont
 | div | `display` | `block` | accepted  |
 | div | `display` | `inline-block` | rejected RV9001 |
 | div | `display` | `none` | accepted  |
-| div | `filter` | `blur(1px)` | rejected RV9001 |
+| div | `filter` | `blur(1px)` | accepted  |
+| div | `filter` | `invert(100%)` | accepted  |
 | div | `flex` | `1` | accepted  |
 | div | `flex-basis` | `12px` | accepted  |
 | div | `flex-direction` | `column` | warning RV9101 |
@@ -124,6 +166,7 @@ For example, flex-direction alone warns on a block. Set display:flex on the cont
 | div | `max-width` | `90vw` | accepted  |
 | div | `min-height` | `10vh` | accepted  |
 | div | `min-width` | `2rem` | accepted  |
+| div | `mix-blend-mode` | `multiply` | accepted  |
 | div | `opacity` | `0.5` | accepted  |
 | div | `order` | `1` | rejected RV9001 |
 | div | `outline` | `2px solid #000` | accepted  |
@@ -131,6 +174,8 @@ For example, flex-direction alone warns on a block. Set display:flex on the cont
 | div | `outline-offset` | `2px` | accepted  |
 | button | `outline-offset` | `0px` | accepted  |
 | div | `overflow` | `hidden` | accepted  |
+| div | `overflow-block` | `auto` | accepted  |
+| div | `overflow-inline` | `hidden` | accepted  |
 | text | `overflow-wrap` | `anywhere` | rejected RV9001 |
 | div | `overflow-x` | `scroll` | accepted  |
 | div | `overflow-y` | `auto` | accepted  |
@@ -156,6 +201,8 @@ For example, flex-direction alone warns on a block. Set display:flex on the cont
 | text | `text-decoration` | `underline` | accepted  |
 | text | `text-overflow` | `ellipsis` | accepted  |
 | text | `text-shadow` | `0 1px 2px black` | rejected RV9001 |
+| text | `text-wrap` | `wrap` | accepted  |
+| text | `text-wrap-mode` | `nowrap` | accepted  |
 | div | `top` | `2px` | accepted  |
 | div | `transform` | `translateX(4px)` | accepted  |
 | div | `transform` | `rotate(100grad)` | accepted  |

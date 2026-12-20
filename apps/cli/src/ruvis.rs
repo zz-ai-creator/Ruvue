@@ -183,6 +183,17 @@ pub(super) fn capabilities() -> Value {
         json!(["none", "uppercase", "lowercase", "capitalize"]);
     capabilities["cssLite"]["itemBlockification"] =
         json!(["inline-block", "inline-grid", "inline-flex"]);
+    capabilities["cssLite"]["edgeBorders"] = json!({
+        "edges":["top","right","bottom","left","block","inline","block-start","block-end","inline-start","inline-end"],
+        "style":["solid","none","hidden"],"parts":["width","style","color"],"writingMode":"horizontal-tb"
+    });
+    capabilities["cssLite"]["softwareComposite"] = json!({
+        "tag":"div", "clipped":true,"maxFilters":16, "maxBlurPx":128,
+        "filter":["blur","brightness","contrast","invert","opacity","saturate","grayscale","sepia"],
+        "backdropFilter":["blur"], "mixBlendMode":"normal through luminosity"
+    });
+    capabilities["cssLite"]["textWrapMode"] = json!(["wrap", "nowrap"]);
+    capabilities["cssLite"]["logicalOverflow"] = json!({"inline":"x","block":"y"});
     capabilities["cssLite"]["outlineOffset"] = json!("signed-px");
     capabilities["cssLite"]["sceneTypography"] = json!([
         "letter-spacing",

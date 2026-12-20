@@ -2814,6 +2814,8 @@ impl<'i> DeclarationParser<'i> for Properties<'_, '_> {
 // before cascade so physical and logical constraints compete in source order.
 fn physical_size(key: &str) -> &str {
     match key {
+        "overflow-inline" => "overflow-x",
+        "overflow-block" => "overflow-y",
         "inline-size" => "width",
         "block-size" => "height",
         "min-inline-size" => "min-width",
