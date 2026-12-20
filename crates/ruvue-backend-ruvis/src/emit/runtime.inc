@@ -363,19 +363,60 @@ fn names_from_content(role: Option<&str>) -> bool {
 }
 type TypographySpec = (f32, ViewTable<([u8;4],u16)>, ViewTable<([u8;4],f32)>);
 struct Template {
-    pick: Option<(&'static str,&'static str)>,
-    graphics: Option<(bool, &'static str)>,
+    text_case: ViewTable<u8>,
+    relations: ViewTable<[usize; 4]>,
+    source_tag: &'static str,
+    runs: ViewTable<(u8, &'static str)>,
+    href: Option<&'static str>,
+    image: Option<ImageSpec>,
+    literal_text: Option<usize>,
+    class_fields: ViewTable<&'static str>,
+    parent: Option<usize>,
+    fragments: ViewTable<(usize, bool, &'static str)>,
+    list: Option<&'static str>,
+    key: Option<&'static str>,
+    condition: Option<&'static str>,
+    text: Option<&'static str>,
+    event: Option<&'static str>,
+    switch: Option<(usize, &'static str)>,
+    block: &'static TemplateBlock,
+    // @instance_options
+}
+impl std::ops::Deref for Template {
+    type Target=TemplateBlock;
+    fn deref(&self)->&TemplateBlock { &self.block }
+}
+struct TemplateBlock {
     outline_offsets: ViewTable<f32>,
     interaction: ViewTable<(Option<&'static str>, Option<bool>, bool, bool)>,
     typography: ViewTable<TypographySpec>,
-    source_tag: &'static str,
+    run_styles: ViewTable<ViewTable<RunPaint>>,
+    placeholder_inks: ViewTable<ui::Ink>,
+    effects: fn(usize) -> Effects,
+    language: Option<&'static str>,
+    mask: usize,
+    system: bool,
+    motion_sensitive: bool,
+    select: fn(usize, usize, usize) -> usize,
+    transition: ViewTable<u64>,
+    editor_style: fn(usize) -> (f32, u16, ui::TextStyle),
+    editor_inks: ViewTable<ui::Ink>,
+    outlines: ViewTable<bool>,
+    inset_outlines: ViewTable<Option<(f32, ui::Ink)>>,
+    outer_outlines: ViewTable<Option<(f32, ui::Ink)>>,
+    inset_shadows: ViewTable<ViewTable<(f32, ui::Ink)>>,
+    important: ViewTable<ViewTable<&'static str>>,
+    local_colors: ViewTable<bool>,
+    resize: ViewTable<u8>,
+    style: fn(usize, [f32; 2]) -> (Style, Visual, Extras),
+    // @template_options
+    inline: ViewTable<(&'static str, &'static str)>,
+    keys: ViewTable<KeyBinding>,
+    pick: Option<(&'static str,&'static str)>,
+    graphics: Option<(bool, &'static str)>,
     choice_model: Option<&'static str>,
     radio_group: Option<&'static str>,
     native_choice: bool,
-    runs: ViewTable<(u8, &'static str)>,
-    run_styles: ViewTable<ViewTable<RunPaint>>,
-    href: Option<&'static str>,
-    image: Option<ImageSpec>,
     aria_current: Option<(bool, &'static str)>,
     aria_pressed: Option<(bool, &'static str)>,
     aria_modal: Option<(bool, &'static str)>,
@@ -412,49 +453,19 @@ struct Template {
     aria_required: Option<(bool, &'static str)>,
     labelled_by: Option<(bool, &'static str)>,
     described_by: Option<(bool, &'static str)>,
-    literal_text: Option<usize>,
     placeholder: Option<(bool, &'static str)>,
-    placeholder_inks: ViewTable<ui::Ink>,
-    keys: ViewTable<KeyBinding>,
-    effects: fn(usize) -> Effects,
-    language: Option<&'static str>,
     generation: Option<&'static str>,
     label_field: Option<&'static str>,
     vector: Option<&'static str>,
-    inline: ViewTable<(&'static str, &'static str)>,
     disabled: Option<&'static str>,
-    mask: usize,
-    text_case: ViewTable<u8>,
-    relations: ViewTable<[usize; 4]>,
-    class_fields: ViewTable<&'static str>,
-    system: bool,
-    motion_sensitive: bool,
-    select: fn(usize, usize, usize) -> usize,
-    parent: Option<usize>,
     label: Option<&'static str>,
-    transition: ViewTable<u64>,
-    editor_style: fn(usize) -> (f32, u16, ui::TextStyle),
-    editor_inks: ViewTable<ui::Ink>,
-    outlines: ViewTable<bool>,
-    inset_outlines: ViewTable<Option<(f32, ui::Ink)>>,
-    outer_outlines: ViewTable<Option<(f32, ui::Ink)>>,
-    inset_shadows: ViewTable<ViewTable<(f32, ui::Ink)>>,
-    important: ViewTable<ViewTable<&'static str>>,
-    local_colors: ViewTable<bool>,
     model_owner: Option<(usize, &'static str)>,
     editor: Option<&'static str>,
     multiline: bool,
     password: bool,
     button_action: Option<&'static str>,
     form_events: [Option<&'static str>; 3],
-    resize: ViewTable<u8>,
     popup: Option<(&'static str, u32, u32, bool)>,
-    fragments: ViewTable<(usize, bool, &'static str)>,
-    list: Option<&'static str>,
-    key: Option<&'static str>,
-    condition: Option<&'static str>,
-    text: Option<&'static str>,
-    event: Option<&'static str>,
     layout_event: Option<(&'static str, Option<&'static str>)>,
     close: Option<&'static str>,
     focus: Option<&'static str>,
@@ -470,10 +481,7 @@ struct Template {
     slot_label: Option<(bool,&'static str)>,
     slot_description: Option<(bool,&'static str)>,
     edge_versions: [Option<&'static str>;4],
-
     editor_input: Option<&'static str>,
-    switch: Option<(usize, &'static str)>,
-    style: fn(usize, [f32; 2]) -> (Style, Visual, Extras),
 }
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 struct Key(usize, String /* @native_epoch_field */);
@@ -1842,8 +1850,12 @@ impl Live {
                 p.style += start.elapsed();
                 p.styled += 1;
             }
-            if let (Some(text), Visual::Text(value, ..)) = (&d.text, &mut visual) {
-                value.clone_from(text);
+            if let Visual::Text(value, ..) = &mut visual {
+                if let Some(text)=&d.text {
+                    value.clone_from(text);
+                } else if let Some(i)=t.literal_text {
+                    *value=STRINGS[i].to_owned();
+                }
             }
             let case=t.text_case.get(variant).copied().unwrap_or_default();
             if case!=0 && t.editor.is_none() && let Visual::Text(value, ..)=&mut visual{

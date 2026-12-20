@@ -860,6 +860,9 @@ impl StaticNode {
         self.styled(&self.styles[state])
     }
     fn styled(&self, style: &crate::style::Style) -> (String, String) {
+        (style.layout(&self.layout_base(style)), self.visual(style))
+    }
+    fn layout_base(&self, style: &crate::style::Style) -> String {
         let n = self;
         let base = if n.id == 0 && !style.explicit_flex() {
             "s.flex_direction=FlexDirection::Column;".into()
@@ -874,13 +877,15 @@ impl StaticNode {
                 }
             }
         }
-        let layout = style.layout(&base);
-        let visual = if matches!(n.primitive.as_str(), "text" | "span" | "br") {
+        base
+    }
+    fn visual(&self, style: &crate::style::Style) -> String {
+        let n = self;
+        if matches!(n.primitive.as_str(), "text" | "span" | "br") {
             style.text(n.resource("text").unwrap())
         } else {
             style.panel()
-        };
-        (layout, visual)
+        }
     }
     fn px(&self, key: &str, default: f32) -> f32 {
         match self.properties.get(key) {

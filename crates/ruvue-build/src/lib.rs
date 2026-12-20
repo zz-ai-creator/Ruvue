@@ -227,20 +227,57 @@ pub fn prepare_library(project: &project::Project) -> Result<PathBuf> {
 /// Invoke in build.rs and use `ruvue::app!()` at the binary crate root.
 /// This embeds the view for distribution. For live edits use `ruvue run --watch`.
 pub fn compile_rust() -> Result<()> {
+    compile_entry(None)
+}
+
+/// Compile an additional static Rust view into an independent OUT_DIR module.
+/// Call from build.rs for release builds, e.g. compile_rust_entry("src/Picker.rv", "picker.rs").
+/// Include the resulting file in the secondary binary. No app.rvui is generated.
+pub fn compile_rust_entry(entry: &str, module: &str) -> Result<()> {
+    if env::var("PROFILE").as_deref() != Ok("release") {
+        return Err("compile_rust_entry requires a release build".into());
+    }
+    if !valid_module(module) || Path::new(entry).is_absolute() {
+        return Err("Expected a package-relative view and a distinct .rs filename".into());
+    }
+    let dest = PathBuf::from(env::var("OUT_DIR")?).join(module);
+    if let Ok(meta) = dest.symlink_metadata()
+        && !meta.is_file()
+    {
+        return Err("Expected a regular output file".into());
+    }
+    compile_entry(Some((entry, module)))
+}
+
+fn valid_module(name: &str) -> bool {
+    !name.eq_ignore_ascii_case("app.rs")
+        && name.strip_suffix(".rs").is_some_and(|stem| {
+            !stem.is_empty()
+                && stem
+                    .bytes()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-'))
+        })
+}
+
+fn compile_entry(extra: Option<(&str, &str)>) -> Result<()> {
     println!("cargo:rerun-if-env-changed=RUVUE_MOTION_TRACKS");
     renderer_inputs();
     let project = registry::application()?;
     let pkg = project.package();
     let cfg = &pkg.config;
-    let entry = project::view(
-        &pkg.root,
-        &pkg.root.join(
-            cfg.entry
-                .as_ref()
-                .ok_or("Missing package.metadata.ruvue.entry")?,
-        ),
-    )?;
-    check_marker(&pkg.root, "src/main.rs")?;
+    let (file, module) = match extra {
+        Some(pair) => pair,
+        None => {
+            check_marker(&pkg.root, "src/main.rs")?;
+            (
+                cfg.entry
+                    .as_deref()
+                    .ok_or("Missing package.metadata.ruvue.entry")?,
+                "app.rs",
+            )
+        }
+    };
+    let entry = project::view(&pkg.root, &pkg.root.join(file))?;
     let program = ruvue_backend_ruvis::compile_project(&entry, false, project.resolver())
         .map_err(|e| e.to_string())?;
     if let Some(selected) = &cfg.runtime.host_features {
@@ -252,12 +289,13 @@ pub fn compile_rust() -> Result<()> {
     let engine = cfg.runtime.engine.as_deref().unwrap_or("native");
     let renderer = cfg.renderer.backend.as_deref().unwrap_or("software");
     println!("cargo:rerun-if-env-changed=RUVUE_DYNAMIC_VIEW");
-    if env::var("PROFILE").as_deref() == Ok("release")
-        && env::var_os("CARGO_FEATURE_DYNAMIC_VIEW").is_none()
-        && env::var("RUVUE_DYNAMIC_VIEW").as_deref() != Ok("1")
+    if extra.is_some()
+        || env::var("PROFILE").as_deref() == Ok("release")
+            && env::var_os("CARGO_FEATURE_DYNAMIC_VIEW").is_none()
+            && env::var("RUVUE_DYNAMIC_VIEW").as_deref() != Ok("1")
     {
         output(
-            "app.rs",
+            module,
             host_features::cargo_source(
                 &pkg.root,
                 static_application(&entry, &program, renderer, engine)?,
@@ -410,4 +448,20 @@ fn application_module(marker: &str, host: &str) -> String {
         "{}#[allow(dead_code,unused_imports,clippy::all)]\nmod ruvue_ui {{\nuse ::ruvue::*;\n{host}\npub(super) fn run() {{ main() }}\n}}\npub fn run() {{ruvue_ui::run()}}\n",
         marker
     )
+}
+
+#[test]
+fn secondary_module_stays_in_out_dir() {
+    assert!(valid_module("picker.rs"));
+    for bad in [
+        "app.rs",
+        "App.rs",
+        "../picker.rs",
+        "a/b.rs",
+        "x:bad.rs",
+        "picker.rv",
+        ".rs",
+    ] {
+        assert!(!valid_module(bad));
+    }
 }

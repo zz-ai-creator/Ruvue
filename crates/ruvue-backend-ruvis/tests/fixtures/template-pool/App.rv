@@ -1,0 +1,16 @@
+<script lang="rust">
+use crate::views::Counter;
+#[derive(Default)]
+struct State {}
+</script>
+<template>
+  <window title="Template isolation" width="520px" height="270px">
+    <div class="stack">
+      <Counter label="Left"/>
+      <Counter label="Right"/>
+    </div>
+  </window>
+</template>
+<style scoped>
+.stack { display:flex; flex-direction:column; gap:12px; padding:12px; }
+</style>

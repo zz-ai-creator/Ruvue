@@ -2122,7 +2122,10 @@ fn scope_escapes_require_a_local_anchor_or_a_whole_global_selector() {
         .unwrap();
     let mut widths = vec![];
     for node in ir["nodes"].as_array().unwrap() {
-        let style = &ir["styles"][node["styles"][0].as_u64().unwrap() as usize]["layout"];
+        let owner = node["styleOwner"]
+            .as_u64()
+            .map_or(node, |i| &ir["nodes"][i as usize]);
+        let style = &ir["styles"][owner["styles"][0].as_u64().unwrap() as usize]["layout"];
         if style["size.height"] == "length(42.0)" {
             widths.push(style["size.width"].clone());
         }

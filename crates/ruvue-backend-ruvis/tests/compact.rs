@@ -1,0 +1,53 @@
+use ruvue_backend_ruvis::compile_program;
+use std::path::Path;
+
+#[test]
+fn shared_attributes_are_static_only() {
+    let entry = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/rust-tasks/App.rv");
+    let program = compile_program(&entry).unwrap();
+    let code = program.static_host("native", "software", "desktop", "");
+    let count = code.matches("Template{source_tag:").count();
+    let sets = code.matches("static OPTIONS_").count();
+    assert!(sets > 1 && sets < count);
+    let blocks = code.matches("static BLOCK_").count();
+    assert!(blocks < count && blocks >= sets);
+    assert_eq!(
+        count,
+        code.matches("block:&BLOCK_").count() + code.matches("block:SUBTREE_").count()
+    );
+    assert_eq!(blocks, code.matches("options:&OPTIONS_").count());
+    let dynamic = program.release_host("native", "software", "desktop", "");
+    assert!(!dynamic.contains("struct TemplateOptions"));
+    assert!(!dynamic.contains("options:&OPTIONS_"));
+}
+
+#[test]
+fn repeated_component_keeps_distinct_sites_in_both_hosts() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/template-pool/App.rv");
+    let p = compile_program(&path).unwrap();
+    let source = p.static_host("native", "software", "desktop", "");
+    assert!(source.contains("const SUBTREE_"));
+    assert!(source.matches("block:SUBTREE_").count() >= 12);
+    assert!(source.contains("(site:usize)->Slot"));
+    assert!(source.contains("(site:usize)->Event"));
+    let bytes = p.binary_view("native", "software", "desktop").unwrap();
+    let wire = ruvue_view::binary::decode(&bytes).unwrap();
+    let plan = wire.bridge.as_ref().unwrap().plan.as_ref().unwrap();
+    let actions: Vec<_> = plan
+        .events
+        .values()
+        .filter(|e| e.name == "add")
+        .map(|e| e.site)
+        .collect();
+    assert_eq!(actions.len(), 2);
+    assert_ne!(actions[0], actions[1]);
+    let pool = ruvue_view::pool::Pool::build(wire.nodes.iter().enumerate().map(|(i, n)| {
+        (
+            n.parent,
+            (n.style_owner.unwrap_or(i), n.literal.is_some(), n.mask),
+        )
+    }));
+    assert!(pool.templates.iter().any(|row| row.len() >= 6));
+    assert_eq!(pool.slots().count(), wire.nodes.len());
+    assert_eq!(ruvue_view::binary::encode(wire).unwrap(), bytes);
+}

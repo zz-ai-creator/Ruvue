@@ -1,0 +1,27 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { primary: bool }
+impl State { fn toggle(&mut self) { self.primary = !self.primary; } }
+</script>
+<template>
+<window title="Fluent buttons" width="540px" height="620px">
+<div class="stack">
+<button @click="toggle">{{ primary ? 'Reset' : 'Apply' }}</button>
+<button class="action" :class="{ primary: primary }" @click="toggle"><div class="content"><text class="label">Action 0</text></div></button>
+<button class="action" :class="{ primary: primary }" @click="toggle"><div class="content"><text class="label">Action 1</text></div></button>
+<button class="action" :class="{ primary: primary }" @click="toggle"><div class="content"><text class="label">Action 2</text></div></button>
+<button class="action" :class="{ primary: primary }" @click="toggle"><div class="content"><text class="label">Action 3</text></div></button>
+<button class="action" :class="{ primary: primary }" @click="toggle"><div class="content"><text class="label">Action 4</text></div></button>
+<button class="action" :class="{ primary: primary }" @click="toggle"><div class="content"><text class="label">Action 5</text></div></button>
+<button class="action" :class="{ primary: primary }" @click="toggle"><div class="content"><text class="label">Action 6</text></div></button>
+<button class="action" :class="{ primary: primary }" @click="toggle"><div class="content"><text class="label">Action 7</text></div></button>
+<button class="action" :class="{ primary: primary }" @click="toggle"><div class="content"><text class="label">Action 8</text></div></button>
+<button class="action" :class="{ primary: primary }" @click="toggle"><div class="content"><text class="label">Action 9</text></div></button>
+<button class="action" :class="{ primary: primary }" @click="toggle"><div class="content"><text class="label">Action 10</text></div></button>
+<button class="action" :class="{ primary: primary }" @click="toggle"><div class="content"><text class="label">Action 11</text></div></button>
+<button class="action" :class="{ primary: primary }" @click="toggle"><div class="content"><text class="label">Action 12</text></div></button>
+<button class="action" :class="{ primary: primary }" @click="toggle"><div class="content"><text class="label">Action 13</text></div></button>
+</div></window>
+</template>
+<style src="./button.css"></style>
+<style>.stack { display:flex; flex-direction:column; padding:12px; gap:6px; }</style>

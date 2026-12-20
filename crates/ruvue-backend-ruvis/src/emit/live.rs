@@ -2551,6 +2551,88 @@ fn generate(ui: &StaticUi, links: &[Link]) -> String {
     append_templates(&mut out, ui, links);
     out
 }
+
+// The map is tuple-sorted. Put the result in the low bits so searching
+// the upper bits preserves that order without a second result array.
+fn packed_rows(out: &mut String, lookup: &Lookup) -> bool {
+    let mut maxima = [0usize; 4];
+    for (&(g, p, f), &id) in lookup {
+        for (max, v) in maxima.iter_mut().zip([g, p, f, id]) {
+            *max = (*max).max(v);
+        }
+    }
+    let [gb, pb, fb, ib] = maxima.map(|v| (usize::BITS - v.leading_zeros()).max(1));
+    let ty = match gb + pb + fb + ib {
+        0..=32 => "u32",
+        33..=64 => "u64",
+        _ => return false,
+    };
+    let [gmax, pmax, fmax, _] = maxima;
+    writeln!(out, "static ROWS:&[{ty}]=&[").unwrap();
+    for (&(g, p, f), &id) in lookup {
+        let row = ((((((g as u64) << pb) | p as u64) << fb) | f as u64) << ib) | id as u64;
+        writeln!(out, "{row},").unwrap();
+    }
+    writeln!(out,"];let (g,p,f)=k;assert!(g<={gmax} && p<={pmax} && f<={fmax});let key=((((g as {ty})<<{pb})|p as {ty})<<{fb})|f as {ty};let i=ROWS.binary_search_by_key(&key,|r|*r>>{ib}).unwrap();(ROWS[i]&{}) as usize",(1u64<<ib)-1).unwrap();
+    true
+}
+
+fn dispatch(out: &mut String, functions: &mut BTreeMap<String, usize>, start: usize, field: &str) {
+    let body = out.split_off(start);
+    let next = functions.len();
+    let id = functions.entry(body).or_insert(next);
+    write!(out, "{field}:dispatch_{id},").unwrap();
+}
+
+// Build one typed constructor per common ordered layout prefix. The suffix
+// remains local to the variant. No string parsing, no runtime CSS cascade.
+fn layout_bases(ui: &StaticUi) -> (Vec<String>, Vec<String>) {
+    let mut distinct = BTreeMap::new();
+    let mut variants = Vec::new();
+    for node in &ui.nodes {
+        for style in node.live_styles.iter() {
+            let base = node.layout_base(style);
+            let key = (base, &style.layout);
+            let next = distinct.len();
+            variants.push(*distinct.entry(key).or_insert(next));
+        }
+    }
+    let mut declarations = vec![Vec::new(); distinct.len()];
+    for ((base, fields), id) in distinct {
+        if !base.is_empty() {
+            declarations[id].push(base);
+        }
+        declarations[id].extend(fields.iter().map(|(k, v)| format!("s.{k} = {v};")));
+    }
+    let lengths = ruvue_view::pool::bases(&declarations);
+    let mut bases = BTreeMap::new();
+    let mut defs = Vec::new();
+    let mut layouts = Vec::new();
+    for (row, n) in declarations.iter().zip(lengths) {
+        let initial = if n == 0 {
+            "Style::default()".to_owned()
+        } else {
+            let i=bases.entry(&row[..n]).or_insert_with(||{
+                let i=defs.len();
+                let prefix=row[..n].concat();
+                defs.push(format!("#[inline(never)] fn layout_base_{i}(_vp:[f32;2])->Style{{let mut s=Style::default();{prefix}s}}"));
+                i
+            });
+            format!("layout_base_{i}(_vp)")
+        };
+        layouts.push(if n == row.len() {
+            initial
+        } else {
+            let delta = row[n..].concat();
+            format!("{{ let mut s = {initial}; {delta}s }}")
+        });
+    }
+    (
+        defs,
+        variants.into_iter().map(|i| layouts[i].clone()).collect(),
+    )
+}
+
 fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
     let root = &ui.nodes[0];
     writeln!(
@@ -2576,15 +2658,25 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
     // drawing operations are identical. Keep all variant IDs for descendants.
     let mut factories = BTreeMap::<String, usize>::new();
     let mut effect_factories = BTreeMap::<String, usize>::new();
+    // Intern by the complete emitted value, including bindings. Keep identity,
+    // common actions and variant tables in the row, outside the shared record.
+    let mut functions = BTreeMap::new();
+    let mut rows = Vec::new();
+    let mut bodies = Vec::new();
+    let (layout_defs, layouts) = layout_bases(ui);
+    let mut layouts = layouts.iter();
+    let mut options = BTreeMap::<String, usize>::new();
     for (node, link) in ui.nodes.iter().zip(links) {
         let switch = ui
             .controls
             .iter()
             .find_map(|(&index, &id)| (node.id == id).then(|| (index, &ui.switches[index])));
+        let row_start = out.len();
+        writeln!(out, "Template{{source_tag:{:?},", node.source_tag).unwrap();
+        let mut attrs = String::new();
         writeln!(
-            out,
-            "Template{{source_tag:{:?},keys:&{:?},role:{:?},state:{:?},value_text:{:?},",
-            node.source_tag,
+            attrs,
+            "keys:&{:?},role:{:?},state:{:?},value_text:{:?},",
             link.keys,
             link.role,
             link.expanded
@@ -2596,14 +2688,14 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         )
         .unwrap();
         writeln!(
-            out,
+            attrs,
             "choice_model:{:?},radio_group:{:?},native_choice:{},aria_current:{:?},aria_pressed:{:?},aria_modal:{:?},dismiss_clear:{},viewport_modal:{},expanded:{:?},controls:{:?},aria_disabled:{:?},has_popup:{:?},popup_gap:{:?},popup_x:{:?},popup_y:{:?},popup_height:{:?},popup_auto_width:{},popup_autofocus:{},popup_placement:{:?},",
             link.choice_model,link.radio_group,matches!(node.primitive.as_str(),"input"|"progress"|"select") && link.editor.is_none(),
             link.aria_current, link.aria_pressed, link.aria_modal,link.dismiss_clear,link.viewport_modal, link.expanded, link.controls, link.aria_disabled, link.has_popup, link.popup_gap, link.popup_x,link.popup_y,link.popup_height,link.popup_auto_width,link.popup_autofocus,link.popup_placement
         )
         .unwrap();
         writeln!(
-            out,
+            attrs,
             "tab_index:{:?},orientation:{:?},value_min:{:?},value_max:{:?},value_now:{:?},",
             link.tab_index, link.orientation, link.value_min, link.value_max, link.value_now
         )
@@ -2615,7 +2707,7 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         )
         .unwrap();
         writeln!(
-            out,
+            attrs,
             "pick:{:?},graphics:{:?},drag:{:?},gestures:{:?},viewport_event:{:?},scrollbars:{:?},windowed:{:?},pointer_enter:{:?},pointer_leave:{:?},hint:{:?},slot_label:{:?},slot_description:{:?},edge_versions:{:?},model_owner:{:?},editor:{:?},label:{:?},popup:{:?},close:{:?},focus:{:?},blur:{:?},editor_input:{:?},",
             link.pick,
             link.graphics,
@@ -2628,20 +2720,20 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         )
         .unwrap();
         writeln!(
-            out,
+            attrs,
             "inline:&{:?},disabled:{:?},readonly:{:?},placeholder:{:?},invalid:{:?},",
             link.inline, link.disabled, link.readonly, link.placeholder, link.invalid
         )
         .unwrap();
-        inline::emit_runs(out, node, link);
-        writeln!(out, "vector:{:?},", link.vector).unwrap();
+        write!(out, "runs:&{:?},href:{:?},", link.runs, link.href).unwrap();
+        writeln!(attrs, "vector:{:?},", link.vector).unwrap();
         writeln!(
-            out,
+            attrs,
             "aria_hidden:{:?},aria_description:{:?},indeterminate:{:?},autofocus:{},",
             link.aria_hidden, link.aria_description, link.indeterminate, link.autofocus
         )
         .unwrap();
-        writeln!(out, "layout_event:{:?},", link.layout_event).unwrap();
+        writeln!(attrs, "layout_event:{:?},", link.layout_event).unwrap();
         writeln!(
             out,
             "class_fields:&{:?},relations:&{:?},text_case:&{:?},",
@@ -2654,30 +2746,36 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         )
         .unwrap();
         writeln!(
-            out,
-            "required:{:?},aria_required:{:?},labelled_by:{:?},described_by:{:?},literal_text:{:?},",
-            link.required, link.aria_required, link.labelled_by, link.described_by, node.resource("text")
+            attrs,
+            "required:{:?},aria_required:{:?},labelled_by:{:?},described_by:{:?},",
+            link.required, link.aria_required, link.labelled_by, link.described_by
         )
         .unwrap();
         writeln!(
-            out,
+            attrs,
             "native_ref:{:?},element_id:{:?},label_for:{:?},generation:{:?},label_field:{:?},",
             link.native_ref, link.element_id, link.label_for, link.generation, link.label_field
         )
         .unwrap();
+        writeln!(out, "literal_text:{:?},", node.resource("text")).unwrap();
+        rows.push(out.split_off(row_start));
+        inline::emit_runs(out, node, link);
         writeln!(out, "language:{:?},", node.styles[0].language).unwrap();
         write!(
-            out,
+            attrs,
             "multiline:{},password:{},",
             link.multiline, link.password
         )
         .unwrap();
         write!(
-            out,
+            attrs,
             "form_events:{:?},button_action:{:?},",
             link.form_events, link.button_action
         )
         .unwrap();
+        let next = options.len();
+        let id = options.entry(attrs).or_insert(next);
+        writeln!(out, "options:&OPTIONS_{id},").unwrap();
         let resize: Vec<_> = node.live_styles.iter().map(|s| s.resize).collect();
         write!(out, "resize:&{resize:?},").unwrap();
         if link.editor.is_some() {
@@ -2774,13 +2872,15 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
             .map(|s| s.local_color)
             .collect::<Vec<_>>();
         writeln!(out, "local_colors:&{local_colors:?},").unwrap();
-        out.push_str("effects:|id|{static FX:&[fn()->Effects]=&[");
+        let start = out.len();
+        out.push_str("(id:usize)->Effects{static FX:&[fn()->Effects]=&[");
         for s in node.live_styles.iter() {
             let next = effect_factories.len();
             let id = effect_factories.entry(s.effects()).or_insert(next);
             write!(out, "effect_{id},").unwrap();
         }
-        out.push_str("];FX[id]()},");
+        out.push_str("];FX[id]()}");
+        dispatch(out, &mut functions, start, "effects");
         let times = node
             .live_styles
             .iter()
@@ -2792,23 +2892,42 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         let ids = &node.inherited_ids;
         // Keep large tables in read-only storage. A match with thousands of
         // layout temporaries can exhaust the default stack in debug builds.
-        writeln!(out,"transition:&{times:?},mask:{mask},system:{system},motion_sensitive:{motion_sensitive},select:|group,parent,flags|{{const P:&[usize]=&{ids:?};let k=(group,P[parent],flags);").unwrap();
+        writeln!(
+            out,
+            "transition:&{times:?},mask:{mask},system:{system},motion_sensitive:{motion_sensitive},"
+        )
+        .unwrap();
+        let start = out.len();
+        let index = match ids.iter().max().copied().unwrap_or(0) {
+            0..=255 => "u8",
+            256..=65535 => "u16",
+            _ => "usize",
+        };
+        writeln!(out,"(group:usize,parent:usize,flags:usize)->usize{{const P:&[{index}]=&{ids:?};let k=(group,P[parent] as usize,flags);").unwrap();
         if node.lookup.len() <= 32 {
             out.push_str("match k{");
             for (key, id) in node.lookup.iter() {
                 writeln!(out, "{key:?}=>{id},").unwrap();
             }
             out.push_str("_=>unreachable!()}");
-        } else {
+        } else if !packed_rows(out, &node.lookup) {
             out.push_str("static ROWS:&[((usize,usize,usize),usize)]=&[");
             for (key, id) in node.lookup.iter() {
                 writeln!(out, "({key:?},{id}),").unwrap();
             }
             out.push_str("];ROWS[ROWS.binary_search_by_key(&k,|r|r.0).unwrap()].1");
         }
-        out.push_str("},style:|variant,vp|{static STYLES:&[fn([f32;2])->(Style,Visual,Extras)]=&[");
+        out.push('}');
+        dispatch(out, &mut functions, start, "select");
+        let start = out.len();
+        out.push_str("(variant:usize,vp:[f32;2])->(Style,Visual,Extras){static STYLES:&[fn([f32;2])->(Style,Visual,Extras)]=&[");
         for style in node.live_styles.iter() {
-            let (layout, mut visual) = node.styled(style);
+            let layout = layouts.next().unwrap();
+            let mut visual = if matches!(node.primitive.as_str(), "text" | "span" | "br") {
+                style.text_value("String::new()")
+            } else {
+                node.visual(style)
+            };
             if let Some(svg) = &link.vector {
                 let data = svg.replace("currentColor", &style.svg_color());
                 visual = format!(
@@ -2822,9 +2941,57 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
                 .or_insert(next);
             write!(out, "style_{id},").unwrap();
         }
-        out.push_str("];STYLES[variant](vp)}},\n");
+        out.push_str("];STYLES[variant](vp)}");
+        dispatch(out, &mut functions, start, "style");
+        bodies.push((node.parent, out.split_off(row_start)));
     }
+    let pool = ruvue_view::pool::Pool::build(bodies.into_iter());
+    let mut rows = rows.iter();
+    for &instance in &pool.instances {
+        let template = &pool.templates[instance];
+        for (offset, id) in template.iter().enumerate() {
+            let row = rows.next().unwrap();
+            if template.len() == 1 {
+                writeln!(out, "{row}block:&BLOCK_{id}}},").unwrap();
+            } else {
+                writeln!(out, "{row}block:SUBTREE_{instance}[{offset}]}},").unwrap();
+            }
+        }
+    }
+    debug_assert!(rows.next().is_none());
     out.push_str("];\n");
+    for (id, sequence) in pool
+        .templates
+        .iter()
+        .enumerate()
+        .filter(|(_, seq)| seq.len() > 1)
+    {
+        write!(out, "const SUBTREE_{id}:&[&TemplateBlock]=&[").unwrap();
+        for index in sequence {
+            write!(out, "&BLOCK_{index},").unwrap();
+        }
+        out.push_str("];\n");
+    }
+    for (id, body) in pool.payloads.iter().enumerate() {
+        writeln!(
+            out,
+            "static BLOCK_{id}:TemplateBlock=TemplateBlock{{{body}}};"
+        )
+        .unwrap();
+    }
+    for def in layout_defs {
+        writeln!(out, "{def}").unwrap();
+    }
+    for (body, id) in functions {
+        writeln!(out, "fn dispatch_{id}{body}").unwrap();
+    }
+    for (body, id) in options {
+        writeln!(
+            out,
+            "static OPTIONS_{id}:TemplateOptions=TemplateOptions{{{body}}};"
+        )
+        .unwrap();
+    }
     for (body, id) in factories {
         writeln!(
             out,
@@ -3248,5 +3415,46 @@ impl Live {
             "scene.set_overflow_visible(h, _visible[0], _visible[1]).map_err(err)?;",
         );
     }
+    if shared {
+        // Dynamic bindings belong to the occurrence. Share only decoded paint
+        // and variant tables; a new document creates a new set of blocks.
+        let (head, rest) = out.split_once("// @template_options").unwrap();
+        let (options, tail) = rest.split_once("\n}").unwrap();
+        out = format!(
+            "{}}}{tail}",
+            head.replace("// @instance_options", options).replace(
+                "block: &'static TemplateBlock",
+                "block: std::rc::Rc<TemplateBlock>"
+            )
+        );
+    } else {
+        out = out.replace(
+            "// @template_options",
+            r#"
+    options: &'static TemplateOptions,
+}
+impl std::ops::Deref for TemplateBlock {
+    type Target = TemplateOptions;
+    fn deref(&self) -> &TemplateOptions { self.options }
+}
+struct TemplateOptions {"#,
+        );
+    }
     out
+}
+
+#[test]
+fn packed_rows_keep_sparse_keys_and_fall_back_without_truncation() {
+    let mut output = String::new();
+    let mut rows = Lookup::from([((0, 0, 0), 0), ((1, 2, 8), 3)]);
+    assert!(packed_rows(&mut output, &rows));
+    assert!(output.starts_with("static ROWS:&[u32]=&[\n0,\n419,"));
+    output.clear();
+    rows.insert((1, 2, 1 << 28), 3);
+    assert!(packed_rows(&mut output, &rows));
+    assert!(output.starts_with("static ROWS:&[u64]"));
+    output.clear();
+    rows.insert((usize::MAX, usize::MAX, usize::MAX), usize::MAX);
+    assert!(!packed_rows(&mut output, &rows));
+    assert!(output.is_empty());
 }

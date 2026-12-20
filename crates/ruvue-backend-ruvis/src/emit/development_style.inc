@@ -49,7 +49,7 @@ fn image_style(v: &ViewPaint) -> (ui::ImageFit, [f32; 2], f32, bool, Option<ui::
         background(v),
     )
 }
-fn decode_style(v: &ViewPaint, literal: Option<usize>) -> (Style, Visual, Extras, Effects) {
+fn decode_style(v: &ViewPaint, literal: bool, style:Style) -> (Style, Visual, Extras, Effects) {
     let fx=&v.effects;
     let easing=fx.easing;
     let gradient=fx.gradient.as_ref().map(|g|ui::LinearGradient{
@@ -79,7 +79,6 @@ fn decode_style(v: &ViewPaint, literal: Option<usize>) -> (Style, Visual, Extras
             })
         }),
     };
-    let style = decode_layout(&v.layout, [0., 0.]);
     let mut border = ink(v.border.as_deref());
     let sides=v.sides.iter();
     let colors = if sides.clone().any(|x| x.is_some()) {
@@ -90,11 +89,11 @@ fn decode_style(v: &ViewPaint, literal: Option<usize>) -> (Style, Visual, Extras
     } else {
         None
     };
-    if let Some(i) = literal {
+    if literal {
         return (
             style,
             Visual::Text(
-                document().strings[i].clone().into(),
+                String::new(),
                 v.size.unwrap_or(16.),
                 v.weight.unwrap_or(400),
                 text_ink(v),
@@ -159,9 +158,24 @@ fn decode_style(v: &ViewPaint, literal: Option<usize>) -> (Style, Visual, Extras
     )
 }
 
-fn decode_layout(input: &rvui::Layout, vp: [f32; 2]) -> Style {
+// Formulae depend on the live viewport. Only an ordered literal prefix
+// may be reused between variants and across resizes of this document.
+fn layout_bases(styles:&[ViewPaint])->Vec<(usize,std::rc::Rc<Style>)>{
+    let rows:Vec<Vec<_>>=styles.iter().map(|v|v.layout.iter().map_while(|(key,val)|{
+        if let rvui::LayoutValue::Literal(raw)=val { Some((key,raw)) } else {None}
+    }).collect()).collect();
+    let mut bases=BTreeMap::new();
+    rows.iter().zip(ruvue_runtime::view::pool::bases(&rows)).enumerate().map(|(i,(row,n))|{
+        let base=bases.entry(&row[..n]).or_insert_with(||
+            std::rc::Rc::new(patch_layout(Style::default(),styles[i].layout.iter().take(n),[0.,0.])));
+        (n,base.clone())
+    }).collect()
+}
+fn decode_layout(input:&rvui::Layout,vp:[f32;2],base:&(usize,std::rc::Rc<Style>))->Style {
+    patch_layout((*base.1).clone(),input.iter().skip(base.0),vp)
+}
+fn patch_layout<'a>(mut s:Style,input:impl Iterator<Item=(&'a String,&'a rvui::LayoutValue)>, vp: [f32; 2]) -> Style {
     use ui::taffy::{Clear, Contain, Direction, Float, Overflow, TextAlign};
-    let mut s = Style::default();
     macro_rules! choice {($v:expr,$ty:ident,$($name:ident),+)=>{match $v {$(stringify!($name)=>$ty::$name,)+_=>panic!("Invalid layout enum {}",$v)}}}
     macro_rules! measure {($v:expr,$($other:tt)*)=>{match $v.split_once('(').unwrap(){
         ("length",x)=>length(x.trim_end_matches(')').parse::<f32>().unwrap()),
