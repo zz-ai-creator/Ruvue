@@ -426,6 +426,10 @@ impl Program {
                         }
                     }
                 }"#)
+                .replace("// @routed_draft",r#"if self.session.worker.busy() || self.session.worker.queued()!=0 {
+                    self.model.drafts.insert(node.handle,text.to_string());
+                    continue;
+                }"#)
                 .replace("// @native_input",r#"if let Some(previous)=self.model.drafts.get(&node.handle) {
                     if previous==text {continue;}
                 } else"#)

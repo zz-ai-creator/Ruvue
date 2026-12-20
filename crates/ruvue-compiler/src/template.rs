@@ -1769,7 +1769,7 @@ impl Pass<'_> {
                     let notification =
                         choice_input && ruvue_view::event_binding::choice_notification(&a.name);
                     let input_value = text_control
-                        && (lazy_editor || routed_model)
+                        && (lazy_editor || routed_model || controlled_editor)
                         && a.name.split('.').next() == Some("input");
                     let commit = input_value
                         || select_path && ruvue_view::event_binding::choice_notification(&a.name)

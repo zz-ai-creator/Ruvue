@@ -395,6 +395,7 @@ impl Bridge {
         let mut slots = self.slots.borrow_mut();
         let mut updates = Vec::new();
         let mut closed = Vec::new();
+        let mut refresh_editor=false;
         let mut inputs = Vec::new();
         let mut notify = |key: &Key, node: &Mounted, value: Value| {
             if let Some((site, local)) = live.specs[key.0].model_owner
@@ -448,7 +449,14 @@ impl Bridge {
             }
             // A routed model commits in listener order. Polling again would
             // bypass capture cancellation and overwrite listener assignments.
-            if live.specs[key.0].lazy_editor || live.specs[key.0].standard.iter().any(|(name,_,_)|*name=="input"){continue;}
+            if live.specs[key.0].lazy_editor {continue;}
+            if live.specs[key.0].standard.iter().any(|(name,_,_)|*name=="input"){
+                if node.text.as_deref()!=Some(text) {
+                    // @routed_draft
+                    refresh_editor=true;
+                }
+                continue;
+            }
             // @native_input
             if node.text.as_deref() == Some(text) {
                 continue;
@@ -469,7 +477,7 @@ impl Bridge {
         }
         let reset=live.choice_dirty.replace(false);
         if slots.dirty.is_empty() && closed.is_empty() && inputs.is_empty() {
-            return Ok(reset);
+            return Ok(reset || refresh_editor);
         }
         drop(slots);
         self.session.observe(&self.slots)?;

@@ -447,7 +447,7 @@ macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($head:ident),* ; $($fie
  // A routed eager model installs its input setter first, before authored listeners.
  if result.editor.is_some() && !result.lazy_editor
     && result.standard.iter().any(|(name,_,_)|name.split('.').next()==Some("input"))
-    && (result.editor_input.is_some() || !matches!(result.standard.first(),Some((name,_,_)) if name=="input")){return Err(BAD)}
+    && (result.editor_input.is_some() || !result.standard.iter().any(|(name,_,_)|name=="input")){return Err(BAD)}
  if result.gestures.is_some() || result.pick.is_some(){return Err(BAD)}
  Ok(result)
  }
