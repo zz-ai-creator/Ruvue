@@ -108,3 +108,33 @@ fn indexed_rows_borrow_a_single_utf8_pool() {
         );
     }
 }
+
+#[test]
+fn fixed_windowing_is_independent_from_scrollbar_visibility() {
+    let mut view: View = binary::decode(&example()).unwrap();
+    for (fixed, thumbs) in [(true, false), (true, true), (false, true), (false, false)] {
+        view.nodes[0].bindings.windowed = fixed;
+        view.nodes[0].bindings.scrollbars = thumbs;
+        let bytes = binary::encode(view).unwrap();
+        view = binary::decode(&bytes).unwrap();
+        assert_eq!(view.nodes[0].bindings.windowed, fixed);
+        assert_eq!(view.nodes[0].bindings.scrollbars, thumbs);
+    }
+}
+
+#[test]
+fn cargo_renderer_selects_gpu_diagnostics_without_application_feature_flags() {
+    let entry = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/rust-tasks/App.rv");
+    let program = compile_program(&entry).unwrap();
+    let desktop = ruvue_backend_ruvis::desktop_host(true);
+    for renderer in ["software", "gles"] {
+        for host in [
+            program.static_cargo_host("native", renderer, desktop),
+            program.prepared_host_with_engine("native", renderer, desktop),
+        ] {
+            let gpu = host.split_once("let gpu=payload!").unwrap().0.trim_end();
+            let expected = if renderer == "gles" { "all()" } else { "any()" };
+            assert!(gpu.ends_with(&format!("#[cfg({expected})]")));
+        }
+    }
+}
