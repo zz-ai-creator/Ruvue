@@ -1,5 +1,62 @@
 # Six-library warning audit
 
+## Selector and state audit after b6dbcfc
+
+The original 101 imports passed check and emit. All eleven emitted-style probes passed. Warning-bearing cases fell from 85 to 77. The 47 categories and 9,755 expanded diagnostics became 45 categories and 6,265 diagnostics. The six primary sheets produced 29 (Pure), 134 (Pico), 106 (Bulma), 125 (Bootstrap), 28 (Tailwind) and 2,542 (daisyUI). Counts include repeated files and variants. An accepted selector may have no matching element. These numbers do not measure rendering accuracy.
+
+More branches now reach nested conditions and keyframe binding. The 24 newly exposed animation references include `animation:inherit` in aura. The compiler still diagnoses it as an unknown keyframe name. Forced-color and feature-query diagnostics also increased. The backend reported 229 events, up from 208.
+
+| Diagnostic | b6dbcfc | Current | Change |
+|---|---:|---:|---:|
+| `selector/pseudo-element` | 3513 | 1764 | -1749 |
+| `selector/relational` | 1539 | 1313 | -226 |
+| `selector/logical` | 1802 | 1183 | -619 |
+| `selector/pseudo-class` | 1329 | 535 | -794 |
+| `selector/attribute` | 454 | 446 | -8 |
+| `parse/@media-forced-colors` | 328 | 410 | +82 |
+| `selector/sibling` | 186 | 128 | -58 |
+| `parse/@supports` | 57 | 60 | +3 |
+| `style/vendor` | 44 | 44 | +0 |
+| `parse/@starting-style` | 36 | 36 | +0 |
+| `value/variable-or-expression` | 33 | 33 | +0 |
+| `parse/@container` | 30 | 30 | +0 |
+| `parse/@media-hover` | 28 | 28 | +0 |
+| `parse/@media-pointer` | 24 | 24 | +0 |
+| `parse/@media-print` | 121 | 24 | -97 |
+| `selector/other` | 24 | 24 | +0 |
+| `value/animation-reference` | 0 | 24 | +24 |
+| `selector/nested-compound` | 20 | 20 | +0 |
+| `style/text-box` | 17 | 17 | +0 |
+| `style/vertical-align` | 17 | 17 | +0 |
+| `style/display` | 14 | 14 | +0 |
+| `style/pointer-events` | 11 | 11 | +0 |
+| `style/background` | 11 | 10 | -1 |
+| `style/scroll-behavior` | 7 | 7 | +0 |
+| `style/text-rendering` | 7 | 7 | +0 |
+| `parse/@scope` | 6 | 6 | +0 |
+| `style/box-shadow` | 6 | 6 | +0 |
+| `style/text-size-adjust` | 6 | 6 | +0 |
+| `style/tab-size` | 5 | 5 | +0 |
+| `parse/@-moz-document` | 3 | 3 | +0 |
+| `style/-o-tab-size` | 3 | 3 | +0 |
+| `style/overflow-wrap` | 3 | 3 | +0 |
+| `style/text-underline-offset` | 3 | 3 | +0 |
+| `parse/@property` | 2 | 2 | +0 |
+| `style/font` | 2 | 2 | +0 |
+| `style/gap` | 2 | 2 | +0 |
+| `style/height` | 2 | 2 | +0 |
+| `style/isolation` | 2 | 2 | +0 |
+| `style/touch-action` | 2 | 2 | +0 |
+| `style/transition` | 2 | 2 | +0 |
+| `style/width` | 2 | 2 | +0 |
+| `style/word-wrap` | 2 | 2 | +0 |
+| `style/scrollbar-color` | 1 | 1 | +0 |
+| `style/text-shadow` | 1 | 1 | +0 |
+| `style/word-spacing` | 1 | 1 | +0 |
+| `parse/@media-prefers-color-scheme` | 9 | 0 | -9 |
+| `parse/@media-width` | 36 | 0 | -36 |
+| `style/unset` | 2 | 0 | -2 |
+
 ## S0–S5 audit with registry Ruvis 0.2.2
 
 The original 101 imports pass check and emit, including 11 independent effect assertions. From the 83f8b4e audit, warning-bearing cases move from 88 to 85, groups from 54 to 47 and expanded events from 13,182 to 9,755. Counts include repeated variants. They measure diagnostics, not rendering accuracy. Use the current warning-detail.json under results for byte locations.

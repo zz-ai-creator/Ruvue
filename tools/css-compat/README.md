@@ -114,3 +114,14 @@ python tools/motion/release.py target/debug/ruvue
 ```
 
 The relation probe toggles a checkbox twice. It checks a non-adjacent control, sibling widths, ancestor and root tokens, and a narrow fractional media interval in both native hosts. The text probe compares rendered Unicode case transformations against literal text and verifies that each reference differs from the unchanged source. The release probe checks immediate and settled transform reset. The Chrome suite retains the original 64 frames and adds five document cases covering conditions, compound matching, live relations and cascade layers. The gallery retains its 12 immediate comparisons and adds six settled comparisons after 1,000 ms of virtual time.
+
+## State and generated box regressions
+
+Run from the repository root after installing the dependencies above. Use the same CLI for each command. On Windows add the executable suffix. The generated box check accepts the same optional `--browser` argument as the visual suite.
+
+```sh
+python tools/css-compat/states.py target/debug/ruvue
+python tools/css-compat/generated.py target/debug/ruvue
+```
+
+The state probe compiles States.rv with the pinned official Tailwind CLI into an isolated directory, verifies the CSS digest and checks computed bounds in both hosts. The generated box probe compares exact red and blue fill masks with Chrome before, during and after keyboard focus. It separately checks element bounds and the presence of both generated text colors. It does not require identical glyph rasterization. The relations probe also exercises ordinal formulas, mixed checkboxes, focus invalidation and host color preference under a local author scheme.

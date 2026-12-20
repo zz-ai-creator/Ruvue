@@ -862,6 +862,12 @@ impl Style {
         let mut matched = Vec::new();
         for rule in rules {
             if rule
+                .prefers_dark
+                .is_some_and(|dark| dark != (state & 8192 != 0))
+            {
+                continue;
+            }
+            if rule
                 .reduced_motion
                 .is_some_and(|v| v != (state & 16384 != 0))
             {
@@ -1093,6 +1099,7 @@ impl Style {
         let mut solid_outline = false;
         let mut solid_border = None;
         let mut border_current = false;
+        let mut generated = false;
         for &(_, d, hint, origin) in cascade
             .iter()
             // Direction is a computed input to logical properties regardless of source order.
@@ -1157,6 +1164,22 @@ impl Style {
                     Some("light") => false,
                     _ => state & 8192 != 0,
                 };
+                if d.name == "content" && matches!(node.source_tag.as_str(), "$before" | "$after") {
+                    generated = match v.as_str() {
+                        _ if node.raw_text.as_deref() == Some(d.source.as_str()) => true,
+                        "\"\"" | "''" => true,
+                        "normal" | "none" | "initial" | "unset" => false,
+                        _ => {
+                            return Err((
+                                d.byte,
+                                format!(
+                                    "Unsupported Ruvis CSS declaration on generated-box: content: {v}"
+                                ),
+                            ));
+                        }
+                    };
+                    return Ok(());
+                }
                 let mut v = v.as_str();
                 if !hint && (v.eq_ignore_ascii_case("initial") || v.eq_ignore_ascii_case("unset")) {
                     match d.name.as_str() {
@@ -1600,6 +1623,11 @@ impl Style {
         }
         // Empty editors have no text child to measure. Reserve one line for
         // inputs and two for textareas, with a nominal twenty-column width.
+        if !generated && matches!(node.source_tag.as_str(), "$before" | "$after") {
+            style
+                .layout
+                .insert("display".into(), "Display::None".into());
+        }
         if defaults::is_editor(node) {
             let em = style.size.unwrap_or(CONTROL_SIZE);
             let multiline = node.source_tag == "textarea";
@@ -1720,7 +1748,14 @@ impl Style {
             }
         }
         if let Some(at) = motion_at {
-            motion.finish(&mut style, viewport, state & 16384 != 0, motion_dark, at)?;
+            motion.finish(
+                &mut style,
+                viewport,
+                state & 16384 != 0,
+                state & 8192 != 0,
+                motion_dark,
+                at,
+            )?;
             if project_transitions {
                 style.transition = style.effects.project_transitions(node.tag != "text");
             }

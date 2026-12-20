@@ -70,10 +70,14 @@ for mode in ("required", "off"):
     <button class="b">Two</button>
   </div>
   <button class="c">Three</button>
+  <div class="empty"></div><button class="d">Four</button>
 </window></template>
 <style>
 window,.box {display:flex;flex-direction:column;align-items:flex-start;}
 button {width:70px;height:32px;}
+.box:has(>:nth-child(2)) {--two:37px;}
+.a {height:var(--two,30px);}
+.empty:empty {height:8px;}
 .box:has(> .a:focus-visible) .b {width:121px;}
 .a:focus + .b {height:41px;}
 @media print, screen and (min-width:390px) {
@@ -91,7 +95,7 @@ for label in (None, "One", "Two", "Three"):
         {"assertBounds":{"label":"Three","width":89 if label=="Three" else 70,"tolerance":0}},
         {"assertBounds":{"label":"Two","width":121 if label=="One" else 70,
                          "height":41 if label=="One" else 32,"tolerance":0}},
-        {"assertBounds":{"label":"One","width":93 if label in ("One","Two") else 70,
+        {"assertBounds":{"label":"One","height":37,"width":93 if label in ("One","Two") else 70,
                          "tolerance":0}},
     ])
 (out / "steps.json").write_text(json.dumps(steps), encoding="utf8")
@@ -101,3 +105,29 @@ for mode in ("required", "off"):
     if run.returncode:
         raise RuntimeError((run.stdout + run.stderr)[:2200])
     print(mode, "focus-visible child, descendant, adjacent and rollback passed")
+
+# The system preference remains independent of an author-specified color-scheme.
+(out / "App.rv").write_text("""<template>
+<window width="400px" height="200px">
+  <div class="container"><button class="theme">Theme</button></div>
+</window></template>
+<style>
+.container {display:flex;align-items:flex-start;color-scheme:light;}
+.theme {width:60px;height:36px;}
+@media (prefers-color-scheme: light) { .theme {width:111px;} }
+@media only screen and (prefers-color-scheme: dark) {
+  .theme {width:122px;}
+  @media (prefers-color-scheme: light) { .theme {width:155px;} }
+}
+</style>""", encoding="utf8")
+for theme, width in (("light",111),("dark",122)):
+    (out / "steps.json").write_text(json.dumps([
+        {"assertBounds":{"label":"Theme","width":width,"tolerance":0}}
+    ]), encoding="utf8")
+    for mode in ("required", "off"):
+        run = subprocess.run([Path(sys.argv[1]).resolve(), "test", "App.rv", "--scenario", "steps.json",
+                              "--theme", theme, "--json"], cwd=out, env=dict(os.environ, RUVUE_DEV_HOST=mode),
+                             capture_output=True)
+        if run.returncode:
+            raise RuntimeError((run.stdout + run.stderr)[:2200])
+        print(mode, theme, "system preference with local color-scheme passed")

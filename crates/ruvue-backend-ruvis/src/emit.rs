@@ -59,6 +59,14 @@ pub struct StaticNode {
     pub byte: usize,
 }
 
+fn appearance_query(rule: &ruvue_compiler::StyleRule) -> bool {
+    rule.prefers_dark.is_some()
+        || rule
+            .values
+            .iter()
+            .flat_map(|d| d.keyframes.iter().flatten())
+            .any(|set| set.prefers_dark.is_some())
+}
 fn motion_sensitive_rule(rule: &ruvue_compiler::StyleRule) -> bool {
     rule.reduced_motion.is_some()
         || rule
@@ -157,7 +165,9 @@ pub fn compile_with_switches(path: &Path, switches: &[&str]) -> Result<StaticUi,
 
 // Keep native window metadata on the viewport. The authored window
 // remains the selector and event target inside the document.
+mod generated;
 fn document_boxes(c: &mut Component) {
+    generated::expand(c);
     if c.root.source_tag != "window" {
         return;
     }
@@ -517,6 +527,11 @@ impl StaticUi {
         let applicable: Vec<_> = rules
             .iter()
             .filter(|rule| {
+                if matches!(node.source_tag.as_str(), "$before" | "$after")
+                    && !rule.class.ends_with(&format!("@{}", node.source_tag))
+                {
+                    return false;
+                }
                 // A universal descendant cannot activate a state if a required
                 // class anywhere in its selector is absent from the entire template.
                 // Keep the unfiltered rules for class binding validation.
@@ -594,14 +609,15 @@ impl StaticUi {
             )
         } else {
             let system = rules.iter().any(|r| {
-                r.values.iter().any(|d| {
-                    d.source.contains("light-dark(")
-                        || d.keyframes
-                            .iter()
-                            .flatten()
-                            .flat_map(|s| &s.frames)
-                            .any(|f| f.source.contains("light-dark("))
-                })
+                appearance_query(r)
+                    || r.values.iter().any(|d| {
+                        d.source.contains("light-dark(")
+                            || d.keyframes
+                                .iter()
+                                .flatten()
+                                .flat_map(|s| &s.frames)
+                                .any(|f| f.source.contains("light-dark("))
+                    })
             });
             let parent_ids = |group: usize| {
                 let Some(i) = parent else {
@@ -638,9 +654,9 @@ impl StaticUi {
             let separate = system
                 && (parent.is_none()
                     || !node.inline_children.is_empty()
-                    || applicable
-                        .iter()
-                        .any(|r| r.values.iter().any(|d| d.name == "color-scheme"))
+                    || applicable.iter().any(|r| {
+                        appearance_query(r) || r.values.iter().any(|d| d.name == "color-scheme")
+                    })
                     || (0..groups).any(|g| parent_ids(g * 2) != parent_ids(g * 2 + 1)));
             for state in 0..(1usize << self.switches.len()) {
                 let active = bindings

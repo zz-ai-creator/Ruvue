@@ -85,12 +85,18 @@ pub(super) fn bind(root: &UiNode, rules: &[StyleRule]) -> Bound {
                     continue;
                 };
                 let kind = match op {
-                    "@position" => arg
-                        .split(',')
-                        .next()
-                        .unwrap()
-                        .parse::<usize>()
-                        .expect("compiled position"),
+                    "@position" => {
+                        let mut values = arg.strip_suffix(')').unwrap_or_default().split(',');
+                        let kind = values.next().and_then(|v| v.parse::<usize>().ok());
+                        if !matches!(kind, Some(5..=12))
+                            || !(0..2)
+                                .all(|_| values.next().is_some_and(|v| v.parse::<i32>().is_ok()))
+                            || values.next().is_some()
+                        {
+                            return Err((r.byte, "Invalid structural selector".into()));
+                        }
+                        kind.unwrap()
+                    }
                     "@self" => 0,
                     "@has" => 1,
                     "@child" => 2,

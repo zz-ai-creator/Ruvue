@@ -423,6 +423,8 @@ pub struct Keyframes {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub media_upper: Option<f32>,
     pub reduced_motion: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub prefers_dark: Option<bool>,
     pub layer: Vec<String>,
     pub byte: usize,
 }
@@ -504,6 +506,8 @@ pub struct StyleRule {
     pub media_upper: Option<f32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reduced_motion: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub prefers_dark: Option<bool>,
     pub byte: usize,
     pub class: String,
     pub values: Vec<Declaration>,

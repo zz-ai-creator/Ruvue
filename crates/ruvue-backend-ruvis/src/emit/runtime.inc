@@ -1041,6 +1041,7 @@ impl Live {
             let mut edges = BTreeMap::new();
             for (i, d) in result.iter().enumerate() {
                 let tag = self.specs[d.key.0].source_tag;
+                if matches!(tag,"$before"|"$after"){continue;}
                 for kind in [None, Some(tag)] {
                     let entry = edges.entry((d.parent.as_ref(), kind)).or_insert((i, None, i));
                     if entry.0 != i && entry.1.is_none() { entry.1 = Some(i); }
@@ -1074,6 +1075,7 @@ impl Live {
             let mut ranks = Vec::new();
             if positional {
                 for d in &result {
+                    if matches!(self.specs[d.key.0].source_tag,"$before"|"$after"){ranks.push([0,0]);continue;}
                     let mut rank=[0i64;2];
                     for (slot,tag) in [None,Some(self.specs[d.key.0].source_tag)].into_iter().enumerate(){
                         let n=totals.entry((d.parent.as_ref(),tag)).or_insert(0i64);
@@ -1087,12 +1089,20 @@ impl Live {
             let mut siblings = BTreeMap::new();
             let mut bits = vec![0usize; result.len()];
             for (i,d) in result.iter().enumerate() {
+                if matches!(self.specs[d.key.0].source_tag,"$before"|"$after"){continue;}
                 let mut sources=[0usize;5];
                 let flags=transient.get(&d.key).copied().unwrap_or_default() & 63;
                 let flags=if d.disabled {(flags & !3)|8} else {flags};
                 let actual=(flags<<2) | usize::from(d.state) | (usize::from(d.semantics.mixed)<<1);
                 for &[bit,kind,checked,classes] in self.specs[d.key.0].relations.iter(){
                     if kind>=5 {
+                        if kind==11 {
+                            let leaf=matches!(self.specs[d.key.0].source_tag,"input"|"img"|"br"|"hr");
+                            let has_text=!leaf && (d.text.as_ref().is_some_and(|v|!v.is_empty())
+                                || d.sections.iter().any(|v|!v.is_empty()) || !d.inline.is_empty());
+                            if !has_text && !totals.contains_key(&(Some(&d.key),None)) {bits[i]|=bit;}
+                            continue;
+                        }
                         let typed=matches!(kind,7|8|10);
                         let tag=typed.then_some(self.specs[d.key.0].source_tag);
                         let count=totals[&(d.parent.as_ref(),tag)];
@@ -1100,9 +1110,11 @@ impl Live {
                         let position=if matches!(kind,6|8){count+1-rank}else{rank};
                         let step=checked as i32 as i64;
                         let delta=position-(classes as i32 as i64);
-                        let matched=if kind>=9 {count==1} else if step==0 {delta==0}
+                        let matched=if matches!(kind,9|10) {count==1} else if step==0 {delta==0}
                             else {delta%step==0 && delta/step>=0};
-                        if matched {bits[i]|=bit;}
+                        if matched && kind==12 {
+                            if let Some(parent)=d.parent.as_ref().and_then(|key|inherited.get(key)).copied(){bits[parent]|=bit;}
+                        } else if matched {bits[i]|=bit;}
                         continue;
                     }
                     if actual & checked == checked && d.classes & classes == classes { sources[kind]|=bit; }

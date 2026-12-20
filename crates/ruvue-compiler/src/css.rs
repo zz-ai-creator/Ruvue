@@ -302,6 +302,13 @@ impl Sheet<'_> {
                     return Ok((class, Some(count)));
                 }
             }
+            if self.allow_media
+                && let Ok(side) = p.try_parse(generated_side)
+            {
+                class.push_str("@*");
+                class.push_str(side);
+                break;
+            }
             if self.allow_media && p.try_parse(placeholder).is_ok() {
                 class.push_str("@*::placeholder");
                 break;
@@ -334,6 +341,12 @@ impl Sheet<'_> {
             while let Ok(atom) = p.try_parse(|q| attached_atom(q, 0)) {
                 class.push('.');
                 class.push_str(&atom);
+            }
+            if self.allow_media
+                && let Ok(side) = p.try_parse(generated_side)
+            {
+                class.push_str(side);
+                break;
             }
             if let Ok(state) = p.try_parse(|p| {
                 p.expect_colon()?;
@@ -369,11 +382,12 @@ impl Sheet<'_> {
                     })?;
                     class.push_str(":input-modality(keyboard)");
                 }
-            } else if self.allow_media
-                && let Ok(position) = p.try_parse(position_function)
+            }
+            if self.allow_media
+                && let Ok(side) = p.try_parse(generated_side)
             {
-                class.push(':');
-                class.push_str(&position);
+                class.push_str(side);
+                break;
             }
             if p.try_parse(|p| {
                 p.expect_colon()?;
@@ -509,7 +523,7 @@ fn logical(p: &mut Parser<'_>, depth: usize) -> Parsed<String> {
         return Ok("@self(@indeterminate)".into());
     }
     if depth == 0 {
-        for (name, kind) in [("only-child", 9), ("only-of-type", 10)] {
+        for (name, kind) in [("only-child", 9), ("only-of-type", 10), ("empty", 11)] {
             if p.try_parse(|q| q.expect_ident_matching(name)).is_ok() {
                 return Ok(format!("@position({kind},0,0)"));
             }
@@ -527,15 +541,20 @@ fn logical(p: &mut Parser<'_>, depth: usize) -> Parsed<String> {
         .position(|name| func == *name)
     {
         let (a, b) = p.parse_nested_block(|q| Ok(cssparser::parse_nth(q)?))?;
-        // Keep the compact existing bit for the common second-child predicate.
-        if kind == 0 && (a, b) == (0, 2) {
-            return Err(ParseError::unexpected_token());
-        }
         return Ok(format!("@position({},{a},{b})", kind + 5));
     }
     if depth == 0 && func == "has" {
         return p.parse_nested_block(|arg| {
             let direct = arg.try_parse(|q| q.expect_delim('>')).is_ok();
+            if direct
+                && let Ok((a, b)) = arg.try_parse(|q| -> Parsed<_> {
+                    q.expect_colon()?;
+                    q.expect_function_matching("nth-child")?;
+                    q.parse_nested_block(|p| Ok(cssparser::parse_nth(p)?))
+                })
+            {
+                return Ok(format!("@position(12,{a},{b})"));
+            }
             let op = if direct { "child" } else { "has" };
             Ok(format!("@{op}({})", relative_atom(arg)?))
         });
@@ -615,20 +634,7 @@ fn simple_name(p: &mut Parser<'_>) -> Parsed<String> {
     Ok(name.to_string())
 }
 
-fn position_function(p: &mut Parser<'_>) -> Parsed<String> {
-    p.expect_colon()?;
-    p.expect_function_matching("nth-child")?;
-    p.parse_nested_block(|arg| match arg.expect_integer()? {
-        2 => Ok(()),
-        _ => Err(ParseError::unexpected_token()),
-    })?;
-    Ok("nth-child(2)".into())
-}
-
 fn state_name(p: &mut Parser<'_>) -> Parsed<String> {
-    if let Ok(position) = p.try_parse(position_function) {
-        return Ok(position);
-    }
     p.expect_colon()?;
     let name = simple_name(p)?;
     if !matches!(
@@ -797,6 +803,7 @@ fn append_rules(
             media: None,
             media_upper: None,
             reduced_motion: None,
+            prefers_dark: None,
             scope: Some(0),
             origin: None,
         });
@@ -841,6 +848,7 @@ pub(super) fn marker(layer: Vec<String>, byte: usize) -> StyleRule {
         media: None,
         media_upper: None,
         reduced_motion: None,
+        prefers_dark: None,
         default_rule: false,
         css_warnings: None,
         declaration_base: 0,
@@ -852,6 +860,7 @@ struct Conditions {
     lower: Option<f32>,
     upper: Option<f32>,
     reduced: Option<bool>,
+    dark: Option<bool>,
     impossible: bool,
 }
 impl Conditions {
@@ -873,6 +882,7 @@ impl Conditions {
         media: &mut Option<(bool, f32)>,
         upper: &mut Option<f32>,
         motion: &mut Option<bool>,
+        dark: &mut Option<bool>,
     ) -> bool {
         let mut merged = Self { ..*self };
         if let Some((min, n)) = *media {
@@ -887,6 +897,10 @@ impl Conditions {
         if merged.impossible || merged.lower.zip(merged.upper).is_some_and(|(l, h)| l > h) {
             return false;
         }
+        if dark.zip(merged.dark).is_some_and(|(a, b)| a != b) {
+            return false;
+        }
+        *dark = merged.dark.or(*dark);
         *motion = merged.reduced;
         *media = merged
             .lower
@@ -899,7 +913,14 @@ impl Conditions {
 mod supports;
 fn apply_queries(queries: &[Conditions], rules: &mut Vec<StyleRule>) -> Parsed<()> {
     if let [query] = queries {
-        rules.retain_mut(|r| query.apply(&mut r.media, &mut r.media_upper, &mut r.reduced_motion));
+        rules.retain_mut(|r| {
+            query.apply(
+                &mut r.media,
+                &mut r.media_upper,
+                &mut r.reduced_motion,
+                &mut r.prefers_dark,
+            )
+        });
         return Ok(());
     }
     if rules.len().saturating_mul(queries.len()) > 65536 {
@@ -909,7 +930,12 @@ fn apply_queries(queries: &[Conditions], rules: &mut Vec<StyleRule>) -> Parsed<(
     for rule in original {
         for query in queries {
             let mut r = rule.clone();
-            if query.apply(&mut r.media, &mut r.media_upper, &mut r.reduced_motion) {
+            if query.apply(
+                &mut r.media,
+                &mut r.media_upper,
+                &mut r.reduced_motion,
+                &mut r.prefers_dark,
+            ) {
                 rules.push(r);
             }
         }
@@ -944,6 +970,17 @@ fn media_branch(p: &mut Parser<'_>) -> Parsed<Conditions> {
         p.expect_parenthesis_block()?;
         p.parse_nested_block(|q| {
             let name = q.expect_ident_cloned()?;
+            if name.eq_ignore_ascii_case("prefers-color-scheme") {
+                q.expect_colon()?;
+                let value = q.expect_ident_cloned()?;
+                let dark = value.eq_ignore_ascii_case("dark");
+                if !dark && !value.eq_ignore_ascii_case("light") {
+                    return Err(ParseError::unexpected_token());
+                }
+                conditions.impossible |=
+                    conditions.dark.replace(dark).is_some_and(|old| old != dark);
+                return Ok(());
+            }
             if name.eq_ignore_ascii_case("prefers-reduced-motion") {
                 q.expect_colon()?;
                 let v = q.expect_ident_cloned()?;
@@ -1103,6 +1140,7 @@ impl<'i> AtRuleParser<'i> for Sheet<'_> {
                 media: None,
                 media_upper: None,
                 reduced_motion: None,
+                prefers_dark: None,
                 layer: vec![],
                 byte: self.base + start.position().byte_index(),
             });
@@ -1168,6 +1206,7 @@ impl<'i> AtRuleParser<'i> for Sheet<'_> {
                             &mut copy.media,
                             &mut copy.media_upper,
                             &mut copy.reduced_motion,
+                            &mut copy.prefers_dark,
                         ) {
                             self.animations.push(copy);
                         }
@@ -1334,6 +1373,19 @@ fn exclusion(p: &mut Parser<'_>) -> Parsed<String> {
     Ok(format!("[{key}!={}]", values.join("|")))
 }
 
+fn generated_side(p: &mut Parser<'_>) -> Parsed<&'static str> {
+    p.expect_colon()?;
+    let _ = p.try_parse(|q| q.expect_colon());
+    let side = p.expect_ident_cloned()?;
+    if side.eq_ignore_ascii_case("before") {
+        Ok("::before")
+    } else if side.eq_ignore_ascii_case("after") {
+        Ok("::after")
+    } else {
+        Err(ParseError::unexpected_token())
+    }
+}
+
 fn placeholder(p: &mut Parser<'_>) -> Parsed<()> {
     p.expect_colon()?;
     p.expect_colon()?;
@@ -1343,6 +1395,22 @@ fn placeholder(p: &mut Parser<'_>) -> Parsed<()> {
 
 fn nested_branch(p: &mut Parser<'_>, parents: &Selectors, sheet: &Sheet) -> Parsed<Selectors> {
     p.expect_delim('&')?;
+    if let Ok(side) = p.try_parse(|q| -> Parsed<_> {
+        if q.try_parse(|v| v.expect_whitespace().map(|_| ())).is_ok() {
+            return Err(ParseError::unexpected_token());
+        }
+        generated_side(q)
+    }) {
+        return parents
+            .iter()
+            .map(|(name, scope)| {
+                if name.contains("::") {
+                    return Err(ParseError::unexpected_token());
+                }
+                Ok((format!("{name}{side}"), *scope))
+            })
+            .collect();
+    }
     if let Ok(spaced) = p.try_parse(|q| -> Parsed<bool> {
         let spaced = q.try_parse(|v| v.expect_whitespace().map(|_| ())).is_ok();
         placeholder(q)?;
@@ -1938,13 +2006,22 @@ mod recovery_tests {
     }
     #[test]
     fn nested_positions_match_flat_selectors() {
-        for state in [
-            "first-child",
-            "last-child",
-            "first-of-type",
-            "last-of-type",
-            "nth-child(2)",
-        ] {
+        for formula in ["2", "odd", "-n+4", "2n + 1"] {
+            let mut report = Recovery::default();
+            let source = format!(
+                ".item:nth-child({formula}) {{color:blue}} .item {{ &:nth-child({formula}) {{color:red}} }}"
+            );
+            let rules = parse_rules(&source, 0, Some(&mut report)).unwrap();
+            let classes = rules
+                .iter()
+                .filter(|r| !r.values.is_empty())
+                .map(|r| r.class.as_str())
+                .collect::<Vec<_>>();
+            assert_eq!(classes.len(), 2);
+            assert_eq!(classes[0], classes[1]);
+        }
+
+        for state in ["first-child", "last-child", "first-of-type", "last-of-type"] {
             let nested = format!(".item {{ &:{state} {{color:red}} }}");
             let mut report = Recovery::default();
             let rules = parse_rules(&nested, 0, Some(&mut report)).unwrap();

@@ -152,6 +152,7 @@ impl<'a> Cascade<'a> {
         style: &mut Style,
         viewport: f32,
         reduce: bool,
+        system_dark: bool,
         dark: bool,
         at: usize,
     ) -> Result<(), Error> {
@@ -241,7 +242,8 @@ impl<'a> Cascade<'a> {
                 let mut found = false;
                 for set in self.sets.iter().filter(|set| set.name == timing.name) {
                     found = true;
-                    if set.reduced_motion.is_some_and(|v| v != reduce)
+                    if set.prefers_dark.is_some_and(|dark| dark != system_dark)
+                        || set.reduced_motion.is_some_and(|v| v != reduce)
                         || set.media_upper.is_some_and(|max| viewport > max)
                         || set.media.is_some_and(
                             |(min, x)| {
