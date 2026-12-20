@@ -184,6 +184,7 @@ impl Table {
             }
             return Err(Error::Busy);
         }
+        self.snapshot_bytes = bytes;
         if delta
             && let Some(old) = old
             && let Some(change) = self.difference(old, revision)
@@ -214,6 +215,143 @@ impl Table {
         Ok(Some(json(&items)?))
     }
 }
+impl NativeView {
+    // A leaf component with unchanged inputs cannot change its siblings or the
+    // list order. Keep the committed active set and update its row in place.
+    // Structural dependencies, references and speculative revisions use project().
+    pub(super) fn stable_row_patch(&mut self) -> Result<Option<Patch>> {
+        if self.full
+            || !self.deltas
+            || self.last.is_empty()
+            || self.previous.is_some()
+            || self.has_refs
+            || !self.refs.is_empty()
+            || self.scripts.is_some()
+            || self.audit_instances
+            || !self.pending.is_empty()
+            || self.dirty.instances.len() != 1
+            || !self.dirty.lists.is_empty()
+            || self.dirty.sites.len() != 1
+            || !std::env::var("RUVUE_EXPERIMENTAL_WINDOW").is_ok_and(|id| !id.is_empty())
+        {
+            return Ok(None);
+        }
+        let plan = self.plan.clone();
+        let mut affected = self.deps.iter().enumerate().filter(|(_, dep)| {
+            dep.source.affected(&self.dirty) || dep.columns.affected(&self.dirty)
+        });
+        let Some((list, dependency)) = affected.next() else {
+            return Ok(None);
+        };
+        if affected.next().is_some() || dependency.source.affected(&self.dirty) {
+            return Ok(None);
+        }
+        let slot = &plan.slots[list];
+        let Some(each) = &slot.each else {
+            return Ok(None);
+        };
+        let site = *self.dirty.sites.first().unwrap();
+        if slot.guard.is_some()
+            || each.parent.is_some()
+            || slot.site != 0
+            || plan.sites[site].depth != 1
+            || plan
+                .slots
+                .iter()
+                .any(|s| s.each.as_ref().is_some_and(|e| e.parent == Some(list)))
+            || each.columns.iter().any(|c| {
+                c.guard.is_some()
+                    || c.each.is_some()
+                    || c.mount.is_some_and(|child| {
+                        plan.sites[child].parent != 0 || !plan.sites[child].context.is_empty()
+                    })
+            })
+        {
+            return Ok(None);
+        }
+        let instance = self.dirty.instances.first().unwrap();
+        let key = instance.1.clone();
+        let Some(table) = self.rows.get(&list) else {
+            return Ok(None);
+        };
+        let Some(prev) = table.keyed.get(&key).cloned() else {
+            return Ok(None);
+        };
+        if !prev.mounted.contains(instance)
+            || prev.recreated
+            || prev
+                .mounted
+                .iter()
+                .any(|k| self.instances.get(k).is_none_or(|i| i.restore_props))
+        {
+            return Ok(None);
+        }
+        let Some(Scalar::Int(index)) = prev.locals.last() else {
+            return Ok(None);
+        };
+        let index = *index as usize;
+        if table.order.get(index) != Some(&key) {
+            return Ok(None);
+        }
+        let mut delta = Delta {
+            base: table.revision,
+            revision: self.serial,
+            len: table.order.len(),
+            ..Default::default()
+        };
+        let snapshot_bytes = table.snapshot_bytes;
+        let mut row = (*prev).clone();
+        let mut changed = Cells::new();
+        for (j, v) in self
+            .evaluate(&each.columns, &row, &row.locals)?
+            .into_iter()
+            .enumerate()
+        {
+            row.flags[j] = matches!(v, Scalar::Bool(true));
+            let name = format!("v{j}");
+            let text = v.text();
+            if row.cells.get(&name) != Some(&text) {
+                Arc::make_mut(&mut row.cells).insert(name.clone(), text.clone());
+                changed.insert(name, text);
+            }
+        }
+        row.bytes = row_bytes(&row.cells)?;
+        // A fixed schema saves the same number of bytes on every version of
+        // this row. Both snapshot formats escape the values identically.
+        let Some(size) = snapshot_bytes
+            .checked_sub(prev.bytes)
+            .and_then(|b| b.checked_add(row.bytes))
+            .filter(|&n| n <= crate::MAX_BYTES)
+        else {
+            return Ok(None);
+        };
+        let mut patch = Patch::default();
+        if !changed.is_empty() {
+            delta.columns.push((index, key.clone(), changed));
+            let raw = json(&delta)?;
+            if raw.len() > crate::MAX_BYTES {
+                return Ok(None);
+            }
+            self.profile.record(|p| {
+                p.list_deltas += 1;
+                p.encoded_bytes += raw.len()
+            });
+            patch.entries.push((list, Value::String(raw)));
+            let table = self.rows.get_mut(&list).unwrap();
+            table.snapshot_bytes = size;
+            table.keyed.insert(key, Arc::new(row));
+            table.revision = self.serial;
+        }
+        self.profile.record(|p| {
+            p.instance_visits += 1;
+            p.rows += 1;
+            p.reused_rows += delta.len - 1
+        });
+        self.dirty = Changes::default();
+        Ok(Some(patch))
+    }
+}
+
 impl Delta {
     fn structural(&self) -> bool {
         !(self.insert.is_empty() && self.moves.is_empty() && self.remove.is_empty())

@@ -292,7 +292,7 @@ struct Level {
     key: String,
     end: usize,
 }
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Row {
     born: u64,
     recreated: bool,
@@ -322,6 +322,7 @@ impl Row {
 }
 #[derive(Default)]
 struct Table {
+    snapshot_bytes: usize,
     revision: u64,
     keyed: BTreeMap<String, Arc<Row>>,
     order: Vec<String>,
@@ -1735,6 +1736,9 @@ impl NativeView {
     fn project(&mut self, publish: bool) -> Result<Patch> {
         self.profile.record(|p| p.settlements += 1);
         self.serial = self.serial.checked_add(1).ok_or(Error::Busy)?;
+        if publish && let Some(patch) = self.stable_row_patch()? {
+            return Ok(patch);
+        }
         self.active.clear();
         let root = Row::default();
         self.active.insert(self.key(0, &root)?);

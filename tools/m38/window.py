@@ -75,3 +75,67 @@ for n in [1000,10000,100000]:
     roots = [s["trace"]["sceneRowRoots"] for s in samples]
     print(n, roots, flush=True)
     assert roots == [10,10]
+
+# A click after the initial projection must stay incremental at each scale.
+# Sample process counters separately from the number of mounted scene nodes.
+if "--memory" in sys.argv:
+    import psutil
+    import threading
+    reports = []
+    for n in (100, 1000, 10000, 100000):
+        actions = [{"wheel":{"at":[30,80],"deltaY":10000000}},
+            {"assertVisible":f"Row {n-1} value 0"},
+            {"click": f"Row {n-1} value 0"},
+            {"assertVisible": f"Row {n-1} value 1"},
+            {"wheel": {"at": [30,80], "deltaY": -10000000}},
+            {"assertVisible": "Row 0 value 0"},
+            {"wheel": {"at": [30,80], "deltaY": 10000000}},
+            {"assertVisible": f"Row {n-1} value 1"},
+        ]
+        for value in range(1, 12):
+            actions.extend([{"click": f"Row {n-1} value {value}"},
+                            {"assertVisible": f"Row {n-1} value {value+1}"}])
+        command = json.dumps({"command":"measure","theme":"light","scale":1})
+        with subprocess.Popen([data["executable"], command], env=dict(env,RUVUE_TEST_ROWS=str(n),
+                RUVUE_TRACE="1",RUVUE_VIEW_WATCH="1"), stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,stderr=subprocess.PIPE,encoding="utf8") as proc:
+            memory = []
+            stop = threading.Event()
+            def observe():
+                try:
+                    host = psutil.Process(proc.pid)
+                    while not stop.is_set():
+                        info = host.memory_info()
+                        memory.append((info.rss, getattr(info, "private", None)))
+                        stop.wait(.01)
+                except psutil.NoSuchProcess:
+                    pass
+            observer = threading.Thread(target=observe)
+            observer.start()
+            try:
+                stdout,stderr = proc.communicate(json.dumps(wire)+"\n"+json.dumps(actions)+"\n",timeout=180)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.communicate()
+                raise
+            finally:
+                stop.set()
+                observer.join()
+            assert proc.returncode == 0, stderr[-900:]
+        frames = json.loads(stdout.splitlines()[1])
+        assert len(frames) == len(actions)
+        native = frames[2]["trace"]["worker"]["native"]
+        assert native["listDeltas"] == 1 and native["listSnapshots"] == 0
+        assert native["rows"] == 1 and native["vmCalls"] == 0
+        assert all(f["trace"]["sceneRowRoots"] == 10 for f in frames)
+        clicks = [frames[2], *frames[8::2]]
+        for frame in clicks:
+            trace = frame["trace"]["worker"]["native"]
+            assert trace["rows"] == trace["listDeltas"] == 1
+            assert trace["listSnapshots"] == trace["vmCalls"] == 0
+        report = dict(clicksMs=[f["ms"] for f in clicks], rows=n, samples=len(memory), peakRSS=max(x for x,_ in memory),
+                      peakPrivate=max((v for _,v in memory if v is not None),default=None),
+                      clickBytes=native["encodedBytes"], clickMs=frames[2]["ms"])
+        print(report,flush=True)
+        reports.append(report)
+        (out / "memory.json").write_text(json.dumps(reports,indent=2))
