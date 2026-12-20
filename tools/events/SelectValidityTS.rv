@@ -1,0 +1,22 @@
+<script setup lang="ts">
+const choice=ref("a")
+const log=ref("")
+function sent(){log.value+=" S"}
+function invalid(){log.value+=" I"}
+</script>
+<template>
+  <window width="400px" height="320px">
+    <form @submit.prevent="sent()" @invalid.capture="invalid()">
+      <select aria-label="Format" required v-model="choice">
+        <option value="" selected>Choose</option>
+        <option value="a">Alpha</option>
+        <option value="c" disabled>Locked</option>
+        <option value="d">Delta</option>
+      </select>
+      <button type="reset">Reset</button>
+      <button type="submit">Send</button>
+    </form>
+    <text>Log{{ log }}</text>
+    <text>Model:{{ choice }}</text>
+  </window>
+</template>

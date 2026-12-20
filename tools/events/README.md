@@ -272,7 +272,7 @@ Run the Chrome/Vue reference and the ten native host configurations with
 
 ```sh
 python tools/events/single_select.py --browser <chrome>
-python tools/events/matrix.py <cli> <ruvis> --case ResetSelect --case SelectEvent --case SelectCapture --case SelectParent
+python tools/events/matrix.py <cli> <ruvis> --case ResetSelect --case SelectEvent --case SelectCapture --case SelectParent --case SelectValidity
 ```
 
 For a single select with a string model, use `@input="input($event.target.value)"`
@@ -288,6 +288,12 @@ ArrowDown skips a disabled option and selects Delta even if the model is
 already Delta. SelectEvent also clicks Delta twice and checks that the
 second click adds no notifications. The browser reference checks event order
 and values. Native popup hit testing is exercised by the CLI scenario.
+SelectValidity submits a required control before and after resetting to
+the first empty option. Chrome and Vue report submit, invalid, submit even
+though the model remains unchanged throughout. The final submit follows
+keyboard selection of Alpha. The Rust validity projection (Selection tag 4)
+uses the current option value rather than the displayed label.
+
 These fixtures cover statically discoverable select descendants, one user
 action per settlement, and no multiple selection.
 

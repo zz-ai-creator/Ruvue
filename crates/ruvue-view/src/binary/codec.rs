@@ -269,7 +269,8 @@ variants!(Selection {
     0 => Label(x),
     1 => Open,
     2 => Selected(x),
-    3 => Proposal
+    3 => Proposal,
+    4 => Validity(x)
 });
 variants!(SelectAction {
     0 => Toggle,

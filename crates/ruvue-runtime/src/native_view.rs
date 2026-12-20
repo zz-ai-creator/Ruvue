@@ -271,7 +271,7 @@ impl Instance {
         if let Expr::Select {
             slot,
             field,
-            read: crate::view::Selection::Label(options),
+            read: read @ (crate::view::Selection::Label(_) | crate::view::Selection::Validity(_)),
         } = expr
             && self.reset_choices.contains_key(slot)
         {
@@ -280,6 +280,18 @@ impl Instance {
             };
             let (baseline, reset) = &self.reset_choices[slot];
             if *baseline == model {
+                if let crate::view::Selection::Validity(values) = read {
+                    return Ok(Scalar::String(
+                        if reset.as_ref().is_some_and(|v| values.contains(v)) {
+                            "1".into()
+                        } else {
+                            Default::default()
+                        },
+                    ));
+                }
+                let crate::view::Selection::Label(options) = read else {
+                    unreachable!()
+                };
                 return Ok(Scalar::String(
                     options
                         .iter()

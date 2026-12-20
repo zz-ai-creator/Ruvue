@@ -4,6 +4,29 @@ import json
 from boundary import OUT, VUE, sync_playwright
 
 
+def validity(browser):
+    page = browser.new_page()
+    page.set_content("""<main id="app"><form @submit.prevent="log+='S'" @invalid.capture="log+='I'">
+        <select required v-model="choice">
+            <option value="" selected>Choose</option>
+            <option value="a">Alpha</option>
+        </select>
+        <button type="reset">Reset</button><button type="submit">Send</button>
+    </form></main>""")
+    page.add_script_tag(path=str(VUE))
+    page.evaluate("""()=>{ window.vm=Vue.createApp({data:()=>({choice:'a',log:''})}).mount('#app') }""")
+    rows = []
+    for action in ("initial", "reset", "choose"):
+        if action == "reset":
+            page.get_by_text("Reset").click()
+        elif action == "choose":
+            page.locator("select").press("ArrowDown")
+        page.get_by_text("Send").click()
+        rows.append(page.evaluate("()=>[document.querySelector('select').value,vm.choice,vm.log]"))
+    page.close()
+    return rows
+
+
 def record(browser):
     page = browser.new_page()
     page.set_content("""<main id="app"><form>
@@ -80,6 +103,10 @@ if __name__ == "__main__":
         captures = [capture(browser, parent) for parent in (False, True)]
         (OUT/"select-capture.json").write_text(json.dumps(captures))
         print(captures)
+        checks = validity(browser)
+        (OUT/"select-validity.json").write_text(json.dumps(checks))
+        print(checks)
+        assert checks == [["a","a","S"],["","a","SI"],["a","a","SIS"]]
         browser.close()
         assert captures[0] == captures[1] == [
             ["b","a","Ib/a Pb/a"],

@@ -1049,6 +1049,18 @@ impl Module {
             )
         };
         let shown = bind(Selection::Label(data.clone()), Type::String);
+        // Project the live selection, including reset and capture-stopped changes.
+        // Only the first, empty-valued direct option is a placeholder.
+        let validity = bind(
+            Selection::Validity(
+                data.iter()
+                    .enumerate()
+                    .filter(|(i, o)| *i != 0 || !o.0.is_empty())
+                    .map(|(_, o)| o.0.clone())
+                    .collect(),
+            ),
+            Type::String,
+        );
         let open = bind(Selection::Open, Type::Bool);
         let proposal = routed.then(|| bind(Selection::Proposal, Type::String));
         let selected = data
@@ -1104,6 +1116,7 @@ impl Module {
             .map(|(i, s)| (s, action(Pick(i))))
             .collect();
         Ok(SelectBindings {
+            validity,
             reset: action(Reset(default)),
             open,
             shown,

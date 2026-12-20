@@ -133,6 +133,7 @@ pub enum Selection {
     Open,
     Selected(String),
     Proposal,
+    Validity(Vec<String>),
 }
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub enum SelectAction {
@@ -211,7 +212,10 @@ impl Expr {
                     return Err("Expected select string");
                 }
                 Ok(
-                    if matches!(read, Selection::Label(_) | Selection::Proposal) {
+                    if matches!(
+                        read,
+                        Selection::Label(_) | Selection::Proposal | Selection::Validity(_)
+                    ) {
                         Type::String
                     } else {
                         Type::Bool
@@ -283,6 +287,16 @@ impl Expr {
                                 .map(|(_, label, _)| label.clone())
                                 .unwrap_or_default(),
                         ))
+                    }
+                    Selection::Validity(values) => {
+                        let String(current) = read(*field)? else {
+                            return Err("Expected select string");
+                        };
+                        Ok(String(if values.contains(&current) {
+                            "1".into()
+                        } else {
+                            Default::default()
+                        }))
                     }
                     Selection::Proposal => {
                         read(PROPOSAL.checked_add(*slot).ok_or("Invalid select slot")?)

@@ -1,0 +1,41 @@
+[
+  {
+    "assertVisible": "Alpha"
+  },
+  {
+    "click": "Send"
+  },
+  {
+    "assertVisible": "Log S"
+  },
+  {
+    "click": "Reset"
+  },
+  {
+    "assertVisible": "Choose"
+  },
+  {
+    "assertVisible": "Model:a"
+  },
+  {
+    "click": "Send"
+  },
+  {
+    "assertVisible": "Log S I"
+  },
+  {
+    "focus": "Format"
+  },
+  {
+    "key": "ArrowDown"
+  },
+  {
+    "assertVisible": "Alpha"
+  },
+  {
+    "click": "Send"
+  },
+  {
+    "assertVisible": "Log S I S"
+  }
+]

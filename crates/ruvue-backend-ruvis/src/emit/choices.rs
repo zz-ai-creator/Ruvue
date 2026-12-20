@@ -202,7 +202,9 @@ fn model(n: &mut UiNode, setup: &Setup, ty: ValueType) -> ResultAt<String> {
     {
         return Err((a.byte, format!("Expected writable {ty:?} v-model")));
     }
-    n.attributes.push(attr(":$choice", &a.value, a.byte));
+    if n.tag != "select" {
+        n.attributes.push(attr(":$choice", &a.value, a.byte));
+    }
     Ok(a.value)
 }
 fn selection_events(n: &UiNode) -> bool {
@@ -506,6 +508,25 @@ function {step}(delta,edge) {{
         ";const {shown}=__rv.computed({shown:?},()=>{list}.find(o=>o[0]==={current}())?.[1]??'');"
     )
     .unwrap();
+    let validity = format!("__rvValidity{at}");
+    if setup
+        .interface
+        .properties
+        .insert(
+            validity.clone(),
+            Property {
+                access: Access::Computed,
+                required: false,
+                ty: ValueType::String,
+            },
+        )
+        .is_some()
+    {
+        return Err((at, "Reserved select validity field".into()));
+    }
+    setup.derived.insert(validity.clone());
+    writeln!(setup.code,";const {validity}=__rv.computed({validity:?},()=>{list}.some(([value],i)=>value==={current}()&&(i!==0||value!==''))?'1':'');").unwrap();
+    n.attributes.push(attr(":$choice", &validity, at));
     let mut popup = choice_popup(n, &open, &shown, options.len());
     handler(
         &mut popup,
@@ -663,6 +684,7 @@ pub(super) fn native_controls(c: &mut Component) -> ResultAt<()> {
                     let b = m
                         .select_bindings(setup, &field, data, default, routed, at)
                         .map_err(|e| (e.offset, e.message))?;
+                    child.attributes.push(attr(":$choice", &b.validity, at));
                     reset_action(&mut child, b.reset);
                     if let Some(s) = b.selection {
                         selection_binding(&mut child, s);
