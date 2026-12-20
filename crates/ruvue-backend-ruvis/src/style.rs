@@ -2909,7 +2909,10 @@ fn specificity(atom: &str) -> (usize, usize) {
     if relation_bit(atom).is_some() || atom.starts_with("@absent(") {
         let args = atom.split_once('(').unwrap().1.trim_end_matches(')');
         if let Some(filters) = args.splitn(4, ',').nth(3)
-            && matches!(args.split(',').next(), Some("13" | "14"))
+            && matches!(
+                args.split(',').next().and_then(|v| v.parse::<usize>().ok()),
+                Some(13 | 14 | 18..=29)
+            )
         {
             let (classes, tags) = filters
                 .split(',')

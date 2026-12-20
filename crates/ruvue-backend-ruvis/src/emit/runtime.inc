@@ -1079,7 +1079,7 @@ impl Live {
             let mut filtered=BTreeMap::new();
             let mut filtered_counts=BTreeMap::new();
             // Count actual element siblings, including hidden nodes, after expansion.
-            let positional = self.specs.iter().any(|t|t.relations.iter().any(|r|(5..=15).contains(&r[1])));
+            let positional = self.specs.iter().any(|t|t.relations.iter().any(|r|matches!(r[1],5..=15|18..=29)));
             let mut totals = BTreeMap::new();
             let mut ranks = Vec::new();
             if positional {
@@ -1109,7 +1109,7 @@ impl Live {
             let mut bits = vec![0usize; result.len()];
             // A following sibling contributes to earlier subjects. Keep a separate
             // adjacent and cumulative mask per parent, even across nested rows.
-            if self.specs.iter().any(|t|t.relations.iter().any(|r|r[1]>=16)) {
+            if self.specs.iter().any(|t|t.relations.iter().any(|r|matches!(r[1],16|17))) {
                 let mut following=BTreeMap::new();
                 for (i,d) in result.iter().enumerate().rev() {
                     let t=&self.specs[d.key.0];
@@ -1119,7 +1119,7 @@ impl Live {
                     pair.0=0;
                     let actual=relation_state(d);
                     for &[bit,kind,states,classes] in t.relations.iter(){
-                        if kind>=16 && actual&states==states && d.classes&classes==classes {
+                        if matches!(kind,16|17) && actual&states==states && d.classes&classes==classes {
                             if kind==16 {pair.0|=bit;} else {pair.1|=bit;}
                         }
                     }
@@ -1130,7 +1130,7 @@ impl Live {
                 let mut sources=[0usize;5];
                 let actual=relation_state(d);
                 for &[bit,kind,checked,classes] in self.specs[d.key.0].relations.iter(){
-                    if kind>=15 {continue;}
+                    if matches!(kind,15..=17) {continue;}
                     if kind>=5 {
                         if kind==11 {
                             let leaf=matches!(self.specs[d.key.0].source_tag,"input"|"img"|"br"|"hr");
@@ -1139,20 +1139,30 @@ impl Live {
                             if !has_text && !totals.contains_key(&(Some(&d.key),None)) {bits[i]|=bit;}
                             continue;
                         }
-                        let typed=matches!(kind,7|8|10);
+                        // Kinds 18..23 test direct children, 24..29 descendants.
+                        // The subject must match, but the rank counts all siblings.
+                        let axis=if kind>=18 {
+                            if !filtered.contains_key(&(i,bit)){continue;}
+                            5+(kind-18)%6
+                        } else {kind};
+                        let typed=matches!(axis,7|8|10);
                         let tag=typed.then_some(self.specs[d.key.0].source_tag);
                         let (count,rank)=if matches!(kind,13|14) {
                             let Some(&rank)=filtered.get(&(i,bit)) else {continue;};
                             (filtered_counts[&(d.parent.as_ref(),bit)],rank)
                         } else {(totals[&(d.parent.as_ref(),tag)],ranks[i][typed as usize])};
-                        let position=if matches!(kind,6|8|14){count+1-rank}else{rank};
+                        let position=if matches!(axis,6|8|14){count+1-rank}else{rank};
                         let step=checked as i32 as i64;
                         let delta=position-(classes as i32 as i64);
-                        let matched=if matches!(kind,9|10) {count==1} else if step==0 {delta==0}
+                        let matched=if matches!(axis,9|10) {count==1} else if step==0 {delta==0}
                             else {delta%step==0 && delta/step>=0};
-                        if matched && kind==12 {
-                            if let Some(parent)=d.parent.as_ref().and_then(|key|inherited.get(key)).copied(){bits[parent]|=bit;}
-                        } else if matched {bits[i]|=bit;}
+                        if matched {
+                            match kind {
+                                12|18..=23=>sources[2]|=bit,
+                                24..=29=>sources[1]|=bit,
+                                _=>bits[i]|=bit,
+                            }
+                        }
                         continue;
                     }
                     if actual & checked == checked && d.classes & classes == classes { sources[kind]|=bit; }
@@ -1210,7 +1220,7 @@ impl Live {
         states
     }
     fn has_transient_relations(&self) -> bool {
-        self.specs.iter().any(|t|t.relations.iter().any(|r|(r[1]<5 || r[1]>=15) && r[2] & 0xdc != 0))
+        self.specs.iter().any(|t|t.relations.iter().any(|r|(r[1]<5 || matches!(r[1],15..=17)) && r[2] & 0xdc != 0))
     }
     fn needs_refresh(&self, scene: &Scene, model: &Model) -> bool {
         if self.viewport != scene.logical_size() || self.appearance != scene.appearance() {

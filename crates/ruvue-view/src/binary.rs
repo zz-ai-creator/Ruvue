@@ -301,10 +301,10 @@ impl View {
                         || bit & (1023 << 21) == 0
                         || match kind {
                             0..=4 | 15..=17 => checked > 255 || classes & !(255 << 13) != 0,
-                            5..=8 | 12..=14 => {
+                            5..=8 | 12..=14 | 18..=21 | 24..=27 => {
                                 checked > u32::MAX as usize || classes > u32::MAX as usize
                             }
-                            9..=11 => checked != 0 || classes != 0,
+                            9..=11 | 22..=23 | 28..=29 => checked != 0 || classes != 0,
                             _ => true,
                         }
                 })

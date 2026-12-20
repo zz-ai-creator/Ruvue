@@ -7,6 +7,43 @@ import sys
 
 out = Path(__file__).resolve().parents[2] / "target/css-relations"
 out.mkdir(exist_ok=True, parents=True)
+
+
+# Optional independent browser oracle. Preserve all source nodes and selectors.
+def compare_browser(steps, conditional=False):
+    if "--browser" not in sys.argv:
+        return
+    from playwright.sync_api import sync_playwright
+
+    source = (out / "App.rv").read_text(encoding="utf8")
+    markup = source.split("<template>")[1].split("</template>")[0]
+    css = source.split("<style>")[1].split("</style>")[0]
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=sys.argv[sys.argv.index("--browser") + 1])
+        page = browser.new_page(viewport={"width":400, "height":400})
+        page.set_content("<!doctype html><style>" + css + "</style>" + markup)
+        if conditional:
+            # Reproduce v-if by mounting the same element at its original
+            # position. The browser receives no additional CSS.
+            page.evaluate("""() => {
+                const spacer = document.querySelector('[v-if]');
+                const slot = document.createComment('v-if');
+                spacer.replaceWith(slot);
+                document.querySelector('input').addEventListener('change', event => {
+                    if (event.target.checked) slot.after(spacer);
+                    else spacer.remove();
+                });
+            }""")
+        for step in steps:
+            if "click" in step:
+                page.get_by_label(step["click"], exact=True).click()
+                continue
+            ref = step["assertBounds"]
+            box = page.get_by_role("button", name=ref["label"], exact=True).bounding_box()
+            assert box and all(box[key] == ref[key] for key in ("width","height")), (ref, box)
+        browser.close()
+    print("Chrome conditional child bounds passed" if conditional else "Chrome filtered ordinal and sibling bounds passed")
+
 (out / "App.rv").write_text("""<template>
 <window width="400px" height="400px">
   <div class="group wide:layout">
@@ -179,23 +216,46 @@ for mode in ("required", "off"):
         raise RuntimeError((run.stdout + run.stderr)[:2000])
     print(mode, "filtered forward and reverse indices, duplicate alternatives and rollback passed")
 
-# Optional independent browser oracle. Preserve all source nodes and selectors.
-if "--browser" in sys.argv:
-    from playwright.sync_api import sync_playwright
+compare_browser(steps)
 
-    source = (out / "App.rv").read_text(encoding="utf8")
-    markup = source.split("<template>")[1].split("</template>")[0]
-    css = source.split("<style>")[1].split("</style>")[0]
-    with sync_playwright() as pw:
-        browser = pw.chromium.launch(executable_path=sys.argv[sys.argv.index("--browser") + 1])
-        page = browser.new_page(viewport={"width":400, "height":400})
-        page.set_content("<!doctype html><style>" + css + "</style>" + markup)
-        for step in steps:
-            if "click" in step:
-                page.get_by_label(step["click"], exact=True).click()
-                continue
-            ref = step["assertBounds"]
-            box = page.get_by_role("button", name=ref["label"], exact=True).bounding_box()
-            assert box and all(box[key] == ref[key] for key in ("width","height")), (ref, box)
-        browser.close()
-    print("Chrome filtered ordinal and sibling bounds passed")
+# Rank in the complete sibling set, then apply the subject condition. A
+# conditional sibling changes child ranks but leaves button type ranks intact.
+(out / "App.rv").write_text("""<template>
+<window width="400px" height="360px">
+  <input type="checkbox" aria-label="Insert" v-model="state"/>
+  <div class="outer"><div class="row">
+    <div class="spacer" v-if="state"></div>
+    <button class="start">Start</button>
+    <button class="end">End</button>
+  </div></div>
+</window></template>
+<script lang="rust">type State=bool;</script>
+<style>
+.outer,.row {display:flex;flex-direction:column;align-items:flex-start;}
+button {width:80px;height:30px;}
+.row {
+  &:has(> .start:first-child) > .start {width:99px;}
+  &:has(> .start:nth-child(2)) > .start {width:122px;}
+  &:has(> button.end:nth-last-child(1)) > .end {width:111px;}
+  &:has(> .end:nth-of-type(2)) > .end {height:42px;}
+  &:has(> .start:only-of-type) > .start {height:90px;}
+}
+.outer:has(.start:nth-last-of-type(2)) .start {height:38px;}
+.outer:has(> .start:first-child) .start {height:92px;}
+</style>""", encoding="utf8")
+steps = []
+for index in range(3):
+    if index:
+        steps.append({"click":"Insert"})
+    steps.append({"assertBounds":dict(label="Start", width=122 if index==1 else 99,
+                                     height=38,tolerance=0)})
+    steps.append({"assertBounds":dict(label="End", width=111,height=42,tolerance=0)})
+(out / "steps.json").write_text(json.dumps(steps), encoding="utf8")
+for mode in ("required", "off"):
+    run = subprocess.run([Path(sys.argv[1]).resolve(), "test", "App.rv", "--scenario", "steps.json", "--json"],
+                         cwd=out, env=dict(os.environ, RUVUE_DEV_HOST=mode), capture_output=True)
+    if run.returncode:
+        raise RuntimeError((run.stdout + run.stderr)[:2000])
+    print(mode, "child and descendant subjects, type ranks and conditional projection passed")
+
+compare_browser(steps, conditional=True)

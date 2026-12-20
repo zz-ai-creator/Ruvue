@@ -16,14 +16,14 @@ fn class(node: &UiNode, name: &str) -> bool {
     })
 }
 fn source(node: &UiNode, q: &Query, possible: bool) -> bool {
-    if matches!(q.kind, 13 | 14) {
+    if matches!(q.kind, 13 | 14 | 18..=29) {
         return q
             .source
             .split(',')
             .skip(3)
             .any(|filter| matches_source(node, filter, q.scope, possible));
     }
-    if (5..=14).contains(&q.kind) {
+    if matches!(q.kind,5..=14|18..=29) {
         return true;
     }
     matches_source(node, &q.source, q.scope, possible)
@@ -111,10 +111,10 @@ pub(super) fn bind(root: &UiNode, rules: &[StyleRule]) -> Bound {
                     "@position" => {
                         let mut values = arg.strip_suffix(')').unwrap_or_default().split(',');
                         let kind = values.next().and_then(|v| v.parse::<usize>().ok());
-                        if !matches!(kind, Some(5..=14))
+                        if !matches!(kind, Some(5..=14 | 18..=29))
                             || !(0..2)
                                 .all(|_| values.next().is_some_and(|v| v.parse::<i32>().is_ok()))
-                            || if matches!(kind, Some(13 | 14)) {
+                            || if matches!(kind, Some(13 | 14 | 18..=29)) {
                                 !(1..=64).contains(&values.count())
                             } else {
                                 values.next().is_some()
@@ -179,11 +179,11 @@ pub(super) fn sources(
             continue;
         }
         let bit = 1usize << (21 + index);
-        if (5..=14).contains(&q.kind) {
+        if matches!(q.kind,5..=14|18..=29) {
             let mut args = q.source.split(',').skip(1);
             let mut coefficient = || args.next().unwrap().parse::<i32>().unwrap() as u32 as usize;
             rows.push([bit, q.kind, coefficient(), coefficient()]);
-            if matches!(q.kind, 13 | 14) {
+            if matches!(q.kind, 13 | 14 | 18..=29) {
                 // Several alternatives may match one element. The runtime ORs them before counting.
                 for filter in args {
                     if matches_source(node, filter, q.scope, true)

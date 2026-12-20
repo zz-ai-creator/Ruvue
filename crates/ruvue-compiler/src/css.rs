@@ -494,6 +494,45 @@ fn relative_atom(p: &mut Parser<'_>) -> Parsed<String> {
     }
     Ok(atoms.join("&"))
 }
+// Unlike "of", a compound before the ordinal constrains the subject
+// without filtering its siblings. The same axes are used for both edges.
+fn relative_position(q: &mut Parser<'_>, direct: bool) -> Parsed<String> {
+    q.skip_whitespace();
+    let source = q.try_parse(relative_atom).ok();
+    if !matches!(q.next_including_whitespace_and_comments()?, Token::Colon) {
+        return Err(ParseError::unexpected_token());
+    }
+    let (axis, a, b) = if let Ok(name) = q.try_parse(|v| v.expect_ident_cloned()) {
+        match name.to_ascii_lowercase().as_ref() {
+            "first-child" => (0, 0, 1),
+            "last-child" => (1, 0, 1),
+            "first-of-type" => (2, 0, 1),
+            "last-of-type" => (3, 0, 1),
+            "only-child" => (4, 0, 0),
+            "only-of-type" => (5, 0, 0),
+            _ => return Err(ParseError::unexpected_token()),
+        }
+    } else {
+        let axis = match q.expect_function()?.to_ascii_lowercase().as_ref() {
+            "nth-child" => 0,
+            "nth-last-child" => 1,
+            "nth-of-type" => 2,
+            "nth-last-of-type" => 3,
+            _ => return Err(ParseError::unexpected_token()),
+        };
+        let (a, b) = q.parse_nested_block(|v| Ok(cssparser::parse_nth(v)?))?;
+        (axis, a, b)
+    };
+    if direct && axis == 0 && source.is_none() {
+        return Ok(format!("@position(12,{a},{b})"));
+    }
+    let kind = (if direct { 18 } else { 24 }) + axis;
+    Ok(format!(
+        "@position({kind},{a},{b},{})",
+        source.as_deref().unwrap_or("@*")
+    ))
+}
+
 fn logical(p: &mut Parser<'_>, depth: usize) -> Parsed<String> {
     if depth >= 16 {
         return Err(ParseError::unexpected_token());
@@ -579,14 +618,10 @@ fn logical(p: &mut Parser<'_>, depth: usize) -> Parsed<String> {
                 } else {
                     "has"
                 };
-                if op == "child"
-                    && let Ok((a, b)) = arg.try_parse(|q| -> Parsed<_> {
-                        q.expect_colon()?;
-                        q.expect_function_matching("nth-child")?;
-                        q.parse_nested_block(|p| Ok(cssparser::parse_nth(p)?))
-                    })
+                if matches!(op, "child" | "has")
+                    && let Ok(value) = arg.try_parse(|q| relative_position(q, op == "child"))
                 {
-                    return Ok(format!("@position(12,{a},{b})"));
+                    return Ok(value);
                 }
                 Ok(format!("@{op}({})", relative_atom(arg)?))
             })
@@ -1660,6 +1695,18 @@ fn nested_branch(p: &mut Parser<'_>, parents: &Selectors, sheet: &Sheet) -> Pars
     if compound.is_empty() && state.is_none() && guards.is_empty() {
         return Err(ParseError::unexpected_token());
     }
+    let tail = if p.is_exhausted() {
+        String::new()
+    } else if let Ok(side) = p.try_parse(generated_side) {
+        side.to_string()
+    } else {
+        let direct = p.try_parse(|q| q.expect_delim('>')).is_ok();
+        if !direct {
+            p.expect_whitespace()?;
+        }
+        let (rest, _) = sheet.selector(p, false)?;
+        format!("{}{rest}", if direct { "> " } else { " " })
+    };
     parents
         .iter()
         .map(|(name, scope)| {
@@ -1672,7 +1719,7 @@ fn nested_branch(p: &mut Parser<'_>, parents: &Selectors, sheet: &Sheet) -> Pars
             let suffix = state
                 .as_ref()
                 .map_or_else(|| old.to_string(), |s| format!(":{s}"));
-            Ok((format!("{base}{compound}{guards}{suffix}"), *scope))
+            Ok((format!("{base}{compound}{guards}{suffix}{tail}"), *scope))
         })
         .collect()
 }
@@ -2039,6 +2086,26 @@ mod cache_tests {
 #[cfg(test)]
 mod recovery_tests {
     use super::*;
+
+    #[test]
+    fn subject_ordinals_do_not_filter_the_counted_siblings() {
+        let mut report = Recovery::default();
+        let css = ".group { &:has(> .child:nth-child(2n+1)) > button, &:has(input:only-of-type), &:has(> .item :nth-child(2)), &:has(>.x:nth-of-type(nope)) {color:red} }";
+        let rules = parse_rules(css, 0, Some(&mut report)).unwrap();
+        assert_eq!(report.rules, 2);
+        let classes = rules
+            .iter()
+            .filter(|r| !r.values.is_empty())
+            .map(|r| r.class.as_str())
+            .collect::<Vec<_>>();
+        assert_eq!(
+            classes,
+            [
+                "group.@position(18,2,1,child)> @button",
+                "group.@position(29,0,0,@input)"
+            ]
+        );
+    }
 
     #[test]
     fn nested_subjects_preserve_both_edges_and_the_state_target() {
