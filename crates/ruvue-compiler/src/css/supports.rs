@@ -158,6 +158,10 @@ fn operand(p: &mut Parser<'_>, depth: usize) -> Parsed<bool> {
                 _ => return Err(ParseError::unexpected_token()),
             },
             "box-sizing" => matches!(lower.as_str(), "border-box" | "content-box"),
+            "font-variant" => crate::font_variants::shorthand(value).is_some(),
+            key if key == "font-kerning" || crate::font_variants::VARIANTS.contains(&key) => {
+                crate::font_variants::variant(key, value).is_some()
+            }
             "flex-flow" => parse_flex_flow(value).is_some(),
             "flex-direction" => matches!(
                 lower.as_str(),
@@ -259,6 +263,20 @@ fn supports_atomic_and_flex_layout_values() {
             .iter()
             .flat_map(|r| &r.values)
             .map(|v| v.source.as_str())
+            .collect::<Vec<_>>(),
+        ["red"]
+    );
+}
+
+#[test]
+fn variant_queries_validate_the_same_slots_as_text_shaping() {
+    let rules=parse("@supports (font-variant: tabular-nums common-ligatures) and (font-variant-east-asian: ruby jis04) { .x {color:red} }
+        @supports (font-variant: ordinal normal) or (font-variant-numeric: lining-nums oldstyle-nums) { .x {color:blue} }",0).unwrap();
+    assert_eq!(
+        rules
+            .iter()
+            .flat_map(|r| &r.values)
+            .map(|d| d.source.as_str())
             .collect::<Vec<_>>(),
         ["red"]
     );

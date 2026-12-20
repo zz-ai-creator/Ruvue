@@ -38,7 +38,7 @@ For example, flex-direction alone warns on a block. Set display:flex on the cont
 - outlineOffset · `signed-px`
 - parser · `cssparser`
 - pseudoClasses · `hover` `active` `focus` `focus-visible` `focus-within` `disabled`
-- sceneTypography · `letter-spacing` `font-feature-settings` `font-variation-settings` `font-kerning` `font-variant-numeric` `font-variant-ligatures` `font-variant-caps`
+- sceneTypography · `letter-spacing` `font-feature-settings` `font-variation-settings` `font-kerning` `font-variant` `font-variant-alternates` `font-variant-east-asian` `font-variant-numeric` `font-variant-ligatures` `font-variant-caps`
 - selectorFunctions · `{"compound": [":is", ":where", ":not"], "depth": 16}`
 - selectorLists · `true`
 - selectors · `element` `class` `compound` `descendant` `:root`

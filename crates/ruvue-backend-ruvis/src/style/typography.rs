@@ -37,81 +37,8 @@ fn settings<T>(
     Some(entries)
 }
 
-type Feature = ([u8; 4], u16);
-fn variant(key: &str, value: &str) -> Option<Vec<Feature>> {
-    let mut tags = vec![];
-    if value == "normal" && key != "font-kerning" || key == "font-kerning" && value == "auto" {
-        return Some(tags);
-    }
-    if key == "font-variant-ligatures" && value == "none" {
-        return Some(
-            [*b"liga", *b"clig", *b"dlig", *b"hlig", *b"calt"]
-                .map(|tag| (tag, 0))
-                .to_vec(),
-        );
-    }
-    let mut seen = 0u16;
-    for word in value.split_whitespace() {
-        let (slot, tag, on) = match (key, word) {
-            ("font-kerning", "normal" | "none") => (0, *b"kern", word == "normal"),
-            ("font-variant-numeric", "lining-nums" | "oldstyle-nums") => (
-                0,
-                if word == "lining-nums" {
-                    *b"lnum"
-                } else {
-                    *b"onum"
-                },
-                true,
-            ),
-            ("font-variant-numeric", "proportional-nums" | "tabular-nums") => (
-                1,
-                if word == "tabular-nums" {
-                    *b"tnum"
-                } else {
-                    *b"pnum"
-                },
-                true,
-            ),
-            ("font-variant-numeric", "diagonal-fractions" | "stacked-fractions") => (
-                2,
-                if word == "diagonal-fractions" {
-                    *b"frac"
-                } else {
-                    *b"afrc"
-                },
-                true,
-            ),
-            ("font-variant-numeric", "ordinal") => (3, *b"ordn", true),
-            ("font-variant-numeric", "slashed-zero") => (4, *b"zero", true),
-            ("font-variant-caps", "small-caps" | "all-small-caps") => {
-                if word == "all-small-caps" {
-                    tags.push((*b"c2sc", 1));
-                }
-                (0, *b"smcp", true)
-            }
-            ("font-variant-ligatures", word) => {
-                let on = !word.starts_with("no-");
-                match word.strip_prefix("no-").unwrap_or(word) {
-                    "common-ligatures" => {
-                        tags.push((*b"clig", u16::from(on)));
-                        (0, *b"liga", on)
-                    }
-                    "discretionary-ligatures" => (1, *b"dlig", on),
-                    "historical-ligatures" => (2, *b"hlig", on),
-                    "contextual" => (3, *b"calt", on),
-                    _ => return None,
-                }
-            }
-            _ => return None,
-        };
-        if seen & (1 << slot) != 0 {
-            return None;
-        }
-        seen |= 1 << slot;
-        tags.push((tag, u16::from(on)));
-    }
-    (!tags.is_empty()).then_some(tags)
-}
+pub(super) use ruvue_compiler::font_variants::VARIANTS;
+use ruvue_compiler::font_variants::{shorthand, variant};
 
 impl Typography {
     fn compose(&mut self) {
@@ -165,11 +92,21 @@ impl Typography {
                     _ => None,
                 })?
             }
+            "font-variant" => {
+                let groups = shorthand(value)?;
+                for &key in VARIANTS {
+                    self.groups.remove(key);
+                }
+                self.groups
+                    .extend(groups.into_iter().map(|(key, tags)| (key.into(), tags)));
+            }
             "font-kerning"
+            | "font-variant-alternates"
+            | "font-variant-east-asian"
             | "font-variant-ligatures"
             | "font-variant-numeric"
             | "font-variant-caps" => {
-                let tags = variant(key, &value.to_ascii_lowercase())?;
+                let tags = variant(key, value)?;
                 if tags.is_empty() {
                     self.groups.remove(key);
                 } else {
@@ -215,4 +152,36 @@ fn feature_groups_preserve_explicit_settings_and_reject_conflicts() {
     );
     t.apply("font-variant-numeric", "normal").unwrap();
     assert_eq!(t.features, [(*b"kern", 1)]);
+}
+
+#[test]
+fn mixed_variants_reset_only_variant_groups() {
+    let mut t = Typography::default();
+    t.apply("font-kerning", "none").unwrap();
+    t.apply("font-feature-settings", r#""tnum" off"#).unwrap();
+    t.apply(
+        "font-variant",
+        "small-caps tabular-nums historical-forms jis04 ruby full-width",
+    )
+    .unwrap();
+    for tag in [*b"smcp", *b"hist", *b"jp04", *b"ruby", *b"fwid"] {
+        assert!(t.features.contains(&(tag, 1)));
+    }
+    assert!(t.features.contains(&(*b"tnum", 0)));
+    let before = t.clone();
+    for invalid in [
+        "normal ordinal",
+        "none small-caps",
+        "ruby ruby",
+        "jis04 traditional",
+        "full-width proportional-width",
+        "ordinal unknown",
+    ] {
+        assert!(t.apply("font-variant", invalid).is_none());
+        assert_eq!(before, t);
+    }
+    t.apply("font-variant", "none").unwrap();
+    assert!(t.features.contains(&(*b"liga", 0)));
+    t.apply("font-variant", "normal").unwrap();
+    assert_eq!(t.features, [(*b"kern", 0), (*b"tnum", 0)]);
 }

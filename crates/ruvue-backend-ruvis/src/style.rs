@@ -1600,7 +1600,15 @@ impl Style {
                             style.typography.spacing = src.typography.spacing;
                             return Ok(());
                         }
+                        "font-variant" => {
+                            for key in typography::VARIANTS {
+                                style.typography.copy_group(&src.typography, key);
+                            }
+                            return Ok(());
+                        }
                         "font-kerning"
+                        | "font-variant-alternates"
+                        | "font-variant-east-asian"
                         | "font-variant-ligatures"
                         | "font-variant-numeric"
                         | "font-variant-caps" => {
@@ -2023,7 +2031,8 @@ impl Style {
                     "gap" => ("row-gap", Some("column-gap")),
                     _ => style.physical_edges(&d.name),
                 };
-                let grid_keys: &[&str] = match first {
+                let expanded_keys: &[&str] = match first {
+                    "font-variant" => typography::VARIANTS,
                     "grid" => &[
                         "grid-template-rows",
                         "grid-template-columns",
@@ -2041,7 +2050,7 @@ impl Style {
                 };
                 for key in std::iter::once(first)
                     .chain(second)
-                    .chain(grid_keys.iter().copied())
+                    .chain(expanded_keys.iter().copied())
                 {
                     let key = if key == "background-color" {
                         "background"
@@ -2433,6 +2442,9 @@ impl Style {
             | "font-feature-settings"
             | "font-variation-settings"
             | "font-kerning"
+            | "font-variant"
+            | "font-variant-alternates"
+            | "font-variant-east-asian"
             | "font-variant-ligatures"
             | "font-variant-numeric"
             | "font-variant-caps"
@@ -4531,6 +4543,23 @@ mod selector_list_tests {
         );
     }
 
+    #[test]
+    fn variant_shorthand_respects_important_and_independent_features() {
+        let style=css_box(r#"font-variant-numeric: tabular-nums; font-variant: ruby small-caps !important; font-variant-caps: normal; font-kerning: none; font-feature-settings: "hist" 1"#).unwrap();
+        assert_eq!(
+            style.typography.features,
+            [(*b"kern", 0), (*b"smcp", 1), (*b"ruby", 1), (*b"hist", 1)]
+        );
+        for key in typography::VARIANTS {
+            assert!(style.important.iter().any(|item| item == key));
+        }
+        let reset = css_box(
+            "font-variant: tabular-nums small-caps; font-kerning: none; font-variant:initial",
+        )
+        .unwrap();
+        assert_eq!(reset.typography.features, [(*b"kern", 0)]);
+        assert!(css_box("font-variant: ruby simplified traditional").is_err());
+    }
     #[test]
     fn shorthand_priority_defaults_and_units() {
         let s=css_box("display:flex; --g:normal 6pt; grid-gap:var(--g); grid-row-gap:1pc!important; row-gap:2px; flex-direction:column; flex-flow:wrap; place-content:center end!important; justify-content:start; padding-left:clamp(1px,calc(1in - 6pt),100px); padding-right:max(2px,min(20px,1pc)); outline:2px solid red;outline:-0.0; color:rebeccapurple").unwrap();

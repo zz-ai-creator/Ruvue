@@ -212,6 +212,7 @@ mod flow;
 pub use flow::Flow;
 mod css;
 pub mod css_diagnostics;
+pub mod font_variants;
 pub mod native;
 /// Shared CSS color expressions for feature queries and native painting.
 pub mod perceptual;

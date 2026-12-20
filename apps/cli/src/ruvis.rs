@@ -229,6 +229,9 @@ pub(super) fn capabilities() -> Value {
         "font-feature-settings",
         "font-variation-settings",
         "font-kerning",
+        "font-variant",
+        "font-variant-alternates",
+        "font-variant-east-asian",
         "font-variant-numeric",
         "font-variant-ligatures",
         "font-variant-caps"

@@ -197,10 +197,10 @@ font-synthesis,text,none,rejected,RV9001
 font-synthesis-small-caps,text,none,rejected,RV9001
 font-synthesis-style,text,none,rejected,RV9001
 font-synthesis-weight,text,none,rejected,RV9001
-font-variant,text,small-caps,rejected,RV9001
-font-variant-alternates,text,historical-forms,rejected,RV9001
+font-variant,text,small-caps,accepted,
+font-variant-alternates,text,historical-forms,accepted,
 font-variant-caps,text,small-caps,accepted,
-font-variant-east-asian,text,ruby,rejected,RV9001
+font-variant-east-asian,text,ruby,accepted,
 font-variant-emoji,text,emoji,rejected,RV9001
 font-variant-ligatures,text,none,accepted,
 font-variant-numeric,text,tabular-nums,accepted,
