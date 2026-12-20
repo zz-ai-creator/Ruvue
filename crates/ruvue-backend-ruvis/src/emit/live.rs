@@ -1331,7 +1331,10 @@ impl Pass<'_> {
                             | "aria-valuemax"
                             | "aria-valuenow"
                     ) || field
-                        && matches!(a.name.as_str(), "readonly" | "placeholder" | "required") =>
+                        && matches!(a.name.as_str(), "readonly" | "placeholder" | "required")
+                        || choice
+                            && a.name == "required"
+                            && matches!(n.source_tag.as_str(), "input" | "select") =>
                 {
                     let dynamic = a.role == Role::Binding;
                     // Host bindings consume the value, but literal attributes

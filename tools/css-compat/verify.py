@@ -75,7 +75,7 @@ def main():
     run("rust", "cargo", "test", "-p", "ruvue-compiler", "-p", "ruvue-backend-ruvis")
     run("imports", *python, HERE / "run.py", cli, out / "imports")
     run("warning-capabilities", *python, HERE / "warning_capabilities.py", out / "imports")
-    for name in ("relations", "computed", "placeholder", "floating", "generated", "states", "siblings", "menu", "tabs", "progress", "input_direction", "dropdown", "validator", "text_corners", "shadows", "visual"):
+    for name in ("relations", "computed", "constraints", "placeholder", "floating", "generated", "states", "siblings", "menu", "tabs", "progress", "input_direction", "dropdown", "validator", "text_corners", "shadows", "visual"):
         run(name, *python, HERE / (name + ".py"), cli, "--browser", browser)
     run("disclosure", *python, HERE / "disclosure.py", cli, "--browser", browser)
     run("bound-corners", *python, HERE / "text_corners.py", cli, "--browser", browser, "--bound")

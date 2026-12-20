@@ -64,6 +64,19 @@ fn placeholder_visibility_uses_a_checked_relation_flag() {
 }
 
 #[test]
+fn constraint_flags_preserve_both_polarities_and_reject_stray_metadata() {
+    let mut view: View = binary::decode(&example()).unwrap();
+    let row = [1 << 21, 0, (1 << 21) | (1 << 24) | (1 << 27) | (1 << 29), 0];
+    view.nodes[1].relations = vec![row];
+    let mut restored: View = binary::decode(&binary::encode(view).unwrap()).unwrap();
+    assert_eq!(restored.nodes[1].relations, [row]);
+    for invalid in [1 << 20, 1 << 29, 1 << 30, (1 << 30) | (1 << 23)] {
+        restored.nodes[1].relations[0][2] = invalid;
+        assert!(restored.validate_tables().is_err());
+    }
+}
+
+#[test]
 fn relative_paths_only_depend_on_lower_slots() {
     let mut view: View = binary::decode(&example()).unwrap();
     let row = [1 << 23, 30, 1 << 21, 0];

@@ -504,8 +504,9 @@ fn relative_target(atoms: &str) -> String {
         .split('&')
         .map(|atom| match atom {
             "@empty" => "@position(11,0,0)".to_owned(),
-            "@checked" | "@indeterminate" | "@placeholder-shown" | "@hover" | "@active"
-            | "@focus" | "@focus-visible" | "@focus-within" | "@disabled" => {
+            "@valid" | "@invalid" | "@required" | "@optional" | "@checked" | "@indeterminate"
+            | "@placeholder-shown" | "@hover" | "@active" | "@focus" | "@focus-visible"
+            | "@focus-within" | "@disabled" => {
                 format!("@self({atom})")
             }
             _ => atom.to_owned(),
@@ -537,7 +538,11 @@ fn relative_predicate(q: &mut Parser<'_>) -> Parsed<String> {
             let name = simple_name(q)?;
             if !matches!(
                 name.as_str(),
-                "checked"
+                "valid"
+                    | "invalid"
+                    | "required"
+                    | "optional"
+                    | "checked"
                     | "indeterminate"
                     | "empty"
                     | "placeholder-shown"
@@ -1065,7 +1070,15 @@ fn logical(
         // boolean attributes, but is not an author-supplied ARIA attribute.
         return Ok("@[$open=true]".into());
     }
-    for name in ["checked", "indeterminate", "placeholder-shown"] {
+    for name in [
+        "checked",
+        "indeterminate",
+        "placeholder-shown",
+        "valid",
+        "invalid",
+        "required",
+        "optional",
+    ] {
         if p.try_parse(|q| q.expect_ident_matching(name)).is_ok() {
             return Ok(format!("@self(@{name})"));
         }
@@ -3125,6 +3138,22 @@ mod recovery_tests {
             ]
         );
     }
+    #[test]
+    fn constraint_states_compose_without_assuming_user_interaction() {
+        let mut report = Recovery::default();
+        let rules=parse_rules("input:required:invalid, textarea:optional, .form:has(>input:valid), .x:has(:not(:invalid)), .bad:user-invalid {color:red}",0,Some(&mut report)).unwrap();
+        assert_eq!(report.rules, 1);
+        assert_eq!(
+            rules.iter().map(|r| r.class.as_str()).collect::<Vec<_>>(),
+            [
+                "@input.@self(@required).@self(@invalid)",
+                "@textarea.@self(@optional)",
+                "form.@child(@input&@valid)",
+                "x.@has(@not(@state(invalid)))"
+            ]
+        );
+    }
+
     #[test]
     fn scoped_hover_requires_evidence_in_every_alternative() {
         let source = ".list{@scope(&){@media (hover:hover){& :where(:scope>.item:hover,:scope>:has(.item:hover)){color:red}}}}";

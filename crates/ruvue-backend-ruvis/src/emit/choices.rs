@@ -83,21 +83,8 @@ fn role(n: &mut UiNode, role: &str) -> ResultAt<()> {
     n.attributes.extend(authored);
     n.tag = "div".into();
     n.attributes.push(attr("role", role, n.byte));
-    if let Some(mut required) = take(n, "required") {
-        if required.role == Role::Literal {
-            if !matches!(required.value.as_str(), "" | "required") {
-                return Err((required.byte, "Use bare required or :required".into()));
-            }
-            n.attributes.push(selector_input(&required));
-            required.value = "true".into();
-        }
-        let key = if required.role == Role::Binding {
-            ":aria-required"
-        } else {
-            "aria-required"
-        };
-        n.attributes.push(attr(key, required.value, required.byte));
-    }
+    // Preserve required independently from aria-required. The former
+    // participates in validity, both contribute to accessible semantics.
     Ok(())
 }
 fn register(

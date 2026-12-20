@@ -486,6 +486,7 @@ struct Desired {
     state: bool,
     value_text: Option<String>,
     readonly: bool,
+    constraint_required: bool,
     invalid: bool,
     placeholder: Option<String>,
     label: Option<String>,
@@ -988,6 +989,7 @@ impl Live {
                         },
                         state: !mixed && !tab_unspecified && boolean(t.state)?,
                         readonly: boolean(t.readonly)?,
+                        constraint_required: boolean(t.required)?,
                         invalid: boolean(t.invalid)?,
                         placeholder: t.placeholder.map(resolve).transpose()?,
                         value_text: t
@@ -1076,6 +1078,16 @@ impl Live {
                 result.iter().filter(|d| !matches!(self.specs[d.key.0].source_tag,"$before"|"$after"))
                     .filter_map(|d| d.parent.as_ref()).collect::<std::collections::BTreeSet<_>>()
             } else {Default::default()};
+            // Single email address syntax. A missing optional value is
+            // handled by the caller before testing type mismatch.
+            fn email_address(value:&str)->bool{
+                let Some((local,domain))=value.split_once('@') else {return false;};
+                !local.is_empty() && local.bytes().all(|b|b.is_ascii_alphanumeric()
+                    || b".!#$%&'*+/=?^_`{|}~-".contains(&b))
+                    && domain.split('.').all(|part| (1..=63).contains(&part.len())
+                        && !part.starts_with('-') && !part.ends_with('-')
+                        && part.bytes().all(|b| b.is_ascii_alphanumeric() || b==b'-'))
+            }
             let relation_state=|d:&Desired|{
                 let flags=transient.get(&d.key).copied().unwrap_or_default() & 63;
                 let flags=if d.disabled {(flags & !3)|8} else {flags};
@@ -1090,15 +1102,28 @@ impl Live {
                 // determinate. Do not change checkbox or ARIA semantics.
                 let indeterminate=d.semantics.mixed || (self.specs[d.key.0].source_tag=="progress"
                     && matches!(d.semantics.range,Some((_,_,None))));
-                (usize::from(empty)<<18) | (flags<<2) | usize::from(d.state) | (usize::from(indeterminate)<<1) | (usize::from(hint)<<8)
+                let spec=&self.specs[d.key.0];
+                let mut validation=if d.constraint_required {1<<21} else {1<<22};
+                if !d.disabled && !d.readonly {
+                    let valid=if spec.role==Some("checkbox") {
+                        !d.constraint_required || d.state
+                    } else {
+                        let text=d.text.as_deref().unwrap_or_default();
+                        let email=spec.relations.iter().any(|row|matches!(row[1],0..=4|15..=17) && row[2]&(1<<29)!=0);
+                        let value=if email {text.trim_matches(|c:char|c.is_ascii_whitespace())} else {text};
+                        if value.is_empty(){ !d.constraint_required } else { !email || email_address(value) }
+                    };
+                    validation |= if valid {1<<23} else {1<<24};
+                }
+                validation | (usize::from(empty)<<18) | (flags<<2) | usize::from(d.state) | (usize::from(indeterminate)<<1) | (usize::from(hint)<<8)
             };
             // Rows carry required and forbidden states in two nine-bit
             // fields. Forbidden local classes occupy bits 0..7 of the last
             // column, separate from the positive class bits at 13..20.
             let satisfies=|actual:usize,active:usize,states:usize,classes:usize|{
                 // Preserve both nine-bit fields. Bits 18 and 19 require or forbid :empty.
-                let positive=states & (511 | (1<<18));
-                let forbidden=((states>>9)&511) | ((states & (1<<19))>>1);
+                let positive=states & (511 | (1<<18) | (15<<21));
+                let forbidden=((states>>9)&511) | ((states & (1<<19))>>1) | ((states>>4)&(15<<21));
                 let required=classes & (255<<13);
                 actual & positive == positive && actual & forbidden == 0
                     && active & required == required && active & ((classes & 255)<<13) == 0

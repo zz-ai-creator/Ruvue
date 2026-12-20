@@ -195,3 +195,9 @@ The computed.py gate covers a checked-state root, a nested child tested through 
 Use a leading summary element and separate body elements in details. Literal open starts expanded. Each instance owns a private boolean and preserves the mounted content when collapsed. Enter, Space and pointer activation change the native expanded state, CSS :open and [open] together. Collapsed content leaves the tab order. The host retains authored tag names.
 
 The disclosure.py scenario checks two independent disclosures, keyboard and pointer actions, focus order and exact geometry. Named groups, repeated rows, a user-provided summary click handler and body children with their own visibility bindings require further work. No default triangle is drawn.
+
+### Basic constraint selectors
+
+`:required` and `:optional` read the HTML requirement flag. `:valid` and `:invalid` evaluate empty required text editors, single ASCII email syntax and required checkboxes from projected values. A disabled or readonly editor matches neither validity state. ARIA required and invalid remain separate accessibility inputs. The constraints.py gate measures the controls and an ancestor using :has() through edits, checkbox activation and clearing on both Rust execution paths and Chrome.
+
+The subset does not implement user-interaction validity states, form-wide submission validation, custom constraints, URL syntax, radio groups or select validity. Do not infer validation support from recognition of a selector alone.

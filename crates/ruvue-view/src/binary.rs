@@ -315,9 +315,12 @@ impl View {
                     !bit.is_power_of_two()
                         || bit & (1023 << 21) == 0
                         || match kind {
-                            // Nine state bits per polarity plus the :empty pair and eight class bits per polarity.
+                            // State polarities 0..17, :empty 18..19, reserved 20,
+                            // constraint states 21..28 and email metadata 29.
                             0..=4 | 15..=17 => {
-                                checked >= 1 << 20 || classes & !((255 << 13) | 255) != 0
+                                checked & !(((1 << 20) - 1) | (0x1ff << 21)) != 0
+                                    || (checked & (1 << 29) != 0 && checked & (0xff << 21) == 0)
+                                    || classes & !((255 << 13) | 255) != 0
                             }
                             5..=8 | 12..=14 | 18..=21 | 24..=27 => {
                                 checked > u32::MAX as usize || classes > u32::MAX as usize

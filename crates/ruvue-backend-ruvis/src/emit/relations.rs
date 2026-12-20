@@ -59,6 +59,18 @@ fn matches_source(node: &UiNode, source: &str, scope: Option<usize>, possible: b
         if atom == "@empty" {
             return true;
         }
+        if matches!(atom, "@valid" | "@invalid" | "@required" | "@optional") {
+            let requirement = matches!(atom, "@required" | "@optional");
+            return match node.source_tag.as_str() {
+                "input" => match node.attribute("role").or_else(|| node.attribute("type")) {
+                    Some("radio" | "url") => requirement,
+                    _ => true,
+                },
+                "textarea" => true,
+                "select" => requirement,
+                _ => false,
+            };
+        }
         if atom == "@placeholder-shown" {
             // The placeholder binding has moved to the live link by now.
             // Only projection knows whether this editor actually has a hint.
@@ -466,6 +478,10 @@ fn condition(
         Some(1usize << (index + if on != negative { 13 } else { 0 }))
     };
     let flag = |atom: &str| match atom {
+        "@required" => 1 << 21,
+        "@optional" => 1 << 22,
+        "@valid" => 1 << 23,
+        "@invalid" => 1 << 24,
         "@checked" => 1,
         "@indeterminate" => 2,
         "@placeholder-shown" => 256,
@@ -502,7 +518,8 @@ fn condition(
                         flags |= if name == "empty" {
                             1 << 19
                         } else {
-                            flag(&test) << 9
+                            let state = flag(&test);
+                            state << if state >= 1 << 21 { 4 } else { 9 }
                         };
                     }
                 } else if let Some(index) = local.iter().position(|(name, _)| *name == part) {
@@ -515,5 +532,8 @@ fn condition(
         }
     }
 
+    if flags & (0xff << 21) != 0 && node.attribute("type") == Some("email") {
+        flags |= 1 << 29;
+    }
     Some([bit, kind, flags, required])
 }
