@@ -927,6 +927,14 @@ impl Style {
                 }
             }
         }
+        // The anonymous box supplies inherited values and layout context, but
+        // selectors must continue from the originating details element.
+        if node.source_tag == "$details-content"
+            && let Some(owner) = parent
+        {
+            style.paths.clone_from(&owner.paths);
+            style.scope_hops.clone_from(&owner.scope_hops);
+        }
         if node.attribute("hidden").is_some() {
             style
                 .layout

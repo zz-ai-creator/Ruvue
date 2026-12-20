@@ -142,6 +142,21 @@
         "screen": true
       }
     },
+    "detailsContent": {
+      "layout": "generated box for body children after summary",
+      "limitations": [
+        "no discrete collapse transition",
+        "no display:contents flattening",
+        "inactive rules can retain an unstyled box"
+      ],
+      "selector": "details::details-content",
+      "selectors": "source tree",
+      "verifiedInheritance": [
+        "font-size",
+        "color",
+        "custom properties"
+      ]
+    },
     "documentCascade": {
       "independentLayout": true,
       "order": [

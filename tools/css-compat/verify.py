@@ -90,6 +90,7 @@ def main():
         run(name, *python, HERE / "popover.py", cli, "--browser", browser, *flags)
     run("details-content", *python, HERE / "details_content.py", cli, "--browser", browser)
     run("details-content-owner", *python, HERE / "details_content.py", cli, "--browser", browser, "--owner-state")
+    run("details-content-inherit", *python, HERE / "details_content.py", cli, "--browser", browser, "--inherit")
     run("disclosure", *python, HERE / "disclosure.py", cli, "--browser", browser)
     run("bound-corners", *python, HERE / "text_corners.py", cli, "--browser", browser, "--bound")
     run("siblings-flex", *python, HERE / "siblings.py", cli, "--browser", browser, "--flex", "--strict")

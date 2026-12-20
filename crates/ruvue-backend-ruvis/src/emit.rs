@@ -448,13 +448,14 @@ impl StaticUi {
     fn push<'a>(
         &mut self,
         node: &'a UiNode,
-        parent: Option<usize>,
+        parents: Option<(usize, usize)>,
         pool: &mut BTreeMap<String, usize>,
         rules: &[ruvue_compiler::StyleRule],
         cache: &mut BTreeMap<StyleInputs<'a>, usize>,
         relations: &[relations::Query],
         possible: &std::collections::BTreeSet<&str>,
     ) -> Result<(), (usize, String)> {
+        let parent = parents.map(|(_, style)| style);
         let id = self.nodes.len();
         let mut properties = BTreeMap::new();
         let mut intern = |s: &str| {
@@ -681,9 +682,25 @@ impl StaticUi {
                 matched || !node.inline_children.is_empty()
             })
             .collect();
-        let reads = crate::style::subtree_tokens(node, rules);
+        // Projected body children remain siblings in the source tree. Their
+        // token reads and selector paths must survive this intermediate box.
+        let disclosure = node.source_tag == "$details-content";
+        let reads = if disclosure {
+            None
+        } else {
+            crate::style::subtree_tokens(node, rules)
+        };
         let inherited_ids = if let Some(i) = parent {
-            crate::style::inherited_ids(node, rules, &self.nodes[i].live_styles, reads.as_deref())
+            if disclosure {
+                (0..self.nodes[i].live_styles.len()).collect()
+            } else {
+                crate::style::inherited_ids(
+                    node,
+                    rules,
+                    &self.nodes[i].live_styles,
+                    reads.as_deref(),
+                )
+            }
         } else {
             vec![0]
         };
@@ -882,7 +899,7 @@ impl StaticUi {
             relations: relations::sources(node, relations, &local),
             class_fields: local.into_iter().map(|(_, k)| k).collect(),
             id,
-            parent,
+            parent: parents.map(|(source, _)| source),
             source_tag: node.source_tag.clone(),
             primitive: match node.source_tag.as_str() {
                 "p" | "hr" | "a" | "span" | "br" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => {
@@ -896,8 +913,27 @@ impl StaticUi {
             properties,
             byte: node.byte,
         });
+        let mut body = id;
         for child in node.children.iter().filter(|n| n.content.is_none()) {
-            self.push(child, Some(id), pool, rules, cache, relations, possible)?;
+            let index = self.nodes.len();
+            let style_parent =
+                if matches!(child.source_tag.as_str(), "$before" | "$after" | "summary") {
+                    id
+                } else {
+                    body
+                };
+            self.push(
+                child,
+                Some((id, style_parent)),
+                pool,
+                rules,
+                cache,
+                relations,
+                possible,
+            )?;
+            if child.source_tag == "$details-content" {
+                body = index;
+            }
         }
         Ok(())
     }

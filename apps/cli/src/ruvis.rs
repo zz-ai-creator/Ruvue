@@ -157,6 +157,13 @@ pub(super) fn capabilities() -> Value {
         "appearance":["button","checkbox","radio","progress","select-indicator"]
     });
     capabilities["cssLite"]["fontRelativeLengths"] = json!(["em", "rem"]);
+    capabilities["cssLite"]["detailsContent"] = json!({
+        "selector":"details::details-content",
+        "layout":"generated box for body children after summary",
+        "selectors":"source tree",
+        "verifiedInheritance":["font-size","color","custom properties"],
+        "limitations":["no discrete collapse transition","no display:contents flattening","inactive rules can retain an unstyled box"]
+    });
     capabilities["cssLite"]["startingStyle"] = json!({
         "syntax":["top-level","nested"],"entry":["mount","own or ancestor display:none to visible"],
         "registry":["opacity","scale","rotate","translate","transform"],
