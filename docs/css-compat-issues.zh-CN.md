@@ -59,3 +59,15 @@ CSS UI 在 daisyUI aura 中发现。Ruvue 5b0e220 独立复现无需第三方库
 验收保留外部原样式与未知名称诊断。对照父级有动画和无动画、根节点、不同级联层及非法混合值，在静态与动态宿主核对计算结果、独立时间线和实际帧。仅消除告警不足以判定通过。
 
 修复后，内嵌和外部 animation:inherit 均不再误报。animation_global_keywords_resolve_before_keyframe_lookup 覆盖根级初始值、父级仅声明时长、变量回退、长属性覆盖、跨层回退与非法混合值。使用 Pillow、Playwright 和本机 Chrome 运行 `python tools/motion/wide.py target/debug/ruvue.exe`，0、500、1000 ms 每点五张 Chrome 图稳定，两种 Rust 宿主共六张整图 RGB 零差。500 ms 三行左沿为 50、40、60 px。仅对上述样本验收，未复测并行分支的完整 aura 页面。
+
+## CSS-24 HTML 弹出层触发和打开状态（开放）
+
+CSS UI 分支 e516942 在属性选择器解析中识别 popovertarget。现有 Ruvue 弹层由 dialog 的 v-model 驱动，支持 popover="auto" 或 "hint"。属性选择器能参与排除匹配，不能据此认定普通 HTML 元素已具有弹出层行为。
+
+在 6cd70aa 的 Rust 空状态窗口中分别运行 `ruvue check App.rv --fast --json`。三个独立样本均未通过。
+
+- `<div id="p" popover="auto">Panel</div>` 报未知属性 popover。
+- `<button popovertarget="p">Open</button><div id="p">Panel</div>` 报未知属性 popovertarget。
+- 普通 div 配内嵌样式 `div:popover-open {color:red}` 报无效 CSS 规则或声明。
+
+排入下一轮模板交互工作。先由 Ruvue 验证目标 ID 解析、初始隐藏、按钮激活与关闭、Escape、外击、焦点和卸载。再将实际打开状态接入选择器失效和重算。双宿主与浏览器分别对照静态属性匹配、打开行为及关闭后样式恢复，保留原有 dialog 回归。尚未确认需要新增 Ruvis 接口。
