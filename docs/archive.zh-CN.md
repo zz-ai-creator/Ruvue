@@ -2,7 +2,7 @@
 
 先读[当前指南](README.zh-CN.md)。历史里程碑反映当时的版本，部分记录仅有中文。以当前 CLI 与参考手册为准。
 
-## 使用与工程文档 (79)
+## 使用与工程文档 (80)
 
 - [Ruvue documentation](README.md) · `README.md`
 - [Ruvue 文档](README.zh-CN.md) · `README.zh-CN.md`
@@ -81,6 +81,7 @@
 - [RVUI Binary v1 验收](rvui-binary.md) · `rvui-binary.md`
 - [RVUI Native Binary v2](rvui-native-v2.md) · `rvui-native-v2.md`
 - [Windows 静态 CRT 与 RV-Explorer M1](static-crt-m1.md) · `static-crt-m1.md`
+- [组件与样式池化对照](template-pool.zh-CN.md) · `template-pool.zh-CN.md`
 - [Workspace layout and builds](workspace.md) · `workspace.md`
 - [工程目录与构建](workspace.zh-CN.md) · `workspace.zh-CN.md`
 
