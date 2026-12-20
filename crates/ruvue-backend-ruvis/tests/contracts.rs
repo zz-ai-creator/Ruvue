@@ -2582,3 +2582,66 @@ animation-delay: -50ms; transition: all 2s, rotate 80ms linear; }
     );
     assert!(ruvue_backend_ruvis::compile_program(&path).is_err());
 }
+#[test]
+fn animation_global_keywords_resolve_before_keyframe_lookup() {
+    let project = Project::new("css-wide-animation");
+    let path = project.0.join("App.rv");
+    let compile = |css: &str| {
+        project.write("App.rv",&format!(r#"<template><window><div class="parent"><div class="child"/></div></window></template>
+        <style>@keyframes slide {{from {{opacity:0}} to {{opacity:1}}}} {css}</style>"#));
+        ruvue_backend_ruvis::compile_program(&path)
+    };
+    let durations = |css: &str| {
+        let ir = compile(css)
+            .unwrap()
+            .development_ir("quickjs", "software", "test")
+            .unwrap();
+        ir["styles"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|s| s["effects"]["motion"]["animations"][0]["timing"]["duration"].as_u64())
+            .collect::<Vec<_>>()
+    };
+    for reset in ["initial", "UNSET", "revert", "revert-layer", "none"] {
+        assert_eq!(
+            durations(&format!(
+                ".parent{{animation:slide 1s}} .child{{animation:slide 4s;animation:{reset}}}"
+            )),
+            vec![1_000_000_000]
+        );
+    }
+    for inherit in [
+        "animation:Inherit",
+        "animation:var(--missing,inherit)",
+        "animation-name:inherit;animation-duration:inherit",
+    ] {
+        assert_eq!(
+            durations(&format!(
+                ".parent{{animation:slide 1s}} .child{{{inherit};animation-delay:2s}}"
+            )),
+            vec![1_000_000_000; 2]
+        );
+    }
+    assert_eq!(
+        durations(
+            ".parent{animation-duration:3s}.child{animation:slide 1s;animation-duration:inherit}"
+        ),
+        vec![3_000_000_000]
+    );
+    assert_eq!(
+        durations(
+            "@layer a,b; @layer a{.child{animation:slide 2s}} @layer b{.child{animation-duration:4s;animation-duration:revert-layer}}"
+        ),
+        vec![2_000_000_000]
+    );
+    assert!(
+        durations(
+            "@layer a,b; @layer a{.child{animation:slide 2s}} @layer b{.child{animation:revert}}"
+        )
+        .is_empty()
+    );
+    for invalid in ["missing", "inherit 2s", "slide 1s,initial"] {
+        assert!(compile(&format!(".child{{animation:{invalid}}}")).is_err());
+    }
+}

@@ -204,7 +204,12 @@ fn bind_frames_with(
     for rule in rules {
         let mut invalid = None;
         rule.values.retain_mut(|d| {
-            if !matches!(d.name.as_str(), "animation" | "animation-name") || d.source == "none" {
+            if !matches!(d.name.as_str(), "animation" | "animation-name")
+                || matches!(
+                    d.source.trim().to_ascii_lowercase().as_str(),
+                    "none" | "initial" | "unset" | "inherit" | "revert" | "revert-layer"
+                )
+            {
                 return true;
             }
             let dynamic = d.source.contains("var(");

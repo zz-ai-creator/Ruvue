@@ -18,9 +18,9 @@ fn initial(animation: bool) -> Timing {
         paused: false,
     }
 }
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct List {
-    columns: [Vec<Timing>; 8],
+    pub(super) columns: [Vec<Timing>; 8],
 }
 type Parsed<T> = Result<T, ParseError<()>>;
 fn invalid() -> ParseError<()> {
@@ -93,6 +93,12 @@ fn one(p: &mut Parser<'_>, animation: bool, column: Option<usize>) -> Parsed<Tim
             let ident = p.expect_ident_cloned()?;
             let keyword = ident.to_ascii_lowercase();
             let key = keyword.as_str();
+            if matches!(
+                key,
+                "inherit" | "initial" | "unset" | "revert" | "revert-layer"
+            ) {
+                return Err(invalid());
+            }
             match key {
                 "infinite" if animation && column.is_none_or(|i| i == 4) && !seen[4] => {
                     timing.iterations = None;
@@ -116,7 +122,11 @@ fn one(p: &mut Parser<'_>, animation: bool, column: Option<usize>) -> Parsed<Tim
                 }
                 _ if column.is_none_or(|i| i == 0) => {
                     timing.name = if animation {
-                        ident.to_string()
+                        if key == "none" {
+                            keyword
+                        } else {
+                            ident.to_string()
+                        }
                     } else {
                         keyword
                     };
@@ -136,9 +146,8 @@ fn one(p: &mut Parser<'_>, animation: bool, column: Option<usize>) -> Parsed<Tim
     Ok(timing)
 }
 impl List {
-    pub fn apply(&mut self, key: &str, value: &str) -> Option<()> {
-        let animation = key.starts_with("animation");
-        let column = match key {
+    pub(super) fn column(key: &str) -> Option<Option<usize>> {
+        Some(match key {
             "transition" | "animation" => None,
             "animation-name" | "transition-property" => Some(0),
             "animation-duration" | "transition-duration" => Some(1),
@@ -149,7 +158,11 @@ impl List {
             "animation-fill-mode" => Some(6),
             "animation-play-state" => Some(7),
             _ => return None,
-        };
+        })
+    }
+    pub fn apply(&mut self, key: &str, value: &str) -> Option<()> {
+        let animation = key.starts_with("animation");
+        let column = Self::column(key)?;
         let rows = if matches!(value, "initial" | "unset") {
             vec![initial(animation)]
         } else {

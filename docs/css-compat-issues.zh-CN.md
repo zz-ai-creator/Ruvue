@@ -50,10 +50,12 @@ CSS-20 更新。CSS UI 报告新增 6 帧 Chrome 对照 MAE 均为 0，专项 50
 - CSS-21 旧渲染器独立变换复位。cfeb0bd 的 64 帧均达原门限，但旧样式比较遗漏独立变换，离开 active 后矩阵残留。按与新样式相同的方法折算前一状态，保留热更新前的样式来源。`tools/motion/release.py` 在注册表 0.2.1 和本地候选的开发、编译宿主中都得到上沿 12→16→12→12。重新执行 64 帧，Daisy light/dark release MAE 恢复 0.497/0.314，Theme live dark/restored 恢复 0.348/0.461。原断言、CSS 和截图门限不变。
 - CSS-22 外部样式中空自定义属性值，以及变量替换后才可确定时长或名称的动画简写仍需独立诊断。CSS UI 的 daisyui.css 报告包含 4629 处 `--page-has-scroll:` 和 4380 处 `var(--page-scroll-lock) set-page-has-scroll forwards`。保留告警，待最小复现核查解析与求值阶段。
 
-## CSS-23 动画简写的 CSS 全局关键字（开放）
+## CSS-23 动画简写的 CSS 全局关键字（独立复现已修复）
 
 CSS UI 在 daisyUI aura 中发现。Ruvue 5b0e220 独立复现无需第三方库。在 Rust 组件的 window 中放置 `<div class="a"/>`，内嵌 `.a{animation:inherit}`。运行 `ruvue check App.rv --fast --json` 报 `Expected a keyframes name in the same style scope`。换成同内容的外部 test.css，普通检查成功但在字节 3 告警并跳过声明。内嵌 initial、unset、revert、revert-layer 同样失败。对照 none 通过，未定义名称 absent 被拒绝。
 
 排入下一轮通用动画级联修复，优先于增加动画属性。首个失败点在 ruvue-compiler/src/css.rs 的关键帧关联阶段。先识别整条声明的全局关键字，再由 Ruvue 级联和计算值处理继承、初始值与回退。检查变量替换、长属性覆盖和层顺序。暂未定位到 Ruvis 绘制问题。
 
 验收保留外部原样式与未知名称诊断。对照父级有动画和无动画、根节点、不同级联层及非法混合值，在静态与动态宿主核对计算结果、独立时间线和实际帧。仅消除告警不足以判定通过。
+
+修复后，内嵌和外部 animation:inherit 均不再误报。animation_global_keywords_resolve_before_keyframe_lookup 覆盖根级初始值、父级仅声明时长、变量回退、长属性覆盖、跨层回退与非法混合值。使用 Pillow、Playwright 和本机 Chrome 运行 `python tools/motion/wide.py target/debug/ruvue.exe`，0、500、1000 ms 每点五张 Chrome 图稳定，两种 Rust 宿主共六张整图 RGB 零差。500 ms 三行左沿为 50、40、60 px。仅对上述样本验收，未复测并行分支的完整 aura 页面。
