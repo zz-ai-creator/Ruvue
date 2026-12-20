@@ -590,7 +590,8 @@ types. Consult projectedFields for the runtime binding subset.
 ### Declared component events
 
 Run `python tools/events/component_emit.py --browser <chrome>` with Vue 3.5.22,
-then `python tools/events/matrix.py <cli> <ruvis> --case ComponentEmit --case ComponentOnce --case ObjectOn --case NamedOn --case DynamicOn --case Common --case Controls`.
+then `python tools/events/matrix.py <cli> <ruvis> --case ComponentEmit --case ComponentOnce --case ObjectOn --case NamedOn --case DynamicOn --case Common --case Controls --case Path`.
+Path checks target-first order through an anonymous parent, current index, fresh arrays, object identity within each callback and post-callback cleanup.
 Controls compares the same template and 24 steps against Vue. It checks stopPropagation, stopImmediatePropagation, preventDefault, passive cancellation and a dynamic listener with two synchronous calls.
 DynamicOn uses pointerDown and pointerUp to exercise switching from an empty string to click, pointerdown and back. The independent capture listener fires once across all changes. Dynamic native names accept one field, with common scalar fields and target IDs. Common compares capture, target and bubble snapshots with a programmatic Vue click. Component event names are still static. Run `python tools/events/dynamic_error.py <cli> <ruvis>` to check a successful binding followed by an invalid name. Every host must report the original attribute byte after a multibyte comment.
 NamedOn checks TS and JS setup constants with a fixed set of keys. After Clear the next Pick must use the replacement handler and receive both payload values.

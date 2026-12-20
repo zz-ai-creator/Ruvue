@@ -1,0 +1,28 @@
+<script setup lang="js">
+const log=ref("")
+let previous=null
+function record(e){
+    if(previous && previous.composedPath().length!==0) log.value+="stale"
+    previous=e
+    const route=e.composedPath()
+    const current=e.currentTarget
+    if(!current || route[0]!==e.target || route.length<3) return
+    const index=route.indexOf(current)
+    const ids=route.slice(0,3).map(node=>"id" in node?node.id:"")
+    route.splice(0)
+    const again=e.composedPath()
+    if(ids.join(",")==="leaf,,panel" && again[0]===e.target && again[index]===current){
+        log.value+=index
+    }
+}
+</script>
+<template>
+  <window width="420px" height="240px">
+    <div id="panel" @click.capture="record" @click="record">
+      <div @click="record">
+        <button id="leaf" @click="record">Pick</button>
+      </div>
+    </div>
+    <text>Log{{ log }}</text>
+  </window>
+</template>

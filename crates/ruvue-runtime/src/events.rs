@@ -226,6 +226,30 @@ impl Event {
         false
     }
 }
+/// Owned logical path for a queued Rust handler. Entries are authored IDs,
+/// ordered from target to root. Position, not an ID string, identifies the current node.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EventPath {
+    ids: Vec<String>,
+    current: usize,
+}
+impl EventPath {
+    pub fn ids(&self) -> &[String] {
+        &self.ids
+    }
+    pub fn current_index(&self) -> usize {
+        self.current
+    }
+    #[doc(hidden)]
+    pub fn from_event_json(json: &str) -> crate::Result<Self> {
+        let bad = || crate::Error::Type("Invalid event path".into());
+        let (current, ids): (usize, Vec<String>) = serde_json::from_str(json).map_err(|_| bad())?;
+        if current >= ids.len() {
+            return Err(bad());
+        }
+        Ok(Self { ids, current })
+    }
+}
 /// A listener may retain copied payloads but cannot retain dispatch authority.
 /// ```compile_fail
 /// use ruvue_runtime::events::Context;
@@ -236,6 +260,7 @@ pub struct Context<'a> {
     pub current_target: Element,
     pub phase: Phase,
     path: &'a [Element],
+    current_index: usize,
     passive: bool,
     transfer_output: Option<&'a RefCell<Option<String>>>,
     drag_access: Option<&'a drag::DragAccess<'a>>,
@@ -375,6 +400,15 @@ impl Router {
     /// Capture the dispatch state now. Later listeners may change the cancellation
     /// flag, and the worker must not borrow a live element or dispatch context.
     pub fn project_common(&self, ctx: &Context<'_>, out: &mut Vec<crate::Value>) {
+        self.project_listener(ctx, out, true);
+    }
+    #[doc(hidden)]
+    pub fn project_listener(
+        &self,
+        ctx: &Context<'_>,
+        out: &mut Vec<crate::Value>,
+        include_path: bool,
+    ) {
         use crate::Value as V;
         let event = ctx.event;
         let origin = *self.origin.get_or_init(Instant::now);
@@ -383,10 +417,17 @@ impl Router {
             Phase::Target => 2.,
             Phase::Bubble => 3.,
         };
+        let nodes = self.nodes.borrow();
+        let id = |key: &Element| {
+            nodes
+                .get(key)
+                .and_then(|n| n.id.as_deref())
+                .unwrap_or_default()
+        };
         let fields = [
             V::String(event.kind().spec().name.into()),
-            V::String(self.id(ctx.target()).unwrap_or_default()),
-            V::String(self.id(ctx.current_target).unwrap_or_default()),
+            V::String(id(&ctx.target()).into()),
+            V::String(id(&ctx.current_target).into()),
             V::Number(phase),
             V::Number(
                 event
@@ -401,9 +442,14 @@ impl Router {
             V::Bool(event.is_trusted()),
         ];
         const {
-            assert!(ruvue_view::event_binding::COMMON.len() == 9);
+            assert!(ruvue_view::event_binding::COMMON.len() == 10);
         }
         out.extend(fields);
+        if include_path {
+            let ids = ctx.path.iter().map(id).collect::<Vec<_>>();
+            let path = serde_json::to_string(&(ctx.current_index, ids)).expect("event path ids");
+            out.push(V::String(path));
+        }
     }
     pub fn mount(&self, parent: Option<Element>) -> Result<Element, Error> {
         self.origin.get_or_init(Instant::now);
@@ -594,6 +640,7 @@ impl Router {
                             current_target: at,
                             phase,
                             path: &path,
+                            current_index: if capture { path.len() - 1 - i } else { i },
                             transfer_output,
                             drag_access,
                             passive: l.options.passive,

@@ -262,7 +262,7 @@ impl Live {
                             values.extend([V::Bool(checked),V::Bool(false)]);
                         }
                     }
-                    router.project_common(ctx,&mut values);
+                    router.project_listener(ctx,&mut values,!event.starts_with("rvOnScalar"));
                     queue.borrow_mut().push(RoutedCall::Standard(event,row.clone(),name,values));
                 }).map_err(|e|format!("Listener: {e:?}"))?;
             }
@@ -301,7 +301,7 @@ impl Live {
                     if ctx.apply_controls(event){return}
                     let mut values=Vec::new();
                     if let Some(version)=&version{values.extend([V::String(version.clone()),V::String(row.clone())]);}
-                    router.project_common(ctx,&mut values);
+                    router.project_listener(ctx,&mut values,!event.starts_with("rvOnScalar"));
                     queue.borrow_mut().push(RoutedCall::Standard(event,row.clone(),name,values));
                 }).map_err(|e|format!("Dynamic listener at byte {}: {}",e.byte,e.reason))?;
                 if kind==Kind::Resize && state.resize.is_none(){state.resize=Some((el,None));}

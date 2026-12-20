@@ -78,6 +78,8 @@ Rust 可写 `record($event.type, $event.target.id, $event.currentTarget.id, $eve
 
 UI 线程在各监听器执行修饰符后记录取消状态。同一次点击中，捕获监听可能读到 `false`，稍后的冒泡监听读到 `true`。脚本回调收到排队的快照。同步取消可用 `.prevent` 或独立的 `@click="$event.preventDefault()"`。Rust、TS 和 JS 模板还支持 `$event.stopPropagation()` 和 `$event.stopImmediatePropagation()`，多个控制调用可用分号分隔。前者允许同节点同阶段的其他监听器继续执行，后者立即停止。被动监听不能取消默认动作。需要同时调用排队的方法时使用 `@click.prevent="save()"`。工作线程方法内部不能控制已结束的派发。脚本回调结束后，`currentTarget` 清空，`eventPhase` 归零。当前路由将事件标记为不受信任。参见 [Rust](../../tools/events/Common.rv) 和 [TypeScript](../../tools/events/CommonTS.rv)。
 
+[Rust](../../tools/events/Path.rv) 可用 `@click="record($event.composedPath())"` 调用 `fn record(&mut self, path: EventPath)`。`path.ids()` 从目标排到逻辑根。`path.current_index()` 标识当前监听位置，匿名或重复 ID 也可区分。未声明 `EventPath` 参数的 Rust 方法跳过路径序列化。[TS](../../tools/events/PathTS.rv) 和 JS 每次调用 `e.composedPath()` 获得独立数组，成员为带 ID 的快照。在同一回调中，目标和当前节点与 `e.target`、`e.currentTarget` 保持对象身份一致。回调结束后该方法返回空数组。原生路径不含浏览器文档节点或影子根。
+
 ### 表达式、特殊属性和 Vue 差异
 
 | 功能 | Ruvue 写法和边界 |

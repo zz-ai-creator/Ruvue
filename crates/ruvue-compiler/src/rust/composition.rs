@@ -155,7 +155,20 @@ impl Module {
         assign: Option<Target>,
         next: Option<String>,
     ) -> String {
-        let key = format!("rvOn{}", self.plan.events.len());
+        // The scalar event ABI is a prefix of the path-aware ABI. Opt out
+        // explicitly so unmarked JS and mixed component handlers keep the path.
+        let prefix = if self.scope.common_event
+            && self
+                .current()
+                .actions
+                .get(&name)
+                .is_some_and(|action| action.event_path.is_none())
+        {
+            "rvOnScalar"
+        } else {
+            "rvOn"
+        };
+        let key = format!("{prefix}{}", self.plan.events.len());
         self.plan.events.insert(
             key.clone(),
             Event {
@@ -224,7 +237,19 @@ impl Module {
             self.scope.payload = payload.first().copied();
             let args = args
                 .iter()
-                .map(|a| self.expression(a.as_expression().ok_or_else(bad)?, at, 0))
+                .enumerate()
+                .map(|(i,a)|{
+                    let expr=a.as_expression().ok_or_else(bad)?;
+                    let path_arg=self.current().actions.get(name).and_then(|a|a.event_path)==Some(i);
+                    let path_call=matches!(expr,E::CallExpression(c) if !c.optional && c.arguments.is_empty() && c.type_arguments.is_none() && path(&c.callee).as_deref()==Some("$event.composedPath"));
+                    if path_arg || path_call {
+                        if path_arg && path_call && self.scope.common_event {
+                            return self.local("$event.composedPath()").ok_or_else(bad);
+                        }
+                        return Err(Error::new(at,"Pass $event.composedPath() to an EventPath parameter of a native listener"));
+                    }
+                    self.expression(expr,at,0)
+                })
                 .collect::<Result<Vec<_>>>()?;
             self.scope.payload = None;
             args

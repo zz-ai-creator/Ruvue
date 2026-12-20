@@ -97,6 +97,7 @@ pub const COMMON: &[(&str, crate::Type)] = &[
     ("cancelable", crate::Type::Bool),
     ("defaultPrevented", crate::Type::Bool),
     ("isTrusted", crate::Type::Bool),
+    ("composedPath()", crate::Type::String),
 ];
 /// Scalar projections carried by generated action plans.
 pub fn native_fields(name: &str) -> Option<&'static [(&'static str, crate::Type)]> {

@@ -45,6 +45,15 @@ fn malformed_control_is_atomic_and_uncancelable_remains_uncanceled() {
 }
 
 #[test]
+fn event_path_preserves_duplicate_ids_without_exposing_handles() {
+    let path = EventPath::from_event_json(r#"[1,["same","same",""]]"#).unwrap();
+    assert_eq!(path.ids(), ["same", "same", ""]);
+    assert_eq!(path.current_index(), 1);
+    assert!(EventPath::from_event_json("[0,[]]").is_err());
+    assert!(EventPath::from_event_json(r#"[1,["x"]]"#).is_err());
+}
+
+#[test]
 fn projection_keeps_interface_prefix_and_dispatch_phase() {
     use ruvue_runtime::Value as V;
     let router = Router::default();
@@ -69,6 +78,9 @@ fn projection_keeps_interface_prefix_and_dispatch_phase() {
                     }
                     let mut values = vec![V::String("prefix".into())];
                     router.project_common(ctx, &mut values);
+                    let mut scalars = vec![];
+                    router.project_listener(ctx, &mut scalars, false);
+                    assert_eq!(scalars, &values[1..values.len() - 1]);
                     let V::Number(ms) = values[5] else {
                         panic!("missing timestamp")
                     };
@@ -88,7 +100,8 @@ fn projection_keeps_interface_prefix_and_dispatch_phase() {
                             V::Bool(true),
                             V::Bool(true),
                             V::Bool(phase != 1.),
-                            V::Bool(false)
+                            V::Bool(false),
+                            V::String(format!(r#"[{},["child",""]]"#, usize::from(phase != 2.))),
                         ]
                     );
                 },

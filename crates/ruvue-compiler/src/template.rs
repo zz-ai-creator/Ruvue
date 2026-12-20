@@ -292,12 +292,21 @@ fn listener_code(setup: &mut Setup, symbol: &str, method: &str, properties: &str
     let count = ruvue_view::event_binding::COMMON.len();
     writeln!(setup.code,r#"
 ;function {symbol}(id,...args){{
- const [type,targetId,currentId,eventPhase,timeStamp,bubbles,cancelable,defaultPrevented,isTrusted]=args.splice(-{count});
+ let [type,targetId,currentId,eventPhase,timeStamp,bubbles,cancelable,defaultPrevented,isTrusted,pathJSON]=args.splice(-{count});
  const e={{type,eventPhase,timeStamp,bubbles,cancelable,defaultPrevented,isTrusted,{properties}}};
  e.target={{...e.target,id:targetId}};
  e.currentTarget=eventPhase===2?e.target:{{...e.currentTarget,id:currentId}};
+ let path;
+ e.composedPath=()=>{{
+   if(pathJSON===null)return [];
+   if(!path){{
+     const [current,ids]=JSON.parse(pathJSON);
+     path=ids.map((id,i)=>i===0?e.target:i===current?e.currentTarget:{{id}});
+   }}
+   return path.slice();
+ }};
  try{{return {method}.__rvRow?{method}.__rvRow(id,e):{method}(e)}}
- finally{{e.currentTarget=null;e.eventPhase=0}}
+ finally{{e.currentTarget=null;e.eventPhase=0;path=null;pathJSON=null}}
 }}"#).unwrap();
     setup.functions.insert(symbol.into(), vec![]);
 }

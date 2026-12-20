@@ -822,6 +822,38 @@ fn component_boundaries_are_checked_before_emission() {
     }
 }
 #[test]
+fn event_path_requires_a_native_method_call_and_typed_destination() {
+    let p = Project::new("event-path");
+    for expr in [
+        "path('fake')",
+        "text($event.composedPath())",
+        "path($event.composedPath(1))",
+    ] {
+        p.write(
+            "App.rv",
+            &format!(
+                r#"<script lang="rust">
+#[derive(Default)] struct State {{}}
+impl State {{
+ fn path(&mut self, route:EventPath){{}}
+ fn text(&mut self, text:String){{}}
+}}
+</script>
+<template><window><button @click="{expr}">Run</button></window></template>"#
+            ),
+        );
+        let error = ruvue_backend_ruvis::compile_program(&p.0.join("App.rv"))
+            .err()
+            .expect("invalid path binding");
+        assert!(
+            error.message.contains("EventPath"),
+            "{expr}: {}",
+            error.message
+        );
+    }
+}
+
+#[test]
 fn event_controls_require_standalone_calls() {
     let p = Project::new("event-controls");
     for expr in [

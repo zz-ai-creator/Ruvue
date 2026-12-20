@@ -23,6 +23,7 @@ use syn::Type as SynType;
 pub struct Action {
     pub form_data: Option<usize>,
     pub drag_data: Option<usize>,
+    pub event_path: Option<usize>,
     pub tasks: bool,
     pub args: Vec<Type>,
     pub code: String,
@@ -534,6 +535,7 @@ impl Module {
         }
         let mut form_data = None;
         let mut drag_data = None;
+        let mut event_path = None;
         let mut args = vec![];
         let mut params = vec![];
         let mut mutable = false;
@@ -592,6 +594,22 @@ impl Module {
                                 continue;
                             }
                         }
+                    }
+                    if let SynType::Path(path) = &*p.ty
+                        && path.path.is_ident("EventPath")
+                    {
+                        if event_path.replace(args.len()).is_some() {
+                            return Err(Error::new(
+                                self.offset,
+                                "Expected one EventPath parameter",
+                            ));
+                        }
+                        params.push(format!(
+                            "super::EventPath::from_event_json(&arg{})?",
+                            args.len()
+                        ));
+                        args.push(Type::String);
+                        continue;
                     }
                     if let SynType::Path(path) = &*p.ty
                         && path.path.is_ident("DataTransfer")
@@ -672,6 +690,7 @@ impl Module {
                         Action {
                             form_data,
                             drag_data,
+                            event_path,
                             args,
                             code,
                             emits,

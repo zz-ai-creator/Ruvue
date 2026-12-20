@@ -980,6 +980,11 @@ fn emit_factory(code: &mut String, name: &str, m: &ruvue_compiler::rust::Module)
     } else {
         ""
     };
+    let form_import = if m.actions.values().any(|a| a.event_path.is_some()) {
+        format!("{form_import} use super::ruvue_runtime::events::EventPath;")
+    } else {
+        form_import.to_owned()
+    };
     let form_import = if m.actions.values().any(|a| a.drag_data.is_some()) {
         format!("{form_import} use super::ruvue_runtime::events::DataTransfer;")
     } else {

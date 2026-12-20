@@ -165,4 +165,27 @@ with sync_playwright() as pw:
             assert node.count()==1 and node.is_visible()==(op=="assertVisible"), (action,controls.inner_text())
         trace.append(controls.inner_text())
     (OUT / "vue-controls.json").write_text(json.dumps(trace))
+    source = Path(__file__).with_name("PathJS.rv").read_text()
+    page.evaluate("""template=>{
+        window.routeTrace=[]
+        Vue.createApp({
+            data:()=>({log:""}),
+            methods:{record(e){
+                const route=e.composedPath()
+                const at=route.indexOf(e.currentTarget)
+                const ids=route.slice(0,3).map(node=>node.id)
+                route.splice(0)
+                const next=e.composedPath()
+                routeTrace.push([at,ids,next[0]===e.target,next[at]===e.currentTarget])
+                window.lastRouteEvent=e
+            }},
+            template
+        }).mount(document.body.appendChild(document.createElement("aside")))
+    }""",source.split("<template>")[1].split("</template>")[0])
+    for _ in range(2):
+        page.locator("#leaf").click()
+        assert page.evaluate("lastRouteEvent.composedPath().length") == 0
+    trace = page.evaluate("window.routeTrace")
+    (OUT / "vue-path.json").write_text(json.dumps(trace))
+    assert trace == [[at,["leaf","","panel"],True,True] for at in [2,0,1,2]*2],trace
     browser.close()
