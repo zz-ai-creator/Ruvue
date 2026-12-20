@@ -426,7 +426,7 @@ impl Sheet<'_> {
         Ok((class, None))
     }
 }
-fn attached_atom(p: &mut Parser<'_>, parents: Option<&Selectors>) -> Parsed<String> {
+fn attached_atom(p: &mut Parser<'_>, parents: Option<&LogicalParents<'_>>) -> Parsed<String> {
     match p.next_including_whitespace_and_comments()? {
         Token::Delim('.') => {
             let atom = p.expect_ident_cloned()?;
@@ -855,11 +855,37 @@ fn logical_segment(segment: &str) -> Parsed<(String, &str)> {
 
 // A nested & inside a logical branch contributes the whole parent's
 // specificity. Keep its ancestry independent of the branch's own path.
-fn logical_parent(parents: Option<&Selectors>) -> Parsed<String> {
-    let Some([(name, _)]) = parents.map(Vec::as_slice) else {
-        return Err(ParseError::unexpected_token());
-    };
-    if name.len() > 4096 || name.contains("::") {
+struct LogicalParents<'a> {
+    selectors: &'a Selectors,
+    reference: std::cell::OnceCell<String>,
+}
+impl LogicalParents<'_> {
+    fn reference(&self) -> Parsed<String> {
+        if let Some(value) = self.reference.get() {
+            return Ok(value.clone());
+        }
+        let Some((_, scope)) = self.selectors.first() else {
+            return Err(ParseError::unexpected_token());
+        };
+        let mut size = 0;
+        let mut alternatives = Vec::new();
+        for (name, branch_scope) in self.selectors {
+            size += name.len() + 1;
+            if size > 4097 || branch_scope != scope {
+                return Err(ParseError::unexpected_token());
+            }
+            alternatives.push(logical_parent(name)?);
+        }
+        let value = if alternatives.len() == 1 {
+            alternatives.pop().unwrap()
+        } else {
+            format!("@is({})", alternatives.join(","))
+        };
+        Ok(self.reference.get_or_init(|| value).clone())
+    }
+}
+fn logical_parent(name: &str) -> Parsed<String> {
+    if name.contains("::") {
         return Err(ParseError::unexpected_token());
     }
     let mut path = name
@@ -875,7 +901,11 @@ fn logical_parent(parents: Option<&Selectors>) -> Parsed<String> {
     }
     Ok(subject)
 }
-fn logical(p: &mut Parser<'_>, depth: usize, parents: Option<&Selectors>) -> Parsed<String> {
+fn logical(
+    p: &mut Parser<'_>,
+    depth: usize,
+    parents: Option<&LogicalParents<'_>>,
+) -> Parsed<String> {
     if depth >= 16 {
         return Err(ParseError::unexpected_token());
     }
@@ -991,7 +1021,11 @@ fn logical(p: &mut Parser<'_>, depth: usize, parents: Option<&Selectors>) -> Par
                 arg.skip_whitespace();
                 let mut atoms = Vec::new();
                 if arg.try_parse(|q| q.expect_delim('&')).is_ok() {
-                    atoms.push(logical_parent(parents)?);
+                    atoms.push(
+                        parents
+                            .ok_or_else(ParseError::unexpected_token)?
+                            .reference()?,
+                    );
                 } else if let Ok(tag) = arg.try_parse(simple_name) {
                     atoms.push(format!("@{tag}"));
                 } else if arg.try_parse(|q| q.expect_delim('*')).is_ok() {
@@ -2101,9 +2135,13 @@ fn nested_suffix(p: &mut Parser<'_>, parents: &Selectors, sheet: &Sheet) -> Pars
             })
             .collect();
     }
+    let references = LogicalParents {
+        selectors: parents,
+        reference: Default::default(),
+    };
     let mut compound = String::new();
     while let Ok(atom) = p.try_parse(|q| -> Parsed<_> {
-        let atom = attached_atom(q, Some(parents))?;
+        let atom = attached_atom(q, Some(&references))?;
         // Retain the compact terminal class exclusion form. In other
         // positions :not() is an ordinary compound predicate and can be
         // followed by another condition or a state on the same element.
@@ -2147,6 +2185,17 @@ fn nested_suffix(p: &mut Parser<'_>, parents: &Selectors, sheet: &Sheet) -> Pars
         }
         let (rest, _) = sheet.selector(p, false)?;
         format!("{}{rest}", if direct { "> " } else { " " })
+    };
+    // Both occurrences of & have the specificity of the strongest parent,
+    // even if only a weaker branch matches this element.
+    let combined;
+    let parents = if parents.len() > 1
+        && let Some(group) = references.reference.get()
+    {
+        combined = vec![(group.clone(), parents[0].1)];
+        &combined
+    } else {
+        parents
     };
     parents
         .iter()
@@ -2618,6 +2667,25 @@ mod recovery_tests {
             ]
         );
     }
+    #[test]
+    fn logical_nesting_groups_both_references_for_maximum_specificity() {
+        let rules = parse_rules(
+            ".low,.high.other { &:not(&:active) {height:50px} }",
+            0,
+            None,
+        )
+        .unwrap();
+        let classes = rules
+            .iter()
+            .filter(|r| !r.values.is_empty())
+            .map(|r| r.class.as_str())
+            .collect::<Vec<_>>();
+        assert_eq!(
+            classes,
+            ["@is(low,high&other).@not(@is(low,high&other)&@state(active))"]
+        );
+    }
+
     #[test]
     fn logical_nesting_keeps_parent_path_and_rejects_unbound_references() {
         let mut report = Recovery::default();

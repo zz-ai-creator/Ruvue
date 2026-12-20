@@ -147,4 +147,6 @@ A nested adjacent or subsequent sibling selector retains the shared ancestor pat
 
 Relative :empty and :not(:empty) predicates use projected children and retained text. Generated ::before and ::after boxes do not count. Whitespace discarded by template parsing cannot participate in this test. RVUI v3 relation kinds 0–4 and 15–17 use state bits 18 and 19 for required and forbidden emptiness. Readers that reject these bits need updating for views using these predicates.
 
-Nested suffixes such as `&:not(&:active)` and `&:not(&:first-of-type, &:last-of-type)` can reference a single parent selector in logical branches. The inner reference retains the parent compound, ancestor path and specificity. Parent lists, generated sides, compact exclusion guards and parent encodings over 4,096 bytes are outside this expansion. Unbound references remain diagnostic.
+Nested suffixes such as `&:not(&:active)` and `&:not(&:first-of-type, &:last-of-type)` can reference same-scope parent selector lists in logical branches. The inner reference retains the parent compound, ancestor path and specificity. Both references use the highest specificity in the parent list. Mixed scopes, generated sides, compact exclusion guards and parent encodings over 4,096 bytes are outside this expansion. Unbound references remain diagnostic.
+
+Semantic aliases of div and span share their layout type’s visible overflow and content-box defaults. Author rules can override both properties.

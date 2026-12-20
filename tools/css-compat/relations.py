@@ -641,8 +641,8 @@ compare_browser(steps, "projected empty relations", conditional=True)
     &:not(&:first-of-type,&:last-of-type) {width:160px;}
 } }
 .strip > .cell.cell.cell {width:90px;}
-.cell { &:not(&:active) {height:50px;} }
-.cell.cell {height:40px;}
+.cell, .missing.unused { &:not(&:active) {height:50px;} }
+.cell.cell.cell.cell {height:40px;}
 </style>""", encoding="utf8")
 steps = []
 for action, height in [("pointerMove", 50), ("pointerDown", 40), ("pointerUp", 50)]:
