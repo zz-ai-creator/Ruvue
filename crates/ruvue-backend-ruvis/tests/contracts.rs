@@ -105,6 +105,43 @@ struct State {{ a: DrawingSource, b: DrawingSource, ink: CanvasSource, flag: boo
 }
 
 #[test]
+fn pointer_group_gestures_are_typed_and_preserve_drag() {
+    let p = Project::new("pointer-group");
+    let source = r#"<template><window><div @dblclick="open" @contextmenu="open"><text>Row</text></div></window></template>
+<script lang="rust">
+#[derive(Default)]
+struct State { x: f64 }
+impl State {
+    fn next(&mut self) {}
+    fn open(&mut self, x: f64, _y: f64) { self.x = x; }
+}
+</script>"#;
+    let compile = |s: &str| {
+        p.write("App.rv", s);
+        ruvue_backend_ruvis::compile_program(&p.0.join("App.rv"))
+    };
+    let doc = compile(source)
+        .unwrap()
+        .development_ir("native", "software", "inspect")
+        .unwrap();
+    let bindings = &doc["nodes"][1]["bindings"];
+    assert_eq!(bindings["role"], "group");
+    assert!(
+        bindings["gestures"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(serde_json::Value::is_string)
+    );
+    assert!(compile(&source.replace("x: f64, _y", "x: String, _y")).is_err());
+    assert!(compile(&source.replace("<div ", r#"<div tabindex="0" "#)).is_err());
+    let button = source
+        .replace("<div ", r#"<button @click="next" @drag="open" "#)
+        .replace("</div>", "</button>");
+    assert!(compile(&button).is_ok());
+}
+
+#[test]
 fn captured_drag_has_typed_offsets_and_requires_a_move_handler() {
     let p = Project::new("native-drag");
     let src = r#"<template><window><button @click="done" @drag="move_by" @dragend="done" @dragcancel="done">Seek</button></window></template>

@@ -1222,7 +1222,10 @@ impl Pass<'_> {
                             )?;
                             continue;
                         }
-                        if a.name == "drag" && n.tag == "button" {
+                        if (a.name == "drag" && n.tag == "button")
+                            || (matches!(a.name.as_str(), "dblclick" | "contextmenu")
+                                && matches!(n.tag.as_str(), "div" | "button"))
+                        {
                             a.value = m.handler(
                                 self.setup,
                                 &a.value,

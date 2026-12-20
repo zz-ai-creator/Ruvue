@@ -414,7 +414,8 @@ bindings!(
     59: editor,
     60: button_action,
     61: popup,
-    62: native_ref;
+    62: native_ref,
+    63: gestures;
     runs,
     inline,
     byte,

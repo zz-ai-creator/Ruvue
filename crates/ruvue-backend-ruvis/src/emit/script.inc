@@ -176,7 +176,7 @@ impl Bridge {
                         let units = f64::from(scene.logical_size()[0]) / f64::from(scene.physical_size()[0]);
                         args.extend(offset.map(|v| Value::Number(f64::from(v) * units)));
                     }
-                    self.session.worker.push("__rvDrag", args, Policy::Ordered)?;
+                    // @pointer_payload
                     continue;
                 }
             };

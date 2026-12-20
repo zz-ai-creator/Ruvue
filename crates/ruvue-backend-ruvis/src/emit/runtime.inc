@@ -409,6 +409,7 @@ struct Template {
     blur: Option<&'static str>,
     pointer_enter: Option<&'static str>,
     drag: [Option<&'static str>; 3],
+    gestures: Option<[Option<&'static str>; 2]>,
     pointer_leave: Option<&'static str>,
     hint: bool,
     slot_label: Option<(bool,&'static str)>,
@@ -1873,13 +1874,32 @@ impl Live {
             if fx.plan.is_some() || self.css_clocks.contains_key(&h) {
                 css_updates.push((h,fx.plan.clone(),hidden,fx.animation,fx.opacity,paint_targets[0]));
             }
-            if t.drag[0].is_some() {
+            if t.drag[0].is_some() || t.gestures.is_some() {
+                if t.role == Some("group") && t.gestures.is_some()
+                    && !ui::CAPABILITIES.iter().any(|&(key,rev)|key=="pointer-group-gestures" && rev>=1)
+                {
+                    return Err("Pointer gestures on a div require Ruvis pointer-group-gestures 1".into());
+                }
+                let gestures = t.gestures.unwrap_or_default();
                 let handlers = t.drag;
                 let row = d.key.1.clone();
                 let queue = self.keys.clone();
                 let disabled = d.disabled;
                 scene.on_gesture(h, move |target, event| {
                     if disabled || target != h { return false; }
+                    let pointer = match event {
+                        ui::Gesture::Double(x,y) => Some((gestures[0], [*x,*y])),
+                        ui::Gesture::Context(x,y) => Some((gestures[1], [*x,*y])),
+                        _ => None,
+                    };
+                    if let Some((action, position)) = pointer {
+                        if let Some(action) = action {
+                            queue.borrow_mut().push(RoutedCall::Drag(action,row.clone(),Some(position)));
+                            return true;
+                        }
+                        return false;
+                    }
+                    if handlers[0].is_none() { return false; }
                     let (index, delta) = match event {
                         ui::Gesture::Drag(dx, dy) => (0, Some([*dx, *dy])),
                         ui::Gesture::Drop(..) => (1, None),
@@ -2061,7 +2081,7 @@ impl Live {
                         },
                     )
                     .map_err(|e| format!("Control: {e:?}"))?;
-                if t.role == Some("group") && t.event.is_some() {
+                if t.role == Some("group") && (t.event.is_some() || t.gestures.is_some()) {
                     scene.set_pointer_click(h, !d.disabled)
                         .map_err(|e| format!("Group pointer click: {e:?}"))?;
                     if t.dismiss_clear {

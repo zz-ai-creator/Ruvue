@@ -169,6 +169,12 @@ impl Preview {
                 let offer=ui::DragOffer::new(ui::Transfer::Text(text.into()),None).map_err(|e|format!("Offer: {e:?}"))?;
                 if !(if op=="dragOverText"{self.scene.drag_over(&offer,[x,y])}else{self.scene.drop_offer(&offer,[x,y])}){return Err("Drop refused".into())}
             }
+            "contextMenu" => {
+                let (x, y) = self.input_point(arg)?;
+                if let Some(h) = self.scene.hit_test(x, y) {
+                    self.scene.gesture(h, ui::Gesture::Context(x, y));
+                }
+            }
             "pointerMove" | "pointerDown" | "pointerUp" | "clickAt" | "doubleClick" => {
                 let (x, y) = self.input_point(arg)?;
                 match op {
