@@ -22,7 +22,7 @@
 | CSS-16 | Tailwind 多按钮排列及字宽偏差，MAE 2.434 | 分离字体和间距计算、文字测量及布局，关联 CSS-10 |
 | CSS-17 | VS Code 预览 0.3.3 忽略 `<style src>` 和 `data-theme`。并行工作树 `editors/vscode` 0.3.4 已修复并在本机安装，尚未提交推送 | 支持工作区范围内的本地 CSS、未保存编辑及文件监听。该工作树报告 11 项预览测试、语法检查及六库 HTML 生成验证通过。合入后复验路径边界、主题切换与编辑刷新。原生渲染和像素一致性另验 |
 | CSS-18 | 文档根字体栈、相对字号与 Windows 字族选择。Tailwind 首按钮 Chrome 115×36、原生约 123×36。补根字体后 MAE 2.434→0.150，Daisy 曾由 0.930→2.158。14px/600 下首按钮 129 对约 119。Bulma 和 Pure 的 em、百分比、var/calc 需核查 | CSS UI 新缓存复测 system-ui 400/600、Arial 优先 600、ui-sans-serif 回退 600，宽 89/93/90/93，MAE 均 0。合并后按原样验证，分离计算字体与原生选字 |
-| CSS-19 | 全帧达标仍有局部差异。Pure Button group 局部 5.380，横排变纵排溢出。独立 CSS 审计分支 1ea412e 报告补齐边框后局部 MAE 5.412，y=420 时 Chrome 分隔线 x=287/362，原生 x=307。此为分支数据，尚未在事件分支复验。Pico 首次 Tab Actions 局部 2.123 | Pure.css 字节 4012 的 display:inline-block，另查行内格式化、border-right、word-spacing 和焦点。保留 examples/css-gallery/README.md 原始样本及分区复测 |
+| CSS-19 | 全帧达标仍有局部差异。Pure Button group 局部 5.380，横排变纵排溢出。独立 CSS 审计分支 1ea412e 报告补齐边框后局部 MAE 5.412，y=420 时 Chrome 分隔线 x=287/362，原生 x=307。后续独立分支 codex/css-html-s0-s5 报告原子行内盒布局将该局部 MAE 降至 0.003，整帧 1.288→0.211、聚焦 1.290→0.213。以上为分支数据，尚未在事件分支复验。Pico 首次 Tab Actions 局部 2.123 | Pure.css 字节 4012 的 display:inline-block，另查行内格式化、border-right、word-spacing 和焦点。保留 examples/css-gallery/README.md 原始样本及分区复测 |
 | CSS-20 | html/body 继承和独立布局由 Ruvue 负责。html 125%、body 75%、子项 6rem×2em，Chrome 120×30，原生 72×24。交换源码顺序还可能让父颜色覆盖子颜色 | 关联 CSS UI 工作树 tools/css-compat/DIFFERENCES.md 的 Document root roadmap。CSS UI 并行树已完成 html（:root）→ body → window 分层计算继承、字号和变量，rem 锚定 html。连续直接子代 html > body > window > div 前缀误判已在并行树修复，合并后复测 |
 
 CSS-14～16 来自并行工作树 `examples/css-gallery/gallery.py` 与各 `*.rv` 的展示对照。数值为报告的场景误差，未独立复测，尚未确定根因。先提取通用复现，再按层定位，不以 MAE 替代严格验收。
