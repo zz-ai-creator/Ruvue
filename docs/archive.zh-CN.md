@@ -13,6 +13,7 @@
 - [CSS libraries in native views](compatibility/libraries.md) · `compatibility/libraries.md`
 - [原生界面中的 CSS 库](compatibility/libraries.zh-CN.md) · `compatibility/libraries.zh-CN.md`
 - [CSS 通用能力问题记录](css-compat-issues.zh-CN.md) · `css-compat-issues.zh-CN.md`
+- [文件输入和范围滑块的接入契约](css-controls-contract.zh-CN.md) · `css-controls-contract.zh-CN.md`
 - [CSS Lite](css-lite.md) · `css-lite.md`
 - [CSS Lite](css-lite.zh-CN.md) · `css-lite.zh-CN.md`
 - [CSS 动画与过渡实施计划](css-motion-plan.zh-CN.md) · `css-motion-plan.zh-CN.md`
@@ -20,6 +21,7 @@
 - [CSS 动画与过渡](css-motion.zh-CN.md) · `css-motion.zh-CN.md`
 - [CSS Lite box comparison](css-parity.md) · `css-parity.md`
 - [CSS Lite 盒模型对照](css-parity.zh-CN.md) · `css-parity.zh-CN.md`
+- [CSS 属性审计与软件图层边界](css-properties.zh-CN.md) · `css-properties.zh-CN.md`
 - [CSS Lite scope for Ruvis](css-scope.md) · `css-scope.md`
 - [面向 Ruvis 的 CSS Lite 范围](css-scope.zh-CN.md) · `css-scope.zh-CN.md`
 - [Ruvue design principles](design.md) · `design.md`

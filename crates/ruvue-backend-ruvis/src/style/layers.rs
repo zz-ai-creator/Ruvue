@@ -17,6 +17,56 @@ fn turns(p: &mut Parser<'_>) -> Parsed<f32> {
     Ok(n)
 }
 
+fn linear_field(p: &mut Parser<'_>) -> Parsed<LayerField> {
+    if p.try_parse(|q| q.expect_ident_matching("to")).is_ok() {
+        // CSS corner keywords point along the normal of the opposite
+        // diagonal. In normalized box coordinates both axes contribute
+        // equally even on a non-square box.
+        let mut start = [0.; 2];
+        let mut end = [0.; 2];
+        for _ in 0..2 {
+            let (axis, positive) = match p.expect_ident_cloned()?.to_ascii_lowercase().as_str() {
+                "right" => (0, true),
+                "left" => (0, false),
+                "bottom" => (1, true),
+                "top" => (1, false),
+                _ => return Err(ParseError::unexpected_token()),
+            };
+            if start[axis] != end[axis] {
+                return Err(ParseError::unexpected_token());
+            }
+            if positive {
+                end[axis] = 1.
+            } else {
+                start[axis] = 1.
+            }
+            if p.try_parse(|q| q.expect_comma()).is_ok() {
+                return Ok(LayerField::Linear(start, end));
+            }
+        }
+        return Err(ParseError::unexpected_token());
+    }
+    let angle = if let Ok(n) = p.try_parse(turns) {
+        p.expect_comma()?;
+        n.rem_euclid(1.)
+    } else if let Ok(n) = p.try_parse(|q| q.expect_number()) {
+        if n != 0. {
+            return Err(ParseError::unexpected_token());
+        }
+        p.expect_comma()?;
+        0.
+    } else {
+        0.5
+    };
+    match angle {
+        0. => Ok(LayerField::Linear([0., 1.], [0., 0.])),
+        0.25 => Ok(LayerField::Linear([0., 0.], [1., 0.])),
+        0.5 => Ok(LayerField::Linear([0., 0.], [0., 1.])),
+        0.75 => Ok(LayerField::Linear([1., 0.], [0., 0.])),
+        _ => Err(ParseError::unexpected_token()),
+    }
+}
+
 fn position(p: &mut Parser<'_>) -> Parsed<[f32; 2]> {
     if p.try_parse(|q| q.expect_ident_matching("center")).is_ok() {
         return Ok([0.5; 2]);
@@ -69,15 +119,24 @@ fn field(p: &mut Parser<'_>, conic: bool) -> Parsed<LayerField> {
 
 pub(super) fn parse(value: &str, current: (u32, u8)) -> Option<LayerFill> {
     let mut parser = Parser::new(value);
-    let conic = match parser.expect_function().ok()?.to_ascii_lowercase().as_str() {
+    parse_one(&mut parser, current)
+}
+fn parse_one(parser: &mut Parser<'_>, current: (u32, u8)) -> Option<LayerFill> {
+    let name = parser.expect_function().ok()?.to_ascii_lowercase();
+    let conic = match name.as_str() {
+        "linear-gradient" => false,
         "conic-gradient" => true,
         "radial-gradient" => false,
         _ => return None,
     };
     let fill = parser
         .parse_nested_block(|p| -> Parsed<_> {
-            let field = field(p, conic)?;
-            let mut stops = p.parse_comma_separated(|q| -> Parsed<_> {
+            let field = if name == "linear-gradient" {
+                linear_field(p)?
+            } else {
+                field(p, conic)?
+            };
+            let stops = p.parse_comma_separated(|q| -> Parsed<_> {
                 q.skip_whitespace();
                 let start = q.position();
                 if matches!(q.next()?, Token::Function(_)) {
@@ -89,17 +148,32 @@ pub(super) fn parse(value: &str, current: (u32, u8)) -> Option<LayerFill> {
                 let (color, alpha) =
                     super::perceptual::parse_with_current(q.slice_from(start), current)
                         .ok_or_else(ParseError::unexpected_token)?;
-                let pos = if q.is_exhausted() {
-                    None
-                } else if let Ok(v) = q.try_parse(|x| x.expect_percentage()) {
-                    Some(v)
-                } else if conic {
-                    Some(turns(q)?)
-                } else {
-                    return Err(ParseError::unexpected_token());
+                let position = |q: &mut Parser<'_>| -> Parsed<Option<f32>> {
+                    if q.is_exhausted() {
+                        return Ok(None);
+                    }
+                    if let Ok(v) = q.try_parse(|x| x.expect_percentage()) {
+                        return Ok(Some(v));
+                    }
+                    if conic {
+                        return turns(q).map(Some);
+                    }
+                    if q.expect_number()? == 0. {
+                        Ok(Some(0.))
+                    } else {
+                        Err(ParseError::unexpected_token())
+                    }
                 };
-                Ok((pos, (color << 8) | u32::from(alpha)))
+                let rgba = (color << 8) | u32::from(alpha);
+                Ok((position(q)?, position(q)?, rgba))
             })?;
+            // A double-position stop is two consecutive stops of the same color.
+            let mut stops = stops
+                .into_iter()
+                .flat_map(|(a, b, rgba)| {
+                    std::iter::once((a, rgba)).chain(b.map(|v| (Some(v), rgba)))
+                })
+                .collect::<Vec<_>>();
             if !(2..=256).contains(&stops.len()) {
                 return Err(ParseError::unexpected_token());
             }
@@ -125,11 +199,98 @@ pub(super) fn parse(value: &str, current: (u32, u8)) -> Option<LayerFill> {
     (parser.is_exhausted() && fill.valid()).then_some(fill)
 }
 
+pub(super) fn multiple(value: &str) -> bool {
+    let mut parser = Parser::new(value);
+    parser.next().is_ok() && parser.expect_comma().is_ok()
+}
+
+#[derive(Default)]
+pub(super) struct Background {
+    pub images: Vec<LayerFill>,
+    pub color: Option<(u32, u8)>,
+}
+
+pub(super) fn stack(value: &str, current: (u32, u8), shorthand: bool) -> Option<Background> {
+    let mut result = Background::default();
+    let mut parser = Parser::new(value);
+    parser
+        .parse_comma_separated(|p| -> Parsed<()> {
+            let error = ParseError::unexpected_token;
+            // A color terminates the list, even when the final image is none.
+            if result.color.is_some() {
+                return Err(error());
+            }
+            let start = p.position();
+            while p.next().is_ok() {}
+            let parts = super::css_components::<5>(p.slice_from(start).trim()).ok_or_else(error)?;
+            let mut image = false;
+            let mut repeat_index = None;
+            let mut attachment = false;
+            for (index, part) in parts.into_iter().filter(|v| !v.is_empty()).enumerate() {
+                // The supported images fill their entire positioning area.
+                // The default scrolling attachment and a single full tile
+                // use the same geometry. Still reset omitted images/colors.
+                if shorthand && part.eq_ignore_ascii_case("scroll") {
+                    if attachment {
+                        return Err(error());
+                    }
+                    attachment = true;
+                } else if shorthand
+                    && (part.eq_ignore_ascii_case("no-repeat")
+                        || part.eq_ignore_ascii_case("repeat"))
+                {
+                    match repeat_index {
+                        None => repeat_index = Some(index),
+                        Some(first) if index == first + 1 => {}
+                        _ => return Err(error()),
+                    }
+                } else if part.eq_ignore_ascii_case("none") {
+                    if image {
+                        return Err(error());
+                    }
+                    image = true;
+                } else if let Some(fill) = parse(part, current) {
+                    if image || result.images.len() == 15 {
+                        return Err(error());
+                    }
+                    result.images.push(fill);
+                    image = true;
+                } else if shorthand && result.color.is_none() {
+                    result.color = Some(
+                        super::perceptual::parse_with_current(part, current).ok_or_else(error)?,
+                    );
+                } else {
+                    return Err(error());
+                }
+            }
+            Ok(())
+        })
+        .ok()?;
+    Some(result)
+}
+
+pub(super) fn backgrounds(top: &Option<LayerFill>, underlays: &[LayerFill]) -> String {
+    let fields = underlays
+        .iter()
+        .rev()
+        .chain(top)
+        .map(emit_fill)
+        .collect::<Vec<_>>()
+        .join(",");
+    format!("vec![{fields}]")
+}
+
 pub(super) fn emit(layer: &Option<LayerFill>) -> String {
     let Some(layer) = layer else {
         return "None".into();
     };
+    format!("Some({})", emit_fill(layer))
+}
+fn emit_fill(layer: &LayerFill) -> String {
     let shape = match layer.field {
+        LayerField::Linear(start, end) => {
+            format!("ui::Field::Linear{{start:{start:?},end:{end:?}}}")
+        }
         LayerField::Conic(center, turns) => {
             format!("ui::Field::Conic{{center:{center:?},turns:{turns:?}}}")
         }
@@ -143,7 +304,7 @@ pub(super) fn emit(layer: &Option<LayerFill>) -> String {
         .map(|(p, c)| format!("({p:?},ui::Ink::Rgba({c}))"))
         .collect::<Vec<_>>()
         .join(",");
-    format!("Some(ui::LayerFill{{field:{shape},stops:vec![{stops}]}})")
+    format!("ui::LayerFill{{field:{shape},stops:vec![{stops}]}}")
 }
 
 #[test]
@@ -192,5 +353,124 @@ fn conic_requires_square_geometry_and_rejects_unrepresentable_stops() {
             super::Style::lower(&c.root.children[0], &refs, None, &[], 0, 640.).is_err(),
             "{image}"
         );
+    }
+}
+
+#[test]
+fn image_lists_are_atomic_and_keep_css_order() {
+    let current = (0x123456, 255);
+    let ramp = "linear-gradient(to left, rgb(255,0,0),currentColor)";
+    assert!(!multiple(ramp));
+    let text = format!("{ramp}, radial-gradient(white, black)");
+    assert!(multiple(&text));
+    let layers = stack(&text, current, false).unwrap().images;
+    assert_eq!(layers[0].field, LayerField::Linear([1., 0.], [0., 0.]));
+    assert_eq!(layers[0].stops, vec![(0., 0xff0000ff), (1., 0x123456ff)]);
+    assert!(matches!(layers[1].field, LayerField::Radial(..)));
+    for invalid in [
+        "url(image.png)",
+        "linear-gradient(45deg,red,blue)",
+        "radial-gradient(red,blue 0%)",
+        "",
+    ] {
+        assert!(stack(&format!("{ramp},{invalid}"), current, false).is_none());
+    }
+    assert!(stack(&[ramp; 15].join(","), current, false).is_some());
+    assert!(stack(&[ramp; 16].join(","), current, false).is_none());
+}
+
+#[test]
+fn linear_directions_are_relative_to_the_box() {
+    let field = |dir: &str| {
+        parse(
+            &format!("linear-gradient({dir},black,transparent)"),
+            (0, 255),
+        )
+        .map(|f| f.field)
+    };
+    for dir in ["to bottom left", "to left bottom", "to LEFT BOTTOM"] {
+        assert_eq!(field(dir), Some(LayerField::Linear([1., 0.], [0., 1.])));
+    }
+    assert_eq!(
+        field("to top right"),
+        Some(LayerField::Linear([0., 1.], [1., 0.]))
+    );
+    assert_eq!(field("0"), field("to top"));
+    assert_eq!(field("-90deg"), field("to left"));
+    for dir in [
+        "to right left",
+        "to top top",
+        "to top right left",
+        "1",
+        "to center",
+        "45deg",
+    ] {
+        assert!(field(dir).is_none(), "{dir}");
+    }
+}
+
+#[test]
+fn transparent_slots_last_color_and_stop_pairs() {
+    let current = (0x112233, 255);
+    let ramp = "linear-gradient(red 0 25%,blue 75% 100%)";
+    let layers = stack(&format!("none,{ramp},none,currentColor"), current, true).unwrap();
+    assert_eq!(layers.color, Some(current));
+    assert_eq!(layers.images.len(), 1);
+    assert_eq!(
+        layers.images[0].stops,
+        vec![
+            (0., 0xff0000ff),
+            (0.25, 0xff0000ff),
+            (0.75, 0x0000ffff),
+            (1., 0x0000ffff)
+        ]
+    );
+    assert!(
+        stack("none,none", current, false)
+            .unwrap()
+            .images
+            .is_empty()
+    );
+    for css in [
+        "red,none",
+        "none none",
+        "red blue",
+        "none,",
+        "linear-gradient(red 30% 20%,blue)",
+        "linear-gradient(red 0% 20% 40%,blue)",
+        "none,linear-gradient(red 0% 50%,blue 50% 100%)",
+    ] {
+        assert!(stack(css, current, true).is_none(), "{css}");
+    }
+    assert!(stack("none,red", current, false).is_none());
+    assert!(parse("conic-gradient(red 0deg 30deg,blue 180deg 360deg)", current).is_some());
+}
+
+#[test]
+fn whole_tile_shorthands_reset_images_and_validate_each_layer() {
+    let current = (0, 255);
+    let value = stack(
+        "no-repeat linear-gradient(red,red) scroll, scroll blue none repeat",
+        current,
+        true,
+    )
+    .unwrap();
+    assert_eq!(value.images.len(), 1);
+    assert_eq!(value.color, Some((0xff, 255)));
+    for raw in ["scroll", "no-repeat", "scroll repeat", "repeat no-repeat"] {
+        let empty = stack(raw, current, true).unwrap();
+        assert!(empty.images.is_empty() && empty.color.is_none());
+        assert!(stack(raw, current, false).is_none());
+    }
+    for raw in [
+        "red scroll, none",
+        "scroll scroll",
+        "repeat scroll no-repeat",
+        "repeat no-repeat repeat",
+        "fixed red",
+        "local",
+        "red no-repeat blue",
+    ] {
+        assert!(stack(raw, current, true).is_none(), "{raw}");
     }
 }

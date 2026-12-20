@@ -62,13 +62,19 @@ fn decode_style(v: &ViewPaint, literal: bool, style:Style) -> (Style, Visual, Ex
     });
     let layer=|fill:&rvui::LayerFill|ui::LayerFill{
         field:match fill.field{
+            rvui::LayerField::Linear(start,end)=>ui::Field::Linear{start,end},
             rvui::LayerField::Conic(center,turns)=>ui::Field::Conic{center,turns},
             rvui::LayerField::Radial(center,radii)=>ui::Field::Radial{center,radii},
         },
         stops:fill.stops.iter().map(|&(pos,rgba)|(pos,ui::Ink::Rgba(rgba))).collect(),
     };
     let effects=Effects{
-        layers:css_layers(fx.layer_background.as_ref().map(layer),fx.layer_mask.as_ref().map(layer)),
+        layers:css_layers(fx.underlays.iter().rev().chain(&fx.layer_background).map(layer).collect(),fx.layer_mask.as_ref().map(layer),
+            fx.composite.filters.iter().map(|f|match f{
+                rvui::LayerFilter::Shadow(offset,sigma,rgba)=>ui::Effect::Shadow(*offset,2.*sigma,ui::Ink::Rgba(*rgba)),
+                rvui::LayerFilter::Blur(r)=>ui::Effect::Blur(*r),
+                rvui::LayerFilter::Matrix(m)=>ui::Effect::ColorMatrix(*m),
+            }).collect(),fx.composite.backdrop,fx.composite.blend),
         plan:fx.motion.clone().map(std::sync::Arc::new),
         overlay:fx.overlay,
         mask:fx.mask,
@@ -97,6 +103,11 @@ fn decode_style(v: &ViewPaint, literal: bool, style:Style) -> (Style, Visual, Ex
         None
     };
     if literal {
+        let effects = match background(v) {
+            Some(ui::Ink::Rgba(c)) if c & 255 == 0 => effects,
+            Some(c) => css_text_background(effects,c),
+            None => effects,
+        };
         return (
             style,
             Visual::Text(
@@ -190,10 +201,61 @@ fn patch_layout<'a>(mut s:Style,input:impl Iterator<Item=(&'a String,&'a rvui::L
         $($other)*
         _=>panic!("Invalid length {}",$v)
     }}}
-    macro_rules! track {($v:expr)=>{measure!($v,("auto",_)=>auto(),("fr",x)=>fr(x.trim_end_matches(')').parse::<f32>().unwrap()),)}}
+    macro_rules! dimension {($v:expr)=>{measure!($v,
+        ("auto",_)=>auto(),
+        ("min_content",_)=>Dimension::min_content(),
+        ("max_content",_)=>Dimension::max_content(),
+        ("stretch",_)=>Dimension::stretch(),
+        ("fit_content",_)=>Dimension::fit_content(),
+        ("fit_content_px",x)=>Dimension::fit_content_px(x.trim_end_matches(')').parse().unwrap()),
+        ("fit_content_percent",x)=>Dimension::fit_content_percent(x.trim_end_matches(')').parse().unwrap()),
+    )}}
+    macro_rules! track_size {($v:expr,$($extra:tt)*)=>{measure!($v,
+        ("auto",_)=>auto(),
+        ("min_content",_)=>min_content(),
+        ("max_content",_)=>max_content(),
+        $($extra)*
+    )}}
+    macro_rules! track {($v:expr)=>{track_size!($v,
+        ("fit_content",x)=>fit_content(measure!(x,)),
+        ("fr",x)=>fr(x.trim_end_matches(')').parse::<f32>().unwrap()),
+    )}}
     for (key,value) in input {
         let computed;
         let v:&str=match value {
+            rvui::LayoutValue::Grid(grid)=>{
+                use rvui::GridValue;
+                match grid {
+                    GridValue::Names(groups)=>{
+                        let names=groups.iter().map(|g|g.iter().map(|name|name.as_str().into()).collect()).collect();
+                        if key=="grid_template_row_names"{s.grid_template_row_names=names;}
+                        else{s.grid_template_column_names=names;}
+                    }
+                    GridValue::Areas(rows,cols,areas)=>{
+                        s.grid_template_areas=Some(ui::taffy::GridTemplateAreas{
+                            row_count:*rows,column_count:*cols,
+                            areas:areas.iter().map(|(name,[t,l,b,r])|ui::taffy::GridTemplateArea{
+                                name:name.as_str().into(),row_start:*t,column_start:*l,row_end:*b,column_end:*r
+                            }).collect()
+                        });
+                    }
+                    GridValue::Line(..)|GridValue::Span(..)=>{
+                        let placement=match grid {
+                            GridValue::Line(n,i)=>GridPlacement::NamedLine(n.as_str().into(),*i as i16),
+                            GridValue::Span(n,i)=>GridPlacement::NamedSpan(n.as_str().into(),*i),
+                            _=>unreachable!()
+                        };
+                        match key.as_str(){
+                            "grid_column.start"=>s.grid_column.start=placement,
+                            "grid_column.end"=>s.grid_column.end=placement,
+                            "grid_row.start"=>s.grid_row.start=placement,
+                            "grid_row.end"=>s.grid_row.end=placement,
+                            _=>unreachable!()
+                        }
+                    }
+                }
+                continue;
+            }
             rvui::LayoutValue::Literal(raw)=>raw,
             rvui::LayoutValue::Comparison(op,terms)=>{
                 let mut values=terms.iter().map(|f| f.px+vp[0]*f.vw+vp[1]*f.vh);
@@ -230,13 +292,13 @@ fn patch_layout<'a>(mut s:Style,input:impl Iterator<Item=(&'a String,&'a rvui::L
                 .filter(|p| !p.is_empty())
         };
         match key.as_str() {
-            "size.width" => s.size.width = measure!(v,("auto",_)=>auto(),),
-            "size.height" => s.size.height = measure!(v,("auto",_)=>auto(),),
+            "size.width" => s.size.width = dimension!(v),
+            "size.height" => s.size.height = dimension!(v),
             "min_size.width" => s.min_size.width = measure!(v,("auto",_)=>auto(),),
             "min_size.height" => s.min_size.height = measure!(v,("auto",_)=>auto(),),
             "max_size.width" => s.max_size.width = measure!(v,("auto",_)=>auto(),),
             "max_size.height" => s.max_size.height = measure!(v,("auto",_)=>auto(),),
-            "flex_basis" => s.flex_basis = measure!(v,("auto",_)=>auto(),),
+            "flex_basis" => s.flex_basis = dimension!(v),
             "gap.width" => s.gap.width = measure!(v,),
             "gap.height" => s.gap.height = measure!(v,),
             "border.top" => s.border.top = measure!(v,),
@@ -344,7 +406,7 @@ fn patch_layout<'a>(mut s:Style,input:impl Iterator<Item=(&'a String,&'a rvui::L
                         if let Some(args) = t.strip_prefix("minmax(") {
                             let (min, max) =
                                 args.strip_suffix(')').unwrap().split_once(',').unwrap();
-                            minmax(measure!(min,("auto",_)=>auto(),), track!(max))
+                            minmax(track_size!(min,), track!(max))
                         } else {
                             track!(t)
                         }
@@ -357,7 +419,7 @@ fn patch_layout<'a>(mut s:Style,input:impl Iterator<Item=(&'a String,&'a rvui::L
                         if let Some(args) = t.strip_prefix("minmax(") {
                             let (min, max) =
                                 args.strip_suffix(')').unwrap().split_once(',').unwrap();
-                            minmax(measure!(min,("auto",_)=>auto(),), track!(max))
+                            minmax(track_size!(min,), track!(max))
                         } else {
                             track!(t)
                         }
@@ -370,7 +432,7 @@ fn patch_layout<'a>(mut s:Style,input:impl Iterator<Item=(&'a String,&'a rvui::L
                         if let Some(args) = t.strip_prefix("minmax(") {
                             let (min, max) =
                                 args.strip_suffix(')').unwrap().split_once(',').unwrap();
-                            minmax(measure!(min,("auto",_)=>auto(),), track!(max))
+                            minmax(track_size!(min,), track!(max))
                         } else {
                             track!(t)
                         }
@@ -383,7 +445,7 @@ fn patch_layout<'a>(mut s:Style,input:impl Iterator<Item=(&'a String,&'a rvui::L
                         if let Some(args) = t.strip_prefix("minmax(") {
                             let (min, max) =
                                 args.strip_suffix(')').unwrap().split_once(',').unwrap();
-                            minmax(measure!(min,("auto",_)=>auto(),), track!(max))
+                            minmax(track_size!(min,), track!(max))
                         } else {
                             track!(t)
                         }

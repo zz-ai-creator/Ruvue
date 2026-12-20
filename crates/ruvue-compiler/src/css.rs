@@ -336,6 +336,13 @@ impl Sheet<'_> {
             };
             if bare_state || p.try_parse(|p| p.expect_delim('*')).is_ok() {
                 class.push_str("@*");
+            } else if let Ok(atom) = p.try_parse(|q| -> Parsed<_> {
+                match q.next()? {
+                    Token::IDHash(id) => id_atom(id),
+                    _ => Err(ParseError::unexpected_token()),
+                }
+            }) {
+                class.push_str(&atom);
             } else if p.try_parse(|q| q.expect_square_bracket_block()).is_ok() {
                 class.push_str(&p.parse_nested_block(attribute_atom)?);
             } else if p.try_parse(|q| q.expect_colon()).is_ok() {
@@ -373,7 +380,7 @@ impl Sheet<'_> {
             }
             if let Ok(state) = p.try_parse(|p| {
                 p.expect_colon()?;
-                p.expect_ident_cloned()
+                pseudo_name(p)
             }) {
                 if !(matches!(&*state, "hover" | "active" | "focus-visible" | "disabled")
                     || self.allow_media
@@ -450,6 +457,7 @@ fn attached_atom(p: &mut Parser<'_>, parents: Option<&LogicalParents<'_>>) -> Pa
             }
             Ok(atom.replace(':', "\u{1f}"))
         }
+        Token::IDHash(id) => id_atom(id),
         Token::SquareBracketBlock => p.parse_nested_block(attribute_atom),
         Token::Colon => {
             // Keep the terminal state in suffix form (including keyboard
@@ -472,13 +480,14 @@ fn attached_atom(p: &mut Parser<'_>, parents: Option<&LogicalParents<'_>>) -> Pa
                         {
                             return Err(ParseError::unexpected_token());
                         }
-                        if parents.is_none() {
-                            state_ident(q)?;
-                        } else if !matches!(
-                            q.next_including_whitespace_and_comments()?,
-                            Token::Ident(_) | Token::Function(_)
-                        ) {
-                            return Err(ParseError::unexpected_token());
+                        // A later simple pseudo-class may itself be followed by
+                        // another state. Keep every occurrence for specificity.
+                        match q.next_including_whitespace_and_comments()? {
+                            Token::Ident(_) => {}
+                            Token::Function(f)
+                                if parents.is_some()
+                                    || !f.eq_ignore_ascii_case("input-modality") => {}
+                            _ => return Err(ParseError::unexpected_token()),
                         }
                     }
                     Token::Delim('.') | Token::SquareBracketBlock if parents.is_some() => {}
@@ -531,9 +540,16 @@ fn relative_atom(p: &mut Parser<'_>) -> Parsed<String> {
 fn relative_predicate(q: &mut Parser<'_>) -> Parsed<String> {
     match q.next_including_whitespace_and_comments()? {
         Token::Delim('.') => simple_name(q),
+        Token::IDHash(id) => id_atom(id),
         Token::SquareBracketBlock => q.parse_nested_block(attribute_atom),
         Token::Colon => {
-            let name = simple_name(q)?;
+            let name = pseudo_name(q)?;
+            match name.as_str() {
+                "popover-open" => return Ok("@[$popover=true]".into()),
+                "modal" => return Ok("@[$modal=true]".into()),
+                "open" => return Ok("@[$open=true]".into()),
+                _ => {}
+            }
             if !matches!(
                 name.as_str(),
                 "valid"
@@ -608,6 +624,9 @@ fn relative_exclusion(q: &mut Parser<'_>) -> Parsed<String> {
             if matches!(p.next_including_whitespace_and_comments()?, Token::Colon) {
                 p.reset(&start);
                 let pred = relative_predicate(p)?;
+                if pred.starts_with("@[") {
+                    return Ok(pred);
+                }
                 return Ok(format!("@state({})", &pred[1..]));
             }
             p.reset(&start);
@@ -624,6 +643,7 @@ fn relative_exclusion(q: &mut Parser<'_>) -> Parsed<String> {
                         | "id"
                         | "name"
                         | "for"
+                        | "popover"
                         | "popovertarget"
                         | "aria-invalid"
                         | "aria-disabled"
@@ -652,6 +672,37 @@ struct RelativeCompound {
 }
 
 fn relative_compound(q: &mut Parser<'_>, allow_position: bool) -> Parsed<RelativeCompound> {
+    parse_compound(q, allow_position, false)
+}
+fn filtered_ordinal(q: &mut Parser<'_>) -> Parsed<String> {
+    if !matches!(q.next_including_whitespace_and_comments()?, Token::Colon) {
+        return Err(ParseError::unexpected_token());
+    }
+    let axis = match q.expect_function()?.to_ascii_lowercase().as_ref() {
+        "nth-child" => 13,
+        "nth-last-child" => 14,
+        _ => return Err(ParseError::unexpected_token()),
+    };
+    q.parse_nested_block(|v| {
+        let (a, b) = cssparser::parse_nth(v)?;
+        v.expect_ident_matching("of")?;
+        let filters = v
+            .parse_comma_separated(|arg| relative_compound(arg, false))?
+            .into_iter()
+            .flat_map(|c| c.alternatives)
+            .collect::<Vec<_>>();
+        if filters.is_empty() || filters.len() > 64 {
+            return Err(ParseError::unexpected_token());
+        }
+        Ok(format!("@rank({axis},{a},{b},{})", filters.join(",")))
+    })
+}
+fn parse_compound(
+    q: &mut Parser<'_>,
+    allow_position: bool,
+    mut filtered: bool,
+) -> Parsed<RelativeCompound> {
+    let mut ranked = false;
     q.skip_whitespace();
     let mut common = Vec::new();
     if let Ok(tag) = q.try_parse(simple_name) {
@@ -675,11 +726,19 @@ fn relative_compound(q: &mut Parser<'_>, allow_position: bool) -> Parsed<Relativ
             common.push(atom);
             continue;
         }
+        if filtered && let Ok(rank) = q.try_parse(filtered_ordinal) {
+            common.push(rank);
+            ranked = true;
+            filtered = false;
+            continue;
+        }
         if position.is_none()
             && allow_position
+            && !ranked
             && let Ok(rank) = q.try_parse(ordinal)
         {
             position = Some(rank);
+            filtered = false;
             continue;
         }
         if let Ok(exclusion) = q.try_parse(relative_exclusion) {
@@ -736,7 +795,10 @@ fn relative_compound(q: &mut Parser<'_>, allow_position: bool) -> Parsed<Relativ
 
 fn relative_subject(q: &mut Parser<'_>, op: &str) -> Parsed<String> {
     let path = matches!(op, "child" | "has");
-    let first = relative_compound(q, path)?;
+    let first = parse_compound(q, path, path)?;
+    if !q.is_exhausted() && first.alternatives.iter().any(|s| s.contains("@rank(")) {
+        return Err(ParseError::unexpected_token());
+    }
     if path && !q.is_exhausted() {
         // Each link gets one predicate slot. An unranked link uses all
         // sibling positions and contributes no ordinal specificity.
@@ -1041,7 +1103,7 @@ fn logical(
     }
     if depth > 0
         && let Ok(name) = p.try_parse(|q| -> Parsed<String> {
-            let name = simple_name(q)?;
+            let name = pseudo_name(q)?;
             if matches!(
                 name.as_str(),
                 "focus-visible"
@@ -1063,15 +1125,48 @@ fn logical(
     {
         return Ok(format!("@state({name})"));
     }
+    if p.try_parse(|q| q.expect_ident_matching("enabled")).is_ok() {
+        return Ok("@[$enabled]".into());
+    }
+    if p.try_parse(|q| q.expect_ident_matching("any-link")).is_ok() {
+        return Ok("@[$link]".into());
+    }
+    for (name, predicate) in [
+        (
+            "read-write",
+            "@is(@[$editor]&@where(@[$enabled]&@not(@[readonly])))",
+        ),
+        (
+            "read-only",
+            "@not(@[$editor]&@where(@[$enabled]&@not(@[readonly])))",
+        ),
+        ("popover-open", "@[$popover=true]"),
+        ("modal", "@[$modal=true]"),
+    ] {
+        if p.try_parse(|q| q.expect_ident_matching(name)).is_ok() {
+            return Ok(predicate.into());
+        }
+    }
     if p.try_parse(|q| q.expect_ident_matching("open")).is_ok() {
         // Internal predicate uses the same variant and relation machinery as
         // boolean attributes, but is not an author-supplied ARIA attribute.
         return Ok("@[$open=true]".into());
     }
+    if p.try_parse(|q| {
+        let name = pseudo_name(q)?;
+        if name == "placeholder-shown" {
+            Ok(())
+        } else {
+            Err(ParseError::unexpected_token())
+        }
+    })
+    .is_ok()
+    {
+        return Ok("@self(@placeholder-shown)".into());
+    }
     for name in [
         "checked",
         "indeterminate",
-        "placeholder-shown",
         "valid",
         "invalid",
         "required",
@@ -1087,6 +1182,22 @@ fn logical(
         }
     }
     let func = p.expect_function()?.to_ascii_lowercase();
+    if func == "lang" {
+        return p.parse_nested_block(|q| {
+            let ranges = q.parse_comma_separated(|item| {
+                let range = item.expect_ident_or_string()?.to_ascii_lowercase();
+                if range != "*"
+                    && range.split('-').any(|s| {
+                        s.is_empty() || s.len() > 8 || !s.bytes().all(|b| b.is_ascii_alphanumeric())
+                    })
+                {
+                    return Err(ParseError::unexpected_token());
+                }
+                Ok(range)
+            })?;
+            Ok(format!("@lang({})", ranges.join("|")))
+        });
+    }
     if func == "dir" {
         return p.parse_nested_block(|q| {
             let value = q.expect_ident()?.to_ascii_lowercase();
@@ -1186,6 +1297,7 @@ fn logical(
                             }
                             Ok(name.replace(':', "\u{1f}"))
                         }
+                        Token::IDHash(id) => id_atom(&id),
                         Token::SquareBracketBlock => q.parse_nested_block(attribute_atom),
                         Token::Colon
                             if q.try_parse(|q| q.expect_ident_matching("root")).is_ok() =>
@@ -1236,6 +1348,18 @@ fn logical(
     })?;
     Ok(format!("@{func}({})", choices.join(",")))
 }
+// Use attribute matching but retain the ID specificity component. The
+// internal flag cannot be authored as an attribute selector modifier.
+fn id_atom(id: &str) -> Parsed<String> {
+    if id.is_empty()
+        || !id
+            .chars()
+            .all(|c| c.is_alphanumeric() || matches!(c, '-' | '_'))
+    {
+        return Err(ParseError::unexpected_token());
+    }
+    Ok(format!("@[id={id};#]"))
+}
 fn attribute_atom(p: &mut Parser<'_>) -> Parsed<String> {
     let name = simple_name(p)?;
     if p.is_exhausted() {
@@ -1283,8 +1407,17 @@ fn state_name(p: &mut Parser<'_>) -> Parsed<String> {
     p.expect_colon()?;
     state_ident(p)
 }
+fn pseudo_name(p: &mut Parser<'_>) -> Parsed<String> {
+    let name = simple_name(p)?.to_ascii_lowercase();
+    Ok(match name.as_str() {
+        "-moz-focusring" => "focus-visible".into(),
+        "-moz-placeholder" | "-ms-input-placeholder" => "placeholder-shown".into(),
+        _ => name,
+    })
+}
+
 fn state_ident(p: &mut Parser<'_>) -> Parsed<String> {
-    let name = simple_name(p)?;
+    let name = pseudo_name(p)?;
     if !matches!(
         name.as_str(),
         "hover"
@@ -1435,6 +1568,7 @@ fn append_rules(
     let mut selectors = selectors.into_iter().peekable();
     while let Some((class, local_prefix)) = selectors.next() {
         rules.push(StyleRule {
+            starting: false,
             css_scope: None,
             scope_boundary: None,
             class,
@@ -1454,6 +1588,8 @@ fn append_rules(
             media_upper: None,
             reduced_motion: None,
             prefers_dark: None,
+            landscape: None,
+            viewport_ranges: Default::default(),
             scope: Some(0),
             origin: None,
         });
@@ -1542,7 +1678,22 @@ fn scope_boundaries(out: &mut Vec<StyleRule>, bounds: &CssScope, byte: usize) {
     }
 }
 
+fn mark_starting(rule: &mut StyleRule) -> Parsed<()> {
+    if rule.starting
+        || rule.values.iter().any(|d| {
+            !matches!(
+                d.name.as_str(),
+                "opacity" | "scale" | "rotate" | "translate" | "transform"
+            )
+        })
+    {
+        return Err(ParseError::unexpected_token());
+    }
+    rule.starting = true;
+    Ok(())
+}
 enum Group {
+    Starting,
     Query(Vec<Conditions>),
     Keyframes(String),
     Property(String),
@@ -1573,6 +1724,7 @@ pub(super) fn layer_name(q: &mut Parser<'_>) -> Parsed<Vec<String>> {
 }
 pub(super) fn marker(layer: Vec<String>, byte: usize) -> StyleRule {
     StyleRule {
+        starting: false,
         css_scope: None,
         scope_boundary: None,
         layer,
@@ -1586,6 +1738,8 @@ pub(super) fn marker(layer: Vec<String>, byte: usize) -> StyleRule {
         media_upper: None,
         reduced_motion: None,
         prefers_dark: None,
+        landscape: None,
+        viewport_ranges: Default::default(),
         default_rule: false,
         css_warnings: None,
         declaration_base: 0,
@@ -1596,12 +1750,14 @@ pub(super) fn marker(layer: Vec<String>, byte: usize) -> StyleRule {
 struct Conditions {
     lower: Option<f32>,
     upper: Option<f32>,
+    landscape: Option<bool>,
+    viewport_ranges: crate::ViewportRanges,
     reduced: Option<bool>,
     dark: Option<bool>,
     impossible: bool,
 }
 impl Conditions {
-    fn width(&mut self, min: bool, x: f32) {
+    fn constrain(&mut self, min: bool, x: f32) {
         if min {
             self.lower = Some(self.lower.map_or(x, |v| v.max(x)));
         } else {
@@ -1620,13 +1776,15 @@ impl Conditions {
         upper: &mut Option<f32>,
         motion: &mut Option<bool>,
         dark: &mut Option<bool>,
+        landscape: &mut Option<bool>,
+        ranges: &mut crate::ViewportRanges,
     ) -> bool {
         let mut merged = Self { ..*self };
         if let Some((min, n)) = *media {
-            merged.width(min, n);
+            merged.constrain(min, n);
         }
         if let Some(n) = *upper {
-            merged.width(false, n);
+            merged.constrain(false, n);
         }
         if let Some(v) = *motion {
             merged.motion(v);
@@ -1637,6 +1795,22 @@ impl Conditions {
         if dark.zip(merged.dark).is_some_and(|(a, b)| a != b) {
             return false;
         }
+        if landscape.zip(merged.landscape).is_some_and(|(a, b)| a != b) {
+            return false;
+        }
+        for (bounds, extra) in ranges.0.iter_mut().zip(merged.viewport_ranges.0) {
+            for (i, x) in extra.into_iter().enumerate() {
+                if let Some(x) = x {
+                    bounds[i] = Some(
+                        bounds[i].map_or(x, |old| if i == 0 { old.max(x) } else { old.min(x) }),
+                    );
+                }
+            }
+            if matches!(*bounds,[Some(lo),Some(hi)] if lo>hi) {
+                return false;
+            }
+        }
+        *landscape = merged.landscape.or(*landscape);
         *dark = merged.dark.or(*dark);
         *motion = merged.reduced;
         *media = merged
@@ -1648,6 +1822,68 @@ impl Conditions {
     }
 }
 mod supports;
+
+/// Parse supported box alignment values. A safety modifier belongs to the
+/// following position, so each axis may consume one or two keywords.
+pub fn parse_alignment(property: &str, value: &str) -> Option<(String, String)> {
+    let (axis, kind) = property.split_once('-')?;
+    if !matches!(axis, "align" | "justify" | "place")
+        || !matches!(kind, "items" | "self" | "content")
+    {
+        return None;
+    }
+    let lower = value.to_ascii_lowercase();
+    let mut words = lower.split_ascii_whitespace().peekable();
+    let position = |words: &mut std::iter::Peekable<std::str::SplitAsciiWhitespace<'_>>| {
+        let first = words.next()?;
+        let modified = matches!(first, "safe" | "unsafe");
+        let word = if modified { words.next()? } else { first };
+        let positional = matches!(word, "start" | "end" | "center" | "flex-start" | "flex-end")
+            || kind != "content" && matches!(word, "self-start" | "self-end");
+        let other = matches!(word, "normal" | "stretch")
+            || kind == "self" && word == "auto"
+            || kind != "content" && word == "baseline"
+            || kind == "content"
+                && matches!(word, "space-between" | "space-around" | "space-evenly");
+        if !positional && (modified || !other) {
+            return None;
+        }
+        Some(if first == "safe" {
+            format!("safe {word}")
+        } else {
+            word.to_owned()
+        })
+    };
+    let first = position(&mut words)?;
+    let second = if axis == "place" && words.peek().is_some() {
+        position(&mut words)?
+    } else {
+        first.clone()
+    };
+    words.next().is_none().then_some((first, second))
+}
+
+/// Expand the two axes for both feature queries and computed declarations.
+pub fn parse_flex_flow(value: &str) -> Option<(&'static str, &'static str)> {
+    let (mut direction, mut wrap) = (None, None);
+    for word in value.split_ascii_whitespace() {
+        let (slot, keyword) = match word.to_ascii_lowercase().as_str() {
+            "row" => (&mut direction, "row"),
+            "row-reverse" => (&mut direction, "row-reverse"),
+            "column" => (&mut direction, "column"),
+            "column-reverse" => (&mut direction, "column-reverse"),
+            "wrap" => (&mut wrap, "wrap"),
+            "nowrap" => (&mut wrap, "nowrap"),
+            "wrap-reverse" => (&mut wrap, "wrap-reverse"),
+            _ => return None,
+        };
+        if slot.replace(keyword).is_some() {
+            return None;
+        }
+    }
+    (direction.is_some() || wrap.is_some())
+        .then_some((direction.unwrap_or("row"), wrap.unwrap_or("nowrap")))
+}
 fn apply_queries(queries: &[Conditions], rules: &mut Vec<StyleRule>) -> Parsed<()> {
     if let [query] = queries {
         rules.retain_mut(|r| {
@@ -1656,6 +1892,8 @@ fn apply_queries(queries: &[Conditions], rules: &mut Vec<StyleRule>) -> Parsed<(
                 &mut r.media_upper,
                 &mut r.reduced_motion,
                 &mut r.prefers_dark,
+                &mut r.landscape,
+                &mut r.viewport_ranges,
             )
         });
         return Ok(());
@@ -1672,6 +1910,8 @@ fn apply_queries(queries: &[Conditions], rules: &mut Vec<StyleRule>) -> Parsed<(
                 &mut r.media_upper,
                 &mut r.reduced_motion,
                 &mut r.prefers_dark,
+                &mut r.landscape,
+                &mut r.viewport_ranges,
             ) {
                 rules.push(r);
             }
@@ -1679,85 +1919,179 @@ fn apply_queries(queries: &[Conditions], rules: &mut Vec<StyleRule>) -> Parsed<(
     }
     Ok(())
 }
-fn media_query(p: &mut Parser<'_>) -> Parsed<Group> {
-    let mut queries = p.parse_comma_separated(media_branch)?;
-    queries.retain(|q| !q.impossible);
-    Ok(Group::Query(queries))
-}
-
-fn media_branch(p: &mut Parser<'_>) -> Parsed<Conditions> {
-    let only = p.try_parse(|q| q.expect_ident_matching("only")).is_ok();
-    let print = p.try_parse(|q| q.expect_ident_matching("print")).is_ok();
-    let mut conditions = Conditions {
-        impossible: print,
-        ..Default::default()
-    };
-    if print
-        || p.try_parse(|q| q.expect_ident_matching("screen")).is_ok()
-        || p.try_parse(|q| q.expect_ident_matching("all")).is_ok()
-    {
-        if p.is_exhausted() {
-            return Ok(conditions);
-        }
-        p.expect_ident_matching("and")?;
-    } else if only {
-        return Err(ParseError::unexpected_token());
-    }
-    loop {
-        p.expect_parenthesis_block()?;
-        p.parse_nested_block(|q| {
-            let name = q.expect_ident_cloned()?;
-            if name.eq_ignore_ascii_case("prefers-color-scheme") {
-                q.expect_colon()?;
-                let value = q.expect_ident_cloned()?;
-                let dark = value.eq_ignore_ascii_case("dark");
-                if !dark && !value.eq_ignore_ascii_case("light") {
-                    return Err(ParseError::unexpected_token());
-                }
-                conditions.impossible |=
-                    conditions.dark.replace(dark).is_some_and(|old| old != dark);
-                return Ok(());
-            }
-            if name.eq_ignore_ascii_case("prefers-reduced-motion") {
-                q.expect_colon()?;
-                let v = q.expect_ident_cloned()?;
-                if v.eq_ignore_ascii_case("reduce") {
-                    conditions.motion(true);
-                } else if v.eq_ignore_ascii_case("no-preference") {
-                    conditions.motion(false);
-                } else {
-                    return Err(ParseError::unexpected_token());
-                }
-                return Ok(());
-            }
-            let min = if name.eq_ignore_ascii_case("width") {
-                let min = q.try_parse(|q| q.expect_delim('>')).is_ok();
-                if !min {
-                    q.expect_delim('<')?;
-                }
-                q.expect_delim('=')?;
-                min
-            } else {
-                q.expect_colon()?;
-                if name.eq_ignore_ascii_case("min-width") {
-                    true
-                } else if name.eq_ignore_ascii_case("max-width") {
-                    false
-                } else {
-                    return Err(ParseError::unexpected_token());
+mod media_logic;
+use media_logic::media_query;
+fn media_atom(q: &mut Parser<'_>, conditions: &mut Conditions) -> Parsed<()> {
+    for name in ["width", "height", "aspect-ratio", "resolution"] {
+        if let Ok(range) = q.try_parse(|q| viewport_range(q, name)) {
+            conditions.impossible |= range.impossible;
+            let (lo, hi) = match name {
+                "width" => (&mut conditions.lower, &mut conditions.upper),
+                _ => {
+                    let [lo, hi] = &mut conditions.viewport_ranges.0[match name {
+                        "height" => 0,
+                        "aspect-ratio" => 1,
+                        _ => 2,
+                    }];
+                    (lo, hi)
                 }
             };
-            conditions.width(min, media_width(q)?);
-            Ok(())
-        })?;
-        if p.is_exhausted() {
-            break;
+            if let Some(x) = range.lower {
+                *lo = Some(lo.map_or(x, |v| v.max(x)))
+            }
+            if let Some(x) = range.upper {
+                *hi = Some(hi.map_or(x, |v| v.min(x)))
+            }
+            return Ok(());
         }
-        p.expect_ident_matching("and")?;
     }
-    Ok(conditions)
+    let name = q.expect_ident_cloned()?;
+    if name.eq_ignore_ascii_case("orientation") {
+        q.expect_colon()?;
+        let landscape = match q.expect_ident_cloned()?.to_ascii_lowercase().as_ref() {
+            "landscape" => true,
+            "portrait" => false,
+            _ => return Err(ParseError::unexpected_token()),
+        };
+        conditions.impossible |= conditions
+            .landscape
+            .replace(landscape)
+            .is_some_and(|v| v != landscape);
+        return Ok(());
+    }
+    if name.eq_ignore_ascii_case("prefers-color-scheme") {
+        q.expect_colon()?;
+        let value = q.expect_ident_cloned()?;
+        let dark = value.eq_ignore_ascii_case("dark");
+        if !dark && !value.eq_ignore_ascii_case("light") {
+            return Err(ParseError::unexpected_token());
+        }
+        conditions.impossible |= conditions.dark.replace(dark).is_some_and(|old| old != dark);
+        return Ok(());
+    }
+    if name.eq_ignore_ascii_case("prefers-reduced-motion") {
+        q.expect_colon()?;
+        let v = q.expect_ident_cloned()?;
+        if v.eq_ignore_ascii_case("reduce") {
+            conditions.motion(true);
+        } else if v.eq_ignore_ascii_case("no-preference") {
+            conditions.motion(false);
+        } else {
+            return Err(ParseError::unexpected_token());
+        }
+        return Ok(());
+    }
+    Err(ParseError::unexpected_token())
 }
+fn viewport_range(q: &mut Parser<'_>, name: &str) -> Parsed<Conditions> {
+    let mut result = Conditions::default();
+    let value = |p: &mut Parser<'_>| -> Parsed<f32> {
+        if name == "resolution" {
+            let Token::Dimension { value, unit, .. } = p.next()? else {
+                return Err(ParseError::unexpected_token());
+            };
+            let scale = match unit.to_ascii_lowercase().as_str() {
+                "x" | "dppx" => *value,
+                "dpi" => *value / 96.,
+                "dpcm" => (*value as f64 * 2.54 / 96.) as f32,
+                _ => return Err(ParseError::unexpected_token()),
+            };
+            return if scale.is_finite() && scale >= 0. {
+                Ok(scale)
+            } else {
+                Err(ParseError::unexpected_token())
+            };
+        }
+        if name != "aspect-ratio" {
+            return media_width(p);
+        }
+        let n = p.expect_number()?;
+        let d = if p.try_parse(|p| p.expect_delim('/')).is_ok() {
+            p.expect_number()?
+        } else {
+            1.
+        };
+        let ratio = n / d;
+        if n < 0. || d <= 0. || !d.is_finite() || !ratio.is_finite() {
+            return Err(ParseError::unexpected_token());
+        }
+        Ok(ratio)
+    };
+    if let Ok(left) = q.try_parse(value) {
+        let (op, inclusive) = media_operator(q)?;
+        q.expect_ident_matching(name)?;
+        range_bound(&mut result, op, inclusive, left, true);
+        if !q.is_exhausted() {
+            let (right, inclusive) = media_operator(q)?;
+            if op == '=' || op != right {
+                return Err(ParseError::unexpected_token());
+            }
+            range_bound(&mut result, op, inclusive, value(q)?, false);
+        }
+    } else {
+        let feature = q.expect_ident_cloned()?.to_ascii_lowercase();
+        if feature == name {
+            let (op, inclusive) = if q.try_parse(|p| p.expect_colon()).is_ok() {
+                ('=', true)
+            } else {
+                media_operator(q)?
+            };
+            range_bound(&mut result, op, inclusive, value(q)?, false);
+        } else {
+            let min = feature.strip_prefix("min-") == Some(name);
+            if !min && feature.strip_prefix("max-") != Some(name) {
+                return Err(ParseError::unexpected_token());
+            }
+            q.expect_colon()?;
+            result.constrain(min, value(q)?);
+        }
+    }
+    q.expect_exhausted()?;
+    Ok(result)
+}
+fn media_operator(q: &mut Parser<'_>) -> Parsed<(char, bool)> {
+    let Token::Delim(op @ ('<' | '>' | '=')) = *q.next()? else {
+        return Err(ParseError::unexpected_token());
+    };
+    Ok((
+        op,
+        op == '=' || q.try_parse(|q| q.expect_delim('=')).is_ok(),
+    ))
+}
+
+// The viewport and both host breakpoint tables use f32. Adjacent representable
+// values express open ends without an arbitrary pixel tolerance.
+fn range_bound(c: &mut Conditions, op: char, inclusive: bool, value: f32, reversed: bool) {
+    if op == '=' {
+        c.constrain(true, value);
+        c.constrain(false, value);
+        return;
+    }
+    let min = (op == '>') != reversed;
+    if !inclusive && !min && value == 0. {
+        c.impossible = true;
+        return;
+    }
+    c.constrain(
+        min,
+        if inclusive {
+            value
+        } else if min {
+            value.next_up()
+        } else {
+            value.next_down()
+        },
+    );
+}
+
 fn media_width(q: &mut Parser<'_>) -> Parsed<f32> {
+    if let Ok(n) = q.try_parse(|q| q.expect_number()) {
+        return if n == 0. {
+            Ok(0.)
+        } else {
+            Err(ParseError::unexpected_token())
+        };
+    }
     let Token::Dimension { value, unit, .. } = q.next()? else {
         return Err(ParseError::unexpected_token());
     };
@@ -1782,6 +2116,10 @@ impl<'i> AtRuleParser<'i> for Sheet<'_> {
     fn parse_prelude(&mut self, name: CowRcStr<'i>, p: &mut Parser<'i>) -> Parsed<Self::Prelude> {
         if self.depth >= 32 {
             return Err(ParseError::unexpected_token());
+        }
+        if name.eq_ignore_ascii_case("starting-style") {
+            p.expect_exhausted()?;
+            return Ok(Group::Starting);
         }
         if name.eq_ignore_ascii_case("layer") {
             let names = p.parse_comma_separated(layer_name)?;
@@ -1915,6 +2253,8 @@ impl<'i> AtRuleParser<'i> for Sheet<'_> {
                 media_upper: None,
                 reduced_motion: None,
                 prefers_dark: None,
+                landscape: None,
+                viewport_ranges: Default::default(),
                 layer: vec![],
                 byte: self.base + start.position().byte_index(),
             });
@@ -1966,6 +2306,7 @@ impl<'i> AtRuleParser<'i> for Sheet<'_> {
             }
             for r in &mut rules {
                 match &media {
+                    Group::Starting => mark_starting(r)?,
                     Group::Query(_) => {}
                     Group::Scope(bounds) => {
                         if r.css_scope.is_some()
@@ -1997,6 +2338,8 @@ impl<'i> AtRuleParser<'i> for Sheet<'_> {
                             &mut copy.media_upper,
                             &mut copy.reduced_motion,
                             &mut copy.prefers_dark,
+                            &mut copy.landscape,
+                            &mut copy.viewport_ranges,
                         ) {
                             self.animations.push(copy);
                         }
@@ -2004,7 +2347,7 @@ impl<'i> AtRuleParser<'i> for Sheet<'_> {
                     continue;
                 }
 
-                Group::Scope(_) => return Err(ParseError::unexpected_token()),
+                Group::Starting | Group::Scope(_) => return Err(ParseError::unexpected_token()),
                 Group::Layers(names) => {
                     set.layer.splice(0..0, names[0].clone());
                 }
@@ -2059,6 +2402,7 @@ fn requires_hover(selector: &str) -> bool {
     })
 }
 enum NestedGroup {
+    Starting,
     Scope,
     Layer(Vec<String>),
     Hover,
@@ -2070,6 +2414,11 @@ impl<'i> AtRuleParser<'i> for Properties<'_, '_> {
     type AtRule = Vec<Declaration>;
     type Error = Error;
     fn parse_prelude(&mut self, name: CowRcStr<'i>, p: &mut Parser<'i>) -> Parsed<Self::Prelude> {
+        if name.eq_ignore_ascii_case("starting-style") {
+            p.expect_exhausted()?;
+            return Ok(NestedGroup::Starting);
+        }
+
         if name.eq_ignore_ascii_case("scope")
             && self
                 .parent
@@ -2159,6 +2508,11 @@ impl<'i> AtRuleParser<'i> for Properties<'_, '_> {
         }
         let mut rules = self.nested_rules(selectors, start, p)?;
         match group {
+            NestedGroup::Starting => {
+                for r in &mut rules {
+                    mark_starting(r)?;
+                }
+            }
             NestedGroup::Scope => unreachable!(),
             NestedGroup::Layer(layer) => {
                 self.nested.push(marker(
@@ -2230,12 +2584,28 @@ fn exclusion(p: &mut Parser<'_>) -> Parsed<String> {
 
 fn generated_side(p: &mut Parser<'_>) -> Parsed<&'static str> {
     p.expect_colon()?;
-    let _ = p.try_parse(|q| q.expect_colon());
+    let double = p.try_parse(|q| q.expect_colon()).is_ok();
     let side = p.expect_ident_cloned()?;
     if side.eq_ignore_ascii_case("before") {
         Ok("::before")
     } else if side.eq_ignore_ascii_case("after") {
         Ok("::after")
+    } else if double && side.eq_ignore_ascii_case("details-content") {
+        Ok("::details-content")
+    } else if double && side.eq_ignore_ascii_case("-webkit-progress-bar") {
+        Ok("::-webkit-progress-bar")
+    } else if double && side.eq_ignore_ascii_case("-webkit-progress-value") {
+        Ok("::-webkit-progress-value")
+    } else if double && side.eq_ignore_ascii_case("-moz-progress-bar") {
+        Ok("::-moz-progress-bar")
+    } else if double && side.eq_ignore_ascii_case("-ms-fill") {
+        Ok("::-ms-fill")
+    } else if double && side.eq_ignore_ascii_case("-webkit-scrollbar") {
+        Ok("::-webkit-scrollbar")
+    } else if double
+        && (side.eq_ignore_ascii_case("picker-icon") || side.eq_ignore_ascii_case("-ms-expand"))
+    {
+        Ok("::picker-icon")
     } else {
         Err(ParseError::unexpected_token())
     }
@@ -2814,6 +3184,8 @@ impl<'i> DeclarationParser<'i> for Properties<'_, '_> {
 // before cascade so physical and logical constraints compete in source order.
 fn physical_size(key: &str) -> &str {
     match key {
+        "overflow-inline" => "overflow-x",
+        "overflow-block" => "overflow-y",
         "inline-size" => "width",
         "block-size" => "height",
         "min-inline-size" => "min-width",
@@ -2887,9 +3259,13 @@ fn declaration(key: &str, parts: &[&str], at: usize) -> Result<Vec<Declaration>>
             if relative {
                 n
             } else {
-                n.checked_sub(start)
-                    .filter(|s| *s > 0)
-                    .ok_or_else(invalid)?
+                // Equal or reversed lines are valid CSS but cannot be
+                // represented by the positive-span metadata.
+                if n <= start {
+                    push(key, val);
+                    return Ok(values);
+                }
+                n - start
             }
         };
         (start - 1).checked_add(span).ok_or_else(invalid)?;
@@ -2901,7 +3277,16 @@ fn declaration(key: &str, parts: &[&str], at: usize) -> Result<Vec<Declaration>>
     }
 
     match (key, parts) {
-        // Logical pairs need the computed direction and substituted var() tokens.
+        // Split only proven literal pairs. Otherwise retain the entire
+        // declaration so recovery cannot commit a valid prefix on its own.
+        ("gap" | "padding", [_, _, ..])
+            if !matches!(
+                supports::spacing_query(key, &mut Parser::new(val)),
+                Ok(Some(true))
+            ) =>
+        {
+            push(key, val)
+        }
         ("gap", [a, b]) => {
             push("row-gap", a);
             push("column-gap", b);
@@ -2922,6 +3307,17 @@ fn declaration(key: &str, parts: &[&str], at: usize) -> Result<Vec<Declaration>>
 mod tests {
     use super::*;
 
+    #[test]
+    fn interleaved_state_and_constraint_selectors() {
+        let rules=parse("input:focus:invalid:focus, input:focus:not(:disabled):hover, input:focus:input-modality(keyboard) {color:red}",0).unwrap();
+        assert_eq!(rules[0].class, "@input.@state(focus).@self(@invalid):focus");
+        assert_eq!(
+            rules[1].class,
+            "@input.@state(focus).@not(@state(disabled)):hover"
+        );
+        assert_eq!(rules[2].class, "@input:focus:input-modality(keyboard)");
+        assert!(parse("input:focus:unknown:focus {color:red}", 0).is_err());
+    }
     #[test]
     fn motion_offsets_keep_order_locations_and_conditions() {
         let css = ".a { animation: 1s linear spin } @keyframes spin { 12.5%, to {rotate: 1turn; opacity: 1} from {opacity:0} 12.5% {opacity: .5} } @media (prefers-reduced-motion: reduce) { @keyframes spin {to {rotate: 0deg}} }";
@@ -3370,6 +3766,27 @@ mod recovery_tests {
     }
 
     #[test]
+    fn relative_filtered_rank_separates_subject_and_counted_siblings() {
+        let rule = parse(
+            ".x:has(>button:nth-child(2 of .member, input:checked):hover){color:red}",
+            0,
+        )
+        .unwrap();
+        assert_eq!(
+            rule[0].class,
+            "x.@child(@button&@rank(13,0,2,member,@input&@checked)&@hover)"
+        );
+        for query in [
+            "button:nth-of-type(2 of .member)",
+            "button:nth-child(1 of .a):nth-child(2)",
+            "button:nth-child(1 of .a) .other",
+            "button:nth-child(1 of )",
+        ] {
+            assert!(parse(&format!(".x:has({query}){{color:red}}"), 0).is_err());
+        }
+    }
+
+    #[test]
     fn filtered_indices_and_relations_keep_invalid_branches_local() {
         let mut report = Recovery::default();
         let css = ".x:nth-child(2n+1 of [title], input:checked),.x:nth-last-child(-n+2 of .item),.x:nth-child(1 of),.x:nth-of-type(2 of .item),.x:has(~ .next, > .child),.x:has(+ ) {color:red}";
@@ -3467,6 +3884,100 @@ mod recovery_tests {
     }
 
     #[test]
+    fn resolution_converts_units_and_intersects_ranges() {
+        let rules = parse(
+            "@media (96dpi < resolution <= 2x) {
+            @media (resolution:1.25dppx) {.a{color:red}}
+            @media (max-resolution:1x) {.never{color:red}}
+            @media (min-resolution:50dpcm) {.b{color:blue}}
+        }",
+            0,
+        )
+        .unwrap();
+        assert_eq!(rules.len(), 2);
+        assert!(rules[0].viewport_ranges.matches([240., 1., 1.25]));
+        assert!(!rules[0].viewport_ranges.matches([240., 1., 1.5]));
+        assert!(!rules[1].viewport_ranges.matches([240., 1., 1.25]));
+        assert!(rules[1].viewport_ranges.matches([240., 1., 2.]));
+    }
+    #[test]
+    fn viewport_axes_intersect_and_reject_malformed_ranges() {
+        let rules = parse(
+            "@media (12em < height <= 240px) and (aspect-ratio:4/3){
+            @media (min-height:241px){.impossible{color:black}}
+            @media (max-aspect-ratio:1/1){.also-impossible{color:red}}
+            .yes{color:blue}
+        }",
+            0,
+        )
+        .unwrap();
+        assert_eq!(rules.len(), 1);
+        let range = rules[0].viewport_ranges;
+        assert!(range.matches([240., 4. / 3., 1.]));
+        assert!(!range.matches([192., 4. / 3., 1.]));
+        assert!(!range.matches([240., 1., 1.]));
+        assert!(!range.matches([241., 4. / 3., 1.]));
+        for condition in [
+            "resolution:1",
+            "resolution:-1dpi",
+            "resolution:2px",
+            "2x > resolution < 1x",
+            "height:20%",
+            "aspect-ratio:1/0",
+            "aspect-ratio:-1/2",
+            "height:3/2",
+            "aspect-ratio:3px",
+            "3/2 < aspect-ratio > 2",
+            "min-height:10px junk",
+        ] {
+            assert!(
+                parse(&format!("@media ({condition}){{.bad{{color:red}}}}"), 0).is_err(),
+                "{condition}"
+            );
+        }
+    }
+    #[test]
+    fn orientation_intersects_width_motion_and_nested_rules() {
+        let rules = parse(
+            "@media (orientation:landscape) and (width > 240px) {
+            @media (orientation:portrait) {.never {color:blue}}
+            @media (prefers-reduced-motion:reduce) {.panel {color:red}}
+        }",
+            0,
+        )
+        .unwrap();
+        assert_eq!(rules.len(), 1);
+        assert_eq!(rules[0].landscape, Some(true));
+        assert_eq!(rules[0].reduced_motion, Some(true));
+        assert_eq!(rules[0].media, Some((true, 240f32.next_up())));
+        assert!(parse("@media (orientation:horizontal) {.bad {color:red}}", 0).is_err());
+    }
+
+    #[test]
+    fn media_ranges_preserve_strict_fractional_edges() {
+        let rule = |query: &str| {
+            parse(&format!("@media ({query}) {{.x {{color:red}}}}"), 0)
+                .unwrap()
+                .pop()
+                .unwrap()
+        };
+        for query in ["20rem < width <= 640.5px", "640.5px >= width > 320px"] {
+            let r = rule(query);
+            assert_eq!(r.media, Some((true, 320f32.next_up())));
+            assert_eq!(r.media_upper, Some(640.5));
+        }
+        for query in ["width:0", "0px = width", "width = 0"] {
+            let r = rule(query);
+            assert_eq!(r.media, Some((true, 0.)));
+            assert_eq!(r.media_upper, Some(0.));
+        }
+        assert_eq!(
+            rule("width < 40rem").media,
+            Some((false, 640f32.next_down()))
+        );
+    }
+
+    #[test]
     fn responsive_escaped_classes_keep_media_and_pseudo_state_separate() {
         let rules = parse(
             r"@layer utilities { @media (width >= 40rem) {
@@ -3481,7 +3992,9 @@ mod recovery_tests {
         assert_eq!(rules[2].class, "sm\u{1f}hover\u{1f}blue:hover");
         assert_eq!(rules[3].media, Some((false, 768.0)));
         for condition in [
-            "width > 40rem",
+            "10px < width > 40rem",
+            "10px = width = 20px",
+            "width == 20px",
             "width >= -2em",
             "width >= -1.5px",
             "width >= 1vw",
@@ -3504,7 +4017,7 @@ mod recovery_tests {
         );
     }
     #[test]
-    fn placeholder_aliases_keep_state_and_reject_legacy_control_selectors() {
+    fn placeholder_aliases_separate_owner_states_from_hint_paint() {
         let mut report = Recovery::default();
         let rules = parse_rules(
             "::-WEBKIT-input-placeholder {color:red}
@@ -3521,7 +4034,7 @@ mod recovery_tests {
             Some(&mut report),
         )
         .unwrap();
-        assert_eq!(report.rules, 3);
+        assert_eq!(report.rules, 1);
         assert_eq!(
             rules
                 .iter()
@@ -3533,7 +4046,9 @@ mod recovery_tests {
                 "@input::placeholder",
                 "field:focus::placeholder",
                 "field:focus::placeholder",
-                "field @*::placeholder"
+                "field @*::placeholder",
+                "field.@self(@placeholder-shown)",
+                "field.@self(@placeholder-shown)"
             ]
         );
     }
@@ -3586,6 +4101,36 @@ mod recovery_tests {
                 format!("item:{state}")
             );
         }
+    }
+    #[test]
+    fn progress_parts_keep_the_owner_and_require_double_colons() {
+        let mut report = Recovery::default();
+        let rules=parse_rules("progress:-webkit-progress-value{color:red} progress::-webkit-progress-value{color:green} .bar{&::-webkit-progress-bar{background:blue}&::-moz-progress-bar{background:green}&::-MS-FILL{background:blue}&:-ms-fill{background:red}}",0,Some(&mut report)).unwrap();
+        assert_eq!(
+            rules
+                .iter()
+                .filter(|r| !r.values.is_empty())
+                .map(|r| r.class.as_str())
+                .collect::<Vec<_>>(),
+            [
+                "@progress::-webkit-progress-value",
+                "bar::-webkit-progress-bar",
+                "bar::-moz-progress-bar",
+                "bar::-ms-fill"
+            ]
+        );
+    }
+    #[test]
+    fn disclosure_content_requires_double_colon() {
+        let mut report = Recovery::default();
+        let rules = parse_rules(
+            "details:details-content {color:red} details::details-content {color:blue}",
+            0,
+            Some(&mut report),
+        )
+        .unwrap();
+        assert_eq!(rules.len(), 1);
+        assert_eq!(rules[0].class, "@details::details-content");
     }
     #[test]
     fn prefixes_and_siblings_retain_generated_sides_and_guards() {
@@ -3717,6 +4262,35 @@ mod recovery_tests {
             "item.@state(focus-within).@not(closed):hover"
         );
         assert_eq!(rules[2].class, "item.@state(active).foo.@[data-x]");
+    }
+
+    #[test]
+    fn focus_alias_only_normalizes_pseudo_names() {
+        let mut report = Recovery::default();
+        for selector in [
+            ".Mixed:STATE",
+            ".Mixed:has(> .Child:STATE)",
+            ".Mixed:not(:STATE)",
+            ".Mixed:STATE + .Next",
+            ".Mixed:is(:STATE,.Other)",
+        ] {
+            let mut parse = |state: &str| {
+                let css = selector.replace("STATE", state) + " {color:red}";
+                let rules = parse_rules(&css, 0, Some(&mut report)).unwrap();
+                assert!(!rules.is_empty(), "{css}");
+                rules.into_iter().map(|r| r.class).collect::<Vec<_>>()
+            };
+            assert_eq!(parse("-MoZ-FocusRing"), parse("focus-visible"));
+            assert_eq!(parse("FOCUS-VISIBLE"), parse("focus-visible"));
+        }
+        let rules = parse_rules(
+            ".FOCUS-VISIBLE {color:blue} .x::-moz-focus-outer{color:red}",
+            0,
+            Some(&mut report),
+        )
+        .unwrap();
+        assert_eq!(rules.len(), 1);
+        assert_eq!(rules[0].class, "FOCUS-VISIBLE");
     }
 
     #[test]

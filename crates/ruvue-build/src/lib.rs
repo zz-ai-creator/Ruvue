@@ -28,16 +28,7 @@ fn cargo_renderer(source: String) -> Result<String> {
     renderer_host(&source, renderer_manifest().as_deref()).map(|s| s.into_owned())
 }
 
-/// Registry 0.2.3 has the baseline APIs. Development builds can additionally
-/// expose input-preview hooks at the same package version.
-pub fn renderer_host<'a>(
-    source: &'a str,
-    manifest: Option<&Path>,
-) -> Result<std::borrow::Cow<'a, str>> {
-    use std::borrow::Cow;
-    let Some(path) = manifest else {
-        return Ok(Cow::Borrowed(source));
-    };
+fn renderer_caps(path: &Path) -> Result<toml::Table> {
     let doc = fs::read_to_string(path)?.parse::<toml::Table>()?;
     let package = doc.get("package").ok_or("Missing Ruvis package")?;
     if package.get("version").and_then(|v| v.as_str()) != Some("0.2.3") {
@@ -64,6 +55,55 @@ pub fn renderer_host<'a>(
             return Err(format!("Ruvis 0.2.3 requires {cap} revision 1").into());
         }
     }
+    Ok(caps
+        .as_table()
+        .ok_or("Invalid renderer capabilities")?
+        .clone())
+}
+
+pub fn renderer_features(manifest: Option<&Path>) -> Result<ruvue_backend_ruvis::RendererFeatures> {
+    let Some(path) = manifest else {
+        return Ok(Default::default());
+    };
+    let caps = renderer_caps(path)?;
+    Ok(ruvue_backend_ruvis::RendererFeatures {
+        pointer_events: caps
+            .get("pointer-events")
+            .and_then(toml::Value::as_integer)
+            .is_some_and(|n| n >= 1),
+    })
+}
+
+/// Registry 0.2.3 has the baseline APIs. Development builds can additionally
+/// expose input-preview hooks at the same package version.
+pub fn renderer_host<'a>(
+    source: &'a str,
+    manifest: Option<&Path>,
+) -> Result<std::borrow::Cow<'a, str>> {
+    use std::borrow::Cow;
+    let Some(path) = manifest else {
+        return Ok(Cow::Borrowed(source));
+    };
+    let caps = renderer_caps(path)?;
+    let supports = |name: &str| {
+        caps.get(name)
+            .and_then(toml::Value::as_integer)
+            .is_some_and(|n| n >= 1)
+    };
+    let mut source = Cow::Borrowed(source);
+    if supports("element-blur") {
+        source = Cow::Owned(ruvue_backend_ruvis::element_blur_host(&source));
+    }
+    if supports("pointer-events") {
+        source = Cow::Owned(ruvue_backend_ruvis::pointer_events_host(&source));
+    }
+    if supports("raw-input") {
+        source = Cow::Owned(ruvue_backend_ruvis::media_scale_host(&source));
+    }
+    if supports("slider") && source.contains("// @slider_role") {
+        source =
+            Cow::Owned(source.replace("// @slider_role", r#"Role::Slider => ("Slider", None),"#));
+    }
     if [
         "raw-input",
         "edit-preview",
@@ -74,7 +114,7 @@ pub fn renderer_host<'a>(
     .all(|cap| supports(cap))
     {
         return Ok(Cow::Owned(ruvue_backend_ruvis::standard_input_host(
-            source,
+            &source,
             supports("clipboard-preview"),
             supports("selection-events"),
             supports("node-parent"),
@@ -82,7 +122,7 @@ pub fn renderer_host<'a>(
             supports("drag-events"),
         )));
     }
-    Ok(Cow::Borrowed(source))
+    Ok(source)
 }
 
 pub mod bindings;
@@ -139,8 +179,15 @@ pub fn compile() -> Result<()> {
                 .ok_or("Missing package.metadata.ruvue.entry")?,
         ),
     )?;
-    let program = ruvue_backend_ruvis::compile_project(&entry, false, project.resolver())
-        .map_err(|e| e.to_string())?;
+    let program = ruvue_backend_ruvis::compile_for_renderer(
+        &entry,
+        false,
+        Some(project.resolver()),
+        false,
+        false,
+        renderer_features(renderer_manifest().as_deref())?,
+    )
+    .map_err(|e| e.to_string())?;
     if program.behavior.is_some() {
         return Err("Rust scripts use ruvue prepare and ruvue::prepared!() at crate root instead of a build script".into());
     }
@@ -308,8 +355,15 @@ fn compile_entry(extra: Option<(&str, &str)>) -> Result<()> {
         }
     };
     let entry = project::view(&pkg.root, &pkg.root.join(file))?;
-    let program = ruvue_backend_ruvis::compile_project(&entry, false, project.resolver())
-        .map_err(|e| e.to_string())?;
+    let program = ruvue_backend_ruvis::compile_for_renderer(
+        &entry,
+        false,
+        Some(project.resolver()),
+        false,
+        false,
+        renderer_features(renderer_manifest().as_deref())?,
+    )
+    .map_err(|e| e.to_string())?;
     host_features::check_program(
         &program,
         &cfg.runtime

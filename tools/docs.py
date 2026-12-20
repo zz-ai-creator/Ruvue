@@ -167,6 +167,14 @@ button|-webkit-appearance:button
 for side in ("top", "left", "right", "bottom"):
     samples += f"div|padding-{side}:2px;margin-{side}:2px;border-{side}:1px solid #000\n"
 
+for edge in ("top", "right", "bottom", "left", "inline", "block",
+             "inline-start", "inline-end", "block-start", "block-end"):
+    if edge.startswith(("inline", "block")):
+        samples += f"div|border-{edge}:2px solid red\n"
+    samples += f"div|border-{edge}-width:3px;border-{edge}-style:solid;border-{edge}-color:red\n"
+
+samples += "div|overflow-inline:hidden;overflow-block:auto\ntext|text-wrap:wrap;text-wrap-mode:nowrap\n"
+samples += "div|filter:invert(100%);backdrop-filter:blur(2px);mix-blend-mode:multiply\n"
 probes = []
 with tempfile.TemporaryDirectory() as tmp:
     path = Path(tmp) / "App.rv"

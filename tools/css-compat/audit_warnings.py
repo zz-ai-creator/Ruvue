@@ -65,6 +65,8 @@ def syntax(stage, text):
 
 
 def backend(message):
+    if message == "Text backgrounds require a rectangular, clipped text box":
+        return "style/text-box"
     if message == "Expected a keyframes name in the same style scope":
         return "value/animation-reference"
     if message.startswith(("Unknown or cyclic", "Empty computed value for ")):

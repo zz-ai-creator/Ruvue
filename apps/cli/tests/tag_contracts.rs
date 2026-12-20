@@ -616,6 +616,16 @@ fn strict_check_reports_external_declarations_at_original_source_offsets() {
     fs::write(dir.join("App.rv"),r#"<template><window><div class="item"/></window></template><style src="./local.css"></style>"#).unwrap();
     let css = "/* 示例 */\n.item { color: red; border-bottom: 1px solid blue; }";
     fs::write(dir.join("local.css"), css).unwrap();
+    let supported = invoke(
+        &dir,
+        &["check", "App.rv", "--fast", "--strict"],
+        "auto",
+        true,
+    );
+    assert_eq!(supported["diagnostics"], serde_json::json!([]));
+    // Exercise the same shorthand and byte offset with an unsupported line style.
+    let css = css.replace("solid", "dashed");
+    fs::write(dir.join("local.css"), &css).unwrap();
     let normal = invoke(&dir, &["check", "App.rv", "--fast"], "auto", true);
     let strict = invoke(
         &dir,

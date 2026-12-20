@@ -15,7 +15,7 @@ fn ratio(v: &str) -> Option<f32> {
         finite(v)
     }
 }
-fn angle(v: &str) -> Option<f32> {
+pub(in crate::style) fn angle(v: &str) -> Option<f32> {
     for (unit, factor) in [
         ("deg", std::f32::consts::PI / 180.),
         ("turn", std::f32::consts::TAU),

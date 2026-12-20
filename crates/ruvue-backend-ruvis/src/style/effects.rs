@@ -26,6 +26,8 @@ pub(super) struct Effects {
     pub z: i32,
     pub gradient: Option<Gradient>,
     pub layer_background: Option<ruvue_view::binary::LayerFill>,
+    pub underlays: Vec<ruvue_view::binary::LayerFill>,
+    pub composite: ruvue_view::binary::Composite,
     pub layer_mask: Option<ruvue_view::binary::LayerFill>,
     pub transform: Option<Transform>,
     pub opacity_ns: u64,
@@ -61,9 +63,10 @@ impl Effects {
             })
             .join(",");
         format!(
-            "Effects{{layers:css_layers({},{}),plan:{},ink:{ink},border_ns:{},color_ns:{},overlay:{:?},mask:{:?},easing:[{curves}],opacity:{:?},z:{},gradient:{gradient},transform:{transform},opacity_ns:{},transform_ns:{},height_ns:{},width_ns:{}}}",
-            super::layers::emit(&self.layer_background),
+            "Effects{{layers:css_layers({},{},{}),plan:{},ink:{ink},border_ns:{},color_ns:{},overlay:{:?},mask:{:?},easing:[{curves}],opacity:{:?},z:{},gradient:{gradient},transform:{transform},opacity_ns:{},transform_ns:{},height_ns:{},width_ns:{}}}",
+            super::layers::backgrounds(&self.layer_background, &self.underlays),
             super::layers::emit(&self.layer_mask),
+            super::composite::emit(&self.composite),
             self.motion
                 .as_deref()
                 .map_or_else(|| "None".into(), |p| p.emit()),

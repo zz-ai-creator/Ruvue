@@ -1,11 +1,12 @@
 //! Portable contract checks and static Rust generation for Ruvis.
 mod emit;
 mod style;
+pub use style::STATIC_MATH_FUNCTIONS;
 pub mod watch_wire;
 pub use emit::{
-    Program, StaticNode, StaticProperty, StaticUi, compile_development, compile_live,
-    compile_program, compile_project, compile_static, compile_test_program, compile_watch,
-    compile_with_switches,
+    Program, RendererFeatures, StaticNode, StaticProperty, StaticUi, compile_development,
+    compile_for_renderer, compile_live, compile_program, compile_project, compile_static,
+    compile_test_program, compile_watch, compile_with_switches,
 };
 mod validate;
 use ruvue_compiler::{Access, Backend, Component, Contract, ValueType};
@@ -293,6 +294,13 @@ pub fn standard_input_host(
     } else {
         ""
     };
+    let mut source = source.to_owned();
+    if let Some(start) = source.find("// @no_input_begin") {
+        let end = source[start..]
+            .find("// @no_input_end")
+            .expect("popover input boundary");
+        source.replace_range(start..start + end + "// @no_input_end".len(), "");
+    }
     source.replace("// @dom_route_module",&format!("mod standard_input {{ {} {} {} {} }}\n{}",concat!(include_str!("emit/raw_input.rs"),"\n",include_str!("emit/toggle.rs")),clipboard_source,selection_source,if drag {include_str!("emit/drag.rs")}else{""},include_str!("emit/standard.inc")))
     .replace("// @anchored_toggle_close",r#"if self.native_events.ready && self.specs[k.0].popup.is_some_and(|(..,anchored)|anchored) && self.specs[k.0].close.is_none(){
         self.before_toggle(h,false,None);
@@ -417,4 +425,26 @@ pub fn standard_input_host(
     .replace("self.scene.pointer_move(x, y);","if self.scene.preview_pointer(ui::Contact{id:u64::MAX,device:ui::PointerDevice::Mouse,phase:ui::PointerPhase::Move,position:[x as f64,y as f64],pressure:None,tilt:None},-1,Default::default()){return;} self.scene.pointer_move(x,y);")
     .replace("fn press_pointer(&mut self, x: i32, y: i32) {","fn press_pointer(&mut self, x: i32, y: i32) { if self.scene.preview_pointer(ui::Contact{id:u64::MAX,device:ui::PointerDevice::Mouse,phase:ui::PointerPhase::Start,position:[x as f64,y as f64],pressure:None,tilt:None},0,Default::default()){return;}")
     .replace("fn release_pointer(&mut self, x: i32, y: i32, require_action: bool) -> Check<()> {","fn release_pointer(&mut self, x: i32, y: i32, require_action: bool) -> Check<()> { if self.scene.preview_pointer(ui::Contact{id:u64::MAX,device:ui::PointerDevice::Mouse,phase:ui::PointerPhase::End,position:[x as f64,y as f64],pressure:None,tilt:None},0,Default::default()){self.scene.cancel_pointer_action();return Ok(());}")
+}
+
+pub fn element_blur_host(source: &str) -> String {
+    source
+        .replace(
+            "// @blur_closed_popover",
+            "self.blur_closed_popover(scene)?;",
+        )
+        .replace(
+            "// @blur_closing_focus",
+            r#"scene.blur_if_focused(focus).map_err(|e|format!("Popover blur: {e:?}"))?;"#,
+        )
+}
+
+/// Enable per-node hit testing only for pointer-events revision 1.
+pub fn pointer_events_host(source: &str) -> String {
+    source.replace(r#"/* @pointer_events */ if pointer_excluded { return Err("pointer-events requires renderer revision 1".into()); }"#,r#"scene.set_pointer_events(h,!pointer_excluded).map_err(|e|format!("Pointer events: {e:?}"))?;"#)
+}
+
+/// Raw-input revision 1 exposes the exact device scale before layout.
+pub fn media_scale_host(source: &str) -> String {
+    source.replace("/* @media_scale */ None", "Some(_scene.scale_factor())")
 }

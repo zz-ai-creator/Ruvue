@@ -77,7 +77,34 @@ impl Live {
             tree.install(scene);
             // @drag_install
             // @dialog_install
-            // @observe_default_actions
+            let dismissal=self.light_dismiss.clone();
+            tree.observe_raw(move |_,event,reply|{
+                use ui::{PointerPhase,RawInput};
+                let mut state=dismissal.borrow_mut();
+                if state.stack.is_empty(){return}
+                match event {
+                    RawInput::Key{event,..} if event.pressed && event.key=="Escape" && !reply.prevent_default=>{
+                        let target=*state.stack.last().unwrap();
+                        state.queue.push((target,true));
+                        reply.prevent_default=true;
+                    }
+                    RawInput::Pointer{hit,contact,buttons,..}=>{
+                        let owner=hit.and_then(|h|state.owners.get(&h).copied());
+                        match contact.phase {
+                            PointerPhase::Start if buttons.count_ones()==1=>state.start=Some((contact.id,owner)),
+                            PointerPhase::End if *buttons==0=>{
+                                if state.start.take()==Some((contact.id,owner)){
+                                    let close:Vec<_>=state.stack.iter().rev().copied().take_while(|h|Some(*h)!=owner).collect();
+                                    state.queue.extend(close.into_iter().map(|h|(h,false)));
+                                }
+                            }
+                            PointerPhase::Cancel=>state.start=None,
+                            _=>{}
+                        }
+                    }
+                    _=>{}
+                }
+            });
             tree.install_editor(scene);
             // @install_clipboard
             state.ready=true;

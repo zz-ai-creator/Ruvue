@@ -12,33 +12,58 @@
 
 - angles · `deg` `grad` `rad` `turn`
 - animations · `opacity` `translate` `rotate` `scale` `transform` `transform-origin` `color` `background-color` `background-image` `border-color` `box-shadow` `border-radius` `width` `height` `left` `right` `top` `bottom` `margin` `padding` `column-gap` `row-gap` `d` `offset-distance`
+- atomicLines · `{"autoMargins": "zero", "children": ["inline-block", "inline-flex", "inline-grid"], "flexSizing": false, "parentFontStrut": false, "scope": "homogeneous in-flow children of blocks"}`
 - bindings · `{"class": ["string", "object", "array"], "style": ["literal", "string", "object", "array", "null"]}`
+- boxAlignment · `{"axes": ["items", "self", "content"], "families": ["align", "justify", "place"], "featureQueries": true, "independentAxes": true, "keywords": ["initial", "inherit", "unset"], "limits": ["no legacy alignment", "no first or last baseline pair", "no left or right positions"], "positionModifiers": ["safe", "unsafe"]}`
 - cascade · `{"emptyCustomProperties": true, "exactProperty": true, "rollback": ["revert", "revert-layer"]}`
-- conditions · `{"supports": {"families": ["color", "background-color", "appearance", "display", "overflow"], "operators": ["not", "and", "or"], "partial": true}, "width": {"and": true, "fractional": true, "maxBreakpoints": 32, "nested": true, "screen": true}}`
+- conditions · `{"orientation": ["portrait", "landscape"], "supports": {"families": ["gap", "margin", "padding", "inset", "color", "background-color", "appearance", "display", "overflow", "box-sizing", "flex-direction", "flex-wrap", "flex-flow", "font", "font-variant", "text-wrap", "text-wrap-mode"], "operators": ["not", "and", "or"], "partial": true}, "viewportRanges": {"features": ["width", "height", "aspect-ratio", "resolution"], "maxBreakpointsPerAxis": 32, "maxCombinedBands": 512, "resolutionUnits": ["dpi", "dpcm", "dppx", "x"]}, "width": {"and": true, "chained": true, "fractional": true, "maxBreakpoints": 32, "nested": true, "operators": ["<", "<=", "=", ">=", ">"], "screen": true}}`
+- detailsContent · `{"layout": "generated box for body children after summary", "limitations": ["no discrete collapse transition", "no dynamic display:contents switching", "inactive rules can retain an unstyled box"], "selector": "details::details-content", "selectors": "source tree", "verifiedInheritance": ["font-size", "color", "custom properties"]}`
+- dimensionKeywords · `{"logicalAliases": true, "properties": ["width", "height", "min-width", "min-height", "max-width", "max-height"], "scope": "non-root boxes with supported size declarations", "values": ["initial", "inherit", "unset"]}`
+- displayContents · `{"limitations": ["no dynamic switching between contents and a box", "no replaced controls", "no inline formatting context"], "scope": "fixed display on non-root containers", "verified": ["nested flex children", "grid children", "inheritance", "source selectors", "v-show"]}`
 - documentCascade · `{"independentLayout": true, "order": ["html", "body", "window"], "remRoot": "html"}`
+- edgeBorders · `{"edges": ["top", "right", "bottom", "left", "block", "inline", "block-start", "block-end", "inline-start", "inline-end"], "parts": ["width", "style", "color"], "style": ["solid", "none", "hidden"], "writingMode": "horizontal-tb"}`
+- elementPredicates · `{"controls": [":enabled"], "dialogs": [":modal", ":open", ":popover-open"], "editors": [":read-only", ":read-write", "[readonly]"], "language": "inherited literal :lang with subtag prefix", "links": [":any-link"]}`
 - fixedLengths · `px` `in` `cm` `mm` `q` `pt` `pc`
 - fontPercentages · `font-size` `line-height`
 - fontRelativeLengths · `em` `rem`
+- fontShorthand · `{"family": "quoted names or identifier lists", "limitations": ["system font keywords", "relative weights", "font stretch"], "lineHeight": "normal, positive number, length or percentage", "prefix": ["normal", "italic", "small-caps", "bold", "integer weight 1-1000"], "size": "positive supported length or percentage"}`
 - gridGapAliases · `grid-gap` `grid-row-gap` `grid-column-gap`
+- gridKeywords · `{"families": ["grid", "grid-template", "grid-auto-*", "grid-area", "grid-row", "grid-column"], "namedLinesAndAreas": ["shared", "compiled", "rust-view", "static-rust"], "placement": "explicit lines, including equal and reversed lines, remain separate from spans", "values": ["initial", "inherit", "unset"]}`
+- gridShorthands · `{"grid": "explicit or one auto-flow axis", "grid-template": "explicit rows / columns"}`
 - individualTransforms · `{"dimensions": 2, "order": ["translate", "rotate", "scale", "transform"], "shear": false}`
 - interaction · `{"appearance": ["button", "checkbox", "radio", "progress", "select-indicator"], "cursor": ["auto", "default", "pointer", "text", "grab", "grabbing", "crosshair", "move", "col-resize", "row-resize", "ew-resize", "ns-resize", "not-allowed", "no-drop", "none"], "overscrollBehavior": {"scope": "wheel-chain-both-axes", "values": ["auto", "contain", "none"]}, "userSelect": {"target": "scene-text", "values": ["auto", "text", "none"]}}`
+- intrinsicSizes · `{"gridTracks": ["min-content", "max-content", "fit-content(px or %)"], "height": "stretch or intrinsic on flex and grid items", "minMaxBounds": false, "widthAndFlexBasis": ["min-content", "max-content", "fit-content", "fit-content(px or %)", "stretch"]}`
 - itemBlockification · `inline-block` `inline-grid` `inline-flex`
 - layoutShorthands · `place-items` `place-content` `place-self` `flex-flow` `gap`
 - liveRelations · `{"maxPredicates": 10, "operators": [":checked", ":has(compound)", ":has(> compound)", "+", "~"], "projectedRows": true, "sources": ["type", "class", "static-attribute", "input:checked"]}`
+- logicalOverflow · `{"block": "y", "inline": "x"}`
 - logicalSelectorAtoms · `type` `class` `static-attribute` `:root` `universal` `compound`
+- manualPopover · `{"actions": ["toggle", "show", "hide"], "invoker": "button[popovertarget]", "limitations": ["no light dismissal", "no toggle listeners on this host", "viewport projection, not a native modal"], "mode": "manual", "scope": "independent div, text or button boxes and layout aliases, literal attributes", "state": ":popover-open"}`
 - media · `min-width` `max-width` `prefers-reduced-motion`
+- mediaLogic · `{"maxBranches": 128, "maxDepth": 32, "nested": true, "operators": ["not", "and", "or"]}`
 - motionTracks · `{"clock": "nanoseconds", "keyframes": "per-property", "multiple": true, "playState": true, "registryDefault": true, "requires": "Ruvis motion-tracks 1", "revision": 1}`
+- outline · `{"defaultColor": "currentColor", "shorthandOrder": "any solid components", "styles": ["none", "solid", "auto (native focus)"], "textBox": true, "width": ["px", "thin", "medium", "thick"]}`
 - outlineOffset · `signed-px`
 - parser · `cssparser`
+- pointerEvents · `{"inherited": true, "keyboardFocusUnaffected": true, "requires": "pointer-events=1", "values": ["auto", "none", "initial", "inherit", "unset"]}`
+- progressParts · `{"appearance": "none", "limits": ["horizontal", "no indeterminate fill animation", "no inline-size transition"], "range": "HTML value/max, including bindings", "track": "::-webkit-progress-bar", "value": ["::-webkit-progress-value", "::-moz-progress-bar", "::-ms-fill"]}`
+- pseudoClassAliases · `{":-moz-focusring": ":focus-visible", ":-moz-placeholder": ":placeholder-shown", ":-ms-input-placeholder": ":placeholder-shown"}`
 - pseudoClasses · `hover` `active` `focus` `focus-visible` `focus-within` `disabled`
-- sceneTypography · `letter-spacing` `font-feature-settings` `font-variation-settings` `font-kerning` `font-variant-numeric` `font-variant-ligatures` `font-variant-caps`
+- sceneTypography · `letter-spacing` `font-feature-settings` `font-variation-settings` `font-kerning` `font-variant` `font-variant-alternates` `font-variant-east-asian` `font-variant-numeric` `font-variant-ligatures` `font-variant-caps`
+- scrollbarParts · `{"display": ["none", "block", "initial", "unset"], "limits": ["only suppress or restore host overlay bars on scrollable panels", "no track or thumb styling"], "selector": "::-webkit-scrollbar"}`
+- selectIndicator · `{"display": ["none", "block", "inline", "initial", "unset"], "limits": ["single select indicator visibility only", "appearance:none suppresses the indicator", "no picker panel styling"], "selectors": ["::picker-icon", "::-ms-expand"]}`
 - selectorFunctions · `{"compound": [":is", ":where", ":not"], "depth": 16}`
 - selectorLists · `true`
 - selectors · `element` `class` `compound` `descendant` `:root`
+- softwareComposite · `{"backdropFilter": ["blur"], "clipped": true, "doublePositionStops": "strictly increasing", "emptyImageSlots": true, "filter": ["blur", "brightness", "contrast", "invert", "opacity", "saturate", "grayscale", "sepia", "hue-rotate", "drop-shadow"], "finalBackgroundColor": true, "gradientImages": ["axis-aligned linear", "corner keyword linear", "radial", "square conic"], "maxBlurPx": 128, "maxFilters": 16, "maxGradientImages": 15, "mixBlendMode": "normal through luminosity", "singleAlphaMask": ["axis-aligned linear", "corner keyword linear", "radial", "square conic"], "tag": "div"}`
+- spacingKeywords · `{"families": ["margin", "padding", "inset", "gap"], "logicalAliases": true, "scope": "supported physical and logical edges, row and column gaps on panels", "values": ["initial", "inherit", "unset"]}`
+- startingStyle · `{"entry": ["mount", "own or ancestor display:none to visible"], "legacy": ["opacity", "independent scale, rotate and absolute translate with common timing"], "limitations": ["hosts without motion-tracks 1 require zero delay and no combined transform list", "no discrete display transitions"], "registry": ["opacity", "scale", "rotate", "translate", "transform"], "syntax": ["top-level", "nested"], "tracks": ["opacity", "scale", "rotate", "translate", "transform"]}`
 - staticAttributes · `{"flags": ["i", "s"], "operators": ["=", "~=", "|=", "^=", "$=", "*="], "values": "ASCII word, hyphen, underscore or empty"}`
-- staticMath · `calc` `min` `max` `clamp`
+- staticMath · `calc` `min` `max` `clamp` `abs` `sign` `sqrt` `pow` `hypot` `exp` `log` `sin` `cos` `tan` `asin` `acos` `atan` `atan2` `mod` `rem`
 - stylesheets · `{"blocks": ["global", "scoped"], "exports": "package.metadata.ruvue.styles", "important": true, "imports": ["relative", "package"], "layers": true, "multiple": true, "priority": ["specificity", "source-order", "inline"], "scopeEscapes": [":deep()", ":global()"], "src": true}`
+- textBackground · `{"inlineRuns": false, "renderer": "software", "target": "rectangular clipped text boxes", "values": "solid colors including alpha", "visibleOverflow": false}`
 - textTransform · `none` `uppercase` `lowercase` `capitalize`
+- textWrapMode · `wrap` `nowrap`
 - transitions · `opacity` `translate` `rotate` `scale` `transform` `transform-origin` `color` `background-color` `background-image` `border-color` `box-shadow` `border-radius` `width` `height` `left` `right` `top` `bottom` `margin` `padding` `column-gap` `row-gap` `d` `offset-distance`
 - units · `px` `%` `rem` `vw` `vh`
 - dynamicStyles · `{"arrays": true, "keys": ["camelCase", "kebab-case"], "lengthUnits": ["px", "%"], "numericLength": "logical-px", "paint": ["color", "background", "background-color"]}`
@@ -54,17 +79,54 @@
 | div | `align-self` | `stretch` | 接受  |
 | button | `appearance` | `none` | 接受  |
 | div | `aspect-ratio` | `2 / 1` | 接受  |
+| div | `backdrop-filter` | `blur(2px)` | 接受  |
 | div | `background` | `#123456` | 接受  |
 | div | `background-color` | `rgba(0,0,0,0.5)` | 接受  |
 | div | `background-image` | `linear-gradient(to right, red, transparent, blue)` | 接受  |
 | div | `border` | `1px solid #000` | 接受  |
-| div | `border-bottom` | `1px solid #000` | 拒绝 RV9001 |
+| div | `border-block` | `2px solid red` | 接受  |
+| div | `border-block-color` | `red` | 接受  |
+| div | `border-block-end` | `2px solid red` | 接受  |
+| div | `border-block-end-color` | `red` | 接受  |
+| div | `border-block-end-style` | `solid` | 接受  |
+| div | `border-block-end-width` | `3px` | 接受  |
+| div | `border-block-start` | `2px solid red` | 接受  |
+| div | `border-block-start-color` | `red` | 接受  |
+| div | `border-block-start-style` | `solid` | 接受  |
+| div | `border-block-start-width` | `3px` | 接受  |
+| div | `border-block-style` | `solid` | 接受  |
+| div | `border-block-width` | `3px` | 接受  |
+| div | `border-bottom` | `1px solid #000` | 接受  |
+| div | `border-bottom-color` | `red` | 接受  |
+| div | `border-bottom-style` | `solid` | 接受  |
+| div | `border-bottom-width` | `3px` | 接受  |
 | div | `border-color` | `#123456` | 接受  |
-| div | `border-left` | `1px solid #000` | 拒绝 RV9001 |
+| div | `border-inline` | `2px solid red` | 接受  |
+| div | `border-inline-color` | `red` | 接受  |
+| div | `border-inline-end` | `2px solid red` | 接受  |
+| div | `border-inline-end-color` | `red` | 接受  |
+| div | `border-inline-end-style` | `solid` | 接受  |
+| div | `border-inline-end-width` | `3px` | 接受  |
+| div | `border-inline-start` | `2px solid red` | 接受  |
+| div | `border-inline-start-color` | `red` | 接受  |
+| div | `border-inline-start-style` | `solid` | 接受  |
+| div | `border-inline-start-width` | `3px` | 接受  |
+| div | `border-inline-style` | `solid` | 接受  |
+| div | `border-inline-width` | `3px` | 接受  |
+| div | `border-left` | `1px solid #000` | 接受  |
+| div | `border-left-color` | `red` | 接受  |
+| div | `border-left-style` | `solid` | 接受  |
+| div | `border-left-width` | `3px` | 接受  |
 | div | `border-radius` | `6px` | 接受  |
-| div | `border-right` | `1px solid #000` | 拒绝 RV9001 |
+| div | `border-right` | `1px solid #000` | 接受  |
+| div | `border-right-color` | `red` | 接受  |
+| div | `border-right-style` | `solid` | 接受  |
+| div | `border-right-width` | `3px` | 接受  |
 | div | `border-style` | `solid` | 接受  |
-| div | `border-top` | `1px solid #000` | 拒绝 RV9001 |
+| div | `border-top` | `1px solid #000` | 接受  |
+| div | `border-top-color` | `red` | 接受  |
+| div | `border-top-style` | `solid` | 接受  |
+| div | `border-top-width` | `3px` | 接受  |
 | div | `border-width` | `1px` | 接受  |
 | div | `bottom` | `0` | 接受  |
 | div | `box-shadow` | `0 2px 4px #000` | 接受  |
@@ -79,9 +141,10 @@
 | div | `display` | `flex` | 接受  |
 | div | `display` | `grid` | 接受  |
 | div | `display` | `block` | 接受  |
-| div | `display` | `inline-block` | 拒绝 RV9001 |
+| div | `display` | `inline-block` | 接受  |
 | div | `display` | `none` | 接受  |
-| div | `filter` | `blur(1px)` | 拒绝 RV9001 |
+| div | `filter` | `blur(1px)` | 接受  |
+| div | `filter` | `invert(100%)` | 接受  |
 | div | `flex` | `1` | 接受  |
 | div | `flex-basis` | `12px` | 接受  |
 | div | `flex-direction` | `column` | 警告 RV9101 |
@@ -124,6 +187,7 @@
 | div | `max-width` | `90vw` | 接受  |
 | div | `min-height` | `10vh` | 接受  |
 | div | `min-width` | `2rem` | 接受  |
+| div | `mix-blend-mode` | `multiply` | 接受  |
 | div | `opacity` | `0.5` | 接受  |
 | div | `order` | `1` | 拒绝 RV9001 |
 | div | `outline` | `2px solid #000` | 接受  |
@@ -131,6 +195,8 @@
 | div | `outline-offset` | `2px` | 接受  |
 | button | `outline-offset` | `0px` | 接受  |
 | div | `overflow` | `hidden` | 接受  |
+| div | `overflow-block` | `auto` | 接受  |
+| div | `overflow-inline` | `hidden` | 接受  |
 | text | `overflow-wrap` | `anywhere` | 拒绝 RV9001 |
 | div | `overflow-x` | `scroll` | 接受  |
 | div | `overflow-y` | `auto` | 接受  |
@@ -156,6 +222,8 @@
 | text | `text-decoration` | `underline` | 接受  |
 | text | `text-overflow` | `ellipsis` | 接受  |
 | text | `text-shadow` | `0 1px 2px black` | 拒绝 RV9001 |
+| text | `text-wrap` | `wrap` | 接受  |
+| text | `text-wrap-mode` | `nowrap` | 接受  |
 | div | `top` | `2px` | 接受  |
 | div | `transform` | `translateX(4px)` | 接受  |
 | div | `transform` | `rotate(100grad)` | 接受  |

@@ -31,6 +31,8 @@ Motion / 动效 | `transition: background-color 160ms` | 支持逗号分隔的�
 - `display: none` 隐藏非根子树并保留实例状态。`v-if` 移除实例。容器支持 `display: block`。项目和自身对齐支持 `baseline`。Ruvis 使用排版后的文字基线。`window` 显式设置 `display: flex` 时默认横排，未声明时默认纵排。
 - `box-sizing` 在普通内容、文本输入框和多行文本框中默认为 `content-box`。窗口、按钮、下拉框和选择指示器保留 `border-box`。旧版固定尺寸面板若要将内边距和边框计入指定尺寸，请显式设置 `box-sizing: border-box`。用 `border-width` 的一至四个像素值或各边长属性设置宽度，用 `border-color` 的一至四个颜色值按上右下左分配，或使用 `border-left-color` 等长属性。包含机制支持 `contain: none | layout | paint | content`，其中 content 对应 layout 与 paint，不提供尺寸隔离。
 - `overflow` 支持一个值或按 x、y 排列的两个值，可用 `overflow-x`、`overflow-y` 覆盖。visible、hidden 和 clip 不启用滚动，显式 visible 允许子节点在对应轴越界绘制并接受命中。普通容器默认可见。另一轴为 hidden、auto 或 scroll 时，visible 计算为 auto，clip 计算为 hidden。需要裁剪时显式使用 hidden 或 clip。auto 和 scroll 分别按轴启用滚动，均按 Taffy Scroll 预留空间。`scrollbar-width` 只控制预留宽度，auto 和 none 为 0，thin 为 8px，也可使用 CSS Lite 扩展的非负像素值。它不绘制滚动条。
+- 滚动面板可通过 `::-webkit-scrollbar { display:none }` 隐藏浮动滚动条，保留滚动操作。block、initial 和 unset 恢复宿主设置（`scrollbars="auto"` 启用滚动条）。尚不支持轨道和滑块绘制样式。
+- 单选 select 的 `::picker-icon` 与别名 `::-ms-expand` 指向原生指示器。display 为 none 时隐藏，block、inline、initial 和 unset 在外观允许时恢复。此子集只改变指示器可见性，保留选择框的布局和交互，尚不支持任意图标内容、base-select 外观或弹出面板样式。
 - [Tracks.rv](../crates/ruvue-backend-ruvis/tests/fixtures/parity/Tracks.rv) 的原生几何测试覆盖跨列区域、命名线、隐式轨道、非对称边框与双轴预留。
 - 块布局的 `float` 支持 none、left、right，`clear` 另支持 both。在声明 `display: block` 的容器中，普通 `text` 设置 `white-space: normal` 后按同级浮动的边缘逐行绕排。显式布局、独立格式化上下文和绝对定位保留自身规则。
 - 普通 `text-align: start | end | left | center | right` 仅对齐文字并取消继承的块对齐。`-webkit-left`、`-webkit-center`、`-webkit-right` 及对应的 `-moz-` 值还启用传统块对齐。`auto` 恢复默认。
@@ -48,11 +50,13 @@ Motion / 动效 | `transition: background-color 160ms` | 支持逗号分隔的�
 ## P1 · 绘制、文本与交互
 
 - `outline: auto` 保留原生键盘焦点环。提供可见的 `:focus-visible` 替代样式后可用 `outline: none`。已获键盘焦点的控件在同目标按压时保留焦点样式。
-- 面板实线轮廓支持带符号的逻辑像素偏移。正值留出间距，负值向内绘制，省略或设为零时紧贴边缘。不改变布局或命中范围。
+- 兼容伪类 `:-moz-focusring` 复用 `:focus-visible` 的输入方式判定和焦点状态。`::-moz-focus-inner`、`::-moz-focus-outer` 两种绘制盒仍未支持。
+- 实线轮廓的宽度、样式、颜色可任意排序。宽度缺省为 medium，thin、medium、thick 分别为 1、3、5 逻辑像素。颜色缺省为 currentColor，样式缺省为 none。简写重置三项，独立偏移保持不变。支持分项 inherit、initial、unset。仅支持原生焦点环形式的 auto，不支持虚线或点线。
+- 面板和普通文本盒的实线轮廓支持带符号的逻辑像素偏移。正值留出间距，负值向内绘制，省略或设为零时紧贴边缘。不改变布局或命中范围。
 - 普通文本支持实线边框、带符号的像素字距、四字节 OpenType 特性和可变字体轴。字距和字体设置可继承，使用 `normal` 重置。编辑器不支持这些排版扩展。按钮的 `appearance: button` 使用按钮主题，显式背景和边框仍由作者控制。
 - 非模态文档的 Tab 导航到达边界时移出焦点，模态范围内保持循环。
 - 使用 `.field::placeholder { color: var(--hint); }` 单独设置输入提示的颜色。伪元素前可带状态，如 `.field:disabled::placeholder`。颜色可使用 currentColor 或从编辑器继承，opacity 与颜色自身的透明度相乘。占位符局部自定义属性不影响输入正文。暂不支持单独修改占位符字体及布局。
-- 双冒号伪元素 `::-webkit-input-placeholder`、`::-moz-placeholder` 和 `::-ms-input-placeholder` 使用同一占位符级联。旧式单冒号控件状态仍不支持。
+- 双冒号伪元素 `::-webkit-input-placeholder`、`::-moz-placeholder` 和 `::-ms-input-placeholder` 使用同一占位符级联。单冒号 `:-moz-placeholder`、`:-ms-input-placeholder` 按 `:placeholder-shown` 匹配控件自身，包括已聚焦的空输入框。使用当前状态模型，不模拟历史浏览器的焦点差异。
 - 单行 input 使用 CSS 字体、字重、颜色、行高、方向、边框和布局内边距。未指定内边距时为零。参见[同源 CSS 对照](css-parity.zh-CN.md)。
 
 - 透明色使用 `transparent` 或 `#RRGGBBAA`。面板支持 `border: 1px solid #abc`、`border-color`、从左上角顺时针排列的一至四个圆角值、各角独立长属性和多层外阴影，例如 `box-shadow: 0 8px 16px #00000024, 0 0 2px rgba(0, 0, 0, 0.12)`。第一层位于最前。可同时使用多层内阴影，第一层内阴影位于其他内阴影上方，如 `box-shadow: 0 0 0 1px #000 inset`。内阴影从边框内缘向内绘制，偏移和模糊半径必须为零，正扩展距离形成内描边，零扩展时该层无绘制。只有在替代焦点提示清晰可见时才使用 `outline: none`。每层需有横纵偏移，可选非负模糊半径和有符号扩展距离，长度单位为 px。省略颜色或填写 `currentColor` 时取级联后的文字颜色及透明度。`inset` 可在颜色或长度组前后，但不能拆开连续长度。`none` 清除全部阴影。子节点绘制弹层阴影时，在 dialog 上设置 `overflow: visible` 允许阴影延伸。
@@ -75,10 +79,14 @@ ruvue test crates/ruvue-backend-ruvis/examples/Styles.rv --backend ruvis --scena
 - 独立窗口按 html（也匹配 :root）、body、window 的顺序分别计算层叠与继承。根元素初始字号为 16px，rem 始终以 html 的计算字号为准，body 或 window 的字号覆盖不会改变该基准。文档选择器匹配时，html 和 body 分别生成块盒，支持作者指定的外边距、内边距与边框。根元素建立独立格式化上下文，根背景只在画布绘制一次。根背景透明且没有背景图时改用 body 背景。宿主初始外边距为零。文档滚动和背景图定位仍不完整。字号中的 em 和百分比以父字号为基准。其他 em 长度和百分比行高按元素最终字号计算，包括变量替换和支持的 calc 表达式。
 - 选择器开头的 :is()、:where() 可接收类型、静态属性测试和 :root 的列表。前者采用参数的最高优先级，后者不增加优先级。原生控件的 disabled 存在性测试跟随运行时禁用状态。尚不支持任意绑定属性和通用复合参数。
 - `calc()` 支持同类量加减、标量乘除和括号。宽高、上下限和偏移支持 `vw`、`vh`。百分比与其他长度混算要求可推导父内容尺寸，基于声明值和固定内边距计算，无法跟踪后续 Flex 分配或动态绑定的尺寸变化。
+- 静态数学函数 `abs()`、`sign()`、`hypot()`、`mod()`、`rem()`、`atan2()` 要求参数同为数值、绝对长度、角度或时间。`sqrt()`、`pow()`、`log()`、`exp()` 和单参数反三角函数接受数值。`sin()`、`cos()`、`tan()` 接受角度或弧度数值。数学表达式可使用 `pi` 和 `e`。变量替换后按有限 f32 求值。未决百分比、视口基准、正切奇点及非有限结果超出此范围。特性查询使用独立语法，尚未对这些函数求值。
 - 支持最多 32 个不同的逻辑像素断点，允许小数，如 `@media (min-width: 600px)` 和 `max-width`，也支持 `(width >= 40rem)`、`(width <= 768px)`。媒体查询中的 em、rem 按初始字号 16px 换算。宽度查询包含边界。嵌套条件和 `and` 取宽度范围与动效偏好的交集，可带 `screen and` 或 `only screen and`。
+- 媒体条件支持 not、and、or 和嵌套括号。同层混用 and 与 or 需显式分组，媒体类型后的 or 也需括号。not screen and (...) 对整个分支取反。编译时复用现有宽高、宽高比、方向、分辨率、配色和减少动态效果条件，按 f32 相邻值处理开区间。最多 32 层条件和 128 个展开分支。未知环境条件即使置于否定中也保留诊断。
 - `@supports` 支持括号和 `not`、`and`、`or`，覆盖部分显示模式、控件外观、溢出和颜色测试。颜色判断复用绘制时的解析器。条件为假时跳过整个块及其关键帧，未知查询语法保留诊断。
+- 间距条件支持 gap 和单轴长属性（含 grid- 别名）、margin、padding 及其水平书写模式下的物理和逻辑属性，以及 inset 和四个物理边。检查参数数量、负值、百分比、固定长度、em、rem、零值、全局关键字和适用的 normal、auto。vw、vh 仅用于边距、内边距及定位。函数表达式条件仍保留诊断。外部样式中的无效 gap、padding 简写整体跳过，不能只应用有效的前几项。
 - `:is()`、`:where()`、`:not()` 的复合参数可组合静态属性、类和类型，属性值可用 ASCII 字母、数字、下划线、连字符和空字符串，支持 `=`、`~=`、`|=`、`^=`、`$=`、`*=` 及 `i`、`s` 标记，嵌套上限为 16 层。运行时按实际挂载顺序计算单选、复选的 `:checked`、`:has(复合选择器)`、`:has(> 复合选择器)`、相邻及后续兄弟关系。状态键最多容纳 10 个不同的关系条件。暂不覆盖 `:has()` 内任意关系链、连续兄弟组合、没有独立场景节点的行内片段及任意动态属性匹配。
 - 自定义属性允许空值。直接声明的 `revert`、`revert-layer` 在变量和动画求值前按同名属性回退，尚未把所有简写拆成单项。静态表达式支持角度与时间的量纲检查。Flex/Grid 子项支持 inline-flex、inline-grid 和 inline-block 块化，普通行内排版仍有限制。
+- 块容器的文档流子项全部为原子行内盒时，盒宽不参与 Flex 伸缩，自动外边距按零处理，align-self 不改变行内基线。nowrap 时超宽内容可以溢出。真正的 Flex 和 Grid 子项仍按对应布局处理。混排、逐行字体度量和通用 vertical-align 仍有限制。
 - 统一边框支持 solid、hidden 和 none。三色轴向渐变可省略方向和位置，色标须从 0 到 1 严格递增。统一边框颜色和轮廓色可显式使用 `currentColor`。
 - 普通场景文字通过 OpenType 支持字偶距、数字字形、连字与小型大写字母。显式特性标签优先，效果取决于字体。大小写变换采用 Unicode 映射和基础词首大写规则，未覆盖特定语言的特殊规则、合成小型大写及编辑器内容。
 - 只支持 RVUI v5。旧视图请执行 `ruvue prepare` 重新生成。
@@ -153,7 +161,7 @@ ruvue test crates/ruvue-backend-ruvis/examples/Styles.rv --backend ruvis --scena
 
 相邻或后续兄弟选择器的每个来源分支可依赖一个简单后代或直接子元素条件，例如 `label:has(:checked) + .panel`。来源自身条件和后代条件必须在同一投影节点成立。相邻条件遇到下一元素即重置，后续兄弟范围限定在同一父节点。支持简单静态属性排除和嵌套单分支 :is() 的共享祖先路径。单个来源分支中的多个依赖仍会诊断。读取此类 RVUI v5 视图时，应同时处理兄弟行和祖先行上的类型 30 依赖。
 
-原生 progress 未提供值时匹配 `:indeterminate`，数值零为确定状态。自身、支持的祖先和兄弟条件均可使用。静态 value 和 max 保留作者指定值参与 CSS，宿主生成的范围属性和隐式角色不作为作者属性。尚未支持原生进度填充伪元素。
+原生 progress 未提供值时匹配 `:indeterminate`，数值零为确定状态。自身、支持的祖先和兄弟条件均可使用。静态 value 和 max 保留作者指定值参与 CSS，宿主生成的范围属性和隐式角色不作为作者属性。横向进度条在 `appearance:none` 下支持轨道 `::-webkit-progress-bar` 和填充 `::-webkit-progress-value`、`::-moz-progress-bar`、`::-ms-fill`。填充比例为限幅后的值除以 max，缺省或非正的 max 按 1 处理。重要声明可覆盖自动尺寸。未定进度隐藏数值填充。原生外观和未定进度动画需独立验证。
 
 纯色 background 与 background-color 按最终文字颜色解析 currentColor，保留透明度并支持嵌套双端 color-mix()。不扩展插值空间和渐变支持。开启恢复的直引外部样式会单独诊断关键帧中未支持的属性，保留其他有效通道。内联关键帧仍按严格规则处理。
 
@@ -201,8 +209,18 @@ disclosure.py 核对两个独立折叠区的键盘和鼠标操作、焦点顺序
 
 ### 软件渐变图层
 
-矩形面板可用 background-image 或单图像 background 简写绘制一层圆锥渐变或椭圆径向渐变。透明色标会透出底色。单图像 mask-image 或 mask 对整个子树应用透明度。圆形、像素距离、双停点遮罩继续使用现有原生路径。新增图层依赖软件渲染器，GPU 路径尚不支持。
+矩形面板支持最多 15 张渐变图像，任意位置可有 none 空层。background 简写仅末层可指定底色，可放在图像前后。清除 background-image 保留底色，background 简写省略底色时重置。双位置色标按两个色标计算，位置必须严格递增。透明色标会透出底色。单图像 mask-image 或 mask 对整个子树应用透明度。圆形、像素距离、双停点遮罩继续使用现有原生路径。新增图层依赖软件渲染器，GPU 路径尚不支持。
 
 - 中心位置使用两个百分比或 center。椭圆半径使用两个正百分比或 farthest-corner。圆锥渐变从正上方顺时针计算。Ruvis 使用归一化轴，因此只接受明确且相等的宽高，运行时调整也需保持正方形。
 - 支持 2～256 个色标，位置为 0%～100%，圆锥渐变也支持角度。省略的位置按相邻端点插值。暂不支持重复渐变、非递增或重合硬色标、带圆角或外阴影的图层背景，保留诊断。
 - layers.py 对照 Chrome 在移除前、移除后、恢复后三个阶段的三块 96 × 96 区域。两宿主整帧必须一致，渐变区域单通道偏差最多 1，移除后须逐像素一致。传入 --strict 可要求三块区域全部 RGB 零差。
+
+### 绘制属性的计算值失效
+
+外部样式的获胜声明引用缺失或循环变量，或替换后变为空值时，保留诊断并重置对应分量。范围包括已支持的边框简写、宽度、样式、颜色、物理和逻辑圆角以及面板阴影。严格样式仍报错。矩形 div 的整盒渐变背景简写可使用 scroll 和一至两个相邻的 repeat 或 no-repeat，省略图像或颜色会重置对应层。尚不支持指定图像尺寸后的平铺及 fixed、local 附着模式。
+
+## 指针命中
+
+渲染器声明 `pointer-events=1` 时，HTML 盒继承 `pointer-events`。父级设为 `none` 时，子级可用 `auto` 恢复命中。该属性保持键盘聚焦和布局不变。支持全局关键字 `inherit`、`initial`、`unset`。暂不支持 SVG 命中区域。注册表版 Ruvis 0.2.3 继续报告不支持的声明。
+
+[命中测试](../tools/css-compat/pointer_events.py) 在复选框切换级联前后，以 Chrome 为基准检查坐标点击和 Tab 导航。通过 `RUVIS_PATH` 指定具备该能力的渲染器，分别运行默认 Rust 模型和 `--script` 脚本模型。
