@@ -215,6 +215,13 @@ pub(super) fn capabilities() -> Value {
         "element":{"lookup":"unique mounted id","selection":"UTF-16","bounds":"logical px","commands":["focus","scroll","select","selectAll","insert","undo","redo","backspace","delete","home","end","left","right","up","down","pick","firstFocus","scrollBy","smooth","stopScroll","top","bottom","reveal","local","measure","extendLeft","extendRight","extendUp","extendDown","extendHome","extendEnd","type","placeCaret","copy","cut","paste","selected","selectText","clearSelection","selectionText","announce","listen","canvas","drawing","motion","collection","profile","report","nextFrame"],"pick":"Rust Drawing viewport"},
         "snapshots":["viewport","element","pick"],"snapshotClock":"last presented frame"
     });
+    capabilities["rustView"]["pointerCoordinates"] = json!({
+        "unit":"logical client px",
+        "contextmenu":["$event.x","$event.y"], "dblclick":["$event.x","$event.y"],
+        "drag":["$event.dx","$event.dy"], "dragend":["$event.x","$event.y"],
+        "dragcancel":[], "groupDragRequires":"pointer-group-drag 1",
+        "pointPopover":{"bindings":[":anchor-x",":anchor-y"],"requires":"overlay-point 1"}
+    });
     capabilities["rustView"]["clickModifiers"] = json!({
         "requires":"activation-modifiers 1",
         "fields":["$event.shiftKey","$event.ctrlKey","$event.altKey","$event.metaKey"],
