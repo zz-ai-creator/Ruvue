@@ -1,0 +1,7 @@
+[
+  {"assertVisible":"Log"},
+  {"click":"Flip"},{"assertVisible":"Log ropacity0"},
+  {"advanceMs":100},{"assertVisible":"Log ropacity0 sopacity0"},
+  {"click":"Flip"},{"assertVisible":"Log ropacity0 sopacity0 copacity80 ropacity0"},
+  {"advanceMs":100},{"assertVisible":"Log ropacity0 sopacity0 copacity80 ropacity0 sopacity0 eopacity80"}
+]

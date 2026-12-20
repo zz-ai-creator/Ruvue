@@ -524,3 +524,21 @@ The Rust handler in [Scroll.rv](Scroll.rv) explicitly requests
 the same values from the projected event. The offsets are logical
 pixels sampled for dispatch. These are read-only snapshots. The native renderer settles a burst after 120 ms of quiet.
 The browser comparison checks order and values only.
+
+### CSS clock events
+
+Run `python tools/events/motion_edges.py --browser <chrome>` to compare
+DOM and Vue listeners. The probe pauses real CSS clocks and seeks them
+across frame boundaries. It records event names, elapsed milliseconds,
+animation or property names and the pseudo-element field. Run
+`matrix.py <cli> <ruvis> --case Animation --case AnimationJump --case AnimationSkip --case AnimationCancel --case Transition`
+at scales 1, 1.25 and 2 with motion-events revision 1.
+
+For three 100 ms iterations, frames at 110 and 210 ms report both
+boundaries. Sampling directly at 250 ms reports only the 200 ms boundary.
+Going straight to 350 ms reports completion at 300 ms without intermediate
+iterations. This follows the [CSS Animations dispatch table](https://drafts.csswg.org/css-animations-2/#event-dispatch).
+Removing an already completed animation does not issue a cancellation.
+A 200 ms linear transition with a 20 ms delay reversed at 100 ms reports
+80 ms of active time on cancellation and on completion of the reverse.
+These probes exercise ordinary elements with an empty pseudoElement.

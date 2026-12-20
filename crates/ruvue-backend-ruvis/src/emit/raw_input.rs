@@ -184,10 +184,13 @@ impl InputTree {
         h: Handle,
     ) -> Result<[ui::ListenerId; 2], ui::Error> {
         let at = self.element(h).ok_or(ui::Error::Invalid)?;
-        self.router.set_scroll_offset(at, [
-            scene.horizontal_range(h).map_or(0.,|v|v.0),
-            scene.scroll_range(h).map_or(0.,|v|v.0),
-        ]);
+        self.router.set_scroll_offset(
+            at,
+            [
+                scene.horizontal_range(h).map_or(0., |v| v.0),
+                scene.scroll_range(h).map_or(0., |v| v.0),
+            ],
+        );
         let observe = |kind| {
             let tree = self.clone();
             move |change: ui::ScrollChange| {
@@ -773,32 +776,58 @@ impl MotionQueue {
             if t.last.is_none() && t.transition {
                 send(Kind::Animationstart, Kind::Transitionrun, start);
             }
+            let previous = t.last.map(|sample| sample.phase);
             if !matches!(e.kind, Cause::Sample) {
-                send(Kind::Animationcancel, Kind::Transitioncancel, e.active_ns);
+                if previous != Some(Phase::After) {
+                    send(Kind::Animationcancel, Kind::Transitioncancel, e.active_ns);
+                }
                 self.tracks.remove(&e.id);
                 continue;
             }
-            if e.phase != Phase::Before {
-                if t.last.is_none_or(|prev| prev.phase == Phase::Before) {
+            // CSS Animations 2, event dispatch: compare sampled phases. A long
+            // frame must not replay unsampled iterations or produce an unbounded loop.
+            match (previous, e.phase) {
+                (None | Some(Phase::Before), Phase::Active | Phase::After) => {
                     send(Kind::Animationstart, Kind::Transitionstart, start);
-                }
-                let period = e.timing.duration.as_nanos();
-                if !t.transition && period > 0 {
-                    let first = t.last.map_or(start, |prev| prev.active_ns) / period + 1;
-                    let last = (e
-                        .active_ns
-                        .saturating_sub(u128::from(e.phase == Phase::After)))
-                        / period;
-                    for n in first..=last {
-                        send(Kind::Animationiteration, Kind::Transitionend, n * period);
+                    if e.phase == Phase::After {
+                        send(Kind::Animationend, Kind::Transitionend, e.active_ns);
                     }
                 }
-                if e.phase == Phase::After {
-                    send(Kind::Animationend, Kind::Transitionend, e.active_ns);
-                    self.tracks.remove(&e.id);
-                    continue;
+                (Some(Phase::Active), Phase::After) => {
+                    send(Kind::Animationend, Kind::Transitionend, e.active_ns)
                 }
+                (Some(Phase::Active), Phase::Active) if !t.transition => {
+                    let prev = t.last.unwrap();
+                    let old = prev.active_ns.checked_div(prev.timing.duration.as_nanos());
+                    let period = e.timing.duration.as_nanos();
+                    if let (Some(old), Some(new)) = (old, e.active_ns.checked_div(period))
+                        && old != new
+                    {
+                        let boundary = new + u128::from(old > new);
+                        send(
+                            Kind::Animationiteration,
+                            Kind::Transitionend,
+                            boundary.saturating_mul(period),
+                        );
+                    }
+                }
+                (Some(Phase::Active), Phase::Before) => {
+                    send(Kind::Animationend, Kind::Transitionend, start)
+                }
+                (Some(Phase::After), Phase::Active | Phase::Before) => {
+                    send(
+                        Kind::Animationstart,
+                        Kind::Transitionstart,
+                        t.last.unwrap().active_ns,
+                    );
+                    if e.phase == Phase::Before {
+                        send(Kind::Animationend, Kind::Transitionend, start);
+                    }
+                }
+                _ => {}
             }
+            // A finished clock remains in the CSS player list until removed.
+            // Retain its phase to suppress duplicate ends and spurious cancellation.
             t.last = Some(e);
         }
     }

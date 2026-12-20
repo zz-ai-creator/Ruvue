@@ -603,6 +603,8 @@ fn motion_edges() {
         .play_motion(h, std::slice::from_ref(&track), timing)
         .unwrap();
     q.track(id, el, "fade".into(), false);
+    s.tick(now + Duration::from_millis(110));
+    s.tick(now + Duration::from_millis(210));
     s.tick(now + Duration::from_millis(350));
     s.cancel_motion(id, ui::MotionCancel::Restore);
     q.flush(&tree);
