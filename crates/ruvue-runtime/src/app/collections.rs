@@ -5,6 +5,8 @@ use super::*;
 pub enum Collection {
     /// Replace the whole keyed sequence (key, logical height, text).
     Rows(Vec<(u32, f32, String)>),
+    /// Apply a batch of measured logical heights without retransmitting labels.
+    MeasureRows(Vec<(u32, f32)>),
     Row(u32),
     Seek(u32),
     SeekIndex(usize),
@@ -31,6 +33,13 @@ pub enum Collection {
 impl Collection {
     pub(super) fn valid(&self) -> bool {
         match self {
+            Self::MeasureRows(changes) => {
+                let mut keys = std::collections::HashSet::new();
+                changes.len() <= 4096
+                    && changes
+                        .iter()
+                        .all(|(key, h)| keys.insert(key) && (1.0..=1e6).contains(h))
+            }
             Self::Rows(rows) => {
                 let mut keys = std::collections::HashSet::new();
                 rows.len() <= 100_000
@@ -69,6 +78,10 @@ mod tests {
     fn bounded_collection_commands() {
         let row = (1, 20.0, "one".into());
         assert!(Collection::Rows(vec![]).valid());
+        assert!(Collection::MeasureRows(vec![(7, 23.5)]).valid());
+        assert!(!Collection::MeasureRows(vec![(7, 23.5), (7, 42.)]).valid());
+        assert!(!Collection::MeasureRows(vec![(1, f32::NAN)]).valid());
+        assert!(!Collection::MeasureRows((0..4097).map(|i| (i, 1.)).collect()).valid());
         assert!(!Collection::Rows(vec![row.clone(), row]).valid());
         assert!(!Collection::Resize(0, 0, f64::NAN).valid());
         let cmd: Collection =

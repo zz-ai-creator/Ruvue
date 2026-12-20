@@ -1,0 +1,44 @@
+<template>
+  <window width="500px" height="420px">
+    <div id="rows" class="rows" @viewport="observe"/>
+    <button @click="load">Load</button>
+    <button @click="seek">Seek</button>
+    <button @click="measure">Measure</button>
+    <button @click="invalid">Invalid</button>
+    <button @click="report">Report</button>
+    <text>{{ viewport }}</text>
+    <text>{{ status }}</text>
+  </window>
+</template>
+<style>.rows { width: 320px; height: 96px; }</style>
+<script setup lang="ts">
+import { elements, takeResult } from "ruvue/host"
+const viewport = ref("")
+const status = ref("")
+const ticket = ref("")
+const query = ref("")
+function observe(x: number,y: number,mx: number,my: number) {
+  viewport.value = ["Scroll",y,"limit",my].join(" ")
+}
+function load() {
+  elements("rows")[0].request({collection:{rows:Array.from({length:10000},(_,i)=>[i,24,"Item "+i])}})
+}
+function seek() { elements("rows")[0].request({scroll:[0,120005]}) }
+function measure() {
+  const list = elements("rows")[0]
+  ticket.value = list.request({collection:{measureRows:[[5000,32],[12,35.5],[6000,17]]}}) || ""
+  query.value = list.request({collection:{row:5000}}) || ""
+}
+function invalid() {
+  const list = elements("rows")[0]
+  ticket.value = list.request({collection:{measureRows:[[12,100],[20000,20]]}}) || ""
+  query.value = list.request({collection:{row:5000}}) || ""
+}
+function report() {
+  const reply = takeResult(ticket.value)
+  const row = takeResult(query.value)
+  if (row?.status !== "data" || !("index" in row.value)) return
+  const name = reply?.status === "applied" ? "Changed" : reply?.status === "unchanged" ? "Same" : reply?.status === "rejected" ? "Rejected" : "Missing"
+  status.value = [name,row.value.offset,row.value.height,row.value.mounted].join(" ")
+}
+</script>
