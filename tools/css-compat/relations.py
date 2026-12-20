@@ -9,7 +9,7 @@ out = Path(__file__).resolve().parents[2] / "target/css-relations"
 out.mkdir(exist_ok=True, parents=True)
 (out / "App.rv").write_text("""<template>
 <window width="400px" height="400px">
-  <div class="group">
+  <div class="group wide:layout">
     <input class="controller" type="checkbox" v-model="state" aria-label="Ready"/>
     <button class="near">Near</button>
     <button class="far">Far</button>
@@ -24,7 +24,8 @@ out.mkdir(exist_ok=True, parents=True)
 <style>
 .group {display:flex;flex-direction:column;align-items:flex-start;--size:80px;}
 button {width:80px;height:36px;}
-.probe { &:last-child {height:39px;} }
+.wide\\:layout { & > * { &:last-child {height:39px;} } }
+.absent\\:layout { & > * { &:last-child {height:71px;} } }
 .tri:indeterminate + .probe {width:113px;}
 input:checked + .near {width:101px;}
 input:checked + .guard {width:120px;}

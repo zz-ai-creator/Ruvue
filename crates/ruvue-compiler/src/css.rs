@@ -737,7 +737,7 @@ fn append_rules(
     }
 }
 enum Group {
-    Query(Conditions),
+    Query(Vec<Conditions>),
     Keyframes(String),
 
     Layers(Vec<Vec<String>>),
@@ -831,14 +831,49 @@ impl Conditions {
     }
 }
 mod supports;
-fn media_query(p: &mut Parser<'_>) -> Parsed<Group> {
-    if p.try_parse(|q| q.expect_ident_matching("only")).is_ok() {
-        p.expect_ident_matching("screen")?;
-        p.expect_ident_matching("and")?;
-    } else if p.try_parse(|q| q.expect_ident_matching("screen")).is_ok() {
-        p.expect_ident_matching("and")?;
+fn apply_queries(queries: &[Conditions], rules: &mut Vec<StyleRule>) -> Parsed<()> {
+    if let [query] = queries {
+        rules.retain_mut(|r| query.apply(&mut r.media, &mut r.media_upper, &mut r.reduced_motion));
+        return Ok(());
     }
-    let mut conditions = Conditions::default();
+    if rules.len().saturating_mul(queries.len()) > 65536 {
+        return Err(ParseError::unexpected_token());
+    }
+    let original = std::mem::take(rules);
+    for rule in original {
+        for query in queries {
+            let mut r = rule.clone();
+            if query.apply(&mut r.media, &mut r.media_upper, &mut r.reduced_motion) {
+                rules.push(r);
+            }
+        }
+    }
+    Ok(())
+}
+fn media_query(p: &mut Parser<'_>) -> Parsed<Group> {
+    let mut queries = p.parse_comma_separated(media_branch)?;
+    queries.retain(|q| !q.impossible);
+    Ok(Group::Query(queries))
+}
+
+fn media_branch(p: &mut Parser<'_>) -> Parsed<Conditions> {
+    let only = p.try_parse(|q| q.expect_ident_matching("only")).is_ok();
+    let print = p.try_parse(|q| q.expect_ident_matching("print")).is_ok();
+    let mut conditions = Conditions {
+        impossible: print,
+        ..Default::default()
+    };
+    if print
+        || p.try_parse(|q| q.expect_ident_matching("screen")).is_ok()
+        || p.try_parse(|q| q.expect_ident_matching("all")).is_ok()
+    {
+        if p.is_exhausted() {
+            return Ok(conditions);
+        }
+        p.expect_ident_matching("and")?;
+    } else if only {
+        return Err(ParseError::unexpected_token());
+    }
     loop {
         p.expect_parenthesis_block()?;
         p.parse_nested_block(|q| {
@@ -880,7 +915,7 @@ fn media_query(p: &mut Parser<'_>) -> Parsed<Group> {
         }
         p.expect_ident_matching("and")?;
     }
-    Ok(Group::Query(conditions))
+    Ok(conditions)
 }
 fn media_width(q: &mut Parser<'_>) -> Parsed<f32> {
     let Token::Dimension { value, unit, .. } = q.next()? else {
@@ -943,7 +978,7 @@ impl<'i> AtRuleParser<'i> for Sheet<'_> {
         p: &mut Parser<'i>,
     ) -> Parsed<Vec<StyleRule>> {
         let mut result = vec![];
-        if matches!(&media, Group::Query(query) if query.impossible) {
+        if matches!(&media, Group::Query(query) if query.iter().all(|q|q.impossible)) {
             while p.next().is_ok() {}
             return Ok(result);
         }
@@ -1041,9 +1076,7 @@ impl<'i> AtRuleParser<'i> for Sheet<'_> {
                 }
             };
             if let Group::Query(query) = &media {
-                rules.retain_mut(|r| {
-                    query.apply(&mut r.media, &mut r.media_upper, &mut r.reduced_motion)
-                });
+                apply_queries(query, &mut rules)?;
             }
             for r in &mut rules {
                 match &media {
@@ -1059,14 +1092,21 @@ impl<'i> AtRuleParser<'i> for Sheet<'_> {
         }
         for mut set in nested.animations {
             match &media {
-                Group::Query(query) => {
-                    if !query.apply(
-                        &mut set.media,
-                        &mut set.media_upper,
-                        &mut set.reduced_motion,
-                    ) {
-                        continue;
+                Group::Query(queries) => {
+                    if queries.len().saturating_add(self.animations.len()) > 65536 {
+                        return Err(ParseError::unexpected_token());
                     }
+                    for query in queries {
+                        let mut copy = set.clone();
+                        if query.apply(
+                            &mut copy.media,
+                            &mut copy.media_upper,
+                            &mut copy.reduced_motion,
+                        ) {
+                            self.animations.push(copy);
+                        }
+                    }
+                    continue;
                 }
 
                 Group::Layers(names) => {
@@ -1153,7 +1193,8 @@ impl<'i> AtRuleParser<'i> for Properties<'_, '_> {
             .ok_or_else(ParseError::unexpected_token)?
             .1
             .clone();
-        if matches!(&group, NestedGroup::Query(Group::Query(query)) if query.impossible) {
+        if matches!(&group, NestedGroup::Query(Group::Query(query)) if query.iter().all(|q|q.impossible))
+        {
             while p.next().is_ok() {}
             return Ok(vec![]);
         }
@@ -1176,9 +1217,7 @@ impl<'i> AtRuleParser<'i> for Properties<'_, '_> {
                 }
             }
             NestedGroup::Query(Group::Query(query)) => {
-                rules.retain_mut(|r| {
-                    query.apply(&mut r.media, &mut r.media_upper, &mut r.reduced_motion)
-                });
+                apply_queries(&query, &mut rules)?;
             }
             NestedGroup::Query(_) => unreachable!(),
         }
@@ -1590,6 +1629,18 @@ mod tests {
         assert_eq!(values[1].source, "rgb(1 2 3 / 50%)");
     }
 
+    #[test]
+    fn media_lists_keep_screen_alternatives() {
+        let rules = parse(
+            "@media print, screen and (min-width:769px), (max-width:400px) {.a{color:red}}",
+            0,
+        )
+        .unwrap();
+        assert_eq!(rules.len(), 2);
+        assert_eq!(rules[0].media, Some((true, 769.)));
+        assert_eq!(rules[1].media, Some((false, 400.)));
+        assert!(parse("@media print {.a{color:red}}", 0).unwrap().is_empty());
+    }
     #[test]
     fn media_accepts_single_width_or_motion_queries() {
         let rule = parse(

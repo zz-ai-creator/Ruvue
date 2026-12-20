@@ -257,6 +257,7 @@ fn lower(
         &rules,
         &mut BTreeMap::new(),
         &relations,
+        &template_classes(&component.root),
     )
     .map_err(|(at, m)| error(at, m))?;
     for (index, name) in switches.iter().enumerate() {
@@ -308,6 +309,30 @@ fn validate_switches(switches: &[&str]) -> Result<(), String> {
     Ok(())
 }
 
+fn template_classes(root: &UiNode) -> std::collections::BTreeSet<&str> {
+    fn collect<'a>(node: &'a UiNode, names: &mut std::collections::BTreeSet<&'a str>) {
+        for attr in &node.attributes {
+            if attr.role == Role::Literal && attr.name == "class" {
+                names.extend(attr.value.split_whitespace());
+            } else if attr.role == Role::Class {
+                names.extend(
+                    attr.value
+                        .trim()
+                        .trim_matches(['{', '}'])
+                        .split(',')
+                        .filter_map(|pair| pair.split_once(':').map(|(name, _)| name.trim())),
+                );
+            }
+        }
+        for child in node.children.iter().chain(&node.inline_children) {
+            collect(child, names);
+        }
+    }
+    let mut names = std::collections::BTreeSet::new();
+    collect(root, &mut names);
+    names
+}
+
 impl StaticUi {
     fn tab_boundary(&self) -> &'static str {
         match self
@@ -329,6 +354,7 @@ impl StaticUi {
         &self.resources
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn push<'a>(
         &mut self,
         node: &'a UiNode,
@@ -337,6 +363,7 @@ impl StaticUi {
         rules: &[ruvue_compiler::StyleRule],
         cache: &mut BTreeMap<StyleInputs<'a>, usize>,
         relations: &[relations::Query],
+        possible: &std::collections::BTreeSet<&str>,
     ) -> Result<(), (usize, String)> {
         let id = self.nodes.len();
         let mut properties = BTreeMap::new();
@@ -489,6 +516,20 @@ impl StaticUi {
         let applicable: Vec<_> = rules
             .iter()
             .filter(|rule| {
+                // A universal descendant cannot activate a state if a required
+                // class anywhere in its selector is absent from the entire template.
+                // Keep the unfiltered rules for class binding validation.
+                if rule.class.split_whitespace().any(|part| {
+                    crate::style::selector(part).0.split('.').any(|atom| {
+                        !atom.is_empty()
+                            && !atom.starts_with('@')
+                            && !crate::style::matches_atom(node, atom, |name| {
+                                possible.contains(name)
+                            })
+                    })
+                }) {
+                    return false;
+                }
                 let mut matched = false;
                 let local_scope = rule.scope.is_none_or(|id| node.scopes.contains(&id));
                 for (index, part) in rule.class.split_whitespace().enumerate() {
@@ -712,7 +753,7 @@ impl StaticUi {
             byte: node.byte,
         });
         for child in node.children.iter().filter(|n| n.content.is_none()) {
-            self.push(child, Some(id), pool, rules, cache, relations)?;
+            self.push(child, Some(id), pool, rules, cache, relations, possible)?;
         }
         Ok(())
     }

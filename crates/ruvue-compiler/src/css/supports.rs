@@ -3,10 +3,10 @@ use super::*;
 // Unknown capabilities remain diagnostics. Only select a fallback for
 // property families whose implementation and limits are known.
 pub(super) fn query(p: &mut Parser<'_>) -> Parsed<Group> {
-    Ok(Group::Query(Conditions {
+    Ok(Group::Query(vec![Conditions {
         impossible: !condition(p, 0)?,
         ..Default::default()
-    }))
+    }]))
 }
 
 fn condition(p: &mut Parser<'_>, depth: usize) -> Parsed<bool> {
