@@ -135,3 +135,11 @@ CSS 分支复测入口为 `python tools/css-compat/siblings.py <cli> --browser <
 CSS UI 独立分支报告已在 style/defaults.rs 按 layout_tag 统一普通盒的 overflow 和 box-sizing，修复语义标签默认裁剪。复核 Ruvue 本地 `target/css-postmerge-b6/target/css-menu` 已有 320×200 截图，initial、hover、press、release 四态中，required 与 off 整图 RGB 逐像素相同。相对 Chrome 每帧均有 902 个差异像素，全部位于按钮 [8,128) × [8,48) 内，含阴影的外部区域零差。此为原图复算，未重跑宿主。
 
 保留原版 menu.css、App.rv 和 steps.json。下一轮按钮默认外观核查时，先用独立 120×40 border-box 按钮分别比较空内容、纯文字、默认边框与显式边框，核对计算样式、内容框及文字基线。边框和文字各自贡献尚未确定。集成后重放四态，单独报告内外差异，保留严格整图对照。
+
+## CSS-32 普通容器显式焦点资格（P1，开放）
+
+CSS UI 在原版 daisyUI collapse.css 中观察到 Chrome 首次 Tab 聚焦容器，再按 Tab 到 After。原样本位于 Ruvue 本地 target/css-postmerge-b6/target/css-collapse/App.rv。去除第三方 CSS 后，独立样例 `<template><window><div tabindex="0"><div>Expand</div></div><button>After</button></window></template>` 执行 `ruvue check App.rv --fast --json` 仍在 emit/live.rs 报 RV9001 tabindex requires a focusable control。改为 -1 也被拒绝。
+
+核对 Ruvis v0.2.2 和本地候选 14f447e 的 ui/input.rs。Role::Group 被 interactive 排除。sequential 与 focus_preserving_modality 都依赖 eligible，set_tab_stop 只管理顺序排除。该需求适用于有尺寸的普通容器，与 CSS-27 的零面积交互控件分开。已请 Ruvis 评估独立焦点资格接口。
+
+排入键盘导航阶段。待底层支持后，Ruvue 按能力接入 tabindex。0 允许顺序和程序聚焦，-1 仅允许程序聚焦，省略时保留默认行为。回归正反向 Tab、子控件与 :focus-within、动态属性、隐藏、卸载和模态作用域，检查无障碍角色以及 Enter 和 Space 不产生额外激活动作。保持旧版明确诊断，不伪造按钮或点击。
