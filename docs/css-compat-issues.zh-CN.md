@@ -173,3 +173,9 @@ Ruvis 0.2.2 的 ui/forms.rs 公开 set_progress 和 progress 数值接口。关�
 原版 dropdown.css 菜单隐藏后 CssClocks 清空 previous，旧效果仍有 plan。当前分支 emit/runtime.inc 的 tracked 判断可能跳过 opacity 写入，使菜单恢复后仍透明。合并时保留 CSS 分支的连续性检查，仅同句柄且前后可见时延续过渡，重新显示时即使目标值未变也重写静态效果。保留同级来源位置判断复用的 RVUI kind 30。
 
 复算 CSS 分支 tools/css-compat/dropdown.py 产出的 initial、hover、press、release、leave、keyboard 六态截图，required 和 off 对 Chrome 的菜单区域 [0,40,320,200) 共 12 次 RGB 零差。触发按钮仍有差异。未重跑宿主，合并后按原脚本复测并分别核对宿主身份。
+
+## CSS-35 details 与 summary 的展开语义（P1，开放）
+
+原版 daisyUI menu.css 使用 `:is(&,& :is(ul,menu)):has(>li>details[open])`。在 window 内分别放入 `<details open><summary>Title</summary><div/></details>` 和单独的 `<summary>Title</summary>`，本地调试 CLI 的 check 均在 1:19 报 Unavailable Ruvis primitive or component，分别指向 details 和 summary。复现无需样式表。CSS 分支用已有标签验证动态关系选择器，不能据此判定展开控件可用。
+
+Ruvis v0.2.2 的 ui/contract.rs 声明 disclosure 1，ui/forms.rs 的 set_select_indicator 负责尾部箭头绘制。先由 Ruvue 核查展开状态、焦点和无障碍映射，缺少的底层能力再以独立样例提交。保留原标签。先测 open 缺省、存在及动态更新，首个 summary 的点击、Enter 和 Space 切换，折叠后内容的布局、焦点及无障碍树，展开后子项状态保留。再用原始 menu.css 对照 Chrome，验证切换时 [open] 与祖先 :has 同步更新及恢复，分别核验 rust-view 与 static-rust。
