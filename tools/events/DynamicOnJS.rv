@@ -2,7 +2,9 @@
 const name=ref("")
 const log=ref("")
 function toggle(){name.value=name.value==="click"?"pointerdown":"click"}
-function record(e){log.value+=e.type}
+function record(e){if(!("clientX" in e && "relatedTarget" in e && "button" in e) ||
+    e.clientX!==20 || e.relatedTarget!==null || e.button!==0) log.value+="bad"
+ log.value+=e.type}
 function once(){log.value+="!"}
 </script>
 <template>

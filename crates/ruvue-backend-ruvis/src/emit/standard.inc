@@ -1,3 +1,73 @@
+// Static listeners and script listeners bound by name share one payload order.
+// Rust dynamic listeners can only refer to common Event fields.
+fn project_native_fields(
+    router:&ruvue_runtime::events::Router, ctx:&ruvue_runtime::events::Context<'_>,
+    input_tree:&Option<std::rc::Weak<standard_input::InputTree>>,
+    values:&mut Vec<ruvue_runtime::Value>,
+)->bool {
+    use ruvue_runtime::{Value as V,events::{Data,Kind}};
+    match ctx.event.data(){
+        Data::Toggle{old_state,new_state,..}=>{
+            for state in [old_state,new_state] {
+                values.push(V::String(if *state==ruvue_runtime::events::ToggleState::Open {"open"}else{"closed"}.into()));
+            }
+        }
+        Data::Transition{property_name:name,elapsed_time,pseudo_element}|Data::Animation{animation_name:name,elapsed_time,pseudo_element}=>values.extend([V::String(name.clone()),V::Number(*elapsed_time),V::String(pseudo_element.clone())]),
+        Data::Mouse(p)=>{
+            values.extend([p.client_x,p.client_y,p.button as f64,p.buttons as f64].map(V::Number));
+            values.extend([p.modifiers.shift_key,p.modifiers.ctrl_key,p.modifiers.alt_key,p.modifiers.meta_key].map(V::Bool));
+            values.push(V::Number(p.detail as f64));
+        }
+        Data::Keyboard(k)=>{
+            values.extend([V::String(k.key.clone()),V::String(k.code.clone())]);
+            values.extend([k.repeat,k.is_composing,k.modifiers.shift_key,k.modifiers.ctrl_key,k.modifiers.alt_key,k.modifiers.meta_key].map(V::Bool));
+        }
+        Data::Pointer(p)=>{
+            values.extend([p.client_x,p.client_y,p.pointer_id as f64,p.button as f64,p.buttons as f64].map(V::Number));
+            values.extend([p.modifiers.shift_key,p.modifiers.ctrl_key,p.modifiers.alt_key,p.modifiers.meta_key].map(V::Bool));
+            values.extend([V::String(p.pointer_type.into()),V::Bool(p.is_primary),V::Number(p.pressure as f64),V::Number(p.detail as f64)]);
+        }
+        Data::Wheel{mouse,delta,mode}=>values.extend([mouse.client_x,mouse.client_y,delta[0],delta[1],*mode as u8 as f64].map(V::Number)),
+        Data::Input{..} if input_tree.is_some()=>{
+            let Some(value)=input_tree.as_ref().and_then(|t|t.upgrade()).and_then(|t|t.edited_value(ctx.target())) else{return false};
+            values.push(V::String(value));
+        }
+        Data::Input{input_type,is_composing,..}=>values.extend([V::String(input_type.clone()),V::Bool(*is_composing)]),
+        Data::FormData(data)=>values.push(V::String(data.event_json())),
+        Data::Submit{submitter:Some(el)}=>values.push(V::String(router.id(*el).unwrap_or_default())),
+        Data::Base if matches!(ctx.event.kind(),Kind::Scroll|Kind::Scrollend)=>{
+            for node in [ctx.target(),ctx.current_target]{
+                values.extend(router.scroll_offset(node).unwrap_or_default().map(V::Number));
+                values.push(V::String(router.id(node).unwrap_or_default()));
+            }
+        }
+        Data::Base if matches!(ctx.event.kind(),Kind::Invalid|Kind::Load|Kind::Error|Kind::Abort)=>values.push(V::String(router.id(ctx.target()).unwrap_or_default())),
+        Data::SelectValue(text)|Data::TextCommit(text)=>values.push(V::String(text.clone())),
+        Data::Composition(text)=>values.push(V::String(text.clone())),
+        Data::Drag{mouse,..}=>{
+            let Some(store)=ctx.data_transfer() else{return false};
+            values.extend([mouse.client_x,mouse.client_y].map(V::Number));
+            values.extend([V::String(store.event_json()),V::String(store.effect_allowed().into()),V::String(store.drop_effect().into())]);
+        }
+        _=>{}
+    }
+    let related=match ctx.event.data(){
+        Data::Pointer(p)|Data::Mouse(p)=>Some(p.related_target),
+        Data::Focus{related_target}=>Some(*related_target),
+        _=>None,
+    };
+    if let Some(other)=related{
+        values.push(other.map_or_else(||/* @missing_related */V::Null,|el|V::String(router.id(el).unwrap_or_default())));
+    }
+    if matches!(ctx.event.kind(),Kind::Click|Kind::Input|Kind::Change) {
+        if let Some(state)=router.checkbox(ctx.target()){
+            values.extend([V::Bool(state.checked),V::Bool(state.indeterminate)]);
+        }else if let Some(checked)=router.radio_checked(ctx.target()){
+            values.extend([V::Bool(checked),V::Bool(false)]);
+        }
+    }
+    true
+}
 #[derive(Default)]
 struct NativeEvents {
     tree:std::rc::Rc<standard_input::InputTree>,
@@ -210,66 +280,7 @@ impl Live {
                     }
                     let mut values=Vec::new();
                     if let Some(version)=&version{values.extend([V::String(version.clone()),V::String(row.clone())]);}
-                    match ctx.event.data(){
-                        Data::Toggle{old_state,new_state,..}=>{
-                            for state in [old_state,new_state] {
-                                values.push(V::String(if *state==ruvue_runtime::events::ToggleState::Open {"open"}else{"closed"}.into()));
-                            }
-                        }
-                        Data::Transition{property_name:name,elapsed_time,pseudo_element}|Data::Animation{animation_name:name,elapsed_time,pseudo_element}=>values.extend([V::String(name.clone()),V::Number(*elapsed_time),V::String(pseudo_element.clone())]),
-                        Data::Mouse(p)=>{
-                            values.extend([p.client_x,p.client_y,p.button as f64,p.buttons as f64].map(V::Number));
-                            values.extend([p.modifiers.shift_key,p.modifiers.ctrl_key,p.modifiers.alt_key,p.modifiers.meta_key].map(V::Bool));
-                            values.push(V::Number(p.detail as f64));
-                        }
-                        Data::Keyboard(k)=>{
-                            values.extend([V::String(k.key.clone()),V::String(k.code.clone())]);
-                            values.extend([k.repeat,k.is_composing,k.modifiers.shift_key,k.modifiers.ctrl_key,k.modifiers.alt_key,k.modifiers.meta_key].map(V::Bool));
-                        }
-                        Data::Pointer(p)=>{
-                            values.extend([p.client_x,p.client_y,p.pointer_id as f64,p.button as f64,p.buttons as f64].map(V::Number));
-                            values.extend([p.modifiers.shift_key,p.modifiers.ctrl_key,p.modifiers.alt_key,p.modifiers.meta_key].map(V::Bool));
-                            values.extend([V::String(p.pointer_type.into()),V::Bool(p.is_primary),V::Number(p.pressure as f64),V::Number(p.detail as f64)]);
-                        }
-                        Data::Wheel{mouse,delta,mode}=>values.extend([mouse.client_x,mouse.client_y,delta[0],delta[1],*mode as u8 as f64].map(V::Number)),
-                        Data::Input{..} if input_tree.is_some()=>{
-                            let Some(value)=input_tree.as_ref().and_then(|t|t.upgrade()).and_then(|t|t.edited_value(ctx.target())) else{return};
-                            values.push(V::String(value));
-                        }
-                        Data::Input{input_type,is_composing,..}=>values.extend([V::String(input_type.clone()),V::Bool(*is_composing)]),
-                        Data::FormData(data)=>values.push(V::String(data.event_json())),
-                        Data::Submit{submitter:Some(el)}=>values.push(V::String(router.id(*el).unwrap_or_default())),
-                        Data::Base if matches!(ctx.event.kind(),Kind::Scroll|Kind::Scrollend)=>{
-                            for node in [ctx.target(),ctx.current_target]{
-                                values.extend(router.scroll_offset(node).unwrap_or_default().map(V::Number));
-                                values.push(V::String(router.id(node).unwrap_or_default()));
-                            }
-                        }
-                        Data::Base if matches!(ctx.event.kind(),Kind::Invalid|Kind::Load|Kind::Error|Kind::Abort)=>values.push(V::String(router.id(ctx.target()).unwrap_or_default())),
-                        Data::SelectValue(text)|Data::TextCommit(text)=>values.push(V::String(text.clone())),
-                        Data::Composition(text)=>values.push(V::String(text.clone())),
-                        Data::Drag{mouse,..}=>{
-                            let Some(store)=ctx.data_transfer() else{return};
-                            values.extend([mouse.client_x,mouse.client_y].map(V::Number));
-                            values.extend([V::String(store.event_json()),V::String(store.effect_allowed().into()),V::String(store.drop_effect().into())]);
-                        }
-                        _=>{}
-                    }
-                    let related=match ctx.event.data(){
-                        Data::Pointer(p)|Data::Mouse(p)=>Some(p.related_target),
-                        Data::Focus{related_target}=>Some(*related_target),
-                        _=>None,
-                    };
-                    if let Some(other)=related{
-                        values.push(other.map_or_else(||/* @missing_related */V::Null,|el|V::String(router.id(el).unwrap_or_default())));
-                    }
-                    if matches!(ctx.event.kind(),Kind::Click|Kind::Input|Kind::Change) {
-                        if let Some(state)=router.checkbox(ctx.target()){
-                            values.extend([V::Bool(state.checked),V::Bool(state.indeterminate)]);
-                        }else if let Some(checked)=router.radio_checked(ctx.target()){
-                            values.extend([V::Bool(checked),V::Bool(false)]);
-                        }
-                    }
+                    if !project_native_fields(router,ctx,&input_tree,&mut values){return}
                     router.project_listener(ctx,&mut values,!event.starts_with("rvOnScalar"));
                     queue.borrow_mut().push(RoutedCall::Standard(event,row.clone(),name,values));
                 }).map_err(|e|format!("Listener: {e:?}"))?;
@@ -305,10 +316,13 @@ impl Live {
                 let queue=self.keys.clone();
                 let row=key.1.clone();
                 let version=m.versions[spec.keys.len()+i].clone();
+                if kind==Kind::Change && spec.editor.is_some(){tree.watch_change(el);}
+                let input_tree=(kind==Kind::Input && spec.lazy_editor).then(||std::rc::Rc::downgrade(tree));
                 site.bind(&tree.router,el,&format!("@{ty}{mods}"),Handler::Any,byte,move|router,ctx|{
                     if ctx.apply_controls(event){return}
                     let mut values=Vec::new();
                     if let Some(version)=&version{values.extend([V::String(version.clone()),V::String(row.clone())]);}
+                    if /* @dynamic_payload */true && !project_native_fields(router,ctx,&input_tree,&mut values){return}
                     router.project_listener(ctx,&mut values,!event.starts_with("rvOnScalar"));
                     queue.borrow_mut().push(RoutedCall::Standard(event,row.clone(),name,values));
                 }).map_err(|e|format!("Dynamic listener at byte {}: {}",e.byte,e.reason))?;

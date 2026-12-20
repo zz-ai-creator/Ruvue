@@ -287,6 +287,80 @@ impl<'a> Visit<'a> for Rewrite<'_> {
         }
     }
 }
+fn listener_properties(kind: &str, interface: &str, fields: &[(&str, ruvue_view::Type)]) -> String {
+    let mut properties = fields
+        .iter()
+        .enumerate()
+        .map(|(i, (field, _))| {
+            if *field == "relatedTarget.id" {
+                format!("relatedTarget:args[{i}]==null?null:{{id:args[{i}]}}")
+            } else {
+                format!("{field}:args[{i}]")
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(",");
+    if matches!(kind, "scroll" | "scrollend") {
+        properties="target:{scrollLeft:args[0],scrollTop:args[1],id:args[2]},currentTarget:{scrollLeft:args[3],scrollTop:args[4],id:args[5]}".into();
+    } else if interface == "DragEvent" {
+        properties=r#"clientX:args[0],clientY:args[1],dataTransfer:(([effectAllowed,dropEffect,pairs])=>({effectAllowed,dropEffect,types:Object.freeze(pairs.map(p=>p[0])),getData:name=>{const key=String(name).toLowerCase(),ty=key==='text'?'text/plain':key==='url'?'text/uri-list':key;const value=pairs.find(p=>p[0]===ty)?.[1]??'';return key==='url'?value.split(/\r?\n/).find(s=>s&&!s.startsWith('#'))??'':value}}))(JSON.parse(args[2]))"#.into();
+    } else if kind == "formdata" {
+        properties="formData:((pairs)=>({get:k=>pairs.find(p=>p[0]===String(k))?.[1]??null,getAll:k=>pairs.filter(p=>p[0]===String(k)).map(p=>p[1]),has:k=>pairs.some(p=>p[0]===String(k)),entries:()=>pairs[Symbol.iterator](),[Symbol.iterator]:()=>pairs[Symbol.iterator]()}))(JSON.parse(args[0]))".into();
+    } else if kind == "submit" {
+        properties = "submitter:args[0]===undefined?null:{id:args[0]}".into();
+    } else if fields
+        .first()
+        .is_some_and(|(field, _)| *field == "target.id")
+    {
+        properties = "target:{id:args[0]}".into();
+    }
+    properties
+}
+
+// Generate once per component. Decode by the actual dispatched type so a
+// rebind cannot reinterpret an already queued event using the new name.
+fn dynamic_event_helper(setup: &mut Setup) {
+    if std::mem::replace(&mut setup.dynamic_event_helper, true) {
+        return;
+    }
+    let mut groups = std::collections::BTreeMap::<String, Vec<&str>>::new();
+    for spec in ruvue_view::events::ALL {
+        let Some(fields) = ruvue_view::event_binding::native_fields(spec.name) else {
+            continue;
+        };
+        let mut props = listener_properties(spec.name, spec.interface, fields);
+        if spec.name == "click" {
+            write!(
+                props,
+                ",target:{{checked:args[{}],indeterminate:args[{}]}}",
+                fields.len(),
+                fields.len() + 1
+            )
+            .unwrap();
+        }
+        if !props.is_empty() {
+            groups.entry(props).or_default().push(spec.name);
+        }
+    }
+    setup
+        .code
+        .push_str("\n;function __rvDynamicFields(type,args){switch(type){");
+    for (props, names) in groups {
+        for name in names {
+            write!(setup.code, "case '{name}':").unwrap();
+        }
+        write!(setup.code, "return {{{props}}};").unwrap();
+    }
+    setup.code.push_str(
+        r#"
+        case 'input':case 'change':
+          if(typeof args[0]==='boolean')return {target:{checked:args[0],indeterminate:args[1]}};
+          if(typeof args[1]==='boolean')return {inputType:args[0],isComposing:args[1]};
+          if(typeof args[0]==='string')return {target:{value:args[0]}};
+    }return {}}
+"#,
+    );
+}
 // Queued handlers get an owned snapshot. Never expose a Scene handle to JS.
 fn listener_code(setup: &mut Setup, symbol: &str, method: &str, properties: &str) {
     let count = ruvue_view::event_binding::COMMON.len();
@@ -1569,7 +1643,13 @@ impl Pass<'_> {
                             }
                             let symbol =
                                 format!("__rvDynamicListener{}", self.setup.functions.len());
-                            listener_code(self.setup, &symbol, &method, "");
+                            dynamic_event_helper(self.setup);
+                            listener_code(
+                                self.setup,
+                                &symbol,
+                                &method,
+                                "...__rvDynamicFields(type,args)",
+                            );
                             a.value = symbol;
                         }
                         continue;
@@ -1698,36 +1778,9 @@ impl Pass<'_> {
                             }
                             let symbol =
                                 format!("__rvNativeListener{}", self.setup.functions.len());
-                            let kind = a.name.split('.').next().unwrap();
-                            let mut properties = fields
-                                .iter()
-                                .enumerate()
-                                .map(|(i, (field, _))| {
-                                    if *field == "relatedTarget.id" {
-                                        format!(
-                                            "relatedTarget:args[{i}]==null?null:{{id:args[{i}]}}"
-                                        )
-                                    } else {
-                                        format!("{field}:args[{i}]")
-                                    }
-                                })
-                                .collect::<Vec<_>>()
-                                .join(",");
-                            if matches!(kind, "scroll" | "scrollend") {
-                                properties="target:{scrollLeft:args[0],scrollTop:args[1],id:args[2]},currentTarget:{scrollLeft:args[3],scrollTop:args[4],id:args[5]}".into();
-                            } else if plan.kind.spec().interface == "DragEvent" {
-                                properties=r#"clientX:args[0],clientY:args[1],dataTransfer:(([effectAllowed,dropEffect,pairs])=>({effectAllowed,dropEffect,types:Object.freeze(pairs.map(p=>p[0])),getData:name=>{const key=String(name).toLowerCase(),ty=key==='text'?'text/plain':key==='url'?'text/uri-list':key;const value=pairs.find(p=>p[0]===ty)?.[1]??'';return key==='url'?value.split(/\r?\n/).find(s=>s&&!s.startsWith('#'))??'':value}}))(JSON.parse(args[2]))"#.into();
-                            } else if kind == "formdata" {
-                                properties="formData:((pairs)=>({get:k=>pairs.find(p=>p[0]===String(k))?.[1]??null,getAll:k=>pairs.filter(p=>p[0]===String(k)).map(p=>p[1]),has:k=>pairs.some(p=>p[0]===String(k)),entries:()=>pairs[Symbol.iterator](),[Symbol.iterator]:()=>pairs[Symbol.iterator]()}))(JSON.parse(args[0]))".into();
-                            } else if kind == "submit" {
-                                properties =
-                                    "submitter:args[0]===undefined?null:{id:args[0]}".into();
-                            } else if fields
-                                .first()
-                                .is_some_and(|(field, _)| *field == "target.id")
-                            {
-                                properties = "target:{id:args[0]}".into();
-                            }
+                            let spec = plan.kind.spec();
+                            let mut properties =
+                                listener_properties(spec.name, spec.interface, fields);
                             if commit {
                                 properties = "target:{value:args[0]}".into();
                             }

@@ -100,10 +100,21 @@ pub const COMMON: &[(&str, crate::Type)] = &[
     ("composed", crate::Type::Bool),
     ("composedPath()", crate::Type::String),
 ];
+fn listener_kind(name: &str) -> Option<Kind> {
+    let mut parts = name.split('.');
+    let ty = parts.next()?;
+    if ty == "click" && parts.clone().any(|m| m == "right") {
+        return Some(Kind::Contextmenu);
+    }
+    if ty == "click" && parts.any(|m| m == "middle") {
+        return Some(Kind::Mouseup);
+    }
+    Kind::parse(ty)
+}
 /// Scalar projections carried by generated action plans.
 pub fn native_fields(name: &str) -> Option<&'static [(&'static str, crate::Type)]> {
     use crate::Type::{Bool, F64, String as Text};
-    let kind = Kind::parse(name.split('.').next()?)?;
+    let kind = listener_kind(name)?;
     Some(match kind {
         Kind::Focus | Kind::Blur | Kind::Focusin | Kind::Focusout => &[("relatedTarget.id", Text)],
         Kind::Keydown | Kind::Keyup => &[
@@ -228,15 +239,8 @@ pub fn lower(name: &str, handler: Handler, byte: usize) -> Result<Native, Diagno
         .or_else(|| name.strip_prefix("v-on:"))
         .ok_or(error("Expected @ or v-on:"))?;
     let mut parts = name.split('.');
-    let name = parts.next().unwrap_or_default();
-    let name = if name == "click" && parts.clone().any(|m| m == "right") {
-        "contextmenu"
-    } else if name == "click" && parts.clone().any(|m| m == "middle") {
-        "mouseup"
-    } else {
-        name
-    };
-    let kind = Kind::parse(name).ok_or(error("Unknown native event"))?;
+    parts.next();
+    let kind = listener_kind(name).ok_or(error("Unknown native event"))?;
     let interface = kind.spec().interface;
     if let Handler::Typed(t) = handler
         && t != "Event"
@@ -371,6 +375,17 @@ mod tests {
             "[x].unknown",
         ] {
             assert_eq!(dynamic_path(name), None, "{name}");
+        }
+    }
+    #[test]
+    fn remapped_click_fields_follow_dispatch() {
+        for (name, actual) in [
+            ("click.prevent.middle", "mouseup"),
+            ("click.right.once", "contextmenu"),
+        ] {
+            let plan = lower(&format!("@{name}"), Handler::Any, 0).unwrap();
+            assert_eq!(plan.kind.spec().name, actual);
+            assert_eq!(native_fields(name), native_fields(actual));
         }
     }
     #[test]

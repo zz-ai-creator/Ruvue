@@ -442,6 +442,7 @@ pub fn standard_input_host(
             }
         }"#)
     // Rust projects relatedTarget.id as a string. Script listeners keep the nullable object.
+    .replace("/* @dynamic_payload */true",if source.contains("// @standard_rust"){"false"}else{"true"})
     .replace("/* @missing_related */V::Null",if source.contains("// @standard_rust"){"V::String(String::new())"}else{"V::Null"})
     .replace("// @dom_route_dispatch",r#"RoutedCall::Standard(event,row,_name,values)=>{
         let mut args=vec![Value::String(row)];

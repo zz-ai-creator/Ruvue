@@ -17,6 +17,7 @@ pub struct ComponentImport {
 #[derive(Default, Clone)]
 pub struct Setup {
     pub(crate) constants: BTreeSet<String>,
+    pub(crate) dynamic_event_helper: bool,
     pub(crate) listener_objects: BTreeMap<String, String>,
     pub(crate) ids: BTreeSet<String>,
     pub template_refs: BTreeMap<String, String>,

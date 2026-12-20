@@ -188,4 +188,36 @@ with sync_playwright() as pw:
     trace = page.evaluate("window.routeTrace")
     (OUT / "vue-path.json").write_text(json.dumps(trace))
     assert trace == [[at,["leaf","","panel"],True,True] for at in [2,0,1,2]*2],trace
+    # Use actual mouse edges. A programmatic click has no pointer coordinates.
+    for fixture in ("DynamicOn", "Middle"):
+        page = browser.new_page()
+        page.set_content("<style>body{margin:0}window,button{display:block}</style><main></main>")
+        page.add_script_tag(path=str(VUE))
+        source = Path(__file__).with_name(fixture+"JS.rv").read_text()
+        setup = source.split("</script>")[0].split(">", 1)[1]
+        template = source.split("<template>")[1].split("</template>")[0]
+        exports = "name,log,toggle,record,once" if fixture=="DynamicOn" else "count,press"
+        page.evaluate(r"""([script,template,names])=>{
+            const setup=new Function("const {ref}=Vue;"+script+"\nreturn {"+names+"}")
+            Vue.createApp({setup,template}).mount("main")
+        }""",[setup,template,exports])
+        trace=[]
+        for action in json.loads(Path(__file__).with_name(fixture.lower()+".json").read_bytes()):
+            key,value=next(iter(action.items()))
+            if key=="pointerDown":
+                page.mouse.move(*value)
+                page.mouse.down()
+            elif key=="pointerUp":
+                page.mouse.up()
+            elif key=="auxClick":
+                page.mouse.click(*value["point"],button={1:"middle",2:"right"}[value["button"]])
+            elif key=="click":
+                page.get_by_role("button",name=value).click()
+            else:
+                assert key=="assertVisible"
+                text=page.locator("main text").inner_text()
+                assert text==value,(fixture,action,text)
+                trace.append(text)
+        (OUT / f"vue-{fixture}.json").write_text(json.dumps(trace))
+        page.close()
     browser.close()
