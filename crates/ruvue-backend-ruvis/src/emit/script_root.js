@@ -136,7 +136,7 @@
             const [name, module, ...values] = args;
             __refs.update(name, module, values);
         } else if (target === null) {
-            if(args[0]===null)__rvclock.flush(args[1]);else __rvclock.tick(args[0]);
+            if(args[0]===null)__rvclock.flush(args[1]);else for(const id of args)__rvclock.tick(id);
         } else if (target === false) {
             __rvcontextUpdate?.(args);
             __rvupdate(args);

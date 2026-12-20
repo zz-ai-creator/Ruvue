@@ -59,6 +59,30 @@ impl Bridge {
                 return V::Nodes(tokens.iter().filter_map(|s|s.parse().ok()).filter(|&id|live.by_instance(id).is_none()).collect())
             }
             match &op {
+                W::NewPath=>{
+                    let mut effects=self.effects.borrow_mut();
+                    if effects.paths.len()>=256||effects.path_id==u32::MAX{return V::Missing}
+                    effects.path_id+=1;
+                    let id=effects.path_id;
+                    effects.paths.insert(id,ui::canvas::PathBuilder::new());
+                    return V::Number(id.into())
+                }
+                W::DropPath(id)=>return V::Bool(self.effects.borrow_mut().paths.remove(id).is_some()),
+                W::PathCommand(id,command)=>{
+                    use ruvue_runtime::app::Paint::*;
+                    let mut effects=self.effects.borrow_mut();
+                    let Some(path)=effects.paths.get_mut(id) else{return V::Bool(false)};
+                    if path.len()>=4096||!command.validate(&mut 0,&mut 0){return V::Bool(false)}
+                    match *command{
+                        Move([x,y])=>path.move_to(x,y),
+                        Line([x,y])=>path.line_to(x,y),
+                        Close=>path.close(),
+                        Quadratic([x,y],[u,v])=>path.quad_to(x,y,u,v),
+                        Cubic([x,y],[u,v],[a,b])=>path.cubic_to(x,y,u,v,a,b),
+                        _=>return V::Bool(false)
+                    }
+                    return V::Bool(true)
+                }
                 W::ReleaseAnimations(owner)=>{
                     self.effects.borrow_mut().animations.retain(|_,(_,clock,scope,_)|{
                         if *scope!=*owner||*owner==0{return true}
@@ -138,7 +162,16 @@ impl Bridge {
                 return if matches!(op,W::ReadObservation(_)){V::Bool(false)}else{V::Missing}
             };
             let h=node.handle;
-            if matches!(op,W::GetTransform|W::LineCap|W::SetLineCap(_)|W::LineJoin|W::SetLineJoin(_)|W::GlobalCompositeOperation|W::SetGlobalCompositeOperation(_)|W::ImageSmoothingEnabled|W::SetImageSmoothingEnabled(_)|W::MiterLimit|W::SetMiterLimit(_)|W::ShadowBlur|W::SetShadowBlur(_)|W::ShadowOffsetX|W::SetShadowOffsetX(_)|W::ShadowOffsetY|W::SetShadowOffsetY(_)|W::ShadowColor|W::SetShadowColor(_)|W::IsPointInStroke(_)|W::IsPointInPath(..)|W::MeasureText(_)|W::LineDashOffset|W::SetLineDashOffset(_)|W::GetLineDash|W::GetImageData(..)|W::PutImageData(..)|W::DrawImage(..)){
+            if let W::PaintPath(id,command)=op{
+                let effects=self.effects.borrow();
+                let Some(path)=effects.paths.get(&id).and_then(|p|p.clone().finish())else{return V::Bool(false)};
+                let ok=self.ports.borrow_mut().paint_path(scene,instance,&path,command).is_some();
+                if ok{self.web_dirty.set(true)}
+                return V::Bool(ok)
+            }
+            if matches!(op,W::TextAlign|W::SetTextAlign(_)|W::TextBaseline|W::SetTextBaseline(_)|W::Font|W::SetFont(_)
+                |W::CreateGradient(_)|W::ColorStop(..)|W::SetGradient(..)|W::ExportCanvas(..)
+                |W::GetTransform|W::LineCap|W::SetLineCap(_)|W::LineJoin|W::SetLineJoin(_)|W::GlobalCompositeOperation|W::SetGlobalCompositeOperation(_)|W::ImageSmoothingEnabled|W::SetImageSmoothingEnabled(_)|W::MiterLimit|W::SetMiterLimit(_)|W::ShadowBlur|W::SetShadowBlur(_)|W::ShadowOffsetX|W::SetShadowOffsetX(_)|W::ShadowOffsetY|W::SetShadowOffsetY(_)|W::ShadowColor|W::SetShadowColor(_)|W::IsPointInStroke(_)|W::IsPointInPath(..)|W::MeasureText(_)|W::LineDashOffset|W::SetLineDashOffset(_)|W::GetLineDash|W::GetImageData(..)|W::PutImageData(..)|W::DrawImage(..)){
                 if let W::DrawImage(source,..)=&op && live.by_instance(*source).is_none(){return V::Missing}
                 let paint=matches!(op,W::PutImageData(..)|W::DrawImage(..));
                 let result=self.ports.borrow_mut().canvas_operation(scene,instance,op).unwrap_or(V::Missing);

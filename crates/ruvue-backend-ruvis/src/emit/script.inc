@@ -50,6 +50,8 @@ struct Bridge {
     // @task_field
     native: ruvue_runtime::NativeHub,
     routes: ruvue_runtime::tasks::Routes,
+    due_ticks:Vec<usize>,
+    pending_ticks:BTreeSet<usize>,
     session: HostSession<Host>,
     slots: RefCell<Slots>,
     model: Model,
@@ -84,7 +86,7 @@ impl Bridge {
             // @task_init
             native,
             session: HostSession { worker, host: Host },
-            routes: Default::default(),
+            routes: Default::default(),due_ticks:Vec::new(),pending_ticks:BTreeSet::new(),
             slots,
             model: Model::default(),
             mounted: false,
@@ -175,6 +177,24 @@ impl Bridge {
             Err(ScriptError::Busy)=>{self.app.mark_web_ready(changes);Ok(false)}
             Err(e)=>Err(e)
         }
+    }
+    fn due(&mut self,id:usize){
+        if self.pending_ticks.insert(id){self.due_ticks.push(id)}
+    }
+    fn dispatch_ticks(&mut self)->ScriptResult<()> {
+        if self.due_ticks.is_empty() || self.session.worker.busy() || self.session.worker.pending_commit(){return Ok(())}
+        let args:Vec<_>=self.due_ticks.iter().filter(|id|self.routes.deadlines.contains_key(id))
+            .map(|&id|Value::Number(id as f64)).collect();
+        if !args.is_empty(){
+            match self.session.worker.push("__rvClockTick",args,Policy::Ordered){
+                Ok(())=>{},
+                Err(ScriptError::Busy)=>return Ok(()),
+                Err(e)=>return Err(e),
+            }
+        }
+        self.due_ticks.clear();
+        self.pending_ticks.clear();
+        Ok(())
     }
     fn tick(&mut self, i: usize) -> ScriptResult<()> {
         self.session.worker.push(
@@ -570,6 +590,7 @@ impl Bridge {
             self.session.worker.cancel();
             return Err(ScriptError::Script("Script frame timed out".into()));
         }
+        self.dispatch_ticks()?;
         self.dispatch_ready()?;
         if !self.session.worker.pending_commit() && !self.session.worker.busy() && self.session.worker.queued() > 0 {
             self.deadline = std::time::Instant::now() + Duration::from_secs(2);
@@ -578,7 +599,7 @@ impl Bridge {
         Ok(changed)
     }
     #[allow(dead_code)]
-    fn settle(&mut self,live:&mut Live,scene:&mut Scene) -> ScriptResult<bool> {
+    fn settle(&mut self,live:&mut Live,scene:&mut Scene,progress:&std::sync::mpsc::Receiver<()>) -> ScriptResult<bool> {
         let mut changed = false;
         let deadline=std::time::Instant::now()+Duration::from_secs(5);
         loop {
@@ -600,7 +621,11 @@ impl Bridge {
                     self.session.worker.cancel();
                     return Err(ScriptError::Script("UI settlement timed out".into()));
                 }
-                if !self.service_web(live,scene){std::thread::park_timeout(Duration::from_micros(100));}
+                if !self.service_web(live,scene){
+                    if let Err(std::sync::mpsc::RecvTimeoutError::Disconnected)=progress.recv_timeout(deadline.saturating_duration_since(std::time::Instant::now())){
+                        return Err(ScriptError::Closed)
+                    }
+                }
             };
             changed |= self.publish(patch)?;
             if self.session.worker.pending_commit(){return Ok(true);}

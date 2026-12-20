@@ -53,3 +53,50 @@ impl State {
 }
 </script>
 """.replace("KEYS",keys), [{"click":"Start"},{"advanceMs":40},{"assertVisible":"frames 1024"}])
+
+    # The offline host flushes on every tick. Only desktop delivery exercises
+    # the burst while the first worker submission is still executing.
+    entry = folder / "Timers.rv"
+    for engine in ("quickjs", "v8"):
+        for count in (1024, 1026, 2048):
+            entry.write_text("""
+<template><window title="Timer pressure" width="250px" height="100px"><text>Timers</text></window></template>
+<script setup lang="js">
+import {currentWindow} from "ruvue/host"
+import {setTimeout} from "ruvue/timers"
+const seen=new Set()
+function due(i){
+  if(!seen.size){const end=Date.now()+100;while(Date.now()<end){}}
+  if(seen.has(i))throw Error("duplicate")
+  seen.add(i)
+  if(seen.size===COUNT){currentWindow("close");throw Error("timer-batch-complete")}
+}
+for(let i=0;i<COUNT;i++)setTimeout(()=>due(i),100)
+setTimeout(()=>{currentWindow("close");throw Error("incomplete")},2500)
+</script>""".replace("COUNT",str(count)),encoding="utf-8")
+            result=subprocess.run([sys.argv[1],"run",entry,"--engine",engine,"--json"],
+                                  capture_output=True,encoding="utf-8",timeout=300)
+            assert result.returncode==0 and "timer-batch-complete" in result.stderr, result.stdout+result.stderr
+            assert "duplicate" not in result.stderr and "incomplete" not in result.stderr, result.stderr
+            print(engine,count,"unique timer callbacks",flush=True)
+
+    # Mixed native root and script child use the component TaskPort.
+    (folder/"Child.rv").write_text("""
+<template><div><button @click="run">Start</button><text>ticks {{ hits }}</text></div></template>
+<script setup lang="js">
+import {setTimeout,setInterval,clearInterval,clearTimeout} from "ruvue/timers"
+const hits=ref(0)
+function run(){
+  for(let i=0;i<2048;i++)setTimeout(()=>{hits.value++},10)
+  const interval=setInterval(()=>{clearInterval(interval);clearTimeout(cancelled)},10)
+  const cancelled=setTimeout(()=>{hits.value=-1},10)
+}
+</script>""",encoding="utf-8")
+    for engine in ("quickjs","v8"):
+        check(folder,engine,"""
+<template><window width="320px" height="240px"><Child/></window></template>
+<script lang="rust">
+use crate::views::Child;
+#[derive(Default)]
+struct State {}
+</script>""",[{"click":"Start"},{"advanceMs":40},{"assertVisible":"ticks 2048"}])

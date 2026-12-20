@@ -217,7 +217,7 @@ impl WebElement {
     }
 }
 #[derive(Clone)]
-pub struct WebWindow(Host);
+pub struct WebWindow(pub(super) Host);
 impl Document {
     pub fn default_view(&self) -> WebWindow {
         WebWindow(self.0.clone())

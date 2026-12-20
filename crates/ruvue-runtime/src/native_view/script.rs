@@ -97,7 +97,7 @@ struct Timers {
     owner: Option<(TaskPort, Arc<(String, String)>)>,
     initial: ScriptPlan,
     web: Option<(usize, u8)>,
-    routes: BTreeMap<u64, usize>,
+    routes: BTreeMap<usize, Vec<u64>>,
 }
 impl Timers {
     fn sync(&mut self, (timers, sources): ScriptPlan) -> Result<()> {
@@ -122,21 +122,36 @@ impl Timers {
             }
             _ => {}
         }
-        let live = timers.iter().map(|t| t.0).collect::<BTreeSet<_>>();
-        self.routes.retain(|local, id| {
-            if live.contains(local) {
-                return true;
+        // Only clocks installed by the same snapshot share an origin.
+        let mut fresh: BTreeSet<_> = timers.iter().map(|t| t.0).collect();
+        self.routes.retain(|id, locals| {
+            locals.retain(|local| fresh.remove(local));
+            if locals.is_empty() {
+                port.remove(*id);
+                false
+            } else {
+                true
             }
-            port.remove(*id);
-            false
         });
-        for (local, ms, repeat) in timers {
-            if let std::collections::btree_map::Entry::Vacant(entry) = self.routes.entry(local) {
-                entry.insert(
-                    port.register_clock(key, ms, repeat)
-                        .map_err(|_| error("Cannot schedule script timer"))?,
-                );
+        // A timeout and interval created at the same deadline must interleave
+        // in registration order. JS drops one-shots before the next snapshot.
+        let repeating: BTreeSet<_> = timers
+            .iter()
+            .filter_map(|&(id, ms, repeat)| (repeat && fresh.contains(&id)).then_some(ms))
+            .collect();
+        let mut groups = BTreeMap::new();
+        for (local, ms, _) in timers {
+            if !fresh.contains(&local) {
+                continue;
             }
+            let route = match groups.entry(ms) {
+                std::collections::btree_map::Entry::Occupied(e) => *e.get(),
+                std::collections::btree_map::Entry::Vacant(e) => *e.insert(
+                    port.register_clock(key, ms, repeating.contains(&ms))
+                        .map_err(|_| error("Cannot schedule script timer"))?,
+                ),
+            };
+            self.routes.entry(route).or_default().push(local);
         }
         Ok(())
     }
@@ -147,7 +162,7 @@ impl Drop for Timers {
             if let Some((id, _)) = self.web {
                 port.remove(id);
             }
-            for id in self.routes.values() {
+            for id in self.routes.keys() {
                 port.remove(*id);
             }
         }
@@ -444,10 +459,11 @@ impl Component for ScriptRoot {
         Ok(true)
     }
     fn handle_task(&mut self, id: usize, clock: bool) -> Result<bool> {
-        if clock
-            && let Some((&local, _)) = self.timers.routes.iter().find(|(_, route)| **route == id)
-        {
-            self.dispatch(&[Value::Null, Value::Number(local as f64)])?;
+        if clock && let Some(locals) = self.timers.routes.get(&id) {
+            let mut args = Vec::with_capacity(locals.len() + 1);
+            args.push(Value::Null);
+            args.extend(locals.iter().map(|&id| Value::Number(id as f64)));
+            self.dispatch(&args)?;
             return Ok(true);
         }
         Ok(false)

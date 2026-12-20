@@ -1,5 +1,5 @@
 //! Backend-independent component frontend. Offsets are UTF-8 bytes in the source file.
-pub use ruvue_view::events;
+pub use ruvue_view::{events, web};
 pub mod event_binding;
 pub const HOST_EXPORTS: &[&str] = &[
     "platform",

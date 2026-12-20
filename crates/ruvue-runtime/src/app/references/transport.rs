@@ -58,6 +58,20 @@ pub enum WebOp {
     SetShadowOffsetY(f32),
     ShadowColor,
     SetShadowColor([u8; 4]),
+    TextAlign,
+    SetTextAlign(TextAlign),
+    TextBaseline,
+    SetTextBaseline(TextBaseline),
+    Font,
+    SetFont(String),
+    CreateGradient(GradientShape),
+    ColorStop(u32, f32, [u8; 4]),
+    SetGradient(u32, bool),
+    ExportCanvas(ImageFormat, Option<f32>, bool),
+    NewPath,
+    PathCommand(u32, Paint),
+    DropPath(u32),
+    PaintPath(u32, Paint),
     GetTransform,
     MeasureText(String),
     IsPointInPath([f32; 2], bool),
@@ -133,6 +147,10 @@ pub enum WebValue {
     Direction(SelectionDirection),
     Matrix([f32; 6]),
     Metrics(TextMetrics),
+    Align(TextAlign),
+    Baseline(TextBaseline),
+    Gradient(u32),
+    Blob(CanvasBlob),
     Pixels(ImageData),
     LineCap(LineCap),
     LineJoin(LineJoin),
@@ -178,7 +196,10 @@ impl Host {
             self.0.lock().unwrap().web_error = Some(WebError::UnsupportedMedia);
             return WebValue::Missing;
         }
-        if matches!(op, WebOp::ReleaseAnimations(_) | WebOp::Unobserve(_)) {
+        if matches!(
+            op,
+            WebOp::ReleaseAnimations(_) | WebOp::Unobserve(_) | WebOp::DropPath(_)
+        ) {
             self.release(target, op);
             return WebValue::Bool(true);
         }

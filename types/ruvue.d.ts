@@ -101,7 +101,15 @@ declare module "ruvue/host" {
   export interface DOMPoint {x:number;y:number;z:number;w:number;matrixTransform(matrix?:MatrixInit):DOMPoint;toJSON():PointValues}
   type PointValues=Pick<DOMPoint,"x"|"y"|"z"|"w">
   type MatrixInit=Partial<Pick<DOMMatrix,"a"|"b"|"c"|"d"|"e"|"f">>
-  export interface DOMMatrix {a:number;b:number;c:number;d:number;e:number;f:number;readonly is2D:true;transformPoint(point?:Partial<PointValues>):DOMPoint}
+  export interface DOMMatrix {a:number;b:number;c:number;d:number;e:number;f:number;readonly is2D:true;readonly isIdentity:boolean
+    multiply(other?:MatrixInit):DOMMatrix
+    translate(x?:number,y?:number):DOMMatrix
+    scale(x?:number,y?:number):DOMMatrix
+    rotate(degrees?:number):DOMMatrix
+    inverse():DOMMatrix
+    toFloat32Array():Float32Array
+    toFloat64Array():Float64Array
+    transformPoint(point?:Partial<PointValues>):DOMPoint}
   export type DOMPointReadOnly=Readonly<DOMPoint>
   export type DOMRectReadOnly=Readonly<DOMRect>
   export interface DOMRect {
@@ -180,9 +188,27 @@ declare module "ruvue/host" {
     forEach(fn:(value:WebElement,index:number,nodes:NodeList)=>void,thisArg?:unknown):void
   }
   export interface ImageData {readonly width:number;readonly height:number;readonly data:Uint8ClampedArray}
-  export interface TextMetrics {width:number;fontBoundingBoxAscent:number;fontBoundingBoxDescent:number}
+  export interface TextMetrics {width:number;fontBoundingBoxAscent:number;fontBoundingBoxDescent:number;actualBoundingBoxLeft:number;actualBoundingBoxRight:number;actualBoundingBoxAscent:number;actualBoundingBoxDescent:number}
+  export interface Path2D {
+    moveTo(x:number,y:number):boolean
+    lineTo(x:number,y:number):boolean
+    quadraticCurveTo(x:number,y:number,u:number,v:number):boolean
+    bezierCurveTo(x:number,y:number,u:number,v:number,a:number,b:number):boolean
+    closePath():boolean
+  }
+  export interface CanvasGradient {addColorStop(offset:number,color:string):void}
+  export interface CanvasBlob {readonly type:string;readonly size:number;arrayBuffer():Promise<ArrayBuffer>;bytes():Promise<Uint8Array>}
   export type ScrollAlignment="start"|"center"|"end"|"nearest"
   export interface CanvasRenderingContext2D {
+    get textAlign():"left"|"center"|"right"|null
+    set textAlign(value:"left"|"center"|"right")
+    get textBaseline():"top"|"middle"|"alphabetic"|"bottom"|null
+    set textBaseline(value:"top"|"middle"|"alphabetic"|"bottom")
+    get font():string|null
+    set font(value:string)
+    createLinearGradient(x:number,y:number,u:number,v:number):CanvasGradient|null
+    createRadialGradient(x:number,y:number,r:number,u:number,v:number,s:number):CanvasGradient|null
+    createConicGradient(angle:number,x:number,y:number):CanvasGradient|null
     measureText(text:string):TextMetrics|null
     isPointInPath(x:number,y:number,rule?:"evenodd"|"nonzero"):boolean
     isPointInStroke(x:number,y:number):boolean
@@ -215,10 +241,10 @@ declare module "ruvue/host" {
     drawImage(canvas:WebElement,x:number,y:number,width:number,height:number):boolean
     drawImage(canvas:WebElement,sx:number,sy:number,sw:number,sh:number,x:number,y:number,width:number,height:number):boolean
     readonly canvas:WebElement
-    get fillStyle():string|null
-    set fillStyle(value:string)
-    get strokeStyle():string|null
-    set strokeStyle(value:string)
+    get fillStyle():string|CanvasGradient|null
+    set fillStyle(value:string|CanvasGradient)
+    get strokeStyle():string|CanvasGradient|null
+    set strokeStyle(value:string|CanvasGradient)
     get lineWidth():number|null
     set lineWidth(value:number)
     get globalAlpha():number|null
@@ -227,6 +253,7 @@ declare module "ruvue/host" {
     quadraticCurveTo(u:number,v:number,x:number,y:number):boolean
     reset():boolean
     resetTransform():boolean
+    setTransform(matrix?:MatrixInit):boolean
     setTransform(a:number,b:number,c:number,d:number,e:number,f:number):boolean
     transform(a:number,b:number,c:number,d:number,e:number,f:number):boolean
     setLineDash(segments:readonly number[]):boolean
@@ -240,8 +267,10 @@ declare module "ruvue/host" {
     restore():boolean
     beginPath():boolean
     closePath():boolean
+    fill(path:Path2D,rule?:"nonzero"|"evenodd"):boolean
     fill(rule?:"nonzero"|"evenodd"):boolean
-    stroke():boolean
+    stroke(path?:Path2D):boolean
+    clip(path:Path2D,rule?:"nonzero"|"evenodd"):boolean
     clip(rule?:"nonzero"|"evenodd"):boolean
     fillRect(x:number,y:number,width:number,height:number):boolean
     strokeRect(x:number,y:number,width:number,height:number):boolean
@@ -255,6 +284,8 @@ declare module "ruvue/host" {
   }
   export interface ScrollOptions {left?:number,top?:number,behavior?:"auto"|"instant"|"smooth"}
   export interface WebElement extends Queries {
+    toDataURL(type?:string,quality?:number):string|null
+    toBlob(callback:(blob:CanvasBlob|null)=>void,type?:string,quality?:number):void
     getContext(type:"2d"):CanvasRenderingContext2D|null
     /** Passive delivery after UI dispatch. */
     addEventListener(type:string,fn:EventListener,options?:boolean | {capture?:boolean,once?:boolean,signal?:AbortSignal}):boolean
@@ -345,6 +376,7 @@ declare module "ruvue/host" {
   }
   export interface Document extends Queries,EnvironmentEvents<"visibilitychange"> {
     readonly defaultView:EnvironmentEvents<"resize"|"focus"|"blur"> & {
+      Path2D:new()=>Path2D
       DOMRectReadOnly:{new(x?:number,y?:number,width?:number,height?:number):DOMRectReadOnly;fromRect(rect?:Partial<Pick<DOMRect,"x"|"y"|"width"|"height">>):DOMRectReadOnly}
       DOMPointReadOnly:{new(x?:number,y?:number,z?:number,w?:number):DOMPointReadOnly;fromPoint(point?:Partial<PointValues>):DOMPointReadOnly}
       DOMPoint:{new(x?:number,y?:number,z?:number,w?:number):DOMPoint;fromPoint(point?:Partial<PointValues>):DOMPoint}

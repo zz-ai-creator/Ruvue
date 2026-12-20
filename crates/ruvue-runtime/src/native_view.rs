@@ -1699,7 +1699,7 @@ impl Behavior for NativeView {
             } else {
                 (None, args)
             };
-            if args.is_empty() || (!frame && sources.is_none() && args.len() != 1) {
+            if args.is_empty() || (!clock && args.len() != 1) {
                 return Err(error("Invalid task batch"));
             }
             for arg in args {

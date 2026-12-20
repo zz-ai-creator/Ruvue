@@ -1,4 +1,123 @@
 use super::*;
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum TextAlign {
+    Left,
+    Center,
+    Right,
+}
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum TextBaseline {
+    Top,
+    Middle,
+    Alphabetic,
+    Bottom,
+}
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum GradientShape {
+    Linear([f32; 2], [f32; 2]),
+    Radial([f32; 2], f32, [f32; 2], f32),
+    Conic(f32, [f32; 2]),
+}
+#[derive(Clone)]
+pub struct CanvasGradient {
+    target: WebElement,
+    id: u32,
+}
+impl CanvasGradient {
+    pub fn add_color_stop(&self, offset: f32, rgba: [u8; 4]) -> bool {
+        self.target.test(WebOp::ColorStop(self.id, offset, rgba))
+    }
+}
+pub enum CanvasStyle {
+    Color(String),
+    Gradient(CanvasGradient),
+}
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub enum ImageFormat {
+    #[serde(rename = "image/png")]
+    Png,
+    #[serde(rename = "image/jpeg")]
+    Jpeg,
+    #[serde(rename = "image/webp")]
+    WebP,
+}
+impl ImageFormat {
+    pub fn mime(self) -> &'static str {
+        match self {
+            Self::Png => "image/png",
+            Self::Jpeg => "image/jpeg",
+            Self::WebP => "image/webp",
+        }
+    }
+}
+#[derive(Debug, Serialize)]
+pub struct CanvasBlob {
+    pub format: ImageFormat,
+    #[serde(serialize_with = "rgba::serialize")]
+    pub data: Vec<u8>,
+}
+impl CanvasBlob {
+    pub fn data_url(&self) -> String {
+        use base64::Engine;
+        format!(
+            "data:{};base64,{}",
+            self.format.mime(),
+            base64::engine::general_purpose::STANDARD.encode(&self.data)
+        )
+    }
+}
+impl WebElement {
+    pub fn to_blob(&self, format: ImageFormat, quality: Option<f32>) -> Option<CanvasBlob> {
+        if let WebValue::Blob(blob) = self.call(WebOp::ExportCanvas(format, quality, false)) {
+            Some(blob)
+        } else {
+            None
+        }
+    }
+    pub fn to_data_url(&self, format: ImageFormat, quality: Option<f32>) -> Option<String> {
+        self.to_blob(format, quality).map(|blob| blob.data_url())
+    }
+}
+/// The supported shorthand is an optional numeric weight, px size and family list.
+#[doc(hidden)]
+pub fn parse_canvas_font(css: &str) -> Option<(u16, f32, Vec<String>)> {
+    if css.len() > 1024 {
+        return None;
+    }
+    let (head, tail) = css.trim().split_once(char::is_whitespace)?;
+    let (weight, size, families) = if head.ends_with("px") {
+        (400, head, tail)
+    } else {
+        let weight = match head {
+            "normal" => 400,
+            "bold" => 700,
+            _ => head.parse().ok()?,
+        };
+        let (size, families) = tail.trim().split_once(char::is_whitespace)?;
+        (weight, size, families)
+    };
+    let size = size.strip_suffix("px")?.parse::<f32>().ok()?;
+    if !(1..=1000).contains(&weight) || !(size > 0. && size <= 65536.) {
+        return None;
+    }
+    let families: Vec<_> = families
+        .split(',')
+        .map(|s| s.trim().trim_matches(['"', '\'']).to_owned())
+        .collect();
+    if families.len() > 16
+        || families
+            .iter()
+            .any(|s| s.is_empty() || !s.chars().all(|c| c.is_alphanumeric() || " -_".contains(c)))
+    {
+        return None;
+    }
+    Some((weight, size, families))
+}
+
 #[derive(Debug, Copy, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
 pub enum LineCap {
@@ -36,6 +155,10 @@ pub struct TextMetrics {
     pub width: f32,
     pub font_bounding_box_ascent: f32,
     pub font_bounding_box_descent: f32,
+    pub actual_bounding_box_left: f32,
+    pub actual_bounding_box_right: f32,
+    pub actual_bounding_box_ascent: f32,
+    pub actual_bounding_box_descent: f32,
 }
 /// Straight RGBA8. The script bridge uses a packed string, never a JSON number array.
 #[derive(Debug, Serialize, Deserialize)]
@@ -76,7 +199,10 @@ mod rgba {
     }
     pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<u8>, D::Error> {
         let text = String::deserialize(d)?;
-        if text.len() > 2097152 || !text.len().is_multiple_of(2) || !text.is_ascii() {
+        if text.len() > super::WebChanges::MAX_PIXELS as usize * 8
+            || !text.len().is_multiple_of(2)
+            || !text.is_ascii()
+        {
             return Err(serde::de::Error::custom("Invalid RGBA length"));
         }
         (0..text.len())
@@ -86,6 +212,78 @@ mod rgba {
     }
 }
 pub struct CanvasRenderingContext2D(WebElement);
+
+/// Reusable window-local path. Geometry stays in the Ruvis path builder.
+pub struct Path2D {
+    host: Host,
+    id: u32,
+}
+impl WebWindow {
+    pub fn new_path_2d(&self) -> Option<Path2D> {
+        let WebValue::Number(id) = self.0.invoke(0, WebOp::NewPath) else {
+            return None;
+        };
+        Some(Path2D {
+            host: self.0.clone(),
+            id: id as u32,
+        })
+    }
+}
+impl Drop for Path2D {
+    fn drop(&mut self) {
+        self.host.release(0, WebOp::DropPath(self.id))
+    }
+}
+impl Path2D {
+    fn send(&self, p: Paint) -> bool {
+        matches!(
+            self.host.invoke(0, WebOp::PathCommand(self.id, p)),
+            WebValue::Bool(true)
+        )
+    }
+    pub fn move_to(&self, x: f32, y: f32) -> bool {
+        self.send(Paint::Move([x, y]))
+    }
+    pub fn line_to(&self, x: f32, y: f32) -> bool {
+        self.send(Paint::Line([x, y]))
+    }
+    pub fn close_path(&self) -> bool {
+        self.send(Paint::Close)
+    }
+    pub fn quadratic_curve_to(&self, c: [f32; 2], end: [f32; 2]) -> bool {
+        self.send(Paint::Quadratic(c, end))
+    }
+    pub fn bezier_curve_to(&self, c: [f32; 2], d: [f32; 2], end: [f32; 2]) -> bool {
+        self.send(Paint::Cubic(c, d, end))
+    }
+}
+impl CanvasRenderingContext2D {
+    fn paint_path(&self, p: &Path2D, paint: Paint) -> bool {
+        Arc::ptr_eq(&self.0.host.0, &p.host.0) && self.0.test(WebOp::PaintPath(p.id, paint))
+    }
+    pub fn fill_path(&self, p: &Path2D, rule: FillRule) -> bool {
+        self.paint_path(
+            p,
+            match rule {
+                FillRule::Nonzero => Paint::Fill,
+                FillRule::EvenOdd => Paint::FillEvenOdd,
+            },
+        )
+    }
+    pub fn stroke_path(&self, p: &Path2D) -> bool {
+        self.paint_path(p, Paint::Stroke)
+    }
+    pub fn clip_path(&self, p: &Path2D, rule: FillRule) -> bool {
+        self.paint_path(
+            p,
+            match rule {
+                FillRule::Nonzero => Paint::Clip,
+                FillRule::EvenOdd => Paint::ClipEvenOdd,
+            },
+        )
+    }
+}
+
 impl WebElement {
     pub fn get_context_2d(&self) -> Option<CanvasRenderingContext2D> {
         self.test(WebOp::Context(None))
@@ -250,15 +448,78 @@ impl CanvasRenderingContext2D {
                 .0
                 .test(WebOp::DrawImage(source.instance, crop, at, size))
     }
-    pub fn fill_style(&self) -> Option<String> {
-        if let WebValue::Text(s) = self.0.call(WebOp::FillStyle) {
-            Some(s)
+    pub fn text_align(&self) -> Option<TextAlign> {
+        if let WebValue::Align(v) = self.0.call(WebOp::TextAlign) {
+            Some(v)
         } else {
             None
         }
     }
-    pub fn stroke_style(&self) -> Option<String> {
-        self.0.string(WebOp::StrokeStyle)
+    pub fn set_text_align(&self, v: TextAlign) -> bool {
+        self.0.test(WebOp::SetTextAlign(v))
+    }
+    pub fn text_baseline(&self) -> Option<TextBaseline> {
+        if let WebValue::Baseline(v) = self.0.call(WebOp::TextBaseline) {
+            Some(v)
+        } else {
+            None
+        }
+    }
+    pub fn set_text_baseline(&self, v: TextBaseline) -> bool {
+        self.0.test(WebOp::SetTextBaseline(v))
+    }
+    pub fn font(&self) -> Option<String> {
+        self.0.string(WebOp::Font)
+    }
+    pub fn set_font(&self, value: &str) -> bool {
+        self.0.test(WebOp::SetFont(value.into()))
+    }
+    fn gradient(&self, shape: GradientShape) -> Option<CanvasGradient> {
+        if let WebValue::Gradient(id) = self.0.call(WebOp::CreateGradient(shape)) {
+            Some(CanvasGradient {
+                target: self.0.clone(),
+                id,
+            })
+        } else {
+            None
+        }
+    }
+    pub fn create_linear_gradient(&self, start: [f32; 2], end: [f32; 2]) -> Option<CanvasGradient> {
+        self.gradient(GradientShape::Linear(start, end))
+    }
+    pub fn create_radial_gradient(
+        &self,
+        a: [f32; 2],
+        r: f32,
+        b: [f32; 2],
+        s: f32,
+    ) -> Option<CanvasGradient> {
+        self.gradient(GradientShape::Radial(a, r, b, s))
+    }
+    pub fn create_conic_gradient(&self, radians: f32, center: [f32; 2]) -> Option<CanvasGradient> {
+        self.gradient(GradientShape::Conic(radians, center))
+    }
+    fn style(&self, op: WebOp) -> Option<CanvasStyle> {
+        match self.0.call(op) {
+            WebValue::Text(s) => Some(CanvasStyle::Color(s)),
+            WebValue::Gradient(id) => Some(CanvasStyle::Gradient(CanvasGradient {
+                target: self.0.clone(),
+                id,
+            })),
+            _ => None,
+        }
+    }
+    pub fn fill_style(&self) -> Option<CanvasStyle> {
+        self.style(WebOp::FillStyle)
+    }
+    pub fn stroke_style(&self) -> Option<CanvasStyle> {
+        self.style(WebOp::StrokeStyle)
+    }
+    pub fn set_fill_gradient(&self, g: &CanvasGradient) -> bool {
+        self.0.is_same_node(&g.target) && self.0.test(WebOp::SetGradient(g.id, false))
+    }
+    pub fn set_stroke_gradient(&self, g: &CanvasGradient) -> bool {
+        self.0.is_same_node(&g.target) && self.0.test(WebOp::SetGradient(g.id, true))
     }
     pub fn set_stroke_style(&self, [r, g, b]: [u8; 3]) -> bool {
         self.send(Paint::StrokeColor([r, g, b, 255]))
@@ -289,7 +550,9 @@ impl CanvasRenderingContext2D {
     pub fn reset_transform(&self) -> bool {
         self.send(Paint::ResetTransform)
     }
-    pub fn set_transform(&self, m: [f32; 6]) -> bool {
+    pub fn set_transform(&self, matrix: DomMatrix) -> bool {
+        let DomMatrix { a, b, c, d, e, f } = matrix;
+        let m = [a, b, c, d, e, f].map(|n| n as f32);
         self.send(Paint::SetTransform(m))
     }
     pub fn transform(&self, m: [f32; 6]) -> bool {

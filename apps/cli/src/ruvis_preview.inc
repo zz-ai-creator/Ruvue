@@ -51,6 +51,8 @@ struct Preview {
     scene: Scene,
     live: Live,
     bridge: Bridge,
+    #[cfg(feature = "script")]
+    progress: std::sync::mpsc::Receiver<()>,
     scale: f32,
     now: u64,
     due: BTreeMap<usize, u64>,
@@ -73,12 +75,16 @@ impl Preview {
         let scene = Scene::new(dim("width", SIZE.0), dim("height", SIZE.1), scale)
             .map_err(|e| format!("Invalid surface: {e:?}"))?;
         #[cfg(feature = "script")]
-        let bridge = Bridge::start(SCRIPT, || {}).map_err(|e| e.to_string())?;
+        let (notify,progress)=std::sync::mpsc::sync_channel(1);
+        #[cfg(feature = "script")]
+        let bridge = Bridge::start(SCRIPT, move || {let _=notify.try_send(());}).map_err(|e| e.to_string())?;
         #[cfg(not(feature = "script"))]
         let bridge = Bridge {
             model: Model::default(),
         };
         let mut p = Self {
+            #[cfg(feature = "script")]
+            progress,
             trace: None,
             last_view: None,
             full_sync: opts["fullSync"].as_bool().unwrap_or(false),
@@ -225,9 +231,9 @@ impl Preview {
         let dirty = {
             self.bridge.keyboard(&self.live, &mut self.scene).map_err(|e| e.to_string())?;
             let edited = self.bridge.edits(&self.live, &self.scene).map_err(|e| e.to_string())?;
-            let mut published = self.bridge.settle(&mut self.live,&mut self.scene).map_err(|e| e.to_string())?;
+            let mut published = self.bridge.settle(&mut self.live,&mut self.scene,&self.progress).map_err(|e| e.to_string())?;
             if self.bridge.replace_hint(&self.live,&mut self.scene).map_err(|e|e.to_string())? {
-                self.bridge.settle(&mut self.live,&mut self.scene).map_err(|e|e.to_string())?;
+                self.bridge.settle(&mut self.live,&mut self.scene,&self.progress).map_err(|e|e.to_string())?;
                 published=true;
             }
             for round in 0..32 {
@@ -235,7 +241,7 @@ impl Preview {
                 if round==31 {return Err("Host commands did not settle".into())}
                 self.bridge.keyboard(&self.live,&mut self.scene).map_err(|e|e.to_string())?;
                 self.bridge.edits(&self.live,&self.scene).map_err(|e|e.to_string())?;
-                self.bridge.settle(&mut self.live,&mut self.scene).map_err(|e|e.to_string())?;
+                self.bridge.settle(&mut self.live,&mut self.scene,&self.progress).map_err(|e|e.to_string())?;
                 published=true;
             }
             self.due.retain(|i, _| self.bridge.routes.deadlines.contains_key(i));

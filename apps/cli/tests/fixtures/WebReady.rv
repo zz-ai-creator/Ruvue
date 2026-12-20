@@ -14,6 +14,13 @@ impl State {
         let window=document.default_view();
         let Some(plot)=document.get_element_by_id("plot") else{return};
         let Some(ctx)=plot.get_context_2d() else{return};
+        let Some(path)=window.new_path_2d() else{return};
+        if !path.move_to(0.,0.)||!path.line_to(12.,0.)||!path.line_to(0.,12.)||!path.close_path(){return}
+        let Some(g)=ctx.create_linear_gradient([0.,0.],[12.,0.]) else{return};
+        if !g.add_color_stop(0.,[255,0,0,255])||!g.add_color_stop(1.,[0,0,255,255])||!ctx.set_fill_gradient(&g)
+            || !ctx.fill_path(&path,app::FillRule::Nonzero)||!ctx.set_font("12px sans-serif")||!ctx.set_text_align(app::TextAlign::Center)
+            || !ctx.set_text_baseline(app::TextBaseline::Middle)||ctx.text_baseline()!=Some(app::TextBaseline::Middle)
+            || plot.to_data_url(app::ImageFormat::Png,None).is_none_or(|s|!s.starts_with("data:image/png;base64,iVBOR"))||!ctx.reset(){return}
         if !ctx.save() || !ctx.set_line_cap(app::LineCap::Round) || ctx.line_cap()!=Some(app::LineCap::Round)
             || !ctx.set_line_join(app::LineJoin::Bevel) || !ctx.set_miter_limit(6.) || ctx.miter_limit()!=Some(6.)
             || !ctx.set_image_smoothing_enabled(false) || ctx.image_smoothing_enabled()!=Some(false)
@@ -21,7 +28,7 @@ impl State {
             || !ctx.set_shadow_color([1,2,3,255]) || ctx.shadow_color()!=Some([1,2,3,255])
             || !ctx.set_shadow_blur(2.) || !ctx.set_shadow_offset_x(1.) || !ctx.restore()
             || ctx.image_smoothing_enabled()!=Some(true) {return}
-        if !ctx.reset() || !ctx.set_transform([1.,0.,0.,1.,0.,0.]) || !ctx.reset_transform()
+        if !ctx.reset() || !ctx.set_transform(app::DomMatrix::default()) || !ctx.reset_transform()
             || !ctx.round_rect([2.,2.,10.,10.],[1.,2.,1.,2.]) || !ctx.arc_to([2.,2.],[5.,5.],1.)
             || !ctx.ellipse([5.,5.],[2.,1.],0.,0.,3.,false) || !ctx.set_line_dash(&[2.,3.]) || !ctx.stroke(){return}
         if !ctx.begin_path() || !ctx.rect(1.,1.,20.,20.) || !ctx.is_point_in_path([10.,10.],false) || !ctx.is_point_in_stroke([1.,1.]){return}

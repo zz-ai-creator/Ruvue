@@ -1,4 +1,5 @@
 /// <reference path="../types/ruvue.d.ts" />
+/// <reference path="./web-api-members.ts" />
 // Positive and negative API probes for editors and code generation.
 import { document, takeWebError, takeResult, type EventListener } from "ruvue/host"
 // @ts-expect-error Removed aliases.
@@ -25,6 +26,15 @@ if (editor) {
   ctx?.measureText("abc")?.width
   ctx?.getTransform()?.transformPoint({x:1})
   if(ctx){
+    const gradient=ctx.createLinearGradient(0,0,10,0)
+    if(gradient){gradient.addColorStop(0,"#123456");ctx.fillStyle=gradient}
+    const path=new view.Path2D()
+    path.moveTo(0,0);path.lineTo(10,10);path.closePath()
+    ctx.fill(path,"evenodd");ctx.stroke(path);ctx.clip(path)
+    ctx.textAlign="left";ctx.font="12px sans-serif";ctx.textBaseline="top"
+    ctx.setTransform(new view.DOMMatrix().translate(1,2).rotate(10).scale(2).inverse())
+    editor.toBlob(blob=>blob?.arrayBuffer(),"image/png")
+    editor.toDataURL()
     ctx.lineCap="round"
     ctx.lineJoin="bevel"
     ctx.shadowColor="#aabbcc"

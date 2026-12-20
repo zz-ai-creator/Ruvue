@@ -3271,7 +3271,29 @@ fn handler(name:&str)->&'static str{{match name{{{events}_=>unreachable!()}}}}
 mod development;
 
 fn web_binding() -> String {
-    include_str!("timers.js").replace("/*WEB_CONSTANTS*/", ruvue_view::web::SCRIPT)
+    let source = include_str!("web/scheduler.js");
+    let mut out = String::with_capacity(source.len());
+    for part in source.split_inclusive('\n') {
+        out.push_str(match part.trim() {
+            "/*WEB_CONSTANTS*/" => ruvue_view::web::SCRIPT,
+            "/*WEB:signals*/" => include_str!("web/signals.js"),
+            "/*WEB:gradient*/" => include_str!("web/gradient.js"),
+            "/*WEB:geometry*/" => include_str!("web/geometry.js"),
+            "/*WEB:abort*/" => include_str!("web/abort.js"),
+            "/*WEB:events*/" => include_str!("web/events.js"),
+            "/*WEB:collections*/" => include_str!("web/collections.js"),
+            "/*WEB:observers*/" => include_str!("web/observers.js"),
+            "/*WEB:clipboard*/" => include_str!("web/clipboard.js"),
+            "/*WEB:environment*/" => include_str!("web/environment.js"),
+            "/*WEB:performance*/" => include_str!("web/performance.js"),
+            "/*WEB:window*/" => include_str!("web/window.js"),
+            "/*WEB:canvas*/" => include_str!("web/canvas.js"),
+            "/*WEB:element*/" => include_str!("web/element.js"),
+            "/*WEB:document*/" => include_str!("web/document.js"),
+            _ => part,
+        });
+    }
+    out
 }
 fn runtime(ui: &StaticUi, links: &[Link], shared: bool) -> String {
     let inset = ui

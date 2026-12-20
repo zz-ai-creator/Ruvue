@@ -31,13 +31,13 @@ CLI 使用同一份能力清单解析名称。查询单个接口可见 owner、r
 
 IntersectionObserver.takeRecords() 消费当前待交付记录，每个目标只保留最新值。PerformanceObserver 支持 observe({entryTypes:["mark","measure"]})、takeRecords() 和 disconnect()。Rust 使用 WebWindow::observe_performance 及返回句柄的 take_records。每窗口最多 256 个性能观察者，每个最多 512 条待交付记录。清除历史时间线不会移除已经入队的记录。
 
-Canvas 2D 新增 reset、resetTransform、setTransform、transform、setLineDash、arcTo、ellipse 和 roundRect。变换接受六个数值，圆角接受一至四个数字，Rust 使用四角数组。虚线最多 1024 个数字，用 lineDashOffset 读写偏移。沿用绘图方法的布尔接受结果，不提供 DOMMatrix 重载。
+Canvas 2D 新增 reset、resetTransform、setTransform、transform、setLineDash、arcTo、ellipse 和 roundRect。setTransform 接受六个数值或二维矩阵，Rust 使用 DomMatrix，圆角接受一至四个数字，Rust 使用四角数组。虚线最多 1024 个数字，用 lineDashOffset 读写偏移。沿用绘图方法的布尔接受结果。
 
 Canvas 的 getTransform() 返回二维 DOMMatrix，Rust 对应 DomMatrix，getLineDash() 返回当前虚线。支持 isPointInPath、isPointInStroke、measureText、createImageData、getImageData、putImageData。像素为直通 RGBA8，每次最多 262144 个像素，脚本使用 Uint8ClampedArray。drawImage 的源限于已初始化 2D 上下文的挂载画布，支持目标位置、缩放及裁剪重载。命中、测量、位图和绘制使用 Ruvis 实际画布。
 
 Canvas 状态直接读写 Ruvis。lineCap 接受 butt、round 和 square，lineJoin 接受 miter、round 和 bevel，miterLimit 为有限正数。imageSmoothingEnabled 接受布尔值。globalCompositeOperation 仅支持 source-over、multiply、screen、darken、lighten、difference、exclusion。shadowColor 使用 #rrggbb 或 #rrggbbaa，shadowBlur 使用 Ruvis 的位图像素半径，范围 0 至 4096，shadowOffsetX/Y 的绝对值上限为 1 亿。渲染效果受底层滤镜实现影响。fill 和 clip 接受 nonzero 或 evenodd，Rust 带规则的方法为 fill_with_rule、clip_with_rule。状态随 save 和 restore 一同保存恢复。
 
-DOMRect 和 DOMRectReadOnly 提供 fromRect 与 toJSON。DOMPoint、DOMPointReadOnly 支持 fromPoint、matrixTransform 和 toJSON。DOMMatrix 限二维，构造函数接受六个系数，fromMatrix 接受 a 到 f，transformPoint 保留点的 z 和 w，平移按 w 加权。Rust 对应 DomPoint 和 DomMatrix。未提供 CSS 变换字符串解析、三维矩阵或完整 DOMMatrix 方法集。querySelectorAll 的静态集合提供 item、keys、values、entries、forEach 和迭代器，children.namedItem 仅按 id 匹配。PerformanceObserver.supportedEntryTypes 列出 mark 和 measure。performance.mark 的 detail 限可序列化的 JSON，按序列化后的 UTF-8 计算，超过 64 KiB 返回 null 或 None。回调异常进入宿主诊断，后续回调继续执行。
+DOMRect 和 DOMRectReadOnly 提供 fromRect 与 toJSON。DOMPoint、DOMPointReadOnly 支持 fromPoint、matrixTransform 和 toJSON。DOMMatrix 限二维，构造函数接受六个系数，fromMatrix 接受 a 到 f，transformPoint 保留点的 z 和 w，平移按 w 加权。Rust 对应 DomPoint 和 DomMatrix。矩阵支持 multiply、translate、scale、rotate、inverse、isIdentity、is2D、toFloat32Array 和 toFloat64Array。运算按右乘返回新矩阵，旋转使用角度，类型化数组按列主序展开为 16 个元素。奇异矩阵的逆返回 None 或抛出 RangeError。未提供 CSS 变换字符串解析、三维矩阵或完整 DOMMatrix 方法集。querySelectorAll 的静态集合提供 item、keys、values、entries、forEach 和迭代器，children.namedItem 仅按 id 匹配。PerformanceObserver.supportedEntryTypes 列出 mark 和 measure。performance.mark 的 detail 限可序列化的 JSON，按序列化后的 UTF-8 计算，超过 64 KiB 返回 null 或 None。回调异常进入宿主诊断，后续回调继续执行。
 
 以下接口均为部分实现。只使用当前 RVUI。查询建议先运行 ruvue api 方法名 --json，再查看类型声明。所有脚本接口从 ruvue/host 导入 document 或 navigator。窗口对象取 document.defaultView，Rust 使用 host.document().default_view()。
 
@@ -70,3 +70,39 @@ Rust 用 Kind 和 Options 注册，持有 Subscription，调用 drain 取出通�
 ## 验证
 
 [场景](../tools/host-api.py)覆盖原生、QuickJS、V8。[浏览器对照](../tools/web-contract.py)验证选择器、几何与 Rust Router。[类型检查](../tools/web-api-contract.ts)覆盖正反例。详见[架构与测量](web-api-migration.zh-CN.md)。
+
+## 二维绘图与导出
+
+Rust 使用 app::TextAlign、app::TextBaseline 和 set_font。JS 和 TS 通过 ctx.textAlign、ctx.textBaseline 和 ctx.font 设置。支持 left、center、right 以及 top、middle、alphabetic、bottom。字体简写只接受可选的 normal、bold 或 1 至 1000 的数字字重、正 px 字号及逗号分隔的字体列表。忽略不支持的脚本赋值，Rust 返回 false。measureText 返回宽度、字体升降和 actualBoundingBoxLeft、Right、Ascent、Descent。边界取自 Ruvis 的墨迹测量，包括底层重建滤波范围。
+
+```ts
+const view = document.defaultView
+const el = document.getElementById("plot")
+const ctx = el?.getContext("2d")
+if (ctx && el) {
+  const paint = ctx.createLinearGradient(0, 0, 120, 0)
+  if (paint) {
+    paint.addColorStop(0, "#1166cc")
+    paint.addColorStop(1, "#55bbff")
+    ctx.fillStyle = paint
+  }
+  ctx.setTransform(new view.DOMMatrix().translate(4, 6).rotate(5))
+  const triangle = new view.Path2D()
+  triangle.moveTo(0, 0)
+  triangle.lineTo(120, 0)
+  triangle.lineTo(0, 40)
+  triangle.closePath()
+  ctx.fill(triangle)
+  el.toBlob(blob => { if (blob) console.log(blob.type, blob.size) })
+}
+```
+
+- createLinearGradient、createRadialGradient、createConicGradient 调用 Ruvis Gradient。角度使用弧度。渐变支持 #rrggbb 和 #rrggbbaa，停止位置为 0 到 1。创建和使用必须在同一挂载画布，最多 256 个渐变，每个最多 256 个停止点。渐变随画布卸载回收，reset 清空画布状态，仍可再次使用已有渐变。Rust 通过 set_fill_gradient、set_stroke_gradient 和 CanvasGradient::add_color_stop 操作，读取结果为 CanvasStyle。
+- Path2D 仅支持空构造、moveTo、lineTo、quadraticCurveTo、bezierCurveTo、closePath 与 fill、stroke、clip 重载。Rust 通过 WebWindow::new_path_2d 取得受所有权管理的句柄，使用 fill_path、stroke_path、clip_path。路径保留在窗口的 Ruvis PathBuilder 中，绘制使用当前画布变换。每窗口最多 256 条活动路径，构造命令受 4096 个路径动词限制。脚本作用域释放时清理其路径，提供 FinalizationRegistry 的引擎还可以提前回收。未提供 SVG 字符串、addPath 或路径命中重载。
+- 已初始化的二维画布可调用 toDataURL 和 toBlob，支持 PNG、JPEG、WebP，受 Ruvis 编码特性限制。JPEG 使用黑底，默认质量 0.92。未知脚本 MIME 回退 PNG。位图最多 262144 个像素。快照和编码同步执行，脚本 toBlob 在后续组件任务交付结果，卸载取消交付。失败返回或交付 null。CanvasBlob 仅提供 type、size、bytes()、arrayBuffer()。Rust 使用 WebElement::to_blob、to_data_url 和 ImageFormat 同步取值。
+
+## 调用契约与调度
+
+查询构造器时使用 `ruvue api DOMMatrix --json`。kind 为 constructor 时在 jsTs 指定路径上使用 new。static 为静态成员，method 和 property 需在对应 owner 实例上调用或读取。rust 为空代表没有直接等价的 Rust 成员。类型和绑定测试按 CLI 的 members 逐项核对。
+
+桌面合并 Worker 忙碌期间的待交付时钟。单次任务在调用前删除，同一周期任务最多保留一次待交付通知。混合组件同一快照内同延时的任务共用时钟，按注册顺序检查回调是否仍有效。离线预览通过有界通知通道等待 Worker 回复及同步 Web 请求，保留结算截止时间。取消信号可跨组件用于监听，组合信号只在有消费者时反向订阅源。卸载释放无消费者的超时，仍被其他监听器使用的信号继续传播。

@@ -1,0 +1,40 @@
+const pathIds=new Set();
+function releasePath(id){if(pathIds.delete(id))web("0",{dropPath:id})}
+const finalPaths=typeof FinalizationRegistry==="function"?new FinalizationRegistry(releasePath):null;
+class Path2D{
+    constructor(...args){
+        if(args.length)throw TypeError("Only empty Path2D construction is supported");
+        const id=web("0","newPath");
+        if(!id)throw RangeError("Path unavailable or window limit reached");
+        pathIds.add(id);paths.set(this,id);finalPaths?.register(this,id)
+    }
+    #command(cmd){return !!web("0",{pathCommand:[paths.get(this),cmd]})}
+    moveTo(x,y){return finite(x,y)&&this.#command({move:[x,y]})}
+    lineTo(x,y){return finite(x,y)&&this.#command({line:[x,y]})}
+    quadraticCurveTo(x,y,u,v){return finite(x,y,u,v)&&this.#command({quadratic:[[x,y],[u,v]]})}
+    bezierCurveTo(x,y,u,v,a,b){return finite(x,y,u,v,a,b)&&this.#command({cubic:[[x,y],[u,v],[a,b]]})}
+    closePath(){return this.#command("close")}
+}
+const defaultView=Object.freeze({
+    ...environmentEvents(["resize","focus","blur"],()=>{
+        const v=call("viewport"),focused=environment()?.focused;
+        return {resize:v?.logical.join(","),focus:focused,blur:focused==null?null:!focused}
+    },undefined,VIEWPORT|WINDOW),
+    Path2D,DOMRect,DOMRectReadOnly,DOMPoint,DOMPointReadOnly,DOMMatrix,AbortSignal,AbortController,ResizeObserver,IntersectionObserver,PerformanceObserver,requestAnimationFrame,cancelAnimationFrame,
+    matchMedia(media){
+        if(typeof media!=="string")throw TypeError("Expected a media query");
+        if(web("0",{media})==null)return null;
+        const current=()=>{
+            if(!mediaCache)return web("0",{media});
+            if(!mediaCache.has(media))mediaCache.set(media,web("0",{media}));
+            return mediaCache.get(media)
+        };
+        return Object.freeze({media,get matches(){return current()},
+            ...environmentEvents(["change"],()=>({change:current()}),v=>({matches:v.change,media}),VIEWPORT)
+        })
+    },
+    performance,
+    get innerWidth(){return web("0","width")},
+    get innerHeight(){return web("0","height")},
+    get devicePixelRatio(){return environment()?.scale ?? null}
+});

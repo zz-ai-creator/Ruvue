@@ -17,6 +17,33 @@ function start() {
   if(el.offsetWidth!==80 || el.offsetHeight!==50)return
   const ctx=el.getContext("2d")
   if(!ctx || ctx !== el.getContext("2d")) return
+  const matrix=new document.defaultView.DOMMatrix().translate(3,4).scale(2,3)
+  if(!ctx.setTransform(matrix)||ctx.getTransform().e!==3||!ctx.resetTransform())return
+  const path=new document.defaultView.Path2D()
+  if(!path.moveTo(0,0)||!path.lineTo(20,0)||!path.lineTo(0,20)||!path.closePath())return
+  ctx.font="bold 12px sans-serif"
+  ctx.textBaseline="middle"
+  ctx.textAlign="center"
+  if(ctx.font!=="700 12px sans-serif"||ctx.textAlign!=="center"||ctx.textBaseline!=="middle"||!(ctx.measureText("A").actualBoundingBoxRight>0))return
+  const gradient=ctx.createLinearGradient(0,0,20,0)
+  gradient.addColorStop(0,"#ff0000")
+  ctx.fillStyle=gradient
+  ctx.save()
+  ctx.fillStyle="#112233"
+  gradient.addColorStop(1,"#0000ff")
+  if(!ctx.restore()||ctx.fillStyle!==gradient||!ctx.fill(path))return
+  const ramp=ctx.getImageData(5,2,1,1).data
+  if(!ramp[0]||!ramp[2]||!el.toDataURL().startsWith("data:image/png;base64,iVBOR"))return
+  if(!el.toDataURL("image/jpeg",0.85)?.startsWith("data:image/jpeg;base64,/9j/"))return
+  if(!el.toDataURL("image/webp")?.startsWith("data:image/webp;base64,UklGR"))return
+  for(const brush of [ctx.createRadialGradient(10,10,0,10,10,12),ctx.createConicGradient(0,10,10)]){
+    if(!brush||!ctx.reset())return
+    brush.addColorStop(0,"#ff0000")
+    brush.addColorStop(1,"#0000ff")
+    ctx.fillStyle=brush
+    if(!ctx.fillRect(0,0,20,20)||ctx.getImageData(6,8,1,1).data[3]!==255)return
+  }
+  if(!ctx.reset())return
   ctx.save()
   ctx.lineCap="round"
   ctx.lineJoin="bevel"
@@ -60,6 +87,8 @@ function start() {
   view.addEventListener("resize",()=>{status.value="unexpected"},{signal:controller.signal})
   controller.abort()
   if(!controller.signal.aborted)return
+  let exported=false
+  el.toBlob(blob=>{exported=blob?.type==="image/png"&&blob.size>0})
   const timing=new view.PerformanceObserver(list=>{
     if(list.getEntriesByType("mark").length===1 && list.getEntries().length===2)done()
     timing.disconnect()
@@ -84,7 +113,7 @@ function start() {
   intersection.observe(el)
   view.requestAnimationFrame(()=>{throw Error("isolated callback")})
   view.requestAnimationFrame(first=>{
-    view.requestAnimationFrame(second=>{if(second>first)done()})
+    view.requestAnimationFrame(second=>{if(second>first&&exported)done()})
   })
 }
 </script>

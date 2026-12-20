@@ -128,7 +128,7 @@ host-memory.py 在 10 轮和 100 轮资源重挂载中分别采样 20 次、188 
 
 ### 暂缓暴露的接口
 
-Ruvis 的可见布局边界无法可靠还原 CSS 内容盒，ResizeObserver 暂不提供 contentRect 和 contentBoxSize。动画时钟移除时尚不能在脚本端可靠区分完成、取消与卸载，暂缓 ready 和 finished。声明式提交缺少逐次 DOM 变更记录，暂缓 MutationObserver 和任意树写入。AA13 已提供二维矩阵和点。Path2D 与 OffscreenCanvas 涉及路径资源及跨线程所有权，暂未声明。完整边界见[脚本 API](script-api.zh-CN.md)。
+Ruvis 的可见布局边界无法可靠还原 CSS 内容盒，ResizeObserver 暂不提供 contentRect 和 contentBoxSize。动画时钟移除时尚不能在脚本端可靠区分完成、取消与卸载，暂缓 ready 和 finished。声明式提交缺少逐次 DOM 变更记录，暂缓 MutationObserver 和任意树写入。AA13 已提供二维矩阵和点。AB16 已提供窗口内 Path2D 子集。OffscreenCanvas 涉及跨线程所有权，暂未声明。完整边界见[脚本 API](script-api.zh-CN.md)。
 
 ### Z 轮验收结果
 
@@ -158,3 +158,25 @@ Ruvis 的可见布局边界无法可靠还原 CSS 内容盒，ResizeObserver 暂
 使用未改动的 Ruvis 872a25b。三名独立 AI 评审对调度、脚本生命周期、画布及接口契约分别复核，AA16–AA19 修复后均通过。运行时、后端、编译器、视图单测共 190 项通过，3 项忽略。资源释放 2 项、CLI 能力查询、Node 绑定测试、TypeScript 严格检查和生成文档检查通过。宿主 API 36 组 271 步，Studio 20 组 1877 步。QuickJS 与 V8 各通过监听器 46 步，混合组件清空和活动场景的身份记录一致。
 
 压力测试实际交付两种脚本引擎各 1025 次布局回调及原生 1024 次帧回调。桌面探针核对布局、帧及异步性能回调异常。两种引擎的 400 至 1400 毫秒稳定采样段没有呈现、唤醒和 Worker 事件。显式任务、网络、开发热重载等不在 Web 就绪调度空闲结论之内。
+
+## AB0–AB24 实施及验收目标
+
+| 目标 | 实施与验证 |
+| --- | --- |
+| AB0、AB17 | 桌面保留待交付时钟并批量入队，Worker 繁忙时保留编号。tools/web-pressure.py 覆盖首次回调占用 Worker 的桌面计时器、帧与布局压力。 |
+| AB1、AB2 | 超时按作用域清理，组合信号按需连接上游。node --expose-gc tools/web-bindings.cjs 验证回收、卸载和跨作用域取消。 |
+| AB3、AB4、AB7、AB8、AB18 | Rust 成员表驱动 CLI 分类和生成的类型探针。脚本专属能力不伪造 Rust 映射。能力上限引用共享定义。tools/docs.py 生成声明及 web-api-members.ts，配合严格类型、CLI 查询和绑定对象验证。 |
+| AB5、AB14、AB15 | 可写数值属性赋值转换，二维矩阵运算、类型化数组和 Canvas 矩阵重载。 |
+| AB6、AB9 | 离线结算等待回复或 Web 请求通知。按职责拆分 web/ 脚本，构建时拼装，共用私有状态。 |
+| AB10–AB13 | 使用 Ruvis 字体、墨迹边界、渐变和编码器。同步 Rust 和脚本示例、声明与回归。 |
+| AB16 | 限定 Path2D 使用窗口内 Ruvis 路径，构造、绘制和生命周期详见[脚本接口](script-api.zh-CN.md)。 |
+| AB19–AB22 | 独立复评。混合定时器共享截止时间路由，跨组件渐变按同画布身份验证，组合取消先标记后分发。 |
+| AB23、AB24 | 同一截止时间的 timeout 与 interval 按注册序共同交付，允许取消后续回调。渐变不再依赖创建组件的存活。 |
+
+### AB 轮验收结果
+
+使用未改动的 Ruvis 872a25b。三名独立 AI 评审分项复核后，第四名独立 AI 评审整体验收 AB0–AB24，在本轮范围内未发现剩余阻塞问题。
+
+- QuickJS 和 V8 各完成 1024、1026、2048 个定时回调及 2048 个混合回调的压力测试。桌面空闲观测区间 400–1400 ms 内均无呈帧、工作线程事件或唤醒。
+- 宿主 API 36 组 271 步、Studio 20 组 1877 步、双引擎监听器生命周期各 46 步及 4 个实例身份场景通过。
+- Rust 四个库共 191 项单元测试通过，3 项忽略。另通过销毁、CLI 查询、绑定与 GC、TypeScript 严格检查及 217 份文档检查。

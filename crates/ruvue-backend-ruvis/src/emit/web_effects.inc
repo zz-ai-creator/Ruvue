@@ -12,6 +12,8 @@ fn web_intersection(scene:&Scene,h:Handle,rect:ruvue_runtime::app::DomRect,root:
 }
 #[derive(Default)]
 struct WebEffects {
+    paths:BTreeMap<u32,ui::canvas::PathBuilder>,
+    path_id:u32,
     serial:u32,
     // First Web write since presentation, in the coordinate system of layout_bounds.
     scroll_origins:BTreeMap<u64,[f64;2]>,

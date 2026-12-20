@@ -25,9 +25,57 @@ pub(super) fn lookup(name: Option<&str>, api: &Value) -> Result<Value> {
         } else {
             "Host"
         };
-        entry["owner"] = json!(owner);
-        entry["requiresVm"] = json!({"rust":false,"jsTs":true});
+        if entry.get("owner").is_none() {
+            entry["owner"] = json!(owner);
+        }
+        if entry.get("kind").is_none() {
+            let property = ["properties"].iter().any(|key| {
+                api[*key]
+                    .as_array()
+                    .is_some_and(|v| v.iter().any(|x| x == name))
+            }) || api["canvas"]["state"]
+                .as_array()
+                .is_some_and(|v| v.iter().any(|x| x == name))
+                || api["window"]["properties"]
+                    .as_array()
+                    .is_some_and(|v| v.iter().any(|x| x == name))
+                || matches!(
+                    name,
+                    "activeElement"
+                        | "defaultView"
+                        | "hidden"
+                        | "visibilityState"
+                        | "parentElement"
+                        | "isConnected"
+                        | "children"
+                        | "childElementCount"
+                        | "firstElementChild"
+                        | "lastElementChild"
+                        | "previousElementSibling"
+                        | "nextElementSibling"
+                        | "ownerDocument"
+                        | "nodeType"
+                        | "localName"
+                        | "tagName"
+                        | "nodeName"
+                        | "classList"
+                );
+            entry["kind"] = json!(if property {
+                "property"
+            } else if name.ends_with("Observer") {
+                "constructor"
+            } else if entry["module"] == "ruvue/timers"
+                || matches!(name, "getComputedStyle" | "takeWebError")
+            {
+                "function"
+            } else {
+                "method"
+            })
+        }
+        entry["requiresVm"] =
+            json!({"rust":if entry["rust"].is_null(){None}else{Some(false)},"jsTs":true});
         entry["timing"] = json!(match name {
+            "toBlob" => "synchronous snapshot, script callback on component timer",
             "animate" => "synchronous handle, asynchronous playback",
             "scrollTo" | "scrollBy" => "synchronous acceptance, asynchronous smooth motion",
             "matchMedia" => "synchronous last presented viewport, readiness-driven changes",
@@ -38,6 +86,10 @@ pub(super) fn lookup(name: Option<&str>, api: &Value) -> Result<Value> {
             "ResizeObserver" | "IntersectionObserver" => "presented layout, coalesced delivery",
             "readText" | "writeText" => "desktop asynchronous",
             "getBoundingClientRect" | "offsetWidth" | "offsetHeight" => "last visible layout",
+            "watchHost" =>
+                return Ok(
+                    json!({"name":name,"level":"native","owner":"Tasks","kind":"function","rust":"Tasks::watch_host","jsTs":"watchHost","module":"ruvue/timers"})
+                ),
             "setTimeout" | "setInterval" => "worker deadline",
             _ => "synchronous",
         });
@@ -75,6 +127,9 @@ pub(super) fn lookup(name: Option<&str>, api: &Value) -> Result<Value> {
     Ok(entry)
 }
 fn describe(name: &str, api: &Value) -> Result<Value> {
+    if let Some(member) = api["members"].get(name) {
+        return Ok(member.clone());
+    }
     let listed = |items: &Value| {
         items
             .as_array()
@@ -94,10 +149,13 @@ fn describe(name: &str, api: &Value) -> Result<Value> {
         _ if listed(&api["queries"]) => {
             ("partial", "tasks.host().document()", "document", "queries")
         }
-        _ if api["geometry"].get(name).is_some() => {
-            ("partial", "WebElement", "WebElement", "geometry")
-        }
+        "getBoundingClientRect" => ("partial", "WebElement", "WebElement", "geometry"),
         _ if listed(&api["events"]["methods"]) => ("partial", "WebElement", "WebElement", "events"),
+        "watchHost" => {
+            return Ok(
+                json!({"name":name,"level":"native","owner":"Tasks","kind":"function","rust":"Tasks::watch_host","jsTs":"watchHost","module":"ruvue/timers"}),
+            );
+        }
         "setTimeout" | "setInterval" | "clearTimeout" | "clearInterval" => {
             let rust = match name {
                 "setTimeout" => "Tasks::after",
@@ -120,6 +178,11 @@ fn describe(name: &str, api: &Value) -> Result<Value> {
             "CanvasRenderingContext2D",
             "canvas",
         ),
+        "toDataURL" | "toBlob" => {
+            return Ok(
+                json!({"name":name,"level":"partial","jsTs":format!("WebElement.{name}"),"kind":"method","rust":if name=="toBlob"{"WebElement::to_blob"}else{"WebElement::to_data_url"},"scope":"initialized 2D only, PNG/JPEG/WebP, bounded snapshot","maxPixels":api["canvas"]["maxPixels"]}),
+            );
+        }
         "getContext" | "CanvasRenderingContext2D" => {
             return Ok(
                 json!({"name":name,"level":"partial","rust":"WebElement::get_context_2d","jsTs":"WebElement.getContext('2d')","scope":"initial logical size, exclusive ownership, paths, #rrggbb fill"}),
@@ -147,85 +210,9 @@ fn describe(name: &str, api: &Value) -> Result<Value> {
                 json!({"name":name,"level":"partial","rust":"WebWindow::performance_now","jsTs":"document.defaultView.performance.now()"}),
             );
         }
-        "DOMRectReadOnly.fromRect"
-        | "DOMRectReadOnly.toJSON"
-        | "DOMPoint.fromPoint"
-        | "DOMPointReadOnly.fromPoint"
-        | "DOMPointReadOnly.matrixTransform"
-        | "DOMPoint.toJSON"
-        | "DOMPointReadOnly.toJSON"
-        | "DOMMatrix.fromMatrix"
-        | "AbortSignal.throwIfAborted"
-        | "AbortSignal.aborted"
-        | "AbortSignal.reason"
-        | "DOMRectReadOnly"
-        | "DOMPoint"
-        | "DOMPointReadOnly"
-        | "DOMMatrix"
-        | "DOMMatrix.transformPoint"
-        | "DOMPoint.matrixTransform"
-        | "NodeList.entries"
-        | "NodeList.keys"
-        | "NodeList.values"
-        | "NodeList.forEach"
-        | "AbortSignal.addEventListener"
-        | "AbortSignal.removeEventListener"
-        | "AbortSignal.onabort"
-        | "DOMRect"
-        | "DOMRect.fromRect"
-        | "DOMRect.toJSON"
-        | "NodeList.item"
-        | "HTMLCollection.namedItem"
-        | "IntersectionObserver.takeRecords"
-        | "PerformanceObserver.supportedEntryTypes"
-        | "AbortSignal.abort"
-        | "AbortSignal.timeout"
-        | "AbortSignal.any" => {
-            let (rust, scope) = match name {
-                "HTMLCollection.namedItem" => ("HtmlCollection::named_item", "id only"),
-                "DOMRectReadOnly.fromRect" | "DOMRectReadOnly.toJSON" | "DOMRectReadOnly" => {
-                    ("DomRect::new", "signed extents")
-                }
-                "DOMPoint.fromPoint"
-                | "DOMPointReadOnly.fromPoint"
-                | "DOMPointReadOnly.matrixTransform"
-                | "DOMPoint.toJSON"
-                | "DOMPointReadOnly.toJSON"
-                | "DOMPoint"
-                | "DOMPointReadOnly"
-                | "DOMPoint.matrixTransform" => ("DomPoint", "homogeneous point, 2D transform"),
-                "DOMMatrix.fromMatrix" | "DOMMatrix" | "DOMMatrix.transformPoint" => {
-                    ("DomMatrix", "six coefficients, 2D only")
-                }
-                "NodeList.entries" | "NodeList.keys" | "NodeList.values" | "NodeList.forEach" => {
-                    ("slice::iter", "static membership")
-                }
-                "NodeList.item" => ("slice::get", "static membership"),
-                "IntersectionObserver.takeRecords" => {
-                    ("LayoutObserver::take_record", "latest per target")
-                }
-                "PerformanceObserver.supportedEntryTypes" => {
-                    ("WebWindow::observe_performance", "mark and measure")
-                }
-                "DOMRect.toJSON" => ("DomRect via Serialize", "logical pixels"),
-                "DOMRect" | "DOMRect.fromRect" => ("DomRect::new", "signed extents"),
-                _ => (
-                    "Subscription drop or Tasks::cancel",
-                    "listener groups, timeout 0..2147483647 ms",
-                ),
-            };
-            return Ok(
-                json!({"name":name,"level":"partial","rust":rust,"jsTs":name,"scope":scope}),
-            );
-        }
         "PerformanceObserver" => {
             return Ok(
                 json!({"name":name,"level":"partial","rust":"WebWindow::observe_performance","jsTs":"document.defaultView.PerformanceObserver","entryTypes":["mark","measure"],"delivery":"on readiness, 512 pending per observer"}),
-            );
-        }
-        "AbortController" | "AbortSignal" => {
-            return Ok(
-                json!({"name":name,"level":"partial","rust":"Subscription drop or WebElement::remove_event_listener","jsTs":format!("document.defaultView.{name}"),"scope":"listener cancellation, reason, throwIfAborted"}),
             );
         }
         "ResizeObserver" | "IntersectionObserver" => {
@@ -293,8 +280,164 @@ fn describe(name: &str, api: &Value) -> Result<Value> {
     if contract == "canvas" && listed(&api["canvas"]["state"]) {
         entry["rustSetter"] = json!(format!("CanvasRenderingContext2D.set_{snake}"));
     }
+    if let Some(method) = match name {
+        "fillStyle" => Some("set_fill_gradient"),
+        "strokeStyle" => Some("set_stroke_gradient"),
+        "fill" => Some("fill_path"),
+        "stroke" => Some("stroke_path"),
+        "clip" => Some("clip_path"),
+        _ => None,
+    } {
+        entry["rustOverload"] = json!(format!("CanvasRenderingContext2D::{method}"))
+    }
     if contract == "commands" {
         entry["returns"] = api["returns"].clone();
     }
     Ok(entry)
+}
+
+/// Owner and access form cannot be inferred from capitalization or a dotted name.
+/// Feed both the capability dump and individual lookups from the same records.
+pub(super) fn register(doc: &mut Value) {
+    let mut members = serde_json::Map::new();
+    let mut add = |owner: &str, member: &str, kind: &str, rust: Option<&str>| {
+        let qualified = if member.is_empty() {
+            owner.to_string()
+        } else {
+            format!("{owner}.{member}")
+        };
+        let path = match kind {
+            "constructor" | "static" | "staticProperty" | "interface" => {
+                format!("document.defaultView.{qualified}")
+            }
+            _ => qualified.clone(),
+        };
+        let record = json!({"name":qualified,"owner":if member.is_empty(){"Window"}else{owner},
+            "kind":kind,"jsTs":path,"rust":rust,"level":"partial"});
+        assert!(members.insert(qualified, record).is_none());
+    };
+    add("Path2D", "", "constructor", Some("WebWindow::new_path_2d"));
+    for (key, rust) in [
+        ("moveTo", "move_to"),
+        ("lineTo", "line_to"),
+        ("closePath", "close_path"),
+        ("quadraticCurveTo", "quadratic_curve_to"),
+        ("bezierCurveTo", "bezier_curve_to"),
+    ] {
+        add("Path2D", key, "method", Some(&format!("Path2D::{rust}")));
+    }
+    for (name, constructor, factory) in [
+        ("DOMRect", "DomRect::new", "fromRect"),
+        ("DOMRectReadOnly", "DomRect::new", "fromRect"),
+        ("DOMPoint", "DomPoint::new", "fromPoint"),
+        ("DOMPointReadOnly", "DomPoint::new", "fromPoint"),
+        ("DOMMatrix", "DomMatrix::new", "fromMatrix"),
+    ] {
+        add(name, "", "constructor", Some(constructor));
+        add(name, factory, "static", Some(constructor));
+        if name != "DOMMatrix" {
+            add(name, "toJSON", "method", Some("serde::Serialize"))
+        }
+        if name.starts_with("DOMPoint") {
+            add(
+                name,
+                "matrixTransform",
+                "method",
+                Some("DomPoint::matrix_transform"),
+            )
+        }
+    }
+    for (name, method) in [
+        ("transformPoint", "transform_point"),
+        ("multiply", "multiply"),
+        ("translate", "translate"),
+        ("rotate", "rotate"),
+        ("scale", "scale"),
+        ("inverse", "inverse"),
+        ("toFloat32Array", "to_float32_array"),
+        ("toFloat64Array", "to_float64_array"),
+        ("isIdentity", "is_identity"),
+        ("is2D", "is_2d"),
+    ] {
+        add(
+            "DOMMatrix",
+            name,
+            if name.starts_with("is") {
+                "property"
+            } else {
+                "method"
+            },
+            Some(&format!("DomMatrix::{method}")),
+        );
+    }
+    add(
+        "CanvasGradient",
+        "addColorStop",
+        "method",
+        Some("CanvasGradient::add_color_stop"),
+    );
+    add("AbortController", "", "constructor", None);
+    add("AbortController", "signal", "property", None);
+    add("AbortController", "abort", "method", None);
+    add("AbortSignal", "", "interface", None);
+    for (kind, names) in [
+        ("static", &["abort", "any", "timeout"][..]),
+        ("property", &["aborted", "reason", "onabort"][..]),
+        (
+            "method",
+            &["addEventListener", "removeEventListener", "throwIfAborted"][..],
+        ),
+    ] {
+        for name in names {
+            add("AbortSignal", name, kind, None)
+        }
+    }
+    for name in ["entries", "keys", "values", "forEach", "item"] {
+        add(
+            "NodeList",
+            name,
+            "method",
+            Some(if name == "item" {
+                "slice::get"
+            } else {
+                "slice::iter"
+            }),
+        );
+    }
+    add(
+        "HTMLCollection",
+        "namedItem",
+        "method",
+        Some("HtmlCollection::named_item"),
+    );
+    add(
+        "IntersectionObserver",
+        "takeRecords",
+        "method",
+        Some("LayoutObserver::take_record"),
+    );
+    add(
+        "PerformanceObserver",
+        "supportedEntryTypes",
+        "staticProperty",
+        Some("WebWindow::observe_performance"),
+    );
+    for (key, entry) in &members {
+        if let Some((owner, name)) = key.split_once('.')
+            && owner.starts_with("DOM")
+        {
+            let index = &mut doc["geometry"][owner];
+            if index.is_null() {
+                *index = json!([])
+            }
+            index.as_array_mut().unwrap().push(json!(name));
+        }
+        if entry["owner"] == "AbortSignal" {
+            doc["cancellation"]["AbortSignal"]
+                .as_array_mut()
+                .unwrap()
+                .push(json!(key.split_once('.').unwrap().1))
+        }
+    }
+    doc["members"] = Value::Object(members);
 }

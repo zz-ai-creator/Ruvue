@@ -84,7 +84,39 @@ fn mounted_api_is_project_independent() {
     ] {
         let entry = cli(&dir, &["api", name], true);
         assert_eq!(entry["name"], name);
-        assert!(entry["rust"].is_string() && entry["jsTs"].is_string());
+        assert!(entry["jsTs"].is_string());
+        if name.starts_with("Abort") {
+            assert!(entry["rust"].is_null())
+        } else {
+            assert!(entry["rust"].is_string())
+        }
+    }
+    for (name, contract) in api["members"].as_object().unwrap() {
+        let entry = cli(&dir, &["api", name], true);
+        for key in ["owner", "kind", "rust", "jsTs"] {
+            assert_eq!(entry[key], contract[key], "{name} {key}")
+        }
+    }
+    for name in [
+        "DOMRect",
+        "DOMRectReadOnly",
+        "DOMPoint",
+        "DOMPointReadOnly",
+        "DOMMatrix",
+    ] {
+        let item = cli(&dir, &["api", name], true);
+        assert_eq!(item["owner"], "Window");
+        assert_eq!(item["kind"], "constructor");
+        assert_eq!(item["jsTs"], format!("document.defaultView.{name}"));
+    }
+    for (name, owner, kind) in [
+        ("DOMMatrix.fromMatrix", "DOMMatrix", "static"),
+        ("AbortSignal.onabort", "AbortSignal", "property"),
+        ("NodeList.entries", "NodeList", "method"),
+    ] {
+        let item = cli(&dir, &["api", name], true);
+        assert_eq!(item["owner"], owner);
+        assert_eq!(item["kind"], kind);
     }
     for name in api["unsupported"].as_array().unwrap() {
         assert_eq!(

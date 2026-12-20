@@ -3,7 +3,8 @@ const assert = require("node:assert/strict")
 const fs = require("node:fs")
 const vm = require("node:vm")
 const constants = [...fs.readFileSync(require.resolve("../crates/ruvue-view/src/web.rs"),"utf8").matchAll(/(\w+):\s*\w+\s*=\s*(\d+),/g)].map(([,k,v])=>"const "+k+"="+v+";").join("")
-const source = fs.readFileSync(require.resolve("../crates/ruvue-backend-ruvis/src/emit/timers.js"),"utf8").replace("/*WEB_CONSTANTS*/",constants)
+const fragment=name=>fs.readFileSync(require.resolve("../crates/ruvue-backend-ruvis/src/emit/web/"+name+".js"),"utf8")
+const source=fragment("scheduler").replace(/\/\*WEB:(\w+)\*\//g,(_,name)=>fragment(name)).replace("/*WEB_CONSTANTS*/",constants)
 for (const WeakRef of [globalThis.WeakRef, undefined]) {
   const active = new Set()
   let next = 0, fail = false, disposed
@@ -458,3 +459,94 @@ async function lifecycleContract(){
   console.log("Signal ownership, asynchronous errors, UTF-8 limits and geometry passed")
 }
 lifecycleContract().catch(e=>{console.error(e);process.exitCode=1})
+
+async function signalRetention(){
+  for(const weak of [WeakRef,undefined]){
+    const clock=vm.runInNewContext(source+"\n__newTimers()",{WeakRef:weak,__rvHost:()=>"null"})
+    let dispose,calls=0
+    const w=clock.scope(fn=>dispose=fn).document.defaultView
+    const s=w.AbortSignal.timeout(10)
+    s.onabort=()=>calls++
+    const sourceController=new w.AbortController(),refs=[]
+    for(let i=0;i<1000;i++)refs.push(new WeakRef(w.AbortSignal.any([sourceController.signal])))
+    dispose()
+    assert.equal(clock.snapshot(),"[[],0]")
+    clock.tick(1)
+    assert.equal(calls,0)
+    if(global.gc){
+      for(let j=0;j<3;j++){await new Promise(resolve=>setImmediate(resolve));global.gc()}
+      assert.equal(refs.filter(ref=>ref.deref()).length,0)
+    }
+    sourceController.abort()
+    const rect=new w.DOMRect(0,0,2,2)
+    rect.x="3"
+    assert.equal(rect.right,5)
+    const m=new w.DOMMatrix()
+    m.e="2"
+    assert.equal(m.e,2)
+    const matrix=m.scale(2,3).rotate(90)
+    const q=matrix.transformPoint({x:1})
+    assert.equal(q.y,3)
+    assert(Math.abs(matrix.inverse().transformPoint(q).x-1)<1e-8)
+    assert.equal(matrix.toFloat32Array().length,16)
+    assert.equal(matrix.toFloat64Array()[12],2)
+    assert.throws(()=>matrix.scale(0).inverse(),/inverse/)
+  }
+}
+signalRetention().catch(e=>{console.error(e);process.exitCode=1})
+
+{
+  let fill,stroke
+  const clock=vm.runInNewContext(source+"\n__newTimers()",{__rvHost(name,token,raw){
+    const op=JSON.parse(raw)
+    if(op.byId)return '["42"]'
+    if(op.createGradient)return "0"
+    if(op.setGradient){if(op.setGradient[1])stroke=op.setGradient[0];else fill=op.setGradient[0]}
+    return JSON.stringify(op==="fillStyle"?fill:op==="strokeStyle"?stroke:true)
+  }})
+  let unmount
+  const left=clock.scope(fn=>unmount=fn).document,right=clock.scope().document,w=left.defaultView
+  const a=new w.AbortController(),b=new w.AbortController()
+  const x=w.AbortSignal.any([a.signal]),y=w.AbortSignal.any([a.signal,b.signal])
+  const order=[]
+  x.onabort=()=>{order.push("x");b.abort("B")}
+  y.onabort=()=>order.push("y")
+  a.signal.onabort=()=>order.push("a")
+  a.abort("A")
+  assert.equal(y.reason,"A")
+  assert.deepEqual(order,["a","x","y"])
+  const first=left.getElementById("plot").getContext("2d")
+  const second=right.getElementById("plot").getContext("2d")
+  const g=first.createLinearGradient(0,0,1,1)
+  second.strokeStyle=g;second.fillStyle=g
+  assert.equal(second.fillStyle,g)
+  assert.equal(second.strokeStyle,g)
+  unmount()
+  second.fillStyle.addColorStop(1,"#112233")
+}
+
+// Resolve the advertised paths on actual binding objects, without calling the renderer.
+{
+  const api=require("../docs/reference/capabilities.json").scriptHost.document
+  const clock=vm.runInNewContext(source+"\n__newTimers()",{__rvHost:(name,token,raw)=>{
+    const op=JSON.parse(raw)
+    if(op.byId||op.all)return '["1"]'
+    if(op.createGradient)return "0"
+    if(op==="childCount")return "0"
+    return "true"
+  }})
+  const document=clock.scope().document,w=document.defaultView
+  const el=document.getElementById("plot"),ctx=el.getContext("2d")
+  const instances={NodeList:document.querySelectorAll("div"),HTMLCollection:el.children,
+      CanvasGradient:ctx.createLinearGradient(0,0,10,0),AbortController:new w.AbortController()}
+  for(const [name,record] of Object.entries(api.members)){
+    const [owner,key]=name.split(".")
+    if(!key){assert.equal(typeof w[owner],"function",name);continue}
+    const object=record.kind.startsWith("static")?w[owner]:instances[owner]??w[owner].prototype
+    assert(key in object,name)
+    if(record.kind==="method"||record.kind==="static")assert.equal(typeof object[key],"function",name)
+  }
+  for(const key of api.canvas.methods)assert.equal(typeof ctx[key],"function",key)
+  for(const key of api.canvas.state)assert(key in ctx,key)
+  for(const key of api.canvasExport)assert.equal(typeof el[key],"function",key)
+}

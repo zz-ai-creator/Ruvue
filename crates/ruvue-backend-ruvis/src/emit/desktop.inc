@@ -117,7 +117,7 @@ fn prepare(state: &Rc<RefCell<WindowState>>, scene: &mut Scene) {
     // Mount hooks need the first captured viewport and a connected wake endpoint.
     if !view.bridge.mounted && view.bridge.app.viewport().is_none(){return}
     // Worker replies wake the desktop. Only a real deadline needs a timer.
-    if view.bridge.session.worker.queued() != 0 || view.bridge.session.worker.busy() {
+    if !view.bridge.due_ticks.is_empty() || view.bridge.session.worker.queued() != 0 || view.bridge.session.worker.busy() {
         match view.bridge.frame() {
             Ok(true) => view.sync(scene),
             Ok(false) => {}
@@ -204,9 +204,7 @@ fn prepare(state: &Rc<RefCell<WindowState>>, scene: &mut Scene) {
                         if view.failure.is_some() || !view.bridge.routes.deadlines.contains_key(&i) {
                             return;
                         }
-                        if let Err(e) = view.bridge.tick(i) {
-                            view.fail(e);
-                        }
+                        view.bridge.due(i);
                         drop(view);
                         submit(s,&state);
                     },

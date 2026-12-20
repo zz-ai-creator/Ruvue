@@ -7,7 +7,9 @@ struct Art {
     context:Option<ui::Canvas2D>,
     // Ruvis keeps only normalized, opaque dash data. Retain the Web values across save/restore.
     dash:(Vec<f32>,f32),
-    saved_dash:Vec<(Vec<f32>,f32)>,
+    gradients:Vec<(ui::canvas::Gradient,usize)>,
+    brushes:[Option<u32>;2],
+    saved:Vec<((Vec<f32>,f32),[Option<u32>;2])>,
     viewport: Option<([u32; 2], f32)>,
 }
 fn canvas(size: [u32; 2], scale: f32, commands: &[app::Paint]) -> Result<ui::Canvas2D, ui::Error> {
@@ -200,13 +202,33 @@ fn art_slot<'a>(s:&mut Scene,h:Handle,slot:&'a mut Slot,drawing:bool)->Option<&'
             camera: Default::default(),
             world: drawing.then(ui::Drawing::new),
             ids: BTreeSet::new(),
-            paint: vec![],context:None,dash:Default::default(),saved_dash:vec![],
+            paint: vec![],context:None,dash:Default::default(),gradients:vec![],brushes:[None;2],saved:vec![],
             viewport: None,
         });
     }
     slot.art.as_mut()
 }
+fn update_gradients(c:&mut ui::Canvas2D,ids:[Option<u32>;2],gradients:&[(ui::canvas::Gradient,usize)]){
+    for (brush,id) in [&mut c.state.fill,&mut c.state.stroke].into_iter().zip(ids){
+        if let Some(id)=id{*brush=ui::canvas::Brush::Gradient(gradients[id as usize].0.clone())}
+    }
+}
 impl Ports{
+    pub(super) fn paint_path(&mut self,scene:&mut Scene,instance:u64,path:&ui::canvas::Path,cmd:app::Paint)->Option<()>{
+        use app::Paint::*;
+        use ui::canvas::FillRule::*;
+        let art=self.slots.get_mut(&instance)?.art.as_mut()?;
+        let c=art.context.as_mut()?;
+        match cmd{
+            Fill=>c.fill_path(path,Winding),
+            FillEvenOdd=>c.fill_path(path,EvenOdd),
+            Stroke=>c.stroke_path(path),
+            Clip=>c.clip_path(path,Winding),
+            ClipEvenOdd=>c.clip_path(path,EvenOdd),
+            _=>return None
+        }
+        c.sync(scene,art.host).ok()?;Some(())
+    }
     pub(super) fn canvas_operation(&mut self,scene:&mut Scene,instance:u64,op:app::WebOp)->Option<app::WebValue>{
         use app::{WebOp as W,WebValue as V};
         let image=if let W::DrawImage(id,..)=&op{
@@ -234,10 +256,81 @@ impl Ports{
             W::SetShadowOffsetY(v) if v.abs()<=1e8=>{c.state.shadow.get_or_insert(([0.,0.],0.,ui::Ink::Rgba(0))).0[1]=v;V::Bool(true)}
             W::ShadowColor=>V::ShadowColor(match c.state.shadow.unwrap_or(([0.,0.],0.,ui::Ink::Rgba(0))).2{ui::Ink::Rgba(v)=>v.to_be_bytes(),ui::Ink::Rgb(v)=>((v<<8)|255).to_be_bytes(),_=>return None}),
             W::SetShadowColor(v)=>{c.state.shadow.get_or_insert(([0.,0.],0.,ui::Ink::Rgba(0))).2=ui::Ink::Rgba(u32::from_be_bytes(v));V::Bool(true)}
+            W::TextAlign=>V::Align(match c.state.font.align{
+                ui::TextAlign::Left=>app::TextAlign::Left,ui::TextAlign::Center=>app::TextAlign::Center,ui::TextAlign::Right=>app::TextAlign::Right
+            }),
+            W::SetTextAlign(v)=>{
+                c.state.font.align=match v{app::TextAlign::Left=>ui::TextAlign::Left,app::TextAlign::Center=>ui::TextAlign::Center,app::TextAlign::Right=>ui::TextAlign::Right};
+                V::Bool(true)
+            }
+            W::TextBaseline=>{
+                use ui::canvas::Baseline::*;
+                V::Baseline(match c.state.font.baseline{Top=>app::TextBaseline::Top,Middle=>app::TextBaseline::Middle,Alphabetic=>app::TextBaseline::Alphabetic,Bottom=>app::TextBaseline::Bottom})
+            }
+            W::SetTextBaseline(v)=>{
+                use app::TextBaseline::*;
+                c.state.font.baseline=match v{Top=>ui::canvas::Baseline::Top,Middle=>ui::canvas::Baseline::Middle,Alphabetic=>ui::canvas::Baseline::Alphabetic,Bottom=>ui::canvas::Baseline::Bottom};
+                V::Bool(true)
+            }
+            W::Font=>{
+                let font=&c.state.font;
+                let weight=if font.weight==400{String::new()}else{format!("{} ",font.weight)};
+                let families=if font.families.is_empty(){"sans-serif".to_string()}else{font.families.join(", ")};
+                V::Text(format!("{weight}{}px {families}",font.size))
+            }
+            W::SetFont(css)=>{
+                let f=&mut c.state.font;
+                (f.weight,f.size,f.families)=app::parse_canvas_font(&css)?;
+                V::Bool(true)
+            }
+            W::CreateGradient(shape) if art.gradients.len()<256=>{
+                use app::GradientShape::*;
+                use ui::canvas::Gradient;
+                let gradient=match shape{
+                    Linear(a,b) if point(a)&&point(b)=>Gradient::linear(a,b),
+                    Radial(a,r,b,s) if point(a)&&point(b)=>Gradient::radial(a,r,b,s).ok()?,
+                    Conic(t,p) if t.is_finite()&&point(p)=>Gradient::conic(p,t),
+                    _=>return None
+                };
+                let id=art.gradients.len() as u32;
+                art.gradients.push((gradient,0));
+                V::Gradient(id)
+            }
+            W::ColorStop(id,offset,color)=>{
+                let (gradient,count)=art.gradients.get_mut(id as usize)?;
+                if *count>=256{return None}
+                gradient.add_stop(offset,color).ok()?;
+                *count+=1;
+                if art.brushes.contains(&Some(id)){update_gradients(c,art.brushes,&art.gradients)}
+                V::Bool(true)
+            }
+            W::SetGradient(id,stroke)=>{
+                art.gradients.get(id as usize)?;
+                art.brushes[stroke as usize]=Some(id);
+                update_gradients(c,art.brushes,&art.gradients);
+                V::Bool(true)
+            }
+            W::ExportCanvas(format,quality,url)=>{
+                use ui::canvas::Encoding;
+                app::ImageData::byte_len(c.size())?;
+                let encoding=match format{
+                    app::ImageFormat::Png=>Encoding::Png,
+                    app::ImageFormat::WebP=>Encoding::WebP,
+                    app::ImageFormat::Jpeg=>Encoding::Jpeg{quality:(quality.filter(|q|(0.0..=1.).contains(q)).unwrap_or(0.92)*100.).round().max(1.) as u8,matte:[0,0,0]}
+                };
+                let blob=app::CanvasBlob{format,data:c.encode(encoding).ok()?};
+                if url{V::Text(blob.data_url())}else{V::Blob(blob)}
+            }
             W::GetTransform=>{let m=c.state.transform;V::Matrix([m.sx,m.ky,m.kx,m.sy,m.tx,m.ty])}
             W::MeasureText(t) if t.len()<=65536=>{
                 let m=c.measure_text(&t);
-                V::Metrics(app::TextMetrics{width:m.width,font_bounding_box_ascent:m.ascent,font_bounding_box_descent:m.descent})
+                let [x,y,w,h]=m.ink.unwrap_or_default();
+                let delta=match c.state.font.baseline{
+                    ui::canvas::Baseline::Top=>m.ascent,ui::canvas::Baseline::Middle=>(m.ascent-m.descent)/2.,
+                    ui::canvas::Baseline::Alphabetic=>0.,ui::canvas::Baseline::Bottom=>-m.descent
+                };
+                V::Metrics(app::TextMetrics{width:m.width,font_bounding_box_ascent:m.ascent-delta,font_bounding_box_descent:m.descent+delta,
+                    actual_bounding_box_left:-x,actual_bounding_box_right:x+w,actual_bounding_box_ascent:-y,actual_bounding_box_descent:y+h})
             }
             W::IsPointInPath(p,even)=>V::Bool(point(p)&&c.is_point_in_path(p,if even{ui::canvas::FillRule::EvenOdd}else{ui::canvas::FillRule::Winding})),
             W::IsPointInStroke(p)=>V::Bool(point(p)&&c.is_point_in_stroke(p)),
@@ -269,7 +362,9 @@ impl Ports{
     }
     pub(super) fn canvas_state(&self,instance:u64,op:app::WebOp)->Option<app::WebValue>{
         use app::{WebOp as W,WebValue as V};
-        let state=&self.slots.get(&instance)?.art.as_ref()?.context.as_ref()?.state;
+        let art=self.slots.get(&instance)?.art.as_ref()?;
+        if matches!(op,W::FillStyle|W::StrokeStyle) && let Some(id)=art.brushes[matches!(op,W::StrokeStyle) as usize]{return Some(V::Gradient(id))}
+        let state=&art.context.as_ref()?.state;
         let brush=match op{
             W::GlobalAlpha=>return Some(V::Number(state.alpha.into())),
             W::LineWidth=>return Some(V::Number(state.line.width.into())),
@@ -289,7 +384,7 @@ impl Ports{
         let a=slot.art.as_mut()?;
         let c=a.context.as_mut()?;
         if let Some(cmd)=cmd{
-            let mut depth=a.saved_dash.len() as i32;
+            let mut depth=a.saved.len() as i32;
             if matches!(cmd,app::Paint::Restore)&&depth==0{return Some(())}
             if !cmd.validate(&mut depth,&mut 0){return None}
             if let app::Paint::SetLineDash(d)=&cmd{
@@ -298,9 +393,14 @@ impl Ports{
             }else{
                 paint(c,&cmd,1.).ok()?;
                 match cmd{
-                    app::Paint::Save=>a.saved_dash.push(a.dash.clone()),
-                    app::Paint::Restore=>a.dash=a.saved_dash.pop()?,
-                    app::Paint::Reset=>{a.dash=Default::default();a.saved_dash.clear()}
+                    app::Paint::FillColor(_)=>a.brushes[0]=None,
+                    app::Paint::StrokeColor(_)=>a.brushes[1]=None,
+                    app::Paint::Save=>a.saved.push((a.dash.clone(),a.brushes)),
+                    app::Paint::Restore=>{
+                        (a.dash,a.brushes)=a.saved.pop()?;
+                        update_gradients(c,a.brushes,&a.gradients);
+                    }
+                    app::Paint::Reset=>{a.dash=Default::default();a.brushes=[None;2];a.saved.clear()}
                     _=>{}
                 }
             }
