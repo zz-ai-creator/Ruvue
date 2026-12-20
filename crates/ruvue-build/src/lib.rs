@@ -7,19 +7,28 @@ use std::{
     sync::Arc,
 };
 
+fn renderer_manifest() -> Option<PathBuf> {
+    let root = PathBuf::from(env::var_os("RUVIS_PATH")?);
+    let nested = root.join("crates/ruvis/Cargo.toml");
+    Some(if nested.is_file() {
+        nested
+    } else {
+        root.join("Cargo.toml")
+    })
+}
+
+fn renderer_inputs() {
+    println!("cargo:rerun-if-env-changed=RUVIS_PATH");
+    if let Some(file) = renderer_manifest() {
+        println!("cargo:rerun-if-changed={}", file.display());
+    }
+}
+
 // The framework requires Ruvis 0.2.2. Allow an explicit compatibility
 // runtime for projects testing older standalone emit targets.
 fn cargo_renderer(source: String) -> String {
-    println!("cargo:rerun-if-env-changed=RUVIS_PATH");
     let mut source = source;
-    if let Some(root) = env::var_os("RUVIS_PATH").map(PathBuf::from) {
-        let nested = root.join("crates/ruvis/Cargo.toml");
-        let file = if nested.is_file() {
-            nested
-        } else {
-            root.join("Cargo.toml")
-        };
-        println!("cargo:rerun-if-changed={}", file.display());
+    if let Some(file) = renderer_manifest() {
         if let Some(manifest) = fs::read_to_string(file)
             .ok()
             .and_then(|s| s.parse::<toml::Table>().ok())
@@ -84,6 +93,7 @@ pub fn export() -> Result<()> {
 /// Compile the current application. Invoke from build.rs.
 pub fn compile() -> Result<()> {
     println!("cargo:rerun-if-env-changed=RUVUE_MOTION_TRACKS");
+    renderer_inputs();
     let project = registry::application()?;
     let pkg = project.package();
     let cfg = &pkg.config;
@@ -204,6 +214,7 @@ pub fn prepare_library(project: &project::Project) -> Result<PathBuf> {
 /// This embeds the view for distribution. For live edits use `ruvue run --watch`.
 pub fn compile_rust() -> Result<()> {
     println!("cargo:rerun-if-env-changed=RUVUE_MOTION_TRACKS");
+    renderer_inputs();
     let project = registry::application()?;
     let pkg = project.package();
     let cfg = &pkg.config;
