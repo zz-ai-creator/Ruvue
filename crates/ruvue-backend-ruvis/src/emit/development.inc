@@ -110,7 +110,7 @@ fn decode_document(data:Wire)->Result<Document,String>{
     #[cfg(feature = "script")]
     for n in &data.nodes {
         let b=&n.bindings;
-        for s in [&b.click,&b.close,&b.focus,&b.blur,&b.pointer_enter,&b.pointer_leave,&b.load,&b.error]
+        for s in [&b.viewport_event,&b.click,&b.close,&b.focus,&b.blur,&b.pointer_enter,&b.pointer_leave,&b.load,&b.error]
             .into_iter().chain(&b.form_events).chain(b.gestures.iter().flatten()).filter_map(Option::as_deref)
             .chain(b.keys.iter().map(|k|k.handler.as_str())) {
             let name=/* @event_name */;
@@ -336,6 +336,7 @@ fn template(node:&rvui::Node)->Template{
         pointer_enter: b.pointer_enter.bind(),
         drag: b.drag.bind(),
         gestures: b.gestures.bind(),
+        viewport_event: b.viewport_event.bind(),
         graphics: b.graphics.bind(),
         pick: b.pick.bind(),
         pointer_leave: b.pointer_leave.bind(),

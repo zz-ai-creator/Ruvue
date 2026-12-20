@@ -335,19 +335,24 @@ record!(Bridge {
     plan
 });
 record!(Image { literal, paths });
-// Sparse binding fields share one 64-bit presence mask.
+// Bit 63 introduces optional event fields. Legacy documents retain their byte layout.
 macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($field:ident),*)=>{
  impl Wire for Bindings{
  fn put(&self,w:&mut Writer){
- let mask=0u64 $(| ((self.$opt.is_some() as u64)<<$bit))*;
+ let extra=self.gestures.is_some() || self.viewport_event.is_some();
+ let mask=((extra as u64)<<63) $(| ((self.$opt.is_some() as u64)<<$bit))*;
  mask.put(w);
+ if extra { self.gestures.put(w); self.viewport_event.put(w); }
  $(if let Some(v)=&self.$opt{v.put(w)})*
  $(self.$field.put(w);)*
  }
  fn read(r:&mut Reader)->R<Self>{
  let mask=r.get::<u64>()?;
+ let extra=mask>>63 != 0;
+ let mask=mask & !(1u64<<63);
  if mask & !(0u64 $(| (1u64<<$bit))*) !=0{return Err(BAD)}
- Ok(Self{$($opt:if mask&(1<<$bit)!=0{Some(r.get()?)}else{None},)* $($field:r.get()?,)*})
+ let (gestures,viewport_event)=if extra {(r.get()?,r.get()?)} else {(None,None)};
+ Ok(Self{gestures,viewport_event,$($opt:if mask&(1<<$bit)!=0{Some(r.get()?)}else{None},)* $($field:r.get()?,)*})
  }
  }
 }}
@@ -414,8 +419,7 @@ bindings!(
     59: editor,
     60: button_action,
     61: popup,
-    62: native_ref,
-    63: gestures;
+    62: native_ref;
     runs,
     inline,
     byte,

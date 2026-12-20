@@ -670,7 +670,7 @@ pub(super) fn worker_source(rust: bool, bindings: bool) -> String {
     )
     .replace("\r\n", "\n");
     if rust {
-        shared.replace("// @keyboard_payload",r#"self.session.worker.push("__rvKeyboard",args,Policy::Ordered)?;"#).replace("// @pointer_payload",r#"self.session.worker.push("__rvDrag", args, Policy::Ordered)?;"#).replace("// @refresh",r#"self.session.worker.push("__rvEdited", vec![], Policy::Latest)?;"#).replace("// @engine\n","")
+        shared.replace("// @viewport_payload",r#"self.session.worker.push("__rvViewport",args,Policy::Ordered)?;"#).replace("// @keyboard_payload",r#"self.session.worker.push("__rvKeyboard",args,Policy::Ordered)?;"#).replace("// @pointer_payload",r#"self.session.worker.push("__rvDrag", args, Policy::Ordered)?;"#).replace("// @refresh",r#"self.session.worker.push("__rvEdited", vec![], Policy::Latest)?;"#).replace("// @engine\n","")
         .replace("// @start\n","fn start(wake: impl Fn() + Send + 'static) -> ScriptResult<Self> {\n")
         .replace("event.starts_with(\"__rvRowExpr\")","event.starts_with(\"rvOn\")")
         .replace("// @native_delta",r#"
@@ -736,6 +736,7 @@ impl Bridge {
 "#
     } else {
         shared
+            .replace("// @viewport_payload",r#"args.drain(..2);self.session.worker.push(handler(event),args,Policy::Ordered)?;"#)
             .replace("// @keyboard_payload",r#"args.drain(..2);self.session.worker.push(handler(event),args,Policy::Ordered)?;"#)
             .replace("// @pointer_payload",r#"
                     args.drain(..2);

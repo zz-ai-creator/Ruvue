@@ -1457,6 +1457,39 @@ impl Behavior for NativeView {
             }
             return Err(error("Invalid drawing hit payload"));
         }
+        if name == "__rvViewport" {
+            let [
+                Value::String(event),
+                Value::String(row),
+                Value::Number(x),
+                Value::Number(y),
+                Value::Number(max_x),
+                Value::Number(max_y),
+                Value::Number(w),
+                Value::Number(h),
+                Value::Bool(visible),
+            ] = args
+            else {
+                return Err(error("Invalid viewport payload"));
+            };
+            let values = [*x, *y, *max_x, *max_y, *w, *h];
+            if !values.iter().all(|v| v.is_finite()) {
+                return Err(error("Invalid viewport coordinates"));
+            }
+            return self.invoke(
+                event,
+                row,
+                &[
+                    Scalar::F64(*x),
+                    Scalar::F64(*y),
+                    Scalar::F64(*max_x),
+                    Scalar::F64(*max_y),
+                    Scalar::F64(*w),
+                    Scalar::F64(*h),
+                    Scalar::Bool(*visible),
+                ],
+            );
+        }
         if name == "__rvKeyboard" {
             let [
                 Value::String(event),

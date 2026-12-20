@@ -1212,6 +1212,16 @@ impl Pass<'_> {
                         {
                             continue;
                         }
+                        if a.name == "viewport" && n.tag == "div" {
+                            use ruvue_view::Type::{Bool, F64};
+                            a.value = m.handler(
+                                self.setup,
+                                &a.value,
+                                &[F64, F64, F64, F64, F64, F64, Bool],
+                                a.byte,
+                            )?;
+                            continue;
+                        }
                         if a.name == "dblclick" && n.tag == "drawing" {
                             use ruvue_view::Type;
                             a.value = m.handler(

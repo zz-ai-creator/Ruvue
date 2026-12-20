@@ -222,9 +222,24 @@ impl Bridge {
         for key in &live.layout_keys {
             let Some(node) = live.mounted.get_mut(key) else { continue };
             let Some(observation) = &mut node.observation else { continue };
-            let (name, _) = live.specs[key.0].layout_event.unwrap();
+            let spec=&live.specs[key.0];
             let bounds = scene.layout_bounds(node.handle)
                 .map_err(|e| ScriptError::Script(format!("Layout query: {e:?}")))?;
+            if let Some(event)=spec.viewport_event {
+                let (x,max_x)=scene.horizontal_range(node.handle).unwrap_or_default();
+                let (y,max_y)=scene.scroll_range(node.handle).unwrap_or_default();
+                let [_,_,width,height]=bounds.unwrap_or_default();
+                let sample=([x,y,max_x,max_y,width.into(),height.into()],bounds.is_some());
+                if observation.viewport!=Some(sample) {
+                    let mut args=vec![Value::String(event.into()),Value::String(key.1.clone())];
+                    args.extend(sample.0.map(Value::Number));
+                    args.push(Value::Bool(sample.1));
+                    // @viewport_payload
+                    observation.viewport=Some(sample);
+                    sent=true;
+                }
+            }
+            let Some((name,_))=spec.layout_event else {continue};
             if observation.last == Some(bounds) { continue; }
             let mut args = vec![
                 Value::String(name.into()),

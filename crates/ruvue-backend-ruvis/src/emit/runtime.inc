@@ -421,6 +421,7 @@ struct Template {
     pointer_enter: Option<&'static str>,
     drag: [Option<&'static str>; 3],
     gestures: Option<[Option<&'static str>; 2]>,
+    viewport_event: Option<&'static str>,
     pointer_leave: Option<&'static str>,
     hint: bool,
     slot_label: Option<(bool,&'static str)>,
@@ -513,6 +514,7 @@ struct Mounted {
     label: Option<String>,
 }
 struct LayoutObservation {
+    viewport: Option<([f64;6],bool)>,
     version: Option<String>,
     // Distinguish the first sample from a mounted but invisible node.
     last: Option<Option<[f32; 4]>>,
@@ -1499,7 +1501,7 @@ impl Live {
                 if t.mask & 0x1077 != 0 {
                     self.watched.push(d.key.clone());
                 }
-                if t.layout_event.is_some() {
+                if t.layout_event.is_some() || t.viewport_event.is_some() {
                     self.layout_keys.push(d.key.clone());
                 }
             }
@@ -2204,11 +2206,11 @@ impl Live {
                     paint_targets,
                     inherited_motion,
                     color_motion,
-                    observation: t.layout_event.map(|_| {
+                    observation: (t.layout_event.is_some() || t.viewport_event.is_some()).then(|| {
                         prev.as_mut().and_then(|p| p.observation.take())
                             .filter(|o| o.version == d.layout_version)
                             .unwrap_or_else(|| Box::new(LayoutObservation {
-                                version: d.layout_version, last: None,
+                                version: d.layout_version, last: None, viewport: None,
                             }))
                     }),
                     handle: h,
