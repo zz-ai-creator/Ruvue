@@ -254,6 +254,43 @@ fn box_shadows(s: &str, dark: bool) -> Option<Shadows> {
     Some(result)
 }
 
+// Compute the element and pseudo-element custom properties separately.
+// Inherited variables are already computed in the originating scope.
+fn apply_tokens<'a>(
+    tokens: &mut Arc<BTreeMap<String, String>>,
+    inherited: Option<&BTreeMap<String, String>>,
+    declarations: impl Iterator<Item = &'a Declaration>,
+) -> bool {
+    let mut locals = Vec::new();
+    for d in declarations.filter(|d| d.name.starts_with("--")) {
+        locals.push(d.name.as_str());
+        let value = d.source.trim();
+        let map = Arc::make_mut(tokens);
+        if value.eq_ignore_ascii_case("initial") {
+            map.remove(&d.name);
+        } else if value.eq_ignore_ascii_case("inherit") || value.eq_ignore_ascii_case("unset") {
+            if let Some(v) = inherited.and_then(|m| m.get(&d.name)) {
+                map.insert(d.name.clone(), v.clone());
+            } else {
+                map.remove(&d.name);
+            }
+        } else {
+            map.insert(d.name.clone(), d.source.clone());
+        }
+    }
+    if locals.is_empty() {
+        return false;
+    }
+    values::compute_tokens(Arc::make_mut(tokens), &locals);
+    true
+}
+
+fn opacity_value(v: &str) -> Option<f32> {
+    let (raw, scale) = v.strip_suffix('%').map_or((v, 1.), |p| (p, 100.));
+    let value = raw.parse::<f32>().ok()?;
+    value.is_finite().then(|| (value / scale).clamp(0., 1.))
+}
+
 fn ink(s: &str) -> Option<String> {
     if let Some(c) = rgba(s) {
         return Some(format!("ui::Ink::Rgba({c})"));
@@ -998,37 +1035,21 @@ impl Style {
         }
         let declarations: Vec<_> = cascade.iter().filter(|v| !v.2).map(|v| v.1).collect();
 
-        for d in &declarations {
-            if d.name.starts_with("--") {
-                // CSS-wide keywords on custom properties act at declaration
-                // time. A later inherit must restore the parent's computed
-                // token, not substitute the word "inherit" at the use site.
-                let value = d.source.trim();
-                let tokens = Arc::make_mut(&mut style.tokens);
-                if value.eq_ignore_ascii_case("initial") {
-                    tokens.remove(&d.name);
-                } else if value.eq_ignore_ascii_case("inherit")
-                    || value.eq_ignore_ascii_case("unset")
-                {
-                    if let Some(inherited) = parent.and_then(|p| p.tokens.get(&d.name)) {
-                        tokens.insert(d.name.clone(), inherited.clone());
-                    } else {
-                        tokens.remove(&d.name);
-                    }
-                } else {
-                    tokens.insert(d.name.clone(), d.source.clone());
-                }
-            }
-        }
-        let locals: Vec<_> = declarations
-            .iter()
-            .filter(|d| d.name.starts_with("--"))
-            .map(|d| d.name.as_str())
-            .collect();
-        if !locals.is_empty() {
-            values::compute_tokens(Arc::make_mut(&mut style.tokens), &locals);
+        if apply_tokens(
+            &mut style.tokens,
+            parent.map(|p| p.tokens.as_ref()),
+            declarations.iter().copied(),
+        ) {
             style.hash_tokens();
         }
+        let mut hint_tokens = style.tokens.clone();
+        apply_tokens(
+            &mut hint_tokens,
+            Some(style.tokens.as_ref()),
+            cascade.iter().filter(|v| v.2).map(|v| v.1),
+        );
+        let mut hint_color = None;
+        let mut hint_opacity = None;
         for d in &declarations {
             if d.name == "color-scheme" {
                 let scheme = values::resolve(&d.source, &style.tokens, None)
@@ -1138,13 +1159,16 @@ impl Style {
                 {
                     return Err((d.byte, format!("Inline span does not support {}", d.name)));
                 }
-                if hint && d.name != "color" {
-                    return Err((d.byte, "Only color is supported on ::placeholder".into()));
+                if hint && !matches!(d.name.as_str(), "color" | "opacity") {
+                    return Err((
+                        d.byte,
+                        "Only color and opacity are supported on ::placeholder".into(),
+                    ));
                 }
 
                 let v = values::resolve(
                     &d.source,
-                    &style.tokens,
+                    if hint { &hint_tokens } else { &style.tokens },
                     Some(if d.name == "font-size" {
                         font_units
                     } else {
@@ -1487,8 +1511,24 @@ impl Style {
                     v = if use_dark { dark.trim() } else { light.trim() };
                 }
                 if hint {
-                    style.placeholder =
-                        Some(ink(v).ok_or((d.byte, "Expected a placeholder color".to_owned()))?);
+                    let key = v.to_ascii_lowercase();
+                    if d.name == "opacity" {
+                        hint_opacity = Some(match key.as_str() {
+                            "inherit" => style.effects.opacity.unwrap_or(1.),
+                            "initial" | "unset" => 1.,
+                            _ => opacity_value(v)
+                                .ok_or((d.byte, "Expected a placeholder opacity".to_owned()))?,
+                        });
+                    } else {
+                        hint_color = Some(match key.as_str() {
+                            "inherit" | "currentcolor" | "unset" => style
+                                .text_alpha
+                                .map_or((style.color.unwrap_or(0), 255), |c| (c >> 8, c as u8)),
+                            "initial" => (0, 255),
+                            _ => color(v)
+                                .ok_or((d.byte, "Expected a placeholder color".to_owned()))?,
+                        });
+                    }
                     return Ok(());
                 }
                 // Inline outer display is blockified on flex and grid items.
@@ -1602,7 +1642,7 @@ impl Style {
                 }
                 return Err((at, message));
             }
-            if d.important && !d.name.starts_with("--") {
+            if !hint && d.important && !d.name.starts_with("--") {
                 let (first, second) = match d.name.as_str() {
                     "place-items" => ("align-items", Some("justify-items")),
                     "place-content" => ("align-content", Some("justify-content")),
@@ -1622,6 +1662,15 @@ impl Style {
                     }
                 }
             }
+        }
+        if hint_color.is_some() || hint_opacity.is_some() {
+            let (rgb, alpha) = hint_color.unwrap_or((0x757575, 255));
+            let alpha = (alpha as f32 * hint_opacity.unwrap_or(1.)).round() as u32;
+            style.placeholder = Some(if alpha == 255 {
+                format!("ui::Ink::Rgb({rgb})")
+            } else {
+                format!("ui::Ink::Rgba({})", (rgb << 8) | alpha)
+            });
         }
         // Unitless line height inherits as a multiplier of each element's own font.
         if let Some(factor) = style.line_factor {
@@ -1947,12 +1996,7 @@ impl Style {
                 return Some(());
             }
             "opacity" => {
-                let n = if let Some(t) = v.strip_suffix('%') {
-                    number(t)? / 100.
-                } else {
-                    number(v)?
-                };
-                self.effects.opacity = Some((n <= 1.).then_some(n)?);
+                self.effects.opacity = Some(opacity_value(v)?);
                 return Some(());
             }
             "z-index" if node.tag != "window" => {
@@ -3155,6 +3199,35 @@ pub fn selector(s: &str) -> (&str, usize) {
 #[cfg(test)]
 mod selector_list_tests {
     use super::*;
+
+    #[test]
+    fn placeholder_alpha_and_custom_properties_are_scoped() {
+        let c = ruvue_compiler::compile(
+            r#"<template><input class="field" placeholder="Text" v-model="state"/></template>
+        <script lang="rust">type State=String;</script>
+        <style>
+        .field::placeholder {--alpha:50%;color:inherit!important;opacity:var(--alpha);}
+        .field {--alpha:25%;color:#11223380;}
+        .field:focus::placeholder {--alpha:inherit;color:#445566!important;}
+        </style>"#,
+            std::path::Path::new("."),
+        )
+        .unwrap();
+        let refs = c.styles.iter().collect::<Vec<_>>();
+        for (state, expected) in [(0, 0x11223340u32), (32, 0x44556640)] {
+            let style = Style::lower(&c.root, &refs, None, &[], state, 640.).unwrap();
+            assert_eq!(
+                style.placeholder_ink(),
+                format!("ui::Ink::Rgba({expected})")
+            );
+            assert_eq!(style.text_alpha, Some(0x11223380));
+            assert!(!style.important.iter().any(|k| k == "color"));
+            assert_eq!(style.effects.opacity, None);
+        }
+        assert_eq!(opacity_value("-20%"), Some(0.));
+        assert_eq!(opacity_value("2"), Some(1.));
+        assert_eq!(opacity_value("1px"), None);
+    }
 
     #[test]
     fn current_outline_uses_final_color_and_empty_tokens_do_not_fall_back() {

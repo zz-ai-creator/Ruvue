@@ -1,0 +1,7 @@
+<template>
+  <window width="320px" height="160px">
+    <input class="w-64 h-16 bg-white font-bold text-4xl px-2 appearance-none text-[#0000ff] placeholder:text-[#0000ff] focus:placeholder:text-[#ff0000] placeholder:opacity-50 focus:placeholder:opacity-100" placeholder="MMMM" aria-label="Field" v-model="state"/>
+  </window>
+</template>
+<script lang="rust">type State=String;</script>
+<style src="library.css"></style>
