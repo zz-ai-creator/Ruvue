@@ -2,29 +2,30 @@
 const open = ref(false)
 const sub = ref(false)
 const log = ref('')
-function show() { open.value = true }
+let choosing = false
+function show() { choosing = false; open.value = true }
 function more() { sub.value = true }
-function closeRoot() { log.value += 'R' }
-function closeSub() { log.value += 'S' }
-function done() { sub.value = false; open.value = false }
+function closeRoot(e) { if (!choosing && e.newState === "closed") log.value += 'R' }
+function closeSub(e) { if (!choosing && e.newState === "closed") log.value += 'S' }
+function done() { choosing = true; sub.value = false; open.value = false }
 </script>
 <template>
   <window width="400px" height="240px">
     <div class="row">
-      <div class="item" aria-label="Actions" aria-haspopup="menu" :aria-expanded="open" @click="show"><text>Actions</text></div>
-      <dialog popover="auto" width="120px" height="64px" gap="0px" v-model="open" @close="closeRoot">
+      <button class="item" aria-label="Actions" aria-haspopup="menu" :aria-expanded="open" @click="show"><text>Actions</text></button>
+      <dialog popover="auto" width="120px" height="64px" gap="0px" v-model="open" @toggle="closeRoot">
         <div role="menu" aria-label="Commands" class="menu">
-          <div class="item" role="menuitem" aria-label="Copy" @click="done"><text>Copy</text></div>
-          <div class="item" role="menuitem" aria-label="More" aria-haspopup="menu" :aria-expanded="sub" aria-controls="options" @click="more"><text>More</text></div>
-          <dialog popover="auto" width="100px" height="64px" gap="2px" v-model="sub" @close="closeSub">
+          <div class="item" role="menuitem" tabindex="-1" aria-label="Copy" @keydown.enter.prevent="done" @click="done"><text>Copy</text></div>
+          <div class="item" role="menuitem" tabindex="-1" aria-label="More" aria-haspopup="menu" :aria-expanded="sub" aria-controls="options" @keydown.right.prevent="more" @keydown.enter.prevent="more" @click="more"><text>More</text></div>
+          <dialog popover="auto" width="100px" height="64px" gap="2px" v-model="sub" @toggle="closeSub">
             <div class="menu" role="menu" id="options" aria-label="Options">
-              <div class="item" role="menuitem" aria-label="Save" @click="done"><text>Save</text></div>
-              <div class="item" role="menuitem" aria-label="Print" @click="done"><text>Print</text></div>
+              <div class="item" role="menuitem" tabindex="-1" @keydown.enter.prevent="done" aria-label="Save" @click="done"><text>Save</text></div>
+              <div class="item" role="menuitem" tabindex="-1" aria-label="Print" @keydown.enter.prevent="done" @click="done"><text>Print</text></div>
             </div>
           </dialog>
         </div>
       </dialog>
-      <div class="item" aria-label="After" @click="done"><text>After</text></div>
+      <button class="item" aria-label="After" @click="done"><text>After</text></button>
     </div>
     <text>{{ log }}</text>
   </window>

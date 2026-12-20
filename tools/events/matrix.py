@@ -10,11 +10,14 @@ HERE = Path(__file__).resolve().parent
 OUT = ROOT / "target/event-matrix"
 
 
+KEY_ROUTE = ("Hint", "Overlay", "Submenu")
+
+
 def hosts(case):
-    if case == "Hint":
+    if case in KEY_ROUTE:
         for engine in ("quickjs", "v8"):
             for mode in ("shared", "compiled"):
-                yield "Hint", engine, mode, ["--engine", engine]
+                yield case, engine, mode, ["--engine", engine]
         return
     rust = case + ("rust" if case == "Edit" else "")
     if case != "Authored":
@@ -35,13 +38,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cli", type=Path)
     parser.add_argument("ruvis", type=Path)
-    parser.add_argument("--case", action="append", choices=("Aria", "Propagation", "Choice", "Commit", "Lazy", "Dialog", "FormData", "FormOwner", "Form", "Reset", "Authored", "SelectParent", "SelectCapture", "SelectEvent", "SelectValidity", "ResetSelect", "ResetChoice", "CheckedDefault", "Radio", "Prevent", "Toggle", "Activation", "SelectionDrag", "Selection", "Clipboard", "Hint", "Boundary", "Pointer", "Edit", "Keys", "Animation"))
+    parser.add_argument("--case", action="append", choices=("Aria", "Propagation", "Choice", "Commit", "Lazy", "AnchorToggle", "Dialog", "FormData", "FormOwner", "Form", "Reset", "Authored", "SelectParent", "SelectCapture", "SelectEvent", "SelectValidity", "ResetSelect", "ResetChoice", "CheckedDefault", "Radio", "Prevent", "Toggle", "Activation", "SelectionDrag", "Selection", "Clipboard", *KEY_ROUTE, "Boundary", "Pointer", "Edit", "Keys", "Animation"))
     parser.add_argument("--scale", default="1", choices=("1", "1.25", "2"))
     args = parser.parse_args()
     out = OUT / f"scale-{args.scale}"
     out.mkdir(parents=True, exist_ok=True)
     for case in args.case or ["Selection", "Hint", "Boundary", "Pointer", "Edit", "Keys", "Animation"]:
-        folder = ROOT / "crates/ruvue-backend-ruvis/tests/fixtures/key-route" if case == "Hint" else HERE
+        folder = ROOT / "crates/ruvue-backend-ruvis/tests/fixtures/key-route" if case in KEY_ROUTE else HERE
         scenario = folder / f"{case.lower()}.json"
         actions = [next(iter(step)) for step in json.loads(scenario.read_text(encoding="utf8"))]
         for entry, engine, mode, flags in hosts("Selection" if case == "SelectionDrag" else case):

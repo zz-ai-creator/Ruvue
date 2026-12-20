@@ -45,6 +45,21 @@ impl ToggleQueue {
         }
         queue.push((el, payload));
     }
+    // A projected popup can lose its physical handle at this commit. Deliver
+    // its pending task while the logical path still exists, without flushing
+    // unrelated elements or holding a queue borrow across user code.
+    pub fn flush_target(&self, tree: &InputTree, h: Handle) {
+        let Some(el) = tree.element(h) else { return };
+        let payload = {
+            let mut queue = self.0.borrow_mut();
+            let Some(index) = queue.iter().position(|(at, _)| *at == el) else {
+                return;
+            };
+            queue.remove(index).1
+        };
+        let event = Event::new(Kind::Toggle, payload, false, false).unwrap();
+        let _ = tree.router.dispatch(el, &event);
+    }
     pub fn flush(&self, tree: &InputTree) {
         let batch = self.0.take();
         for (el, payload) in batch {

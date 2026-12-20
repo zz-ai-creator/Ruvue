@@ -62,6 +62,32 @@ def record(browser, vue):
     return rows
 
 
+def anchored(browser):
+    page = browser.new_page()
+    page.set_content("""<button popovertarget="popup">Details</button>
+        <dialog popover="auto" id="popup">
+          <button popovertarget="popup" popovertargetaction="hide">Hide</button>
+        </dialog>""")
+    page.evaluate("""()=>{
+        window.trace=[]
+        const popup=document.querySelector('dialog')
+        for(const kind of ['toggle','cancel','close']){
+            popup.addEventListener(kind,e=>trace.push([e.type,e.oldState,e.newState,e.bubbles]))
+        }
+    }""")
+    for i in range(2):
+        page.get_by_text("Details").click()
+        page.wait_for_function("n=>trace.length>=n",arg=2*i+1,timeout=2000)
+        if i == 0:
+            page.get_by_text("Hide").click()
+        else:
+            page.keyboard.press("Escape")
+        page.wait_for_function("n=>trace.length>=n",arg=2*i+2,timeout=2000)
+    rows = page.evaluate("trace")
+    page.close()
+    return rows
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--browser", required=True)
@@ -73,4 +99,8 @@ if __name__ == "__main__":
         (OUT/"dialog.json").write_text(json.dumps(traces))
         assert traces[0] == traces[1]
         print(browser.version, traces[0])
+        popover = anchored(browser)
+        (OUT/"anchor-toggle.json").write_text(json.dumps(popover))
+        print(popover)
+        assert popover == [["toggle","closed","open",False],["toggle","open","closed",False]]*2
         browser.close()

@@ -289,7 +289,7 @@ pub(super) fn capabilities() -> Value {
                 "cancel" | "close" => "dialog popup-events=1",
                 "formdata" => "ordered-string-snapshot",
                 "beforetoggle" => "router-only",
-                "toggle" => "details",
+                "toggle" => "details-anchored-popup",
                 "click" => "native-click",
                 "input" => "controlled-value",
                 "change" => "checkbox-radio-editor-single-select",

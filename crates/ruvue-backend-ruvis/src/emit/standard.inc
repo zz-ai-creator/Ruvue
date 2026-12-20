@@ -89,6 +89,7 @@ impl Live {
                 if checkbox || radio {sync_choice(el)?;}
                 continue
             }
+            let fresh=tree.element(h).is_none();
             if let Some((_,_,_,_,tokens))=state.bound.remove(key){for token in tokens{scene.unlisten(token);}}
             let parent=m.parent.as_ref().and_then(|k|self.mounted.get(k)).and_then(|m|tree.element(m.handle));
             // @dialog_register
@@ -185,6 +186,9 @@ impl Live {
             }
             if scroll {ids.extend(tree.observe_scroll(scene,h).map_err(|e|format!("Scroll: {e:?}"))?)}
             if drop_target {ids.push(tree.observe_drop(scene,h).map_err(|e|format!("Drop: {e:?}"))?)}
+            if fresh && spec.popup.is_some_and(|(..,anchored)|anchored) && spec.close.is_none(){
+                state.toggles.push(tree,h,true,None);
+            }
             state.bound.insert(key.clone(),(h,m.instance,spec.standard.clone(),m.versions.clone(),ids));
         }
         // Finish mounting the path before publishing the two independent events.

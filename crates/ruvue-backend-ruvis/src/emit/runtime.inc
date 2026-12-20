@@ -1611,6 +1611,7 @@ impl Live {
                 if scene.properties(h).is_ok() {
                     scene.remove(h).map_err(|e| format!("Close popup: {e:?}"))?;
                 }
+                // @anchored_toggle_close
             }
         }
         let opening = top.filter(|i| !keep.iter().any(|k| k.0 == *i));

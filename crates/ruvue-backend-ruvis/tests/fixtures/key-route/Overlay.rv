@@ -6,7 +6,7 @@ function add() { count.value++ }
 <template>
   <window width="360px" height="180px" class="root">
     <Picker/>
-    <div class="other" aria-label="Outside" @click="add"><text>{{ count }}</text></div>
+    <button class="other" aria-label="Outside" @click="add"><text>{{ count }}</text></button>
   </window>
 </template>
 <style scoped>

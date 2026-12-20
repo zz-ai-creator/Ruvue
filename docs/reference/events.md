@@ -1,6 +1,6 @@
 # E0 event contract
 
-Partial integration. projected lists compiler projections, native-click covers ordinary elements, native controls and explicit ARIA buttons. Independent focus and keyboard behavior on div requires element-behavior 1, controlled-value covers controlled editors. For text controls change exposes target.value on commit. For checkboxes and radios, click, input and change expose target.checked and target.indeterminate via choiceFields. router-only verifies dispatch alone and details covers disclosures only. Native routing requires revision 1 of raw-input, activation-preview, edit-preview and motion-events, unavailable in registry 0.2.3. Conditional flags depend on the producer.
+Partial integration. projected lists compiler projections, native-click covers ordinary elements, native controls and explicit ARIA buttons. Independent focus and keyboard behavior on div requires element-behavior 1, controlled-value covers controlled editors. For text controls change exposes target.value on commit. For checkboxes and radios, click, input and change expose target.checked and target.indeterminate via choiceFields. router-only verifies dispatch alone and details-anchored-popup covers toggle on disclosures and anchored popups. Modal cancel and close require popup-events 1. Formdata handlers in templates receive ordered string snapshots. Native routing requires revision 1 of raw-input, activation-preview, edit-preview and motion-events, unavailable in registry 0.2.3. Conditional flags depend on the producer.
 
 | Name | Interface | Target | Bubbles | Cancelable | Stage | Candidate | Projected fields |
 |---|---|---|---|---|---|---|---|
@@ -50,7 +50,7 @@ Partial integration. projected lists compiler projections, native-click covers o
 | invalid | Event | control | No | Yes | E2 | projected | target.id |
 | formdata | FormDataEvent | form | Yes | No | E2 | ordered-string-snapshot | formData |
 | beforetoggle | ToggleEvent | overlay | No | Conditional | E3 | router-only | oldState, newState |
-| toggle | ToggleEvent | disclosure | No | No | E3 | details | oldState, newState |
+| toggle | ToggleEvent | disclosure | No | No | E3 | details-anchored-popup | oldState, newState |
 | cancel | Event | dialog | No | Conditional | E3 | dialog popup-events=1 |  |
 | close | Event | dialog | No | No | E3 | dialog popup-events=1 |  |
 | dragstart | DragEvent | drag-source | Yes | Yes | E3 | unverified |  |

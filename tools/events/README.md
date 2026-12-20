@@ -266,6 +266,22 @@ retain a private dismissal action. These probes do not cover a persistent
 closed dialog node, close task ordering relative to unrelated microtasks
 or all cases of removal during dispatch.
 
+### Anchored popups
+
+Run `dialog.py` as above and use
+`--case AnchorToggle --case Submenu --case Overlay --case Hint` in the matrix.
+AnchorToggle compares explicit Hide and Escape on a dialog used as a popover.
+Each operation reports one non-bubbling toggle with oldState and newState.
+Neither modal cancel nor modal close is expected. The legacy popup projection
+still allocates a new root on reopening. Delivery of its closing toggle must
+finish before destroying the routing path. This path has no persistent
+closed target for cancelable opening or cross-remount once semantics.
+
+The menu fixture uses actual buttons for keyboard triggers and tabindex=-1
+for programmatic focus on menu items. The menu records dismissal separately
+from choosing an item. The picker and hint listen to the closed state of
+toggle. Their scenarios retain the existing bounds, focus and action checks.
+
 ## Form data
 
 Compare `form.py --browser <chrome>` with

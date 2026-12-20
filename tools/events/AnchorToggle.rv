@@ -1,0 +1,23 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { opened:bool, log:String }
+impl State {
+    fn toggle(&mut self){self.opened=!self.opened}
+    fn changed(&mut self, old:String, new:String){self.log.push_str(&format!(" {old}-{new}"))}
+    fn unexpected(&mut self){self.log.push('X')}
+    fn message(&self)->String {format!("Log{}",self.log)}
+}
+</script>
+<template>
+  <window width="720px" height="240px" @toggle="unexpected()">
+    <div class="anchor">
+      <button @click="toggle()">Details</button>
+      <dialog popover="auto" v-model="opened" width="140px" height="48px" gap="0px"
+          @toggle="changed($event.oldState,$event.newState)" @cancel="unexpected()" @close="unexpected()">
+        <div><button @click="toggle()">Hide</button></div>
+      </dialog>
+    </div>
+    <text>{{ message }}</text>
+  </window>
+</template>
+<style scoped>.anchor{display:flex;width:160px;height:32px;}button{width:100px;height:32px;}</style>

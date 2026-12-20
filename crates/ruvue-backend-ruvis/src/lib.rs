@@ -328,6 +328,11 @@ pub fn standard_input_host(
         ""
     };
     source.replace("// @dom_route_module",&format!("mod standard_input {{ {} {} {} }}\n{}",concat!(include_str!("emit/raw_input.rs"),"\n",include_str!("emit/toggle.rs")),clipboard_source,selection_source,include_str!("emit/standard.inc")))
+    .replace("// @anchored_toggle_close",r#"if self.native_events.ready && self.specs[k.0].popup.is_some_and(|(..,anchored)|anchored) && self.specs[k.0].close.is_none(){
+        self.before_toggle(h,false,None);
+        self.queue_toggle(h,false,None);
+        self.native_events.toggles.flush_target(&self.native_events.tree,h);
+    }"#)
     .replace("// @dialog_state",if popup{"dialogs:std::rc::Rc<std::cell::RefCell<std::collections::HashSet<Handle>>>,"}else{""})
     .replace("// @dialog_install",if popup{include_str!("emit/dialog_events.inc")}else{r#"
         if self.specs.iter().any(|t|t.standard.iter().any(|(name,..)|matches!(name.split('.').next(),Some("cancel"|"close")))){

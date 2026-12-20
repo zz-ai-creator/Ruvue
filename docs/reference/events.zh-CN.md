@@ -1,6 +1,6 @@
 # E0 事件契约
 
-候选宿主仅部分接入。projected 表示编译器可投影列出的字段，native-click 覆盖普通元素、原生控件和显式 ARIA 按钮。div 的独立焦点和键盘行为要求 element-behavior 1，controlled-value 为受控输入。checkbox-radio-editor 包括复选框、单选按钮和文本编辑器。文本提交用 change 读取 target.value。对复选框与单选按钮，click、input 和 change 的 choiceFields 提供 target.checked 和 target.indeterminate。router-only 仅验证事件管线，details 仅验证折叠元素，unverified 尚未确认。原生路由要求 Ruvis 的 raw-input、activation-preview、edit-preview、motion-events 均为版本 1，注册表 0.2.3 不具备。Conditional 取决于来源。
+候选宿主仅部分接入。projected 表示编译器可投影列出的字段，native-click 覆盖普通元素、原生控件和显式 ARIA 按钮。div 的独立焦点和键盘行为要求 element-behavior 1，controlled-value 为受控输入。checkbox-radio-editor-single-select 包括复选框、单选按钮、文本编辑器与单选下拉框。文本提交用 change 读取 target.value。对复选框与单选按钮，click、input 和 change 的 choiceFields 提供 target.checked 和 target.indeterminate。router-only 仅验证事件管线，details-anchored-popup 覆盖折叠元素和锚定弹层的 toggle，模态对话框的 cancel 与 close 需要 popup-events 1，formdata 模板回调读取有序字符串快照，unverified 尚未确认。原生路由要求 Ruvis 的 raw-input、activation-preview、edit-preview、motion-events 均为版本 1，注册表 0.2.3 不具备。Conditional 取决于来源。
 
 | Name | Interface | Target | Bubbles | Cancelable | Stage | Candidate | Projected fields |
 |---|---|---|---|---|---|---|---|
@@ -50,7 +50,7 @@
 | invalid | Event | control | No | Yes | E2 | projected | target.id |
 | formdata | FormDataEvent | form | Yes | No | E2 | ordered-string-snapshot | formData |
 | beforetoggle | ToggleEvent | overlay | No | Conditional | E3 | router-only | oldState, newState |
-| toggle | ToggleEvent | disclosure | No | No | E3 | details | oldState, newState |
+| toggle | ToggleEvent | disclosure | No | No | E3 | details-anchored-popup | oldState, newState |
 | cancel | Event | dialog | No | Conditional | E3 | dialog popup-events=1 |  |
 | close | Event | dialog | No | No | E3 | dialog popup-events=1 |  |
 | dragstart | DragEvent | drag-source | Yes | Yes | E3 | unverified |  |

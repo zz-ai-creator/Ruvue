@@ -1,0 +1,32 @@
+[
+  {
+    "click": "Details"
+  },
+  {
+    "assertVisible": "Hide"
+  },
+  {
+    "click": "Hide"
+  },
+  {
+    "assertHidden": "Hide"
+  },
+  {
+    "assertVisible": "Log closed-open open-closed"
+  },
+  {
+    "click": "Details"
+  },
+  {
+    "assertVisible": "Hide"
+  },
+  {
+    "key": "Escape"
+  },
+  {
+    "assertHidden": "Hide"
+  },
+  {
+    "assertVisible": "Log closed-open open-closed closed-open open-closed"
+  }
+]
