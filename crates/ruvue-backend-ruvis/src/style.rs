@@ -1364,8 +1364,11 @@ impl Style {
                 if !matches!(d.name.as_str(), "font" | "font-size") {
                     return None;
                 }
-                let raw = match values::resolve_checked(&d.source, &style.tokens, Some(font_units))
-                {
+                let raw = match values::resolve_checked(
+                    &d.source,
+                    &style.tokens,
+                    (d.name != "font").then_some(font_units),
+                ) {
                     Ok(raw) if raw.trim().is_empty() && origin.is_some() => {
                         return Some(inherited_size);
                     }
@@ -1381,8 +1384,11 @@ impl Style {
                 if raw.eq_ignore_ascii_case("inherit") || raw.eq_ignore_ascii_case("unset") {
                     return Some(inherited_size);
                 }
-                if d.name != "font-size" {
-                    return None;
+                if d.name == "font" {
+                    let font = ruvue_compiler::font_variants::font(&raw)?;
+                    let size = values::resolve_checked(&font.size, &style.tokens, Some(font_units))
+                        .ok()?;
+                    return px(&size).filter(|n| *n > 0. && *n <= 512.);
                 }
                 px(&raw).filter(|n| *n > 0. && *n <= 512.)
             })
@@ -1465,7 +1471,7 @@ impl Style {
                 let v = match values::resolve_checked(
                     &d.source,
                     if hint { &hint_tokens } else { &style.tokens },
-                    Some(if d.name == "font-size" {
+                    (d.name != "font").then_some(if d.name == "font-size" {
                         font_units
                     } else {
                         values::FontUnits {
@@ -1898,6 +1904,39 @@ impl Style {
                         ),
                     )
                 };
+                if d.name == "font" {
+                    let font = ruvue_compiler::font_variants::font(v).ok_or_else(bad)?;
+                    let size = values::resolve_checked(&font.size, &style.tokens, Some(font_units))
+                        .map_err(|_| bad())?;
+                    let line = values::resolve_checked(
+                        &font.line,
+                        &style.tokens,
+                        Some(values::FontUnits {
+                            rem: style.rem.unwrap_or(16.),
+                            em: computed_size,
+                            font_percentage: true,
+                        }),
+                    )
+                    .map_err(|_| bad())?;
+                    style
+                        .set(d, "font-size", &size, node, use_dark)
+                        .ok_or_else(bad)?;
+                    style
+                        .set(d, "line-height", &line, node, use_dark)
+                        .ok_or_else(bad)?;
+                    style.weight = Some(font.weight);
+                    style.italic = font.italic;
+                    style.families = font.families;
+                    style.typography =
+                        typography::Typography::with_spacing(style.typography.spacing);
+                    if font.small_caps {
+                        style
+                            .typography
+                            .apply("font-variant-caps", "small-caps")
+                            .ok_or_else(bad)?;
+                    }
+                    return Ok(());
+                }
                 if edges.apply(&mut style, &d.name, v).ok_or_else(bad)? {
                     return Ok(());
                 }
@@ -2032,6 +2071,22 @@ impl Style {
                     _ => style.physical_edges(&d.name),
                 };
                 let expanded_keys: &[&str] = match first {
+                    "font" => &[
+                        "font-size",
+                        "font-family",
+                        "font-style",
+                        "font-weight",
+                        "line-height",
+                        "font-kerning",
+                        "font-feature-settings",
+                        "font-variation-settings",
+                        "font-variant",
+                        "font-variant-caps",
+                        "font-variant-numeric",
+                        "font-variant-ligatures",
+                        "font-variant-east-asian",
+                        "font-variant-alternates",
+                    ],
                     "font-variant" => typography::VARIANTS,
                     "grid" => &[
                         "grid-template-rows",
@@ -4543,6 +4598,30 @@ mod selector_list_tests {
         );
     }
 
+    #[test]
+    fn font_shorthand_separates_parent_and_element_units() {
+        let style=css_box(r#"padding-left:1em; letter-spacing:2px; font-feature-settings:"tnum"; --family:"Test Face", sans-serif; font:italic small-caps 600 125%/1.5em var(--family) !important; font-weight:300"#).unwrap();
+        assert_eq!(style.size, Some(20.));
+        assert_eq!(style.line, Some(30.));
+        assert_eq!(style.layout["padding.left"], "length(20.0)");
+        assert_eq!(style.families, ["Test Face", "sans-serif"]);
+        assert!(style.italic);
+        assert_eq!(style.weight, Some(600));
+        assert_eq!(style.typography.features, [(*b"smcp", 1)]);
+        assert_eq!(style.typography.spacing, 2.);
+        assert!(style.important.contains(&"font-family".into()));
+        let s = css_box("font:italic 10px/1.5 Arial;font:12pt serif").unwrap();
+        assert_eq!((s.size, s.italic, s.line_factor), (Some(16.), false, None));
+        for v in [
+            "font:menu",
+            "font:bold bold 10px Arial",
+            "font:10px/0 Arial",
+            "font:16px",
+            "font:italic 1px Arial,",
+        ] {
+            assert!(css_box(v).is_err(), "{v}");
+        }
+    }
     #[test]
     fn variant_shorthand_respects_important_and_independent_features() {
         let style=css_box(r#"font-variant-numeric: tabular-nums; font-variant: ruby small-caps !important; font-variant-caps: normal; font-kerning: none; font-feature-settings: "hist" 1"#).unwrap();

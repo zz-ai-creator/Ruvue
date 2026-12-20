@@ -22,6 +22,7 @@ For example, flex-direction alone warns on a block. Set display:flex on the cont
 - fixedLengths · `px` `in` `cm` `mm` `q` `pt` `pc`
 - fontPercentages · `font-size` `line-height`
 - fontRelativeLengths · `em` `rem`
+- fontShorthand · `{"family": "quoted names or identifier lists", "limitations": ["system font keywords", "relative weights", "font stretch"], "lineHeight": "normal, positive number, length or percentage", "prefix": ["normal", "italic", "small-caps", "bold", "integer weight 1-1000"], "size": "positive supported length or percentage"}`
 - gridGapAliases · `grid-gap` `grid-row-gap` `grid-column-gap`
 - gridShorthands · `{"grid": "explicit or one auto-flow axis", "grid-template": "explicit rows / columns"}`
 - individualTransforms · `{"dimensions": 2, "order": ["translate", "rotate", "scale", "transform"], "shear": false}`

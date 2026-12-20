@@ -130,3 +130,107 @@ pub fn shorthand(value: &str) -> Option<std::collections::BTreeMap<&'static str,
         .map(|(key, parts)| Some((key, variant(key, &parts.join(" "))?)))
         .collect()
 }
+
+/// Longhand values in a non-system font shorthand. Keep the size and line
+/// tokens separate because their relative units have different bases.
+pub struct Font {
+    pub italic: bool,
+    pub small_caps: bool,
+    pub weight: u16,
+    pub size: String,
+    pub line: String,
+    pub families: Vec<String>,
+}
+
+fn measure(p: &mut cssparser::Parser<'_>, line: bool) -> Option<String> {
+    use cssparser::Token;
+    let start = p.position();
+    match p.next().ok()? {
+        Token::Dimension { unit, value, .. }
+            if *value > 0.
+                && value.is_finite()
+                && matches!(
+                    unit.to_ascii_lowercase().as_str(),
+                    "px" | "em" | "rem" | "pt" | "pc" | "q" | "cm" | "mm" | "in"
+                ) => {}
+        Token::Percentage { unit_value, .. } if *unit_value > 0. && unit_value.is_finite() => {}
+        Token::Number { value, .. } if line && *value > 0. && value.is_finite() => {}
+        Token::Ident(name) if line && name.eq_ignore_ascii_case("normal") => {
+            return Some("normal".into());
+        }
+        _ => return None,
+    }
+    Some(p.slice_from(start).trim().to_owned())
+}
+
+pub fn font(value: &str) -> Option<Font> {
+    use cssparser::{Parser, Token};
+    let mut p = Parser::new(value);
+    let (mut italic, mut small_caps, mut weight) = (false, false, None);
+    let mut count = 0;
+    loop {
+        let state = p.state();
+        match p.next().ok()? {
+            Token::Ident(v) => match v.to_ascii_lowercase().as_str() {
+                "normal" => {}
+                "italic" if !italic => italic = true,
+                "small-caps" if !small_caps => small_caps = true,
+                "bold" if weight.is_none() => weight = Some(700),
+                _ => return None,
+            },
+            Token::Number { value, .. }
+                if weight.is_none() && (1.0..=1000.0).contains(value) && value.fract() == 0. =>
+            {
+                weight = Some(*value as u16)
+            }
+            _ => {
+                p.reset(&state);
+                break;
+            }
+        }
+        count += 1;
+        if count > 4 {
+            return None;
+        }
+    }
+    let size = measure(&mut p, false)?;
+    let line = if p.try_parse(|q| q.expect_delim('/')).is_ok() {
+        measure(&mut p, true)?
+    } else {
+        "normal".into()
+    };
+    let mut families = vec![];
+    loop {
+        let family = if let Ok(name) = p.try_parse(|q| q.expect_string().map(|s| s.to_string())) {
+            name
+        } else {
+            let mut names = vec![];
+            while let Ok(name) = p.try_parse(|q| q.expect_ident_cloned()) {
+                if matches!(
+                    name.to_ascii_lowercase().as_str(),
+                    "inherit" | "initial" | "unset" | "revert" | "revert-layer" | "default"
+                ) {
+                    return None;
+                }
+                names.push(name.to_string());
+            }
+            names.join(" ")
+        };
+        if family.is_empty() {
+            return None;
+        }
+        families.push(family);
+        if p.is_exhausted() {
+            break;
+        }
+        p.expect_comma().ok()?;
+    }
+    Some(Font {
+        italic,
+        small_caps,
+        weight: weight.unwrap_or(400),
+        size,
+        line,
+        families,
+    })
+}

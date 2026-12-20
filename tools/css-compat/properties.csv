@@ -183,7 +183,7 @@ flex-wrap,div,wrap,accepted,
 float,div,left,accepted,
 flood-color,div,red,rejected,RV9001
 flood-opacity,div,0.5,rejected,RV9001
-font,text,bold 16px Arial,rejected,RV9001
+font,text,bold 16px Arial,accepted,
 font-family,text,Arial,accepted,
 font-feature-settings,text,"""kern"" 1",accepted,
 font-kerning,text,none,accepted,

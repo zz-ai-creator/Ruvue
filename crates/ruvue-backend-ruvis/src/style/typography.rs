@@ -41,6 +41,12 @@ pub(super) use ruvue_compiler::font_variants::VARIANTS;
 use ruvue_compiler::font_variants::{shorthand, variant};
 
 impl Typography {
+    pub(super) fn with_spacing(spacing: f32) -> Self {
+        Self {
+            spacing,
+            ..Self::default()
+        }
+    }
     fn compose(&mut self) {
         self.features = self
             .groups

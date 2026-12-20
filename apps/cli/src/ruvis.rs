@@ -157,6 +157,13 @@ pub(super) fn capabilities() -> Value {
         "appearance":["button","checkbox","radio","progress","select-indicator"]
     });
     capabilities["cssLite"]["fontRelativeLengths"] = json!(["em", "rem"]);
+    capabilities["cssLite"]["fontShorthand"] = json!({
+        "prefix":["normal","italic","small-caps","bold","integer weight 1-1000"],
+        "size":"positive supported length or percentage",
+        "lineHeight":"normal, positive number, length or percentage",
+        "family":"quoted names or identifier lists",
+        "limitations":["system font keywords","relative weights","font stretch"]
+    });
     capabilities["cssLite"]["fontPercentages"] = json!(["font-size", "line-height"]);
     capabilities["cssLite"]["logicalSelectorAtoms"] = json!([
         "type",

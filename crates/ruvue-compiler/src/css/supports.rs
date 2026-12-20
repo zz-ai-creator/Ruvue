@@ -123,19 +123,6 @@ fn operand(p: &mut Parser<'_>, depth: usize) -> Parsed<bool> {
             q.expect_exhausted()?;
             return Ok(supported);
         }
-        // There is no native system-font shorthand. Ordinary longhand
-        // families remain available and inherited font is handled separately.
-        if key == "font" {
-            let name = q.expect_ident_cloned()?;
-            q.expect_exhausted()?;
-            return match name.to_ascii_lowercase().as_str() {
-                "inherit" => Ok(true),
-                "initial" | "unset" | "revert" | "revert-layer" => {
-                    Err(ParseError::unexpected_token())
-                }
-                _ => Ok(false),
-            };
-        }
         let start = q.position();
         while let Ok(token) = q.next() {
             if token.is_parse_error() || matches!(token, Token::Semicolon | Token::Delim('!')) {
@@ -158,6 +145,12 @@ fn operand(p: &mut Parser<'_>, depth: usize) -> Parsed<bool> {
                 _ => return Err(ParseError::unexpected_token()),
             },
             "box-sizing" => matches!(lower.as_str(), "border-box" | "content-box"),
+            "font" => {
+                matches!(
+                    lower.as_str(),
+                    "inherit" | "initial" | "unset" | "revert" | "revert-layer"
+                ) || crate::font_variants::font(value).is_some()
+            }
             "font-variant" => crate::font_variants::shorthand(value).is_some(),
             key if key == "font-kerning" || crate::font_variants::VARIANTS.contains(&key) => {
                 crate::font_variants::variant(key, value).is_some()
@@ -239,6 +232,9 @@ fn size_and_system_font_queries_distinguish_known_fallbacks() {
         ("max-block-size:stretch", false),
         ("width:3deg", false),
         ("font:menu", false),
+        ("font:italic bold 12pt/150% Arial, sans-serif", true),
+        ("font:italic italic 12px Arial", false),
+        ("font:12px/1.5", false),
         ("font:inherit", true),
     ] {
         let css = format!(
