@@ -436,7 +436,14 @@ The browser replaces an invalid source in the same task, before delivery.
 The native scenario waits for each request and checks a successful load,
 a failed load and recovery. Both require capture before target, no bubbling,
 the authored ID and a once listener that stays removed across source changes.
-The native test does not simulate network cancellation.
+The browser also holds a shared response until one image switches to a
+broken URL. Only the remaining subscriber receives the original load.
+Run `python tools/events/joint.py <ruvis> --drag --effects --empty --clipboard --selection`
+to test the generated worker with a blocking application loader. It checks
+shared tickets, cancellation after the last subscriber leaves, late responses,
+and picture invalidation when a handle changes row key or generation. This
+uses an in-process transport and does not test HTTP connection cancellation.
+A discarded image request does not generate a synthetic `abort` event.
 
 ### Window resize
 

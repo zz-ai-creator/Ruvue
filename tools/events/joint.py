@@ -21,7 +21,7 @@ ruvue-compiler={path="../../crates/ruvue-compiler"}
 """ % json.dumps(renderer.as_posix(), ensure_ascii=False), encoding="utf-8")
 sources = ['include!("../../../crates/ruvue-backend-ruvis/src/emit/raw_input.rs");']
 sources.append('include!("../../../crates/ruvue-backend-ruvis/src/emit/toggle.rs");')
-tests = ["joint", "toggle"]
+tests = ["joint", "toggle", "resources"]
 effects = "--effects" in sys.argv
 empty = "--empty" in sys.argv
 if empty:

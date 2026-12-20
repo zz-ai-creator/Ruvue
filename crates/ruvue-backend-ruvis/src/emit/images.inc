@@ -114,9 +114,6 @@ impl Images {
             let err = |e| format!("Image style: {e:?}");
             if self.slots.get(key).is_some_and(|s| s.src != src) {
                 self.slots.remove(key);
-                if matches!(scene.properties(h).map_err(err)?.0, Visual::Picture(_)) {
-                    scene.apply(vec![Change::Visual(h,Visual::Empty)]).map_err(err)?;
-                }
             }
             let slot = self.slots.entry(key.clone()).or_insert_with(|| ImageSlot {
                 spec,
@@ -130,6 +127,13 @@ impl Images {
                 done: false,
                 image: None,
             });
+            // A new key, generation or URL can reuse a handle that still shows
+            // the previous picture. Clear it even if the new request fails.
+            if slot.variant == usize::MAX
+                && matches!(scene.properties(h).map_err(err)?.0, Visual::Picture(_))
+            {
+                scene.apply(vec![Change::Visual(h,Visual::Empty)]).map_err(err)?;
+            }
             if slot.variant == usize::MAX || slot.alt != m.label {
                 scene.set_image_alt(h, m.label.clone()).map_err(err)?;
                 slot.alt = m.label.clone();
