@@ -211,3 +211,9 @@ Ruvis 0.2.3 在 Windows 上为部分文字节点扩大墨迹裁剪区（CSS-43�
 显式结束线在起始线被覆盖时保持原位置，只有显式 `span` 随起点移动。保留相等或反向的正整数线号，由布局引擎按网格放置规则处理。`grid_keywords.py`、`grid_lines.py`、`grid_implicit.py` 覆盖两个宿主各两种执行路径，三个状态共 108 个区域与 Chrome 像素一致。命名线与区域继承另由 `grid_named.py` 覆盖。
 
 `grid_named.py` 比较重复命名线、命名区域和命名跨度。Rust 的 rust-view、static-rust 与脚本的 shared、compiled 各执行初始、切换、恢复三个状态，共 36 个区域与 Chrome 像素一致。RVUI 的 LayoutValue 新增标签 3 存储命名信息，标签 0 至 2 保持原编码。解码校验字段种类、线号范围、矩形边界、区域重名和重叠。含标签 3 的文档需要新版宿主。
+
+### 横向进度条与伪元素
+
+`appearance:none` 下，轨道与填充使用普通布局盒，数值仍由原生 progress 管理。原版 daisyUI 的 [进度条对照](../tools/css-compat/progress.py) 在两宿主均与 Chrome 整图 RGB 一致。[动态对照](../tools/css-compat/progress_parts.py) 覆盖四条执行路径和六个状态。`--moz` 仅用独立样例验证别名与 Chrome 等效填充选择器对齐，未验证 Firefox。系统外观只检查退出自定义绘制。
+
+相对命名网格批次，六库 101 项导入、11 项样式、Chrome 69 帧、Gallery 12 帧与稳定后 6 帧均通过原断言。59 个用例仍有警告，52 组共 1979 条，原为 2033 条。进度部件从 84 降至 6 条，剩余为 Bulma 的 `::-ms-fill`。强制颜色从 528 增至 552 条，来自此前被跳过的规则。daisyUI 主样本进度部件从 24 降至 0 条，强制颜色从 264 增至 276 条。未定进度动画和系统配色仍需单独验证。
