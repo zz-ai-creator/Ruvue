@@ -88,7 +88,7 @@ Ruvis CSS-43 跟踪软件背景在可见溢出时超出盒边界。未加裁剪�
 
 `tools/css-compat/popover.py` 用 section 验证裁剪祖先、键盘与指针操作、重复显示和隐藏、焦点及弹层底色的像素边界。通过 `--rust` 和 `--autofocus` 分别覆盖 Rust 状态与自动聚焦。用例明确指定尺寸、边框、内边距和背景，未验证浏览器默认外观或所有顶层叠放组合。默认宿主缺少原始输入预览，auto、hint 和标准监听需要具备标准事件接口的候选宿主。RVUI 使用 Bindings 第 4 位（16），与 dialog 绑定独立。
 
-候选宿主通过同一个输入观察器处理自动关闭。外部按下和松开比较实际命中的弹层，Escape 尊重默认动作取消。用 `popover.py --mode auto --autofocus` 和 `--mode hint --rust` 配合 `--ruvis-path` 验证单个弹层。另用 `popover_events.py <CLI> <Ruvis>` 验证两次取消、显示、隐藏及状态顺序。多层 auto/hint 的嵌套、并发触点、焦点顺序和与原生模态层的组合尚未完成验收。
+候选宿主通过同一个输入观察器处理自动关闭。外部按下和松开比较实际命中的弹层，Escape 尊重默认动作取消。用 `popover.py --mode auto --autofocus` 和 `--mode hint --rust` 配合 `--ruvis-path` 验证单个弹层。另用 `popover_events.py <CLI> <Ruvis>` 验证两次取消、显示、隐藏及状态顺序。自动父层与手动父层的嵌套焦点可通过 `popover_stack.py --focus` 及 `--manual-parent` 对照。并发触点、完整焦点顺序及与原生模态层的组合尚未完成验收。
 
 ## ID 选择器
 
@@ -227,3 +227,11 @@ Ruvis 0.2.3 在 Windows 上为部分文字节点扩大墨迹裁剪区（CSS-43�
 相对命名网格批次，六库 101 项导入、11 项样式、Chrome 69 帧、Gallery 12 帧与稳定后 6 帧均通过原断言。59 个用例仍有警告，52 组共 1979 条，原为 2033 条。进度部件从 84 降至 6 条，剩余为 Bulma 的 `::-ms-fill`。强制颜色从 528 增至 552 条，来自此前被跳过的规则。daisyUI 主样本进度部件从 24 降至 0 条，强制颜色从 264 增至 276 条。未定进度动画和系统配色仍需单独验证。
 
 候选事件宿主另用 `tools/css-compat/progress_events.py` 验证点击轨道及填充时，原始 progress 的 `@pointerdown.self` 均只触发一次。
+
+### 候选宿主的弹层焦点与清除
+
+预览分支使用 Ruvis `fba2cbe` 的 `element-blur 1`。关闭前检查逻辑父链，只有原焦点仍在关闭子树内才恢复打开按钮或清焦。外部隐藏按钮保留焦点。自动关闭栈仅首层保存打开按钮。嵌套子层自动聚焦后按 Escape，父层为 auto 时 Chrome 回到 body，宿主断言无焦点控件。父层为 manual 时回到子层触发器。手动层不会独立保存打开按钮。
+
+`tools/css-compat/verify.py --ruvis-path <checkout>` 将候选依赖同步传给生成宿主和独立交互测试，并增加弹层专项。auto、hint、manual 各自组合 Rust 或脚本入口、是否 autofocus 的 12 组生命周期均在 Chrome 和两个原生宿主通过。相关脚本为 `popover.py --blur`、`popover_events.py` 及 `popover_stack.py --focus`，手动父层另加 `--manual-parent`。
+
+预览分支基于 a2f70c5，六库导入 101 项、样式 11 项，52 组 1979 条警告。候选依赖 Chrome 69 帧、Gallery 12 帧和稳定后 6 帧通过。默认注册表依赖下手动层普通生命周期和两项独立交互测试通过，但动态主题视觉测试要求标准输入事件接口，未通过。此分支与后续 CSS 实现独立统计。

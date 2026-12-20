@@ -1590,6 +1590,7 @@ impl Live {
 
     fn sync_batch(&mut self, scene: &mut Scene, model: &Model) -> Result<(), String> {
         self.dismiss_popovers(scene);
+        // @blur_closed_popover
         // @dom_route_start
         let focus = scene.focused();
         self.sync_view(scene, model)?;

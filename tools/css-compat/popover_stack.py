@@ -17,6 +17,12 @@ markup="""<div>
 <section id="r" popover="auto"><button>Other</button></section>
 <section id="m" popover="manual"><button>Persistent</button></section>
 </div>"""
+focus = "--focus" in sys.argv
+manual_parent = "--manual-parent" in sys.argv
+if manual_parent:
+    markup = markup.replace('id="p" popover="auto"', 'id="p" popover="manual"')
+if focus:
+    markup = markup.replace("<button>Nested", "<button autofocus>Nested")
 css="""body {margin:0}div {display:flex}
 button {width:90px;height:32px}
 section {width:100px;height:44px;margin:0;top:80px;left:0;padding:0;border:0}
@@ -34,6 +40,8 @@ with sync_playwright() as pw:
     page.set_content("<!doctype html><style>"+css+"</style>"+markup)
     for action, expected in [("Manual","m"),("Parent","pm"),("Child","pqm"),("Escape","pm"),
                              ("Child","pqm"),("Peer","rm"),("Escape","m"),("Manual","")]:
+        if manual_parent and action=="Peer":
+            break
         if action=="Escape":
             page.keyboard.press(action)
             steps.append({"key":action})
@@ -42,6 +50,17 @@ with sync_playwright() as pw:
             steps.append({"click":action})
         actual=page.evaluate("Array.from(document.querySelectorAll(':popover-open'), el=>el.id).join('')")
         assert actual==expected,(action,actual,expected)
+        if focus and action=="Child":
+            assert page.evaluate("document.activeElement.textContent")=="Nested"
+            steps.append({"assertFocused":"Nested"})
+        if focus and action=="Escape" and expected=="pm":
+            page.evaluate("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))")
+            if manual_parent:
+                assert page.evaluate("document.activeElement.textContent")=="Child"
+                steps.append({"assertFocused":"Child"})
+            else:
+                assert page.evaluate("document.activeElement === document.body")
+                steps.append({"assertFocused":None})
         for key,label in zip("pqrm",["Child","Nested","Other","Persistent"]):
             steps.append({"assertVisible" if key in actual else "assertHidden":label})
     app.close()

@@ -209,7 +209,7 @@ pub(super) fn capabilities() -> Value {
         "mode":"manual","previewModes":["auto","hint"],"invoker":"button[popovertarget]",
         "actions":["toggle","show","hide"],"state":":popover-open",
         "scope":"independent div, text or button boxes and layout aliases, literal attributes",
-        "limitations":["automatic dismissal and toggle events require the standard input host","viewport projection, not a native modal"]
+        "limitations":["clearing focus without a saved opener requires element-blur 1","automatic dismissal and toggle events require the standard input host","viewport projection, not a native modal"]
     });
     capabilities["cssLite"]["atomicLines"] = json!({
         "children":["inline-block","inline-flex","inline-grid"],
@@ -868,6 +868,9 @@ pub fn execute(o: &Options) -> Result<Value> {
                         supports_renderer_capability(renderer.as_deref(), "node-parent"),
                     );
                 }
+            }
+            if supports_renderer_capability(renderer.as_deref(), "element-blur") {
+                code = ruvue_backend_ruvis::element_blur_host(&code);
             }
             if supports_renderer_capability(renderer.as_deref(), "raw-input") {
                 code = ruvue_backend_ruvis::media_scale_host(&code);
@@ -1611,6 +1614,13 @@ fn build(
             supports_renderer_capability(ruvis.as_deref(), "node-parent"),
         );
         standard.as_str()
+    } else {
+        source
+    };
+    let blurred;
+    let source = if supports_renderer_capability(ruvis.as_deref(), "element-blur") {
+        blurred = ruvue_backend_ruvis::element_blur_host(source);
+        blurred.as_str()
     } else {
         source
     };

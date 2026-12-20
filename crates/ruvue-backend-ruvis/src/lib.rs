@@ -278,6 +278,19 @@ pub fn registry_02_host(source: &str) -> String {
     ).replace(include_str!("emit/script_motion.inc"),"fn motion(_: &mut Scene,_:Handle,_:&mut Slot,_:bool,_:app::Motion)->Option<(R,bool)>{Some((R::Unsupported,false))}")
 }
 
+/// Use the optional focus API before a closing popover leaves the layout.
+pub fn element_blur_host(source: &str) -> String {
+    source
+        .replace(
+            "// @blur_closed_popover",
+            "self.blur_closed_popover(scene)?;",
+        )
+        .replace(
+            "// @blur_closing_focus",
+            r#"scene.blur_if_focused(focus).map_err(|e|format!("Popover blur: {e:?}"))?;"#,
+        )
+}
+
 /// Raw-input revision 1 exposes the exact device scale before layout.
 pub fn media_scale_host(source: &str) -> String {
     source.replace("/* @media_scale */ None", "Some(_scene.scale_factor())")

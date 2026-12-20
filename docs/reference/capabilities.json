@@ -350,6 +350,7 @@
       ],
       "invoker": "button[popovertarget]",
       "limitations": [
+        "clearing focus without a saved opener requires element-blur 1",
         "automatic dismissal and toggle events require the standard input host",
         "viewport projection, not a native modal"
       ],

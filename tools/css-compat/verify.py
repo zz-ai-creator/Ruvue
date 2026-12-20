@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -50,6 +51,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cli", type=Path)
     parser.add_argument("--browser", required=True, type=Path)
+    parser.add_argument("--ruvis-path", type=Path, help="Use a candidate renderer and test raw input and element-blur popover actions")
     args = parser.parse_args()
     cli = args.cli.resolve(strict=True)
     browser = args.browser.resolve(strict=True)
@@ -61,12 +63,16 @@ def main():
     summary.unlink(missing_ok=True)
     fingerprint = digest(cli)
     checked = []
+    env = os.environ.copy()
+    candidate = args.ruvis_path.resolve(strict=True) if args.ruvis_path else None
+    if candidate:
+        env["RUVIS_PATH"] = str(candidate)
 
     def run(label, *command):
         log = out / (label + ".log")
         print("Running", label, flush=True)
         with log.open("wb") as stream:
-            result = subprocess.run(command, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT)
+            result = subprocess.run(command, cwd=ROOT, env=env, stdout=stream, stderr=subprocess.STDOUT)
         if result.returncode:
             raise SystemExit(f"{label} failed ({result.returncode}), see {log}")
         checked.append(label)
@@ -97,6 +103,17 @@ def main():
     run("constraint-focus", *python, HERE / "constraints.py", cli, "--browser", browser, "--focus-chain")
     run("text-background-clipped", *python, HERE / "text_background.py", cli, "--browser", browser, "--clipped")
     run("text-bound-clipped", *python, HERE / "text_bound.py", cli, "--clipped")
+    if candidate:
+        for mode in ("auto", "hint", "manual"):
+            for engine in ("script", "rust"):
+                for focus in ("default", "autofocus"):
+                    flags = (["--rust"] if engine == "rust" else []) + (["--autofocus"] if focus == "autofocus" else [])
+                    run(f"popover-{mode}-{engine}-{focus}", *python, HERE / "popover.py", cli,
+                        "--browser", browser, "--ruvis-path", candidate, "--mode", mode, "--blur", *flags)
+        run("popover-events", *python, HERE / "popover_events.py", cli, candidate)
+        run("popover-stack", *python, HERE / "popover_stack.py", cli, candidate, browser)
+        run("popover-stack-focus", *python, HERE / "popover_stack.py", cli, candidate, browser, "--focus")
+        run("popover-stack-manual-parent", *python, HERE / "popover_stack.py", cli, candidate, browser, "--focus", "--manual-parent")
     for name, flags in [("popover", []), ("popover-rust", ["--rust"]), ("popover-autofocus", ["--autofocus"])]:
         run(name, *python, HERE / "popover.py", cli, "--browser", browser, *flags)
     run("contents", *python, HERE / "contents.py", cli, "--browser", browser)

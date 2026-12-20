@@ -13,6 +13,7 @@ parser.add_argument("--ruvis-path",type=Path)
 parser.add_argument("--mode",default="manual",choices=["manual","auto","hint"])
 parser.add_argument("--rust",action="store_true")
 parser.add_argument("--autofocus",action="store_true")
+parser.add_argument("--blur",action="store_true",help="Require element-blur 1 for manual focus clearing")
 args=parser.parse_args()
 out=Path(__file__).resolve().parents[2]/"target/css-popover"
 out.mkdir(parents=True,exist_ok=True)
@@ -69,10 +70,22 @@ for action,opened in [("Toggle",True),("Show",True),("Escape",manual),("Show",Tr
     else:
         steps.append({"key":"Escape"} if action=="Escape" else {"click":action})
     steps.extend(check(opened))
+    if action=="Close" and not manual:
+        steps.append({"assertFocused":"Show"})
+    if action=="Close" and manual and args.blur:
+        steps.append({"assertFocused":None})
     if action in ("Outside","Hide") or action=="Toggle" and not opened:
         steps.append({"assertFocused":action})
     if action=="Toggle" and opened:
         steps.append({"assertFocused":"Close" if args.autofocus else "Toggle"})
+if not manual:
+    # External hide retains the button's own focus. A keyboard close from
+    # within the popover restores the opener, including after a prior hide.
+    steps.extend([{"click":"Show"}, *check(True), {"click":"Hide"}, *check(False),
+                  {"assertFocused":"Hide"}])
+    if args.autofocus:
+        steps.extend([{"click":"Toggle"}, *check(True), {"assertFocused":"Close"},
+                      {"key":"Enter"}, *check(False), {"assertFocused":"Toggle"}])
 with sync_playwright() as pw:
     browser=pw.chromium.launch(executable_path=args.browser)
     page=browser.new_page(viewport={"width":480,"height":320})
@@ -94,6 +107,9 @@ with sync_playwright() as pw:
         elif key=="assertBounds":
             box=page.get_by_text(value["label"],exact=True).bounding_box()
             assert box and all(box[k]==v for k,v in value.items() if k in box),(step,box)
+        elif key=="assertFocused" and value is None:
+            page.evaluate("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))")
+            assert page.evaluate("document.activeElement === document.body"),step
         elif key=="assertFocused":
             assert page.evaluate("document.activeElement.textContent.trim()")==value,step
         else:

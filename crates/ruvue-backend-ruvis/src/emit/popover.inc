@@ -9,7 +9,8 @@ struct LightDismiss {
 }
 #[derive(Default)]
 struct HtmlPopovers {
-    open: Vec<(Key,Handle,Handle)>,
+    open: Vec<(Key,Handle,Option<Handle>)>,
+    restore: Option<(Handle,Handle)>,
     pending: Vec<(Handle,bool,Option<Handle>)>,
 }
 impl Live {
@@ -17,7 +18,25 @@ impl Live {
     fn html_open(&self,key:&Key)->bool {
         self.html_popovers.borrow().open.iter().any(|(k,_,_)| k==key)
     }
+    // Invoker ownership for light dismissal includes external triggers.
+    // Focus restoration instead tests actual logical containment.
+    fn restore_popover_focus(&self, scene:&mut Scene, target:Handle, opener:Handle) {
+        let Some(focus)=scene.focused() else {return};
+        let mut cursor=self.mounted.values().find(|m|m.handle==focus);
+        while let Some(item)=cursor {
+            if item.handle==target {
+                let _=scene.focus_preserving_modality(opener);
+                break;
+            }
+            cursor=item.parent.as_ref().and_then(|k|self.mounted.get(k));
+        }
+    }
     fn dismiss_popovers(&self,scene:&mut Scene){
+        // Dispatch has no mutable scene. Restore before hiding the focused subtree.
+        let restore=self.html_popovers.borrow_mut().restore.take();
+        if let Some((target,opener))=restore {
+            self.restore_popover_focus(scene,target,opener);
+        }
         let queue=std::mem::take(&mut self.light_dismiss.borrow_mut().queue);
         for (target,restore) in queue {
             let entry=self.html_popovers.borrow().open.iter().find(|x|x.1==target).cloned();
@@ -26,10 +45,26 @@ impl Live {
             let mut state=self.html_popovers.borrow_mut();
             state.open.retain(|x|x.1!=target);
             state.pending.push((target,false,None));
-            if restore && scene.focused().is_some_and(|h|self.light_dismiss.borrow().owners.get(&h)==Some(&target)) {
-                let _=scene.focus_preserving_modality(opener);
-            }
+            drop(state);
+            if restore {if let Some(opener)=opener {self.restore_popover_focus(scene,target,opener);}}
         }
+    }
+    // A nested light-dismiss scope or a manual popover has no saved focus.
+    // Clear only focus that is still inside a closing subtree, before layout.
+    fn blur_closed_popover(&self,scene:&mut Scene)->Result<(),String>{
+        let state=self.html_popovers.borrow();
+        if state.pending.is_empty(){return Ok(())}
+        let Some(focus)=scene.focused() else{return Ok(())};
+        let mut cursor=self.mounted.values().find(|m|m.handle==focus);
+        while let Some(m)=cursor {
+            if state.pending.iter().any(|(target,open,_)|!open && *target==m.handle) &&
+                !state.open.iter().any(|(_,owner,_)|*owner==m.handle) {
+                // @blur_closing_focus
+                break;
+            }
+            cursor=m.parent.as_ref().and_then(|k|self.mounted.get(k));
+        }
+        Ok(())
     }
     fn invoke_popover(&self, source:&Key) {
         let Some([_,id,action])=self.specs[source.0].popover else{return};
@@ -61,8 +96,14 @@ impl Live {
         }
         let mut state=self.html_popovers.borrow_mut();
         if open {
-            state.open.push((key.clone(),node.handle,invoker));
+            // Only the first popover in a light-dismiss stack saves focus.
+            // Manual popovers neither participate in nor start that stack.
+            let save=mode!="manual" && !state.open.iter().any(|(k,_,_)|self.specs[k.0].popover.unwrap()[0]!="manual");
+            state.open.push((key.clone(),node.handle,save.then_some(invoker)));
         } else {
+            if mode!="manual" {
+                state.restore=state.open.iter().find(|(k,_,_)|k==key).and_then(|(_,h,opener)|opener.map(|o|(*h,o)));
+            }
             state.open.retain(|(k,_,_)|k!=key);
         }
         state.pending.push((node.handle,open,Some(invoker)));
