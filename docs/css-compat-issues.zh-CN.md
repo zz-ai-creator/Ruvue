@@ -84,7 +84,7 @@ CSS UI 分支 e516942 在属性选择器解析中识别 popovertarget。现有 R
 
 两个宿主在 scale 为 0、0.5 时均崩溃，1 时正常。required 单独 scale:0 或保留默认边框未触发。修复后保留这些对照并增加零高、父子变换和裁剪测试，再用原版样式复测初始、勾选、取消。禁止在上层改尺寸或移除变换掩盖故障。
 
-联验采用 CSS 分支 negated/ruvue.exe、隔离缓存与显式 --ruvis-path。Ruvis 工作树基于 29a04d6，paint.rs SHA256 为 7378e449d566c61da836f8dbf9f6f84c5de08d7f5df8690eab31a67826bb9316。开发与静态宿主各通过零宽三档和原版 filter.css 九步，六对 PNG 字节相同。对照 CSS UI 保存的 400×200 Chrome 三态，初始和取消整图 RGB 零差，选中态仍有 439 个像素不同，通道峰值 255，范围 [1,72) × [0,21)。保留失败，不据此判定原因。两条 CSS-26 警告仍在。原始报告位于本地 target/css25/candidate，摘要见 target/css25/comparison.log。待正式依赖复测。
+联验采用 CSS 分支 negated/ruvue.exe、隔离缓存与显式 --ruvis-path。Ruvis 工作树基于 29a04d6，paint.rs SHA256 为 7378e449d566c61da836f8dbf9f6f84c5de08d7f5df8690eab31a67826bb9316。Ruvis 随后将修复提交为 5b0243cb59d811d937ffee56e5d791dca1b8e8aa，14f447e 仅清理 ui/reuse.rs。按报告 execution 字段复核，Zero.rv 在 required 和 off 下分别为 shared、compiled，均通过零宽三档。原版 filter.css 的 App.rv 在两个设置下均为 rust-view，各通过九步，不能算作两种执行路径。六对 PNG 字节相同。对照 CSS UI 保存的 400×200 Chrome 三态，初始和取消整图 RGB 零差，选中态仍有 439 个像素不同，通道峰值 255，范围 [1,72) × [0,21)。保留失败，不据此判定原因。两条 CSS-26 警告仍在。原始报告位于本地 target/css25/candidate，摘要见 target/css25/comparison.log。待正式依赖复测。
 
 ## CSS-26 可见性与离散过渡（开放）
 
