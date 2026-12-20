@@ -89,3 +89,9 @@ Ruvis CSS-43 跟踪软件背景在可见溢出时超出盒边界。未加裁剪�
 `tools/css-compat/popover.py` 用 section 验证裁剪祖先、键盘与指针操作、重复显示和隐藏、焦点及弹层底色的像素边界。通过 `--rust` 和 `--autofocus` 分别覆盖 Rust 状态与自动聚焦。用例明确指定尺寸、边框、内边距和背景，未验证浏览器默认外观或所有顶层叠放组合。默认宿主缺少原始输入预览，auto、hint 和标准监听需要具备标准事件接口的候选宿主。RVUI 使用 Bindings 第 4 位（16），与 dialog 绑定独立。
 
 候选宿主通过同一个输入观察器处理自动关闭。外部按下和松开比较实际命中的弹层，Escape 尊重默认动作取消。用 `popover.py --mode auto --autofocus` 和 `--mode hint --rust` 配合 `--ruvis-path` 验证单个弹层。另用 `popover_events.py <CLI> <Ruvis>` 验证两次取消、显示、隐藏及状态顺序。多层 auto/hint 的嵌套、并发触点、焦点顺序和与原生模态层的组合尚未完成验收。
+
+## ID 选择器
+
+`#id` 按大小写精确匹配静态 id，支持字母、数字、下划线及连字符，遵循 CSS 标识符起始规则。级联分别累加 ID、类和标签，`:is()` 取最强分支，`:where()` 不计优先级。`[id=…]` 保持属性选择器的权重。含特殊分隔符的转义标识符仍受限。
+
+`popover_stack.py <CLI> <Ruvis> <Chrome>` 对照两级自动弹层、同级替换、Escape 与独立手动弹层的开关状态。`--attributes` 是单独的属性选择器对照。混合 hint 嵌套仍待验证。
