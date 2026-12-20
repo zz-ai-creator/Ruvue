@@ -23,6 +23,7 @@ pub struct Options {
     pub static_crt: bool,
     pub watch: bool,
     pub fast: bool,
+    pub strict: bool,
     pub ui: bool,
     pub expect_host: Option<String>,
     pub stdin: bool,
@@ -54,6 +55,7 @@ impl Options {
                 "--expect-host" if command == "check" && opts.expect_host.is_none() => {
                     opts.expect_host = Some(value()?);
                 }
+                "--strict" if command == "check" && !opts.strict => opts.strict = true,
                 "--fast" if command == "check" && !opts.fast => opts.fast = true,
                 "--manifest-path" => opts.manifest = Some(value()?.into()),
                 "--package" | "-p" => opts.package = Some(value()?),

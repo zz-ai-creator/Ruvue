@@ -207,6 +207,7 @@ fn normalize_builtins(n: &mut UiNode, imported: &impl Fn(&str) -> bool) {
 mod flow;
 pub use flow::Flow;
 mod css;
+pub mod css_diagnostics;
 pub mod native;
 mod resolver;
 mod sheets;

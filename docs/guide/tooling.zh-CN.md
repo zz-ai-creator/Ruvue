@@ -6,12 +6,15 @@
 
 ```sh
 ruvue capabilities --json
+ruvue check examples/rust-counter/Tags.rv --strict --json
 ruvue list --json
 ruvue inspect select --json
 ruvue context examples/rust-counter/Tags.rv --json
 ruvue check examples/rust-counter/Tags.rv --json
 ruvue test examples/languages/Rust.rv --scenario examples/languages/test.json --json
 ```
+
+使用 `check --strict --json` 可在出现布局警告 RV9101 或外部 CSS 警告 RV9102 时返回非零退出码。诊断保留原有警告级别和源码位置。字节偏移从零开始，行号和 Unicode 字符列号从一开始。CSS 解析恢复报告汇总数量及首个问题位置。严格检查无法证明每个选择器都已命中或视觉正确，还需实际挂载和场景测试。
 
 1. 用 `elements` 和 `elementContracts` 查询标签、属性、默认值和限制。原生模板指令查看 `rustView.directives`。
 2. 编写样式前查 `cssLite` 与 `dynamicStyles`。文档工具额外生成 `cssProbes`。核对元素与取值，再以工程文件实际诊断为准。

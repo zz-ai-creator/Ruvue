@@ -1837,7 +1837,9 @@
         "@dragend",
         "@dragcancel",
         "autofocus",
-        "className"
+        "className",
+        "@dblclick",
+        "@contextmenu"
       ],
       "backend": "ruvis",
       "content": {
@@ -1884,6 +1886,17 @@
         "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
       ],
       "name": "button",
+      "pointerGestures": {
+        "arguments": [
+          "x",
+          "y"
+        ],
+        "events": [
+          "dblclick",
+          "contextmenu"
+        ],
+        "units": "logical client px"
+      },
       "semantics": "html-subset"
     },
     "canvas": {
@@ -2324,7 +2337,11 @@
         "@focus",
         "@blur",
         "aria-level",
-        "className"
+        "className",
+        "@dblclick",
+        "@contextmenu",
+        "@viewport",
+        "scrollbars"
       ],
       "backend": "ruvis",
       "content": {
@@ -2374,7 +2391,46 @@
         "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
       ],
       "name": "div",
-      "semantics": "html-subset"
+      "pointerGestures": {
+        "arguments": [
+          "x",
+          "y"
+        ],
+        "events": [
+          "dblclick",
+          "contextmenu"
+        ],
+        "requires": "pointer-group-gestures 1",
+        "units": "logical client px"
+      },
+      "scrollbars": {
+        "default": "none",
+        "dynamic": false,
+        "values": [
+          "none",
+          "auto"
+        ]
+      },
+      "semantics": "html-subset",
+      "viewport": {
+        "arguments": [
+          "x",
+          "y",
+          "maxX",
+          "maxY",
+          "width",
+          "height",
+          "visible",
+          "left",
+          "top",
+          "right",
+          "bottom"
+        ],
+        "clip": "physical client px, half-open",
+        "frequency": "first sample and changes after layout",
+        "occlusion": false,
+        "rangeAndSize": "logical px"
+      }
     },
     "dl": {
       "attributeAliases": {
@@ -6052,6 +6108,44 @@
     "legend",
     "output"
   ],
+  "keyboard": {
+    "arguments": [
+      "key",
+      "code",
+      "shift",
+      "ctrl",
+      "alt",
+      "meta",
+      "repeat"
+    ],
+    "code": {
+      "fallback": "",
+      "requires": "physical-key-listener 1"
+    },
+    "events": [
+      "keydown",
+      "keyup"
+    ],
+    "keys": [
+      "arrow-down",
+      "arrow-up",
+      "arrow-left",
+      "arrow-right",
+      "escape",
+      "home",
+      "end",
+      "page-down",
+      "page-up",
+      "enter",
+      "space",
+      "tab",
+      "backspace",
+      "delete"
+    ],
+    "modifiers": [
+      "prevent"
+    ]
+  },
   "modules": {
     "ruvue/bridge": [
       "on"
@@ -6101,6 +6195,18 @@
         "dragcancel"
       ],
       "offsets": "logical-pixels-from-press"
+    },
+    "check": {
+      "modes": [
+        "full",
+        "fast",
+        "ui"
+      ],
+      "strict": "--strict",
+      "warningCodes": [
+        "RV9101",
+        "RV9102"
+      ]
     },
     "classBindings": {
       "forms": [
@@ -6193,6 +6299,12 @@
       "v-slot"
     ],
     "eventArguments": true,
+    "externalRows": {
+      "aliases": true,
+      "macro": "view_columns!",
+      "readOnly": true,
+      "types": "scalar"
+    },
     "fragments": [
       "v-if",
       "v-else-if",
@@ -6328,11 +6440,18 @@
     "tasks": {
       "checkpoint": "awaitTasks",
       "methods": [
+        "once",
+        "delay",
+        "debounce",
+        "throttle",
         "after",
         "every",
         "ordered",
         "latest",
-        "cancel"
+        "cancel",
+        "pending",
+        "on_notify",
+        "after_frame"
       ],
       "parameter": "&mut Tasks<State>"
     },
@@ -6384,6 +6503,15 @@
       "key": "u32",
       "maxCells": 65536,
       "maxRows": 100000,
+      "navigation": {
+        "directRequires": "list-navigation 1",
+        "fallback": "logical offset",
+        "rust": [
+          "scroll_to",
+          "scroll_to_index",
+          "scroll_to_key"
+        ]
+      },
       "range": "zero-based half-open",
       "target": "empty div"
     },
@@ -6402,6 +6530,11 @@
     },
     "diagnostics": {
       "default": false,
+      "frameTrace": {
+        "desktop": true,
+        "enable": "RUVUE_FRAME_TRACE=1",
+        "output": "stderr"
+      },
       "samples": "latest",
       "scope": "window",
       "unit": "ns"
@@ -6548,7 +6681,9 @@
       "debounce",
       "throttle",
       "cancel",
-      "pending"
+      "pending",
+      "after_frame",
+      "on_notify"
     ],
     "snapshotClock": "last presented frame",
     "snapshots": [

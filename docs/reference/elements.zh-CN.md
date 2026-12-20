@@ -31,7 +31,7 @@ Static data-* is metadata. Bound data-* requires a matching CSS equality selecto
 
 ### div
 
-属性 · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `aria-level` `className`
+属性 · `@layout` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `aria-level` `className` `@dblclick` `@contextmenu` `@viewport` `scrollbars`
 
 默认块布局。弹性布局需声明 display:flex，控件旁的独立文字用 text。
 
@@ -40,6 +40,9 @@ Static data-* is metadata. Bound data-* requires a matching CSS equality selecto
 - 布局分类 · `div`
 - 属性别名 · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
 - 标题级别 · `[1, 2, 3, 4, 5, 6]`
+- 指针手势 · `{"arguments": ["x", "y"], "events": ["dblclick", "contextmenu"], "requires": "pointer-group-gestures 1", "units": "logical client px"}`
+- 视口观察 · `{"arguments": ["x", "y", "maxX", "maxY", "width", "height", "visible", "left", "top", "right", "bottom"], "clip": "physical client px, half-open", "frequency": "first sample and changes after layout", "occlusion": false, "rangeAndSize": "logical px"}`
+- 滚动条 · `{"default": "none", "dynamic": false, "values": ["none", "auto"]}`
 
 Use display: flex for flex layout. Inline content supports text, span and br.
 
@@ -828,7 +831,7 @@ Static data-* is metadata. Bound data-* requires a matching CSS equality selecto
 
 ### button
 
-属性 · `type` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `aria-labelledby` `aria-describedby` `aria-pressed` `aria-expanded` `aria-controls` `aria-haspopup` `aria-disabled` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `@drag` `@dragend` `@dragcancel` `autofocus` `className`
+属性 · `type` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `aria-labelledby` `aria-describedby` `aria-pressed` `aria-expanded` `aria-controls` `aria-haspopup` `aria-disabled` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `@drag` `@dragend` `@dragcancel` `autofocus` `className` `@dblclick` `@contextmenu`
 
 用内容或无障碍标签提供名称。禁止嵌套交互控件。提交、重置按钮需在表单内。
 
@@ -837,6 +840,7 @@ Static data-* is metadata. Bound data-* requires a matching CSS equality selecto
 - 激活 · `["click", "Enter", "Space"]`
 - 布局分类 · `button`
 - 属性别名 · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
+- 指针手势 · `{"arguments": ["x", "y"], "events": ["dblclick", "contextmenu"], "units": "logical client px"}`
 
 Supported types are button, submit and reset. Form actions require an enclosing form. Provide a name through child text or an accessible label. Style the control explicitly.
 

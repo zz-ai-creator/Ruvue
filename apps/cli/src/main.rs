@@ -19,7 +19,7 @@ const USAGE: &str =
 ruvue exports [PACKAGE] [--json]\nruvue context [FILE] | capabilities | list | themes | inspect TAG [--entry FILE]
 Use inspect TAG --json for defaults, content rules, attributes and limitations.\nExample: ruvue inspect textarea --json. Use input for single-line text and textarea for multiline text.
 ruvue ir|check|emit|prepare|build|run|preview|tree|render|test [FILE] [--json]
-ruvue editor FILE [--stdin] [--format] --json returns a mapped Rust module and optional edit.\ncheck --ui [--expect-host SHA256] compares development host source without building.\ncheck --fast validates structure and contracts only. Plain check also type-checks Rust with Cargo.
+ruvue editor FILE [--stdin] [--format] --json returns a mapped Rust module and optional edit.\ncheck --ui [--expect-host SHA256] compares development host source without building.\ncheck --strict fails on reported CSS and layout warnings.\ncheck --fast validates structure and contracts only. Plain check also type-checks Rust with Cargo.
 Ruvis is the default. Use --ruvis-path CRATE, --engine native|quickjs|v8. Build/run, prepare, emit, test, render and tree accept --release. Rust native Release defaults to static UI. Use --dynamic-view for binary RVUI, emit --json for debug JSON, --console for Windows console or --size for a compact release.
 Windows MSVC: build --release or build --size accepts --static-crt for portable apps. Otherwise Cargo controls CRT linkage.
 Desktop build/run accept --renderer software|gles (default software, gles requires Windows ANGLE). Add --texture-d3d11 for shared textures.

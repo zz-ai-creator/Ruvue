@@ -1460,9 +1460,10 @@ impl Style {
                     style = before;
                     let at = at - base;
                     if warnings.lock().unwrap().insert((at, message.clone())) {
-                        eprintln!(
-                            "warning: {}:{at}: skipped declaration: {message}",
-                            file.display()
+                        ruvue_compiler::css_diagnostics::warn(
+                            file,
+                            at,
+                            format!("skipped declaration: {message}"),
                         );
                     }
                     continue;
@@ -1610,9 +1611,10 @@ impl Style {
             if let Some((byte, Some((file, warnings, base)))) = scale_source {
                 let at = byte - base;
                 if warnings.lock().unwrap().insert((at, message.clone())) {
-                    eprintln!(
-                        "warning: {}:{at}: skipped declaration: {message}",
-                        file.display()
+                    ruvue_compiler::css_diagnostics::warn(
+                        file,
+                        at,
+                        format!("skipped declaration: {message}"),
                     );
                 }
                 style
