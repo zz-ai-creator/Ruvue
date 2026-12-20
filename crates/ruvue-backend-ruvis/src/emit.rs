@@ -629,8 +629,10 @@ impl StaticUi {
         let applicable: Vec<_> = rules
             .iter()
             .filter(|rule| {
-                if matches!(node.source_tag.as_str(), "$before" | "$after")
-                    && !rule.class.ends_with(&format!("@{}", node.source_tag))
+                if matches!(
+                    node.source_tag.as_str(),
+                    "$before" | "$after" | "$details-content"
+                ) && !rule.class.ends_with(&format!("@{}", node.source_tag))
                 {
                     return false;
                 }

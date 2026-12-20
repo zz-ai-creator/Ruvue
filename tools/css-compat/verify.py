@@ -88,6 +88,7 @@ def main():
     run("text-bound-clipped", *python, HERE / "text_bound.py", cli, "--clipped")
     for name, flags in [("popover", []), ("popover-rust", ["--rust"]), ("popover-autofocus", ["--autofocus"])]:
         run(name, *python, HERE / "popover.py", cli, "--browser", browser, *flags)
+    run("details-content", *python, HERE / "details_content.py", cli, "--browser", browser)
     run("disclosure", *python, HERE / "disclosure.py", cli, "--browser", browser)
     run("bound-corners", *python, HERE / "text_corners.py", cli, "--browser", browser, "--bound")
     run("siblings-flex", *python, HERE / "siblings.py", cli, "--browser", browser, "--flex", "--strict")

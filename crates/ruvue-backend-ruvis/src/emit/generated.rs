@@ -4,7 +4,14 @@ use super::*;
 pub(super) fn expand(c: &mut Component) {
     let mut generators = Vec::new();
     let available = template_classes(&c.root);
+    let mut disclosures = Vec::new();
     for rule in &mut c.styles {
+        if let Some(base) = rule.class.strip_suffix("::details-content") {
+            let subject = base.split_whitespace().next_back().unwrap_or_default();
+            disclosures.push((crate::style::selector(subject).0.to_owned(), rule.scope));
+            rule.class = format!("{base}> @$details-content");
+            continue;
+        }
         for side in ["before", "after"] {
             let Some(base) = rule.class.strip_suffix(&format!("::{side}")) else {
                 continue;
@@ -33,6 +40,68 @@ pub(super) fn expand(c: &mut Component) {
             }
             rule.class = format!("{base}> @${side}");
         }
+    }
+    fn disclosure_boxes(n: &mut UiNode, rules: &[(String, Option<usize>)]) {
+        for child in &mut n.children {
+            disclosure_boxes(child, rules);
+        }
+        if n.source_tag != "details"
+            || !rules.iter().any(|(subject, scope)| {
+                scope.is_none_or(|id| n.scopes.contains(&id))
+                    && subject.split('.').all(|atom| {
+                        // Binding attributes (including open) are projected later.
+                        // Only rule out unavailable literal classes at this stage.
+                        atom.starts_with('@')
+                            || crate::style::matches_atom(n, atom, |name| {
+                                n.attributes.iter().any(|a| {
+                                    a.name == "class"
+                                        && (a.role == Role::Class
+                                            || a.value.split_whitespace().any(|v| v == name))
+                                })
+                            })
+                    })
+            })
+        {
+            return;
+        }
+        let Some(mut gate) = n
+            .attributes
+            .iter()
+            .find(|a| a.name == "rv-disclosure")
+            .cloned()
+        else {
+            return;
+        };
+        gate.name = "rv-content-open".into();
+        gate.spelling = "@[details-content]".into();
+        let Some(index) = n
+            .children
+            .iter()
+            .position(|child| child.source_tag == "summary")
+        else {
+            return;
+        };
+        n.children.insert(
+            index + 1,
+            UiNode {
+                source_tag: "$details-content".into(),
+                tag: "div".into(),
+                scopes: n.scopes.clone(),
+                flow: ruvue_compiler::Flow::Always,
+                byte: n.byte,
+                root: false,
+                attributes: vec![gate],
+                children: vec![],
+                inline_children: vec![],
+                content: None,
+                conditional: false,
+                raw_text: None,
+                origin: n.origin.clone(),
+            },
+        );
+    }
+    if !disclosures.is_empty() {
+        disclosure_boxes(&mut c.root, &disclosures);
     }
     if generators.is_empty() {
         return;

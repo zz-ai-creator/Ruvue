@@ -2537,12 +2537,14 @@ fn exclusion(p: &mut Parser<'_>) -> Parsed<String> {
 
 fn generated_side(p: &mut Parser<'_>) -> Parsed<&'static str> {
     p.expect_colon()?;
-    let _ = p.try_parse(|q| q.expect_colon());
+    let double = p.try_parse(|q| q.expect_colon()).is_ok();
     let side = p.expect_ident_cloned()?;
     if side.eq_ignore_ascii_case("before") {
         Ok("::before")
     } else if side.eq_ignore_ascii_case("after") {
         Ok("::after")
+    } else if double && side.eq_ignore_ascii_case("details-content") {
+        Ok("::details-content")
     } else {
         Err(ParseError::unexpected_token())
     }
@@ -4002,6 +4004,18 @@ mod recovery_tests {
                 format!("item:{state}")
             );
         }
+    }
+    #[test]
+    fn disclosure_content_requires_double_colon() {
+        let mut report = Recovery::default();
+        let rules = parse_rules(
+            "details:details-content {color:red} details::details-content {color:blue}",
+            0,
+            Some(&mut report),
+        )
+        .unwrap();
+        assert_eq!(rules.len(), 1);
+        assert_eq!(rules[0].class, "@details::details-content");
     }
     #[test]
     fn prefixes_and_siblings_retain_generated_sides_and_guards() {

@@ -126,6 +126,8 @@ Ruvis CSS-43 跟踪软件背景在可见溢出时超出盒边界。未加裁剪�
 
 ### details 内容可见性
 
-首个元素须为唯一的 summary。其余直接子元素可以分别使用静态 hidden、绑定 :hidden 或 v-show。折叠会额外隐藏内容，展开时保留每个子元素当前的显示条件。同一个元素仍不能同时使用 hidden 和 v-show。此功能不生成独立的 `::details-content` 布局盒，该伪元素的样式仍会报告诊断。
+首个元素须为唯一的 summary。其余直接子元素可以分别使用静态 hidden、绑定 :hidden 或 v-show。折叠会额外隐藏内容，展开时保留每个子元素当前的显示条件。同一个元素仍不能同时使用 hidden 和 v-show。匹配 `::details-content` 时可为 summary 之后的内容生成独立布局盒。选择器按原模板匹配后才将内容挂入该盒，收起时直接隐藏。暂不支持离散折叠过渡、display:contents 展平或通过该盒向子项重新级联继承属性。候选盒按作用域和静态类筛选，祖先条件或动态状态未命中时仍可能存在无样式的盒。
 
 `tools/css-compat/disclosure.py` 对照 Chrome 的展开状态、键盘操作、焦点和静态隐藏，并在两个脚本宿主验证折叠期间更新绑定以及重新展开。
+
+`tools/css-compat/details_content.py` 对照 Chrome 和两个脚本宿主，验证仅在 [open] 下声明的内容盒、内边距、Flex 间距及直接子项、相邻兄弟与位置选择器。每次展开都严格核对两个按钮的坐标和尺寸。

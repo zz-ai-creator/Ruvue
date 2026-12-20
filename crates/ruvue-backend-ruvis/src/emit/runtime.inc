@@ -1170,7 +1170,7 @@ impl Live {
             let mut edges = BTreeMap::new();
             for (i, d) in result.iter().enumerate() {
                 let tag = self.specs[d.key.0].source_tag;
-                if matches!(tag,"$before"|"$after"){continue;}
+                if matches!(tag,"$before"|"$after"|"$details-content"){continue;}
                 for kind in [None, Some(tag)] {
                     let entry = edges.entry((d.parent.as_ref(), kind)).or_insert((i, None, i));
                     if entry.0 != i && entry.1.is_none() { entry.1 = Some(i); }
@@ -1202,7 +1202,7 @@ impl Live {
             let needs_empty=result.iter().any(|d|self.specs[d.key.0].relations.iter().any(|&[_,kind,states,_]|
                 kind==11 || (matches!(kind,0..=4|15..=17) && states & (3<<18)!=0)));
             let parents=if needs_empty {
-                result.iter().filter(|d| !matches!(self.specs[d.key.0].source_tag,"$before"|"$after"))
+                result.iter().filter(|d| !matches!(self.specs[d.key.0].source_tag,"$before"|"$after"|"$details-content"))
                     .filter_map(|d| d.parent.as_ref()).collect::<std::collections::BTreeSet<_>>()
             } else {Default::default()};
             // Single email address syntax. A missing optional value is
@@ -1264,7 +1264,7 @@ impl Live {
             let mut ranks = Vec::new();
             if positional {
                 for (i,d) in result.iter().enumerate() {
-                    if matches!(self.specs[d.key.0].source_tag,"$before"|"$after"){ranks.push([0,0]);continue;}
+                    if matches!(self.specs[d.key.0].source_tag,"$before"|"$after"|"$details-content"){ranks.push([0,0]);continue;}
                     let actual=relation_state(d);
                     for &[bit,kind,states,classes] in self.specs[d.key.0].relations.iter(){
                         if kind==15 && satisfies(actual,d.classes,states,classes) {
@@ -1295,7 +1295,7 @@ impl Live {
                 let mut following=BTreeMap::new();
                 for (i,d) in result.iter().enumerate().rev() {
                     let t=&self.specs[d.key.0];
-                    if matches!(t.source_tag,"$before"|"$after"){continue;}
+                    if matches!(t.source_tag,"$before"|"$after"|"$details-content"){continue;}
                     let pair=following.entry(d.parent.as_ref()).or_insert((0usize,0usize));
                     bits[i]|=pair.0|pair.1;
                     pair.0=0;
@@ -1308,7 +1308,7 @@ impl Live {
                 }
             }
             for (i,d) in result.iter().enumerate() {
-                if matches!(self.specs[d.key.0].source_tag,"$before"|"$after"){continue;}
+                if matches!(self.specs[d.key.0].source_tag,"$before"|"$after"|"$details-content"){continue;}
                 let mut sources=[0usize;5];
                 let actual=relation_state(d);
                 for &[bit,kind,checked,classes] in self.specs[d.key.0].relations.iter(){
@@ -1393,7 +1393,7 @@ impl Live {
                 siblings.clear();
                 let mut pending=pending_siblings.into_iter().peekable();
                 for (i,d) in result.iter().enumerate() {
-                    if matches!(self.specs[d.key.0].source_tag,"$before"|"$after"){continue;}
+                    if matches!(self.specs[d.key.0].source_tag,"$before"|"$after"|"$details-content"){continue;}
                     let previous=siblings.entry(d.parent.as_ref()).or_default();
                     bits[i]|=previous.0|previous.1;
                     previous.0=0;
@@ -1405,6 +1405,19 @@ impl Live {
             }
             for (d,flags) in result.iter_mut().zip(bits){
                 d.classes|=flags & self.specs[d.key.0].mask;
+            }
+        }
+        // Selector ranks and relations use the source tree. Only layout groups
+        // disclosure body siblings under the generated content box.
+        if self.specs.iter().any(|t|t.source_tag=="$details-content") {
+            let mut boxes=BTreeMap::new();
+            for d in &mut result {
+                let Some(parent)=&d.parent else {continue};
+                match self.specs[d.key.0].source_tag {
+                    "$details-content"=>{boxes.insert(parent.clone(),d.key.clone());}
+                    "summary"|"$before"|"$after"=>{}
+                    _=>if let Some(wrapper)=boxes.get(parent){d.parent=Some(wrapper.clone());}
+                }
             }
         }
         Ok(result)
