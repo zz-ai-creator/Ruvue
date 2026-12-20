@@ -487,7 +487,6 @@ struct TemplateBlock {
     draggable: Option<(bool,&'static str)>,
     scrollbars: bool,
     windowed: bool,
-    viewport_event: Option<&'static str>,
     hint: bool,
     slot_label: Option<(bool,&'static str)>,
     slot_description: Option<(bool,&'static str)>,
@@ -550,7 +549,6 @@ struct Mounted {
     paint_targets: [Option<ui::Ink>; 2],
     inherited_motion: Option<std::sync::Arc<CssPlan>>,
     color_motion: (u64, ui::Easing),
-    observation: Option<Box<LayoutObservation>>,
     // Keep the declared target separate from Ruvis's sampled dimensions.
     width: Dimension,
     height: Dimension,
@@ -574,9 +572,6 @@ struct Mounted {
     invalid: bool,
     placeholder: Option<String>,
     label: Option<String>,
-}
-struct LayoutObservation {
-    viewport: Option<([f64;6],bool,[i32;4])>,
 }
 fn style_group(reduce: bool, viewport: [f32; 2], switches: usize, theme: usize) -> usize {
     let width = viewport[0];
@@ -678,7 +673,6 @@ struct Live {
     viewport: [f32; 2],
     appearance: ui::Appearance,
     watched: Vec<Key>,
-    layout_keys: Vec<Key>,
     specs: ViewTable<Template>,
     order: Vec<Key>,
     // @size_index
@@ -814,7 +808,6 @@ impl Live {
             viewport: [0.; 2],
             appearance: ui::Appearance::Light,
             watched: vec![],
-            layout_keys: vec![],
             order: vec![],
             // @size_init
         // @ix_size_init
@@ -1934,7 +1927,6 @@ impl Live {
             self.listeners.retain(|_, k| !k.1.is_empty());
             self.order.retain(|k| !k.1.is_empty());
             self.watched.retain(|k| !k.1.is_empty());
-            self.layout_keys.retain(|k| !k.1.is_empty());
             self.editors.clear(); // flat_index excludes repeated editors
         } else if !partial {
             self.listeners.clear();
@@ -1942,7 +1934,6 @@ impl Live {
             self.editors.clear();
             self.popups.clear();
             self.watched.clear();
-            self.layout_keys.clear();
         }
         let resized = self.viewport != scene.logical_size();
         self.viewport = scene.logical_size();
@@ -1967,9 +1958,6 @@ impl Live {
                 }
                 if t.mask & 0x1077 != 0 {
                     self.watched.push(d.key.clone());
-                }
-                if t.viewport_event.is_some() {
-                    self.layout_keys.push(d.key.clone());
                 }
             }
             let mut prev = old.remove(&d.key);
@@ -2679,12 +2667,6 @@ impl Live {
                     paint_targets,
                     inherited_motion,
                     color_motion,
-                    observation: (t.viewport_event.is_some()).then(|| {
-                        prev.as_mut().and_then(|p| p.observation.take())
-                            .unwrap_or_else(|| Box::new(LayoutObservation {
-                                viewport: None,
-                            }))
-                    }),
                     handle: h,
                     parent: d.parent,
                     instance,
@@ -2714,7 +2696,6 @@ impl Live {
             // Flat, single-root repeats are already ordered within each template.
             self.order.sort_by_key(|k| k.0);
             self.watched.sort_by_key(|k| k.0);
-            self.layout_keys.sort_by_key(|k| k.0);
         }
         // @native_order_apply
         // Preserve the original keyed editor notification order, independently of layout order.

@@ -1,14 +1,28 @@
 <script setup lang="js">
+import { elements, afterFrame } from "ruvue/host"
 const first = ref("")
 const second = ref("")
 const count = ref(0)
-function observe(x,y,mx,my,w,h,shown) { count.value++; first.value = ["A", count.value, x,y,mx,my,w,h,shown].join(" ") }
-function other(x,y) { second.value = ["B",x,y].join(" ") }
+function observe(){
+    afterFrame(()=>{
+        const n=elements("first")[0].snapshot()
+        count.value++
+        first.value=["A",count.value,n.horizontal[0],n.scroll[0],n.horizontal[1],n.scroll[1],n.bounds[2],n.bounds[3],!n.hidden].join(" ")
+    })
+}
+function other(){
+    afterFrame(()=>{
+        const n=elements("second")[0].snapshot()
+        second.value=["B",n.horizontal[0],n.scroll[0]].join(" ")
+    })
+}
+observe()
+other()
 </script>
 <template>
   <window width="480px" height="300px">
-    <div class="panel" @viewport="observe"><div class="content"/></div>
-    <div class="panel" @viewport="other"><div class="content"/></div>
+    <div class="panel" id="first" @scroll="observe()"><div class="content"/></div>
+    <div class="panel" id="second" @scroll="other()"><div class="content"/></div>
     <text>{{ first }}</text>
     <text>{{ second }}</text>
   </window>

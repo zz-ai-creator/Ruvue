@@ -412,7 +412,8 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
         add("@contextmenu");
     }
     if tag == "div" {
-        add("@viewport");
+        add("@scroll");
+        add("@scrollend");
         add("scrollbars");
         add("windowing");
     }
@@ -471,11 +472,6 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
     if tag == "div" {
         data["windowing"] = json!({"values":["none","fixed"],"default":"none","dynamic":false,"limit":"one vertical viewport with a direct keyed fixed-height repeat"});
         data["scrollbars"] = json!({"values":["none","auto"],"default":"none","dynamic":false});
-        data["viewport"] = json!({
-            "arguments":["x","y","maxX","maxY","width","height","visible","left","top","right","bottom"],
-            "rangeAndSize":"logical px","clip":"physical client px, half-open",
-            "frequency":"first sample and changes after layout","occlusion":false
-        });
     }
     let inline = matches!(
         layout,

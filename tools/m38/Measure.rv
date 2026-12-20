@@ -1,6 +1,6 @@
 <template>
   <window width="500px" height="420px">
-    <div id="rows" class="rows" @viewport="observe"/>
+    <div id="rows" class="rows" @scroll="observe()"/>
     <button @click="load()">Load</button>
     <button @click="seek()">Seek</button>
     <button @click="measure()">Measure</button>
@@ -16,10 +16,15 @@ use app::{Collection as C, Reply};
 #[derive(Default)]
 struct State { viewport: String, status: String, ticket: u64, query: u64 }
 impl State {
-    fn observe(&mut self, _x: f64, y: f64, _mx: f64, my: f64) {
-        self.viewport = format!("Scroll {y} limit {my}");
+    fn observe(&mut self, tasks: &mut Tasks<Self>) {
+        let host=tasks.host().clone();
+        tasks.after_frame("observe",move|s|{
+            let (y,my)=host.element("rows").unwrap().scroll.unwrap();
+            s.viewport=format!("Scroll {y} limit {my}");
+        }).unwrap();
     }
     fn load(&mut self, tasks: &mut Tasks<Self>) {
+        self.observe(tasks);
         let list = tasks.host().reference("rows").unwrap();
         list.collection(C::Rows((0..10000).map(|k| (k, 24., format!("Item {k}"))).collect()));
     }
@@ -27,6 +32,7 @@ impl State {
         tasks.host().reference("rows").unwrap().scroll_to(0., 120005.);
     }
     fn measure(&mut self, tasks: &mut Tasks<Self>) {
+        self.observe(tasks);
         let list = tasks.host().reference("rows").unwrap();
         self.ticket = list.collection(C::MeasureRows(vec![(5000, 32.), (12, 35.5), (6000, 17.)])).unwrap();
         self.query = list.collection(C::Row(5000)).unwrap();

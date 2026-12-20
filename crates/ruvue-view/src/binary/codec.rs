@@ -376,10 +376,10 @@ macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($head:ident),* ; $($fie
  impl Wire for Bindings{
  fn put(&self,w:&mut Writer){
  let point=self.popup_x.is_some() || self.popup_y.is_some();
- let standard=!self.standard.is_empty(); let extra=self.selection.is_some() || self.reset_action.is_some() || self.lazy_editor || standard || point || self.windowed || self.scrollbars || self.gestures.is_some() || self.viewport_event.is_some();
+ let standard=!self.standard.is_empty(); let extra=self.selection.is_some() || self.reset_action.is_some() || self.lazy_editor || standard || point || self.windowed || self.scrollbars || self.gestures.is_some();
  let mask=((extra as u64)<<63) $(| ((self.$opt.is_some() as u64)<<$bit))*;
  mask.put(w);
- if extra { self.gestures.put(w); self.viewport_event.put(w); ((self.scrollbars as u8) | ((self.windowed as u8)<<1) | ((point as u8)<<2) | ((standard as u8)<<3) | ((self.lazy_editor as u8)<<5) | ((self.reset_action.is_some() as u8)<<6) | ((self.selection.is_some() as u8)<<7)).put(w); if let Some(s)=&self.selection{s.put(w);} if let Some(reset)=&self.reset_action{reset.put(w);} if standard { self.standard.put(w); } if point {self.popup_x.put(w); self.popup_y.put(w);} }
+ if extra { self.gestures.put(w); 0u8.put(w); ((self.scrollbars as u8) | ((self.windowed as u8)<<1) | ((point as u8)<<2) | ((standard as u8)<<3) | ((self.lazy_editor as u8)<<5) | ((self.reset_action.is_some() as u8)<<6) | ((self.selection.is_some() as u8)<<7)).put(w); if let Some(s)=&self.selection{s.put(w);} if let Some(reset)=&self.reset_action{reset.put(w);} if standard { self.standard.put(w); } if point {self.popup_x.put(w); self.popup_y.put(w);} }
  $(if let Some(v)=&self.$opt{v.put(w)})*
  $(self.$head.put(w);)*
  // Reserved bytes. Retired edge listeners are not a valid source of events.
@@ -403,7 +403,12 @@ macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($head:ident),* ; $($fie
  let mask=mask & !(1u64<<63);
  if mask & !(0u64 $(| (1u64<<$bit))*) !=0{return Err(BAD)}
  // Preserve the old 0/1 byte. Older readers reject windowing instead of losing it.
- let (gestures,viewport_event,flags)=if extra {(r.get()?,r.get()?,r.get::<u8>()?)} else {(None,None,0)};
+ let (gestures,flags)=if extra {
+ let gestures=r.get()?;
+ // Reserved byte for the removed viewport callback.
+ if r.get::<u8>()?!=0{return Err(BAD)}
+ (gestures,r.get::<u8>()?)
+ } else {(None,0)};
  if flags & !239 != 0{return Err(BAD)}
  let selection=if flags&128!=0{Some(r.get::<[String;3]>()?)}else{None};
  let reset_action=if flags&64!=0{Some(r.get::<String>()?)}else{None};
@@ -412,7 +417,7 @@ macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($head:ident),* ; $($fie
  let (popup_x,popup_y)=if flags&4!=0{match (r.get()?,r.get()?){(Some(x),Some(y))=>(Some(x),Some(y)),_=>return Err(BAD)}}else{(None,None)};
  let (scrollbars,windowed)=(flags&1!=0,flags&2!=0);
  let mut entry_name=None;let mut entry_value=None;let mut form_id=None; let mut no_validate=false;
- let result=Self{selection,reset_action,lazy_editor:flags&32!=0,standard,gestures,viewport_event,scrollbars,windowed,popup_x,popup_y,$($opt:if mask&(1<<$bit)!=0{Some(r.get()?)}else{None},)* $($head:r.get()?,)* keys: { match r.get::<[u8;4]>()? {
+ let result=Self{selection,reset_action,lazy_editor:flags&32!=0,standard,gestures,scrollbars,windowed,popup_x,popup_y,$($opt:if mask&(1<<$bit)!=0{Some(r.get()?)}else{None},)* $($head:r.get()?,)* keys: { match r.get::<[u8;4]>()? {
     [0,0,0,0]=>{},
     [2,skip @ 0..=1,owner @ 0..=1,entry @ 0..=1] if skip|owner|entry!=0=>{
         no_validate=skip!=0;

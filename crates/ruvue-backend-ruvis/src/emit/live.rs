@@ -73,7 +73,6 @@ struct Link {
     scrollbars: bool,
     windowed: bool,
     lazy_editor: bool,
-    viewport_event: Option<String>,
     hint: bool,
     slot_label: Option<(bool, String)>,
     slot_description: Option<(bool, String)>,
@@ -1093,11 +1092,6 @@ impl Pass<'_> {
                         ));
                     }
                     link.standard.push((a.name, a.value, None));
-                }
-                Role::Event if a.name == "viewport" && n.source_tag == "div" && name(&a.value) => {
-                    if link.viewport_event.replace(a.value).is_some() {
-                        return Err(error(a.byte, "Duplicate viewport listener".into()));
-                    }
                 }
                 Role::Literal if a.name == "windowing" && n.source_tag == "div" => {
                     link.windowed = match a.value.as_str() {
@@ -2694,10 +2688,9 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         .unwrap();
         writeln!(
             attrs,
-            "graphics:{:?},draggable:{:?},viewport_event:{:?},scrollbars:{:?},windowed:{:?},hint:{:?},slot_label:{:?},slot_description:{:?},model_owner:{:?},editor:{:?},label:{:?},popup:{:?},close:{:?},editor_input:{:?},lazy_editor:{},",
+            "graphics:{:?},draggable:{:?},scrollbars:{:?},windowed:{:?},hint:{:?},slot_label:{:?},slot_description:{:?},model_owner:{:?},editor:{:?},label:{:?},popup:{:?},close:{:?},editor_input:{:?},lazy_editor:{},",
             link.graphics,
             link.draggable,
-            link.viewport_event,
             link.scrollbars,
             link.windowed,
             link.hint,link.slot_label,link.slot_description,link.model_owner, link.editor, link.label, link.popup, link.close,   link.editor_input,link.lazy_editor
@@ -3069,7 +3062,6 @@ fn script_module(
         for event in l
             .click
             .iter()
-            .chain(l.viewport_event.iter())
             .chain(
                 l.standard
                     .iter()
@@ -3173,7 +3165,6 @@ fn script_module(
             l.click
                 .as_deref()
                 .into_iter()
-                .chain(l.viewport_event.as_deref())
                 .chain(
                     l.standard
                         .iter()

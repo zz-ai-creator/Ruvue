@@ -1,6 +1,6 @@
 <template>
   <window width="500px" height="420px">
-    <div id="rows" class="rows" @viewport="observe"/>
+    <div id="rows" class="rows" @scroll="observe()"/>
     <button @click="load">Load</button>
     <button @click="seek">Seek</button>
     <button @click="measure">Measure</button>
@@ -12,19 +12,24 @@
 </template>
 <style>.rows { width: 320px; height: 96px; }</style>
 <script setup lang="ts">
-import { elements, takeResult } from "ruvue/host"
+import { elements, takeResult, afterFrame } from "ruvue/host"
 const viewport = ref("")
 const status = ref("")
 const ticket = ref("")
 const query = ref("")
-function observe(x: number,y: number,mx: number,my: number) {
-  viewport.value = ["Scroll",y,"limit",my].join(" ")
+function observe() {
+  afterFrame(()=>{
+    const [y,my] = elements("rows")[0].snapshot().scroll
+    viewport.value = ["Scroll",y,"limit",my].join(" ")
+  })
 }
 function load() {
+  observe()
   elements("rows")[0].request({collection:{rows:Array.from({length:10000},(_,i)=>[i,24,"Item "+i])}})
 }
 function seek() { elements("rows")[0].request({scroll:[0,120005]}) }
 function measure() {
+  observe()
   const list = elements("rows")[0]
   ticket.value = list.request({collection:{measureRows:[[5000,32],[12,35.5],[6000,17]]}}) || ""
   query.value = list.request({collection:{row:5000}}) || ""

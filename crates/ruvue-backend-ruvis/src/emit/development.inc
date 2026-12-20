@@ -110,7 +110,7 @@ fn decode_document(data:Wire)->Result<Document,String>{
     #[cfg(feature = "script")]
     for n in &data.nodes {
         let b=&n.bindings;
-        for s in [&b.viewport_event,&b.click,&b.close,&b.reset_action]
+        for s in [&b.click,&b.close,&b.reset_action]
             .into_iter().filter_map(Option::as_deref)
             .chain(b.selection.iter().flat_map(|s|s[1..].iter().map(String::as_str)))
             .chain(b.standard.iter().map(|item|item.1.as_str()).filter(|s|!s.starts_with("@drag/") && !matches!(*s,"@setPointerCapture"|"@releasePointerCapture"))).chain(b.keys.iter().map(|k|k.handler.as_str())) {
@@ -349,7 +349,6 @@ fn template(node:&rvui::Node,block:std::rc::Rc<TemplateBlock>)->Template{
         close: b.close.bind(),
         draggable: b.draggable.0.bind(),
         standard: table(b.standard.iter().map(|item|item.bind())),
-        viewport_event: b.viewport_event.bind(),
         scrollbars:b.scrollbars,
         windowed:b.windowed,
         lazy_editor:b.lazy_editor,

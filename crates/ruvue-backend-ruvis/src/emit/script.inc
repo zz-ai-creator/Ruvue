@@ -223,7 +223,7 @@ impl Bridge {
         }
         Ok(())
     }
-    fn layout_events(&mut self, live: &mut Live, scene: &Scene) -> ScriptResult<bool> {
+    fn frame_observers(&mut self, live: &mut Live, scene: &Scene) -> ScriptResult<bool> {
         let mut sent = false;
         // @dom_route_flush
         if self.app.take_frame_callbacks() {
@@ -233,29 +233,6 @@ impl Bridge {
         // @measure_boxes
         // @ix_measure_boxes
         // @frame_batch
-        // @clip_index
-        for key in &live.layout_keys {
-            let Some(node) = live.mounted.get_mut(key) else { continue };
-            let Some(observation) = &mut node.observation else { continue };
-            let spec=&live.specs[key.0];
-            let bounds = scene.layout_bounds(node.handle)
-                .map_err(|e| ScriptError::Script(format!("Layout query: {e:?}")))?;
-            if let Some(event)=spec.viewport_event {
-                let (x,max_x)=scene.horizontal_range(node.handle).unwrap_or_default();
-                let (y,max_y)=scene.scroll_range(node.handle).unwrap_or_default();
-                let [_,_,width,height]=bounds.unwrap_or_default();
-                let sample=([x,y,max_x,max_y,width.into(),height.into()],bounds.is_some(),/* @clip_lookup */ clips[&node.handle]);
-                if observation.viewport!=Some(sample) {
-                    let mut args=vec![Value::String(event.into()),Value::String(key.1.clone())];
-                    args.extend(sample.0.map(Value::Number));
-                    args.push(Value::Bool(sample.1));
-                    args.extend(sample.2.map(|v|Value::Number(v.into())));
-                    // @viewport_payload
-                    observation.viewport=Some(sample);
-                    sent=true;
-                }
-            }
-        }
         Ok(sent)
     }
     fn form_action(&mut self, live: &Live, scene: &mut Scene, h: Handle) -> ScriptResult<()> {

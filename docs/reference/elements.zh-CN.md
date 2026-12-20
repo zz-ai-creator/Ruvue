@@ -31,7 +31,7 @@ Static data-* is metadata. Bound data-* requires a matching CSS equality selecto
 
 ### div
 
-属性 · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `aria-level` `className` `@dblclick` `@contextmenu` `@viewport` `scrollbars` `windowing`
+属性 · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `aria-level` `className` `@dblclick` `@contextmenu` `@scroll` `@scrollend` `scrollbars` `windowing`
 
 默认块布局。弹性布局需声明 display:flex，控件旁的独立文字用 text。
 
@@ -41,7 +41,6 @@ Static data-* is metadata. Bound data-* requires a matching CSS equality selecto
 - 属性别名 · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
 - 标题级别 · `[1, 2, 3, 4, 5, 6]`
 - 指针手势 · `{"arguments": ["$event.clientX", "$event.clientY"], "events": ["dblclick", "contextmenu"], "requires": "raw-input 1, activation-preview 1, edit-preview 1, motion-events 1", "units": "logical client px"}`
-- 视口观察 · `{"arguments": ["x", "y", "maxX", "maxY", "width", "height", "visible", "left", "top", "right", "bottom"], "clip": "physical client px, half-open", "frequency": "first sample and changes after layout", "occlusion": false, "rangeAndSize": "logical px"}`
 - 滚动条 · `{"default": "none", "dynamic": false, "values": ["none", "auto"]}`
 - 窗口化 · `{"default": "none", "dynamic": false, "limit": "one vertical viewport with a direct keyed fixed-height repeat", "values": ["none", "fixed"]}`
 

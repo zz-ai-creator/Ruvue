@@ -757,9 +757,6 @@ pub fn execute(o: &Options) -> Result<Value> {
             if supports_renderer_capability(renderer.as_deref(), "layout-boxes") {
                 code = ruvue_backend_ruvis::layout_boxes_host(&code);
             }
-            if supports_renderer_capability(renderer.as_deref(), "clip-bounds") {
-                code = ruvue_backend_ruvis::clip_bounds_host(&code);
-            }
             if supports_renderer_capability(renderer.as_deref(), "list-navigation") {
                 code = ruvue_backend_ruvis::list_navigation_host(&code);
             }
@@ -1502,13 +1499,6 @@ fn build(
     let source = if supports_renderer_capability(ruvis.as_deref(), "layout-boxes") {
         boxes = ruvue_backend_ruvis::layout_boxes_host(source);
         boxes.as_str()
-    } else {
-        source
-    };
-    let clipped;
-    let source = if supports_renderer_capability(ruvis.as_deref(), "clip-bounds") {
-        clipped = ruvue_backend_ruvis::clip_bounds_host(source);
-        clipped.as_str()
     } else {
         source
     };

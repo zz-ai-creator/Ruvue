@@ -210,7 +210,7 @@ impl Preview {
             }
             self.paint_frame()?;
             #[cfg(feature="script")]
-            if self.bridge.layout_events(&mut self.live, &self.scene).map_err(|e|e.to_string())? {
+            if self.bridge.frame_observers(&mut self.live, &self.scene).map_err(|e|e.to_string())? {
                 continue;
             }
             return Ok(());

@@ -64,9 +64,6 @@ fn cargo_renderer(mut source: String) -> String {
     if supports("layout-boxes") {
         source = ruvue_backend_ruvis::layout_boxes_host(&source);
     }
-    if supports("clip-bounds") {
-        source = ruvue_backend_ruvis::clip_bounds_host(&source);
-    }
     if supports("list-navigation") {
         source = ruvue_backend_ruvis::list_navigation_host(&source);
     }

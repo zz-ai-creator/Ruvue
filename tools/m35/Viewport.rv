@@ -2,17 +2,35 @@
 #[derive(Default)]
 struct State { first: String, second: String, count: i32 }
 impl State {
-    fn observe(&mut self, x: f64, y: f64, mx: f64, my: f64, w: f64, h: f64, shown: bool) {
-        self.count += 1;
-        self.first = format!("A {} {x} {y} {mx} {my} {w} {h} {shown}", self.count);
+    fn mounted(&mut self,tasks:&mut Tasks<Self>){
+        self.observe(tasks);
+        self.other(tasks);
     }
-    fn other(&mut self, x: f64, y: f64) { self.second = format!("B {x} {y}"); }
+    fn observe(&mut self,tasks:&mut Tasks<Self>){
+        let host=tasks.host().clone();
+        host.track();
+        tasks.after_frame("first",move|s|{
+            let node=host.element("first").unwrap();
+            let (x,mx)=node.horizontal.unwrap();
+            let (y,my)=node.scroll.unwrap();
+            let [_,_,w,h]=node.bounds.unwrap();
+            s.count+=1;
+            s.first=format!("A {} {x} {y} {mx} {my} {w} {h} {}",s.count,!node.hidden);
+        }).unwrap();
+    }
+    fn other(&mut self,tasks:&mut Tasks<Self>){
+        let host=tasks.host().clone();
+        tasks.after_frame("second",move|s|{
+            let node=host.element("second").unwrap();
+            s.second=format!("B {} {}",node.horizontal.unwrap().0,node.scroll.unwrap().0);
+        }).unwrap();
+    }
 }
 </script>
 <template>
   <window width="480px" height="300px">
-    <div class="panel" @viewport="observe"><div class="content"/></div>
-    <div class="panel" @viewport="other"><div class="content"/></div>
+    <div class="panel" id="first" @scroll="observe()"><div class="content"/></div>
+    <div class="panel" id="second" @scroll="other()"><div class="content"/></div>
     <text>{{ first }}</text>
     <text>{{ second }}</text>
   </window>

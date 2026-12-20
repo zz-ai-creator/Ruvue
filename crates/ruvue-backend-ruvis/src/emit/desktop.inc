@@ -419,7 +419,7 @@ fn desktop_parts(
         view.bridge.capture_host(&view.live,s,stats,stats.present_time);
         if view.failure.is_none() && view.bridge.mounted {
             let WindowState { bridge, live, .. } = &mut *view;
-            match bridge.layout_events(live, s) {
+            match bridge.frame_observers(live, s) {
                 Ok(true) => { w.update(Vec::new); }
                 Ok(false) => {}
                 Err(e) => view.fail(e),

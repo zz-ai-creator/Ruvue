@@ -1352,6 +1352,12 @@ impl Pass<'_> {
                     a.value = self.rust.as_deref_mut().unwrap().model(self.setup, a, ty)?;
                 }
                 Role::Event => {
+                    if a.name.split('.').next() == Some("viewport") {
+                        return Err(Error::new(
+                            a.byte,
+                            "@viewport is not an HTML event. Use @scroll, ResizeObserver and IntersectionObserver",
+                        ));
+                    }
                     if a.name.split('.').next() == Some("layout") {
                         return Err(Error::new(
                             a.byte,
@@ -1497,16 +1503,6 @@ impl Pass<'_> {
                         continue;
                     }
                     if let Some(m) = self.rust.as_deref_mut() {
-                        if a.name == "viewport" && n.tag == "div" {
-                            use ruvue_view::Type::{Bool, F64};
-                            a.value = m.handler(
-                                self.setup,
-                                &a.value,
-                                &[F64, F64, F64, F64, F64, F64, Bool, F64, F64, F64, F64],
-                                a.byte,
-                            )?;
-                            continue;
-                        }
                         if matches!(
                             a.name.as_str(),
                             "keydown" | "keyup" | "keydown.prevent" | "keyup.prevent"

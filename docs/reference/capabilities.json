@@ -2545,7 +2545,8 @@
         "className",
         "@dblclick",
         "@contextmenu",
-        "@viewport",
+        "@scroll",
+        "@scrollend",
         "scrollbars",
         "windowing"
       ],
@@ -2618,25 +2619,6 @@
         ]
       },
       "semantics": "html-subset",
-      "viewport": {
-        "arguments": [
-          "x",
-          "y",
-          "maxX",
-          "maxY",
-          "width",
-          "height",
-          "visible",
-          "left",
-          "top",
-          "right",
-          "bottom"
-        ],
-        "clip": "physical client px, half-open",
-        "frequency": "first sample and changes after layout",
-        "occlusion": false,
-        "rangeAndSize": "logical px"
-      },
       "windowing": {
         "default": "none",
         "dynamic": false,

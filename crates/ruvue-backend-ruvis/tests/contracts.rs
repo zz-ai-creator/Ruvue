@@ -545,6 +545,14 @@ function measured(box) {}
 </script><template><window><div @layout="measured"/></window></template>"#;
     project.write("App.rv", app);
     for bad in [
+        app.replace("@layout=", "@viewport="),
+        app.replace("@layout=", "v-on:viewport="),
+    ] {
+        project.write("App.rv", &bad);
+        let error = ruvue_backend_ruvis::compile_program(&path).err().unwrap();
+        assert!(error.message.contains("@viewport"), "{error}");
+    }
+    for bad in [
         app.to_owned(),
         app.replace("@layout=", "v-on:layout="),
         app.replace("@layout=", "@layout.once="),
