@@ -512,6 +512,7 @@ struct GestureBinding {
     pointer: Option<[Option<&'static str>;2]>,
 }
 struct Mounted {
+    css_scroll: bool,
     gesture_binding: GestureBinding,
     paint_targets: [Option<ui::Ink>; 2],
     inherited_motion: Option<std::sync::Arc<CssPlan>>,
@@ -2174,7 +2175,11 @@ impl Live {
                 scene.set_cursor(h, cursor).map_err(|e|format!("Cursor: {e:?}"))?;
             }
             let selectable = selectable.or_else(|| prev.as_ref().and_then(|m| t.interaction.get(m.variant)?.1.map(|_|false)));
-            extras.push((h, extra, d.disabled, clip_children, &t.typography[variant], selectable, contain_scroll,t.scrollbars));
+            // Native collections own their axes after mounting. An unchanged
+            // non-scroll CSS box must not disable an attached keyed list or grid.
+            let css_scroll=matches!(&extra,Extras::Panel(_,axes,..) if axes[0]||axes[1]);
+            let sync_axes=css_scroll || prev.as_ref().is_none_or(|p|p.handle!=h || p.css_scroll);
+            extras.push((h, sync_axes, extra, d.disabled, clip_children, &t.typography[variant], selectable, contain_scroll,t.scrollbars));
             if !d.sections.is_empty() {
                 styled_text.push((h, d.sections.clone(), t.run_styles[variant].as_ref()));
             } else if t.run_styles.iter().any(|runs| !runs.is_empty())
@@ -2386,6 +2391,7 @@ impl Live {
             self.mounted.insert(
                 d.key,
                 Mounted {
+                    css_scroll,
                     gesture_binding,
                     paint_targets,
                     inherited_motion,
@@ -2435,7 +2441,7 @@ impl Live {
         if !changes.is_empty() {
             scene.apply(changes).map_err(|e| format!("{e:?}"))?
         }
-        for (h, extra, disabled, clip_children, typography, selectable, contain_scroll,bars) in extras {
+        for (h, sync_axes, extra, disabled, clip_children, typography, selectable, contain_scroll,bars) in extras {
             let err = |e| format!("Native style error: {e:?}");
             scene.set_disabled(h, disabled).map_err(err)?;
             match extra {
@@ -2447,9 +2453,7 @@ impl Live {
                     // @apply_box_shadows
                     // @apply_border_colors
                     // @apply_overflow_visible
-                    scene
-                        .set_scroll_axes(h, scroll[0], scroll[1], bars)
-                        .map_err(err)?;
+                    if sync_axes {scene.set_scroll_axes(h, scroll[0], scroll[1], bars).map_err(err)?;}
                     if scroll[0] || scroll[1] {
                         scene.set_scroll_chain(h, if contain_scroll { ui::ScrollChain::Contain } else { ui::ScrollChain::Edge }).map_err(err)?;
                     }
