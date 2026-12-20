@@ -3151,7 +3151,7 @@ fn script_module(
         .filter_map(|l| l.editor_input.as_ref())
         .collect::<BTreeSet<_>>();
     if !inputs.is_empty() {
-        exports.push_str("globalThis.__rvEditorInput=((listeners)=>(name,key,version,text)=>listeners[name](text,key,version))({\n");
+        exports.push_str("globalThis.__rvEditorInput=((listeners)=>(name,key,version,text)=>listeners[name]({type:'input',target:{value:text}},key,version))({\n");
         for name in inputs {
             if let Some((site, method)) = graph.handlers.get(name) {
                 writeln!(exports, "[{name:?}]:(text,key,version)=>__dispatchComponent({site},{method:?},key,version,undefined,text),").unwrap();

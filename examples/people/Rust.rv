@@ -42,7 +42,7 @@ impl State {
     <div class="page">
       <text class="title">People</text>
       <Frame>
-        <input class="field" aria-label="Search" v-model="query" placeholder="Search and press Enter" @keydown.enter="search"/>
+        <input class="field" aria-label="Search" v-model="query" placeholder="Search and press Enter" @keydown.enter="search()"/>
         <div class="row" v-for="user in users" :key="user.id">
           <text>{{ user.name }}</text>
           <text v-if="user.online">Online</text>

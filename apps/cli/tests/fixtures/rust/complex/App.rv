@@ -6,7 +6,7 @@
       <text>Check {{flag}} {{ changes }}</text>
       <textarea aria-label="Notes" v-model="notes"/>
       <text>Notes {{notes}}</text>
-      <input aria-label="Controlled" :value="label" @input="edit($event)" />
+      <input aria-label="Controlled" :value="label" @input="edit($event.target.value)" />
       <text>Edited {{label}}</text>
       <button @click="reverse">Reverse</button>
       <Counter v-for="name in names" :key="name" :label="name" @notify="update(name,$event)"/>

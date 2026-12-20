@@ -1,0 +1,11 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { draft: String }
+impl State {fn edit(&mut self, value:String){self.draft=value;}}
+</script>
+<template>
+ <window width="300px" height="180px">
+  <input aria-label="Name" :value="draft" @input="edit($event.target.value)"/>
+  <text>Saved {{ draft }}</text>
+ </window>
+</template>

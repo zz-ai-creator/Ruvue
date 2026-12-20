@@ -1,6 +1,6 @@
 <template>
   <window title="Controlled edit" width="400px" height="260px">
-    <input id="editor" aria-label="Editor" :value="value" @input="reject"/>
+    <input id="editor" aria-label="Editor" :value="value" @input="reject($event.target.value)"/>
     <button @click="attempt">Attempt</button>
     <text>Requested {{ seen }}</text>
   </window>

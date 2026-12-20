@@ -1346,12 +1346,17 @@ impl Pass<'_> {
                             continue;
                         }
                         if a.name == "input" {
-                            a.value = m.handler(
-                                self.setup,
-                                &a.value,
-                                &[ruvue_view::Type::String],
-                                a.byte,
-                            )?;
+                            if !a.value.contains('(') {
+                                return Err(Error::new(
+                                    a.byte,
+                                    "Use an explicit call with $event.target.value",
+                                ));
+                            }
+                            m.scope.native_fields =
+                                Some(&[("target.value", ruvue_view::Type::String)]);
+                            let result = m.handler(self.setup, &a.value, &[], a.byte);
+                            m.scope.native_fields = None;
+                            a.value = result?;
                             continue;
                         }
                     }
