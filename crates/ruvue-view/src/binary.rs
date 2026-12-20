@@ -88,7 +88,6 @@ pub struct Bindings {
     pub surface: Option<[String; 3]>,
     pub graphics: Option<(bool, String)>,
     pub pick: Option<(String, String)>,
-    pub layout_event: Option<(String, Option<String>)>,
     pub model_owner: Option<(usize, String)>,
     pub generation: Option<String>,
     pub label_field: Option<String>,

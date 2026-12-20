@@ -27,7 +27,7 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
             }),
         ),
         "div" => (
-            "@layout @click @keydown @keyup disabled :disabled aria-label accessible-label role aria-modal dismiss-focus aria-pressed aria-expanded aria-selected aria-controls aria-haspopup aria-disabled aria-checked aria-orientation aria-valuemin aria-valuemax aria-valuenow aria-valuetext aria-invalid aria-labelledby aria-describedby aria-required tabindex",
+            "@click @keydown @keyup disabled :disabled aria-label accessible-label role aria-modal dismiss-focus aria-pressed aria-expanded aria-selected aria-controls aria-haspopup aria-disabled aria-checked aria-orientation aria-valuemin aria-valuemax aria-valuenow aria-valuetext aria-invalid aria-labelledby aria-describedby aria-required tabindex",
             true,
             true,
             json!({
@@ -218,7 +218,7 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
             }),
         ),
         "surface" => (
-            ":source width height :width :height @layout",
+            ":source width height :width :height",
             false,
             false,
             json!({"defaults":{"objectFit":"fill","objectPosition":"50% 50%"},"requiredAttributes":[":source"],

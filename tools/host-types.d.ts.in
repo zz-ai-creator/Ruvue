@@ -137,6 +137,7 @@ declare module "ruvue/host" {
     disconnect():void
     takeRecords():IntersectionObserverEntry[]
   }
+  export function afterFrame(callback:()=>void):()=>void
   export class ResizeObserver {
     constructor(callback:(entries:ResizeObserverEntry[],observer:ResizeObserver)=>void)
     observe(target:ElementRef, options?:{box?:ResizeBox}):void

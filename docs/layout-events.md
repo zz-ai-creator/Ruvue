@@ -1,56 +1,67 @@
 # Layout events
 
-Use `@layout` on a `div` or `surface` to report the element's border box to
-a named setup function. A surface uses the same observer as a div and still
-requires its native source. The event requires a QuickJS or V8 script host.
+Observe element size with ResizeObserver. Use the window resize event for
+window changes and IntersectionObserver for rectangular intersections.
+Position-only changes do not notify a size observer. Read an element
+snapshot when you need its last committed logical bounds.
 
-```vue
-<script setup>
-const size = ref('Waiting')
-function measure(box) {
-    size.value = box ? box.width + ' × ' + box.height : 'Hidden'
+## Rust
+
+[Observe.rv](../tools/events/Observe.rv) shows a component-owned task.
+Register after the target is mounted, for example in a button handler.
+
+```rust
+fn start(&mut self, tasks: &mut Tasks<Self>) {
+    let Some(node) = tasks.host().reference("box") else { return };
+    let observer = tasks.resize_observer("sizes", |state, entries, _| {
+        let [w, h] = entries[0].boxes.border_size;
+        state.status = format!("{w} x {h}");
+    }).expect("requires layout-boxes 1");
+    assert!(observer.observe(&node, app::ResizeBox::BorderBox));
 }
-</script>
-
-<template>
-    <window width="480px" height="240px">
-        <div class="stack">
-            <div class="viewport" @layout="measure"/>
-            <text>{{ size }}</text>
-        </div>
-    </window>
-</template>
-
-<style scoped>
-.stack { display: flex; flex-direction: column; width: 100%; }
-.viewport { width: 100%; height: 120px; }
-</style>
 ```
 
-## Coordinates and lifetime
+Use `tasks.cancel("sizes")` to dispose that registration. No JavaScript
+runtime is required.
 
-- The first argument is a fresh `{ x, y, width, height }` record in logical
-  pixels, relative to the window's client origin. It includes scrolling and
-  popup placement. Coordinates precede transforms and device-pixel rounding.
-  A partially clipped element reports the full box.
-- A mounted element with no visible layout box reports `null`. This includes
-  fully clipped elements and those hidden by `v-show`. Becoming visible again
-  delivers the current box.
-- A root script observing a keyed list can take the string row key as a
-  second argument. Component listeners run on the owning mounted instance.
-- The first completed frame of a mount delivers an initial sample. Subsequent
-  frames report changes in any coordinate or visibility. Unchanged frames
-  do not call the handler. Removing the node with `v-if` drops its observation
-  without a final callback. Remounting starts a new observation. Use
-  `onUnmounted` in a component to dispose resources.
-- Desktop delivery is asynchronous after presentation. Script updates take
-  effect on a subsequent frame. Intermediate writes within a frame can
-  produce a single sample. Avoid cyclic writes to the observed geometry.
-  Offline commands settle image and layout events before returning and
-  report an error if they fail to settle within 64 passes.
+## TypeScript and JavaScript
 
-The [layout scenario](../crates/ruvue-backend-ruvis/tests/fixtures/layout-events/layout.json)
-checks initial delivery, unchanged geometry, resizing, visibility, component
-routing and remounting. Run it from its directory with
-`ruvue test App.rv --scenario layout.json --engine quickjs --scale 1 --json`.
-Repeat with `--engine v8` and `--scale 2` to verify logical coordinates.
+```vue
+<script setup lang="ts">
+import { afterFrame, elements, ResizeObserver } from "ruvue/host"
+const status = ref("Waiting")
+const observer = new ResizeObserver(([entry]) => {
+    const size = entry.borderBoxSize[0]
+    status.value = size.inlineSize + " x " + size.blockSize
+})
+afterFrame(() => observer.observe(elements("box")[0], {box:"border-box"}))
+</script>
+<template>
+  <window>
+    <div id="box" style="width:80px;height:24px"/>
+    <text>{{ status }}</text>
+  </window>
+</template>
+```
+
+The host helper `afterFrame` registers a one-shot callback after publishing
+a frame snapshot. Calling its returned function cancels the callback.
+An unmounted component releases its callbacks and observations. Observe
+a newly mounted replacement again even if the id is unchanged.
+
+The default box is content-box. You can also request border-box or
+device-pixel-content-box. The logical origin of contentRect is relative
+to the padding edge. Use `entry.target.snapshot()?.bounds` for the last
+logical border box including position. Hidden elements have zero sizes.
+Desktop notifications run asynchronously after presentation. Avoid
+feedback loops that resize the observed box on every delivery. Offline
+commands fail if updates do not settle within 64 passes.
+
+## Verification
+
+Use a renderer exposing layout-boxes revision 1. The registry version
+0.2.3 lacks this capability. The [scenario](../crates/ruvue-backend-ruvis/tests/fixtures/layout-events/layout.json)
+checks initial delivery, unchanged geometry, resizing, visibility, child
+components and remounting. Run from its directory with
+`ruvue test App.rv --scenario layout.json --ruvis-path <renderer> --engine quickjs --scale 1 --json`.
+Repeat with V8 and at scale 2.

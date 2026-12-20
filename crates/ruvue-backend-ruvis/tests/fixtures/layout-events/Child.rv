@@ -1,11 +1,13 @@
 <script setup>
+import { elements, afterFrame, ResizeObserver } from "ruvue/host"
 const status = ref('Pending')
-function measure(box) {
-    status.value = box ? 'Child ' + box.width : 'Hidden'
-}
+const observer = new ResizeObserver(([entry]) => {
+    status.value = 'Child ' + entry.borderBoxSize[0].inlineSize
+})
+afterFrame(() => observer.observe(elements("child-box")[0], {box:"border-box"}))
 </script>
 <template>
-    <div class="box" @layout="measure"><text>{{ status }}</text></div>
+    <div class="box" id="child-box"><text>{{ status }}</text></div>
 </template>
 <style scoped>
 .box { width: 120px; height: 32px; }

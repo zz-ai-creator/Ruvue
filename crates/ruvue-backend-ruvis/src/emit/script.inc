@@ -226,6 +226,10 @@ impl Bridge {
     fn layout_events(&mut self, live: &mut Live, scene: &Scene) -> ScriptResult<bool> {
         let mut sent = false;
         // @dom_route_flush
+        if self.app.take_frame_callbacks() {
+            self.session.worker.push("__rvAfterFrame",vec![],Policy::Ordered)?;
+            sent=true;
+        }
         // @measure_boxes
         // @ix_measure_boxes
         // @frame_batch
@@ -251,21 +255,6 @@ impl Bridge {
                     sent=true;
                 }
             }
-            let Some((name,_))=spec.layout_event else {continue};
-            if observation.last == Some(bounds) { continue; }
-            let mut args = vec![
-                Value::String(name.into()),
-                Value::String(key.1.clone()),
-                observation.version.clone().map_or(Value::Null, Value::String),
-            ];
-            if let Some(rect) = bounds {
-                args.extend(rect.map(|n| Value::Number(n.into())));
-            } else {
-                args.push(Value::Null);
-            }
-            self.session.worker.push("__rvLayout", args, Policy::Ordered)?;
-            observation.last = Some(bounds);
-            sent = true;
         }
         Ok(sent)
     }

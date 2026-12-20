@@ -55,7 +55,6 @@ struct Link {
     image: Option<images::Source>,
     surface: Option<[String; 3]>,
     graphics: Option<(bool, String)>,
-    layout_event: Option<(String, Option<String>)>,
     model_owner: Option<(usize, String)>,
     generation: Option<String>,
     label_field: Option<String>,
@@ -1113,17 +1112,6 @@ impl Pass<'_> {
                         "none" => false,
                         _ => return Err(error(a.byte, "Expected scrollbars=auto or none".into())),
                     };
-                }
-                Role::Event if a.name == "layout" => {
-                    if !matches!(n.source_tag.as_str(), "div" | "surface") || !name(&a.value) {
-                        return Err(error(
-                            a.byte,
-                            "@layout requires a named script handler on div or surface".into(),
-                        ));
-                    }
-                    if link.layout_event.replace((a.value, None)).is_some() {
-                        return Err(error(a.byte, "Duplicate layout listener".into()));
-                    }
                 }
                 Role::Literal | Role::Binding
                     if matches!(
@@ -2193,19 +2181,6 @@ fn compile_inner(
         ));
     }
     for link in &mut pass.links {
-        if let Some((event, generation)) = &mut link.layout_event {
-            if !c.setup.functions.contains_key(event) {
-                return Err(Diagnostic::new(
-                    path,
-                    &src,
-                    link.byte,
-                    format!("@layout requires a script handler: {event}"),
-                ));
-            }
-            if let Some((site, _)) = graph.handlers.get(event) {
-                *generation = graph.generations.get(site).cloned();
-            }
-        }
         for (_, event, version) in &mut link.standard {
             if let Some((site, _)) = graph.handlers.get(event) {
                 *version = graph.generations.get(site).cloned();
@@ -2742,7 +2717,6 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
             link.aria_hidden, link.aria_description, link.indeterminate, link.autofocus
         )
         .unwrap();
-        writeln!(attrs, "layout_event:{:?},", link.layout_event).unwrap();
         writeln!(
             out,
             "class_fields:&{:?},relations:&{:?},text_case:&{:?},",
@@ -3074,28 +3048,6 @@ fn script_module(
                 writeln!(exports, "[{name:?}]:(text)=>{name}(text),").unwrap();
             } else {
                 return Err(format!("Missing input handler {name}"));
-            }
-        }
-        exports.push_str("});\n");
-    }
-    let layouts = links
-        .iter()
-        .filter_map(|l| l.layout_event.as_ref().map(|(name, _)| name))
-        .collect::<BTreeSet<_>>();
-    if !layouts.is_empty() {
-        // Pass only scalars across the worker boundary. Construct the public
-        // record in the receiving engine, with no reference to a scene handle.
-        exports.push_str(
-            "globalThis.__rvLayout=((listeners)=>(name,key,version,x,y,width,height)=>{\n\
-             const box=x==null?null:{x,y,width,height},fn=listeners[name];\n\
-             if(version==null)fn(box,key);else fn(box,key,version);\n\
-             })({\n",
-        );
-        for name in layouts {
-            if let Some((site, method)) = graph.handlers.get(name) {
-                writeln!(exports, "[{name:?}]:(box,key,version)=>__dispatchComponent({site},{method:?},key,version,undefined,box),").unwrap();
-            } else {
-                writeln!(exports, "[{name:?}]:{name},").unwrap();
             }
         }
         exports.push_str("});\n");

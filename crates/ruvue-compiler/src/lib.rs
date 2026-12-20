@@ -24,6 +24,7 @@ pub const HOST_EXPORTS: &[&str] = &[
     "takeResult",
     "watchHost",
     "IntersectionObserver",
+    "afterFrame",
     "ResizeObserver",
     "revision",
 ];

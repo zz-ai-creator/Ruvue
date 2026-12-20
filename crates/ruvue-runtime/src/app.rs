@@ -181,6 +181,7 @@ struct State {
     next: u64,
     results: BTreeMap<u64, Reply>,
     track: bool,
+    frame_callbacks: bool,
     files: file_clipboard::Slot,
     clipboard: Option<Clipboard>,
     processing: bool,
@@ -203,6 +204,10 @@ impl Host {
     #[doc(hidden)]
     pub fn track(&self) {
         self.0.lock().unwrap().track = true;
+    }
+    #[doc(hidden)]
+    pub fn take_frame_callbacks(&self) -> bool {
+        std::mem::take(&mut self.0.lock().unwrap().frame_callbacks)
     }
     #[doc(hidden)]
     pub fn tracking(&self) -> bool {
@@ -423,6 +428,12 @@ impl Host {
             return Ok(Text(if args.is_empty() { "null" } else { "false" }.into()));
         }
         let value = match (name.as_str(), args) {
+            ("afterFrame", []) => {
+                let mut state = self.0.lock().unwrap();
+                state.track = true;
+                state.frame_callbacks = true;
+                serde_json::Value::Null
+            }
             ("observeIntersection", [Text(id), Text(target), Text(options)]) if !trial => {
                 serde_json::json!(self.watch_intersection(id, target, options))
             }

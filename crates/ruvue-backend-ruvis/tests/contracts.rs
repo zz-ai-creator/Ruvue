@@ -537,26 +537,17 @@ function resized() {}
 }
 
 #[test]
-fn layout_observers_require_an_eligible_node_and_script_handler() {
+fn reject_nonstandard_layout_listeners() {
     let project = Project::new("layout-event");
     let path = project.0.join("App.rv");
     let app = r#"<script setup>
 function measured(box) {}
 </script><template><window><div @layout="measured"/></window></template>"#;
     project.write("App.rv", app);
-    let program = ruvue_backend_ruvis::compile_program(&path).unwrap();
-    assert!(
-        program
-            .script
-            .as_ref()
-            .unwrap()
-            .contains("globalThis.__rvLayout")
-    );
-    let ir = program
-        .development_ir("quickjs", "software", "test")
-        .unwrap();
-    assert_eq!(ir["nodes"][1]["bindings"]["layout_event"][0], "measured");
     for bad in [
+        app.to_owned(),
+        app.replace("@layout=", "v-on:layout="),
+        app.replace("@layout=", "@layout.once="),
         app.replace("<div ", "<button "),
         app.replace("@layout=\"measured\"", "@layout=\"measured()\""),
         app.replace("function measured(box) {}", "const other = ref(0)"),

@@ -1,5 +1,15 @@
 // Native clocks own deadlines. Only the script worker invokes callbacks.
 function __newTimers(observe) {
+    const afterFrame = new Set();
+    globalThis.__rvAfterFrame = () => {
+        const batch=Array.from(afterFrame);
+        for(const entry of batch){
+            if(!afterFrame.delete(entry)) continue;
+            entry.release();
+            const result=entry.fn();
+            if(observe) observe(result);
+        }
+    };
     const intersections = new Map();
     const rect = ([x,y,width,height]) => Object.freeze({x,y,width,height,left:x,top:y,right:x+width,bottom:y+height});
     globalThis.__rvIntersect = id => {
@@ -52,12 +62,14 @@ function __newTimers(observe) {
         snapshot: () => JSON.stringify(entries()),
         scope(dispose) {
             const owned = new Set();
+            const frames = new Set();
             let live = true;
             function clear(id) {
                 if (owned.delete(id)) tasks.delete(id);
             }
             if (dispose) dispose(() => {
                 live = false;
+                for(const entry of frames) entry.release();
                 for (const id of owned) clear(id);
                 keyed.clear();
             });
@@ -183,6 +195,14 @@ function __newTimers(observe) {
             })) : [];
             return {
                 ResizeObserver, IntersectionObserver,
+                afterFrame(fn){
+                    if(!live || typeof fn!=="function") throw TypeError("Expected live frame callback");
+                    const entry={fn,release:()=>{frames.delete(entry);afterFrame.delete(entry)}};
+                    frames.add(entry);
+                    afterFrame.add(entry);
+                    call("afterFrame");
+                    return entry.release;
+                },
                 get elements(){call("track");return refs},
                 get watchHost(){call("track");return (read,update,ms) => {
                     let previous;

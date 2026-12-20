@@ -526,8 +526,8 @@ function open(){ count.value++ }
 }
 
 #[test]
-#[ignore = "Requires Ruvis and both script engines"]
-fn layout_events_follow_visibility_and_mount_lifetime() {
+#[ignore = "Requires Ruvis layout-boxes 1 and both script engines"]
+fn resize_observers_follow_visibility_and_mount_lifetime() {
     let dir = root().join("crates/ruvue-backend-ruvis/tests/fixtures/layout-events");
     for engine in ["quickjs", "v8"] {
         for scale in ["1", "2"] {
@@ -667,7 +667,7 @@ fn keyed_clicks_and_component_events_follow_current_rows() {
 }
 
 #[test]
-#[ignore = "Requires Ruvis surface-layout v1 and both engines"]
+#[ignore = "Requires Ruvis surface-layout and layout-boxes v1 and both engines"]
 fn surface_layout_follows_css_without_native_window() {
     let dir = root().join("examples/surface");
     for engine in ["quickjs", "v8"] {

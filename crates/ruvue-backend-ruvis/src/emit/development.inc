@@ -272,7 +272,6 @@ fn template(node:&rvui::Node,block:std::rc::Rc<TemplateBlock>)->Template{
         native_choice: matches!(node.tag.as_str(),"input" | "progress" | "select") && b.editor.is_none(),
         state: state.bind(),
         event: b.click.bind(),
-        layout_event: b.layout_event.bind(),
         parent: node.parent.bind(),
         switch: node.switch.bind(),
         literal_text: literal,

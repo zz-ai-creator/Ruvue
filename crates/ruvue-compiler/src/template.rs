@@ -1352,6 +1352,12 @@ impl Pass<'_> {
                     a.value = self.rust.as_deref_mut().unwrap().model(self.setup, a, ty)?;
                 }
                 Role::Event => {
+                    if a.name.split('.').next() == Some("layout") {
+                        return Err(Error::new(
+                            a.byte,
+                            "@layout is not an HTML event. Use ResizeObserver for sizes and ElementRef snapshots for position",
+                        ));
+                    }
                     let authored_click = a.name == "click" && dom_click;
                     let notification =
                         choice_input && ruvue_view::event_binding::choice_notification(&a.name);
@@ -1529,19 +1535,10 @@ impl Pass<'_> {
                             continue;
                         }
                     }
-                    if self.rust.is_some() && matches!(a.name.as_str(), "layout" | "change") {
+                    if self.rust.is_some() && a.name == "change" {
                         return Err(Error::new(
                             a.byte,
                             "Rust handlers with event payloads are not supported yet",
-                        ));
-                    }
-                    if a.name == "layout"
-                        && matches!(n.tag.as_str(), "div" | "surface")
-                        && !ident(a.value.trim())
-                    {
-                        return Err(Error::new(
-                            a.byte,
-                            "@layout requires a named script handler",
                         ));
                     }
                     a.value = self.scoped_expression(&a.value, a.byte, None, row, false)?;

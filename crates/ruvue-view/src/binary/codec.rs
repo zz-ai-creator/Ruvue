@@ -443,7 +443,6 @@ bindings!(
     3: surface,
     4: graphics,
     5: pick,
-    7: layout_event,
     9: model_owner,
     10: generation,
     11: label_field,

@@ -1426,7 +1426,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -1529,7 +1528,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -1630,7 +1628,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -1776,7 +1773,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -2196,7 +2192,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -2297,7 +2292,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -2498,7 +2492,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -2663,7 +2656,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -2818,7 +2810,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -2964,7 +2955,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -3064,7 +3054,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -3165,7 +3154,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -3266,7 +3254,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -3909,7 +3896,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -4010,7 +3996,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -4530,7 +4515,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -4631,7 +4615,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -4733,7 +4716,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -4878,7 +4860,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -4981,7 +4962,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -5108,7 +5088,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -5377,7 +5356,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -5478,7 +5456,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -5875,7 +5852,6 @@
         "height",
         ":width",
         ":height",
-        "@layout",
         "id",
         "class",
         "style",
@@ -6242,7 +6218,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -9632,6 +9607,7 @@
       "takeResult",
       "watchHost",
       "IntersectionObserver",
+      "afterFrame",
       "ResizeObserver",
       "revision"
     ],

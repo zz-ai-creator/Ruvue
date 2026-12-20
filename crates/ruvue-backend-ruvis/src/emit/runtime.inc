@@ -483,7 +483,6 @@ struct TemplateBlock {
     reset_action: Option<&'static str>,
     selection:Option<[&'static str;3]>,
     popup: Option<(&'static str, u32, u32, bool)>,
-    layout_event: Option<(&'static str, Option<&'static str>)>,
     close: Option<&'static str>,
     draggable: Option<(bool,&'static str)>,
     scrollbars: bool,
@@ -526,7 +525,6 @@ impl Template {
 }
 struct Desired {
     graphics: Option<(bool, String)>,
-    layout_version: Option<String>,
 
     key: Key,
     parent: Option<Key>,
@@ -579,9 +577,6 @@ struct Mounted {
 }
 struct LayoutObservation {
     viewport: Option<([f64;6],bool,[i32;4])>,
-    version: Option<String>,
-    // Distinguish the first sample from a mounted but invisible node.
-    last: Option<Option<[f32; 4]>>,
 }
 fn style_group(reduce: bool, viewport: [f32; 2], switches: usize, theme: usize) -> usize {
     let width = viewport[0];
@@ -1126,7 +1121,6 @@ impl Live {
                         disabled,
                         classes,
                         generation,
-                        layout_version: t.layout_event.and_then(|(_, v)| v).map(read).transpose()?,
                         versions: t
                             .keys
                             .iter()
@@ -1974,7 +1968,7 @@ impl Live {
                 if t.mask & 0x1077 != 0 {
                     self.watched.push(d.key.clone());
                 }
-                if t.layout_event.is_some() || t.viewport_event.is_some() {
+                if t.viewport_event.is_some() {
                     self.layout_keys.push(d.key.clone());
                 }
             }
@@ -2035,7 +2029,6 @@ impl Live {
                 && p.placeholder == d.placeholder
                 && p.versions == d.versions
                 && p.generation == d.generation
-                && p.observation.as_ref().is_none_or(|o| o.version == d.layout_version)
                 && p.label == d.label
                 && p.text == d.text
                 // A rejected edit leaves the projection unchanged but the native buffer dirty.
@@ -2686,11 +2679,10 @@ impl Live {
                     paint_targets,
                     inherited_motion,
                     color_motion,
-                    observation: (t.layout_event.is_some() || t.viewport_event.is_some()).then(|| {
+                    observation: (t.viewport_event.is_some()).then(|| {
                         prev.as_mut().and_then(|p| p.observation.take())
-                            .filter(|o| o.version == d.layout_version)
                             .unwrap_or_else(|| Box::new(LayoutObservation {
-                                version: d.layout_version, last: None, viewport: None,
+                                viewport: None,
                             }))
                     }),
                     handle: h,
