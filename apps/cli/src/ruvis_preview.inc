@@ -462,7 +462,7 @@ impl Preview {
                 .ok_or("Element is not actionable")?;
         }
         let before=self.live.keys.borrow().len();
-        let action=self.scene.dispatch(Input::Click(h));
+        let action=self.dispatch_activation(Input::Click(h),self.input.modifiers());
         if action.is_none() && self.live.keys.borrow().len()==before{return Err("Element is outside the active scope".into())}
         Ok(action)
     }

@@ -13,7 +13,23 @@ impl Default for ScenarioInput {
         }
     }
 }
+impl ScenarioInput {
+    fn held(&self, name: &str) -> bool {
+        self.keys.iter().any(|k| k.split('+').any(|m| m == name))
+    }
+    fn modifiers(&self) -> [bool;4] {
+        ["Shift","Control","Alt","Meta"].map(|name| self.held(name))
+    }
+}
 impl Preview {
+    fn dispatch_activation(&mut self, action: Input, flags: [bool;4]) -> Option<Handle> {
+        if !ui::CAPABILITIES.iter().any(|&(k,v)|k=="activation-modifiers" && v>=1) {
+            return self.scene.dispatch(action);
+        }
+        let mut m=self.scene.activation_modifiers();
+        [m.shift,m.ctrl,m.alt,m.meta]=flags;
+        self.scene.dispatch_with_modifiers(action,m)
+    }
     fn input_step(&mut self, op: &str, arg: &Json) -> Check<bool> {
         let text = || arg.as_str().ok_or_else(|| format!("{op} expects a string"));
         match op {
@@ -25,14 +41,12 @@ impl Preview {
                 if !ui::CAPABILITIES.iter().any(|&(k,v)|k=="activation-modifiers" && v>=1) {
                     return Err("Click modifiers require Ruvis activation-modifiers 1".into())
                 }
-                let flag=|key:&str|data.get(key).map(|v|v.as_bool().ok_or("Expected boolean modifier")).unwrap_or(Ok(false));
-                let mut m=self.scene.activation_modifiers();
-                m.shift=flag("shift")?;
-                m.ctrl=flag("ctrl")?;
-                m.alt=flag("alt")?;
-                m.meta=flag("meta")?;
+                let mut flags=self.input.modifiers();
+                for (slot,key) in flags.iter_mut().zip(["shift","ctrl","alt","meta"]) {
+                    if let Some(value)=data.get(key){*slot=value.as_bool().ok_or("Expected boolean modifier")?}
+                }
                 let h=self.find(arg["label"].as_str().ok_or("Expected click label")?).ok_or("Missing click target")?;
-                let action=self.scene.dispatch_with_modifiers(Input::Click(h),m).ok_or("Not actionable")?;
+                let action=self.dispatch_activation(Input::Click(h),flags).ok_or("Not actionable")?;
                 self.activate(action)?;
                 return Ok(true)
             }
@@ -182,7 +196,7 @@ impl Preview {
                     _=>return Err("Expected wheel deltaMode 0 (pixel) or 1 (line)".into()),
                 };
                 let flag=|name:&str,key:&str| fields.get(name).map_or_else(
-                    ||Ok(self.input.keys.iter().any(|k|k.split('+').any(|m|m==key))),
+                    ||Ok(self.input.held(key)),
                     |v|v.as_bool().ok_or("Expected boolean wheel modifier")
                 );
                 let keys=[flag("shiftKey","Shift")?,flag("ctrlKey","Control")?,flag("altKey","Alt")?,flag("metaKey","Meta")?];
@@ -334,7 +348,7 @@ impl Preview {
             return Ok(true);
         }
         if let Some(activate) = self.scene.button_key(event) {
-            if activate && let Some(h) = self.scene.dispatch(Input::Activate) {
+            if activate && let Some(h) = self.dispatch_activation(Input::Activate,[event.shift,event.ctrl,event.alt,event.meta]) {
                 self.activate(h)?;
             }
             return Ok(true);
@@ -378,11 +392,7 @@ impl Preview {
         let held = |name: &str| {
             modifiers.contains(name)
                 || (pressed && key == name)
-                || self
-                    .input
-                    .keys
-                    .iter()
-                    .any(|k| k.split('+').any(|m| m == name))
+                || self.input.held(name)
         };
         let mut event = ui::KeyInput {
             key: if held("Shift") && key.chars().count() == 1 {
