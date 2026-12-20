@@ -1,0 +1,246 @@
+use ruvis::ui::{self, Handle, PointerDevice, PointerPhase as Edge, RawInput, RawReply};
+use ruvue_runtime::events::*;
+use std::{cell::RefCell, collections::HashMap, rc::Rc};
+
+/// One binding per window. Keep the map independent from the native scene borrow.
+#[derive(Default)]
+pub struct InputTree {
+    pub router: Router,
+    focus: std::cell::Cell<Option<Element>>,
+    elements: RefCell<HashMap<Handle, Element>>,
+    reverse: RefCell<HashMap<Element, Handle>>,
+}
+impl InputTree {
+    pub fn mount(&self, h: Handle, parent: Option<Element>) -> Result<Element, Error> {
+        if let Some(prev) = self.element(h) {
+            return Ok(prev);
+        }
+        let el = self.router.mount(parent)?;
+        self.elements.borrow_mut().insert(h, el);
+        self.reverse.borrow_mut().insert(el, h);
+        Ok(el)
+    }
+    pub fn element(&self, h: Handle) -> Option<Element> {
+        self.elements.borrow().get(&h).copied()
+    }
+    pub fn remove(&self, h: Handle) {
+        let Some(at) = self.elements.borrow_mut().remove(&h) else {
+            return;
+        };
+        self.reverse.borrow_mut().remove(&at);
+        self.router.unmount(at);
+        self.elements
+            .borrow_mut()
+            .retain(|_, e| self.router.mounted(*e));
+        self.reverse
+            .borrow_mut()
+            .retain(|e, _| self.router.mounted(*e));
+    }
+    pub fn sync_focus(&self, scene: &ui::Scene) {
+        let next = scene.focused().and_then(|h| self.element(h));
+        let prior = self.focus.replace(next).filter(|e| self.router.mounted(*e));
+        if prior == next {
+            return;
+        }
+        for (el, other, kind, bubbles) in [
+            (prior, next, Kind::Blur, false),
+            (prior, next, Kind::Focusout, true),
+            (next, prior, Kind::Focus, false),
+            (next, prior, Kind::Focusin, true),
+        ] {
+            if let Some(at) = el {
+                let ev = Event::new(
+                    kind,
+                    Data::Focus {
+                        related_target: other,
+                    },
+                    bubbles,
+                    false,
+                )
+                .unwrap();
+                let _ = self.router.dispatch(at, &ev);
+            }
+        }
+    }
+    pub fn observe_scroll(
+        self: &Rc<Self>,
+        scene: &mut ui::Scene,
+        h: Handle,
+    ) -> Result<[ui::ListenerId; 2], ui::Error> {
+        let at = self.element(h).ok_or(ui::Error::Invalid)?;
+        let observe = |kind| {
+            let tree = self.clone();
+            move |_: ui::ScrollChange| {
+                let ev = Event::new(kind, Data::Base, false, false).unwrap();
+                let _ = tree.router.dispatch(at, &ev);
+            }
+        };
+        let first = scene.listen_scroll(h, observe(Kind::Scroll))?;
+        match scene.listen_scroll_end(h, observe(Kind::Scrollend)) {
+            Ok(last) => Ok([first, last]),
+            Err(e) => {
+                scene.unlisten(first);
+                Err(e)
+            }
+        }
+    }
+    pub fn install(self: &Rc<Self>, scene: &mut ui::Scene) {
+        let tree = self.clone();
+        let mut contacts = HashMap::new();
+        let mut serial = 1i32;
+        scene.on_raw_input(move |scene, raw| {
+            let scale = f64::from(scene.scale_factor());
+            let mut reply = RawReply::default();
+            let lookup = |h: Option<Handle>| {
+                h.and_then(|v| tree.element(v))
+                    .or_else(|| tree.element(scene.root()))
+            };
+            match raw {
+                RawInput::Capture { .. } => {}
+                RawInput::Key {
+                    target,
+                    event,
+                    code,
+                } => {
+                    let Some(el) = lookup(Some(*target)) else {
+                        return reply;
+                    };
+                    let data = Data::Keyboard(Key {
+                        key: if event.key == "Space" {
+                            " ".into()
+                        } else {
+                            event.key.clone()
+                        },
+                        code: code.clone().unwrap_or_default(),
+                        repeat: event.repeat,
+                        is_composing: false,
+                        modifiers: Modifiers {
+                            ctrl_key: event.ctrl,
+                            alt_key: event.alt,
+                            meta_key: event.meta,
+                            shift_key: event.shift,
+                        },
+                    });
+                    let ev = Event::new(
+                        if event.pressed {
+                            Kind::Keydown
+                        } else {
+                            Kind::Keyup
+                        },
+                        data,
+                        true,
+                        true,
+                    )
+                    .unwrap();
+                    reply.prevent_default = tree
+                        .router
+                        .dispatch(el, &ev)
+                        .is_ok_and(|o| o.default_prevented);
+                }
+                RawInput::Wheel {
+                    target,
+                    position,
+                    delta,
+                    lines,
+                    modifiers,
+                } => {
+                    let Some(el) = lookup(*target) else {
+                        return reply;
+                    };
+                    let unit = if *lines { 1. } else { scale };
+                    let ev = Event::new(
+                        Kind::Wheel,
+                        Data::Wheel {
+                            mouse: point(*position, scale, *modifiers),
+                            delta: [delta[0] / unit, delta[1] / unit, 0.],
+                            mode: if *lines {
+                                DeltaMode::Line
+                            } else {
+                                DeltaMode::Pixel
+                            },
+                        },
+                        true,
+                        true,
+                    )
+                    .unwrap();
+                    reply.prevent_default = tree
+                        .router
+                        .dispatch(el, &ev)
+                        .is_ok_and(|o| o.default_prevented);
+                }
+                RawInput::Pointer {
+                    hit,
+                    contact,
+                    button,
+                    buttons,
+                    is_primary,
+                    modifiers,
+                    ..
+                } => {
+                    let Some(el) = lookup(*hit) else { return reply };
+                    let mouse = contact.device == PointerDevice::Mouse;
+                    let id = if mouse {
+                        1
+                    } else {
+                        *contacts.entry(contact.id).or_insert_with(|| {
+                            serial = serial.checked_add(1).expect("pointer IDs exhausted");
+                            serial
+                        })
+                    };
+                    let kind = match contact.phase {
+                        Edge::Start if buttons.count_ones() == 1 => Kind::Pointerdown,
+                        Edge::End if *buttons == 0 => Kind::Pointerup,
+                        Edge::Cancel => Kind::Pointercancel,
+                        _ => Kind::Pointermove,
+                    };
+                    let p = Pointer {
+                        pointer_id: id,
+                        pointer_type: match contact.device {
+                            PointerDevice::Mouse => "mouse",
+                            PointerDevice::Touch => "touch",
+                            PointerDevice::Pen => "pen",
+                        },
+                        is_primary: *is_primary,
+                        buttons: *buttons,
+                        button: *button,
+                        pressure: contact
+                            .pressure
+                            .unwrap_or(if *buttons == 0 { 0. } else { 0.5 }),
+                        width: 1.,
+                        height: 1.,
+                        ..point(contact.position, scale, *modifiers)
+                    };
+                    reply.prevent_default = tree
+                        .router
+                        .pointer_edge(el, kind, p)
+                        .is_ok_and(|o| o.default_prevented);
+                    if matches!(kind, Kind::Pointerup | Kind::Pointercancel) {
+                        contacts.remove(&contact.id);
+                    } else if *buttons != 0 {
+                        let dest = tree
+                            .router
+                            .pending_capture(id)
+                            .and_then(|v| tree.reverse.borrow().get(&v).copied());
+                        if scene.pointer_capture(contact.id) != dest {
+                            reply.capture = Some(dest);
+                        }
+                    }
+                }
+            }
+            reply
+        });
+    }
+}
+fn point([x, y]: [f64; 2], scale: f64, m: ui::ActivationModifiers) -> Pointer {
+    Pointer {
+        client_x: x / scale,
+        client_y: y / scale,
+        modifiers: Modifiers {
+            shift_key: m.shift,
+            ctrl_key: m.ctrl,
+            alt_key: m.alt,
+            meta_key: m.meta,
+        },
+        ..Default::default()
+    }
+}

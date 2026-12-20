@@ -32,6 +32,13 @@ impl Router {
         }
         Ok(())
     }
+    pub fn pending_capture(&self, id: i32) -> Option<Element> {
+        self.pointers
+            .borrow()
+            .get(&id)?
+            .pending
+            .filter(|h| self.nodes.borrow().contains_key(h))
+    }
     pub fn has_pointer_capture(&self, at: Element, id: i32) -> bool {
         self.nodes.borrow().contains_key(&at)
             && self

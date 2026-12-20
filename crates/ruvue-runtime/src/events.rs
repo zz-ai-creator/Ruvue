@@ -271,6 +271,9 @@ pub struct Outcome {
     pub target_alive: bool,
 }
 impl Router {
+    pub fn mounted(&self, at: Element) -> bool {
+        self.nodes.borrow().contains_key(&at)
+    }
     pub fn mount(&self, parent: Option<Element>) -> Result<Element, Error> {
         let mut nodes = self.nodes.borrow_mut();
         if parent.is_some_and(|p| !nodes.contains_key(&p)) {
