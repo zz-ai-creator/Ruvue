@@ -26,7 +26,7 @@ path = "elements.rs"
 gles = []
 script = []
 [dependencies]
-ruvis = { version = "=0.2.2", features = ["desktop"] }
+ruvis = { version = "=0.2.3", features = ["desktop"] }
 [profile.dev]
 debug = 0
 """, encoding="utf8")

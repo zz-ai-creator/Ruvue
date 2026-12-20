@@ -22,7 +22,7 @@ env = {k: v for k, v in os.environ.items() if not k.startswith(
 env.update(CARGO_HOME=str(home), RUVUE_CACHE_DIR=str(cache),
            CARGO_TARGET_DIR=str(lab / "target"))
 registry = "registry+https://github.com/rust-lang/crates.io-index"
-wanted = {"ruvis": "0.2.2", "ruvis-gles": "0.2.1"}
+wanted = {"ruvis": "0.2.3", "ruvis-gles": "0.2.1"}
 
 
 def packages(lock):
@@ -47,7 +47,7 @@ name = "cold-renderer"
 version = "0.0.0"
 edition = "2024"
 [dependencies]
-ruvis = { version = "=0.2.2", features = ["desktop", "gles"] }
+ruvis = { version = "=0.2.3", features = ["desktop", "gles"] }
 """)
 (lab / "src").mkdir()
 (lab / "src/main.rs").write_text("fn main() { let _ = ruvis::ui::MotionProperty::Gradient; }")

@@ -24,31 +24,51 @@ fn renderer_inputs() {
     }
 }
 
-// The framework requires Ruvis 0.2.2. Allow an explicit compatibility
-// runtime for projects testing older standalone emit targets.
-fn cargo_renderer(source: String) -> String {
-    let mut source = source;
-    if let Some(file) = renderer_manifest()
-        && let Some(manifest) = fs::read_to_string(file)
-            .ok()
-            .and_then(|s| s.parse::<toml::Table>().ok())
-        && let Some(caps) = manifest
-            .get("package")
-            .and_then(|v| v.get("metadata"))
-            .and_then(|v| v.get("ruvis"))
-            .and_then(|v| v.get("capabilities"))
-    {
-        let supports = |name: &str| {
-            caps.get(name)
-                .and_then(toml::Value::as_integer)
-                .is_some_and(|n| n >= 1)
-        };
-        if supports("clip-bounds") {
-            source = ruvue_backend_ruvis::clip_bounds_host(&source);
+/// Capabilities required by generated hosts and available since registry Ruvis 0.2.3.
+pub fn registry_capability(name: &str) -> bool {
+    matches!(
+        name,
+        "clip-bounds"
+            | "list-navigation"
+            | "listener-lifecycle"
+            | "desktop-events"
+            | "motion-tracks"
+    )
+}
+
+fn cargo_renderer(mut source: String) -> String {
+    let path = renderer_manifest();
+    let manifest = path
+        .as_ref()
+        .and_then(|p| fs::read_to_string(p).ok())
+        .and_then(|s| s.parse::<toml::Table>().ok());
+    let supports = |name: &str| {
+        if path.is_none() {
+            return registry_capability(name);
         }
-        if supports("list-navigation") {
-            source = ruvue_backend_ruvis::list_navigation_host(&source);
-        }
+        manifest
+            .as_ref()
+            .and_then(|m| {
+                m.get("package")?
+                    .get("metadata")?
+                    .get("ruvis")?
+                    .get("capabilities")?
+                    .get(name)?
+                    .as_integer()
+            })
+            .is_some_and(|n| n >= 1)
+    };
+    if supports("clip-bounds") {
+        source = ruvue_backend_ruvis::clip_bounds_host(&source);
+    }
+    if supports("list-navigation") {
+        source = ruvue_backend_ruvis::list_navigation_host(&source);
+    }
+    if supports("listener-lifecycle") {
+        source = ruvue_backend_ruvis::listener_host(&source);
+    }
+    if supports("desktop-events") {
+        source = ruvue_backend_ruvis::desktop_events_host(&source);
     }
     if env::var("RUVUE_MOTION_TRACKS").as_deref() != Ok("0") {
         source

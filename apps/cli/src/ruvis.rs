@@ -1216,6 +1216,9 @@ fn supports_motion_tracks(root: Option<&Path>) -> bool {
     root.is_none() || supports_renderer_capability(root, "motion-tracks")
 }
 fn supports_renderer_capability(root: Option<&Path>, name: &str) -> bool {
+    if root.is_none() {
+        return ruvue_build::registry_capability(name);
+    }
     root.is_some_and(|path| {
         fs::read_to_string(path.join("Cargo.toml"))
             .ok()
@@ -1458,17 +1461,16 @@ fn build(
                     .into(),
             );
         }
-        let root = ruvis.as_ref().ok_or(
-            "--host-features requires a modular --ruvis-path. Omit it to keep the full registry defaults.",
-        )?;
-        let table = fs::read_to_string(root.join("Cargo.toml"))?.parse::<toml::Table>()?;
         api = ruvue_build::host_features::resolve(request, ui_only)?;
-        for f in &api {
-            if table.get("features").and_then(|v| v.get(f)).is_none() {
-                return Err(format!(
-                    "Selected Ruvis lacks feature {f}. Use a modular --ruvis-path"
-                )
-                .into());
+        if let Some(root) = &ruvis {
+            let table = fs::read_to_string(root.join("Cargo.toml"))?.parse::<toml::Table>()?;
+            for f in &api {
+                if table.get("features").and_then(|v| v.get(f)).is_none() {
+                    return Err(format!(
+                        "Selected Ruvis lacks feature {f}. Use a modular --ruvis-path"
+                    )
+                    .into());
+                }
             }
         }
         specialized = ruvue_build::host_features::specialize(source, &api);
@@ -1501,6 +1503,9 @@ fn build(
         &target,
         &policy.root,
     ))?);
+    if ruvis.is_none() {
+        digest.update(b"ruvis-registry-0.2.3");
+    }
     if explicit {
         digest.update(b"host-features-v1");
         digest.update(serde_json::to_vec(&api)?);
@@ -1575,7 +1580,7 @@ ruvis={{{},{defaults}features={feature_list}}}
 "#,
         match &ruvis {
             Some(path) => format!("path={}", toml_path(path)?),
-            None => "version=\"0.2.2\"".to_string(),
+            None => "version=\"0.2.3\"".to_string(),
         }
     );
 
