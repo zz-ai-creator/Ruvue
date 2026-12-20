@@ -306,7 +306,7 @@ impl Program {
             "strings":ui.resources,"motionMedia":ui.motion_media,"breakpoints":ui.breakpoints,"switches":ui.switches.len(),
             "script":self.script,"bridge":self.script_data
         });
-        if mode == "desktop"
+        if matches!(mode, "desktop" | "inspect")
             && let Some(root) = &self.behavior
             && document["bridge"]["adapter"].is_string()
         {
@@ -623,8 +623,10 @@ fn append_behavior(
         HostKind::Prepared | HostKind::Cargo | HostKind::StaticCargo
     );
     let compiled = matches!(kind, HostKind::Static | HostKind::StaticCargo);
-    let dynamic = !compiled && mode == "desktop";
-    let can_watch = dynamic && matches!(kind, HostKind::Development);
+    // Offline measurement consumes the same mixed-script view as desktop.
+    // Only the desktop event loop may replace it while running.
+    let dynamic = !compiled && matches!(mode, "desktop" | "inspect");
+    let can_watch = mode == "desktop" && matches!(kind, HostKind::Development);
     host.push_str(r#"fn native_full()->bool {std::env::var_os("RUVUE_NATIVE_FULL").as_deref()==Some(std::ffi::OsStr::new("1"))}"#);
     if module.declarations().any(|m| m.adapter.is_some()) {
         host.push_str("use ruvue_runtime::ScriptEngine;\n");

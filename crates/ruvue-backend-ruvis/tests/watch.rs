@@ -125,6 +125,11 @@ fn mixed_desktop_uses_data_for_script_contracts_and_code_for_rust() {
         std::fs::write(&component, child).unwrap();
         let p = compile_development(&entry, false, None).unwrap();
         let view = p.development_ir("quickjs", "software", "desktop").unwrap();
+        let inspect = p.development_ir("quickjs", "software", "inspect").unwrap();
+        assert_eq!(inspect["bridge"], view["bridge"]);
+        let host = p.development_host("quickjs", "software", "inspect", "");
+        let catalog = inspect["bridge"]["catalog"].as_str().unwrap();
+        assert!(host.contains(&format!("const CATALOG:&str={catalog:?};")));
         let modules = &view["bridge"]["plan"]["script_factories"];
         assert!(modules[0].is_null());
         let revision = modules[1]["revision"].as_str().unwrap().to_owned();
