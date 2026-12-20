@@ -234,4 +234,4 @@ Ruvis 0.2.3 在 Windows 上为部分文字节点扩大墨迹裁剪区（CSS-43�
 
 `tools/css-compat/verify.py --ruvis-path <checkout>` 将候选依赖同步传给生成宿主和独立交互测试，并增加弹层专项。auto、hint、manual 各自组合 Rust 或脚本入口、是否 autofocus 的 12 组生命周期均在 Chrome 和两个原生宿主通过。相关脚本为 `popover.py --blur`、`popover_events.py` 及 `popover_stack.py --focus`，手动父层另加 `--manual-parent`。
 
-预览分支基于 a2f70c5，六库导入 101 项、样式 11 项，52 组 1979 条警告。候选依赖 Chrome 69 帧、Gallery 12 帧和稳定后 6 帧通过。默认注册表依赖下手动层普通生命周期和两项独立交互测试通过，但动态主题视觉测试要求标准输入事件接口，未通过。此分支与后续 CSS 实现独立统计。
+预览分支基于 a2f70c5，六库导入 101 项、样式 11 项，52 组 1979 条警告。候选依赖 Chrome 69 帧、Gallery 12 帧和稳定后 6 帧通过。默认注册表依赖下，直接按钮激活和选择框默认键盘导航已恢复，动态主题在 Chrome 69 帧中通过。两类宿主分别验证了选择值、展开和收起，以及弹层状态、相对选择器和重开。涉及标准事件数据、传播或取消的路径仍需要相应的 Ruvis 接口。此分支与后续 CSS 实现独立统计。

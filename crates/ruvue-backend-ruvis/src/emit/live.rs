@@ -472,6 +472,7 @@ fn read_source(
 }
 
 struct Pass<'a> {
+    observed_keys: bool,
     native: bool,
     path: &'a Path,
     src: &'a str,
@@ -1138,9 +1139,13 @@ impl Pass<'_> {
                         ));
                     }
                 }
-                Role::Event | Role::NativeListener
+                Role::Event | Role::NativeListener | Role::DefaultAction
                     if a.role == Role::NativeListener
-                        || a.name != "click"
+                        || a.role == Role::DefaultAction
+                            && self.observed_keys
+                            && a.name.starts_with("keydown.")
+                        || a.role == Role::Event
+                            && a.name != "click"
                             && ruvue_view::event_binding::native_fields(&a.name).is_some() =>
                 {
                     if !name(&a.value) {
@@ -1623,7 +1628,7 @@ impl Pass<'_> {
                             .to_owned(),
                     );
                 }
-                Role::Event
+                Role::DefaultAction | Role::Event
                     if matches!(a.name.as_str(), "keydown" | "keyup")
                         || a.name.starts_with("keydown.")
                         || a.name.starts_with("keyup.") =>
@@ -2247,7 +2252,22 @@ fn compile_inner(
         .collect();
     let names: Vec<_> = detected.iter().map(String::as_str).collect();
     let switches = explicit.unwrap_or(&names);
+    let nodes = c.root.descendants();
+    let plain_actions = nodes.iter().all(|n| {
+        n.source_tag != "form"
+            && n.attributes.iter().all(|a| {
+                a.role != Role::NativeListener
+                    || matches!(a.spelling.as_str(), "@click" | "v-on:click")
+            })
+    });
+    let observed_keys = nodes.iter().any(|n| {
+        n.attributes.iter().any(|a| {
+            matches!(a.role, Role::Event | Role::NativeListener)
+                && (a.name.starts_with("keydown") || a.name.starts_with("keyup"))
+        })
+    });
     let mut pass = Pass {
+        observed_keys,
         native: c.rust.is_some(),
         path,
         src: &src,
@@ -2271,6 +2291,46 @@ fn compile_inner(
         .sort_by_key(|n| n.tag == "dialog" && !n.attributes.iter().any(|a| a.name == "popover"));
     super::document_boxes(&mut c);
     pass.visit(&mut c.root, None, &BTreeMap::new(), Link::default())?;
+    // A plain button action needs no DOM event payload. Only use the native
+    // path when the entire view has no event observer, propagation, or form
+    // default action that could distinguish the two dispatch paths.
+    if plain_actions
+        && graph.sites.is_empty()
+        && c.rust
+            .as_ref()
+            .is_none_or(|module| module.plan.sites.len() == 1)
+        && pass.links.iter().all(|l| {
+            l.popover.is_none()
+                && match l.standard.as_slice() {
+                    [] => true,
+                    [(name, handler, None)]
+                        if name == "click"
+                            && l.button_action.is_some()
+                            && l.click.is_none()
+                            && l.drag.iter().all(Option::is_none) =>
+                    {
+                        if let Some(module) = &c.rust {
+                            module.plan.events.get(handler).is_some_and(|event| {
+                                event.site == 0
+                                    && event.list.is_none()
+                                    && event.args.is_empty()
+                                    && event.assign.is_none()
+                                    && event.next.is_none()
+                            })
+                        } else {
+                            c.setup.payload_free_actions.contains(handler)
+                        }
+                    }
+                    _ => false,
+                }
+        })
+    {
+        for link in &mut pass.links {
+            if let Some((_, handler, _)) = link.standard.pop() {
+                link.click = Some(handler);
+            }
+        }
+    }
     if let Some(link) = pass.links.iter().filter(|l| l.autofocus).nth(1) {
         return Err(Diagnostic::new(
             path,

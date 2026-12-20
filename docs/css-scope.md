@@ -211,3 +211,9 @@ A rectangular panel can paint a single conic or elliptical radial gradient with 
 - Use percentage pairs or center for the center. Ellipses accept two positive percentage radii or farthest-corner. Conic angles start at the top and increase clockwise. The Ruvis field uses normalized axes, so only equal definite width and height are accepted for conic fields. Runtime resizing must preserve the square.
 - Use 2–256 stops, with percentages in the unit interval or angles for conic stops. Omitted positions interpolate. Unsupported syntax, repeating gradients, non-increasing positions, hard seams made of coincident stops, rounded layer backgrounds and outer shadows on the same panel retain diagnostics.
 - The layers.py gate compares three 96 × 96 regions against Chrome before removal, after removal and after restoration. Both hosts must agree on the whole frame. A channel may differ by at most one level in gradient regions. Removal must match exactly. Use --strict to require exact RGB everywhere in the three regions.
+
+### Activation and select keys in the preview
+
+Plain top-level button clicks can use native activation when no listener needs event data or propagation. Rust handlers must be direct actions without arguments. Script setup accepts named function declarations without parameters or script references. Implicit arguments, direct eval, rest parameters, modifiers, component handlers, forms and ordinary popover actions retain standard dispatch. The plain_click.py gate checks one theme change per mouse click, Enter and Space on each host.
+
+Generated select navigation is a control default. Author keyboard listeners keep it on the standard route so capture and cancellation remain observable. The open_state.py gate also checks Home, End and both vertical arrows against the selected value and collapsed geometry.

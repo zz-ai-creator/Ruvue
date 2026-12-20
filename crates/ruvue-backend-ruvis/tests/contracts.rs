@@ -140,6 +140,91 @@ impl State {
 }
 
 #[test]
+fn select_keys_keep_the_standard_route_for_ancestor_capture() {
+    let p = Project::new("select-default-keys");
+    for listener in ["", r#"@keydown.capture.prevent="stop()""#] {
+        p.write(
+            "App.rv",
+            &format!(
+                r#"<template><window><div {listener}>
+<select aria-label="Mode" v-model="mode"><option value="">A</option><option value="b">B</option></select>
+</div></window></template>
+<script lang="rust">
+#[derive(Default)]
+struct State {{ mode:String }}
+impl State {{ fn stop(&mut self) {{}} }}
+</script>"#
+            ),
+        );
+        let doc = ruvue_backend_ruvis::compile_program(&p.0.join("App.rv"))
+            .unwrap()
+            .development_ir("native", "software", "inspect")
+            .unwrap();
+        let b = &doc["nodes"][2]["bindings"];
+        assert_eq!(
+            b["standard"].as_array().is_some_and(|a| !a.is_empty()),
+            !listener.is_empty(),
+            "{b}"
+        );
+        assert_eq!(
+            b["keys"].as_array().is_some_and(|a| !a.is_empty()),
+            listener.is_empty(),
+            "{b}"
+        );
+    }
+}
+
+#[test]
+fn plain_button_actions_do_not_require_standard_input() {
+    let p = Project::new("simple-click");
+    let source = r#"<template><window><div><button @click="go()">Run</button></div></window></template>
+<script lang="rust">
+#[derive(Default)]
+struct State {x:f64}
+impl State {
+ fn go(&mut self) { self.x = 1.; }
+ fn point(&mut self,x:f64){self.x=x;}
+}
+</script>"#;
+    let bindings = |s: &str| {
+        p.write("App.rv", s);
+        let doc = ruvue_backend_ruvis::compile_program(&p.0.join("App.rv"))
+            .unwrap()
+            .development_ir("native", "software", "inspect")
+            .unwrap();
+        doc["nodes"][2]["bindings"].clone()
+    };
+    let script = r#"<script setup lang="ts">function go() {}</script>
+<template><window><div><button @click="go">Run</button></div></window></template>"#;
+    assert!(bindings(script)["click"].is_string());
+    for body in [
+        "return arguments.length",
+        "return eval('arguments')",
+        "go = () => {}",
+    ] {
+        assert!(bindings(&script.replace("{}", &format!("{{{body}}}")))["click"].is_null());
+    }
+    let direct = bindings(source);
+    assert!(direct["click"].is_string(), "{direct}");
+    assert!(direct["standard"].as_array().is_none_or(Vec::is_empty));
+    for s in [
+        source.replace("@click=", "@click.prevent="),
+        source.replace("@click=", "@click.capture="),
+        source.replace("@click=", "@click.once="),
+        source.replace("@click=", "@click.stop="),
+        source.replace("<div>", r#"<div @click.capture="go()">"#),
+        source.replace("go()", "point($event.clientX)"),
+        source.replace("<div>", r#"<div @click="go()">"#),
+    ] {
+        let b = bindings(&s);
+        assert!(
+            b["click"].is_null() && b["standard"][0][0].is_string(),
+            "{b}"
+        );
+    }
+}
+
+#[test]
 fn captured_drag_has_typed_offsets_and_requires_a_move_handler() {
     let p = Project::new("native-drag");
     let src = r#"<template><window><button @click="done()" @drag="move_by" @dragend="done" @dragcancel="done">Seek</button></window></template>

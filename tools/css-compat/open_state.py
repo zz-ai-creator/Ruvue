@@ -33,6 +33,8 @@ def state(opened):
 steps = [*state(False), {"key": "Tab"}, {"key": "Enter"}, *state(True),
          {"key": "Escape"}, *state(False), {"click": "Mode"}, *state(True),
          {"click": "Second"}, *state(False)]
+for key, value in (("Home", "First"), ("ArrowDown", "Second"), ("ArrowUp", "First"), ("End", "Second")):
+    steps.extend([{"key": key}, {"assertSemantics": {"label": "Mode", "role": "Select", "value": value}}, *state(False)])
 (out / "steps.json").write_text(json.dumps(steps), encoding="utf8")
 hosts = NativeHosts()
 for mode in ("required", "off"):

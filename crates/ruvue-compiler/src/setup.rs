@@ -14,6 +14,17 @@ pub struct ComponentImport {
     pub source: String,
     pub byte: usize,
 }
+// Exclude functions referenced by script code (including reassignment) and
+// any script with direct eval or implicit argument access. Oxc normalizes
+// escaped identifiers before visiting them.
+#[derive(Default)]
+struct ScriptReferences(BTreeSet<String>);
+impl<'a> Visit<'a> for ScriptReferences {
+    fn visit_identifier_reference(&mut self, node: &IdentifierReference<'a>) {
+        self.0.insert(node.name.to_string());
+    }
+}
+
 #[derive(Default, Clone)]
 pub struct Setup {
     pub(crate) constants: BTreeSet<String>,
@@ -25,6 +36,8 @@ pub struct Setup {
     pub imports: BTreeMap<String, String>,
     pub code: String,
     pub functions: BTreeMap<String, Vec<String>>,
+    /// Direct script declarations that cannot observe the activation payload.
+    pub payload_free_actions: BTreeSet<String>,
     pub files: Vec<std::path::PathBuf>,
     pub native: crate::native::Imports,
     pub derived: BTreeSet<String>,
@@ -185,6 +198,8 @@ impl Setup {
             ));
         }
         let mut script = Self::default();
+        let mut references = ScriptReferences::default();
+        references.visit_program(&parsed.program);
         let mut modules = modules::Modules::default();
         let mut js = body.as_bytes().to_vec();
         let mut types = Types::default();
@@ -344,6 +359,15 @@ impl Setup {
                 }
                 Statement::FunctionDeclaration(f) => {
                     if let Some(id) = &f.id {
+                        if f.params.items.is_empty()
+                            && f.params.rest.is_none()
+                            && f.body.is_some()
+                            && !references.0.contains(id.name.as_str())
+                            && !references.0.contains("arguments")
+                            && !references.0.contains("eval")
+                        {
+                            script.payload_free_actions.insert(id.name.to_string());
+                        }
                         script
                             .functions
                             .insert(id.name.to_string(), params(&f.params, body));

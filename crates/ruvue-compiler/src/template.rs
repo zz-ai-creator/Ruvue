@@ -1383,6 +1383,11 @@ impl Pass<'_> {
                                 .unwrap();
                             }
                             writeln!(self.setup.code,";function {symbol}(id,...args){{const e={{type:{kind:?},{properties}}};return {method}.__rvRow?{method}.__rvRow(id,e):{method}(e)}}").unwrap();
+                            if a.name == "click"
+                                && self.setup.payload_free_actions.contains(method.as_str())
+                            {
+                                self.setup.payload_free_actions.insert(symbol.clone());
+                            }
                             self.setup.functions.insert(symbol.clone(), vec![]);
                             a.value = symbol;
                         }

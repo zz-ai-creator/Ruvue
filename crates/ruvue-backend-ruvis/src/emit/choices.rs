@@ -227,7 +227,7 @@ fn handler(n: &mut UiNode, setup: &mut Setup, event: &str, body: &str) -> Result
     }
     writeln!(setup.code, "\n;function {id}(){{{body}}}").unwrap();
     let mut action = attr(&format!("@{event}"), id, n.byte);
-    if event == "click" {
+    if event == "click" || event.starts_with("keydown.") {
         action.role = Role::DefaultAction;
     }
     n.attributes.push(action);
@@ -595,7 +595,11 @@ pub(super) fn native_controls(c: &mut Component) -> ResultAt<()> {
                         {
                             return Err((at, format!("Reserved select event {key}")));
                         }
-                        child.attributes.push(attr(&format!("@{key}"), id, at));
+                        let mut action = attr(&format!("@{key}"), id, at);
+                        if key.starts_with("keydown.") {
+                            action.role = Role::DefaultAction;
+                        }
+                        child.attributes.push(action);
                     }
                     child.attributes.push(attr(":aria-expanded", &b.open, at));
                     let mut popup = choice_popup(&mut child, &b.open, &b.shown, rows.len());
