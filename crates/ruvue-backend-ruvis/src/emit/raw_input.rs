@@ -47,8 +47,14 @@ impl Activations {
 }
 /// One binding per window. Keep the map independent from the native scene borrow.
 #[derive(Default)]
+struct TextChanges {
+    baseline: String,
+    edited: Option<String>,
+}
+#[derive(Default)]
 pub struct InputTree {
     pub router: Router,
+    changes: RefCell<HashMap<Element, TextChanges>>,
     selections: RefCell<Selections>,
     selection_observed: std::cell::Cell<bool>,
     activations: Activations,
@@ -76,6 +82,9 @@ impl InputTree {
         };
         self.reverse.borrow_mut().remove(&at);
         self.router.unmount(at);
+        self.changes
+            .borrow_mut()
+            .retain(|e, _| self.router.mounted(*e));
         let mut selections = self.selections.borrow_mut();
         selections.offsets.retain(|el, _| self.router.mounted(*el));
         selections
@@ -89,11 +98,47 @@ impl InputTree {
             .borrow_mut()
             .retain(|e, _| self.router.mounted(*e));
     }
+    pub fn watch_change(&self, el: Element) {
+        self.changes.borrow_mut().entry(el).or_default();
+    }
+    fn commit_text(&self, scene: &ui::Scene, el: Element, enter: bool) {
+        if self.changes.borrow().is_empty() {
+            return;
+        }
+        let Some(h) = self.reverse.borrow().get(&el).copied() else {
+            return;
+        };
+        let Some(editor) = scene.editor(h) else {
+            return;
+        };
+        if enter && (editor.is_multiline() || editor.composing()) {
+            return;
+        }
+        let text = {
+            let mut changes = self.changes.borrow_mut();
+            let Some(state) = changes.get_mut(&el) else {
+                return;
+            };
+            let TextChanges { baseline, edited } = std::mem::take(state);
+            let Some(text) = edited else {
+                return;
+            };
+            // Reconciled or scripted writes do not commit the rejected edit.
+            if editor.is_password() || text != editor.text() || text == baseline {
+                return;
+            }
+            text
+        };
+        self.fire(el, Kind::Change, Data::TextCommit(text), false);
+    }
     pub fn sync_focus(&self, scene: &ui::Scene) {
         let next = scene.focused().and_then(|h| self.element(h));
         let prior = self.focus.replace(next).filter(|e| self.router.mounted(*e));
         if prior == next {
             return;
+        }
+        if let Some(el) = prior {
+            self.commit_text(scene, el, false);
         }
         for (el, other, kind, bubbles) in [
             (prior, next, Kind::Blur, false),
@@ -242,6 +287,9 @@ impl InputTree {
                         .router
                         .dispatch(el, &ev)
                         .is_ok_and(|o| o.default_prevented);
+                    if !reply.prevent_default && event.pressed && event.key == "Enter" {
+                        tree.commit_text(scene, el, true);
+                    }
                     // The menu key invokes its default on release. Shift+F10 invokes it on press.
                     if !reply.prevent_default
                         && ((event.pressed && event.shift && event.key == "F10")
@@ -565,6 +613,13 @@ impl InputTree {
                 input_type: input_type.to_owned(),
                 is_composing: composing,
             };
+            if !redacted
+                && let Some(state) = tree.changes.borrow_mut().get_mut(&el)
+                && state.edited.as_deref() != Some(editor.text())
+            {
+                state.baseline = editor.text().to_owned();
+                state.edited = None;
+            }
             *before.borrow_mut() = Some((el, selection, composing, Some(payload.clone())));
             tree.fire(el, Kind::Beforeinput, payload, !composing)
         });
@@ -580,6 +635,11 @@ impl InputTree {
             if matches!(outcome, ui::EditOutcome::Changed)
                 && let Some(data) = data
             {
+                if !editor.is_password()
+                    && let Some(state) = tree.changes.borrow_mut().get_mut(&el)
+                {
+                    state.edited = Some(editor.text().to_owned());
+                }
                 tree.fire(el, Kind::Input, data, false);
             }
             if composing && !editor.composing() {

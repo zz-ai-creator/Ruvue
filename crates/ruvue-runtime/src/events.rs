@@ -100,6 +100,8 @@ pub struct Transfer {
 #[derive(Clone, Debug)]
 pub enum Data {
     Base,
+    /// Editor value at user commitment, before any blur handler runs.
+    TextCommit(String),
     Pointer(Pointer),
     Mouse(Pointer),
     Wheel {
@@ -165,6 +167,8 @@ impl Event {
         }
         let interface = match &data {
             Data::Base => "Event",
+            Data::TextCommit(_) if kind == Kind::Change => "Event",
+            Data::TextCommit(_) => return Err(Error::WrongInterface),
             Data::Mouse(_) => "MouseEvent",
             Data::Wheel { .. } => "WheelEvent",
             Data::Composition(_) => "CompositionEvent",

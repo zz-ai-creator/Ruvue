@@ -100,6 +100,7 @@ impl Live {
             for (index,&(name,event,_)) in spec.standard.iter().enumerate(){
                 let version=m.versions[spec.keys.len()+index].clone();
                 let plan=event_binding::lower(&format!("@{name}"),Handler::Any,0).map_err(|e|e.reason.to_string())?;
+                if plan.kind==Kind::Change && spec.editor.is_some(){tree.watch_change(el);}
                 // @check_node_parent
                 // @check_clipboard
                 scroll |= matches!(plan.kind,Kind::Scroll|Kind::Scrollend);
@@ -133,6 +134,7 @@ impl Live {
                         }
                         Data::Wheel{mouse,delta,mode}=>values.extend([mouse.client_x,mouse.client_y,delta[0],delta[1],*mode as u8 as f64].map(V::Number)),
                         Data::Input{input_type,is_composing,..}=>values.extend([V::String(input_type.clone()),V::Bool(*is_composing)]),
+                        Data::TextCommit(text)=>values.push(V::String(text.clone())),
                         Data::Composition(text)=>values.push(V::String(text.clone())),
                         Data::Drag{mouse,..}=>values.extend([mouse.client_x,mouse.client_y].map(V::Number)),
                         _=>{}

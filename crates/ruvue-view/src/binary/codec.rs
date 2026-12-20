@@ -367,7 +367,7 @@ macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($head:ident),* ; $($fie
  let (popup_x,popup_y)=if flags&4!=0{match (r.get()?,r.get()?){(Some(x),Some(y))=>(Some(x),Some(y)),_=>return Err(BAD)}}else{(None,None)};
  let (scrollbars,windowed)=(flags&1!=0,flags&2!=0);
  let result=Self{standard,gestures,viewport_event,scrollbars,windowed,popup_x,popup_y,$($opt:if mask&(1<<$bit)!=0{Some(r.get()?)}else{None},)* $($head:r.get()?,)* keys: { if r.get::<[u8;4]>()? != [0;4] { return Err(BAD) } r.get()? }, $($field:r.get()?,)*};
- if result.standard.iter().any(|(name,_,_)|crate::event_binding::choice_notification(name)) && !matches!(result.role.as_deref(),Some("checkbox"|"radio")){return Err(BAD)}
+ if result.standard.iter().any(|(name,_,_)|crate::event_binding::choice_notification(name) && !matches!(result.role.as_deref(),Some("checkbox"|"radio")) && !(name.split('.').next()==Some("change") && result.editor.is_some())){return Err(BAD)}
  if result.gestures.is_some() || result.pick.is_some(){return Err(BAD)}
  Ok(result)
  }

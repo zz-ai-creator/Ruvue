@@ -290,14 +290,14 @@ pub(super) fn capabilities() -> Value {
                 "toggle" => "details",
                 "click" => "native-click",
                 "input" => "controlled-value",
-                "change" => "checkbox-radio",
+                "change" => "checkbox-radio-editor",
                 _ if projection.is_some() => "projected",
                 _ => "unverified",
             });
             if matches!(name, "input" | "click" | "change") {
                 entry["choiceFields"] = json!(["target.checked", "target.indeterminate"]);
             }
-            entry["projectedFields"] = if name == "input" {
+            entry["projectedFields"] = if matches!(name, "input" | "change") {
                 json!(["target.value"])
             } else {
                 json!(

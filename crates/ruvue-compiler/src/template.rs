@@ -1049,6 +1049,12 @@ impl Pass<'_> {
         // Keep component emits separate from listeners on the concrete root.
         let choice_input =
             n.source_tag == "input" && matches!(n.attribute("type"), Some("checkbox" | "radio"));
+        let text_control = n.tag == "textarea"
+            || n.tag == "input"
+                && matches!(
+                    n.attribute("type"),
+                    None | Some("text" | "search" | "tel" | "url" | "email")
+                );
         let dom_click = !self.setup.imports.contains_key(&n.tag) && n.source_tag != "switch";
         for a in &mut n.attributes {
             // The backend can keep the original CSS literal beside its
@@ -1243,11 +1249,15 @@ impl Pass<'_> {
                     let authored_click = a.name == "click" && dom_click;
                     let notification =
                         choice_input && ruvue_view::event_binding::choice_notification(&a.name);
+                    let commit = text_control && a.name.split('.').next() == Some("change");
                     if (a.name != "click" || authored_click)
                         && let Some(fields) = ruvue_view::event_binding::native_fields(&a.name)
                             .or_else(|| notification.then_some(&[][..]))
+                            .or_else(|| {
+                                commit.then_some(&[("target.value", ruvue_view::Type::String)][..])
+                            })
                     {
-                        if authored_click || notification {
+                        if authored_click || notification || commit {
                             a.role = Role::NativeListener;
                         }
                         use ruvue_view::event_binding::{Handler, lower};
@@ -1311,6 +1321,9 @@ impl Pass<'_> {
                                 .map(|(i, (field, _))| format!("{field}:args[{i}]"))
                                 .collect::<Vec<_>>()
                                 .join(",");
+                            if commit {
+                                properties = "target:{value:args[0]}".into();
+                            }
                             if notification || plan.kind.spec().name == "click" {
                                 if !properties.is_empty() {
                                     properties.push(',');

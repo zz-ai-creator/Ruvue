@@ -282,6 +282,18 @@ fn edit_edges() {
     t.install_editor(&mut s);
     s.render().unwrap();
     s.focus_preserving_modality(field).unwrap();
+    t.watch_change(el);
+    t.sync_focus(&s);
+    let changes = Rc::new(std::cell::RefCell::new(Vec::new()));
+    let values = changes.clone();
+    t.router
+        .listen(el, Kind::Change, Options::default(), move |_, c| {
+            let Data::TextCommit(value) = c.event.data() else {
+                panic!()
+            };
+            values.borrow_mut().push(value.clone());
+        })
+        .unwrap();
     let log = Rc::new(std::cell::RefCell::new(Vec::new()));
     use Kind::{
         Beforeinput, Compositionend, Compositionstart, Compositionupdate, Input, Selectionchange,
@@ -360,6 +372,19 @@ fn edit_edges() {
     assert!(log.borrow().is_empty());
     assert_eq!(s.editor(field).unwrap().text(), "中😀");
     s.set_editor_read_only(field, false).unwrap();
+    assert!(changes.borrow().is_empty());
+    s.dispatch(ui::Input::Blur);
+    t.sync_focus(&s);
+    assert_eq!(*changes.borrow(), ["中😀"]);
+    s.focus_preserving_modality(field).unwrap();
+    t.sync_focus(&s);
+    s.edit(Type("rejected".into()));
+    s.reconcile_editor(field, "restored").unwrap();
+    s.dispatch(ui::Input::Blur);
+    t.sync_focus(&s);
+    assert_eq!(*changes.borrow(), ["中😀"]);
+    s.focus_preserving_modality(field).unwrap();
+    t.sync_focus(&s);
     s.set_password(field, true).unwrap();
     for kind in [Beforeinput, Input] {
         t.router
@@ -373,6 +398,9 @@ fn edit_edges() {
     s.edit(Commit("密码".into()));
     assert_eq!(*finished.borrow(), ["", "中", ""]);
     assert!(log.borrow().contains(&Input));
+    s.dispatch(ui::Input::Blur);
+    t.sync_focus(&s);
+    assert_eq!(*changes.borrow(), ["中😀"]);
 }
 
 #[test]

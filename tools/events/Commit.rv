@@ -1,0 +1,19 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { notes:String, title:String, other:String, log:String }
+impl State {
+    fn commit(&mut self, value:String){ self.log.push_str(&format!(" C{value}")); }
+    fn leave(&mut self){self.log.push_str(" B");}
+    fn block(&mut self){self.log.push_str(" K");}
+    fn replace(&mut self){self.title="Set".into();}
+}
+</script>
+<template>
+  <window width="640px" height="300px">
+    <input aria-label="Title" v-model="title" @change="commit($event.target.value)" @blur="leave()"/>
+    <input aria-label="Next" v-model="other" @keydown.enter.prevent="block()" @change="commit($event.target.value)" @blur="leave()"/>
+    <button @click="replace()">Replace</button>
+    <textarea aria-label="Notes" v-model="notes" @change="commit($event.target.value)" @blur="leave()"/>
+    <text>Log{{ log }}</text>
+  </window>
+</template>

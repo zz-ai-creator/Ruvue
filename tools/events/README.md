@@ -185,6 +185,24 @@ The host currently derives group identity from the lowered model group,
 its keyed owner and the nearest form. This does not cover arbitrary dynamic
 name changes or external form associations.
 
+### Text commitment
+
+Run `python tools/events/commit.py --browser <chrome>` and
+`python tools/events/matrix.py <cli> <ruvis> --case Commit`. Both probes
+cover an Enter commit, repeat Enter without an edit, canceled Enter,
+commit before blur, a programmatic write, editing back to the original
+value and a textarea newline. Read the committed string with
+`@change="commit($event.target.value)"`. The generated host tracks a
+baseline and most recent user edit only for subscribed controls. The joint
+editor test covers IME plus emoji, read-only rejection and reconciled edits.
+
+The current projection excludes passwords. Programmatic replacement is
+detected by comparing the final value with the last edit. Replacing it
+and restoring the identical value between observations is indistinguishable.
+Focus changes are observed at host synchronization points. This does not
+establish coverage of every intermediate focus change within one batch,
+form submission, delegated-only listeners or `v-model.lazy`.
+
 ### Ordinary clicks
 
 Run `python tools/events/propagation.py --browser <chrome>` and the matrix

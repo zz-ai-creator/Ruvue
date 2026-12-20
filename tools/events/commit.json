@@ -1,0 +1,83 @@
+[
+  {
+    "focus": "Title"
+  },
+  {
+    "type": "Ada"
+  },
+  {
+    "assertVisible": "Log"
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "assertVisible": "Log CAda"
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "focus": "Next"
+  },
+  {
+    "assertVisible": "Log CAda B"
+  },
+  {
+    "type": "Q"
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "assertVisible": "Log CAda B K"
+  },
+  {
+    "focus": "Title"
+  },
+  {
+    "assertVisible": "Log CAda B K CQ B"
+  },
+  {
+    "click": "Replace"
+  },
+  {
+    "focus": "Title"
+  },
+  {
+    "focus": "Next"
+  },
+  {
+    "assertVisible": "Log CAda B K CQ B B B"
+  },
+  {
+    "key": "End"
+  },
+  {
+    "type": "X"
+  },
+  {
+    "key": "Backspace"
+  },
+  {
+    "focus": "Notes"
+  },
+  {
+    "type": "a"
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "type": "b"
+  },
+  {
+    "assertVisible": "Log CAda B K CQ B B B B"
+  },
+  {
+    "focus": "Title"
+  },
+  {
+    "assertVisible": "Log CAda B K CQ B B B B Ca\nb B"
+  }
+]
