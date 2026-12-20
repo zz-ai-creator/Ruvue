@@ -50,6 +50,7 @@ The [gallery](../crates/ruvue-backend-ruvis/examples/Styles.rv) uses Ruvis `nati
 ## P1 · Paint, text and interaction
 
 - `outline: auto` retains the native keyboard focus ring. Supply a visible `:focus-visible` alternative when using `outline: none`. Pressing the same keyboard-focused target preserves focus styling.
+- The legacy pseudo-class `:-moz-focusring` uses the same input modality and focus state as `:focus-visible`. This does not implement the `::-moz-focus-inner` or `::-moz-focus-outer` boxes.
 - Solid panel outlines accept signed logical pixels for `outline-offset`. Positive offsets leave a gap, negative offsets move inward, and zero or omission places the stroke against the edge. Layout and hit testing are unchanged.
 - Ordinary text supports solid borders, signed pixel letter spacing, four-byte OpenType feature tags and variable font axes. Typography settings inherit and reset with `normal`. Editors do not support these extensions. Buttons use the button theme for `appearance: button` and retain author background and border overrides.
 - Tab leaves the document at a nonmodal boundary. Modal navigation remains cyclic.

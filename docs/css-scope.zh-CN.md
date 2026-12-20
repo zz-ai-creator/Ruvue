@@ -48,6 +48,7 @@ Motion / 动效 | `transition: background-color 160ms` | 支持逗号分隔的�
 ## P1 · 绘制、文本与交互
 
 - `outline: auto` 保留原生键盘焦点环。提供可见的 `:focus-visible` 替代样式后可用 `outline: none`。已获键盘焦点的控件在同目标按压时保留焦点样式。
+- 兼容伪类 `:-moz-focusring` 复用 `:focus-visible` 的输入方式判定和焦点状态。`::-moz-focus-inner`、`::-moz-focus-outer` 两种绘制盒仍未支持。
 - 面板实线轮廓支持带符号的逻辑像素偏移。正值留出间距，负值向内绘制，省略或设为零时紧贴边缘。不改变布局或命中范围。
 - 普通文本支持实线边框、带符号的像素字距、四字节 OpenType 特性和可变字体轴。字距和字体设置可继承，使用 `normal` 重置。编辑器不支持这些排版扩展。按钮的 `appearance: button` 使用按钮主题，显式背景和边框仍由作者控制。
 - 非模态文档的 Tab 导航到达边界时移出焦点，模态范围内保持循环。

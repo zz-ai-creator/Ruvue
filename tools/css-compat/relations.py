@@ -175,6 +175,15 @@ for label in (None, "One", "Two", "Three"):
                          "tolerance":0}},
     ])
 check_hosts(steps, "focus-visible child, descendant, adjacent and rollback passed")
+# Only the independent fixture uses this legacy spelling. Browser CSS stays standard.
+app = out / "App.rv"
+original = app.read_text(encoding="utf8")
+try:
+    app.write_text(original.replace(":focus-visible", ":-MoZ-FocusRing"), encoding="utf8")
+    check_hosts(steps, "focusring alias, relative selector and rollback passed")
+finally:
+    app.write_text(original, encoding="utf8")
+
 
 # The system preference remains independent of an author-specified color-scheme.
 (out / "App.rv").write_text("""<template>

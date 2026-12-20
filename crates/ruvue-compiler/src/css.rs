@@ -380,7 +380,7 @@ impl Sheet<'_> {
             }
             if let Ok(state) = p.try_parse(|p| {
                 p.expect_colon()?;
-                p.expect_ident_cloned()
+                pseudo_name(p)
             }) {
                 if !(matches!(&*state, "hover" | "active" | "focus-visible" | "disabled")
                     || self.allow_media
@@ -543,7 +543,7 @@ fn relative_predicate(q: &mut Parser<'_>) -> Parsed<String> {
         Token::IDHash(id) => id_atom(id),
         Token::SquareBracketBlock => q.parse_nested_block(attribute_atom),
         Token::Colon => {
-            let name = simple_name(q)?;
+            let name = pseudo_name(q)?;
             match name.as_str() {
                 "popover-open" => return Ok("@[$popover=true]".into()),
                 "modal" => return Ok("@[$modal=true]".into()),
@@ -1103,7 +1103,7 @@ fn logical(
     }
     if depth > 0
         && let Ok(name) = p.try_parse(|q| -> Parsed<String> {
-            let name = simple_name(q)?;
+            let name = pseudo_name(q)?;
             if matches!(
                 name.as_str(),
                 "focus-visible"
@@ -1396,8 +1396,17 @@ fn state_name(p: &mut Parser<'_>) -> Parsed<String> {
     p.expect_colon()?;
     state_ident(p)
 }
+fn pseudo_name(p: &mut Parser<'_>) -> Parsed<String> {
+    let name = simple_name(p)?.to_ascii_lowercase();
+    Ok(if name == "-moz-focusring" {
+        "focus-visible".into()
+    } else {
+        name
+    })
+}
+
 fn state_ident(p: &mut Parser<'_>) -> Parsed<String> {
-    let name = simple_name(p)?;
+    let name = pseudo_name(p)?;
     if !matches!(
         name.as_str(),
         "hover"
@@ -4254,6 +4263,35 @@ mod recovery_tests {
             "item.@state(focus-within).@not(closed):hover"
         );
         assert_eq!(rules[2].class, "item.@state(active).foo.@[data-x]");
+    }
+
+    #[test]
+    fn focus_alias_only_normalizes_pseudo_names() {
+        let mut report = Recovery::default();
+        for selector in [
+            ".Mixed:STATE",
+            ".Mixed:has(> .Child:STATE)",
+            ".Mixed:not(:STATE)",
+            ".Mixed:STATE + .Next",
+            ".Mixed:is(:STATE,.Other)",
+        ] {
+            let mut parse = |state: &str| {
+                let css = selector.replace("STATE", state) + " {color:red}";
+                let rules = parse_rules(&css, 0, Some(&mut report)).unwrap();
+                assert!(!rules.is_empty(), "{css}");
+                rules.into_iter().map(|r| r.class).collect::<Vec<_>>()
+            };
+            assert_eq!(parse("-MoZ-FocusRing"), parse("focus-visible"));
+            assert_eq!(parse("FOCUS-VISIBLE"), parse("focus-visible"));
+        }
+        let rules = parse_rules(
+            ".FOCUS-VISIBLE {color:blue} .x::-moz-focus-outer{color:red}",
+            0,
+            Some(&mut report),
+        )
+        .unwrap();
+        assert_eq!(rules.len(), 1);
+        assert_eq!(rules[0].class, "FOCUS-VISIBLE");
     }
 
     #[test]

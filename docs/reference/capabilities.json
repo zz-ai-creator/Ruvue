@@ -497,6 +497,9 @@
         "::-moz-progress-bar"
       ]
     },
+    "pseudoClassAliases": {
+      ":-moz-focusring": ":focus-visible"
+    },
     "pseudoClasses": [
       "hover",
       "active",

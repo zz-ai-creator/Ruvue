@@ -44,6 +44,7 @@ For example, flex-direction alone warns on a block. Set display:flex on the cont
 - outlineOffset · `signed-px`
 - parser · `cssparser`
 - progressParts · `{"appearance": "none", "limits": ["horizontal", "no indeterminate fill animation", "no inline-size transition"], "range": "HTML value/max, including bindings", "track": "::-webkit-progress-bar", "value": ["::-webkit-progress-value", "::-moz-progress-bar"]}`
+- pseudoClassAliases · `{":-moz-focusring": ":focus-visible"}`
 - pseudoClasses · `hover` `active` `focus` `focus-visible` `focus-within` `disabled`
 - sceneTypography · `letter-spacing` `font-feature-settings` `font-variation-settings` `font-kerning` `font-variant` `font-variant-alternates` `font-variant-east-asian` `font-variant-numeric` `font-variant-ligatures` `font-variant-caps`
 - selectorFunctions · `{"compound": [":is", ":where", ":not"], "depth": 16}`

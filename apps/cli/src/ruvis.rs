@@ -241,6 +241,7 @@ pub(super) fn capabilities() -> Value {
         "gridTracks":["min-content","max-content","fit-content(px or %)"],
         "minMaxBounds":false
     });
+    capabilities["cssLite"]["pseudoClassAliases"] = json!({":-moz-focusring":":focus-visible"});
     capabilities["cssLite"]["progressParts"] = json!({
         "track":"::-webkit-progress-bar","value":["::-webkit-progress-value","::-moz-progress-bar"],
         "appearance":"none","range":"HTML value/max, including bindings",
