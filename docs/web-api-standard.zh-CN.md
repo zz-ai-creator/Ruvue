@@ -31,3 +31,18 @@
 ## 实施顺序
 
 先交付可验证的挂载查询、几何值和同步路由内核。再对接逻辑树、布局刷新及脚本派发边界。P1 依次验收树导航、CSSOM、观察器、帧与定时器、剪贴板、动画和 Canvas2D。P2 先确定声明式协调器与命令式子树的所有权，之后评估 MutationObserver 和动态增删。暂缓 innerHTML。
+
+## S0–S5 实施记录
+
+各阶段按可验证范围发布。下表记录当前入口及已知边界，调用前可用 `ruvue api 方法名 --json` 核对当前构建。
+
+| 阶段 | 可执行入口 | 验收范围 |
+|---|---|---|
+| S0 | ruvue api、capabilities、types/ruvue.d.ts | 同一 CLI 提供挂载 API 清单和单项说明，未知名称给出诊断 |
+| S1 | MountedDocument、ElementRef | 挂载树查询子集、稳定实例编号、无 ID 节点、祖先和静态结果 |
+| S2 | DomRect、layoutRect、activeElement、queue 系列 | 变换前最近布局、焦点快照和异步请求。同步重排与完整视口盒未支持 |
+| S3 | events::Router、syntheticEvents | Rust 同步路由和工作线程本地合成事件共享阶段顺序。真实输入仍使用模板 |
+| S4 | StyleSnapshot、watchLayout、Tasks、ruvue/timers、queueAnimation | 只读样式、轮询观察、宿主时钟和关键帧。保留独立宿主命名与时序 |
+| S5 | [浏览器对照](../tools/web-contract.py)、[类型验收](../tools/web-api-contract.ts)、[多引擎场景](../tools/host-api.py) | 有限合约对照。没有覆盖浏览器全部 Web Platform Tests |
+
+执行方法和 Rust、JS、TS 对照表见[脚本接口](script-api.zh-CN.md)。
