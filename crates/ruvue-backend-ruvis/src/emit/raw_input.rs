@@ -721,6 +721,8 @@ pub struct MotionQueue {
 }
 struct CssTrack {
     element: Element,
+    target: Element,
+    pseudo: &'static str,
     name: String,
     transition: bool,
     last: Option<ui::MotionEvent>,
@@ -731,8 +733,21 @@ impl MotionQueue {
         scene.on_motion_event(move |event| samples.borrow_mut().push(event));
     }
     pub fn track(&mut self, id: ui::ClockId, element: Element, name: String, transition: bool) {
+        self.track_origin(id, element, name, transition, None)
+    }
+    pub fn track_origin(
+        &mut self,
+        id: ui::ClockId,
+        element: Element,
+        name: String,
+        transition: bool,
+        origin: Option<(Element, &'static str)>,
+    ) {
+        let (target, pseudo) = origin.unwrap_or((element, ""));
         self.tracks.entry(id).or_insert(CssTrack {
             element,
+            target,
+            pseudo,
             name,
             transition,
             last: None,
@@ -791,7 +806,7 @@ impl MotionQueue {
                         Data::Transition {
                             property_name: t.name.clone(),
                             elapsed_time,
-                            pseudo_element: String::new(),
+                            pseudo_element: t.pseudo.into(),
                         },
                     )
                 } else {
@@ -800,11 +815,11 @@ impl MotionQueue {
                         Data::Animation {
                             animation_name: t.name.clone(),
                             elapsed_time,
-                            pseudo_element: String::new(),
+                            pseudo_element: t.pseudo.into(),
                         },
                     )
                 };
-                tree.fire(t.element, kind, data, false);
+                tree.fire(t.target, kind, data, false);
             };
             let start = (e.timing.delay_ns.saturating_neg().max(0) as u128).min(e.active_ns);
             if t.last.is_none() && t.transition {

@@ -562,3 +562,18 @@ paths in the DOM and Vue. The native matrix also checks restart behavior.
 running. The authored media rule removes the animation, and restoring
 the preference starts a new one. The browser probe uses media emulation
 with the same cancellation and completion times.
+
+### Generated boxes
+
+Run `matrix.py <cli> <ruvis> --case AnimationPseudo --case TransitionPseudo`.
+The two decorators retain separate clocks. Listeners with `.self` on the
+originating element receive the events with `::before` or `::after`.
+Transitions include the interrupted and reversed opacity track.
+
+The strict browser check in `motion_edges.py` writes `pseudo_edges.json`.
+Chrome 159.0.8154.108 with DOM and Vue 3.5.22 reports 250 ms for cancellation
+of the animation with a 200 ms delay at timeline time 250 ms. This fails the
+50 ms active-time assertion from the
+[CSS Animations dispatch table](https://drafts.csswg.org/css-animations-2/#event-dispatch).
+The discrepancy also occurs during normal playback without seeking.
+The transition cancellation is 80 ms on both sides. Keep both timing checks.

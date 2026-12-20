@@ -1,0 +1,21 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { log:String, stopped:bool }
+impl State {
+    fn stop(&mut self){self.stopped=!self.stopped;}
+    fn record(&mut self,kind:String,name:String,seconds:f64,pseudo:String){
+        self.log.push_str(&format!(" {kind}{name}{pseudo}{:.0}",seconds*1000.));
+    }
+}
+</script>
+<template>
+  <window width="1200px" height="200px">
+    <div class="box" :class="{ stopped: stopped }" @transitionstart.self="record('s',$event.propertyName,$event.elapsedTime,$event.pseudoElement)" @transitionrun.self="record('r',$event.propertyName,$event.elapsedTime,$event.pseudoElement)" @transitionend.self="record('e',$event.propertyName,$event.elapsedTime,$event.pseudoElement)" @transitioncancel.self="record('c',$event.propertyName,$event.elapsedTime,$event.pseudoElement)"/>
+    <button @click="stop()">Flip</button>
+    <text>Log{{ log }}</text>
+  </window>
+</template>
+<style>
+.box::after{content:"";width:48px;height:48px;background-color:red;opacity:1;transition:opacity 200ms linear 20ms;}
+.box.stopped::after{opacity:0;}
+</style>

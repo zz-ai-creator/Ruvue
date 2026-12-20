@@ -10,6 +10,7 @@ struct NativeEvents {
     proposals:std::collections::HashMap<ruvue_runtime::events::Element,String>,
     selection_configured:bool,
     motions:standard_input::MotionQueue,
+    pseudo_origins:std::collections::HashMap<Handle,(ruvue_runtime::events::Element,&'static str)>,
     toggles:standard_input::ToggleQueue,
     disclosures:std::collections::HashMap<ruvue_runtime::events::Element,bool>,
 }
@@ -69,6 +70,7 @@ impl Live {
             for token in tokens.drain(..){scene.unlisten(token);}
             if let Some(token)=state.sources.remove(h){scene.unlisten(token);tree.drag_defaults_remove(*h);}
             if let Some(ids)=state.scrolling.remove(h){for token in ids{scene.unlisten(token);}}
+            state.pseudo_origins.remove(h);
             tree.remove(*h);
             false
         });
@@ -131,6 +133,13 @@ impl Live {
             let parent=m.parent.as_ref().and_then(|k|self.mounted.get(k)).and_then(|m|tree.element(m.handle));
             // @dialog_register
             let el=tree.mount(h,parent).map_err(|e|format!("Event tree: {e:?}"))?;
+            if let Some(parent)=parent {
+                match spec.source_tag {
+                    "$before"=>{state.pseudo_origins.insert(h,(parent,"::before"));},
+                    "$after"=>{state.pseudo_origins.insert(h,(parent,"::after"));},
+                    _=>{}
+                }
+            }
             tree.router.set_id(el,m.semantics.element_id.as_deref()).map_err(|e|format!("Element id: {e:?}"))?;
             if checkbox || radio {
                 sync_choice(el)?;
@@ -284,12 +293,13 @@ impl Live {
         }
         for (&h,clocks) in &self.css_clocks{
             let (Some(el),Some(plan))=(tree.element(h),&clocks.previous) else{continue};
+            let origin=state.pseudo_origins.get(&h).copied();
             for (&id,a) in clocks.players.iter().zip(&plan.animations){
-                state.motions.track(id,el,a.timing.name.to_string(),false);
+                state.motions.track_origin(id,el,a.timing.name.to_string(),false,origin);
             }
             for (prop,transition) in &clocks.running {
                 if let Some((key,_))=plan.base.iter().find(|(k,_)|css_property(k)==*prop){
-                    state.motions.track(transition.id,el,key.to_string(),true);
+                    state.motions.track_origin(transition.id,el,key.to_string(),true,origin);
                 }
             }
         }
