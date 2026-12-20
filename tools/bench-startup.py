@@ -33,7 +33,7 @@ get_memory.argtypes = [w.HANDLE, c.POINTER(ProcessMemory), w.DWORD]
 get_memory.restype = w.BOOL
 
 
-def run(exe, trace):
+def run(exe, trace, title="RV Explorer"):
     env = dict(os.environ, RUVUE_STARTUP_TRACE=str(trace))
     start = time.perf_counter_ns()
     epoch = time.time_ns()
@@ -42,7 +42,7 @@ def run(exe, trace):
     try:
         while time.perf_counter_ns() - start < 8_000_000_000 and p.poll() is None:
             h = None
-            while h := user.FindWindowExW(None, h, None, "RV Explorer"):
+            while h := user.FindWindowExW(None, h, None, title):
                 pid = w.DWORD()
                 user.GetWindowThreadProcessId(h, c.byref(pid))
                 if pid.value != p.pid or not user.IsWindowVisible(h):
