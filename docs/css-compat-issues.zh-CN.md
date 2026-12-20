@@ -90,6 +90,8 @@ CSS UI 分支 e516942 在属性选择器解析中识别 popovertarget。现有 R
 
 同份外部样式分别在字节 600 跳过 visibility:hidden，在字节 231 跳过含 visibility .1s allow-discrete 的多属性 transition。零尺寸独立样例已排除两条声明为崩溃必要条件。
 
+补充原版 daisyUI validator.css 复现。CSS 分支 `tools/css-compat/validator.py --hint` 动态切换 aria-invalid。CSS UI 报告提示文字颜色与 Chrome 一致，但正常状态下 visibility:hidden 的 Hint 仍被绘制。复算 target/css-validator-hint 三帧截图，required 与 off 逐帧 RGB 相同，首帧相对 Chrome 的差异矩形为 [0,107,25,117)，落在原严格断言区域内。未重跑宿主。Ruvis 0.2.2 的 accessibility_hidden 和 overflow_visible 各自控制无障碍暴露和溢出，均无法表达完整可见性语义。不得用 opacity 或 display:none 补偿。
+
 - P1 先核对 visibility 的继承、子项 visible 覆盖、保留布局、绘制、命中、焦点和无障碍树，再确定 Ruvis 接口需求。
 - P2 单独接入 transition-behavior 与 allow-discrete 简写，验证 visibility 在起止边界的切换、反向、中断和减弱动画。同步检查同一列表中的连续属性。以浏览器冻结时间及双宿主实际帧复验，保留原始警告与失败记录。
 
