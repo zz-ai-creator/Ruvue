@@ -1,0 +1,13 @@
+<template>
+  <window title="Frame probe" width="320px" height="120px">
+    <button @click="advance">{{ label }}</button>
+  </window>
+</template>
+<script lang="rust">
+#[derive(Default)]
+struct State { count: u32 }
+impl State {
+    fn label(&self) -> String { format!("Probe value {}", self.count) }
+    fn advance(&mut self) { self.count += 1; }
+}
+</script>

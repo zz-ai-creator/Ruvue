@@ -12,7 +12,7 @@ impl FrameTrace {
         scene.set_render_timing(true);
         Some(Self{window:NEXT.fetch_add(1,std::sync::atomic::Ordering::Relaxed),..Self::default()})
     }
-    fn publish(&mut self,s:&Scene,stats:&ui::Stats,mounted:usize) {
+    fn publish(&mut self,s:&Scene,stats:&ui::Stats,mounted:usize,worker:ruvue_runtime::WorkerProfile) {
         use ruvue_runtime::app::payload;
         self.frame+=1;
         let mut inputs=Vec::new();
@@ -31,11 +31,21 @@ impl FrameTrace {
         let ns=|v:Duration|v.as_nanos().min(u64::MAX as u128) as u64;
         let work=payload!({"sync":self.sync_ns,"compute":ns(stats.compute_time),"collect":ns(stats.collect_time),
             "layout":ns(stats.layout_time),"paint":ns(stats.paint_time),"textLayout":ns(stats.text_layout_time),
-            "textPaint":ns(stats.text_paint_time),"present":stats.present_time.map(ns)});
+            "textPaint":ns(stats.text_paint_time),"present":stats.present_time.map(ns),
+            "queuedLatency":stats.queued_latency.map(ns)});
+        // Aggregate only completed worker batches since the previous presentation.
+        // Timing a batch and drawing its result may span different input frames.
+        let batches=payload!({"count":worker.batches,"events":worker.events,
+            "patchEntries":worker.patch_entries,"patchBytes":worker.patch_bytes,
+            "evaluated":worker.evaluated,"reused":worker.reused,"native":worker.native,
+            "ns":{"queue":ns(worker.queue),"execution":ns(worker.execution),
+                "transfer":ns(worker.transfer),"delivery":ns(worker.delivery)}});
         let entry=payload!({"kind":"ruvue.frame","version":1,"window":self.window,"frame":self.frame,
             "transaction":self.transaction,"syncs":self.syncs,"mounted":mounted,
             "wakes":self.wakes.swap(0,std::sync::atomic::Ordering::Relaxed),
-            "inputs":inputs,"scrolls":scrolls,"lost":lost,"ns":work});
+            "inputs":inputs,"scrolls":scrolls,"lost":lost,"ns":work,"worker":batches,
+            "cache":{"textEntries":s.text_cache_entries(),"softwareBytes":s.render_cache_bytes()},
+            "layoutPasses":stats.layout_passes,"collected":stats.collected});
         eprintln!("{entry}");
         self.syncs=0;
         self.sync_ns=0;
@@ -299,6 +309,8 @@ fn desktop_parts(
         }
     })
     .unwrap();
+    let mut bridge=bridge;
+    if frame_trace.is_some(){bridge.session.worker.set_profiling(true);}
     if let Some(reg)=&registration {reg.bind(&bridge.app);}
     // @startup_state
     let state = Rc::new(RefCell::new(WindowState {
@@ -389,7 +401,10 @@ fn desktop_parts(
         }
         let mut view = presented.borrow_mut();
         let mounted=view.live.mounted.len();
-        if let Some(trace)=&mut view.frame_trace {trace.publish(s,stats,mounted);}
+        let WindowState{frame_trace,bridge,..}=&mut *view;
+        if let Some(trace)=frame_trace {
+            trace.publish(s,stats,mounted,bridge.session.worker.take_profile());
+        }
         view.bridge.capture_host(&view.live,s,stats,stats.present_time);
         if view.failure.is_none() && view.bridge.mounted {
             let WindowState { bridge, live, .. } = &mut *view;
