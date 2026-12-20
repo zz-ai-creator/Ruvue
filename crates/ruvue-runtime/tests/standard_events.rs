@@ -424,7 +424,6 @@ fn every_registered_interface_can_dispatch() {
         for ty in spec.core_payloads() {
             let data = match *ty {
                 "Event" => Data::Base,
-                "UIEvent" => Data::Ui { detail: 0 },
                 "PointerEvent" => Data::Pointer(p),
                 "MouseEvent" => Data::Mouse(p),
                 "WheelEvent" => Data::Wheel {
@@ -958,4 +957,14 @@ fn rejected_dragover_resets_the_previous_operation() {
             .unwrap()
     );
     assert_eq!(d.operation(), "none");
+}
+
+#[test]
+fn window_resize_is_a_plain_non_bubbling_event() {
+    let spec = Kind::Resize.spec();
+    assert_eq!(spec.interface, "Event");
+    assert!(!spec.has_field("detail"));
+    assert!(Event::new(Kind::Resize, Data::Base, false, false).is_ok());
+    assert!(Event::new(Kind::Resize, Data::Base, true, false).is_err());
+    assert!(Event::new(Kind::Resize, Data::Base, false, true).is_err());
 }

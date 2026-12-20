@@ -17,7 +17,7 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
     let layout = ruvue_compiler::layout_tag(tag);
     let (fields, text, elements, mut data) = match layout {
         "window" => (
-            "title width height tab-boundary",
+            "title width height tab-boundary @resize",
             false,
             true,
             json!({

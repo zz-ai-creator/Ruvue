@@ -63,7 +63,7 @@
 | load | Event | resource | No | No | E4 | projected | target.id |
 | error | Event | resource | No | No | E4 | projected | target.id |
 | abort | Event | resource | No | No | E4 | projected | target.id |
-| resize | UIEvent | window | No | No | E4 | unverified |  |
+| resize | Event | window | No | No | E4 | projected |  |
 | transitionrun | TransitionEvent | element | Yes | No | E4 | projected | propertyName, elapsedTime, pseudoElement |
 | transitionstart | TransitionEvent | element | Yes | No | E4 | projected | propertyName, elapsedTime, pseudoElement |
 | transitionend | TransitionEvent | element | Yes | No | E4 | projected | propertyName, elapsedTime, pseudoElement |

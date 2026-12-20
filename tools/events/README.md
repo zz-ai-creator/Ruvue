@@ -437,3 +437,16 @@ The native scenario waits for each request and checks a successful load,
 a failed load and recovery. Both require capture before target, no bubbling,
 the authored ID and a once listener that stays removed across source changes.
 The native test does not simulate network cancellation.
+
+### Window resize
+
+Run `python tools/events/resize.py --browser <chrome>` and
+`python tools/events/matrix.py <cli> <ruvis> --case Resize`.
+[CSSOM View](https://drafts.csswg.org/cssom-view/#resizing-viewports)
+fires an Event at Window when the viewport width or height changes.
+After initial viewport setup, Chrome reports an Event without detail.
+The native test changes only the physical scale, then width, repeats the
+same dimensions and finally changes height. It expects two notifications.
+The native source samples logical size after layout, so intermediate
+dimensions within the same frame coalesce. The scenario tests the host
+resize path, not an OS window manager.

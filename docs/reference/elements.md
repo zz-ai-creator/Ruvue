@@ -16,7 +16,7 @@ Overlays and graphics · [dialog](#dialog) [img](#img) [svg](#svg) [canvas](#can
 
 ### window
 
-Attributes · `title` `width` `height` `tab-boundary` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `aria-hidden` `aria-description` `:data-*` `@pointerenter` `@pointerleave` `draggable` `:draggable` `className`
+Attributes · `title` `width` `height` `tab-boundary` `@resize` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `aria-hidden` `aria-description` `:data-*` `@pointerenter` `@pointerleave` `draggable` `:draggable` `className`
 
 - defaults · `{"display": "flex", "flexDirection": "column", "tab-boundary": "exit"}`
 - content · `{"elements": true, "mixed": false, "text": false}`

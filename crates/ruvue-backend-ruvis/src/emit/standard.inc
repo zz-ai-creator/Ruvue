@@ -4,12 +4,25 @@ struct NativeEvents {
     bound:BTreeMap<Key,(Handle,u64,ViewTable<(&'static str,&'static str,Option<&'static str>)>,Vec<Option<String>>,Vec<ui::ListenerId>)>,
     sources:std::collections::HashMap<Handle,ui::ListenerId>,
     ready:bool,
+    resize:Option<(ruvue_runtime::events::Element,Option<[f32;2]>)>,
     // @dialog_state
     proposals:std::collections::HashMap<ruvue_runtime::events::Element,String>,
     selection_configured:bool,
     motions:standard_input::MotionQueue,
     toggles:standard_input::ToggleQueue,
     disclosures:std::collections::HashMap<ruvue_runtime::events::Element,bool>,
+}
+impl NativeEvents {
+    fn sample_window_size(&mut self, scene:&Scene) {
+        use ruvue_runtime::events::{Kind,Data,Event};
+        let Some((el,previous))=&mut self.resize else{return};
+        if !self.tree.router.mounted(*el){self.resize=None;return}
+        let size=scene.logical_size();
+        if previous.replace(size).is_some_and(|old|old!=size) {
+            let event=Event::new(Kind::Resize,Data::Base,false,false).expect("resize flags");
+            let _=self.tree.router.dispatch(*el,&event);
+        }
+    }
 }
 impl Live {
     fn form_event(&self,h:Handle,kind:ruvue_runtime::events::Kind,submitter:Option<Handle>)->bool{
@@ -132,6 +145,10 @@ impl Live {
                 let version=m.versions[spec.keys.len()+index].clone();
                 let plan=event_binding::lower(&format!("@{name}"),Handler::Any,0).map_err(|e|e.reason.to_string())?;
                 if plan.kind==Kind::Change && spec.editor.is_some(){tree.watch_change(el);}
+                if plan.kind==Kind::Resize {
+                    if spec.source_tag!="window"{return Err("resize targets window only".into())}
+                    state.resize=Some((el,None));
+                }
                 // @check_node_parent
                 // @check_clipboard
                 scroll |= matches!(plan.kind,Kind::Scroll|Kind::Scrollend);

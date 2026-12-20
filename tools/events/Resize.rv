@@ -1,0 +1,13 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { log:String }
+impl State {
+    fn record(&mut self){ self.log.push('R') }
+    fn message(&self)->String { format!("Log:{}",self.log) }
+}
+</script>
+<template>
+  <window width="240px" height="160px" @resize="record()">
+    <text>{{ message }}</text>
+  </window>
+</template>

@@ -514,6 +514,29 @@ fn live_bindings_report_invalid_lifetimes() {
 }
 
 #[test]
+fn resize_belongs_to_window_only() {
+    let project = Project::new("window-resize");
+    let entry = project.0.join("App.rv");
+    let source = r#"<script setup>
+function resized() {}
+</script><template><window @resize="resized()"><div/></window></template>"#;
+    project.write("App.rv", source);
+    ruvue_backend_ruvis::compile_program(&entry).unwrap();
+    project.write(
+        "App.rv",
+        &source.replace(
+            r#"<window @resize="resized()"><div/>"#,
+            r#"<window><div @resize.capture="resized()"/>"#,
+        ),
+    );
+    let failure = ruvue_backend_ruvis::compile_program(&entry).err().unwrap();
+    assert!(
+        failure.message.contains("resize targets window only"),
+        "{failure}"
+    );
+}
+
+#[test]
 fn layout_observers_require_an_eligible_node_and_script_handler() {
     let project = Project::new("layout-event");
     let path = project.0.join("App.rv");

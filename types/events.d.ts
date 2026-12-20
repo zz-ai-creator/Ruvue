@@ -59,7 +59,7 @@ export interface NativeEventMap {
   load: Event;
   error: Event;
   abort: Event;
-  resize: UIEvent;
+  resize: Event;
   transitionrun: TransitionEvent;
   transitionstart: TransitionEvent;
   transitionend: TransitionEvent;

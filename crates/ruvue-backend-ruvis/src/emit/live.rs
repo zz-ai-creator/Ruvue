@@ -1086,6 +1086,13 @@ impl Pass<'_> {
                             "Duplicate normalized keyboard listener".into(),
                         ));
                     }
+                    if a.name.split('.').next() == Some("resize") && n.source_tag != "window" {
+                        return Err(error(
+                            a.byte,
+                            "resize targets window only. Observe element size with ResizeObserver"
+                                .into(),
+                        ));
+                    }
                     link.standard.push((a.name, a.value, None));
                 }
                 Role::Event if a.name == "viewport" && n.source_tag == "div" && name(&a.value) => {

@@ -16,7 +16,7 @@
 
 ### window
 
-属性 · `title` `width` `height` `tab-boundary` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `aria-hidden` `aria-description` `:data-*` `@pointerenter` `@pointerleave` `draggable` `:draggable` `className`
+属性 · `title` `width` `height` `tab-boundary` `@resize` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `aria-hidden` `aria-description` `:data-*` `@pointerenter` `@pointerleave` `draggable` `:draggable` `className`
 
 单个根窗口，宽高使用整数像素。
 

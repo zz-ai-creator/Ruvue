@@ -6391,6 +6391,7 @@
         "width",
         "height",
         "tab-boundary",
+        "@resize",
         "id",
         "class",
         "style",
@@ -9255,10 +9256,10 @@
       {
         "bubbles": "No",
         "cancelable": "No",
-        "candidateBinding": "unverified",
+        "candidateBinding": "projected",
         "coordinates": "CSS px where applicable",
         "corePayloads": [
-          "UIEvent"
+          "Event"
         ],
         "fields": [
           "type",
@@ -9272,7 +9273,7 @@
           "composed",
           "isTrusted"
         ],
-        "interface": "UIEvent",
+        "interface": "Event",
         "name": "resize",
         "projectedFields": [],
         "requires": "render-resource",

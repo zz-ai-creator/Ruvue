@@ -132,9 +132,6 @@ pub enum Data {
         mouse: Pointer,
         transfer: Transfer,
     },
-    Ui {
-        detail: i32,
-    },
     Transition {
         property_name: String,
         elapsed_time: f64,
@@ -187,7 +184,6 @@ impl Event {
             Data::FormData(_) => "FormDataEvent",
             Data::Toggle { .. } => "ToggleEvent",
             Data::Drag { .. } => "DragEvent",
-            Data::Ui { .. } => "UIEvent",
             Data::Transition { .. } => "TransitionEvent",
             Data::Animation { .. } => "AnimationEvent",
             Data::Pointer(_) => "PointerEvent",
