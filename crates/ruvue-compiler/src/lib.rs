@@ -92,6 +92,8 @@ pub const TAGS: &[&str] = &[
     "ol",
     "li",
     "fieldset",
+    "details",
+    "summary",
     "legend",
     "output",
 ];
@@ -103,6 +105,8 @@ pub fn layout_tag(tag: &str) -> &str {
         | "var" | "cite" | "abbr" | "time" | "data" | "dfn" => "span",
         "figure" | "figcaption" | "blockquote" | "address" | "hgroup" | "dl" | "dt" | "dd"
         | "search" | "ul" | "ol" | "li" | "fieldset" | "legend" | "output" => "div",
+        "summary" => "button",
+        "details" => "div",
         "nav" | "section" | "article" | "main" | "aside" | "header" | "footer" => "div",
         _ => tag,
     }

@@ -290,12 +290,14 @@ variants!(Expr {
     7 => HasClass(x,y),
     8 => Not(x),
     9 => Binary(a,b,c),
-    10 => Choose(a,b,c)
+    10 => Choose(a,b,c),
+    11 => Disclosure(slot,initial)
 });
 variants!(Target {
     0 => Select(x,y),
     1 => Field(x),
-    2 => Column{list,column}
+    2 => Column{list,column},
+    3 => ToggleDisclosure(slot)
 });
 variants!(ListSource {
     0 => Field(x),

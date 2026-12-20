@@ -77,6 +77,7 @@ def main():
     run("warning-capabilities", *python, HERE / "warning_capabilities.py", out / "imports")
     for name in ("relations", "computed", "placeholder", "floating", "generated", "states", "siblings", "menu", "tabs", "progress", "input_direction", "dropdown", "validator", "text_corners", "shadows", "visual"):
         run(name, *python, HERE / (name + ".py"), cli, "--browser", browser)
+    run("disclosure", *python, HERE / "disclosure.py", cli, "--browser", browser)
     run("bound-corners", *python, HERE / "text_corners.py", cli, "--browser", browser, "--bound")
     run("siblings-flex", *python, HERE / "siblings.py", cli, "--browser", browser, "--flex", "--strict")
     run("gallery", *python, GALLERY / "gallery.py", "--cli", cli, "--browser", browser)

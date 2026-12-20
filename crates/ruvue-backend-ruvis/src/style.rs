@@ -3421,6 +3421,7 @@ fn match_tree(
 pub(crate) fn boolean_selector<'a>(node: &'a UiNode, attr: &str) -> Option<(&'a str, [bool; 2])> {
     let attr = match (attr, node.source_tag.as_str()) {
         ("$open=true", "select") => "aria-expanded=true",
+        ("$open=true" | "open", "details") => "open=true",
         ("$open=true", _) => return None,
         _ => attr,
     };

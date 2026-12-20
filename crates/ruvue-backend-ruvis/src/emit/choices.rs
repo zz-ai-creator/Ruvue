@@ -639,6 +639,96 @@ pub(super) fn native_controls(c: &mut Component) -> ResultAt<()> {
     }
     Ok(())
 }
+/// Keep the authored tree and selectors intact. The first summary is an
+/// activatable disclosure, while the remaining children keep their state.
+pub(super) fn disclosures(c: &mut Component) -> ResultAt<()> {
+    fn visit(
+        n: &mut UiNode,
+        setup: &mut Setup,
+        module: &mut Option<ruvue_compiler::rust::Module>,
+        in_list: bool,
+    ) -> ResultAt<()> {
+        let in_list = in_list
+            || matches!(n.flow, ruvue_compiler::Flow::For { .. })
+            || n.attributes.iter().any(|a| a.spelling == "v-for");
+        if n.source_tag == "details" {
+            let at = n.byte;
+            if in_list {
+                return Err((at, "Repeated details need keyed disclosure state".into()));
+            }
+            if n.attributes.iter().any(|a| a.name == "name") {
+                return Err((at, "Grouped details are not supported".into()));
+            }
+            if n.children.iter().any(|child| {
+                child
+                    .raw_text
+                    .as_deref()
+                    .is_some_and(|s| !s.trim().is_empty())
+            }) {
+                return Err((
+                    at,
+                    "Place details body text inside a content element".into(),
+                ));
+            }
+            let initial = literal(n, "open")?.is_some();
+            let mut elements = n
+                .children
+                .iter_mut()
+                .filter(|child| !child.source_tag.is_empty());
+            let summary = elements
+                .next()
+                .filter(|child| child.source_tag == "summary")
+                .ok_or((at, "details requires a leading summary".into()))?;
+            if summary
+                .attributes
+                .iter()
+                .any(|a| matches!(a.name.as_str(), "click" | "aria-expanded"))
+            {
+                return Err((
+                    summary.byte,
+                    "summary owns activation and expanded state".into(),
+                ));
+            }
+            let open = if let Some(m) = module {
+                let (open, toggle) = m.disclosure_bindings(setup, initial);
+                summary.attributes.push(attr("@click", toggle, at));
+                open
+            } else {
+                let open = format!("__rvDisclosure{at}");
+                register(setup, &open, ValueType::Bool, json!(initial), at)?;
+                handler(
+                    summary,
+                    setup,
+                    "click",
+                    &format!("{open}.value=!{open}.value;"),
+                )?;
+                open
+            };
+            summary.attributes.push(attr(":aria-expanded", &open, at));
+            n.attributes.push(attr(":rv-disclosure", &open, at));
+            for child in elements {
+                if child.source_tag == "summary"
+                    || child
+                        .attributes
+                        .iter()
+                        .any(|a| matches!(a.name.as_str(), "v-show" | "hidden"))
+                {
+                    return Err((child.byte,"Use a single summary and place visibility conditions inside a details content element".into()));
+                }
+                child.attributes.push(attr(":v-show", &open, at));
+            }
+        }
+        for child in &mut n.children {
+            if child.source_tag == "summary" && n.source_tag != "details" {
+                return Err((child.byte, "Place summary inside details".into()));
+            }
+            visit(child, setup, module, in_list)?;
+        }
+        Ok(())
+    }
+    visit(&mut c.root, &mut c.setup, &mut c.rust, false)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -156,6 +156,7 @@ impl Emit for Expr {
                 slot.emit(),
                 read.emit()
             ),
+            Expr::Disclosure(slot, initial) => format!("Expr::Disclosure({slot},{initial})"),
             Expr::Read(a) => format!("Expr::Read({})", a.emit()),
             Expr::Local(a, b) => format!("Expr::Local({},{})", a.emit(), b.emit()),
             Expr::Length(a) => format!("Expr::Length({})", a.emit()),
@@ -182,6 +183,7 @@ impl Emit for Expr {
 impl Emit for Target {
     fn emit(&self) -> String {
         match self {
+            Target::ToggleDisclosure(slot) => format!("Target::ToggleDisclosure({slot})"),
             Target::Select(a, b) => format!("Target::Select({},{})", a.emit(), b.emit()),
             Target::Field(a) => format!("Target::Field({})", a.emit()),
             Target::Column { list, column } => format!(

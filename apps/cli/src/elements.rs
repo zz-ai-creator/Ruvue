@@ -257,6 +257,20 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
                 "List and listitem accessibility roles. No automatic bullets, counters or numbering."
             ]);
         }
+        "details" => {
+            data["example"] =
+                json!("<details open><summary>More</summary><div>Content</div></details>");
+            data["limitations"] = json!([
+                "Requires a leading summary and explicit body elements. Literal open only. No name groups or repeated rows."
+            ]);
+        }
+        "summary" => {
+            data["defaults"]["role"] = json!("button");
+            data["example"] = json!("<details><summary>More</summary><div>Content</div></details>");
+            data["limitations"] = json!([
+                "First child of details. Activation and expanded state are managed by the disclosure. No automatic marker."
+            ]);
+        }
         "fieldset" => {
             data["defaults"]["role"] = json!("group");
             data["limitations"] = json!([
@@ -395,6 +409,12 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
     }
     if !matches!(layout, "br" | "option") {
         add("className");
+    }
+    if tag == "details" {
+        add("open");
+    }
+    if tag == "summary" {
+        attrs.retain(|v| v != "@click" && v != "aria-expanded" && v != ":aria-expanded");
     }
     if tag == "fieldset" {
         attrs.retain(|v| v != "disabled" && v != ":disabled");

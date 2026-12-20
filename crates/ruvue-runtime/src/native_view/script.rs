@@ -45,7 +45,7 @@ fn eager_fields(plan: &Plan) -> BTreeMap<usize, BTreeSet<usize>> {
                 collect(a, fields);
                 collect(b, fields);
             }
-            Expr::Local(..) | Expr::Const(_) => {}
+            Expr::Disclosure(..) | Expr::Local(..) | Expr::Const(_) => {}
         }
     }
     let mut sites = BTreeMap::new();

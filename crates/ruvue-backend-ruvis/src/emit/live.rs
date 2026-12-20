@@ -299,6 +299,7 @@ fn read_source(
     })
     .map_err(diagnostic)?;
     choices::native_controls(&mut c).map_err(|(at, msg)| Diagnostic::new(path, &src, at, msg))?;
+    choices::disclosures(&mut c).map_err(|(at, msg)| Diagnostic::new(path, &src, at, msg))?;
     // Classify all projected children before inspecting mixed inline content.
     fn classify(n: &mut UiNode) {
         let layout = ruvue_compiler::layout_tag(&n.tag);
@@ -978,6 +979,16 @@ impl Pass<'_> {
         }
         let mut attrs = vec![];
         for a in std::mem::take(&mut n.attributes) {
+            if n.source_tag == "details" && a.name == "rv-disclosure" && a.role == Role::Binding {
+                attrs.push(ruvue_compiler::Attribute {
+                    name: "open".into(),
+                    role: Role::SelectorBool,
+                    value: binding(&a.value, a.byte)?,
+                    byte: a.byte,
+                    spelling: "@[open]".into(),
+                });
+                continue;
+            }
             // A later literal or conditional inline declaration at a component
             // boundary can mask a live field supplied by the component itself.
             if !link.inline.is_empty() && a.name == "class" {

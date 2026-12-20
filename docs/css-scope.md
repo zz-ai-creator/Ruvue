@@ -189,3 +189,9 @@ The computed.py gate covers a checked-state root, a nested child tested through 
 ### Open controls
 
 `:open` on a native single select follows the same state as the popup. A button with ARIA expanded alone does not match. The open_state.py gate verifies keyboard and pointer activation, Escape, option selection, expanded semantics and exact control bounds on both Rust hosts. This does not imply support for browser top-layer popovers or picker internals.
+
+### Disclosure state
+
+Use a leading summary element and separate body elements in details. Literal open starts expanded. Each instance owns a private boolean and preserves the mounted content when collapsed. Enter, Space and pointer activation change the native expanded state, CSS :open and [open] together. Collapsed content leaves the tab order. The host retains authored tag names.
+
+The disclosure.py scenario checks two independent disclosures, keyboard and pointer actions, focus order and exact geometry. Named groups, repeated rows, a user-provided summary click handler and body children with their own visibility bindings require further work. No default triangle is drawn.
