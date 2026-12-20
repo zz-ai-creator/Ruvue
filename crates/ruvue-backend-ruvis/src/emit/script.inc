@@ -219,6 +219,7 @@ impl Bridge {
     }
     fn layout_events(&mut self, live: &mut Live, scene: &Scene) -> ScriptResult<bool> {
         let mut sent = false;
+        // @frame_batch
         for key in &live.layout_keys {
             let Some(node) = live.mounted.get_mut(key) else { continue };
             let Some(observation) = &mut node.observation else { continue };

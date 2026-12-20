@@ -1,0 +1,9 @@
+{"version":1,"steps":[
+  {"click":"Request"},
+  {"assertVisible":"Frames 1"},
+  {"click":"Cancel"},
+  {"advanceMs":500},
+  {"assertVisible":"Frames 1"},
+  {"click":"Request"},
+  {"assertVisible":"Frames 2"}
+]}

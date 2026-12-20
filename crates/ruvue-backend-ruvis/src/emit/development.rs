@@ -701,6 +701,11 @@ pub(super) fn worker_source(rust: bool, bindings: bool) -> String {
                     continue;
                 }"#)
         .replace("// @row_edge","if !key.1.is_empty(){args.push(Value::String(key.1.clone()));}")
+        .replace("// @frame_batch", r#"
+        for id in self.tasks.frame_batch() {
+            self.session.worker.push("__rvFrameReady",vec![Value::Number(id as f64)],Policy::Ordered)?;
+            sent=true;
+        }"#)
         .replace("// @task_field","tasks:ruvue_runtime::tasks::TaskPort,")
         .replace("model: Model::default(),","model: Model { graphics: tasks.graphics().clone(), ..Default::default() },")
         .replace("// @task_init","tasks:tasks.clone(),")
@@ -937,7 +942,7 @@ fn rust_module(root: &ruvue_compiler::rust::Module, dynamic: bool) -> String {
 fn emit_factory(code: &mut String, name: &str, m: &ruvue_compiler::rust::Module) {
     let glue = component_binding(m);
     let imports = if m.actions.values().chain(m.hooks.values()).any(|a| a.tasks) {
-        "#[allow(unused_imports)] use super::ruvue_runtime::{tasks::{Tasks,TaskError,Cancellation},app};"
+        "#[allow(unused_imports)] use super::ruvue_runtime::{tasks::{Tasks,TaskError,Cancellation,Notifier},app};"
     } else {
         ""
     };
