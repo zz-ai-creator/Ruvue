@@ -2,20 +2,24 @@
 
 ## Selector and state audit after b6dbcfc
 
-The original 101 imports passed check and emit. All eleven emitted-style probes passed. Warning-bearing cases fell from 85 to 72. The 47 categories and 9,755 expanded diagnostics became 43 categories and 4,098 diagnostics. The six primary sheets produced 29 (Pure), 104 (Pico), 94 (Bulma), 103 (Bootstrap), 28 (Tailwind) and 1,545 (daisyUI). Counts include repeated files and variants. An accepted selector may have no matching element. These numbers do not measure rendering accuracy.
+The original 101 imports passed check and emit. All eleven emitted-style probes passed. Warning-bearing cases fell from 85 to 71. The 47 categories and 9,755 expanded diagnostics became 43 categories and 4,000 diagnostics. The six primary sheets produced 29 (Pure), 104 (Pico), 94 (Bulma), 103 (Bootstrap), 28 (Tailwind) and 1,496 (daisyUI). Counts include repeated files and variants. An accepted selector may have no matching element. These numbers do not measure rendering accuracy.
 
-Filtered ordinals, mounted child positions, independent logical ancestor paths and sibling conditions account for much of the reduction. The remaining 614 category and fragment pairs still share underlying limitations. The largest groups are pseudo-elements (1,358), relational selectors (672), logical selectors (508) and forced-color queries (504). Newly matched rules also expose isolation resets. No forced-color environment was assumed.
+Filtered ordinals, mounted child positions, independent logical ancestor paths and sibling conditions account for much of the reduction. The remaining 600 category and fragment pairs still share underlying limitations. The largest groups are pseudo-elements (1,358), relational selectors (596), forced-color queries (504) and logical selectors (484). Newly matched rules also expose isolation resets. No forced-color environment was assumed.
+
+A location-sensitive comparison counts 6,130 removed events and 375 added events. The latter include 176 forced-color queries and 24 keyframe diagnostics. A new warning may describe a child rule previously hidden by a rejected parent. Counts are not a proof that each formerly rejected declaration is applied.
+
+Tailwind's 28 primary events include 21 pseudo-elements (backdrop, file button and browser-specific control parts), two :host selectors, two browser-specific states, two vendor declarations and tab sizing. The primary daisyUI sheet still has 460 pseudo-element, 283 relational, 252 forced-color and 193 logical diagnostics. The relation tests cover actual focus, checked state and reset on supported nodes. Neither test suite implies support for native control parts.
 
 More branches now reach nested conditions and keyframe binding. The 24 newly exposed animation references include `animation:inherit` in aura. The compiler still diagnoses it as an unknown keyframe name. Forced-color diagnostics also increased. Size and single-keyword system font conditions now evaluate the available capabilities. The 60 former feature-query diagnostics disappear because the sampled unsupported values evaluate false. This does not implement stretch sizing or native system-font shorthands. The backend reported 236 events, up from 208. In particular, newly matched Pico rules expose background attachment and scroll behavior resets.
 
 | Diagnostic | b6dbcfc | Current | Change |
 |---|---:|---:|---:|
 | `selector/pseudo-element` | 3513 | 1358 | -2155 |
-| `selector/relational` | 1539 | 672 | -867 |
-| `selector/logical` | 1802 | 508 | -1294 |
+| `selector/relational` | 1539 | 596 | -943 |
 | `parse/@media-forced-colors` | 328 | 504 | +176 |
+| `selector/logical` | 1802 | 484 | -1318 |
 | `selector/pseudo-class` | 1329 | 453 | -876 |
-| `selector/sibling` | 186 | 118 | -68 |
+| `selector/sibling` | 186 | 120 | -66 |
 | `selector/attribute` | 454 | 72 | -382 |
 | `parse/@starting-style` | 36 | 48 | +12 |
 | `style/vendor` | 44 | 44 | +0 |

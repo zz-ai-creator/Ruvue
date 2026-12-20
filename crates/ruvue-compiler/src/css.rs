@@ -462,30 +462,7 @@ fn relative_atom(p: &mut Parser<'_>) -> Parsed<String> {
     } else if p.try_parse(|q| q.expect_delim('*')).is_ok() {
         atoms.push("@*".into());
     }
-    while let Ok(atom) = p.try_parse(|q| -> Parsed<String> {
-        match q.next_including_whitespace_and_comments()? {
-            Token::Delim('.') => simple_name(q),
-            Token::SquareBracketBlock => q.parse_nested_block(attribute_atom),
-            Token::Colon => {
-                let name = simple_name(q)?;
-                if !matches!(
-                    name.as_str(),
-                    "checked"
-                        | "indeterminate"
-                        | "hover"
-                        | "active"
-                        | "focus"
-                        | "focus-visible"
-                        | "focus-within"
-                        | "disabled"
-                ) {
-                    return Err(ParseError::unexpected_token());
-                }
-                Ok(format!("@{name}"))
-            }
-            _ => Err(ParseError::unexpected_token()),
-        }
-    }) {
+    while let Ok(atom) = p.try_parse(relative_predicate) {
         atoms.push(atom);
     }
     if atoms.is_empty() {
@@ -493,11 +470,33 @@ fn relative_atom(p: &mut Parser<'_>) -> Parsed<String> {
     }
     Ok(atoms.join("&"))
 }
-// Unlike "of", a compound before the ordinal constrains the subject
-// without filtering its siblings. The same axes are used for both edges.
-fn relative_position(q: &mut Parser<'_>, direct: bool) -> Parsed<String> {
-    q.skip_whitespace();
-    let source = q.try_parse(relative_atom).ok();
+fn relative_predicate(q: &mut Parser<'_>) -> Parsed<String> {
+    match q.next_including_whitespace_and_comments()? {
+        Token::Delim('.') => simple_name(q),
+        Token::SquareBracketBlock => q.parse_nested_block(attribute_atom),
+        Token::Colon => {
+            let name = simple_name(q)?;
+            if !matches!(
+                name.as_str(),
+                "checked"
+                    | "indeterminate"
+                    | "hover"
+                    | "active"
+                    | "focus"
+                    | "focus-visible"
+                    | "focus-within"
+                    | "disabled"
+            ) {
+                return Err(ParseError::unexpected_token());
+            }
+            Ok(format!("@{name}"))
+        }
+        _ => Err(ParseError::unexpected_token()),
+    }
+}
+// Unlike "of", a compound before or after the ordinal constrains the
+// subject without filtering its siblings.
+fn ordinal(q: &mut Parser<'_>) -> Parsed<(usize, i32, i32)> {
     if !matches!(q.next_including_whitespace_and_comments()?, Token::Colon) {
         return Err(ParseError::unexpected_token());
     }
@@ -522,14 +521,113 @@ fn relative_position(q: &mut Parser<'_>, direct: bool) -> Parsed<String> {
         let (a, b) = q.parse_nested_block(|v| Ok(cssparser::parse_nth(v)?))?;
         (axis, a, b)
     };
-    if direct && axis == 0 && source.is_none() {
-        return Ok(format!("@position(12,{a},{b})"));
+    Ok((axis, a, b))
+}
+
+struct RelativeCompound {
+    position: Option<(usize, i32, i32)>,
+    alternatives: Vec<String>,
+}
+
+fn relative_compound(q: &mut Parser<'_>, allow_position: bool) -> Parsed<RelativeCompound> {
+    q.skip_whitespace();
+    let mut common = Vec::new();
+    if let Ok(tag) = q.try_parse(simple_name) {
+        common.push(format!("@{tag}"));
+    } else if q.try_parse(|p| p.expect_delim('*')).is_ok() {
+        common.push("@*".into());
     }
-    let kind = (if direct { 18 } else { 24 }) + axis;
-    Ok(format!(
-        "@position({kind},{a},{b},{})",
-        source.as_deref().unwrap_or("@*")
-    ))
+    let mut position = None;
+    let mut alternatives = Vec::new();
+    while !q.is_exhausted() {
+        if let Ok(atom) = q.try_parse(relative_predicate) {
+            common.push(atom);
+            continue;
+        }
+        if position.is_none()
+            && allow_position
+            && let Ok(rank) = q.try_parse(ordinal)
+        {
+            position = Some(rank);
+            continue;
+        }
+        // Distribute a single logical list over the compound. A second
+        // list would need a bounded Cartesian product.
+        if !alternatives.is_empty()
+            || !matches!(q.next_including_whitespace_and_comments()?, Token::Colon)
+        {
+            return Err(ParseError::unexpected_token());
+        }
+        let zero = match q.expect_function()?.to_ascii_lowercase().as_ref() {
+            "is" => false,
+            "where" => true,
+            _ => return Err(ParseError::unexpected_token()),
+        };
+        alternatives = q.parse_nested_block(|args| args.parse_comma_separated(relative_atom))?;
+        if alternatives.len() > 64 {
+            return Err(ParseError::unexpected_token());
+        }
+        if zero {
+            for alt in &mut alternatives {
+                *alt = alt
+                    .split('&')
+                    .map(|atom| format!("@where({atom})"))
+                    .collect::<Vec<_>>()
+                    .join("&");
+            }
+        }
+    }
+    if alternatives.is_empty() {
+        if common.is_empty() && position.is_none() {
+            return Err(ParseError::unexpected_token());
+        }
+        if !common.is_empty() {
+            alternatives.push(common.join("&"));
+        }
+    } else if !common.is_empty() {
+        let prefix = common.join("&");
+        if prefix.len().saturating_mul(alternatives.len()) > 65536 {
+            return Err(ParseError::unexpected_token());
+        }
+        for alt in &mut alternatives {
+            *alt = format!("{prefix}&{alt}");
+        }
+    }
+    Ok(RelativeCompound {
+        position,
+        alternatives,
+    })
+}
+
+fn relative_subject(q: &mut Parser<'_>, op: &str) -> Parsed<String> {
+    let RelativeCompound {
+        position,
+        mut alternatives,
+    } = relative_compound(q, matches!(op, "child" | "has"))?;
+    if alternatives.is_empty() {
+        if op == "child"
+            && let Some((0, a, b)) = position
+        {
+            return Ok(format!("@position(12,{a},{b})"));
+        }
+        alternatives.push("@*".into());
+    }
+    if let Some((axis, a, b)) = position {
+        let kind = if op == "child" { 18 } else { 24 } + axis;
+        return Ok(format!(
+            "@position({kind},{a},{b},{})",
+            alternatives.join(",")
+        ));
+    }
+    let branches = alternatives
+        .iter()
+        .map(|source| format!("@{op}({source})"))
+        .collect::<Vec<_>>();
+    if branches.len() == 1 {
+        Ok(branches[0].clone())
+    } else {
+        Ok(format!("@is({})", branches.join(",")))
+    }
 }
 
 // Keep the original :where wrapper for specificity. The runtime query
@@ -625,7 +723,11 @@ fn logical(p: &mut Parser<'_>, depth: usize) -> Parsed<String> {
                 return Err(ParseError::unexpected_token());
             }
             q.expect_ident_matching("of")?;
-            let filters = q.parse_comma_separated(relative_atom)?;
+            let filters = q
+                .parse_comma_separated(|arg| relative_compound(arg, false))?
+                .into_iter()
+                .flat_map(|c| c.alternatives)
+                .collect::<Vec<_>>();
             if filters.len() > 64 {
                 return Err(ParseError::unexpected_token());
             }
@@ -648,12 +750,7 @@ fn logical(p: &mut Parser<'_>, depth: usize) -> Parsed<String> {
                 } else {
                     "has"
                 };
-                if matches!(op, "child" | "has")
-                    && let Ok(value) = arg.try_parse(|q| relative_position(q, op == "child"))
-                {
-                    return Ok(value);
-                }
-                Ok(format!("@{op}({})", relative_atom(arg)?))
+                relative_subject(arg, op)
             })
         })?;
         // OR branches share :is() specificity and predicate invalidation.
@@ -1742,18 +1839,14 @@ fn nested_suffix(p: &mut Parser<'_>, parents: &Selectors, sheet: &Sheet) -> Pars
     let mut compound = String::new();
     while let Ok(atom) = p.try_parse(|q| -> Parsed<_> {
         let atom = attached_atom(q, 0)?;
-        if atom.starts_with("@not(")
-            && ![
-                "@state(",
-                "@self(",
-                "@has(",
-                "@child(",
-                "@position(",
-                "@next(",
-                "@later(",
-            ]
-            .iter()
-            .any(|prefix| atom.contains(prefix))
+        // Retain the compact terminal class exclusion form. In other
+        // positions :not() is an ordinary compound predicate and can be
+        // followed by another condition or a state on the same element.
+        if q.is_exhausted()
+            && atom
+                .strip_prefix("@not(")
+                .and_then(|a| a.strip_suffix(')'))
+                .is_some_and(|a| !a.contains(['@', '&', '(', ')', '\u{1f}']))
         {
             return Err(ParseError::unexpected_token());
         }
@@ -2198,6 +2291,35 @@ mod recovery_tests {
         );
     }
 
+    #[test]
+    fn relative_compounds_keep_logical_state_and_scope() {
+        let mut report = Recovery::default();
+        let rules=parse_rules(".a:has(> :is(.x,.y):focus), .b:has(:last-child:where(.x,.y)), .c:nth-child(2 of input:is(.x,.y):checked), .bad:has(> .x :checked), .bad:has(> :is(.x,:unknown)), .bad:nth-child(2 of :first-child) { color:red }",0,Some(&mut report)).unwrap();
+        assert_eq!(report.rules, 3);
+        assert_eq!(
+            rules.iter().map(|r| r.class.as_str()).collect::<Vec<_>>(),
+            [
+                "a.@is(@child(@focus&x),@child(@focus&y))",
+                "b.@position(25,0,1,@where(x),@where(y))",
+                "c.@position(13,0,2,@input&@checked&x,@input&@checked&y)"
+            ]
+        );
+    }
+    #[test]
+    fn nested_exclusions_do_not_consume_the_following_predicates() {
+        let css = ".panel { &:not(.closed):has(>input:checked), &:not(input):empty, &:not(.disabled):focus {color:red} }";
+        let mut report = Recovery::default();
+        let rules = parse_rules(css, 0, Some(&mut report)).unwrap();
+        assert_eq!(report.rules, 0);
+        assert_eq!(
+            rules.iter().map(|r| r.class.as_str()).collect::<Vec<_>>(),
+            [
+                "panel.@not(closed).@child(@input&@checked)",
+                "panel.@not(@input).@position(11,0,0)",
+                "panel.@not(disabled):focus",
+            ]
+        );
+    }
     #[test]
     fn subject_ordinals_do_not_filter_the_counted_siblings() {
         let mut report = Recovery::default();

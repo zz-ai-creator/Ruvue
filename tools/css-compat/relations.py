@@ -46,6 +46,9 @@ def compare_browser(steps, label, conditional=False):
                 });
             }""")
         for step in steps:
+            if "key" in step:
+                page.keyboard.press(step["key"])
+                continue
             if "click" in step:
                 page.get_by_label(step["click"], exact=True).click()
                 continue
@@ -303,3 +306,37 @@ for index in range(3):
         steps.append({"assertBounds": dict(label=label, width=width, height=height, tolerance=0)})
 check_hosts(steps, "logical sizing, physical cascade, feature conditions and rollback passed")
 compare_browser(steps, "logical sizing")
+
+# A logical alternative and its surrounding state must hold on one node.
+# The second checkbox is deliberately wrapped and cannot satisfy a child query.
+(out / "App.rv").write_text("""<template>
+<window width="400px" height="360px">
+  <div class="panel">
+    <input type="checkbox" aria-label="Direct" v-model="state.direct"/>
+    <div><input type="checkbox" aria-label="Nested" v-model="state.nested"/></div>
+    <button class="probe">Probe</button>
+  </div>
+</window></template>
+<script lang="rust">#[derive(Default)] struct State { direct:bool, nested:bool }</script>
+<style>
+.panel {display:flex;flex-direction:column;align-items:flex-start;}
+.probe {width:80px;height:32px;}
+.panel {
+  &:not(.closed):has(> :is([type=radio],[type=checkbox]):focus-visible) .probe {width:136px;}
+  &:not(.panel):has(> input:checked) .probe {width:182px;}
+}
+.panel:has(> :first-child:where(input,.absent):checked) .probe {height:63px;}
+.panel:has(> :last-child:is(input,.absent)) .probe {width:180px;}
+.panel > .probe:nth-child(2 of :is(input:checked,.missing),button) {max-height:56px;}
+.panel:has(> :where(.panel,input)) .probe {min-width:156px;}
+.panel .probe {min-width:76px;}
+</style>""", encoding="utf8")
+steps = []
+for key, width, height in [(None, 80, 32), ("Tab", 136, 32), ("Space", 136, 56),
+                           ("Space", 136, 32), ("Tab", 80, 32), ("Space", 80, 32),
+                           ("Tab", 80, 32)]:
+    if key:
+        steps.append({"key": key})
+    steps.append({"assertBounds": dict(label="Probe", width=width, height=height, tolerance=0)})
+check_hosts(steps, "logical child alternatives, focus, specificity and rank passed")
+compare_browser(steps, "logical child alternatives")

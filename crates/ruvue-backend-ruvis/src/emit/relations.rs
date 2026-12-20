@@ -145,14 +145,20 @@ pub(super) fn bind(root: &UiNode, rules: &[StyleRule]) -> Bound {
                 let q = Query {
                     kind,
                     source: source
-                        .split('&')
-                        .map(|a| {
-                            a.strip_prefix("@where(")
-                                .and_then(|s| s.strip_suffix(')'))
-                                .unwrap_or(a)
+                        .split(',')
+                        .map(|filter| {
+                            filter
+                                .split('&')
+                                .map(|a| {
+                                    a.strip_prefix("@where(")
+                                        .and_then(|s| s.strip_suffix(')'))
+                                        .unwrap_or(a)
+                                })
+                                .collect::<Vec<_>>()
+                                .join("&")
                         })
                         .collect::<Vec<_>>()
-                        .join("&"),
+                        .join(","),
                     scope: if (5..=12).contains(&kind) {
                         None
                     } else {

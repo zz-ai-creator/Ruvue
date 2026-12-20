@@ -143,7 +143,39 @@ def report(directory, legacy=False):
     return groups
 
 
+def compare(baseline, current):
+    """Compare identical inputs without letting removals cancel new diagnostics."""
+    old, new = [json.loads((folder / "warning-detail.json").read_bytes())
+                for folder in (baseline, current)]
+    if old.keys() != new.keys():
+        raise ValueError("CSS audit case IDs differ")
+    changes = {}
+    samples = defaultdict(list)
+    for case, row in new.items():
+        before = old[case]
+        if any(before[k] != row[k] for k in ("file", "sha256")):
+            raise ValueError(f"CSS audit input differs for {case}")
+        apps = [(folder / case / "App.rv").read_bytes() for folder in (baseline, current)]
+        if apps[0] != apps[1]:
+            raise ValueError(f"CSS audit template differs for {case}")
+        left, right = [Counter(map(tuple, data["events"])) for data in (before, row)]
+        for direction, delta in (("added", right - left), ("removed", left - right)):
+            for (group, stage, offset, sample), count in delta.items():
+                samples[direction, group, stage, sample].append([case, offset, count])
+    for direction in ("added", "removed"):
+        rows = [dict(group=g, stage=s, sample=t, locations=locations,
+                     count=sum(item[2] for item in locations))
+                for (kind, g, s, t), locations in samples.items() if kind == direction]
+        changes[direction] = sorted(rows, key=lambda r: (-r["count"], r["group"], r["sample"]))
+    return changes
+
+
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--compare"]:
+        if len(sys.argv) != 4:
+            raise SystemExit("usage: audit_warnings.py --compare BASELINE CURRENT")
+        print(json.dumps(compare(Path(sys.argv[2]), Path(sys.argv[3])), indent=2))
+        raise SystemExit(0)
     directory = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).parent / "results"
     groups = report(directory, "--legacy" in sys.argv)
     print(len(set().union(*groups.values())), "warning cases")
