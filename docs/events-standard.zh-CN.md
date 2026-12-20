@@ -112,6 +112,12 @@ hidden、inert、tabindex、contenteditable、draggable、popover 按 HTML 定�
 
 每阶段先用独立 HTML + 浏览器真实输入记录顺序、目标、阶段、字段、默认动作前后状态，再用 Vue 3 验证模板展开。不能只用 dispatchEvent 验收真实激活。对照 Rust 静态与 RVUI、TS/JS 各 QuickJS/V8，覆盖 1×、1.25×、2× 和窗口失焦。模板和 CSS 热更新验证不重新编译 Rust、不链接、不重启，监听不重复且过期引用失效。旧写法凡与标准同名者只断言新语义，其余负例必须诊断。未通过不列为支持。
 
+### E2 表单数据的实现边界
+
+当前候选按挂载顺序收集有名称的字符串控件。显式 form 关联优先于祖先关系。只读值参与提交，禁用项、未选中的复选框和单选框不参与，多个提交按钮中只收集本次激活的按钮。表单校验失败或 submit 被取消时不会触发 formdata。浏览器对照、命令和样例见 [表单专项](../tools/events/README.md#form-data)。
+
+Rust 路由中的 FormData 按顺序保留重名条目，同步监听器可共享修改。模板使用 [Rust](../tools/events/FormData.rv) 的 `collect($event.formData)` 或 [TS](../tools/events/FormDataTS.rv) 的方法监听。当前工作线程拿到的是派发时的快照，修改不会影响其他模板监听器或默认提交。尚未覆盖动态名称、文件、网络提交及同步脚本回写，不能据此宣称完整支持 HTML 表单提交。
+
 ## 依据
 
 - [HTML](https://html.spec.whatwg.org/multipage/) · [Popover](https://html.spec.whatwg.org/multipage/popover.html) · [拖放](https://html.spec.whatwg.org/multipage/dnd.html)

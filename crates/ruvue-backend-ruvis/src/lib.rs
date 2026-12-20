@@ -378,7 +378,26 @@ pub fn standard_input_host(source: &str, clipboard: bool, selection: bool, paren
     .replace("// @dom_route_variant","Standard(&'static str,String,&'static str,Vec<ruvue_runtime::Value>),")
     .replace("false /* @invalid_event */","live.form_event(m.handle,ruvue_runtime::events::Kind::Invalid,None)")
     .replace("// @clear_change_baseline","live.native_events.tree.reset_editor(node.handle);")
-    .replace("// @dispatch_form_event",r#"if live.form_event(form.handle,if reset{ruvue_runtime::events::Kind::Reset}else{ruvue_runtime::events::Kind::Submit},submitter){return Ok(());}"#)
+    .replace("// @dispatch_form_event",r#"if live.form_event(form.handle,if reset{ruvue_runtime::events::Kind::Reset}else{ruvue_runtime::events::Kind::Submit},submitter){return Ok(());}
+        if !reset {
+            let tree=&live.native_events.tree;
+            if let Some(el)=tree.element(form.handle)
+                && tree.router.listens_on_path(el,&[ruvue_runtime::events::Kind::Formdata]){
+                let entries=controls.iter().filter_map(|&k|{
+                    let t=&live.specs[k.0];
+                    let m=&live.mounted[k];
+                    let name=t.entry_name?;
+                    if name.is_empty() || m.disabled{return None}
+                    let value=if t.editor.is_some(){scene.editor(m.handle)?.text().to_owned()}
+                    else if t.button_action==Some("submit") && submitter==Some(m.handle){t.entry_value.unwrap_or_default().to_owned()}
+                    else if t.native_choice && matches!(t.role,Some("radio"|"checkbox")) && m.state{t.entry_value.unwrap_or("on").to_owned()}
+                    else if t.native_choice && t.role==Some("combobox"){self.model.fields.get(t.entry_value?)?.strip_prefix('+')?.to_owned()}
+                    else{return None};
+                    Some((name.to_owned(),value))
+                });
+                tree.router.construct_form_data(el,entries).map_err(|e|ScriptError::Script(format!("Form data: {e:?}")))?;
+            }
+        }"#)
     .replace("// @dom_route_dispatch",r#"RoutedCall::Standard(event,row,_name,values)=>{
         let mut args=vec![Value::String(row)];
         args.extend(values);

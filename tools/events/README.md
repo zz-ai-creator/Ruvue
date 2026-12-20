@@ -249,6 +249,29 @@ The modified click in the host uses the explicit CLI input command, not
 a system keyboard or a screen reader. The earlier 022d2b3 renderer gave
 the unindexed div implicit focus and keyboard activation.
 
+## Form data
+
+Compare `form.py --browser <chrome>` with
+`matrix.py <cli> <ruvis> --case FormData`. The browser submits to a blank
+local frame. The native host constructs the list locally and sends no HTTP
+request. The first submit is canceled. Later submissions include the
+activated button only. Two controls named tag produce two entries in
+document order. The second is read-only. Disabled and unchecked controls
+are omitted. The selected option contributes its value, not its label.
+
+In [FormData.rv](FormData.rv), `@formdata="collect($event.formData)"` passes
+a `FormData` argument to the Rust method. Its ordered string entries support
+`get`, `get_all`, `has` and `entries`. [FormDataTS.rv](FormDataTS.rv) and
+[FormDataJS.rv](FormDataJS.rv) take a method listener and read
+`event.formData` with `get`, `getAll`, `has` or `entries()`.
+
+The Rust router shares a mutable entry list throughout synchronous dispatch.
+Generated worker callbacks receive snapshots. Changes to a snapshot cannot
+alter another listener's view or a pending submission. There is no file
+upload, dynamic field-name binding or network submission in this path.
+Treat entries as sensitive. The Rust Debug implementation reports a count
+only. These fixtures use synthetic strings.
+
 ## Explicit form owners and validation
 
 Run `form.py --browser <chrome>` and

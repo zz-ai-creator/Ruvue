@@ -1,0 +1,35 @@
+<script setup lang="js">
+const first=ref("A")
+const second=ref("B")
+const checked=ref(true)
+const off=ref(false)
+const choice=ref("b")
+const log=ref("")
+function cancel(){log.value+=" C"}
+function collect(e){
+    if(e.formData.has("ignored")) log.value+=" !"
+    for(const [k,v] of e.formData.entries()) log.value+=" "+k+"="+v
+}
+</script>
+<template>
+  <window width="820px" height="520px" @formdata="collect">
+    <input form="main" aria-label="First" name="tag" v-model="first"/>
+    <form id="main" aria-label="Main" @submit.prevent.once="cancel()">
+      <input aria-label="Second" name="tag" readonly v-model="second"/>
+      <input aria-label="Disabled" name="ignored" disabled v-model="second"/>
+      <input aria-label="Enable" name="flag" type="checkbox" v-model="checked"/>
+      <input aria-label="Ignore" name="ignored" type="checkbox" v-model="off"/>
+      <select name="choice" aria-label="Choice" v-model="choice">
+        <option value="a">Alpha</option>
+        <option value="b">Beta</option>
+      </select>
+      <button type="submit" name="action" value="save">Save</button>
+      <button type="submit" name="action" value="send">Send</button>
+    </form>
+    <text>Log{{ log }}</text>
+  </window>
+</template>
+<style scoped>
+form { display:flex; flex-direction:column; gap:4px; }
+input, button { width:160px; height:34px; }
+</style>

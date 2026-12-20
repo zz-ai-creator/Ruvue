@@ -85,6 +85,43 @@ def owner(browser, vue):
     return result
 
 
+def entries(browser, vue):
+    from pathlib import Path
+    page = browser.new_page()
+    html = Path(__file__).with_name("FormDataJS.rv").read_text().split("<template>")[1].split("</template>")[0]
+    # Submit into a local blank frame so the second click runs the real
+    # construction algorithm without navigating away or sending data.
+    html = html.replace("/>", ">").replace('<form id="main"', '<form action="about:blank" target="sink" id="main"')
+    page.set_content('<iframe name="sink"></iframe><main id="app">'+html+'</main>')
+    if vue:
+        page.add_script_tag(path=str(VUE))
+    page.evaluate("""vue=>{
+        window.trace=[]
+        const collect=e=>trace.push([e.bubbles,e.cancelable,Array.from(e.formData)])
+        const cancel=()=>trace.push("C")
+        if(vue){
+            Vue.createApp({data:()=>({first:"A",second:"B",checked:true,off:false,choice:"b",log:""}),methods:{collect,cancel}}).mount("#app")
+        }else{
+            const fields=document.querySelectorAll("input")
+            fields[0].value="A"
+            fields[1].value=fields[2].value="B"
+            fields[3].checked=true
+            document.querySelector("select").value="b"
+            document.querySelector("form").addEventListener("submit",e=>{e.preventDefault();cancel()},{once:true})
+            document.addEventListener("formdata",collect)
+        }
+    }""",vue)
+    page.get_by_text("Save").click()
+    assert page.evaluate("trace") == ["C"]
+    page.get_by_text("Send").click()
+    page.get_by_label("Enable").click()
+    page.locator("select").press("Home")
+    page.get_by_text("Save").click()
+    result = page.evaluate("trace")
+    page.close()
+    return result
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--browser", required=True)
@@ -100,4 +137,10 @@ if __name__ == "__main__":
         (OUT/"form-owner.json").write_text(json.dumps(owners))
         print(owners)
         assert owners[0] == owners[1] == ["Ifirst","Sdraft","Sother-send","Ssave","Ifirst"]
+        data = [entries(browser, vue) for vue in (False, True)]
+        (OUT/"form-data.json").write_text(json.dumps(data))
+        print(data)
+        assert data[0] == data[1] == ["C",
+            [True,False,[["tag","A"],["tag","B"],["flag","on"],["choice","b"],["action","send"]]],
+            [True,False,[["tag","A"],["tag","B"],["choice","a"],["action","save"]]]]
         browser.close()

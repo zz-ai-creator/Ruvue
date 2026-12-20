@@ -48,7 +48,7 @@ Partial integration. projected lists compiler projections, native-click covers o
 | submit | SubmitEvent | form | Yes | Yes | E2 | projected | submitter.id |
 | reset | Event | form | Yes | Yes | E2 | projected |  |
 | invalid | Event | control | No | Yes | E2 | projected | target.id |
-| formdata | FormDataEvent | form | Yes | No | E2 | unverified |  |
+| formdata | FormDataEvent | form | Yes | No | E2 | projected | formData |
 | beforetoggle | ToggleEvent | overlay | No | Conditional | E3 | router-only | oldState, newState |
 | toggle | ToggleEvent | disclosure | No | No | E3 | details | oldState, newState |
 | cancel | Event | dialog | No | Conditional | E3 | unverified |  |

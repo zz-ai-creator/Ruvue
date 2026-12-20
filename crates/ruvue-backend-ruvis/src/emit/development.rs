@@ -975,6 +975,11 @@ fn emit_factory(code: &mut String, name: &str, m: &ruvue_compiler::rust::Module)
             };
         }"#
     };
+    let form_import = if m.actions.values().any(|a| a.form_data.is_some()) {
+        "use super::ruvue_runtime::events::FormData;"
+    } else {
+        ""
+    };
     let imports = if m.actions.values().chain(m.hooks.values()).any(|a| a.tasks) {
         "#[allow(unused_imports)] use super::ruvue_runtime::{tasks::{Tasks,TaskError,Cancellation,Notifier},app};"
     } else {
@@ -982,7 +987,7 @@ fn emit_factory(code: &mut String, name: &str, m: &ruvue_compiler::rust::Module)
     };
     writeln!(
         code,
-        "\nmod {name} {{\n{schema}\n{}\n{imports}\npub(super) mod binding {{\n{glue}\n}}\n}}",
+        "\nmod {name} {{\n{schema}\n{}\n{imports}{form_import}\npub(super) mod binding {{\n{glue}\n}}\n}}",
         m.source.replace("\r\n", "\n")
     )
     .unwrap();

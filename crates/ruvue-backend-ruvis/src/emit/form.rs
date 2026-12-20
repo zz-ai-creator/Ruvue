@@ -2,6 +2,42 @@
 use super::*;
 use ruvue_compiler::{Attribute, Setup};
 
+// Preserve literal successful-control metadata before choices and editors
+// consume name/value to build their model bindings.
+pub(super) fn entries(n: &mut UiNode) {
+    if matches!(n.tag.as_str(), "input" | "button" | "select" | "textarea")
+        && let Some(name) = n
+            .attribute("name")
+            .filter(|s| !s.is_empty())
+            .map(str::to_owned)
+    {
+        let fallback =
+            if n.tag == "input" && matches!(n.attribute("type"), Some("radio" | "checkbox")) {
+                "on"
+            } else {
+                ""
+            };
+        let value = if n.tag == "button" || fallback == "on" {
+            n.attribute("value").unwrap_or(fallback)
+        } else {
+            ""
+        }
+        .to_owned();
+        for (key, value) in [("$entryName", name), ("$entryValue", value)] {
+            n.attributes.push(Attribute {
+                role: Role::DefaultAction,
+                name: key.into(),
+                spelling: key.into(),
+                value,
+                byte: n.byte,
+            });
+        }
+    }
+    for child in &mut n.children {
+        entries(child);
+    }
+}
+
 pub(super) fn normalize(c: &mut Component) -> Result<(), (usize, String)> {
     fn editors(n: &mut UiNode, setup: &mut Setup) -> Result<(), (usize, String)> {
         let multi = n.tag == "textarea";
@@ -71,7 +107,7 @@ pub(super) fn normalize(c: &mut Component) -> Result<(), (usize, String)> {
                     "Initialize the model instead of setting a second initial value".into(),
                 ));
             }
-            // Local forms do not serialize field names for network submission.
+            // The successful-control metadata already holds the literal name.
             n.attributes.retain(|a| a.spelling != "name");
         }
         for child in &mut n.children {

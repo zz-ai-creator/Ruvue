@@ -130,6 +130,7 @@ pub fn native_fields(name: &str) -> Option<&'static [(&'static str, crate::Type)
         | Kind::Copy
         | Kind::Cut
         | Kind::Paste => &[],
+        Kind::Formdata => &[("formData", Text)],
         Kind::Submit => &[("submitter.id", Text)],
         Kind::Invalid => &[("target.id", Text)],
         Kind::Reset => &[],

@@ -1373,7 +1373,9 @@ impl Pass<'_> {
                                 .map(|(i, (field, _))| format!("{field}:args[{i}]"))
                                 .collect::<Vec<_>>()
                                 .join(",");
-                            if kind == "submit" {
+                            if kind == "formdata" {
+                                properties="formData:((pairs)=>({get:k=>pairs.find(p=>p[0]===String(k))?.[1]??null,getAll:k=>pairs.filter(p=>p[0]===String(k)).map(p=>p[1]),has:k=>pairs.some(p=>p[0]===String(k)),entries:()=>pairs[Symbol.iterator](),[Symbol.iterator]:()=>pairs[Symbol.iterator]()}))(JSON.parse(args[0]))".into();
+                            } else if kind == "submit" {
                                 properties =
                                     "submitter:args[0]===undefined?null:{id:args[0]}".into();
                             } else if kind == "invalid" {

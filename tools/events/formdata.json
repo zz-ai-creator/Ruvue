@@ -1,0 +1,29 @@
+[
+  {
+    "click": "Save"
+  },
+  {
+    "assertVisible": "Log C"
+  },
+  {
+    "click": "Send"
+  },
+  {
+    "assertVisible": "Log C tag=A tag=B flag=on choice=b action=send"
+  },
+  {
+    "click": "Enable"
+  },
+  {
+    "focus": "Choice"
+  },
+  {
+    "key": "Home"
+  },
+  {
+    "click": "Save"
+  },
+  {
+    "assertVisible": "Log C tag=A tag=B flag=on choice=b action=send tag=A tag=B choice=a action=save"
+  }
+]

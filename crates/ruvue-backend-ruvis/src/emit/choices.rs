@@ -526,6 +526,27 @@ function {step}(delta,edge) {{
     }
     setup.derived.insert(validity.clone());
     writeln!(setup.code,";const {validity}=__rv.computed({validity:?},()=>{list}.some(([value],i)=>value==={current}()&&(i!==0||value!==''))?'1':'');").unwrap();
+    if let Some(a) = n.attributes.iter_mut().find(|a| a.name == "$entryValue") {
+        let entry = format!("__rvEntry{at}");
+        if setup
+            .interface
+            .properties
+            .insert(
+                entry.clone(),
+                Property {
+                    access: Access::Computed,
+                    required: false,
+                    ty: ValueType::String,
+                },
+            )
+            .is_some()
+        {
+            return Err((at, "Reserved select entry".into()));
+        }
+        setup.derived.insert(entry.clone());
+        writeln!(setup.code,";const {entry}=__rv.computed({entry:?},()=>{list}.some(o=>!o[2]&&o[0]==={current}())?'+'+{current}():'');").unwrap();
+        a.value = entry;
+    }
     n.attributes.push(attr(":$choice", &validity, at));
     let mut popup = choice_popup(n, &open, &shown, options.len());
     handler(
@@ -682,9 +703,24 @@ pub(super) fn native_controls(c: &mut Component) -> ResultAt<()> {
                         .map(|(_, v, l, d)| (v.clone(), l.clone(), *d))
                         .collect();
                     let b = m
-                        .select_bindings(setup, &field, data, default, routed, at)
+                        .select_bindings(
+                            setup,
+                            &field,
+                            data,
+                            default,
+                            (routed, child.attribute("$entryName").is_some()),
+                            at,
+                        )
                         .map_err(|e| (e.offset, e.message))?;
                     child.attributes.push(attr(":$choice", &b.validity, at));
+                    if let Some(entry) = b.entry
+                        && let Some(a) = child
+                            .attributes
+                            .iter_mut()
+                            .find(|a| a.name == "$entryValue")
+                    {
+                        a.value = entry;
+                    }
                     reset_action(&mut child, b.reset);
                     if let Some(s) = b.selection {
                         selection_binding(&mut child, s);

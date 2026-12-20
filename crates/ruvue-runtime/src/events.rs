@@ -1,6 +1,8 @@
 //! Synchronous UI-thread event dispatch. No Scene references cross callbacks.
 mod clipboard;
+mod form;
 pub use clipboard::{ClipboardAction, ClipboardDecision};
+pub use form::FormData;
 mod pointer;
 pub use ruvue_view::events::{Flag, Kind};
 use std::{
@@ -116,7 +118,7 @@ pub enum Data {
     Submit {
         submitter: Option<Element>,
     },
-    FormData(Vec<(String, String)>),
+    FormData(FormData),
     Toggle {
         old_state: ToggleState,
         new_state: ToggleState,
@@ -282,6 +284,7 @@ struct Node {
 }
 #[derive(Default)]
 pub struct Router {
+    constructing: RefCell<std::collections::HashSet<Element>>,
     selected: RefCell<HashMap<Rc<str>, Element>>,
     pointers: RefCell<HashMap<i32, pointer::Stream>>,
     nodes: RefCell<HashMap<Element, Node>>,

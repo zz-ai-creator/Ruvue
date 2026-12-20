@@ -242,6 +242,22 @@ impl Module {
                 format!("{name} requires {} arguments", expected.len()),
             ));
         }
+        if let Some(index) = self
+            .current()
+            .actions
+            .get(name)
+            .and_then(|action| action.form_data)
+            && !(self
+                .scope
+                .native_fields
+                .is_some_and(|fields| fields.first().is_some_and(|(key, _)| *key == "formData"))
+                && matches!(args.get(index),Some(Expr::Local(i,Type::String)) if *i==self.local_count()))
+        {
+            return Err(Error::new(
+                at,
+                "Pass $event.formData to the FormData argument of a formdata listener",
+            ));
+        }
         for (expr, ty) in args.iter().zip(expected) {
             self.check(expr, ty, at)?;
         }
@@ -1022,7 +1038,7 @@ impl Module {
         model: &str,
         data: Vec<(String, String, bool)>,
         default: Option<usize>,
-        routed: bool,
+        (routed, named): (bool, bool),
         at: usize,
     ) -> Result<SelectBindings> {
         use ruvue_view::{SelectAction::*, Selection};
@@ -1061,6 +1077,12 @@ impl Module {
             ),
             Type::String,
         );
+        let entry = named.then(|| {
+            bind(
+                Selection::Entry(data.iter().filter(|o| !o.2).map(|o| o.0.clone()).collect()),
+                Type::String,
+            )
+        });
         let open = bind(Selection::Open, Type::Bool);
         let proposal = routed.then(|| bind(Selection::Proposal, Type::String));
         let selected = data
@@ -1116,6 +1138,7 @@ impl Module {
             .map(|(i, s)| (s, action(Pick(i))))
             .collect();
         Ok(SelectBindings {
+            entry,
             validity,
             reset: action(Reset(default)),
             open,

@@ -474,6 +474,8 @@ struct TemplateBlock {
     editor: Option<&'static str>,
     multiline: bool,
     password: bool,
+    entry_name:Option<&'static str>,
+    entry_value:Option<&'static str>,
     form_id: Option<&'static str>,
     no_validate: bool,
     button_action: Option<&'static str>,

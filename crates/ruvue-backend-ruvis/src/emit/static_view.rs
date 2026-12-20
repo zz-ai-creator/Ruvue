@@ -129,6 +129,7 @@ impl Emit for Selection {
     fn emit(&self) -> String {
         match self {
             Selection::Label(a) => format!("Selection::Label({})", a.emit()),
+            Selection::Entry(a) => format!("Selection::Entry({})", a.emit()),
             Selection::Validity(a) => format!("Selection::Validity({})", a.emit()),
             Selection::Proposal => "Selection::Proposal".into(),
             Selection::Open => "Selection::Open".into(),

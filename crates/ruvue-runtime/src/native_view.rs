@@ -271,7 +271,10 @@ impl Instance {
         if let Expr::Select {
             slot,
             field,
-            read: read @ (crate::view::Selection::Label(_) | crate::view::Selection::Validity(_)),
+            read:
+                crate::view::Selection::Label(_)
+                | crate::view::Selection::Validity(_)
+                | crate::view::Selection::Entry(_),
         } = expr
             && self.reset_choices.contains_key(slot)
         {
@@ -280,25 +283,12 @@ impl Instance {
             };
             let (baseline, reset) = &self.reset_choices[slot];
             if *baseline == model {
-                if let crate::view::Selection::Validity(values) = read {
-                    return Ok(Scalar::String(
-                        if reset.as_ref().is_some_and(|v| values.contains(v)) {
-                            "1".into()
-                        } else {
-                            Default::default()
-                        },
-                    ));
-                }
-                let crate::view::Selection::Label(options) = read else {
-                    unreachable!()
+                let Some(value) = reset else {
+                    return Ok(Scalar::String(String::new()));
                 };
-                return Ok(Scalar::String(
-                    options
-                        .iter()
-                        .find(|o| Some(&o.0) == reset.as_ref())
-                        .map(|o| o.1.clone())
-                        .unwrap_or_default(),
-                ));
+                return expr
+                    .evaluate(&mut |_| Ok(Scalar::String(value.clone())))
+                    .map_err(error);
             }
             self.reset_choices.remove(slot);
         }

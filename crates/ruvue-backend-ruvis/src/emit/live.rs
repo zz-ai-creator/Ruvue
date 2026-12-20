@@ -129,6 +129,8 @@ struct Link {
     default_value: Option<String>,
     reset_action: Option<String>,
     selection: Option<[String; 3]>,
+    entry_name: Option<String>,
+    entry_value: Option<String>,
     form_id: Option<String>,
     no_validate: bool,
     button_action: Option<String>,
@@ -285,8 +287,10 @@ fn read_source(
     }
     if c.rust.is_some() {
         ruvue_compiler::rust::load_children(&mut c, path, resolver).map_err(diagnostic)?;
+        form::entries(&mut c.root);
         choices::native_styles(&mut c);
     } else {
+        form::entries(&mut c.root);
         choices::prepare_models(&mut c)
             .map_err(|(at, msg)| Diagnostic::new(path, &src, at, msg))?;
         form::normalize(&mut c).map_err(|(at, msg)| Diagnostic::new(path, &src, at, msg))?;
@@ -1604,6 +1608,20 @@ impl Pass<'_> {
                 {
                     link.reset_action = Some(a.value);
                 }
+                Role::Literal
+                    if a.name == "name"
+                        && matches!(
+                            n.source_tag.as_str(),
+                            "input" | "textarea" | "select" | "button"
+                        )
+                        || a.name == "value"
+                            && (n.source_tag == "button"
+                                || n.source_tag == "input" && n.tag == "div") =>
+                {
+                    attrs.push(selector_input(&a))
+                }
+                Role::DefaultAction if a.name == "$entryName" => link.entry_name = Some(a.value),
+                Role::DefaultAction if a.name == "$entryValue" => link.entry_value = Some(a.value),
                 Role::DefaultAction if a.name == "$selection" && n.source_tag == "select" => {
                     let mut s: [String; 3] = serde_json::from_str(&a.value)
                         .map_err(|_| error(a.byte, "Invalid select binding".into()))?;
@@ -2778,8 +2796,8 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         .unwrap();
         write!(
             attrs,
-            "default_value:{:?},reset_action:{:?},selection:{:?},form_id:{:?},no_validate:{},button_action:{:?},",
-            link.default_value, link.reset_action, link.selection, link.form_id, link.no_validate, link.button_action
+            "default_value:{:?},reset_action:{:?},selection:{:?},entry_name:{:?},entry_value:{:?},form_id:{:?},no_validate:{},button_action:{:?},",
+            link.default_value, link.reset_action, link.selection, link.entry_name,link.entry_value,link.form_id, link.no_validate, link.button_action
         )
         .unwrap();
         let next = options.len();

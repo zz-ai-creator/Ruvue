@@ -444,7 +444,7 @@ fn every_registered_interface_can_dispatch() {
                 "CompositionEvent" => Data::Composition("中".into()),
                 "ClipboardEvent" => Data::Clipboard(Transfer::default()),
                 "SubmitEvent" => Data::Submit { submitter: None },
-                "FormDataEvent" => Data::FormData(vec![]),
+                "FormDataEvent" => Data::FormData(FormData::default()),
                 "ToggleEvent" => Data::Toggle {
                     old_state: ToggleState::Closed,
                     new_state: ToggleState::Open,
@@ -801,4 +801,63 @@ fn select_notifications_bubble_with_the_live_value_and_are_not_cancelable() {
         Event::new(Kind::Click, Data::SelectValue("x".into()), true, true),
         Err(Error::WrongInterface)
     ));
+}
+
+#[test]
+fn formdata_preserves_order_and_shares_mutations_during_bubbling() {
+    let router = Router::default();
+    let root = router.mount(None).unwrap();
+    let form = router.mount(Some(root)).unwrap();
+    let other = router.mount(None).unwrap();
+    router
+        .listen(form, Kind::Formdata, Options::default(), move |r, ctx| {
+            assert!(matches!(
+                r.construct_form_data(form, []),
+                Err(Error::Reentrant)
+            ));
+            assert!(r.construct_form_data(other, []).is_ok());
+            ctx.prevent_default();
+            let Data::FormData(data) = ctx.event.data() else {
+                panic!()
+            };
+            assert_eq!(data.get_all("tag"), ["a", "b"]);
+            assert_eq!(data.get("tag").as_deref(), Some("a"));
+            assert!(!format!("{data:?}").contains("sensitive"));
+            data.set("tag", "chosen");
+            data.append("tag", "end");
+            data.delete("password");
+        })
+        .unwrap();
+    router
+        .listen(root, Kind::Formdata, Options::default(), |_, ctx| {
+            let Data::FormData(data) = ctx.event.data() else {
+                panic!()
+            };
+            assert!(!data.has("password"));
+            assert!(data.has("empty"));
+            assert_eq!(data.get_all("tag"), ["chosen", "end"]);
+            data.set("extra", "yes");
+        })
+        .unwrap();
+    for _ in 0..2 {
+        let pairs = [
+            ("tag", "a"),
+            ("empty", ""),
+            ("tag", "b"),
+            ("password", "sensitive"),
+        ];
+        let data = router
+            .construct_form_data(form, pairs.map(|(k, v)| (k.into(), v.into())))
+            .unwrap();
+        assert_eq!(
+            data.entries(),
+            [
+                ("tag", "chosen"),
+                ("empty", ""),
+                ("tag", "end"),
+                ("extra", "yes")
+            ]
+            .map(|(k, v)| (String::from(k), String::from(v)))
+        );
+    }
 }

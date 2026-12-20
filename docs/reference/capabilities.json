@@ -8528,7 +8528,7 @@
       {
         "bubbles": "Yes",
         "cancelable": "No",
-        "candidateBinding": "unverified",
+        "candidateBinding": "projected",
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "FormDataEvent"
@@ -8548,7 +8548,9 @@
         ],
         "interface": "FormDataEvent",
         "name": "formdata",
-        "projectedFields": [],
+        "projectedFields": [
+          "formData"
+        ],
         "requires": "editing-form",
         "stage": "E2",
         "target": "form",

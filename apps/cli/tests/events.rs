@@ -101,3 +101,16 @@ function edge(event: {ty}) {{}}
         assert!(format!("{error:?}").contains(interface), "{error:?}");
     }
 }
+
+#[test]
+fn form_data_arguments_require_the_typed_event_projection() {
+    let source = include_str!("../../../tools/events/FormData.rv");
+    let compile = |source: &str| {
+        let mut component = ruvue_compiler::compile(source, Path::new("."))?;
+        ruvue_compiler::lower_bindings(&mut component, |_, _| None)
+    };
+    compile(source).unwrap();
+    let bad = source.replace("collect($event.formData)", "collect(first)");
+    let err = compile(&bad).expect_err("ordinary strings cannot supply FormData");
+    assert!(format!("{err:?}").contains("$event.formData"), "{err:?}");
+}

@@ -169,6 +169,10 @@ pub struct Bindings {
     #[serde(default)]
     pub selection: Option<[String; 3]>,
     #[serde(default)]
+    pub entry_name: Option<String>,
+    #[serde(default)]
+    pub entry_value: Option<String>,
+    #[serde(default)]
     pub form_id: Option<String>,
     #[serde(default)]
     pub no_validate: bool,

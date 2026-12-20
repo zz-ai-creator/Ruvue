@@ -21,6 +21,7 @@ pub(crate) use composition::value_type;
 use syn::Type as SynType;
 #[derive(Clone, Debug)]
 pub struct Action {
+    pub form_data: Option<usize>,
     pub tasks: bool,
     pub args: Vec<Type>,
     pub code: String,
@@ -530,6 +531,7 @@ impl Module {
         if !s.generics.params.is_empty() || s.asyncness.is_some() || s.unsafety.is_some() {
             return Ok(());
         }
+        let mut form_data = None;
         let mut args = vec![];
         let mut params = vec![];
         let mut mutable = false;
@@ -589,6 +591,19 @@ impl Module {
                             }
                         }
                     }
+                    if let SynType::Path(path) = &*p.ty
+                        && path.path.is_ident("FormData")
+                    {
+                        if form_data.replace(args.len()).is_some() {
+                            return Err(Error::new(self.offset, "Expected one FormData parameter"));
+                        }
+                        params.push(format!(
+                            "super::FormData::from_event_json(&arg{})?",
+                            args.len()
+                        ));
+                        args.push(Type::String);
+                        continue;
+                    }
                     let Some(ty) = owned(&p.ty) else {
                         return Ok(());
                     };
@@ -637,6 +652,7 @@ impl Module {
                     .insert(
                         name.clone(),
                         Action {
+                            form_data,
                             args,
                             code,
                             emits,
@@ -1356,6 +1372,7 @@ impl Module {
 }
 
 pub struct SelectBindings {
+    pub entry: Option<String>,
     pub validity: String,
     pub selection: Option<[String; 3]>,
     pub reset: String,
