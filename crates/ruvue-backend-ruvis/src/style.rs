@@ -1619,6 +1619,27 @@ impl Style {
                         .and_then(|p| p.computed_dimensions.get(&d.name))
                         .map_or("initial", String::as_str);
                 }
+                let (fallback, fields): (&str, &[&str]) = match d.name.as_str() {
+                    "flex" => ("0 1 auto", &["flex_grow", "flex_shrink", "flex_basis"]),
+                    "flex-flow" => ("row nowrap", &["flex_direction", "flex_wrap"]),
+                    "flex-direction" => ("row", &["flex_direction"]),
+                    "flex-wrap" => ("nowrap", &["flex_wrap"]),
+                    "flex-basis" => ("auto", &["flex_basis"]),
+                    "flex-grow" => ("0", &["flex_grow"]),
+                    "flex-shrink" => ("1", &["flex_shrink"]),
+                    "aspect-ratio" => ("auto", &["aspect_ratio"]),
+                    "contain" => ("none", &["contain"]),
+                    _ => ("", &[]),
+                };
+                let inherit_layout = v.eq_ignore_ascii_case("inherit") && !fields.is_empty();
+                if !hint
+                    && !fields.is_empty()
+                    && (inherit_layout
+                        || v.eq_ignore_ascii_case("initial")
+                        || v.eq_ignore_ascii_case("unset"))
+                {
+                    v = fallback;
+                }
                 if !hint && (v.eq_ignore_ascii_case("initial") || v.eq_ignore_ascii_case("unset")) {
                     match d.name.as_str() {
                         "width" | "height" | "min-width" | "min-height" | "top" | "right"
@@ -1627,6 +1648,13 @@ impl Style {
                         | "inset-block-end" | "inset" => v = "auto",
                         key if spacing_property(key) => v = "0",
                         "max-width" | "max-height" => v = "none",
+                        "box-sizing" => v = "content-box",
+                        "box-shadow" => v = "none",
+                        "border-radius"
+                        | "border-top-left-radius"
+                        | "border-bottom-left-radius"
+                        | "border-top-right-radius"
+                        | "border-bottom-right-radius" => v = "0",
                         "opacity" => v = "1",
                         "background" | "background-image" => v = "none",
                         "background-color" => v = "transparent",
@@ -2105,6 +2133,13 @@ impl Style {
                         return Err(bad());
                     }
                     style.set(d, first, v, node, use_dark).ok_or_else(bad)?;
+                    if inherit_layout {
+                        for &field in fields {
+                            if let Some(value) = parent.and_then(|p| p.layout.get(field)) {
+                                style.layout.insert(field.into(), value.clone());
+                            }
+                        }
+                    }
                     if dimension_key {
                         style
                             .computed_dimensions
@@ -4796,6 +4831,25 @@ mod selector_list_tests {
             0,
             800.,
         )
+    }
+    #[test]
+    fn inherited_flex_shorthands_keep_longhand_cascade() {
+        let c = ruvue_compiler::compile(r#"<template><window><div class="parent"><div class="child"/></div></window></template>
+        <style>.parent{display:flex;flex-flow:column wrap;flex:2 3 40px;aspect-ratio:2}
+        .child{display:flex;flex-flow:inherit;flex-wrap:unset;flex:inherit;flex-shrink:initial;aspect-ratio:inherit}</style>"#,std::path::Path::new(".")).unwrap();
+        let refs = c.styles.iter().collect::<Vec<_>>();
+        let outer = &c.root.children[0];
+        let a = Style::lower(outer, &refs, None, &[], 0, 800.).unwrap();
+        let b = Style::lower(&outer.children[0], &refs, Some(&a), &[], 0, 800.).unwrap();
+        for key in ["flex_direction", "flex_grow", "flex_basis", "aspect_ratio"] {
+            assert_eq!(b.layout[key], a.layout[key]);
+        }
+        assert_eq!(b.layout["flex_shrink"], "1.0");
+        assert_eq!(b.layout["flex_wrap"], "FlexWrap::NoWrap");
+        let reset=css_box("box-sizing:border-box;box-sizing:unset;contain:paint;contain:initial;border-radius:6px;border-radius:unset;box-shadow:1px 1px red;box-shadow:initial").unwrap();
+        assert_eq!(reset.layout["box_sizing"], "BoxSizing::ContentBox");
+        assert_eq!(reset.radii, [0.; 4]);
+        assert!(reset.shadows.is_empty());
     }
     #[test]
     fn background_mix_reads_winning_color_and_alpha() {

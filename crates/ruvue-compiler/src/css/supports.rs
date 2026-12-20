@@ -143,6 +143,11 @@ fn operand(p: &mut Parser<'_>, depth: usize) -> Parsed<bool> {
                 "inline" | "table" => false,
                 _ => return Err(ParseError::unexpected_token()),
             },
+            "box-sizing" | "flex-flow" | "flex-wrap" | "flex-direction"
+                if matches!(lower.as_str(), "inherit" | "initial" | "unset") =>
+            {
+                true
+            }
             "box-sizing" => matches!(lower.as_str(), "border-box" | "content-box"),
             "font" => {
                 matches!(
@@ -225,6 +230,8 @@ fn selector_query_uses_the_real_matching_grammar() {
 fn size_and_system_font_queries_distinguish_known_fallbacks() {
     for (test, expected) in [
         ("inline-size:1rem", true),
+        ("flex-flow:inherit", true),
+        ("box-sizing:unset", true),
         ("min-inline-size:inherit", true),
         ("max-height:initial", true),
         ("width:unset", true),

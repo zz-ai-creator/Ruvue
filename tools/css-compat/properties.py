@@ -11,6 +11,8 @@ parser = argparse.ArgumentParser()
 parser.add_argument("cli", type=Path)
 parser.add_argument("output", type=Path)
 parser.add_argument("--check", action="store_true")
+parser.add_argument("--wide", action="store_true",
+                    help="also probe CSS-wide keywords on cleanly accepted properties")
 args = parser.parse_args()
 cli = args.cli.resolve(strict=True)
 source = Path(__file__).with_suffix(".csv")
@@ -56,8 +58,11 @@ with tempfile.TemporaryDirectory() as tmp:
         row["status"], row["codes"] = check(path, row["tag"], row["property"] + ":" + row["value"])
         if row["value"] in ("initial", "unset"):
             row["status"] = "reset-" + row["status"]
+        if args.wide and row["status"] == "accepted":
+            for keyword in ("initial", "inherit", "unset", "revert", "revert-layer"):
+                row[keyword], _ = check(path, row["tag"], row["property"] + ":" + keyword)
 with args.output.open("w", encoding="utf8", newline="") as f:
-    writer = csv.DictWriter(f, fieldnames=list(rows[0]), lineterminator="\n")
+    writer = csv.DictWriter(f, fieldnames=list(dict.fromkeys(key for row in rows for key in row)), lineterminator="\n")
     writer.writeheader()
     writer.writerows(rows)
 print(Counter(r["status"] for r in rows))
