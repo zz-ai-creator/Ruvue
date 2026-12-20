@@ -17,6 +17,8 @@ pub(crate) struct Style {
     pub(crate) flex_declaration: Option<usize>,
     #[serde(skip)]
     viewport: BTreeMap<String, (Length, bool)>,
+    #[serde(skip)]
+    comparisons: BTreeMap<String, (u8, Vec<Length>)>,
     rem: Option<f32>,
     basis: [Option<Length>; 2],
     content: [Option<Length>; 2],
@@ -580,8 +582,7 @@ pub(super) fn inherited_ids(
             // A block parent changes the formatting context of wrapping text.
             let line_context = (node.tag == "text" || node.source_tag == "button")
                 .then(|| (style.block_container(), style.visible_overflow));
-            let editor_context = matches!(node.source_tag.as_str(), "input" | "textarea")
-                .then(|| style.column_alignment());
+            let editor_context = (style.block_container(), style.column_alignment());
             let key = (
                 key,
                 line_context,
@@ -817,6 +818,18 @@ impl Style {
         };
         let font_root = node.source_tag == "html" || node.root && node.source_tag != "window";
         let mut style = Self::inherited(parent);
+        if node.source_tag == "html" {
+            style.basis = [
+                Some(Length {
+                    vw: 1.,
+                    ..Default::default()
+                }),
+                Some(Length {
+                    vh: 1.,
+                    ..Default::default()
+                }),
+            ];
+        }
         // A child edge can still match against parent.paths below. Do not
         // forward it to grandchildren unless this node starts a new match.
         style.paths.retain(|path| !path.ends_with('>'));
@@ -1839,17 +1852,39 @@ impl Style {
                 }),
             ];
         }
-        for (axis, sides) in [["left", "right"], ["top", "bottom"]].iter().enumerate() {
-            if style
+        style.finish_document_style(node);
+        // A normal-flow auto block fills its containing block after margins.
+        let fills = !node.root
+            && matches!(node.tag.as_str(), "div" | "window" | "form")
+            && (node.source_tag == "html" || parent.is_some_and(Self::block_container))
+            && style.layout.get("size.width").is_none_or(|x| x == "auto()")
+            && !style
                 .layout
-                .get("box_sizing")
-                .is_some_and(|x| x == "BoxSizing::ContentBox")
+                .get("position")
+                .is_some_and(|x| x == "Position::Absolute")
+            && !["min_size.width", "max_size.width", "aspect_ratio"]
+                .iter()
+                .any(|k| style.layout.contains_key(*k));
+        if fills {
+            style.content[0] = style.basis[0];
+        }
+        for (axis, sides) in [["left", "right"], ["top", "bottom"]].iter().enumerate() {
+            let auto_width = fills && axis == 0;
+            if !auto_width
+                && style
+                    .layout
+                    .get("box_sizing")
+                    .is_some_and(|x| x == "BoxSizing::ContentBox")
             {
                 continue;
             }
             for side in sides {
-                for v in ["padding", "border"]
+                for v in ["padding", "border", "margin"]
                     .iter()
+                    .filter(|k| {
+                        (**k != "margin" || auto_width)
+                            && (**k != "border" || solid_border != Some(false))
+                    })
                     .filter_map(|kind| style.layout.get(&format!("{kind}.{side}")))
                 {
                     style.content[axis] = style.content[axis].and_then(|n| {
@@ -1961,7 +1996,7 @@ impl Style {
         {
             style.button_strut(parent);
         }
-        style.finish_document_style(node);
+
         // Chrome's Chinese Windows profile applies a minimum to the default
         // heading font after resolving em margins. Keep explicit sizes intact.
         if node.source_tag == "h6" && !cascade.iter().any(|v| v.1.name == "font-size") {
@@ -2701,6 +2736,37 @@ impl Style {
                 };
                 let axis = usize::from(key.ends_with("height") || matches!(key, "top" | "bottom"));
                 let measured = values::measure(v);
+                if measured.is_none()
+                    && matches!(
+                        key,
+                        "width"
+                            | "height"
+                            | "min-width"
+                            | "max-width"
+                            | "min-height"
+                            | "max-height"
+                    )
+                    && let Some((op, terms)) = values::comparison(v)
+                {
+                    let terms = terms
+                        .into_iter()
+                        .map(|term| term.definite(self.basis[axis]))
+                        .collect::<Option<Vec<_>>>()?;
+                    if terms
+                        .iter()
+                        .any(|l| ![l.px, l.vw, l.vh].into_iter().all(f32::is_finite))
+                    {
+                        return None;
+                    }
+                    self.viewport.remove(&path);
+                    if matches!(key, "width" | "height") {
+                        self.content[axis] = None;
+                    }
+                    self.layout
+                        .insert(path.clone(), values::comparison_formula(op, &terms));
+                    self.comparisons.insert(path, (op, terms));
+                    return Some(());
+                }
                 if matches!(key, "width" | "height") {
                     self.content[axis] = measured.and_then(|l| l.definite(self.basis[axis]));
                 }
@@ -2709,6 +2775,7 @@ impl Style {
                 {
                     let length = l.definite(self.basis[axis])?;
                     let formula = length.emit();
+                    self.comparisons.remove(&path);
                     self.viewport.insert(
                         path.clone(),
                         (
@@ -2732,19 +2799,16 @@ impl Style {
                 } else {
                     v
                 };
-                if v == "auto" && auto {
-                    self.viewport.remove(&path);
-                }
-                self.layout.insert(
-                    path,
-                    if key.starts_with("margin-")
-                        || matches!(key, "top" | "bottom" | "left" | "right")
-                    {
-                        signed(v, true)?
-                    } else {
-                        length(v, auto)?
-                    },
-                );
+                let value = if key.starts_with("margin-")
+                    || matches!(key, "top" | "bottom" | "left" | "right")
+                {
+                    signed(v, true)?
+                } else {
+                    length(v, auto)?
+                };
+                self.viewport.remove(&path);
+                self.comparisons.remove(&path);
+                self.layout.insert(path, value);
                 return Some(());
             }
         };
@@ -2766,6 +2830,11 @@ impl Style {
             map.remove(key);
         }
         for (key, formula) in &self.viewport {
+            if self.layout.get(key).is_some_and(|v| v.contains("_vp[")) {
+                value["layout"][key] = serde_json::json!(formula);
+            }
+        }
+        for (key, formula) in &self.comparisons {
             if self.layout.get(key).is_some_and(|v| v.contains("_vp[")) {
                 value["layout"][key] = serde_json::json!(formula);
             }

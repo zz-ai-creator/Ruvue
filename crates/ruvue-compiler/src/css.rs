@@ -2038,6 +2038,11 @@ fn nested_branch(p: &mut Parser<'_>, parents: &Selectors, sheet: &Sheet) -> Pars
     if let Ok((source, edge)) = p.try_parse(|q| -> Parsed<_> {
         let source = relative_atom(q)?;
         let spaced = q.try_parse(|v| v.expect_whitespace().map(|_| ())).is_ok();
+        // Without whitespace the prefix constrains the nesting subject
+        // itself. Test before expect_delim can skip any whitespace.
+        if !spaced && q.try_parse(|v| v.expect_delim('&')).is_ok() {
+            return Ok((source, "same"));
+        }
         let edge = if q.try_parse(|v| v.expect_delim('+')).is_ok() {
             "prev"
         } else if q.try_parse(|v| v.expect_delim('~')).is_ok() {
@@ -2052,6 +2057,29 @@ fn nested_branch(p: &mut Parser<'_>, parents: &Selectors, sheet: &Sheet) -> Pars
         q.expect_delim('&')?;
         Ok((source, edge))
     }) {
+        if edge == "same" {
+            let test = relative_target(&source);
+            let prefixed = if parents.len() > 1 {
+                let references = LogicalParents {
+                    selectors: parents,
+                    reference: Default::default(),
+                };
+                vec![(format!("{test}.{}", references.reference()?), parents[0].1)]
+            } else {
+                parents
+                    .iter()
+                    .map(|(name, scope)| {
+                        if name.contains("::") {
+                            return Err(ParseError::unexpected_token());
+                        }
+                        let start = name.rfind(' ').map_or(0, |i| i + 1);
+                        let (path, last) = name.split_at(start);
+                        Ok((format!("{path}{test}.{last}"), *scope))
+                    })
+                    .collect::<Parsed<Selectors>>()?
+            };
+            return nested_suffix(p, &prefixed, sheet);
+        }
         let prefixed = parents
             .iter()
             .map(|(name, scope)| {
@@ -3164,6 +3192,29 @@ mod recovery_tests {
                 "container> @*",
                 "container:focus-within",
                 "next.@prev(container)"
+            ]
+        );
+    }
+
+    #[test]
+    fn attached_nesting_prefix_keeps_the_subject_and_its_ancestor_edges() {
+        let css = ".box > .item {input& {width:12px} input & {width:13px} & input {width:14px}
+            .active[title]&:focus {height:15px} }
+            .item,.high.other {button& {width:21px}}";
+        let rules = parse_rules(css, 0, None).unwrap();
+        let classes = rules
+            .iter()
+            .filter(|r| !r.values.is_empty())
+            .map(|r| r.class.as_str())
+            .collect::<Vec<_>>();
+        assert_eq!(
+            classes,
+            [
+                "box> @input.item",
+                "@input box> item",
+                "box> item @input",
+                "box> active.@[title].item:focus",
+                "@button.@is(item,high&other)"
             ]
         );
     }

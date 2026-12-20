@@ -199,6 +199,7 @@ pub struct Length {
 pub enum LayoutValue {
     Literal(String),
     Formula(Length, bool),
+    Comparison(u8, Vec<Length>),
 }
 pub type Layout = BTreeMap<String, LayoutValue>;
 #[derive(Serialize, Deserialize)]
@@ -292,6 +293,20 @@ impl View {
             || u64::from(self.size.0) * u64::from(self.size.1) > 32_000_000
         {
             return Err(error("invalid root"));
+        }
+        for style in &self.styles {
+            for value in style.layout.values() {
+                if let LayoutValue::Comparison(op, terms) = value
+                    && (*op > 2
+                        || !(1..=64).contains(&terms.len())
+                        || *op == 2 && terms.len() != 3
+                        || terms.iter().any(|t| {
+                            t.percent != 0. || ![t.px, t.vw, t.vh].into_iter().all(f32::is_finite)
+                        }))
+                {
+                    return Err(error("invalid dimension comparison"));
+                }
+            }
         }
         for (i, node) in self.nodes.iter().enumerate() {
             // Ten predicate bits. Each filtered rank can carry up to 64 alternatives.

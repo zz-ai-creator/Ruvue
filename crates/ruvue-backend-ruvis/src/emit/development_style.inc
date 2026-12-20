@@ -174,6 +174,17 @@ fn decode_layout(input: &rvui::Layout, vp: [f32; 2]) -> Style {
         let computed;
         let v:&str=match value {
             rvui::LayoutValue::Literal(raw)=>raw,
+            rvui::LayoutValue::Comparison(op,terms)=>{
+                let mut values=terms.iter().map(|f| f.px+vp[0]*f.vw+vp[1]*f.vh);
+                let first=values.next().unwrap();
+                let x=match op {
+                    0=>values.fold(first,f32::min),
+                    1=>values.fold(first,f32::max),
+                    _=>first.max(values.next().unwrap().min(values.next().unwrap())),
+                };
+                computed=format!("length({})",x.max(0.));
+                &computed
+            }
             rvui::LayoutValue::Formula(f,clamp)=>{
                 let x=f.px+vp[0]*f.vw+vp[1]*f.vh;
                 computed=format!("length({})",if *clamp{x.max(0.)}else{x});

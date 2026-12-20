@@ -19,7 +19,7 @@ def check_hosts(steps, label, *options):
 
 
 # Optional independent browser oracle. Preserve all source nodes and selectors.
-def compare_browser(steps, label, conditional=False, class_binding=False):
+def compare_browser(steps, label, conditional=False, class_binding=False, viewport_width=400):
     if "--browser" not in sys.argv:
         return
     from playwright.sync_api import sync_playwright
@@ -29,7 +29,7 @@ def compare_browser(steps, label, conditional=False, class_binding=False):
     css = source.split("<style>")[1].split("</style>")[0]
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=sys.argv[sys.argv.index("--browser") + 1])
-        page = browser.new_page(viewport={"width":400, "height":400})
+        page = browser.new_page(viewport={"width":viewport_width, "height":400})
         page.set_content("<!doctype html><style>" + css + "</style>" + markup)
         if class_binding:
             page.evaluate("""() => {
@@ -735,3 +735,51 @@ steps = [{"assertBounds":dict(label=label, width=w, height=h, tolerance=0)}
                            ("Pending",144,41), ("Started",80,32), ("Finished",80,32)]]
 check_hosts(steps, "progress value presence and authored attributes passed")
 compare_browser(steps, "progress value presence and authored attributes")
+
+(out / "App.rv").write_text("""<template>
+<window width="400px" height="400px">
+  <div class="row">
+    <button class="field active" title="Button">Direct</button>
+    <div class="field"><button>Descendant</button></div>
+    <div class="wrapper"><button class="field">Nested</button></div>
+  </div>
+  <button class="field active" title="Outside">Outside</button>
+</window></template>
+<style>
+window,.row,.wrapper,.field {display:flex;flex-direction:column;align-items:flex-start;}
+button {width:80px;height:30px;}
+.row > .field {
+    button& {width:121px;}
+    .active[title]&:focus {height:46px;}
+    & button {width:104px;}
+}
+.field,.missing.other {button& {height:36px;}}
+button.field {height:30px;}
+</style>""", encoding="utf8")
+steps = []
+for i in range(3):
+    if i:
+        steps.append({"key":"Tab"})
+    for label,w,h in [("Direct",121,46 if i==1 else 36),("Descendant",104,30),
+                      ("Nested",80,36),("Outside",80,36)]:
+        steps.append({"assertBounds":dict(label=label,width=w,height=h,tolerance=0)})
+check_hosts(steps, "attached nesting prefix, ancestor edges and list specificity passed")
+compare_browser(steps, "attached nesting prefix")
+
+for viewport_width in (240,400):
+    (out / "App.rv").write_text("""<template><window width="WIDTHpx" height="400px">
+<button>Bound</button><button>Floor</button><button>Reverse</button><button>Override</button>
+</window></template><style>
+body {margin:0;}
+window {display:flex;flex-direction:column;align-items:flex-start;padding:0 10px;}
+button {--cap:300px;width:clamp(48px,var(--cap),100%);height: min(10vh,50px);}
+button:nth-child(2) {width:max(150px,50%);}
+button:nth-child(3) {width:clamp(100px,50vw,40px);}
+button:nth-child(4) {width:88px;}
+</style>""".replace("WIDTH",str(viewport_width)), encoding="utf8")
+    inner = viewport_width - 20
+    steps = [{"assertBounds":dict(label=label,width=w,height=40,tolerance=0)}
+             for label,w in [("Bound",min(inner,300)),("Floor",max(150,inner//2)),
+                             ("Reverse",100),("Override",88)]]
+    compare_browser(steps,"dimension comparisons",viewport_width=viewport_width)
+    check_hosts(steps,"dimension comparisons")

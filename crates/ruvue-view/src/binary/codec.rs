@@ -304,7 +304,8 @@ variants!(ListSource {
 });
 variants!(LayoutValue {
     0 => Literal(x),
-    1 => Formula(x,y)
+    1 => Formula(x,y),
+    2 => Comparison(x,y)
 });
 variants!(CssOp {
     0 => Translate(x),

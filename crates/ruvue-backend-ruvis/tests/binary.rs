@@ -155,3 +155,33 @@ fn viewport_widths_keep_integer_wire_compatibility_and_fractional_precision() {
         assert!(binary::encode(view).is_err());
     }
 }
+
+#[test]
+fn dimension_comparison_tables() {
+    use binary::{LayoutValue, Length};
+    let mut view: View = binary::decode(&example()).unwrap();
+    for (op, n, percent, valid) in [
+        (2, 3, 0., true),
+        (0, 1, 0., true),
+        (3, 1, 0., false),
+        (2, 2, 0., false),
+        (0, 0, 0., false),
+        (1, 1, 1., false),
+    ] {
+        let terms = (0..n)
+            .map(|_| Length {
+                px: 1.,
+                vw: 0.,
+                vh: 0.,
+                percent,
+            })
+            .collect();
+        view.styles[0]
+            .layout
+            .insert("size.width".into(), LayoutValue::Comparison(op, terms));
+        assert_eq!(view.validate_tables().is_ok(), valid);
+        if valid {
+            view = binary::decode(&binary::encode(view).unwrap()).unwrap();
+        }
+    }
+}

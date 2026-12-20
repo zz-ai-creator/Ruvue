@@ -158,3 +158,9 @@ A sibling source can depend on one simple descendant or child predicate per alte
 A native progress element without a value matches `:indeterminate`. Numeric zero is determinate. This applies to the element and supported ancestor and sibling predicates. Static value and max attributes retain their authored spelling for CSS. Host-generated range attributes and implicit roles do not count as authored attributes. Native progress fill pseudo-elements remain unsupported.
 
 Solid background and background-color values resolve currentColor from the final text color, including alpha and nested two-stop color-mix() calls. This does not extend the interpolation space list or gradient support. Direct external styles with recovery enabled report unsupported keyframe properties separately and retain other supported channels. Inline keyframes remain strict.
+
+### Attached nesting and mixed dimensions
+
+An adjacent prefix such as `input&` tests the same subject as the parent selector. A space in `input &` changes the relationship to an ancestor. The relation probe checks both direct and nested matches, focus changes and parent-list specificity.
+
+For width, height and their min/max limits, both hosts evaluate a top-level `min()`, `max()` or `clamp()` over linear lengths at the viewport size. Lists allow up to 64 terms. Percentages need a known containing size. A normal auto-width block can pass on a definite width after fixed margins, padding and borders. Intrinsic or constrained bases and a nested comparison that cannot be folded still need a general layout-time evaluator.

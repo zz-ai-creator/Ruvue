@@ -184,6 +184,52 @@ pub fn measure(s: &str) -> Option<Length> {
     }
 }
 
+// Keep differing affine terms separate until the containing block and
+// viewport are known. Nested comparisons that already folded are ordinary lengths.
+pub(super) fn comparison(s: &str) -> Option<(u8, Vec<Length>)> {
+    let mut p = Parser::new(s);
+    let op = match p.expect_function().ok()?.to_ascii_lowercase().as_str() {
+        "min" => 0,
+        "max" => 1,
+        "clamp" => 2,
+        _ => return None,
+    };
+    let args = p
+        .parse_nested_block(|q| {
+            q.parse_comma_separated(|arg| {
+                let Term::Length(l) = sum(arg, 1)? else {
+                    return Err(ParseError::unexpected_token());
+                };
+                Ok(l)
+            })
+        })
+        .ok()?;
+    p.expect_exhausted().ok()?;
+    if !(1..=64).contains(&args.len())
+        || op == 2 && args.len() != 3
+        || args
+            .iter()
+            .any(|l| [l.px, l.percent, l.vw, l.vh].iter().any(|n| !n.is_finite()))
+    {
+        return None;
+    }
+    Some((op, args))
+}
+
+pub(super) fn comparison_formula(op: u8, args: &[Length]) -> String {
+    let mut parts = args.iter().copied().map(Length::emit);
+    let first = parts.next().unwrap();
+    let formula = if op == 2 {
+        let mid = parts.next().unwrap();
+        let hi = parts.next().unwrap();
+        format!("{first}.max({mid}.min({hi}))")
+    } else {
+        let method = if op == 0 { "min" } else { "max" };
+        parts.fold(first, |prev, next| format!("{prev}.{method}({next})"))
+    };
+    format!("length({formula}.max(0.))")
+}
+
 // Preserve each token's original spelling except the functions and dimensions
 // that Ruvue can evaluate before the native scene exists.
 #[derive(Clone, Copy)]
@@ -313,17 +359,22 @@ fn expand(
                         "calc" | "min" | "max" | "clamp"
                     )
                 {
-                    match numeric(&raw).ok_or_else(ParseError::unexpected_token)? {
-                        Term::Number(n) => out.push_str(&n.to_string()),
-                        Term::Time(n) => out.push_str(&format!("{n}ms")),
-                        Term::Angle(n) => out.push_str(&format!("{n}deg")),
-                        Term::Length(l) if l.percent == 0. && l.vw == 0. && l.vh == 0. => {
-                            out.push_str(&format!("{}px", l.px))
+                    let parsed = numeric(&raw);
+                    if parsed.is_none() && comparison(&raw).is_some() {
+                        out.push_str(&raw);
+                    } else {
+                        match parsed.ok_or_else(ParseError::unexpected_token)? {
+                            Term::Number(n) => out.push_str(&n.to_string()),
+                            Term::Time(n) => out.push_str(&format!("{n}ms")),
+                            Term::Angle(n) => out.push_str(&format!("{n}deg")),
+                            Term::Length(l) if l.percent == 0. && l.vw == 0. && l.vh == 0. => {
+                                out.push_str(&format!("{}px", l.px))
+                            }
+                            Term::Length(l) if l.px == 0. && l.vw == 0. && l.vh == 0. => {
+                                out.push_str(&format!("{}%", l.percent * 100.))
+                            }
+                            _ => out.push_str(&raw),
                         }
-                        Term::Length(l) if l.px == 0. && l.vw == 0. && l.vh == 0. => {
-                            out.push_str(&format!("{}%", l.percent * 100.))
-                        }
-                        _ => out.push_str(&raw),
                     }
                 } else if units.is_some() && matches!(name.as_str(), "rgb" | "rgba") {
                     let (rgb, a) = color(&raw).ok_or_else(ParseError::unexpected_token)?;

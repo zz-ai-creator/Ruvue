@@ -4,11 +4,11 @@
 
 The separate [filter reset probe](filter.py) fails on registry Ruvis 0.2.2 in both hosts. A zero-width transformed button crashes software painting before the first screenshot. Run it separately with the same CLI and `--browser` arguments as the floating-label probe. The reduced warning count does not imply successful rendering.
 
-The original 101 imports passed check and emit. All eleven emitted-style probes passed. Warning-bearing cases fell from 85 to 62. The 47 categories and 9,755 expanded diagnostics became 43 categories and 3,138 diagnostics. The six primary sheets produced 27 (Pure), 89 (Pico), 76 (Bulma), 93 (Bootstrap), 28 (Tailwind) and 1,127 (daisyUI). Counts include repeated files and variants. An accepted selector may have no matching element. These numbers do not measure rendering accuracy.
+The original 101 imports passed check and emit. All eleven emitted-style probes passed. Warning-bearing cases fell from 85 to 62. The 47 categories and 9,755 expanded diagnostics became 42 categories and 3,126 diagnostics. The six primary sheets produced 27 (Pure), 89 (Pico), 76 (Bulma), 93 (Bootstrap), 28 (Tailwind) and 1,121 (daisyUI). Counts include repeated files and variants. An accepted selector may have no matching element. These numbers do not measure rendering accuracy.
 
-Filtered ordinals, mounted child positions, independent logical ancestor paths and sibling conditions account for much of the reduction. The remaining 465 category and fragment pairs still share underlying limitations. The largest groups are pseudo-elements (1,197), forced-color queries (504), relational selectors (476), pseudo-classes (373) and logical selectors (90). Newly matched rules also expose isolation resets. No forced-color environment was assumed.
+Filtered ordinals, mounted child positions, independent logical ancestor paths and sibling conditions account for much of the reduction. The remaining 464 category and fragment pairs still share underlying limitations. The largest groups are pseudo-elements (1,197), forced-color queries (504), relational selectors (476), pseudo-classes (373) and logical selectors (90). Newly matched rules also expose isolation resets. No forced-color environment was assumed.
 
-A location-sensitive comparison counts 6,922 removed events and 305 added events. The latter include 176 forced-color queries and 24 keyframe diagnostics. A new warning may describe a child rule previously hidden by a rejected parent. Counts are not a proof that each formerly rejected declaration is applied.
+A location-sensitive comparison counts 6,934 removed events and 305 added events. The latter include 176 forced-color queries and 24 keyframe diagnostics. A new warning may describe a child rule previously hidden by a rejected parent. Counts are not a proof that each formerly rejected declaration is applied.
 
 Tailwind's 28 primary events include 21 pseudo-elements (backdrop, file button and browser-specific control parts), two :host selectors, two browser-specific states, two vendor declarations and tab sizing. The primary daisyUI sheet still has 460 pseudo-element, 277 relational, 252 forced-color and 193 logical diagnostics. The relation tests cover actual focus, checked state and reset on supported nodes. Neither test suite implies support for native control parts.
 
@@ -38,7 +38,6 @@ A direct external sheet can retain a missing-variable diagnostic even when the i
 | `style/vertical-align` | 17 | 17 | +0 |
 | `selector/sibling` | 186 | 14 | -172 |
 | `style/display` | 14 | 14 | +0 |
-| `selector/other` | 24 | 12 | -12 |
 | `style/background` | 11 | 11 | +0 |
 | `style/pointer-events` | 11 | 11 | +0 |
 | `style/scroll-behavior` | 7 | 9 | +2 |
@@ -67,6 +66,7 @@ A direct external sheet can retain a missing-variable diagnostic even when the i
 | `parse/@media-width` | 36 | 0 | -36 |
 | `parse/@supports` | 57 | 0 | -57 |
 | `selector/nested-compound` | 20 | 0 | -20 |
+| `selector/other` | 24 | 0 | -24 |
 | `style/unset` | 2 | 0 | -2 |
 
 ## S0–S5 audit with registry Ruvis 0.2.2
@@ -210,3 +210,7 @@ The remaining 14 sibling diagnostics come from Bootstrap selectors using :valid,
 ### Progress tracks and fills
 
 [progress.py](progress.py) verifies the original daisyUI progress.css checksum and the byte offset of the external keyframe diagnostic. The gate checks native host equality and compares the background track independently of the browser's foreground mask. Use `--strict` for the full frame. The strict comparison fails on 1,920 pixels. Chrome paints 0, 640 and 1,280 primary pixels at zero, half and full progress. Both native hosts paint zero primary pixels. A separate relation fixture checks value presence, literal attributes and indeterminate matching.
+
+### Input direction and mixed dimensions
+
+`input_direction.py` checks the original daisyUI 5.8.3 input sheet by digest. With a 400 px viewport and RTL attributes, Chrome lays out email at x=24 and text at x=0. Both are 320 px wide. The test checks the complete center scanlines of the fill and requires identical native frames. Use `--strict` to compare every RGB pixel against Chrome. There are 1,348 differing pixels, including 624 on each of two inset shadow lines. The native spread-only inset API lacks offsets. The unsupported declaration still warns.
