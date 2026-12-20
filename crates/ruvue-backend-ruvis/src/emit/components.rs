@@ -951,7 +951,8 @@ impl Graph {
                             .functions
                             .get(&a.value)
                             .ok_or_else(|| err(format!("Unknown listener {}", a.value)))?;
-                        if !params.is_empty()
+                        if !child.setup.untyped_event(&a.name)
+                            && !params.is_empty()
                             && (params.len() != types.len()
                                 || params
                                     .iter()
@@ -1313,7 +1314,12 @@ impl Graph {
                     })
                 })
                 .collect::<Result<Vec<_>, _>>()?;
-            emitters.push(format!("{key:?}:__rv.event({key:?},{sig:?})"));
+            let signature = if child.setup.untyped_event(key) {
+                "null".to_owned()
+            } else {
+                format!("{sig:?}")
+            };
+            emitters.push(format!("{key:?}:__rv.event({key:?},{signature})"));
         }
         if let Some(emitter) = &child.setup.emitter {
             writeln!(before,"const {emitter}=(event,...args)=>{{const fn=({{__proto__:null,{}}})[event];if(!fn)throw TypeError('Unknown component event '+event);fn(...args)}};",emitters.join(",")).unwrap();

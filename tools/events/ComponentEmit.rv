@@ -1,0 +1,15 @@
+<script lang="rust">
+use crate::views::Emitter;
+#[derive(Default)]
+struct State { log:String }
+impl State {
+    fn both(&mut self,id:i32,flag:bool){self.log.push_str(&format!(" {id}/{flag}"));}
+    fn first(&mut self,id:i32){self.log.push_str(&format!(" {id}"));}
+}
+</script>
+<template>
+  <window width="420px" height="200px">
+    <Emitter @select="both" v-on:click="first($event)"/>
+    <text>Log{{ log }}</text>
+  </window>
+</template>

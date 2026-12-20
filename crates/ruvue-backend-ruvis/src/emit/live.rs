@@ -295,7 +295,7 @@ fn read_source(
     }
     let imports = c.setup.imports.clone();
     let mut contracts = BTreeMap::new();
-    ruvue_compiler::lower_bindings(&mut c, |tag, name| {
+    ruvue_compiler::lower_component_bindings(&mut c, |tag| {
         let source = imports.get(tag)?;
         if !contracts.contains_key(tag) {
             let file = path.parent()?.join(source);
@@ -303,13 +303,9 @@ fn read_source(
             let api = ruvue_compiler::compile_with_resolver(&contents, file.parent()?, resolver)
                 .ok()?
                 .public_api();
-            contracts.insert(tag.to_string(), api);
+            contracts.insert(tag.to_string(), std::rc::Rc::new(api));
         }
-        let api = contracts.get(tag)?;
-        api.props
-            .get(name)
-            .or_else(|| api.models.get(name))
-            .map(|p| p.ty.clone())
+        contracts.get(tag).cloned()
     })
     .map_err(diagnostic)?;
     choices::native_controls(&mut c).map_err(|(at, msg)| Diagnostic::new(path, &src, at, msg))?;

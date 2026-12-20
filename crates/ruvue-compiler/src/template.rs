@@ -228,6 +228,7 @@ impl<'a> Visit<'a> for Rewrite<'_> {
 struct Pass<'s> {
     rust: Option<&'s mut rust::Module>,
     setup: &'s mut Setup,
+    components: &'s mut dyn FnMut(&str) -> Option<std::rc::Rc<ComponentApi>>,
     lookup: &'s mut dyn FnMut(&str, &str) -> Option<ValueType>,
     serial: usize,
     outlets: Vec<BTreeMap<String, Vec<UiNode>>>,
@@ -1132,7 +1133,18 @@ impl Pass<'_> {
             || n.attributes.iter().any(|a| {
                 a.role == Role::Event && ruvue_view::event_binding::choice_notification(&a.name)
             }) && n.descendants().iter().any(|d| d.source_tag == "select");
-        let dom_click = !self.setup.imports.contains_key(&n.tag) && n.source_tag != "switch";
+        let imported = self.setup.imports.contains_key(&n.tag);
+        let dom_click = !imported && n.source_tag != "switch";
+        let api = if imported
+            && self.rust.is_none()
+            && n.attributes
+                .iter()
+                .any(|a| matches!(a.role, Role::Event | Role::Binding))
+        {
+            (self.components)(&n.tag)
+        } else {
+            None
+        };
         for a in &mut n.attributes {
             // The backend can keep the original CSS literal beside its
             // lowered host property. It is not a second template binding.
@@ -1352,6 +1364,15 @@ impl Pass<'_> {
                     a.value = self.rust.as_deref_mut().unwrap().model(self.setup, a, ty)?;
                 }
                 Role::Event => {
+                    // A declared component emit has its own payload, even when the
+                    // spelling is also a DOM event. Native fallthrough comes later.
+                    if api
+                        .as_ref()
+                        .is_some_and(|api| api.emits.contains_key(&a.name))
+                    {
+                        a.value = self.scoped_expression(&a.value, a.byte, None, row, false)?;
+                        continue;
+                    }
                     if a.name.split('.').next() == Some("viewport") {
                         return Err(Error::new(
                             a.byte,
@@ -1699,7 +1720,12 @@ impl Pass<'_> {
                                 .split_once('.')
                                 .is_some_and(|(x, y)| ident(x) && ident(y)) =>
                         {
-                            (self.lookup)(&n.tag, &a.name)
+                            api.as_ref()
+                                .and_then(|api| {
+                                    api.props.get(&a.name).or_else(|| api.models.get(&a.name))
+                                })
+                                .map(|p| p.ty.clone())
+                                .or_else(|| (self.lookup)(&n.tag, &a.name))
                         }
                         _ => None,
                     };
@@ -1751,9 +1777,27 @@ impl Pass<'_> {
 }
 pub fn lower_bindings(
     c: &mut Component,
+    lookup: impl FnMut(&str, &str) -> Option<ValueType>,
+) -> Result<()> {
+    lower(c, lookup, |_| None)
+}
+
+/// Resolve an imported component's typed props, models and declared events
+/// together, before choosing a native event interface.
+pub fn lower_component_bindings(
+    c: &mut Component,
+    components: impl FnMut(&str) -> Option<std::rc::Rc<ComponentApi>>,
+) -> Result<()> {
+    lower(c, |_, _| None, components)
+}
+
+fn lower(
+    c: &mut Component,
     mut lookup: impl FnMut(&str, &str) -> Option<ValueType>,
+    mut components: impl FnMut(&str) -> Option<std::rc::Rc<ComponentApi>>,
 ) -> Result<()> {
     Pass {
+        components: &mut components,
         rust: c.rust.as_mut(),
         setup: &mut c.setup,
         lookup: &mut lookup,

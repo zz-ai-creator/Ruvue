@@ -169,6 +169,11 @@ fn scalar_output(arg: &Argument<'_>) -> Option<ValueType> {
 }
 
 impl Setup {
+    /// An array declaration specifies names only, unlike an explicit empty tuple.
+    pub fn untyped_event(&self, name: &str) -> bool {
+        self.untyped_events.contains(name)
+    }
+
     pub(crate) fn parse(
         body: &str,
         base: usize,

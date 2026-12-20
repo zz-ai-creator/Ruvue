@@ -822,6 +822,77 @@ fn component_boundaries_are_checked_before_emission() {
     }
 }
 #[test]
+fn component_payloads_win_over_native_names() {
+    let p = Project::new("component-payloads");
+    let entry = p.0.join("App.rv");
+    p.write(
+        "Item.rv",
+        r#"<script setup lang="ts">
+const emit=defineEmits<{ select:[id:number, flag:boolean]; click:[] }>()
+</script><template><button>Choose</button></template>"#,
+    );
+    for (binding, accepted) in [
+        ("@select='both' @click='noop'", true),
+        ("v-on:select='first($event)'", true),
+        ("@select='wrong'", false),
+        ("@click='first'", false),
+    ] {
+        p.write(
+            "App.rv",
+            &format!(
+                r#"<script setup lang="ts">
+import Item from './Item.rv'
+function both(id:number,flag:boolean){{}}
+function first(id:number){{}}
+function wrong(id:boolean,flag:boolean){{}}
+function noop(){{}}
+</script><template><window><Item {binding}/></window></template>"#
+            ),
+        );
+        let error = ruvue_backend_ruvis::compile_program(&entry).err();
+        if accepted {
+            assert!(error.is_none(), "{binding}: {error:?}");
+        } else {
+            assert!(
+                error.unwrap().message.contains("argument type"),
+                "{binding}"
+            );
+        }
+    }
+    p.write(
+        "Item.rv",
+        r#"<script lang="rust">
+#[derive(Default)]
+struct State {}
+enum Emit { Select(i32,bool) }
+</script><template><button>Choose</button></template>"#,
+    );
+    for handler in ["both", "first($event)", "noop()", "first", "noop"] {
+        p.write(
+            "App.rv",
+            &format!(
+                r#"<script lang="rust">
+use crate::views::Item;
+#[derive(Default)]
+struct State {{}}
+impl State {{
+ fn both(&mut self,id:i32,flag:bool){{}}
+ fn first(&mut self,id:i32){{}}
+ fn noop(&mut self){{}}
+}}
+</script><template><window><Item @select="{handler}"/></window></template>"#
+            ),
+        );
+        let error = ruvue_backend_ruvis::compile_program(&entry).err();
+        if matches!(handler, "first" | "noop") {
+            assert!(error.unwrap().message.contains("supplies 2 arguments"));
+        } else {
+            assert!(error.is_none(), "{handler}: {error:?}");
+        }
+    }
+}
+
+#[test]
 fn require_explicit_component_and_clock_apis() {
     let p = Project::new("contracts");
     for decl in [

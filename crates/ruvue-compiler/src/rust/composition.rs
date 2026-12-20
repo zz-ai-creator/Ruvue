@@ -768,6 +768,19 @@ impl Module {
             site.model_events.insert(event, field);
         }
         for (a, name, args) in handlers {
+            // Bare Rust component methods consume the entire emitted tuple.
+            // Explicit calls can ignore it or project its first argument via $event.
+            if let Some(action) = self.current().actions.get(a.value.trim())
+                && action.args.len() != args.len()
+            {
+                return Err(Error::new(
+                    a.byte,
+                    format!(
+                        "Component event {name} supplies {} arguments. Use an explicit call to select arguments",
+                        args.len()
+                    ),
+                ));
+            }
             if site
                 .listeners
                 .insert(name, self.handler(setup, &a.value, &args, a.byte)?)

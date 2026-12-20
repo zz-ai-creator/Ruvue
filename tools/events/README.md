@@ -586,3 +586,15 @@ the generated listener map with strict null checks. The local ToggleEvent
 intersection supplies source where lib.dom omits it. The machine contract
 uses fieldContracts plus per-event fieldOverrides. These describe interface
 types. Consult projectedFields for the runtime binding subset.
+
+### Declared component events
+
+Run `python tools/events/component_emit.py --browser <chrome>` with Vue 3.5.22,
+then `python tools/events/matrix.py <cli> <ruvis> --case ComponentEmit`.
+The child declares select and click. A bare method receives both emitted
+arguments in order. An explicit call with `$event` selects only the first.
+The child buttons also produce native clicks. Neither native click may
+invoke the parent's declared component listener. The JavaScript child
+uses a names-only array and the TypeScript child uses typed tuples.
+An explicitly empty tuple remains a zero-argument contract. Rust methods
+must match the full tuple or use an explicit call to select arguments.

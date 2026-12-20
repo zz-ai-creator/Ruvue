@@ -242,9 +242,9 @@ use std::{
     collections::{BTreeMap, BTreeSet},
     path::Path,
 };
-pub use template::lower_bindings;
 #[doc(hidden)]
 pub use template::slot_condition;
+pub use template::{lower_bindings, lower_component_bindings};
 
 #[derive(Debug)]
 pub struct Error {

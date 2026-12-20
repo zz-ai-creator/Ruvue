@@ -160,8 +160,10 @@ function __components(rootContext,rootRefs,root, callbacks, sites, lists, publis
             event(field, types) {
                 return (...args) => {
                     if (!instance.active) return;
-                    if (args.length !== types.length) throw TypeError("Invalid event arity: " + field);
-                    args.forEach((value, i) => checked(types[i], value));
+                    if (types !== null) {
+                        if (args.length !== types.length) throw TypeError("Invalid event arity: " + field);
+                        args.forEach((value, i) => checked(types[i], value));
+                    }
                     __rvRecordEmission?.(field, args, site.id, key);
                     const handler = site.events[field];
                     notify(handler, ...args);
