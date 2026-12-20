@@ -294,13 +294,14 @@ impl View {
             return Err(error("invalid root"));
         }
         for (i, node) in self.nodes.iter().enumerate() {
-            if node.relations.len() > 10
+            // Ten predicate bits. Each filtered rank can carry up to 64 alternatives.
+            if node.relations.len() > 10 * 65
                 || node.relations.iter().any(|&[bit, kind, checked, classes]| {
                     !bit.is_power_of_two()
                         || bit & (1023 << 21) == 0
                         || match kind {
-                            0..=4 => checked > 255 || classes & !(255 << 13) != 0,
-                            5..=8 | 12 => {
+                            0..=4 | 15..=17 => checked > 255 || classes & !(255 << 13) != 0,
+                            5..=8 | 12..=14 => {
                                 checked > u32::MAX as usize || classes > u32::MAX as usize
                             }
                             9..=11 => checked != 0 || classes != 0,

@@ -1069,13 +1069,32 @@ impl Live {
             let transient = if self.has_transient_relations() {
                 Self::style_states(scene, &self.mounted)
             } else {BTreeMap::new()};
+            let relation_state=|d:&Desired|{
+                let flags=transient.get(&d.key).copied().unwrap_or_default() & 63;
+                let flags=if d.disabled {(flags & !3)|8} else {flags};
+                let actual=(flags<<2) | usize::from(d.state) | (usize::from(d.semantics.mixed)<<1);
+                actual
+            };
+            // Filter against all projected siblings before applying the subject selector.
+            let mut filtered=BTreeMap::new();
+            let mut filtered_counts=BTreeMap::new();
             // Count actual element siblings, including hidden nodes, after expansion.
-            let positional = self.specs.iter().any(|t|t.relations.iter().any(|r|r[1]>=5));
+            let positional = self.specs.iter().any(|t|t.relations.iter().any(|r|(5..=15).contains(&r[1])));
             let mut totals = BTreeMap::new();
             let mut ranks = Vec::new();
             if positional {
-                for d in &result {
+                for (i,d) in result.iter().enumerate() {
                     if matches!(self.specs[d.key.0].source_tag,"$before"|"$after"){ranks.push([0,0]);continue;}
+                    let actual=relation_state(d);
+                    for &[bit,kind,states,classes] in self.specs[d.key.0].relations.iter(){
+                        if kind==15 && actual&states==states && d.classes&classes==classes {
+                            filtered.entry((i,bit)).or_insert_with(||{
+                                let n=filtered_counts.entry((d.parent.as_ref(),bit)).or_insert(0i64);
+                                *n+=1;
+                                *n
+                            });
+                        }
+                    }
                     let mut rank=[0i64;2];
                     for (slot,tag) in [None,Some(self.specs[d.key.0].source_tag)].into_iter().enumerate(){
                         let n=totals.entry((d.parent.as_ref(),tag)).or_insert(0i64);
@@ -1088,13 +1107,30 @@ impl Live {
             let mut inherited = BTreeMap::new();
             let mut siblings = BTreeMap::new();
             let mut bits = vec![0usize; result.len()];
+            // A following sibling contributes to earlier subjects. Keep a separate
+            // adjacent and cumulative mask per parent, even across nested rows.
+            if self.specs.iter().any(|t|t.relations.iter().any(|r|r[1]>=16)) {
+                let mut following=BTreeMap::new();
+                for (i,d) in result.iter().enumerate().rev() {
+                    let t=&self.specs[d.key.0];
+                    if matches!(t.source_tag,"$before"|"$after"){continue;}
+                    let pair=following.entry(d.parent.as_ref()).or_insert((0usize,0usize));
+                    bits[i]|=pair.0|pair.1;
+                    pair.0=0;
+                    let actual=relation_state(d);
+                    for &[bit,kind,states,classes] in t.relations.iter(){
+                        if kind>=16 && actual&states==states && d.classes&classes==classes {
+                            if kind==16 {pair.0|=bit;} else {pair.1|=bit;}
+                        }
+                    }
+                }
+            }
             for (i,d) in result.iter().enumerate() {
                 if matches!(self.specs[d.key.0].source_tag,"$before"|"$after"){continue;}
                 let mut sources=[0usize;5];
-                let flags=transient.get(&d.key).copied().unwrap_or_default() & 63;
-                let flags=if d.disabled {(flags & !3)|8} else {flags};
-                let actual=(flags<<2) | usize::from(d.state) | (usize::from(d.semantics.mixed)<<1);
+                let actual=relation_state(d);
                 for &[bit,kind,checked,classes] in self.specs[d.key.0].relations.iter(){
+                    if kind>=15 {continue;}
                     if kind>=5 {
                         if kind==11 {
                             let leaf=matches!(self.specs[d.key.0].source_tag,"input"|"img"|"br"|"hr");
@@ -1105,9 +1141,11 @@ impl Live {
                         }
                         let typed=matches!(kind,7|8|10);
                         let tag=typed.then_some(self.specs[d.key.0].source_tag);
-                        let count=totals[&(d.parent.as_ref(),tag)];
-                        let rank=ranks[i][typed as usize];
-                        let position=if matches!(kind,6|8){count+1-rank}else{rank};
+                        let (count,rank)=if matches!(kind,13|14) {
+                            let Some(&rank)=filtered.get(&(i,bit)) else {continue;};
+                            (filtered_counts[&(d.parent.as_ref(),bit)],rank)
+                        } else {(totals[&(d.parent.as_ref(),tag)],ranks[i][typed as usize])};
+                        let position=if matches!(kind,6|8|14){count+1-rank}else{rank};
                         let step=checked as i32 as i64;
                         let delta=position-(classes as i32 as i64);
                         let matched=if matches!(kind,9|10) {count==1} else if step==0 {delta==0}
@@ -1172,7 +1210,7 @@ impl Live {
         states
     }
     fn has_transient_relations(&self) -> bool {
-        self.specs.iter().any(|t|t.relations.iter().any(|r|r[1]<5 && r[2] & 0xdc != 0))
+        self.specs.iter().any(|t|t.relations.iter().any(|r|(r[1]<5 || r[1]>=15) && r[2] & 0xdc != 0))
     }
     fn needs_refresh(&self, scene: &Scene, model: &Model) -> bool {
         if self.viewport != scene.logical_size() || self.appearance != scene.appearance() {

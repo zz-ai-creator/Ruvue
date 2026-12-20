@@ -2860,14 +2860,14 @@ pub(crate) fn references(name: &str, class: &str) -> bool {
     name.split(['.', ',', '(', ')', '&'])
         .any(|part| part == class)
 }
-fn alternatives(atom: &str) -> Option<(&str, &str)> {
+pub(crate) fn alternatives(atom: &str) -> Option<(&str, &str)> {
     let (op, args) = atom.split_once('(')?;
     if !matches!(op, "@is" | "@where" | "@not") {
         return None;
     }
     Some((op, args.strip_suffix(')')?))
 }
-fn branches(input: &str, delimiter: char) -> impl Iterator<Item = &str> {
+pub(crate) fn branches(input: &str, delimiter: char) -> impl Iterator<Item = &str> {
     let mut depth = 0usize;
     input.split(move |c| {
         match c {
@@ -2906,8 +2906,23 @@ fn specificity(atom: &str) -> (usize, usize) {
     if logical_state(atom).is_some() {
         return (1, 0);
     }
-    if relation_bit(atom).is_some() {
+    if relation_bit(atom).is_some() || atom.starts_with("@absent(") {
         let args = atom.split_once('(').unwrap().1.trim_end_matches(')');
+        if let Some(filters) = args.splitn(4, ',').nth(3)
+            && matches!(args.split(',').next(), Some("13" | "14"))
+        {
+            let (classes, tags) = filters
+                .split(',')
+                .map(|filter| {
+                    filter
+                        .split('&')
+                        .map(specificity)
+                        .fold((0, 0), |(a, b), (c, d)| (a + c, b + d))
+                })
+                .max()
+                .unwrap_or_default();
+            return (1 + classes, tags);
+        }
         return args
             .split('&')
             .map(specificity)
@@ -2955,12 +2970,23 @@ fn match_tree(
     state: Option<usize>,
     has: &mut dyn FnMut(&str) -> bool,
 ) -> bool {
+    if atom.starts_with("@absent(") {
+        return false;
+    }
     if let Some(bit) = relation_bit(atom).or_else(|| logical_state(atom)) {
         return state.is_none_or(|v| v & bit != 0);
     }
-    if ["@self(", "@prev(", "@earlier(", "@has(", "@child("]
-        .iter()
-        .any(|prefix| atom.starts_with(prefix))
+    if [
+        "@self(",
+        "@prev(",
+        "@earlier(",
+        "@has(",
+        "@child(",
+        "@next(",
+        "@later(",
+    ]
+    .iter()
+    .any(|prefix| atom.starts_with(prefix))
     {
         return state.is_none();
     }

@@ -513,12 +513,11 @@ fn logical(p: &mut Parser<'_>, depth: usize) -> Parsed<String> {
     {
         return Ok(format!("@state({name})"));
     }
-    if depth == 0 && p.try_parse(|q| q.expect_ident_matching("checked")).is_ok() {
+    if p.try_parse(|q| q.expect_ident_matching("checked")).is_ok() {
         return Ok("@self(@checked)".into());
     }
-    if depth == 0
-        && p.try_parse(|q| q.expect_ident_matching("indeterminate"))
-            .is_ok()
+    if p.try_parse(|q| q.expect_ident_matching("indeterminate"))
+        .is_ok()
     {
         return Ok("@self(@indeterminate)".into());
     }
@@ -530,33 +529,64 @@ fn logical(p: &mut Parser<'_>, depth: usize) -> Parsed<String> {
         }
     }
     let func = p.expect_function()?.to_ascii_lowercase();
-    if depth == 0
-        && let Some(kind) = [
-            "nth-child",
-            "nth-last-child",
-            "nth-of-type",
-            "nth-last-of-type",
-        ]
-        .iter()
-        .position(|name| func == *name)
+    if let Some(kind) = [
+        "nth-child",
+        "nth-last-child",
+        "nth-of-type",
+        "nth-last-of-type",
+    ]
+    .iter()
+    .position(|name| func == *name)
     {
-        let (a, b) = p.parse_nested_block(|q| Ok(cssparser::parse_nth(q)?))?;
-        return Ok(format!("@position({},{a},{b})", kind + 5));
-    }
-    if depth == 0 && func == "has" {
-        return p.parse_nested_block(|arg| {
-            let direct = arg.try_parse(|q| q.expect_delim('>')).is_ok();
-            if direct
-                && let Ok((a, b)) = arg.try_parse(|q| -> Parsed<_> {
-                    q.expect_colon()?;
-                    q.expect_function_matching("nth-child")?;
-                    q.parse_nested_block(|p| Ok(cssparser::parse_nth(p)?))
-                })
-            {
-                return Ok(format!("@position(12,{a},{b})"));
+        return p.parse_nested_block(|q| {
+            let (a, b) = cssparser::parse_nth(q)?;
+            if q.is_exhausted() {
+                return Ok(format!("@position({},{a},{b})", kind + 5));
             }
-            let op = if direct { "child" } else { "has" };
-            Ok(format!("@{op}({})", relative_atom(arg)?))
+            if kind > 1 {
+                return Err(ParseError::unexpected_token());
+            }
+            q.expect_ident_matching("of")?;
+            let filters = q.parse_comma_separated(relative_atom)?;
+            if filters.len() > 64 {
+                return Err(ParseError::unexpected_token());
+            }
+            Ok(format!(
+                "@position({},{a},{b},{})",
+                13 + kind,
+                filters.join(",")
+            ))
+        });
+    }
+    if func == "has" {
+        let choices = p.parse_nested_block(|args| {
+            args.parse_comma_separated(|arg| {
+                let op = if arg.try_parse(|q| q.expect_delim('>')).is_ok() {
+                    "child"
+                } else if arg.try_parse(|q| q.expect_delim('+')).is_ok() {
+                    "next"
+                } else if arg.try_parse(|q| q.expect_delim('~')).is_ok() {
+                    "later"
+                } else {
+                    "has"
+                };
+                if op == "child"
+                    && let Ok((a, b)) = arg.try_parse(|q| -> Parsed<_> {
+                        q.expect_colon()?;
+                        q.expect_function_matching("nth-child")?;
+                        q.parse_nested_block(|p| Ok(cssparser::parse_nth(p)?))
+                    })
+                {
+                    return Ok(format!("@position(12,{a},{b})"));
+                }
+                Ok(format!("@{op}({})", relative_atom(arg)?))
+            })
+        })?;
+        // OR branches share :is() specificity and predicate invalidation.
+        return Ok(if choices.len() == 1 {
+            choices.into_iter().next().unwrap()
+        } else {
+            format!("@is({})", choices.join(","))
         });
     }
     if !matches!(&*func, "is" | "where" | "not") {
@@ -1394,6 +1424,42 @@ fn placeholder(p: &mut Parser<'_>) -> Parsed<()> {
 }
 
 fn nested_branch(p: &mut Parser<'_>, parents: &Selectors, sheet: &Sheet) -> Parsed<Selectors> {
+    // A nesting selector may be the relative argument rather than the subject.
+    // A single parent compound retains its original specificity and scope.
+    if let [(parent, scope)] = parents.as_slice()
+        && let Ok((subject, op)) = p.try_parse(|q| -> Parsed<_> {
+            let subject = if q
+                .try_parse(|v| {
+                    v.expect_colon()?;
+                    v.expect_ident_matching("root")
+                })
+                .is_ok()
+            {
+                "@root".to_owned()
+            } else {
+                relative_target(&relative_atom(q)?)
+            };
+            q.expect_colon()?;
+            q.expect_function_matching("has")?;
+            let op = q.parse_nested_block(|arg| {
+                let direct = arg.try_parse(|v| v.expect_delim('>')).is_ok();
+                arg.expect_delim('&')?;
+                Ok(if direct { "child" } else { "has" })
+            })?;
+            Ok((subject, op))
+        })
+    {
+        let simple = parent
+            .replace("@self(@checked)", "@checked")
+            .replace("@self(@indeterminate)", "@indeterminate");
+        if simple.contains([' ', ':', '(', ')', '>']) {
+            return Err(ParseError::unexpected_token());
+        }
+        return Ok(vec![(
+            format!("{subject}.@{op}({})", simple.replace('.', "&")),
+            *scope,
+        )]);
+    }
     p.expect_delim('&')?;
     if let Ok(side) = p.try_parse(|q| -> Parsed<_> {
         if q.try_parse(|v| v.expect_whitespace().map(|_| ())).is_ok() {
@@ -1475,7 +1541,19 @@ fn nested_branch(p: &mut Parser<'_>, parents: &Selectors, sheet: &Sheet) -> Pars
     let mut compound = String::new();
     while let Ok(atom) = p.try_parse(|q| -> Parsed<_> {
         let atom = attached_atom(q, 0)?;
-        if atom.starts_with("@not(") && !atom.contains("@state(") {
+        if atom.starts_with("@not(")
+            && ![
+                "@state(",
+                "@self(",
+                "@has(",
+                "@child(",
+                "@position(",
+                "@next(",
+                "@later(",
+            ]
+            .iter()
+            .any(|prefix| atom.contains(prefix))
+        {
             return Err(ParseError::unexpected_token());
         }
         Ok(atom)
@@ -1878,6 +1956,23 @@ mod cache_tests {
 #[cfg(test)]
 mod recovery_tests {
     use super::*;
+
+    #[test]
+    fn filtered_indices_and_relations_keep_invalid_branches_local() {
+        let mut report = Recovery::default();
+        let css = ".x:nth-child(2n+1 of [title], input:checked),.x:nth-last-child(-n+2 of .item),.x:nth-child(1 of),.x:nth-of-type(2 of .item),.x:has(~ .next, > .child),.x:has(+ ) {color:red}";
+        let rules = parse_rules(css, 0, Some(&mut report)).unwrap();
+        assert_eq!(report.rules, 3);
+        assert_eq!(
+            rules.iter().map(|r| r.class.as_str()).collect::<Vec<_>>(),
+            [
+                "x.@position(13,2,1,@[title],@input&@checked)",
+                "x.@position(14,-1,2,item)",
+                "x.@is(@later(next),@child(child))",
+            ]
+        );
+        assert!(parse(css, 0).is_err());
+    }
 
     #[test]
     fn recovery_is_local_and_preserves_offsets() {

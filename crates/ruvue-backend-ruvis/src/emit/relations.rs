@@ -16,13 +16,23 @@ fn class(node: &UiNode, name: &str) -> bool {
     })
 }
 fn source(node: &UiNode, q: &Query, possible: bool) -> bool {
-    if q.kind >= 5 {
+    if matches!(q.kind, 13 | 14) {
+        return q
+            .source
+            .split(',')
+            .skip(3)
+            .any(|filter| matches_source(node, filter, q.scope, possible));
+    }
+    if (5..=14).contains(&q.kind) {
         return true;
     }
-    if q.scope.is_some_and(|scope| !node.scopes.contains(&scope)) {
+    matches_source(node, &q.source, q.scope, possible)
+}
+fn matches_source(node: &UiNode, source: &str, scope: Option<usize>, possible: bool) -> bool {
+    if scope.is_some_and(|scope| !node.scopes.contains(&scope)) {
         return false;
     }
-    q.source.split('&').all(|atom| {
+    source.split('&').all(|atom| {
         if matches!(
             atom,
             "@hover" | "@active" | "@focus" | "@focus-visible" | "@focus-within" | "@disabled"
@@ -59,28 +69,41 @@ fn available(node: &UiNode, q: &Query) -> bool {
             .filter(|c| c.content.is_none())
             .any(|c| available(c, q))
 }
+fn collect_atoms<'a>(atom: &'a str, out: &mut Vec<&'a str>) {
+    if let Some((_, args)) = crate::style::alternatives(atom) {
+        for branch in crate::style::branches(args, ',') {
+            for part in crate::style::branches(branch, '&') {
+                collect_atoms(part, out);
+            }
+        }
+    } else {
+        out.push(atom);
+    }
+}
 type Bound = Result<(Vec<StyleRule>, Vec<Query>), (usize, String)>;
 pub(super) fn bind(root: &UiNode, rules: &[StyleRule]) -> Bound {
     let possible = template_classes(root);
     let mut queries = vec![];
     let mut bound = vec![];
-    'rules: for rule in rules {
+    for rule in rules {
         let mut r = rule.clone();
         // Unreachable rules must not consume one of the live predicate slots.
-        if rule.class.contains("@position(")
-            && rule.class.split_whitespace().any(|part| {
-                crate::style::selector(part).0.split('.').any(|atom| {
-                    !atom.is_empty()
-                        && !atom.starts_with('@')
-                        && !crate::style::matches_atom(root, atom, |name| possible.contains(name))
-                })
+        if rule.class.split_whitespace().any(|part| {
+            crate::style::selector(part).0.split('.').any(|atom| {
+                !atom.is_empty()
+                    && !atom.starts_with('@')
+                    && !crate::style::matches_atom(root, atom, |name| possible.contains(name))
             })
-        {
+        }) {
             bound.push(r);
             continue;
         }
         for part in rule.class.split_whitespace() {
-            for atom in part.trim_end_matches('>').split('.') {
+            let mut atoms = Vec::new();
+            for atom in crate::style::selector(part).0.split('.') {
+                collect_atoms(atom, &mut atoms);
+            }
+            for atom in atoms {
                 let Some((op, arg)) = atom.split_once('(') else {
                     continue;
                 };
@@ -88,10 +111,14 @@ pub(super) fn bind(root: &UiNode, rules: &[StyleRule]) -> Bound {
                     "@position" => {
                         let mut values = arg.strip_suffix(')').unwrap_or_default().split(',');
                         let kind = values.next().and_then(|v| v.parse::<usize>().ok());
-                        if !matches!(kind, Some(5..=12))
+                        if !matches!(kind, Some(5..=14))
                             || !(0..2)
                                 .all(|_| values.next().is_some_and(|v| v.parse::<i32>().is_ok()))
-                            || values.next().is_some()
+                            || if matches!(kind, Some(13 | 14)) {
+                                !(1..=64).contains(&values.count())
+                            } else {
+                                values.next().is_some()
+                            }
                         {
                             return Err((r.byte, "Invalid structural selector".into()));
                         }
@@ -102,16 +129,25 @@ pub(super) fn bind(root: &UiNode, rules: &[StyleRule]) -> Bound {
                     "@child" => 2,
                     "@prev" => 3,
                     "@earlier" => 4,
+                    "@next" => 16,
+                    "@later" => 17,
                     _ => continue,
                 };
                 let source = arg.trim_end_matches(')');
                 let q = Query {
                     kind,
                     source: source.to_string(),
-                    scope: if kind >= 5 { None } else { rule.scope },
+                    scope: if (5..=12).contains(&kind) {
+                        None
+                    } else {
+                        rule.scope
+                    },
                 };
                 if !available(root, &q) {
-                    continue 'rules;
+                    // An impossible branch is false. Its siblings can still match,
+                    // and inside :not() that false result must be inverted.
+                    r.class = r.class.replace(atom, &format!("@absent({source})"));
+                    continue;
                 }
                 let id = if let Some(i) = queries.iter().position(|v| *v == q) {
                     i
@@ -137,53 +173,60 @@ pub(super) fn sources(
     queries: &[Query],
     local: &[(&str, String)],
 ) -> Vec<[usize; 4]> {
-    queries
-        .iter()
-        .enumerate()
-        .filter_map(|(index, q)| {
-            if !source(node, q, true) {
-                return None;
+    let mut rows = Vec::new();
+    for (index, q) in queries.iter().enumerate() {
+        if !source(node, q, true) {
+            continue;
+        }
+        let bit = 1usize << (21 + index);
+        if (5..=14).contains(&q.kind) {
+            let mut args = q.source.split(',').skip(1);
+            let mut coefficient = || args.next().unwrap().parse::<i32>().unwrap() as u32 as usize;
+            rows.push([bit, q.kind, coefficient(), coefficient()]);
+            if matches!(q.kind, 13 | 14) {
+                // Several alternatives may match one element. The runtime ORs them before counting.
+                for filter in args {
+                    if matches_source(node, filter, q.scope, true)
+                        && let Some(row) = condition(node, local, bit, 15, filter)
+                        && !rows.contains(&row)
+                    {
+                        rows.push(row);
+                    }
+                }
             }
-            if q.kind >= 5 {
-                let mut args = q
-                    .source
-                    .split(',')
-                    .skip(1)
-                    .map(|s| s.parse::<i32>().expect("compiled coefficient") as u32 as usize);
-                return Some([
-                    1usize << (21 + index),
-                    q.kind,
-                    args.next().unwrap(),
-                    args.next().unwrap(),
-                ]);
+        } else if let Some(row) = condition(node, local, bit, q.kind, &q.source) {
+            rows.push(row);
+        }
+    }
+    rows
+}
+fn condition(
+    node: &UiNode,
+    local: &[(&str, String)],
+    bit: usize,
+    kind: usize,
+    source: &str,
+) -> Option<[usize; 4]> {
+    let mut required = 0;
+    for atom in source
+        .split('&')
+        .filter(|s| !s.starts_with('@') && !class(node, s))
+    {
+        required |= 1usize << (13 + local.iter().position(|(name, _)| *name == atom)?);
+    }
+    let flags = source.split('&').fold(0, |flags, atom| {
+        flags
+            | match atom {
+                "@checked" => 1,
+                "@indeterminate" => 2,
+                "@hover" => 4,
+                "@active" => 8,
+                "@focus-visible" => 16,
+                "@disabled" => 32,
+                "@focus-within" => 64,
+                "@focus" => 128,
+                _ => 0,
             }
-            let mut required = 0;
-            for atom in q
-                .source
-                .split('&')
-                .filter(|s| !s.starts_with('@') && !class(node, s))
-            {
-                required |= 1usize << (13 + local.iter().position(|(name, _)| *name == atom)?);
-            }
-            Some([
-                1usize << (21 + index),
-                q.kind,
-                q.source.split('&').fold(0, |flags, atom| {
-                    flags
-                        | match atom {
-                            "@checked" => 1,
-                            "@indeterminate" => 2,
-                            "@hover" => 4,
-                            "@active" => 8,
-                            "@focus-visible" => 16,
-                            "@disabled" => 32,
-                            "@focus-within" => 64,
-                            "@focus" => 128,
-                            _ => 0,
-                        }
-                }),
-                required,
-            ])
-        })
-        .collect()
+    });
+    Some([bit, kind, flags, required])
 }
