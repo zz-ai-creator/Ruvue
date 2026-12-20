@@ -72,4 +72,27 @@ with sync_playwright() as pw:
     trace = page.evaluate("window.objectTrace")
     (OUT / "vue-object-on.json").write_text(json.dumps(trace))
     assert trace == [[42, True], [7, False], [42, True], []]
+    page.evaluate("""()=>{
+        const Emitter={
+            emits:['select','click'],
+            template:'<button @click="pick">Pick</button>',
+            methods:{pick(){this.$emit('select',42,true)}}
+        }
+        window.namedTrace=[]
+        Vue.createApp({
+            components:{Emitter},
+            setup(){
+                const version=Vue.ref(0)
+                const listeners={select:(...args)=>namedTrace.push(args)}
+                const actions={click:()=>{listeners.select=(id,flag)=>namedTrace.push([flag,id]);version.value++}}
+                return {listeners,actions,version}
+            },
+            template:'<Emitter v-on="listeners"/><button v-on="actions">Clear</button><span>{{ version }}</span>'
+        }).mount(document.body.appendChild(document.createElement("aside")))
+    }""")
+    for name in ["Pick", "Clear", "Pick"]:
+        page.locator("aside").get_by_role("button", name=name).click()
+    trace = page.evaluate("window.namedTrace")
+    (OUT / "vue-named-on.json").write_text(json.dumps(trace))
+    assert trace == [[42, True], [True, 42]]
     browser.close()

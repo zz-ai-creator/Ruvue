@@ -17,6 +17,7 @@ pub struct ComponentImport {
 #[derive(Default, Clone)]
 pub struct Setup {
     pub(crate) constants: BTreeSet<String>,
+    pub(crate) listener_objects: BTreeMap<String, String>,
     pub(crate) ids: BTreeSet<String>,
     pub template_refs: BTreeMap<String, String>,
     pub timers: BTreeSet<String>,
@@ -57,7 +58,7 @@ fn blank(buf: &mut [u8], span: Span) {
         }
     }
 }
-fn params(p: &FormalParameters<'_>, src: &str) -> Vec<String> {
+pub(super) fn params(p: &FormalParameters<'_>, src: &str) -> Vec<String> {
     p.items
         .iter()
         .map(|x| {
@@ -378,6 +379,11 @@ impl Setup {
                         let Some(expr) = &d.init else { continue };
                         if decl.kind == VariableDeclarationKind::Const {
                             script.constants.insert(key.into());
+                            if let Expression::ObjectExpression(obj) = expr {
+                                script
+                                    .listener_objects
+                                    .insert(key.into(), obj.span.source_text(body).into());
+                            }
                         }
                         match expr {
                             Expression::ArrowFunctionExpression(f) => {

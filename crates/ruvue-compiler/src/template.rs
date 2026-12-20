@@ -663,7 +663,7 @@ impl NativeClasses<'_> {
 
 // Object keys are known at compile time, so the normal prop, event and
 // class/style checks also apply to the object forms of v-bind and v-on.
-fn native_attributes(n: &mut UiNode, rust: bool) -> Result<()> {
+fn native_attributes(n: &mut UiNode, rust: bool, setup: &mut Setup) -> Result<()> {
     if !n
         .attributes
         .iter()
@@ -725,10 +725,25 @@ fn native_attributes(n: &mut UiNode, rust: bool) -> Result<()> {
             )
         };
         let arena = Allocator::default();
-        let Expression::ObjectExpression(obj) = parse(&arena, &a.value, a.byte)? else {
+        let events = a.spelling == "v-on";
+        let source = a.value.trim();
+        let named = events && !rust && ident(source);
+        let expression = if named {
+            let body = setup.listener_objects.get(source).ok_or_else(|| {
+                Error::new(
+                    a.byte,
+                    "v-on requires a const listener map with static keys",
+                )
+            })?;
+            oxc_parser::Parser::new(&arena, body, SourceType::ts())
+                .parse_expression()
+                .map_err(|_| bad())?
+        } else {
+            parse(&arena, &a.value, a.byte)?
+        };
+        let Expression::ObjectExpression(obj) = expression else {
             return Err(bad());
         };
-        let events = a.spelling == "v-on";
         let mut keys = std::collections::BTreeMap::new();
         for property in &obj.properties {
             let ObjectPropertyKind::ObjectProperty(p) = property else {
@@ -759,28 +774,56 @@ fn native_attributes(n: &mut UiNode, rust: bool) -> Result<()> {
                 name: name.into(),
                 role,
                 spelling: format!("{}{name}", if events { '@' } else { ':' }),
-                value: match &p.value {
-                    Expression::ArrowFunctionExpression(f)
-                        if events
-                            && f.body.as_expression().is_some()
-                            && !f.r#async
-                            && f.params.items.is_empty()
-                            && f.params.rest.is_none() =>
-                    {
-                        f.body
-                            .as_expression()
-                            .unwrap()
-                            .span()
-                            .source_text(&a.value)
-                            .into()
+                value: if named {
+                    let body = &setup.listener_objects[source];
+                    let signature = match &p.value {
+                        Expression::Identifier(id) => setup
+                            .functions
+                            .get(id.name.as_str())
+                            .cloned()
+                            .ok_or_else(|| Error::new(a.byte, "Unknown listener map method"))?,
+                        Expression::ArrowFunctionExpression(f) => setup::params(&f.params, body),
+                        Expression::FunctionExpression(f) => setup::params(&f.params, body),
+                        _ => {
+                            return Err(Error::new(
+                                a.byte,
+                                "Expected a callable listener map member",
+                            ));
+                        }
+                    };
+                    // The binding is constant, but its members can change between events.
+                    let symbol = format!("__rvObjectListener{}", setup.functions.len());
+                    writeln!(
+                        setup.code,
+                        "\n;function {symbol}(){{return (0,{source}[{name:?}])?.(...arguments)}}"
+                    )
+                    .unwrap();
+                    setup.functions.insert(symbol.clone(), signature);
+                    symbol
+                } else {
+                    match &p.value {
+                        Expression::ArrowFunctionExpression(f)
+                            if events
+                                && f.body.as_expression().is_some()
+                                && !f.r#async
+                                && f.params.items.is_empty()
+                                && f.params.rest.is_none() =>
+                        {
+                            f.body
+                                .as_expression()
+                                .unwrap()
+                                .span()
+                                .source_text(&a.value)
+                                .into()
+                        }
+                        expr if events && !matches!(expr, Expression::Identifier(_)) => {
+                            return Err(Error::new(
+                                a.byte,
+                                "v-on expects method references or zero-argument expression arrows",
+                            ));
+                        }
+                        expr => expr.span().source_text(&a.value).into(),
                     }
-                    expr if events && !matches!(expr, Expression::Identifier(_)) => {
-                        return Err(Error::new(
-                            a.byte,
-                            "v-on expects method references or zero-argument expression arrows",
-                        ));
-                    }
-                    expr => expr.span().source_text(&a.value).into(),
                 },
                 byte: a.byte,
             };
@@ -828,7 +871,7 @@ impl Pass<'_> {
                 "v-model.lazy requires a text input or textarea",
             ));
         }
-        native_attributes(n, self.rust.is_some())?;
+        native_attributes(n, self.rust.is_some(), self.setup)?;
         let Some(m) = self.rust.as_deref_mut() else {
             return self.visit_inner(n, outer);
         };

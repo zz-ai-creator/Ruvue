@@ -834,6 +834,8 @@ const emit=defineEmits<{ select:[id:number, flag:boolean]; click:[] }>()
     for (binding, accepted) in [
         ("@select='both' @click='noop'", true),
         ("v-on:select='first($event)'", true),
+        ("v-on='listeners'", true),
+        ("v-on='badListeners'", false),
         ("v-on='{select:both,click:noop}'", true),
         ("v-on='{select:wrong,select:both}'", true),
         ("v-on='{select:wrong}'", false),
@@ -852,6 +854,8 @@ function both(id:number,flag:boolean){{}}
 function first(id:number){{}}
 function wrong(id:boolean,flag:boolean){{}}
 function noop(){{}}
+const listeners={{select:both, click:noop}}
+const badListeners={{select:wrong}}
 </script><template><window><Item {binding}/></window></template>"#
             ),
         );
