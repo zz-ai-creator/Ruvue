@@ -442,3 +442,26 @@ for action, point, w, h in [
     steps.append({"assertBounds": dict(label="Compound", width=w, height=h, tolerance=0)})
 check_hosts(steps, "concurrent pointer and focus states passed")
 compare_browser(steps, "concurrent pointer and focus states")
+
+(out / "App.rv").write_text("""<template>
+<window width="400px" height="400px">
+  <div class="group">
+    <input type="checkbox" aria-label="Skip"/>
+    <input type="text" aria-label="Include"/>
+    <button class="probe">Result</button>
+  </div>
+</window>
+</template>
+<style>
+.group {display:flex;flex-direction:column;align-items:flex-start;}
+.probe {width:100px;height:40px;}
+.group:has(input:not([type=radio],[type=checkbox]):focus,select:focus) .probe {width:150px;}
+.probe:nth-child(2 of :not([type=checkbox],textarea)) {height:56px;}
+</style>""", encoding="utf8")
+steps = []
+for width in (100, 100, 150, 100):
+    if steps:
+        steps.append({"key": "Tab"})
+    steps.append({"assertBounds": dict(label="Result", width=width, height=56, tolerance=0)})
+check_hosts(steps, "relative exclusions with focus and filtered ranks passed")
+compare_browser(steps, "relative exclusions")

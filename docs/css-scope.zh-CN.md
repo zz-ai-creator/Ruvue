@@ -133,3 +133,5 @@ ruvue test crates/ruvue-backend-ruvis/examples/Styles.rv --backend ruvis --scena
 `:dir(ltr)` 和 `:dir(rtl)` 按最近的静态 HTML `dir` 匹配，缺省为 LTR。CSS `direction` 单独控制布局。`[dir]` 只检查当前元素。暂不支持根据内容自动推断方向和在关系过滤条件中使用方向谓词。
 
 同一元素的连续状态伪类需同时满足，嵌套规则追加的状态也参与判断。指针对照覆盖悬停、按下、释放后保留焦点和移出。`:dir()` 按伪类权重参与级联。
+
+`:has()` 和过滤序号中的复合条件支持用 `:not()` 排除标签及 type、role、dir、lang、id、name、for、popovertarget 的静态属性选择器。绑定来源时判断排除条件，焦点等正向状态仍动态更新。动态否定和多步相对路径仍保留诊断。 属性匹配仅检查编译后模板中保留的属性。HTML 弹出层激活和 `:popover-open` 尚未接入。

@@ -1,6 +1,7 @@
 //! Resolve relative selectors to template sources and runtime dependency bits.
 //! Bits 0..12 are interaction, 13..20 are local classes in the live lookup.
 use super::*;
+use crate::style::branches;
 use ruvue_compiler::StyleRule;
 #[derive(PartialEq)]
 pub(super) struct Query {
@@ -17,9 +18,7 @@ fn class(node: &UiNode, name: &str) -> bool {
 }
 fn source(node: &UiNode, q: &Query, possible: bool) -> bool {
     if matches!(q.kind, 13 | 14 | 18..=29) {
-        return q
-            .source
-            .split(',')
+        return branches(&q.source, ',')
             .skip(3)
             .any(|filter| matches_source(node, filter, q.scope, possible));
     }
@@ -33,6 +32,12 @@ fn matches_source(node: &UiNode, source: &str, scope: Option<usize>, possible: b
         return false;
     }
     source.split('&').all(|atom| {
+        if let Some(("@not", args)) = crate::style::alternatives(atom) {
+            // These tests contain only tags and literal attributes. Unlike
+            // candidate filtering we can decide their negation exactly here.
+            return !branches(args, ',')
+                .any(|part| crate::style::matches_atom(node, part, |_| false));
+        }
         if matches!(
             atom,
             "@hover" | "@active" | "@focus" | "@focus-visible" | "@focus-within" | "@disabled"
@@ -122,7 +127,7 @@ pub(super) fn bind(root: &UiNode, rules: &[StyleRule]) -> Bound {
                 };
                 let kind = match op {
                     "@position" => {
-                        let mut values = arg.strip_suffix(')').unwrap_or_default().split(',');
+                        let mut values = branches(arg.strip_suffix(')').unwrap_or_default(), ',');
                         let kind = values.next().and_then(|v| v.parse::<usize>().ok());
                         if !matches!(kind, Some(5..=14 | 18..=29))
                             || !(0..2)
@@ -149,8 +154,7 @@ pub(super) fn bind(root: &UiNode, rules: &[StyleRule]) -> Bound {
                 let source = arg.strip_suffix(')').unwrap_or(arg);
                 let q = Query {
                     kind,
-                    source: source
-                        .split(',')
+                    source: branches(source, ',')
                         .map(|filter| {
                             filter
                                 .split('&')
@@ -227,7 +231,7 @@ pub(super) fn sources(
         }
         let bit = 1usize << (21 + index);
         if matches!(q.kind,5..=14|18..=29) {
-            let mut args = q.source.split(',').skip(1);
+            let mut args = branches(&q.source, ',').skip(1);
             let mut coefficient = || args.next().unwrap().parse::<i32>().unwrap() as u32 as usize;
             rows.push([bit, q.kind, coefficient(), coefficient()]);
             if matches!(q.kind, 13 | 14 | 18..=29) {

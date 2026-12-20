@@ -3061,8 +3061,7 @@ fn specificity(atom: &str) -> (usize, usize) {
                 Some(13 | 14 | 18..=29)
             )
         {
-            let (classes, tags) = filters
-                .split(',')
+            let (classes, tags) = branches(filters, ',')
                 .map(|filter| {
                     filter
                         .split('&')

@@ -136,3 +136,5 @@ The [generated inventory](reference/css.md) lists accepted probes and diagnostic
 The `:dir(ltr)` and `:dir(rtl)` selectors follow literal HTML directionality through ancestors, defaulting to LTR. CSS `direction` changes layout independently. Attribute selectors only inspect the element itself. Automatic content detection and direction predicates inside relative filters remain outside this subset.
 
 Adjacent state pseudo-classes on one subject are conjunctive, including a state added by a nested rule. The pointer regression checks hover, press, release with retained focus and pointer exit. Direction pseudo-classes have class-level specificity.
+
+Relative compounds in `:has()` and filtered child ranks accept `:not()` lists of element names and literal attribute selectors for type, role, dir, lang, id, name, for and popovertarget. The exclusion is evaluated when binding the source, while focus and other positive states remain live. Negated dynamic predicates and multi-step relative paths still produce diagnostics. This does not implement HTML popover activation or `:popover-open`. Attribute matching only observes attributes present in the compiled template.

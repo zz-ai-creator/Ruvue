@@ -544,6 +544,39 @@ fn ordinal(q: &mut Parser<'_>) -> Parsed<(usize, i32, i32)> {
     Ok((axis, a, b))
 }
 
+// Evaluate immutable tests at source binding. A negative live predicate
+// cannot use the positive flags of a relation row.
+fn relative_exclusion(q: &mut Parser<'_>) -> Parsed<String> {
+    if !matches!(q.next_including_whitespace_and_comments()?, Token::Colon) {
+        return Err(ParseError::unexpected_token());
+    }
+    q.expect_function_matching("not")?;
+    let excluded = q.parse_nested_block(|args| {
+        args.parse_comma_separated(|p| {
+            if let Ok(tag) = p.try_parse(simple_name) {
+                return Ok(format!("@{tag}"));
+            }
+            p.expect_square_bracket_block()?;
+            p.parse_nested_block(|attr| {
+                let start = attr.state();
+                let name = simple_name(attr)?;
+                if !matches!(
+                    name.as_str(),
+                    "type" | "role" | "dir" | "lang" | "id" | "name" | "for" | "popovertarget"
+                ) {
+                    return Err(ParseError::unexpected_token());
+                }
+                attr.reset(&start);
+                attribute_atom(attr)
+            })
+        })
+    })?;
+    if excluded.len() > 64 {
+        return Err(ParseError::unexpected_token());
+    }
+    Ok(format!("@not({})", excluded.join(",")))
+}
+
 struct RelativeCompound {
     position: Option<(usize, i32, i32)>,
     alternatives: Vec<String>,
@@ -569,6 +602,10 @@ fn relative_compound(q: &mut Parser<'_>, allow_position: bool) -> Parsed<Relativ
             && let Ok(rank) = q.try_parse(ordinal)
         {
             position = Some(rank);
+            continue;
+        }
+        if let Ok(exclusion) = q.try_parse(relative_exclusion) {
+            common.push(exclusion);
             continue;
         }
         // Distribute a single logical list over the compound. A second
@@ -2343,6 +2380,17 @@ mod recovery_tests {
         );
     }
 
+    #[test]
+    fn relative_exclusions_are_one_predicate() {
+        let mut report = Recovery::default();
+        let rules=parse_rules(".a:has(input:not([type=submit],[type=button]):focus,select:focus),.b:nth-child(2 of :not(button,input)),.c:has(:not(:checked)),.d:has(:not([disabled])),.e:has(:not(.dynamic)) {color:red}",0,Some(&mut report)).unwrap();
+        assert_eq!(report.rules, 3);
+        assert_eq!(
+            rules[0].class,
+            "a.@is(@has(@input&@not(@[type=submit],@[type=button])&@focus),@has(@select&@focus))"
+        );
+        assert_eq!(rules[1].class, "b.@position(13,0,2,@not(@button,@input))");
+    }
     #[test]
     fn relative_compounds_keep_logical_state_and_scope() {
         let mut report = Recovery::default();
