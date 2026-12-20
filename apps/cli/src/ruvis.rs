@@ -775,6 +775,9 @@ pub fn execute(o: &Options) -> Result<Value> {
             if supports_renderer_capability(renderer.as_deref(), "listener-lifecycle") {
                 code = ruvue_backend_ruvis::listener_host(&code);
             }
+            if supports_renderer_capability(renderer.as_deref(), "raw-input") {
+                code = ruvue_backend_ruvis::media_scale_host(&code);
+            }
             if !supports_motion_tracks(renderer.as_deref()) {
                 code = ruvue_backend_ruvis::registry_02_host(&code);
             }
@@ -1494,6 +1497,13 @@ fn build(
     let source = if supports_renderer_capability(ruvis.as_deref(), "listener-lifecycle") {
         upgraded = ruvue_backend_ruvis::listener_host(source);
         upgraded.as_str()
+    } else {
+        source
+    };
+    let scaled;
+    let source = if supports_renderer_capability(ruvis.as_deref(), "raw-input") {
+        scaled = ruvue_backend_ruvis::media_scale_host(source);
+        scaled.as_str()
     } else {
         source
     };

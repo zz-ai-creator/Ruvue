@@ -599,6 +599,9 @@ struct LayoutObservation {
     // Distinguish the first sample from a mounted but invisible node.
     last: Option<Option<[f32; 4]>>,
 }
+fn media_scale(_scene:&Scene) -> Option<f32> {
+    /* @media_scale */ None
+}
 fn style_group(reduce: bool, scene: &Scene, switches: usize, theme: usize) -> usize {
     let viewport=scene.logical_size();
     let width = viewport[0];
@@ -616,7 +619,9 @@ fn style_group(reduce: bool, scene: &Scene, switches: usize, theme: usize) -> us
     let resolution=&EXTRA_AXES[2];
     if !resolution.is_empty() {
         let physical=scene.physical_size();
+        let scale=media_scale(scene);
         let compare=|edge:f32| {
+            if let Some(scale)=scale {return scale.total_cmp(&edge);}
             if edge==0. {return std::cmp::Ordering::Greater;}
             for i in 0..2 {
                 if physical[i]==0 {continue;}
@@ -720,6 +725,7 @@ struct Live {
     reduce_motion: bool,
     viewport: [f32; 2],
     physical_viewport: [u32;2],
+    media_scale: Option<f32>,
     appearance: ui::Appearance,
     watched: Vec<Key>,
     layout_keys: Vec<Key>,
@@ -856,6 +862,7 @@ impl Live {
             reduce_motion: MOTION_MEDIA && ui::prefers_reduced_motion(),
             viewport: [0.; 2],
             physical_viewport: [0;2],
+            media_scale: None,
             appearance: ui::Appearance::Light,
             watched: vec![],
             layout_keys: vec![],
@@ -1529,7 +1536,7 @@ impl Live {
         self.specs.iter().any(|t|t.relations.iter().any(|r|(r[1]<5 || matches!(r[1],15..=17)) && (r[2] | (r[2]>>9)) & 0xdc != 0))
     }
     fn viewport_changed(&self,scene:&Scene)->bool {
-        self.viewport != scene.logical_size() || (!EXTRA_AXES[2].is_empty() && self.physical_viewport!=scene.physical_size())
+        self.viewport != scene.logical_size() || (!EXTRA_AXES[2].is_empty() && (self.physical_viewport!=scene.physical_size() || self.media_scale!=media_scale(scene)))
     }
     fn needs_refresh(&self, scene: &Scene, model: &Model) -> bool {
         if let Some(w)=self.row_window
@@ -1988,6 +1995,7 @@ impl Live {
         let resized = self.viewport_changed(scene);
         self.viewport = scene.logical_size();
         self.physical_viewport=scene.physical_size();
+        self.media_scale=media_scale(scene);
         self.appearance = scene.appearance();
         let mut changes = vec![];
         self.css_clocks.retain(|h,_|scene.properties(*h).is_ok());
