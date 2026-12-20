@@ -99,7 +99,7 @@ fn decode_style(v: &ViewPaint, literal: Option<usize>) -> (Style, Visual, Extras
                 v.weight.unwrap_or(400),
                 text_ink(v),
             ),
-            Extras::Text(text_style(v), v.visible_overflow, border, colors),
+            Extras::Text(text_style(v), v.visible_overflow, border, colors, v.radii),
             effects,
         );
     }

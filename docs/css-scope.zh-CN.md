@@ -41,7 +41,7 @@ Motion / 动效 | `transition: background-color 160ms` | 支持逗号分隔的�
 
 - `:class="['meter', { active }]"` 支持字符串字面量、对象简写、数组和两个分支的类名均可静态确定的条件表达式。参见[作用域、权重和声明顺序](m16.zh-CN.md)。
 - `:style="[{ width: '80px', flexGrow: 0 }, { width: n + 'px', backgroundColor: tint }]"` 接受静态键对象、简写和数组。后一个对象覆盖同名键。单个对象内重复键报错。可用 `flexGrow` 或带引号的 `'flex-grow'`。样式表仍写连字符名。空字符串或表达式结果为 null 时恢复样式表值。
-- 在 `div` 和 `button` 上使用 `:style="{ borderRadius: radius }"` 绑定单个非负逻辑像素数值或 px 字符串。不支持百分比。空字符串恢复样式表圆角，各角的 `!important` 声明优先。
+- 在 `div`、`button` 和独立文字框上使用 `:style="{ borderRadius: radius }"` 绑定单个非负逻辑像素数值或 px 字符串。不支持百分比。空字符串恢复样式表圆角，物理角与逻辑角的 `!important` 声明优先。普通文字框可绘制实线圆角边框，仍不支持背景填充。
 - 支持宽高及其最小最大值、四向偏移、统一 padding、margin、gap、flex 三个分量，以及面板背景和可继承的文字颜色。颜色使用 #RGB、#RRGGBB、#RRGGBBAA 或 transparent。
 - 长度优先用显式 px 或百分数字符串。已有动态数值仍按逻辑像素处理，迁移时先把长度改为带单位的表达式。flex-grow 和 flex-shrink 保持无单位数值。静态样式表非零长度必须有单位。
 

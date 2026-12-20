@@ -2043,6 +2043,25 @@ impl Style {
             .layout
             .get("direction")
             .is_some_and(|v| v.ends_with("::Rtl"));
+        // Resolve once for both the computed corner and its important key.
+        match key {
+            "border-start-start-radius"
+            | "border-start-end-radius"
+            | "border-end-start-radius"
+            | "border-end-end-radius" => {
+                let right = key.ends_with("-end-radius") ^ rtl;
+                return (
+                    match (key.starts_with("border-end-"), right) {
+                        (false, false) => "border-top-left-radius",
+                        (false, true) => "border-top-right-radius",
+                        (true, true) => "border-bottom-right-radius",
+                        (true, false) => "border-bottom-left-radius",
+                    },
+                    None,
+                );
+            }
+            _ => {}
+        }
         let (start, end) = match key {
             "inset-inline" | "inset-inline-start" | "inset-inline-end" => {
                 if rtl {
@@ -2239,7 +2258,7 @@ impl Style {
                 self.image_radius = Some(number(v.strip_suffix('%')?)? / 100.);
                 return Some(());
             }
-            "border-radius" if panel => {
+            "border-radius" => {
                 self.image_radius = None;
                 let values = v.split_whitespace().map(px).collect::<Option<Vec<_>>>()?;
                 self.radii = match values.as_slice() {
@@ -2388,31 +2407,10 @@ impl Style {
                 self.sides[i] = Some(ink(v)?);
                 return Some(());
             }
-            "border-start-start-radius"
-            | "border-start-end-radius"
-            | "border-end-start-radius"
-            | "border-end-end-radius"
-                if panel =>
-            {
-                let rtl = self
-                    .layout
-                    .get("direction")
-                    .is_some_and(|v| v.ends_with("::Rtl"));
-                let right = key.ends_with("-end-radius") ^ rtl;
-                let bottom = key.starts_with("border-end-");
-                self.radii[if bottom {
-                    3 - usize::from(right)
-                } else {
-                    usize::from(right)
-                }] = px(v)?;
-                return Some(());
-            }
             "border-top-left-radius"
             | "border-top-right-radius"
             | "border-bottom-right-radius"
-            | "border-bottom-left-radius"
-                if panel =>
-            {
+            | "border-bottom-left-radius" => {
                 self.radii[match key {
                     "border-top-left-radius" => 0,
                     "border-top-right-radius" => 1,
@@ -3067,10 +3065,11 @@ impl Style {
         };
         if text {
             format!(
-                "Extras::Text({}, {:?}, {}, {colors})",
+                "Extras::Text({}, {:?}, {}, {colors}, {:?})",
                 self.text_style(),
                 self.visible_overflow,
-                opt(&border)
+                opt(&border),
+                self.radii
             )
         } else {
             let (single, layers) = match self.shadows.as_slice() {

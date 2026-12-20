@@ -1174,10 +1174,12 @@ impl Pass<'_> {
                         {
                             return Err(bad());
                         }
-                        if key == "border-radius" && !matches!(n.tag.as_str(), "button" | "div") {
+                        if key == "border-radius"
+                            && !matches!(n.tag.as_str(), "button" | "div" | "text")
+                        {
                             return Err(error(
                                 a.byte,
-                                "Bind border-radius on a panel or button".into(),
+                                "Bind border-radius on a panel, button or text box".into(),
                             ));
                         }
                         if key == "background" && n.tag == "text" {

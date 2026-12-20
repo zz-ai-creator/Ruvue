@@ -34,7 +34,7 @@ enum Extras {
         ViewTable<ui::Shadow>,
         bool,
     ),
-    Text(ui::TextStyle, [bool; 2], Option<ui::Ink>, Option<[ui::Ink; 4]>),
+    Text(ui::TextStyle, [bool; 2], Option<ui::Ink>, Option<[ui::Ink; 4]>, [f32; 4]),
 }
 #[derive(Clone, Debug, PartialEq)]
 enum Inline {
@@ -1796,15 +1796,19 @@ impl Live {
                     binding.apply(&mut layout, &mut visual, important)
                 }
             }
-            if let (Some(radius), Extras::Panel(dec, ..)) = (bound_radius, &mut extra) {
-                for (corner, key) in dec.radii.iter_mut().zip([
+            if let Some(radius) = bound_radius {
+                let radii = match &mut extra {
+                    Extras::Panel(dec, ..) => &mut dec.radii,
+                    Extras::Text(.., radii) => radii,
+                };
+                for (corner, key) in radii.iter_mut().zip([
                     "border-top-left-radius", "border-top-right-radius",
                     "border-bottom-right-radius", "border-bottom-left-radius",
                 ]) {
                     if !important.contains(&key) { *corner = radius; }
                 }
                 if let Visual::Panel(_, uniform) = &mut visual {
-                    *uniform = if dec.radii.iter().all(|r| *r == dec.radii[0]) { dec.radii[0] } else { 0. };
+                    *uniform = if radii.iter().all(|r| *r == radii[0]) { radii[0] } else { 0. };
                 }
             }
             // Static variants already contain the resolved CSS color. Repaint
@@ -2464,8 +2468,8 @@ impl Live {
                         scene.set_scroll_chain(h, if contain_scroll { ui::ScrollChain::Contain } else { ui::ScrollChain::Edge }).map_err(err)?;
                     }
                 }
-                Extras::Text(text, _visible, border, _colors) => {
-                    scene.set_decoration(h, ui::Decoration { border, radii: [0.; 4], shadow: None }).map_err(err)?;
+                Extras::Text(text, _visible, border, _colors, radii) => {
+                    scene.set_decoration(h, ui::Decoration { border, radii, shadow: None }).map_err(err)?;
                     // @apply_border_colors
                     scene.set_text_style(h, text).map_err(err)?;
                     if let Some(enabled) = selectable {
