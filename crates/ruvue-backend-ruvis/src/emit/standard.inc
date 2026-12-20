@@ -261,6 +261,7 @@ impl Live {
                             values.extend([V::Bool(checked),V::Bool(false)]);
                         }
                     }
+                    router.project_common(ctx,&mut values);
                     queue.borrow_mut().push(RoutedCall::Standard(event,row.clone(),name,values));
                 }).map_err(|e|format!("Listener: {e:?}"))?;
             }
@@ -293,10 +294,10 @@ impl Live {
                 let queue=self.keys.clone();
                 let row=key.1.clone();
                 let version=m.versions[spec.keys.len()+i].clone();
-                site.bind(&tree.router,el,&format!("@{ty}{mods}"),Handler::Any,0,move|_,ctx|{
+                site.bind(&tree.router,el,&format!("@{ty}{mods}"),Handler::Any,0,move|router,ctx|{
                     let mut values=Vec::new();
                     if let Some(version)=&version{values.extend([V::String(version.clone()),V::String(row.clone())]);}
-                    values.push(V::String(ctx.event.kind().spec().name.into()));
+                    router.project_common(ctx,&mut values);
                     queue.borrow_mut().push(RoutedCall::Standard(event,row.clone(),name,values));
                 }).map_err(|e|format!("Dynamic listener: {}",e.reason))?;
                 previous.clone_from(ty);

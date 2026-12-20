@@ -73,6 +73,7 @@ pub(crate) struct Scope {
     pub guard: Option<usize>,
     pub payload: Option<Type>,
     pub checkbox_event: bool,
+    pub common_event: bool,
     pub native_fields: Option<&'static [(&'static str, Type)]>,
 }
 
@@ -940,6 +941,18 @@ impl Module {
                 return Some(Expr::Local(
                     self.local_count() + fields.len() + index,
                     Type::Bool,
+                ));
+            }
+            if self.scope.common_event
+                && let Some((i, (_, ty))) = ruvue_view::event_binding::COMMON
+                    .iter()
+                    .enumerate()
+                    .find(|(_, (key, _))| *key == field)
+            {
+                let extra = if self.scope.checkbox_event { 2 } else { 0 };
+                return Some(Expr::Local(
+                    self.local_count() + fields.len() + extra + i,
+                    *ty,
                 ));
             }
             let (i, (_, ty)) = fields

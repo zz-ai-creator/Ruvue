@@ -120,4 +120,24 @@ with sync_playwright() as pw:
             trace.append(footer.locator("output").inner_text())
             assert trace[-1] == step["assertVisible"], trace
     (OUT / "vue-dynamic-on.json").write_text(json.dumps(trace))
+    page.evaluate("""()=>{
+        window.commonTrace=[]
+        const record=e=>commonTrace.push([e.type,e.target.id,e.currentTarget.id,
+            e.eventPhase,e.bubbles,e.cancelable,e.defaultPrevented,e.isTrusted,e.timeStamp])
+        Vue.createApp({
+            setup:()=>({name:"click",record}),
+            template:`<div id="outer" @[name].capture="record" @click="record">
+                         <button id="child" @click.prevent="record">Test</button>
+                      </div>`
+        }).mount(document.body.appendChild(document.createElement("nav")))
+    }""")
+    page.evaluate("() => new Promise(resolve => requestAnimationFrame(() => {document.querySelector('#child').click();resolve()}))")
+    trace = page.evaluate("window.commonTrace")
+    (OUT / "vue-common.json").write_text(json.dumps(trace))
+    assert [row[:-1] for row in trace] == [
+        ["click","child","outer",1,True,True,False,False],
+        ["click","child","child",2,True,True,True,False],
+        ["click","child","outer",3,True,True,True,False],
+    ],trace
+    assert len({row[-1] for row in trace}) == 1 and trace[0][-1] >= 0
     browser.close()

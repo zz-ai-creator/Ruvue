@@ -61,7 +61,7 @@ ruvue test examples/template-syntax/Rust.rv --engine native --scenario examples/
 | --- | --- | --- |
 | `v-text` | `<text v-text="summary"/>` | 在空的文字元素上显示值。拼接固定文字可用 `<text>合计 {{ count }}</text>`。 |
 | `v-bind` | `v-bind:disabled="busy"`、`:disabled="busy"` | 同名可写 `:disabled`。对象写法 `v-bind="{ disabled: busy }"` 的键必须静态可知。 |
-| 原生动态事件 | Rust 用 `v-on:[name].once="record($event.type)"`，TS 用 `@[name].once="record"` | 字符串字段指定注册表内的事件，空字符串解除监听。改名只重置该监听的 `.once`。TS 接收 `Event`，动态事件当前只投影 `type`。 |
+| 原生动态事件 | Rust 用 `v-on:[name].once="record($event.type)"`，TS 用 `@[name].once="record"` | 字符串字段指定注册表内的事件，空字符串解除监听。改名只重置该监听的 `.once`。TS 接收 `Event`，动态与静态标准监听均可读取下方的公共字段。 |
 | `v-on` | `v-on:click="save()"`、`@click="save()"` | 支持动作参数和 `v-on="{ click: () => save() }"`。Rust、TS 和 JS 均支持静态键的对象字面量。`<Emitter v-on="{ select: both, click: both }"/>` 将两个已声明事件的全部参数传给方法。忽略参数时使用无参箭头函数。TS 和 JS 还可用 `const listeners = { select: both }` 配合 `v-on="listeners"`。键在编译时确定，调用时读取当前函数。Rust 使用内联对象。暂不支持计算键和展开。 |
 | `v-model.lazy` | `<input aria-label="Title" v-model.lazy="title"/>` | 支持标准事件的宿主上，单行文本按 Enter 或失焦提交，多行文本失焦提交。用 `@input="observe($event.target.value)"` 读取草稿。[Rust](../../tools/events/Lazy.rv) · [TS](../../tools/events/LazyTS.rv) |
 | `v-model` | `<input v-model="draft"/>`、`<Editor v-model:title="title"/>` | 目标可写且类型匹配。默认子模型对应 `Models.model_value`。具名模型需要子组件声明。 |
@@ -71,6 +71,12 @@ ruvue test examples/template-syntax/Rust.rv --engine native --scenario examples/
 | `v-show` | `<div v-show="expanded">…</div>` | 隐藏时保留实例和局部状态，不能放在根窗口。 |
 | `v-for` | `v-for="(row, i) in rows" :key="row.id"` | 可用 `in` 或 `of`。支持标量和记录向量、嵌套行、整数范围。必须提供稳定键。 |
 | `v-slot` | `<template #hint>…</template>` | 完整写法 `v-slot:hint`。子组件用 `<slot name="hint"/>` 接收，`<slot/>` 接收默认内容，`$slots.hint` 判断是否提供。 |
+
+### 原生事件快照
+
+Rust 可写 `record($event.type, $event.target.id, $event.currentTarget.id, $event.eventPhase)`。TS 和 JS 的方法监听器从事件参数读取相同字段。两条路径还提供 `timeStamp`（路由首次挂载以来的毫秒数）、`bubbles`、`cancelable`、`defaultPrevented` 和 `isTrusted`。Rust 两项数值均使用 `f64`。匿名目标的 ID 为空字符串。
+
+UI 线程在各监听器执行修饰符后记录取消状态。同一次点击中，捕获监听可能读到 `false`，稍后的冒泡监听读到 `true`。脚本回调收到排队的快照。同步取消请用 `.prevent`。脚本回调结束后，`currentTarget` 清空，`eventPhase` 归零。当前路由将事件标记为不受信任。参见 [Rust](../../tools/events/Common.rv) 和 [TypeScript](../../tools/events/CommonTS.rv)。
 
 ### 表达式、特殊属性和 Vue 差异
 

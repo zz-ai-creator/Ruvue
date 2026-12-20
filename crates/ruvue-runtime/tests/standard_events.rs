@@ -22,6 +22,60 @@ fn key(k: &str) -> Event {
     .unwrap()
 }
 #[test]
+fn projection_keeps_interface_prefix_and_dispatch_phase() {
+    use ruvue_runtime::Value as V;
+    let router = Router::default();
+    let outer = router.mount(None).unwrap();
+    let child = router.mount(Some(outer)).unwrap();
+    router.set_id(child, Some("child")).unwrap();
+    let event = click();
+    let time = Rc::new(Cell::new(None));
+    for (el, capture, phase) in [(outer, true, 1.), (child, false, 2.), (outer, false, 3.)] {
+        let time = time.clone();
+        router
+            .listen(
+                el,
+                Kind::Click,
+                Options {
+                    capture,
+                    ..Default::default()
+                },
+                move |router, ctx| {
+                    if phase == 2. {
+                        ctx.prevent_default();
+                    }
+                    let mut values = vec![V::String("prefix".into())];
+                    router.project_common(ctx, &mut values);
+                    let V::Number(ms) = values[5] else {
+                        panic!("missing timestamp")
+                    };
+                    assert!(ms >= 0.);
+                    if let Some(last) = time.replace(Some(ms)) {
+                        assert_eq!(ms, last);
+                    }
+                    assert_eq!(
+                        values,
+                        vec![
+                            V::String("prefix".into()),
+                            V::String("click".into()),
+                            V::String("child".into()),
+                            V::String(if phase == 2. { "child" } else { "" }.into()),
+                            V::Number(phase),
+                            V::Number(ms),
+                            V::Bool(true),
+                            V::Bool(true),
+                            V::Bool(phase != 1.),
+                            V::Bool(false)
+                        ]
+                    );
+                },
+            )
+            .unwrap();
+    }
+    assert!(router.dispatch(child, &event).unwrap().default_prevented);
+}
+
+#[test]
 fn route_and_unmount() {
     let r = Router::default();
     let root = r.mount(None).unwrap();

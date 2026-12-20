@@ -225,6 +225,20 @@ impl<'a> Visit<'a> for Rewrite<'_> {
         }
     }
 }
+// Queued handlers get an owned snapshot. Never expose a Scene handle to JS.
+fn listener_code(setup: &mut Setup, symbol: &str, method: &str, properties: &str) {
+    let count = ruvue_view::event_binding::COMMON.len();
+    writeln!(setup.code,r#"
+;function {symbol}(id,...args){{
+ const [type,targetId,currentId,eventPhase,timeStamp,bubbles,cancelable,defaultPrevented,isTrusted]=args.splice(-{count});
+ const e={{type,eventPhase,timeStamp,bubbles,cancelable,defaultPrevented,isTrusted,{properties}}};
+ e.target={{...e.target,id:targetId}};
+ e.currentTarget=eventPhase===2?e.target:{{...e.currentTarget,id:currentId}};
+ try{{return {method}.__rvRow?{method}.__rvRow(id,e):{method}(e)}}
+ finally{{e.currentTarget=null;e.eventPhase=0}}
+}}"#).unwrap();
+    setup.functions.insert(symbol.into(), vec![]);
+}
 struct Pass<'s> {
     rust: Option<&'s mut rust::Module>,
     setup: &'s mut Setup,
@@ -1455,8 +1469,10 @@ impl Pass<'_> {
                         a.name = format!("[{path}]{suffix}");
                         a.role = Role::NativeListener;
                         if let Some(m) = self.rust.as_deref_mut() {
-                            m.scope.native_fields = Some(&[("type", ruvue_view::Type::String)]);
+                            m.scope.native_fields = Some(&[]);
+                            m.scope.common_event = true;
                             let handler = m.handler(self.setup, &a.value, &[], a.byte);
+                            m.scope.common_event = false;
                             m.scope.native_fields = None;
                             a.value = handler?;
                         } else {
@@ -1478,8 +1494,7 @@ impl Pass<'_> {
                             }
                             let symbol =
                                 format!("__rvDynamicListener{}", self.setup.functions.len());
-                            writeln!(self.setup.code,"\n;function {symbol}(id,type){{const e={{type}};return {method}.__rvRow?{method}.__rvRow(id,e):{method}(e)}}").unwrap();
-                            self.setup.functions.insert(symbol.clone(), vec![]);
+                            listener_code(self.setup, &symbol, &method, "");
                             a.value = symbol;
                         }
                         continue;
@@ -1571,9 +1586,11 @@ impl Pass<'_> {
                             }
                             m.scope.checkbox_event =
                                 notification || choice_input && plan.kind.spec().name == "click";
+                            m.scope.common_event = true;
                             m.scope.native_fields = Some(fields);
                             let registered = m.handler(self.setup, &a.value, &[], a.byte);
                             m.scope.checkbox_event = false;
+                            m.scope.common_event = false;
                             m.scope.native_fields = None;
                             a.value = registered?;
                         } else {
@@ -1639,8 +1656,7 @@ impl Pass<'_> {
                                 )
                                 .unwrap();
                             }
-                            writeln!(self.setup.code,";function {symbol}(id,...args){{const e={{type:{kind:?},{properties}}};return {method}.__rvRow?{method}.__rvRow(id,e):{method}(e)}}").unwrap();
-                            self.setup.functions.insert(symbol.clone(), vec![]);
+                            listener_code(self.setup, &symbol, &method, &properties);
                             a.value = symbol;
                         }
                         continue;
@@ -1669,6 +1685,7 @@ impl Pass<'_> {
                             m.scope.native_fields =
                                 Some(&[("target.value", ruvue_view::Type::String)]);
                             let result = m.handler(self.setup, &a.value, &[], a.byte);
+                            m.scope.common_event = false;
                             m.scope.native_fields = None;
                             a.value = result?;
                             continue;

@@ -61,7 +61,7 @@ ruvue test examples/template-syntax/Rust.rv --engine native --scenario examples/
 | --- | --- | --- |
 | `v-text` | `<text v-text="summary"/>` | Display a value on an empty text-bearing element. Use `<text>Total {{ count }}</text>` for mixed text. |
 | `v-bind` | `v-bind:disabled="busy"` or `:disabled="busy"` | Use `:disabled` for a field of the same name. Object syntax such as `v-bind="{ disabled: busy }"` needs static keys. |
-| Dynamic native event | Rust `v-on:[name].once="record($event.type)"`, TS `@[name].once="record"` | A string field selects a registered event. An empty string removes the listener. Changing the name resets this listener’s `.once` only. Use `Event` in TS. Only `type` is projected for dynamic names. |
+| Dynamic native event | Rust `v-on:[name].once="record($event.type)"`, TS `@[name].once="record"` | A string field selects a registered event. An empty string removes the listener. Changing the name resets this listener’s `.once` only. Use `Event` in TS. Dynamic and static standard listeners share the fields described below. |
 | `v-on` | `v-on:click="save()"` or `@click="save()"` | Accepts action arguments and `v-on="{ click: () => save() }"`. Rust, TS and JS accept literal maps with static keys. In `<Emitter v-on="{ select: both, click: both }"/>`, both declared events forward all arguments. Use a zero-argument arrow to discard them. TS and JS also accept `v-on="listeners"` with `const listeners = { select: both }`. Keys are fixed at compile time. The current function is read on each call. Rust uses the inline map. Computed keys and spreads are unsupported. |
 | `v-model.lazy` | `<input aria-label="Title" v-model.lazy="title"/>` | On the event-capable host, text inputs commit on Enter or blur. Textareas commit on blur. Use `@input="observe($event.target.value)"` for the draft. [Rust](../../tools/events/Lazy.rv) · [TS](../../tools/events/LazyTS.rv) |
 | `v-model` | `<input v-model="draft"/>` or `<Editor v-model:title="title"/>` | Bind a writable target of the expected type. The default child model maps to `Models.model_value`. Declare named models on the child. |
@@ -71,6 +71,12 @@ ruvue test examples/template-syntax/Rust.rv --engine native --scenario examples/
 | `v-show` | `<div v-show="expanded">…</div>` | Hiding preserves the instance and local state. Unavailable on the root window. |
 | `v-for` | `v-for="(row, i) in rows" :key="row.id"` | Use `in` or `of` with scalar or record vectors, nested rows or integer ranges. Stable keys are required. |
 | `v-slot` | `<template #hint>…</template>` | Long form `v-slot:hint`. Use `<slot name="hint"/>` for named content, `<slot/>` for default content and `$slots.hint` to check presence. |
+
+### Native event snapshots
+
+Rust can pass `record($event.type, $event.target.id, $event.currentTarget.id, $event.eventPhase)`. TS and JS methods read these fields on the event argument. Both paths also project `timeStamp` (milliseconds from the first router mount), `bubbles`, `cancelable`, `defaultPrevented` and `isTrusted`. Rust receives both numbers as `f64`. Anonymous targets have an empty ID.
+
+The UI thread samples cancellation at each listener after its modifiers. An earlier capture listener can see `false` and a later bubble listener `true` for the same click. The script callback receives a queued snapshot. Use `.prevent` for synchronous cancellation. On return, the script snapshot clears `currentTarget` and resets `eventPhase` to zero. The current router marks events as untrusted. See [Rust](../../tools/events/Common.rv) and [TypeScript](../../tools/events/CommonTS.rv).
 
 ### Expressions, special attributes and Vue differences
 

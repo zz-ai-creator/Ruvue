@@ -286,6 +286,7 @@ struct Node {
 }
 #[derive(Default)]
 pub struct Router {
+    origin: std::cell::OnceCell<Instant>,
     constructing: RefCell<std::collections::HashSet<Element>>,
     selected: RefCell<HashMap<Rc<str>, Element>>,
     pointers: RefCell<HashMap<i32, pointer::Stream>>,
@@ -356,7 +357,41 @@ impl Router {
     pub fn mounted(&self, at: Element) -> bool {
         self.nodes.borrow().contains_key(&at)
     }
+    /// Capture the dispatch state now. Later listeners may change the cancellation
+    /// flag, and the worker must not borrow a live element or dispatch context.
+    pub fn project_common(&self, ctx: &Context<'_>, out: &mut Vec<crate::Value>) {
+        use crate::Value as V;
+        let event = ctx.event;
+        let origin = *self.origin.get_or_init(Instant::now);
+        let phase = match ctx.phase {
+            Phase::Capture => 1.,
+            Phase::Target => 2.,
+            Phase::Bubble => 3.,
+        };
+        let fields = [
+            V::String(event.kind().spec().name.into()),
+            V::String(self.id(ctx.target()).unwrap_or_default()),
+            V::String(self.id(ctx.current_target).unwrap_or_default()),
+            V::Number(phase),
+            V::Number(
+                event
+                    .time_stamp()
+                    .saturating_duration_since(origin)
+                    .as_secs_f64()
+                    * 1000.,
+            ),
+            V::Bool(event.bubbles()),
+            V::Bool(event.cancelable()),
+            V::Bool(event.default_prevented()),
+            V::Bool(event.is_trusted()),
+        ];
+        const {
+            assert!(ruvue_view::event_binding::COMMON.len() == 9);
+        }
+        out.extend(fields);
+    }
     pub fn mount(&self, parent: Option<Element>) -> Result<Element, Error> {
+        self.origin.get_or_init(Instant::now);
         let mut nodes = self.nodes.borrow_mut();
         if parent.is_some_and(|p| !nodes.contains_key(&p)) {
             return Err(Error::Unmounted);

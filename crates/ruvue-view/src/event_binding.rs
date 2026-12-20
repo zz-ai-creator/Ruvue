@@ -62,6 +62,18 @@ pub fn dynamic_path(name: &str) -> Option<&str> {
         None
     }
 }
+/// Common tail after interface-specific fields in a queued native listener.
+pub const COMMON: &[(&str, crate::Type)] = &[
+    ("type", crate::Type::String),
+    ("target.id", crate::Type::String),
+    ("currentTarget.id", crate::Type::String),
+    ("eventPhase", crate::Type::F64),
+    ("timeStamp", crate::Type::F64),
+    ("bubbles", crate::Type::Bool),
+    ("cancelable", crate::Type::Bool),
+    ("defaultPrevented", crate::Type::Bool),
+    ("isTrusted", crate::Type::Bool),
+];
 /// Scalar projections carried by generated action plans.
 pub fn native_fields(name: &str) -> Option<&'static [(&'static str, crate::Type)]> {
     use crate::Type::{Bool, F64, String as Text};
