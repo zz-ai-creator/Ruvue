@@ -51,6 +51,9 @@ fn matches_source(node: &UiNode, source: &str, scope: Option<usize>, possible: b
         ) {
             return true;
         }
+        if atom == "@empty" {
+            return true;
+        }
         if atom == "@placeholder-shown" {
             // The placeholder binding has moved to the live link by now.
             // Only projection knows whether this editor actually has a hint.
@@ -331,6 +334,7 @@ fn condition(
         "@checked" => 1,
         "@indeterminate" => 2,
         "@placeholder-shown" => 256,
+        "@empty" => 1 << 18,
         "@hover" => 4,
         "@active" => 8,
         "@focus-visible" => 16,
@@ -359,7 +363,11 @@ fn condition(
                 {
                     let test = format!("@{name}");
                     if matches_source(node, &test, None, true) {
-                        flags |= flag(&test) << 9;
+                        flags |= if name == "empty" {
+                            1 << 19
+                        } else {
+                            flag(&test) << 9
+                        };
                     }
                 } else if let Some(index) = local.iter().position(|(name, _)| *name == part) {
                     required |= 1 << index;

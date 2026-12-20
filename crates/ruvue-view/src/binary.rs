@@ -300,9 +300,9 @@ impl View {
                     !bit.is_power_of_two()
                         || bit & (1023 << 21) == 0
                         || match kind {
-                            // Nine state bits per polarity and eight class bits per polarity.
+                            // Nine state bits per polarity plus the :empty pair and eight class bits per polarity.
                             0..=4 | 15..=17 => {
-                                checked >= 1 << 18 || classes & !((255 << 13) | 255) != 0
+                                checked >= 1 << 20 || classes & !((255 << 13) | 255) != 0
                             }
                             5..=8 | 12..=14 | 18..=21 | 24..=27 => {
                                 checked > u32::MAX as usize || classes > u32::MAX as usize

@@ -3145,6 +3145,7 @@ fn specificity(atom: &str) -> (usize, usize) {
             atom,
             "@checked"
                 | "@indeterminate"
+                | "@empty"
                 | "@placeholder-shown"
                 | "@hover"
                 | "@active"

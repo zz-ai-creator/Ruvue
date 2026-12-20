@@ -1069,21 +1069,34 @@ impl Live {
             let transient = if self.has_transient_relations() {
                 Self::style_states(scene, &self.mounted)
             } else {BTreeMap::new()};
+            // Only real children affect :empty, including display:none nodes.
+            let needs_empty=result.iter().any(|d|self.specs[d.key.0].relations.iter().any(|&[_,kind,states,_]|
+                kind==11 || (matches!(kind,0..=4|15..=17) && states & (3<<18)!=0)));
+            let parents=if needs_empty {
+                result.iter().filter(|d| !matches!(self.specs[d.key.0].source_tag,"$before"|"$after"))
+                    .filter_map(|d| d.parent.as_ref()).collect::<std::collections::BTreeSet<_>>()
+            } else {Default::default()};
             let relation_state=|d:&Desired|{
                 let flags=transient.get(&d.key).copied().unwrap_or_default() & 63;
                 let flags=if d.disabled {(flags & !3)|8} else {flags};
                 // Read the projected value, including edits and model resets,
                 // before mounting. An empty editor without a hint is distinct.
                 let hint=d.placeholder.is_some() && d.text.as_deref()==Some("") && self.specs[d.key.0].editor.is_some();
-                (flags<<2) | usize::from(d.state) | (usize::from(d.semantics.mixed)<<1) | (usize::from(hint)<<8)
+                let leaf=matches!(self.specs[d.key.0].source_tag,"input"|"img"|"br"|"hr");
+                let has_text=!leaf && (d.text.as_ref().is_some_and(|v|!v.is_empty())
+                    || d.sections.iter().any(|v|!v.is_empty()) || !d.inline.is_empty());
+                let empty=needs_empty && !has_text && !parents.contains(&d.key);
+                (usize::from(empty)<<18) | (flags<<2) | usize::from(d.state) | (usize::from(d.semantics.mixed)<<1) | (usize::from(hint)<<8)
             };
             // Rows carry required and forbidden states in two nine-bit
             // fields. Forbidden local classes occupy bits 0..7 of the last
             // column, separate from the positive class bits at 13..20.
             let satisfies=|actual:usize,active:usize,states:usize,classes:usize|{
-                let positive=states & 511;
+                // Preserve both nine-bit fields. Bits 18 and 19 require or forbid :empty.
+                let positive=states & (511 | (1<<18));
+                let forbidden=((states>>9)&511) | ((states & (1<<19))>>1);
                 let required=classes & (255<<13);
-                actual & positive == positive && actual & (states>>9) == 0
+                actual & positive == positive && actual & forbidden == 0
                     && active & required == required && active & ((classes & 255)<<13) == 0
             };
             // Filter against all projected siblings before applying the subject selector.
@@ -1145,10 +1158,7 @@ impl Live {
                     if matches!(kind,15..=17|30) {continue;}
                     if kind>=5 {
                         if kind==11 {
-                            let leaf=matches!(self.specs[d.key.0].source_tag,"input"|"img"|"br"|"hr");
-                            let has_text=!leaf && (d.text.as_ref().is_some_and(|v|!v.is_empty())
-                                || d.sections.iter().any(|v|!v.is_empty()) || !d.inline.is_empty());
-                            if !has_text && !totals.contains_key(&(Some(&d.key),None)) {bits[i]|=bit;}
+                            if actual & (1<<18)!=0 {bits[i]|=bit;}
                             continue;
                         }
                         // Kinds 18..23 test direct children, 24..29 descendants.

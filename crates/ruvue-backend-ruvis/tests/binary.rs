@@ -52,14 +52,14 @@ fn placeholder_visibility_uses_a_checked_relation_flag() {
     view.validate_tables().unwrap();
     let mut restored: View = binary::decode(&binary::encode(view).unwrap()).unwrap();
     assert_eq!(restored.nodes[1].relations, [[1 << 21, 0, 384, 0]]);
-    let row = [1 << 21, 15, 1 | (256 << 9), (1 << 13) | 128];
+    let row = [1 << 21, 15, 1 | (256 << 9) | (1 << 19), (1 << 13) | 128];
     restored.nodes[1].relations[0] = row;
     let mut restored: View = binary::decode(&binary::encode(restored).unwrap()).unwrap();
     assert_eq!(restored.nodes[1].relations[0], row);
     restored.nodes[1].relations[0][3] |= 1 << 8;
     assert!(restored.validate_tables().is_err());
     restored.nodes[1].relations[0] = row;
-    restored.nodes[1].relations[0][2] = 1 << 18;
+    restored.nodes[1].relations[0][2] = 1 << 20;
     assert!(restored.validate_tables().is_err());
 }
 

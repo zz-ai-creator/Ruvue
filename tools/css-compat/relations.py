@@ -599,3 +599,27 @@ for keys, w, h in [
         steps.append({"assertBounds": dict(label=label, width=width, height=height, tolerance=0)})
 check_hosts(steps, "nested sibling ancestry and zero specificity passed")
 compare_browser(steps, "nested sibling ancestry")
+
+(out / "App.rv").write_text("""<template>
+<window width="400px" height="360px">
+  <input type="checkbox" aria-label="Insert" v-model="state"/>
+  <div class="wrap">
+    <div class="slot"><div v-if="state"></div></div>
+    <button class="result">Contents</button>
+  </div>
+</window></template>
+<script lang="rust">type State=bool;</script>
+<style>
+.wrap {display:flex;flex-direction:column;align-items:flex-start;}
+.slot::before {content:"x";}
+.result {width:80px;height:30px;}
+.wrap:has(> .slot:empty) > .result {width:120px;}
+.wrap:has(.slot:not(:empty)) > .result {height:48px;}
+.slot:empty + .result {height:36px;}
+</style>""", encoding="utf8")
+steps = []
+for keys, w, h in [([],120,36), (["Tab","Space"],80,48), (["Space"],120,36)]:
+    steps.extend({"key": key} for key in keys)
+    steps.append({"assertBounds": dict(label="Contents", width=w, height=h, tolerance=0)})
+check_hosts(steps, "projected empty relations passed")
+compare_browser(steps, "projected empty relations", conditional=True)

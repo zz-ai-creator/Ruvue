@@ -464,6 +464,7 @@ fn relative_target(atoms: &str) -> String {
     atoms
         .split('&')
         .map(|atom| match atom {
+            "@empty" => "@position(11,0,0)".to_owned(),
             "@checked" | "@indeterminate" | "@placeholder-shown" | "@hover" | "@active"
             | "@focus" | "@focus-visible" | "@focus-within" | "@disabled" => {
                 format!("@self({atom})")
@@ -499,6 +500,7 @@ fn relative_predicate(q: &mut Parser<'_>) -> Parsed<String> {
                 name.as_str(),
                 "checked"
                     | "indeterminate"
+                    | "empty"
                     | "placeholder-shown"
                     | "hover"
                     | "active"
@@ -807,6 +809,9 @@ fn sibling_condition(op: &str, atoms: &[String]) -> Parsed<String> {
 }
 
 fn sibling_source(atom: &str) -> Parsed<String> {
+    if atom == "@position(11,0,0)" {
+        return Ok("@empty".into());
+    }
     if let Some(name) = atom
         .strip_prefix("@state(")
         .and_then(|s| s.strip_suffix(')'))
@@ -2587,6 +2592,21 @@ mod recovery_tests {
             ]
         );
     }
+    #[test]
+    fn projected_empty_conditions_reject_function_syntax() {
+        let mut report = Recovery::default();
+        let css = ".row:has(> .slot:empty), .row:has(.slot:not(:empty)), .row:has(.slot:empty()) {color:red}";
+        let rules = parse_rules(css, 0, Some(&mut report)).unwrap();
+        assert_eq!(report.rules, 1);
+        assert_eq!(
+            rules.iter().map(|r| r.class.as_str()).collect::<Vec<_>>(),
+            [
+                "row.@child(slot&@empty)",
+                "row.@has(slot&@not(@state(empty)))"
+            ]
+        );
+    }
+
     #[test]
     fn placeholder_visibility_is_separate_from_hint_paint() {
         let mut report = Recovery::default();
