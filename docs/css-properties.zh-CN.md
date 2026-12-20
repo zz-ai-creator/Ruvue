@@ -196,3 +196,9 @@ Ruvis 0.2.3 在 Windows 上为部分文字节点扩大墨迹裁剪区（CSS-43�
 `place-items`、`place-content`、`place-self` 及其六个长属性支持显式继承与重置。位置值前的 `safe`、`unsafe` 按轴解析，例如 `place-items: safe center unsafe end`。单个位置值在两个轴上使用同一修饰符。内容分布、拉伸和自动值不能添加安全修饰符。`@supports` 与样式计算共用值解析。未覆盖 legacy、left/right 和 first/last baseline。
 
 `alignment.py` 比较 Grid 子项继承、Flex 对齐重置和子项宽于容器时的安全回退。两类宿主、各两种执行路径，初始、切换、恢复共 36 个区域与 Chrome 逐像素一致。
+
+### 容器查询的布局依赖（CSS-46）
+
+`tools/css-compat/container_boxes.py <Ruvis crate 目录> --browser <Chrome 可执行文件>` 在仓库的 target 目录构建独立探针。需要候选接口 `layout-boxes 1`，注册表 0.2.3 尚无该接口。探针比较布局完成后、变换前的内容盒，另外验证首次布局前、切换隐藏前后和离屏查询。该测试不计入 CSS 属性接受数。
+
+在候选 d59f243 和 Chrome 上，比例 1.25 时固定宽、离屏、小数宽、百分比宽和固有宽度的普通盒内容宽度分别为 300、300、299.75、280、180 逻辑像素。Chrome 启用 `container-type:inline-size` 后，最后一项降为 0，其他四项保持原值。读取布局结果不能替代尺寸隔离。当前仍保留 `@container` 诊断，包括 Bulma 的命名查询。后续需按祖先顺序处理查询、布局更新与失效，不能用窗口宽度代替容器宽度。
