@@ -154,6 +154,6 @@ CSS UI 在原版 daisyUI collapse.css 中观察到 Chrome 首次 Tab 聚焦容�
 
 CSS UI 报告原版 daisyUI 5.8.3 progress.css 在 appearance:none 下显示轨道，未显示填充。复算 Ruvue 本地 target/css-postmerge-b6/target/css-progress 的三张 320×200 原图。按 y=0、24、48 分取 160×8 区域，0%、50%、100% 的 #be2353 像素数在 Chrome 为 0、640、1280，在 required 和 off 均为 0、0、0。两张原生图 RGB 完全一致，轨道色均为 #f2d3dd。未重跑宿主。
 
-Ruvis 0.2.2 的 ui/forms.rs 公开 set_progress 和 progress 数值接口。已请 Ruvis 评估自定义轨道与填充的独立绘制能力。先用无第三方样式的进度条验证数值、语义和默认外观，再核查 Ruvue 对填充样式的解析与下发。覆盖动态更新、非 100 最大值、未定进度和外观切换。保留 CSS 分支 currentColor 混色及 :indeterminate 修复。复测入口为 tools/css-compat/progress.py --strict。
+Ruvis 0.2.2 的 ui/forms.rs 公开 set_progress 和 progress 数值接口。关联 Ruvis CSS-36。Ruvis 已确认 14f447e 在关闭原生外观后没有独立设置轨道和填充样式的接口，独立复算的三档像素数与上文一致。先用无第三方样式的进度条验证数值、语义和默认外观，再核查 Ruvue 对填充样式的解析与下发。覆盖动态更新、非 100 最大值、未定进度和外观切换。保留 CSS 分支 currentColor 混色及 :indeterminate 修复。复测入口为 tools/css-compat/progress.py --strict。
 
 合入时另核查 style/motion.rs，保留外部关键帧不支持通道的局部诊断和有效轨道、内嵌严格诊断、媒体条件与 CSS-23 全局关键字处理。不得通过改写样本或叠加业务色块代替填充。
