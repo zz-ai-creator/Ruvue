@@ -43,7 +43,7 @@ def plan(selected):
             elif spec["runner"] == "paint":
                 item["module"] = next(p.stem for p in command if isinstance(p, Path) and p.parent == HERE)
                 if item["module"] == "text_background":
-                    require("--clipped" in command, name)
+                    item["unclipped"] = "--clipped" not in command
                 require(("--script" in command) == (spec["behavior"] == "script"), name)
             groups[name] = {name: item}
     all_cases = {k: v for group in groups.values() for k, v in group.items()}
@@ -114,7 +114,8 @@ def prepare_inputs(browser, cases, work, report):
         elif spec["runner"] == "computed":
             steps = computed.prepare(browser, out)
         else:
-            fixture = importlib.import_module(spec["module"]).fixture
+            module = importlib.import_module(spec["module"])
+            fixture = module.unclipped if spec.get("unclipped") else module.fixture
             steps = fixture.prepare(browser, out, spec["behavior"] == "script", references)
             paints[name] = partial(fixture.verify, out)
         require(len(steps) == spec["steps"], (name, len(steps), spec))
@@ -303,7 +304,13 @@ def seal(cli, release, inputs, cases, out, work, paints, report):
     clear(cases)
     generated = report["generated"] = dict(mode="seal", hosts=[], inputs={k: pending(k) for k in report["inputs"]})
     # Preserve the existing release chunks when extending the interaction suite.
-    rust.sort(key=lambda i: {"scenario": 1, "series": 2, "pixels": 3}.get(cases[i["id"]]["runner"], 0))
+    def cohort(item):
+        spec = cases[item["id"]]
+        if spec.get("unclipped"):
+            return 3
+        return {"scenario": 1, "series": 2, "pixels": 3}.get(spec["runner"], 0)
+
+    rust.sort(key=cohort)
     static_rust(cli, rust, out / "static-slot", work, paints, generated)
     for host in generated["hosts"]:
         for name in host["cases"]:

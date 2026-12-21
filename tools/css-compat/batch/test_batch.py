@@ -25,12 +25,12 @@ class BatchTests(unittest.TestCase):
     def test_inventory_and_scopes(self):
         cases, isolated = run.plan([])
         self.assertEqual(len(manifest()), 122)
-        self.assertEqual(len(isolated), 46)
-        self.assertEqual(len(cases), 119)
+        self.assertEqual(len(isolated), 38)
+        self.assertEqual(len(cases), 127)
         rust = [c for c in cases.values() if c["behavior"] == "rust"]
-        self.assertEqual((len(rust), sum(c["steps"] for c in rust)), (72, 691))
-        self.assertEqual(sum(c["steps"] for c in cases.values()), 1163)
-        self.assertEqual(sum(c["behavior"] == "script" for c in cases.values()), 34)
+        self.assertEqual((len(rust), sum(c["steps"] for c in rust)), (79, 733))
+        self.assertEqual(sum(c["steps"] for c in cases.values()), 1211)
+        self.assertEqual(sum(c["behavior"] == "script" for c in cases.values()), 35)
         self.assertEqual(len(inventory(None, None, ROOT, False)), 113)
         self.assertEqual(len(run.plan(["relations"])[0]), 32)
         self.assertEqual(list(run.plan(["grid_lines", "relations/focus"])[0]),

@@ -15,6 +15,7 @@ text {width:96px;height:96px;color:transparent}
 .stage:has(:checked) .b {background-color:initial}
 .stage:has(:checked) .c {background:green}
 """
+unclipped = Triplet("target/css-text-background", markup, css)
 fixture = Triplet("target/css-text-background-clipped", markup, css+"text {overflow:clip}")
 
 if __name__ == "__main__":
@@ -22,4 +23,4 @@ if __name__ == "__main__":
         sys.argv.remove("--clipped")
         fixture.run()
     else:
-        Triplet("target/css-text-background", markup, css).run()
+        unclipped.run()
