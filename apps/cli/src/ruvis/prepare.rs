@@ -52,6 +52,9 @@ impl OfflinePool {
         program: &Program,
         code: &str,
     ) -> Result<Value> {
+        // Renderer specialization edits unique sections in one generated host.
+        // Assemble each module before joining so every fixture gets all hooks.
+        let code = renderer.features.assemble(code);
         self.remaining -= 1;
         let index = self.remaining;
         writeln!(
@@ -75,7 +78,7 @@ fn main() {{ match std::env::var(\"RUVUE_STATIC_CASE\").as_deref() {{ {} _ => pa
                 false,
                 &[],
                 Some(program),
-                true,
+                HostSource::AssembledModules,
             )?;
             let built = artifact.ok_or("Missing static test host")?;
             self.hosts.insert(
@@ -99,7 +102,17 @@ fn main() {{ match std::env::var(\"RUVUE_STATIC_CASE\").as_deref() {{ {} _ => pa
         let key = (engine.to_owned(), Sha256::digest(code.as_bytes()).into());
         if let std::collections::btree_map::Entry::Vacant(slot) = self.hosts.entry(key.clone()) {
             let start = Instant::now();
-            let (artifact, _) = build(o, renderer, engine, code, true, false, &[], rust, true)?;
+            let (artifact, _) = build(
+                o,
+                renderer,
+                engine,
+                code,
+                true,
+                false,
+                &[],
+                rust,
+                HostSource::Pooled,
+            )?;
             let built = artifact.ok_or("Missing offline artifact")?;
             let host = built.fingerprint.ok_or("Missing offline seal")?;
             slot.insert(

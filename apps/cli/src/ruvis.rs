@@ -393,7 +393,7 @@ fn execute_one(o: &Options, pool: Option<&mut OfflinePool>) -> Result<Value> {
                     false,
                     &[],
                     Some(&program),
-                    false,
+                    HostSource::Standalone,
                 )?;
                 result["toolchain"]["host"] = report;
                 result["nativeChecked"] = json!(true);
@@ -558,7 +558,7 @@ fn execute_one(o: &Options, pool: Option<&mut OfflinePool>) -> Result<Value> {
                 probe,
                 if shared { &[] } else { &assets },
                 (rust || !shared).then_some(&program),
-                false,
+                HostSource::Standalone,
             )?;
             result["toolchain"]["host"] = report;
             let Built {
@@ -1158,6 +1158,13 @@ fn rust_diagnostic(
         "label":span["label"],"primary":span["is_primary"]}))
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum HostSource {
+    Standalone,
+    Pooled,
+    AssembledModules,
+}
+
 #[allow(clippy::too_many_arguments)]
 fn build(
     o: &Options,
@@ -1168,7 +1175,7 @@ fn build(
     probe: bool,
     assets: &[packages::Asset],
     program: Option<&Program>,
-    pooled: bool,
+    kind: HostSource,
 ) -> Result<(Option<Built>, Value)> {
     let checking = o.command == "check";
     let rust = program.and_then(|p| p.behavior.as_ref());
@@ -1187,7 +1194,10 @@ fn build(
         "app"
     };
     let ruvis = renderer.root.as_ref();
-    let generated = renderer.features.assemble(source);
+    let generated = match kind {
+        HostSource::AssembledModules => std::borrow::Cow::Borrowed(source),
+        _ => renderer.features.assemble(source),
+    };
     let source = generated.as_ref();
     let native = if !offline {
         o.project
@@ -1282,7 +1292,7 @@ fn build(
     if !extra.is_empty() {
         digest.update(serde_json::to_vec(&extra)?);
     }
-    if pooled {
+    if kind != HostSource::Standalone {
         // Only standalone test fixtures, without project dependencies or native extensions.
         digest.update(b"offline-batch");
         digest.update(source.as_bytes());
@@ -1437,7 +1447,11 @@ ruvis={{{},{defaults}features={feature_list}}}
             key.update(part.as_bytes());
         }
         let id = format!("{:x}", key.finalize());
-        unit = unit.replacen(marker, &format!("{id:?}"), 1);
+        unit = if kind == HostSource::AssembledModules {
+            unit.replace(marker, &format!("{id:?}"))
+        } else {
+            unit.replacen(marker, &format!("{id:?}"), 1)
+        };
         Some(id)
     } else {
         None
