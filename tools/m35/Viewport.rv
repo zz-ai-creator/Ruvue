@@ -3,33 +3,29 @@
 struct State { first: String, second: String, count: i32 }
 impl State {
     fn mounted(&mut self,tasks:&mut Tasks<Self>){
-        self.observe(tasks);
-        self.other(tasks);
-    }
-    fn observe(&mut self,tasks:&mut Tasks<Self>){
-        let host=tasks.host().clone();
-        host.track();
-        tasks.after_frame("first",move|s|{
-            let node=host.element("first").unwrap();
-            let (x,mx)=node.horizontal.unwrap();
-            let (y,my)=node.scroll.unwrap();
-            let [_,_,w,h]=node.bounds.unwrap();
-            s.count+=1;
-            s.first=format!("A {} {x} {y} {mx} {my} {w} {h} {}",s.count,!node.hidden);
+        let doc=tasks.host().document();
+        tasks.on_web_ready("initial",&[ruvue_runtime::tasks::WebSource::Viewport],move|s|{
+            if s.count==0 { s.read_first(&doc);s.read_second(&doc); }
         }).unwrap();
     }
-    fn other(&mut self,tasks:&mut Tasks<Self>){
-        let host=tasks.host().clone();
-        tasks.after_frame("second",move|s|{
-            let node=host.element("second").unwrap();
-            s.second=format!("B {} {}",node.horizontal.unwrap().0,node.scroll.unwrap().0);
-        }).unwrap();
+    fn observe(&mut self,tasks:&mut Tasks<Self>){self.read_first(&tasks.host().document());}
+    fn other(&mut self,tasks:&mut Tasks<Self>){self.read_second(&tasks.host().document());}
+    fn read_first(&mut self,doc:&app::Document){
+        let node=doc.get_element_by_id("first").unwrap();
+        let b=node.get_bounding_client_rect().unwrap();
+        let c=doc.get_element_by_id("content").unwrap().get_bounding_client_rect().unwrap();
+        self.count+=1;
+        self.first=format!("A {} {} {} {} {} {} {} {}",self.count,node.scroll_left().unwrap(),node.scroll_top().unwrap(),c.width-b.width,c.height-b.height,b.width,b.height,node.get_bounding_client_rect().is_some());
+    }
+    fn read_second(&mut self,doc:&app::Document){
+        let node=doc.get_element_by_id("second").unwrap();
+        self.second=format!("B {} {}",node.scroll_left().unwrap(),node.scroll_top().unwrap());
     }
 }
 </script>
 <template>
   <window width="480px" height="300px">
-    <div class="panel" id="first" @scroll="observe()"><div class="content"/></div>
+    <div class="panel" id="first" @scroll="observe()"><div id="content" class="content"/></div>
     <div class="panel" id="second" @scroll="other()"><div class="content"/></div>
     <text>{{ first }}</text>
     <text>{{ second }}</text>
