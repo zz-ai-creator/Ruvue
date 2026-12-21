@@ -34,4 +34,4 @@ assert_eq!(error.message, "missing template");
 
 ## License
 
-Licensed under the [MIT License](https://github.com/zz-ai-creator/Ruvue/blob/main/crates/ruvue-parser/LICENSE).
+Licensed under the [MITNC-1.0 License](https://github.com/zz-ai-creator/Ruvue/blob/main/crates/ruvue-parser/LICENSE).

@@ -130,4 +130,4 @@ flowchart TD
 
 [Ruvis](https://github.com/zz-ai-creator/Ruvis) 提供原生渲染引擎。
 
-[贡献指南](AGENTS.md) · [历史文档](docs/archive.zh-CN.md) · [MIT 许可](LICENSE) · [分发说明](docs/licensing.zh-CN.md)
+[贡献指南](AGENTS.md) · [历史文档](docs/archive.zh-CN.md) · [MITNC-1.0 许可](LICENSE) · [分发说明](docs/licensing.zh-CN.md)

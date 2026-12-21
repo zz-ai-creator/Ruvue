@@ -4,7 +4,7 @@ description = "Create, check, run and build Ruvue native applications"
 rust-version.workspace = true
 version.workspace = true
 edition.workspace = true
-license.workspace = true
+license-file = "LICENSE"
 repository.workspace = true
 publish.workspace = true
 

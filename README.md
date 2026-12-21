@@ -130,4 +130,4 @@ The features above are available today within the documented limits. The followi
 
 [Ruvis](https://github.com/zz-ai-creator/Ruvis) powers native rendering.
 
-[Contributing](AGENTS.md) · [Documentation archive](docs/archive.md) · [MIT license](LICENSE) · [Distribution](docs/licensing.md)
+[Contributing](AGENTS.md) · [Documentation archive](docs/archive.md) · [MITNC-1.0 license](LICENSE) · [Distribution](docs/licensing.md)

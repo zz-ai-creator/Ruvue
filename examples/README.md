@@ -192,4 +192,4 @@ The original fixtures retain their script engines for compatibility tests. Recor
 
 [Recorder](recorder/Recorder.rv) · [JS](recorder-js/Recorder.rv) · [Settings](settings/Settings.rv) · [Typography](typography) · [Bridge](native-bridge) · [Bitmap](bitmap) · [Surface](surface) · [Texture](texture) · [Packages](source-packages) · [CSS UI](../docs/compatibility/libraries.md)
 
-[Distribution](../docs/licensing.md) · [MIT](../LICENSE)
+[Distribution](../docs/licensing.md) · [MITNC-1.0](../LICENSE)
