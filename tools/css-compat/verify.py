@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -19,6 +20,26 @@ def digest(path):
         return sha.hexdigest()
 
 
+def verify_diagnostics(detail, baseline):
+    """Check source identity and event multiplicities, independent of emission order."""
+    from collections import Counter
+
+    if detail.keys() != baseline.keys():
+        raise ValueError("Changed diagnostic case set")
+    differences = []
+    for case, expected in baseline.items():
+        actual = detail[case]
+        if any(actual[key] != expected[key] for key in ("file", "sha256")):
+            raise ValueError(f"Changed stylesheet for case {case}")
+        old = Counter(map(tuple, expected["events"]))
+        new = Counter(map(tuple, actual["events"]))
+        for change, events in (("lost", old - new), ("added", new - old)):
+            for event, count in events.items():
+                differences.append(f"{case} {change} {count} x {event!r}")
+    if differences:
+        raise ValueError("Review diagnostic changes\n" + "\n".join(differences))
+
+
 def coverage(imports):
     rows = json.loads((imports / "summary.json").read_bytes())
     cases = {row["case"] for row in rows}
@@ -32,6 +53,8 @@ def coverage(imports):
     visual = json.loads((HERE / "results/visual/summary.json").read_bytes())
     if len(visual) != 69 or len({r["case"] for r in visual}) != 69 or not all(r["pass"] for r in visual):
         raise ValueError("Incomplete or failed browser comparison")
+    if sorted(row["case"] for row in visual) != json.loads((HERE / "visual-cases.json").read_bytes()):
+        raise ValueError("Missing, duplicated or renamed browser case")
     gallery = json.loads((GALLERY / "results/summary.json").read_bytes())
     libraries = {"Pure", "Pico", "Bulma", "Bootstrap", "Daisy", "Tailwind"}
     required = {(name, state) for name in libraries for state in ("base", "focus")}
@@ -42,6 +65,7 @@ def coverage(imports):
     detail = json.loads((imports / "warning-detail.json").read_bytes())
     if set(detail) != cases:
         raise ValueError("Missing warning trace")
+    verify_diagnostics(detail, json.loads((HERE / "warning-baseline.json").read_bytes()))
     return dict(imports=len(rows), effects=11, visual=len(visual), gallery=len(gallery),
                 settled=6, warnings=sum(len(case["events"]) for case in detail.values()))
 
@@ -62,19 +86,22 @@ def main():
     fingerprint = digest(cli)
     checked = []
 
-    def run(label, *command):
+    def run(label, *command, registry=False):
+        env = os.environ.copy()
+        if registry:
+            env.pop("RUVIS_PATH", None)
         log = out / (label + ".log")
         print("Running", label, flush=True)
         with log.open("wb") as stream:
-            result = subprocess.run(command, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT)
+            result = subprocess.run(command, cwd=ROOT, env=env, stdout=stream, stderr=subprocess.STDOUT)
         if result.returncode:
             raise SystemExit(f"{label} failed ({result.returncode}), see {log}")
         checked.append(label)
 
     python = [sys.executable, "-X", "utf8", "-u"]
     run("rust", "cargo", "test", "-p", "ruvue-compiler", "-p", "ruvue-backend-ruvis")
-    run("properties", *python, HERE / "properties.py", cli, out / "properties.csv", "--check")
-    run("imports", *python, HERE / "run.py", cli, out / "imports")
+    run("properties", *python, HERE / "properties.py", cli, out / "properties.csv", "--check", "--wide", registry=True)
+    run("imports", *python, HERE / "run.py", cli, out / "imports", registry=True)
     run("warning-capabilities", *python, HERE / "warning_capabilities.py", out / "imports")
     for name in ("relations", "computed", "constraints", "layers", "edges", "composite", "background_stack_bytes", "background_slots", "linear_masks", "hue", "drop_shadow", "drop_shadow_blur", "orientation", "viewport_axes", "resolution", "dimension_inherit", "flex_keywords", "spacing_keywords", "paint_reset", "static_math", "atomic_sizing", "spacing_queries", "alignment", "grid_keywords", "grid_lines", "grid_implicit", "grid_named", "intrinsic", "blur", "wrapping", "placeholder", "floating", "generated", "states", "siblings", "menu", "tabs", "progress", "progress_parts", "input_direction", "dropdown", "validator", "text_corners", "outline", "shadows", "visual"):
         run(name, *python, HERE / (name + ".py"), cli, "--browser", browser)

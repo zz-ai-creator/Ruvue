@@ -2726,10 +2726,30 @@ fn manual_popover_keeps_source_and_invoker_metadata() {
     assert_eq!(invoker.bindings.popover.as_ref().unwrap()[2], "show");
     invoker.bindings.popover.as_mut().unwrap()[2] = "unexpected".into();
     assert!(view.validate_tables().is_err());
+    for (value, expected) in [
+        ("", "auto"),
+        ("auto", "auto"),
+        ("HINT", "hint"),
+        ("manual", "manual"),
+    ] {
+        p.write(
+            "App.rv",
+            &wrap(&format!(r#"<div id="help" popover="{value}"/>"#)),
+        );
+        let app = ruvue_backend_ruvis::compile_program(&path).unwrap();
+        let bytes = app.binary_view("native", "software", "desktop").unwrap();
+        let view = ruvue_view::binary::decode(&bytes).unwrap();
+        let target = view
+            .nodes
+            .iter()
+            .find_map(|n| n.bindings.popover.as_ref())
+            .unwrap();
+        assert_eq!(target[0], expected);
+    }
     for invalid in [
         r#"<div popovertarget="help"/>"#,
         r#"<button popovertarget="a b">Bad</button>"#,
-        r#"<div popover="auto"/>"#,
+        r#"<div popover="invalid"/>"#,
     ] {
         p.write("App.rv", &wrap(invalid));
         assert!(
