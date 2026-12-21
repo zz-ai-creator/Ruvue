@@ -10,7 +10,7 @@ import tarfile
 import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
-PACKAGES = ["ruvue-parser", "ruvue-view", "ruvue-web", "ruvue-runtime", "ruvue-compiler",
+PACKAGES = ["ruvue-parser", "ruvue-view", "ruvue-web", "ruvue-runtime", "ruvue-css", "ruvue-compiler",
             "ruvue-backend-ruvis", "ruvue-build", "ruvue-quickjs", "ruvue-v8",
             "ruvue", "ruvue-cli"]
 

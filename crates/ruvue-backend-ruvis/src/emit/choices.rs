@@ -615,7 +615,7 @@ pub(super) fn native_styles(c: &mut Component) {
             || matches!(n.attribute("type"), Some("checkbox" | "radio"))
     }) || c.rust.as_ref().is_some_and(|m| !m.modules.is_empty())
     {
-        let defaults = ruvue_compiler::parse_stylesheet(include_str!("choices.css"), 0).unwrap();
+        let defaults = ruvue_css::parse(include_str!("choices.css"), 0).unwrap();
         c.styles.splice(
             0..0,
             defaults.into_iter().map(|mut rule| {
@@ -636,8 +636,8 @@ pub(super) fn normalize(c: &mut Component) -> ResultAt<()> {
         false,
     )?;
     if used {
-        let defaults = ruvue_compiler::parse_stylesheet(include_str!("choices.css"), 0)
-            .map_err(|e| (0, e.message))?;
+        let defaults =
+            ruvue_css::parse(include_str!("choices.css"), 0).map_err(|e| (0, e.message))?;
         c.styles.splice(
             0..0,
             defaults.into_iter().map(|mut r| {

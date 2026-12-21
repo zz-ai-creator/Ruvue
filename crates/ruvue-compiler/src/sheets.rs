@@ -83,11 +83,24 @@ impl Loader<'_> {
                 }
             }
             if !is_import {
-                let (mut rules, frames) = css::sheet(
-                    &text[pos..],
-                    base + pos,
-                    self.stack.last().filter(|_| direct).map(PathBuf::as_path),
-                )?;
+                let file = self.stack.last().filter(|_| direct);
+                let mut recovery = css::Recovery::default();
+                if file.is_some() && std::env::var_os("RUVUE_CSS_TRACE").is_some() {
+                    recovery.trace =
+                        Some(|stage, offset| eprintln!("css-recovery {stage} {offset}"));
+                }
+                let (mut rules, frames) =
+                    css::sheet(&text[pos..], base + pos, file.map(|_| &mut recovery))?;
+                if let (Some(file), Some(first)) = (file, recovery.first) {
+                    css_diagnostics::warn(
+                        file,
+                        first.offset,
+                        format!(
+                            "CSS recovery skipped {} rules/selector branches and {} declarations. First issue: {}",
+                            recovery.rules, recovery.declarations, first.message
+                        ),
+                    );
+                }
                 self.frames[scope.is_some() as usize].extend(frames);
                 let warnings = direct.then(Default::default);
                 for rule in &mut rules {
@@ -217,7 +230,20 @@ pub fn load(
     }
     for rule in &mut loader.rules {
         let index = rule.scope.is_some() as usize;
-        css::bind_frames(std::slice::from_mut(rule), &loader.frames[index])?;
+        let mut warnings = Vec::new();
+        let mut collect = |e: css::Error| warnings.push(e);
+        let warn = rule
+            .css_warnings
+            .is_some()
+            .then_some(&mut collect as &mut dyn FnMut(css::Error));
+        css::bind_frames(std::slice::from_mut(rule), &loader.frames[index], warn)?;
+        for e in warnings {
+            css_diagnostics::warn(
+                rule.origin.as_deref().unwrap_or(Path::new("<style>")),
+                e.offset,
+                e.message,
+            );
+        }
     }
     files.extend(loader.files);
     Ok(loader.rules)

@@ -93,7 +93,7 @@ def main():
         renderer = Path(os.environ["RUVIS_PATH"]).resolve(strict=True)
         os.environ["RUVIS_PATH"] = str(renderer)
         evidence["renderer"] = revision(renderer)
-    run("cargo", "test", "--locked", "-p", "ruvue-compiler", "-p", "ruvue-view",
+    run("cargo", "test", "--locked", "-p", "ruvue-css", "-p", "ruvue-compiler", "-p", "ruvue-view",
         "-p", "ruvue-backend-ruvis")
     run("cargo", "test", "--locked", "-p", "ruvue-cli", "--test", "tag_contracts",
         "contracts_are_available_without_a_project_and_during_repairs")

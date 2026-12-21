@@ -2,7 +2,7 @@
 //! Bits 0..12 are interaction, 13..20 are local classes in the live lookup.
 use super::*;
 use crate::style::branches;
-use ruvue_compiler::StyleRule;
+use ruvue_css::StyleRule;
 #[derive(PartialEq)]
 pub(super) struct Query {
     kind: usize,

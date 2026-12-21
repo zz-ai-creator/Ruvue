@@ -8,16 +8,16 @@ use cssparser::{
 type Parsed<T> = std::result::Result<T, ParseError<Error>>;
 
 #[derive(Default)]
-struct Recovery {
-    rules: usize,
-    declarations: usize,
-    first: Option<Error>,
-    trace: bool,
+pub struct Recovery {
+    pub rules: usize,
+    pub declarations: usize,
+    pub first: Option<Error>,
+    pub trace: Option<fn(&str, usize)>,
 }
 impl Recovery {
     fn record(&mut self, error: Error, stage: &'static str) {
-        if self.trace {
-            eprintln!("css-recovery {stage} {}", error.offset);
+        if let Some(trace) = self.trace {
+            trace(stage, error.offset);
         }
         if matches!(stage, "declaration" | "animation") {
             self.declarations += 1
@@ -78,7 +78,7 @@ pub fn cache_stats() -> CacheStats {
 }
 pub fn parse(css: &str, base: usize) -> Result<Vec<StyleRule>> {
     let (mut rules, frames) = cached(css, base)?;
-    bind_frames(&mut rules, &frames)?;
+    bind_frames(&mut rules, &frames, None)?;
     Ok(rules)
 }
 fn cached(css: &str, base: usize) -> Result<(Vec<StyleRule>, Vec<Keyframes>)> {
@@ -125,32 +125,16 @@ fn cached(css: &str, base: usize) -> Result<(Vec<StyleRule>, Vec<Keyframes>)> {
         Ok((rules, frames))
     })
 }
-pub(super) fn sheet(
+/// Cache strict syntax only. A recovering parse belongs to the current source.
+pub fn sheet(
     css: &str,
     base: usize,
-    file: Option<&std::path::Path>,
+    recovery: Option<&mut Recovery>,
 ) -> Result<(Vec<StyleRule>, Vec<Keyframes>)> {
-    let result = cached(css, base);
-    let Some(file) = file else { return result };
-    if result.is_ok() {
-        return result;
+    match (cached(css, base), recovery) {
+        (Err(_), Some(report)) => collect_rules(css, base, Some(report)),
+        (result, _) => result,
     }
-    let mut report = Recovery {
-        trace: std::env::var_os("RUVUE_CSS_TRACE").is_some(),
-        ..Default::default()
-    };
-    let rules = collect_rules(css, base, Some(&mut report))?;
-    if let Some(first) = report.first {
-        crate::css_diagnostics::warn(
-            file,
-            first.offset,
-            format!(
-                "CSS recovery skipped {} rules/selector branches and {} declarations. First issue: {}",
-                report.rules, report.declarations, first.message
-            ),
-        );
-    }
-    Ok(rules)
 }
 
 #[cfg(test)]
@@ -160,7 +144,10 @@ fn parse_rules(
     mut recovery: Option<&mut Recovery>,
 ) -> Result<Vec<StyleRule>> {
     let (mut rules, frames) = collect_rules(css, base, recovery.as_deref_mut())?;
-    bind_frames_with(&mut rules, &frames, recovery)?;
+    match recovery {
+        Some(r) => bind_frames(&mut rules, &frames, Some(&mut |e| r.record(e, "animation")))?,
+        None => bind_frames(&mut rules, &frames, None)?,
+    }
     Ok(rules)
 }
 fn collect_rules(
@@ -195,13 +182,10 @@ fn collect_rules(
     }
     Ok((rules, sheet.animations))
 }
-pub(super) fn bind_frames(rules: &mut [StyleRule], frames: &[Keyframes]) -> Result<()> {
-    bind_frames_with(rules, frames, None)
-}
-fn bind_frames_with(
+pub fn bind_frames(
     rules: &mut [StyleRule],
     frames: &[Keyframes],
-    mut recovery: Option<&mut Recovery>,
+    mut warn: Option<&mut dyn FnMut(Error)>,
 ) -> Result<()> {
     for rule in rules {
         let mut invalid = None;
@@ -229,16 +213,8 @@ fn bind_frames_with(
                 return true;
             }
             let error = Error::new(d.byte, "Expected a keyframes name in the same style scope");
-            if let Some(report) = recovery.as_deref_mut() {
-                report.record(error, "animation");
-            } else if rule.css_warnings.is_some() {
-                crate::css_diagnostics::warn(
-                    rule.origin
-                        .as_deref()
-                        .unwrap_or(std::path::Path::new("<style>")),
-                    error.offset,
-                    error.message,
-                );
+            if let Some(report) = warn.as_deref_mut() {
+                report(error);
             } else {
                 invalid.get_or_insert(error);
             }
@@ -1701,7 +1677,7 @@ enum Group {
 
     Layers(Vec<Vec<String>>),
 }
-pub(super) fn layer_name(q: &mut Parser<'_>) -> Parsed<Vec<String>> {
+pub fn layer_name(q: &mut Parser<'_>) -> Parsed<Vec<String>> {
     let mut path = vec![];
     loop {
         let part = q.expect_ident_cloned()?.to_string();
@@ -1722,7 +1698,7 @@ pub(super) fn layer_name(q: &mut Parser<'_>) -> Parsed<Vec<String>> {
     }
     Ok(path)
 }
-pub(super) fn marker(layer: Vec<String>, byte: usize) -> StyleRule {
+pub fn marker(layer: Vec<String>, byte: usize) -> StyleRule {
     StyleRule {
         starting: false,
         css_scope: None,

@@ -5,7 +5,7 @@ fn main() {
             edits();
             continue;
         }
-        let start_stats = ruvue_compiler::stylesheet_cache_stats();
+        let start_stats = ruvue_css::cache_stats();
         let mut samples = Vec::new();
         let mut size = 0;
         for _ in 0..31 {
@@ -18,7 +18,7 @@ fn main() {
             size = serde_json::to_vec(&ir).unwrap().len();
             samples.push(start.elapsed().as_micros());
         }
-        let end_stats = ruvue_compiler::stylesheet_cache_stats();
+        let end_stats = ruvue_css::cache_stats();
         println!(
             "parses={} hits={} cached_source_bytes={} entries={}",
             end_stats.parses - start_stats.parses,
@@ -65,7 +65,7 @@ fn edits() {
         (doc, bytes)
     };
     let (first, bytes) = compile();
-    let stats = ruvue_compiler::stylesheet_cache_stats();
+    let stats = ruvue_css::cache_stats();
     let resolved = |doc: &serde_json::Value| {
         doc["nodes"]
             .as_array()
@@ -99,7 +99,7 @@ fn edits() {
         assert_eq!(&styles[1..], &reference[1..]);
     }
     samples.sort();
-    let end = ruvue_compiler::stylesheet_cache_stats();
+    let end = ruvue_css::cache_stats();
     assert_eq!(end.parses - stats.parses, 30);
     println!(
         "edits=30 unchanged=480 p50={}us p95={}us bytes={bytes} cache={stats:?} -> {end:?}",

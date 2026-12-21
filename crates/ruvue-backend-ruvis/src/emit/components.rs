@@ -1,6 +1,7 @@
 //! Resolve component boundaries before native template lowering.
 use super::*;
-use ruvue_compiler::{Setup, StyleRule};
+use ruvue_compiler::Setup;
+use ruvue_css::StyleRule;
 use serde_json::{Value, json};
 
 type ResultAt<T> = Result<T, Diagnostic>;

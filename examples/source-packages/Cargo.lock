@@ -2697,6 +2697,7 @@ dependencies = [
  "cssparser",
  "cssparser-color",
  "ruvue-compiler",
+ "ruvue-css",
  "ruvue-view",
  "serde",
  "serde_json",
@@ -2720,7 +2721,6 @@ name = "ruvue-compiler"
 version = "0.2.0"
 dependencies = [
  "cssparser",
- "cssparser-color",
  "oxc_allocator",
  "oxc_ast",
  "oxc_ast_visit",
@@ -2729,11 +2729,21 @@ dependencies = [
  "proc-macro2",
  "quote",
  "roxmltree",
+ "ruvue-css",
  "ruvue-parser",
  "ruvue-view",
  "serde",
  "sha2",
  "syn 2.0.119",
+]
+
+[[package]]
+name = "ruvue-css"
+version = "0.2.0"
+dependencies = [
+ "cssparser",
+ "cssparser-color",
+ "serde",
 ]
 
 [[package]]

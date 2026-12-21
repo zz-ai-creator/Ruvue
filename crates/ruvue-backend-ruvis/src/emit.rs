@@ -60,7 +60,7 @@ pub struct StaticNode {
     pub byte: usize,
 }
 
-fn appearance_query(rule: &ruvue_compiler::StyleRule) -> bool {
+fn appearance_query(rule: &ruvue_css::StyleRule) -> bool {
     rule.prefers_dark.is_some()
         || rule
             .values
@@ -68,7 +68,7 @@ fn appearance_query(rule: &ruvue_compiler::StyleRule) -> bool {
             .flat_map(|d| d.keyframes.iter().flatten())
             .any(|set| set.prefers_dark.is_some())
 }
-fn motion_sensitive_rule(rule: &ruvue_compiler::StyleRule) -> bool {
+fn motion_sensitive_rule(rule: &ruvue_css::StyleRule) -> bool {
     rule.reduced_motion.is_some()
         || rule
             .values
@@ -478,7 +478,7 @@ impl StaticUi {
         node: &'a UiNode,
         parents: Option<(usize, usize)>,
         pool: &mut BTreeMap<String, usize>,
-        rules: &[ruvue_compiler::StyleRule],
+        rules: &[ruvue_css::StyleRule],
         cache: &mut BTreeMap<StyleInputs<'a>, usize>,
         relations: &[relations::Query],
         possible: &std::collections::BTreeSet<&str>,

@@ -9,6 +9,7 @@ const FRAMEWORK: &[&str] = &[
     "ruvue-view",
     "ruvue-web",
     "ruvue-build",
+    "ruvue-css",
     "ruvue-compiler",
 ];
 const TEXT: &[&str] = &["ruvis", "parley", "parley_engine", "icu_segmenter"];

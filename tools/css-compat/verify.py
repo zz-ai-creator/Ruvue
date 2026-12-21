@@ -110,7 +110,7 @@ def main():
         checked.append(label)
 
     python = [sys.executable, "-X", "utf8", "-u"]
-    run("rust", "cargo", "test", "-p", "ruvue-compiler", "-p", "ruvue-backend-ruvis")
+    run("rust", "cargo", "test", "-p", "ruvue-css", "-p", "ruvue-compiler", "-p", "ruvue-backend-ruvis")
     run("properties", *python, HERE / "properties.py", cli, out / "properties.csv", "--check", "--wide", registry=True)
     run("imports", *python, HERE / "run.py", cli, out / "imports", registry=True)
     verify_imports(out / "imports")

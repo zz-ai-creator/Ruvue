@@ -396,7 +396,7 @@ fn css_grid_keeps_css_line_numbers_and_resolves_scoped_styles() {
     assert_eq!(decl.name, "grid-column");
     assert_eq!(
         decl.value,
-        ruvue_compiler::Measure::GridPlacement { start: 2, span: 3 }
+        ruvue_css::Measure::GridPlacement { start: 2, span: 3 }
     );
     project.write("App.rv", src);
     let code = ruvue_backend_ruvis::compile_static(&project.0.join("App.rv"))
@@ -2444,10 +2444,10 @@ fn repeated_imports_keep_last_winner_and_same_length_edits_invalidate_only_chang
             .rust()
     };
     assert!(compile().contains("size.width = length(41.0)"));
-    let before = ruvue_compiler::stylesheet_cache_stats();
+    let before = ruvue_css::cache_stats();
     p.write("a.css", ".x{width:42px}");
     assert!(compile().contains("size.width = length(42.0)"));
-    let after = ruvue_compiler::stylesheet_cache_stats();
+    let after = ruvue_css::cache_stats();
     assert_eq!(after.parses - before.parses, 1);
     assert!(after.hits >= before.hits + 2);
 }

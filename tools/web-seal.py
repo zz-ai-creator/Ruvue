@@ -50,7 +50,7 @@ tsc = ["node", args.tsc_js] if args.tsc_js else [shutil.which("tsc") or "tsc"]
 run(*tsc, "--strict", "--noEmit", "--target", "ES2022", "tools/web-api-contract.ts")
 run("cargo", "test", "--locked", "-p", "ruvue-runtime", "--features", "network-images",
     "--test", "web_members", "--test", "web_geometry", "--test", "resource_teardown",
-    "--lib", "-p", "ruvue-build", "-p", "ruvue-backend-ruvis", "-p", "ruvue-compiler", "-p", "ruvue-view", "-p", "ruvue-web")
+    "--lib", "-p", "ruvue-build", "-p", "ruvue-backend-ruvis", "-p", "ruvue-css", "-p", "ruvue-compiler", "-p", "ruvue-view", "-p", "ruvue-web")
 run("cargo", "test", "--locked", "-p", "ruvue-cli", "--test", "cli", "mounted_api_is_project_independent")
 if args.core:
     print("Core checks passed. Desktop acceptance not run.")

@@ -212,7 +212,7 @@ fn query_classes_round_trip_with_fractional_viewports() {
         ("local".into(), 0, 8192),
     ];
     let bytes = binary::encode(view).unwrap();
-    assert_eq!(bytes[4..8], 5u32.to_le_bytes());
+    assert_eq!(bytes[4..8], (binary::FORMAT as u32).to_le_bytes());
     let decoded = binary::decode(&bytes).unwrap();
     assert_eq!(decoded.nodes[1].query_classes[2], ("local".into(), 0, 8192));
     assert_eq!(decoded.breakpoints, [575.98]);
@@ -220,7 +220,7 @@ fn query_classes_round_trip_with_fractional_viewports() {
 }
 
 #[test]
-fn only_v5_with_or_without_query_classes() {
+fn only_current_format_with_or_without_query_classes() {
     for version in [0u32, 1, 2, 3, 4, 5, 7, u32::MAX] {
         let mut bytes = example();
         bytes[4..8].copy_from_slice(&version.to_le_bytes());
@@ -234,7 +234,7 @@ fn only_v5_with_or_without_query_classes() {
         }
         view.breakpoints = widths.clone();
         let bytes = binary::encode(view).unwrap();
-        assert_eq!(bytes[4..8], 5u32.to_le_bytes());
+        assert_eq!(bytes[4..8], (binary::FORMAT as u32).to_le_bytes());
         assert_eq!(binary::decode(&bytes).unwrap().breakpoints, widths);
     }
     for invalid in [vec![f32::NAN], vec![-1.], vec![576., 575.98]] {

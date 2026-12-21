@@ -5,7 +5,7 @@ mod timing;
 mod value;
 use super::{Error, Style, values};
 use data::*;
-use ruvue_compiler::{Declaration, Keyframes};
+use ruvue_css::{Declaration, Keyframes};
 use std::collections::BTreeMap;
 pub(super) use value::angle;
 
@@ -44,7 +44,7 @@ struct Assignment {
 pub(super) struct Cascade<'a> {
     history: Vec<Assignment>,
     transition: timing::List,
-    pub(super) external_frames: Option<(&'a std::path::Path, &'a ruvue_compiler::CssWarnings)>,
+    pub(super) external_frames: Option<(&'a std::path::Path, &'a ruvue_css::CssWarnings)>,
     properties: BTreeMap<String, String>,
     has_transition: bool,
     ordered_transform: bool,
@@ -454,7 +454,7 @@ impl<'a> Cascade<'a> {
         Ok(())
     }
 }
-fn resolve(style: &Style, frame: &ruvue_compiler::FrameDeclaration) -> Result<String, Error> {
+fn resolve(style: &Style, frame: &ruvue_css::FrameDeclaration) -> Result<String, Error> {
     values::resolve(
         &frame.source,
         &style.tokens,

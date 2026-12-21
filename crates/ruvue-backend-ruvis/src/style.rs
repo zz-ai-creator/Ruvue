@@ -1,5 +1,6 @@
 //! Lower scoped class rules to checked Ruvis style assignments at compile time.
-use ruvue_compiler::{Declaration, Role, StyleRule, UiNode};
+use ruvue_compiler::{Role, UiNode};
+use ruvue_css::{Declaration, StyleRule};
 use serde::Serialize;
 use std::{
     collections::BTreeMap,
@@ -87,7 +88,7 @@ pub(crate) struct Style {
     #[serde(skip)]
     paths: std::collections::BTreeSet<String>,
     #[serde(skip)]
-    scope_hops: BTreeMap<(Option<usize>, ruvue_compiler::CssScope), usize>,
+    scope_hops: BTreeMap<(Option<usize>, ruvue_css::CssScope), usize>,
     #[serde(skip)]
     token_hash: u64,
     tokens: Arc<BTreeMap<String, String>>,
@@ -402,7 +403,7 @@ fn parse_shadows(s: &str, dark: bool, current: u32, filter: bool) -> Option<Shad
 
 // Compute the element and pseudo-element custom properties separately.
 // Inherited variables are already computed in the originating scope.
-type Registrations<'a> = BTreeMap<&'a str, &'a ruvue_compiler::PropertyRegistration>;
+type Registrations<'a> = BTreeMap<&'a str, &'a ruvue_css::PropertyRegistration>;
 
 fn apply_tokens<'a>(
     tokens: &mut Arc<BTreeMap<String, String>>,
@@ -740,7 +741,7 @@ mod effects;
 mod inline;
 mod layers;
 mod motion;
-use ruvue_compiler::perceptual;
+use ruvue_css::perceptual;
 mod typography;
 // Quantize the 40/3 px UA control font to the 1/64 px layout grid.
 const CONTROL_SIZE: f32 = 853. / 64.;
@@ -1836,7 +1837,7 @@ impl Style {
                     return Some(inherited_size);
                 }
                 if d.name == "font" {
-                    let font = ruvue_compiler::font_variants::font(&raw)?;
+                    let font = ruvue_css::font_variants::font(&raw)?;
                     let size = values::resolve_checked(&font.size, &style.tokens, Some(font_units))
                         .ok()?;
                     return px(&size).filter(|n| *n > 0. && *n <= 512.);
@@ -2497,7 +2498,7 @@ impl Style {
                     )
                 };
                 if d.name == "font" {
-                    let font = ruvue_compiler::font_variants::font(v).ok_or_else(bad)?;
+                    let font = ruvue_css::font_variants::font(v).ok_or_else(bad)?;
                     let size = values::resolve_checked(&font.size, &style.tokens, Some(font_units))
                         .map_err(|_| bad())?;
                     let line = values::resolve_checked(
@@ -3653,12 +3654,12 @@ impl Style {
             }
             .into(),
             "flex-flow" if panel => {
-                let (direction, wrap) = ruvue_compiler::parse_flex_flow(v)?;
+                let (direction, wrap) = ruvue_css::parse_flex_flow(v)?;
                 self.set(d, "flex-direction", direction, node, dark)?;
                 return self.set(d, "flex-wrap", wrap, node, dark);
             }
             "place-items" | "place-content" | "place-self" => {
-                let (align, justify) = ruvue_compiler::parse_alignment(key, v)?;
+                let (align, justify) = ruvue_css::parse_alignment(key, v)?;
                 let suffix = key.strip_prefix("place-")?;
                 self.set(d, &format!("align-{suffix}"), &align, node, dark)?;
                 return self.set(d, &format!("justify-{suffix}"), &justify, node, dark);
@@ -3727,7 +3728,7 @@ impl Style {
             "justify-items" | "justify-self" | "align-items" | "justify-content"
             | "align-content" | "align-self" => {
                 let content = key.ends_with("content");
-                let (word, _) = ruvue_compiler::parse_alignment(key, v)?;
+                let (word, _) = ruvue_css::parse_alignment(key, v)?;
                 if word == "auto" {
                     self.layout.remove(&field);
                     return Some(());
@@ -3762,7 +3763,7 @@ impl Style {
             ),
             "grid-column" | "grid-row" | "grid-area" | "grid-column-start" | "grid-column-end"
             | "grid-row-start" | "grid-row-end" => {
-                if let ruvue_compiler::Measure::GridPlacement { start, span } = d.value
+                if let ruvue_css::Measure::GridPlacement { start, span } = d.value
                     && u32::from(start) + u32::from(span) > 32768
                 {
                     return None;
@@ -4883,7 +4884,7 @@ mod selector_list_tests {
             ("var(--wrong,1cqw)", false),
         ] {
             let mut c=ruvue_compiler::compile(&format!(r#"<template><window><div class="item"/></window></template><style>.item{{width:13px;--x:red;--bad:1;width:{value}}}</style>"#),std::path::Path::new(".")).unwrap();
-            let warnings = ruvue_compiler::CssWarnings::default();
+            let warnings = ruvue_css::CssWarnings::default();
             for rule in &mut c.styles {
                 rule.origin = Some("dimension.css".into());
                 rule.css_warnings = Some(warnings.clone());
@@ -4913,7 +4914,7 @@ mod selector_list_tests {
           .box { cursor: pointer; pointer-events:auto; user-select:none; --empty: ; }
           .box { cursor:var(--missing); pointer-events:var(--empty,auto); user-select:var(--missing); }</style>"#,
           std::path::Path::new(".")).unwrap();
-        let warnings = ruvue_compiler::CssWarnings::default();
+        let warnings = ruvue_css::CssWarnings::default();
         for rule in &mut c.styles {
             rule.origin = Some("interaction.css".into());
             rule.css_warnings = Some(warnings.clone());
@@ -5370,7 +5371,7 @@ mod selector_list_tests {
             Style::lower(&c.root, &rules, None, &[], 0, 640.)
         };
         assert!(lower(&c).unwrap_err().1.contains("background-position-x"));
-        let warnings = ruvue_compiler::CssWarnings::default();
+        let warnings = ruvue_css::CssWarnings::default();
         for r in &mut c.styles {
             r.origin = Some("external.css".into());
             r.css_warnings = Some(warnings.clone());

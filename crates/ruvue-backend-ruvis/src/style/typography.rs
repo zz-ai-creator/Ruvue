@@ -37,8 +37,8 @@ fn settings<T>(
     Some(entries)
 }
 
-pub(super) use ruvue_compiler::font_variants::VARIANTS;
-use ruvue_compiler::font_variants::{shorthand, variant};
+pub(super) use ruvue_css::font_variants::VARIANTS;
+use ruvue_css::font_variants::{shorthand, variant};
 
 impl Typography {
     pub(super) fn with_spacing(spacing: f32) -> Self {
