@@ -1429,10 +1429,15 @@ fn rust_diagnostic(
             format!("_{i}")
         };
         let prefix = format!("\nmod rv_component{suffix} {{\n");
-        let relative = start.checked_sub(host.find(&prefix)? + prefix.len())?;
+        let body = host.find(&prefix)? + prefix.len();
         // The generated host uses LF so changing an editor's line endings
         // doesn't rebuild the script. Diagnostics still use original bytes.
         let normalized = m.source.replace("\r\n", "\n");
+        // emit_factory places an optional view_columns macro and a newline
+        // before the user source. Neither belongs to the editor buffer.
+        let generated = host.get(body..)?;
+        let source_offset = generated.find(&format!("\n{normalized}\n"))? + 1;
+        let relative = start.checked_sub(body + source_offset)?;
         let before = normalized.get(..relative)?;
         let lines = before.bytes().filter(|b| *b == b'\n').count();
         let extra = m

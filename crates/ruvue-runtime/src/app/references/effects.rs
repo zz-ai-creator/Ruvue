@@ -38,7 +38,7 @@ impl ObservationKind {
                     && thresholds.iter().all(|v| (0.0..=1.).contains(v))
                     && margin.iter().all(|v| {
                         let n = v.pixels(100.);
-                        n.is_finite() && n <= 0. && n >= -1e6
+                        n.is_finite() && (-1e6..=0.).contains(&n)
                     })
             }
         }

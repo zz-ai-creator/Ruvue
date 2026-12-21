@@ -7,7 +7,6 @@ fn preview_current(value: Option<ui::AriaCurrent>) -> Option<&'static str> {
 }
 fn preview_role(role: &Role) -> (&'static str, Option<bool>) {
     match role {
-        Role::Table(_) => ("Table", None),
         Role::Grid(_) => ("Grid", None),
         Role::Row(_) => ("Row", None),
         Role::Cell(_) => ("Cell", None),
@@ -28,6 +27,7 @@ fn preview_role(role: &Role) -> (&'static str, Option<bool>) {
         Role::TabList=>("TabList",None),
         Role::RadioGroup=>("RadioGroup",None),
         Role::CheckboxMixed=>("Checkbox",None),
+        // @slider_role
         Role::ProgressBar=>("ProgressBar",None),
         Role::SpinButton => ("SpinButton", None),
         Role::TextInput => ("TextInput", None),
