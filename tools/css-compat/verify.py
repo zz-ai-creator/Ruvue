@@ -210,7 +210,7 @@ def seal_batch(out, cli, browser, env, trace, selected):
     report = json.loads((run / "report.json").read_bytes())
     expected = {}
     for key, spec in selected.items():
-        if spec["runner"] in ("relations", "series"):
+        if spec["runner"] in ("relations", "series", "multi"):
             expected.update({f"{key}/{k}": (v[0], v[1]) for k, v in spec["scenarios"].items()})
         else:
             expected[key] = (spec["steps"], spec["behavior"])

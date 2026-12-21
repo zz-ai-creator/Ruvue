@@ -21,6 +21,10 @@ import computed
 import relations
 import orientation
 import text_case
+import disclosure
+import states
+from filter import prepare as prepare_filter
+import placeholder
 from PIL import Image
 
 
@@ -31,7 +35,7 @@ def plan(selected):
         spec = entries[name]
         if spec == "isolated":
             continue
-        if spec["runner"] in ("relations", "series"):
+        if spec["runner"] in ("relations", "series", "multi"):
             groups[name] = {f"{name}/{key}": dict(steps=n, behavior=b, browser=c, runner=spec["runner"])
                             for key, (n, b, c) in spec["scenarios"].items()}
         else:
@@ -53,6 +57,8 @@ def plan(selected):
             raise ValueError(f"{name} requires the standalone CSS gate")
         if name not in groups and name not in all_cases:
             raise ValueError(f"Unknown CSS case: {name}")
+        if name.startswith("placeholder/"):
+            raise ValueError("Select placeholder as a whole for alias comparisons")
         if name.startswith("text_case/"):
             raise ValueError("Select text_case as a whole for the literal glyph comparisons")
         for key in groups.get(name, [name]):
@@ -70,6 +76,9 @@ def prepare_inputs(browser, cases, work, report):
             fixtures[name] = data
         expected = manifest()["relations"]["scenarios"]
         require(list(fixtures) == list(expected), "Changed relations inventory")
+    disclosures = {name: (source, actions) for name, source, actions in disclosure.fixtures()}
+    if any(key in cases for key in ("disclosure/rust", "disclosure/scriptless")):
+        disclosure.check_browser(browser)
     series = {}
     for group in ("orientation", "media-logic", "text_case"):
         if not any(key.startswith(group + "/") for key in cases):
@@ -98,6 +107,20 @@ def prepare_inputs(browser, cases, work, report):
                     ref["sheet"] = relations.modal_sheet()
                     (out / "modal.css").write_bytes(ref["sheet"])
                 relations.compare_browser(browser, source, steps, **ref)
+        elif spec["runner"] == "multi":
+            group, slot = name.split("/")
+            if group == "placeholder":
+                steps, paints[name] = placeholder.prepare(browser, out, slot)
+            elif group == "states":
+                if slot == "side":
+                    steps, paints[name] = prepare_filter(browser, out, True)
+                else:
+                    steps = states.prepare(browser, out, slot)
+            elif group == "disclosure":
+                source, steps = disclosures[slot]
+                (out / "App.rv").write_text(source, encoding="utf8")
+            else:
+                raise ValueError(group)
         elif spec["runner"] == "series":
             group, slot = name.split("/")
             source, reference = series[group][slot]
@@ -143,6 +166,11 @@ def check_output(name, work, paints, report, mode):
         verify_inheritance(work / name, mode)
     if name in paints:
         paints[name](mode)
+    if name.startswith("placeholder/") and not report.get("aliasComparison") and all(
+            (work / "placeholder" / key / f"{mode}-blur.png").is_file()
+            for key in ("standard", *placeholder.SPELLINGS)):
+        placeholder.compare_aliases(work / "placeholder", mode)
+        report["aliasComparison"] = True
     info = report["inputs"][name]
     for file, sha in info["files"].items():
         require(digest((work / name / file).read_bytes()) == sha, (name, file, "changed source"))
@@ -288,6 +316,8 @@ def seal(cli, release, inputs, cases, out, work, paints, report):
                     require(path.parent == folder and path.suffix == ".png", (name, path))
                     path.unlink(missing_ok=True)
 
+    if any(name.startswith("disclosure/") for name in cases):
+        disclosure.check_diagnostics(release, work / "disclosure")
     if "progress" in cases:
         from progress import check_diagnostics
         check_diagnostics(release, work / "progress")
@@ -313,7 +343,7 @@ def seal(cli, release, inputs, cases, out, work, paints, report):
         spec = cases[item["id"]]
         if spec.get("unclipped"):
             return 3
-        return {"scenario": 1, "series": 2, "pixels": 3}.get(spec["runner"], 0)
+        return {"scenario": 1, "series": 2, "pixels": 3, "multi": 4}.get(spec["runner"], 0)
 
     rust.sort(key=cohort)
     for target in ("static", "script", "rust"):
