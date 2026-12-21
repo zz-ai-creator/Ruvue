@@ -133,9 +133,30 @@ if "--memory" in sys.argv:
             trace = frame["trace"]["worker"]["native"]
             assert trace["rows"] == trace["listDeltas"] == 1
             assert trace["listSnapshots"] == trace["vmCalls"] == 0
-        report = dict(clicksMs=[f["ms"] for f in clicks], rows=n, samples=len(memory), peakRSS=max(x for x,_ in memory),
+        report = dict(projectionNs=[f["trace"]["worker"]["native"]["projectionNs"] for f in clicks],
+                      clicksMs=[f["ms"] for f in clicks], rows=n, samples=len(memory), peakRSS=max(x for x,_ in memory),
                       peakPrivate=max((v for _,v in memory if v is not None),default=None),
                       clickBytes=native["encodedBytes"], clickMs=frames[2]["ms"])
         print(report,flush=True)
         reports.append(report)
         (out / "memory.json").write_text(json.dumps(reports,indent=2))
+
+    # Verify the public template flag independently of the comparison harness.
+    fixed = out / "Window.rv"
+    fixed.write_text((here / "Window.rv").read_text().replace(
+        'id="results"', 'id="results" windowing="fixed"'), encoding="utf8")
+    (out / "CounterRow.rv").write_bytes((here / "CounterRow.rv").read_bytes())
+    public = env.copy()
+    public.pop("RUVUE_EXPERIMENTAL_WINDOW", None)
+    wire = json.loads(subprocess.check_output([cli, "emit", fixed, "--json"], env=public))["view"]
+    wire["mode"] = "inspect"
+    host = json.loads(subprocess.check_output(
+        [cli, "test", fixed, "--scenario", here / "window.json", "--json"], env=public))
+    assert host["ok"] and host["execution"] == "rust-view"
+    frames = measure(host["executable"], dict(public, RUVUE_TEST_ROWS=str(n)), 1, actions)
+    for frame in [frames[2], *frames[8::2]]:
+        trace = frame["trace"]["worker"]["native"]
+        assert trace["instanceVisits"] == trace["rows"] == trace["listDeltas"] == 1
+        assert trace["listSnapshots"] == trace["skippedLists"] == 0
+        assert frame["trace"]["sceneRowRoots"] == 10
+    (out / "public-fixed.json").write_text(json.dumps(frames))
