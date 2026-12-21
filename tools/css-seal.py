@@ -91,6 +91,8 @@ def main():
         run(*PYTHON, SUITE / "verify.py", cli, "--browser", browser)
         for extra in ([], ["--script"]):
             run(*PYTHON, SUITE / "pointer_events.py", cli, "--browser", browser, *extra)
+            run(*PYTHON, SUITE / "pointer_events.py", cli, "--browser", browser, *extra,
+                "--invalid-variable")
         run(*PYTHON, SUITE / "popover_events.py", cli, renderer)
         run(*PYTHON, SUITE / "popover_stack.py", cli, renderer, browser)
         for mode in ("auto", "manual", "hint"):

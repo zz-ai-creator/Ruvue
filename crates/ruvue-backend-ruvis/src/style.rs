@@ -572,8 +572,11 @@ fn corner_radius(key: &str) -> bool {
     )
 }
 
-fn has_computed_reset(key: &str, node: &UiNode) -> bool {
+fn has_computed_reset(key: &str, node: &UiNode, features: crate::RendererFeatures) -> bool {
     match key {
+        "cursor" => true,
+        "user-select" => !defaults::is_editor(node),
+        "pointer-events" => features.pointer_events,
         k if spacing_property(k) => node.tag != "text" || !k.ends_with("gap"),
         "inset" => true,
         "width" | "height" | "min-width" | "min-height" | "max-width" | "max-height" => !node.root,
@@ -1803,7 +1806,10 @@ impl Style {
                 ) {
                     // An empty custom property is defined: var() must not take
                     // its fallback. Only the final empty property value is invalid.
-                    Ok(v) if v.trim().is_empty() && has_computed_reset(&d.name, node) => {
+                    Ok(v)
+                        if v.trim().is_empty()
+                            && has_computed_reset(&d.name, node, viewport.features) =>
+                    {
                         let message = format!(
                             "Empty computed value for {} after substitution: {}",
                             d.name, d.source
@@ -1825,7 +1831,7 @@ impl Style {
                         // Keep strict styles fatal and retain external diagnostics.
                         if origin.is_some()
                             && reason == values::ResolutionError::MissingVariable
-                            && has_computed_reset(&d.name, node)
+                            && has_computed_reset(&d.name, node, viewport.features)
                         {
                             reset_warning = Some(message);
                             "unset".to_owned()
@@ -4551,6 +4557,39 @@ mod selector_list_tests {
                 "{invalid}"
             );
         }
+    }
+
+    #[test]
+    fn invalid_interaction_variables_use_computed_defaults() {
+        let mut c = ruvue_compiler::compile(r#"<template><window><div class="box"/></window></template>
+          <style>window { cursor: grab; pointer-events:none }
+          .box { cursor: pointer; pointer-events:auto; user-select:none; --empty: ; }
+          .box { cursor:var(--missing); pointer-events:var(--empty,auto); user-select:var(--missing); }</style>"#,
+          std::path::Path::new(".")).unwrap();
+        let warnings = ruvue_compiler::CssWarnings::default();
+        for rule in &mut c.styles {
+            rule.origin = Some("interaction.css".into());
+            rule.css_warnings = Some(warnings.clone());
+        }
+        let rules = c.styles.iter().collect::<Vec<_>>();
+        let mut viewport = Viewport::from(640.);
+        viewport.features.pointer_events = true;
+        let parent = Style::lower(&c.root, &rules, None, &[], 0, viewport).unwrap();
+        assert!(parent.pointer_excluded);
+        assert_eq!(parent.cursor.as_deref(), Some("grab"));
+        let child =
+            Style::lower(&c.root.children[0], &rules, Some(&parent), &[], 0, viewport).unwrap();
+        assert!(child.pointer_excluded);
+        assert_eq!(child.cursor, parent.cursor);
+        assert_eq!(child.selectable, Some(true));
+        let entries = warnings.lock().unwrap();
+        assert_eq!(entries.len(), 3);
+        assert!(
+            entries
+                .iter()
+                .any(|(_, msg)| msg.contains("Empty computed value for pointer-events"))
+        );
+        assert!(css_box("cursor:var(--missing)").is_err());
     }
 
     #[test]

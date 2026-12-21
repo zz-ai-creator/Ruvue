@@ -10,8 +10,11 @@ parser = argparse.ArgumentParser()
 parser.add_argument("cli", type=Path)
 parser.add_argument("--browser", required=True)
 parser.add_argument("--script", action="store_true")
+parser.add_argument("--invalid-variable", action="store_true")
 args = parser.parse_args()
 folder = "css-pointer-events" + ("-script" if args.script else "")
+if args.invalid_variable:
+    folder += "-invalid-variable"
 out = Path(__file__).resolve().parents[2] / "target" / folder
 out.mkdir(parents=True, exist_ok=True)
 markup = """<div class="stage"><button>Below</button><div class="layer"><button>Above</button><button class="child">Child</button></div><input type="checkbox" aria-label="Enable"/></div>"""
@@ -31,8 +34,17 @@ struct State { enabled:bool }
 if args.script:
     script = '<script setup lang="ts">const enabled=ref(false)</script>'
 native = markup.replace("<input ", '<input v-model="enabled" ')
+style = "<style>" + css + "</style>"
+if args.invalid_variable:
+    # The earlier auto must not survive a defined, empty substitution. The
+    # winning value inherits the layer's dynamic pointer-events instead.
+    css += """
+.layer > button:first-child { --empty: ; pointer-events:auto; pointer-events:var(--empty,auto) }
+"""
+    (out/"interaction.css").write_text(css, encoding="utf8")
+    style = '<style src="interaction.css"></style>'
 (out/"App.rv").write_text('<template><window width="320px" height="240px">' + native +
-                          '</window></template>' + script + '<style>' + css + '</style>',encoding="utf8")
+                          '</window></template>' + script + style,encoding="utf8")
 steps = []
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=args.browser)
