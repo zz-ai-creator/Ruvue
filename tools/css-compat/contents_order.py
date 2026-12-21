@@ -40,7 +40,7 @@ impl State { fn reverse(&mut self) { self.rows.reverse(); } }
 </script>"""
 source = script + """<template><window width="320px" height="180px">
 <div class="row"><div class="group" v-for="item in rows" :key="item.id">
-<button @click="reverse">{{ item.id }}</button></div><button>End</button></div>
+<button @click="reverse()">{{ item.id }}</button></div><button>End</button></div>
 </window></template>""" + f"<style>{css}</style>"
 (out / "App.rv").write_text(source, encoding="utf8")
 steps = []
