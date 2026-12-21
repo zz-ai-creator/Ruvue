@@ -19,6 +19,9 @@ from verify import ROOT, inventory, manifest
 from paint_triplet import FRAMES
 import computed
 import relations
+import orientation
+import text_case
+from PIL import Image
 
 
 def plan(selected):
@@ -28,12 +31,16 @@ def plan(selected):
         spec = entries[name]
         if spec == "isolated":
             continue
-        if spec["runner"] == "relations":
-            groups[name] = {f"relations/{key}": dict(steps=n, behavior=b, browser=c, runner="relations")
+        if spec["runner"] in ("relations", "series"):
+            groups[name] = {f"{name}/{key}": dict(steps=n, behavior=b, browser=c, runner=spec["runner"])
                             for key, (n, b, c) in spec["scenarios"].items()}
         else:
             item = dict(spec, browser=True)
-            if spec["runner"] == "paint":
+            if spec["runner"] == "scenario":
+                item["module"] = next(p.stem for p in command if isinstance(p, Path) and p.parent == HERE)
+                item["browser"] = "--browser" in command
+                item["options"] = [v for v in command if isinstance(v, str) and v.startswith("--") and v != "--browser"]
+            elif spec["runner"] == "paint":
                 item["module"] = next(p.stem for p in command if isinstance(p, Path) and p.parent == HERE)
                 if item["module"] == "text_background":
                     require("--clipped" in command, name)
@@ -46,6 +53,8 @@ def plan(selected):
             raise ValueError(f"{name} requires the standalone CSS gate")
         if name not in groups and name not in all_cases:
             raise ValueError(f"Unknown CSS case: {name}")
+        if name.startswith("text_case/"):
+            raise ValueError("Select text_case as a whole for the literal glyph comparisons")
         for key in groups.get(name, [name]):
             require(key not in chosen, f"Duplicate selection: {key}")
             chosen[key] = all_cases[key]
@@ -61,6 +70,19 @@ def prepare_inputs(browser, cases, work, report):
             fixtures[name] = data
         expected = manifest()["relations"]["scenarios"]
         require(list(fixtures) == list(expected), "Changed relations inventory")
+    series = {}
+    for group in ("orientation", "media-logic", "text_case"):
+        if not any(key.startswith(group + "/") for key in cases):
+            continue
+        folder = work / group
+        folder.mkdir()
+        if group == "text_case":
+            entries = {key: (source, None) for key, source in text_case.fixtures()}
+        else:
+            entries = {key: (source, path) for key, source, path in
+                       orientation.fixtures(browser, folder, group == "media-logic")}
+        require(list(entries) == list(manifest()[group]["scenarios"]), group)
+        series[group] = entries
     inputs, paints, references = [], {}, {}
     for name, spec in cases.items():
         report["active"] = name
@@ -76,6 +98,15 @@ def prepare_inputs(browser, cases, work, report):
                     ref["sheet"] = relations.modal_sheet()
                     (out / "modal.css").write_bytes(ref["sheet"])
                 relations.compare_browser(browser, source, steps, **ref)
+        elif spec["runner"] == "series":
+            group, slot = name.split("/")
+            source, reference = series[group][slot]
+            (out / "App.rv").write_text(source, encoding="utf8")
+            if reference:
+                reference.replace(out / "chrome-frame.png")
+            steps = [{"screenshot": str(out / "actual.png")}]
+        elif spec["runner"] == "scenario":
+            steps = importlib.import_module(spec["module"]).prepare(browser, out, spec["options"])
         elif spec["runner"] == "computed":
             steps = computed.prepare(browser, out)
         else:
@@ -95,6 +126,16 @@ def prepare_inputs(browser, cases, work, report):
 
 
 def check_output(name, work, paints, report, mode):
+    if name.startswith(("orientation/", "media-logic/")):
+        orientation.compare(work / name / "actual.png", work / name / "chrome-frame.png")
+    if name.startswith("text_case/") and not report.get("literalComparison") and all(
+            "results" in report["inputs"][f"text_case/{k}"] for k, _ in text_case.fixtures()):
+        text_case.compare({key: Image.open(work / "text_case" / key / "actual.png").convert("RGB")
+                           for key, _ in text_case.fixtures()})
+        report["literalComparison"] = True
+    if name == "details-content-inherit":
+        from details_content import verify_inheritance
+        verify_inheritance(work / name, mode)
     if name in paints:
         paints[name].verify(work / name, mode)
     info = report["inputs"][name]
@@ -186,7 +227,7 @@ def replay(cli, inputs, cases, engine, slot, work, paints, report, prefix=""):
 
 def static_rust(cli, inputs, slot, work, paints, report):
     # Limit peak release compiler memory. Each generated main starts in a fresh process.
-    for offset in range(0, len(inputs), 8):
+    for offset in reversed(range(0, len(inputs), 8)):
         chunk = inputs[offset:offset + 8]
         report["active"] = [item["id"] for item in chunk]
         request = dict(slot=str(slot), cases=chunk, static_rust=True)
@@ -231,10 +272,16 @@ def seal(cli, release, inputs, cases, out, work, paints, report):
 
     def clear(names):
         for name in names:
+            if "/" in name and cases[name]["runner"] == "series":
+                (work / name / "actual.png").unlink(missing_ok=True)
             if name in paints:
                 for frame in FRAMES:
                     (work / name / (frame + ".png")).unlink(missing_ok=True)
 
+    for name in ("contents", "contents-grid"):
+        if name in cases:
+            from contents import check_diagnostics
+            check_diagnostics(release, work / name)
     replay(cli, inputs, cases, "v8", out / "slot", work, paints, report)
     def pending(name):
         return {k: v for k, v in report["inputs"][name].items() if k not in ("results", "pixels")}
@@ -251,6 +298,8 @@ def seal(cli, release, inputs, cases, out, work, paints, report):
         paints[name].verify(work / name, "required")
     clear(cases)
     generated = report["generated"] = dict(hosts=[], inputs={k: pending(k) for k in report["inputs"]})
+    # Preserve the existing release chunks when extending the interaction suite.
+    rust.sort(key=lambda i: {"scenario": 1, "series": 2}.get(cases[i["id"]]["runner"], 0))
     static_rust(cli, rust, out / "static-slot", work, paints, generated)
     for host in generated["hosts"]:
         for name in host["cases"]:

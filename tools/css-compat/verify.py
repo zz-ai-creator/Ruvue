@@ -200,6 +200,8 @@ def seal_batch(out, cli, browser, env, trace, selected):
     receipt.unlink(missing_ok=True)
     command = [sys.executable, "-X", "utf8", HERE / "batch/run.py", debug,
                "--browser", browser, "--seal", cli, "--out", folder, "--receipt", receipt]
+    for label in selected:
+        command.extend(["--case", label])
     run_gate(out, "batch", command, False, env, trace)
     # Read only the run created by this command, never a previous pass.
     run = Path(json.loads(receipt.read_bytes())["directory"])
@@ -208,8 +210,8 @@ def seal_batch(out, cli, browser, env, trace, selected):
     report = json.loads((run / "report.json").read_bytes())
     expected = {}
     for key, spec in selected.items():
-        if spec["runner"] == "relations":
-            expected.update({f"relations/{k}": (v[0], v[1]) for k, v in spec["scenarios"].items()})
+        if spec["runner"] in ("relations", "series"):
+            expected.update({f"{key}/{k}": (v[0], v[1]) for k, v in spec["scenarios"].items()})
         else:
             expected[key] = (spec["steps"], spec["behavior"])
     if (report["status"] != "passed" or report["mode"] != "seal"
@@ -245,7 +247,8 @@ def main():
     env = rust_trace(out)[0] if trace else os.environ.copy()
     candidate = None
     gates = inventory(cli, browser, out, bool(os.getenv("RUVIS_PATH")))
-    selected = {k: v for k, v in manifest().items() if v != "isolated"}
+    contracts = manifest()
+    selected = {name: contracts[name] for name, _, _ in gates if contracts[name] != "isolated"}
     batch = None
     for label, command, registry in gates:
         if label in selected:
