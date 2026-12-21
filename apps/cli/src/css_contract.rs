@@ -531,10 +531,44 @@ pub(crate) fn tag_ref(tag: &str) -> Value {
         "samples":PROBES.iter().filter(|r| r.1==tag).count()})
 }
 
+// A gate names a separate, scoped fixture. Even a passing family-level
+// fixture cannot certify every value of a property or an untested stage.
+fn stages(property: &str, accepted: bool) -> Value {
+    let mut evidence = json!({"parse":"tools/css-compat/properties.py","cascade":null,
+        "layout":null,"paint":null,"interaction":null,"visual":null});
+    if accepted {
+        let fixture = match property {
+            "padding" | "padding-left" | "gap" => Some("tools/css-compat/spacing_keywords.py"),
+            "width" | "height" => Some("tools/css-compat/dimension_inherit.py"),
+            "border-top" | "border-bottom" | "border-inline" | "border-block" => {
+                Some("tools/css-compat/edges.py")
+            }
+            "pointer-events" => {
+                evidence["interaction"] = json!("tools/css-compat/pointer_events.py");
+                evidence["cascade"] = evidence["interaction"].clone();
+                None
+            }
+            _ => None,
+        };
+        if let Some(path) = fixture {
+            for stage in ["cascade", "layout", "visual"] {
+                evidence[stage] = json!(path);
+            }
+            if property.starts_with("border-") {
+                evidence["paint"] = json!(path);
+            }
+        }
+    }
+    evidence
+}
+
 pub(crate) fn contract() -> Value {
     let mut contract = index();
     contract["probes"]=Value::Array(PROBES.iter().map(|&(property,tag,value,kind)|{
-        let mut probe=json!({"property":property,"tag":tag,"value":value});
+        let accepted=matches!(kind,Accepted(_));
+        let mut probe=json!({"property":property,"tag":tag,"value":value,
+            "state":if accepted {"partial"}else{"unsupported"},
+            "stageGates":stages(property,accepted)});
         match kind {
             Accepted(words)=>{
                 probe["outcome"]=json!("accepted");
@@ -544,7 +578,7 @@ pub(crate) fn contract() -> Value {
                 probe["outcome"]=json!(if matches!(value,"initial"|"unset") {"reset-rejected"} else {"rejected"});
                 probe["diagnostic"]=json!("RV9001");
                 if let Needs(capability)=kind{
-                    probe["renderer"]=json!({"requires":capability,"outcome":"accepted","wideAccepted":WIDE});
+                    probe["renderer"]=json!({"requires":capability,"outcome":"accepted","wideAccepted":WIDE,"state":"partial","stageGates":stages(property,true)});
                 }
             }
         }

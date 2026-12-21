@@ -40,7 +40,7 @@ def verify_diagnostics(detail, baseline):
         raise ValueError("Review diagnostic changes\n" + "\n".join(differences))
 
 
-def coverage(imports):
+def verify_imports(imports, candidate=False):
     rows = json.loads((imports / "summary.json").read_bytes())
     cases = {row["case"] for row in rows}
     expected = {str(i) for i in range(1, 96)}
@@ -50,6 +50,22 @@ def coverage(imports):
         raise ValueError("Incomplete or failed six-library imports")
     if {r["case"] for r in rows if r.get("effect")} != {str(i) for i in range(1, 12)}:
         raise ValueError("Missing emitted-style evidence")
+    detail = json.loads((imports / "warning-detail.json").read_bytes())
+    if set(detail) != cases:
+        raise ValueError("Missing warning trace")
+    baseline = json.loads((HERE / "warning-baseline.json").read_bytes())
+    if candidate:
+        delta = json.loads((HERE / "pointer-events-delta.json").read_bytes())
+        for case, events in delta.items():
+            for event in events:
+                if event[0] != "style/pointer-events":
+                    raise ValueError("Unexpected renderer change")
+                baseline[case]["events"].remove(event)
+    verify_diagnostics(detail, baseline)
+    return dict(imports=len(rows), effects=11, warnings=sum(len(case["events"]) for case in detail.values()))
+
+
+def coverage(imports):
     visual = json.loads((HERE / "results/visual/summary.json").read_bytes())
     if len(visual) != 69 or len({r["case"] for r in visual}) != 69 or not all(r["pass"] for r in visual):
         raise ValueError("Incomplete or failed browser comparison")
@@ -62,12 +78,7 @@ def coverage(imports):
         raise ValueError("Incomplete Gallery comparison")
     if not all(r["within_mae"] and (r["state"] != "focus" or r["settled_pass"]) for r in gallery):
         raise ValueError("Failed Gallery comparison")
-    detail = json.loads((imports / "warning-detail.json").read_bytes())
-    if set(detail) != cases:
-        raise ValueError("Missing warning trace")
-    verify_diagnostics(detail, json.loads((HERE / "warning-baseline.json").read_bytes()))
-    return dict(imports=len(rows), effects=11, visual=len(visual), gallery=len(gallery),
-                settled=6, warnings=sum(len(case["events"]) for case in detail.values()))
+    return dict(**verify_imports(imports), visual=len(visual), gallery=len(gallery), settled=6)
 
 
 def main():
@@ -102,6 +113,13 @@ def main():
     run("rust", "cargo", "test", "-p", "ruvue-compiler", "-p", "ruvue-backend-ruvis")
     run("properties", *python, HERE / "properties.py", cli, out / "properties.csv", "--check", "--wide", registry=True)
     run("imports", *python, HERE / "run.py", cli, out / "imports", registry=True)
+    verify_imports(out / "imports")
+    candidate = None
+    if os.environ.get("RUVIS_PATH"):
+        run("candidate-properties", *python, HERE / "properties.py", cli, out / "candidate.csv",
+            "--check", "--wide", "--candidate")
+        run("candidate-imports", *python, HERE / "run.py", cli, out / "candidate-imports")
+        candidate = verify_imports(out / "candidate-imports", candidate=True)
     run("warning-capabilities", *python, HERE / "warning_capabilities.py", out / "imports")
     for name in ("relations", "computed", "constraints", "layers", "edges", "composite", "background_stack_bytes", "background_slots", "linear_masks", "hue", "drop_shadow", "drop_shadow_blur", "orientation", "viewport_axes", "resolution", "dimension_inherit", "flex_keywords", "spacing_keywords", "paint_reset", "static_math", "atomic_sizing", "spacing_queries", "alignment", "grid_keywords", "grid_lines", "grid_implicit", "grid_named", "intrinsic", "blur", "wrapping", "placeholder", "floating", "generated", "states", "siblings", "menu", "tabs", "progress", "progress_parts", "input_direction", "dropdown", "validator", "text_corners", "outline", "shadows", "visual"):
         run(name, *python, HERE / (name + ".py"), cli, "--browser", browser)
@@ -155,7 +173,7 @@ def main():
     run("release", *python, ROOT / "tools/motion/release.py", cli)
     if digest(cli) != fingerprint:
         raise SystemExit("CLI changed during the run")
-    report = dict(cli_sha256=fingerprint, passed=checked, **coverage(out / "imports"))
+    report = dict(candidate=candidate, cli_sha256=fingerprint, passed=checked, **coverage(out / "imports"))
     summary.write_text(json.dumps(report, indent=2) + "\n", encoding="utf8")
     print(report)
 

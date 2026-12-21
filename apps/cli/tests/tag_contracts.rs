@@ -55,6 +55,34 @@ fn contracts_are_available_without_a_project_and_during_repairs() {
     assert_eq!(css, list["cssContract"]);
     let rows = rows.as_array().unwrap();
     assert_eq!(rows.len(), 496);
+    for row in rows {
+        assert_eq!(
+            row["state"],
+            if row["outcome"] == "accepted" {
+                "partial"
+            } else {
+                "unsupported"
+            }
+        );
+        for profile in std::iter::once(row).chain(row.get("renderer")) {
+            let gates = profile["stageGates"].as_object().unwrap();
+            assert_eq!(gates.len(), 6);
+            for stage in css["evidence"].as_array().unwrap() {
+                let gate = &gates[stage.as_str().unwrap()];
+                if let Some(path) = gate.as_str() {
+                    assert!(
+                        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                            .join("../..")
+                            .join(path)
+                            .is_file(),
+                        "{path}"
+                    );
+                } else {
+                    assert!(gate.is_null());
+                }
+            }
+        }
+    }
     assert_eq!(
         rows.iter()
             .map(|r| r["property"].as_str().unwrap())

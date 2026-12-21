@@ -52,7 +52,7 @@ function describe(row) {
   const sample = row.property + ': ' + row.value
   const extra = row.renderer ? '\n' + row.renderer.requires + ' → ' + row.renderer.outcome : ''
   return 'Ruvue · <' + row.tag + '> · ' + sample + '\n' +
-    'Compile probe (locked renderer) · ' + row.outcome +
+    'Compile probe (locked renderer) · ' + row.outcome + ' · ' + row.state +
     (row.diagnostic ? ' · ' + row.diagnostic : '') + extra +
     '\nThis sample does not certify layout or painting.'
 }

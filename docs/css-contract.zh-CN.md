@@ -24,3 +24,5 @@ Rust、JavaScript、TypeScript 与两种宿主复用计算值和逻辑父链。�
 [声明探针索引](reference/css-probes.json) 由 CLI 的 Rust 记录生成。`ruvue list --json` 与 `ruvue context` 提供索引说明。`ruvue inspect TAG --json` 显示该标签名称对应的样例数量。零表示没有为此名称准备样例。`ruvue capabilities --json` 在 `cssContract.probes` 提供记录。编辑器在本地样式块悬停时显示样例标签、取值、编译结果以及额外的渲染能力要求。
 
 `tools/docs.py` 生成参考清单和 CSV。完整验收还对编译通过的样例核对五种 CSS 全局关键字的结果。仅凭重置声明遭拒无法判断其他值能否生效。
+
+每条探针仅分类给定标签和值。编译接受只列为部分支持，重置值拒绝不能推断其他值。stageGates 按属性关联独立测试，未关联的阶段为 null。测试链接不代表已通过。renderer 分支要求相应的渲染能力。

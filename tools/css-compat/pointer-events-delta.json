@@ -1,0 +1,90 @@
+{
+  "1": [
+    [
+      "style/pointer-events",
+      "backend",
+      5192,
+      "Unsupported Ruvis CSS declaration on div: pointer-events: none"
+    ]
+  ],
+  "2": [
+    [
+      "style/pointer-events",
+      "backend",
+      39246,
+      "Unsupported Ruvis CSS declaration on div: pointer-events: none"
+    ]
+  ],
+  "4": [
+    [
+      "style/pointer-events",
+      "backend",
+      55294,
+      "Unsupported Ruvis CSS declaration on div: pointer-events: none"
+    ]
+  ],
+  "6": [
+    [
+      "style/pointer-events",
+      "backend",
+      340992,
+      "Unsupported Ruvis CSS declaration on div: pointer-events: none"
+    ]
+  ],
+  "7": [
+    [
+      "style/pointer-events",
+      "backend",
+      11181,
+      "Unsupported Ruvis CSS declaration on div: pointer-events: none"
+    ]
+  ],
+  "8": [
+    [
+      "style/pointer-events",
+      "backend",
+      43222,
+      "Unsupported Ruvis CSS declaration on div: pointer-events: none"
+    ]
+  ],
+  "10": [
+    [
+      "style/pointer-events",
+      "backend",
+      66648,
+      "Unsupported Ruvis CSS declaration on div: pointer-events: none"
+    ]
+  ],
+  "15": [
+    [
+      "style/pointer-events",
+      "backend",
+      1317,
+      "Unsupported Ruvis CSS declaration on div: pointer-events: none"
+    ]
+  ],
+  "28": [
+    [
+      "style/pointer-events",
+      "backend",
+      5192,
+      "Unsupported Ruvis CSS declaration on div: pointer-events: none"
+    ]
+  ],
+  "30": [
+    [
+      "style/pointer-events",
+      "backend",
+      32940,
+      "Unsupported Ruvis CSS declaration on div: pointer-events: none"
+    ]
+  ],
+  "40": [
+    [
+      "style/pointer-events",
+      "backend",
+      7529,
+      "Unsupported Ruvis CSS declaration on div: pointer-events: none"
+    ]
+  ]
+}

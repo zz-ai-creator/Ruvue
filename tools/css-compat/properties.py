@@ -10,6 +10,7 @@ from pathlib import Path
 parser = argparse.ArgumentParser()
 parser.add_argument("cli", type=Path)
 parser.add_argument("output", type=Path)
+parser.add_argument("--candidate", action="store_true")
 parser.add_argument("--check", action="store_true")
 parser.add_argument("--wide", action="store_true",
                     help="also probe CSS-wide keywords on cleanly accepted properties")
@@ -33,6 +34,11 @@ for row in rows:
     if (row["tag"], row["value"], row["expected"], row["diagnostic"]) != (
             record["tag"], record["value"], record["outcome"], record.get("diagnostic", "")):
         raise ValueError("Stale probe for " + row["property"])
+    if args.candidate and "renderer" in record:
+        profile = record["renderer"]
+        row["expected"] = profile["outcome"]
+        row["diagnostic"] = ""
+        record["wideAccepted"] = profile["wideAccepted"]
 tags = {
     "div": "<div/>",
     "text": "<text>Sample words</text>",
