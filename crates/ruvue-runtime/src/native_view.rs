@@ -126,6 +126,17 @@ use dependencies::{Changes, Dependency, dependencies};
 pub type Emissions = Vec<(String, Vec<Scalar>)>;
 pub type BoundEngine = Box<dyn FnOnce(Profiler) -> Result<Box<dyn crate::ScriptEngine>>>;
 pub trait Component {
+    /// Immutable list projection. Check all keys once, then clone only the requested slice.
+    fn window_rows(
+        &self,
+        _field: usize,
+        _key: usize,
+        _range: std::ops::Range<usize>,
+        _validate: bool,
+    ) -> Result<Option<(usize, Scalar)>> {
+        Ok(None)
+    }
+
     fn event_suspended(&self) -> bool {
         false
     }
@@ -374,6 +385,7 @@ impl Row {
 }
 #[derive(Default)]
 struct Table {
+    page: Option<(usize, usize)>,
     snapshot_bytes: usize,
     revision: u64,
     keyed: BTreeMap<String, Arc<Row>>,
@@ -412,6 +424,8 @@ fn ambiguous(plan: &Plan) -> BTreeSet<&str> {
 type ReferenceKey = (Key, u64, String);
 type Snapshots = BTreeMap<ReferenceKey, (usize, Vec<Scalar>)>;
 pub struct NativeView {
+    retained_rows: BTreeSet<Key>,
+    demand: Option<(usize, std::ops::Range<usize>)>,
     audit_instances: bool,
     cancellation: Option<crate::ScriptCancellation>,
     scripts: Option<Rc<ScriptSession>>,
@@ -457,7 +471,26 @@ impl NativeView {
         full: bool,
         tasks: TaskPort,
     ) -> Result<(Self, Patch)> {
-        Self::with_mode(plan, factories, full, !full, tasks, None, None)
+        Self::with_mode(plan, factories, full, !full, tasks, None, None, false)
+    }
+    pub fn mount_window_worker(
+        plan: &Plan,
+        factories: &'static [Factory],
+        full: bool,
+        tasks: TaskPort,
+        inputs: crate::Inputs,
+        window: bool,
+    ) -> Result<(Self, Patch)> {
+        Self::with_mode(
+            plan,
+            factories,
+            full,
+            !full,
+            tasks,
+            Some(inputs.into_script_cancellation()),
+            None,
+            window,
+        )
     }
     pub fn mount_worker(
         plan: &Plan,
@@ -474,6 +507,7 @@ impl NativeView {
             tasks,
             Some(inputs.into_script_cancellation()),
             None,
+            false,
         )
     }
     /// Keep native bindings on this worker and create its VM only on demand.
@@ -493,6 +527,7 @@ impl NativeView {
             tasks,
             Some(inputs.into_script_cancellation()),
             Some(factory),
+            false,
         )
     }
     pub fn mount(plan: &Plan, factories: &'static [Factory]) -> Result<(Self, Patch)> {
@@ -504,9 +539,11 @@ impl NativeView {
             TaskPort::default(),
             None,
             None,
+            false,
         )
     }
     /// Full mode reevaluates every instance for differential tests.
+    #[allow(clippy::too_many_arguments)]
     fn with_mode(
         plan: &Plan,
         factories: &'static [Factory],
@@ -515,8 +552,11 @@ impl NativeView {
         tasks: TaskPort,
         cancellation: Option<crate::ScriptCancellation>,
         script_factory: Option<BoundEngine>,
+        window: bool,
     ) -> Result<(Self, Patch)> {
         let mut view = Self {
+            retained_rows: Default::default(),
+            demand: None,
             cancellation,
             scripts: None,
             audit_instances: std::env::var("RUVUE_INSTANCE_AUDIT").as_deref() == Ok("1"),
@@ -547,6 +587,29 @@ impl NativeView {
             active: Default::default(),
         };
         view.ensure(0, &Row::default(), &[])?;
+        if window
+            && !full
+            && !view.audit_instances
+            && !view.has_refs
+            && plan.sites.len() == 2
+            && plan.slots.len() == 1
+            && plan.slots[0].guard.is_none()
+            && plan
+                .events
+                .values()
+                .all(|e| e.site == 1 && e.list == Some(0) && e.assign.is_none() && e.next.is_none())
+            && plan.sites[1].listeners.is_empty()
+            && plan.sites[1].context.is_empty()
+            && let Some(each) = &plan.slots[0].each
+            && each.parent.is_none()
+            && matches!(each.source, ListSource::Field(_))
+            && each
+                .columns
+                .iter()
+                .all(|c| c.guard.is_none() && c.each.is_none() && c.write.is_none())
+        {
+            view.demand = Some((0, 0..64));
+        }
         let patch = view.settle()?;
         view.audit_sessions("mount");
         Ok((view, patch))
@@ -917,6 +980,13 @@ impl NativeView {
         }
         self.event_depth += 1;
         let result = self.invoke_one(handler, row, params);
+        // Only an action can mutate a demand-mounted leaf. Preserve its local
+        // state across page eviction without retaining untouched siblings.
+        if self.demand.is_some()
+            && let Ok(key) = self.key(1, row)
+        {
+            self.retained_rows.insert(key);
+        }
         self.event_depth -= 1;
         if let Some(session) = outer {
             session.set_action_start(None)?;
@@ -1176,6 +1246,7 @@ impl NativeView {
                 let deps = &self.deps[i];
                 let changed = deps.columns.affected(&self.dirty);
                 if cached
+                    && !self.dirty.lists.contains(&i)
                     && !changed
                     && !deps.source.affected(&self.dirty)
                     && each.parent.is_none_or(|p| !self.dirty.lists.contains(&p))
@@ -1248,7 +1319,32 @@ impl NativeView {
                 continue;
             }
             let source = match &each.source {
-                ListSource::Field(id) => self.instance(site, &parent)?.get(*id)?,
+                ListSource::Field(id) => {
+                    let slice = if let Some((_slot, range)) =
+                        self.demand.clone().filter(|(slot, _)| *slot == index)
+                    {
+                        let validate = previous.is_none();
+                        let res = self.instance(site, &parent)?.component.window_rows(
+                            *id,
+                            each.key,
+                            range.clone(),
+                            validate,
+                        )?;
+                        if let Some((total, values)) = res {
+                            table.page = Some((range.start.min(total), total));
+                            Some(values)
+                        } else {
+                            self.demand = None;
+                            None
+                        }
+                    } else {
+                        None
+                    };
+                    match slice {
+                        Some(v) => v,
+                        None => self.instance(site, &parent)?.get(*id)?,
+                    }
+                }
                 ListSource::Column { list, column } => {
                     let owner = self.plan.slots[*list]
                         .each
@@ -1276,7 +1372,8 @@ impl NativeView {
                 return Err(error("Expected Vec field"));
             };
             let prefix = parent.key(parent.levels.len())?;
-            for (i, columns) in rows.iter().enumerate() {
+            for (local, columns) in rows.iter().enumerate() {
+                let i = local + table.page.map_or(0, |p| p.0);
                 let id = columns
                     .get(each.key)
                     .ok_or_else(|| error("Missing row key"))?
@@ -1632,6 +1729,25 @@ impl Behavior for NativeView {
     fn action(&mut self, name: &str, args: &[Value]) -> Result<()> {
         // Listener calls, resumptions and settlement all belong to this input.
         self.remaining_events = crate::MAX_EVENTS;
+        if name == "__rvWindow" {
+            let [Value::Number(first), Value::Number(end)] = args else {
+                return Err(Error::Closed);
+            };
+            let (slot, range) = self.demand.as_mut().ok_or(Error::Closed)?;
+            if !first.is_finite()
+                || !end.is_finite()
+                || first.fract() != 0.
+                || end.fract() != 0.
+                || *first < 0.
+                || first > end
+                || *end > i32::MAX as f64
+            {
+                return Err(Error::Closed);
+            }
+            *range = (*first as usize).saturating_sub(16)..(*end as usize + 32);
+            self.dirty.lists.insert(*slot);
+            return Ok(());
+        }
         if name == "__rvKeyboard" {
             let [
                 Value::String(event),
@@ -1777,7 +1893,9 @@ impl NativeView {
         // Child identities extend their parent's path. Reverse order disposes children first.
         let retired = self
             .instances
-            .extract_if(.., |key, _| !self.active.contains(key))
+            .extract_if(.., |key, _| {
+                !self.active.contains(key) && !self.retained_rows.contains(key)
+            })
             .map(|(_, instance)| instance)
             .collect::<Vec<_>>();
         Self::dispose(retired.into_iter().rev()).and(self.check_release())

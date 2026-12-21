@@ -1,6 +1,6 @@
 # Fixed-height component rows
 
-Opt in with `<div windowing="fixed" class="viewport">`. Omit the attribute or use `none` to mount all rows. [Editors.rv](Editors.rv) uses a keyed Rust component with its own editable state. Component instances survive scrolling. Only visible rows have native scene nodes.
+Opt in with `<div windowing="fixed" class="viewport">`. Omit the attribute or use `none` to mount all rows. [Editors.rv](Editors.rv) uses a keyed Rust component with its own editable state. Edited row state survives scrolling. Only visible rows have native scene nodes.
 
 Use one vertical, non-wrapping flex scroll container per view and one direct keyed repeat. Set positive fixed CSS heights on both container and row. Use non-growing, non-shrinking rows in normal flow. Keep vertical padding, borders, gaps and row margins out of the interval geometry. Put decoration inside the row. Dynamic heights, nested repeats and conditional filtering are outside this contract. Older hosts must be rebuilt to read the new binding flag.
 
@@ -26,3 +26,34 @@ Both builds used Ruvis `70ec16e`. The baseline was Ruvue `5e9dc86`, the candidat
 | 100,000 | candidate | 865.16 | 298.96 | 296.70 | 0.582 | 0.031 | 0.635 / 0.543 |
 
 Values are medians, with per-process medians for scrolling. Ready measures the offline host's initialization. At 100,000 items its maximum rose from 1451 to 1675 ms. A concurrent debug build also caused a 5 s settlement timeout. The isolated rerun passed with the same timeout. These results do not establish faster scrolling or bounded memory. This path uses Ruvue scene intervals and does not exercise Ruvis keyed patches. RV-Explorer's manual pool and desktop presentation require separate measurements.
+
+## P11 demand projection
+
+The fixed Rust worker can page a single unguarded, flat, immutable keyed
+source with action-only child components. It checks all keys on mount,
+projects 64 initial rows and requests the visible interval plus 16 preceding
+and 32 following rows on misses. The worker discards untouched off-page
+instances and keeps acted-on instances by identity. Total memory still
+includes the application vector, transient key validation and any retained
+state. Watch sessions and ineligible plans use complete projection.
+
+Run `python tools/m38/window.py <cli> --memory` for the original gates plus
+a million-row public fixed-window round trip. The separate Windows Release
+comparison used the same Rust-view software host, 10 fresh processes per
+cell, reversed ordering after five rounds. Each run verified ten row roots,
+labels, a single delta for each click and 36 frame hashes against the other
+engine (720 pairs). Time in ms, memory in MiB, medians at offline readiness
+and per-process scroll medians. Desktop presentation is outside this sample.
+
+| Rows | Ruvis | Ready | Private | Working set | Peak private | Forward / reverse | Last click / projection |
+|---:|---|---:|---:|---:|---:|---:|---:|
+| 100k | 27f0dff | 38.11 | 9.26 | 19.54 | 25.25 | 0.911 / 0.820 | 0.773 / 0.024 |
+| 100k | 58cead8 | 29.40 | 9.29 | 19.53 | 25.19 | 0.671 / 0.587 | 0.680 / 0.025 |
+| 1M | 27f0dff | 420.80 | 66.12 | 74.66 | 83.11 | 0.799 / 0.798 | 0.803 / 0.020 |
+| 1M | 58cead8 | 350.05 | 66.12 | 74.64 | 83.12 | 0.875 / 0.818 | 0.733 / 0.023 |
+
+Both sides use the new worker. Ruvis keyed ranges, patches and resource
+budgets are outside this path. Concurrent load varied. Million-row maximum
+ready time rose from 737 to 897 ms. An earlier 42518e7 run under build load
+reached 1553 ms. The debug full-projection control timed out once under
+load and passed on repeat with unchanged limits.

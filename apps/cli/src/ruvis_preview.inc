@@ -265,6 +265,10 @@ impl Preview {
         if self.full_sync || dirty || self.last_view != Some((switches, self.scene.focused()))
             || self.live.needs_refresh(&self.scene, &self.bridge.model)
         {
+            #[cfg(feature = "script")]
+            if self.bridge.request_rows(&self.live,&self.scene)? {
+                self.bridge.settle(&mut self.live,&mut self.scene,&self.progress).map_err(|e|e.to_string())?;
+            }
             self.live.sync(&mut self.scene, &self.bridge.model)?;
             self.last_view = Some((switches, self.scene.focused()));
             if let Some(t) = &mut self.trace { t.syncs += 1; }

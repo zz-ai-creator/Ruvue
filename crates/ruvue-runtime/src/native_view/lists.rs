@@ -105,6 +105,7 @@ pub fn unpack_window(raw: &str) -> Result<Vec<Cells>> {
 // Validate every payload up front, including rows outside the visible window.
 #[derive(Default)]
 pub struct ListRows {
+    page: Option<(usize, usize)>,
     dense: Vec<Cells>,
     packed: Option<Packed>,
 }
@@ -117,6 +118,7 @@ impl From<Vec<Cells>> for ListRows {
     fn from(dense: Vec<Cells>) -> Self {
         Self {
             dense,
+            page: None,
             packed: None,
         }
     }
@@ -148,10 +150,33 @@ impl ListRows {
         }
         Ok(Self {
             dense: vec![],
+            page: None,
             packed: Some(Packed { raw, keys, rows }),
         })
     }
+    pub fn page(raw: &str) -> Result<Self> {
+        let (start, len, dense): (usize, usize, Vec<Cells>) =
+            serde_json::from_str(raw).map_err(|_| Error::Closed)?;
+        if start > len
+            || dense.len() > len - start
+            || dense.iter().any(|r| !r.contains_key("rvKey"))
+        {
+            return Err(Error::Closed);
+        }
+        Ok(Self {
+            page: Some((start, len)),
+            dense,
+            packed: None,
+        })
+    }
+    pub fn covers(&self, start: usize, end: usize) -> bool {
+        self.page
+            .is_none_or(|(i, _)| start >= i && end <= i + self.dense.len())
+    }
     pub fn len(&self) -> usize {
+        if let Some((_, len)) = self.page {
+            return len;
+        }
         self.packed
             .as_ref()
             .map_or(self.dense.len(), |p| p.rows.len())
@@ -161,7 +186,7 @@ impl ListRows {
     }
     pub fn get(&self, i: usize) -> Option<&Cells> {
         let Some(p) = &self.packed else {
-            return self.dense.get(i);
+            return self.dense.get(i.checked_sub(self.page.map_or(0, |p| p.0))?);
         };
         let (range, cell) = p.rows.get(i)?;
         Some(cell.get_or_init(|| {
@@ -171,7 +196,10 @@ impl ListRows {
         }))
     }
     pub fn iter(&self) -> impl Iterator<Item = &Cells> {
-        (0..self.len()).map(|i| &self[i])
+        let range = self
+            .page
+            .map_or(0..self.len(), |(i, _)| i..i + self.dense.len());
+        range.map(|i| &self[i])
     }
     pub fn push(&mut self, row: Cells) {
         self.materialize();
@@ -184,6 +212,17 @@ impl ListRows {
         }
     }
     pub fn patch(&mut self, raw: &str, revision: &mut u64) -> Result<Option<Vec<usize>>> {
+        if let Some((start, _)) = self.page {
+            // Delta indices are local to the worker snapshot. Scene invalidation
+            // consumes absolute list indices, including after a jump.
+            let delta: Delta = serde_json::from_str(raw).map_err(|_| Error::Closed)?;
+            if delta.structural() {
+                return Err(Error::Closed);
+            }
+            return apply(raw, revision, &mut self.dense).map(|changed| {
+                changed.map(|indices| indices.into_iter().map(|i| start + i).collect())
+            });
+        }
         if self.packed.is_none() {
             return apply(raw, revision, &mut self.dense);
         }
@@ -259,6 +298,20 @@ impl Table {
         delta: bool,
         compact_supported: bool,
     ) -> Result<Option<String>> {
+        if let Some((start, len)) = self.page {
+            let rows: Vec<_> = self
+                .order
+                .iter()
+                .map(|key| self.keyed[key].cells.as_ref())
+                .collect();
+            let raw = format!("~{}", json(&(start, len, rows))?);
+            if raw.len() > crate::MAX_BYTES {
+                return Err(Error::Busy);
+            }
+            self.snapshot_bytes = raw.len();
+            self.revision = 0;
+            return Ok(Some(raw));
+        }
         // Keep the complete table within the same limit after any number of additions.
         let bytes = 2
             + self.keyed.values().map(|r| r.bytes).sum::<usize>()
@@ -380,7 +433,9 @@ impl NativeView {
         let Some(Scalar::Int(index)) = prev.locals.last() else {
             return Ok(None);
         };
-        let index = *index as usize;
+        let Some(index) = (*index as usize).checked_sub(table.page.map_or(0, |p| p.0)) else {
+            return Ok(None);
+        };
         if table.order.get(index) != Some(&key) {
             return Ok(None);
         }
@@ -556,6 +611,20 @@ pub fn apply(raw: &str, revision: &mut u64, rows: &mut Vec<Cells>) -> Result<Opt
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn page_changes_use_absolute_scene_indices() {
+        let mut rows = ListRows::page(r#"[999999,1000000,[{"rvKey":"a","v0":"0"}]]"#).unwrap();
+        assert_eq!(rows.len(), 1000000);
+        assert!(rows.get(0).is_none());
+        assert!(rows.covers(999999, 1000000));
+        assert!(!rows.covers(999998, 1000000));
+        let mut rev = 0;
+        let update = r#"{"base":0,"revision":1,"len":1,"columns":[[0,"a",{"v0":"1"}]]}"#;
+        assert_eq!(rows.patch(update, &mut rev).unwrap(), Some(vec![999999]));
+        assert_eq!(rows[999999]["v0"], "1");
+        assert!(rows.patch(update, &mut rev).is_err());
+        assert!(ListRows::page("[2,1,[]]").is_err());
+    }
     #[test]
     fn packed_bindings_decode_only_touched_rows_and_preserve_edits_on_reorder() {
         let mut rows =

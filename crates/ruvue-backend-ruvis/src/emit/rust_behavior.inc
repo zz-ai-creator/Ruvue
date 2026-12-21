@@ -19,6 +19,12 @@ impl Component for Instance {
         self.1=next;
         Ok(())
     }
+    fn window_rows(&self,field:usize,key:usize,range:std::ops::Range<usize>,validate:bool)->Result<Option<(usize,Scalar)>>{
+        match (field,key) {
+            // @window_rows
+            _=>Ok(None)
+        }
+    }
     fn read(&self,index:usize)->Result<Scalar>{
         match index {
             // @read

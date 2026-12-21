@@ -475,7 +475,10 @@ impl Program {
         }
         if compiled {
             let module = self.behavior.as_ref().expect("Rust view");
-            code = code.replace("&document().plan", "binding_plan()");
+            code = code.replace("&document().plan", "binding_plan()").replace(
+                "document().nodes.iter().any(|n|n.bindings.windowed)",
+                "templates().iter().any(|n|n.windowed)",
+            );
             if matches!(kind, HostKind::StaticCargo) {
                 for (name, enabled) in [
                     ("script", true),
@@ -706,7 +709,22 @@ pub(super) fn worker_source(rust: bool, bindings: bool) -> String {
         shared.replace("// @dom_route_dispatch","// @standard_rust").replace("// @keyboard_payload",r#"self.session.worker.push("__rvKeyboard",args,Policy::Ordered)?;"#).replace("// @refresh",r#"self.session.worker.push("__rvEdited", vec![], Policy::Latest)?;"#).replace("// @engine\n","")
         .replace("// @start\n","fn start(wake: impl Fn() + Send + 'static) -> ScriptResult<Self> {\n")
         .replace("event.starts_with(\"__rvRowExpr\")","event.starts_with(\"rvOn\")")
+        .replace("// @request_rows",r#"
+        if let Some(parent)=live.window_parent {
+            let w=live.fixed_window(scene,&self.model,parent)?;
+            let name=live.specs[w.root].list.ok_or("Missing row list")?;
+            if !self.model.rows(name,None)?.covers(w.first,w.end) {
+                self.session.worker.push("__rvWindow",vec![Value::Number(w.first as f64),Value::Number(w.end as f64)],Policy::Latest).map_err(|e|e.to_string())?;
+                return Ok(true)
+            }
+        }"#)
         .replace("// @native_delta",r#"
+                if let Some(raw)=raw.strip_prefix('~'){
+                    model.lists.insert(name.into(),ListRows::page(raw)?);
+                    model.revisions.insert(name.into(),0);
+                    model.changes.get_mut().structural=true;
+                    continue;
+                }
                 if raw.starts_with('!') {
                     let rows=ListRows::packed(raw)?;
                     model.nested_lists.remove(name);
@@ -769,13 +787,14 @@ pub(super) fn worker_source(rust: bool, bindings: bool) -> String {
         // @ix_enable_boxes
         let port=tasks.clone();
         // @factory
+        let demand=DEMAND_SAFE && std::env::var_os("RUVUE_WATCH_SESSION").is_none() && document().nodes.iter().any(|n|n.bindings.windowed);
         let worker=Worker::mount(move |inputs|ruvue_runtime::native_view::NativeView::@constructor(&document().plan,FACTORIES,native_full(),port,inputs@extra),KINDS, Host.snapshot(&slots)?, move ||notifier.notify())?;
 "#)
         .replace("// @factory", if bindings {
             "let _bindings=native.port(); let factory=engine; let create=/*ruvue-mixed-factory*/factory;"
         } else { "" })
-        .replace("@constructor", if bindings { "mount_with_engine" } else { "mount_worker" })
-        .replace("@extra", if bindings { ",Box::new(create)" } else { "" })
+        .replace("@constructor", if bindings { "mount_with_engine" } else { "mount_window_worker" })
+        .replace("@extra", if bindings { ",Box::new(create)" } else { ",demand" })
         + r#"
 impl Bridge {
     fn next_task(&mut self, until:Option<std::time::Instant>)->ScriptResult<bool> {
@@ -980,6 +999,20 @@ fn rust_module(root: &ruvue_compiler::rust::Module, dynamic: bool) -> String {
         .declarations()
         .map(|m| dynamic && m.adapter.is_some())
         .collect::<Vec<_>>();
+    let demand = root.declarations().enumerate().all(|(i, m)| {
+        m.library.is_empty()
+            && m.adapter.is_none()
+            && m.hooks.is_empty()
+            && m.refs.is_empty()
+            && m.getters.is_empty()
+            && !m.actions.values().any(|a| a.tasks)
+            && if i == 0 {
+                m.actions.is_empty() && m.writes.is_empty()
+            } else {
+                !m.init && !m.init_props
+            }
+    });
+    writeln!(code, "const DEMAND_SAFE:bool={demand};").unwrap();
     writeln!(code, "const SCRIPT_MODULES:&[bool]=&{scripts:?};").unwrap();
     code
 }
@@ -1125,6 +1158,7 @@ fn component_binding(m: &ruvue_compiler::rust::Module) -> String {
     let mut optional_model = String::new();
     let mut getters = String::new();
     let mut read = String::new();
+    let mut windows = String::new();
     let mut write = String::new();
     let mut rows = String::new();
     let mut actions = String::new();
@@ -1156,6 +1190,38 @@ fn component_binding(m: &ruvue_compiler::rust::Module) -> String {
             "Rows" => row_bindings(&m.lists[name], i, code, code, "", 0, &mut rows),
             _ => code.to_owned(),
         };
+        if ty == "Rows"
+            && !m.getters.contains(name)
+            && !m.optional.contains(name)
+            && m.lists[name].iter().all(|c| {
+                c.children.is_empty()
+                    && c.projected.is_none()
+                    && matches!(format!("{:?}", c.ty).as_str(), "String" | "Int" | "Bool")
+            })
+        {
+            let slice = value.replacen(&format!("{code}.iter()"), "items[start..end].iter()", 1);
+            for (k, col) in m.lists[name].iter().enumerate() {
+                let access = if col.name.is_empty() {
+                    "item".to_string()
+                } else {
+                    format!("&item.{}", col.name)
+                };
+                let empty = if format!("{:?}", col.ty) == "String" {
+                    "id.is_empty() || "
+                } else {
+                    ""
+                };
+                writeln!(windows,r#"({i},{k})=>{{
+                    let items=&{code};
+                    if validate {{
+                        let mut keys=std::collections::HashSet::with_capacity(items.len());
+                        for item in items.iter(){{let id={access};if {empty}!keys.insert(id){{return Err(Error::Type("Missing or duplicate key".into()))}}}}
+                    }}
+                    let start=range.start.min(items.len());let end=range.end.min(items.len());
+                    Ok(Some((items.len(),Scalar::Rows({slice}))))
+                }},"#).unwrap();
+            }
+        }
         writeln!(read, "{i}=>Ok(Scalar::{ty}({value})),").unwrap();
         if m.writes.contains(name) {
             let rhs = if m.optional.contains(name) {
@@ -1308,6 +1374,7 @@ fn component_binding(m: &ruvue_compiler::rust::Module) -> String {
     }"#} else {""})
         .replace("/* @getters */", &getters)
         .replace("// @read", &read)
+        .replace("// @window_rows",&windows)
         .replace("// @optional_model", &optional_model)
         .replace("// @write", &write)
         .replace("// @rows", &rows)

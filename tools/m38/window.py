@@ -160,3 +160,24 @@ if "--memory" in sys.argv:
         assert trace["listSnapshots"] == trace["skippedLists"] == 0
         assert frame["trace"]["sceneRowRoots"] == 10
     (out / "public-fixed.json").write_text(json.dumps(frames))
+
+    # Exercise demand paging far beyond the size of the scalar transport.
+    # A changed component at either end must survive intermediate eviction.
+    million = 1_000_000
+    jump = {"wheel": {"at": [30, 80], "deltaY": 99_999_999}}
+    back = {"wheel": {"at": [30, 80], "deltaY": -99_999_999}}
+    steps = [
+        {"click": "Row 0 value 0"}, jump,
+        {"assertVisible": "Row 999999 value 0"},
+        {"click": "Row 999999 value 0"},
+        {"assertVisible": "Row 999999 value 1"}, back,
+        {"assertVisible": "Row 0 value 1"}, jump,
+        {"assertVisible": "Row 999999 value 1"},
+    ]
+    frames = measure(host["executable"], dict(public, RUVUE_TEST_ROWS=str(million)), 1, steps)
+    assert all(f["trace"]["sceneRowRoots"] == 10 for f in frames)
+    for i in (0, 3):
+        stats = frames[i]["trace"]["worker"]["native"]
+        assert stats["instanceVisits"] == stats["rows"] == stats["listDeltas"] == 1
+        assert stats["listSnapshots"] == stats["vmCalls"] == 0
+    (out / "million.json").write_text(json.dumps(frames))

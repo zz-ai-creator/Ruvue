@@ -538,6 +538,10 @@ impl Bridge {
             Ok(true)
         }else{Ok(false)}
     }
+    fn request_rows(&mut self,live:&Live,scene:&Scene)->Result<bool,String>{
+        // @request_rows
+        Ok(false)
+    }
     fn frame(&mut self) -> ScriptResult<bool> {
         if self.session.worker.queued()==0{self.native_message(None)?;}
         let changed = match self.session.worker.poll()? {

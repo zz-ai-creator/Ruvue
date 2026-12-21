@@ -77,6 +77,11 @@ impl WindowState {
     fn sync(&mut self, scene: &mut Scene) {
         if let Err(e)=self.bridge.replace_hint(&self.live,scene){self.fail(e);return;}
         let start=self.frame_trace.as_ref().map(|_|std::time::Instant::now());
+        match self.bridge.request_rows(&self.live,scene){
+            Ok(true)=>return,
+            Err(e)=>{self.fail(e);return},
+            Ok(false)=>{}
+        }
         let result=self.live.sync(scene,&self.bridge.model);
         if let (Some(start),Some(trace))=(start,self.frame_trace.as_mut()){
             trace.syncs+=1;
