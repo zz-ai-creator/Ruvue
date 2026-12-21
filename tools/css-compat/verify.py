@@ -4,8 +4,9 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import subprocess
 import sys
+
+from gate_metrics import run_gate, rust_trace
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -169,7 +170,7 @@ def main():
     args = parser.parse_args()
     cli = args.cli.resolve(strict=True)
     browser = args.browser.resolve(strict=True)
-    if not __debug__:
+    if not __debug__ or os.getenv("PYTHONOPTIMIZE"):
         raise SystemExit("Python assertions must be enabled")
     out = ROOT / "target/css-gates"
     out.mkdir(parents=True, exist_ok=True)
@@ -178,21 +179,13 @@ def main():
     fingerprint = digest(cli)
     checked = []
 
-    def run(label, *command, registry=False):
-        env = os.environ.copy()
-        if registry:
-            env.pop("RUVIS_PATH", None)
-        log = out / (label + ".log")
-        print("Running", label, flush=True)
-        with log.open("wb") as stream:
-            result = subprocess.run(command, cwd=ROOT, env=env, stdout=stream, stderr=subprocess.STDOUT)
-        if result.returncode:
-            raise SystemExit(f"{label} failed ({result.returncode}), see {log}")
-        checked.append(label)
-
+    (out / "timings.jsonl").write_bytes(b"")
+    trace = os.getenv("RUVUE_CSS_TRACE_RUST") == "1"
+    env = rust_trace(out)[0] if trace else os.environ.copy()
     candidate = None
     for label, command, registry in inventory(cli, browser, out, bool(os.getenv("RUVIS_PATH"))):
-        run(label, *command, registry=registry)
+        run_gate(out, label, command, registry, env, trace)
+        checked.append(label)
         if label == "imports":
             verify_imports(out / "imports")
         if label == "candidate-imports":

@@ -1,9 +1,29 @@
 """Run a CSS fixture on distinct native execution paths and verify CLI evidence."""
+import hashlib
 import json
 import os
 import re
 from pathlib import Path
 import subprocess
+import time
+
+
+def host_environment(mode):
+    env = dict(os.environ, RUVUE_DEV_HOST=mode)
+    # Resolve relative settings before subprocess.run changes into a fixture.
+    for key in ("RUVUE_CACHE_DIR", "RUVIS_PATH", "RUVUE_DEV_ROOT", "CARGO_TARGET_DIR"):
+        if env.get(key) and not Path(env[key]).is_absolute():
+            env[key] = str(Path(env[key]).resolve())
+    return env
+
+
+def rust_fixture(root, mode, case):
+    """Reuse the dev model, but give each static source a stable Cargo identity."""
+    if mode not in ("required", "off") or not re.fullmatch("[a-z0-9-]+", case):
+        raise ValueError((mode, case))
+    path = root if mode == "required" else root / "static" / case
+    path.mkdir(parents=True, exist_ok=True)
+    return path
 
 
 def verify_actions(report, scenario):
@@ -49,9 +69,10 @@ class NativeHosts:
         source = (out / "App.rv").read_bytes()
         index = ("required", "off").index(mode)
         scenario = json.loads((out / "steps.json").read_bytes())
+        env = host_environment(mode)
         behavior = None
         if not re.search(rb"<script\b", source, re.I):
-            profile = json.loads(subprocess.check_output([cli, "context", "App.rv", "--json"], cwd=out))
+            profile = json.loads(subprocess.check_output([cli, "context", "App.rv", "--json"], cwd=out, env=env))
             if not profile.get("ok"):
                 raise RuntimeError(profile.get("diagnostics"))
             behavior = profile["behavior"]
@@ -61,11 +82,30 @@ class NativeHosts:
         command = [cli, "test", "App.rv", "--scenario", "steps.json", *options, "--json"]
         if execution == "static-rust":
             command.append("--release")
+        start = time.monotonic()
         result = subprocess.run(command, cwd=out, capture_output=True,
-                                env=dict(os.environ, RUVUE_DEV_HOST=mode))
+                                env=env)
+        elapsed = time.monotonic() - start
+        report = None if result.returncode else json.loads(result.stdout)
+        if log := os.getenv("RUVUE_CSS_HOST_LOG"):
+            row = dict(entry=str(out), mode=mode, seconds=elapsed, returncode=result.returncode,
+                       source=hashlib.sha256(source).hexdigest())
+            if b"library.css" in source and (out / "library.css").is_file():
+                row["stylesheet"] = hashlib.sha256((out / "library.css").read_bytes()).hexdigest()
+            # Output names differ between hosts. Preserve every action and all other parameters.
+            steps = scenario.get("steps") if isinstance(scenario, dict) else scenario
+            if isinstance(steps, list):
+                actions = [{"screenshot": True} if isinstance(s, dict) and s.keys() == {"screenshot"}
+                           else s for s in steps]
+                row["scenario"] = hashlib.sha256(json.dumps(actions, sort_keys=True).encode()).hexdigest()
+                row["frames"] = actions.count({"screenshot": True})
+            if report is not None:
+                row.update(execution=report.get("execution"), engine=report.get("engine"),
+                           steps=len(report.get("steps", [])), cache=report.get("hostCache"))
+            with open(log, "a", encoding="utf8") as stream:
+                print(json.dumps(row), file=stream)
         if result.returncode:
             return result
-        report = json.loads(result.stdout)
         verify_steps(report, scenario, engine, execution)
         executable = Path(report["executable"]).resolve(strict=True)
         if not index:

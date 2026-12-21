@@ -1,9 +1,7 @@
 """Alternate identical individual and grouped workloads, recording actual rustc units."""
 import argparse
 import json
-import os
 from pathlib import Path
-import runpy
 from statistics import median
 import subprocess as sp
 import sys
@@ -11,7 +9,8 @@ import tempfile
 import time
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[2]
+sys.path.insert(0, str(HERE.parent))
+from gate_metrics import ROOT, rust_trace
 
 
 def evidence(report):
@@ -33,17 +32,7 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     folder = Path(tempfile.mkdtemp(prefix="comparison-", dir=out))
     print(folder, flush=True)
-    wrapper = folder / ("trace.exe" if os.name == "nt" else "trace")
-    rs = folder / "trace.rs"
-    rs.write_text(runpy.run_path(str(ROOT / "tools/check-rust-view.py"))["WRAPPER"], encoding="utf8")
-    sp.run(["rustc", "--edition=2024", rs, "-o", wrapper], check=True)
-    units = folder / "units.log"
-    env = dict(os.environ, RUSTC_WRAPPER=str(wrapper), TRACE_FILE=str(units))
-    # A broken tracer must never count as zero work.
-    sp.run([wrapper, "rustc", "--crate-name", "trace_probe", "--edition=2024", rs,
-            "--emit=metadata", "--out-dir", folder], env=env, check=True)
-    if "trace_probe false false" not in units.read_text():
-        raise RuntimeError("No rustc trace")
+    env, units = rust_trace(folder)
     args_ = [sys.executable, HERE / "run.py", args.cli.resolve(), "--browser", args.browser.resolve(),
              "--engine", args.engine, "--out", out]
     for case in args.case or []:

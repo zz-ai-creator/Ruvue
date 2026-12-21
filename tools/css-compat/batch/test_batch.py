@@ -18,6 +18,10 @@ from verify import inventory, manifest, ROOT
 
 
 class BatchTests(unittest.TestCase):
+    def test_benchmark_entry(self):
+        subprocess.run([sys.executable, Path(__file__).with_name("benchmark.py"), "--help"],
+                       check=True, stdout=subprocess.PIPE)
+
     def test_inventory_and_scopes(self):
         cases, isolated = run.plan([])
         self.assertEqual(len(manifest()), 115)

@@ -1,10 +1,83 @@
 """Regression checks for false positives in CSS release evidence."""
 import copy
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
 import json
+import os
+import subprocess
 import unittest
 
-from native_hosts import expected_host, verify_steps
+from gate_metrics import counts, run_gate
+from measure_static import evidence
+from native_hosts import host_environment, expected_host, rust_fixture, verify_steps
 from verify import HERE, verify_diagnostics
+
+
+class StaticGates(unittest.TestCase):
+    def test_measurement_requires_assertions(self):
+        result = subprocess.run([sys.executable, HERE / "measure_static.py", "--help"],
+                                env=dict(os.environ, PYTHONOPTIMIZE="1"), capture_output=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(b"Enable Python assertions", result.stderr)
+
+    def test_relative_cache_is_independent_of_fixture(self):
+        from unittest.mock import patch
+        with patch.dict(os.environ, RUVUE_CACHE_DIR="my-cache", RUVIS_PATH="../renderer"):
+            env = host_environment("off")
+            self.assertEqual(Path(env["RUVUE_CACHE_DIR"]), Path("my-cache").resolve())
+            self.assertEqual(Path(env["RUVIS_PATH"]), Path("../renderer").resolve())
+
+    def test_fixture_identity(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.assertEqual(rust_fixture(root, "required", "first"), rust_fixture(root, "required", "next"))
+            first = rust_fixture(root, "off", "first")
+            self.assertNotEqual(first, rust_fixture(root, "off", "next"))
+            self.assertEqual(first, rust_fixture(root, "off", "first"))
+            with self.assertRaises(ValueError):
+                rust_fixture(root, "off", "../first")
+
+    def test_rustc_counts(self):
+        with TemporaryDirectory() as tmp:
+            log = Path(tmp) / "rustc"
+            log.write_text("___ false true\nlib false false\nlib true false\nruvue_" +
+                           "a" * 32 + " true false\n", encoding="utf8")
+            self.assertEqual(counts(log), dict(units=3, linkRequests=2, appLinkRequests=1))
+            log.write_text("malformed", encoding="utf8")
+            with self.assertRaises(ValueError):
+                counts(log)
+
+    def test_failure_is_timed_and_propagated(self):
+        with TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            cmd = [sys.executable, "-c", "import os; raise SystemExit(3 if 'RUVIS_PATH' not in os.environ else 0)"]
+            with self.assertRaises(SystemExit):
+                run_gate(out, "failure", cmd, True, dict(os.environ, RUVIS_PATH="renderer"), False)
+            row = json.loads((out / "timings.jsonl").read_bytes())
+            self.assertEqual(row["returncode"], 3)
+            self.assertGreater(row["seconds"], 0)
+            self.assertIsNone(row["rustc"])
+
+    def test_warm_controls(self):
+        rows = []
+        for mode, path in [("required", "rust-view"), ("off", "static-rust")]:
+            for i in range(5):
+                rows.append(dict(mode=mode, returncode=0, execution=path, engine="native",
+                                 source=str(min(i, 3)), entry=str(min(i, 3)), scenario="resize" if i == 4 else "initial",
+                                 steps=12 if i == 4 else 1, frames=6 if i == 4 else 1, cache={"cargoFresh": True}))
+            rows.append(dict(mode=mode, returncode=1, source="3", entry="3", scenario="invalid"))
+
+        def check(hosts, units=0):
+            return evidence("viewport_axes", hosts, {"units": units}, True)
+        self.assertEqual(len(check(rows)), 12)
+        for invalid in [rows[:-1], rows[1:], rows + rows[:1], [rows[1], *rows[1:]],
+                        [dict(rows[0], source="other"), *rows[1:]], [*rows[:-1], dict(rows[-1], entry="wrong")], [dict(rows[0], engine="v8"), *rows[1:]],
+                        [dict(rows[0], cache={"cargoFresh": False}), *rows[1:]]]:
+            with self.assertRaises(ValueError):
+                check(invalid)
+        with self.assertRaises(ValueError):
+            check(rows, 1)
 
 
 class HostEvidence(unittest.TestCase):

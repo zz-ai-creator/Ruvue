@@ -3,7 +3,7 @@ import argparse
 import json
 from pathlib import Path
 
-from native_hosts import NativeHosts
+from native_hosts import NativeHosts, rust_fixture
 from PIL import Image, ImageChops
 from playwright.sync_api import sync_playwright
 
@@ -62,14 +62,15 @@ with sync_playwright() as pw:
         assert page.evaluate("matchMedia('(orientation:landscape)').matches") == (w > h)
         page.screenshot(path=out / f"chrome-{w}-{h}.png")
         expected = Image.open(out / f"chrome-{w}-{h}.png").convert("RGB")
-        (out / "App.rv").write_text(
-            f'<template><window width="{w}px" height="{h}px">{markup}</window></template>'
-            '<script lang="rust">type State=bool;</script><style>'+css+'</style>', encoding="utf8")
+        source = (f'<template><window width="{w}px" height="{h}px">{markup}</window></template>'
+                  '<script lang="rust">type State=bool;</script><style>' + css + '</style>')
         for mode in ("required","off"):
+            fixture = rust_fixture(out, mode, f"{w}x{h}")
+            (fixture / "App.rv").write_text(source, encoding="utf8")
             path = out / f"{mode}-{w}-{h}.png"
             path.unlink(missing_ok=True)
-            (out / "steps.json").write_text(json.dumps([{"screenshot":str(path)}]), encoding="utf8")
-            result = hosts.run(args.cli.resolve(), out, mode)
+            (fixture / "steps.json").write_text(json.dumps([{"screenshot":str(path)}]), encoding="utf8")
+            result = hosts.run(args.cli.resolve(), fixture, mode)
             if result.returncode:
                 raise RuntimeError((result.stdout+result.stderr)[:1600])
             actual = Image.open(path).convert("RGB")

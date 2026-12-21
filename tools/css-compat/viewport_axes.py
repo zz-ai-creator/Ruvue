@@ -3,7 +3,7 @@ import argparse
 import json
 from pathlib import Path
 
-from native_hosts import NativeHosts
+from native_hosts import NativeHosts, rust_fixture
 from PIL import Image, ImageChops
 from playwright.sync_api import sync_playwright
 
@@ -31,6 +31,7 @@ body {margin:0;background:white}
 """
 markup = '<div class="panel"><div class="child"></div></div>'
 hosts = NativeHosts()
+initial_fixtures = {}
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=args.browser)
     page = browser.new_page()
@@ -41,14 +42,16 @@ with sync_playwright() as pw:
         assert page.evaluate("matchMedia('(aspect-ratio:4/3)').matches") == (3*w == 4*h)
         page.screenshot(path=out / f"chrome-{w}-{h}.png")
         expected = Image.open(out / f"chrome-{w}-{h}.png").convert("RGB")
-        (out / "App.rv").write_text(
-            f'<template><window width="{w}px" height="{h}px">{markup}</window></template>'
-            '<script lang="rust">type State=bool;</script><style>'+css+'</style>', encoding="utf8")
+        source = (f'<template><window width="{w}px" height="{h}px">{markup}</window></template>'
+                  '<script lang="rust">type State=bool;</script><style>' + css + '</style>')
         for mode in ("required","off"):
+            fixture = rust_fixture(out, mode, f"{w}x{h}")
+            initial_fixtures[mode] = fixture
+            (fixture / "App.rv").write_text(source, encoding="utf8")
             path = out / f"{mode}-{w}-{h}.png"
             path.unlink(missing_ok=True)
-            (out / "steps.json").write_text(json.dumps([{"screenshot":str(path)}]), encoding="utf8")
-            result = hosts.run(args.cli.resolve(), out, mode)
+            (fixture / "steps.json").write_text(json.dumps([{"screenshot":str(path)}]), encoding="utf8")
+            result = hosts.run(args.cli.resolve(), fixture, mode)
             if result.returncode:
                 raise RuntimeError((result.stdout+result.stderr)[:1600])
             actual = Image.open(path).convert("RGB")
@@ -66,14 +69,16 @@ with sync_playwright() as pw:
         ref.close()
         frames.append(dict(width=w,height=h,scale=scale))
     browser.close()
+# Start the live scenario from the final initial-mount fixture, as before.
 for mode in ("required","off"):
+    fixture = initial_fixtures[mode]
     steps=[]
     for i,viewport in enumerate(frames):
         path=out/f"resize-{mode}-{i}.png"
         path.unlink(missing_ok=True)
         steps.extend([{"setViewport":viewport},{"screenshot":str(path)}])
-    (out/"steps.json").write_text(json.dumps(steps),encoding="utf8")
-    result=hosts.run(args.cli.resolve(),out,mode)
+    (fixture/"steps.json").write_text(json.dumps(steps),encoding="utf8")
+    result=hosts.run(args.cli.resolve(),fixture,mode)
     if result.returncode:
         raise RuntimeError((result.stdout+result.stderr)[:1600])
     for i,viewport in enumerate(frames):
@@ -85,8 +90,8 @@ for mode in ("required","off"):
     print(mode,"six live resize frames RGB identical")
 
     invalid={"setViewport":{"width":0,"height":240,"scale":1}}
-    (out/"steps.json").write_text(json.dumps([invalid]),encoding="utf8")
-    rejected=hosts.run(args.cli.resolve(),out,mode)
+    (fixture/"steps.json").write_text(json.dumps([invalid]),encoding="utf8")
+    rejected=hosts.run(args.cli.resolve(),fixture,mode)
     assert rejected.returncode, "A zero-sized viewport must be rejected"
     diagnostic=json.loads(rejected.stdout)["diagnostics"][0]
     assert diagnostic["action"]=="setViewport" and "Invalid viewport width" in diagnostic["message"], diagnostic

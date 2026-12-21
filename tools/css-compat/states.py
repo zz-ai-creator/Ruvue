@@ -2,7 +2,7 @@
 import hashlib
 import json
 from pathlib import Path
-from native_hosts import NativeHosts
+from native_hosts import NativeHosts, rust_fixture
 import shutil
 import subprocess
 import sys
@@ -60,13 +60,20 @@ def compare_browser(steps, label, linked=False):
         print("Chrome", label, "passed")
 
 
-def verify(steps, label, linked=False):
+def verify(slot, steps, label, linked=False):
     compare_browser(steps, label, linked)
     failures = []
-    (out / "steps.json").write_text(json.dumps(steps), encoding="utf8")
+    source = (out / "App.rv").read_bytes()
+    css = sheet.read_bytes()
     hosts = NativeHosts()
     for mode in ("required", "off"):
-        run = hosts.run(Path(sys.argv[1]).resolve(), out, mode)
+        fixture = rust_fixture(out, mode, slot)
+        if fixture != out:
+            (fixture / "App.rv").write_bytes(source)
+            (fixture / "library.css").write_bytes(css)
+        (fixture / "steps.json").write_text(json.dumps(steps), encoding="utf8")
+        run = hosts.run(Path(sys.argv[1]).resolve(), fixture, mode)
+        assert (fixture / "library.css").read_bytes() == css
         if run.returncode:
             failures.append((mode, (run.stdout + run.stderr)[:2200]))
         else:
@@ -84,13 +91,13 @@ steps = [bounds("Action", 160, 48), {"key": "Tab"}, {"assertFocused": "Ready"},
          {"click": "Ready"}, {"assertFocused":"Ready"}, bounds("Action", 192, 64),
          {"click": "Ready"}, bounds("Action", 160, 64),
          {"pointerDown":[350,200]}, {"pointerUp":[350,200]}, bounds("Action",160,48)]
-verify(steps, "Tailwind focus-visible, has-focus-visible, has-checked and rollback")
+verify("states", steps, "Tailwind focus-visible, has-focus-visible, has-checked and rollback")
 subprocess.run(["node", "node_modules/@tailwindcss/cli/dist/index.mjs", "-i", "variants.css",
                 "-o", sheet], cwd=root, check=True)
 assert hashlib.sha256(sheet.read_bytes()).hexdigest() == (
     "a9204ffc582e82d8c07a5006ff22e9e6718212227ce825a3efd65637a1438871")
 shutil.copyfile(root / "Variants.rv", out / "App.rv")
-verify([bounds("Action", 80, 32), bounds("Group", 80, 32),
+verify("variants", [bounds("Action", 80, 32), bounds("Group", 80, 32),
         {"key": "Tab"}, bounds("Action", 80, 56), bounds("Group", 128, 32),
         {"click": "Ready"}, bounds("Action", 112, 56),
         {"key": "Tab"}, bounds("Action", 112, 32), bounds("Group", 128, 32),
@@ -105,7 +112,7 @@ assert hashlib.sha256(drawer).hexdigest() == (
     "b9d12bae7fbfb2624158d75bfce6c23a0f3b987562c643f8b9e5576774fe24b0")
 sheet.write_bytes(drawer)
 shutil.copyfile(root / "Drawer.rv", out / "App.rv")
-verify([bounds("Token", 160, 40), {"key": "Tab"}, {"assertFocused": "Model"},
+verify("drawer", [bounds("Token", 160, 40), {"key": "Tab"}, {"assertFocused": "Model"},
         {"key": "Space"}, bounds("Token", 120, 40),
         {"key": "Space"}, bounds("Token", 160, 40)],
        "daisyUI drawer root token and rollback", linked=True)
@@ -116,7 +123,7 @@ if "--browser" in sys.argv:
                     "--browser", sys.argv[sys.argv.index("--browser") + 1], "--drawer"], check=True)
 
 if "--drawer-focus" in sys.argv:
-    verify([{"key": "Tab"}, {"assertFocused": "Model"}, {"key": "Tab"},
+    verify("drawer", [{"key": "Tab"}, {"assertFocused": "Model"}, {"key": "Tab"},
             {"assertFocused": "Toggle"}, {"key": "Space"}, bounds("Token", 120, 40),
             {"key": "Space"}, bounds("Token", 160, 40)],
            "daisyUI zero-size toggle keyboard access")

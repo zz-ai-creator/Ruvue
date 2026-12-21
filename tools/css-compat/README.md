@@ -2,6 +2,22 @@
 
 Use the [CSS batch runner](batch/README.md) for focused development. The complete suite below retains both independent execution paths and release checks.
 
+## Measuring repeated Rust builds
+
+From the repository root, with the same release CLI, pinned renderer and per-worktree Cargo and host caches as the desktop gate, run
+
+```sh
+python tools/css-compat/measure_static.py target/release/ruvue.exe --browser "<path to Chrome>"
+```
+
+This runs text_case, orientation, media-logic, viewport_axes and states once for preparation and three more times with warm caches. It keeps their Chrome checks, independent initial mounts, live resize, two rejected scenarios, drawer subtest and distinct native execution paths. Each static input gets a bounded, stable directory under its fixture. Development uses the original model entry. Every run writes the current inputs and invokes both real hosts. Keep one writer per worktree. The first run can still compile each static program and needs additional disk space.
+
+Inspect `target/css-static/<run>/summary.json` and the numbered logs. A warm compilation, non-fresh Cargo report, missing execution or workload change fails the measurement. This focused check does not replace the 115-group desktop gate.
+
+Full runs record per-command wall time and exit status in target/css-gates/timings.jsonl, with individual NativeHosts calls in `<label>.hosts.jsonl`. Set RUVUE_CSS_TRACE_RUST=1 for the same rustc tracing during a full run. Tracing requires an unset RUSTC_WRAPPER. The trace counts non-probe rustc invocations and --emit=link requests, with generated app crates counted separately. These are compiler requests, not elapsed linker time. A null rustc field means tracing was disabled.
+
+## Full regression
+
 [CSS Gallery](../../examples/css-gallery/README.md) adds six independent showcase pages and twelve comparison frames outside the focused regression suite.
 
 Run from the repository root with Cargo, Python 3, Node.js and npm. Use the executable Cargo just built. Adjust its suffix and target directory for your platform.
