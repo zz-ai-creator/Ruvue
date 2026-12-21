@@ -178,6 +178,15 @@ impl Preview {
                 }
                 return Ok(true);
             }
+            "assertScrollBoundary" => {
+                let label=arg["label"].as_str().ok_or("Expected scroll container label")?;
+                let h=self.inspect_target(label,None)?;
+                let expected:[f64;2]=serde_json::from_value(arg["delta"].clone()).map_err(|_|"Expected [x,y] logical deltas")?;
+                let sample:Option<[f64;2]>=None /* @scroll_boundary */;
+                let actual=sample.ok_or("Scroll feedback requires scroll-chain-axes=1")?;
+                if actual!=expected{return Err(format!("{label} boundary: expected {expected:?}, got {actual:?}"))}
+                return Ok(true)
+            }
             "wheel" => {
                 let fields = arg
                     .as_object()

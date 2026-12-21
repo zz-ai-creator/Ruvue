@@ -11,8 +11,13 @@ parser.add_argument("cli", type=Path)
 parser.add_argument("--browser", required=True)
 parser.add_argument("--script", action="store_true")
 parser.add_argument("--invalid-variable", action="store_true")
+parser.add_argument("--visibility", action="store_true")
 args = parser.parse_args()
+if args.visibility and args.invalid_variable:
+    parser.error("--invalid-variable tests pointer-events")
 folder = "css-pointer-events" + ("-script" if args.script else "")
+if args.visibility:
+    folder += "-visibility"
 if args.invalid_variable:
     folder += "-invalid-variable"
 out = Path(__file__).resolve().parents[2] / "target" / folder
@@ -34,6 +39,10 @@ struct State { enabled:bool }
 if args.script:
     script = '<script setup lang="ts">const enabled=ref(false)</script>'
 native = markup.replace("<input ", '<input v-model="enabled" ')
+if args.visibility:
+    # The hidden ancestor keeps its layout; an explicitly visible child
+    # participates in both pointer hit testing and keyboard navigation.
+    css = css.replace("pointer-events:none", "visibility:hidden").replace("pointer-events:auto", "visibility:visible")
 style = "<style>" + css + "</style>"
 if args.invalid_variable:
     # The earlier auto must not survive a defined, empty substitution. The
@@ -50,7 +59,7 @@ with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=args.browser)
     page = browser.new_page(viewport={"width":320,"height":240})
     page.set_content("<!doctype html><style>"+css+"</style>"+markup)
-    for point, expected in [([30,25],"Below"), (None,"Above"), ([150,25],"Child"),
+    for point, expected in [([30,25],"Below"), (None,"Child" if args.visibility else "Above"), ([150,25],"Child"),
                             ([12,92],None), ([30,25],"Above"), ([12,92],None), ([30,25],"Below")]:
         if point:
             page.mouse.click(*point)

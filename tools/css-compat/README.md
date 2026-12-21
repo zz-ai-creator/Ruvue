@@ -16,7 +16,7 @@ For the independent relations gate, append `--relations` to the command above. T
 
 To test invalidation separately, run the same command with `--relations --check-edits`. After timing, the check overwrites a single test entry with checked, filtered, alternatives, checked and checked again. It verifies both hosts, including a template-only edit, a model change, restoration and an unchanged rerun. These deliberate rebuilds are excluded from the warm measurement and recorded in edits.json.
 
-Inspect `target/css-static/<run>/summary.json` and the numbered logs. A warm compilation, non-fresh Cargo report, missing execution or workload change fails the measurement. This focused check does not replace the 115-group desktop gate.
+Inspect `target/css-static/<run>/summary.json` and the numbered logs. A warm compilation, non-fresh Cargo report, missing execution or workload change fails the measurement. This focused check does not replace the 122-group desktop gate.
 
 Full runs record per-command wall time and exit status in target/css-gates/timings.jsonl, with individual NativeHosts calls in `<label>.hosts.jsonl`. Set RUVUE_CSS_TRACE_RUST=1 for the same rustc tracing during a full run. Tracing requires an unset RUSTC_WRAPPER. The trace counts non-probe rustc invocations and --emit=link requests, with generated app crates counted separately. These are compiler requests, not elapsed linker time. A null rustc field means tracing was disabled.
 

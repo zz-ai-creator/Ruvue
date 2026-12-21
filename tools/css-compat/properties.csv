@@ -350,7 +350,7 @@ perspective-origin,div,50%,rejected,RV9001
 place-content,div,space-between center,accepted,
 place-items,div,center end,accepted,
 place-self,div,auto,accepted,
-pointer-events,div,none,rejected,RV9001
+pointer-events,div,none,accepted,
 position,div,relative,accepted,
 print-color-adjust,div,exact,rejected,RV9001
 quotes,div,"""["" ""]""",rejected,RV9001

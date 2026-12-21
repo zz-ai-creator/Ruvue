@@ -63,7 +63,7 @@ impl Effects {
             })
             .join(",");
         format!(
-            "Effects{{layers:css_layers({},{},{}),plan:{},ink:{ink},border_ns:{},color_ns:{},overlay:{:?},mask:{:?},easing:[{curves}],opacity:{:?},z:{},gradient:{gradient},transform:{transform},opacity_ns:{},transform_ns:{},height_ns:{},width_ns:{}}}",
+            "Effects{{text_fill:None,layers:css_layers({},{},{}),plan:{},ink:{ink},border_ns:{},color_ns:{},overlay:{:?},mask:{:?},easing:[{curves}],opacity:{:?},z:{},gradient:{gradient},transform:{transform},opacity_ns:{},transform_ns:{},height_ns:{},width_ns:{}}}",
             super::layers::backgrounds(&self.layer_background, &self.underlays),
             super::layers::emit(&self.layer_mask),
             super::composite::emit(&self.composite),

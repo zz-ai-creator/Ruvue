@@ -28,7 +28,11 @@ impl Renderer {
             .map(Path::to_owned)
             .or_else(|| env::var_os("RUVIS_PATH").map(PathBuf::from))
         else {
-            return Ok(Self::default());
+            let doc = include_str!("registry-ruvis.toml").parse::<toml::Table>()?;
+            return Ok(Self {
+                features: parse(&doc)?,
+                ..Default::default()
+            });
         };
         let dir = [root.join("crates/ruvis"), root.clone()]
             .into_iter()
@@ -71,9 +75,9 @@ pub(crate) fn cargo_inputs() -> Result<RendererFeatures> {
 fn parse(doc: &toml::Table) -> Result<RendererFeatures> {
     let package = doc.get("package").ok_or("Missing Ruvis package")?;
     if package.get("name").and_then(|v| v.as_str()) != Some("ruvis")
-        || package.get("version").and_then(|v| v.as_str()) != Some("0.2.3")
+        || package.get("version").and_then(|v| v.as_str()) != Some("0.2.4")
     {
-        return Err("Expected Ruvis 0.2.3".into());
+        return Err("Expected Ruvis 0.2.4".into());
     }
     let caps = package
         .get("metadata")
@@ -97,10 +101,13 @@ fn parse(doc: &toml::Table) -> Result<RendererFeatures> {
         "motion-tracks",
     ] {
         if !supports(cap) {
-            return Err(format!("Ruvis 0.2.3 requires {cap} revision 1").into());
+            return Err(format!("Ruvis 0.2.4 requires {cap} revision 1").into());
         }
     }
     Ok(RendererFeatures {
+        visibility: supports("visibility"),
+        text_background: supports("text-background"),
+        scroll_axes: supports("scroll-chain-axes"),
         pointer_events: supports("pointer-events"),
         element_blur: supports("element-blur"),
         element_behavior: supports("element-behavior"),
@@ -127,7 +134,7 @@ mod tests {
     fn manifest_and_assembly_agree() {
         let mut doc = r#"[package]
 name="ruvis"
-version="0.2.3"
+version="0.2.4"
 [package.metadata.ruvis.capabilities]
 physical-key-listener=1
 activation-modifiers=1

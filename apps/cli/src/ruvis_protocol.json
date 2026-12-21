@@ -75,6 +75,7 @@
         60
       ]
     ],
+    "assertScrollBoundary": {"label":"Pane","delta":[0,0]},
     "wheel": {
       "at": [
         20,

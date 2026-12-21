@@ -405,6 +405,9 @@
         "none"
       ],
       "overscrollBehavior": {
+        "boundaryFeedback": "logical deltas, no platform drawing",
+        "boundaryFeedbackRequires": "scroll-chain-axes=1",
+        "independentAxesRequires": "scroll-chain-axes=1",
         "scope": "wheel-chain-both-axes",
         "values": [
           "auto",
@@ -811,10 +814,7 @@
     },
     "textBackground": {
       "inlineRuns": false,
-      "renderer": "software",
-      "target": "rectangular clipped text boxes",
-      "values": "solid colors including alpha",
-      "visibleOverflow": false
+      "unclippedRequires": "text-background=1"
     },
     "textTransform": [
       "none",
@@ -858,7 +858,18 @@
       "rem",
       "vw",
       "vh"
-    ]
+    ],
+    "visibility": {
+      "inherited": true,
+      "requires": "visibility=1",
+      "values": [
+        "visible",
+        "hidden",
+        "initial",
+        "inherit",
+        "unset"
+      ]
+    }
   },
   "cssProbes": [
     {
@@ -1464,11 +1475,9 @@
       "value": "pointer"
     },
     {
-      "codes": [
-        "RV9001"
-      ],
+      "codes": [],
       "property": "pointer-events",
-      "status": "rejected",
+      "status": "accepted",
       "tag": "div",
       "value": "none"
     },
@@ -13268,7 +13277,7 @@
       "profile": "boolean",
       "report": null
     },
-    "rendererVersion": "0.2.3",
+    "rendererVersion": "0.2.4",
     "results": [
       "pick",
       "data",

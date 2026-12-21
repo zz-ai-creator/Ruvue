@@ -4,6 +4,13 @@
   "imports": "isolated",
   "candidate-properties": "isolated",
   "candidate-imports": "isolated",
+  "axis-feedback": "isolated",
+  "axis-feedback-rust": "isolated",
+  "visibility": "isolated",
+  "visibility-script": "isolated",
+  "validator-hint": "isolated",
+  "text-background": "isolated",
+  "text-bound": "isolated",
   "warning-capabilities": "isolated",
   "relations": {
     "runner": "relations",

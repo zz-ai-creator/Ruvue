@@ -4,6 +4,9 @@ use std::borrow::Cow;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct RendererFeatures {
+    pub visibility: bool,
+    pub text_background: bool,
+    pub scroll_axes: bool,
     pub pointer_events: bool,
     pub element_blur: bool,
     pub element_behavior: bool,
@@ -24,6 +27,20 @@ pub struct RendererFeatures {
 impl RendererFeatures {
     pub fn assemble(self, source: &str) -> Cow<'_, str> {
         let mut source = Cow::Borrowed(source);
+        if self.visibility {
+            source = Cow::Owned(source.replace(
+                "// @apply_visibility",
+                r#"scene.set_visibility(h, visibility).map_err(|e|format!("Visibility: {e:?}"))?;"#,
+            ));
+        }
+        if self.text_background {
+            source=Cow::Owned(source.replace("/* @native_text_fill */ false","true").replace("// @apply_text_fill",r#"if is_text_visual {scene.set_text_background(h, fx.text_fill).map_err(|e|format!("Text background: {e:?}"))?;}"#));
+        }
+        if self.scroll_axes {
+            source=Cow::Owned(source.replace("None /* @scroll_boundary */",r#"Some(self.scene.take_scroll_boundary(h).map_err(|e|format!("Scroll boundary: {e:?}"))?)"#)
+            .replace("/* @scroll_axes */ scene.set_scroll_chain(h, if overscroll[0]!=0 { ui::ScrollChain::Contain } else { ui::ScrollChain::Edge }).map_err(err)?;",r#"scene.set_scroll_chain_axes(h, overscroll.map(|v| if v==0 {ui::ScrollChain::Edge} else {ui::ScrollChain::Contain})).map_err(err)?;
+                        scene.set_scroll_feedback(h, overscroll.map(|v|v!=2)).map_err(err)?;"#));
+        }
         if self.element_blur {
             source = Cow::Owned(element_blur_host(&source));
         }

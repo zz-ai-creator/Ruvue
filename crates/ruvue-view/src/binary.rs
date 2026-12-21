@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 pub const FORMAT: usize = 6;
-pub const IR_VERSION: u32 = 32;
+pub const IR_VERSION: u32 = 33;
 
 pub fn format_name() -> String {
     format!("rvui-binary-v{FORMAT}")
@@ -400,7 +400,8 @@ pub struct Paint {
     pub themed_button: bool,
     pub cursor: Option<String>,
     pub selectable: Option<bool>,
-    pub contain_scroll: bool,
+    pub overscroll: [u8; 2],
+    pub visibility: Option<bool>,
     #[serde(default)]
     pub hide_scrollbars: bool,
     #[serde(default)]
@@ -498,6 +499,9 @@ impl View {
             }
         }
         for paint in &self.styles {
+            if paint.overscroll.iter().any(|&v| v > 2) {
+                return Err("Invalid scroll policy".into());
+            }
             let fx = &paint.effects;
             if fx.underlays.len() > 14
                 || (!fx.underlays.is_empty() && fx.layer_background.is_none())

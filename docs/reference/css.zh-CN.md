@@ -33,7 +33,7 @@
 - gridKeywords · `{"families": ["grid", "grid-template", "grid-auto-*", "grid-area", "grid-row", "grid-column"], "namedLinesAndAreas": ["shared", "compiled", "rust-view", "static-rust"], "placement": "explicit lines, including equal and reversed lines, remain separate from spans", "values": ["initial", "inherit", "unset"]}`
 - gridShorthands · `{"grid": "explicit or one auto-flow axis", "grid-template": "explicit rows / columns"}`
 - individualTransforms · `{"dimensions": 2, "order": ["translate", "rotate", "scale", "transform"], "shear": false}`
-- interaction · `{"appearance": ["button", "checkbox", "radio", "progress", "select-indicator"], "cursor": ["auto", "default", "pointer", "text", "grab", "grabbing", "crosshair", "move", "col-resize", "row-resize", "ew-resize", "ns-resize", "not-allowed", "no-drop", "none"], "overscrollBehavior": {"scope": "wheel-chain-both-axes", "values": ["auto", "contain", "none"]}, "userSelect": {"target": "scene-text", "values": ["auto", "text", "none"]}}`
+- interaction · `{"appearance": ["button", "checkbox", "radio", "progress", "select-indicator"], "cursor": ["auto", "default", "pointer", "text", "grab", "grabbing", "crosshair", "move", "col-resize", "row-resize", "ew-resize", "ns-resize", "not-allowed", "no-drop", "none"], "overscrollBehavior": {"boundaryFeedback": "logical deltas, no platform drawing", "boundaryFeedbackRequires": "scroll-chain-axes=1", "independentAxesRequires": "scroll-chain-axes=1", "scope": "wheel-chain-both-axes", "values": ["auto", "contain", "none"]}, "userSelect": {"target": "scene-text", "values": ["auto", "text", "none"]}}`
 - intrinsicSizes · `{"gridTracks": ["min-content", "max-content", "fit-content(px or %)"], "height": "stretch or intrinsic on flex and grid items", "minMaxBounds": false, "widthAndFlexBasis": ["min-content", "max-content", "fit-content", "fit-content(px or %)", "stretch"]}`
 - itemBlockification · `inline-block` `inline-grid` `inline-flex`
 - layoutShorthands · `place-items` `place-content` `place-self` `flex-flow` `gap`
@@ -63,11 +63,12 @@
 - staticAttributes · `{"flags": ["i", "s"], "operators": ["=", "~=", "|=", "^=", "$=", "*="], "values": "ASCII word, hyphen, underscore or empty"}`
 - staticMath · `calc` `min` `max` `clamp` `abs` `sign` `sqrt` `pow` `hypot` `exp` `log` `sin` `cos` `tan` `asin` `acos` `atan` `atan2` `mod` `rem`
 - stylesheets · `{"blocks": ["global", "scoped"], "exports": "package.metadata.ruvue.styles", "important": true, "imports": ["relative", "package"], "layers": true, "multiple": true, "priority": ["specificity", "source-order", "inline"], "scopeEscapes": [":deep()", ":global()"], "src": true}`
-- textBackground · `{"inlineRuns": false, "renderer": "software", "target": "rectangular clipped text boxes", "values": "solid colors including alpha", "visibleOverflow": false}`
+- textBackground · `{"inlineRuns": false, "unclippedRequires": "text-background=1"}`
 - textTransform · `none` `uppercase` `lowercase` `capitalize`
 - textWrapMode · `wrap` `nowrap`
 - transitions · `opacity` `translate` `rotate` `scale` `transform` `transform-origin` `color` `background-color` `background-image` `border-color` `box-shadow` `border-radius` `width` `height` `left` `right` `top` `bottom` `margin` `padding` `column-gap` `row-gap` `d` `offset-distance`
 - units · `px` `%` `rem` `vw` `vh`
+- visibility · `{"inherited": true, "requires": "visibility=1", "values": ["visible", "hidden", "initial", "inherit", "unset"]}`
 - dynamicStyles · `{"arrays": true, "keys": ["camelCase", "kebab-case"], "lengthUnits": ["px", "%"], "numericLength": "logical-px", "paint": ["color", "background", "background-color"]}`
 
 ## 声明探测
@@ -213,7 +214,7 @@
 | div | `place-content` | `space-between center` | 接受  |
 | div | `place-items` | `center end` | 接受  |
 | div | `place-self` | `auto` | 接受  |
-| div | `pointer-events` | `none` | 拒绝 RV9001 |
+| div | `pointer-events` | `none` | 接受  |
 | div | `position` | `relative` | 接受  |
 | textarea | `resize` | `none` | 接受  |
 | div | `right` | `0` | 接受  |

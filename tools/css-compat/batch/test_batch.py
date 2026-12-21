@@ -24,8 +24,8 @@ class BatchTests(unittest.TestCase):
 
     def test_inventory_and_scopes(self):
         cases, isolated = run.plan([])
-        self.assertEqual(len(manifest()), 115)
-        self.assertEqual(len(isolated), 73)
+        self.assertEqual(len(manifest()), 122)
+        self.assertEqual(len(isolated), 80)
         self.assertEqual(len(cases), 73)
         self.assertEqual(sum(c["steps"] for c in cases.values()), 646)
         self.assertEqual(sum(c["behavior"] == "script" for c in cases.values()), 17)

@@ -35,7 +35,8 @@ pub(crate) struct Style {
     themed_button: bool,
     pub(crate) cursor: Option<String>,
     pub(crate) selectable: Option<bool>,
-    pub(crate) contain_scroll: bool,
+    pub(crate) overscroll: [u8; 2],
+    pub(crate) visibility: Option<bool>,
     pub(crate) hide_scrollbars: bool,
     pub(crate) pointer_excluded: bool,
     pub(crate) plain_control: bool,
@@ -692,6 +693,10 @@ fn has_computed_reset(key: &str, node: &UiNode, features: crate::RendererFeature
         "cursor" => true,
         "user-select" => !crate::elements::is_editor(node),
         "pointer-events" => features.pointer_events,
+        "visibility" => features.visibility,
+        "overscroll-behavior" | "overscroll-behavior-x" | "overscroll-behavior-y" => {
+            features.scroll_axes
+        }
         k if spacing_property(k) => node.tag != "text" || !k.ends_with("gap"),
         "inset" => true,
         "width" | "height" | "min-width" | "min-height" | "max-width" | "max-height" => !node.root,
@@ -1197,6 +1202,7 @@ impl Style {
             style.cursor.clone_from(&p.cursor);
             style.selectable = p.selectable;
             style.pointer_excluded = p.pointer_excluded;
+            style.visibility = p.visibility;
             style.paths.clone_from(&p.paths);
             style.scope_hops.clone_from(&p.scope_hops);
             for hops in style.scope_hops.values_mut() {
@@ -2309,13 +2315,50 @@ impl Style {
                         format!("Unsupported scrollbar declaration: {property}: {v}"),
                     ));
                 }
-                if d.name == "overscroll-behavior"
-                    && node.tag != "text"
-                    && let Some((x, y)) = logical_pair(v)
-                    && x == y
-                    && matches!(x, "auto" | "contain" | "none" | "initial" | "unset")
+                if d.name == "visibility" && viewport.features.visibility {
+                    style.visibility = match v.to_ascii_lowercase().as_str() {
+                        "visible" | "initial" => Some(true),
+                        "hidden" => Some(false),
+                        "inherit" | "unset" => parent.and_then(|p| p.visibility),
+                        _ => return Err((d.byte, format!("Unsupported visibility: {v}"))),
+                    };
+                    return Ok(());
+                }
+                if matches!(
+                    d.name.as_str(),
+                    "overscroll-behavior" | "overscroll-behavior-x" | "overscroll-behavior-y"
+                ) && node.tag != "text"
                 {
-                    style.contain_scroll = matches!(x, "none" | "contain");
+                    let axes = viewport.features.scroll_axes;
+                    let shorthand = d.name == "overscroll-behavior";
+                    let value = v.to_ascii_lowercase();
+                    let invalid = || (d.byte, format!("Unsupported {}: {v}", d.name));
+                    let (x, y) = logical_pair(&value).ok_or_else(invalid)?;
+                    if !axes && (!shorthand || x != y) {
+                        return Err((
+                            d.byte,
+                            "Independent overscroll requires scroll-chain-axes=1".into(),
+                        ));
+                    }
+                    if value.split_whitespace().count() > 1
+                        && (!shorthand
+                            || [x, y]
+                                .iter()
+                                .any(|s| matches!(*s, "inherit" | "initial" | "unset")))
+                    {
+                        return Err(invalid());
+                    }
+                    for (axis, token) in [x, y].into_iter().enumerate() {
+                        if shorthand || d.name.ends_with(['x', 'y'][axis]) {
+                            style.overscroll[axis] = match token {
+                                "auto" | "initial" | "unset" => 0,
+                                "contain" => 1,
+                                "none" => 2,
+                                "inherit" => parent.map_or(0, |p| p.overscroll[axis]),
+                                _ => return Err(invalid()),
+                            };
+                        }
+                    }
                     return Ok(());
                 }
                 if d.name == "appearance"
@@ -3020,6 +3063,7 @@ impl Style {
         // A software fill covers the draw clip in Ruvis 0.2.3 (CSS-43).
         // Never change overflow to make it match a background rectangle.
         if matches!(node.tag.as_str(), "text" | "span")
+            && !(viewport.features.text_background && node.tag == "text")
             && style.text_background().is_some()
             && (node.tag == "span"
                 || style.visible_overflow.contains(&true)
@@ -4067,7 +4111,8 @@ impl Style {
             || self.selectable.is_some()
             || self.pointer_excluded
             || self.hide_scrollbars
-            || self.contain_scroll
+            || self.overscroll != [0; 2]
+            || self.visibility.is_some()
             || self.plain_control
             || self.effects != effects::Effects::default()
             || self.layout.values().any(|v| v.contains("vp["))
@@ -5810,15 +5855,15 @@ mod selector_list_tests {
         .unwrap();
         assert_eq!(a.cursor.as_deref(), Some("pointer"));
         assert_eq!(a.selectable, Some(false));
-        assert!(a.contain_scroll);
+        assert_eq!(a.overscroll, [1; 2]);
         let child = Style::inherited(Some(&a));
         assert_eq!(child.cursor, a.cursor);
         assert_eq!(child.selectable, a.selectable);
-        assert!(!child.contain_scroll);
+        assert_eq!(child.overscroll, [0; 2]);
         let b=css_box("cursor:pointer;cursor:auto;user-select:none;user-select:text;overscroll-behavior:none;overscroll-behavior:auto").unwrap();
         assert_eq!(
-            (b.cursor, b.selectable, b.contain_scroll),
-            (None, Some(true), false)
+            (b.cursor, b.selectable, b.overscroll),
+            (None, Some(true), [0; 2])
         );
         for v in [
             "cursor:progress",

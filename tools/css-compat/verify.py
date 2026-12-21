@@ -11,6 +11,10 @@ from gate_metrics import run_gate, rust_trace
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 GALLERY = ROOT / "examples/css-gallery"
+CANDIDATE_ONLY = {
+    "candidate-properties", "candidate-imports", "axis-feedback", "axis-feedback-rust",
+    "visibility", "visibility-script", "validator-hint", "text-background", "text-bound",
+}
 
 
 def digest(path):
@@ -55,13 +59,20 @@ def verify_imports(imports, candidate=False):
     if set(detail) != cases:
         raise ValueError("Missing warning trace")
     baseline = json.loads((HERE / "warning-baseline.json").read_bytes())
+    # Both the registry 0.2.4 and the local candidate advertise pointer-events.
+    # Replay the reviewed removals precisely; all other diagnostics must match.
+    delta = json.loads((HERE / "pointer-events-delta.json").read_bytes())
+    for case, events in delta.items():
+        for event in events:
+            if event[0] != "style/pointer-events":
+                raise ValueError("Unexpected renderer change")
+            baseline[case]["events"].remove(event)
     if candidate:
-        delta = json.loads((HERE / "pointer-events-delta.json").read_bytes())
-        for case, events in delta.items():
-            for event in events:
-                if event[0] != "style/pointer-events":
-                    raise ValueError("Unexpected renderer change")
-                baseline[case]["events"].remove(event)
+        for case, offset in (("3", 242031), ("6", 901810), ("9", 267150), ("31", 242002)):
+            baseline[case]["events"].remove([
+                "style/text-box", "backend", offset,
+                "Text backgrounds require a rectangular, clipped text box",
+            ])
     verify_diagnostics(detail, baseline)
     return dict(imports=len(rows), effects=11, warnings=sum(len(case["events"]) for case in detail.values()))
 
@@ -105,6 +116,13 @@ def inventory(cli, browser, out, candidate=True):
         run("candidate-properties", *python, HERE / "properties.py", cli, out / "candidate.csv",
             "--check", "--wide", "--candidate")
         run("candidate-imports", *python, HERE / "run.py", cli, out / "candidate-imports")
+        run("axis-feedback", *python, HERE / "axis_feedback.py", cli)
+        run("axis-feedback-rust", *python, HERE / "axis_feedback.py", cli, "--rust")
+        run("visibility", *python, HERE / "pointer_events.py", cli, "--browser", browser, "--visibility")
+        run("visibility-script", *python, HERE / "pointer_events.py", cli, "--browser", browser, "--visibility", "--script")
+        run("validator-hint", *python, HERE / "validator.py", cli, "--browser", browser, "--hint")
+        run("text-background", *python, HERE / "text_background.py", cli, "--browser", browser)
+        run("text-bound", *python, HERE / "text_bound.py", cli)
     run("warning-capabilities", *python, HERE / "warning_capabilities.py", out / "imports")
     for name in ("relations", "computed", "constraints", "layers", "edges", "composite", "background_stack_bytes", "background_slots", "linear_masks", "hue", "drop_shadow", "drop_shadow_blur", "orientation", "viewport_axes", "resolution", "dimension_inherit", "flex_keywords", "spacing_keywords", "paint_reset", "static_math", "atomic_sizing", "spacing_queries", "alignment", "grid_keywords", "grid_lines", "grid_implicit", "grid_named", "intrinsic", "blur", "wrapping", "placeholder", "floating", "generated", "states", "siblings", "menu", "tabs", "progress", "progress_parts", "input_direction", "dropdown", "validator", "text_corners", "outline", "shadows", "visual"):
         run(name, *python, HERE / (name + ".py"), cli, "--browser", browser)
@@ -157,7 +175,7 @@ def inventory(cli, browser, out, candidate=True):
         run(name, *python, HERE / (name + ".py"), cli)
     run("release", *python, ROOT / "tools/motion/release.py", cli)
     labels = [name for name, _, _ in commands]
-    expected = [k for k in manifest() if candidate or not k.startswith("candidate-")]
+    expected = [k for k in manifest() if candidate or k not in CANDIDATE_ONLY]
     if labels != expected or len(set(labels)) != len(labels):
         raise ValueError("Missing, reordered or duplicated CSS gate")
     return commands
