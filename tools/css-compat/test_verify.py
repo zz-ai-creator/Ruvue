@@ -15,10 +15,41 @@ import relations
 from gate_metrics import counts, run_gate
 from measure_static import evidence
 from native_hosts import host_environment, expected_host, rust_fixture, verify_steps
-from verify import HERE, manifest, verify_diagnostics
+from verify import HERE, manifest, verify_diagnostics, seal_batch
 
 
 class StaticGates(unittest.TestCase):
+    def test_batch_requires_both_engines_and_generated_steps(self):
+        selected = {"paint": dict(runner="paint", steps=2, behavior="script")}
+        with TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            cli = out / "cli"
+            cli.write_bytes(b"test")
+            sha = hashlib.sha256(b"test").hexdigest()
+            scope = dict(paint=dict(behavior="script", results=[{}, {}]))
+            report = dict(status="passed", mode="seal", cli=sha, releaseCli=sha, steps=2,
+                          inputs=scope, quickjs=dict(inputs=scope), generated=dict(inputs=scope))
+
+            def simulate(*args):
+                folder = out / "target/css-batch/run"
+                folder.mkdir(exist_ok=True, parents=True)
+                (out / "batch-receipt.json").write_text(json.dumps(dict(directory=str(folder))))
+                (folder / "report.json").write_text(json.dumps(report))
+
+            with patch("verify.ROOT", out), patch("verify.batch_cli", return_value=cli), \
+                    patch("verify.run_gate", side_effect=simulate):
+                def run():
+                    return seal_batch(out, cli, None, {}, False, selected)
+                self.assertEqual(run()["groups"], ["paint"])
+                for path in ("quickjs", "generated"):
+                    report[path]["inputs"] = {}
+                    with self.assertRaisesRegex(ValueError, "coverage"):
+                        run()
+                    report[path]["inputs"] = scope
+                scope["paint"]["results"].pop()
+                with self.assertRaisesRegex(ValueError, "coverage"):
+                    run()
+
     def test_measurement_requires_assertions(self):
         result = subprocess.run([sys.executable, HERE / "measure_static.py", "--help"],
                                 env=dict(os.environ, PYTHONOPTIMIZE="1"), capture_output=True)

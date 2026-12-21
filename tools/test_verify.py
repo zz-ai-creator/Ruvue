@@ -31,9 +31,10 @@ class Planner(unittest.TestCase):
             level, steps = self.plan("L2", css_case=["grid_named"])
             commands = dict(steps)
             self.assertEqual(level, "L3")
-            self.assertNotIn("--case", commands["css-batch"])
+            self.assertNotIn("css-batch", commands)
             self.assertIn("desktop", commands)
-            self.assertIn("quickjs", commands["css-batch-quickjs"])
+            self.assertNotIn("css-batch-quickjs", commands)
+            self.assertIn("css-batch-contract", commands)
 
     def test_cross_crate(self):
         names = v.affected(self.meta, {"crates/ruvue-css/src/lib.rs"}, [], True)

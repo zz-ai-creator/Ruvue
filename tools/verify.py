@@ -136,9 +136,8 @@ def plan(args, metadata):
         script = "tools/css-compat/batch/run.py"
         selection = [] if full or css_cases == ["all"] else [x for case in css_cases for x in ("--case", case)]
         add("css-batch-contract", *PY, "tools/css-compat/batch/test_batch.py", *(["--cli", cli] if full else []))
-        add("css-batch", *PY, script, cli, "--browser", browser, *selection)
-        if full:
-            add("css-batch-quickjs", *PY, script, cli, "--browser", browser, "--engine", "quickjs", "--script-only")
+        if not full:
+            add("css-batch", *PY, script, cli, "--browser", browser, *selection)
     return level, steps
 
 

@@ -13,9 +13,10 @@ import time
 HERE = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(HERE), str(HERE.parent)]
 from browser_case import chrome
-from native_hosts import verify_actions, verify_steps
+from native_hosts import NativeHosts, verify_actions, verify_steps
 from offline_batch import batch, digest, encode, require
 from verify import ROOT, inventory, manifest
+from paint_triplet import FRAMES
 import computed
 import relations
 
@@ -132,14 +133,14 @@ def individual(cli, inputs, cases, engine, work, paints, report):
         check_output(name, work, paints, report, "individual")
 
 
-def replay(cli, inputs, cases, engine, slot, work, paints, report):
+def replay(cli, inputs, cases, engine, slot, work, paints, report, prefix=""):
     report["active"] = "prepare"
     start = time.monotonic()
     run = subprocess.run([cli, "--json"], input=encode(dict(slot=str(slot), cases=inputs)),
         env=dict(os.environ, RUVUE_PREPARE_OFFLINE=engine, RUVUE_DEV_HOST="required"),
         capture_output=True, timeout=1800)
     report["prepareSeconds"] = time.monotonic() - start
-    (work / "compiler.log").write_bytes(run.stderr)
+    (work / (prefix + "compiler.log")).write_bytes(run.stderr)
     require(not run.returncode, (run.stdout[:700], run.stderr[-300:]))
     pack = json.loads(run.stdout)
     require(pack["ok"] and set(pack["cases"]) == set(cases), "Missing or unexpected document")
@@ -161,7 +162,7 @@ def replay(cli, inputs, cases, engine, slot, work, paints, report):
     require(len(hosts) == len(pack["hosts"]) and set(hosts) == set(groups), "Wrong host inventory")
     report["hosts"] = pack["hosts"]
     start = time.monotonic()
-    with (work / "trace.jsonl").open("wb") as trace:
+    with (work / (prefix + "trace.jsonl")).open("wb") as trace:
         for host, names in groups.items():
             report["active"] = names
             binary = Path(hosts[host]["executable"])
@@ -217,6 +218,58 @@ def static_rust(cli, inputs, slot, work, paints, report):
             check_output(name, work, paints, report, "static-rust")
 
 
+def seal(cli, release, inputs, cases, out, work, paints, report):
+    """Share one Chrome reference set across both engines and generated code."""
+    report.update(mode="seal", releaseCli=digest(release.read_bytes()))
+    scripts = {k: v for k, v in cases.items() if v["behavior"] == "script"}
+    rust = [i for i in inputs if cases[i["id"]]["behavior"] == "rust"]
+    if "computed" in cases:
+        for action in ("check", "emit"):
+            child = subprocess.run([release, action, "App.rv"], cwd=work / "computed",
+                                   capture_output=True, check=True)
+            computed.check_warnings(action, child.stderr.decode().splitlines())
+
+    def clear(names):
+        for name in names:
+            if name in paints:
+                for frame in FRAMES:
+                    (work / name / (frame + ".png")).unlink(missing_ok=True)
+
+    replay(cli, inputs, cases, "v8", out / "slot", work, paints, report)
+    def pending(name):
+        return {k: v for k, v in report["inputs"][name].items() if k not in ("results", "pixels")}
+
+    shared = {k: Path(host["executable"]).resolve() for host in report["hosts"] for k in host["cases"]}
+    if scripts:
+        clear(scripts)
+        quick = report["quickjs"] = dict(inputs={k: pending(k) for k in scripts})
+        replay(cli, [i for i in inputs if i["id"] in scripts], scripts, "quickjs",
+               out / "slot", work, paints, quick, "quickjs-")
+        shared.update({k: Path(host["executable"]).resolve() for host in quick["hosts"] for k in host["cases"]})
+    # The original full-frame comparison used QuickJS for scripts and native otherwise.
+    for name in paints:
+        paints[name].verify(work / name, "required")
+    clear(cases)
+    generated = report["generated"] = dict(hosts=[], inputs={k: pending(k) for k in report["inputs"]})
+    static_rust(cli, rust, out / "static-slot", work, paints, generated)
+    for host in generated["hosts"]:
+        for name in host["cases"]:
+            require(Path(host["executable"]).resolve() != shared[name], name)
+    for item in inputs:
+        name = item["id"]
+        if cases[name]["behavior"] != "rust":
+            options = ["--theme", item["theme"]] if item["theme"] else []
+            child = NativeHosts().run(release, work / name, "off", *options)
+            require(not child.returncode, (name, child.stdout[:500], child.stderr[-500:]))
+            result = json.loads(child.stdout)
+            require(Path(result["executable"]).resolve() != shared[name], name)
+            generated["inputs"][name]["results"] = result["steps"]
+            check_output(name, work, paints, generated, "compiled")
+        if name in paints:
+            paints[name].verify(work / name, "off")
+    require(digest(release.read_bytes()) == report["releaseCli"], "Release CLI changed")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cli", type=Path, nargs="?")
@@ -226,8 +279,10 @@ def main():
     parser.add_argument("--engine", choices=["v8", "quickjs"], default="v8")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--individual", action="store_true")
+    mode.add_argument("--seal", type=Path, metavar="RELEASE_CLI")
     mode.add_argument("--static-rust", action="store_true")
     parser.add_argument("--script-only", action="store_true")
+    parser.add_argument("--receipt", type=Path)
     parser.add_argument("--out", type=Path, default=ROOT / "target/css-batch")
     args = parser.parse_args()
     if not __debug__:
@@ -238,6 +293,8 @@ def main():
             parser.error("Static Rust tests use the native engine")
         cases = {k: v for k, v in cases.items() if v["behavior"] == "rust"}
         require(cases, "No Rust fixtures")
+    if args.seal and (args.script_only or args.engine != "v8"):
+        parser.error("Seal requires both engines")
     if args.script_only:
         cases = {name: spec for name, spec in cases.items() if spec["behavior"] == "script"}
         require(cases, "No selected script scenarios")
@@ -266,7 +323,9 @@ def main():
             report["chrome"] = browser.version if browser else None
             inputs, paints = prepare_inputs(browser, cases, work, report)
         report["referenceSeconds"] = time.monotonic() - start
-        if args.static_rust:
+        if args.seal:
+            seal(cli, args.seal.resolve(strict=True), inputs, cases, out, work, paints, report)
+        elif args.static_rust:
             static_rust(cli, inputs, out / "static-slot", work, paints, report)
         elif args.individual:
             individual(cli, inputs, cases, args.engine, work, paints, report)
@@ -284,6 +343,9 @@ def main():
         (work / "report.json").write_text(json.dumps(report, indent=2), encoding="utf8")
         print(report["status"], len(report["inputs"]), "cases", len(report["hosts"]), "hosts",
               round(report["seconds"], 3), "s")
+    if args.receipt:
+        with args.receipt.open("x", encoding="utf8") as stream:
+            json.dump(dict(directory=str(work)), stream)
 
 
 if __name__ == "__main__":

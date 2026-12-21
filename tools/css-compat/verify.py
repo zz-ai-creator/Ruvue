@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import sys
+import subprocess
 
 from gate_metrics import run_gate, rust_trace
 
@@ -181,6 +182,48 @@ def inventory(cli, browser, out, candidate=True):
     return commands
 
 
+def batch_cli():
+    build = subprocess.run(["cargo", "build", "--locked", "-p", "ruvue-cli",
+                            "--message-format=json-render-diagnostics"],
+                           cwd=ROOT, stdout=subprocess.PIPE, check=True)
+    artifacts = [json.loads(line) for line in build.stdout.splitlines()]
+    binary, = [a["executable"] for a in artifacts if a.get("executable")
+               and a["target"]["name"] == "ruvue" and a["profile"]["debug_assertions"]]
+    return Path(binary).resolve(strict=True)
+
+
+def seal_batch(out, cli, browser, env, trace, selected):
+    debug = batch_cli()
+    fingerprint = digest(debug)
+    folder = ROOT / "target/css-batch"
+    receipt = out / "batch-receipt.json"
+    receipt.unlink(missing_ok=True)
+    command = [sys.executable, "-X", "utf8", HERE / "batch/run.py", debug,
+               "--browser", browser, "--seal", cli, "--out", folder, "--receipt", receipt]
+    run_gate(out, "batch", command, False, env, trace)
+    # Read only the run created by this command, never a previous pass.
+    run = Path(json.loads(receipt.read_bytes())["directory"])
+    if run.parent.resolve() != folder.resolve():
+        raise ValueError("Unexpected batch directory")
+    report = json.loads((run / "report.json").read_bytes())
+    expected = {}
+    for key, spec in selected.items():
+        if spec["runner"] == "relations":
+            expected.update({f"relations/{k}": (v[0], v[1]) for k, v in spec["scenarios"].items()})
+        else:
+            expected[key] = (spec["steps"], spec["behavior"])
+    if (report["status"] != "passed" or report["mode"] != "seal"
+            or report["cli"] != fingerprint or digest(debug) != fingerprint
+            or report["releaseCli"] != digest(cli)):
+        raise ValueError("Batch CLI or status mismatch")
+    for suite, scope in ((report, expected), (report["generated"], expected),
+                         (report["quickjs"], {k: v for k, v in expected.items() if v[1] == "script"})):
+        observed = {k: (len(v["results"]), v["behavior"]) for k, v in suite["inputs"].items()}
+        if observed != scope:
+            raise ValueError("Batch coverage mismatch")
+    return dict(directory=str(run), cli=fingerprint, groups=list(selected), steps=report["steps"])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cli", type=Path)
@@ -201,7 +244,15 @@ def main():
     trace = os.getenv("RUVUE_CSS_TRACE_RUST") == "1"
     env = rust_trace(out)[0] if trace else os.environ.copy()
     candidate = None
-    for label, command, registry in inventory(cli, browser, out, bool(os.getenv("RUVIS_PATH"))):
+    gates = inventory(cli, browser, out, bool(os.getenv("RUVIS_PATH")))
+    selected = {k: v for k, v in manifest().items() if v != "isolated"}
+    batch = None
+    for label, command, registry in gates:
+        if label in selected:
+            if batch is None:
+                batch = seal_batch(out, cli, browser, env, trace, selected)
+                checked.extend(batch["groups"])
+            continue
         run_gate(out, label, command, registry, env, trace)
         checked.append(label)
         if label == "imports":
@@ -210,7 +261,9 @@ def main():
             candidate = verify_imports(out / "candidate-imports", candidate=True)
     if digest(cli) != fingerprint:
         raise SystemExit("CLI changed during the run")
-    report = dict(candidate=candidate, cli_sha256=fingerprint, passed=checked, **coverage(out / "imports"))
+    if sorted(checked) != sorted(label for label, _, _ in gates):
+        raise ValueError("Incomplete CSS suite")
+    report = dict(batch=batch, candidate=candidate, cli_sha256=fingerprint, passed=[label for label, _, _ in gates], **coverage(out / "imports"))
     summary.write_text(json.dumps(report, indent=2) + "\n", encoding="utf8")
     print(report)
 
