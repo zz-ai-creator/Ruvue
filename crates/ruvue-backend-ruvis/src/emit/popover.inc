@@ -186,7 +186,8 @@ impl Live {
                 if hidden {continue}
                 let stop=node.semantics.index==Some(0) || t.editor.is_some() || t.switch.is_some()
                     || t.source_tag!="div" && (matches!(t.role,Some("button"|"link"|"combobox"|"option"|"checkbox"|"radio"|"switch"|"tab"|"menuitem"|"menuitemcheckbox"|"menuitemradio")) || t.has_activation() && t.role!=Some("group"));
-                if stop && (!node.disabled || node.semantics.focusable_disabled) && !light.excluded.contains(&node.handle) {
+                // A negative tabindex still anchors the invoker's scope after a click.
+                if (stop || node.semantics.index.is_some()) && (!node.disabled || node.semantics.focusable_disabled) {
                     scopes.entry(owner).or_default().push(key);
                 }
             }

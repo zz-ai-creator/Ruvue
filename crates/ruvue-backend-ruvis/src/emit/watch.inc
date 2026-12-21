@@ -318,6 +318,8 @@ impl Live {
                     ),
                 );
                 m.parent = m.parent.as_ref().and_then(translate);
+                // A projected/flattened node may have distinct logical and layout parents.
+                m.layout_parent = m.layout_parent.as_ref().and_then(translate);
                 retained.insert(key, m);
             } else if m.handle != scene.root() && scene.properties(m.handle).is_ok() {
                 scene

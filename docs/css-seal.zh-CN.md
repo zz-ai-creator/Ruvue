@@ -10,7 +10,7 @@
 
 ## 验收
 
-在仓库根目录执行 `python tools/css-seal.py --core` 验证核心契约。桌面环境需安装 Pillow、Playwright、Node.js 和 npm，设置 RUVIS_PATH 指向具备所需能力的 Ruvis 后，执行 `python tools/css-seal.py --browser <Chrome可执行文件>`。两种模式分别输出报告。失败后不得沿用旧报告。
+在仓库根目录执行 `python tools/css-seal.py --core` 验证核心契约。桌面环境需安装 Pillow、Playwright、Node.js 和 npm，设置 RUVIS_PATH 指向具备所需能力的 Ruvis 后，执行 `python tools/css-seal.py --browser <Chrome可执行文件>`。需可调用 tsc，或提供 `--tsc-js <TypeScript 的 lib/tsc.js>`。完整模式还会运行 Web 生命周期、静止和 Studio 验收，并在 rust-tasks 桌面宿主验证普通布局、透明布局和真实换父的热更新。报告包含来源版本、CLI 哈希、测试组与两套渲染配置的诊断计数。两种模式分别输出报告。失败后不得沿用旧报告。
 
 原始样式来源和哈希见 [samples.json](../tools/css-compat/samples.json)。注册表诊断基线取自 `94c97af` 的 101 个用例，按文件、字节位置、类型、消息和次数比较。视觉基线核对 69 个用例身份及原阈值。Gallery 独立验证六库的初始、焦点及稳定状态。任何差异均需复核，禁止自动刷新基线。
 

@@ -17,6 +17,9 @@ markup="""<div>
 <section id="r" popover="auto"><button>Other</button></section>
 <section id="m" popover="manual"><button>Persistent</button></section>
 </div>"""
+negative = "--negative" in sys.argv
+if negative:
+    markup = markup.replace('<button popovertarget="p">', '<button tabindex="-1" popovertarget="p">')
 focus = "--focus" in sys.argv
 manual_parent = "--manual-parent" in sys.argv
 if manual_parent:
@@ -40,7 +43,7 @@ with sync_playwright() as pw:
     page.set_content("<!doctype html><style>"+css+"</style>"+markup)
     for action, expected in [("Manual","m"),("Parent","pm"),("Child","pqm"),("Escape","pm"),
                              ("Child","pqm"),("Peer","rm"),("Escape","m"),("Manual","")]:
-        if manual_parent and action=="Peer":
+        if negative or manual_parent and action=="Peer":
             break
         if action=="Escape":
             page.keyboard.press(action)
@@ -63,7 +66,14 @@ with sync_playwright() as pw:
                 steps.append({"assertFocused":None})
         for key,label in zip("pqrm",["Child","Nested","Other","Persistent"]):
             steps.append({"assertVisible" if key in actual else "assertHidden":label})
-    if not focus and not manual_parent:
+    if negative:
+        page.mouse.click(30,15)
+        steps.extend([{"pointerDown":[30,15]}, {"pointerUp":[30,15]}, {"assertFocused":"Parent"}])
+        for key,label in [("Tab","Child"), ("Tab","Peer"), ("Shift+Tab","Child")]:
+            page.keyboard.press(key)
+            assert page.evaluate("document.activeElement.textContent")==label
+            steps.extend([{"key":key},{"assertFocused":label}])
+    elif not focus and not manual_parent:
         for key, label in [("Shift+Tab","Peer"),("Shift+Tab","Parent"),("Enter","Parent"),
                            ("Tab","Child"),("Enter","Child"),("Tab","Nested"),("Tab","Peer"),
                            ("Shift+Tab","Nested"),("Shift+Tab","Child"),("Shift+Tab","Parent")]:

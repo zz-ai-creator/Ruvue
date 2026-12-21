@@ -457,6 +457,59 @@ fn apply_tokens<'a>(
     true
 }
 
+// After variable substitution, reject known type/arity mismatches. Preserve
+// diagnostics for valid length units or functions without renderer support.
+fn invalid_box_value(key: &str, v: &str) -> bool {
+    if !(dimension_property(key) || box_property(key)) {
+        return false;
+    }
+    let count = match key {
+        "padding" | "margin" | "inset" => 4,
+        "gap" | "padding-inline" | "padding-block" | "margin-inline" | "margin-block"
+        | "inset-inline" | "inset-block" => 2,
+        _ => 1,
+    };
+    let Some(parts) = css_components::<4>(v) else {
+        return true;
+    };
+    let signed = key.starts_with("margin")
+        || key.starts_with("inset")
+        || matches!(key, "left" | "right" | "top" | "bottom");
+    for (i, part) in parts.into_iter().take_while(|p| !p.is_empty()).enumerate() {
+        if i >= count || color(part).is_some() || values::incompatible_length(part) {
+            return true;
+        }
+        let mut parser = cssparser::Parser::new(part);
+        match parser.next() {
+            Ok(cssparser::Token::Dimension { value, .. }) if !signed && *value < 0. => return true,
+            Ok(cssparser::Token::Percentage { unit_value, .. }) if !signed && *unit_value < 0. => {
+                return true;
+            }
+            Ok(cssparser::Token::Ident(word)) => {
+                let valid = match word.to_ascii_lowercase().as_str() {
+                    "auto" => signed || dimension_property(key) && !key.starts_with("max-"),
+                    "none" => key.starts_with("max-"),
+                    "normal" => key.ends_with("gap"),
+                    "min-content"
+                    | "max-content"
+                    | "fit-content"
+                    | "stretch"
+                    | "contain"
+                    | "-webkit-fill-available"
+                    | "available" => dimension_property(key),
+                    "inherit" | "initial" | "unset" | "revert" | "revert-layer" => part == v,
+                    _ => false,
+                };
+                if !valid {
+                    return true;
+                }
+            }
+            _ => {}
+        }
+    }
+    false
+}
+
 fn dimension_property(key: &str) -> bool {
     matches!(
         key,
@@ -1626,7 +1679,7 @@ impl Style {
             cascade.retain(
                 |&((author, important, inline, rank, _, _, _), d, placeholder, _)| {
                     // Logical axes cannot be expanded until direction wins.
-                    if !placeholder && box_property(&d.name) {
+                    if !placeholder && (box_property(&d.name) || edges::property(&d.name)) {
                         boxes.push((
                             author,
                             inline,
@@ -1791,8 +1844,9 @@ impl Style {
             // Apply shorthands atomically, restoring only the components
             // excluded by a higher priority rollback in this origin/layer.
             let mut restore = Vec::new();
+            let mut edge_restore = Vec::new();
             let mut active = Vec::new();
-            if !hint && !boxes.is_empty() && box_property(&d.name) {
+            if !hint && !boxes.is_empty() && (box_property(&d.name) || edges::property(&d.name)) {
                 let blocked = masks.get_or_insert_with(|| {
                     let mut origins = std::collections::BTreeSet::new();
                     let mut layers = std::collections::BTreeSet::new();
@@ -1814,6 +1868,10 @@ impl Style {
                 });
                 for field in style.box_fields(&d.name) {
                     if blocked.contains_key(&(std::ptr::from_ref(d), field)) {
+                        if field.starts_with("border-") {
+                            edge_restore.push(edges.save(&style, field, border_current));
+                            continue;
+                        }
                         let path = box_path(field);
                         restore.push((
                             field,
@@ -1889,9 +1947,8 @@ impl Style {
                         "unset".to_string()
                     }
                     Ok(v)
-                        if dimension_property(&d.name)
-                            && d.source.to_ascii_lowercase().contains("var(")
-                            && (color(&v).is_some() || values::incompatible_length(&v))
+                        if d.source.to_ascii_lowercase().contains("var(")
+                            && invalid_box_value(&d.name, &v)
                             && has_computed_reset(&d.name, node, viewport.features) =>
                     {
                         let message = format!(
@@ -2572,7 +2629,10 @@ impl Style {
                 }
                 return Err((at, message));
             }
-            if !restore.is_empty() {
+            if !restore.is_empty() || !edge_restore.is_empty() {
+                for old in edge_restore {
+                    edges.restore(&mut style, old);
+                }
                 for (field, computed, layout, path) in restore {
                     style.layout.remove(&path);
                     style.computed_lengths.remove(field);
@@ -2992,6 +3052,12 @@ impl Style {
 
     fn box_fields<'a>(&self, key: &'a str) -> Vec<&'a str> {
         match key {
+            k if edges::property(k) => edges::fields(
+                k,
+                self.layout
+                    .get("direction")
+                    .is_some_and(|v| v.ends_with("::Rtl")),
+            ),
             "padding" => vec![
                 "padding-top",
                 "padding-right",
@@ -4729,6 +4795,13 @@ mod selector_list_tests {
                 "{css}"
             );
         }
+        for css in [
+            "border-left:13px solid red;border:revert",
+            "border:13px solid red;border-left:revert",
+        ] {
+            let item = css_box(css).unwrap();
+            assert!(!item.layout.contains_key("border.left"));
+        }
         let item = css_box("margin:11px;margin-left:revert").unwrap();
         assert!(!item.layout.contains_key("margin.left"));
         assert_eq!(item.layout["margin.right"], "length(11.0)");
@@ -4738,6 +4811,9 @@ mod selector_list_tests {
     fn invalid_dimension_substitutions_do_not_revive_an_earlier_value() {
         for (value, reset) in [
             ("var(--x)", true),
+            ("var(--wrong,-2px)", true),
+            ("var(--wrong,solid)", true),
+            ("var(--wrong,13px 19px)", true),
             ("var(--wrong,red)", true),
             ("calc(var(--bad)*1deg)", true),
             ("red", false),

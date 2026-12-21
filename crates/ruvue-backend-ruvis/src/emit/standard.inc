@@ -208,8 +208,10 @@ impl Live {
                     && !state.order.is_empty() && scene.active_popup().is_none()
                     && let Some(at)=state.order.iter().position(|h|Some(*h)==scene.focused()){
                     let n=state.order.len();
-                    let next=if event.shift {at.checked_sub(1)}else{(at+1<n).then_some(at+1)};
-                    if let Some(i)=next.or_else(||state.cycle.then_some(if event.shift{n-1}else{0})){
+                    let limit=if state.cycle {n}else if event.shift {at}else{n-at-1};
+                    let next=(1..=limit).map(|delta|if event.shift {(at+n-delta)%n}else{(at+delta)%n})
+                        .find(|i|!state.excluded.contains(&state.order[*i]));
+                    if let Some(i)=next {
                         state.tab=Some(state.order[i]);
                         reply.prevent_default=true;
                     }

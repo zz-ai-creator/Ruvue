@@ -117,7 +117,81 @@ fn side_property(key: &str, rtl: bool) -> Option<(usize, usize, &'static str)> {
     }
     None
 }
+const FIELDS: [[&str; 3]; 4] = [
+    ["border-top-width", "border-top-style", "border-top-color"],
+    [
+        "border-right-width",
+        "border-right-style",
+        "border-right-color",
+    ],
+    [
+        "border-bottom-width",
+        "border-bottom-style",
+        "border-bottom-color",
+    ],
+    [
+        "border-left-width",
+        "border-left-style",
+        "border-left-color",
+    ],
+];
+
+pub(super) fn fields(key: &str, rtl: bool) -> Vec<&'static str> {
+    let pair = side_property(key, rtl);
+    let part = pair
+        .map(|p| p.2)
+        .unwrap_or_else(|| key.strip_prefix("border-").unwrap_or(""));
+    FIELDS
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| pair.is_none_or(|(a, b, _)| *i == a || *i == b))
+        .flat_map(|(_, names)| names.iter().copied())
+        .filter(|s| s.ends_with(part))
+        .collect()
+}
+
+pub(super) enum Saved {
+    Width(String, Option<String>),
+    Style(usize, Option<bool>),
+    Color(usize, Option<String>, bool),
+}
 impl Edges {
+    pub fn save(&self, style: &Style, field: &str, base_current: bool) -> Saved {
+        let (i, _, part) = side_property(field, false).unwrap();
+        match part {
+            "style" => Saved::Style(i, self.solid[i]),
+            "color" => {
+                let current = self.current[i]
+                    || (style.sides[i].is_none() && (base_current || style.border.is_none()));
+                Saved::Color(
+                    i,
+                    style.sides[i].clone().or_else(|| style.border.clone()),
+                    current,
+                )
+            }
+            _ => {
+                let path = format!("border.{}", SIDES[i]);
+                let value = style.layout.get(&path).cloned();
+                Saved::Width(path, value)
+            }
+        }
+    }
+    pub fn restore(&mut self, style: &mut Style, old: Saved) {
+        match old {
+            Saved::Width(path, value) => {
+                style.layout.remove(&path);
+                if let Some(v) = value {
+                    style.layout.insert(path, v);
+                }
+            }
+            Saved::Style(i, v) => self.solid[i] = v,
+            Saved::Color(i, v, current) => {
+                self.current[i] = current;
+                style.sides[i] = v;
+            }
+        }
+    }
+
     pub fn shorthand(&mut self, style: &mut Style, v: &str) -> Option<bool> {
         let edge = parse("", v)?;
         let width = edge.width?;

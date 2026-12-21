@@ -13,20 +13,26 @@ fn revision_transaction(){
     store_document(decode_document(serde_json::from_str(include_str!("initial.json")).unwrap()).unwrap()).unwrap();
     let mut scene=Scene::new(440,440,1.).unwrap();
     let pending=Arc::new(std::sync::Mutex::new(None));
+    let (tx,rx)=std::sync::mpsc::channel();
     let mut state=WindowState{
         watch:Some(ViewUpdates{pending:pending.clone(),revisions:0,last:None,session:"test".into()}),
-        bridge:Bridge::start(||{}).unwrap(), live:Live::new(),armed:false,
+        bridge:Bridge::start(move||{let _=tx.send(());}).unwrap(), live:Live::new(),
+        frame_trace:None,clipboard:None,watchdog:None,
         clocks:Default::default(),failure:None,
     };
-    fn flush(state:&mut WindowState,scene:&mut Scene){
+    let flush=|state:&mut WindowState,scene:&mut Scene|{
         for _ in 0..8 {
-            if state.bridge.settle().unwrap(){state.sync(scene);}
+            if state.bridge.settle(&mut state.live,scene,&rx).unwrap(){state.sync(scene);}
             assert_eq!(state.failure,None);
             if !state.bridge.session.worker.busy(){scene.render().unwrap();return;}
         }
         panic!("worker did not settle")
-    }
+    };
+    let gaps=|state:&WindowState,scene:&Scene,px:f32|state.live.mounted.values()
+        .filter(|m|scene.properties(m.handle).unwrap().1.gap.height==length(px)).count();
     flush(&mut state,&mut scene);
+    assert!(gaps(&state,&scene,10.)>0);
+    assert_eq!(gaps(&state,&scene,11.),0);
     let h=state.live.mounted[&state.live.editors[0]].handle;
     scene.focus_preserving_modality(h).unwrap();
     scene.edit(Edit::Type("abc".into()));
@@ -47,8 +53,17 @@ fn revision_transaction(){
     scene.edit(Edit::Cancel);
     state.reload(&mut scene).unwrap();
     flush(&mut state,&mut scene);
+    if include_str!("mode")=="reparent" {
+        let fresh=state.live.mounted[&state.live.editors[0]].handle;
+        assert_ne!(h,fresh);
+        assert!(scene.properties(h).is_err());
+        assert_eq!(scene.editor(fresh).unwrap().text(),"abc");
+        return;
+    }
     assert_eq!(scene.focused(),Some(h));
     assert_eq!(scene.editor(h).unwrap().selected(),"c");
+    assert!(gaps(&state,&scene,11.)>0);
+    assert_eq!(gaps(&state,&scene,10.),0);
     let first=document();
     send(0);
     state.reload(&mut scene).unwrap();
@@ -62,14 +77,25 @@ fn revision_transaction(){
 """
 
 
-def main(cli, out):
+def run_case(cli, out, mode):
     out.mkdir(parents=True)
     root = Path(__file__).resolve().parents[1]
     shutil.copytree(root / "examples/rust-tasks", out / "fixture", ignore=shutil.ignore_patterns("target"))
     entry = out / "fixture/App.rv"
+    component = out / "fixture/Entry.rv"
+    def flatten_entry():
+        body = component.read_text(encoding="utf8")
+        before = ".entry { display: flex; flex-direction: column; gap: 6px; }"
+        assert before in body
+        component.write_text(body.replace(before, ".entry { display: contents; }"), encoding="utf8")
+    if mode == "contents":
+        flatten_entry()
     out = out / "harness"
     out.mkdir()
+    (out / "mode").write_text(mode, encoding="utf8")
     for name in ("initial", "next"):
+        if mode == "reparent" and name == "next":
+            flatten_entry()
         if name == "next":
             source = entry.read_text(encoding="utf8")
             entry.write_text(source.replace("gap: 10px", "gap: 11px").replace(
@@ -89,6 +115,12 @@ def main(cli, out):
     cache = Path(os.environ["RUVUE_CACHE_DIR"])
     subprocess.run(["cargo", "test", "--locked", "--target-dir", cache / "ruvis/cargo",
                     "revision_transaction", "--", "--nocapture"], cwd=out, check=True)
+
+
+def main(cli, out):
+    for mode in ("ordinary", "contents", "reparent"):
+        print(mode, flush=True)
+        run_case(cli, out / mode, mode)
 
 
 if __name__ == "__main__":
