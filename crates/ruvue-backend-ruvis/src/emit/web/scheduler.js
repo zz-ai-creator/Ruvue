@@ -9,6 +9,17 @@ const __newTimers=(()=>{
     const tasks = new Map();
     const tokenOf=node=>{if(!nodes.has(node))throw TypeError("Expected a local element");return nodes.get(node)};
     const frameOwners=new Map();
+    // Setup can run before the first viewport is published. Keep these requests
+    // in the component lifetime until that first presentation, without polling.
+    const initialFrames=new Set();
+    let initialId=0xffffffff;
+    function deliverFrame(id,time){
+        const row=frameOwners.get(id);
+        if(!row)return;
+        frameOwners.delete(id);
+        row.ids.delete(id);
+        invoke(()=>row.fn.call(row.view,time))
+    }
     const layouts=new Map(),deliveries=new Map(),observation=new WeakMap();
     /*WEB_CONSTANTS*/
     let mediaCache;
@@ -31,6 +42,12 @@ const __newTimers=(()=>{
 /*WEB:geometry*/
 /*WEB:gradient*/
     function flush(mask){
+        if((mask&VIEWPORT)&&initialFrames.size){
+            const time=call("now");
+            for(const id of [...initialFrames]){
+                if(initialFrames.delete(id))deliverFrame(id,time)
+            }
+        }
         if(((mask&FRAME)&&frameOwners.size)||((mask&LAYOUT)&&layouts.size)){
             const reply=call("web","0",JSON.stringify({drain:route()}));
             if(reply){
@@ -39,13 +56,7 @@ const __newTimers=(()=>{
                     const row=layouts.get(id);
                     if(row)row.pending=record
                 }
-                for(const [id,time] of frames){
-                    const row=frameOwners.get(id);
-                    if(!row)continue;
-                    frameOwners.delete(id);
-                    row.ids.delete(id);
-                    invoke(()=>row.fn.call(row.view,time))
-                }
+                for(const [id,time] of frames)deliverFrame(id,time);
                 const batches=new Map();
                 for(const [id] of records){
                     const row=layouts.get(id);
@@ -83,7 +94,7 @@ const __newTimers=(()=>{
     }
     let cachedTimers, cachedSnapshot, cachedSources;
     const entries = () => {
-        let sources=(frameOwners.size?FRAME:0)|(layouts.size?LAYOUT:0);
+        let sources=(initialFrames.size?VIEWPORT:0)|(frameOwners.size>initialFrames.size?FRAME:0)|(layouts.size?LAYOUT:0);
         for(const mask of deliveries.values())sources|=mask;
         cachedTimers??=Array.from(tasks,([id,t])=>[id,t.ms,t.repeat]);
         return [cachedTimers,sources];
@@ -180,13 +191,18 @@ const __newTimers=(()=>{
                 if(!row)return;
                 frameOwners.delete(id);
                 row.ids.delete(id);
-                web("0",{cancelFrame:id});
+                if(!initialFrames.delete(id))web("0",{cancelFrame:id});
 
             }
             function requestAnimationFrame(fn){
                 if(typeof fn!=="function")throw TypeError("Expected a frame callback");
-                const id=web("0",{requestFrame:route()});
-                if(!id)return null;
+                if(!live)return null;
+                let id=web("0",{requestFrame:route()});
+                if(!id){
+                    if(call("viewport")||initialFrames.size>=256)return null;
+                    id=initialId--;
+                    initialFrames.add(id);
+                }
                 frames.add(id);
                 frameOwners.set(id,{ids:frames,fn,view:defaultView});
 

@@ -1785,7 +1785,7 @@ impl Pass<'_> {
                     if a.name.split('.').next() == Some("layout") {
                         return Err(Error::new(
                             a.byte,
-                            "@layout is not an HTML event. Use ResizeObserver for sizes and ElementRef snapshots for position",
+                            "@layout is not an HTML event. Use ResizeObserver for sizes and getBoundingClientRect() for position",
                         ));
                     }
                     let authored_click = a.name == "click" && dom_click;
