@@ -1597,7 +1597,7 @@ impl Live {
     fn needs_refresh(&self, scene: &Scene, model: &Model) -> bool {
         if let Some(w)=self.row_window
             && w.range(self.window_offset(scene,w.parent))!=(w.first,w.end) {return true}
-        if !self.html_popovers.borrow().pending.is_empty() || !self.light_dismiss.borrow().queue.is_empty(){return true;}
+        if !self.html_popovers.borrow().pending.is_empty() || self.light_dismiss.borrow().tab.is_some() || !self.light_dismiss.borrow().queue.is_empty(){return true;}
         if self.viewport_changed(scene) || self.appearance != scene.appearance() {
             return true;
         }
@@ -1644,7 +1644,7 @@ impl Live {
         let _ = events;
     }
     fn needs_standard_input(&self)->bool {
-        self.specs.iter().any(|s|matches!(s.draggable,Some((true,_)|(false,"true"))) || !s.standard.is_empty() /* @auto_drag */ || s.popover.is_some_and(|p|matches!(p[0],"auto"|"hint")))
+        self.specs.iter().any(|s|matches!(s.draggable,Some((true,_)|(false,"true"))) || !s.standard.is_empty() /* @auto_drag */ || s.popover.is_some_and(|p|!p[0].is_empty()))
     }
 
     fn sync(&mut self, scene: &mut Scene, model: &Model) -> Result<(), String> {
@@ -3027,7 +3027,11 @@ impl Live {
         nav.horizontal.clear();
         let mut groups: BTreeMap<&Key, Vec<&Mounted>> = BTreeMap::new();
         let mut radios: BTreeMap<(&str, &str, Option<&Key>), Vec<&Mounted>> = BTreeMap::new();
-        let stop = |scene: &mut Scene, h, yes| {
+        let mut focus=self.light_dismiss.borrow_mut();
+        focus.excluded.clear();
+        focus.cycle=matches!(TAB_BOUNDARY,ui::TabBoundary::Cycle);
+        let mut stop = |scene: &mut Scene, h, yes:bool| {
+            if yes {focus.excluded.remove(&h);}else{focus.excluded.insert(h);}
             scene
                 .set_tab_stop(h, yes)
                 .map_err(|e| format!("Tab stop: {e:?}"))

@@ -2,6 +2,10 @@
 // parent used for layout. Closed popovers retain their instance and listeners.
 #[derive(Default)]
 struct LightDismiss {
+    cycle:bool,
+    excluded:std::collections::HashSet<Handle>,
+    order:Vec<Handle>,
+    tab:Option<Handle>,
     stack:Vec<Handle>,
     owners:std::collections::HashMap<Handle,Handle>,
     start:Option<(u64,Option<Handle>)>,
@@ -9,6 +13,7 @@ struct LightDismiss {
 }
 #[derive(Default)]
 struct HtmlPopovers {
+    sources:BTreeMap<Key,Key>,
     open: Vec<(Key,Handle,Option<Handle>)>,
     restore: Option<(Handle,Handle)>,
     pending: Vec<(Handle,bool,Option<Handle>)>,
@@ -37,6 +42,8 @@ impl Live {
     }
     fn dismiss_popovers(&self,scene:&mut Scene){
         // Dispatch has no mutable scene. Restore before hiding the focused subtree.
+        let tab=self.light_dismiss.borrow_mut().tab.take();
+        if let Some(h)=tab && scene.properties(h).is_ok(){scene.dispatch(ui::Input::Focus(h));}
         let restore=self.html_popovers.borrow_mut().restore.take();
         if let Some((target,opener))=restore {
             self.restore_popover_focus(scene,target,opener);
@@ -105,6 +112,7 @@ impl Live {
             // Only the first popover in a light-dismiss stack saves focus.
             // Manual popovers neither participate in nor start that stack.
             let save=mode!="manual" && !state.open.iter().any(|(k,_,_)|self.specs[k.0].popover.unwrap()[0]!="manual");
+            state.sources.insert(key.clone(),source.clone());
             state.open.push((key.clone(),node.handle,save.then_some(invoker)));
         } else {
             if mode!="manual" {
@@ -156,6 +164,39 @@ impl Live {
             scene.set_z_index(*h,z).map_err(|e|format!("Popover stacking: {e:?}"))?;
         }
         let mut light=self.light_dismiss.borrow_mut();
+        // Sequential focus uses the invoker's position, independent of the
+        // viewport portal's paint order. Nest scopes without duplicating stops.
+        light.order.clear();
+        let HtmlPopovers{sources,open,..}=&mut *state;
+        sources.retain(|target,_|open.iter().any(|(k,_,_)|k==target));
+        if !sources.is_empty(){
+            let mut scopes:BTreeMap<Option<&Key>,Vec<&Key>>=BTreeMap::new();
+            for key in &self.order {
+                let node=&self.mounted[key];
+                let t=&self.specs[key.0];
+                let mut owner=None;
+                let mut cursor=Some(key);
+                let mut hidden=false;
+                while let Some(k)=cursor {
+                    let ancestor=&self.mounted[k];
+                    if ancestor.hidden {hidden=true;break}
+                    if let Some(source)=sources.get(k) {owner=Some(source);break}
+                    cursor=ancestor.parent.as_ref();
+                }
+                if hidden {continue}
+                let stop=node.semantics.index==Some(0) || t.editor.is_some() || t.switch.is_some()
+                    || t.source_tag!="div" && (matches!(t.role,Some("button"|"link"|"combobox"|"option"|"checkbox"|"radio"|"switch"|"tab"|"menuitem"|"menuitemcheckbox"|"menuitemradio")) || t.has_activation() && t.role!=Some("group"));
+                if stop && (!node.disabled || node.semantics.focusable_disabled) && !light.excluded.contains(&node.handle) {
+                    scopes.entry(owner).or_default().push(key);
+                }
+            }
+            let mut pending=scopes.remove(&None).unwrap_or_default();
+            pending.reverse();
+            while let Some(key)=pending.pop(){
+                light.order.push(self.mounted[key].handle);
+                if let Some(children)=scopes.remove(&Some(key)){pending.extend(children.into_iter().rev());}
+            }
+        }
         light.stack.clear();
         light.owners.clear();
         for (k,h,_) in &state.open {

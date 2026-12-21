@@ -200,9 +200,20 @@ impl Live {
             // @drag_install
             // @dialog_install
             let dismissal=self.light_dismiss.clone();
-            tree.observe_raw(move |_,event,reply|{
+            tree.observe_raw(move |scene,event,reply|{
                 use ui::{PointerPhase,RawInput};
                 let mut state=dismissal.borrow_mut();
+                if let RawInput::Key{event,..}=event && event.pressed && event.key=="Tab"
+                    && !reply.prevent_default && !event.ctrl && !event.alt && !event.meta
+                    && !state.order.is_empty() && scene.active_popup().is_none()
+                    && let Some(at)=state.order.iter().position(|h|Some(*h)==scene.focused()){
+                    let n=state.order.len();
+                    let next=if event.shift {at.checked_sub(1)}else{(at+1<n).then_some(at+1)};
+                    if let Some(i)=next.or_else(||state.cycle.then_some(if event.shift{n-1}else{0})){
+                        state.tab=Some(state.order[i]);
+                        reply.prevent_default=true;
+                    }
+                }
                 if state.stack.is_empty(){return}
                 match event {
                     RawInput::Key{event,..} if event.pressed && event.key=="Escape" && !reply.prevent_default=>{

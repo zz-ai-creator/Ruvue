@@ -63,6 +63,14 @@ with sync_playwright() as pw:
                 steps.append({"assertFocused":None})
         for key,label in zip("pqrm",["Child","Nested","Other","Persistent"]):
             steps.append({"assertVisible" if key in actual else "assertHidden":label})
+    if not focus and not manual_parent:
+        for key, label in [("Shift+Tab","Peer"),("Shift+Tab","Parent"),("Enter","Parent"),
+                           ("Tab","Child"),("Enter","Child"),("Tab","Nested"),("Tab","Peer"),
+                           ("Shift+Tab","Nested"),("Shift+Tab","Child"),("Shift+Tab","Parent")]:
+            page.keyboard.press(key)
+            actual=page.evaluate("document.activeElement.textContent")
+            assert actual==label,(key,label,actual)
+            steps.extend([{"key":key},{"assertFocused":label}])
     app.close()
 (out/"steps.json").write_text(json.dumps(steps),encoding="utf8")
 hosts=NativeHosts()
