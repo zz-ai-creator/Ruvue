@@ -1,67 +1,66 @@
-# Layout events
+# Layout observations
 
-Observe element size with ResizeObserver. Use the window resize event for
-window changes and IntersectionObserver for rectangular intersections.
-Position-only changes do not notify a size observer. Read an element
-snapshot when you need its last committed logical bounds.
+Use a window resize listener for changes to the viewport. For an element,
+observe its border box or its intersection with the viewport. A position
+change alone does not notify a size observer. Read the current logical
+coordinates with `getBoundingClientRect()` or `get_bounding_client_rect()`.
 
 ## Rust
 
-[Observe.rv](../tools/events/Observe.rv) shows a component-owned task.
-Register after the target is mounted, for example in a button handler.
+Register once the element exists. The task owns its observer. Cancelling
+the task drops the subscription. The example uses a string field named
+`status` on the component state.
 
 ```rust
 fn start(&mut self, tasks: &mut Tasks<Self>) {
-    let Some(node) = tasks.host().reference("box") else { return };
-    let observer = tasks.resize_observer("sizes", |state, entries, _| {
-        let [w, h] = entries[0].boxes.border_size;
-        state.status = format!("{w} x {h}");
-    }).expect("requires layout-boxes 1");
-    assert!(observer.observe(&node, app::ResizeBox::BorderBox));
+    let document = tasks.host().document();
+    let Some(node) = document.get_element_by_id("box") else { return };
+    let Some(observer) = node.observe(app::ObservationKind::Resize) else { return };
+    tasks.on_web_ready("box-size", &[ruvue_runtime::tasks::WebSource::Layout], move |state| {
+        if let Some(rect) = observer.take_record().and_then(|e| e.rect) {
+            state.status = format!("{} x {}", rect.width, rect.height);
+        }
+    }).unwrap();
+}
+fn stop(&mut self, tasks: &mut Tasks<Self>) {
+    tasks.cancel("box-size");
 }
 ```
 
-Use `tasks.cancel("sizes")` to dispose that registration. No JavaScript
-runtime is required.
+For thresholds and clipping see [the Rust intersection example](../tools/events/Intersect.rv).
 
 ## TypeScript and JavaScript
 
-```vue
-<script setup lang="ts">
-import { afterFrame, elements, ResizeObserver } from "ruvue/host"
-const status = ref("Waiting")
-const observer = new ResizeObserver(([entry]) => {
+```ts
+import { document } from "ruvue/host"
+const status = ref("")
+const sizes = new document.defaultView.ResizeObserver(([entry]) => {
     const size = entry.borderBoxSize[0]
     status.value = size.inlineSize + " x " + size.blockSize
 })
-afterFrame(() => observer.observe(elements("box")[0], {box:"border-box"}))
-</script>
-<template>
-  <window>
-    <div id="box" style="width:80px;height:24px"/>
-    <text>{{ status }}</text>
-  </window>
-</template>
+function start() {
+    const node = document.getElementById("box")
+    if (node) sizes.observe(node)
+}
+function stop() { sizes.disconnect() }
 ```
 
-The host helper `afterFrame` registers a one-shot callback after publishing
-a frame snapshot. Calling its returned function cancels the callback.
-An unmounted component releases its callbacks and observations. Observe
-a newly mounted replacement again even if the id is unchanged.
+During setup use `document.defaultView.requestAnimationFrame(start)` to wait
+for the first viewport. Observe a replacement node again even if its ID is
+unchanged. Offline tests must advance the clock for a subsequent frame.
+A previously observed box that disappears reports zero size once.
+Unloading the component releases outstanding subscriptions and callbacks.
 
-The default box is content-box. You can also request border-box or
-device-pixel-content-box. The logical origin of contentRect is relative
-to the padding edge. Use `entry.target.snapshot()?.bounds` for the last
-logical border box including position. Hidden elements have zero sizes.
-Desktop notifications run asynchronously after presentation. Avoid
-feedback loops that resize the observed box on every delivery. Offline
-commands fail if updates do not settle within 64 passes.
+## Scope and verification
 
-## Verification
+The sealed API exposes border box sizes and viewport-root intersections.
+Content boxes, device pixel boxes and custom intersection roots remain
+outside the public contract. Accurate offscreen measurements require
+Ruvis capabilities `layout-boxes` and `intersection-geometry` revision 1.
+The registry release 0.2.3 does not provide them.
 
-Use a renderer exposing layout-boxes revision 1. The registry version
-0.2.3 lacks this capability. The [scenario](../crates/ruvue-backend-ruvis/tests/fixtures/layout-events/layout.json)
-checks initial delivery, unchanged geometry, resizing, visibility, child
-components and remounting. Run from its directory with
+Run [the lifecycle scenario](../crates/ruvue-backend-ruvis/tests/fixtures/layout-events/layout.json)
+from its directory with
 `ruvue test App.rv --scenario layout.json --ruvis-path <renderer> --engine quickjs --scale 1 --json`.
-Repeat with V8 and at scale 2.
+Repeat with V8 and at scale 2. Run `python tools/m35/clip.py <cli>` with
+`RUVIS_PATH` set to the same renderer to check ancestor clipping at three scales.
