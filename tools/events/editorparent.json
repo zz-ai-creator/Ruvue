@@ -1,0 +1,9 @@
+[
+ {"focus":"Title"},{"type":"a"},{"assertVisible":"Model a"},
+ {"assertVisible":"Log 1a//insertText 3a/a/insertText"},
+ {"focus":"Next"},{"assertVisible":"Log 1a//insertText 3a/a/insertText Ca"},
+ {"focus":"Notes"},{"key":"End"},{"type":"b"},{"assertVisible":"Model ab"},
+ {"focus":"Next"},{"assertVisible":"Log 1a//insertText 3a/a/insertText Ca Cab"},
+ {"click":"Opt"},{"assertVisible":"Log 1a//insertText 3a/a/insertText Ca Cab 1opt/ab/ 3opt/ab/ Copt"},
+ {"focus":"Format"},{"key":"ArrowDown"},{"assertVisible":"Log 1a//insertText 3a/a/insertText Ca Cab 1opt/ab/ 3opt/ab/ Copt 1b/ab/ 3b/ab/ Cb"}
+]

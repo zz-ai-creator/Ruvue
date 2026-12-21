@@ -1,6 +1,7 @@
 // Per-run state. The automation host never reads or writes the desktop clipboard.
 struct ScenarioInput {
     keys: std::collections::BTreeSet<String>,
+    suppressed_contacts: std::collections::BTreeMap<u64,ui::PointerDevice>,
     clipboard: String,
     origin: std::time::Instant,
 }
@@ -8,12 +9,29 @@ impl Default for ScenarioInput {
     fn default() -> Self {
         Self {
             keys: Default::default(),
+            suppressed_contacts: Default::default(),
             clipboard: String::new(),
             origin: std::time::Instant::now(),
         }
     }
 }
+impl ScenarioInput {
+    fn held(&self, name: &str) -> bool {
+        self.keys.iter().any(|k| k.split('+').any(|m| m == name))
+    }
+    fn modifiers(&self) -> [bool;4] {
+        ["Shift","Control","Alt","Meta"].map(|name| self.held(name))
+    }
+}
 impl Preview {
+    fn dispatch_activation(&mut self, action: Input, flags: [bool;4]) -> Option<Handle> {
+        if !ui::CAPABILITIES.iter().any(|&(k,v)|k=="activation-modifiers" && v>=1) {
+            return self.scene.dispatch(action);
+        }
+        let mut m=self.scene.activation_modifiers();
+        [m.shift,m.ctrl,m.alt,m.meta]=flags;
+        self.scene.dispatch_with_modifiers(action,m)
+    }
     fn input_step(&mut self, op: &str, arg: &Json) -> Check<bool> {
         let text = || arg.as_str().ok_or_else(|| format!("{op} expects a string"));
         match op {
@@ -25,14 +43,12 @@ impl Preview {
                 if !ui::CAPABILITIES.iter().any(|&(k,v)|k=="activation-modifiers" && v>=1) {
                     return Err("Click modifiers require Ruvis activation-modifiers 1".into())
                 }
-                let flag=|key:&str|data.get(key).map(|v|v.as_bool().ok_or("Expected boolean modifier")).unwrap_or(Ok(false));
-                let mut m=self.scene.activation_modifiers();
-                m.shift=flag("shift")?;
-                m.ctrl=flag("ctrl")?;
-                m.alt=flag("alt")?;
-                m.meta=flag("meta")?;
+                let mut flags=self.input.modifiers();
+                for (slot,key) in flags.iter_mut().zip(["shift","ctrl","alt","meta"]) {
+                    if let Some(value)=data.get(key){*slot=value.as_bool().ok_or("Expected boolean modifier")?}
+                }
                 let h=self.find(arg["label"].as_str().ok_or("Expected click label")?).ok_or("Missing click target")?;
-                let action=self.scene.dispatch_with_modifiers(Input::Click(h),m).ok_or("Not actionable")?;
+                let action=self.dispatch_activation(Input::Click(h),flags).ok_or("Not actionable")?;
                 self.activate(action)?;
                 return Ok(true)
             }
@@ -72,6 +88,7 @@ impl Preview {
             }
             "blur" if arg == true => {
                 self.input.keys.clear();
+                self.input.suppressed_contacts.clear();
                 self.scene.dispatch(Input::Blur);
             }
             "blur" => return Err("Expected true for blur".into()),
@@ -166,7 +183,7 @@ impl Preview {
                     .as_object()
                     .filter(|o| {
                         o.keys()
-                            .all(|s| matches!(s.as_str(), "at" | "deltaX" | "deltaY"))
+                            .all(|s| matches!(s.as_str(), "at" | "deltaX" | "deltaY" | "deltaMode" | "shiftKey" | "ctrlKey" | "altKey" | "metaKey"))
                     })
                     .ok_or("Expected at and wheel deltas")?;
                 let (x, y) = self.input_point(&arg["at"])?;
@@ -176,7 +193,27 @@ impl Preview {
                 } else {
                     0.
                 };
-                self.scene.wheel_xy(x, y, dx, dy);
+                let lines=match fields.get("deltaMode").map(Json::as_u64) {
+                    None | Some(Some(0))=>false,
+                    Some(Some(1))=>true,
+                    _=>return Err("Expected wheel deltaMode 0 (pixel) or 1 (line)".into()),
+                };
+                let flag=|name:&str,key:&str| fields.get(name).map_or_else(
+                    ||Ok(self.input.held(key)),
+                    |v|v.as_bool().ok_or("Expected boolean wheel modifier")
+                );
+                let keys=[flag("shiftKey","Shift")?,flag("ctrlKey","Control")?,flag("altKey","Alt")?,flag("metaKey","Meta")?];
+                let preview:Option<bool>=None /* @wheel_preview */;
+                if preview.is_none() && ["shiftKey","ctrlKey","altKey","metaKey"].iter().any(|k|fields.contains_key(*k)){
+                    return Err("Wheel modifiers require raw-input revision 1".into())
+                }
+                let prevented=preview.unwrap_or(false);
+                if !prevented {
+                    // Match the Ruvis desktop line step. CSS pixel deltas are
+                    // already logical here and must not be scaled a second time.
+                    let step=if lines {36.}else{1.};
+                    self.scene.wheel_xy(x,y,dx*step,dy*step);
+                }
             }
             "contact" => {
                 let (x,y)=self.input_point(&arg["point"])?;
@@ -194,8 +231,34 @@ impl Preview {
                     _=>return Err("Unknown contact phase".into()),
                 };
                 let pressure=if arg["pressure"].is_null(){None}else{Some(arg["pressure"].as_f64().ok_or("Expected numeric pressure")? as f32)};
-                self.scene.dispatch_contact(ui::Contact{id:arg["id"].as_u64().ok_or("Expected contact id")?,device,phase,position:[x.into(),y.into()],pressure,tilt:None})
-                    .map_err(|e|format!("Contact: {e:?}"))?;
+                let id=arg["id"].as_u64().ok_or("Expected contact id")?;
+                if pressure.is_some_and(|p| !(0.0..=1.0).contains(&p)) {
+                    return Err("Invalid contact pressure".into());
+                }
+                let suppressed=self.input.suppressed_contacts.get(&id).copied();
+                let active=self.scene.contact(id).map(|c|c.device);
+                let start=phase==ui::PointerPhase::Start;
+                let terminal=matches!(phase,ui::PointerPhase::End|ui::PointerPhase::Cancel);
+                if suppressed.or(active)!=if start {None} else {Some(device)} {
+                    return Err("Invalid contact sequence".into());
+                }
+                let sample=ui::Contact{id,device,phase,position:[x.into(),y.into()],pressure,tilt:None};
+                let prevented=false /* @contact_preview */;
+                // A canceled start still has a DOM stream, but no native contact to move or end.
+                if suppressed.is_some() {
+                    if terminal { self.input.suppressed_contacts.remove(&id); }
+                } else if prevented {
+                    if start {
+                        self.input.suppressed_contacts.insert(id,device);
+                    } else if terminal {
+                        self.scene.dispatch_contact(ui::Contact{phase:ui::PointerPhase::Cancel,..sample})
+                            .map_err(|e|format!("Cancel contact: {e:?}"))?;
+                    }
+                } else if let Some(h)=self.scene.dispatch_contact(sample).map_err(|e|format!("Contact: {e:?}"))?
+                    && self.scene.editor(h).is_none()
+                {
+                    self.activate(h)?;
+                }
             }
             "dragOverText" | "dropText" => {
                 let (x,y)=self.input_point(&arg["point"])?;
@@ -274,18 +337,21 @@ impl Preview {
         Err("auxClick requires raw-input revision 1".into())
     }
     fn move_pointer(&mut self, x: i32, y: i32) {
+        // @drag_modifiers
         self.scene.pointer_move(x, y);
         if self.scene.captured().is_some() && self.current_editor().is_ok() {
             self.scene.place_caret_at(x, y, true);
         }
     }
     fn press_pointer(&mut self, x: i32, y: i32) {
+        // @drag_modifiers
         self.scene.dispatch_at(
             Input::Down(x, y),
             self.input.origin + std::time::Duration::from_millis(self.now),
         );
     }
     fn release_pointer(&mut self, x: i32, y: i32, require_action: bool) -> Check<()> {
+        // @drag_modifiers
         let time = self.input.origin + std::time::Duration::from_millis(self.now);
         if let Some(h) = self.scene.dispatch_at(Input::Up(x, y), time) {
             self.activate(h)?;
@@ -314,7 +380,7 @@ impl Preview {
             return Ok(true);
         }
         if let Some(activate) = self.scene.button_key(event) {
-            if activate && let Some(h) = self.scene.dispatch(Input::Activate) {
+            if activate && let Some(h) = self.dispatch_activation(Input::Activate,[event.shift,event.ctrl,event.alt,event.meta]) {
                 self.activate(h)?;
             }
             return Ok(true);
@@ -358,11 +424,7 @@ impl Preview {
         let held = |name: &str| {
             modifiers.contains(name)
                 || (pressed && key == name)
-                || self
-                    .input
-                    .keys
-                    .iter()
-                    .any(|k| k.split('+').any(|m| m == name))
+                || self.input.held(name)
         };
         let mut event = ui::KeyInput {
             key: if held("Shift") && key.chars().count() == 1 {

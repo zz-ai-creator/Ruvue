@@ -210,7 +210,7 @@ impl Preview {
                 let events=self.live.images.pump(&mut self.scene,true)?;
                 if !events.is_empty() {
                     #[cfg(feature="script")]
-                    self.bridge.image_events(events).map_err(|e|e.to_string())?;
+                    self.live.image_events(events);
                     continue;
                 }
             }
@@ -470,7 +470,7 @@ impl Preview {
                 .ok_or("Element is not actionable")?;
         }
         let before=self.live.keys.borrow().len();
-        let action=self.scene.dispatch(Input::Click(h));
+        let action=self.dispatch_activation(Input::Click(h),self.input.modifiers());
         if action.is_none() && self.live.keys.borrow().len()==before{return Err("Element is outside the active scope".into())}
         Ok(action)
     }
@@ -515,6 +515,7 @@ impl Preview {
             };
             self.scene.resize(dimension("width")?,dimension("height")?,scale)
                 .map_err(|e|format!("Invalid viewport: {e:?}"))?;
+            self.scale=scale;
             self.flush()?;
         } else if op == "setMotion" {
             let reduce = match arg.as_str() {

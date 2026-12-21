@@ -1,0 +1,16 @@
+<script setup lang="js">
+import Emitter from './EmitterJS.rv'
+const log=ref("")
+function both(id,flag){log.value+=" "+id+"/"+flag}
+function reset(){log.value="";fn.select=second}
+function second(id,flag){log.value+=" "+flag+"/"+id}
+const fn={select:both,click:both}
+const args={click:()=>reset()}
+</script>
+<template>
+  <window width="420px" height="200px">
+    <Emitter v-on="fn"/>
+    <button v-on="args">Clear</button>
+    <text>Log{{ log }}</text>
+  </window>
+</template>

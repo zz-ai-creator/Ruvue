@@ -1,0 +1,8 @@
+[
+  {"assertVisible":"Log"},
+  {"click":"Pick"},{"assertVisible":"Log 42/true"},
+  {"click":"Activate"},{"assertVisible":"Log 42/true 7/false"},
+  {"click":"Pick"},{"assertVisible":"Log 42/true 7/false 42/true"},
+  {"click":"Clear"},{"assertVisible":"Log"},
+  {"click":"Pick"},{"assertVisible":"Log true/42"}
+]

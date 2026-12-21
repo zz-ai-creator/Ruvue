@@ -45,7 +45,7 @@ Vue 官方参考包括[模板语法](https://cn.vuejs.org/guide/essentials/templ
 - 块布局别名保留原标签用于 CSS 匹配。列表有 list 和 listitem 角色，暂不生成项目符号或编号。fieldset 使用 group，需用 aria-label 或 aria-labelledby 指定名称。legend 仍是块，禁用需逐控件设置。output 只显示绑定值，不自动计算或播报。
 - search、email、url、tel 复用单行编辑器，不做专用校验。size、rows、cols 接受 1～65535 的整数，基于既有编辑器度量计算后备尺寸，显式 CSS 尺寸优先。复选框维持布尔模型，由 indeterminate 或 :indeterminate 控制混合状态。
 - 支持一个静态控件在挂载时请求 autofocus。hidden 移除布局盒，:hidden 接受布尔值，不与 v-show 混用。aria-hidden 保留画面并隐藏无障碍子树。aria-current 需要语义目标。aria-describedby 未解析到文本时使用 aria-description。非交互 div 的 role=heading 默认为 2 级。该角色与 h1～h6 支持字面量 aria-level 1～6，不改变标签的字形样式。
-- focus 与 blur 需要可聚焦目标，pointerenter 和 pointerleave 报告指针进出，编辑器 @input 支持受控文本。滚轮滚动由原生处理，未提供通用 @scroll 或 @wheel 回调。
+- focus 与 blur 需要可聚焦目标，pointerenter 和 pointerleave 报告指针进出，编辑器 @input 支持受控文本。[标准事件候选宿主](../reference/events.zh-CN.md) 的 @wheel 在滚动前派发，可用 @wheel.prevent 阻止默认滚动。@scroll 在偏移实际变化后通知，祖先监听用 @scroll.capture。注册表 Ruvis 0.2.3 缺少所需的原始输入接口。
 
 `div` 默认按块布局，横排可写 `display: flex; flex-direction: row`。句内混排可用 `p` 配合 `span`、`strong`、`b` 和 `br`。`canvas` 用于即时绘图，`drawing` 用于保留式图形，`surface` 承载外部窗口、位图或纹理。详见[图形](graphics.zh-CN.md)。
 
@@ -61,7 +61,8 @@ ruvue test examples/template-syntax/Rust.rv --engine native --scenario examples/
 | --- | --- | --- |
 | `v-text` | `<text v-text="summary"/>` | 在空的文字元素上显示值。拼接固定文字可用 `<text>合计 {{ count }}</text>`。 |
 | `v-bind` | `v-bind:disabled="busy"`、`:disabled="busy"` | 同名可写 `:disabled`。对象写法 `v-bind="{ disabled: busy }"` 的键必须静态可知。 |
-| `v-on` | `v-on:click="save()"`、`@click="save()"` | 支持动作参数和 `v-on="{ click: () => save() }"`。事件名和键盘修饰符取决于控件。 |
+| 原生动态事件 | Rust 用 `v-on:[name].once="record($event.type)"`，TS 用 `@[name].once="record"` | 字符串字段指定注册表内的事件，空字符串解除监听。改名只重置该监听的 `.once`。TS 接收 `Event`，动态与静态标准监听均可读取下方的公共字段。 |
+| `v-on` | `v-on:click="save()"`、`@click="save()"` | 支持动作参数和 `v-on="{ click: () => save() }"`。Rust、TS 和 JS 均支持静态键的对象字面量。`<Emitter v-on="{ select: both, click: both }"/>` 将两个已声明事件的全部参数传给方法。忽略参数时使用无参箭头函数。TS 和 JS 还可用 `const listeners = { select: both }` 配合 `v-on="listeners"`。键在编译时确定，调用时读取当前函数。Rust 使用内联对象。暂不支持计算键和展开。 |
 | `v-model.lazy` | `<input aria-label="Title" v-model.lazy="title"/>` | 支持标准事件的宿主上，单行文本按 Enter 或失焦提交，多行文本失焦提交。用 `@input="observe($event.target.value)"` 读取草稿。[Rust](../../tools/events/Lazy.rv) · [TS](../../tools/events/LazyTS.rv) |
 | `v-model` | `<input v-model="draft"/>`、`<Editor v-model:title="title"/>` | 目标可写且类型匹配。默认子模型对应 `Models.model_value`。具名模型需要子组件声明。 |
 | `v-if` | `<template v-if="ready">…</template>` | 条件为布尔值，分支退出时卸载。不能与 `v-for` 写在同一节点。 |
@@ -70,6 +71,14 @@ ruvue test examples/template-syntax/Rust.rv --engine native --scenario examples/
 | `v-show` | `<div v-show="expanded">…</div>` | 隐藏时保留实例和局部状态，不能放在根窗口。 |
 | `v-for` | `v-for="(row, i) in rows" :key="row.id"` | 可用 `in` 或 `of`。支持标量和记录向量、嵌套行、整数范围。必须提供稳定键。 |
 | `v-slot` | `<template #hint>…</template>` | 完整写法 `v-slot:hint`。子组件用 `<slot name="hint"/>` 接收，`<slot/>` 接收默认内容，`$slots.hint` 判断是否提供。 |
+
+### 原生事件快照
+
+Rust 可写 `record($event.type, $event.target.id, $event.currentTarget.id, $event.eventPhase)`。TS 和 JS 的方法监听器从事件参数读取相同字段。两条路径还提供 `timeStamp`（路由首次挂载以来的毫秒数）、`bubbles`、`cancelable`、`defaultPrevented`、`composed` 和 `isTrusted`。Rust 两项数值均使用 `f64`。匿名目标的 ID 为空字符串。
+
+UI 线程在各监听器执行修饰符后记录取消状态。同一次点击中，捕获监听可能读到 `false`，稍后的冒泡监听读到 `true`。脚本回调收到排队的快照。同步取消可用 `.prevent` 或独立的 `@click="$event.preventDefault()"`。Rust、TS 和 JS 模板还支持 `$event.stopPropagation()` 和 `$event.stopImmediatePropagation()`，多个控制调用可用分号分隔。前者允许同节点同阶段的其他监听器继续执行，后者立即停止。被动监听不能取消默认动作。需要同时调用排队的方法时使用 `@click.prevent="save()"`。工作线程方法内部不能控制已结束的派发。脚本回调结束后，`currentTarget` 清空，`eventPhase` 归零。当前路由将事件标记为不受信任。参见 [Rust](../../tools/events/Common.rv) 和 [TypeScript](../../tools/events/CommonTS.rv)。
+
+[Rust](../../tools/events/Path.rv) 可用 `@click="record($event.composedPath())"` 调用 `fn record(&mut self, path: EventPath)`。`path.ids()` 从目标排到逻辑根。`path.current_index()` 标识当前监听位置，匿名或重复 ID 也可区分。未声明 `EventPath` 参数的 Rust 方法跳过路径序列化。[TS](../../tools/events/PathTS.rv) 和 JS 每次调用 `e.composedPath()` 获得独立数组，成员为带 ID 的快照。在同一回调中，目标和当前节点与 `e.target`、`e.currentTarget` 保持对象身份一致。回调结束后该方法返回空数组。原生路径不含浏览器文档节点或影子根。
 
 ### 表达式、特殊属性和 Vue 差异
 

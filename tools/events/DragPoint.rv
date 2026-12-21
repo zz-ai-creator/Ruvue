@@ -1,0 +1,20 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { log:String }
+impl State {
+ fn record(&mut self,x:f64,y:f64,b:f64,bs:f64,d:f64){
+    self.log.push_str(&format!(" {x},{y}/{b}{bs}{d}"));
+ }
+ fn accept(&mut self){}
+}
+</script>
+<template>
+ <window width="820px" height="200px">
+  <div class="region" draggable="true"
+      @dragstart="record($event.clientX,$event.clientY,$event.button,$event.buttons,$event.detail)" @dragend="record($event.clientX,$event.clientY,$event.button,$event.buttons,$event.detail)">Source</div>
+  <div class="region" @dragenter="record($event.clientX,$event.clientY,$event.button,$event.buttons,$event.detail)"
+      @dragover.prevent="accept()" @drop.prevent="record($event.clientX,$event.clientY,$event.button,$event.buttons,$event.detail)">Target</div>
+  <text>Log{{ log }}</text>
+ </window>
+</template>
+<style>.region {width:180px;height:60px;background:#aaa;}</style>

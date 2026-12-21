@@ -64,7 +64,8 @@ fn contracts_are_available_without_a_project_and_during_repairs() {
     for (tag, name) in [
         ("div", "data-*"),
         ("div", "scrollbars"),
-        ("div", "@viewport"),
+        ("div", "@scroll"),
+        ("div", "@scrollend"),
         ("div", "@dblclick"),
         ("div", "@contextmenu"),
         ("button", "@dblclick"),
@@ -84,6 +85,15 @@ fn contracts_are_available_without_a_project_and_during_repairs() {
                 .iter()
                 .any(|v| v == name),
             "{tag} {name}"
+        );
+    }
+    for contract in contracts.as_object().unwrap().values() {
+        assert!(
+            !contract["attributes"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|a| a == "@layout" || a == "@viewport")
         );
     }
     assert_eq!(contracts["nav"]["defaults"]["role"], "navigation");

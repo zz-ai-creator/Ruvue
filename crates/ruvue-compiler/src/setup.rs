@@ -17,6 +17,9 @@ pub struct ComponentImport {
 #[derive(Default, Clone)]
 pub struct Setup {
     pub(crate) constants: BTreeSet<String>,
+    pub(crate) event_controls: BTreeMap<String, String>,
+    pub(crate) dynamic_event_helper: bool,
+    pub(crate) listener_objects: BTreeMap<String, String>,
     pub(crate) ids: BTreeSet<String>,
     pub template_refs: BTreeMap<String, String>,
     pub timers: BTreeSet<String>,
@@ -40,14 +43,53 @@ pub struct Setup {
     pub(crate) untyped_events: BTreeSet<String>,
     pub(crate) style_imports: Vec<(String, usize)>,
 }
+#[test]
+fn event_controls_only_freeze_whole_stable_methods() {
+    let dir = Path::new(".");
+    let (setup, _) = Setup::parse(
+        r#"
+        function stable(ev: Event) { if (ev.cancelable) ev.preventDefault(); if (!ev.defaultPrevented) ev.stopPropagation() }
+        const immediate = (e: Event) => { e.stopImmediatePropagation() }
+        function mixed(e: Event) { doWork(); e.preventDefault() }
+        function late(e: Event) { setTimeout(() => e.preventDefault()) }
+        function reassigned(e: Event) { e.preventDefault() }
+        function change() { reassigned = mixed }
+        "#,
+        0, dir, &Resolver::standalone(dir),
+    ).unwrap();
+    assert_eq!(setup.event_controls.len(), 2);
+    assert_eq!(setup.event_controls["stable"], "@control/?cp!ds");
+    assert_eq!(setup.event_controls["immediate"], "@control/i");
+}
 #[derive(Default)]
-struct Types(Vec<Span>);
-impl<'a> Visit<'a> for Types {
+struct SetupScan {
+    annotations: Vec<Span>,
+    // A reassigned declaration must not be frozen to its initial body.
+    targets: BTreeSet<String>,
+    depth: usize,
+}
+impl<'a> Visit<'a> for SetupScan {
+    fn visit_identifier_reference(&mut self, id: &IdentifierReference<'a>) {
+        if self.depth != 0 {
+            self.targets.insert(id.name.to_string());
+        }
+    }
+    fn visit_assignment_target(&mut self, t: &AssignmentTarget<'a>) {
+        self.depth += 1;
+        oxc_ast_visit::walk::walk_assignment_target(self, t);
+        self.depth -= 1;
+    }
+    fn visit_update_expression(&mut self, t: &UpdateExpression<'a>) {
+        self.depth += 1;
+        oxc_ast_visit::walk::walk_update_expression(self, t);
+        self.depth -= 1;
+    }
+
     fn visit_ts_type_annotation(&mut self, t: &TSTypeAnnotation<'a>) {
-        self.0.push(t.span)
+        self.annotations.push(t.span)
     }
     fn visit_ts_type_parameter_instantiation(&mut self, t: &TSTypeParameterInstantiation<'a>) {
-        self.0.push(t.span)
+        self.annotations.push(t.span)
     }
 }
 fn blank(buf: &mut [u8], span: Span) {
@@ -57,7 +99,7 @@ fn blank(buf: &mut [u8], span: Span) {
         }
     }
 }
-fn params(p: &FormalParameters<'_>, src: &str) -> Vec<String> {
+pub(super) fn params(p: &FormalParameters<'_>, src: &str) -> Vec<String> {
     p.items
         .iter()
         .map(|x| {
@@ -169,6 +211,11 @@ fn scalar_output(arg: &Argument<'_>) -> Option<ValueType> {
 }
 
 impl Setup {
+    /// An array declaration specifies names only, unlike an explicit empty tuple.
+    pub fn untyped_event(&self, name: &str) -> bool {
+        self.untyped_events.contains(name)
+    }
+
     pub(crate) fn parse(
         body: &str,
         base: usize,
@@ -187,9 +234,9 @@ impl Setup {
         let mut script = Self::default();
         let mut modules = modules::Modules::default();
         let mut js = body.as_bytes().to_vec();
-        let mut types = Types::default();
-        types.visit_program(&parsed.program);
-        for span in types.0 {
+        let mut scan = SetupScan::default();
+        scan.visit_program(&parsed.program);
+        for span in scan.annotations {
             blank(&mut js, span)
         }
         let mut contract = body.as_bytes().to_vec();
@@ -343,6 +390,14 @@ impl Setup {
                 }
                 Statement::FunctionDeclaration(f) => {
                     if let Some(id) = &f.id {
+                        if !f.generator
+                            && !f.r#async
+                            && !scan.targets.contains(id.name.as_str())
+                            && let Some(body) = &f.body
+                            && let Some(control) = crate::template::method_controls(&f.params, body)
+                        {
+                            script.event_controls.insert(id.name.to_string(), control);
+                        }
                         script
                             .functions
                             .insert(id.name.to_string(), params(&f.params, body));
@@ -372,9 +427,22 @@ impl Setup {
                         let Some(expr) = &d.init else { continue };
                         if decl.kind == VariableDeclarationKind::Const {
                             script.constants.insert(key.into());
+                            if let Expression::ObjectExpression(obj) = expr {
+                                script
+                                    .listener_objects
+                                    .insert(key.into(), obj.span.source_text(body).into());
+                            }
                         }
                         match expr {
                             Expression::ArrowFunctionExpression(f) => {
+                                if decl.kind == VariableDeclarationKind::Const
+                                    && !f.r#async
+                                    && let ArrowFunctionBody::FunctionBody(body) = &f.body
+                                    && let Some(control) =
+                                        crate::template::method_controls(&f.params, body)
+                                {
+                                    script.event_controls.insert(key.into(), control);
+                                }
                                 script.functions.insert(key.into(), params(&f.params, body));
                                 continue;
                             }

@@ -252,6 +252,7 @@ enum RoutedCall {
 }
 #[derive(Clone, PartialEq, Default)]
 struct Semantics {
+    draggable: Option<bool>,
     proposal:Option<String>,
     popup_point: Option<[f32;2]>,
     popup_height: Option<f32>,
@@ -317,7 +318,7 @@ impl Navigation {
         true
     }
 }
-type ImageEvent = (&'static str, String, Option<String>);
+type ImageEvent = (Handle, bool);
 type RunPaint = (f32, u16, u32, bool, bool, bool);
 // Collapse HTML whitespace across run boundaries without splitting Unicode.
 // Hard breaks are explicit fragments and do not inherit surrounding spaces.
@@ -401,7 +402,7 @@ struct Template {
 }
 impl Template {
     fn has_activation(&self)->bool {
-        self.event.is_some() || self.standard.iter().any(|(name,_,_)| name.split('.').next()==Some("click") && !name.split('.').any(|m| matches!(m,"right"|"middle")))
+        self.event.is_some() || self.standard.iter().any(|(name,_,_)| name.starts_with('[') || name.split('.').next()==Some("click") && !name.split('.').any(|m| matches!(m,"right"|"middle")))
     }
 }
 impl std::ops::Deref for Template {
@@ -493,12 +494,10 @@ struct TemplateBlock {
     selection:Option<[&'static str;3]>,
     popover: Option<[&'static str;3]>,
     popup: Option<(&'static str, u32, u32, bool)>,
-    layout_event: Option<(&'static str, Option<&'static str>)>,
     close: Option<&'static str>,
-    draggable: Option<bool>,
+    draggable: Option<(bool,&'static str)>,
     scrollbars: bool,
     windowed: bool,
-    viewport_event: Option<&'static str>,
     hint: bool,
     slot_label: Option<(bool,&'static str)>,
     slot_description: Option<(bool,&'static str)>,
@@ -536,7 +535,6 @@ impl Template {
 }
 struct Desired {
     graphics: Option<(bool, String)>,
-    layout_version: Option<String>,
 
     key: Key,
     parent: Option<Key>,
@@ -564,14 +562,13 @@ struct Mounted {
     paint_targets: [Option<ui::Ink>; 2],
     inherited_motion: Option<std::sync::Arc<CssPlan>>,
     color_motion: (u64, ui::Easing),
-    observation: Option<Box<LayoutObservation>>,
     // Keep the declared target separate from Ruvis's sampled dimensions.
     width: Dimension,
     height: Dimension,
     rtl: bool,
     // Suppression by an ancestor affects rendering, never the child's computed display.
-    ancestor_hidden: bool,
     hidden: bool,
+    ancestor_hidden: bool,
     handle: Handle,
     instance: u64,
     parent: Option<Key>,
@@ -591,12 +588,6 @@ struct Mounted {
     invalid: bool,
     placeholder: Option<String>,
     label: Option<String>,
-}
-struct LayoutObservation {
-    viewport: Option<([f64;6],bool,[i32;4])>,
-    version: Option<String>,
-    // Distinguish the first sample from a mounted but invisible node.
-    last: Option<Option<[f32; 4]>>,
 }
 fn media_scale(_scene:&Scene) -> Option<f32> {
     /* @media_scale */ None
@@ -734,9 +725,10 @@ struct Live {
     media_scale: Option<f32>,
     appearance: ui::Appearance,
     watched: Vec<Key>,
-    layout_keys: Vec<Key>,
     specs: ViewTable<Template>,
     order: Vec<Key>,
+    // @size_index
+        // @ix_size_index
     mounted: BTreeMap<Key, Mounted>,
     listeners: HashMap<Handle, Key>,
     navigation: std::rc::Rc<std::cell::RefCell<Navigation>>,
@@ -874,8 +866,9 @@ impl Live {
             media_scale: None,
             appearance: ui::Appearance::Light,
             watched: vec![],
-            layout_keys: vec![],
             order: vec![],
+            // @size_init
+        // @ix_size_init
             mounted: BTreeMap::new(),
             listeners: HashMap::new(),
             navigation: Default::default(),
@@ -1117,6 +1110,7 @@ impl Live {
                     result.push(Desired {
                         graphics: t.graphics.map(|(drawing, path)| read(path).map(|key| (drawing, key))).transpose()?,
                         semantics: Semantics {
+                            draggable:t.draggable.map(resolve).transpose()?.and_then(|s|match s.to_ascii_lowercase().as_str(){"true"=>Some(true),"false"=>Some(false),_=>None}),
                             proposal:t.selection.map(|s|read(s[0])).transpose()?.filter(|s|!s.is_empty()),
                             popup_placement: match t.popup_placement.map(resolve).transpose()?.as_deref() {
                                 Some("above-center") => Some(ui::OverlayPlacement::TopCenter),
@@ -1192,12 +1186,18 @@ impl Live {
                         disabled,
                         classes,
                         generation,
-                        layout_version: t.layout_event.and_then(|(_, v)| v).map(read).transpose()?,
                         versions: if t.keys.is_empty() && t.standard.is_empty(){empty_versions.clone()}else{t
                             .keys
                             .iter()
                             .map(|b| b.generation.map(read).transpose())
                             .chain(t.standard.iter().map(|b| b.2.map(read).transpose()))
+                            // Append reactive names after the fixed generation slots. Changing
+                            // just the name must not remount the element or reset other sites.
+                            .chain(t.standard.iter().filter_map(|(name,_,_)| {
+                                let (field,_)=name.strip_prefix('[')?.split_once(']')?;
+                                let field=field.split(':').next()?;
+                                Some(read(field).map(Some))
+                            }))
                             .collect::<Result<_, _>>()?},
                         label,
                     });
@@ -1639,8 +1639,12 @@ impl Live {
         None
     }
 
+    fn image_events(&self, events: Vec<ImageEvent>) {
+        // @resource_events
+        let _ = events;
+    }
     fn needs_standard_input(&self)->bool {
-        self.specs.iter().any(|s|s.draggable==Some(true) || !s.standard.is_empty() || s.popover.is_some_and(|p|matches!(p[0],"auto"|"hint")))
+        self.specs.iter().any(|s|matches!(s.draggable,Some((true,_)|(false,"true"))) || !s.standard.is_empty() /* @auto_drag */ || s.popover.is_some_and(|p|matches!(p[0],"auto"|"hint")))
     }
 
     fn sync(&mut self, scene: &mut Scene, model: &Model) -> Result<(), String> {
@@ -2063,7 +2067,6 @@ impl Live {
             self.listeners.retain(|_, k| !k.1.is_empty());
             self.order.retain(|k| !k.1.is_empty());
             self.watched.retain(|k| !k.1.is_empty());
-            self.layout_keys.retain(|k| !k.1.is_empty());
             self.editors.clear(); // flat_index excludes repeated editors
         } else if !partial {
             self.listeners.clear();
@@ -2071,7 +2074,6 @@ impl Live {
             self.editors.clear();
             self.popups.clear();
             self.watched.clear();
-            self.layout_keys.clear();
         }
         let resized = self.viewport_changed(scene);
         self.viewport = scene.logical_size();
@@ -2099,16 +2101,13 @@ impl Live {
                 if t.mask & 0x1077 != 0 {
                     self.watched.push(d.key.clone());
                 }
-                if t.layout_event.is_some() || t.viewport_event.is_some() {
-                    self.layout_keys.push(d.key.clone());
-                }
             }
             let mut prev = old.remove(&d.key);
             // A lazy editor owns its draft until change or a distinct model write.
             let same_model=keep.contains(&d.key)
                 && prev.as_ref().is_some_and(|p|p.text==d.text && p.generation==d.generation);
             let reset_editor=same_model && prev.as_ref().is_some_and(|p|p.reset_editor.get());
-            let keep_draft=same_model && (t.lazy_editor || reset_editor);
+            let keep_draft=same_model && (t.lazy_editor || reset_editor || false /* @unhandled_edit */);
             // @native_reconcile
             let flags = states.get(&d.key).copied().unwrap_or_default();
             let flags = if d.disabled {
@@ -2168,11 +2167,10 @@ impl Live {
             {
                 d.inline.push(color.clone());
             }
-            let ancestor_hidden=d.parent.as_ref().is_some_and(|k|self.mounted[k].hidden);
+            let ancestor_hidden = d.parent.as_ref().and_then(|p| self.mounted.get(p)).is_some_and(|p| p.hidden);
             if !resized
                 && keep.contains(&d.key)
                 && let Some(p) = &prev
-                && p.ancestor_hidden == ancestor_hidden
                 && p.variant == variant
                 && p.state == d.state
                 && p.semantics == d.semantics
@@ -2183,12 +2181,12 @@ impl Live {
                 && p.placeholder == d.placeholder
                 && p.versions == d.versions
                 && p.generation == d.generation
-                && p.observation.as_ref().is_none_or(|o| o.version == d.layout_version)
                 && p.label == d.label
                 && p.text == d.text
                 // A rejected edit leaves the projection unchanged but the native buffer dirty.
                 && (keep_draft || t.editor.is_none() || scene.editor(p.handle).is_some_and(|e| Some(e.text()) == d.text.as_deref()))
                 && p.sections == d.sections
+                && p.ancestor_hidden == ancestor_hidden
                 && p.inline == d.inline
                 && p.disabled == d.disabled
                 && p.classes == d.classes
@@ -2865,13 +2863,6 @@ impl Live {
                     paint_targets,
                     inherited_motion,
                     color_motion,
-                    observation: (t.layout_event.is_some() || t.viewport_event.is_some()).then(|| {
-                        prev.as_mut().and_then(|p| p.observation.take())
-                            .filter(|o| o.version == d.layout_version)
-                            .unwrap_or_else(|| Box::new(LayoutObservation {
-                                version: d.layout_version, last: None, viewport: None,
-                            }))
-                    }),
                     handle: h,
                     parent: d.parent,
                     layout_parent: d.layout_parent,
@@ -2887,8 +2878,8 @@ impl Live {
                     width,
                     height,
                     rtl,
-                    ancestor_hidden,
                     hidden,
+                    ancestor_hidden,
                     semantics: d.semantics,
                     state: d.state,
                     value_text: d.value_text,
@@ -2903,7 +2894,6 @@ impl Live {
             // Flat, single-root repeats are already ordered within each template.
             self.order.sort_by_key(|k| k.0);
             self.watched.sort_by_key(|k| k.0);
-            self.layout_keys.sort_by_key(|k| k.0);
         }
         self.apply_child_order(scene, orders)?;
         // Preserve the original keyed editor notification order, independently of layout order.

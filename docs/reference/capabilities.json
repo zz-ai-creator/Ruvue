@@ -2071,6 +2071,7 @@
         "@focus",
         "@blur",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -2168,7 +2169,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -2217,6 +2217,7 @@
         "@focus",
         "@blur",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -2270,7 +2271,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -2319,6 +2319,7 @@
         "@focus",
         "@blur",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -2370,7 +2371,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -2419,6 +2419,7 @@
         "@focus",
         "@blur",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -2515,7 +2516,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -2564,6 +2564,7 @@
         "@focus",
         "@blur",
         "draggable",
+        ":draggable",
         "cite",
         "className"
       ],
@@ -2674,6 +2675,7 @@
         "@focus",
         "@blur",
         "draggable",
+        ":draggable",
         "autofocus",
         "className",
         "@dblclick",
@@ -2765,6 +2767,7 @@
         "@pointerenter",
         "@pointerleave",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -2932,7 +2935,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -2981,6 +2983,7 @@
         "@focus",
         "@blur",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -3032,7 +3035,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -3081,6 +3083,7 @@
         "@focus",
         "@blur",
         "draggable",
+        ":draggable",
         "className",
         "open"
       ],
@@ -3200,6 +3203,7 @@
         "@pointerenter",
         "@pointerleave",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -3231,7 +3235,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -3280,11 +3283,13 @@
         "@focus",
         "@blur",
         "draggable",
+        ":draggable",
         "aria-level",
         "className",
         "@dblclick",
         "@contextmenu",
-        "@viewport",
+        "@scroll",
+        "@scrollend",
         "scrollbars",
         "windowing"
       ],
@@ -3357,25 +3362,6 @@
         ]
       },
       "semantics": "html-subset",
-      "viewport": {
-        "arguments": [
-          "x",
-          "y",
-          "maxX",
-          "maxY",
-          "width",
-          "height",
-          "visible",
-          "left",
-          "top",
-          "right",
-          "bottom"
-        ],
-        "clip": "physical client px, half-open",
-        "frequency": "first sample and changes after layout",
-        "occlusion": false,
-        "rangeAndSize": "logical px"
-      },
       "windowing": {
         "default": "none",
         "dynamic": false,
@@ -3395,7 +3381,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -3444,6 +3429,7 @@
         "@focus",
         "@blur",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -3513,6 +3499,7 @@
         "@pointerenter",
         "@pointerleave",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -3548,7 +3535,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -3597,6 +3583,7 @@
         "@focus",
         "@blur",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -3693,7 +3680,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -3740,6 +3726,7 @@
         "@focus",
         "@blur",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -3792,7 +3779,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -3841,6 +3827,7 @@
         "@focus",
         "@blur",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -3892,7 +3879,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -3941,6 +3927,7 @@
         "@focus",
         "@blur",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -3992,7 +3979,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -4041,6 +4027,7 @@
         "@focus",
         "@blur",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -4117,6 +4104,7 @@
         "@pointerenter",
         "@pointerleave",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -4167,6 +4155,7 @@
         "@pointerenter",
         "@pointerleave",
         "draggable",
+        ":draggable",
         "aria-level",
         "className"
       ],
@@ -4247,6 +4236,7 @@
         "@pointerenter",
         "@pointerleave",
         "draggable",
+        ":draggable",
         "aria-level",
         "className"
       ],
@@ -4327,6 +4317,7 @@
         "@pointerenter",
         "@pointerleave",
         "draggable",
+        ":draggable",
         "aria-level",
         "className"
       ],
@@ -4407,6 +4398,7 @@
         "@pointerenter",
         "@pointerleave",
         "draggable",
+        ":draggable",
         "aria-level",
         "className"
       ],
@@ -4487,6 +4479,7 @@
         "@pointerenter",
         "@pointerleave",
         "draggable",
+        ":draggable",
         "aria-level",
         "className"
       ],
@@ -4567,6 +4560,7 @@
         "@pointerenter",
         "@pointerleave",
         "draggable",
+        ":draggable",
         "aria-level",
         "className"
       ],
@@ -4627,7 +4621,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -4676,6 +4669,7 @@
         "@focus",
         "@blur",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -4727,7 +4721,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -4776,6 +4769,7 @@
         "@focus",
         "@blur",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -4843,6 +4837,7 @@
         "@pointerenter",
         "@pointerleave",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -4941,6 +4936,7 @@
         "@pointerenter",
         "@pointerleave",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -5016,6 +5012,7 @@
         "@input",
         ":value",
         "draggable",
+        ":draggable",
         "autofocus",
         "size",
         "indeterminate",
@@ -5189,6 +5186,7 @@
         "@pointerenter",
         "@pointerleave",
         "draggable",
+        ":draggable",
         "htmlFor",
         "className"
       ],
@@ -5242,7 +5240,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -5291,6 +5288,7 @@
         "@focus",
         "@blur",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -5342,7 +5340,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -5391,6 +5388,7 @@
         "@focus",
         "@blur",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -5443,7 +5441,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -5492,6 +5489,7 @@
         "@focus",
         "@blur",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -5587,7 +5585,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -5636,6 +5633,7 @@
         "@focus",
         "@blur",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -5689,7 +5687,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -5738,6 +5735,7 @@
         "@focus",
         "@blur",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -5815,7 +5813,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -5864,6 +5861,7 @@
         "@focus",
         "@blur",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -5933,6 +5931,7 @@
         "@pointerenter",
         "@pointerleave",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -6007,6 +6006,7 @@
         "@pointerenter",
         "@pointerleave",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -6081,7 +6081,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -6130,6 +6129,7 @@
         "@focus",
         "@blur",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -6181,7 +6181,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -6230,6 +6229,7 @@
         "@focus",
         "@blur",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -6310,6 +6310,7 @@
         "@focus",
         "@blur",
         "draggable",
+        ":draggable",
         "autofocus",
         "className"
       ],
@@ -6516,6 +6517,7 @@
         "@focus",
         "@blur",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -6575,7 +6577,6 @@
         "height",
         ":width",
         ":height",
-        "@layout",
         "id",
         "class",
         "style",
@@ -6594,6 +6595,7 @@
         "@pointerenter",
         "@pointerleave",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -6643,6 +6645,7 @@
         "@pointerenter",
         "@pointerleave",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -6694,6 +6697,7 @@
         "@pointerenter",
         "@pointerleave",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -6743,6 +6747,7 @@
         "@pointerenter",
         "@pointerleave",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -6808,6 +6813,7 @@
         "@input",
         ":value",
         "draggable",
+        ":draggable",
         "autofocus",
         "rows",
         "cols",
@@ -6937,7 +6943,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -6986,6 +6991,7 @@
         "@focus",
         "@blur",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -7085,6 +7091,7 @@
         "width",
         "height",
         "tab-boundary",
+        "@resize",
         "id",
         "class",
         "style",
@@ -7100,6 +7107,7 @@
         "@pointerenter",
         "@pointerleave",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -7218,8 +7226,10 @@
         "candidateBinding": "native-click",
         "choiceFields": [
           "target.checked",
-          "target.indeterminate"
+          "target.indeterminate",
+          "target.value"
         ],
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "PointerEvent"
@@ -7277,7 +7287,10 @@
           "pointerType",
           "isPrimary",
           "pressure",
-          "detail"
+          "detail",
+          "relatedTarget.id",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7288,6 +7301,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "PointerEvent"
@@ -7345,7 +7359,10 @@
           "pointerType",
           "isPrimary",
           "pressure",
-          "detail"
+          "detail",
+          "relatedTarget.id",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7356,6 +7373,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "PointerEvent"
@@ -7413,7 +7431,10 @@
           "pointerType",
           "isPrimary",
           "pressure",
-          "detail"
+          "detail",
+          "relatedTarget.id",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7424,6 +7445,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "PointerEvent"
@@ -7481,7 +7503,10 @@
           "pointerType",
           "isPrimary",
           "pressure",
-          "detail"
+          "detail",
+          "relatedTarget.id",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7492,6 +7517,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "PointerEvent"
@@ -7549,7 +7575,10 @@
           "pointerType",
           "isPrimary",
           "pressure",
-          "detail"
+          "detail",
+          "relatedTarget.id",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7560,6 +7589,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "PointerEvent"
@@ -7617,7 +7647,10 @@
           "pointerType",
           "isPrimary",
           "pressure",
-          "detail"
+          "detail",
+          "relatedTarget.id",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7628,6 +7661,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "PointerEvent"
@@ -7685,7 +7719,10 @@
           "pointerType",
           "isPrimary",
           "pressure",
-          "detail"
+          "detail",
+          "relatedTarget.id",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7696,6 +7733,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "PointerEvent"
@@ -7753,7 +7791,10 @@
           "pointerType",
           "isPrimary",
           "pressure",
-          "detail"
+          "detail",
+          "relatedTarget.id",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7764,6 +7805,7 @@
         "bubbles": "Yes",
         "cancelable": "No",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "PointerEvent"
@@ -7821,7 +7863,10 @@
           "pointerType",
           "isPrimary",
           "pressure",
-          "detail"
+          "detail",
+          "relatedTarget.id",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7832,6 +7877,7 @@
         "bubbles": "Yes",
         "cancelable": "No",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "PointerEvent"
@@ -7889,7 +7935,10 @@
           "pointerType",
           "isPrimary",
           "pressure",
-          "detail"
+          "detail",
+          "relatedTarget.id",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7900,6 +7949,7 @@
         "bubbles": "Yes",
         "cancelable": "No",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "PointerEvent"
@@ -7957,7 +8007,10 @@
           "pointerType",
           "isPrimary",
           "pressure",
-          "detail"
+          "detail",
+          "relatedTarget.id",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7968,6 +8021,7 @@
         "bubbles": "No",
         "cancelable": "No",
         "candidateBinding": "projected",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "PointerEvent"
@@ -8025,7 +8079,10 @@
           "pointerType",
           "isPrimary",
           "pressure",
-          "detail"
+          "detail",
+          "relatedTarget.id",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -8036,6 +8093,7 @@
         "bubbles": "No",
         "cancelable": "No",
         "candidateBinding": "projected",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "PointerEvent"
@@ -8093,7 +8151,10 @@
           "pointerType",
           "isPrimary",
           "pressure",
-          "detail"
+          "detail",
+          "relatedTarget.id",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -8104,6 +8165,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "MouseEvent"
@@ -8151,7 +8213,10 @@
           "ctrlKey",
           "altKey",
           "metaKey",
-          "detail"
+          "detail",
+          "relatedTarget.id",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -8162,6 +8227,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "MouseEvent"
@@ -8209,7 +8275,10 @@
           "ctrlKey",
           "altKey",
           "metaKey",
-          "detail"
+          "detail",
+          "relatedTarget.id",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -8220,6 +8289,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "MouseEvent"
@@ -8267,7 +8337,10 @@
           "ctrlKey",
           "altKey",
           "metaKey",
-          "detail"
+          "detail",
+          "relatedTarget.id",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -8278,6 +8351,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "MouseEvent"
@@ -8325,7 +8399,10 @@
           "ctrlKey",
           "altKey",
           "metaKey",
-          "detail"
+          "detail",
+          "relatedTarget.id",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -8336,6 +8413,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "MouseEvent"
@@ -8383,7 +8461,10 @@
           "ctrlKey",
           "altKey",
           "metaKey",
-          "detail"
+          "detail",
+          "relatedTarget.id",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -8394,6 +8475,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "MouseEvent"
@@ -8441,7 +8523,10 @@
           "ctrlKey",
           "altKey",
           "metaKey",
-          "detail"
+          "detail",
+          "relatedTarget.id",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -8452,6 +8537,7 @@
         "bubbles": "No",
         "cancelable": "No",
         "candidateBinding": "projected",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "MouseEvent"
@@ -8499,7 +8585,10 @@
           "ctrlKey",
           "altKey",
           "metaKey",
-          "detail"
+          "detail",
+          "relatedTarget.id",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -8510,6 +8599,7 @@
         "bubbles": "No",
         "cancelable": "No",
         "candidateBinding": "projected",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "MouseEvent"
@@ -8557,7 +8647,10 @@
           "ctrlKey",
           "altKey",
           "metaKey",
-          "detail"
+          "detail",
+          "relatedTarget.id",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -8568,6 +8661,7 @@
         "bubbles": "Yes",
         "cancelable": "Conditional",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "WheelEvent"
@@ -8615,7 +8709,14 @@
           "clientY",
           "deltaX",
           "deltaY",
-          "deltaMode"
+          "deltaMode",
+          "deltaZ",
+          "shiftKey",
+          "ctrlKey",
+          "altKey",
+          "metaKey",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -8626,6 +8727,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "KeyboardEvent"
@@ -8672,6 +8774,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "KeyboardEvent"
@@ -8718,6 +8821,7 @@
         "bubbles": "No",
         "cancelable": "No",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "FocusEvent"
@@ -8737,7 +8841,9 @@
         ],
         "interface": "FocusEvent",
         "name": "focus",
-        "projectedFields": [],
+        "projectedFields": [
+          "relatedTarget.id"
+        ],
         "requires": "native-input",
         "stage": "E1",
         "target": "focus",
@@ -8747,6 +8853,7 @@
         "bubbles": "No",
         "cancelable": "No",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "FocusEvent"
@@ -8766,7 +8873,9 @@
         ],
         "interface": "FocusEvent",
         "name": "blur",
-        "projectedFields": [],
+        "projectedFields": [
+          "relatedTarget.id"
+        ],
         "requires": "native-input",
         "stage": "E1",
         "target": "focus",
@@ -8776,6 +8885,7 @@
         "bubbles": "Yes",
         "cancelable": "No",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "FocusEvent"
@@ -8795,7 +8905,9 @@
         ],
         "interface": "FocusEvent",
         "name": "focusin",
-        "projectedFields": [],
+        "projectedFields": [
+          "relatedTarget.id"
+        ],
         "requires": "native-input",
         "stage": "E1",
         "target": "focus",
@@ -8805,6 +8917,7 @@
         "bubbles": "Yes",
         "cancelable": "No",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "FocusEvent"
@@ -8824,7 +8937,9 @@
         ],
         "interface": "FocusEvent",
         "name": "focusout",
-        "projectedFields": [],
+        "projectedFields": [
+          "relatedTarget.id"
+        ],
         "requires": "native-input",
         "stage": "E1",
         "target": "focus",
@@ -8834,6 +8949,7 @@
         "bubbles": "No",
         "cancelable": "No",
         "candidateBinding": "projected",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "Event"
@@ -8852,7 +8968,14 @@
         ],
         "interface": "Event",
         "name": "scroll",
-        "projectedFields": [],
+        "projectedFields": [
+          "target.scrollLeft",
+          "target.scrollTop",
+          "target.id",
+          "currentTarget.scrollLeft",
+          "currentTarget.scrollTop",
+          "currentTarget.id"
+        ],
         "requires": "native-input",
         "stage": "E1",
         "target": "scroll",
@@ -8862,6 +8985,7 @@
         "bubbles": "No",
         "cancelable": "No",
         "candidateBinding": "projected",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "Event"
@@ -8880,7 +9004,14 @@
         ],
         "interface": "Event",
         "name": "scrollend",
-        "projectedFields": [],
+        "projectedFields": [
+          "target.scrollLeft",
+          "target.scrollTop",
+          "target.id",
+          "currentTarget.scrollLeft",
+          "currentTarget.scrollTop",
+          "currentTarget.id"
+        ],
         "requires": "native-input",
         "stage": "E1",
         "target": "scroll",
@@ -8890,6 +9021,7 @@
         "bubbles": "Yes",
         "cancelable": "Conditional",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "InputEvent"
@@ -8913,8 +9045,10 @@
         "interface": "InputEvent",
         "name": "beforeinput",
         "projectedFields": [
+          "target.value",
           "inputType",
-          "isComposing"
+          "isComposing",
+          "data"
         ],
         "requires": "editing-form",
         "stage": "E2",
@@ -8927,12 +9061,20 @@
         "candidateBinding": "controlled-value",
         "choiceFields": [
           "target.checked",
-          "target.indeterminate"
+          "target.indeterminate",
+          "target.value"
         ],
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "InputEvent",
           "Event"
+        ],
+        "editorModelFields": [
+          "target.value",
+          "inputType",
+          "isComposing",
+          "data"
         ],
         "fields": [
           "type",
@@ -8962,8 +9104,10 @@
         "candidateBinding": "checkbox-radio-editor-single-select",
         "choiceFields": [
           "target.checked",
-          "target.indeterminate"
+          "target.indeterminate",
+          "target.value"
         ],
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "Event"
@@ -8994,6 +9138,7 @@
         "bubbles": "Yes",
         "cancelable": "No",
         "candidateBinding": "editor-commands; selection-events=1 for pointer and document",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "Event"
@@ -9022,6 +9167,7 @@
         "bubbles": "Conditional",
         "cancelable": "No",
         "candidateBinding": "editor-commands; selection-events=1 for pointer and document",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "Event"
@@ -9050,10 +9196,17 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "CompositionEvent"
         ],
+        "fieldOverrides": {
+          "data": {
+            "type": "string",
+            "unit": null
+          }
+        },
         "fields": [
           "type",
           "target",
@@ -9081,10 +9234,17 @@
         "bubbles": "Yes",
         "cancelable": "No",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "CompositionEvent"
         ],
+        "fieldOverrides": {
+          "data": {
+            "type": "string",
+            "unit": null
+          }
+        },
         "fields": [
           "type",
           "target",
@@ -9112,10 +9272,17 @@
         "bubbles": "Yes",
         "cancelable": "No",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "CompositionEvent"
         ],
+        "fieldOverrides": {
+          "data": {
+            "type": "string",
+            "unit": null
+          }
+        },
         "fields": [
           "type",
           "target",
@@ -9143,6 +9310,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "clipboard-preview=1",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "ClipboardEvent"
@@ -9172,6 +9340,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "clipboard-preview=1",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "ClipboardEvent"
@@ -9201,6 +9370,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "clipboard-preview=1",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "ClipboardEvent"
@@ -9230,6 +9400,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "SubmitEvent"
@@ -9261,6 +9432,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "Event"
@@ -9289,6 +9461,7 @@
         "bubbles": "No",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "Event"
@@ -9319,6 +9492,7 @@
         "bubbles": "Yes",
         "cancelable": "No",
         "candidateBinding": "ordered-string-snapshot",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "FormDataEvent"
@@ -9350,6 +9524,7 @@
         "bubbles": "No",
         "cancelable": "Conditional",
         "candidateBinding": "router-only",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "ToggleEvent"
@@ -9384,6 +9559,7 @@
         "bubbles": "No",
         "cancelable": "No",
         "candidateBinding": "details-anchored-popup",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "ToggleEvent"
@@ -9418,6 +9594,7 @@
         "bubbles": "No",
         "cancelable": "Conditional",
         "candidateBinding": "dialog popup-events=1",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "Event"
@@ -9446,6 +9623,7 @@
         "bubbles": "No",
         "cancelable": "No",
         "candidateBinding": "dialog popup-events=1",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "Event"
@@ -9474,6 +9652,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "drag-events=1",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "DragEvent"
@@ -9515,7 +9694,19 @@
         "name": "dragstart",
         "projectedFields": [
           "clientX",
-          "clientY"
+          "clientY",
+          "dataTransfer",
+          "dataTransfer.effectAllowed",
+          "dataTransfer.dropEffect",
+          "shiftKey",
+          "ctrlKey",
+          "altKey",
+          "metaKey",
+          "button",
+          "buttons",
+          "detail",
+          "x",
+          "y"
         ],
         "requires": "activation",
         "stage": "E3",
@@ -9526,6 +9717,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "drag-events=1",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "DragEvent"
@@ -9567,7 +9759,19 @@
         "name": "drag",
         "projectedFields": [
           "clientX",
-          "clientY"
+          "clientY",
+          "dataTransfer",
+          "dataTransfer.effectAllowed",
+          "dataTransfer.dropEffect",
+          "shiftKey",
+          "ctrlKey",
+          "altKey",
+          "metaKey",
+          "button",
+          "buttons",
+          "detail",
+          "x",
+          "y"
         ],
         "requires": "activation",
         "stage": "E3",
@@ -9578,6 +9782,7 @@
         "bubbles": "Yes",
         "cancelable": "No",
         "candidateBinding": "drag-events=1",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "DragEvent"
@@ -9619,7 +9824,19 @@
         "name": "dragend",
         "projectedFields": [
           "clientX",
-          "clientY"
+          "clientY",
+          "dataTransfer",
+          "dataTransfer.effectAllowed",
+          "dataTransfer.dropEffect",
+          "shiftKey",
+          "ctrlKey",
+          "altKey",
+          "metaKey",
+          "button",
+          "buttons",
+          "detail",
+          "x",
+          "y"
         ],
         "requires": "activation",
         "stage": "E3",
@@ -9630,6 +9847,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "DragEvent"
@@ -9671,7 +9889,19 @@
         "name": "dragenter",
         "projectedFields": [
           "clientX",
-          "clientY"
+          "clientY",
+          "dataTransfer",
+          "dataTransfer.effectAllowed",
+          "dataTransfer.dropEffect",
+          "shiftKey",
+          "ctrlKey",
+          "altKey",
+          "metaKey",
+          "button",
+          "buttons",
+          "detail",
+          "x",
+          "y"
         ],
         "requires": "activation",
         "stage": "E3",
@@ -9682,6 +9912,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "DragEvent"
@@ -9723,7 +9954,19 @@
         "name": "dragover",
         "projectedFields": [
           "clientX",
-          "clientY"
+          "clientY",
+          "dataTransfer",
+          "dataTransfer.effectAllowed",
+          "dataTransfer.dropEffect",
+          "shiftKey",
+          "ctrlKey",
+          "altKey",
+          "metaKey",
+          "button",
+          "buttons",
+          "detail",
+          "x",
+          "y"
         ],
         "requires": "activation",
         "stage": "E3",
@@ -9734,6 +9977,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "DragEvent"
@@ -9775,7 +10019,19 @@
         "name": "drop",
         "projectedFields": [
           "clientX",
-          "clientY"
+          "clientY",
+          "dataTransfer",
+          "dataTransfer.effectAllowed",
+          "dataTransfer.dropEffect",
+          "shiftKey",
+          "ctrlKey",
+          "altKey",
+          "metaKey",
+          "button",
+          "buttons",
+          "detail",
+          "x",
+          "y"
         ],
         "requires": "activation",
         "stage": "E3",
@@ -9786,6 +10042,7 @@
         "bubbles": "Yes",
         "cancelable": "No",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "DragEvent"
@@ -9827,7 +10084,19 @@
         "name": "dragleave",
         "projectedFields": [
           "clientX",
-          "clientY"
+          "clientY",
+          "dataTransfer",
+          "dataTransfer.effectAllowed",
+          "dataTransfer.dropEffect",
+          "shiftKey",
+          "ctrlKey",
+          "altKey",
+          "metaKey",
+          "button",
+          "buttons",
+          "detail",
+          "x",
+          "y"
         ],
         "requires": "activation",
         "stage": "E3",
@@ -9837,7 +10106,8 @@
       {
         "bubbles": "No",
         "cancelable": "No",
-        "candidateBinding": "unverified",
+        "candidateBinding": "img-request",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "Event"
@@ -9856,7 +10126,9 @@
         ],
         "interface": "Event",
         "name": "load",
-        "projectedFields": [],
+        "projectedFields": [
+          "target.id"
+        ],
         "requires": "render-resource",
         "stage": "E4",
         "target": "resource",
@@ -9865,7 +10137,8 @@
       {
         "bubbles": "No",
         "cancelable": "No",
-        "candidateBinding": "unverified",
+        "candidateBinding": "img-request",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "Event"
@@ -9884,7 +10157,9 @@
         ],
         "interface": "Event",
         "name": "error",
-        "projectedFields": [],
+        "projectedFields": [
+          "target.id"
+        ],
         "requires": "render-resource",
         "stage": "E4",
         "target": "resource",
@@ -9893,7 +10168,8 @@
       {
         "bubbles": "No",
         "cancelable": "No",
-        "candidateBinding": "unverified",
+        "candidateBinding": "router-only",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "Event"
@@ -9912,7 +10188,9 @@
         ],
         "interface": "Event",
         "name": "abort",
-        "projectedFields": [],
+        "projectedFields": [
+          "target.id"
+        ],
         "requires": "render-resource",
         "stage": "E4",
         "target": "resource",
@@ -9921,10 +10199,11 @@
       {
         "bubbles": "No",
         "cancelable": "No",
-        "candidateBinding": "unverified",
+        "candidateBinding": "window-size",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
-          "UIEvent"
+          "Event"
         ],
         "fields": [
           "type",
@@ -9938,7 +10217,7 @@
           "composed",
           "isTrusted"
         ],
-        "interface": "UIEvent",
+        "interface": "Event",
         "name": "resize",
         "projectedFields": [],
         "requires": "render-resource",
@@ -9949,7 +10228,8 @@
       {
         "bubbles": "Yes",
         "cancelable": "No",
-        "candidateBinding": "projected",
+        "candidateBinding": "css-motion",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "TransitionEvent"
@@ -9984,7 +10264,8 @@
       {
         "bubbles": "Yes",
         "cancelable": "No",
-        "candidateBinding": "projected",
+        "candidateBinding": "css-motion",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "TransitionEvent"
@@ -10019,7 +10300,8 @@
       {
         "bubbles": "Yes",
         "cancelable": "No",
-        "candidateBinding": "projected",
+        "candidateBinding": "css-motion",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "TransitionEvent"
@@ -10054,7 +10336,8 @@
       {
         "bubbles": "Yes",
         "cancelable": "No",
-        "candidateBinding": "projected",
+        "candidateBinding": "css-motion",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "TransitionEvent"
@@ -10089,7 +10372,8 @@
       {
         "bubbles": "Yes",
         "cancelable": "No",
-        "candidateBinding": "projected",
+        "candidateBinding": "css-motion",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "AnimationEvent"
@@ -10124,7 +10408,8 @@
       {
         "bubbles": "Yes",
         "cancelable": "No",
-        "candidateBinding": "projected",
+        "candidateBinding": "css-motion",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "AnimationEvent"
@@ -10159,7 +10444,8 @@
       {
         "bubbles": "Yes",
         "cancelable": "No",
-        "candidateBinding": "projected",
+        "candidateBinding": "css-motion",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "AnimationEvent"
@@ -10194,7 +10480,8 @@
       {
         "bubbles": "Yes",
         "cancelable": "No",
-        "candidateBinding": "projected",
+        "candidateBinding": "css-motion",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "AnimationEvent"
@@ -10227,7 +10514,269 @@
         "test": "E0.registry.animationcancel"
       }
     ],
+    "fieldContracts": {
+      "altKey": {
+        "type": "boolean",
+        "unit": null
+      },
+      "animationName": {
+        "type": "string",
+        "unit": null
+      },
+      "bubbles": {
+        "type": "boolean",
+        "unit": null
+      },
+      "button": {
+        "type": "number",
+        "unit": null
+      },
+      "buttons": {
+        "type": "number",
+        "unit": null
+      },
+      "cancelable": {
+        "type": "boolean",
+        "unit": null
+      },
+      "clientX": {
+        "type": "number",
+        "unit": "CSS px"
+      },
+      "clientY": {
+        "type": "number",
+        "unit": "CSS px"
+      },
+      "clipboardData": {
+        "type": "DataTransfer | null",
+        "unit": null
+      },
+      "code": {
+        "type": "string",
+        "unit": null
+      },
+      "composed": {
+        "type": "boolean",
+        "unit": null
+      },
+      "ctrlKey": {
+        "type": "boolean",
+        "unit": null
+      },
+      "currentTarget": {
+        "type": "EventTarget | null",
+        "unit": null
+      },
+      "data": {
+        "type": "string | null",
+        "unit": null
+      },
+      "dataTransfer": {
+        "type": "DataTransfer | null",
+        "unit": null
+      },
+      "defaultPrevented": {
+        "type": "boolean",
+        "unit": null
+      },
+      "deltaMode": {
+        "type": "number",
+        "unit": null
+      },
+      "deltaX": {
+        "type": "number",
+        "unit": "deltaMode"
+      },
+      "deltaY": {
+        "type": "number",
+        "unit": "deltaMode"
+      },
+      "deltaZ": {
+        "type": "number",
+        "unit": "deltaMode"
+      },
+      "detail": {
+        "type": "number",
+        "unit": null
+      },
+      "elapsedTime": {
+        "type": "number",
+        "unit": "s"
+      },
+      "eventPhase": {
+        "type": "number",
+        "unit": null
+      },
+      "formData": {
+        "type": "FormData",
+        "unit": null
+      },
+      "height": {
+        "type": "number",
+        "unit": "CSS px"
+      },
+      "inputType": {
+        "type": "string",
+        "unit": null
+      },
+      "isComposing": {
+        "type": "boolean",
+        "unit": null
+      },
+      "isPrimary": {
+        "type": "boolean",
+        "unit": null
+      },
+      "isTrusted": {
+        "type": "boolean",
+        "unit": null
+      },
+      "key": {
+        "type": "string",
+        "unit": null
+      },
+      "location": {
+        "type": "number",
+        "unit": null
+      },
+      "metaKey": {
+        "type": "boolean",
+        "unit": null
+      },
+      "movementX": {
+        "type": "number",
+        "unit": "CSS px"
+      },
+      "movementY": {
+        "type": "number",
+        "unit": "CSS px"
+      },
+      "newState": {
+        "type": "string",
+        "unit": null
+      },
+      "offsetX": {
+        "type": "number",
+        "unit": "CSS px"
+      },
+      "offsetY": {
+        "type": "number",
+        "unit": "CSS px"
+      },
+      "oldState": {
+        "type": "string",
+        "unit": null
+      },
+      "pageX": {
+        "type": "number",
+        "unit": "CSS px"
+      },
+      "pageY": {
+        "type": "number",
+        "unit": "CSS px"
+      },
+      "pointerId": {
+        "type": "number",
+        "unit": null
+      },
+      "pointerType": {
+        "type": "string",
+        "unit": null
+      },
+      "pressure": {
+        "type": "number",
+        "unit": null
+      },
+      "propertyName": {
+        "type": "string",
+        "unit": null
+      },
+      "pseudoElement": {
+        "type": "string",
+        "unit": null
+      },
+      "relatedTarget": {
+        "type": "EventTarget | null",
+        "unit": null
+      },
+      "repeat": {
+        "type": "boolean",
+        "unit": null
+      },
+      "screenX": {
+        "type": "number",
+        "unit": "CSS px"
+      },
+      "screenY": {
+        "type": "number",
+        "unit": "CSS px"
+      },
+      "shiftKey": {
+        "type": "boolean",
+        "unit": null
+      },
+      "source": {
+        "type": "Element | null",
+        "unit": null
+      },
+      "submitter": {
+        "type": "HTMLElement | null",
+        "unit": null
+      },
+      "target": {
+        "type": "EventTarget | null",
+        "unit": null
+      },
+      "timeStamp": {
+        "type": "number",
+        "unit": "ms"
+      },
+      "type": {
+        "type": "string",
+        "unit": null
+      },
+      "width": {
+        "type": "number",
+        "unit": "CSS px"
+      },
+      "x": {
+        "type": "number",
+        "unit": "CSS px"
+      },
+      "y": {
+        "type": "number",
+        "unit": "CSS px"
+      }
+    },
     "nativeRouting": false,
+    "standardListenerSnapshot": {
+      "dispatch": "queued",
+      "fields": [
+        "type",
+        "target.id",
+        "currentTarget.id",
+        "eventPhase",
+        "timeStamp",
+        "bubbles",
+        "cancelable",
+        "defaultPrevented",
+        "isTrusted",
+        "composed",
+        "composedPath()"
+      ],
+      "isTrusted": false,
+      "rust": {
+        "cancellation": false,
+        "explicitArgument": "$event",
+        "methodReference": true,
+        "parameter": "EventSnapshot"
+      },
+      "synchronousTemplateControls": [
+        "preventDefault",
+        "stopPropagation",
+        "stopImmediatePropagation"
+      ]
+    },
     "status": "partial",
     "templateReady": false,
     "version": 1
@@ -10430,12 +10979,33 @@
     ],
     "dragSource": {
       "attribute": "draggable",
+      "auto": [
+        "a[href]",
+        "img[src]"
+      ],
+      "binding": ":draggable",
       "events": [
         "dragstart",
         "drag",
         "dragend"
       ],
-      "requires": "drag-events 1"
+      "forwardedSourceModifiers": "drag-source-modifiers 1",
+      "inlineWrites": [
+        "setData",
+        "clearData",
+        "effectAllowed",
+        "dropEffect"
+      ],
+      "multiFormat": "drag-effects 1",
+      "operations": [
+        "copy",
+        "move",
+        "link",
+        "none"
+      ],
+      "queuedRead": "DataTransfer snapshot, no native paths",
+      "requires": "drag-events 1",
+      "writes": "literal operands during dispatch"
     },
     "eventArguments": true,
     "externalRows": {

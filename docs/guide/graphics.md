@@ -74,4 +74,4 @@ impl State {
 1. Double-click inside the red square in the upper drawing. The result includes shape ID 1 and local coordinates. The lower canvas replays the recorded path.
 2. Swap to blue before Pan or Zoom. Both actions change the second camera. Double-click the moved shape and check that its ID stays the same. Keep the ID as a string to preserve all 64 bits.
 3. Hide twice to test visibility. Mount twice to remove and recreate the views. The parent still owns both sources. Drop the owner when you no longer need them.
-4. For external frames inspect [the producer](../../examples/surface/preview.rs) and [the binding](../../examples/surface/App.rv). Compare producer dimensions with `@layout` after resizing. Check actual pixels and device fallback separately before claiming GPU rendering.
+4. For external frames inspect [the producer](../../examples/surface/preview.rs) and [the binding](../../examples/surface/App.rv). Compare producer dimensions with `ResizeObserver` after resizing. Check actual pixels and device fallback separately before claiming GPU rendering.

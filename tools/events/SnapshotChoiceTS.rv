@@ -1,0 +1,21 @@
+<script setup lang="ts">
+const log=ref("")
+const accepted=ref(false)
+function record(e){
+ if(e.target.id==="opt" && e.type==="click" && typeof e.target.checked==="boolean" && e.target.indeterminate===false) {
+   log.value+=" "+e.currentTarget.id+e.eventPhase
+ }
+}
+function choice(e){
+ record(e)
+ log.value+=" "+e.target.checked
+}
+</script>
+<template>
+ <window width="480px" height="240px">
+  <div id="panel" @click.capture="record" @click="record">
+   <input id="opt" type="checkbox" aria-label="Accept" v-model="accepted" @click="choice"/>
+  </div>
+  <text>Log{{ log }}</text>
+ </window>
+</template>

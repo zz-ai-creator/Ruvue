@@ -1,0 +1,22 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { log:String, name:String, stamp:f64 }
+impl State {
+ fn start(&mut self){self.name="click".into();}
+ fn record(&mut self,ty:String,target:String,current:String,phase:f64,time:f64,bubbles:bool,cancelable:bool,prevented:bool,trusted:bool){
+    if phase==1.0 {self.stamp=time;}
+    if ty=="click" && target=="child" && time>=0.0 && time==self.stamp && bubbles && cancelable && !trusted {
+        self.log.push_str(&format!(" {current}{phase}{}", if prevented {"!"} else {""}));
+    }
+ }
+}
+</script>
+<template>
+  <window width="540px" height="240px">
+    <button @click="start()">Start</button>
+    <div id="outer" @[name].capture="record($event.type,$event.target.id,$event.currentTarget.id,$event.eventPhase,$event.timeStamp,$event.bubbles,$event.cancelable,$event.defaultPrevented,$event.isTrusted)" @click="record($event.type,$event.target.id,$event.currentTarget.id,$event.eventPhase,$event.timeStamp,$event.bubbles,$event.cancelable,$event.defaultPrevented,$event.isTrusted)">
+      <button id="child" @click.prevent="record($event.type,$event.target.id,$event.currentTarget.id,$event.eventPhase,$event.timeStamp,$event.bubbles,$event.cancelable,$event.defaultPrevented,$event.isTrusted)">Test</button>
+    </div>
+    <text>Log{{ log }}</text>
+  </window>
+</template>

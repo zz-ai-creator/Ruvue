@@ -174,9 +174,9 @@ impl Modules {
             return Err(e.to_string());
         }
         let mut bytes = src.as_bytes().to_vec();
-        let mut types = Types::default();
+        let mut types = SetupScan::default();
         types.visit_program(&ast.program);
-        for span in types.0 {
+        for span in types.annotations {
             blank(&mut bytes, span)
         }
         let mut exports = BTreeMap::<String, String>::new();

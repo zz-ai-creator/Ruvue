@@ -1,0 +1,22 @@
+<script setup lang="ts">
+const enabled=ref(false)
+function toggle(){enabled.value=!enabled.value}
+const message=ref("Log")
+function enter(d){message.value += " "+d.effectAllowed+" "+d.types.join(",")+d.getData("text")}
+function receive(d){message.value += " "+d.getData("text/plain")+" "+d.dropEffect}
+function finish(effect){message.value += " "+effect}
+</script>
+<template>
+  <window width="640px" height="200px">
+    <div class="region" :draggable="enabled"
+        @dragstart.capture="$event.dataTransfer.effectAllowed = 'copyMove'"
+        @dragstart="$event.dataTransfer.setData('Text', 'Parcel')"
+        @dragend="finish($event.dataTransfer.dropEffect)">Source</div>
+    <div class="region" @dragenter="enter($event.dataTransfer)"
+        @dragover.prevent="$event.dataTransfer.dropEffect = 'move'"
+        @drop.prevent="receive($event.dataTransfer)">Target</div>
+    <text>{{ message }}</text>
+    <button @click="toggle()">Toggle</button>
+  </window>
+</template>
+<style>.region {width:180px;height:60px;background:#aaaaaa;}</style>

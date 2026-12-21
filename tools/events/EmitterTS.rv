@@ -1,0 +1,11 @@
+<script setup lang="ts">
+const emit=defineEmits<{select:[id:number,flag:boolean]; click:[id:number,flag:boolean]}>()
+function pick(){emit('select',42,true)}
+function activate(){emit('click',7,false)}
+</script>
+<template>
+  <div>
+    <button @click="pick()">Pick</button>
+    <button @click="activate()">Activate</button>
+  </div>
+</template>

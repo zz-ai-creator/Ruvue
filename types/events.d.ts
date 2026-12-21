@@ -45,8 +45,8 @@ export interface NativeEventMap {
   reset: Event;
   invalid: Event;
   formdata: FormDataEvent;
-  beforetoggle: ToggleEvent;
-  toggle: ToggleEvent;
+  beforetoggle: ToggleEvent & { readonly source: Element | null };
+  toggle: ToggleEvent & { readonly source: Element | null };
   cancel: Event;
   close: Event;
   dragstart: DragEvent;
@@ -59,7 +59,7 @@ export interface NativeEventMap {
   load: Event;
   error: Event;
   abort: Event;
-  resize: UIEvent;
+  resize: Event;
   transitionrun: TransitionEvent;
   transitionstart: TransitionEvent;
   transitionend: TransitionEvent;

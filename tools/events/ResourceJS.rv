@@ -1,0 +1,17 @@
+<script setup lang="js">
+const source = ref('./shape.svg')
+const message = ref('Log ')
+function record(s){ message.value += s }
+function bad(){ message.value += 'X' }
+function swap(){source.value=source.value==='./shape.svg'?'./missing.png':'./shape.svg'}
+</script>
+<template>
+  <window width="320px" height="180px">
+    <div @load.capture="record($event.target.id)" @load="bad()" @error.capture="record($event.target.id)" @error="bad()">
+      <img id="photo" :src="source" alt="Preview" width="48px" height="48px"
+           @load.once="record('L')" @error="record('E')" @abort="bad()"/>
+    </div>
+    <button @click="swap()">Switch</button>
+    <text>{{ message }}</text>
+  </window>
+</template>

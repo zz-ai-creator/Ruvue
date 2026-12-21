@@ -109,16 +109,26 @@ impl Wire for usize {
 // A leading 2 is invalid for the former optional handler ID.
 impl Wire for DragMode {
     fn put(&self, w: &mut Writer) {
-        match self.0 {
-            None => [0u8; 3],
-            Some(v) => [2, v as u8, 0],
+        match &self.0 {
+            None => [0u8; 3].put(w),
+            Some((false, value)) => [2u8, u8::from(value == "true"), 0].put(w),
+            Some((true, path)) => {
+                [3u8, 0, 0].put(w);
+                path.put(w);
+            }
         }
-        .put(w)
     }
     fn read(r: &mut Reader) -> R<Self> {
         match r.get::<[u8; 3]>()? {
             [0, 0, 0] => Ok(Self(None)),
-            [2, v @ 0..=1, 0] => Ok(Self(Some(v == 1))),
+            [2, v @ 0..=1, 0] => Ok(Self(Some((false, (v == 1).to_string())))),
+            [3, 0, 0] => {
+                let path = r.get::<String>()?;
+                if path.is_empty() {
+                    return Err(BAD);
+                }
+                Ok(Self(Some((true, path))))
+            }
             _ => Err(BAD),
         }
     }
@@ -373,10 +383,10 @@ macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($head:ident),* ; $($fie
  impl Wire for Bindings{
  fn put(&self,w:&mut Writer){
  let point=self.popup_x.is_some() || self.popup_y.is_some();
- let standard=!self.standard.is_empty(); let extra=self.popover.is_some() || self.selection.is_some() || self.reset_action.is_some() || self.lazy_editor || standard || point || self.windowed || self.scrollbars || self.gestures.is_some() || self.viewport_event.is_some();
+ let standard=!self.standard.is_empty(); let extra=self.popover.is_some() || self.selection.is_some() || self.reset_action.is_some() || self.lazy_editor || standard || point || self.windowed || self.scrollbars || self.gestures.is_some();
  let mask=((extra as u64)<<63) $(| ((self.$opt.is_some() as u64)<<$bit))*;
  mask.put(w);
- if extra { self.gestures.put(w); self.viewport_event.put(w); ((self.scrollbars as u8) | ((self.windowed as u8)<<1) | ((point as u8)<<2) | ((standard as u8)<<3) | ((self.popover.is_some() as u8)<<4) | ((self.lazy_editor as u8)<<5) | ((self.reset_action.is_some() as u8)<<6) | ((self.selection.is_some() as u8)<<7)).put(w); if let Some(s)=&self.selection{s.put(w);} if let Some(reset)=&self.reset_action{reset.put(w);} if standard { self.standard.put(w); } if point {self.popup_x.put(w); self.popup_y.put(w);} if let Some(popover)=&self.popover {popover.put(w);} }
+ if extra { self.gestures.put(w); 0u8.put(w); ((self.scrollbars as u8) | ((self.windowed as u8)<<1) | ((point as u8)<<2) | ((standard as u8)<<3) | ((self.popover.is_some() as u8)<<4) | ((self.lazy_editor as u8)<<5) | ((self.reset_action.is_some() as u8)<<6) | ((self.selection.is_some() as u8)<<7)).put(w); if let Some(s)=&self.selection{s.put(w);} if let Some(reset)=&self.reset_action{reset.put(w);} if standard { self.standard.put(w); } if point {self.popup_x.put(w); self.popup_y.put(w);} if let Some(popover)=&self.popover {popover.put(w);} }
  $(if let Some(v)=&self.$opt{v.put(w)})*
  $(self.$head.put(w);)*
  // Reserved bytes. Retired edge listeners are not a valid source of events.
@@ -399,17 +409,29 @@ macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($head:ident),* ; $($fie
  let extra=mask>>63 != 0;
  let mask=mask & !(1u64<<63);
  if mask & !(0u64 $(| (1u64<<$bit))*) !=0{return Err(BAD)}
- let (gestures,viewport_event,flags)=if extra {(r.get()?,r.get()?,r.get::<u8>()?)} else {(None,None,0)};
+ let (gestures,flags)=if extra {
+ let gestures=r.get()?;
+ // Reserved byte for the removed viewport callback.
+ if r.get::<u8>()?!=0{return Err(BAD)}
+ (gestures,r.get::<u8>()?)
+ } else {(None,0)};
 
  let selection=if flags&128!=0{Some(r.get::<[String;3]>()?)}else{None};
  let reset_action=if flags&64!=0{Some(r.get::<String>()?)}else{None};
  let standard:Vec<(String,String,Option<String>)>=if flags&8!=0{r.get()?}else{vec![]};
- if standard.iter().any(|(name,handler,_)|handler.is_empty() || (crate::event_binding::native_fields(name).is_none() && !crate::event_binding::choice_notification(name)) || crate::event_binding::lower(&format!("@{name}"),crate::event_binding::Handler::Any,0).is_err()){return Err(BAD)}
+ if standard.iter().any(|(name,handler,_)|{
+    use crate::event_binding::{choice_notification,dynamic_path,lower,native_fields,Handler};
+    handler.is_empty() || (handler.starts_with("@control/") && crate::event_binding::control_steps(handler).is_none()) || if name.starts_with('[') {
+        dynamic_path(name).is_none()
+    } else {
+        (native_fields(name).is_none() && !choice_notification(name)) || lower(&format!("@{name}"),Handler::Any,0).is_err()
+    }
+ }){return Err(BAD)}
  let (popup_x,popup_y)=if flags&4!=0{match (r.get()?,r.get()?){(Some(x),Some(y))=>(Some(x),Some(y)),_=>return Err(BAD)}}else{(None,None)};
  let (scrollbars,windowed)=(flags&1!=0,flags&2!=0);
  let mut entry_name=None;let mut entry_value=None;let mut form_id=None; let mut no_validate=false;
  let popover=if flags&16!=0{Some(r.get()?)}else{None};
- let result=Self{popover,selection,reset_action,lazy_editor:flags&32!=0,standard,gestures,viewport_event,scrollbars,windowed,popup_x,popup_y,$($opt:if mask&(1<<$bit)!=0{Some(r.get()?)}else{None},)* $($head:r.get()?,)* keys: { match r.get::<[u8;4]>()? {
+ let result=Self{popover,selection,reset_action,lazy_editor:flags&32!=0,standard,gestures,scrollbars,windowed,popup_x,popup_y,$($opt:if mask&(1<<$bit)!=0{Some(r.get()?)}else{None},)* $($head:r.get()?,)* keys: { match r.get::<[u8;4]>()? {
     [0,0,0,0]=>{},
     [2,skip @ 0..=1,owner @ 0..=1,entry @ 0..=1] if skip|owner|entry!=0=>{
         no_validate=skip!=0;
@@ -427,7 +449,11 @@ macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($head:ident),* ; $($fie
  if result.default_value.is_some() && result.editor.is_none() &&
     !(matches!(result.role.as_deref(),Some("checkbox"|"radio")) && result.default_value.as_deref()==Some("checked")){return Err(BAD)}
  if result.lazy_editor && (result.editor.is_none() || !result.standard.iter().any(|(name,_,_)|name=="change")){return Err(BAD)}
- if result.standard.iter().any(|(name,_,_)|crate::event_binding::choice_notification(name) && ((result.role.as_deref()==Some("combobox") && result.selection.is_none()) || (result.editor.is_some() && !result.lazy_editor && name.split('.').next()==Some("input")))){return Err(BAD)}
+ if result.role.as_deref()==Some("combobox") && result.selection.is_none()
+    && result.standard.iter().any(|(name,_,_)|crate::event_binding::choice_notification(name)){return Err(BAD)}
+ // A controlled editor may have only a capture/once listener. Never poll it as well.
+ if result.editor_input.is_some()
+    && result.standard.iter().any(|(name,_,_)|crate::event_binding::editor_input_listener(name)){return Err(BAD)}
  if result.gestures.is_some() || result.pick.is_some(){return Err(BAD)}
  Ok(result)
  }
@@ -440,9 +466,6 @@ bindings!(
     3: surface,
     4: graphics,
     5: pick,
-    6: load,
-    7: layout_event,
-    8: error,
     9: model_owner,
     10: generation,
     11: label_field,

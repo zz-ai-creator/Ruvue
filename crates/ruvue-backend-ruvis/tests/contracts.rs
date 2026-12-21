@@ -160,7 +160,7 @@ impl State {
         .development_ir("native", "software", "inspect")
         .unwrap();
     let bindings = &ir["nodes"][1]["bindings"];
-    assert_eq!(bindings["draggable"], true);
+    assert_eq!(bindings["draggable"], serde_json::json!([false, "true"]));
     assert_eq!(bindings["standard"][1][0], "drag");
     assert!(compile(&src.replace("x: f64", "x: String")).is_err());
     assert!(compile(&src.replace("$event.clientX", "$event.dx")).is_err());
@@ -514,26 +514,48 @@ fn live_bindings_report_invalid_lifetimes() {
 }
 
 #[test]
-fn layout_observers_require_an_eligible_node_and_script_handler() {
+fn resize_belongs_to_window_only() {
+    let project = Project::new("window-resize");
+    let entry = project.0.join("App.rv");
+    let source = r#"<script setup>
+function resized() {}
+</script><template><window @resize="resized()"><div/></window></template>"#;
+    project.write("App.rv", source);
+    ruvue_backend_ruvis::compile_program(&entry).unwrap();
+    project.write(
+        "App.rv",
+        &source.replace(
+            r#"<window @resize="resized()"><div/>"#,
+            r#"<window><div @resize.capture="resized()"/>"#,
+        ),
+    );
+    let failure = ruvue_backend_ruvis::compile_program(&entry).err().unwrap();
+    assert!(
+        failure.message.contains("resize targets window only"),
+        "{failure}"
+    );
+}
+
+#[test]
+fn reject_nonstandard_layout_listeners() {
     let project = Project::new("layout-event");
     let path = project.0.join("App.rv");
     let app = r#"<script setup>
 function measured(box) {}
 </script><template><window><div @layout="measured"/></window></template>"#;
     project.write("App.rv", app);
-    let program = ruvue_backend_ruvis::compile_program(&path).unwrap();
-    assert!(
-        program
-            .script
-            .as_ref()
-            .unwrap()
-            .contains("globalThis.__rvLayout")
-    );
-    let ir = program
-        .development_ir("quickjs", "software", "test")
-        .unwrap();
-    assert_eq!(ir["nodes"][1]["bindings"]["layout_event"][0], "measured");
     for bad in [
+        app.replace("@layout=", "@viewport="),
+        app.replace("@layout=", "v-on:viewport="),
+    ] {
+        project.write("App.rv", &bad);
+        let error = ruvue_backend_ruvis::compile_program(&path).err().unwrap();
+        assert!(error.message.contains("@viewport"), "{error}");
+    }
+    for bad in [
+        app.to_owned(),
+        app.replace("@layout=", "v-on:layout="),
+        app.replace("@layout=", "@layout.once="),
         app.replace("<div ", "<button "),
         app.replace("@layout=\"measured\"", "@layout=\"measured()\""),
         app.replace("function measured(box) {}", "const other = ref(0)"),
@@ -799,6 +821,221 @@ fn component_boundaries_are_checked_before_emission() {
         assert!(error.message.contains(why), "{why}: {error}");
     }
 }
+#[test]
+fn rust_native_method_receives_only_a_real_event_snapshot() {
+    let p = Project::new("event-snapshot");
+    for expr in [
+        "text",
+        "text($event)",
+        "record('fake')",
+        "record($event.type)",
+        "start",
+        "pair",
+    ] {
+        p.write(
+            "App.rv",
+            &format!(
+                r#"<script lang="rust">
+#[derive(Default)] struct State {{}}
+impl State {{
+ fn record(&mut self, e:EventSnapshot){{}}
+ fn pair(&mut self, e:EventSnapshot, value:String){{}}
+ fn start(&mut self){{}}
+ fn text(&mut self, value:String){{}}
+}}
+</script>
+<template><window><button @click="{expr}">Run</button></window></template>"#
+            ),
+        );
+        let error = ruvue_backend_ruvis::compile_program(&p.0.join("App.rv"))
+            .err()
+            .expect("invalid snapshot binding");
+        assert!(
+            error.message.contains("EventSnapshot"),
+            "{expr}: {}",
+            error.message
+        );
+    }
+}
+
+#[test]
+fn event_path_requires_a_native_method_call_and_typed_destination() {
+    let p = Project::new("event-path");
+    for expr in [
+        "path('fake')",
+        "text($event.composedPath())",
+        "path($event.composedPath(1))",
+    ] {
+        p.write(
+            "App.rv",
+            &format!(
+                r#"<script lang="rust">
+#[derive(Default)] struct State {{}}
+impl State {{
+ fn path(&mut self, route:EventPath){{}}
+ fn text(&mut self, text:String){{}}
+}}
+</script>
+<template><window><button @click="{expr}">Run</button></window></template>"#
+            ),
+        );
+        let error = ruvue_backend_ruvis::compile_program(&p.0.join("App.rv"))
+            .err()
+            .expect("invalid path binding");
+        assert!(
+            error.message.contains("EventPath"),
+            "{expr}: {}",
+            error.message
+        );
+    }
+}
+
+#[test]
+fn event_controls_require_standalone_calls() {
+    let p = Project::new("event-controls");
+    for expr in [
+        "$event.preventDefault(1)",
+        "if (state) $event.preventDefault()",
+        "if ($event.bubbles) { update(); $event.stopPropagation() }",
+        "if ($event.cancelable) $event.preventDefault(); else update()",
+        "$event.stopPropagation(); update()",
+        "update(); $event.stopImmediatePropagation()",
+    ] {
+        p.write(
+            "App.rv",
+            &format!(
+                r#"<script setup lang="ts">function update(){{}}</script>
+<template><window><button @click="{expr}">Run</button></window></template>"#
+            ),
+        );
+        let error = ruvue_backend_ruvis::compile_program(&p.0.join("App.rv"))
+            .err()
+            .expect("expected control diagnostic");
+        assert!(
+            error.message.contains("standalone"),
+            "{expr}: {}",
+            error.message
+        );
+    }
+}
+
+#[test]
+fn dynamic_native_listener_contract() {
+    let p = Project::new("dynamic-native");
+    let src = r#"<script setup lang="ts">
+const name=ref("")
+function record(e:Event){}
+</script>
+<template><window><button @[name].once="record">Target</button></window></template>"#;
+    for (before, after, expected) in [
+        (
+            "e:Event",
+            "e:KeyboardEvent",
+            "Dynamic listeners require a common Event",
+        ),
+        (
+            "name=ref(\"\")",
+            "name=ref(false)",
+            "Expected a string field for the event name",
+        ),
+        (
+            "[name].once",
+            "[name].passive.prevent",
+            "Invalid dynamic event modifiers",
+        ),
+    ] {
+        p.write("App.rv", &src.replace(before, after));
+        let error = ruvue_backend_ruvis::compile_program(&p.0.join("App.rv"))
+            .err()
+            .expect("expected dynamic listener error");
+        assert!(error.message.contains(expected), "{}", error.message);
+    }
+}
+
+#[test]
+fn component_payloads_win_over_native_names() {
+    let p = Project::new("component-payloads");
+    let entry = p.0.join("App.rv");
+    p.write(
+        "Item.rv",
+        r#"<script setup lang="ts">
+const emit=defineEmits<{ select:[id:number, flag:boolean]; click:[] }>()
+</script><template><button>Choose</button></template>"#,
+    );
+    for (binding, accepted) in [
+        ("@select='both' @click='noop'", true),
+        ("v-on:select='first($event)'", true),
+        ("v-on='listeners'", true),
+        ("v-on='badListeners'", false),
+        ("v-on='{select:both,click:noop}'", true),
+        ("v-on='{select:wrong,select:both}'", true),
+        ("v-on='{select:wrong}'", false),
+        ("v-on='{click:noop()}'", false),
+        ("v-on='{[key]:both}'", false),
+        ("v-on='{...listeners}'", false),
+        ("@select='wrong'", false),
+        ("@click='first'", false),
+    ] {
+        p.write(
+            "App.rv",
+            &format!(
+                r#"<script setup lang="ts">
+import Item from './Item.rv'
+function both(id:number,flag:boolean){{}}
+function first(id:number){{}}
+function wrong(id:boolean,flag:boolean){{}}
+function noop(){{}}
+const listeners={{select:both, click:noop}}
+const badListeners={{select:wrong}}
+</script><template><window><Item {binding}/></window></template>"#
+            ),
+        );
+        let error = ruvue_backend_ruvis::compile_program(&entry).err();
+        if accepted {
+            assert!(error.is_none(), "{binding}: {error:?}");
+        } else {
+            let expected = match binding {
+                "v-on='{click:noop()}'" => "v-on expects method references",
+                "v-on='{[key]:both}'" | "v-on='{...listeners}'" => "Expected an object literal",
+                _ => "argument type",
+            };
+            let message = error.unwrap().message;
+            assert!(message.contains(expected), "{binding}: {message}");
+        }
+    }
+    p.write(
+        "Item.rv",
+        r#"<script lang="rust">
+#[derive(Default)]
+struct State {}
+enum Emit { Select(i32,bool) }
+</script><template><button>Choose</button></template>"#,
+    );
+    for handler in ["both", "first($event)", "noop()", "first", "noop"] {
+        p.write(
+            "App.rv",
+            &format!(
+                r#"<script lang="rust">
+use crate::views::Item;
+#[derive(Default)]
+struct State {{}}
+impl State {{
+ fn both(&mut self,id:i32,flag:bool){{}}
+ fn first(&mut self,id:i32){{}}
+ fn noop(&mut self){{}}
+}}
+</script><template><window><Item @select="{handler}"/></window></template>"#
+            ),
+        );
+        let error = ruvue_backend_ruvis::compile_program(&entry).err();
+        if matches!(handler, "first" | "noop") {
+            assert!(error.unwrap().message.contains("supplies 2 arguments"));
+        } else {
+            assert!(error.is_none(), "{handler}: {error:?}");
+        }
+    }
+}
+
 #[test]
 fn require_explicit_component_and_clock_apis() {
     let p = Project::new("contracts");

@@ -3,8 +3,6 @@ type ImageFile = (&'static str, fn() -> ImageBytes);
 struct ImageSpec {
     src: Option<&'static str>,
     lookup: fn(&str) -> Option<ImageFile>,
-    load: Option<&'static str>,
-    error: Option<&'static str>,
     styles: &'static [(ui::ImageFit, [f32; 2], f32, bool, Option<ui::Ink>)],
 }
 // Only mounted subscribers keep a ticket alive. Queued jobs hold the signal alone.
@@ -116,9 +114,6 @@ impl Images {
             let err = |e| format!("Image style: {e:?}");
             if self.slots.get(key).is_some_and(|s| s.src != src) {
                 self.slots.remove(key);
-                if matches!(scene.properties(h).map_err(err)?.0, Visual::Picture(_)) {
-                    scene.apply(vec![Change::Visual(h,Visual::Empty)]).map_err(err)?;
-                }
             }
             let slot = self.slots.entry(key.clone()).or_insert_with(|| ImageSlot {
                 spec,
@@ -132,6 +127,13 @@ impl Images {
                 done: false,
                 image: None,
             });
+            // A new key, generation or URL can reuse a handle that still shows
+            // the previous picture. Clear it even if the new request fails.
+            if slot.variant == usize::MAX
+                && matches!(scene.properties(h).map_err(err)?.0, Visual::Picture(_))
+            {
+                scene.apply(vec![Change::Visual(h,Visual::Empty)]).map_err(err)?;
+            }
             if slot.variant == usize::MAX || slot.alt != m.label {
                 scene.set_image_alt(h, m.label.clone()).map_err(err)?;
                 slot.alt = m.label.clone();
@@ -222,7 +224,7 @@ impl Images {
                 }
             };
             let mut changes = Vec::new();
-            for (key, slot) in &mut self.slots {
+            for slot in self.slots.values_mut() {
                 if slot.ticket.as_ref().map(|t|t.id) != Some(ticket) {
                     continue;
                 }
@@ -233,15 +235,10 @@ impl Images {
                     eprintln!("Image load: {error}");
                 }
                 slot.image = image.as_ref().ok().cloned();
-                let handler = if let Ok(bitmap) = &image {
+                if let Ok(bitmap) = &image {
                     changes.push(Change::Visual(slot.handle, Visual::Picture(bitmap.clone())));
-                    slot.spec.load
-                } else {
-                    slot.spec.error
-                };
-                if let Some(name) = handler {
-                    events.push((name, key.1.clone(), slot.generation.clone()));
                 }
+                events.push((slot.handle,image.is_ok()));
             }
             if !changes.is_empty() {
                 scene
@@ -252,4 +249,8 @@ impl Images {
         }
         Ok(events)
     }
+}
+
+fn drag_image_uri<'a>(spec: &Template, m: &'a Mounted) -> Option<&'a str> {
+    spec.image.as_ref().and_then(|image| image.src.or(m.text.as_deref()))
 }

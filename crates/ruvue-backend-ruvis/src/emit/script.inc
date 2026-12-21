@@ -262,64 +262,11 @@ impl Bridge {
         }
         Ok(())
     }
-    // Only advance the observation after the worker accepted its sample.
-    fn queue_layout(&mut self,name:&'static str,args:Vec<Value>)->ScriptResult<bool>{
-        match self.session.worker.push(name,args,Policy::Ordered){
-            Ok(())=>Ok(true),
-            Err(ScriptError::Busy)=>Ok(false),
-            Err(e)=>Err(e)
-        }
-    }
     fn layout_events(&mut self, live: &mut Live, scene: &Scene) -> ScriptResult<bool> {
         let mut sent = false;
         // @dom_route_flush
         // @frame_batch
-        for key in &live.layout_keys {
-            let Some(node) = live.mounted.get_mut(key) else { continue };
-            let Some(observation) = &mut node.observation else { continue };
-            let spec=&live.specs[key.0];
-            let bounds = scene.layout_bounds(node.handle)
-                .map_err(|e| ScriptError::Script(format!("Layout query: {e:?}")))?;
-            if let Some(event)=spec.viewport_event {
-                let (x,max_x)=scene.horizontal_range(node.handle).unwrap_or_default();
-                let (y,max_y)=scene.scroll_range(node.handle).unwrap_or_default();
-                let [_,_,width,height]=bounds.unwrap_or_default();
-                let sample=([x,y,max_x,max_y,width.into(),height.into()],bounds.is_some(),scene.clip_bounds(node.handle).map_err(|e| ScriptError::Script(format!("Clip query: {e:?}")))?.map(|clip|clip.edges()).unwrap_or_default());
-                if observation.viewport!=Some(sample) {
-                    let mut args=vec![Value::String(event.into()),Value::String(key.1.clone())];
-                    args.extend(sample.0.map(Value::Number));
-                    args.push(Value::Bool(sample.1));
-                    args.extend(sample.2.map(|v|Value::Number(v.into())));
-                    // @viewport_payload
-                    observation.viewport=Some(sample);
-                    sent=true;
-                }
-            }
-            let Some((name,_))=spec.layout_event else {continue};
-            if observation.last == Some(bounds) { continue; }
-            let mut args = vec![
-                Value::String(name.into()),
-                Value::String(key.1.clone()),
-                observation.version.clone().map_or(Value::Null, Value::String),
-            ];
-            if let Some(rect) = bounds {
-                args.extend(rect.map(|n| Value::Number(n.into())));
-            } else {
-                args.push(Value::Null);
-            }
-            if !self.queue_layout("__rvLayout",args)?{return Ok(true)}
-            observation.last = Some(bounds);
-            sent = true;
-        }
         Ok(sent)
-    }
-    fn image_events(&mut self, events: Vec<ImageEvent>) -> ScriptResult<()> {
-        for (name,key,version) in events {
-            let args=if let Some(version)=version{vec![Value::String(key),Value::String(version)]}
-                else if key.is_empty(){vec![]}else{vec![Value::String(key)]};
-            self.session.worker.push(handler(name),args,Policy::Ordered)?;
-        }
-        Ok(())
     }
     fn form_action(&mut self, live: &Live, scene: &mut Scene, h: Handle) -> ScriptResult<()> {
         let Some(key) = live.order.iter().find(|k|live.mounted[*k].handle==h) else {return Ok(())};
@@ -481,6 +428,7 @@ impl Bridge {
         let mut slots = self.slots.borrow_mut();
         let mut updates = Vec::new();
         let mut closed = Vec::new();
+        let mut refresh_editor=false;
         let mut inputs = Vec::new();
         let mut notify = |key: &Key, node: &Mounted, value: Value| {
             if let Some((site, local)) = live.specs[key.0].model_owner
@@ -532,7 +480,17 @@ impl Bridge {
                 if text==live.specs[key.0].default_value.unwrap_or("") {continue;}
                 node.reset_editor.set(false);
             }
+            // A routed model commits in listener order. Polling again would
+            // bypass capture cancellation and overwrite listener assignments.
             if live.specs[key.0].lazy_editor {continue;}
+            if live.specs[key.0].standard.iter().any(|(name,_,_)|name.split('.').next()==Some("input")){
+                // @skip_unhandled_edit
+                if node.text.as_deref()!=Some(text) {
+                    // @routed_draft
+                    refresh_editor=true;
+                }
+                continue;
+            }
             // @native_input
             if node.text.as_deref() == Some(text) {
                 continue;
@@ -553,7 +511,7 @@ impl Bridge {
         }
         let reset=live.choice_dirty.replace(false);
         if slots.dirty.is_empty() && closed.is_empty() && inputs.is_empty() {
-            return Ok(reset);
+            return Ok(reset || refresh_editor);
         }
         drop(slots);
         self.session.observe(&self.slots)?;

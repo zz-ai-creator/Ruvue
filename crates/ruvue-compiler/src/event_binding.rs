@@ -10,6 +10,7 @@ pub enum Source<'a> {
 #[derive(Debug, PartialEq, Eq)]
 pub struct Action<'a> {
     pub source: Source<'a>,
+    pub once: bool,
     pub method: &'a str,
     pub call: Call,
     pub arguments: Vec<&'a str>,
@@ -27,8 +28,9 @@ pub fn compile<'a>(
         return Err(fail("Expected event attribute"));
     }
     let name = &attribute.name;
-    let source = if emits.contains(&name.as_str()) {
-        Source::Emit(name)
+    let declared = attribute.emit_name();
+    let source = if emits.contains(&declared) {
+        Source::Emit(declared)
     } else {
         Source::Native(lower(&format!("@{name}"), handler, byte)?)
     };
@@ -74,7 +76,12 @@ pub fn compile<'a>(
             return Err(fail("Expected a path projection"));
         }
     }
+    let once = match &source {
+        Source::Emit(_) => declared != name,
+        Source::Native(listener) => listener.binding.once,
+    };
     Ok(Action {
+        once,
         source,
         method: method.trim(),
         call,
@@ -101,6 +108,12 @@ mod tests {
         let plan = compile(&attr, &["click"], Handler::Any).unwrap();
         assert!(matches!(plan.source, Source::Emit("click")));
         assert_eq!(plan.call, Call::ExplicitEvent);
+        assert!(!plan.once);
+        attr.name = "click.once".into();
+        let plan = compile(&attr, &["click"], Handler::Any).unwrap();
+        assert!(matches!(plan.source, Source::Emit("click")) && plan.once);
+        let plan = compile(&attr, &[], Handler::Any).unwrap();
+        assert!(matches!(plan.source, Source::Native(_)) && plan.once);
         attr.value = "select()".into();
         assert_eq!(
             compile(&attr, &[], Handler::Any).unwrap().call,

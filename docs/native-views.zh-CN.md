@@ -235,7 +235,22 @@ fn convert(state: &mut State, tasks: &mut Tasks<State>) {
 
 修饰符 `.capture` 选择事件捕获阶段。内联调用 `setPointerCapture` 同步捕获指针，移出控件后仍可收到移动事件。释放或取消会结束捕获。使用客户区逻辑坐标计算位移。捕获本身不会阻止点击。见 [Timeline.rv](../examples/rust-workbench/kit/src/Timeline.rv)。
 
-数据拖放在源元素声明 `draggable="true"`，在目标声明 `@dragover.prevent`。目标在 `@drop.prevent` 执行操作，源端在 `@dragend` 清理。需要具备 `drag-events=1` 的 Ruvis 候选。当前模板投影提供客户区坐标，Rust 路由器支持同步写入文本。
+### 数据拖放
+
+以下示例需要同时提供 `drag-events=1` 和 `drag-effects=1` 的 Ruvis 工作树。源端限定允许的操作，目标端在 dragover 中接收拖动，在 drop 中处理数据。源端通过 dragend 获取最终结果。取消 dragstart 后不会收到 dragend。
+
+```html
+<div :draggable="enabled"
+     @dragstart.capture="$event.dataTransfer.effectAllowed = 'copyMove'"
+     @dragstart="$event.dataTransfer.setData('text/plain', 'Parcel')"
+     @dragend="finish($event.dataTransfer.dropEffect)">Source</div>
+<div @dragover.prevent="$event.dataTransfer.dropEffect = 'move'"
+     @drop.prevent="receive($event.dataTransfer)">Target</div>
+```
+
+内联写入在事件派发期间执行，支持以字符串字面量调用 `setData`、`clearData`，或设置 `effectAllowed`、`dropEffect`。需要动态写入时，同步 Rust 路由监听器可使用 `ctx.data_transfer()`。排队执行的 Rust 处理器以 `fn receive(&mut self, data: DataTransfer)` 获取快照，读取 `data.get_data("text/plain")` 和 `data.drop_effect`。JS 或 TS 使用 `data.getData("text/plain")` 和 `data.dropEffect`。仅 dragstart 和 drop 可以读取文本，快照不包含原生文件路径。
+
+`draggable` 可使用字面量或动态绑定，取值为 true、false 或自动模式。自动模式下链接提供模板声明的 URI 和纯文本，图片提供模板声明的 URI。尚未提供 HTML 序列化、图片文件导出和自动拖动选区。参见 [Rust](../tools/events/Data.rv) 和 [TypeScript](../tools/events/DataTS.rv)。
 
 ## 原生绘图
 
@@ -286,3 +301,46 @@ fn convert(state: &mut State, tasks: &mut Tasks<State>) {
 在 crate 根保留 `ruvue::prepared!();`，从 `main` 调用 `run()`。每次先执行 `ruvue prepare` 再执行 `cargo build`。引擎选择同时写入宿主与视图文档。切换引擎需要重新准备并构建宿主。已有契约内的模板和 CSS 修改只更新视图文档。隐藏的脚本组件仍然计入引擎依赖，运行时按实际需求创建 VM。
 
 纯 Rust 仍使用 `engine = "native"` 并关闭依赖默认特性。已有纯脚本工程沿用原入口。命令不会自动改写 Cargo 清单或迁移已有构建脚本。
+
+## 观察已挂载元素的尺寸
+
+窗口逻辑尺寸变化使用 `<window @resize="refresh()">`。要观察已挂载的
+`<div id="panel"/>`，在首次布局完成后调用下面的 start。Rust 方法放在
+状态类型的实现中，状态包含 `width: f64` 字段。
+
+```rust
+fn start(&mut self, tasks: &mut Tasks<Self>) {
+    let Some(panel) = tasks.host().reference("panel") else { return };
+    let observer = tasks.resize_observer("panel-size", |state, entries, _| {
+        state.width = entries[0].boxes.content_rect[2] as f64;
+    }).expect("layout-boxes 1");
+    observer.observe(&panel, app::ResizeBox::ContentBox);
+}
+fn stop(&mut self, tasks: &mut Tasks<Self>) {
+    tasks.cancel("panel-size");
+}
+```
+
+```ts
+import { elements, ResizeObserver } from "ruvue/host"
+const width = ref(0)
+const observer = new ResizeObserver(([entry]) => {
+  width.value = entry.contentRect.width
+})
+function start() {
+  const panel = elements("panel")[0]
+  if (panel) observer.observe(panel, { box: "content-box" })
+}
+function stop() { observer.disconnect() }
+```
+
+需要 Ruvis `layout-boxes 1`，已用本地 d59f243 联验。注册表 0.2.3 尚无该能力。
+接口不可用时，Rust 注册返回 `TaskError::Unavailable`，脚本调用 observe 会抛错。
+引用绑定到一次挂载。重排保留订阅，替换元素后需要重新获取引用并订阅。
+
+布局完成后，观察器按订阅顺序交付尺寸发生变化的目标。内容盒与边框盒使用变换和裁剪前的逻辑尺寸。
+可选 `BorderBox` / `border-box` 或 `DevicePixelContentBox` /
+`device-pixel-content-box`，只有所选尺寸改变才触发通知。非零尺寸的目标隐藏后报告零尺寸。
+取消订阅会丢弃待交付结果。组件工作线程执行回调，变化可能合并，也可能在呈现后交付。
+尚未实现浏览器绘制前按深度迭代和尺寸观察循环错误。
+完整示例见 [Rust](../tools/events/Observe.rv) 和 [TypeScript](../tools/events/ObserveTS.rv)。

@@ -1,0 +1,142 @@
+//! Run the generated image worker with deterministic application transport barriers.
+use ruvis::ui::{self, Change, Handle, Scene, Visual};
+use ruvue_runtime::images::{ImageLoader, set_image_loader};
+use std::{
+    collections::{BTreeMap, HashMap},
+    sync::{
+        Mutex,
+        atomic::{AtomicBool, Ordering},
+        mpsc,
+    },
+    time::Duration,
+};
+
+type Key = (usize, String);
+type ImageEvent = (Handle, bool);
+struct Template {
+    image: Option<ImageSpec>,
+}
+struct Mounted {
+    handle: Handle,
+    generation: Option<String>,
+    text: Option<String>,
+    label: Option<String>,
+    variant: usize,
+}
+
+include!("../../crates/ruvue-backend-ruvis/src/emit/images.inc");
+
+static SPECS: [Template; 1] = [Template {
+    image: Some(ImageSpec {
+        src: None,
+        lookup: |_| None,
+        styles: &[(ui::ImageFit::Contain, [0.5; 2], 0., false, None)],
+    }),
+}];
+
+struct Barrier(mpsc::Sender<String>, Mutex<mpsc::Receiver<()>>);
+impl ImageLoader for Barrier {
+    fn load(&self, _: &str) -> Result<Vec<u8>, String> {
+        unreachable!()
+    }
+    fn load_cancellable(&self, source: &str, cancelled: &AtomicBool) -> Result<Vec<u8>, String> {
+        self.0.send(source.to_owned()).unwrap();
+        self.1
+            .lock()
+            .unwrap()
+            .recv_timeout(Duration::from_secs(5))
+            .unwrap();
+        self.0
+            .send(format!("cancelled={}", cancelled.load(Ordering::Acquire)))
+            .unwrap();
+        if source.ends_with("bad") {
+            return Err("unavailable".into());
+        }
+        Ok(include_bytes!("shape.svg").to_vec())
+    }
+}
+
+#[test]
+fn only_current_subscribers_receive_completions() {
+    let (tx, rx) = mpsc::channel();
+    let (release, gate) = mpsc::channel();
+    set_image_loader(Barrier(tx, Mutex::new(gate))).unwrap();
+    let next = || rx.recv_timeout(Duration::from_secs(5)).unwrap();
+    let mut scene = Scene::new(200, 100, 1.).unwrap();
+    let mut add = || {
+        scene
+            .append(scene.root(), Default::default(), Visual::Empty)
+            .unwrap()
+    };
+    let a = add();
+    let b = add();
+    let mut images = Images::default();
+    let (notify, ready) = mpsc::channel();
+    images.wake(move || notify.send(()).unwrap());
+    let finish = |cancelled: bool| {
+        release.send(()).unwrap();
+        assert_eq!(next(), format!("cancelled={cancelled}"));
+        ready.recv_timeout(Duration::from_secs(5)).unwrap();
+    };
+    let row = |handle| Mounted {
+        handle,
+        generation: None,
+        text: Some("demo://shared".into()),
+        label: None,
+        variant: 0,
+    };
+    let ka = (0, "a".into());
+    let kb = (0, "b".into());
+    let mut rows = BTreeMap::from([(ka.clone(), row(a)), (kb.clone(), row(b))]);
+    images.sync(&mut scene, &rows, &SPECS).unwrap();
+    assert_eq!(next(), "demo://shared");
+    assert_eq!(images.serial, 1);
+    assert_eq!(drag_image_uri(&SPECS[0], &rows[&ka]), Some("demo://shared"));
+    rows.get_mut(&ka).unwrap().text = Some("demo://bad".into());
+    images.sync(&mut scene, &rows, &SPECS).unwrap();
+    finish(false);
+    assert_eq!(next(), "demo://bad");
+    assert_eq!(images.pump(&mut scene, false).unwrap(), [(b, true)]);
+    assert!(matches!(scene.properties(a).unwrap().0, Visual::Empty));
+    // A recycled handle with the same URL but a new generation owns a new ticket.
+    rows.get_mut(&ka).unwrap().generation = Some("second".into());
+    images.sync(&mut scene, &rows, &SPECS).unwrap();
+    finish(true);
+    assert_eq!(next(), "demo://bad");
+    assert!(images.pump(&mut scene, false).unwrap().is_empty());
+    assert_eq!(images.failure(&ka), None);
+    finish(false);
+    assert_eq!(images.pump(&mut scene, true).unwrap(), [(a, false)]);
+    assert!(images.failure(&ka).is_some());
+    rows.get_mut(&ka).unwrap().text = Some("demo://gone".into());
+    images.sync(&mut scene, &rows, &SPECS).unwrap();
+    assert_eq!(next(), "demo://gone");
+    rows.remove(&ka);
+    scene.remove(a).unwrap();
+    images.sync(&mut scene, &rows, &SPECS).unwrap();
+    finish(true);
+    assert!(!images.pending());
+    rows.get_mut(&kb).unwrap().text = Some("demo://latest".into());
+    images.sync(&mut scene, &rows, &SPECS).unwrap();
+    assert_eq!(next(), "demo://latest");
+    finish(false);
+    assert_eq!(images.pump(&mut scene, true).unwrap(), [(b, true)]);
+    assert!(images.pump(&mut scene, false).unwrap().is_empty());
+    assert!(matches!(scene.properties(b).unwrap().0, Visual::Picture(_)));
+    let new_key = (0, "replacement".into());
+    rows.insert(new_key.clone(), row(b));
+    rows.remove(&kb);
+    images.sync(&mut scene, &rows, &SPECS).unwrap();
+    assert_eq!(next(), "demo://shared");
+    assert!(matches!(scene.properties(b).unwrap().0, Visual::Empty));
+    finish(false);
+    assert_eq!(images.pump(&mut scene, true).unwrap(), [(b, true)]);
+    let reused = rows.get_mut(&new_key).unwrap();
+    reused.generation = Some("new item".into());
+    reused.text = Some("demo://bad".into());
+    images.sync(&mut scene, &rows, &SPECS).unwrap();
+    assert_eq!(next(), "demo://bad");
+    finish(false);
+    assert_eq!(images.pump(&mut scene, true).unwrap(), [(b, false)]);
+    assert!(matches!(scene.properties(b).unwrap().0, Visual::Empty));
+}

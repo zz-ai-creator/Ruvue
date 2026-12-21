@@ -1,0 +1,65 @@
+[
+  {
+    "pointerDown": [
+      12,
+      10
+    ]
+  },
+  {
+    "pointerMove": [
+      64,
+      10
+    ]
+  },
+  {
+    "pointerUp": [
+      64,
+      10
+    ]
+  },
+  {
+    "assertVisible": "Log https://example.org/demo|https://example.org/demo"
+  },
+  {
+    "pointerDown": [
+      12,
+      70
+    ]
+  },
+  {
+    "pointerMove": [
+      64,
+      70
+    ]
+  },
+  {
+    "pointerUp": [
+      64,
+      70
+    ]
+  },
+  {
+    "assertVisible": "Log https://example.org/demo|https://example.org/demo"
+  },
+  {
+    "pointerDown": [
+      12,
+      130
+    ]
+  },
+  {
+    "pointerMove": [
+      64,
+      130
+    ]
+  },
+  {
+    "pointerUp": [
+      64,
+      130
+    ]
+  },
+  {
+    "assertVisible": "Log https://example.org/demo|https://example.org/demo ./shape.svg|"
+  }
+]

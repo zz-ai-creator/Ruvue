@@ -131,7 +131,7 @@ pub(super) fn spec(link: &Link, node: &StaticNode) -> String {
         .collect::<Vec<_>>()
         .join(",");
     format!(
-        "Some(ImageSpec{{src:{:?},load:{:?},error:{:?},lookup:|s|match s{{{arms}_=>None}},styles:&[{styles}]}})",
-        image.literal, link.load, link.error
+        "Some(ImageSpec{{src:{:?},lookup:|s|match s{{{arms}_=>None}},styles:&[{styles}]}})",
+        image.literal
     )
 }

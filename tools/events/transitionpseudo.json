@@ -1,0 +1,7 @@
+[
+  {"assertVisible":"Log"},
+  {"click":"Flip"},{"assertVisible":"Log ropacity::after0"},
+  {"advanceMs":100},{"assertVisible":"Log ropacity::after0 sopacity::after0"},
+  {"click":"Flip"},{"assertVisible":"Log ropacity::after0 sopacity::after0 copacity::after80 ropacity::after0"},
+  {"advanceMs":100},{"assertVisible":"Log ropacity::after0 sopacity::after0 copacity::after80 ropacity::after0 sopacity::after0 eopacity::after80"}
+]

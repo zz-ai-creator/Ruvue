@@ -1,22 +1,36 @@
 <script setup>
+import { document } from "ruvue/host"
 import Child from './Child.rv'
 const wide = ref(false)
 const shown = ref(true)
 const mounted = ref(true)
 const status = ref('Waiting')
 let notifications = 0
-function measured(box) {
+const observer = new document.defaultView.ResizeObserver(([entry]) => {
+    const box = entry.target.getBoundingClientRect()
+    if (!mounted.value) return
     notifications++
-    status.value = notifications + ' ' + (box ? [box.x, box.y, box.width, box.height].join('/') : 'hidden')
+    status.value = notifications + ' ' + (box && entry.borderBoxSize[0].inlineSize ? [box.x,box.y,box.width,box.height].join('/') : 'hidden')
+})
+function watchBox() {
+    document.defaultView.requestAnimationFrame(() => {
+        const target = document.getElementById("sample")
+        if (target) observer.observe(target)
+    })
 }
+watchBox()
 function grow() { wide.value = !wide.value }
 function show() { shown.value = !shown.value }
-function mount() { mounted.value = !mounted.value }
+function mount() {
+    observer.disconnect()
+    mounted.value = !mounted.value
+    if (mounted.value) watchBox()
+}
 </script>
 <template>
     <window width="360px" height="320px">
         <div class="stack">
-            <div v-if="mounted" v-show="shown" class="sample" :class="{ wide: wide }" @layout="measured"/>
+            <div v-if="mounted" v-show="shown" class="sample" :class="{ wide: wide }" id="sample"/>
             <text>{{ status }}</text>
             <button @click="grow">Grow</button>
             <button @click="show">Show</button>

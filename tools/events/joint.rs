@@ -276,6 +276,8 @@ fn scroll_and_focus() {
         s.tick(now + Duration::from_millis(ms));
         s.scroll_to(h, y).unwrap();
         s.render().unwrap();
+        assert_eq!(t.router.scroll_offset(el), Some([0., y]));
+        assert_eq!(t.router.scroll_offset(root), Some([0., 0.]));
     }
     s.tick(now + Duration::from_millis(209));
     assert_eq!(log.borrow().len(), 2);
@@ -376,9 +378,22 @@ fn edit_edges() {
             .listen(el, k, Options::default(), move |_, c| {
                 l.borrow_mut().push(k);
                 if let Data::Input {
-                    data: Some(text), ..
+                    data: Some(text),
+                    target_value,
+                    ..
                 } = c.event.data()
                 {
+                    if text == "中" {
+                        assert_eq!(
+                            target_value.as_deref(),
+                            Some(if k == Beforeinput { "" } else { "中" })
+                        );
+                    } else if text == "😀" {
+                        assert_eq!(
+                            target_value.as_deref(),
+                            Some(if k == Beforeinput { "中" } else { "中😀" })
+                        );
+                    }
                     if text == "x" {
                         c.prevent_default()
                     }
@@ -454,7 +469,14 @@ fn edit_edges() {
     for kind in [Beforeinput, Input] {
         t.router
             .listen(el, kind, Options::default(), |_, c| {
-                assert!(matches!(c.event.data(), Data::Input { data: None, .. }));
+                assert!(matches!(
+                    c.event.data(),
+                    Data::Input {
+                        data: None,
+                        target_value: None,
+                        ..
+                    }
+                ));
             })
             .unwrap();
     }
@@ -601,6 +623,8 @@ fn motion_edges() {
         .play_motion(h, std::slice::from_ref(&track), timing)
         .unwrap();
     q.track(id, el, "fade".into(), false);
+    s.tick(now + Duration::from_millis(110));
+    s.tick(now + Duration::from_millis(210));
     s.tick(now + Duration::from_millis(350));
     s.cancel_motion(id, ui::MotionCancel::Restore);
     q.flush(&tree);

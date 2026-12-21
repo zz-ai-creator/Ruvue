@@ -2,17 +2,31 @@
 #[derive(Default)]
 struct State { report: String, count: i32 }
 impl State {
-    fn observe(&mut self, _x: f64, _y: f64, _mx: f64, _my: f64, _w: f64, _h: f64, shown: bool,
-               left: f64, top: f64, right: f64, bottom: f64) {
-        self.count += 1;
-        self.report = format!("{} {shown} {left} {top} {right} {bottom}", self.count);
+    fn mounted(&mut self,tasks:&mut Tasks<Self>){
+        let host=tasks.host().clone();
+        host.track();
+        let view=host.clone();
+        let options=app::IntersectionOptions::new(vec![0.,0.5],"0px").unwrap();
+        let observer=tasks.intersection_observer("clip",None,options,move|s,entries,_|{
+            for entry in entries {
+                let viewport=view.viewport().unwrap();
+                let [x,y,w,h]=entry.intersection_rect;
+                let [l,t]=viewport.physical_point([x,y]).unwrap();
+                let [r,b]=viewport.physical_point([x+w,y+h]).unwrap();
+                s.count+=1;
+                s.report=format!("{} {} {l} {t} {r} {b}",s.count,entry.is_intersecting);
+            }
+        }).unwrap();
+        tasks.after_frame("attach",move|_|{
+            assert!(observer.observe(&host.reference("child").unwrap()));
+        }).unwrap();
     }
 }
 </script>
 <template>
   <window width="480px" height="300px">
     <div class="panel">
-      <div class="child" @viewport="observe"/>
+      <div class="child" id="child"/>
       <div class="child"/>
     </div>
     <text>{{ report }}</text>

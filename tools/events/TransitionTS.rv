@@ -1,0 +1,19 @@
+<script setup lang="ts">
+const log=ref("")
+const stopped=ref(false)
+function stop(){stopped.value=!stopped.value}
+function record(e){
+    log.value+=" "+e.type.slice(10,11)+e.propertyName+e.pseudoElement+Math.round(e.elapsedTime*1000)
+}
+</script>
+<template>
+  <window width="760px" height="200px">
+    <div class="box" :class="{ stopped: stopped }" @transitionstart="record" @transitionrun="record" @transitionend="record" @transitioncancel="record"/>
+    <button @click="stop()">Flip</button>
+    <text>Log{{ log }}</text>
+  </window>
+</template>
+<style>
+.box{width:48px;height:48px;background-color:red;opacity:1;transition:opacity 200ms linear 20ms;}
+.stopped{opacity:0;}
+</style>

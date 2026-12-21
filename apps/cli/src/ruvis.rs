@@ -64,7 +64,7 @@ pub(super) fn capabilities() -> Value {
         },
         "loop": true,
         "eventArguments": true,
-        "dragSource":{"attribute":"draggable","events":["dragstart","drag","dragend"],"requires":"drag-events 1"},
+        "dragSource":{"attribute":"draggable","binding":":draggable","auto":["a[href]","img[src]"],"events":["dragstart","drag","dragend"],"requires":"drag-events 1","multiFormat":"drag-effects 1","forwardedSourceModifiers":"drag-source-modifiers 1","operations":["copy","move","link","none"],"inlineWrites":["setData","clearData","effectAllowed","dropEffect"],"writes":"literal operands during dispatch","queuedRead":"DataTransfer snapshot, no native paths"},
         "graphics":{"canvas":"CanvasSource","drawing":"DrawingSource","canvas2d":2,"drawingApi":2,"pathSubmission":1,"drawingHit":"Action::Pick"},
         "tasks": {"parameter":"&mut Tasks<State>", "methods":["debounce","throttle","after","every","ordered","latest","cancel","pending","on_notify","after_frame"],"checkpoint":"awaitTasks"},
         "watch": true,
@@ -424,24 +424,31 @@ pub(super) fn capabilities() -> Value {
             let mut entry = json!(spec);
             entry["fields"] = json!(spec.fields());
             let name = spec.name;
+            let overrides = spec
+                .fields()
+                .into_iter()
+                .filter_map(|field| spec.field_override(field).map(|contract| (field, contract)))
+                .collect::<std::collections::BTreeMap<_, _>>();
+            if !overrides.is_empty() {
+                entry["fieldOverrides"] = json!(overrides);
+            }
             let projection = ruvue_compiler::event_binding::native_fields(name);
-            entry["candidateBinding"] = json!(match name {
-                "copy" | "cut" | "paste" => "clipboard-preview=1",
-                "selectionchange" | "select" =>
-                    "editor-commands; selection-events=1 for pointer and document",
-                "cancel" | "close" => "dialog popup-events=1",
-                "dragstart" | "drag" | "dragend" => "drag-events=1",
-                "formdata" => "ordered-string-snapshot",
-                "beforetoggle" => "router-only",
-                "toggle" => "details-anchored-popup",
-                "click" => "native-click",
-                "input" => "controlled-value",
-                "change" => "checkbox-radio-editor-single-select",
-                _ if projection.is_some() => "projected",
-                _ => "unverified",
-            });
+            entry["candidateBinding"] = json!(spec.candidate_binding());
             if matches!(name, "input" | "click" | "change") {
-                entry["choiceFields"] = json!(["target.checked", "target.indeterminate"]);
+                entry["choiceFields"] = json!(
+                    ruvue_compiler::event_binding::CHOICE_FIELDS
+                        .iter()
+                        .map(|(name, _)| name)
+                        .collect::<Vec<_>>()
+                );
+            }
+            if name == "input" {
+                entry["editorModelFields"] = json!(
+                    ruvue_compiler::event_binding::EDITOR_INPUT
+                        .iter()
+                        .map(|(name, _)| name)
+                        .collect::<Vec<_>>()
+                );
             }
             entry["projectedFields"] = if matches!(name, "input" | "change") {
                 json!(["target.value"])
@@ -450,7 +457,15 @@ pub(super) fn capabilities() -> Value {
                     projection
                         .unwrap_or_default()
                         .iter()
-                        .map(|(k, _)| k)
+                        .map(|(k, _)| *k)
+                        .chain(
+                            projection
+                                .filter(|fields| fields
+                                    .first()
+                                    .is_some_and(|(k, _)| *k == "clientX"))
+                                .into_iter()
+                                .flat_map(|_| ["x", "y"])
+                        )
                         .collect::<Vec<_>>()
                 )
             };
@@ -466,7 +481,23 @@ pub(super) fn capabilities() -> Value {
             entry
         })
         .collect::<Vec<_>>();
+    let mut field_contracts = std::collections::BTreeMap::new();
+    for spec in ruvue_compiler::events::ALL {
+        for name in spec.fields() {
+            field_contracts.entry(name).or_insert_with(|| {
+                ruvue_compiler::events::field_contract(name).expect("registered event field")
+            });
+        }
+    }
     capabilities["eventContract"] = json!({
+        "fieldContracts":field_contracts,
+        "standardListenerSnapshot": {
+            "fields":ruvue_compiler::event_binding::COMMON.iter().map(|(name,_)|name).collect::<Vec<_>>(),
+            "isTrusted":false,
+            "dispatch":"queued",
+            "rust":{"parameter":"EventSnapshot","methodReference":true,"explicitArgument":"$event","cancellation":false},
+            "synchronousTemplateControls":["preventDefault","stopPropagation","stopImmediatePropagation"]
+        },
         "version": 1, "status": "partial",
         "candidateRequires":{"raw-input":1,"edit-preview":1,"motion-events":1,"activation-preview":1},
         "engines": {"rust":"partial","quickjs":"partial","v8":"partial"},

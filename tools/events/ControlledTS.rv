@@ -1,0 +1,15 @@
+<script setup lang="ts">
+const title=ref("")
+const log=ref("")
+let pending=""
+function capture(v:string){pending=v}
+function edit(v:string,ty:string){if(v===pending && ty==="insertText" && !v.includes("x")) title.value=v}
+function commit(v:string){log.value+=" C"+v}
+</script>
+<template>
+ <window width="500px" height="180px">
+  <input aria-label="Title" :value="title" @input.capture="capture($event.target.value)" @input="edit($event.target.value,$event.inputType)" @change="commit($event.target.value)"/>
+  <button>Next</button>
+  <text>Log{{ log }}</text>
+ </window>
+</template>

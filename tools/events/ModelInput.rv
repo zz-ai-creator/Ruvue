@@ -1,0 +1,25 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { title:String, log:String, captured:String, pending:String }
+impl State {
+ fn before(&mut self,ty:String,data:String){self.pending=format!("{ty}:{data}");}
+ fn capture(&mut self,value:String,ty:String,data:String){
+    self.captured=format!(" {ty}:{data}:{value}/{}",self.title);
+ }
+ fn see(&mut self,e:EventSnapshot,value:String,ty:String,data:String,composing:bool){
+    if e.event_type()=="input" && !e.cancelable && !composing {
+      if self.pending!=format!("{ty}:{data}"){self.log.push_str("mismatch");}
+      self.pending.clear();
+      self.log.push_str(&self.captured);
+      self.log.push_str(&format!(" {ty}:{data}:{value}/{}",self.title));
+    }
+ }
+}
+</script>
+<template>
+ <window width="920px" height="180px">
+  <input aria-label="Title" @beforeinput="before($event.inputType,$event.data)" @input.capture="capture($event.target.value,$event.inputType,$event.data)" @input="see($event,$event.target.value,$event.inputType,$event.data,$event.isComposing)" v-model="title"/>
+  <text>Title:{{ title }}</text>
+  <text>Log{{ log }}</text>
+ </window>
+</template>

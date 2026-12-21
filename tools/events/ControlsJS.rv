@@ -1,0 +1,29 @@
+<script setup lang="js">
+const log=ref("")
+const name=ref("")
+function start(){name.value="click"}
+function here(){log.value+="T"}
+function outer(){log.value+="P"}
+</script>
+<template>
+  <window width="400px" height="360px">
+    <button @click="start()">Start</button>
+    <div @click="outer()">
+      <button @click.once="$event.stopPropagation()" @click="here()">Stop</button>
+      <button @click.once="$event.stopImmediatePropagation()" @click="here()">Immediate</button>
+      <details>
+        <summary @click.once="$event.preventDefault()" @click="here()">More</summary>
+        <div><text>Body</text></div>
+      </details>
+      <details>
+        <summary @[name].once="$event.preventDefault(); $event.stopPropagation()" @click="here()">Both</summary>
+        <div><text>Other</text></div>
+      </details>
+      <details>
+        <summary @click.passive="$event.preventDefault()">Passive</summary>
+        <div><text>Allowed</text></div>
+      </details>
+    </div>
+    <text>Log{{ log }}</text>
+  </window>
+</template>

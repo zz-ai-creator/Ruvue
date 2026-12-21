@@ -1,0 +1,25 @@
+<script lang="rust">
+#[derive(Default)]
+struct State {log:String}
+impl State {
+ fn voided(&mut self){}
+ fn seen(&mut self,e:EventSnapshot,x:f64,y:f64,dx:f64,dy:f64,dz:f64,mode:f64,shift:bool,ctrl:bool,alt:bool,meta:bool){
+   if dz==0. && !alt && !meta && e.event_phase()==3 {
+      self.log.push_str(&format!(" {x}/{y}:{dx}/{dy}/{mode}:{shift}/{ctrl}/{}",e.default_prevented));
+   }
+ }
+ fn scrolled(&mut self,y:f64){self.log.push_str(&format!(" S{y}"));}
+}
+</script>
+<template>
+ <window width="900px" height="220px">
+  <div @wheel="seen($event,$event.x,$event.y,$event.deltaX,$event.deltaY,$event.deltaZ,$event.deltaMode,$event.shiftKey,$event.ctrlKey,$event.altKey,$event.metaKey)">
+   <div class="panel" @wheel.prevent.once="voided()" @scroll="scrolled($event.target.scrollTop)"><div class="content"/></div>
+  </div>
+  <text>Log{{ log }}</text>
+ </window>
+</template>
+<style>
+.panel { width:200px;height:80px;overflow:auto;display:flex;flex-direction:column; }
+.content { width:400px;height:280px;flex-shrink:0; }
+</style>
