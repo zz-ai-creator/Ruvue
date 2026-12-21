@@ -1137,3 +1137,49 @@ fn window_resize_is_a_plain_non_bubbling_event() {
     assert!(Event::new(Kind::Resize, Data::Base, true, false).is_err());
     assert!(Event::new(Kind::Resize, Data::Base, false, true).is_err());
 }
+
+#[test]
+fn derived_pointer_events_do_not_replay_motion() {
+    use Kind::*;
+    let r = Router::default();
+    let root = r.mount(None).unwrap();
+    let log = Rc::new(RefCell::new(Vec::new()));
+    for k in [
+        Pointerover,
+        Pointermove,
+        Gotpointercapture,
+        Lostpointercapture,
+        Pointercancel,
+    ] {
+        let log = log.clone();
+        r.listen(root, k, Options::default(), move |_, c| {
+            let Data::Pointer(p) = c.event.data() else {
+                unreachable!()
+            };
+            log.borrow_mut().push((k, p.movement_x, p.movement_y));
+        })
+        .unwrap();
+    }
+    let mut p = Pointer {
+        pointer_id: 7,
+        pointer_type: "touch",
+        buttons: 1,
+        ..Default::default()
+    };
+    r.pointer_edge(root, Pointerdown, p).unwrap();
+    p.movement_x = -2.;
+    p.movement_y = 5.;
+    r.pointer_boundary(None, Some(root), p);
+    r.pointer_edge(root, Pointermove, p).unwrap();
+    r.cancel_pointers();
+    assert_eq!(
+        &*log.borrow(),
+        &[
+            (Pointerover, 0., 0.),
+            (Gotpointercapture, 0., 0.),
+            (Pointermove, -2., 5.),
+            (Pointercancel, 0., 0.),
+            (Lostpointercapture, 0., 0.)
+        ]
+    );
+}

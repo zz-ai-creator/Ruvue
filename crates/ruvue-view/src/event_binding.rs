@@ -174,6 +174,8 @@ pub fn native_fields(name: &str) -> Option<&'static [(&'static str, crate::Type)
             ("metaKey", Bool),
             ("detail", F64),
             ("relatedTarget.id", Text),
+            ("movementX", F64),
+            ("movementY", F64),
         ],
         Kind::Animationstart
         | Kind::Animationend
@@ -218,6 +220,8 @@ pub fn native_fields(name: &str) -> Option<&'static [(&'static str, crate::Type)
             ("pressure", F64),
             ("detail", F64),
             ("relatedTarget.id", Text),
+            ("movementX", F64),
+            ("movementY", F64),
         ],
         Kind::Wheel => &[
             ("clientX", F64),

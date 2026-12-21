@@ -1,0 +1,6 @@
+[
+ {"pointerMove":[20,20]},{"pointerMove":[60,24]},{"pointerDown":[60,24]},
+ {"assertVisible":"Log 0,0 0,0 40,4 40,4 0,0"},
+ {"pointerMove":[40,88]},{"pointerMove":[52,92]},{"pointerUp":[52,92]},
+ {"assertVisible":"Log 0,0 0,0 40,4 40,4 0,0 0,0 0,0 -20,64 -20,64 12,4 12,4 0,0"}
+]

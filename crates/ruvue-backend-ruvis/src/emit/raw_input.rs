@@ -257,6 +257,7 @@ impl InputTree {
         let mut contacts = HashMap::new();
         let mut serial = 1i32;
         let mut hovered = HashMap::new();
+        let mut positions = HashMap::new();
         let mut suppress = std::collections::HashSet::new();
         let mut auxiliary = HashMap::new();
         let activation = self.clone();
@@ -422,7 +423,7 @@ impl InputTree {
                         Edge::Cancel => Kind::Pointercancel,
                         _ => Kind::Pointermove,
                     };
-                    let p = Pointer {
+                    let mut p = Pointer {
                         pointer_id: id,
                         pointer_type: match contact.device {
                             PointerDevice::Mouse => "mouse",
@@ -439,6 +440,13 @@ impl InputTree {
                         height: 1.,
                         ..point(contact.position, scale, *modifiers)
                     };
+                    // Difference of integer CSS positions, not a rounded per-edge delta.
+                    let xy = [p.client_x.floor(), p.client_y.floor()];
+                    let previous = positions.insert(id, xy);
+                    if kind == Kind::Pointermove && let Some([x,y]) = previous {
+                        p.movement_x = xy[0] - x;
+                        p.movement_y = xy[1] - y;
+                    }
                     if matches!(contact.phase, Edge::Start | Edge::Cancel) {
                         tree.last_release.set(None)
                     }
@@ -567,6 +575,7 @@ impl InputTree {
                     if matches!(kind, Kind::Pointerup | Kind::Pointercancel) {
                         suppress.remove(&id);
                         if !mouse || kind == Kind::Pointercancel {
+                            positions.remove(&id);
                             tree.router.pointer_boundary(hovered.remove(&id), None, p);
                         } else {
                             tree.router
