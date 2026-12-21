@@ -90,8 +90,11 @@ class NativeHosts:
         if log := os.getenv("RUVUE_CSS_HOST_LOG"):
             row = dict(entry=str(out), mode=mode, seconds=elapsed, returncode=result.returncode,
                        source=hashlib.sha256(source).hexdigest())
-            if b"library.css" in source and (out / "library.css").is_file():
-                row["stylesheet"] = hashlib.sha256((out / "library.css").read_bytes()).hexdigest()
+            if options:
+                row["options"] = list(map(str, options))
+            for sheet in ("library.css", "modal.css"):
+                if sheet.encode() in source and (out / sheet).is_file():
+                    row["stylesheet"] = hashlib.sha256((out / sheet).read_bytes()).hexdigest()
             # Output names differ between hosts. Preserve every action and all other parameters.
             steps = scenario.get("steps") if isinstance(scenario, dict) else scenario
             if isinstance(steps, list):

@@ -1,5 +1,6 @@
 """Regression checks for false positives in CSS release evidence."""
 import copy
+import hashlib
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
@@ -7,11 +8,14 @@ import json
 import os
 import subprocess
 import unittest
+from unittest.mock import patch
+
+import relations
 
 from gate_metrics import counts, run_gate
 from measure_static import evidence
 from native_hosts import host_environment, expected_host, rust_fixture, verify_steps
-from verify import HERE, verify_diagnostics
+from verify import HERE, manifest, verify_diagnostics
 
 
 class StaticGates(unittest.TestCase):
@@ -22,7 +26,6 @@ class StaticGates(unittest.TestCase):
         self.assertIn(b"Enable Python assertions", result.stderr)
 
     def test_relative_cache_is_independent_of_fixture(self):
-        from unittest.mock import patch
         with patch.dict(os.environ, RUVUE_CACHE_DIR="my-cache", RUVIS_PATH="../renderer"):
             env = host_environment("off")
             self.assertEqual(Path(env["RUVUE_CACHE_DIR"]), Path("my-cache").resolve())
@@ -78,6 +81,61 @@ class StaticGates(unittest.TestCase):
                 check(invalid)
         with self.assertRaises(ValueError):
             check(rows, 1)
+
+
+class RelationGates(unittest.TestCase):
+    def test_model_and_static_entries(self):
+        cases = manifest()["relations"]["scenarios"]
+        with TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            seen = {}
+            static = set()
+            dev_by_model = {}
+            for name, source, steps, _, ref, _ in relations.fixtures():
+                count, behavior, chrome = cases[name]
+                self.assertEqual((len(steps), ref is not None), (count, chrome))
+                dev, release = relations.fixture_roots(out, seen, name, source, False)
+                if behavior != "rust":
+                    self.assertEqual((dev, release), (out, out))
+                    continue
+                self.assertNotEqual(dev, release)
+                self.assertNotIn(release, static)
+                static.add(release)
+                self.assertEqual(release, out / "static" / name)
+                script = source.split("<script", 1)[1].split("</script>", 1)[0]
+                self.assertEqual(dev, dev_by_model.setdefault(script, dev))
+                if name == "modal":
+                    focus = relations.fixture_roots(out, seen, name, source, True)
+                    self.assertEqual(dev, focus[0])
+                    self.assertNotIn(focus[1], static)
+            self.assertEqual((len(static), len(set(dev_by_model.values()))), (19, 8))
+
+    def test_relation_measurement_rejects_changed_work(self):
+        cases = list(relations.fixtures())
+        names = manifest()["relations"]["scenarios"]
+        self.assertEqual([case[0] for case in cases], list(names))
+        self.assertEqual(sum(v[0] for v in names.values()), 386)
+        self.assertEqual(sum(v[2] for v in names.values()), 27)
+        # A single inline model exercises both execution paths without a browser or Cargo.
+        case = next(c for c in cases if c[0] == "filtered")
+        name, source, steps, _, _, _ = case
+        expected = dict(source=hashlib.sha256(source.replace("\n", os.linesep).encode()).hexdigest(),
+                        scenario=hashlib.sha256(json.dumps(steps, sort_keys=True).encode()).hexdigest(),
+                        steps=len(steps), engine="native", returncode=0, cache={"cargoFresh": True})
+        a = dict(expected, mode="required", execution="rust-view", entry="dev")
+        b = dict(expected, mode="off", execution="static-rust", entry="release")
+        def check(rows, log="Chrome filtered bounds passed"):
+            return evidence("relations", rows, {"units": 0}, True, log)
+        one = {"relations": {"scenarios": {name: names[name]}}}
+        with patch("measure_static.manifest", return_value=one), patch.object(relations, "fixtures", return_value=[case]):
+            self.assertEqual(len(check([a, b])), 2)
+            with self.assertRaises(ValueError):
+                check([a, b], "")
+            for bad in ([a], [b, a], [a, a], [a, dict(b, options=["--theme", "dark"])],
+                        [a, dict(b, source="stale")], [a, dict(b, scenario="stale")],
+                        [a, dict(b, cache={"cargoFresh": False})]):
+                with self.assertRaises(ValueError):
+                    check(bad)
 
 
 class HostEvidence(unittest.TestCase):

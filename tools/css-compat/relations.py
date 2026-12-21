@@ -2,7 +2,8 @@
 import json
 import hashlib
 from pathlib import Path
-from native_hosts import NativeHosts
+from native_hosts import NativeHosts, rust_fixture
+import os
 import sys
 
 from browser_case import chrome, page_for
@@ -924,21 +925,41 @@ window,.row {display:flex;flex-direction:column;align-items:flex-start;}
     yield "negation", source, steps, None, dict(conditional=True, class_binding=True), "negated source rank, class changes and mounted siblings"
 
 
+def fixture_roots(out, models, name, source, direct_focus):
+    # These fixtures have a single inline Rust model. Keep one dev entry for
+    # identical model text, named after its first case in the fixed inventory.
+    _, rust, body = source.partition('<script lang="rust">')
+    if not rust:
+        return out, out
+    model = body.split("</script>", 1)[0]
+    owner = models.setdefault(model, name)
+    slot = "modal-focus" if name == "modal" and direct_focus else name
+    return (rust_fixture(out / "models" / owner, "required", name),
+            rust_fixture(out, "off", slot))
+
+
 def main():
+    if not __debug__ or os.getenv("PYTHONOPTIMIZE"):
+        raise SystemExit("Enable Python assertions")
     out = Path(__file__).resolve().parents[2] / "target/css-relations"
     out.mkdir(exist_ok=True, parents=True)
     path = sys.argv[sys.argv.index("--browser")+1] if "--browser" in sys.argv else None
+    direct_focus = "--modal-focus" in sys.argv
+    models = {}
     with chrome(path) as browser:
-        for name, source, steps, theme, reference, label in fixtures("--modal-focus" in sys.argv):
-            (out / "App.rv").write_text(source, encoding="utf8")
-            (out / "steps.json").write_text(json.dumps(steps), encoding="utf8")
+        for name, source, steps, theme, reference, label in fixtures(direct_focus):
+            roots = fixture_roots(out, models, name, source, direct_focus)
             if name == "modal":
                 reference["sheet"] = modal_sheet()
-                (out / "modal.css").write_bytes(reference["sheet"])
+            for root in dict.fromkeys(roots):
+                (root / "App.rv").write_text(source, encoding="utf8")
+                (root / "steps.json").write_text(json.dumps(steps), encoding="utf8")
+                if name == "modal":
+                    (root / "modal.css").write_bytes(reference["sheet"])
             options = ["--theme", theme] if theme else []
             hosts = NativeHosts()
-            for mode in ("required", "off"):
-                run = hosts.run(Path(sys.argv[1]).resolve(), out, mode, *options)
+            for mode, root in zip(("required", "off"), roots, strict=True):
+                run = hosts.run(Path(sys.argv[1]).resolve(), root, mode, *options)
                 if run.returncode:
                     raise RuntimeError((mode, label, (run.stdout + run.stderr)[:2200]))
                 print(mode, label)
@@ -946,7 +967,8 @@ def main():
                 compare_browser(browser, source, steps, **reference)
                 print("Chrome", name, "bounds passed")
             if name == "modal":
-                assert (out / "modal.css").read_bytes() == reference["sheet"]
+                for root in roots:
+                    assert (root / "modal.css").read_bytes() == reference["sheet"]
 
 
 if __name__ == "__main__":
