@@ -2,10 +2,13 @@
 
 Start with [current guides](README.md). Historical milestones describe the revision tested then. Some records only exist in Chinese. The installed CLI and the current reference take precedence.
 
-## Documentation (87)
+## Documentation (90)
 
 - [Ruvue documentation](README.md) · `README.md`
 - [Ruvue 文档](README.zh-CN.md) · `README.zh-CN.md`
+- [Ruvue 架构审计与功能冻结 · AG0–AG3](architecture/ag0-ag3.zh-CN.md) · `architecture/ag0-ag3.zh-CN.md`
+- [并行开发与合入方案](architecture/integration.zh-CN.md) · `architecture/integration.zh-CN.md`
+- [AG2–AG3 · 模块、状态与标准所有权](architecture/ownership.zh-CN.md) · `architecture/ownership.zh-CN.md`
 - [Ruvis scenario protocol v1](automation.md) · `automation.md`
 - [Ruvis 场景协议 v1](automation.zh-CN.md) · `automation.zh-CN.md`
 - [CLI workflow](cli.md) · `cli.md`
@@ -92,8 +95,9 @@ Start with [current guides](README.md). Historical milestones describe the revis
 - [Workspace layout and builds](workspace.md) · `workspace.md`
 - [工程目录与构建](workspace.zh-CN.md) · `workspace.zh-CN.md`
 
-## Evidence and data (17)
+## Evidence and data (18)
 
+- [ag0-snapshot.json](architecture/ag0-snapshot.json) · `architecture/ag0-snapshot.json`
 - [m25-counter-paths.json](m25-counter-paths.json) · `m25-counter-paths.json`
 - [m25-counter-stages.json](m25-counter-stages.json) · `m25-counter-stages.json`
 - [m25-counter-window-dev.json](m25-counter-window-dev.json) · `m25-counter-window-dev.json`

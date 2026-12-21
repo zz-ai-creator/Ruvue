@@ -2,10 +2,13 @@
 
 先读[当前指南](README.zh-CN.md)。历史里程碑反映当时的版本，部分记录仅有中文。以当前 CLI 与参考手册为准。
 
-## 使用与工程文档 (87)
+## 使用与工程文档 (90)
 
 - [Ruvue documentation](README.md) · `README.md`
 - [Ruvue 文档](README.zh-CN.md) · `README.zh-CN.md`
+- [Ruvue 架构审计与功能冻结 · AG0–AG3](architecture/ag0-ag3.zh-CN.md) · `architecture/ag0-ag3.zh-CN.md`
+- [并行开发与合入方案](architecture/integration.zh-CN.md) · `architecture/integration.zh-CN.md`
+- [AG2–AG3 · 模块、状态与标准所有权](architecture/ownership.zh-CN.md) · `architecture/ownership.zh-CN.md`
 - [Ruvis scenario protocol v1](automation.md) · `automation.md`
 - [Ruvis 场景协议 v1](automation.zh-CN.md) · `automation.zh-CN.md`
 - [CLI workflow](cli.md) · `cli.md`
@@ -193,8 +196,9 @@
 - [Vue 3 and CSS syntax audit](syntax-audit.md) · `syntax-audit.md`
 - [Vue 3 与 CSS 语法审查](syntax-audit.zh-CN.md) · `syntax-audit.zh-CN.md`
 
-## 数据和证据 (17)
+## 数据和证据 (18)
 
+- [ag0-snapshot.json](architecture/ag0-snapshot.json) · `architecture/ag0-snapshot.json`
 - [m25-counter-paths.json](m25-counter-paths.json) · `m25-counter-paths.json`
 - [m25-counter-stages.json](m25-counter-stages.json) · `m25-counter-stages.json`
 - [m25-counter-window-dev.json](m25-counter-window-dev.json) · `m25-counter-window-dev.json`

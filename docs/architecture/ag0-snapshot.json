@@ -1,0 +1,331 @@
+{
+  "scope": "AG0–AG3 / local snapshot; not a release report",
+  "commits": {
+    "M": {
+      "sha": "02c7a93ede245a1f2740962c8be4a9208174936e",
+      "mainOnlyAndCandidateOnly": [
+        0,
+        0
+      ],
+      "lockedOfflineMetadata": [
+        "Cargo.toml",
+        "crates/ruvue-v8/Cargo.toml",
+        "examples/rust-app/Cargo.toml",
+        "examples/rust-workbench/Cargo.toml",
+        "examples/shipping/Cargo.toml",
+        "examples/source-packages/Cargo.toml"
+      ],
+      "defaultMembers": [
+        "ruvue-backend-ruvis",
+        "ruvue-cli",
+        "ruvue-compiler",
+        "ruvue-parser"
+      ],
+      "normalizedSha256": {
+        "types/ruvue.d.ts": "d405e72e0e870a391e92b8fa4ecfb90cc4bd05f79e031932d15c573031614fcb",
+        "types/events.d.ts": "7a87e50aece97e64ac735c35d56f4a38b9d0bcaf255ee19b9126086da0166fd7",
+        "crates/ruvue-view/src/binary/codec.rs": "99e66d58b016c75956450ee5f381eabefbd60f6e164f102a1a5987bdf8afffe3"
+      }
+    },
+    "W": {
+      "sha": "a6cb62d830149af6846c9b23dedb4c0d3cd52c38",
+      "mainOnlyAndCandidateOnly": [
+        0,
+        6
+      ],
+      "lockedOfflineMetadata": [
+        "Cargo.toml",
+        "crates/ruvue-v8/Cargo.toml",
+        "examples/rust-app/Cargo.toml",
+        "examples/rust-workbench/Cargo.toml",
+        "examples/shipping/Cargo.toml",
+        "examples/source-packages/Cargo.toml"
+      ],
+      "defaultMembers": [
+        "ruvue-backend-ruvis",
+        "ruvue-cli",
+        "ruvue-compiler",
+        "ruvue-parser"
+      ],
+      "normalizedSha256": {
+        "types/ruvue.d.ts": "d405e72e0e870a391e92b8fa4ecfb90cc4bd05f79e031932d15c573031614fcb",
+        "types/events.d.ts": "7a87e50aece97e64ac735c35d56f4a38b9d0bcaf255ee19b9126086da0166fd7",
+        "crates/ruvue-view/src/binary/codec.rs": "99e66d58b016c75956450ee5f381eabefbd60f6e164f102a1a5987bdf8afffe3"
+      }
+    },
+    "E": {
+      "sha": "177f033053a788478314339962a07184fd5fb59c",
+      "mainOnlyAndCandidateOnly": [
+        0,
+        51
+      ],
+      "lockedOfflineMetadata": [
+        "Cargo.toml",
+        "crates/ruvue-v8/Cargo.toml",
+        "examples/rust-app/Cargo.toml",
+        "examples/rust-workbench/Cargo.toml",
+        "examples/shipping/Cargo.toml",
+        "examples/source-packages/Cargo.toml"
+      ],
+      "defaultMembers": [
+        "ruvue-backend-ruvis",
+        "ruvue-cli",
+        "ruvue-compiler",
+        "ruvue-parser"
+      ],
+      "normalizedSha256": {
+        "types/ruvue.d.ts": "d405e72e0e870a391e92b8fa4ecfb90cc4bd05f79e031932d15c573031614fcb",
+        "types/events.d.ts": "0b4a2ab4a3d25045aecd763db424e39c68f7d68e87dfe6ad35ea5a0cc1337936",
+        "crates/ruvue-view/src/binary/codec.rs": "6e97aa253520bad2fb828d1f88d801a4feeae4e5d51060eeada37dc4bee25757"
+      }
+    },
+    "C": {
+      "sha": "07f0746730176e78a7cdd355b48859301d654c54",
+      "mainOnlyAndCandidateOnly": [
+        0,
+        137
+      ],
+      "lockedOfflineMetadata": [
+        "Cargo.toml",
+        "crates/ruvue-v8/Cargo.toml",
+        "examples/rust-app/Cargo.toml",
+        "examples/rust-workbench/Cargo.toml",
+        "examples/shipping/Cargo.toml",
+        "examples/source-packages/Cargo.toml"
+      ],
+      "defaultMembers": [
+        "ruvue-backend-ruvis",
+        "ruvue-cli",
+        "ruvue-compiler",
+        "ruvue-parser"
+      ],
+      "normalizedSha256": {
+        "types/ruvue.d.ts": "d405e72e0e870a391e92b8fa4ecfb90cc4bd05f79e031932d15c573031614fcb",
+        "types/events.d.ts": "0b4a2ab4a3d25045aecd763db424e39c68f7d68e87dfe6ad35ea5a0cc1337936",
+        "crates/ruvue-view/src/binary/codec.rs": "bb2ebe6256d5ee240f43d43a8d233ead90e37f1fe5a440705260e3905f9587a2"
+      }
+    }
+  },
+  "toolchain": {
+    "cargo": "cargo 1.100.1 (3acc79c0c 2026-11-05)",
+    "git": "git version 2.47.1.windows.2"
+  },
+  "directInternalDependencies": {
+    "ruvue": {
+      "manifest": "crates/ruvue/Cargo.toml",
+      "normalOptional": [
+        "ruvue-quickjs",
+        "ruvue-v8"
+      ],
+      "normal": [
+        "ruvue-runtime"
+      ]
+    },
+    "ruvue-backend-ruvis": {
+      "manifest": "crates/ruvue-backend-ruvis/Cargo.toml",
+      "normal": [
+        "ruvue-compiler",
+        "ruvue-view"
+      ]
+    },
+    "ruvue-build": {
+      "manifest": "crates/ruvue-build/Cargo.toml",
+      "normal": [
+        "ruvue-backend-ruvis",
+        "ruvue-compiler"
+      ]
+    },
+    "ruvue-cli": {
+      "manifest": "apps/cli/Cargo.toml",
+      "normal": [
+        "ruvue-backend-ruvis",
+        "ruvue-build",
+        "ruvue-compiler",
+        "ruvue-parser"
+      ],
+      "dev": [
+        "ruvue-runtime"
+      ]
+    },
+    "ruvue-compiler": {
+      "manifest": "crates/ruvue-compiler/Cargo.toml",
+      "normal": [
+        "ruvue-parser",
+        "ruvue-view"
+      ]
+    },
+    "ruvue-parser": {
+      "manifest": "crates/ruvue-parser/Cargo.toml"
+    },
+    "ruvue-quickjs": {
+      "manifest": "crates/ruvue-quickjs/Cargo.toml",
+      "normal": [
+        "ruvue-runtime"
+      ]
+    },
+    "ruvue-runtime": {
+      "manifest": "crates/ruvue-runtime/Cargo.toml",
+      "normal": [
+        "ruvue-view"
+      ]
+    },
+    "ruvue-view": {
+      "manifest": "crates/ruvue-view/Cargo.toml"
+    },
+    "ruvue-v8": {
+      "manifest": "crates/ruvue-v8/Cargo.toml",
+      "normal": [
+        "ruvue-runtime"
+      ],
+      "dev": [
+        "ruvue-quickjs"
+      ]
+    }
+  },
+  "replaceEntriesForW": {
+    "ruvue-runtime": {
+      "manifest": "crates/ruvue-runtime/Cargo.toml",
+      "normal": [
+        "ruvue-view",
+        "ruvue-web"
+      ]
+    },
+    "ruvue-web": {
+      "manifest": "crates/ruvue-web/Cargo.toml"
+    }
+  },
+  "preflight": [
+    {
+      "left": "c5cbb6a71b10e2476ffb29b3b1fa8ec8f718b4b7",
+      "right": "07f0746730176e78a7cdd355b48859301d654c54",
+      "base": "02c7a93ede245a1f2740962c8be4a9208174936e",
+      "changedSourceCounts": [
+        6,
+        86
+      ],
+      "sharedSourcePaths": [],
+      "textConflicts": []
+    },
+    {
+      "left": "a6cb62d830149af6846c9b23dedb4c0d3cd52c38",
+      "right": "07f0746730176e78a7cdd355b48859301d654c54",
+      "base": "02c7a93ede245a1f2740962c8be4a9208174936e",
+      "changedSourceCounts": [
+        11,
+        86
+      ],
+      "sharedSourcePaths": [
+        "apps/cli/src/ruvis.rs",
+        "apps/cli/src/ruvis_inspect.inc",
+        "crates/ruvue-build/src/lib.rs",
+        "crates/ruvue-runtime/src/app/references/effects.rs",
+        "crates/ruvue-runtime/src/app/references/transport.rs"
+      ],
+      "textConflicts": [
+        "crates/ruvue-build/src/lib.rs"
+      ]
+    },
+    {
+      "left": "177f033053a788478314339962a07184fd5fb59c",
+      "right": "07f0746730176e78a7cdd355b48859301d654c54",
+      "base": "177f033053a788478314339962a07184fd5fb59c",
+      "changedSourceCounts": [
+        0,
+        43
+      ],
+      "sharedSourcePaths": [],
+      "textConflicts": []
+    },
+    {
+      "left": "177f033053a788478314339962a07184fd5fb59c",
+      "right": "a6cb62d830149af6846c9b23dedb4c0d3cd52c38",
+      "base": "02c7a93ede245a1f2740962c8be4a9208174936e",
+      "changedSourceCounts": [
+        56,
+        11
+      ],
+      "sharedSourcePaths": [
+        "apps/cli/src/ruvis.rs",
+        "apps/cli/src/ruvis_inspect.inc",
+        "crates/ruvue-build/src/lib.rs",
+        "crates/ruvue-runtime/src/app/references/effects.rs",
+        "crates/ruvue-runtime/src/app/references/transport.rs"
+      ],
+      "textConflicts": [
+        "crates/ruvue-build/src/lib.rs"
+      ]
+    }
+  ],
+  "derivativeBranches": {
+    "codex/css-html-s0-s5": {
+      "sha": "5103326eefca9e9baf2ed6a6118cb11e58f1e803",
+      "includedInC": true
+    },
+    "codex/css-mdn-audit": {
+      "sha": "1ea412eeb8e241cad413405e49317d29f8112296",
+      "includedInC": true
+    },
+    "codex/css-paint": {
+      "sha": "94c97afa5a987f5f07dde71bc4466d255c4e40ad",
+      "includedInC": true
+    },
+    "codex/css-popover-preview": {
+      "sha": "e329e784eff9ccbacbce30cb18bc7a485a542fc9",
+      "includedInC": false
+    },
+    "codex/css-seal": {
+      "sha": "b2581a7b75fc9d02a15fd647a0ee53467d996d16",
+      "includedInC": true
+    },
+    "codex/event-core": {
+      "sha": "91d6a80775e7551f48b977f8513e72fc2c026f63",
+      "includedInC": true
+    },
+    "codex/event-css-joint": {
+      "sha": "bcceb93fa3220fe29d61e3279d1ed8e5d6c8deb7",
+      "includedInC": true
+    },
+    "codex/event-popover-check": {
+      "sha": "8f6e34b86c93955b0eac402432cf4daf44d0c831",
+      "includedInC": true
+    }
+  },
+  "unmergedWorktreeHeads": {
+    "8333eec": "8333eec794852e19f68913b6b903fab89a643bda",
+    "e234d2c": "e234d2c85a6d2f5472f2a330a5481c682ce89a43"
+  },
+  "rendererCheckouts": {
+    ".": "3541092d1b3f2c6be0346c245751bec390e4855f",
+    "target/coords": "141f46d10cebdb4fcd2ef0cac169124ff01c64c1"
+  },
+  "codecProbe": [
+    {
+      "input": "M",
+      "format": 5,
+      "bytes": 2891,
+      "sha256": "3d3771640c9b96c6f37d01e93013129af405ce0b8fdef1c47c8fe62ee0937238",
+      "readerM": "open=true decoded version=31 contract=1 nodes=6 reencode_equal=true",
+      "readerC": "open=true decoded version=31 contract=1 nodes=6 reencode_equal=true"
+    },
+    {
+      "input": "C",
+      "format": 5,
+      "bytes": 2897,
+      "sha256": "dc8b7b2af34ef708340dfc3a4d89b359a29e7bf708e4530e36ec8278f9cd6826",
+      "readerM": "open=true decoded version=31 contract=1 nodes=6 reencode_equal=true",
+      "readerC": "open=true decoded version=31 contract=1 nodes=6 reencode_equal=true"
+    },
+    {
+      "input": "CMedia",
+      "format": 5,
+      "bytes": 3174,
+      "sha256": "bebed4d2554c14d89382468e8c58aad598035dc7b7fd1ab1e0d969a60d7f4dd0",
+      "readerM": "open=true reject=RVUI: invalid native table",
+      "readerC": "open=true decoded version=31 contract=1 nodes=6 reencode_equal=true"
+    }
+  ],
+  "sampleEmitterExeSha256": {
+    "M": "8662f3d79b135f80edbf644fe9a041dc02ae9b52d7cbd4cebb66a0d2d6453c38",
+    "C": "8418c4a54a9f802b46b443d6d195b3e55519ff7c8bc2a5d60f1b6e7967c7be4e"
+  }
+}

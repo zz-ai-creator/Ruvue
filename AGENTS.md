@@ -1,5 +1,11 @@
 # Ruvue guide for coding agents
 
+## AG0–AG3 · Feature freeze
+
+Keep the feature scope frozen at the [registered baselines and ownership rules](docs/architecture/ag0-ag3.zh-CN.md). During this review, limit changes to evidence, documentation and validation. Do not add public capabilities, restructure crates, merge feature candidates, change RVUI or edit Ruvis. Record proposed work separately. Finishing the review does not lift the freeze. Resume expansion only on an explicit project decision.
+
+For subsequent integration, pin the actual revisions, name the owner of any shared contract, and verify the combined candidate before treating it as accepted. This review does not change the release-line policy.
+
 ## Standing architecture and review rules
 
 1. **Build the UI first.** Start a feature with its smallest usable screen and interaction, using the existing state and action contracts. For UI updates and fixes, prefer template and CSS edits in a running watch session. Aim for zero Rust compilation, linking and host restarts after startup. If a change needs a new native contract, explain why and validate the necessary rebuild.
