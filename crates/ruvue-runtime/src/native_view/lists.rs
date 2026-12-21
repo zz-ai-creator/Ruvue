@@ -97,27 +97,118 @@ fn compact(table: &Table, size: usize) -> Result<String> {
 
 #[doc(hidden)]
 pub fn unpack_window(raw: &str) -> Result<Vec<Cells>> {
-    if raw.len() > crate::MAX_BYTES {
-        return Err(Error::Busy);
+    let rows = ListRows::packed(raw.to_owned())?;
+    Ok(rows.iter().cloned().collect())
+}
+
+// Share the schema and allocate the keyed binding map only on first access.
+// Validate every payload up front, including rows outside the visible window.
+#[derive(Default)]
+pub struct ListRows {
+    dense: Vec<Cells>,
+    packed: Option<Packed>,
+}
+struct Packed {
+    raw: String,
+    keys: Vec<String>,
+    rows: Vec<(std::ops::Range<usize>, std::cell::OnceCell<Cells>)>,
+}
+impl From<Vec<Cells>> for ListRows {
+    fn from(dense: Vec<Cells>) -> Self {
+        Self {
+            dense,
+            packed: None,
+        }
     }
-    let mut lines = raw.strip_prefix('!').ok_or(Error::Closed)?.lines();
-    let keys: Vec<String> =
-        serde_json::from_str(lines.next().ok_or(Error::Closed)?).map_err(|_| Error::Closed)?;
-    if !keys.windows(2).all(|p| p[0] < p[1])
-        || !keys.iter().any(|k| k == "rvKey")
-        || keys.iter().any(|k| k == "rvParent")
-    {
-        return Err(Error::Closed);
-    }
-    lines
-        .map(|line| {
-            let fields: Vec<String> = serde_json::from_str(line).map_err(|_| Error::Closed)?;
+}
+impl ListRows {
+    pub fn packed(raw: String) -> Result<Self> {
+        if raw.len() > crate::MAX_BYTES {
+            return Err(Error::Busy);
+        }
+        let mut lines = raw.strip_prefix('!').ok_or(Error::Closed)?.lines();
+        let keys: Vec<String> =
+            serde_json::from_str(lines.next().ok_or(Error::Closed)?).map_err(|_| Error::Closed)?;
+        if !keys.windows(2).all(|p| p[0] < p[1])
+            || !keys.iter().any(|k| k == "rvKey")
+            || keys.iter().any(|k| k == "rvParent")
+        {
+            return Err(Error::Closed);
+        }
+
+        let mut rows = Vec::new();
+        for line in lines {
+            let fields: Vec<std::borrow::Cow<'_, str>> =
+                serde_json::from_str(line).map_err(|_| Error::Closed)?;
             if fields.len() != keys.len() {
                 return Err(Error::Closed);
             }
-            Ok(keys.iter().cloned().zip(fields).collect())
+            let start = line.as_ptr() as usize - raw.as_ptr() as usize;
+            rows.push((start..start + line.len(), std::cell::OnceCell::new()));
+        }
+        Ok(Self {
+            dense: vec![],
+            packed: Some(Packed { raw, keys, rows }),
         })
-        .collect()
+    }
+    pub fn len(&self) -> usize {
+        self.packed
+            .as_ref()
+            .map_or(self.dense.len(), |p| p.rows.len())
+    }
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+    pub fn get(&self, i: usize) -> Option<&Cells> {
+        let Some(p) = &self.packed else {
+            return self.dense.get(i);
+        };
+        let (range, cell) = p.rows.get(i)?;
+        Some(cell.get_or_init(|| {
+            let values: Vec<String> =
+                serde_json::from_str(&p.raw[range.clone()]).expect("validated binding row");
+            p.keys.iter().cloned().zip(values).collect()
+        }))
+    }
+    pub fn iter(&self) -> impl Iterator<Item = &Cells> {
+        (0..self.len()).map(|i| &self[i])
+    }
+    pub fn push(&mut self, row: Cells) {
+        self.materialize();
+        self.dense.push(row);
+    }
+    fn materialize(&mut self) {
+        if self.packed.is_some() {
+            self.dense = self.iter().cloned().collect();
+            self.packed = None;
+        }
+    }
+    pub fn patch(&mut self, raw: &str, revision: &mut u64) -> Result<Option<Vec<usize>>> {
+        if self.packed.is_none() {
+            return apply(raw, revision, &mut self.dense);
+        }
+        let delta: Delta = serde_json::from_str(raw).map_err(|e| error(&e.to_string()))?;
+        if delta.structural() {
+            self.materialize();
+            return apply(raw, revision, &mut self.dense);
+        }
+        if *revision != delta.base || delta.revision <= delta.base || self.len() != delta.len {
+            return Err(error("Stale native list delta"));
+        }
+        let changed = validate_columns(&delta, |i| self.get(i))?;
+        let p = self.packed.as_mut().unwrap();
+        for (i, _, values) in delta.columns {
+            p.rows[i].1.get_mut().expect("validated row").extend(values);
+        }
+        *revision = delta.revision;
+        Ok(Some(changed))
+    }
+}
+impl std::ops::Index<usize> for ListRows {
+    type Output = Cells;
+    fn index(&self, i: usize) -> &Cells {
+        self.get(i).expect("row index")
+    }
 }
 
 impl Table {
@@ -220,7 +311,7 @@ impl NativeView {
     // A leaf component with unchanged inputs cannot change its siblings or the
     // list order. Keep the committed active set and update its row in place.
     // Structural dependencies, references and speculative revisions use project().
-    pub(super) fn stable_row_patch(&mut self) -> Result<Option<Patch>> {
+    pub(super) fn stable_row_patch(&mut self, publish: bool) -> Result<Option<Patch>> {
         if self.full
             || !self.deltas
             || self.last.is_empty()
@@ -233,7 +324,6 @@ impl NativeView {
             || self.dirty.instances.len() != 1
             || !self.dirty.lists.is_empty()
             || self.dirty.sites.len() != 1
-            || !std::env::var("RUVUE_EXPERIMENTAL_WINDOW").is_ok_and(|id| !id.is_empty())
         {
             return Ok(None);
         }
@@ -293,6 +383,11 @@ impl NativeView {
         let index = *index as usize;
         if table.order.get(index) != Some(&key) {
             return Ok(None);
+        }
+        // No structural or parent input can change here. Keep dirtiness until
+        // publication so further events cannot overwrite an earlier row delta.
+        if !publish {
+            return Ok(Some(Patch::default()));
         }
         let mut delta = Delta {
             base: table.revision,
@@ -415,6 +510,24 @@ impl Delta {
     }
 }
 
+fn validate_columns<'a>(
+    delta: &Delta,
+    get: impl Fn(usize) -> Option<&'a Cells>,
+) -> Result<Vec<usize>> {
+    let mut changed = BTreeSet::new();
+    for (i, key, values) in &delta.columns {
+        let row = get(*i).ok_or(Error::Closed)?;
+        if !changed.insert(*i)
+            || row.get("rvKey") != Some(key)
+            || values
+                .keys()
+                .any(|k| !k.starts_with('v') || !row.contains_key(k))
+        {
+            return Err(error("Invalid list column update"));
+        }
+    }
+    Ok(changed.into_iter().collect())
+}
 /// A changed order requires structural planning. Otherwise the returned indices
 /// identify the only rows whose columns changed. Validate before mutating.
 pub fn apply(raw: &str, revision: &mut u64, rows: &mut Vec<Cells>) -> Result<Option<Vec<usize>>> {
@@ -427,18 +540,7 @@ pub fn apply(raw: &str, revision: &mut u64, rows: &mut Vec<Cells>) -> Result<Opt
         .then(|| delta.reorder(rows))
         .transpose()?;
     let target = reordered.as_mut().unwrap_or(rows);
-    let mut changed = BTreeSet::new();
-    for (i, key, values) in &delta.columns {
-        let row = target.get(*i).ok_or(Error::Closed)?;
-        if !changed.insert(*i)
-            || row.get("rvKey") != Some(key)
-            || values
-                .keys()
-                .any(|k| !k.starts_with('v') || !row.contains_key(k))
-        {
-            return Err(error("Invalid list column update"));
-        }
-    }
+    let changed = validate_columns(&delta, |i| target.get(i))?;
     for (i, _, values) in delta.columns {
         target[i].extend(values);
     }
@@ -447,13 +549,32 @@ pub fn apply(raw: &str, revision: &mut u64, rows: &mut Vec<Cells>) -> Result<Opt
         *rows = new_rows;
         Ok(None)
     } else {
-        Ok(Some(changed.into_iter().collect()))
+        Ok(Some(changed))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn packed_bindings_decode_only_touched_rows_and_preserve_edits_on_reorder() {
+        let mut rows =
+            ListRows::packed("![\"rvKey\",\"v0\"]\n[\"a\",\"一\"]\n[\"b\",\"two\"]\n".into())
+                .unwrap();
+        let mut rev = 0;
+        let update = r#"{"base":0,"revision":1,"len":2,"columns":[[1,"b",{"v0":"updated"}]]}"#;
+        assert_eq!(rows.patch(update, &mut rev).unwrap(), Some(vec![1]));
+        assert!(rows.packed.as_ref().unwrap().rows[0].1.get().is_none());
+        assert_eq!(rows[1]["v0"], "updated");
+        assert!(rows.patch(update, &mut rev).is_err());
+        let bad = r#"{"base":1,"revision":2,"len":2,"columns":[[1,"b",{"v0":"lost"}],[0,"bad",{"v0":"bad"}]]}"#;
+        assert!(rows.patch(bad, &mut rev).is_err());
+        assert_eq!(rev, 1);
+        let swap = r#"{"base":1,"revision":2,"len":2,"moves":[[0,"b"],[1,"a"]]}"#;
+        assert_eq!(rows.patch(swap, &mut rev).unwrap(), None);
+        assert_eq!((&rows[0]["v0"][..], &rows[1]["v0"][..]), ("updated", "一"));
+        assert!(ListRows::packed("![\"rvKey\"]\n[\"ok\"]\n[42]".into()).is_err());
+    }
     #[test]
     fn large_json_releases_spare_capacity_without_truncating() {
         let value = "x".repeat(crate::MAX_BYTES / 2 + 1);

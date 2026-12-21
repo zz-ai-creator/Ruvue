@@ -158,7 +158,7 @@ impl Bridge {
                     list.push(item);
                 }
                 // @nested_lists
-                model.lists.insert(name.into(), list);
+                model.lists.insert(name.into(), list.into());
             } else {
                 model.fields.insert(name.into(), raw);
             }

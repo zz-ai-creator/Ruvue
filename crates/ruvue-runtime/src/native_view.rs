@@ -252,11 +252,13 @@ struct Instance {
     component: Box<dyn Component>,
     props: Vec<Scalar>,
     restore_props: bool,
-    cache: BTreeMap<usize, Scalar>,
+    cache: Vec<(usize, Scalar)>,
 }
 impl Instance {
     fn get(&mut self, index: usize) -> Result<Scalar> {
-        if let Some(v) = self.cache.get(&index) {
+        let pos = self.cache.binary_search_by_key(&index, |e| e.0);
+        if let Ok(i) = pos {
+            let v = &self.cache[i].1;
             self.profile.record(|p| p.cached_reads += 1);
             return Ok(v.clone());
         }
@@ -268,7 +270,10 @@ impl Instance {
             p.reads += 1;
             p.getters += usize::from(self.component.is_getter(index));
         });
-        self.cache.insert(index, v.clone());
+        if self.cache.is_empty() {
+            self.cache.reserve_exact(2);
+        }
+        self.cache.insert(pos.unwrap_err(), (index, v.clone()));
         Ok(v)
     }
     fn eval(&mut self, expr: &Expr, args: &[Scalar]) -> Result<Scalar> {
@@ -758,7 +763,7 @@ impl NativeView {
         let inst = self.instances.get_mut(&key).ok_or(Error::Closed)?;
         let exact = field.filter(|_| inst.component.direct_fields());
         if let Some(f) = exact {
-            inst.cache.retain(|&id, _| {
+            inst.cache.retain(|&(id, _)| {
                 if inst.component.is_getter(id) {
                     self.dirty.fields.insert((site, id));
                     false
@@ -1298,11 +1303,13 @@ impl NativeView {
                     cells: previous_row.map(|r| r.cells.clone()).unwrap_or_default(),
                     born,
                     recreated,
-                    levels: parent.levels.clone(),
-                    locals: parent.locals.clone(),
+                    levels: Vec::with_capacity(parent.levels.len() + 1),
+                    locals: Vec::with_capacity(parent.locals.len() + columns.len() + 1),
                     flags: Vec::with_capacity(each.columns.len()),
                     ..Row::default()
                 };
+                row.levels.extend_from_slice(&parent.levels);
+                row.locals.extend_from_slice(&parent.locals);
                 row.locals.extend_from_slice(columns);
                 row.locals
                     .push(Scalar::Int(i32::try_from(i).map_err(|_| Error::Busy)?));
@@ -1367,6 +1374,7 @@ impl NativeView {
                     if matches!(v, Scalar::Bool(true))
                         && let Some(site) = each.columns[j].mount
                     {
+                        row.mounted.reserve_exact(1);
                         row.mounted.push(self.key(site, &row)?);
                     }
                     row.flags.push(matches!(v, Scalar::Bool(true)));
@@ -1839,7 +1847,25 @@ impl NativeView {
     fn project_inner(&mut self, publish: bool) -> Result<Patch> {
         self.profile.record(|p| p.settlements += 1);
         self.serial = self.serial.checked_add(1).ok_or(Error::Busy)?;
-        if publish && let Some(patch) = self.stable_row_patch()? {
+        // A clean native settlement has neither changed inputs nor a staged list.
+        if !self.full
+            && self.deltas
+            && !self.last.is_empty()
+            && self.previous.is_none()
+            && !self.has_refs
+            && self.refs.is_empty()
+            && self.scripts.is_none()
+            && !self.audit_instances
+            && self.pending.is_empty()
+            && self.dirty.instances.is_empty()
+            && self.dirty.lists.is_empty()
+            && self.dirty.sites.is_empty()
+            && self.hooks.is_empty()
+            && !self.rows.is_empty()
+        {
+            return Ok(Patch::default());
+        }
+        if let Some(patch) = self.stable_row_patch(publish)? {
             return Ok(patch);
         }
         self.active.clear();

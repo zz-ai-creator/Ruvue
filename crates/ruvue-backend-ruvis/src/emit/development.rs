@@ -388,7 +388,7 @@ impl Program {
         }
         if rust {
             code.push_str(include_str!("graphics.inc"));
-            code = code.replace("// @native_drafts","drafts: HashMap<Handle,String>, graphics:ruvue_runtime::graphics::GraphicsPort,")
+            code = code.replace("type ListRows = Vec<Row>;", "use ruvue_runtime::native_view::lists::ListRows;").replace("// @native_drafts","drafts: HashMap<Handle,String>, graphics:ruvue_runtime::graphics::GraphicsPort,")
                 .replace("false /* @host_drawing */","live.graphics.get(key).is_some_and(|g|g.world.is_some())")
                 .replace("// @host_pick",r#"
                     if let Some(world)=live.graphics.get(_key).and_then(|g|g.world.as_ref())
@@ -708,7 +708,7 @@ pub(super) fn worker_source(rust: bool, bindings: bool) -> String {
         .replace("event.starts_with(\"__rvRowExpr\")","event.starts_with(\"rvOn\")")
         .replace("// @native_delta",r#"
                 if raw.starts_with('!') {
-                    let rows=ruvue_runtime::native_view::lists::unpack_window(&raw)?;
+                    let rows=ListRows::packed(raw)?;
                     model.nested_lists.remove(name);
                     model.lists.insert(name.into(),rows);
                     model.revisions.insert(name.into(),0);
@@ -718,7 +718,7 @@ pub(super) fn worker_source(rust: bool, bindings: bool) -> String {
                 if raw.starts_with('{') {
                     let revision=model.revisions.get_mut(name).ok_or(ScriptError::Closed)?;
                     let rows=model.lists.get_mut(name).ok_or(ScriptError::Closed)?;
-                    let indices=ruvue_runtime::native_view::lists::apply(&raw,revision,rows)?;
+                    let indices=rows.patch(&raw,revision)?;
                     let changes=model.changes.get_mut();
                     if let Some(indices)=indices {
                         changes.indices.entry(name.into()).or_default().extend(indices);
