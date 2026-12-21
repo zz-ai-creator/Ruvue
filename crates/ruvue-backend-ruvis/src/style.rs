@@ -588,6 +588,53 @@ fn layout_defaults(key: &str) -> (&'static str, &'static [&'static str]) {
     }
 }
 
+const CORNERS: [&str; 4] = [
+    "border-top-left-radius",
+    "border-top-right-radius",
+    "border-bottom-right-radius",
+    "border-bottom-left-radius",
+];
+
+fn rollback_components(key: &str) -> bool {
+    box_property(key)
+        || edges::property(key)
+        || corner_radius(key)
+        || !layout_defaults(key).1.is_empty()
+}
+
+fn layout_longhands(key: &str) -> &'static [&'static str] {
+    match key {
+        "place-items" => &["align-items", "justify-items"],
+        "place-content" => &["align-content", "justify-content"],
+        "place-self" => &["align-self", "justify-self"],
+        "flex-flow" => &["flex-direction", "flex-wrap"],
+        "flex" => &["flex-grow", "flex-shrink", "flex-basis"],
+        "border-radius" => &CORNERS,
+        "grid-area" => &[
+            "grid-row-start",
+            "grid-row-end",
+            "grid-column-start",
+            "grid-column-end",
+        ],
+        "grid-row" => &["grid-row-start", "grid-row-end"],
+        "grid-column" => &["grid-column-start", "grid-column-end"],
+        "grid" => &[
+            "grid-template-rows",
+            "grid-template-columns",
+            "grid-template-areas",
+            "grid-auto-flow",
+            "grid-auto-rows",
+            "grid-auto-columns",
+        ],
+        "grid-template" => &[
+            "grid-template-rows",
+            "grid-template-columns",
+            "grid-template-areas",
+        ],
+        _ => &[],
+    }
+}
+
 fn box_path(key: &str) -> String {
     match key {
         "top" | "left" | "bottom" | "right" => format!("inset.{key}"),
@@ -1679,7 +1726,7 @@ impl Style {
             cascade.retain(
                 |&((author, important, inline, rank, _, _, _), d, placeholder, _)| {
                     // Logical axes cannot be expanded until direction wins.
-                    if !placeholder && (box_property(&d.name) || edges::property(&d.name)) {
+                    if !placeholder && rollback_components(&d.name) {
                         boxes.push((
                             author,
                             inline,
@@ -1845,8 +1892,9 @@ impl Style {
             // excluded by a higher priority rollback in this origin/layer.
             let mut restore = Vec::new();
             let mut edge_restore = Vec::new();
+            let mut radii_restore = Vec::new();
             let mut active = Vec::new();
-            if !hint && !boxes.is_empty() && (box_property(&d.name) || edges::property(&d.name)) {
+            if !hint && !boxes.is_empty() && rollback_components(&d.name) {
                 let blocked = masks.get_or_insert_with(|| {
                     let mut origins = std::collections::BTreeSet::new();
                     let mut layers = std::collections::BTreeSet::new();
@@ -1868,8 +1916,24 @@ impl Style {
                 });
                 for field in style.box_fields(&d.name) {
                     if blocked.contains_key(&(std::ptr::from_ref(d), field)) {
+                        if let Some(index) = CORNERS.iter().position(|&k| k == field) {
+                            radii_restore.push((index, style.radii[index]));
+                            continue;
+                        }
                         if field.starts_with("border-") {
                             edge_restore.push(edges.save(&style, field, border_current));
+                            continue;
+                        }
+                        let fields = layout_defaults(field).1;
+                        if !fields.is_empty() {
+                            for &path in fields {
+                                restore.push((
+                                    field,
+                                    style.computed_lengths.get(field).cloned(),
+                                    style.layout.get(path).cloned(),
+                                    path.to_string(),
+                                ));
+                            }
                             continue;
                         }
                         let path = box_path(field);
@@ -2629,7 +2693,12 @@ impl Style {
                 }
                 return Err((at, message));
             }
-            if !restore.is_empty() || !edge_restore.is_empty() {
+            let partial =
+                !restore.is_empty() || !edge_restore.is_empty() || !radii_restore.is_empty();
+            if partial {
+                for (index, radius) in radii_restore {
+                    style.radii[index] = radius;
+                }
                 for old in edge_restore {
                     edges.restore(&mut style, old);
                 }
@@ -2671,7 +2740,7 @@ impl Style {
                     eprintln!("warning: {}:{at}: {message}", file.display());
                 }
             }
-            if !hint && d.important && !d.name.starts_with("--") {
+            if !partial && !hint && d.important && !d.name.starts_with("--") {
                 let (first, second) = match d.name.as_str() {
                     "place-items" => ("align-items", Some("justify-items")),
                     "place-content" => ("align-content", Some("justify-content")),
@@ -2698,28 +2767,7 @@ impl Style {
                         "font-variant-alternates",
                     ],
                     "font-variant" => typography::VARIANTS,
-                    "grid-area" => &[
-                        "grid-row-start",
-                        "grid-row-end",
-                        "grid-column-start",
-                        "grid-column-end",
-                    ],
-                    "grid-row" => &["grid-row-start", "grid-row-end"],
-                    "grid-column" => &["grid-column-start", "grid-column-end"],
-                    "grid" => &[
-                        "grid-template-rows",
-                        "grid-template-columns",
-                        "grid-template-areas",
-                        "grid-auto-flow",
-                        "grid-auto-rows",
-                        "grid-auto-columns",
-                    ],
-                    "grid-template" => &[
-                        "grid-template-rows",
-                        "grid-template-columns",
-                        "grid-template-areas",
-                    ],
-                    _ => &[],
+                    _ => layout_longhands(first),
                 };
                 for key in std::iter::once(first)
                     .chain(second)
@@ -3051,6 +3099,10 @@ impl Style {
     }
 
     fn box_fields<'a>(&self, key: &'a str) -> Vec<&'a str> {
+        let longhands = layout_longhands(key);
+        if !longhands.is_empty() {
+            return longhands.to_vec();
+        }
         match key {
             k if edges::property(k) => edges::fields(
                 k,
@@ -3436,12 +3488,7 @@ impl Style {
             | "border-top-right-radius"
             | "border-bottom-right-radius"
             | "border-bottom-left-radius" => {
-                self.radii[match key {
-                    "border-top-left-radius" => 0,
-                    "border-top-right-radius" => 1,
-                    "border-bottom-right-radius" => 2,
-                    _ => 3,
-                }] = px(v)?;
+                self.radii[CORNERS.iter().position(|&k| k == key)?] = px(v)?;
                 return Some(());
             }
             "box-shadow" if panel => {
@@ -4802,6 +4849,22 @@ mod selector_list_tests {
             let item = css_box(css).unwrap();
             assert!(!item.layout.contains_key("border.left"));
         }
+        for (css, radii) in [
+            (
+                "border-radius:13px;border-top-left-radius:revert",
+                [0., 13., 13., 13.],
+            ),
+            ("border-top-left-radius:13px;border-radius:revert", [0.; 4]),
+            (
+                "direction:rtl;border-radius:13px;border-start-start-radius:revert",
+                [13., 0., 13., 13.],
+            ),
+        ] {
+            assert_eq!(css_box(css).unwrap().radii, radii, "{css}");
+        }
+        let align = css_box("display:grid;place-items:center;align-items:revert").unwrap();
+        assert!(!align.layout.contains_key("align_items"));
+        assert!(align.layout.contains_key("justify_items"));
         let item = css_box("margin:11px;margin-left:revert").unwrap();
         assert!(!item.layout.contains_key("margin.left"));
         assert_eq!(item.layout["margin.right"], "length(11.0)");
