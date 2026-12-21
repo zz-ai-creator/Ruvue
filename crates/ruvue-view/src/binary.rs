@@ -1,4 +1,4 @@
-//! RVUI v5. Field order, table widths and enum tags are wire ABI.
+//! RVUI. Field order, table widths and enum tags are wire ABI.
 pub mod motion;
 pub const MOTION_SOURCE: &str = include_str!("binary/motion.rs");
 mod codec;
@@ -8,7 +8,21 @@ use motion::CssPlan;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-pub const FORMAT: usize = 5;
+pub const FORMAT: usize = 6;
+pub const IR_VERSION: u32 = 32;
+
+pub fn format_name() -> String {
+    format!("rvui-binary-v{FORMAT}")
+}
+
+/// Checks only the magic and format prefix. Archive::open validates the complete file.
+pub fn check_prefix(bytes: &[u8]) -> Result<(), &'static str> {
+    if bytes.starts_with(MAGIC) && bytes.get(4..8) == Some(&(FORMAT as u32).to_le_bytes()) {
+        Ok(())
+    } else {
+        Err("unsupported RVUI format, rebuild with ruvue prepare")
+    }
+}
 const HEADER: usize = 44;
 pub const LIMIT: usize = 128 << 20;
 pub const MAGIC: &[u8; 4] = b"RVUI";

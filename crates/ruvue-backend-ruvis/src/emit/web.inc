@@ -10,17 +10,13 @@ impl WebTree<'_> {
             ((g==0 || self.switches & g != 0) && (l==0 || local & l != 0)).then_some(name))
     }
     fn descendant(&self,key:&Key,root:u64)->bool{
-        let mut parent=self.live.mounted[key].parent.as_ref();
-        while let Some(m)=parent.and_then(|p|self.live.mounted.get(p)){
-            if m.instance==root{return true}
-            parent=m.parent.as_ref();
-        }
-        false
+        std::iter::successors(self.live.logical_parent(key),|p|self.live.logical_parent(p))
+            .any(|p|self.live.mounted.get(p).is_some_and(|m|m.instance==root))
     }
 }
 impl ruvue_runtime::app::Tree for WebTree<'_> {
     type Key=Key;
-    fn parent(&self,key:&Key)->Option<&Key>{self.live.mounted.get(key)?.parent.as_ref()}
+    fn parent(&self,key:&Key)->Option<&Key>{self.live.logical_parent(key)}
     fn tag(&self,key:&Key)->&str{self.live.specs[key.0].source_tag}
     fn id(&self,key:&Key)->Option<&str>{self.live.mounted.get(key)?.semantics.element_id.as_deref()}
     fn has_class(&self,key:&Key,name:&str)->bool{self.classes(key).any(|c|c==name)}

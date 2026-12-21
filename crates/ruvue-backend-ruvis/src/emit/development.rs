@@ -6,7 +6,7 @@ use serde_json::{Value as Json, json};
 
 // v29 moves mixed desktop script contracts and factories into the development plan.
 // v30 adds transient static-select operations to Rust view plans.
-const VERSION: u32 = 31;
+use ruvue_view::binary::IR_VERSION as VERSION;
 pub(super) fn script_adapter(m: &ruvue_compiler::rust::Module) -> Option<String> {
     if !m.declarations().any(|d| d.adapter.is_some()) {
         return None;

@@ -2,7 +2,7 @@
 
 ## AG0–AG3 · Feature freeze
 
-Keep the feature scope frozen at the [registered baselines and ownership rules](docs/architecture/ag0-ag3.zh-CN.md). During this review, limit changes to evidence, documentation and validation. Do not add public capabilities, restructure crates, merge feature candidates, change RVUI or edit Ruvis. Record proposed work separately. Finishing the review does not lift the freeze. Resume expansion only on an explicit project decision.
+Keep the feature scope frozen at the [registered baselines and ownership rules](docs/architecture/ag0-ag3.zh-CN.md). AG0–AG3 is complete. The approved AG4–AG8 integration may consolidate shared contracts, invalidate incompatible RVUI and host artifacts, integrate the registered candidates and extract pure CSS rules in isolation. Keep existing public behavior frozen. Do not edit Ruvis. Finishing integration does not lift the freeze. Resume expansion only on an explicit project decision.
 
 For subsequent integration, pin the actual revisions, name the owner of any shared contract, and verify the combined candidate before treating it as accepted. This review does not change the release-line policy.
 

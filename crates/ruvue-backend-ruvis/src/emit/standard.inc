@@ -306,7 +306,7 @@ impl Live {
             }
             let fresh=tree.element(h).is_none();
             state.bound.remove(key);
-            let parent=m.parent.as_ref().and_then(|k|self.mounted.get(k)).and_then(|m|tree.element(m.handle));
+            let parent=self.logical_parent(key).and_then(|k|self.mounted.get(k)).and_then(|m|tree.element(m.handle));
             // @dialog_register
             let el=tree.mount(h,parent).map_err(|e|format!("Event tree: {e:?}"))?;
             if let Some(parent)=parent {

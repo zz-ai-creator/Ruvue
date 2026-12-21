@@ -1,5 +1,5 @@
 use super::*;
-use ruvue_backend_ruvis::Program;
+use ruvue_backend_ruvis::{Program, binary};
 use sha2::{Digest, Sha256};
 use std::fmt::Write;
 
@@ -25,12 +25,6 @@ const COMMANDS: &[&str] = &[
 ];
 pub(super) use crate::elements::TAGS;
 
-fn view_format(header: &[u8]) -> Result<String> {
-    match header.get(..8) {
-        Some([b'R', b'V', b'U', b'I', v @ 5, 0, 0, 0]) => Ok(format!("rvui-binary-v{v}")),
-        _ => Err("Expected RVUI v5. Rebuild with ruvue prepare".into()),
-    }
-}
 pub(super) fn capabilities() -> Value {
     let protocol: Value =
         serde_json::from_str(include_str!("ruvis_protocol.json")).expect("valid protocol");
@@ -131,8 +125,8 @@ pub(super) fn capabilities() -> Value {
     rust_view["externalRows"] =
         json!({"macro":"view_columns!","readOnly":true,"aliases":true,"types":"scalar"});
     rust_view["check"] = json!({"strict":"--strict","warningCodes":["RV9101","RV9102"],"modes":["full","fast","ui","mount","scenario"]});
-    rust_view["release"] = json!({"viewFormat":"rvui-binary-v5","debugView":"emit --json","native":"static","dynamic":"--dynamic-view","console":"--console","size":"--size","staticCrt":"--static-crt"});
-    rust_view["release"]["viewFormats"] = json!(["rvui-binary-v5"]);
+    rust_view["release"] = json!({"viewFormat":binary::format_name(),"debugView":"emit --json","native":"static","dynamic":"--dynamic-view","console":"--console","size":"--size","staticCrt":"--static-crt"});
+    rust_view["release"]["viewFormats"] = json!([binary::format_name()]);
     let mut capabilities = json!({"backend":"ruvis","contract":1,"developmentHost":{"irVersion":Program::DEVELOPMENT_IR_VERSION,"selection":["auto","required","off"]},"desktopRenderers":renderers,"networkImages":{"default":false,"flag":"--network-images","schemes":["http","https"],"maxBytes":33554432},"texturePresentation":{"protocol":1,"optional":true,"d3d11":cfg!(windows),"requiresRenderer":"gles","offlinePixels":false},"commands":COMMANDS,"starter":{"defaultLanguage":"rust","languages":{"rust":["native"],"ts":["quickjs","v8"],"js":["quickjs","v8"]}},"elements":TAGS,"elementContracts":elements::contracts(),"engines":["native","quickjs","v8"],"rustView":rust_view,"cssLite":{"parser":"cssparser","selectorLists":true,"selectors":["element","class","compound","descendant",":root"],"stylesheets":{"blocks":["global","scoped"],"multiple":true,"src":true,"imports":["relative","package"],"exports":"package.metadata.ruvue.styles","priority":["specificity","source-order","inline"],"important":true,"layers":true,"scopeEscapes":[":deep()",":global()"]},"bindings":{"class":["string","object","array"],"style":["literal","string","object","array","null"]},"pseudoClasses":["hover","active","focus","focus-visible","focus-within","disabled"],"media":["min-width","max-width","prefers-reduced-motion"],"animations":["translateX(%)","opacity"],"units":["px","%","rem","vw","vh"],"transitions":["color","background-color","opacity","transform","height","width"]},"actions":actions,"scenario":protocol,"themes":["system","light","dark"],"motion":["system","reduce","no-preference"],"advanceMs":{"commands":["tree","render"],"max":3600000},"resolution":{"prefixes":["./","../","@/","@assets/"],"component":[".rv",".vue",".ruvue"],"script":[".ts",".js"],"native":[".rs"],"style":[".css"],"image":[".png",".jpg",".jpeg",".webp",".svg"],"public":["exports","components","modules","scripts","styles","images"],"aliases":"package.metadata.ruvue.alias"},"modules":{"ruvue/bridge":["on"],"ruvue/timers":["setInterval","clearInterval","setTimeout","clearTimeout"]},"components":["defineProps","withDefaults","defineModel","defineEmits","defineExpose","slot","$slots","onUnmounted","useTemplateRef","useId","provide","inject"],"directives":["v-bind","v-on","v-model","v-if","v-for","v-show"],"accessibility":["aria-label","accessible-label","role","aria-modal","aria-pressed","aria-expanded","aria-selected","aria-checked","aria-controls","aria-haspopup","aria-disabled","aria-valuetext","aria-invalid","id","for","required","aria-required","aria-labelledby","aria-describedby","aria-orientation","aria-valuemin","aria-valuemax","aria-valuenow","tabindex"],"keyboard":{"events":["keydown","keyup"],"modifiers":["prevent"],"keys":["arrow-down","arrow-up","arrow-left","arrow-right","escape","home","end","page-down","page-up","enter","space","tab","backspace","delete"]},"dynamicStyles":{"keys":["camelCase","kebab-case"],"arrays":true,"paint":["color","background","background-color"],"lengthUnits":["px","%"],"numericLength":"logical-px"}});
     capabilities["cssLite"]["documentCascade"] = json!({
         "order":["html", "body", "window"], "remRoot":"html", "independentLayout":true
@@ -620,13 +614,14 @@ pub fn execute(o: &Options) -> Result<Value> {
         return Err("--watch requires the development host".into());
     }
     let watching = o.watch || o.ui;
+    let renderer = ruvue_build::Renderer::resolve(o.ruvis_path.as_deref())?;
     let compiled = ruvue_backend_ruvis::compile_for_renderer(
         &o.entry,
         cmd == "test" && !watching,
         o.project.as_ref().map(|p| p.resolver()),
         eligible || watching,
         watching,
-        renderer_features(o)?,
+        renderer.features,
     );
     let program = match compiled {
         Ok(p) => p,
@@ -830,6 +825,12 @@ pub fn execute(o: &Options) -> Result<Value> {
                 desktop_script_host(&program, engine, &o.renderer)
             };
             let mut hash = Sha256::new();
+            hash.update(serde_json::to_vec(&(
+                binary::FORMAT,
+                binary::IR_VERSION,
+                &renderer.root,
+                renderer.features,
+            ))?);
             if let Some(request) = &o.host_features {
                 hash.update(serde_json::to_vec(&ruvue_build::host_features::resolve(
                     request, false,
@@ -875,7 +876,16 @@ pub fn execute(o: &Options) -> Result<Value> {
                     &mut code,
                     true,
                 )?;
-                let (_, report) = build(o, engine, &code, true, false, &[], Some(&program))?;
+                let (_, report) = build(
+                    o,
+                    &renderer,
+                    engine,
+                    &code,
+                    true,
+                    false,
+                    &[],
+                    Some(&program),
+                )?;
                 result["toolchain"]["host"] = report;
                 result["nativeChecked"] = json!(true);
             }
@@ -919,13 +929,13 @@ pub fn execute(o: &Options) -> Result<Value> {
                     &mut std::fs::File::open(path.with_extension("rvui"))?,
                     &mut header,
                 )?;
-                result["viewFormat"] = json!(view_format(&header)?);
+                binary::check_prefix(&header)?;
+                result["viewFormat"] = json!(binary::format_name());
             }
         }
         "emit" => {
             let code = generate(false)?;
-            let manifest = crate_dir(o)?.map(|p| p.join("Cargo.toml"));
-            let code = ruvue_build::renderer_host(&code, manifest.as_deref())?;
+            let code = renderer.features.assemble(&code);
             let mut inputs = program.sources.clone();
             if let Some(project) = &o.project {
                 inputs.extend(project.inputs());
@@ -957,7 +967,8 @@ pub fn execute(o: &Options) -> Result<Value> {
                 // Watch uses line-framed JSON. Packaged views never pass through UTF-8.
                 let bytes = if !o.watch && o.dynamic_view {
                     let bytes = program.binary_view(engine, renderer, mode)?;
-                    result["viewFormat"] = json!(view_format(&bytes)?);
+                    binary::check_prefix(&bytes)?;
+                    result["viewFormat"] = json!(binary::format_name());
                     bytes
                 } else {
                     serde_json::to_vec(&program.development_ir(engine, renderer, mode)?)?
@@ -1015,6 +1026,7 @@ pub fn execute(o: &Options) -> Result<Value> {
             };
             let (artifact, report) = build(
                 o,
+                &renderer,
                 engine,
                 &code,
                 offline,
@@ -1326,7 +1338,7 @@ fn watch(
                 project.as_ref().map(|p| p.resolver()),
                 true,
                 true,
-                renderer_features(o)?,
+                program.ui.features,
             ) {
                 Ok(program) => program,
                 Err(e) => {
@@ -1488,28 +1500,6 @@ fn host_tail(p: &Program, offline: bool, probe: bool, shared: bool) -> String {
     out
 }
 
-fn renderer_features(o: &Options) -> Result<ruvue_backend_ruvis::RendererFeatures> {
-    ruvue_build::renderer_features(crate_dir(o)?.map(|p| p.join("Cargo.toml")).as_deref())
-}
-fn crate_dir(o: &Options) -> Result<Option<PathBuf>> {
-    let configured = o
-        .ruvis_path
-        .clone()
-        .or_else(|| env::var_os("RUVIS_PATH").map(PathBuf::from));
-    configured.map(resolve_crate_dir).transpose()
-}
-fn resolve_crate_dir(root: PathBuf) -> Result<PathBuf> {
-    for path in [root.clone(), root.join("crates/ruvis")] {
-        if path.join("Cargo.toml").is_file() && path.join("src/lib.rs").is_file() {
-            return Ok(path.canonicalize()?);
-        }
-    }
-    Err(format!(
-        "Ruvis development crate missing at {}. Set --ruvis-path or RUVIS_PATH",
-        root.display()
-    )
-    .into())
-}
 fn toml_path(path: &Path) -> Result<String> {
     Ok(serde_json::to_string(
         path.to_str().ok_or("Expected a UTF-8 crate path")?,
@@ -1633,8 +1623,10 @@ fn rust_diagnostic(
         "label":span["label"],"primary":span["is_primary"]}))
 }
 
+#[allow(clippy::too_many_arguments)]
 fn build(
     o: &Options,
+    renderer: &ruvue_build::Renderer,
     engine: &str,
     source: &str,
     offline: bool,
@@ -1658,9 +1650,8 @@ fn build(
     } else {
         "app"
     };
-    let ruvis = crate_dir(o)?;
-    let manifest = ruvis.as_ref().map(|p| p.join("Cargo.toml"));
-    let generated = ruvue_build::renderer_host(source, manifest.as_deref())?;
+    let ruvis = renderer.root.as_ref();
+    let generated = renderer.features.assemble(source);
     let source = generated.as_ref();
     let native = if !offline {
         o.project
@@ -1687,10 +1678,9 @@ fn build(
             );
         }
         api = ruvue_build::host_features::resolve(request, ui_only)?;
-        if let Some(root) = &ruvis {
-            let table = fs::read_to_string(root.join("Cargo.toml"))?.parse::<toml::Table>()?;
+        if ruvis.is_some() {
             for f in &api {
-                if table.get("features").and_then(|v| v.get(f)).is_none() {
+                if !renderer.cargo_features.contains(f) {
                     return Err(format!(
                         "Selected Ruvis lacks feature {f}. Use a modular --ruvis-path"
                     )
@@ -1728,6 +1718,11 @@ fn build(
         &target,
         &policy.root,
     ))?);
+    digest.update(serde_json::to_vec(&(
+        binary::FORMAT,
+        binary::IR_VERSION,
+        renderer.features,
+    ))?);
     if ruvis.is_none() {
         digest.update(b"ruvis-registry-0.2.3");
     }
@@ -1752,7 +1747,6 @@ fn build(
         digest.update(serde_json::to_vec(&extra)?);
     }
     if rust.is_some() {
-        digest.update(b"rust-view-v1");
         digest.update(o.entry.canonicalize()?.to_string_lossy().as_bytes());
     } else {
         digest.update(source.as_bytes());
@@ -2124,12 +2118,9 @@ mod tests {
     fn renderer_override_requires_a_real_crate_and_never_falls_back() {
         let absent = env::temp_dir().join(format!("ruvue-missing-renderer-{}", std::process::id()));
         assert!(!absent.exists());
-        assert!(resolve_crate_dir(absent).is_err());
+        assert!(ruvue_build::Renderer::resolve(Some(&absent)).is_err());
         let local = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../crates/ruvue");
-        assert_eq!(
-            resolve_crate_dir(local.clone()).unwrap(),
-            local.canonicalize().unwrap()
-        );
+        assert!(ruvue_build::Renderer::resolve(Some(&local)).is_err());
     }
 
     #[test]

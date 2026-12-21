@@ -7,132 +7,8 @@ use std::{
     sync::Arc,
 };
 
-fn renderer_manifest() -> Option<PathBuf> {
-    let root = PathBuf::from(env::var_os("RUVIS_PATH")?);
-    let nested = root.join("crates/ruvis/Cargo.toml");
-    Some(if nested.is_file() {
-        nested
-    } else {
-        root.join("Cargo.toml")
-    })
-}
-
-fn renderer_inputs() {
-    println!("cargo:rerun-if-env-changed=RUVIS_PATH");
-    if let Some(file) = renderer_manifest() {
-        println!("cargo:rerun-if-changed={}", file.display());
-    }
-}
-
-fn cargo_renderer(source: String) -> Result<String> {
-    renderer_host(&source, renderer_manifest().as_deref()).map(|s| s.into_owned())
-}
-
-fn renderer_caps(path: &Path) -> Result<toml::Table> {
-    let doc = fs::read_to_string(path)?.parse::<toml::Table>()?;
-    let package = doc.get("package").ok_or("Missing Ruvis package")?;
-    if package.get("version").and_then(|v| v.as_str()) != Some("0.2.3") {
-        return Err("Expected Ruvis 0.2.3".into());
-    }
-    let caps = package
-        .get("metadata")
-        .and_then(|m| m.get("ruvis"))
-        .and_then(|m| m.get("capabilities"))
-        .ok_or("Missing Ruvis capabilities")?;
-    let supports = |name: &str| {
-        caps.get(name)
-            .and_then(|v| v.as_integer())
-            .is_some_and(|n| n >= 1)
-    };
-    for cap in [
-        "clip-bounds",
-        "list-navigation",
-        "listener-lifecycle",
-        "desktop-events",
-        "motion-tracks",
-    ] {
-        if !supports(cap) {
-            return Err(format!("Ruvis 0.2.3 requires {cap} revision 1").into());
-        }
-    }
-    Ok(caps
-        .as_table()
-        .ok_or("Invalid renderer capabilities")?
-        .clone())
-}
-
-pub fn renderer_features(manifest: Option<&Path>) -> Result<ruvue_backend_ruvis::RendererFeatures> {
-    let Some(path) = manifest else {
-        return Ok(Default::default());
-    };
-    let caps = renderer_caps(path)?;
-    Ok(ruvue_backend_ruvis::RendererFeatures {
-        pointer_events: caps
-            .get("pointer-events")
-            .and_then(toml::Value::as_integer)
-            .is_some_and(|n| n >= 1),
-    })
-}
-
-/// Registry 0.2.3 has the baseline APIs. Development builds can additionally
-/// expose input-preview hooks at the same package version.
-pub fn renderer_host<'a>(
-    source: &'a str,
-    manifest: Option<&Path>,
-) -> Result<std::borrow::Cow<'a, str>> {
-    use std::borrow::Cow;
-    let Some(path) = manifest else {
-        return Ok(Cow::Borrowed(source));
-    };
-    let caps = renderer_caps(path)?;
-    let supports = |name: &str| {
-        caps.get(name)
-            .and_then(toml::Value::as_integer)
-            .is_some_and(|n| n >= 1)
-    };
-    let mut source = Cow::Borrowed(source);
-    if supports("element-blur") {
-        source = Cow::Owned(ruvue_backend_ruvis::element_blur_host(&source));
-    }
-    if supports("pointer-events") {
-        source = Cow::Owned(ruvue_backend_ruvis::pointer_events_host(&source));
-    }
-    if supports("raw-input") {
-        source = Cow::Owned(ruvue_backend_ruvis::media_scale_host(&source));
-    }
-    if supports("slider") && source.contains("// @slider_role") {
-        source =
-            Cow::Owned(source.replace("// @slider_role", r#"Role::Slider => ("Slider", None),"#));
-    }
-    if [
-        "raw-input",
-        "edit-preview",
-        "motion-events",
-        "activation-preview",
-    ]
-    .iter()
-    .all(|cap| supports(cap))
-    {
-        let mut host = ruvue_backend_ruvis::standard_input_host(
-            &source,
-            supports("clipboard-preview"),
-            supports("selection-events"),
-            supports("node-parent"),
-            supports("popup-events"),
-            supports("drag-events"),
-            (
-                supports("drag-effects"),
-                supports("drag-empty"),
-                supports("drag-source-modifiers"),
-            ),
-        );
-        if supports("layout-boxes") && supports("intersection-geometry") {
-            ruvue_backend_ruvis::install_observer_geometry(&mut host);
-        }
-        return Ok(Cow::Owned(host));
-    }
-    Ok(source)
-}
+mod renderer;
+pub use renderer::Renderer;
 
 pub mod bindings;
 pub mod host_features;
@@ -176,7 +52,7 @@ pub fn export() -> Result<()> {
 
 /// Compile the current application. Invoke from build.rs.
 pub fn compile() -> Result<()> {
-    renderer_inputs();
+    let features = renderer::cargo_inputs()?;
     let project = registry::application()?;
     let pkg = project.package();
     let cfg = &pkg.config;
@@ -194,7 +70,7 @@ pub fn compile() -> Result<()> {
         Some(project.resolver()),
         false,
         false,
-        renderer_features(renderer_manifest().as_deref())?,
+        features,
     )
     .map_err(|e| e.to_string())?;
     if program.behavior.is_some() {
@@ -235,7 +111,7 @@ pub fn compile() -> Result<()> {
     if assets.iter().any(|a| a.mode == "copy") {
         return Err("Use embedded or external assets in a Cargo application. Copy mode requires CLI staging.".into());
     }
-    let mut body = cargo_renderer(program.rust)?;
+    let mut body = features.assemble(&program.rust).into_owned();
     bindings::install(Some(&project), &program.native, &mut body, false)?;
     let host = desktop(script, None).replace(
         "feature = \"script\"",
@@ -347,7 +223,7 @@ fn valid_module(name: &str) -> bool {
 }
 
 fn compile_entry(extra: Option<(&str, &str)>) -> Result<()> {
-    renderer_inputs();
+    let features = renderer::cargo_inputs()?;
     let project = registry::application()?;
     let pkg = project.package();
     let cfg = &pkg.config;
@@ -370,7 +246,7 @@ fn compile_entry(extra: Option<(&str, &str)>) -> Result<()> {
         Some(project.resolver()),
         false,
         false,
-        renderer_features(renderer_manifest().as_deref())?,
+        features,
     )
     .map_err(|e| e.to_string())?;
     host_features::check_program(
@@ -500,7 +376,8 @@ fn static_application(
     engine: &str,
 ) -> Result<String> {
     let module = checked_module(program, engine)?;
-    let host = cargo_renderer(program.static_cargo_host(engine, renderer, &desktop(true, None)))?;
+    let source = program.static_cargo_host(engine, renderer, &desktop(true, None));
+    let host = program.ui.features.assemble(&source);
     Ok(application_module(&module.marker(entry), &host))
 }
 
@@ -533,11 +410,12 @@ fn rust_application(
         return Err("Rust view exceeds 128 MiB".into());
     }
     let tail = desktop(true, None);
-    let host = cargo_renderer(if embedded {
+    let source = if embedded {
         program.cargo_host(engine, renderer, &tail)
     } else {
         program.prepared_host_with_engine(engine, renderer, &tail)
-    })?;
+    };
+    let host = program.ui.features.assemble(&source);
     Ok((application_module(&module.marker(entry), &host), view))
 }
 fn application_module(marker: &str, host: &str) -> String {

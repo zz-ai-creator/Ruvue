@@ -89,7 +89,7 @@ ruvue test crates/ruvue-backend-ruvis/examples/Styles.rv --backend ruvis --scena
 - 块容器的文档流子项全部为原子行内盒时，盒宽不参与 Flex 伸缩，自动外边距按零处理，align-self 不改变行内基线。nowrap 时超宽内容可以溢出。真正的 Flex 和 Grid 子项仍按对应布局处理。混排、逐行字体度量和通用 vertical-align 仍有限制。
 - 统一边框支持 solid、hidden 和 none。三色轴向渐变可省略方向和位置，色标须从 0 到 1 严格递增。统一边框颜色和轮廓色可显式使用 `currentColor`。
 - 普通场景文字通过 OpenType 支持字偶距、数字字形、连字与小型大写字母。显式特性标签优先，效果取决于字体。大小写变换采用 Unicode 映射和基础词首大写规则，未覆盖特定语言的特殊规则、合成小型大写及编辑器内容。
-- 只支持 RVUI v5。旧视图请执行 `ruvue prepare` 重新生成。
+- 只支持 RVUI v6。旧视图请执行 `ruvue prepare` 重新生成。
 - 使用 `mask-image: radial-gradient(circle at bottom 6px right 6px, transparent 6.75px, white 7.25px)` 遮罩合成后的整个子树。圆心默认为边框盒中心，可指定 `at center` 或按任意顺序指定两条垂直的边及其像素偏移。两个颜色停点的半径须为递增的非负像素值，仅使用颜色的透明度。使用 `none` 清除遮罩。命中测试保持不变。原生子窗口不支持遮罩。
 - 支持分组 `opacity`、兄弟间整数 `z-index`、水平或垂直双色 `linear-gradient()`。变换按 `translateX(8px) rotate(5deg) scale(0.9)` 顺序书写，各项可省略。平移也可用 translate 或 translateY。以中心为原点，命中采用逆变换。
 - 过渡时长保留亚毫秒精度。在起始时刻，`0.01ms` 显示初始值，`0ms` 立即采用目标值。
@@ -151,7 +151,7 @@ ruvue test crates/ruvue-backend-ruvis/examples/Styles.rv --backend ruvis --scena
 
 嵌套相邻和后续同级选择器保留来源的共同祖先路径。单分支 `:where(& ...)` 可包裹状态、同级条件与后代路径。包裹范围内各段权重为零，范围外的后代条件保留自身权重。连续同级关系及包裹内部的伪元素仍有限制。
 
-关系选择器中的 :empty 和 :not(:empty) 按投影后的子节点及保留的文本判断，排除 ::before 和 ::after 生成盒。模板解析阶段丢弃的空白无法参与判断。RVUI v5 关系类型 0–4 和 15–17 的状态位 18 和 19 分别要求空和非空。使用这些条件的视图需要支持相应位的读取端。
+关系选择器中的 :empty 和 :not(:empty) 按投影后的子节点及保留的文本判断，排除 ::before 和 ::after 生成盒。模板解析阶段丢弃的空白无法参与判断。RVUI v6 关系类型 0–4 和 15–17 的状态位 18 和 19 分别要求空和非空。使用这些条件的视图需要支持相应位的读取端。
 
 嵌套后缀中的逻辑分支可引用同一作用域中的父选择器列表，例如 `&:not(&:active)` 和 `&:not(&:first-of-type, &:last-of-type)`。内部引用保留父级复合选择器、祖先路径及优先级。内外两处引用均采用列表的最高优先级。该展开暂不处理混合作用域、生成侧、紧凑排除条件和编码超过 4,096 字节的父选择器。无父级的引用仍会诊断。
 
@@ -159,7 +159,7 @@ ruvue test crates/ruvue-backend-ruvis/examples/Styles.rv --backend ruvis --scena
 
 嵌套交互状态后可接复合排除、类及属性条件。宿主绑定提取后，为 CSS 保留已验证的 id、tabindex、role、aria-label、aria-current 和已支持的编辑器属性等字面值。Role::Selector 仅由后端标记，不从模板解析。动态绑定表达式不作为字面值，普通容器焦点仍受限。
 
-相邻或后续兄弟选择器的每个来源分支可依赖一个简单后代或直接子元素条件，例如 `label:has(:checked) + .panel`。来源自身条件和后代条件必须在同一投影节点成立。相邻条件遇到下一元素即重置，后续兄弟范围限定在同一父节点。支持简单静态属性排除和嵌套单分支 :is() 的共享祖先路径。单个来源分支中的多个依赖仍会诊断。读取此类 RVUI v5 视图时，应同时处理兄弟行和祖先行上的类型 30 依赖。
+相邻或后续兄弟选择器的每个来源分支可依赖一个简单后代或直接子元素条件，例如 `label:has(:checked) + .panel`。来源自身条件和后代条件必须在同一投影节点成立。相邻条件遇到下一元素即重置，后续兄弟范围限定在同一父节点。支持简单静态属性排除和嵌套单分支 :is() 的共享祖先路径。单个来源分支中的多个依赖仍会诊断。读取此类 RVUI v6 视图时，应同时处理兄弟行和祖先行上的类型 30 依赖。
 
 原生 progress 未提供值时匹配 `:indeterminate`，数值零为确定状态。自身、支持的祖先和兄弟条件均可使用。静态 value 和 max 保留作者指定值参与 CSS，宿主生成的范围属性和隐式角色不作为作者属性。横向进度条在 `appearance:none` 下支持轨道 `::-webkit-progress-bar` 和填充 `::-webkit-progress-value`、`::-moz-progress-bar`、`::-ms-fill`。填充比例为限幅后的值除以 max，缺省或非正的 max 按 1 处理。重要声明可覆盖自动尺寸。未定进度隐藏数值填充。原生外观和未定进度动画需独立验证。
 

@@ -3097,7 +3097,10 @@ fn pointer_events_require_renderer_support_and_html_values() {
             None,
             false,
             false,
-            RendererFeatures { pointer_events },
+            RendererFeatures {
+                pointer_events,
+                ..Default::default()
+            },
         )
     };
     for value in [

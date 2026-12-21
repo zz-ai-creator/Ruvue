@@ -882,6 +882,10 @@ impl Live {
         }
     }
 
+    // Logical links follow the template, including nodes rendered in overlays.
+    fn logical_parent(&self,key:&Key)->Option<&Key>{
+        self.mounted.get(key)?.parent.as_ref()
+    }
     fn by_instance(&self,id:u64)->Option<(&Key,&Mounted)>{
         Self::lookup_instance(&self.positions,&self.order,&self.mounted,id)
     }

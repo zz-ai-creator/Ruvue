@@ -81,12 +81,23 @@ impl LayoutObservation {
         let y = rect.top.max(top);
         let w = rect.right.min(right) - x;
         let h = rect.bottom.min(bottom) - y;
-        let is_intersecting = w >= 0. && h >= 0.;
-        let intersection_rect = if is_intersecting {
-            DomRect::new(x, y, w, h)
-        } else {
-            DomRect::new(0., 0., 0., 0.)
-        };
+        Self::from_intersection(
+            rect,
+            DomRect::new(left, top, (right - left).max(0.), (bottom - top).max(0.)),
+            (w >= 0. && h >= 0.).then(|| DomRect::new(x, y, w, h)),
+            0.,
+        )
+    }
+    /// Some includes touching edges. None means clipping removed the entire box.
+    #[doc(hidden)]
+    pub fn from_intersection(
+        rect: DomRect,
+        root_bounds: DomRect,
+        overlap: Option<DomRect>,
+        time: f64,
+    ) -> Self {
+        let is_intersecting = overlap.is_some();
+        let intersection_rect = overlap.unwrap_or_else(|| DomRect::new(0., 0., 0., 0.));
         let area = (rect.width * rect.height).abs();
         let intersection_ratio = if area == 0. {
             if is_intersecting { 1. } else { 0. }
@@ -94,8 +105,8 @@ impl LayoutObservation {
             (intersection_rect.width * intersection_rect.height / area).clamp(0., 1.)
         };
         Self {
-            time: 0.,
-            root_bounds: DomRect::new(left, top, (right - left).max(0.), (bottom - top).max(0.)),
+            time,
+            root_bounds,
             rect: Some(rect),
             intersection_rect,
             intersection_ratio,

@@ -821,12 +821,9 @@ impl<'a> Archive<'a> {
         Self::parse(bytes).map_err(error)
     }
     fn parse(bytes: &'a [u8]) -> R<Self> {
-        if !(HEADER..=LIMIT).contains(&bytes.len())
-            || !bytes.starts_with(MAGIC)
-            || word(bytes, 4) != FORMAT
-            || word(bytes, 8) != bytes.len()
-        {
-            return Err("expected RVUI v5 header; rebuild the view with ruvue prepare");
+        check_prefix(bytes)?;
+        if !(HEADER..=LIMIT).contains(&bytes.len()) || word(bytes, 8) != bytes.len() {
+            return Err("invalid RVUI header, rebuild the view with ruvue prepare");
         }
         if crc32fast::hash(&bytes[16..]) != word(bytes, 12) as u32 {
             return Err("checksum mismatch");
@@ -1040,9 +1037,13 @@ impl<'a> Archive<'a> {
     fn materialize(&self, mut observe: impl FnMut(&'static str)) -> R<View> {
         let mut budget = LIMIT * 2;
         let mut r = self.reader(&self.bytes[HEADER..self.nodes], &mut budget);
+        let version = r.get()?;
+        if version != IR_VERSION {
+            return Err("unsupported view IR, rebuild with ruvue prepare");
+        }
         let media_flags: u8;
         let mut view = View {
-            version: r.get()?,
+            version,
             contract: r.get()?,
             engine: r.get()?,
             renderer: r.get()?,
@@ -1117,6 +1118,9 @@ pub fn decode_measured(bytes: &[u8], observe: impl FnMut(&'static str)) -> Resul
     Archive::open(bytes)?.materialize(observe).map_err(error)
 }
 pub fn encode(mut view: View) -> Result<Vec<u8>, String> {
+    if view.version != IR_VERSION {
+        return Err("unsupported view IR, rebuild with ruvue prepare".into());
+    }
     view.validate_tables()?;
     let plan = view.bridge.as_mut().and_then(|b| b.plan.take());
     let mut w = Writer::default();

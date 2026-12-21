@@ -147,9 +147,20 @@ fn compact_and_debug_tables_agree() {
 }
 
 #[test]
+fn reject_stale_ir_and_short_or_foreign_prefixes() {
+    let bytes = example();
+    assert!(binary::check_prefix(&bytes[..7]).is_err());
+    assert!(binary::check_prefix(&bytes[..8]).is_ok());
+    assert!(binary::check_prefix(b"RVUI\x05\0\0\0").is_err());
+    let mut view = binary::decode(&bytes).unwrap();
+    view.version -= 1;
+    assert!(binary::encode(view).unwrap_err().contains("rebuild"));
+}
+
+#[test]
 fn indexed_rows_borrow_a_single_utf8_pool() {
     let bytes = example();
-    assert_eq!(&bytes[..8], b"RVUI\x05\0\0\0");
+    assert_eq!(&bytes[..8], b"RVUI\x06\0\0\0");
     let a = binary::Archive::open(&bytes).unwrap();
     let view = binary::decode(&bytes).unwrap();
     let unique: std::collections::BTreeSet<_> = (0..a.string_count())
@@ -210,7 +221,7 @@ fn query_classes_round_trip_with_fractional_viewports() {
 
 #[test]
 fn only_v5_with_or_without_query_classes() {
-    for version in [0u32, 1, 2, 3, 4, 6, u32::MAX] {
+    for version in [0u32, 1, 2, 3, 4, 5, 7, u32::MAX] {
         let mut bytes = example();
         bytes[4..8].copy_from_slice(&version.to_le_bytes());
         assert!(binary::Archive::open(&bytes).is_err());

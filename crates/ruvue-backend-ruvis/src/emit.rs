@@ -77,16 +77,10 @@ fn motion_sensitive_rule(rule: &ruvue_compiler::StyleRule) -> bool {
             .any(|f| f.reduced_motion.is_some())
 }
 
-/// Renderer-dependent CSS features. Unadvertised capabilities stay diagnostic.
-#[derive(Clone, Copy, Debug, Default)]
-pub struct RendererFeatures {
-    pub pointer_events: bool,
-}
-
 #[derive(Debug, Serialize)]
 pub struct StaticUi {
     #[serde(skip)]
-    features: RendererFeatures,
+    pub features: RendererFeatures,
     motion_media: bool,
     orientation_media: bool,
     breakpoints: Vec<f32>,
