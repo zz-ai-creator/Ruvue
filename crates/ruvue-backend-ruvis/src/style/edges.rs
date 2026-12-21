@@ -4,6 +4,9 @@ use super::{Style, ink, logical_pair, px};
 const SIDES: [&str; 4] = ["top", "right", "bottom", "left"];
 #[derive(Default)]
 pub(super) struct Edges {
+    // Preserve the UA style of native controls even when author color
+    // declarations disable themed painting later in the cascade.
+    initial_border: bool,
     pub solid: [Option<bool>; 4],
     pub current: [bool; 4],
 }
@@ -156,6 +159,12 @@ pub(super) enum Saved {
     Color(usize, Option<String>, bool),
 }
 impl Edges {
+    pub fn from_defaults(style: &Style) -> Self {
+        Self {
+            initial_border: style.border.is_some(),
+            ..Self::default()
+        }
+    }
     pub fn save(&self, style: &Style, field: &str, base_current: bool) -> Saved {
         let (i, _, part) = side_property(field, false).unwrap();
         match part {
@@ -275,11 +284,41 @@ impl Edges {
                         .entry(format!("border.{side}"))
                         .or_insert_with(|| "length(3.0)".into());
                 }
+                // Initial border-style is none. Keep the computed width until
+                // all styles have cascaded, then suppress its layout contribution.
+                None if !self.initial_border => {
+                    style.layout.remove(&format!("border.{side}"));
+                }
                 None => {}
             }
             if self.current[i] && self.solid[i] != Some(false) {
                 style.sides[i] = Some(style.text_ink());
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn used_width_requires_a_border_style() {
+        for (ua, solid, expected) in [
+            (false, None, None),
+            (false, Some(true), Some("length(3.0)")),
+            (true, None, Some("length(3.0)")),
+            (true, Some(false), Some("length(0.0)")),
+        ] {
+            let mut s = Style::default();
+            if ua {
+                s.border = ink("black");
+            }
+            let mut edges = Edges::from_defaults(&s);
+            s.layout.insert("border.left".into(), "length(3.0)".into());
+            edges.solid[3] = solid;
+            edges.finish(&mut s, false);
+            assert_eq!(s.layout.get("border.left").map(String::as_str), expected);
         }
     }
 }
