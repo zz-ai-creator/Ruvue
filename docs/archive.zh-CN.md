@@ -2,7 +2,7 @@
 
 先读[当前指南](README.zh-CN.md)。历史里程碑反映当时的版本，部分记录仅有中文。以当前 CLI 与参考手册为准。
 
-## 使用与工程文档 (98)
+## 使用与工程文档 (99)
 
 - [Ruvue documentation](README.md) · `README.md`
 - [Ruvue 文档](README.zh-CN.md) · `README.zh-CN.md`
@@ -10,6 +10,7 @@
 - [AG4–AG8 集成契约与迁移](architecture/ag4-ag8.zh-CN.md) · `architecture/ag4-ag8.zh-CN.md`
 - [并行开发与合入方案](architecture/integration.zh-CN.md) · `architecture/integration.zh-CN.md`
 - [AG2–AG3 · 模块、状态与标准所有权](architecture/ownership.zh-CN.md) · `architecture/ownership.zh-CN.md`
+- [SH2–SH9 · 测试宿主实施与验收计划](architecture/sh2-sh9-plan.zh-CN.md) · `architecture/sh2-sh9-plan.zh-CN.md`
 - [Ruvis scenario protocol v1](automation.md) · `automation.md`
 - [Ruvis 场景协议 v1](automation.zh-CN.md) · `automation.zh-CN.md`
 - [CLI workflow](cli.md) · `cli.md`
@@ -103,8 +104,9 @@
 - [Workspace layout and builds](workspace.md) · `workspace.md`
 - [工程目录与构建](workspace.zh-CN.md) · `workspace.zh-CN.md`
 
-## 历史记录和计划 (99)
+## 历史记录和计划 (100)
 
+- [SH0–SH1 · Ruvue 测试宿主与应用隔离架构审计](architecture/sh0-sh1-audit.zh-CN.md) · `architecture/sh0-sh1-audit.zh-CN.md`
 - [M10-8B · Performance optimization](m10-8b.md) · `m10-8b.md`
 - [M10-8B · 性能优化](m10-8b.zh-CN.md) · `m10-8b.zh-CN.md`
 - [M10-8C · Desktop window and GPU acceptance](m10-8c.md) · `m10-8c.md`
@@ -205,9 +207,10 @@
 - [Vue 3 与 CSS 语法审查](syntax-audit.zh-CN.md) · `syntax-audit.zh-CN.md`
 - [L0–L1 · ruvue-web 架构决策](web-crate-audit.zh-CN.md) · `web-crate-audit.zh-CN.md`
 
-## 数据和证据 (19)
+## 数据和证据 (20)
 
 - [ag0-snapshot.json](architecture/ag0-snapshot.json) · `architecture/ag0-snapshot.json`
+- [sh0-sh1-evidence.json](architecture/sh0-sh1-evidence.json) · `architecture/sh0-sh1-evidence.json`
 - [m25-counter-paths.json](m25-counter-paths.json) · `m25-counter-paths.json`
 - [m25-counter-stages.json](m25-counter-stages.json) · `m25-counter-stages.json`
 - [m25-counter-window-dev.json](m25-counter-window-dev.json) · `m25-counter-window-dev.json`

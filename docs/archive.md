@@ -2,7 +2,7 @@
 
 Start with [current guides](README.md). Historical milestones describe the revision tested then. Some records only exist in Chinese. The installed CLI and the current reference take precedence.
 
-## Documentation (98)
+## Documentation (99)
 
 - [Ruvue documentation](README.md) · `README.md`
 - [Ruvue 文档](README.zh-CN.md) · `README.zh-CN.md`
@@ -10,6 +10,7 @@ Start with [current guides](README.md). Historical milestones describe the revis
 - [AG4–AG8 集成契约与迁移](architecture/ag4-ag8.zh-CN.md) · `architecture/ag4-ag8.zh-CN.md`
 - [并行开发与合入方案](architecture/integration.zh-CN.md) · `architecture/integration.zh-CN.md`
 - [AG2–AG3 · 模块、状态与标准所有权](architecture/ownership.zh-CN.md) · `architecture/ownership.zh-CN.md`
+- [SH2–SH9 · 测试宿主实施与验收计划](architecture/sh2-sh9-plan.zh-CN.md) · `architecture/sh2-sh9-plan.zh-CN.md`
 - [Ruvis scenario protocol v1](automation.md) · `automation.md`
 - [Ruvis 场景协议 v1](automation.zh-CN.md) · `automation.zh-CN.md`
 - [CLI workflow](cli.md) · `cli.md`
@@ -103,9 +104,10 @@ Start with [current guides](README.md). Historical milestones describe the revis
 - [Workspace layout and builds](workspace.md) · `workspace.md`
 - [工程目录与构建](workspace.zh-CN.md) · `workspace.zh-CN.md`
 
-## Evidence and data (19)
+## Evidence and data (20)
 
 - [ag0-snapshot.json](architecture/ag0-snapshot.json) · `architecture/ag0-snapshot.json`
+- [sh0-sh1-evidence.json](architecture/sh0-sh1-evidence.json) · `architecture/sh0-sh1-evidence.json`
 - [m25-counter-paths.json](m25-counter-paths.json) · `m25-counter-paths.json`
 - [m25-counter-stages.json](m25-counter-stages.json) · `m25-counter-stages.json`
 - [m25-counter-window-dev.json](m25-counter-window-dev.json) · `m25-counter-window-dev.json`
@@ -125,8 +127,9 @@ Start with [current guides](README.md). Historical milestones describe the revis
 - [rvui-native-v2.csv](rvui-native-v2.csv) · `rvui-native-v2.csv`
 - [static-crt-m1.csv](static-crt-m1.csv) · `static-crt-m1.csv`
 
-## Historical records and plans (99)
+## Historical records and plans (100)
 
+- [SH0–SH1 · Ruvue 测试宿主与应用隔离架构审计](architecture/sh0-sh1-audit.zh-CN.md) · `architecture/sh0-sh1-audit.zh-CN.md`
 - [M10-8B · Performance optimization](m10-8b.md) · `m10-8b.md`
 - [M10-8B · 性能优化](m10-8b.zh-CN.md) · `m10-8b.zh-CN.md`
 - [M10-8C · Desktop window and GPU acceptance](m10-8c.md) · `m10-8c.md`

@@ -1,0 +1,142 @@
+{
+  "scope": "SH0-SH1",
+  "revision": "a7ef3dbae8c5f768e34919a9e3380457ebbf5f76",
+  "local_main": "a4bf19ad5023ca2df0f02d60b666d84c09283dbc",
+  "ruvis_reference": "141f46d10cebdb4fcd2ef0cac169124ff01c64c1",
+  "ruvis_changed": false,
+  "platform": "x86_64-pc-windows-msvc",
+  "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+  "cargo": "cargo 1.100.1 (3acc79c0c 2026-11-05)",
+  "cli_sha256": "6794ae91da390ec3e66406c74f5c58365012c3f89bbb4a0f958dd8dc193c850c",
+  "lock_sha256": {
+    "Cargo.lock": "326e9559c6315afbeb18da363b51eb9045a913dbe22403b88217e8ccb78a3aa6",
+    "crates/ruvue-v8/Cargo.lock": "420abbb220ac9944ff44c0f4c52390767eef4cf01ea8c15e7456caa987085d48"
+  },
+  "env": {
+    "CARGO_PROFILE_DEV_DEBUG": "0",
+    "CARGO_NET_OFFLINE": "true"
+  },
+  "runs": [
+    {
+      "id": "runtime",
+      "cmd": [
+        "cargo",
+        "test",
+        "--locked",
+        "--offline",
+        "-p",
+        "ruvue-runtime",
+        "--lib",
+        "--test",
+        "native_transactions",
+        "--test",
+        "resource_teardown",
+        "--test",
+        "behavior",
+        "--test",
+        "event_target",
+        "--test",
+        "standard_events",
+        "--test",
+        "texture",
+        "--features",
+        "texture"
+      ],
+      "exit": 0,
+      "seconds": 9.379,
+      "log_sha256": "16c327a15542866e5ec77daa0a17c94d03545a8b2d5dd3a3bd951af8a30cda6c",
+      "passed": 111,
+      "failed": 0,
+      "ignored": 5,
+      "ignored_tests": [
+        "app::references::tests::frame_cost",
+        "app::tools::tests::batch_cost",
+        "app::windows::tests::routing_cost",
+        "hundred_thousand_row_reorder",
+        "cost"
+      ]
+    },
+    {
+      "id": "v8",
+      "cmd": [
+        "cargo",
+        "test",
+        "--locked",
+        "--offline",
+        "--manifest-path",
+        "crates/ruvue-v8/Cargo.toml",
+        "--target-dir",
+        "target",
+        "--test",
+        "contract"
+      ],
+      "exit": 101,
+      "seconds": 15.827,
+      "log_sha256": "d4b89fd16548f9d648cda68261d54788ead297324f312164667613e917981ef1",
+      "failure": "Windows 1314. v8 build script could not create a cross-volume symlink.",
+      "retry": "v8-local"
+    },
+    {
+      "id": "v8-local",
+      "cmd": [
+        "cargo",
+        "test",
+        "--locked",
+        "--offline",
+        "--manifest-path",
+        "crates/ruvue-v8/Cargo.toml",
+        "--target-dir",
+        "$CARGO_REGISTRY_VOLUME/isolated-target",
+        "--test",
+        "contract"
+      ],
+      "exit": 0,
+      "seconds": 18.397,
+      "log_sha256": "b7ced7ae957d2bbab0f44ea06c8915fcac97be5249b499d993e313a04f9c2970",
+      "passed": 14,
+      "failed": 0,
+      "ignored": 0,
+      "ignored_tests": []
+    },
+    {
+      "id": "quickjs",
+      "cmd": [
+        "cargo",
+        "test",
+        "--locked",
+        "--offline",
+        "-p",
+        "ruvue-quickjs",
+        "--test",
+        "contract"
+      ],
+      "exit": 0,
+      "seconds": 4.923,
+      "log_sha256": "20aa48d2c0e2641d4ed4ee05cc346b213cf721b41e13789f698a8f015b02cd38",
+      "passed": 16,
+      "failed": 0,
+      "ignored": 0,
+      "ignored_tests": []
+    }
+  ],
+  "totals": {
+    "passed": 141,
+    "failed": 0,
+    "ignored": 5
+  },
+  "shutdown_experiment": {
+    "iterations": 20,
+    "source_sha256": "36b1385fd3c3eab29189aa85cb3f163516d9c793eef8e55f5b082b9d5ce04e4d",
+    "result": "20/20: worker shutdown acknowledged, unmount observed, token cancelled, job still blocked until explicit release, no old completion in port",
+    "timeout_seconds": 4,
+    "linked_runtime_features": [
+      "texture"
+    ]
+  },
+  "excluded": [
+    "SH2-SH9 implementation",
+    "Same-process cross-document isolation acceptance",
+    "Full integration and release verification",
+    "Desktop, GPU, IME and browser runs"
+  ]
+}
