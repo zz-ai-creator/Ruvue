@@ -1,5 +1,7 @@
 # External CSS regression suite
 
+Use the [CSS batch runner](batch/README.md) for focused development. The complete suite below retains both independent execution paths and release checks.
+
 [CSS Gallery](../../examples/css-gallery/README.md) adds six independent showcase pages and twelve comparison frames outside the focused regression suite.
 
 Run from the repository root with Cargo, Python 3, Node.js and npm. Use the executable Cargo just built. Adjust its suffix and target directory for your platform.

@@ -1,6 +1,6 @@
 """Verify the reset boundary between grid-template and grid implicit tracks."""
+from paint_triplet import Triplet
 from grid_keywords import markup
-from paint_triplet import compare
 
 css = """
 body {margin:0}
@@ -15,5 +15,8 @@ body {margin:0}
 .third .inner {grid-auto-columns:initial}
 .stage:has(:checked) .slot {grid-auto-columns:40px;grid-auto-rows:48px}
 """
+
+fixture = Triplet('target/css-grid-implicit', markup, css)
+
 if __name__ == "__main__":
-    compare("target/css-grid-implicit", markup, css)
+    fixture.run()

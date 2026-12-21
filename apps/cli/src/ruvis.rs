@@ -51,7 +51,15 @@ fn reject_vm(o: &Options, chain: Vec<PathBuf>, mixed: bool) -> Result<Value> {
     }]}))
 }
 
+mod prepare;
+use prepare::OfflinePool;
+pub(crate) use prepare::prepare_offline;
+
 pub fn execute(o: &Options) -> Result<Value> {
+    execute_one(o, None)
+}
+
+fn execute_one(o: &Options, pool: Option<&mut OfflinePool>) -> Result<Value> {
     if o.mount {
         let mut run = o.clone();
         run.mount = false;
@@ -385,6 +393,7 @@ pub fn execute(o: &Options) -> Result<Value> {
                     false,
                     &[],
                     Some(&program),
+                    false,
                 )?;
                 result["toolchain"]["host"] = report;
                 result["nativeChecked"] = json!(true);
@@ -524,6 +533,15 @@ pub fn execute(o: &Options) -> Result<Value> {
             } else {
                 generate(probe)?
             };
+            if let Some(pool) = pool {
+                let view = document
+                    .as_deref()
+                    .ok_or("Batch requires a development view")?;
+                let frame =
+                    pool.prepare(o, &renderer, engine, &code, rust.then_some(&program), view)?;
+                result["offline"] = frame;
+                return Ok(result);
+            }
             let (artifact, report) = build(
                 o,
                 &renderer,
@@ -533,6 +551,7 @@ pub fn execute(o: &Options) -> Result<Value> {
                 probe,
                 if shared { &[] } else { &assets },
                 (rust || !shared).then_some(&program),
+                false,
             )?;
             result["toolchain"]["host"] = report;
             let Built {
@@ -1142,6 +1161,7 @@ fn build(
     probe: bool,
     assets: &[packages::Asset],
     program: Option<&Program>,
+    pooled: bool,
 ) -> Result<(Option<Built>, Value)> {
     let checking = o.command == "check";
     let rust = program.and_then(|p| p.behavior.as_ref());
@@ -1255,7 +1275,11 @@ fn build(
     if !extra.is_empty() {
         digest.update(serde_json::to_vec(&extra)?);
     }
-    if rust.is_some() {
+    if pooled {
+        // Only standalone test fixtures, without project dependencies or native extensions.
+        digest.update(b"offline-batch");
+        digest.update(source.as_bytes());
+    } else if rust.is_some() {
         digest.update(o.entry.canonicalize()?.to_string_lossy().as_bytes());
     } else {
         digest.update(source.as_bytes());

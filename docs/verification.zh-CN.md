@@ -20,6 +20,8 @@ python tools/test_verify.py
 python tools/test_css_parity.py
 ```
 
+[CSS 批量验证](../tools/css-compat/batch/README.md)使用调试版 CLI、Chrome、Playwright、Pillow 和 psutil。用 `./tools/verify.ps1 -Level L1 -CssCase grid_lines` 复现单组，`-CssCase all` 覆盖当前批跑清单。L2 仍计算反向依赖。升级至 L3 时忽略筛选，执行完整独立门禁、批量脚本默认 V8 和独立 QuickJS。
+
 视觉组包括 inline、boxes、controls、editors、groups、vectors、edges、baselines。需 Chrome、Playwright 和 Pillow。L3/L4 另需固定且干净的 Ruvis 工作树（RUVIS_PATH）、OpenSSL、Node、TypeScript（RUVUE_TSC_JS 可指向 tsc.js）及各封版脚本原有的桌面依赖。全量验证不得使用定向选择。GPU、系统输入法和原生输入须保留专用环境验收。
 
 ## 证据与缓存

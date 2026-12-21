@@ -1,5 +1,5 @@
 """Compare inherited flow, flex sizing and content-box reset across a toggle."""
-from paint_triplet import compare
+from paint_triplet import Triplet
 
 markup = '<div class="stage"><div class="row">' + ''.join(
     f'<div class="slot {name}"><div class="inner"><div class="ink"></div></div></div>'
@@ -21,5 +21,8 @@ body {margin:0}
 .stage:has(:checked) .second .ink {flex:initial}
 .stage:has(:checked) .third .ink {box-sizing:border-box}
 """
+
+fixture = Triplet('target/css-flex-keywords', markup, css)
+
 if __name__ == "__main__":
-    compare("target/css-flex-keywords", markup, css)
+    fixture.run()

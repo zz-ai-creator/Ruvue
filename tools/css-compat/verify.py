@@ -81,45 +81,29 @@ def coverage(imports):
     return dict(**verify_imports(imports), visual=len(visual), gallery=len(gallery), settled=6)
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("cli", type=Path)
-    parser.add_argument("--browser", required=True, type=Path)
-    args = parser.parse_args()
-    cli = args.cli.resolve(strict=True)
-    browser = args.browser.resolve(strict=True)
-    if not __debug__:
-        raise SystemExit("Python assertions must be enabled")
-    out = ROOT / "target/css-gates"
-    out.mkdir(parents=True, exist_ok=True)
-    summary = out / "summary.json"
-    summary.unlink(missing_ok=True)
-    fingerprint = digest(cli)
-    checked = []
+def manifest():
+    def unique(pairs):
+        data = dict(pairs)
+        if len(data) != len(pairs):
+            raise ValueError("Duplicate CSS case")
+        return data
+    return json.loads((HERE / "cases.json").read_bytes(), object_pairs_hook=unique)
+
+
+def inventory(cli, browser, out, candidate=True):
+    commands = []
 
     def run(label, *command, registry=False):
-        env = os.environ.copy()
-        if registry:
-            env.pop("RUVIS_PATH", None)
-        log = out / (label + ".log")
-        print("Running", label, flush=True)
-        with log.open("wb") as stream:
-            result = subprocess.run(command, cwd=ROOT, env=env, stdout=stream, stderr=subprocess.STDOUT)
-        if result.returncode:
-            raise SystemExit(f"{label} failed ({result.returncode}), see {log}")
-        checked.append(label)
+        commands.append((label, command, registry))
 
     python = [sys.executable, "-X", "utf8", "-u"]
     run("rust", "cargo", "test", "-p", "ruvue-css", "-p", "ruvue-compiler", "-p", "ruvue-backend-ruvis")
     run("properties", *python, HERE / "properties.py", cli, out / "properties.csv", "--check", "--wide", registry=True)
     run("imports", *python, HERE / "run.py", cli, out / "imports", registry=True)
-    verify_imports(out / "imports")
-    candidate = None
-    if os.environ.get("RUVIS_PATH"):
+    if candidate:
         run("candidate-properties", *python, HERE / "properties.py", cli, out / "candidate.csv",
             "--check", "--wide", "--candidate")
         run("candidate-imports", *python, HERE / "run.py", cli, out / "candidate-imports")
-        candidate = verify_imports(out / "candidate-imports", candidate=True)
     run("warning-capabilities", *python, HERE / "warning_capabilities.py", out / "imports")
     for name in ("relations", "computed", "constraints", "layers", "edges", "composite", "background_stack_bytes", "background_slots", "linear_masks", "hue", "drop_shadow", "drop_shadow_blur", "orientation", "viewport_axes", "resolution", "dimension_inherit", "flex_keywords", "spacing_keywords", "paint_reset", "static_math", "atomic_sizing", "spacing_queries", "alignment", "grid_keywords", "grid_lines", "grid_implicit", "grid_named", "intrinsic", "blur", "wrapping", "placeholder", "floating", "generated", "states", "siblings", "menu", "tabs", "progress", "progress_parts", "input_direction", "dropdown", "validator", "text_corners", "outline", "shadows", "visual"):
         run(name, *python, HERE / (name + ".py"), cli, "--browser", browser)
@@ -171,6 +155,48 @@ def main():
     for name in ("interaction", "text_case", "open_state", "overlay_state", "overlay_relations", "editable", "intrinsic_text", "font_variant"):
         run(name, *python, HERE / (name + ".py"), cli)
     run("release", *python, ROOT / "tools/motion/release.py", cli)
+    labels = [name for name, _, _ in commands]
+    expected = [k for k in manifest() if candidate or not k.startswith("candidate-")]
+    if labels != expected or len(set(labels)) != len(labels):
+        raise ValueError("Missing, reordered or duplicated CSS gate")
+    return commands
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("cli", type=Path)
+    parser.add_argument("--browser", required=True, type=Path)
+    args = parser.parse_args()
+    cli = args.cli.resolve(strict=True)
+    browser = args.browser.resolve(strict=True)
+    if not __debug__:
+        raise SystemExit("Python assertions must be enabled")
+    out = ROOT / "target/css-gates"
+    out.mkdir(parents=True, exist_ok=True)
+    summary = out / "summary.json"
+    summary.unlink(missing_ok=True)
+    fingerprint = digest(cli)
+    checked = []
+
+    def run(label, *command, registry=False):
+        env = os.environ.copy()
+        if registry:
+            env.pop("RUVIS_PATH", None)
+        log = out / (label + ".log")
+        print("Running", label, flush=True)
+        with log.open("wb") as stream:
+            result = subprocess.run(command, cwd=ROOT, env=env, stdout=stream, stderr=subprocess.STDOUT)
+        if result.returncode:
+            raise SystemExit(f"{label} failed ({result.returncode}), see {log}")
+        checked.append(label)
+
+    candidate = None
+    for label, command, registry in inventory(cli, browser, out, bool(os.getenv("RUVIS_PATH"))):
+        run(label, *command, registry=registry)
+        if label == "imports":
+            verify_imports(out / "imports")
+        if label == "candidate-imports":
+            candidate = verify_imports(out / "candidate-imports", candidate=True)
     if digest(cli) != fingerprint:
         raise SystemExit("CLI changed during the run")
     report = dict(candidate=candidate, cli_sha256=fingerprint, passed=checked, **coverage(out / "imports"))

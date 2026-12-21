@@ -5,14 +5,9 @@ from pathlib import Path
 from native_hosts import NativeHosts
 import subprocess
 
-from playwright.sync_api import sync_playwright
+from browser_case import chrome, page_for
 
-parser = argparse.ArgumentParser()
-parser.add_argument("cli", type=Path)
-parser.add_argument("--browser", type=Path)
-args = parser.parse_args()
-out = Path(__file__).resolve().parents[2] / "target/css-computed"
-out.mkdir(exist_ok=True, parents=True)
+
 markup = """<div class="parent">
   <input type="checkbox" aria-label="Toggle" v-model="state"/>
   <button class="probe">Probe</button>
@@ -49,54 +44,73 @@ css = """@property --ratio { syntax:"<percentage>"; inherits:true; initial-value
 }
 .parent:has(> input:checked) .label {color:var(--lost);font-size:var(--absent);}
 """
-(out / "App.rv").write_text(
-    '<template><window width="400px" height="300px">' + markup +
-    '</window></template><script lang="rust">type State=bool;</script>'
-    '<style src="library.css"></style>', encoding="utf8")
-(out / "library.css").write_bytes(css.encode())
-steps = []
-with sync_playwright() as pw:
-    browser = pw.chromium.launch(executable_path=args.browser)
-    page = browser.new_page(viewport={"width": 400, "height": 300})
-    page.set_content("<!DOCTYPE html><style>" + css + "</style>" + markup)
-    for i in range(3):
-        if i:
-            page.get_by_label("Toggle").click()
-            steps.append({"click": "Toggle"})
-        width, height, size = (120, 42, 20) if i == 1 else (82, 34, 16)
-        box = page.get_by_role("button", name="Probe").bounding_box()
-        assert box and (box["width"], box["height"]) == (width, height), box
-        for label, sw, sh in (("Scoped", 96, 28), ("Limited", 80 if i == 1 else 64, 24)):
-            bounds = page.get_by_role("button", name=label).bounding_box()
-            assert bounds and (bounds["width"], bounds["height"]) == (sw, sh), bounds
-            steps.append({"assertBounds": dict(label=label, width=sw, height=sh, tolerance=0)})
-        typed = page.get_by_role("button", name="Typed").bounding_box()
-        tw, th = (90, 44) if i == 1 else (150, 32)
-        assert typed and (typed["width"], typed["height"]) == (tw, th), typed
-        steps.append({"assertBounds": dict(label="Typed", width=tw, height=th, tolerance=0)})
-        width_empty = 100 if i == 1 else 60
-        empty = page.get_by_role("button", name="Empty").bounding_box()
-        assert empty and (empty["width"],empty["height"]) == (width_empty,26), empty
-        steps.append({"assertBounds": dict(label="Empty",width=width_empty,height=26,tolerance=0)})
-        paint = page.locator(".label").evaluate("el => [getComputedStyle(el).fontSize, getComputedStyle(el).color]")
-        assert paint == [f"{size}px", "rgb(0, 0, 255)" if i == 1 else "rgb(255, 0, 0)"], paint
-        steps.append({"assertBounds": dict(label="Probe", width=width, height=height, tolerance=0)})
-        steps.append({"assertStyle": dict(label="Legend", fontSize=size, color="#0000ff" if i == 1 else "#ff0000")})
-    browser.close()
-(out / "steps.json").write_text(json.dumps(steps), encoding="utf8")
-cli = args.cli.resolve()
-for action in ("check", "emit"):
-    run = subprocess.run([cli, action, "App.rv"], cwd=out, capture_output=True, check=True)
-    warnings = run.stderr.decode().splitlines()
+
+
+def prepare(browser, out):
+    (out / "App.rv").write_text(
+        '<template><window width="400px" height="300px">' + markup +
+        '</window></template><script lang="rust">type State=bool;</script>'
+        '<style src="library.css"></style>', encoding="utf8")
+    (out / "library.css").write_bytes(css.encode())
+    steps = []
+    with page_for(browser, 400, 300) as page:
+        page.set_content("<!DOCTYPE html><style>" + css + "</style>" + markup)
+        for i in range(3):
+            if i:
+                page.get_by_label("Toggle").click()
+                steps.append({"click": "Toggle"})
+            width, height, size = (120, 42, 20) if i == 1 else (82, 34, 16)
+            box = page.get_by_role("button", name="Probe").bounding_box()
+            assert box and (box["width"], box["height"]) == (width, height), box
+            for label, sw, sh in (("Scoped", 96, 28), ("Limited", 80 if i == 1 else 64, 24)):
+                bounds = page.get_by_role("button", name=label).bounding_box()
+                assert bounds and (bounds["width"], bounds["height"]) == (sw, sh), bounds
+                steps.append({"assertBounds": dict(label=label, width=sw, height=sh, tolerance=0)})
+            typed = page.get_by_role("button", name="Typed").bounding_box()
+            tw, th = (90, 44) if i == 1 else (150, 32)
+            assert typed and (typed["width"], typed["height"]) == (tw, th), typed
+            steps.append({"assertBounds": dict(label="Typed", width=tw, height=th, tolerance=0)})
+            width_empty = 100 if i == 1 else 60
+            empty = page.get_by_role("button", name="Empty").bounding_box()
+            assert empty and (empty["width"],empty["height"]) == (width_empty,26), empty
+            steps.append({"assertBounds": dict(label="Empty",width=width_empty,height=26,tolerance=0)})
+            paint = page.locator(".label").evaluate("el => [getComputedStyle(el).fontSize, getComputedStyle(el).color]")
+            assert paint == [f"{size}px", "rgb(0, 0, 255)" if i == 1 else "rgb(255, 0, 0)"], paint
+            steps.append({"assertBounds": dict(label="Probe", width=width, height=height, tolerance=0)})
+            steps.append({"assertStyle": dict(label="Legend", fontSize=size, color="#0000ff" if i == 1 else "#ff0000")})
+    return steps
+
+
+def check_warnings(action, warnings):
     for prop in ("font-size","max-width"):
         assert sum(f"Empty computed value for {prop} after substitution:" in w for w in warnings) == 1, warnings
     for token, expected in (("--cycle", 1), ("--absent", 2), ("--lost", 1)):
         matches = [w for w in warnings if "library.css:" in w and f"var({token})" in w]
         assert len(matches) == expected, (action, token, warnings)
-hosts = NativeHosts()
-for mode in ("required", "off"):
-    run = hosts.run(cli, out, mode)
-    if run.returncode:
-        raise RuntimeError((run.stdout + run.stderr)[:1800])
-    print(mode, "computed values, inherited paint, fallback and rollback passed")
-assert (out / "library.css").read_bytes() == css.encode()
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("cli", type=Path)
+    parser.add_argument("--browser", type=Path)
+    args = parser.parse_args()
+    out = Path(__file__).resolve().parents[2] / "target/css-computed"
+    out.mkdir(exist_ok=True, parents=True)
+    with chrome(args.browser) as browser:
+        steps = prepare(browser, out)
+    (out / "steps.json").write_text(json.dumps(steps), encoding="utf8")
+    cli = args.cli.resolve()
+    for action in ("check", "emit"):
+        run = subprocess.run([cli, action, "App.rv"], cwd=out, capture_output=True, check=True)
+        check_warnings(action, run.stderr.decode().splitlines())
+    hosts = NativeHosts()
+    for mode in ("required", "off"):
+        run = hosts.run(cli, out, mode)
+        if run.returncode:
+            raise RuntimeError((run.stdout + run.stderr)[:1800])
+        print(mode, "computed values, inherited paint, fallback and rollback passed")
+    assert (out / "library.css").read_bytes() == css.encode()
+
+
+if __name__ == "__main__":
+    main()

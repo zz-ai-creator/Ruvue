@@ -6,20 +6,25 @@ from pathlib import Path
 import subprocess
 
 
-def verify_steps(report, scenario, engine, execution):
+def verify_actions(report, scenario):
     steps = scenario["steps"] if isinstance(scenario, dict) else scenario
     if not isinstance(steps, list) or not steps or any(
             not isinstance(step, dict) or len(step) != 1 for step in steps):
         raise ValueError("Expected a nonempty scenario of single-action steps")
     expected = [next(iter(step)) for step in steps]
     actual = report.get("steps")
-    if (report.get("ok") is not True or report.get("engine") != engine
-            or report.get("requiresVm") is not (engine != "native")
-            or report.get("execution") != execution
-            or not isinstance(actual, list) or len(actual) != len(expected)
+    if (report.get("ok", True) is not True or not isinstance(actual, list) or len(actual) != len(expected)
             or any(not isinstance(step, dict) or step.get("ok") is not True
                    or step.get("action") != action for step, action in zip(actual, expected))):
-        raise RuntimeError((engine, execution, expected, report))
+        raise RuntimeError((expected, report))
+
+
+def verify_steps(report, scenario, engine, execution):
+    verify_actions(report, scenario)
+    if (report.get("ok") is not True or report.get("engine") != engine
+            or report.get("requiresVm") is not (engine != "native")
+            or report.get("execution") != execution):
+        raise RuntimeError((engine, execution, report))
 
 
 def expected_host(source, index, behavior=None):

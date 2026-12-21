@@ -1,5 +1,5 @@
 """Measure the software blur kernel against Chrome and assert removal and rollback."""
-from paint_triplet import compare
+from paint_triplet import Triplet
 
 box = '<div class="box"><div class="half"></div><div class="glass"></div></div>'
 markup = ('<div class="stage"><div class="row">' + box * 3 +
@@ -15,4 +15,8 @@ body {margin:0}
 .box:nth-child(2) .glass {backdrop-filter:blur(4px)}
 .stage:has(:checked) .row div {filter:none;backdrop-filter:none}
 """
-compare("target/css-blur", markup, css, blur=True)
+
+fixture = Triplet('target/css-blur', markup, css, blur=True)
+
+if __name__ == "__main__":
+    fixture.run()

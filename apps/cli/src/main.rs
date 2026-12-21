@@ -44,7 +44,12 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
     let json = args.iter().any(|x| x == "--json");
-    let result = if args.first().is_some_and(|s| s == "cache") {
+    let result = if cfg!(debug_assertions)
+        && args == ["--json"]
+        && env::var_os("RUVUE_PREPARE_OFFLINE").is_some()
+    {
+        ruvis::prepare_offline()
+    } else if args.first().is_some_and(|s| s == "cache") {
         cache::command(&args)
     } else {
         Options::parse().and_then(packages::dispatch)

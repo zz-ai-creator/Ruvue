@@ -55,6 +55,7 @@ def affected(metadata, files, explicit, transitive):
 def plan(args, metadata):
     level = args.level
     selected = []
+    css_cases = getattr(args, "css_case", None)
     if level in ("L1", "L2"):
         try:
             files = set() if args.package else changed(args.base)
@@ -100,9 +101,10 @@ def plan(args, metadata):
               "--", "--include-ignored" if selected and "ruvue-cli" not in selected else "--ignored",
               "--test-threads=1")
     visual = full or args.web_parity or args.case or (level == "L2" and VISUAL.intersection(selected))
-    if visual:
+    if visual or css_cases:
         cli = Path(metadata["target_directory"]) / "debug" / ("ruvue.exe" if os.name == "nt" else "ruvue")
         cargo("cli-build", "build", "-p", "ruvue-cli")
+    if visual:
         add("stability", *PY, "tools/test_css_parity.py")
         if full or not args.case or args.case == "inline":
             add("inline", *PY, "tools/css-parity.py", "--cli", cli, "--inline-widths")
@@ -111,6 +113,9 @@ def plan(args, metadata):
             if args.reuse and selected:
                 opts += ["--reuse-references"]
             add("parity", *PY, "tools/css-parity.py", "--cli", cli, *opts)
+    if full or css_cases:
+        default_browser = Path(os.getenv("ProgramFiles", "C:/Program Files")) / "Google/Chrome/Application/chrome.exe"
+        browser = os.getenv("RUVUE_BROWSER", default_browser)
     if full:
         cargo("v8", "test", "--manifest-path", "crates/ruvue-v8/Cargo.toml",
               "--target-dir", metadata["target_directory"])
@@ -121,13 +126,19 @@ def plan(args, metadata):
                                                        "--source-modifiers", "--selection", "--clipboard"])):
             add("joint-" + suffix, *PY, "tools/events/joint.py", os.getenv("RUVIS_PATH", "../Ruvis"), *args_)
         flags = ["--tsc-js", os.environ["RUVUE_TSC_JS"]] if os.getenv("RUVUE_TSC_JS") else []
-        default_browser = Path(os.getenv("ProgramFiles", "C:/Program Files")) / "Google/Chrome/Application/chrome.exe"
-        add("desktop", *PY, "tools/css-seal.py", "--browser", os.getenv("RUVUE_BROWSER", default_browser), *flags)
+        add("desktop", *PY, "tools/css-seal.py", "--browser", browser, *flags)
         add("warm-view", *PY, "tools/check-rust-view.py", cli, "--cargo")
         if level == "L4":
             import tempfile
             add("packaging", *PY, "tools/rehearse.py", Path(tempfile.gettempdir()) / f"ruvue-{time.time_ns()}")
             cargo("release", "test", "--workspace", "--release")
+    if full or css_cases:
+        script = "tools/css-compat/batch/run.py"
+        selection = [] if full or css_cases == ["all"] else [x for case in css_cases for x in ("--case", case)]
+        add("css-batch-contract", *PY, "tools/css-compat/batch/test_batch.py", *(["--cli", cli] if full else []))
+        add("css-batch", *PY, script, cli, "--browser", browser, *selection)
+        if full:
+            add("css-batch-quickjs", *PY, script, cli, "--browser", browser, "--engine", "quickjs", "--script-only")
     return level, steps
 
 
@@ -231,11 +242,17 @@ def main():
     parser.add_argument("--level", choices=["Core", "L0", "L1", "L2", "L3", "L4"], default="Core")
     parser.add_argument("--package", action="append", default=[])
     parser.add_argument("--base")
+    parser.add_argument("--css-case", action="append")
     parser.add_argument("--case", choices=["inline","boxes","vectors","edges","baselines","groups","editors","controls"])
     parser.add_argument("--report", type=Path, default=ROOT / "target/verification/report.json")
     for flag in ("native", "web-parity", "plan", "reuse"):
         parser.add_argument("--" + flag, action="store_true")
     args = parser.parse_args()
+    if args.css_case:
+        if args.level not in ("L1", "L2") or args.case:
+            parser.error("--css-case requires L1/L2 and cannot be combined with --case")
+        if args.level == "L1" and not (args.package or args.base):
+            args.package = ["ruvue-css"]
     if (args.base or args.package or args.case) and args.level not in ("L1", "L2"):
         parser.error("Selection requires L1 or L2")
     if args.base and args.package:

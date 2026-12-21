@@ -1,5 +1,5 @@
 """Compare partial shorthand rollback and computed invalidation with Chrome."""
-from paint_triplet import compare
+from paint_triplet import Triplet
 
 markup = '<div class="stage"><div class="row">' + ''.join(
     f'<div class="{name}"><div class="ink"></div></div>' for name in ("first", "second", "third")
@@ -19,4 +19,4 @@ body {margin:0}
 .stage:has(:checked) .second {border:revert}
 .stage:has(:checked) .third .ink {--bad:52px}
 """
-compare("target/css-rollback", markup, css, external=True)
+Triplet("target/css-rollback", markup, css, external=True).run()

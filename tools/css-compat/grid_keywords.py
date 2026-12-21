@@ -1,5 +1,5 @@
 """Compare moving grid starts against fixed ends, spans and inherited tracks."""
-from paint_triplet import compare
+from paint_triplet import Triplet
 
 markup = '<div class="stage"><div class="row">' + ''.join(
     f'<div class="slot {name}"><div class="inner"><div class="ink"></div></div></div>'
@@ -20,5 +20,8 @@ body {margin:0}
 .stage:has(:checked) .first .ink,.stage:has(:checked) .second .ink {grid-column-start:2}
 .stage:has(:checked) .third {grid-template-columns:48px 48px}
 """
+
+fixture = Triplet('target/css-grid-keywords', markup, css)
+
 if __name__ == "__main__":
-    compare("target/css-grid-keywords", markup, css)
+    fixture.run()

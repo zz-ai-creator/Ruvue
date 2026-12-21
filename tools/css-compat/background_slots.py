@@ -1,5 +1,6 @@
 """Check empty image slots, final colors and double-position stops."""
-from background_stack import compare, markup
+from paint_triplet import Triplet
+from background_stack import markup
 
 css = """
 body {margin:0}
@@ -13,4 +14,8 @@ body {margin:0}
 .stage:has(:checked) .second {background:none,linear-gradient(#ff000080,#ff000080) blue}
 .stage:has(:checked) .third {background:none,none}
 """
-compare("target/css-background-slots",markup,css)
+
+fixture = Triplet('target/css-background-slots', markup, css)
+
+if __name__ == "__main__":
+    fixture.run()

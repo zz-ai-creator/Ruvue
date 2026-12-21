@@ -1,5 +1,5 @@
 """Check actual line count and logical-axis clipping independently of glyph rasterization."""
-from paint_triplet import compare
+from paint_triplet import Triplet
 
 markup = """<div class="stage"><div class="row"><p>Test Test</p><div class="clip"><div class="ink"></div></div></div><input type="checkbox" aria-label="Toggle"/></div>"""
 css = """
@@ -26,5 +26,7 @@ def check(name, image):
     assert (min(xs), max(xs), min(ys), max(ys)) == (0, 47, 0, height - 1), name
     assert blue == [(x, y) for y in range(size) for x in range(80, 80 + size)], (name, len(blue))
 
+fixture = Triplet('target/css-wrapping', markup, css, check_layout=check)
 
-compare("target/css-wrapping", markup, css, check_layout=check)
+if __name__ == "__main__":
+    fixture.run()

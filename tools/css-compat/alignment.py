@@ -1,5 +1,5 @@
 """Compare inherited grid alignment, flex resets and safe overflow positioning."""
-from paint_triplet import compare
+from paint_triplet import Triplet
 
 markup = '<div class="stage"><div class="row">' + ''.join(
     f'<div class="slot {name}"><div class="inner"><div class="ink"></div></div></div>'
@@ -22,5 +22,8 @@ body {margin:0}
 .stage:has(:checked) .second .inner {align-items:initial;justify-content:unset}
 .stage:has(:checked) .third .inner {justify-content:unsafe center}
 """
+
+fixture = Triplet('target/css-alignment', markup, css)
+
 if __name__ == "__main__":
-    compare("target/css-alignment", markup, css)
+    fixture.run()

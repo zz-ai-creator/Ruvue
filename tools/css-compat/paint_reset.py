@@ -1,5 +1,5 @@
 """Invalid winning declarations reset their own paint without reviving earlier values."""
-from paint_triplet import compare
+from paint_triplet import Triplet
 
 markup = """<div class="stage"><div class="row"><div class="a"></div><div class="b"></div><div class="c"></div></div><input type="checkbox" aria-label="Toggle"/></div>"""
 css = """
@@ -14,4 +14,8 @@ body {margin:0}
 .stage:has(:checked) .b {--empty: ;border-width:var(--missing);border-color:var(--empty,red);box-shadow:var(--missing);background:blue scroll no-repeat}
 .stage:has(:checked) .c {background-image:var(--missing)}
 """
-compare("target/css-paint-reset", markup, css, external=True)
+
+fixture = Triplet('target/css-paint-reset', markup, css, external=True)
+
+if __name__ == "__main__":
+    fixture.run()

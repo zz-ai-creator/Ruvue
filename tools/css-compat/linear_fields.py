@@ -1,5 +1,5 @@
 """Strict comparison of linear background and mask directions on rectangles."""
-from paint_triplet import compare
+from paint_triplet import Triplet
 
 markup = """<div class="stage"><div class="row"><div class="first"></div><div class="second"></div><div class="third"></div></div><input type="checkbox" aria-label="Toggle"/></div>"""
 css = """
@@ -13,4 +13,4 @@ body {margin:0}
 .stage:has(:checked) .row > div {mask-image:none;background-image:none}
 """
 if __name__ == "__main__":
-    compare("target/css-linear-fields",markup,css)
+    Triplet("target/css-linear-fields",markup,css).run()

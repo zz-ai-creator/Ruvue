@@ -1,5 +1,5 @@
 """Exercise opposing layer orders, base color, and background resets."""
-from paint_triplet import compare
+from paint_triplet import Triplet
 
 markup = """<div class="stage"><div class="row"><div class="first"></div><div class="second"></div><div class="third"></div></div><input type="checkbox" aria-label="Toggle"/></div>"""
 css = """
@@ -14,4 +14,4 @@ body {margin:0}
 .stage:has(:checked) .second {background:yellow}
 """
 if __name__ == "__main__":
-    compare("target/css-background-stack",markup,css)
+    Triplet("target/css-background-stack",markup,css).run()

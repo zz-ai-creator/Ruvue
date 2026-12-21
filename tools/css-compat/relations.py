@@ -5,32 +5,13 @@ from pathlib import Path
 from native_hosts import NativeHosts
 import sys
 
-out = Path(__file__).resolve().parents[2] / "target/css-relations"
-out.mkdir(exist_ok=True, parents=True)
+from browser_case import chrome, page_for
 
 
-def check_hosts(steps, label, *options):
-    (out / "steps.json").write_text(json.dumps(steps), encoding="utf8")
-    hosts = NativeHosts()
-    for mode in ("required", "off"):
-        run = hosts.run(Path(sys.argv[1]).resolve(), out, mode, *options)
-        if run.returncode:
-            raise RuntimeError((mode, label, (run.stdout + run.stderr)[:2200]))
-        print(mode, label)
-
-
-# Optional independent browser oracle. Preserve all source nodes and selectors.
-def compare_browser(steps, label, conditional=False, class_binding=False, viewport_width=400, sheet=b'', shared_checks=False, aria_binding=False):
-    if "--browser" not in sys.argv:
-        return
-    from playwright.sync_api import sync_playwright
-
-    source = (out / "App.rv").read_text(encoding="utf8")
+def compare_browser(browser, source, steps, conditional=False, class_binding=False, viewport_width=400, sheet=b'', shared_checks=False, aria_binding=False):
     markup = source.split("<template>")[1].split("</template>")[0]
     css = sheet.decode() + source.split("<style>")[1].split("</style>")[0]
-    with sync_playwright() as pw:
-        browser = pw.chromium.launch(executable_path=sys.argv[sys.argv.index("--browser") + 1])
-        page = browser.new_page(viewport={"width":viewport_width, "height":400})
+    with page_for(browser, viewport_width, 400) as page:
         page.set_content("<!doctype html><style>" + css + "</style>" + markup)
         if aria_binding:
             page.evaluate("""() => {
@@ -86,10 +67,16 @@ def compare_browser(steps, label, conditional=False, class_binding=False, viewpo
                 box = page.get_by_label(ref["label"], exact=True)
             box = box.bounding_box()
             assert box and all(box[key] == ref[key] for key in ("width","height")), (ref, box)
-        browser.close()
-    print("Chrome", label, "bounds passed")
 
-(out / "App.rv").write_text("""<template>
+
+def modal_sheet():
+    modal_sheet = (Path(__file__).resolve().parent / "node_modules/daisyui/components/modal.css").read_bytes()
+    assert hashlib.sha256(modal_sheet).hexdigest() == "d8a95a7092cdc44da009884a87641e323ed317d177a454a0d22defdc5beed135"
+    return modal_sheet
+
+
+def fixtures(direct_focus=False):
+    source = """<template>
 <window width="400px" height="400px">
   <div class="group wide:layout">
     <input class="controller" type="checkbox" v-model="state" aria-label="Ready"/>
@@ -123,23 +110,23 @@ input:checked ~ .far {width:102px;}
 @media screen and (min-width:399.98px) and (max-width:400.01px) {
   .group:has(input:checked) .theme {height:42px;}
 }
-</style>""", encoding="utf8")
-steps = []
-for index in range(3):
-    checked = index == 1
-    if index:
-        steps.append({"click": "Ready"})
-    steps.append({"assertBounds":{"label":"Probe","width":113 if checked else 80,"height":39,"tolerance":0}})
-    steps.append({"assertBounds":{"label":"Guard","height":41,"width":80,"tolerance":0}})
-    steps.append({"assertSemantics": {"label": "Ready", "checked": checked}})
-    for i, label in enumerate(("Near", "Far", "Theme", "Inherited")):
-        steps.append({"assertBounds": {"label": label, "width": 101+i if checked else 80,
-                                       "height": 42 if checked and i == 2 else 36, "tolerance": 0}})
-check_hosts(steps, "checked, adjacent, subsequent, child, descendant and rollback passed")
+</style>"""
+    steps = []
+    for index in range(3):
+        checked = index == 1
+        if index:
+            steps.append({"click": "Ready"})
+        steps.append({"assertBounds":{"label":"Probe","width":113 if checked else 80,"height":39,"tolerance":0}})
+        steps.append({"assertBounds":{"label":"Guard","height":41,"width":80,"tolerance":0}})
+        steps.append({"assertSemantics": {"label": "Ready", "checked": checked}})
+        for i, label in enumerate(("Near", "Far", "Theme", "Inherited")):
+            steps.append({"assertBounds": {"label": label, "width": 101+i if checked else 80,
+                                           "height": 42 if checked and i == 2 else 36, "tolerance": 0}})
+    yield "checked", source, steps, None, None, "checked, adjacent, subsequent, child, descendant and rollback passed"
 
-# Geometry must track keyboard focus entering and leaving the group without
-# changing any model values. Verify both direct and inherited dependencies.
-(out / "App.rv").write_text("""<template>
+    # Geometry must track keyboard focus entering and leaving the group without
+    # changing any model values. Verify both direct and inherited dependencies.
+    source = """<template>
 <window width="400px" height="400px">
   <div class="box">
     <button class="a">One</button>
@@ -162,31 +149,26 @@ button {width:70px;height:32px;}
 @media print { .c {width:100px;} }
 .box:has(:focus-visible) {--size:93px;}
 .a {width:var(--size,70px);}
-</style>""", encoding="utf8")
-steps = []
-for label in (None, "One", "Two", "Three"):
-    if label:
-        steps.extend([{"key":"Tab"}, {"assertFocused":label}])
-    steps.extend([
-        {"assertBounds":{"label":"Three","width":89 if label=="Three" else 70,"tolerance":0}},
-        {"assertBounds":{"label":"Two","width":121 if label=="One" else 70,
-                         "height":41 if label=="One" else 32,"tolerance":0}},
-        {"assertBounds":{"label":"One","height":37,"width":93 if label in ("One","Two") else 70,
-                         "tolerance":0}},
-    ])
-check_hosts(steps, "focus-visible child, descendant, adjacent and rollback passed")
-# Only the independent fixture uses this legacy spelling. Browser CSS stays standard.
-app = out / "App.rv"
-original = app.read_text(encoding="utf8")
-try:
-    app.write_text(original.replace(":focus-visible", ":-MoZ-FocusRing"), encoding="utf8")
-    check_hosts(steps, "focusring alias, relative selector and rollback passed")
-finally:
-    app.write_text(original, encoding="utf8")
-
-
-# The system preference remains independent of an author-specified color-scheme.
-(out / "App.rv").write_text("""<template>
+</style>"""
+    steps = []
+    for label in (None, "One", "Two", "Three"):
+        if label:
+            steps.extend([{"key":"Tab"}, {"assertFocused":label}])
+        steps.extend([
+            {"assertBounds":{"label":"Three","width":89 if label=="Three" else 70,"tolerance":0}},
+            {"assertBounds":{"label":"Two","width":121 if label=="One" else 70,
+                             "height":41 if label=="One" else 32,"tolerance":0}},
+            {"assertBounds":{"label":"One","height":37,"width":93 if label in ("One","Two") else 70,
+                             "tolerance":0}},
+        ])
+    yield "focus", source, steps, None, None, "focus-visible child, descendant, adjacent and rollback passed"
+    # Only the independent fixture uses this legacy spelling. Browser CSS stays standard.
+    original = source
+    source = source.replace(":focus-visible", ":-MoZ-FocusRing")
+    yield "focus-alias", source, steps, None, None, "focusring alias, relative selector and rollback passed"
+    source = original
+    # The system preference remains independent of an author-specified color-scheme.
+    source = """<template>
 <window width="400px" height="200px">
   <div class="container"><button class="theme">Theme</button></div>
 </window></template>
@@ -198,14 +180,13 @@ finally:
   .theme {width:122px;}
   @media (prefers-color-scheme: light) { .theme {width:155px;} }
 }
-</style>""", encoding="utf8")
-for theme, width in (("light",111),("dark",122)):
-    check_hosts([{"assertBounds":dict(label="Theme",width=width,tolerance=0)}],
-                f"{theme} preference with local color-scheme passed", "--theme", theme)
+</style>"""
+    for theme, width in (("light",111),("dark",122)):
+        yield f"theme-{theme}", source, [{"assertBounds":dict(label="Theme",width=width,tolerance=0)}], theme, None, f"{theme} preference with local color-scheme passed"
 
-# The input changes the filtered ordinal of later siblings. Matching both
-# alternatives must not count First twice. A nonmember still occupies a DOM slot.
-(out / "App.rv").write_text("""<template>
+    # The input changes the filtered ordinal of later siblings. Matching both
+    # alternatives must not count First twice. A nonmember still occupies a DOM slot.
+    source = """<template>
 <window width="400px" height="400px">
   <div class="list" data-kind="items">
     <input class="controller" type="checkbox" aria-label="Include" v-model="state"/>
@@ -232,23 +213,22 @@ button:nth-last-child(2 of .member, [data-row]) {height:41px!important;}
 .skip:has(+ .member) {width:var(--skip,100px);}
 .skip:has(~ [data-row], > .missing) {height:39px;}
 .skip:has(+ [data-row]) {height:93px;}
-</style>""", encoding="utf8")
-steps = []
-for index in range(3):
-    if index:
-        steps.append({"click":"Include"})
-    for pos, name in enumerate(("First","Second","Third"), 1):
-        even = (pos + index % 2) % 2 == 0
-        steps.append({"assertBounds":dict(label=name, width=117 if even else 80,
-                                         height=41 if pos==2 else (44 if index==1 and pos==1 else 36),tolerance=0)})
-    steps.append({"assertBounds":dict(label="Skip", width=130 if index==1 else 105,height=42 if index==1 else 39,tolerance=0)})
-check_hosts(steps, "filtered forward and reverse indices, duplicate alternatives and rollback passed")
+</style>"""
+    steps = []
+    for index in range(3):
+        if index:
+            steps.append({"click":"Include"})
+        for pos, name in enumerate(("First","Second","Third"), 1):
+            even = (pos + index % 2) % 2 == 0
+            steps.append({"assertBounds":dict(label=name, width=117 if even else 80,
+                                             height=41 if pos==2 else (44 if index==1 and pos==1 else 36),tolerance=0)})
+        steps.append({"assertBounds":dict(label="Skip", width=130 if index==1 else 105,height=42 if index==1 else 39,tolerance=0)})
+    yield "filtered", source, steps, None, {}, "filtered forward and reverse indices, duplicate alternatives and rollback passed"
 
-compare_browser(steps, "filtered ordinal and sibling")
 
-# Rank in the complete sibling set, then apply the subject condition. A
-# conditional sibling changes child ranks but leaves button type ranks intact.
-(out / "App.rv").write_text("""<template>
+    # Rank in the complete sibling set, then apply the subject condition. A
+    # conditional sibling changes child ranks but leaves button type ranks intact.
+    source = """<template>
 <window width="400px" height="360px">
   <input type="checkbox" aria-label="Insert" v-model="state"/>
   <div class="outer"><div class="row">
@@ -270,21 +250,20 @@ button {width:80px;height:30px;}
 }
 .outer:has(.start:nth-last-of-type(2)) .start {height:38px;}
 .outer:has(> .start:first-child) .start {height:92px;}
-</style>""", encoding="utf8")
-steps = []
-for index in range(3):
-    if index:
-        steps.append({"click":"Insert"})
-    steps.append({"assertBounds":dict(label="Start", width=122 if index==1 else 99,
-                                     height=38,tolerance=0)})
-    steps.append({"assertBounds":dict(label="End", width=111,height=42,tolerance=0)})
-check_hosts(steps, "child and descendant subjects, type ranks and conditional projection passed")
+</style>"""
+    steps = []
+    for index in range(3):
+        if index:
+            steps.append({"click":"Insert"})
+        steps.append({"assertBounds":dict(label="Start", width=122 if index==1 else 99,
+                                         height=38,tolerance=0)})
+        steps.append({"assertBounds":dict(label="End", width=111,height=42,tolerance=0)})
+    yield "conditional", source, steps, None, dict(conditional=True), "child and descendant subjects, type ranks and conditional projection passed"
 
-compare_browser(steps, "conditional child", conditional=True)
 
-# The inner path shares its first ancestor with the outer selector. Child
-# edges must expire, and :where must not add the specificity of its path.
-(out / "App.rv").write_text("""<template>
+    # The inner path shares its first ancestor with the outer selector. Child
+    # edges must expire, and :where must not add the specificity of its path.
+    source = """<template>
 <window width="400px" height="360px">
   <div class="tree">
     <input type="checkbox" aria-label="Toggle" v-model="state"/>
@@ -304,20 +283,19 @@ compare_browser(steps, "conditional child", conditional=True)
 .tree .item {min-width:75px;}
 .tree :where(.tree .branch .item) {min-width:180px;}
 .tree .item:is(.branch .wrap > button) {width:111px;}
-</style>""", encoding="utf8")
-steps = []
-for index in range(3):
-    if index:
-        steps.append({"click":"Toggle"})
-    for name, width, height in (("Direct",132 if index==1 else 102,30),
-                                ("Deep",111,37),("Outside",80,37)):
-        steps.append({"assertBounds":dict(label=name,width=width,height=height,tolerance=0)})
-check_hosts(steps, "logical ancestor overlap, specificity and invalidation passed")
-compare_browser(steps, "logical ancestor")
+</style>"""
+    steps = []
+    for index in range(3):
+        if index:
+            steps.append({"click":"Toggle"})
+        for name, width, height in (("Direct",132 if index==1 else 102,30),
+                                    ("Deep",111,37),("Outside",80,37)):
+            steps.append({"assertBounds":dict(label=name,width=width,height=height,tolerance=0)})
+    yield "logical", source, steps, None, {}, "logical ancestor overlap, specificity and invalidation passed"
 
-# Check both orders of physical/logical cascade, min/max constraints and
-# resetting the maximum after live invalidation.
-(out / "App.rv").write_text("""<template>
+    # Check both orders of physical/logical cascade, min/max constraints and
+    # resetting the maximum after live invalidation.
+    source = """<template>
 <window width="400px" height="360px">
   <div class="stack">
     <input type="checkbox" aria-label="Toggle" v-model="state"/>
@@ -336,20 +314,19 @@ compare_browser(steps, "logical ancestor")
 @supports not (block-size: 1deg) {
   .stack:has(input:checked) .axis {min-inline-size:132px;max-block-size:30px;}
 }
-</style>""", encoding="utf8")
-steps = []
-for index in range(3):
-    if index:
-        steps.append({"click": "Toggle"})
-    for label, normal, selected in (("Axis", (112, 35), (132, 30)), ("Limits", (94, 47), (130, 40))):
-        width, height = selected if index == 1 else normal
-        steps.append({"assertBounds": dict(label=label, width=width, height=height, tolerance=0)})
-check_hosts(steps, "logical sizing, physical cascade, feature conditions and rollback passed")
-compare_browser(steps, "logical sizing")
+</style>"""
+    steps = []
+    for index in range(3):
+        if index:
+            steps.append({"click": "Toggle"})
+        for label, normal, selected in (("Axis", (112, 35), (132, 30)), ("Limits", (94, 47), (130, 40))):
+            width, height = selected if index == 1 else normal
+            steps.append({"assertBounds": dict(label=label, width=width, height=height, tolerance=0)})
+    yield "sizing", source, steps, None, {}, "logical sizing, physical cascade, feature conditions and rollback passed"
 
-# A logical alternative and its surrounding state must hold on one node.
-# The second checkbox is deliberately wrapped and cannot satisfy a child query.
-(out / "App.rv").write_text("""<template>
+    # A logical alternative and its surrounding state must hold on one node.
+    # The second checkbox is deliberately wrapped and cannot satisfy a child query.
+    source = """<template>
 <window width="400px" height="360px">
   <div class="panel">
     <input type="checkbox" aria-label="Direct" v-model="state.direct"/>
@@ -370,20 +347,19 @@ compare_browser(steps, "logical sizing")
 .panel > .probe:nth-child(2 of :is(input:checked,.missing),button) {max-height:56px;}
 .panel:has(> :where(.panel,input)) .probe {min-width:156px;}
 .panel .probe {min-width:76px;}
-</style>""", encoding="utf8")
-steps = []
-for key, width, height in [(None, 80, 32), ("Tab", 136, 32), ("Space", 136, 56),
-                           ("Space", 136, 32), ("Tab", 80, 32), ("Space", 80, 32),
-                           ("Tab", 80, 32)]:
-    if key:
-        steps.append({"key": key})
-    steps.append({"assertBounds": dict(label="Probe", width=width, height=height, tolerance=0)})
-check_hosts(steps, "logical child alternatives, focus, specificity and rank passed")
-compare_browser(steps, "logical child alternatives")
+</style>"""
+    steps = []
+    for key, width, height in [(None, 80, 32), ("Tab", 136, 32), ("Space", 136, 56),
+                               ("Space", 136, 32), ("Tab", 80, 32), ("Space", 80, 32),
+                               ("Tab", 80, 32)]:
+        if key:
+            steps.append({"key": key})
+        steps.append({"assertBounds": dict(label="Probe", width=width, height=height, tolerance=0)})
+    yield "alternatives", source, steps, None, {}, "logical child alternatives, focus, specificity and rank passed"
 
-# The condition belongs to the editor, not to the placeholder pseudo-element.
-# Empty text without a placeholder must not affect the group.
-(out / "App.rv").write_text("""<template>
+    # The condition belongs to the editor, not to the placeholder pseudo-element.
+    # Empty text without a placeholder must not affect the group.
+    source = """<template>
 <window width="400px" height="400px">
   <div class="fields">
     <input class="first" aria-label="First" placeholder="First hint" v-model="state.first"/>
@@ -404,27 +380,26 @@ compare_browser(steps, "logical child alternatives")
 .fields:not(:has(> button[disabled])) .probe {min-height:78px;}
 .fields:has(> textarea:placeholder-shown) .probe {height:46px;}
 .fields:not(:has(input:placeholder-shown, textarea:placeholder-shown)) .probe {width:152px;}
-</style>""", encoding="utf8")
-steps = []
-for action, field, width, height in [
-    (None, 170, 115, 46),
-    ({"key": "Tab"}, 170, 115, 46),
-    ({"type": "x"}, 140, 80, 46),
-    ({"key": "Backspace"}, 170, 115, 46),
-    ({"type": " "}, 140, 80, 46),
-    ({"key": "Tab"}, 140, 80, 46),
-    ({"key": "Tab"}, 140, 80, 46),
-    ({"type": "y"}, 140, 152, 32),
-    ({"key": "Backspace"}, 140, 80, 46),
-]:
-    if action:
-        steps.append(action)
-    steps.append({"assertBounds": dict(label="First", width=field, height=40, tolerance=0)})
-    steps.append({"assertBounds": dict(label="Probe", width=width, height=height, tolerance=0)})
-check_hosts(steps, "placeholder visibility across self, sibling, child and descendant passed")
-compare_browser(steps, "placeholder visibility")
+</style>"""
+    steps = []
+    for action, field, width, height in [
+        (None, 170, 115, 46),
+        ({"key": "Tab"}, 170, 115, 46),
+        ({"type": "x"}, 140, 80, 46),
+        ({"key": "Backspace"}, 170, 115, 46),
+        ({"type": " "}, 140, 80, 46),
+        ({"key": "Tab"}, 140, 80, 46),
+        ({"key": "Tab"}, 140, 80, 46),
+        ({"type": "y"}, 140, 152, 32),
+        ({"key": "Backspace"}, 140, 80, 46),
+    ]:
+        if action:
+            steps.append(action)
+        steps.append({"assertBounds": dict(label="First", width=field, height=40, tolerance=0)})
+        steps.append({"assertBounds": dict(label="Probe", width=width, height=height, tolerance=0)})
+    yield "placeholder", source, steps, None, {}, "placeholder visibility across self, sibling, child and descendant passed"
 
-(out / "App.rv").write_text("""<template>
+    source = """<template>
 <window width="400px" height="400px">
   <button class="probe opposite">Default</button>
   <div dir="rtl" class="override">
@@ -441,13 +416,12 @@ compare_browser(steps, "placeholder visibility")
 .probe:where(:dir(RTL)) {width:140px;}
 .probe:not(:dir(ltr)) {height:42px;}
 .probe[dir=ltr] {height:48px;}
-</style>""", encoding="utf8")
-steps = [{"assertBounds": dict(label=label, width=w, height=h, tolerance=0)}
-         for label, w, h in [("Default",110,30),("Inherited",140,42),("Reset",110,48)]]
-check_hosts(steps, "semantic direction inheritance and CSS overrides passed")
-compare_browser(steps, "semantic direction")
+</style>"""
+    steps = [{"assertBounds": dict(label=label, width=w, height=h, tolerance=0)}
+             for label, w, h in [("Default",110,30),("Inherited",140,42),("Reset",110,48)]]
+    yield "direction", source, steps, None, {}, "semantic direction inheritance and CSS overrides passed"
 
-(out / "App.rv").write_text("""<template>
+    source = """<template>
 <window width="400px" height="400px">
   <button class="probe">Compound</button>
 </window>
@@ -456,20 +430,19 @@ compare_browser(steps, "semantic direction")
 .probe {width:100px;height:40px;}
 .probe:hover { &:focus {width:135px;} }
 .probe:active:focus {height:60px;}
-</style>""", encoding="utf8")
-steps = []
-for action, point, w, h in [
-    ("pointerMove", [32, 30], 100, 40),
-    ("pointerDown", [32, 30], 135, 60),
-    ("pointerUp", [32, 30], 135, 40),
-    ("pointerMove", [250, 200], 100, 40),
-]:
-    steps.append({action: point})
-    steps.append({"assertBounds": dict(label="Compound", width=w, height=h, tolerance=0)})
-check_hosts(steps, "concurrent pointer and focus states passed")
-compare_browser(steps, "concurrent pointer and focus states")
+</style>"""
+    steps = []
+    for action, point, w, h in [
+        ("pointerMove", [32, 30], 100, 40),
+        ("pointerDown", [32, 30], 135, 60),
+        ("pointerUp", [32, 30], 135, 40),
+        ("pointerMove", [250, 200], 100, 40),
+    ]:
+        steps.append({action: point})
+        steps.append({"assertBounds": dict(label="Compound", width=w, height=h, tolerance=0)})
+    yield "pointer", source, steps, None, {}, "concurrent pointer and focus states passed"
 
-(out / "App.rv").write_text("""<template>
+    source = """<template>
 <window width="400px" height="400px">
   <div class="group">
     <input type="checkbox" aria-label="Skip"/>
@@ -483,16 +456,15 @@ compare_browser(steps, "concurrent pointer and focus states")
 .probe {width:100px;height:40px;}
 .group:has(input:not([type=radio],[type=checkbox]):focus,select:focus) .probe {width:150px;}
 .probe:nth-child(2 of :not([type=checkbox],textarea)) {height:56px;}
-</style>""", encoding="utf8")
-steps = []
-for width in (100, 100, 150, 100):
-    if steps:
-        steps.append({"key": "Tab"})
-    steps.append({"assertBounds": dict(label="Result", width=width, height=56, tolerance=0)})
-check_hosts(steps, "relative exclusions with focus and filtered ranks passed")
-compare_browser(steps, "relative exclusions")
+</style>"""
+    steps = []
+    for width in (100, 100, 150, 100):
+        if steps:
+            steps.append({"key": "Tab"})
+        steps.append({"assertBounds": dict(label="Result", width=width, height=56, tolerance=0)})
+    yield "exclusions", source, steps, None, {}, "relative exclusions with focus and filtered ranks passed"
 
-(out / "App.rv").write_text("""<template>
+    source = """<template>
 <window width="400px" height="400px">
   <div class="group">
     <input type="checkbox" aria-label="Toggle" v-model="state"/>
@@ -509,20 +481,19 @@ compare_browser(steps, "relative exclusions")
 .group:has(>input:not(:checked)) .item {width:120px;}
 .group:has(.item:not(.muted,:focus)) .probe {height:48px;}
 .probe:nth-child(3 of :not(:checked)) {width:140px;}
-</style>""", encoding="utf8")
-steps = []
-for key, item, width, height in [
-    (None, 120, 140, 48), ("Tab", 120, 140, 48), ("Space", 90, 80, 32),
-    ("Space", 120, 140, 48), ("Tab", 120, 140, 32), ("Tab", 120, 140, 48),
-]:
-    if key:
-        steps.append({"key": key})
-    steps.append({"assertBounds": dict(label="Item", width=item, height=36, tolerance=0)})
-    steps.append({"assertBounds": dict(label="Result", width=width, height=height, tolerance=0)})
-check_hosts(steps, "negated state and local class changes passed")
-compare_browser(steps, "negated relative states", class_binding=True)
+</style>"""
+    steps = []
+    for key, item, width, height in [
+        (None, 120, 140, 48), ("Tab", 120, 140, 48), ("Space", 90, 80, 32),
+        ("Space", 120, 140, 48), ("Tab", 120, 140, 32), ("Tab", 120, 140, 48),
+    ]:
+        if key:
+            steps.append({"key": key})
+        steps.append({"assertBounds": dict(label="Item", width=item, height=36, tolerance=0)})
+        steps.append({"assertBounds": dict(label="Result", width=width, height=height, tolerance=0)})
+    yield "class", source, steps, None, dict(class_binding=True), "negated state and local class changes passed"
 
-(out / "App.rv").write_text("""<template>
+    source = """<template>
 <window width="400px" height="400px">
   <div class="panel"><div class="group">
     <div class="row"><input type="checkbox" aria-label="First" v-model="state.first"/></div>
@@ -538,19 +509,18 @@ compare_browser(steps, "negated relative states", class_binding=True)
 .panel:has(> .group > .row:last-child > :is(.inner,.other) > input:checked) .probe {width:160px;}
 .panel:has(> .group > .row:last-child input:checked) .probe {height:44px;}
 .panel:has(> .group > .row:last-child > input:checked) .probe {height:90px;}
-</style>""", encoding="utf8")
-steps = []
-for key, width, height in [
-    (None, 80, 32), ("Tab", 80, 32), ("Space", 80, 32),
-    ("Tab", 80, 32), ("Space", 160, 44), ("Space", 80, 32),
-]:
-    if key:
-        steps.append({"key": key})
-    steps.append({"assertBounds": dict(label="Result", width=width, height=height, tolerance=0)})
-check_hosts(steps, "relative paths preserve ancestor identity, depth and rank")
-compare_browser(steps, "relative paths")
+</style>"""
+    steps = []
+    for key, width, height in [
+        (None, 80, 32), ("Tab", 80, 32), ("Space", 80, 32),
+        ("Tab", 80, 32), ("Space", 160, 44), ("Space", 80, 32),
+    ]:
+        if key:
+            steps.append({"key": key})
+        steps.append({"assertBounds": dict(label="Result", width=width, height=height, tolerance=0)})
+    yield "paths", source, steps, None, {}, "relative paths preserve ancestor identity, depth and rank"
 
-(out / "App.rv").write_text(r"""<template>
+    source = r"""<template>
 <window width="400px" height="400px">
   <input class="mode:toggle" type="checkbox" aria-label="Outside" v-model="state.outside"/>
   <div class="panel">
@@ -573,20 +543,19 @@ compare_browser(steps, "relative paths")
 }
 .probe {width:var(--width,80px);height:var(--height,32px);}
 .rank {width:var(--priority);height:30px;}
-</style>""", encoding="utf8")
-steps = []
-for key, width, height in [
-    (None, 80, 32), ("Tab", 80, 32), ("Space", 140, 32),
-    ("Space", 80, 32), ("Tab", 80, 32), ("Space", 140, 52), ("Space", 80, 32),
-]:
-    if key:
-        steps.append({"key": key})
-    steps.append({"assertBounds": dict(label="Theme", width=width, height=height, tolerance=0)})
-    steps.append({"assertBounds": dict(label="Priority", width=110, height=30, tolerance=0)})
-check_hosts(steps, "nested references, root tokens and zero specificity passed")
-compare_browser(steps, "nested references")
+</style>"""
+    steps = []
+    for key, width, height in [
+        (None, 80, 32), ("Tab", 80, 32), ("Space", 140, 32),
+        ("Space", 80, 32), ("Tab", 80, 32), ("Space", 140, 52), ("Space", 80, 32),
+    ]:
+        if key:
+            steps.append({"key": key})
+        steps.append({"assertBounds": dict(label="Theme", width=width, height=height, tolerance=0)})
+        steps.append({"assertBounds": dict(label="Priority", width=110, height=30, tolerance=0)})
+    yield "references", source, steps, None, {}, "nested references, root tokens and zero specificity passed"
 
-(out / "App.rv").write_text(r"""<template>
+    source = r"""<template>
 <window width="400px" height="400px">
   <div>
     <input type="checkbox" aria-label="Outside" class="mode:toggle" v-model="state.outside"/>
@@ -609,20 +578,19 @@ compare_browser(steps, "nested references")
     :where(&:checked ~ .side) > .leaf {height:46px;}
     :where(&:checked ~ .side > .leaf) {width:190px;}
 } }
-</style>""", encoding="utf8")
-steps = []
-for keys, w, h in [
-    ([], 80, 30), (["Tab", "Space"], 80, 30),
-    (["Tab", "Tab", "Tab", "Space"], 130, 46), (["Space"], 80, 30),
-]:
-    steps.extend({"key": key} for key in keys)
-    for label, width, height in [("Outside result", 80, 30), ("Outside leaf", 90, 30),
-                                 ("Inside result", w, 30), ("Inside leaf", 90, h)]:
-        steps.append({"assertBounds": dict(label=label, width=width, height=height, tolerance=0)})
-check_hosts(steps, "nested sibling ancestry and zero specificity passed")
-compare_browser(steps, "nested sibling ancestry")
+</style>"""
+    steps = []
+    for keys, w, h in [
+        ([], 80, 30), (["Tab", "Space"], 80, 30),
+        (["Tab", "Tab", "Tab", "Space"], 130, 46), (["Space"], 80, 30),
+    ]:
+        steps.extend({"key": key} for key in keys)
+        for label, width, height in [("Outside result", 80, 30), ("Outside leaf", 90, 30),
+                                     ("Inside result", w, 30), ("Inside leaf", 90, h)]:
+            steps.append({"assertBounds": dict(label=label, width=width, height=height, tolerance=0)})
+    yield "ancestry", source, steps, None, {}, "nested sibling ancestry and zero specificity passed"
 
-(out / "App.rv").write_text("""<template>
+    source = """<template>
 <window width="400px" height="360px">
   <input type="checkbox" aria-label="Insert" v-model="state"/>
   <div class="wrap">
@@ -639,15 +607,14 @@ compare_browser(steps, "nested sibling ancestry")
 .wrap:has(.slot:not(:empty)) > .result:not(:empty) {height:48px;}
 .result:where(:only-child) {width:150px;}
 .slot:empty + .result {height:36px;}
-</style>""", encoding="utf8")
-steps = []
-for keys, w, h in [([],120,36), (["Tab","Space"],80,48), (["Space"],120,36)]:
-    steps.extend({"key": key} for key in keys)
-    steps.append({"assertBounds": dict(label="Contents", width=w, height=h, tolerance=0)})
-check_hosts(steps, "projected empty relations passed")
-compare_browser(steps, "projected empty relations", conditional=True)
+</style>"""
+    steps = []
+    for keys, w, h in [([],120,36), (["Tab","Space"],80,48), (["Space"],120,36)]:
+        steps.extend({"key": key} for key in keys)
+        steps.append({"assertBounds": dict(label="Contents", width=w, height=h, tolerance=0)})
+    yield "empty", source, steps, None, dict(conditional=True), "projected empty relations passed"
 
-(out / "App.rv").write_text("""<template>
+    source = """<template>
 <window width="400px" height="400px">
   <div class="strip">
     <button class="cell">First</button>
@@ -665,16 +632,15 @@ compare_browser(steps, "projected empty relations", conditional=True)
 .strip > .cell.cell.cell {width:90px;}
 .cell, .missing.unused { &:not(&:active) {height:50px;} }
 .cell.cell.cell.cell {height:40px;}
-</style>""", encoding="utf8")
-steps = []
-for action, height in [("pointerMove", 50), ("pointerDown", 40), ("pointerUp", 50)]:
-    steps.append({action: [32, 30]})
-    for label, w, h in [("First",120,height), ("Middle",160,50), ("Last",90,50)]:
-        steps.append({"assertBounds": dict(label=label, width=w, height=h, tolerance=0)})
-check_hosts(steps, "logical nesting references and specificity passed")
-compare_browser(steps, "logical nesting references")
+</style>"""
+    steps = []
+    for action, height in [("pointerMove", 50), ("pointerDown", 40), ("pointerUp", 50)]:
+        steps.append({action: [32, 30]})
+        for label, w, h in [("First",120,height), ("Middle",160,50), ("Last",90,50)]:
+            steps.append({"assertBounds": dict(label=label, width=w, height=h, tolerance=0)})
+    yield "nesting", source, steps, None, {}, "logical nesting references and specificity passed"
 
-(out / "App.rv").write_text("""<template>
+    source = """<template>
 <window width="400px" height="400px">
   <div class="group"><button class="item" id="primary" aria-label="First" aria-current="page" tabindex="0">First</button></div>
   <div class="group" data-lock="yes"><button class="item" aria-current="false" data-lock="yes" tabindex="0">Second</button></div>
@@ -687,20 +653,19 @@ window,.group {display:flex;flex-direction:column;align-items:flex-start;}
 .item[id=primary][aria-label=First][aria-current=page]:not(:focus) {width:106px;}
 .item[aria-current=false] {height:44px;}
 .group { &:focus-within:not(.closed,.group[data-lock]) > .item {height:56px;} }
-</style>""", encoding="utf8")
-steps = []
-for i in range(4):
-    if i:
-        steps.append({"key":"Tab"})
-    for label in ("First", "Second", "Third"):
-        enabled = label == "First" and i == 1
-        w = 140 if enabled else 106 if label == "First" else 90
-        h = 56 if enabled else 44 if label == "Second" else 40
-        steps.append({"assertBounds":dict(label=label, width=w, height=h, tolerance=0)})
-check_hosts(steps, "nested focus and compound exclusions passed")
-compare_browser(steps, "nested focus and compound exclusions")
+</style>"""
+    steps = []
+    for i in range(4):
+        if i:
+            steps.append({"key":"Tab"})
+        for label in ("First", "Second", "Third"):
+            enabled = label == "First" and i == 1
+            w = 140 if enabled else 106 if label == "First" else 90
+            h = 56 if enabled else 44 if label == "Second" else 40
+            steps.append({"assertBounds":dict(label=label, width=w, height=h, tolerance=0)})
+    yield "compound", source, steps, None, {}, "nested focus and compound exclusions passed"
 
-(out / "App.rv").write_text("""<template>
+    source = """<template>
 <window width="400px" height="400px">
   <div class="tabs">
     <div class="source"><input type="checkbox" aria-label="Toggle" v-model="state"/></div>
@@ -724,18 +689,17 @@ window,.tabs {display:flex;flex-direction:column;align-items:flex-start;}
     }
     &:has(> input:checked) { & ~ .panel {height:40px;} }
 } }
-</style>""", encoding="utf8")
-steps = []
-for keys, on in [([],False), (["Tab","Space"],True), (["Space"],False)]:
-    steps.extend({"key": key} for key in keys)
-    for label in ("Adjacent", "Later", "Current", "Excluded", "Outside"):
-        width = 136 if label == "Current" or (on and label == "Adjacent") else 80
-        height = 40 if on and label != "Outside" else 30
-        steps.append({"assertBounds":dict(label=label, width=width, height=height, tolerance=0)})
-check_hosts(steps, "dependent sibling source and rollback passed")
-compare_browser(steps, "dependent sibling source")
+</style>"""
+    steps = []
+    for keys, on in [([],False), (["Tab","Space"],True), (["Space"],False)]:
+        steps.extend({"key": key} for key in keys)
+        for label in ("Adjacent", "Later", "Current", "Excluded", "Outside"):
+            width = 136 if label == "Current" or (on and label == "Adjacent") else 80
+            height = 40 if on and label != "Outside" else 30
+            steps.append({"assertBounds":dict(label=label, width=width, height=height, tolerance=0)})
+    yield "sibling", source, steps, None, {}, "dependent sibling source and rollback passed"
 
-(out / "App.rv").write_text("""<template>
+    source = """<template>
 <window width="400px" height="400px">
   <div class="row"><progress aria-label="Waiting"></progress><button>Pending</button></div>
   <div class="row"><progress aria-label="Zero" value="0" max="4"></progress><button>Started</button></div>
@@ -751,14 +715,13 @@ progress[aria-valuemax],progress[aria-valuenow] {height:29px;}
 button {width:80px;height:32px;}
 .row:has(> progress:indeterminate) button {width:144px;}
 progress:indeterminate + button {height:41px;}
-</style>""", encoding="utf8")
-steps = [{"assertBounds":dict(label=label, width=w, height=h, tolerance=0)}
-         for label,w,h in [("Waiting",130,14), ("Zero",105,14), ("Done",80,21),
-                           ("Pending",144,41), ("Started",80,32), ("Finished",80,32)]]
-check_hosts(steps, "progress value presence and authored attributes passed")
-compare_browser(steps, "progress value presence and authored attributes")
+</style>"""
+    steps = [{"assertBounds":dict(label=label, width=w, height=h, tolerance=0)}
+             for label,w,h in [("Waiting",130,14), ("Zero",105,14), ("Done",80,21),
+                               ("Pending",144,41), ("Started",80,32), ("Finished",80,32)]]
+    yield "progress", source, steps, None, {}, "progress value presence and authored attributes passed"
 
-(out / "App.rv").write_text("""<template>
+    source = """<template>
 <window width="400px" height="400px">
   <div class="row">
     <button class="field active" title="Button">Direct</button>
@@ -777,19 +740,18 @@ button {width:80px;height:30px;}
 }
 .field,.missing.other {button& {height:36px;}}
 button.field {height:30px;}
-</style>""", encoding="utf8")
-steps = []
-for i in range(3):
-    if i:
-        steps.append({"key":"Tab"})
-    for label,w,h in [("Direct",121,46 if i==1 else 36),("Descendant",104,30),
-                      ("Nested",80,36),("Outside",80,36)]:
-        steps.append({"assertBounds":dict(label=label,width=w,height=h,tolerance=0)})
-check_hosts(steps, "attached nesting prefix, ancestor edges and list specificity passed")
-compare_browser(steps, "attached nesting prefix")
+</style>"""
+    steps = []
+    for i in range(3):
+        if i:
+            steps.append({"key":"Tab"})
+        for label,w,h in [("Direct",121,46 if i==1 else 36),("Descendant",104,30),
+                          ("Nested",80,36),("Outside",80,36)]:
+            steps.append({"assertBounds":dict(label=label,width=w,height=h,tolerance=0)})
+    yield "prefix", source, steps, None, {}, "attached nesting prefix, ancestor edges and list specificity passed"
 
-for viewport_width in (240,400):
-    (out / "App.rv").write_text("""<template><window width="WIDTHpx" height="400px">
+    for viewport_width in (240,400):
+        source = """<template><window width="WIDTHpx" height="400px">
 <button>Bound</button><button>Floor</button><button>Reverse</button><button>Override</button>
 </window></template><style>
 body {margin:0;}
@@ -798,15 +760,14 @@ button {--cap:300px;width:clamp(48px,var(--cap),100%);height: min(10vh,50px);}
 button:nth-child(2) {width:max(150px,50%);}
 button:nth-child(3) {width:clamp(100px,50vw,40px);}
 button:nth-child(4) {width:88px;}
-</style>""".replace("WIDTH",str(viewport_width)), encoding="utf8")
-    inner = viewport_width - 20
-    steps = [{"assertBounds":dict(label=label,width=w,height=40,tolerance=0)}
-             for label,w in [("Bound",min(inner,300)),("Floor",max(150,inner//2)),
-                             ("Reverse",100),("Override",88)]]
-    compare_browser(steps,"dimension comparisons",viewport_width=viewport_width)
-    check_hosts(steps,"dimension comparisons")
+</style>""".replace("WIDTH",str(viewport_width))
+        inner = viewport_width - 20
+        steps = [{"assertBounds":dict(label=label,width=w,height=40,tolerance=0)}
+                 for label,w in [("Bound",min(inner,300)),("Floor",max(150,inner//2)),
+                                 ("Reverse",100),("Override",88)]]
+        yield f"dimensions-{viewport_width}", source, steps, None, dict(viewport_width=viewport_width), "dimension comparisons"
 
-(out / "App.rv").write_text("""<template>
+    source = """<template>
 <window width="400px" height="400px">
 <input type="checkbox" aria-label="Insert" v-model="state"/>
 <div class="row"><div v-if="state"></div>
@@ -823,20 +784,19 @@ button {width:80px;height:30px;}
   & [tabindex]:first-child:focus:not(:focus-visible) ~ .last {width:137px;}
   & [tabindex]:first-child:focus-visible ~ .last {width:123px;}
 }
-</style>""",encoding="utf8")
-steps = []
-for event,w in [(None,80),({"click":"Source"},137),({"click":"Insert"},80),
-                ({"click":"Source"},80),({"click":"Insert"},80),({"key":"Tab"},123)]:
-    if event:
-        steps.append(event)
-    inserted = sum(s.get("click")=="Insert" for s in steps)%2
-    steps.append({"assertBounds":dict(label="Next",width=80 if inserted else 110,
-                                     height=42 if inserted else 30,tolerance=0)})
-    steps.append({"assertBounds":dict(label="Last",width=w,height=45,tolerance=0)})
-compare_browser(steps,"ranked siblings",conditional=True)
-check_hosts(steps,"ranked siblings with focus and remount")
+</style>"""
+    steps = []
+    for event,w in [(None,80),({"click":"Source"},137),({"click":"Insert"},80),
+                    ({"click":"Source"},80),({"click":"Insert"},80),({"key":"Tab"},123)]:
+        if event:
+            steps.append(event)
+        inserted = sum(s.get("click")=="Insert" for s in steps)%2
+        steps.append({"assertBounds":dict(label="Next",width=80 if inserted else 110,
+                                         height=42 if inserted else 30,tolerance=0)})
+        steps.append({"assertBounds":dict(label="Last",width=w,height=45,tolerance=0)})
+    yield "ranked", source, steps, None, dict(conditional=True), "ranked siblings with focus and remount"
 
-(out / "App.rv").write_text("""<template><window width="400px" height="400px">
+    source = """<template><window width="400px" height="400px">
 <input type="checkbox" class="switch" aria-label="Switch" v-model="state.open"/>
 <div class="panel"></div>
 <input type="checkbox" class="alternate" aria-label="Alternate" v-model="state.other"/>
@@ -851,40 +811,33 @@ check_hosts(steps,"ranked siblings with focus and remount")
 }
 :root:not(.off):not(.hidden) {--h:32px;}
 button {width:var(--w,80px);height:var(--h);}
-</style>""",encoding="utf8")
-steps = []
-for event,w,h in [(None,80,32),("Switch",132,32),("Alternate",132,48),
-                  ("Switch",80,48),("Alternate",80,32)]:
-    if event:
-        steps.append({"click":event})
-    steps.append({"assertBounds":dict(label="Probe",width=w,height=h,tolerance=0)})
-compare_browser(steps,"nested relative lists")
-check_hosts(steps,"nested relative lists, sibling dependency and specificity")
+</style>"""
+    steps = []
+    for event,w,h in [(None,80,32),("Switch",132,32),("Alternate",132,48),
+                      ("Switch",80,48),("Alternate",80,32)]:
+        if event:
+            steps.append({"click":event})
+        steps.append({"assertBounds":dict(label="Probe",width=w,height=h,tolerance=0)})
+    yield "lists", source, steps, None, {}, "nested relative lists, sibling dependency and specificity"
 
-# An empty token list suppresses var() fallback. Observe the inherited token
-# on a separate element without overriding the original modal's CSS.
-modal_sheet = (Path(__file__).resolve().parent / "node_modules/daisyui/components/modal.css").read_bytes()
-assert hashlib.sha256(modal_sheet).hexdigest() == "d8a95a7092cdc44da009884a87641e323ed317d177a454a0d22defdc5beed135"
-(out / "modal.css").write_bytes(modal_sheet)
-direct_focus = "--modal-focus" in sys.argv
-controller = '' if direct_focus else '<input type="checkbox" aria-label="Controller" v-model="state"/>'
-(out / "App.rv").write_text("""<template><window width="400px" height="400px">""" + controller + """
+    # An empty token list suppresses var() fallback. Observe the inherited token
+    # on a separate element without overriding the original modal's CSS.
+    controller = '' if direct_focus else '<input type="checkbox" aria-label="Controller" v-model="state"/>'
+    source = """<template><window width="400px" height="400px">""" + controller + """
 <input type="checkbox" class="modal-toggle" aria-label="Toggle" v-model="state"/>
 <div class="modal"></div>
 <button>Probe</button></window></template>
 <script lang="rust">type State=bool;</script>
 <style src="modal.css"></style><style>
 button {width:calc(100px var(--page-scroll-lock, + 20px));height:32px;}
-</style>""", encoding="utf8")
-steps = []
-for event,w in [("Tab",120),("Space",100),("Space",120)]:
-    steps.append({"key":event})
-    steps.append({"assertBounds":dict(label="Probe",width=w,height=32,tolerance=0)})
-compare_browser(steps,"modal root variable",sheet=modal_sheet, shared_checks=not direct_focus)
-check_hosts(steps,"modal root variable")
-assert (out / "modal.css").read_bytes() == modal_sheet
+</style>"""
+    steps = []
+    for event,w in [("Tab",120),("Space",100),("Space",120)]:
+        steps.append({"key":event})
+        steps.append({"assertBounds":dict(label="Probe",width=w,height=32,tolerance=0)})
+    yield "modal", source, steps, None, dict(shared_checks=not direct_focus), "modal root variable"
 
-(out / "App.rv").write_text("""<template><window width="400px" height="400px">
+    source = """<template><window width="400px" height="400px">
 <input type="checkbox" aria-label="Toggle" v-model="state.invalid"/>
 <div class="group">
   <input class="field" aria-label="Field" :aria-invalid="state.invalid" v-model="state.text"/>
@@ -902,18 +855,17 @@ button {width:80px;height:30px;}
 .group:has([aria-invalid]:not([aria-invalid=false])) button {width:124px;}
 [aria-invalid=false] + button {height:40px;}
 .group:has([aria-invalid]:not([aria-invalid=false])) { & ~ .result {width:120px;} }
-</style>""",encoding="utf8")
-steps = []
-for i in range(3):
-    if i:
-        steps.append({"click":"Toggle"})
-    for label,w,h in [("Field",140 if i==1 else 80,36),("Hint",124 if i==1 else 80,30 if i==1 else 40),
-                      ("Result",120 if i==1 else 80,30)]:
-        steps.append({"assertBounds":dict(label=label,width=w,height=h,tolerance=0)})
-compare_browser(steps,"bound ARIA attributes",aria_binding=True)
-check_hosts(steps,"bound ARIA attributes")
+</style>"""
+    steps = []
+    for i in range(3):
+        if i:
+            steps.append({"click":"Toggle"})
+        for label,w,h in [("Field",140 if i==1 else 80,36),("Hint",124 if i==1 else 80,30 if i==1 else 40),
+                          ("Result",120 if i==1 else 80,30)]:
+            steps.append({"assertBounds":dict(label=label,width=w,height=h,tolerance=0)})
+    yield "aria", source, steps, None, dict(aria_binding=True), "bound ARIA attributes"
 
-(out / "App.rv").write_text("""<template><window width="400px" height="400px">
+    source = """<template><window width="400px" height="400px">
 <div class="root">
   <div class="line"><input type="checkbox" aria-label="First" v-model="state.first"/></div>
   <button>Outer</button>
@@ -939,18 +891,17 @@ button {width:80px;height:32px;}
 }
 .root button {width:92px;}
 button {height:32px;}
-</style>""",encoding="utf8")
-steps = []
-for event,a,b in [(None,92,92),("First",144,92),("Second",144,144),
-                  ("First",92,144),("Outside",92,144),("Second",92,92)]:
-    if event:
-        steps.append({"click":event})
-    for label,w in [("Outer",a),("Inner",b),("Other",80)]:
-        steps.append({"assertBounds":dict(label=label,width=w,height=32,tolerance=0)})
-compare_browser(steps,"nested logical subjects")
-check_hosts(steps,"nested logical subjects with live child paths")
+</style>"""
+    steps = []
+    for event,a,b in [(None,92,92),("First",144,92),("Second",144,144),
+                      ("First",92,144),("Outside",92,144),("Second",92,92)]:
+        if event:
+            steps.append({"click":event})
+        for label,w in [("Outer",a),("Inner",b),("Other",80)]:
+            steps.append({"assertBounds":dict(label=label,width=w,height=32,tolerance=0)})
+    yield "subjects", source, steps, None, {}, "nested logical subjects with live child paths"
 
-(out / "App.rv").write_text("""<template><window width="400px" height="400px">
+    source = """<template><window width="400px" height="400px">
 <input type="checkbox" aria-label="Toggle" v-model="state"/>
 <div class="row"><div class="item" :class="{muted:state}"></div><button>Dynamic</button></div>
 <div class="row"><div v-if="state"></div><div class="muted"></div><button>Shifted</button></div>
@@ -962,13 +913,41 @@ window,.row {display:flex;flex-direction:column;align-items:flex-start;}
 .row > :not(.muted:first-child) + button {width:126px;}
 .row > :not(:first-of-type) ~ button {height:45px;}
 .row button {width:80px;height:30px;}
-</style>""",encoding="utf8")
-steps = []
-for i in range(3):
-    if i:
-        steps.append({"click":"Toggle"})
-    for label,w,h in [("Dynamic",80 if i==1 else 126,30),("Shifted",126 if i==1 else 80,45 if i==1 else 30),
-                      ("Alone",80,30)]:
-        steps.append({"assertBounds":dict(label=label,width=w,height=h,tolerance=0)})
-compare_browser(steps,"negated source rank",conditional=True,class_binding=True)
-check_hosts(steps,"negated source rank, class changes and mounted siblings")
+</style>"""
+    steps = []
+    for i in range(3):
+        if i:
+            steps.append({"click":"Toggle"})
+        for label,w,h in [("Dynamic",80 if i==1 else 126,30),("Shifted",126 if i==1 else 80,45 if i==1 else 30),
+                          ("Alone",80,30)]:
+            steps.append({"assertBounds":dict(label=label,width=w,height=h,tolerance=0)})
+    yield "negation", source, steps, None, dict(conditional=True, class_binding=True), "negated source rank, class changes and mounted siblings"
+
+
+def main():
+    out = Path(__file__).resolve().parents[2] / "target/css-relations"
+    out.mkdir(exist_ok=True, parents=True)
+    path = sys.argv[sys.argv.index("--browser")+1] if "--browser" in sys.argv else None
+    with chrome(path) as browser:
+        for name, source, steps, theme, reference, label in fixtures("--modal-focus" in sys.argv):
+            (out / "App.rv").write_text(source, encoding="utf8")
+            (out / "steps.json").write_text(json.dumps(steps), encoding="utf8")
+            if name == "modal":
+                reference["sheet"] = modal_sheet()
+                (out / "modal.css").write_bytes(reference["sheet"])
+            options = ["--theme", theme] if theme else []
+            hosts = NativeHosts()
+            for mode in ("required", "off"):
+                run = hosts.run(Path(sys.argv[1]).resolve(), out, mode, *options)
+                if run.returncode:
+                    raise RuntimeError((mode, label, (run.stdout + run.stderr)[:2200]))
+                print(mode, label)
+            if browser and reference is not None:
+                compare_browser(browser, source, steps, **reference)
+                print("Chrome", name, "bounds passed")
+            if name == "modal":
+                assert (out / "modal.css").read_bytes() == reference["sheet"]
+
+
+if __name__ == "__main__":
+    main()

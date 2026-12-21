@@ -1,5 +1,5 @@
 """Check software compositing and reset against Chrome."""
-from paint_triplet import compare
+from paint_triplet import Triplet
 
 markup = """<div class="stage"><div class="row"><div class="inverse"></div><div class="blend"></div><div class="brightness"><div class="child"></div></div></div><input type="checkbox" aria-label="Toggle"/></div>"""
 css = """
@@ -14,4 +14,8 @@ body {margin:0}
 .brightness {filter:brightness(50%)}
 .stage:has(:checked) .row div {filter:none;mix-blend-mode:normal}
 """
-compare("target/css-composite", markup, css)
+
+fixture = Triplet('target/css-composite', markup, css)
+
+if __name__ == "__main__":
+    fixture.run()

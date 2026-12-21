@@ -1,6 +1,6 @@
 """Check reversed and coincident lines as well as placement reset."""
+from paint_triplet import Triplet
 from grid_keywords import markup
-from paint_triplet import compare
 
 css = """
 body {margin:0}
@@ -14,5 +14,8 @@ body {margin:0}
 .third .ink {grid-area:1 / 2 / 2 / 5}
 .stage:has(:checked) .ink {grid-area:unset}
 """
+
+fixture = Triplet('target/css-grid-lines', markup, css)
+
 if __name__ == "__main__":
-    compare("target/css-grid-lines", markup, css)
+    fixture.run()

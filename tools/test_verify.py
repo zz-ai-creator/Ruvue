@@ -21,6 +21,20 @@ class Planner(unittest.TestCase):
         args = dict(level=level, package=packages, base=None, case=None, reuse=False, native=False, web_parity=False)
         return v.plan(argparse.Namespace(**{**args, **opts}), self.meta)
 
+    def test_css_case_does_not_narrow_full_validation(self):
+        level, focused = self.plan("L1", ["ruvue-css"], css_case=["relations/paths", "grid_named"])
+        self.assertEqual(level, "L1")
+        self.assertEqual(dict(focused)["css-batch"][-4:], ["--case","relations/paths","--case","grid_named"])
+        self.assertIn("cli-build", dict(focused))
+        self.assertNotIn("desktop", dict(focused))
+        with patch.object(v, "changed", return_value=["Cargo.lock"]):
+            level, steps = self.plan("L2", css_case=["grid_named"])
+            commands = dict(steps)
+            self.assertEqual(level, "L3")
+            self.assertNotIn("--case", commands["css-batch"])
+            self.assertIn("desktop", commands)
+            self.assertIn("quickjs", commands["css-batch-quickjs"])
+
     def test_cross_crate(self):
         names = v.affected(self.meta, {"crates/ruvue-css/src/lib.rs"}, [], True)
         self.assertIn("ruvue-backend-ruvis", names)

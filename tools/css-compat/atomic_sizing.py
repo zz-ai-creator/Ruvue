@@ -1,5 +1,5 @@
 """Check atomic line sizing against true flex items sharing the same CSS."""
-from paint_triplet import compare
+from paint_triplet import Triplet
 
 markup = '<div class="stage"><div class="row">' + ''.join(
     f'<div class="slot {name}"><div class="a"></div><div class="b"></div></div>'
@@ -21,4 +21,8 @@ body {margin:0}
 .stage:has(:checked) .a {width:48px}
 .stage:has(:checked) .b {width:40px}
 """
-compare("target/css-atomic-sizing",markup,css)
+
+fixture = Triplet('target/css-atomic-sizing', markup, css)
+
+if __name__ == "__main__":
+    fixture.run()

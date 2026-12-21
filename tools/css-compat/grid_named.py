@@ -1,6 +1,6 @@
 """Compare inherited line names, named areas and a named span in both hosts."""
+from paint_triplet import Triplet
 from grid_keywords import markup
-from paint_triplet import compare
 
 css = """
 body {margin:0}
@@ -19,5 +19,8 @@ body {margin:0}
 .stage:has(:checked) .second {grid-template-areas:"b b a"}
 .stage:has(:checked) .third .ink {grid-column-end:span 1 end}
 """
+
+fixture = Triplet('target/css-grid-named', markup, css)
+
 if __name__ == "__main__":
-    compare("target/css-grid-named", markup, css)
+    fixture.run()

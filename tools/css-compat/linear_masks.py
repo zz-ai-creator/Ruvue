@@ -1,5 +1,6 @@
 """Compare axis-aligned subtree alpha masks before and after reset."""
-from linear_fields import compare, markup
+from paint_triplet import Triplet
+from linear_fields import markup
 
 css = """
 body {margin:0}
@@ -11,4 +12,8 @@ body {margin:0}
 .third {mask:linear-gradient(0, black, transparent)}
 .stage:has(:checked) .row > div {mask-image:none}
 """
-compare("target/css-linear-masks",markup,css)
+
+fixture = Triplet('target/css-linear-masks', markup, css)
+
+if __name__ == "__main__":
+    fixture.run()

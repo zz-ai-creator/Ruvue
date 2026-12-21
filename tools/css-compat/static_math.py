@@ -1,5 +1,5 @@
 """Compare dimensioned CSS math with Chrome before, during and after activation."""
-from paint_triplet import compare
+from paint_triplet import Triplet
 
 markup = """<div class="stage"><div class="row"><div class="slot"><div class="a"></div></div><div class="slot"><div class="b"></div></div><div class="slot"><div class="c"></div></div></div><input type="checkbox" aria-label="Toggle"/></div>"""
 css = """
@@ -15,4 +15,8 @@ body {margin:0}
 .stage:has(:checked) .b {width:rem(100px,72px)}
 .stage:has(:checked) .c {width:calc(cos(0turn) * 44px)}
 """
-compare("target/css-static-math", markup, css)
+
+fixture = Triplet('target/css-static-math', markup, css)
+
+if __name__ == "__main__":
+    fixture.run()

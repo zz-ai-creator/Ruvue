@@ -1,5 +1,5 @@
 """Check conditional layout against Chrome, including negated invalid spacing."""
-from paint_triplet import compare
+from paint_triplet import Triplet
 
 markup = '<div class="stage"><div class="row">' + ''.join(
     f'<div class="slot {name}"><div class="ink"></div><div class="ink"></div></div>'
@@ -29,4 +29,8 @@ body {margin:0}
   .ink {background:red}
 }
 """
-compare("target/css-spacing-queries", markup, css)
+
+fixture = Triplet('target/css-spacing-queries', markup, css)
+
+if __name__ == "__main__":
+    fixture.run()

@@ -1,5 +1,5 @@
 """Compare subtree alpha, signed offsets, filter order, and reset."""
-from paint_triplet import compare
+from paint_triplet import Triplet
 
 markup = """<div class="stage"><div class="row">
 <div class="first"><div class="child"></div></div>
@@ -17,5 +17,8 @@ body {margin:0}
 .third {filter:drop-shadow(0 -26px 0 blue) drop-shadow(26px 0 green)}
 .stage:has(:checked) .row > div {filter:none}
 """
+
+fixture = Triplet('target/css-drop-shadow', markup, css)
+
 if __name__ == "__main__":
-    compare("target/css-drop-shadow", markup, css)
+    fixture.run()

@@ -1,5 +1,5 @@
 """Check physical and logical border cascade and reset against Chrome."""
-from paint_triplet import compare
+from paint_triplet import Triplet
 
 markup = """<div class="stage"><div class="row"><div class="physical"></div><div class="logical"></div><div class="block"><div class="child"></div></div></div><input type="checkbox" aria-label="Toggle"/></div>"""
 css = """
@@ -14,4 +14,8 @@ body {margin:0}
 .stage:has(:checked) .logical {direction:ltr}
 .stage:has(:checked) .block {border-block:none}
 """
-compare("target/css-edges", markup, css)
+
+fixture = Triplet('target/css-edges', markup, css)
+
+if __name__ == "__main__":
+    fixture.run()

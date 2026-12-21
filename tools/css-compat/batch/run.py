@@ -1,288 +1,246 @@
-"""Stateless CSS batch pilot. See README.md for the two independent comparisons."""
-
+"""Development-only CSS batches using the standard Preview and the original oracles."""
 import argparse
-import hashlib
+from collections import defaultdict
+import importlib
 import json
 import os
-import random
-import statistics
-import sys
-import time
-from contextlib import ExitStack
 from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import time
 
-from build import HERE, ROOT, prepare
-from hosts import (
-    PHASES,
-    SIZE,
-    Chrome,
-    check_pixels,
-    native,
-    native_image,
-    read_frames,
-    receive,
-    resources,
-    send,
-)
-from playwright.sync_api import sync_playwright
-
-sys.path.insert(0, str(HERE.parent))
-import alignment
-import flex_keywords
-import grid_implicit
-import grid_keywords
-import grid_lines
-import grid_named
-from paint_triplet import browser_source, native_source
-
-FAMILIES = (grid_keywords, grid_lines, grid_implicit, grid_named, flex_keywords, alignment)
+HERE = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(HERE), str(HERE.parent)]
+from browser_case import chrome
+from native_hosts import verify_actions, verify_steps
+from offline_batch import batch, digest, encode, require
+from verify import ROOT, inventory, manifest
+import computed
+import relations
 
 
-def sha(data):
-    return hashlib.sha256(data).hexdigest()
+def plan(selected):
+    entries = manifest()
+    groups = {}
+    for name, command, _ in inventory(None, None, ROOT):
+        spec = entries[name]
+        if spec == "isolated":
+            continue
+        if spec["runner"] == "relations":
+            groups[name] = {f"relations/{key}": dict(steps=n, behavior=b, browser=c, runner="relations")
+                            for key, (n, b, c) in spec["scenarios"].items()}
+        else:
+            item = dict(spec, browser=True)
+            if spec["runner"] == "paint":
+                item["module"] = next(p.stem for p in command if isinstance(p, Path) and p.parent == HERE)
+                if item["module"] == "text_background":
+                    require("--clipped" in command, name)
+                require(("--script" in command) == (spec["behavior"] == "script"), name)
+            groups[name] = {name: item}
+    all_cases = {k: v for group in groups.values() for k, v in group.items()}
+    chosen = {}
+    for name in selected or groups:
+        if name in entries and name not in groups:
+            raise ValueError(f"{name} requires the standalone CSS gate")
+        if name not in groups and name not in all_cases:
+            raise ValueError(f"Unknown CSS case: {name}")
+        for key in groups.get(name, [name]):
+            require(key not in chosen, f"Duplicate selection: {key}")
+            chosen[key] = all_cases[key]
+    require(chosen, "No cases selected")
+    return chosen, [name for name, mode in entries.items() if mode == "isolated"]
 
 
-def case(index):
-    module = FAMILIES[index % len(FAMILIES)]
-    css = module.css
-    if index >= len(FAMILIES):
-        # Intentional colour variations stress isolation; these are not new property tests.
-        if css.count("background:blue") != 1:
-            raise ValueError("Review variant generation for " + module.__name__)
-        css = css.replace("background:blue", f"background:#{index * 2654435761 & 0xFFFFFF:06x}")
-    return native_source(module.markup, css), browser_source(module.markup, css)
+def prepare_inputs(browser, cases, work, report):
+    fixtures = {}
+    if any(s["runner"] == "relations" for s in cases.values()):
+        for name, *data in relations.fixtures():
+            require(name not in fixtures, name)
+            fixtures[name] = data
+        expected = manifest()["relations"]["scenarios"]
+        require(list(fixtures) == list(expected), "Changed relations inventory")
+    inputs, paints, references = [], {}, {}
+    for name, spec in cases.items():
+        report["active"] = name
+        out = work / name
+        out.mkdir(parents=True)
+        theme = None
+        if spec["runner"] == "relations":
+            source, steps, theme, ref, _ = fixtures[name.split("/")[1]]
+            (out / "App.rv").write_text(source, encoding="utf8")
+            require(spec["browser"] == (ref is not None), name)
+            if ref is not None:
+                if name == "relations/modal":
+                    ref["sheet"] = relations.modal_sheet()
+                    (out / "modal.css").write_bytes(ref["sheet"])
+                relations.compare_browser(browser, source, steps, **ref)
+        elif spec["runner"] == "computed":
+            steps = computed.prepare(browser, out)
+        else:
+            fixture = importlib.import_module(spec["module"]).fixture
+            steps = fixture.prepare(browser, out, spec["behavior"] == "script", references)
+            paints[name] = fixture
+        require(len(steps) == spec["steps"], (name, len(steps), spec))
+        files = [out / "App.rv", *sorted(out.glob("*.css"))]
+        scenario = out / "steps.json"
+        scenario.write_bytes(encode(steps))
+        inputs.append(dict(id=name, files=list(map(str, files)), scenario=str(scenario), theme=theme))
+        report["inputs"][name] = dict(behavior=spec["behavior"], files={p.name: digest(p.read_bytes()) for p in files},
+            theme=theme, steps=len(steps), scenario=digest(encode(steps).replace(encode(str(out))[1:-1], b"$CASE")),
+            chrome={p.name: digest(p.read_bytes()) for p in out.glob("chrome-*.png")})
+    report["referenceTriplets"] = len(references)
+    return inputs, paints
 
 
-def summary(values):
-    return {"median": statistics.median(values), "p95": sorted(values)[int(0.95 * len(values))]}
+def check_output(name, work, paints, report, mode):
+    if name in paints:
+        paints[name].verify(work / name, mode)
+    info = report["inputs"][name]
+    for file, sha in info["files"].items():
+        require(digest((work / name / file).read_bytes()) == sha, (name, file, "changed source"))
+    info["pixels"] = {p.name: digest(p.read_bytes()) for p in (work / name).glob("*.png")
+                      if not p.name.startswith("chrome-")}
 
 
-def write(path, data):
-    path.write_text(json.dumps(data, indent=2), encoding="utf8")
+def individual(cli, inputs, cases, engine, work, paints, report):
+    # Equal-coverage control: one full development CLI + one Preview per fixture.
+    for item in inputs:
+        name = item["id"]
+        report["active"] = name
+        # Stable, unique entry per case lets Cargo reuse each control across trials.
+        entry = work.parent / "controls" / name
+        entry.mkdir(exist_ok=True, parents=True)
+        for src in map(Path, item["files"]):
+            (entry / src.name).write_bytes(src.read_bytes())
+        args = [cli, "test", entry / "App.rv", "--scenario", item["scenario"], "--engine", engine, "--json"]
+        if item["theme"]:
+            args += ["--theme", item["theme"]]
+        child = subprocess.run(args, env=dict(os.environ, RUVUE_DEV_HOST="required"),
+                               capture_output=True, timeout=900)
+        require(not child.returncode, (name, child.stderr[-600:], child.stdout[:500]))
+        if name == "computed":
+            computed.check_warnings("individual", child.stderr.decode().splitlines())
+        data = json.loads(child.stdout)
+        behavior = cases[name]["behavior"]
+        require(data["behavior"] == behavior, name)
+        verify_steps(data, json.loads(Path(item["scenario"]).read_bytes()),
+                     engine if behavior == "script" else "native",
+                     "rust-view" if behavior == "rust" else "shared")
+        report["inputs"][name]["results"] = data["steps"]
+        report["hosts"].append(data["hostCache"])
+        check_output(name, work, paints, report, "individual")
 
 
-def orders(count, seed):
-    ids = list(range(count))
-    shuffled = ids.copy()
-    random.Random(seed).shuffle(shuffled)
-    return {"forward": ids, "reverse": ids[::-1], "random": shuffled}
+def replay(cli, inputs, cases, engine, slot, work, paints, report):
+    report["active"] = "prepare"
+    start = time.monotonic()
+    run = subprocess.run([cli, "--json"], input=encode(dict(slot=str(slot), cases=inputs)),
+        env=dict(os.environ, RUVUE_PREPARE_OFFLINE=engine, RUVUE_DEV_HOST="required"),
+        capture_output=True, timeout=1800)
+    report["prepareSeconds"] = time.monotonic() - start
+    (work / "compiler.log").write_bytes(run.stderr)
+    require(not run.returncode, (run.stdout[:700], run.stderr[-300:]))
+    pack = json.loads(run.stdout)
+    require(pack["ok"] and set(pack["cases"]) == set(cases), "Missing or unexpected document")
+    if "computed" in cases:
+        computed.check_warnings("prepare", run.stderr.decode().splitlines())
+    groups = defaultdict(list)
+    for item in inputs:
+        name = item["id"]
+        entry = pack["cases"][name]
+        frame = entry["frame"]
+        behavior = cases[name]["behavior"]
+        expected = engine if behavior == "script" else "native"
+        require(entry["behavior"] == behavior and entry["engine"] == frame["view"]["engine"] == expected
+                and entry["requiresVm"] is (expected != "native"), (name, behavior, entry["behavior"]))
+        require(frame["options"]["scenario"] == item["scenario"] and
+                frame["options"].get("theme") == item["theme"], name)
+        groups[frame["host"]].append(name)
+    hosts = {h["host"]: h for h in pack["hosts"]}
+    require(len(hosts) == len(pack["hosts"]) and set(hosts) == set(groups), "Wrong host inventory")
+    report["hosts"] = pack["hosts"]
+    start = time.monotonic()
+    with (work / "trace.jsonl").open("wb") as trace:
+        for host, names in groups.items():
+            report["active"] = names
+            binary = Path(hosts[host]["executable"])
+            frames = [pack["cases"][name]["frame"] for name in names]
+            def validate(idx, result):
+                name = names[idx]
+                steps = json.loads((work / name / "steps.json").read_bytes())
+                try:
+                    verify_actions(result, steps)
+                except (ValueError, RuntimeError) as error:
+                    raise RuntimeError(f"{name}: {error}") from error
+                report["inputs"][name]["results"] = result["steps"]
+
+            status = batch(binary, frames, None, range(len(names)), trace, host, validate=validate)
+            hosts[host].update(status, cases=names)
+    report["replaySeconds"] = time.monotonic() - start
+    for name in cases:
+        report["active"] = name
+        check_output(name, work, paints, report, "batch")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("cli", type=Path)
-    parser.add_argument("--count", type=int, default=len(FAMILIES))
-    parser.add_argument("--seed", type=int, default=20261221)
-    parser.add_argument("--out", type=Path, default=ROOT / "target/css-batch")
-    modes = parser.add_mutually_exclusive_group()
-    modes.add_argument(
-        "--static", action="store_true", help="Include one static Rust pass over the original cases"
-    )
-    modes.add_argument(
-        "--control", action="store_true", help="Calibrate with a fresh Ruvue process for every input"
-    )
-    modes.add_argument(
-        "--verify-control", action="store_true", help="Verify three orders against the calibration"
-    )
+    parser.add_argument("cli", type=Path, nargs="?")
     parser.add_argument("--browser", type=Path)
+    parser.add_argument("--case", action="append")
+    parser.add_argument("--list", action="store_true")
+    parser.add_argument("--engine", choices=["v8", "quickjs"], default="v8")
+    parser.add_argument("--individual", action="store_true")
+    parser.add_argument("--script-only", action="store_true")
+    parser.add_argument("--out", type=Path, default=ROOT / "target/css-batch")
     args = parser.parse_args()
-    if not __debug__ or not len(FAMILIES) <= args.count <= 100000:
-        parser.error(f"Use normal Python and {len(FAMILIES)} to 100000 loads")
-    if args.static and args.count != len(FAMILIES):
-        parser.error("Static verification covers only the original cases")
-    path = args.out.resolve()
-    path.mkdir(exist_ok=True, parents=True)
-    output = path / ("control.json" if args.control else "report.json")
-    report = {
-        "status": "preparing",
-        "seed": args.seed,
-        "completed": 0,
-        "orders": {},
-        "static": {},
-        "resources": [],
-    }
-    write(output, report)
-    start = time.perf_counter()
+    if not __debug__:
+        parser.error("Python assertions must be enabled")
+    cases, isolated = plan(args.case)
+    if args.script_only:
+        cases = {name: spec for name, spec in cases.items() if spec["behavior"] == "script"}
+        require(cases, "No selected script scenarios")
+    if args.list:
+        print(json.dumps(dict(cases=cases, isolated=isolated), indent=2))
+        return
+    if not args.cli or not args.browser:
+        parser.error("Pass a debug CLI and --browser")
+    start = time.monotonic()
+    cli = args.cli.resolve(strict=True)
+    out = args.out.resolve()
+    out.mkdir(exist_ok=True, parents=True)
+    work = Path(tempfile.mkdtemp(dir=out, prefix="run-"))
+    renderer = os.getenv("RUVIS_PATH")
+    renderer = (subprocess.check_output(["git","rev-parse","HEAD"],cwd=renderer,text=True).strip()
+                if renderer else "registry")
+    report = dict(platform=sys.platform, renderer=renderer, lock=digest((ROOT / "Cargo.lock").read_bytes()),
+                  dirty=bool(subprocess.check_output(["git","status","--porcelain"], cwd=ROOT)),
+                  status="failed", engine=args.engine, inputs={}, hosts=[], isolated=isolated,
+                  mode="individual" if args.individual else "batch", cli=digest(cli.read_bytes()),
+                  revision=subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip())
+    print(work, flush=True)
     try:
-        execute(args, path, report)
-        report.update(status="passed")
-    except BaseException as e:
-        report.update(status="failed", error=str(e))
+        browser_path = args.browser.resolve(strict=True) if any(v["browser"] for v in cases.values()) else None
+        with chrome(browser_path) as browser:
+            report["chrome"] = browser.version if browser else None
+            inputs, paints = prepare_inputs(browser, cases, work, report)
+        report["referenceSeconds"] = time.monotonic() - start
+        if args.individual:
+            individual(cli, inputs, cases, args.engine, work, paints, report)
+        else:
+            replay(cli, inputs, cases, args.engine, out / "slot", work, paints, report)
+        require(digest(cli.read_bytes()) == report["cli"], "CLI changed during batch")
+        report.pop("active")
+        report["status"] = "passed"
+        report["steps"] = sum(row["steps"] for row in report["inputs"].values())
+    except Exception as error:
+        report["error"] = str(error)[:1200]
         raise
     finally:
-        report["total_seconds"] = time.perf_counter() - start
-        write(output, report)
-    print("Passed", report["completed"], "loads in", round(report["seconds"], 2), "s", flush=True)
-
-
-def execute(args, path, report):
-    folder = path / ("combined-build" if args.static else "build")
-    build_trace = path / "build.trace"
-    build_trace.write_bytes(b"")
-    env = dict(os.environ, RUVUE_DEV_ROOT=str(ROOT), TRACE_FILE=str(build_trace))
-    cli = args.cli.resolve(strict=True)
-    cases = [case(i) for i in range(args.count)]
-    identities = [sha(s.encode()) for s, _ in cases]
-    if len(set(identities)) != len(cases):
-        raise RuntimeError("Expected distinct inputs")
-    start = time.perf_counter()
-    exe = prepare(cli, folder, [s for s, _ in cases[: len(FAMILIES)]], env, args.static)
-    seconds = time.perf_counter() - start
-    links = build_trace.read_text().splitlines().count("ruvue_css_batch true false")
-    if links > 1:
-        raise RuntimeError("Expected at most one test binary link")
-    fingerprint = {
-        "count": len(cases),
-        "inputs": sha("".join(identities).encode()),
-        "exe": sha(exe.read_bytes()),
-        "cli": sha(cli.read_bytes()),
-    }
-    report.update(
-        identity=fingerprint,
-        build_seconds=seconds,
-        batch_links=links,
-        status="running",
-        verify_control=args.verify_control,
-        include_static=args.static,
-        fixtures=[module.__name__ for module in FAMILIES],
-    )
-    print(f"Prepared {exe.name} in {seconds:.2f}s with {links} host links", flush=True)
-    trace = path / "execution.trace"
-    trace.write_bytes(b"")
-    env["TRACE_FILE"] = str(trace)
-    if args.control:
-        start = time.perf_counter()
-        digests = []
-        for i, (source, _) in enumerate(cases):
-            with native(exe, folder, env) as host:
-                send(host, source)
-                frames, _, _ = receive(host, 0)
-                digests.append(sha(frames))
-            if (i + 1) % 100 == 0:
-                print("Independent starts", i + 1, flush=True)
-        report.update(digests=digests, completed=len(digests), seconds=time.perf_counter() - start)
-    else:
-        expected = None
-        if args.verify_control:
-            expected = control_digests(path / "control.json", fingerprint)
-        run(args, cases, exe, folder, path, env, report, expected)
-    if trace.stat().st_size or sha(exe.read_bytes()) != fingerprint["exe"]:
-        raise RuntimeError("Compiler invocation or binary change during batch")
-    if report["completed"] != (3 if args.verify_control else 1) * len(cases):
-        raise RuntimeError("Incomplete batch")
-    if args.static and len(report["static"]) != len(FAMILIES):
-        raise RuntimeError("Incomplete static verification")
-    report.update(rustc_invocations=0)
-
-
-def control_digests(path, identity):
-    control = json.loads(path.read_bytes())
-    if (
-        control.get("status") != "passed"
-        or control.get("identity") != identity
-        or len(control.get("digests", [])) != identity["count"]
-    ):
-        raise RuntimeError("Run --control again against these inputs and this test binary")
-    return control["digests"]
-
-
-def run(args, cases, exe, folder, path, env, report, expected):
-    with ExitStack() as stack:
-        pw = stack.enter_context(sync_playwright())
-        opts = (
-            {"executable_path": args.browser.resolve(strict=True)}
-            if args.browser
-            else {"channel": "chrome"}
-        )
-        browser = pw.chromium.launch(**opts)
-        stack.callback(browser.close)
-        chrome = Chrome(browser)
-        host = stack.enter_context(native(exe, folder, env))
-        report.update(chrome=browser.version, chrome_pid=chrome.pid, native_pid=host.pid)
-        static = [read_frames(host) for _ in FAMILIES] if args.static else []
-        first = {}
-        sequence = 0
-
-        def snapshot():
-            if chrome.browser_pid() != chrome.pid or host.poll() is not None:
-                raise RuntimeError("Shell exited or restarted")
-            report["resources"].append(
-                {
-                    "completed": report["completed"],
-                    "native": resources(host.pid),
-                    "chrome": resources(chrome.pid, True),
-                    "dom": chrome.cdp.send("Memory.getDOMCounters"),
-                }
-            )
-            write(path / "report.json", report)
-
-        def load(index, label):
-            nonlocal sequence
-            source, html = cases[index]
-            result_dir = path / "failures" / f"{label}-{index}"
-            begin = time.perf_counter()
-            send(host, source)
-            web = chrome.render(html)
-            captured = time.perf_counter()
-            frames, compile_us, native_us = receive(host, sequence)
-            sequence += 1
-            if expected is not None and sha(frames) != expected[index]:
-                for i, phase in enumerate(PHASES):
-                    result_dir.mkdir(parents=True, exist_ok=True)
-                    native_image(frames, i).save(result_dir / (phase + ".png"))
-                raise RuntimeError(f"Fresh-process comparison failed: {label} {index}")
-            for i, phase in enumerate(PHASES):
-                check_pixels(native_image(frames, i), web[i], result_dir / phase)
-            web_hash = sha(b"".join(im.tobytes() for im in web))
-            if first.setdefault(index, web_hash) != web_hash:
-                raise RuntimeError(f"Chrome order dependence: {label} {index}")
-            if label == "forward" and args.static:
-                reference = static[index]
-                for i, phase in enumerate(PHASES):
-                    check_pixels(
-                        native_image(frames, i),
-                        native_image(reference, i),
-                        result_dir / ("static-" + phase),
-                        [(0, 0, *SIZE)],
-                    )
-                report["static"][FAMILIES[index].__name__] = sha(reference)
-            return {
-                "wall_ms": (time.perf_counter() - begin) * 1000,
-                "chrome_ms": (captured - begin) * 1000,
-                "native_ms": native_us / 1000,
-                "compile_ms": compile_us / 1000,
-            }
-
-        for i in range(len(FAMILIES) if args.verify_control else 1):
-            load(i, "warm")
-        print("Warm shells", host.pid, chrome.pid, flush=True)
-        snapshot()
-        start = time.perf_counter()
-        schedule = orders(len(cases), args.seed) if args.verify_control else {"forward": range(len(cases))}
-        for label, order in schedule.items():
-            samples = []
-            for index in order:
-                samples.append(load(index, label))
-                report["completed"] += 1
-                if report["completed"] % 100 == 0:
-                    snapshot()
-                    print(
-                        label,
-                        report["completed"],
-                        "loads",
-                        round(time.perf_counter() - start, 2),
-                        "s",
-                        flush=True,
-                    )
-            report["orders"][label] = {k: summary([r[k] for r in samples]) for k in samples[0]}
-        report["seconds"] = time.perf_counter() - start
-        snapshot()
-        chrome.cdp.send("HeapProfiler.collectGarbage")
-        report["chrome_after_gc"] = {
-            "tree": resources(chrome.pid, True),
-            "dom": chrome.cdp.send("Memory.getDOMCounters"),
-        }
-        write(path / "chrome-digests.json", [first[i] for i in range(len(cases))])
+        report["seconds"] = time.monotonic() - start
+        (work / "report.json").write_text(json.dumps(report, indent=2), encoding="utf8")
+        print(report["status"], len(report["inputs"]), "cases", len(report["hosts"]), "hosts",
+              round(report["seconds"], 3), "s")
 
 
 if __name__ == "__main__":

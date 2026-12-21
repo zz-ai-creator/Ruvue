@@ -1,5 +1,5 @@
 """Atomic line layout, grid resets and inherited language selectors on both Rust hosts."""
-from paint_triplet import compare
+from paint_triplet import Triplet
 
 markup = """<div class="stage"><div class="row"><div class="line"><div class="a"></div><div class="b"></div><div class="c"></div></div><div class="grid"><div class="a"></div><div class="b"></div><div class="c"></div></div><div class="flags" lang="en-GB"><div class="a"></div></div></div><input type="checkbox" aria-label="Toggle"/></div>"""
 css = """
@@ -20,4 +20,4 @@ body {margin:0}
 .stage:has(:checked) .grid {grid-template:48px 48px / 48px 48px}
 .stage:has(:checked) .flags .a {height:64px}
 """
-compare("target/css-atomic", markup, css)
+Triplet("target/css-atomic", markup, css).run()

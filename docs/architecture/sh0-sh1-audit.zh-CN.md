@@ -21,7 +21,7 @@
 | 离线测试 | [Preview](../../apps/cli/src/ruvis_preview.inc#L61) 组装 Scene、Live、Bridge、输入和时钟。`measure` 的 `remount` 重建同一文档的 Preview。`test` 执行原场景逐步断言。析构调用两秒 `shutdown`，失败只记录到标准错误 | 复用现有输入路由、场景步骤和诊断。不能把同文档重挂当成跨文档加载，也不能让步骤通过掩盖关闭失败 |
 | 桌面开发 | [宿主选择](../../crates/ruvue-backend-ruvis/src/emit/development.rs#L575) 只为含 Rust 行为的开发桌面宿主生成可替换槽，未指定 `--watch` 时也可编入。是否监听另行决定。部分脚本经混合路径进入。[watch](../../crates/ruvue-backend-ruvis/src/emit/watch.inc#L62) 等待空闲、捕获和输入法组合结束，校验修订，试投影与试布局，提交后复用匹配实例 | 适合保态迭代。提交前拒绝且恢复成功可保留受管状态。发布新文档后 `revise/sync` 仍可能失败，不能承诺该阶段完整回滚 |
 | 静态发布与打包 | [生成模式](../../crates/ruvue-backend-ruvis/src/emit/development.rs#L372) 区分静态代码、开发文档和打包视图。[静态模板](../../crates/ruvue-backend-ruvis/src/emit/live.rs#L2772)、[绑定计划](../../crates/ruvue-backend-ruvis/src/emit/static_view.rs#L250) 与绑定工厂由构建决定 | 保留各自加载语义。静态常量可常驻。动态批测无法替代独立发布产物、原生依赖或跨引擎验收 |
-| CSS 原型 | [driver.rs](../../tools/css-compat/batch/driver.rs#L30) 暂存首份桌面文档，直接换槽，校验旧文档强引用。[scenario.rs](../../tools/css-compat/batch/scenario.rs#L53) 手建状态并发送激活，等待唤醒端断开 | 仅证明六个 Rust 模板及颜色变体的局部像素和顺序。未跑完整按键路由，也未确认后台作业退出。不要把私有换槽和手写输入复制到其他套件 |
+| CSS 原型 | 原型提交 `a7ef3db` 的 `driver.rs` 暂存首份桌面文档，直接换槽，校验旧文档强引用。`scenario.rs` 手建状态并发送激活，等待唤醒端断开 | 仅证明六个 Rust 模板及颜色变体的局部像素和顺序。未跑完整按键路由，也未确认后台作业退出。不要把私有换槽和手写输入复制到其他套件 |
 | Web API 本地探针 | 既有 82 份 TS 场景在 V8、QuickJS 独立程序正逆序各过 992 步。每例独立进程，使用已准备的 IR。生成物在本机忽略目录，未形成仓库验收入口 | 支持按引擎复用可执行文件。没有验证同进程隔离、82 份 Chrome 对照或所有 Rust 行为。约 3–4 秒的单引擎重放耗时不含构建和打包 |
 
 ### 发现与风险

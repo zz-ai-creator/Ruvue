@@ -1,0 +1,123 @@
+//! Private debug CLI input. Fixtures share a fixed build configuration within a batch.
+//! Only the scenario, theme and document may vary. No application is run here.
+use super::*;
+use std::{collections::BTreeMap, time::Instant};
+
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Fixture {
+    id: String,
+    files: Vec<PathBuf>,
+    scenario: PathBuf,
+    theme: Option<String>,
+}
+
+// A module's catalog includes its canonical path. Reuse one *empty* slot
+// across fixtures instead of rewriting the catalog or weakening its checks.
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Request {
+    slot: PathBuf,
+    cases: Vec<Fixture>,
+}
+
+struct Stage<'a>(&'a PathBuf, Vec<PathBuf>);
+
+impl Drop for Stage<'_> {
+    fn drop(&mut self) {
+        for file in &self.1 {
+            let _ = fs::remove_file(file);
+        }
+        let _ = fs::remove_dir(self.0);
+    }
+}
+
+#[derive(Default)]
+pub(super) struct OfflinePool {
+    hosts: BTreeMap<(String, [u8; 32]), Value>,
+}
+
+impl OfflinePool {
+    pub(super) fn prepare(
+        &mut self,
+        o: &Options,
+        renderer: &ruvue_build::Renderer,
+        engine: &str,
+        code: &str,
+        rust: Option<&Program>,
+        view: &[u8],
+    ) -> Result<Value> {
+        let key = (engine.to_owned(), Sha256::digest(code.as_bytes()).into());
+        if let std::collections::btree_map::Entry::Vacant(slot) = self.hosts.entry(key.clone()) {
+            let start = Instant::now();
+            let (artifact, _) = build(o, renderer, engine, code, true, false, &[], rust, true)?;
+            let built = artifact.ok_or("Missing offline artifact")?;
+            let host = built.fingerprint.ok_or("Missing offline seal")?;
+            slot.insert(
+                json!({"host":host, "executable":built.binary, "cache":built.cache_info,
+                "buildUs":start.elapsed().as_micros(),"rebuilt":built.rebuilt}),
+            );
+        }
+        Ok(json!({"host":self.hosts[&key]["host"],"options":o.preview,
+                  "view":serde_json::from_slice::<Value>(view)?}))
+    }
+}
+
+pub(crate) fn prepare_offline() -> Result<Value> {
+    if env::var("RUVUE_DEV_HOST").as_deref() != Ok("required")
+        || env::var_os("RUVUE_OUTPUT_DIR").is_some()
+    {
+        return Err("Offline preparation requires isolated development hosts".into());
+    }
+    let engine = env::var("RUVUE_PREPARE_OFFLINE")?;
+    let Request {
+        slot,
+        cases: fixtures,
+    } = serde_json::from_reader(std::io::stdin().lock())?;
+    if fixtures.is_empty() {
+        return Err("No offline inputs".into());
+    }
+    let mut pool = OfflinePool::default();
+    let mut records = BTreeMap::new();
+    for fixture in fixtures {
+        let id = fixture.id;
+        if id.is_empty() || records.contains_key(&id) {
+            return Err(format!("Duplicate or empty case: {id}").into());
+        }
+        fs::create_dir(&slot)?;
+        let mut stage = Stage(&slot, Vec::new());
+        for src in fixture.files {
+            let name = src.file_name().ok_or("Missing fixture name")?;
+            if name != "App.rv" && src.extension().is_none_or(|e| e != "css") {
+                return Err("Only App.rv and sibling CSS files are supported".into());
+            }
+            let dest = slot.join(name);
+            let mut file = fs::File::create_new(&dest)?;
+            stage.1.push(dest);
+            std::io::copy(&mut fs::File::open(src)?, &mut file)?;
+        }
+        let mut o = Options {
+            command: "test".into(),
+            engine: engine.clone(),
+            renderer: "software".into(),
+            entry: slot.join("App.rv"),
+            json: true,
+            preview: json!({"command":"test","scenario":fixture.scenario}),
+            ..Options::default()
+        };
+        if let Some(theme) = fixture.theme {
+            if !matches!(theme.as_str(), "light" | "dark" | "system") {
+                return Err("Invalid theme".into());
+            }
+            o.preview["theme"] = theme.into();
+        }
+        o.validate()?;
+        let mut result = execute_one(&o, Some(&mut pool)).map_err(|e| format!("{id}: {e}"))?;
+        if result["offline"].is_null() {
+            return Err(format!("{id}: {}", result["diagnostics"]).into());
+        }
+        records.insert(id,json!({"frame":result["offline"].take(),"engine":result["engine"],
+            "behavior":result["behavior"],"requiresVm":result["requiresVm"],"diagnostics":result["diagnostics"]}));
+    }
+    Ok(json!({"cases":records, "hosts":pool.hosts.into_values().collect::<Vec<_>>() }))
+}

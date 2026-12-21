@@ -1,80 +1,151 @@
-"""Checks for the batch protocol and acceptance rules. No browser or Cargo needed."""
-
+"""Guard coverage, isolation, replay integrity and CSS pixel oracles without running Cargo."""
 import io
-import unittest
+import json
+import os
+import subprocess
 from pathlib import Path
+import sys
 from tempfile import TemporaryDirectory
-from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
 
-from hosts import FRAME_BYTES, PHASES, SIZE, check_pixels, receive
 from PIL import Image
-from run import FAMILIES, case, control_digests, orders, write
+import run
+from benchmark import evidence
+from offline_batch import batch
+from paint_triplet import FRAMES, Triplet
+from verify import inventory, manifest, ROOT
 
 
 class BatchTests(unittest.TestCase):
-    def test_originals_and_variations(self):
-        for i, module in enumerate(FAMILIES):
-            native, html = case(i)
-            self.assertIn(module.css, native)
-            self.assertIn(module.css, html)
-            self.assertIn(module.markup, html)
-            self.assertIn("type State=bool;", native)
-            self.assertIn('v-model="state"', native)
-        self.assertEqual(len({case(i)[0] for i in range(1000)}), 1000)
+    def test_inventory_and_scopes(self):
+        cases, isolated = run.plan([])
+        self.assertEqual(len(manifest()), 115)
+        self.assertEqual(len(isolated), 73)
+        self.assertEqual(len(cases), 73)
+        self.assertEqual(sum(c["steps"] for c in cases.values()), 646)
+        self.assertEqual(sum(c["behavior"] == "script" for c in cases.values()), 17)
+        self.assertEqual(len(inventory(None, None, ROOT, False)), 113)
+        self.assertEqual(len(run.plan(["relations"])[0]), 32)
+        self.assertEqual(list(run.plan(["grid_lines", "relations/focus"])[0]),
+                         ["grid_lines", "relations/focus"])
+        with self.assertRaisesRegex(RuntimeError, "Duplicate"):
+            run.plan(["relations", "relations/checked"])
+        for invalid in ("gallery", "relations/missing"):
+            with self.assertRaises(ValueError):
+                run.plan([invalid])
+        for bad in ('{"grid":1,"grid":2}', '{}'):
+            with patch.object(Path, "read_bytes", return_value=bad.encode()), self.assertRaises(ValueError):
+                inventory(None, None, ROOT)
 
-    def test_every_order_is_a_permutation(self):
-        runs = orders(1000, 42)
-        self.assertEqual(runs, orders(1000, 42))
-        self.assertEqual(runs["reverse"], runs["forward"][::-1])
-        self.assertNotEqual(runs["random"], runs["forward"])
-        for run in runs.values():
-            self.assertEqual(sorted(run), list(range(1000)))
+    def test_steps_and_oracle(self):
+        expected = [{"key":"Tab"}, {"assertVisible":"Example"}]
+        good = [{"ok": True, "action": next(iter(s))} for s in expected]
+        run.verify_actions({"steps":good}, expected)
+        for bad in (good[::-1], good[1:], good+good, [dict(good[0], ok=False), good[1]]):
+            with self.assertRaises(RuntimeError):
+                run.verify_actions({"steps":bad}, expected)
+        for stale in (dict(status="failed"), dict(status="passed", inputs={})):
+            with self.assertRaises(ValueError):
+                evidence(stale)
 
-    def test_cannot_reuse_stale_or_incomplete_control(self):
+    def test_protocol_rejects_wrong_generation_and_truncation(self):
         with TemporaryDirectory() as tmp:
-            path = Path(tmp) / "control.json"
-            identity = {"inputs": "a", "count": 1, "exe": "b", "cli": "c"}
-            valid = {"identity": identity, "status": "passed", "digests": ["digest"]}
-            write(path, valid)
-            self.assertEqual(control_digests(path, identity), ["digest"])
-            for key in ("inputs", "exe", "cli"):
-                with self.assertRaises(RuntimeError):
-                    control_digests(path, {**identity, key: "different"})
-            for change in ({"status": "failed"}, {"digests": []}):
-                write(path, {**valid, **change})
-                with self.assertRaises(RuntimeError):
-                    control_digests(path, identity)
+            path = Path(tmp) / "fake.py"
+            path.write_text("""import os,sys,json
+sys.stdin.readline()
+print(json.dumps(dict(pid=os.getpid(),generation=2,closed=True,engine='native')))
+""")
+            frame = dict(view=dict(engine="native"))
+            real = subprocess.Popen
+            with patch("offline_batch.sp.Popen", side_effect=lambda argv, **kw: real([sys.executable, path], **kw)):
+                for n in range(2):
+                    with self.assertRaises(RuntimeError):
+                        batch(path, [frame], [(None, b"")], [0], io.BytesIO(), "negative")
+                    path.write_text("import sys\nsys.stdin.readline()\n")
 
-    def test_truncated_or_reordered_frames_fail(self):
-        raw = bytes(FRAME_BYTES * len(PHASES))
-        header = b"FRAME 7 4 5\n"
-
-        def host(payload):
-            return SimpleNamespace(stdout=io.BytesIO(header + payload))
-
-        self.assertEqual(receive(host(raw), 7), (raw, 4, 5))
-        with self.assertRaisesRegex(RuntimeError, "Truncated"):
-            receive(host(raw[:-1]), 7)
-        with self.assertRaisesRegex(RuntimeError, "Bad response"):
-            receive(host(raw), 8)
-
-    def test_one_pixel_error_and_full_frame_boundaries(self):
+    def test_no_reference_or_state_sharing_between_contexts(self):
         with TemporaryDirectory() as tmp:
-            folder = Path(tmp) / "failure"
-            expected = Image.new("RGB", SIZE)
+            folder = Path(tmp)
+            pages = []
+            from contextlib import contextmanager
+            @contextmanager
+            def page(*args):
+                from unittest.mock import Mock
+                p = Mock()
+                p.screenshot.return_value = b"new"
+                pages.append(p)
+                yield p
+            with patch("paint_triplet.page_for", page):
+                cache = {}
+                original = Triplet("", "a", "css")
+                original.prepare(None, folder, False, cache)
+                original.prepare(None, folder, True, cache)
+                Triplet("", "a", "different").prepare(None, folder, False, cache)
+                original.prepare(None, folder, True, {})
+                self.assertEqual(len(pages), 3)
+                self.assertTrue(all(p.screenshot.call_count == 3 for p in pages))
+
+    def test_pixel_and_full_frame_boundaries(self):
+        fixture = Triplet("", "", "")
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            image = Image.new("RGB", (320, 140))
+            for name in FRAMES:
+                image.save(folder / f"chrome-{name}.png")
+                image.save(folder / f"{name}.png")
+            fixture.verify(folder, "required")
             for point in ((0, 0), (199, 95), (208, 0), (303, 95)):
-                actual = expected.copy()
-                actual.putpixel(point, (0, 0, 1))
-                with self.assertRaisesRegex(RuntimeError, "Pixel mismatch"):
-                    check_pixels(actual, expected, folder)
-                with Image.open(folder / "diff.png") as diff:
-                    self.assertEqual(diff.getpixel(point), (0, 0, 1))
-            actual = expected.copy()
-            actual.putpixel((96, 0), (1, 0, 0))
-            check_pixels(actual, expected, folder)
-            with self.assertRaisesRegex(RuntimeError, "Pixel mismatch"):
-                check_pixels(actual, expected, folder, [(0, 0, *SIZE)])
+                other = image.copy()
+                other.putpixel(point, (0, 0, 1))
+                other.save(folder / "base.png")
+                with self.assertRaises(AssertionError):
+                    fixture.verify(folder, "batch")
+            other = image.copy()
+            other.putpixel((96, 0), (0, 0, 1))
+            other.save(folder / "base.png")
+            fixture.verify(folder, "batch")
+            with self.assertRaises(AssertionError):
+                fixture.verify(folder, "off")
+
+
+def check_cli(cli):
+    with TemporaryDirectory(dir=ROOT / "target") as tmp:
+        folder = Path(tmp)
+        source = (ROOT / "tools/events/Activation.rv").read_text(encoding="utf8")
+        def request(i, text):
+            out = folder / str(i)
+            out.mkdir()
+            path = out / "App.rv"
+            path.write_text(text, encoding="utf8")
+            return dict(id=str(i), files=[str(path)], scenario=str(out / "steps.json"))
+        cases = [request(1, source),
+                 request(2, source.replace("240px", "280px")),
+                 request(3, source.replace("Log {}", "Changed {}"))]
+        slot = folder / "slot"
+        def submit(inputs):
+            return subprocess.run([cli, "--json"], capture_output=True, timeout=900,
+                input=json.dumps(dict(slot=str(slot), cases=inputs)).encode(),
+                env=dict(os.environ, RUVUE_DEV_HOST="required", RUVUE_PREPARE_OFFLINE="v8"))
+        result = submit(cases)
+        if result.returncode:
+            raise RuntimeError((result.stdout[:600], result.stderr[-600:]))
+        data = json.loads(result.stdout)
+        a, b, c = [data["cases"][str(i)]["frame"] for i in range(1, 4)]
+        assert len(data["hosts"]) == 2 and a["host"] == b["host"] != c["host"]
+        assert a["view"] != b["view"] and a["view"]["bridge"]["catalog"] == c["view"]["bridge"]["catalog"]
+        assert not slot.exists()
+        assert submit(cases[:1] * 2).returncode != 0
+        assert submit([request(4, "<template>")]).returncode != 0
+        assert not slot.exists()
+        slot.mkdir()
+        sentinel = slot / "App.rv"
+        sentinel.write_text("occupied", encoding="utf8")
+        assert submit(cases).returncode != 0 and sentinel.read_text() == "occupied"
 
 
 if __name__ == "__main__":
+    if len(sys.argv) == 3 and sys.argv[1] == "--cli":
+        check_cli(sys.argv[2])
+        del sys.argv[1:]
     unittest.main()

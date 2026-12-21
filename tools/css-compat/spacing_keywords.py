@@ -1,5 +1,5 @@
 """Compare inherited spacing and logical overrides across dynamic parent styles."""
-from paint_triplet import compare
+from paint_triplet import Triplet
 
 markup = '<div class="stage"><div class="row">' + ''.join(
     f'<div class="slot {name}"><div class="inner"><div class="ink"></div><div class="ink"></div></div></div>'
@@ -22,4 +22,8 @@ body {margin:0}
 .stage:has(:checked) .second {column-gap:4px}
 .stage:has(:checked) .third .inner {margin-left:12px}
 """
-compare("target/css-spacing-keywords", markup, css)
+
+fixture = Triplet('target/css-spacing-keywords', markup, css)
+
+if __name__ == "__main__":
+    fixture.run()

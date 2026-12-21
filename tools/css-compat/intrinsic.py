@@ -1,5 +1,5 @@
 """Compare preferred widths, flex bases and intrinsic tracks on both Rust hosts."""
-from paint_triplet import compare
+from paint_triplet import Triplet
 
 content = '<div class="part"></div><div class="part"></div>'
 markup = f"""<div class="stage"><div class="row"><div class="width"><div class="box">{content}</div></div><div class="flex"><div class="box">{content}</div></div><div class="grid"><div class="box">{content}</div><div class="end"></div></div></div><input type="checkbox" aria-label="Toggle"/></div>"""
@@ -19,4 +19,8 @@ body {margin:0}
 .stage:has(:checked) .flex>.box {flex-basis:min-content;height:max-content}
 .stage:has(:checked) .grid {grid-template-columns:minmax(min-content,max-content) 1fr}
 """
-compare("target/css-intrinsic", markup, css)
+
+fixture = Triplet('target/css-intrinsic', markup, css)
+
+if __name__ == "__main__":
+    fixture.run()

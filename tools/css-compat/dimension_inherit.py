@@ -1,5 +1,5 @@
 """Check computed lengths, percentage bases and inherited constraints after restyling."""
-from paint_triplet import compare
+from paint_triplet import Triplet
 
 markup = '<div class="stage"><div class="row">' + ''.join(
     f'<div class="slot"><div class="{name}"><div class="ink"></div></div></div>'
@@ -20,4 +20,8 @@ body {margin:0}
 .stage:has(:checked) .slot > div {font-size:12px}
 .stage:has(:checked) .second {width:75%}
 """
-compare("target/css-dimension-inherit", markup, css)
+
+fixture = Triplet('target/css-dimension-inherit', markup, css)
+
+if __name__ == "__main__":
+    fixture.run()

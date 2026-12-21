@@ -129,6 +129,7 @@ Keep syntax and resolution in ruvue-compiler, UI lowering in ruvue-backend-ruvis
 
 Use [the verification guide](docs/verification.zh-CN.md) and `pwsh -File tools/verify.ps1 -Level L1 -Plan` to inspect the selection. The feature freeze remains in effect.
 
+- For focused CSS development use `./tools/verify.ps1 -Level L1 -CssCase grid_lines` or select `relations/paths`, `computed` or `all`. See the [batch scope](tools/css-compat/batch/README.md). Report selected scenarios separately from isolated gates. Use the debug CLI and fresh application state. Keep V8 and QuickJS results separate. Batch success covers the selected cases only. Preserve the complete Chrome, standalone and static release checks in L3.
 - During editing use L0 for formatting and incremental checking. Use L1 for direct package tests. Add a relevant visual case for layout changes. A manually specified package or case is a focused probe only.
 - Before delivery use L2 with the task's starting revision as `-Base`. Cover changed packages, dependents and cross-module behavior. Include the relevant engine, native, error and visual cases above. Check both additions and deletions.
 - The integrator owns L3 on the exact combined commit before merging. Escalate unknown impact, shared contracts, runtime, lockfiles or toolchain changes to full regression. Keep workspace tests, strict Clippy, all ignored CLI host tests, standalone V8, event and browser checks. Do not claim completion from a core-only run.
