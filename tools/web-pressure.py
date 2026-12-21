@@ -22,6 +22,34 @@ def check(folder, engine, source, steps):
 
 with tempfile.TemporaryDirectory() as temp:
     folder = Path(temp)
+    # Share the runtime and Node fixture with both generated Worker engines.
+    vectors = (Path(__file__).resolve().parents[1] / "crates/ruvue-runtime/tests/matrix.json").read_text()
+    for engine in ("quickjs", "v8"):
+        check(folder, engine, """
+<template><window width="320px" height="240px">
+  <button class="row" @click="verify">Verify</button><text>{{ result }}</text>
+</window></template>
+<script setup lang="ts">
+import { document } from "ruvue/host"
+const result=ref("pending")
+function verify(){
+  const w=document.defaultView
+  for(const [init,[x,y,ox,oy],expected] of VECTORS){
+    const m=new w.DOMMatrix(init).scale(x,y,1,ox,oy).flipX().flipY()
+    if(![m.a,m.b,m.c,m.d,m.e,m.f].every((v,i)=>v===expected[i]))return
+  }
+  const r=new w.DOMRect(1.5,4,-3,-2)
+  if(r.left!==-1.5||r.right!==1.5||r.top!==2||r.bottom!==4)return
+  const m=new w.DOMMatrix([2,0,0,3,4,5])
+  if(m.transformPoint({x:2,y:1,w:0}).x!==4)return
+  try{new w.DOMMatrix().scale(0,1).inverse();return}
+  catch(error){if(!(error instanceof RangeError))throw error}
+  if(document.querySelector(".missing")!==null||document.querySelectorAll("button.row").length!==1)return
+  try{document.querySelector("[");return}
+  catch(error){if(!(error instanceof RangeError)||!error.message.includes("RUVUE-DOM-0012"))throw error}
+  result.value="geometry passed"
+}
+</script>""".replace("VECTORS", vectors), [{"click":"Verify"},{"assertVisible":"geometry passed"}])
     for engine in ("quickjs", "v8"):
         check(folder, engine, """
 <template><window width="320px" height="240px">
