@@ -1,5 +1,7 @@
 """Generate bilingual reference pages from the built CLI. Python 3.10+."""
 import argparse
+import csv
+import io
 import json
 from pathlib import Path
 import re
@@ -197,6 +199,20 @@ if not any(p["status"] == "rejected" for p in probes) or not any(
 
 keys = "schemaVersion contract eventContract elements elementContracts directives cssLite dynamicStyles commands rustView modules scriptHost keyboard complexScripts".split()
 data = {k: cap[k] for k in keys}
+css_contract = cap["cssContract"]
+records = css_contract["probes"]
+if len(records) != 496 or len({r["property"] for r in records}) != len(records):
+    raise SystemExit("CSS contract requires 496 distinct declaration probes")
+data["cssContract"] = {k: v for k, v in css_contract.items() if k != "probes"}
+data["cssContract"]["reference"] = "css-probes.json"
+output(REF / "css-probes.json", dump(css_contract))
+matrix = io.StringIO()
+writer = csv.writer(matrix, lineterminator="\n")
+writer.writerow(["property", "tag", "value", "expected", "diagnostic"])
+for probe in records:
+    writer.writerow([probe[key] for key in ("property", "tag", "value", "outcome")] +
+                    [probe.get("diagnostic", "")])
+output(ROOT / "tools/css-compat/properties.csv", matrix.getvalue())
 data["cssProbes"] = probes
 output(REF / "capabilities.json", dump(data))
 # Keep the target contract separate from currently usable template bindings.
@@ -369,6 +385,12 @@ for zh in (False, True):
     output(REF / f"elements{suffix}.md", "\n\n".join(filter(None, lines)))
 
     lines = page("css", tr("CSS reference", "CSS 支持参考"))
+    lines.append(tr(
+        "The [496 declaration probes](css-probes.json) record compile outcomes on the locked renderer. "
+        "Each value is scoped to its sample tag. `wideAccepted` lists accepted CSS-wide keywords. "
+        "A `renderer` entry specifies an additional capability requirement.",
+        "[496 项声明探针](css-probes.json) 记录锁定渲染器的编译结果。取值限于样例标签。"
+        "`wideAccepted` 列出可编译的全局关键字，`renderer` 指出附加能力要求。"))
     lines.append(tr("Each row is one isolated Rust component checked with `ruvue context`. "
                     "Accepted means no diagnostic for this combination. A warning needs inspection. "
                     "Rejection applies to this sample. No row certifies painting or browser parity.",

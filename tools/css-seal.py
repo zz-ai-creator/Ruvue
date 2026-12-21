@@ -78,6 +78,8 @@ def main():
         os.environ["RUVIS_PATH"] = str(renderer)
     run("cargo", "test", "--locked", "-p", "ruvue-compiler", "-p", "ruvue-view",
         "-p", "ruvue-backend-ruvis")
+    run("cargo", "test", "--locked", "-p", "ruvue-cli", "--test", "tag_contracts",
+        "contracts_are_available_without_a_project_and_during_repairs")
     run("cargo", "build", "--locked", "-p", "ruvue-cli", "--target-dir", ROOT / "target")
     cli = ROOT / "target/debug" / ("ruvue.exe" if os.name == "nt" else "ruvue")
     digest = hashlib.sha256(cli.read_bytes()).hexdigest()

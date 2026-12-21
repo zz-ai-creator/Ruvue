@@ -2,6 +2,8 @@
 
 [简体中文](css.zh-CN.md) · [Docs](../README.md) · [JSON](capabilities.json)
 
+The [496 declaration probes](css-probes.json) record compile outcomes on the locked renderer. Each value is scoped to its sample tag. `wideAccepted` lists accepted CSS-wide keywords. A `renderer` entry specifies an additional capability requirement.
+
 Each row is one isolated Rust component checked with `ruvue context`. Accepted means no diagnostic for this combination. A warning needs inspection. Rejection applies to this sample. No row certifies painting or browser parity.
 
 For example, flex-direction alone warns on a block. Set display:flex on the container.

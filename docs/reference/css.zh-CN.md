@@ -2,6 +2,8 @@
 
 [English](css.md) · [文档](../README.zh-CN.md) · [JSON](capabilities.json)
 
+[496 项声明探针](css-probes.json) 记录锁定渲染器的编译结果。取值限于样例标签。`wideAccepted` 列出可编译的全局关键字，`renderer` 指出附加能力要求。
+
 每行是一份 Rust 组件的 `ruvue context` 独立探测。接受仅表示该组合无诊断，警告需核查，拒绝仅针对所列样例。绘制效果和浏览器一致性另验。
 
 例如块容器单设 flex-direction 会有警告，同时声明 display:flex 可启用弹性布局。

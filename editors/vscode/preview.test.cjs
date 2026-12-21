@@ -136,3 +136,15 @@ test('rejects remote and non-CSS paths, reports missing files and isolates raw s
   assert.doesNotMatch(html, /<\/style><script/i)
   assert.match(html, /script-src 'none'/)
 })
+
+test('CSS reference is scoped to a declaration and preserves renderer conditions', () => {
+  const { cssProbeAt, describe } = require('./css-contract.cjs')
+  const sample = '<template><div style="width:0"/></template><style>.x{ /* color:red */ WIDTH:1px; content:";color:red";pointer-events:none}</style>'
+  const at = key => cssProbeAt(sample, sample.indexOf(key) + 1)
+  assert.equal(at('width'), undefined)
+  assert.equal(at('color'), undefined)
+  assert.equal(at('WIDTH').property, 'width')
+  assert.equal(cssProbeAt(sample, sample.lastIndexOf('color')), undefined)
+  assert.match(describe(at('pointer-events')), /pointer-events=1/)
+  assert.equal(cssProbeAt('<style src="x.css">a{width:0}</style>', 23), undefined)
+})

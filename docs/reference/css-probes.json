@@ -1,0 +1,4652 @@
+{
+  "count": 496,
+  "evidence": [
+    "parse",
+    "cascade",
+    "layout",
+    "paint",
+    "interaction",
+    "visual"
+  ],
+  "lookup": "ruvue capabilities --json",
+  "probes": [
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "accent-color",
+      "tag": "input",
+      "value": "red"
+    },
+    {
+      "outcome": "accepted",
+      "property": "align-content",
+      "tag": "div",
+      "value": "center",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "align-items",
+      "tag": "div",
+      "value": "center",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "align-self",
+      "tag": "div",
+      "value": "stretch",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "alignment-baseline",
+      "tag": "div",
+      "value": "middle"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "reset-rejected",
+      "property": "all",
+      "tag": "div",
+      "value": "unset"
+    },
+    {
+      "outcome": "accepted",
+      "property": "animation",
+      "tag": "div",
+      "value": "fade 1s",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "animation-composition",
+      "tag": "div",
+      "value": "add"
+    },
+    {
+      "outcome": "accepted",
+      "property": "animation-delay",
+      "tag": "div",
+      "value": "1s",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "animation-direction",
+      "tag": "div",
+      "value": "reverse",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "animation-duration",
+      "tag": "div",
+      "value": "1s",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "animation-fill-mode",
+      "tag": "div",
+      "value": "both",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "animation-iteration-count",
+      "tag": "div",
+      "value": "2",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "animation-name",
+      "tag": "div",
+      "value": "fade",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "animation-play-state",
+      "tag": "div",
+      "value": "paused",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "animation-timing-function",
+      "tag": "div",
+      "value": "ease",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "animation-trigger",
+      "tag": "div",
+      "value": "--trigger"
+    },
+    {
+      "outcome": "accepted",
+      "property": "appearance",
+      "tag": "button",
+      "value": "none",
+      "wideAccepted": [
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "aspect-ratio",
+      "tag": "div",
+      "value": "2 / 1",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "backdrop-filter",
+      "tag": "div",
+      "value": "blur(3px)",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "backface-visibility",
+      "tag": "div",
+      "value": "hidden"
+    },
+    {
+      "outcome": "accepted",
+      "property": "background",
+      "tag": "div",
+      "value": "#123456",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "background-attachment",
+      "tag": "div",
+      "value": "fixed"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "background-blend-mode",
+      "tag": "div",
+      "value": "multiply"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "background-clip",
+      "tag": "div",
+      "value": "content-box"
+    },
+    {
+      "outcome": "accepted",
+      "property": "background-color",
+      "tag": "div",
+      "value": "rgba(0,0,0,0.5)",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "background-image",
+      "tag": "div",
+      "value": "linear-gradient(to right, red, transparent, blue)",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "background-origin",
+      "tag": "div",
+      "value": "border-box"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "background-position",
+      "tag": "div",
+      "value": "center"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "background-position-x",
+      "tag": "div",
+      "value": "50%"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "background-position-y",
+      "tag": "div",
+      "value": "50%"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "background-repeat",
+      "tag": "div",
+      "value": "no-repeat"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "background-size",
+      "tag": "div",
+      "value": "50% 50%"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "baseline-shift",
+      "tag": "div",
+      "value": "2px"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "baseline-source",
+      "tag": "div",
+      "value": "first"
+    },
+    {
+      "outcome": "accepted",
+      "property": "block-size",
+      "tag": "div",
+      "value": "4px",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "border",
+      "tag": "div",
+      "value": "1px solid #000",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "border-block",
+      "tag": "div",
+      "value": "2px solid red",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "border-block-color",
+      "tag": "div",
+      "value": "red",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "border-block-end",
+      "tag": "div",
+      "value": "2px solid red",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "border-block-end-color",
+      "tag": "div",
+      "value": "red",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "border-block-end-style",
+      "tag": "div",
+      "value": "solid",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "border-block-end-width",
+      "tag": "div",
+      "value": "3px",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "border-block-start",
+      "tag": "div",
+      "value": "2px solid red",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "border-block-start-color",
+      "tag": "div",
+      "value": "red",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "border-block-start-style",
+      "tag": "div",
+      "value": "solid",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "border-block-start-width",
+      "tag": "div",
+      "value": "3px",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "border-block-style",
+      "tag": "div",
+      "value": "solid",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "border-block-width",
+      "tag": "div",
+      "value": "3px",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "border-bottom",
+      "tag": "div",
+      "value": "1px solid #000",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "border-bottom-color",
+      "tag": "div",
+      "value": "red",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "border-bottom-left-radius",
+      "tag": "div",
+      "value": "4px",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "border-bottom-right-radius",
+      "tag": "div",
+      "value": "4px",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "border-bottom-style",
+      "tag": "div",
+      "value": "solid",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "border-bottom-width",
+      "tag": "div",
+      "value": "3px",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "border-collapse",
+      "tag": "div",
+      "value": "collapse"
+    },
+    {
+      "outcome": "accepted",
+      "property": "border-color",
+      "tag": "div",
+      "value": "#123456",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "border-end-end-radius",
+      "tag": "div",
+      "value": "4px",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "border-end-start-radius",
+      "tag": "div",
+      "value": "4px",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "border-image",
+      "tag": "div",
+      "value": "linear-gradient(red,blue) 10"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "border-image-outset",
+      "tag": "div",
+      "value": "2px"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "border-image-repeat",
+      "tag": "div",
+      "value": "round"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "border-image-slice",
+      "tag": "div",
+      "value": "30%"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "border-image-source",
+      "tag": "div",
+      "value": "none"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "border-image-width",
+      "tag": "div",
+      "value": "2px"
+    },
+    {
+      "outcome": "accepted",
+      "property": "border-inline",
+      "tag": "div",
+      "value": "2px solid red",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "border-inline-color",
+      "tag": "div",
+      "value": "red",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "border-inline-end",
+      "tag": "div",
+      "value": "2px solid red",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "border-inline-end-color",
+      "tag": "div",
+      "value": "red",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "border-inline-end-style",
+      "tag": "div",
+      "value": "solid",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "border-inline-end-width",
+      "tag": "div",
+      "value": "3px",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "border-inline-start",
+      "tag": "div",
+      "value": "2px solid red",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "border-inline-start-color",
+      "tag": "div",
+      "value": "red",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "border-inline-start-style",
+      "tag": "div",
+      "value": "solid",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "border-inline-start-width",
+      "tag": "div",
+      "value": "3px",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "border-inline-style",
+      "tag": "div",
+      "value": "solid",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "border-inline-width",
+      "tag": "div",
+      "value": "3px",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "border-left",
+      "tag": "div",
+      "value": "1px solid #000",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "border-left-color",
+      "tag": "div",
+      "value": "red",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "border-left-style",
+      "tag": "div",
+      "value": "solid",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "border-left-width",
+      "tag": "div",
+      "value": "3px",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "border-radius",
+      "tag": "div",
+      "value": "6px",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "border-right",
+      "tag": "div",
+      "value": "1px solid #000",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "border-right-color",
+      "tag": "div",
+      "value": "red",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "border-right-style",
+      "tag": "div",
+      "value": "solid",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "border-right-width",
+      "tag": "div",
+      "value": "3px",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "reset-rejected",
+      "property": "border-shape",
+      "tag": "div",
+      "value": "initial"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "border-spacing",
+      "tag": "div",
+      "value": "10px"
+    },
+    {
+      "outcome": "accepted",
+      "property": "border-start-end-radius",
+      "tag": "div",
+      "value": "4px",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "border-start-start-radius",
+      "tag": "div",
+      "value": "4px",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "border-style",
+      "tag": "div",
+      "value": "solid",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "border-top",
+      "tag": "div",
+      "value": "1px solid #000",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "border-top-color",
+      "tag": "div",
+      "value": "red",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "border-top-left-radius",
+      "tag": "div",
+      "value": "4px",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "border-top-right-radius",
+      "tag": "div",
+      "value": "4px",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "border-top-style",
+      "tag": "div",
+      "value": "solid",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "border-top-width",
+      "tag": "div",
+      "value": "3px",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "border-width",
+      "tag": "div",
+      "value": "1px",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "bottom",
+      "tag": "div",
+      "value": "0",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "box-decoration-break",
+      "tag": "div",
+      "value": "clone"
+    },
+    {
+      "outcome": "accepted",
+      "property": "box-shadow",
+      "tag": "div",
+      "value": "0 2px 4px #000",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "box-sizing",
+      "tag": "div",
+      "value": "border-box",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "break-after",
+      "tag": "div",
+      "value": "avoid"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "break-before",
+      "tag": "div",
+      "value": "avoid"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "break-inside",
+      "tag": "div",
+      "value": "avoid"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "caption-side",
+      "tag": "div",
+      "value": "bottom"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "caret",
+      "tag": "div",
+      "value": "red"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "caret-animation",
+      "tag": "text",
+      "value": "manual"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "caret-color",
+      "tag": "textarea",
+      "value": "red"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "caret-shape",
+      "tag": "text",
+      "value": "block"
+    },
+    {
+      "outcome": "accepted",
+      "property": "clear",
+      "tag": "div",
+      "value": "both",
+      "wideAccepted": [
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "clip-path",
+      "tag": "div",
+      "value": "inset(2px)"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "clip-rule",
+      "tag": "div",
+      "value": "evenodd"
+    },
+    {
+      "outcome": "accepted",
+      "property": "color",
+      "tag": "text",
+      "value": "#123456",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "color-interpolation",
+      "tag": "div",
+      "value": "sRGB"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "color-interpolation-filters",
+      "tag": "div",
+      "value": "sRGB"
+    },
+    {
+      "outcome": "accepted",
+      "property": "color-scheme",
+      "tag": "div",
+      "value": "dark",
+      "wideAccepted": [
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "column-count",
+      "tag": "div",
+      "value": "2"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "column-fill",
+      "tag": "div",
+      "value": "balance"
+    },
+    {
+      "outcome": "accepted",
+      "property": "column-gap",
+      "tag": "div",
+      "value": "4px",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "column-height",
+      "tag": "div",
+      "value": "10px"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "column-rule",
+      "tag": "div",
+      "value": "1px solid red"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "column-rule-color",
+      "tag": "div",
+      "value": "red"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "column-rule-style",
+      "tag": "div",
+      "value": "solid"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "column-rule-width",
+      "tag": "div",
+      "value": "10px"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "column-span",
+      "tag": "div",
+      "value": "all"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "column-width",
+      "tag": "div",
+      "value": "10px"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "column-wrap",
+      "tag": "div",
+      "value": "nowrap"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "columns",
+      "tag": "div",
+      "value": "2"
+    },
+    {
+      "outcome": "accepted",
+      "property": "contain",
+      "tag": "div",
+      "value": "paint",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "contain-intrinsic-block-size",
+      "tag": "div",
+      "value": "4px"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "contain-intrinsic-height",
+      "tag": "div",
+      "value": "10px"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "contain-intrinsic-inline-size",
+      "tag": "div",
+      "value": "4px"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "contain-intrinsic-size",
+      "tag": "div",
+      "value": "4px"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "contain-intrinsic-width",
+      "tag": "div",
+      "value": "10px"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "container",
+      "tag": "div",
+      "value": "sample / inline-size"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "container-name",
+      "tag": "div",
+      "value": "sample"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "container-type",
+      "tag": "div",
+      "value": "size"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "content",
+      "tag": "div",
+      "value": "\"sample\""
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "content-visibility",
+      "tag": "div",
+      "value": "hidden"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "corner-block-end-shape",
+      "tag": "div",
+      "value": "bevel"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "corner-block-start-shape",
+      "tag": "div",
+      "value": "bevel"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "corner-bottom-left-shape",
+      "tag": "div",
+      "value": "bevel"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "corner-bottom-right-shape",
+      "tag": "div",
+      "value": "bevel"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "corner-bottom-shape",
+      "tag": "div",
+      "value": "bevel"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "corner-end-end-shape",
+      "tag": "div",
+      "value": "bevel"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "corner-end-start-shape",
+      "tag": "div",
+      "value": "bevel"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "corner-inline-end-shape",
+      "tag": "div",
+      "value": "bevel"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "corner-inline-start-shape",
+      "tag": "div",
+      "value": "bevel"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "corner-left-shape",
+      "tag": "div",
+      "value": "bevel"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "corner-right-shape",
+      "tag": "div",
+      "value": "bevel"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "corner-shape",
+      "tag": "div",
+      "value": "bevel"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "corner-start-end-shape",
+      "tag": "div",
+      "value": "bevel"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "corner-start-start-shape",
+      "tag": "div",
+      "value": "bevel"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "corner-top-left-shape",
+      "tag": "div",
+      "value": "bevel"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "corner-top-right-shape",
+      "tag": "div",
+      "value": "bevel"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "corner-top-shape",
+      "tag": "div",
+      "value": "bevel"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "counter-increment",
+      "tag": "div",
+      "value": "sample"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "counter-reset",
+      "tag": "div",
+      "value": "sample"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "counter-set",
+      "tag": "div",
+      "value": "sample"
+    },
+    {
+      "outcome": "accepted",
+      "property": "cursor",
+      "tag": "div",
+      "value": "crosshair",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "cx",
+      "tag": "div",
+      "value": "10px"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "cy",
+      "tag": "div",
+      "value": "10px"
+    },
+    {
+      "outcome": "accepted",
+      "property": "d",
+      "tag": "div",
+      "value": "path(\"M0 0 L10 10\")",
+      "wideAccepted": [
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "direction",
+      "tag": "div",
+      "value": "rtl",
+      "wideAccepted": [
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "display",
+      "tag": "div",
+      "value": "none",
+      "wideAccepted": [
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "dominant-baseline",
+      "tag": "div",
+      "value": "middle"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "dynamic-range-limit",
+      "tag": "div",
+      "value": "standard"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "empty-cells",
+      "tag": "div",
+      "value": "hidden"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "fill",
+      "tag": "div",
+      "value": "red"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "fill-opacity",
+      "tag": "div",
+      "value": "0.5"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "fill-rule",
+      "tag": "div",
+      "value": "evenodd"
+    },
+    {
+      "outcome": "accepted",
+      "property": "filter",
+      "tag": "div",
+      "value": "invert(100%)",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "flex",
+      "tag": "div",
+      "value": "1",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "flex-basis",
+      "tag": "div",
+      "value": "12px",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "flex-direction",
+      "tag": "div",
+      "value": "column",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "flex-flow",
+      "tag": "div",
+      "value": "column wrap",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "flex-grow",
+      "tag": "div",
+      "value": "1",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "flex-line-count",
+      "tag": "div",
+      "value": "2",
+      "wideAccepted": [
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "flex-shrink",
+      "tag": "div",
+      "value": "0",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "flex-wrap",
+      "tag": "div",
+      "value": "wrap",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "float",
+      "tag": "div",
+      "value": "left",
+      "wideAccepted": [
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "flood-color",
+      "tag": "div",
+      "value": "red"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "flood-opacity",
+      "tag": "div",
+      "value": "0.5"
+    },
+    {
+      "outcome": "accepted",
+      "property": "font",
+      "tag": "text",
+      "value": "bold 16px Arial",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "font-family",
+      "tag": "text",
+      "value": "Arial",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "font-feature-settings",
+      "tag": "text",
+      "value": "\"kern\" 1",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "font-kerning",
+      "tag": "text",
+      "value": "none",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "font-language-override",
+      "tag": "text",
+      "value": "\"TRK\""
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "font-optical-sizing",
+      "tag": "text",
+      "value": "auto"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "font-palette",
+      "tag": "text",
+      "value": "dark"
+    },
+    {
+      "outcome": "accepted",
+      "property": "font-size",
+      "tag": "text",
+      "value": "16px",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "font-size-adjust",
+      "tag": "text",
+      "value": "0.5"
+    },
+    {
+      "outcome": "accepted",
+      "property": "font-style",
+      "tag": "text",
+      "value": "italic",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "font-synthesis",
+      "tag": "text",
+      "value": "none"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "font-synthesis-small-caps",
+      "tag": "text",
+      "value": "none"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "font-synthesis-style",
+      "tag": "text",
+      "value": "none"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "font-synthesis-weight",
+      "tag": "text",
+      "value": "none"
+    },
+    {
+      "outcome": "accepted",
+      "property": "font-variant",
+      "tag": "text",
+      "value": "small-caps",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "font-variant-alternates",
+      "tag": "text",
+      "value": "historical-forms",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "font-variant-caps",
+      "tag": "text",
+      "value": "small-caps",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "font-variant-east-asian",
+      "tag": "text",
+      "value": "ruby",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "font-variant-emoji",
+      "tag": "text",
+      "value": "emoji"
+    },
+    {
+      "outcome": "accepted",
+      "property": "font-variant-ligatures",
+      "tag": "text",
+      "value": "none",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "font-variant-numeric",
+      "tag": "text",
+      "value": "tabular-nums",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "font-variant-position",
+      "tag": "text",
+      "value": "super"
+    },
+    {
+      "outcome": "accepted",
+      "property": "font-variation-settings",
+      "tag": "text",
+      "value": "\"wght\" 550",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "font-weight",
+      "tag": "text",
+      "value": "600",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "forced-color-adjust",
+      "tag": "div",
+      "value": "none"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "reset-rejected",
+      "property": "frame-sizing",
+      "tag": "div",
+      "value": "initial"
+    },
+    {
+      "outcome": "accepted",
+      "property": "gap",
+      "tag": "div",
+      "value": "normal",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "grid",
+      "tag": "div",
+      "value": "10px / 20px",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "grid-area",
+      "tag": "div",
+      "value": "1 / 1 / 2 / 2",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "grid-auto-columns",
+      "tag": "div",
+      "value": "20px",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "grid-auto-flow",
+      "tag": "div",
+      "value": "row",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "grid-auto-rows",
+      "tag": "div",
+      "value": "20px",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "grid-column",
+      "tag": "div",
+      "value": "1 / 2",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "grid-column-end",
+      "tag": "div",
+      "value": "2",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "grid-column-start",
+      "tag": "div",
+      "value": "2",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "grid-row",
+      "tag": "div",
+      "value": "1",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "grid-row-end",
+      "tag": "div",
+      "value": "2",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "grid-row-start",
+      "tag": "div",
+      "value": "2",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "grid-template",
+      "tag": "div",
+      "value": "10px / 20px",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "grid-template-areas",
+      "tag": "div",
+      "value": "\"a b\"",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "grid-template-columns",
+      "tag": "div",
+      "value": "1fr 1fr",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "grid-template-rows",
+      "tag": "div",
+      "value": "20px 30px",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "hanging-punctuation",
+      "tag": "div",
+      "value": "first"
+    },
+    {
+      "outcome": "accepted",
+      "property": "height",
+      "tag": "div",
+      "value": "20px",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "hyphenate-character",
+      "tag": "div",
+      "value": "\"-\""
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "hyphenate-limit-chars",
+      "tag": "div",
+      "value": "6"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "hyphens",
+      "tag": "div",
+      "value": "auto"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "image-orientation",
+      "tag": "div",
+      "value": "none"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "image-rendering",
+      "tag": "div",
+      "value": "pixelated"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "initial-letter",
+      "tag": "div",
+      "value": "2"
+    },
+    {
+      "outcome": "accepted",
+      "property": "inline-size",
+      "tag": "div",
+      "value": "4px",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "inset",
+      "tag": "div",
+      "value": "2px",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "inset-block",
+      "tag": "div",
+      "value": "4px",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "inset-block-end",
+      "tag": "div",
+      "value": "4px",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "inset-block-start",
+      "tag": "div",
+      "value": "4px",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "inset-inline",
+      "tag": "div",
+      "value": "4px",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "inset-inline-end",
+      "tag": "div",
+      "value": "4px",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "inset-inline-start",
+      "tag": "div",
+      "value": "4px",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "interactivity",
+      "tag": "div",
+      "value": "inert"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "interest-delay",
+      "tag": "div",
+      "value": "1s"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "interest-delay-end",
+      "tag": "div",
+      "value": "1s"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "interest-delay-start",
+      "tag": "div",
+      "value": "1s"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "isolation",
+      "tag": "div",
+      "value": "isolate"
+    },
+    {
+      "outcome": "accepted",
+      "property": "justify-content",
+      "tag": "div",
+      "value": "space-between",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "justify-items",
+      "tag": "div",
+      "value": "center",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "justify-self",
+      "tag": "div",
+      "value": "center",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "left",
+      "tag": "div",
+      "value": "0",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "letter-spacing",
+      "tag": "text",
+      "value": "1px",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "lighting-color",
+      "tag": "div",
+      "value": "red"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "line-break",
+      "tag": "div",
+      "value": "strict"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "line-clamp",
+      "tag": "div",
+      "value": "2"
+    },
+    {
+      "outcome": "accepted",
+      "property": "line-height",
+      "tag": "text",
+      "value": "20px",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "list-style",
+      "tag": "div",
+      "value": "square"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "list-style-image",
+      "tag": "div",
+      "value": "none"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "list-style-position",
+      "tag": "div",
+      "value": "inside"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "list-style-type",
+      "tag": "li",
+      "value": "square"
+    },
+    {
+      "outcome": "accepted",
+      "property": "margin",
+      "tag": "div",
+      "value": "max(1q,min(2pc,4px))",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "margin-block",
+      "tag": "div",
+      "value": "4px",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "margin-block-end",
+      "tag": "div",
+      "value": "4px",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "margin-block-start",
+      "tag": "div",
+      "value": "4px",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "margin-bottom",
+      "tag": "div",
+      "value": "2px",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "margin-inline",
+      "tag": "div",
+      "value": "4px",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "margin-inline-end",
+      "tag": "div",
+      "value": "4px",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "margin-inline-start",
+      "tag": "div",
+      "value": "4px",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "margin-left",
+      "tag": "div",
+      "value": "2px",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "margin-right",
+      "tag": "div",
+      "value": "2px",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "margin-top",
+      "tag": "div",
+      "value": "2px",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "marker",
+      "tag": "div",
+      "value": "none"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "marker-end",
+      "tag": "div",
+      "value": "none"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "marker-mid",
+      "tag": "div",
+      "value": "none"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "marker-start",
+      "tag": "div",
+      "value": "none"
+    },
+    {
+      "outcome": "accepted",
+      "property": "mask",
+      "tag": "div",
+      "value": "radial-gradient(ellipse 50% 50%,black,transparent)",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "mask-border",
+      "tag": "div",
+      "value": "linear-gradient(red,blue) 10"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "mask-border-mode",
+      "tag": "div",
+      "value": "luminance"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "mask-border-outset",
+      "tag": "div",
+      "value": "2px"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "mask-border-repeat",
+      "tag": "div",
+      "value": "round"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "mask-border-slice",
+      "tag": "div",
+      "value": "30%"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "mask-border-source",
+      "tag": "div",
+      "value": "none"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "mask-border-width",
+      "tag": "div",
+      "value": "2px"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "mask-clip",
+      "tag": "div",
+      "value": "padding-box"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "mask-composite",
+      "tag": "div",
+      "value": "intersect"
+    },
+    {
+      "outcome": "accepted",
+      "property": "mask-image",
+      "tag": "div",
+      "value": "radial-gradient(circle at bottom 6px right 6px, transparent 6.75px, white 7.25px)",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "mask-mode",
+      "tag": "div",
+      "value": "alpha"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "mask-origin",
+      "tag": "div",
+      "value": "padding-box"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "mask-position",
+      "tag": "div",
+      "value": "50%"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "mask-repeat",
+      "tag": "div",
+      "value": "no-repeat"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "mask-size",
+      "tag": "div",
+      "value": "4px"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "mask-type",
+      "tag": "div",
+      "value": "alpha"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "math-depth",
+      "tag": "div",
+      "value": "2"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "math-style",
+      "tag": "div",
+      "value": "compact"
+    },
+    {
+      "outcome": "accepted",
+      "property": "max-block-size",
+      "tag": "div",
+      "value": "4px",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "max-height",
+      "tag": "div",
+      "value": "100%",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "max-inline-size",
+      "tag": "div",
+      "value": "4px",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "max-width",
+      "tag": "div",
+      "value": "90vw",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "min-block-size",
+      "tag": "div",
+      "value": "4px",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "min-height",
+      "tag": "div",
+      "value": "10vh",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "min-inline-size",
+      "tag": "div",
+      "value": "4px",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "min-width",
+      "tag": "div",
+      "value": "2rem",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "mix-blend-mode",
+      "tag": "div",
+      "value": "multiply",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "object-fit",
+      "tag": "img",
+      "value": "contain",
+      "wideAccepted": [
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "object-position",
+      "tag": "img",
+      "value": "left top",
+      "wideAccepted": [
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "offset",
+      "tag": "div",
+      "value": "path(\"M0 0 L10 10\")"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "offset-anchor",
+      "tag": "div",
+      "value": "center"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "offset-distance",
+      "tag": "div",
+      "value": "20%"
+    },
+    {
+      "outcome": "accepted",
+      "property": "offset-path",
+      "tag": "div",
+      "value": "none",
+      "wideAccepted": [
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "offset-position",
+      "tag": "div",
+      "value": "50%"
+    },
+    {
+      "outcome": "accepted",
+      "property": "offset-rotate",
+      "tag": "div",
+      "value": "20deg",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "opacity",
+      "tag": "div",
+      "value": "0.5",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "order",
+      "tag": "div",
+      "value": "2"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "orphans",
+      "tag": "div",
+      "value": "2"
+    },
+    {
+      "outcome": "accepted",
+      "property": "outline",
+      "tag": "div",
+      "value": "0",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "outline-color",
+      "tag": "div",
+      "value": "red",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "outline-offset",
+      "tag": "button",
+      "value": "0px",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "outline-style",
+      "tag": "div",
+      "value": "solid",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "outline-width",
+      "tag": "div",
+      "value": "2px",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "overflow",
+      "tag": "div",
+      "value": "hidden",
+      "wideAccepted": [
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "overflow-anchor",
+      "tag": "div",
+      "value": "none"
+    },
+    {
+      "outcome": "accepted",
+      "property": "overflow-block",
+      "tag": "div",
+      "value": "auto",
+      "wideAccepted": [
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "overflow-clip-margin",
+      "tag": "div",
+      "value": "10px"
+    },
+    {
+      "outcome": "accepted",
+      "property": "overflow-inline",
+      "tag": "div",
+      "value": "hidden",
+      "wideAccepted": [
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "overflow-wrap",
+      "tag": "text",
+      "value": "anywhere"
+    },
+    {
+      "outcome": "accepted",
+      "property": "overflow-x",
+      "tag": "div",
+      "value": "scroll",
+      "wideAccepted": [
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "overflow-y",
+      "tag": "div",
+      "value": "auto",
+      "wideAccepted": [
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "overscroll-behavior",
+      "tag": "div",
+      "value": "contain",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "overscroll-behavior-block",
+      "tag": "div",
+      "value": "contain"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "overscroll-behavior-inline",
+      "tag": "div",
+      "value": "contain"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "overscroll-behavior-x",
+      "tag": "div",
+      "value": "contain"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "overscroll-behavior-y",
+      "tag": "div",
+      "value": "contain"
+    },
+    {
+      "outcome": "accepted",
+      "property": "padding",
+      "tag": "div",
+      "value": "clamp(2px,1cm,3in)",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "padding-block",
+      "tag": "div",
+      "value": "4px",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "padding-block-end",
+      "tag": "div",
+      "value": "4px",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "padding-block-start",
+      "tag": "div",
+      "value": "4px",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "padding-bottom",
+      "tag": "div",
+      "value": "2px",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "padding-inline",
+      "tag": "div",
+      "value": "4px",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "padding-inline-end",
+      "tag": "div",
+      "value": "4px",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "padding-inline-start",
+      "tag": "div",
+      "value": "4px",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "padding-left",
+      "tag": "div",
+      "value": "2px",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "padding-right",
+      "tag": "div",
+      "value": "2px",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "padding-top",
+      "tag": "div",
+      "value": "2px",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "page",
+      "tag": "div",
+      "value": "sample"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "paint-order",
+      "tag": "div",
+      "value": "stroke fill"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "path-length",
+      "tag": "div",
+      "value": "2"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "perspective",
+      "tag": "div",
+      "value": "400px"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "perspective-origin",
+      "tag": "div",
+      "value": "50%"
+    },
+    {
+      "outcome": "accepted",
+      "property": "place-content",
+      "tag": "div",
+      "value": "space-between center",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "place-items",
+      "tag": "div",
+      "value": "center end",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "place-self",
+      "tag": "div",
+      "value": "auto",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "pointer-events",
+      "renderer": {
+        "outcome": "accepted",
+        "requires": "pointer-events=1",
+        "wideAccepted": [
+          "initial",
+          "inherit",
+          "unset",
+          "revert",
+          "revert-layer"
+        ]
+      },
+      "tag": "div",
+      "value": "none"
+    },
+    {
+      "outcome": "accepted",
+      "property": "position",
+      "tag": "div",
+      "value": "relative",
+      "wideAccepted": [
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "print-color-adjust",
+      "tag": "div",
+      "value": "exact"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "quotes",
+      "tag": "div",
+      "value": "\"[\" \"]\""
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "r",
+      "tag": "div",
+      "value": "10px"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "reset-rejected",
+      "property": "reading-flow",
+      "tag": "div",
+      "value": "initial"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "reading-order",
+      "tag": "div",
+      "value": "2"
+    },
+    {
+      "outcome": "accepted",
+      "property": "resize",
+      "tag": "textarea",
+      "value": "none",
+      "wideAccepted": [
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "right",
+      "tag": "div",
+      "value": "0",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "rotate",
+      "tag": "div",
+      "value": ".25turn",
+      "wideAccepted": [
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "row-gap",
+      "tag": "div",
+      "value": "4px",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "ruby-align",
+      "tag": "div",
+      "value": "center"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "ruby-overhang",
+      "tag": "div",
+      "value": "none"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "ruby-position",
+      "tag": "div",
+      "value": "under"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "rx",
+      "tag": "div",
+      "value": "10px"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "ry",
+      "tag": "div",
+      "value": "10px"
+    },
+    {
+      "outcome": "accepted",
+      "property": "scale",
+      "tag": "div",
+      "value": "125%",
+      "wideAccepted": [
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "reset-rejected",
+      "property": "scroll-axis-lock",
+      "tag": "div",
+      "value": "initial"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "scroll-behavior",
+      "tag": "div",
+      "value": "smooth"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "scroll-margin",
+      "tag": "div",
+      "value": "6px"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "scroll-margin-block",
+      "tag": "div",
+      "value": "6px"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "scroll-margin-block-end",
+      "tag": "div",
+      "value": "6px"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "scroll-margin-block-start",
+      "tag": "div",
+      "value": "6px"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "scroll-margin-bottom",
+      "tag": "div",
+      "value": "6px"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "scroll-margin-inline",
+      "tag": "div",
+      "value": "6px"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "scroll-margin-inline-end",
+      "tag": "div",
+      "value": "6px"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "scroll-margin-inline-start",
+      "tag": "div",
+      "value": "6px"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "scroll-margin-left",
+      "tag": "div",
+      "value": "6px"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "scroll-margin-right",
+      "tag": "div",
+      "value": "6px"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "scroll-margin-top",
+      "tag": "div",
+      "value": "6px"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "scroll-marker-group",
+      "tag": "div",
+      "value": "after"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "scroll-padding",
+      "tag": "div",
+      "value": "6px"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "scroll-padding-block",
+      "tag": "div",
+      "value": "6px"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "scroll-padding-block-end",
+      "tag": "div",
+      "value": "6px"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "scroll-padding-block-start",
+      "tag": "div",
+      "value": "6px"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "scroll-padding-bottom",
+      "tag": "div",
+      "value": "6px"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "scroll-padding-inline",
+      "tag": "div",
+      "value": "6px"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "scroll-padding-inline-end",
+      "tag": "div",
+      "value": "6px"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "scroll-padding-inline-start",
+      "tag": "div",
+      "value": "6px"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "scroll-padding-left",
+      "tag": "div",
+      "value": "6px"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "scroll-padding-right",
+      "tag": "div",
+      "value": "6px"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "scroll-padding-top",
+      "tag": "div",
+      "value": "6px"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "scroll-snap-align",
+      "tag": "div",
+      "value": "center"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "scroll-snap-stop",
+      "tag": "div",
+      "value": "always"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "scroll-snap-type",
+      "tag": "div",
+      "value": "x mandatory"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "scroll-target-group",
+      "tag": "div",
+      "value": "none"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "scrollbar-color",
+      "tag": "div",
+      "value": "red blue"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "scrollbar-gutter",
+      "tag": "div",
+      "value": "stable"
+    },
+    {
+      "outcome": "accepted",
+      "property": "scrollbar-width",
+      "tag": "div",
+      "value": "thin",
+      "wideAccepted": [
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "shape-image-threshold",
+      "tag": "div",
+      "value": "0.5"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "shape-margin",
+      "tag": "div",
+      "value": "10px"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "shape-outside",
+      "tag": "div",
+      "value": "circle(50%)"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "shape-rendering",
+      "tag": "div",
+      "value": "crispEdges"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "stop-color",
+      "tag": "div",
+      "value": "red"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "stop-opacity",
+      "tag": "div",
+      "value": "0.5"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "stroke",
+      "tag": "div",
+      "value": "red"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "stroke-dasharray",
+      "tag": "div",
+      "value": "4 2"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "stroke-dashoffset",
+      "tag": "div",
+      "value": "10px"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "stroke-linecap",
+      "tag": "div",
+      "value": "round"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "stroke-linejoin",
+      "tag": "div",
+      "value": "round"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "stroke-miterlimit",
+      "tag": "div",
+      "value": "6"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "stroke-opacity",
+      "tag": "div",
+      "value": "0.5"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "stroke-width",
+      "tag": "div",
+      "value": "10px"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "tab-size",
+      "tag": "div",
+      "value": "4px"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "table-layout",
+      "tag": "div",
+      "value": "fixed"
+    },
+    {
+      "outcome": "accepted",
+      "property": "text-align",
+      "tag": "text",
+      "value": "center",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "text-align-last",
+      "tag": "text",
+      "value": "center"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "text-anchor",
+      "tag": "text",
+      "value": "middle"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "text-autospace",
+      "tag": "text",
+      "value": "none"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "text-autospace-size",
+      "tag": "text",
+      "value": "4px"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "text-box",
+      "tag": "text",
+      "value": "trim-both"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "text-box-edge",
+      "tag": "text",
+      "value": "cap alphabetic"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "text-box-trim",
+      "tag": "text",
+      "value": "trim-both"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "text-combine-upright",
+      "tag": "text",
+      "value": "all"
+    },
+    {
+      "outcome": "accepted",
+      "property": "text-decoration",
+      "tag": "text",
+      "value": "underline",
+      "wideAccepted": [
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "text-decoration-color",
+      "tag": "text",
+      "value": "red"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "text-decoration-inset",
+      "tag": "text",
+      "value": "10px"
+    },
+    {
+      "outcome": "accepted",
+      "property": "text-decoration-line",
+      "tag": "text",
+      "value": "underline",
+      "wideAccepted": [
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "text-decoration-skip-ink",
+      "tag": "text",
+      "value": "none"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "reset-rejected",
+      "property": "text-decoration-skip-spaces",
+      "tag": "text",
+      "value": "initial"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "text-decoration-style",
+      "tag": "text",
+      "value": "wavy"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "text-decoration-thickness",
+      "tag": "text",
+      "value": "10px"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "text-emphasis",
+      "tag": "text",
+      "value": "filled circle"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "text-emphasis-color",
+      "tag": "text",
+      "value": "red"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "text-emphasis-position",
+      "tag": "text",
+      "value": "under"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "text-emphasis-style",
+      "tag": "text",
+      "value": "filled circle"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "reset-rejected",
+      "property": "text-fit",
+      "tag": "text",
+      "value": "initial"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "text-indent",
+      "tag": "text",
+      "value": "4px"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "text-justify",
+      "tag": "text",
+      "value": "inter-word"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "text-orientation",
+      "tag": "text",
+      "value": "upright"
+    },
+    {
+      "outcome": "accepted",
+      "property": "text-overflow",
+      "tag": "text",
+      "value": "ellipsis",
+      "wideAccepted": [
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "text-rendering",
+      "tag": "text",
+      "value": "geometricPrecision"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "text-shadow",
+      "tag": "text",
+      "value": "1px 2px 3px red"
+    },
+    {
+      "outcome": "accepted",
+      "property": "text-transform",
+      "tag": "text",
+      "value": "uppercase",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "text-underline-offset",
+      "tag": "text",
+      "value": "3px"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "text-underline-position",
+      "tag": "text",
+      "value": "under"
+    },
+    {
+      "outcome": "accepted",
+      "property": "text-wrap",
+      "tag": "text",
+      "value": "wrap",
+      "wideAccepted": [
+        "initial",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "text-wrap-mode",
+      "tag": "text",
+      "value": "nowrap",
+      "wideAccepted": [
+        "initial",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "text-wrap-style",
+      "tag": "text",
+      "value": "balance"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "reset-rejected",
+      "property": "timeline-trigger",
+      "tag": "div",
+      "value": "initial"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "reset-rejected",
+      "property": "timeline-trigger-activation-range",
+      "tag": "div",
+      "value": "initial"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "reset-rejected",
+      "property": "timeline-trigger-activation-range-end",
+      "tag": "div",
+      "value": "initial"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "reset-rejected",
+      "property": "timeline-trigger-activation-range-start",
+      "tag": "div",
+      "value": "initial"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "reset-rejected",
+      "property": "timeline-trigger-active-range",
+      "tag": "div",
+      "value": "initial"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "reset-rejected",
+      "property": "timeline-trigger-active-range-end",
+      "tag": "div",
+      "value": "initial"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "reset-rejected",
+      "property": "timeline-trigger-active-range-start",
+      "tag": "div",
+      "value": "initial"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "timeline-trigger-name",
+      "tag": "div",
+      "value": "--trigger"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "timeline-trigger-source",
+      "tag": "div",
+      "value": "view()"
+    },
+    {
+      "outcome": "accepted",
+      "property": "top",
+      "tag": "div",
+      "value": "2px",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "touch-action",
+      "tag": "div",
+      "value": "none"
+    },
+    {
+      "outcome": "accepted",
+      "property": "transform",
+      "tag": "div",
+      "value": "rotate(100grad)",
+      "wideAccepted": [
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "transform-box",
+      "tag": "div",
+      "value": "fill-box"
+    },
+    {
+      "outcome": "accepted",
+      "property": "transform-origin",
+      "tag": "div",
+      "value": "top left",
+      "wideAccepted": [
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "transform-style",
+      "tag": "div",
+      "value": "preserve-3d"
+    },
+    {
+      "outcome": "accepted",
+      "property": "transition",
+      "tag": "div",
+      "value": "opacity 200ms",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "transition-behavior",
+      "tag": "div",
+      "value": "allow-discrete"
+    },
+    {
+      "outcome": "accepted",
+      "property": "transition-delay",
+      "tag": "div",
+      "value": "1s",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "transition-duration",
+      "tag": "div",
+      "value": "1s",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "transition-property",
+      "tag": "div",
+      "value": "opacity",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "transition-timing-function",
+      "tag": "div",
+      "value": "linear",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "outcome": "accepted",
+      "property": "translate",
+      "tag": "div",
+      "value": "0 0.5px",
+      "wideAccepted": [
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "trigger-scope",
+      "tag": "div",
+      "value": "--trigger"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "unicode-bidi",
+      "tag": "div",
+      "value": "isolate"
+    },
+    {
+      "outcome": "accepted",
+      "property": "user-select",
+      "tag": "text",
+      "value": "text",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "vector-effect",
+      "tag": "div",
+      "value": "non-scaling-stroke"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "vertical-align",
+      "tag": "text",
+      "value": "middle"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "view-transition-class",
+      "tag": "div",
+      "value": "sample"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "view-transition-group",
+      "tag": "div",
+      "value": "nearest"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "view-transition-name",
+      "tag": "div",
+      "value": "sample"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "reset-rejected",
+      "property": "view-transition-scope",
+      "tag": "div",
+      "value": "initial"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "visibility",
+      "tag": "div",
+      "value": "hidden"
+    },
+    {
+      "outcome": "accepted",
+      "property": "white-space",
+      "tag": "text",
+      "value": "nowrap",
+      "wideAccepted": [
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "white-space-collapse",
+      "tag": "div",
+      "value": "preserve"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "widows",
+      "tag": "div",
+      "value": "2"
+    },
+    {
+      "outcome": "accepted",
+      "property": "width",
+      "tag": "div",
+      "value": "2em",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "will-change",
+      "tag": "div",
+      "value": "opacity"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "window-drag",
+      "tag": "div",
+      "value": "none"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "word-break",
+      "tag": "text",
+      "value": "break-all"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "word-spacing",
+      "tag": "text",
+      "value": "3px"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "word-wrap",
+      "tag": "text",
+      "value": "break-word"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "writing-mode",
+      "tag": "div",
+      "value": "vertical-rl"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "x",
+      "tag": "div",
+      "value": "10px"
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "y",
+      "tag": "div",
+      "value": "10px"
+    },
+    {
+      "outcome": "accepted",
+      "property": "z-index",
+      "tag": "div",
+      "value": "2",
+      "wideAccepted": [
+        "revert",
+        "revert-layer"
+      ]
+    },
+    {
+      "diagnostic": "RV9001",
+      "outcome": "rejected",
+      "property": "zoom",
+      "tag": "div",
+      "value": "1.5"
+    }
+  ],
+  "scope": "single-declaration",
+  "states": [
+    "standard",
+    "partial",
+    "native",
+    "unsupported"
+  ]
+}

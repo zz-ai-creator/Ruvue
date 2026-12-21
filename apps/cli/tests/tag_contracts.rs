@@ -50,6 +50,18 @@ fn contracts_are_available_without_a_project_and_during_repairs() {
     let list = cli(&["list"]);
     let capabilities = cli(&["capabilities"]);
     assert_eq!(list["registered"], capabilities["elements"]);
+    let mut css = capabilities["cssContract"].clone();
+    let rows = css.as_object_mut().unwrap().remove("probes").unwrap();
+    assert_eq!(css, list["cssContract"]);
+    let rows = rows.as_array().unwrap();
+    assert_eq!(rows.len(), 496);
+    assert_eq!(
+        rows.iter()
+            .map(|r| r["property"].as_str().unwrap())
+            .collect::<std::collections::HashSet<_>>()
+            .len(),
+        rows.len()
+    );
     let contracts = &capabilities["elementContracts"];
     for tag in capabilities["elements"].as_array().unwrap() {
         let tag = tag.as_str().unwrap();
@@ -57,6 +69,10 @@ fn contracts_are_available_without_a_project_and_during_repairs() {
         data.as_object_mut().unwrap().remove("ok");
         data.as_object_mut().unwrap().remove("schemaVersion");
         assert_eq!(data, contracts[tag]);
+        assert_eq!(
+            data["cssContract"]["samples"],
+            rows.iter().filter(|r| r["tag"] == tag).count()
+        );
     }
     for tag in ["strong", "b"] {
         assert_eq!(contracts[tag]["defaults"]["fontWeight"], 700);
@@ -116,6 +132,10 @@ fn contracts_are_available_without_a_project_and_during_repairs() {
         &cli(&["context", "App.rv"])["capabilities"]["elementContracts"],
         contracts
     );
+    assert_eq!(
+        cli(&["context", "App.rv"])["capabilities"]["cssContract"],
+        css
+    );
     fs::write(
         dir.join("App.rv"),
         APP.replace("<textarea ", r#"<textarea type="text" "#),
@@ -123,6 +143,7 @@ fn contracts_are_available_without_a_project_and_during_repairs() {
     .unwrap();
     let failed = invoke(&dir, &["context", "App.rv"], "auto", false);
     assert_eq!(&failed["capabilities"]["elementContracts"], contracts);
+    assert_eq!(failed["capabilities"]["cssContract"], css);
     assert!(failed["diagnostics"][0]["line"].as_u64().is_some());
     fs::remove_dir_all(dir).unwrap();
 }

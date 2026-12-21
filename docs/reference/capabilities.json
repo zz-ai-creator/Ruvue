@@ -26,6 +26,26 @@
     "requires": "ruvis/complex-scripts"
   },
   "contract": 1,
+  "cssContract": {
+    "count": 496,
+    "evidence": [
+      "parse",
+      "cascade",
+      "layout",
+      "paint",
+      "interaction",
+      "visual"
+    ],
+    "lookup": "ruvue capabilities --json",
+    "reference": "css-probes.json",
+    "scope": "single-declaration",
+    "states": [
+      "standard",
+      "partial",
+      "native",
+      "unsupported"
+    ]
+  },
   "cssLite": {
     "angles": [
       "deg",
@@ -2101,6 +2121,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "a",
+        "samples": 0
+      },
       "defaults": {
         "role": "link"
       },
@@ -2149,6 +2174,11 @@
         ],
         "mixed": true,
         "text": true
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "abbr",
+        "samples": 0
       },
       "defaults": {
         "display": "inline"
@@ -2246,6 +2276,11 @@
         ],
         "mixed": true,
         "text": true
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "address",
+        "samples": 0
       },
       "defaults": {
         "display": "block",
@@ -2349,6 +2384,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "article",
+        "samples": 0
+      },
       "defaults": {
         "display": "block",
         "position": "static"
@@ -2449,6 +2489,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "aside",
+        "samples": 0
+      },
       "defaults": {
         "display": "block",
         "position": "static"
@@ -2495,6 +2540,11 @@
         ],
         "mixed": true,
         "text": true
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "b",
+        "samples": 0
       },
       "defaults": {
         "display": "inline",
@@ -2595,6 +2645,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "blockquote",
+        "samples": 0
+      },
       "defaults": {
         "display": "block",
         "position": "static"
@@ -2615,6 +2670,11 @@
         "elements": false,
         "mixed": false,
         "text": false
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "br",
+        "samples": 0
       },
       "defaults": {},
       "layoutTag": "br",
@@ -2708,6 +2768,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "button",
+        "samples": 2
+      },
       "defaults": {
         "alignItems": "center",
         "disabled": false,
@@ -2776,6 +2841,11 @@
         "mixed": false,
         "text": false
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "canvas",
+        "samples": 0
+      },
       "defaults": {},
       "events": [],
       "layoutTag": "canvas",
@@ -2826,6 +2896,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "cite",
+        "samples": 0
+      },
       "defaults": {
         "display": "inline",
         "fontStyle": "italic"
@@ -2871,6 +2946,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "code",
+        "samples": 0
+      },
       "defaults": {
         "display": "inline"
       },
@@ -2915,6 +2995,11 @@
         ],
         "mixed": true,
         "text": true
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "data",
+        "samples": 0
       },
       "defaults": {
         "display": "inline"
@@ -3012,6 +3097,11 @@
         ],
         "mixed": true,
         "text": true
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "dd",
+        "samples": 0
       },
       "defaults": {
         "display": "block",
@@ -3114,6 +3204,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "details",
+        "samples": 0
+      },
       "defaults": {
         "display": "block",
         "position": "static"
@@ -3160,6 +3255,11 @@
         ],
         "mixed": true,
         "text": true
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "dfn",
+        "samples": 0
       },
       "defaults": {
         "display": "inline",
@@ -3211,6 +3311,11 @@
         "elements": true,
         "mixed": false,
         "text": false
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "dialog",
+        "samples": 0
       },
       "defaults": {},
       "layoutTag": "dialog",
@@ -3319,6 +3424,11 @@
         ],
         "mixed": true,
         "text": true
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "div",
+        "samples": 418
       },
       "defaults": {
         "display": "block",
@@ -3459,6 +3569,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "dl",
+        "samples": 0
+      },
       "defaults": {
         "display": "block",
         "position": "static"
@@ -3507,6 +3622,11 @@
         "elements": false,
         "mixed": false,
         "text": false
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "drawing",
+        "samples": 0
       },
       "defaults": {},
       "events": [
@@ -3613,6 +3733,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "dt",
+        "samples": 0
+      },
       "defaults": {
         "display": "block",
         "position": "static"
@@ -3659,6 +3784,11 @@
         ],
         "mixed": true,
         "text": true
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "em",
+        "samples": 0
       },
       "defaults": {
         "display": "inline",
@@ -3755,6 +3885,11 @@
         ],
         "mixed": true,
         "text": true
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "fieldset",
+        "samples": 0
       },
       "defaults": {
         "display": "block",
@@ -3857,6 +3992,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "figcaption",
+        "samples": 0
+      },
       "defaults": {
         "display": "block",
         "position": "static"
@@ -3956,6 +4096,11 @@
         ],
         "mixed": true,
         "text": true
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "figure",
+        "samples": 0
       },
       "defaults": {
         "display": "block",
@@ -4057,6 +4202,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "footer",
+        "samples": 0
+      },
       "defaults": {
         "display": "block",
         "position": "static"
@@ -4112,6 +4262,11 @@
         "elements": true,
         "mixed": false,
         "text": false
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "form",
+        "samples": 0
       },
       "defaults": {
         "display": "block",
@@ -4185,6 +4340,11 @@
         ],
         "mixed": true,
         "text": true
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "h1",
+        "samples": 0
       },
       "defaults": {
         "display": "block",
@@ -4267,6 +4427,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "h2",
+        "samples": 0
+      },
       "defaults": {
         "display": "block",
         "level": 2,
@@ -4347,6 +4512,11 @@
         ],
         "mixed": true,
         "text": true
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "h3",
+        "samples": 0
       },
       "defaults": {
         "display": "block",
@@ -4429,6 +4599,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "h4",
+        "samples": 0
+      },
       "defaults": {
         "display": "block",
         "level": 4,
@@ -4510,6 +4685,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "h5",
+        "samples": 0
+      },
       "defaults": {
         "display": "block",
         "level": 5,
@@ -4590,6 +4770,11 @@
         ],
         "mixed": true,
         "text": true
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "h6",
+        "samples": 0
       },
       "defaults": {
         "display": "block",
@@ -4699,6 +4884,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "header",
+        "samples": 0
+      },
       "defaults": {
         "display": "block",
         "position": "static"
@@ -4799,6 +4989,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "hgroup",
+        "samples": 0
+      },
       "defaults": {
         "display": "block",
         "position": "static"
@@ -4846,6 +5041,11 @@
         "mixed": false,
         "text": false
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "hr",
+        "samples": 0
+      },
       "defaults": {
         "display": "block",
         "role": "separator"
@@ -4891,6 +5091,11 @@
         ],
         "mixed": true,
         "text": true
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "i",
+        "samples": 0
       },
       "defaults": {
         "display": "inline",
@@ -4944,6 +5149,11 @@
         "elements": false,
         "mixed": false,
         "text": false
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "img",
+        "samples": 2
       },
       "defaults": {
         "objectFit": "fill",
@@ -5025,6 +5235,11 @@
         "mixed": false,
         "text": false
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "input",
+        "samples": 1
+      },
       "defaults": {
         "disabled": false,
         "multiline": false,
@@ -5101,6 +5316,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "ins",
+        "samples": 0
+      },
       "defaults": {
         "display": "inline",
         "textDecoration": "underline"
@@ -5145,6 +5365,11 @@
         ],
         "mixed": true,
         "text": true
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "kbd",
+        "samples": 0
       },
       "defaults": {
         "display": "inline"
@@ -5216,6 +5441,11 @@
         ],
         "mixed": true,
         "text": true
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "label",
+        "samples": 0
       },
       "defaults": {},
       "example": "<label for=\"query\">Search</label>",
@@ -5318,6 +5548,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "legend",
+        "samples": 0
+      },
       "defaults": {
         "display": "block",
         "position": "static"
@@ -5417,6 +5652,11 @@
         ],
         "mixed": true,
         "text": true
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "li",
+        "samples": 1
       },
       "defaults": {
         "display": "block",
@@ -5519,6 +5759,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "main",
+        "samples": 0
+      },
       "defaults": {
         "display": "block",
         "position": "static"
@@ -5565,6 +5810,11 @@
         ],
         "mixed": true,
         "text": true
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "mark",
+        "samples": 0
       },
       "defaults": {
         "display": "inline"
@@ -5662,6 +5912,11 @@
         ],
         "mixed": true,
         "text": true
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "nav",
+        "samples": 0
       },
       "defaults": {
         "display": "block",
@@ -5765,6 +6020,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "ol",
+        "samples": 0
+      },
       "defaults": {
         "display": "block",
         "position": "static",
@@ -5792,6 +6052,11 @@
         "elements": false,
         "mixed": false,
         "text": true
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "option",
+        "samples": 0
       },
       "defaults": {
         "disabled": false,
@@ -5891,6 +6156,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "output",
+        "samples": 0
+      },
       "defaults": {
         "display": "block",
         "position": "static"
@@ -5961,6 +6231,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "p",
+        "samples": 0
+      },
       "defaults": {
         "display": "block"
       },
@@ -6015,6 +6290,11 @@
         "mixed": false,
         "text": false
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "progress",
+        "samples": 0
+      },
       "defaults": {
         "max": 1,
         "role": "progressbar"
@@ -6061,6 +6341,11 @@
         ],
         "mixed": true,
         "text": true
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "samp",
+        "samples": 0
       },
       "defaults": {
         "display": "inline"
@@ -6158,6 +6443,11 @@
         ],
         "mixed": true,
         "text": true
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "search",
+        "samples": 0
       },
       "defaults": {
         "display": "block",
@@ -6259,6 +6549,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "section",
+        "samples": 0
+      },
       "defaults": {
         "display": "block",
         "position": "static"
@@ -6320,6 +6615,11 @@
         "mixed": false,
         "text": false
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "select",
+        "samples": 0
+      },
       "defaults": {
         "multiple": false,
         "role": "combobox"
@@ -6367,6 +6667,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "small",
+        "samples": 0
+      },
       "defaults": {
         "display": "inline",
         "fontSize": "83.3333%"
@@ -6412,6 +6717,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "span",
+        "samples": 0
+      },
       "defaults": {
         "display": "inline"
       },
@@ -6455,6 +6765,11 @@
         ],
         "mixed": true,
         "text": true
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "strong",
+        "samples": 0
       },
       "defaults": {
         "display": "inline",
@@ -6547,6 +6862,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "summary",
+        "samples": 0
+      },
       "defaults": {
         "alignItems": "center",
         "disabled": false,
@@ -6604,6 +6924,11 @@
         "mixed": false,
         "text": false
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "surface",
+        "samples": 0
+      },
       "defaults": {
         "objectFit": "fill",
         "objectPosition": "50% 50%"
@@ -6653,6 +6978,11 @@
         "elements": true,
         "mixed": false,
         "text": false
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "svg",
+        "samples": 0
       },
       "defaults": {},
       "layoutTag": "svg",
@@ -6706,6 +7036,11 @@
         "mixed": false,
         "text": false
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "switch",
+        "samples": 0
+      },
       "defaults": {
         "role": "switch"
       },
@@ -6755,6 +7090,11 @@
         "elements": false,
         "mixed": false,
         "text": true
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "text",
+        "samples": 70
       },
       "defaults": {},
       "layoutTag": "text",
@@ -6825,6 +7165,11 @@
         "mixed": false,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "textarea",
+        "samples": 2
+      },
       "defaults": {
         "disabled": false,
         "multiline": true,
@@ -6879,6 +7224,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "time",
+        "samples": 0
+      },
       "defaults": {
         "display": "inline"
       },
@@ -6922,6 +7272,11 @@
         ],
         "mixed": true,
         "text": true
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "u",
+        "samples": 0
       },
       "defaults": {
         "display": "inline",
@@ -7021,6 +7376,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "ul",
+        "samples": 0
+      },
       "defaults": {
         "display": "block",
         "position": "static",
@@ -7069,6 +7429,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "var",
+        "samples": 0
+      },
       "defaults": {
         "display": "inline",
         "fontStyle": "italic"
@@ -7115,6 +7480,11 @@
         "elements": true,
         "mixed": false,
         "text": false
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "window",
+        "samples": 0
       },
       "defaults": {
         "display": "flex",

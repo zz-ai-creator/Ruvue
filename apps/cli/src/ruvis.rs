@@ -503,6 +503,7 @@ pub(super) fn capabilities() -> Value {
         "engines": {"rust":"partial","quickjs":"partial","v8":"partial"},
         "nativeRouting": false, "templateReady": false, "events": events
     });
+    capabilities["cssContract"] = crate::css_contract::index();
     capabilities
 }
 
@@ -571,13 +572,17 @@ pub fn execute(o: &Options) -> Result<Value> {
     }
     match cmd {
         "editor" => return editor::module(o),
-        "capabilities" => return Ok(capabilities()),
+        "capabilities" => {
+            let mut data = capabilities();
+            data["cssContract"] = crate::css_contract::contract();
+            return Ok(data);
+        }
         "api" => {
             return web_api::lookup(o.tag.as_deref(), &capabilities()["scriptHost"]["document"]);
         }
         "list" => {
             return Ok(if o.json {
-                json!({"backend":"ruvis","registered":TAGS})
+                json!({"backend":"ruvis","registered":TAGS,"cssContract":crate::css_contract::index()})
             } else {
                 TAGS.join("\n").into()
             });

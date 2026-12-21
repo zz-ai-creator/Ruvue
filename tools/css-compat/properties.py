@@ -22,6 +22,17 @@ if len({r["property"] for r in rows}) != 496 or len(rows) != 496:
     raise ValueError("Expected 496 distinct property names")
 if args.output.resolve() == source.resolve():
     raise ValueError("Keep measured results separate from the input probes")
+# Use the exact compiler under test. Verify the checked-in fixture as an
+# independent input before testing the implementation against its contract.
+contract = json.loads(subprocess.check_output([cli, "capabilities", "--json"]))["cssContract"]
+records = {r["property"]: r for r in contract["probes"]}
+if len(records) != len(rows) or len(records) != len(contract["probes"]):
+    raise ValueError("CSS contract identity changed")
+for row in rows:
+    record = records[row["property"]]
+    if (row["tag"], row["value"], row["expected"], row["diagnostic"]) != (
+            record["tag"], record["value"], record["outcome"], record.get("diagnostic", "")):
+        raise ValueError("Stale probe for " + row["property"])
 tags = {
     "div": "<div/>",
     "text": "<text>Sample words</text>",
@@ -69,5 +80,13 @@ print(Counter(r["status"] for r in rows))
 if args.check:
     differences = [r["property"] for r in rows
                    if (r["expected"], r["diagnostic"]) != (r["status"], r["codes"])]
+    if args.wide:
+        for row in rows:
+            if row["status"] != "accepted":
+                continue
+            expected = records[row["property"]]["wideAccepted"]
+            for word in ("initial", "inherit", "unset", "revert", "revert-layer"):
+                if row[word] != ("accepted" if word in expected else "rejected"):
+                    differences.append(row["property"] + ":" + word)
     if differences:
         raise SystemExit("Review changed outcomes for " + ", ".join(differences))

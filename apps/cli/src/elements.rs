@@ -486,5 +486,6 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
                 .collect::<Vec<_>>()
         );
     }
+    data["cssContract"] = crate::css_contract::tag_ref(tag);
     Some(data)
 }
