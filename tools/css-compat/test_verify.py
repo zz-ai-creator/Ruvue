@@ -14,7 +14,11 @@ class HostEvidence(unittest.TestCase):
                 (b"<script setup lang='ts'>", "quickjs", ("shared", "compiled")),
                 (b'<script lang="rust">', "native", ("rust-view", "static-rust"))]:
             for index, mode in enumerate(modes):
-                self.assertEqual(expected_host(body, index), (engine, mode))
+                self.assertEqual(expected_host(body, index, "static"), (engine, mode))
+        with self.assertRaises(ValueError):
+            expected_host(b"<template/>", 0)
+        self.assertEqual(expected_host(b"<template><input/></template>", 1, "script"),
+                         ("quickjs", "compiled"))
 
     def test_step_identity_and_execution(self):
         scenario = [{"click": "Open"}, {"assertFocused": "Child"}]
