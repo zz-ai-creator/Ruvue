@@ -10,7 +10,6 @@ one_shots = {
     ("worker.rs", "recv_timeout(limit)"),
     ("worker.rs", "recv_timeout(limit.saturating_sub(start.elapsed()))"),
     ("tasks.rs", "wait_timeout(r, remaining)"),
-    ("teardown.rs", "recv_timeout(budget.saturating_sub(start.elapsed()))"),
     ("native.rs", "recv_timeout(wait.unwrap())"),
     ("network.rs", "timeout(DEADLINE)"),
     ("network.rs", "timeout(DEADLINE, fetch("),
@@ -24,6 +23,20 @@ one_shots = {
 }
 pattern = re.compile(r"\b(?:park_timeout|sleep|try_wait|interval|yield_now|spin_loop|recv_timeout|timeout|wait_timeout)\s*\(")
 script_pattern = re.compile(r"\b(?:setInterval|setTimeout)\s*\(")
+
+
+def drain_deadline(text, offset):
+    # All notifications share one shutdown budget. Never restart it on timeout.
+    before = text[:offset].rsplit("\n}", 1)[-1]
+    after = text[offset:].split("\n}", 1)[0]
+    start = before.rfind("let start = std::time::Instant::now();")
+    return (text.count("recv_timeout(") == 1
+            and "pub fn scoped<T>(" in before
+            and before.rfind("loop {") > start > before.rfind("drop(reset);") >= 0
+            and after.startswith("recv_timeout(budget.saturating_sub(start.elapsed()))")
+            and re.search(r"Err\(mpsc::RecvTimeoutError::Timeout\) => \{\s*errors\.push\([^\n]+;\s*break;\s*\}", after))
+
+
 errors = []
 for folder in sources:
     for file in folder.rglob("*"):
@@ -32,6 +45,8 @@ for folder in sources:
         text = file.read_text(encoding="utf8")
         for hit in (script_pattern if file.suffix==".js" else pattern).finditer(text):
             if file.name=="ruvis.rs" and text.startswith("recv_timeout(Duration::from_secs(3).saturating_sub(sent.elapsed()))",hit.start()):
+                continue
+            if file == root / "crates/ruvue-runtime/src/teardown.rs" and drain_deadline(text, hit.start()):
                 continue
             if (file.name == "worker.rs" and text.startswith("recv_timeout(Duration::from_secs(5))",hit.start())
                     and text[:hit.start()].rsplit("\n}", 1)[-1].startswith(
