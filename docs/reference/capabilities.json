@@ -10021,7 +10021,7 @@
       {
         "bubbles": "No",
         "cancelable": "Conditional",
-        "candidateBinding": "router-only",
+        "candidateBinding": "html-popover",
         "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
@@ -10046,7 +10046,8 @@
         "name": "beforetoggle",
         "projectedFields": [
           "oldState",
-          "newState"
+          "newState",
+          "source.id"
         ],
         "requires": "activation",
         "stage": "E3",
@@ -10056,7 +10057,7 @@
       {
         "bubbles": "No",
         "cancelable": "No",
-        "candidateBinding": "details-anchored-popup",
+        "candidateBinding": "details-anchored-popup-and-html-popover",
         "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
@@ -10081,7 +10082,8 @@
         "name": "toggle",
         "projectedFields": [
           "oldState",
-          "newState"
+          "newState",
+          "source.id"
         ],
         "requires": "activation",
         "stage": "E3",

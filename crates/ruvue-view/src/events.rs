@@ -220,8 +220,8 @@ impl Spec {
             "cancel" | "close" => "dialog popup-events=1",
             "dragstart" | "drag" | "dragend" => "drag-events=1",
             "formdata" => "ordered-string-snapshot",
-            "beforetoggle" => "router-only",
-            "toggle" => "details-anchored-popup",
+            "beforetoggle" => "html-popover",
+            "toggle" => "details-anchored-popup-and-html-popover",
             "click" => "native-click",
             "input" => "controlled-value",
             "change" => "checkbox-radio-editor-single-select",
@@ -325,6 +325,7 @@ impl Spec {
     }
     pub fn has_field(&self, f: &str) -> bool {
         self.fields().contains(&f)
+            || (f == "source.id" && self.fields().contains(&"source"))
             || (f == "relatedTarget.id" && self.fields().contains(&"relatedTarget"))
             || matches!(
                 f,

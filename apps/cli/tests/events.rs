@@ -84,6 +84,14 @@ fn contract_matches_cli_and_generated_reference() {
                 &serde_json::json!(spec.field_contract(field).unwrap())
             );
         }
+        match name {
+            "beforetoggle" => assert_eq!(item["candidateBinding"], "html-popover"),
+            "toggle" => assert_eq!(
+                item["candidateBinding"],
+                "details-anchored-popup-and-html-popover"
+            ),
+            _ => {}
+        }
         if spec.stage == "E4" {
             assert_eq!(
                 item["candidateBinding"],

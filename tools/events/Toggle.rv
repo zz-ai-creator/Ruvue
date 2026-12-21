@@ -2,14 +2,14 @@
 #[derive(Default)]
 struct State { log:String }
 impl State {
-    fn changed(&mut self, old:String, new:String){self.log.push_str(&format!(" {old}-{new}"))}
+    fn changed(&mut self, old:String, new:String, source:String){self.log.push_str(&source);self.log.push_str(&format!(" {old}-{new}"))}
     fn unexpected(&mut self){self.log.push('X')}
     fn message(&self)->String {format!("Log{}",self.log)}
 }
 </script>
 <template>
   <window width="320px" height="180px">
-    <details @beforetoggle="unexpected()" @toggle="changed($event.oldState,$event.newState)">
+    <details @beforetoggle="unexpected()" @toggle="changed($event.oldState,$event.newState,$event.source.id)">
       <summary>More</summary>
       <div><text>Details body</text></div>
     </details>

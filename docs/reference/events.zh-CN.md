@@ -1,6 +1,6 @@
 # E0 事件契约
 
-候选宿主仅部分接入。projected 表示编译器可投影列出的字段，native-click 覆盖普通元素、原生控件和显式 ARIA 按钮。div 的独立焦点和键盘行为要求 element-behavior 1，controlled-value 为受控输入。checkbox-radio-editor-single-select 包括复选框、单选按钮、文本编辑器与单选下拉框。焦点和指针边界事件中，Rust 用 `$event.relatedTarget.id` 读取关联节点 ID。没有关联节点或节点无 ID 时都得到空字符串。JS/TS 方法中可用 `event.relatedTarget?.id` 区分 null 目标和空 ID。文本提交用 change 读取 target.value。对复选框与单选按钮，click、input 和 change 的 choiceFields 提供 target.checked、target.indeterminate 和 [target.value](../../tools/events/ChoiceValue.rv)。未指定 value 时提交值为 on，取消选中不改变该值。router-only 仅验证事件管线，details-anchored-popup 覆盖折叠元素和锚定弹层的 toggle，模态对话框的 cancel 与 close 需要 popup-events 1，formdata 模板回调读取有序字符串快照，unverified 尚未确认。原生路由要求 Ruvis 的 raw-input、activation-preview、edit-preview、motion-events 均为版本 1，注册表 0.2.3 不具备。Conditional 取决于来源。
+候选宿主仅部分接入。projected 表示编译器可投影列出的字段，native-click 覆盖普通元素、原生控件和显式 ARIA 按钮。div 的独立焦点和键盘行为要求 element-behavior 1，controlled-value 为受控输入。checkbox-radio-editor-single-select 包括复选框、单选按钮、文本编辑器与单选下拉框。焦点和指针边界事件中，Rust 用 `$event.relatedTarget.id` 读取关联节点 ID。没有关联节点或节点无 ID 时都得到空字符串。JS/TS 方法中可用 `event.relatedTarget?.id` 区分 null 目标和空 ID。文本提交用 change 读取 target.value。对复选框与单选按钮，click、input 和 change 的 choiceFields 提供 target.checked、target.indeterminate 和 [target.value](../../tools/events/ChoiceValue.rv)。未指定 value 时提交值为 on，取消选中不改变该值。router-only 仅验证事件管线，普通元素 popover 的 beforetoggle 仅在打开时可取消，状态切换后排队发送 toggle。details 只发送 toggle。模态对话框的 cancel 与 close 需要 popup-events 1，formdata 模板回调读取有序字符串快照，unverified 尚未确认。原生路由要求 Ruvis 的 raw-input、activation-preview、edit-preview、motion-events 均为版本 1，注册表 0.2.3 不具备。Conditional 取决于来源。
 
 图片请求（img-request）成功时派发 load，失败时派发 error。换源或卸载会丢弃过期结果，不会合成 abort。window-size 仅用于窗口。css-motion 表示元素的 CSS 动画和过渡，生成的 ::before 和 ::after 以所属元素为事件目标。延迟动画取消时的浏览器差异见[时序对照](../../tools/events/README.md#generated-boxes)。
 
@@ -59,8 +59,8 @@ Rust 方法引用 `@click="record"` 将公共事件字段传给 `fn record(&mut 
 | reset | Event | form | Yes | Yes | False | E2 | projected |  |
 | invalid | Event | control | No | Yes | False | E2 | projected | target.id |
 | formdata | FormDataEvent | form | Yes | No | False | E2 | ordered-string-snapshot | formData |
-| beforetoggle | ToggleEvent | overlay | No | Conditional | False | E3 | router-only | oldState, newState |
-| toggle | ToggleEvent | disclosure | No | No | False | E3 | details-anchored-popup | oldState, newState |
+| beforetoggle | ToggleEvent | overlay | No | Conditional | False | E3 | html-popover | oldState, newState, source.id |
+| toggle | ToggleEvent | disclosure | No | No | False | E3 | details-anchored-popup-and-html-popover | oldState, newState, source.id |
 | cancel | Event | dialog | No | Conditional | False | E3 | dialog popup-events=1 |  |
 | close | Event | dialog | No | No | False | E3 | dialog popup-events=1 |  |
 | dragstart | DragEvent | drag-source | Yes | Yes | True | E3 | drag-events=1 | clientX, clientY, dataTransfer, dataTransfer.effectAllowed, dataTransfer.dropEffect, shiftKey, ctrlKey, altKey, metaKey, button, buttons, detail, x, y |

@@ -249,7 +249,9 @@ pub fn native_fields(name: &str) -> Option<&'static [(&'static str, crate::Type)
         Kind::Submit => &[("submitter.id", Text)],
         Kind::Invalid | Kind::Load | Kind::Error | Kind::Abort => &[("target.id", Text)],
         Kind::Reset | Kind::Cancel | Kind::Close => &[],
-        Kind::Beforetoggle | Kind::Toggle => &[("oldState", Text), ("newState", Text)],
+        Kind::Beforetoggle | Kind::Toggle => {
+            &[("oldState", Text), ("newState", Text), ("source.id", Text)]
+        }
         Kind::Beforeinput => EDITOR_INPUT,
         Kind::Compositionstart | Kind::Compositionupdate | Kind::Compositionend => {
             &[("data", Text)]

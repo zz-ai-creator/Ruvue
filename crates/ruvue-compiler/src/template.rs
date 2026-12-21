@@ -374,8 +374,9 @@ fn listener_properties(kind: &str, interface: &str, fields: &[(&str, ruvue_view:
                 r#"dataTransfer:(([effectAllowed,dropEffect,pairs])=>({effectAllowed,dropEffect,types:Object.freeze(pairs.map(p=>p[0])),getData:name=>{const key=String(name).toLowerCase(),ty=key==='text'?'text/plain':key==='url'?'text/uri-list':key;const value=pairs.find(p=>p[0]===ty)?.[1]??'';return key==='url'?value.split(/\r?\n/).find(s=>s&&!s.startsWith('#'))??'':value}}))(JSON.parse(args[$slot]))"#.replace("$slot",&i.to_string())
             } else if interface == "DragEvent" && field.starts_with("dataTransfer.") {
                 String::new()
-            } else if *field == "relatedTarget.id" {
-                format!("relatedTarget:args[{i}]==null?null:{{id:args[{i}]}}")
+            } else if matches!(*field, "relatedTarget.id" | "source.id") {
+                let name = field.trim_end_matches(".id");
+                format!("{name}:args[{i}]==null?null:{{id:args[{i}]}}")
             } else {
                 format!("{field}:args[{i}]")
             }
