@@ -91,13 +91,13 @@ impl Ports {
             NativeOp::Report => Some((R::Data(self.report.clone()?),false)),
             NativeOp::Collection(cmd) if spec.source_tag=="div" => collection(s,h,slot,cmd),
             NativeOp::Motion(cmd) => motion(s, h, slot, reduce, cmd),
-            NativeOp::Listen(l) => listen(s, h, slot, spec, l,ticket).map(|r| (r, false)),
+            NativeOp::Listen(l) => listen(s, h, slot, l,ticket).map(|r| (r, false)),
             NativeOp::Canvas(_) | NativeOp::Drawing(_) => art(s, h, slot, spec, op),
             _ => None,
         }
     }
 }
-fn listen(s: &mut Scene, h: Handle, slot: &mut Slot, spec: &Template, l: Listener,ticket:u64) -> Option<R> {
+fn listen(s: &mut Scene, h: Handle, slot: &mut Slot, l: Listener,ticket:u64) -> Option<R> {
     let queue = slot.events.clone();
     let scope=match &l{
         Listener::Shortcut(c)=>format!("shortcut:{c:?}"),

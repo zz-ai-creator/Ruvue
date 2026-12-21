@@ -1,3 +1,7 @@
+// Resolve the runtime beside ui in the host. Prepared Cargo apps can
+// import both through ruvue instead of having direct dependencies.
+use ruvue_runtime::events;
+
 // Static listeners and script listeners bound by name share one payload order.
 // Rust dynamic listeners can only refer to common Event fields.
 fn project_native_fields(
@@ -393,7 +397,7 @@ impl Live {
             if fresh && spec.popup.is_some_and(|(..,anchored)|anchored) && spec.close.is_none(){
                 state.toggles.push(tree,h,true,None);
             }
-            state.bound.insert(key.clone(),(h,m.instance,spec.standard.clone(),if dynamic.is_empty(){m.versions.clone()}else{m.versions[..spec.keys.len()+spec.standard.len()].into()}));
+            state.bound.insert(key.clone(),(h,m.instance,Clone::clone(&spec.standard),if dynamic.is_empty(){m.versions.clone()}else{m.versions[..spec.keys.len()+spec.standard.len()].into()}));
         }
         for key in &self.order{
             let Some(m)=self.mounted.get(key) else{continue};

@@ -62,7 +62,10 @@ def main():
             start = time.perf_counter()
             p = subprocess.run(argv, env=env, capture_output=True, encoding="utf-8")
             elapsed = (time.perf_counter() - start) * 1000
-            assert (p.returncode == 0) == check, (name, p.stdout[-1500:], p.stderr[-800:])
+            if (p.returncode == 0) != check:
+                first = p.stderr.find("error[")
+                detail = p.stderr[first:first + 1500] if first >= 0 else p.stderr[-1500:]
+                raise AssertionError((name, p.stdout[:1500], detail))
             calls = [s.split() for s in log.read_text().splitlines()]
             units = [[unit, link] for unit, link, probe in calls if probe == "false"]
             record = {"edit": name, "commandMs": round(elapsed, 2), "units": units,
@@ -103,7 +106,7 @@ def main():
         template = """<template><window width="240px" height="120px">
   <div>
     <text class="row">Count {{ state }}</text>
-    <button @click="add">Add</button>
+    <button @click="add()">Add</button>
   </div>
 </window></template>
 """
@@ -122,12 +125,12 @@ fn doubled(n: &State) -> i32 { n * 2 }
         run("css", template, module, "Total", 1, 18)
         template = template.replace("state", "doubled")
         run("getter", template, module, "Total", 2, 18)
-        template = template.replace('"add"', '"jump"')
+        template = template.replace('"add()"', '"jump()"')
         run("handler", template, module, "Total", 6, 18)
         template = template.replace("doubled", "state > 1 ? doubled + 1 : 0")
         run("expression", template, module, "Total", 7, 18)
         run("unknown field", template.replace("doubled", "missing"), module, "", 0, error="missing")
-        run("unknown handler", template.replace('"jump"', '"missing"'), module, "", 0, error="missing")
+        run("unknown handler", template.replace('"jump()"', '"missing()"'), module, "", 0, error="missing")
         # Restore a valid scenario after the missing-handler probe. Direct style src
         # recovers with a diagnostic. The same declaration in an import is strict.
         run("valid before invalid CSS", template, module, "Total", 7, 18)
@@ -145,7 +148,7 @@ fn doubled(n: &State) -> i32 { n * 2 }
         body = module.replace("+= 3", "+= 4")
         run("body", template, body, "Total", 9, 18)
         api = body.replace("fn jump", "fn leap")
-        template = template.replace('"jump"', '"leap"')
+        template = template.replace('"jump()"', '"leap()"')
         run("contract", template, api, "Total", 9, 18)
         for row in results[-2:]:
             assert len(row["units"]) == 1 and row["units"][0][1] == "true" and len(row["rebuilt"]) == 1, row
@@ -239,6 +242,15 @@ fn doubled(n: &State) -> i32 { n * 2 }
         bindings = work / "bindings"
         shutil.copytree(ROOT / "apps/cli/tests/fixtures/rust/bindings", bindings)
         parent = bindings / "App.rv"
+        # Give the click listener a typed argument before warming the host.
+        # Changing that argument must change the measured width with no link.
+        source = parent.read_text()
+        for old, new in [('fn resize(&mut self)', 'fn resize(&mut self, size: i32)'),
+                         ('self.width = 210;', 'self.width = size;'),
+                         ('@click="resize()"', '@click="resize(210)"')]:
+            assert source.count(old) == 1, old
+            source = source.replace(old, new)
+        parent.write_text(source)
         steps = bindings / "test.json"
         test = [cli, "test", parent, "--scenario", steps, "--engine", "native", "--json"]
         # Cargo check has its own metadata artifact. Measure the cold check
@@ -251,13 +263,16 @@ fn doubled(n: &State) -> i32 { n * 2 }
             ("root visibility", 'v-show="visible"', 'v-show="visible && !locked"', None),
             ("root attributes", 'id="trigger"', ':id="\'trigger\'"', None),
             ("root style", "width + 'px'", "(width + 5) + 'px'", [(140, 145), (210, 215)]),
-            ("radio value", ':value="item.id"', ':value="item.id === 1 ? 11 : item.id"',
+            # record() checks the argument against the newly selected model value.
+            ("radio value", ':value="item.id" :disabled="item.locked" @change="record(item.id)"',
+             ':value="item.id === 1 ? 11 : item.id" :disabled="item.locked" '
+             '@change="record(item.id === 1 ? 11 : item.id)"',
              [("Selected 1 1", "Selected 11 11")]),
             ("class array", "[tone, wide ? { bold: true } : 'bold']", "[{ bold: true }, tone]", None),
             ("inline CSS", "height: 36px", "height: 39px", [(36, 39)]),
             ("scoped CSS", "#234567", "#234566", [("#234567", "#234566")]),
             ("class candidate", "</style>", ".extra { font-size: 16px; }\n</style>", None),
-            ("root listener", '@click="resize"', '@click="resize()"', None),
+            ("root listener", '@click="resize(210)"', '@click="resize(218)"', [(215, 223)]),
         ]:
             source = parent.read_text()
             assert source.count(old) == 1, (change, old)
@@ -293,6 +308,15 @@ fn doubled(n: &State) -> i32 { n * 2 }
             shutil.copy(src / "Cargo.lock", app)
             manifest = app / "Cargo.toml"
             manifest.write_text((src / "Cargo.toml").read_text().replace("../../crates", (ROOT / "crates").as_posix()))
+            # The temporary application must link the renderer selected by prepare.
+            if env.get("RUVIS_PATH"):
+                renderer = Path(env["RUVIS_PATH"]).resolve()
+                if (renderer / "crates/ruvis/Cargo.toml").is_file():
+                    renderer = renderer / "crates/ruvis"
+                with manifest.open("a", encoding="utf8") as output:
+                    output.write("\n[patch.crates-io]\nruvis = {path=" + json.dumps(renderer.as_posix()) + "}\n")
+                subprocess.run(["cargo", "update", "--offline", "-p", "ruvis", "--manifest-path", manifest],
+                               cwd=app, check=True)
             # An unrelated Cargo project can have the same package and binary
             # names. Never publish this temporary app into its target directory.
             cargo_target = work / "cargo"
@@ -319,6 +343,10 @@ fn doubled(n: &State) -> i32 { n * 2 }
                     assert row["view"][0] != previous["view"][0], row
                     assert row["host"] == initial["host"], row
                 previous = row
+            # Compile the static include as well, without rebuilding the renderer
+            # and all its dependencies under another profile.
+            invoke("cargo static", ["cargo", "rustc", "--manifest-path", manifest, "--locked",
+                                    "--target-dir", cargo_target, "--", "-C", "debug-assertions=no"])
         print(json.dumps(results, ensure_ascii=False, indent=2))
 
 

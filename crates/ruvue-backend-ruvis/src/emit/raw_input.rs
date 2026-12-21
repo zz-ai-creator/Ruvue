@@ -1,5 +1,5 @@
-use ruvis::ui::{self, Handle, PointerDevice, PointerPhase as Edge, RawInput, RawReply};
-use ruvue_runtime::events::*;
+use super::events::*;
+use super::ui::{self, Handle, PointerDevice, PointerPhase as Edge, RawInput, RawReply};
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
 #[derive(Clone, Copy)]

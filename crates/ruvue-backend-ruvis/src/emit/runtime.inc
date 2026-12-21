@@ -2094,7 +2094,7 @@ impl Live {
                     self.watched.push(d.key.clone());
                 }
             }
-            let mut prev = old.remove(&d.key);
+            let prev = old.remove(&d.key);
             // A lazy editor owns its draft until change or a distinct model write.
             let same_model=keep.contains(&d.key)
                 && prev.as_ref().is_some_and(|p|p.text==d.text && p.generation==d.generation);
