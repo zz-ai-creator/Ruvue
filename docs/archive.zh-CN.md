@@ -105,9 +105,10 @@
 - [Workspace layout and builds](workspace.md) · `workspace.md`
 - [工程目录与构建](workspace.zh-CN.md) · `workspace.zh-CN.md`
 
-## 历史记录和计划 (100)
+## 历史记录和计划 (101)
 
 - [SH0–SH1 · Ruvue 测试宿主与应用隔离架构审计](architecture/sh0-sh1-audit.zh-CN.md) · `architecture/sh0-sh1-audit.zh-CN.md`
+- [INC0–INC1 · 应用与框架增量审计](incremental-audit.zh-CN.md) · `incremental-audit.zh-CN.md`
 - [M10-8B · Performance optimization](m10-8b.md) · `m10-8b.md`
 - [M10-8B · 性能优化](m10-8b.zh-CN.md) · `m10-8b.zh-CN.md`
 - [M10-8C · Desktop window and GPU acceptance](m10-8c.md) · `m10-8c.md`

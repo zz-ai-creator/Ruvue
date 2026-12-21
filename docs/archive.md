@@ -128,9 +128,10 @@ Start with [current guides](README.md). Historical milestones describe the revis
 - [rvui-native-v2.csv](rvui-native-v2.csv) · `rvui-native-v2.csv`
 - [static-crt-m1.csv](static-crt-m1.csv) · `static-crt-m1.csv`
 
-## Historical records and plans (100)
+## Historical records and plans (101)
 
 - [SH0–SH1 · Ruvue 测试宿主与应用隔离架构审计](architecture/sh0-sh1-audit.zh-CN.md) · `architecture/sh0-sh1-audit.zh-CN.md`
+- [INC0–INC1 · 应用与框架增量审计](incremental-audit.zh-CN.md) · `incremental-audit.zh-CN.md`
 - [M10-8B · Performance optimization](m10-8b.md) · `m10-8b.md`
 - [M10-8B · 性能优化](m10-8b.zh-CN.md) · `m10-8b.zh-CN.md`
 - [M10-8C · Desktop window and GPU acceptance](m10-8c.md) · `m10-8c.md`
