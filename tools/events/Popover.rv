@@ -4,10 +4,10 @@ struct State { log:String }
 impl State {
     fn capture(&mut self){self.log.push('C')}
     fn veto(&mut self){self.log.push('V')}
-    fn before(&mut self,can:bool,prevented:bool){
+    fn before(&mut self,can:bool,prevented:bool,id:String){self.log.push_str(&id);
         self.log.push(match (can,prevented){(true,true)=>'P',(true,false)=>'O',(false,false)=>'H',_=>'X'});
     }
-    fn changed(&mut self, old:String, new:String){self.log.push_str(&format!(" {old}-{new}"))}
+    fn changed(&mut self, old:String, new:String,id:String){self.log.push_str(&format!(" {old}-{new}{id}"))}
     fn unexpected(&mut self){self.log.push('X')}
     fn message(&self)->String {format!("Log{}",self.log)}
 }
@@ -15,9 +15,9 @@ impl State {
 <template>
   <window width="600px" height="320px">
     <div @beforetoggle.capture="capture()" @beforetoggle="unexpected()" @toggle="unexpected()">
-      <button type="button" popovertarget="p" @click.prevent.once="veto()">Open</button>
-      <section id="p" popover="auto" @beforetoggle.prevent.once="veto()" @beforetoggle="before($event.cancelable,$event.defaultPrevented)" @toggle="changed($event.oldState,$event.newState)">
-        <button type="button" popovertarget="p" popovertargetaction="hide">Close</button>
+      <button id="show" type="button" popovertarget="p" @click.prevent.once="veto()">Open</button>
+      <section id="p" popover="auto" @beforetoggle.prevent.once="veto()" @beforetoggle="before($event.cancelable,$event.defaultPrevented,$event.source.id)" @toggle="changed($event.oldState,$event.newState,$event.source.id)">
+        <button id="hide" type="button" popovertarget="p" popovertargetaction="hide">Close</button>
       </section>
     </div>
     <text>{{ message }}</text>

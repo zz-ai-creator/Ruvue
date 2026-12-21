@@ -15,7 +15,7 @@
     "assertHidden": "Close"
   },
   {
-    "assertVisible": "LogVCVP"
+    "assertVisible": "LogVCVshowP"
   },
   {
     "click": "Open"
@@ -24,7 +24,7 @@
     "assertVisible": "Close"
   },
   {
-    "assertVisible": "LogVCVPCO closed-open"
+    "assertVisible": "LogVCVshowPCshowO closed-openshow"
   },
   {
     "click": "Close"
@@ -33,6 +33,6 @@
     "assertHidden": "Close"
   },
   {
-    "assertVisible": "LogVCVPCO closed-openCH open-closed"
+    "assertVisible": "LogVCVshowPCshowO closed-openshowChideH open-closedhide"
   }
 ]

@@ -9960,7 +9960,8 @@
         "name": "beforetoggle",
         "projectedFields": [
           "oldState",
-          "newState"
+          "newState",
+          "source.id"
         ],
         "requires": "activation",
         "stage": "E3",
@@ -9995,7 +9996,8 @@
         "name": "toggle",
         "projectedFields": [
           "oldState",
-          "newState"
+          "newState",
+          "source.id"
         ],
         "requires": "activation",
         "stage": "E3",

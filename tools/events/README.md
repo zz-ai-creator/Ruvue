@@ -112,10 +112,11 @@ The browser trace checks Vue and HTML details and auto popovers. Details emits
 only toggle. A close-open pair before delivery can produce open to open. For
 popovers only opening beforetoggle is cancelable. The Rust queue keeps the
 first old state, final new state and latest invoker. It drops tasks targeting
-unmounted elements. Templates project oldState and newState. The source element
-is available only in the Rust router. The ten host combinations at 1, 1.25
-and 2 scales cover details. General popover integration still needs a mounted
-logical element independent of the temporary native overlay.
+unmounted elements. Templates project oldState, newState and source.id.
+Rust scalar bindings receive an empty string without an invoker. Script
+handlers receive a null source in that case. The Popover case checks the
+opening and closing button IDs on both events. Toggle checks details without
+an invoker. Run both through matrix.py and compare popover.py with Chrome.
 
 ## Selection
 

@@ -59,8 +59,8 @@ The Rust method reference `@click="record"` passes common event fields to `fn re
 | reset | Event | form | Yes | Yes | False | E2 | projected |  |
 | invalid | Event | control | No | Yes | False | E2 | projected | target.id |
 | formdata | FormDataEvent | form | Yes | No | False | E2 | ordered-string-snapshot | formData |
-| beforetoggle | ToggleEvent | overlay | No | Conditional | False | E3 | html-popover | oldState, newState |
-| toggle | ToggleEvent | disclosure | No | No | False | E3 | details-anchored-popup-and-html-popover | oldState, newState |
+| beforetoggle | ToggleEvent | overlay | No | Conditional | False | E3 | html-popover | oldState, newState, source.id |
+| toggle | ToggleEvent | disclosure | No | No | False | E3 | details-anchored-popup-and-html-popover | oldState, newState, source.id |
 | cancel | Event | dialog | No | Conditional | False | E3 | dialog popup-events=1 |  |
 | close | Event | dialog | No | No | False | E3 | dialog popup-events=1 |  |
 | dragstart | DragEvent | drag-source | Yes | Yes | True | E3 | drag-events=1 | clientX, clientY, dataTransfer, dataTransfer.effectAllowed, dataTransfer.dropEffect, shiftKey, ctrlKey, altKey, metaKey, button, buttons, detail, x, y |

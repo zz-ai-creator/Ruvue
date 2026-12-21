@@ -15,17 +15,17 @@ with sync_playwright() as pw:
     for framework in ("html", "vue"):
         page = browser.new_page()
         page.set_content("""<main><div @beforetoggle.capture="capture" @beforetoggle="unexpected" @toggle="unexpected">
-          <button type="button" popovertarget="p" @click.prevent.once="veto">Open</button>
+          <button id="show" type="button" popovertarget="p" @click.prevent.once="veto">Open</button>
           <section id="p" popover="auto" @beforetoggle.prevent.once="veto" @beforetoggle="before" @toggle="changed">
-            <button type="button" popovertarget="p" popovertargetaction="hide">Close</button>
+            <button id="hide" type="button" popovertarget="p" popovertargetaction="hide">Close</button>
           </section>
         </div></main>""")
         page.evaluate("""() => {
           window.trace="Log"
           window.methods={
             veto(){trace+="V"}, capture(){trace+="C"}, unexpected(){trace+="X"},
-            before(e){trace+=e.cancelable?(e.defaultPrevented?"P":"O"):(e.defaultPrevented?"X":"H")},
-            changed(e){trace+=" "+e.oldState+"-"+e.newState}
+            before(e){trace+=e.source.id;trace+=e.cancelable?(e.defaultPrevented?"P":"O"):(e.defaultPrevented?"X":"H")},
+            changed(e){trace+=" "+e.oldState+"-"+e.newState+e.source.id}
           }
         }""")
         if framework == "vue":
