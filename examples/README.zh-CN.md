@@ -192,4 +192,4 @@ ruvue test examples/events/Events.rv --engine quickjs --scenario examples/events
 
 [Recorder](recorder/Recorder.rv) · [JS](recorder-js/Recorder.rv) · [Settings](settings/Settings.rv) · [Typography](typography) · [Bridge](native-bridge) · [Bitmap](bitmap) · [Surface](surface) · [Texture](texture) · [Packages](source-packages) · [CSS UI](../docs/compatibility/libraries.zh-CN.md)
 
-[分发说明](../docs/licensing.zh-CN.md) · [MIT](../LICENSE)
+[分发说明](../docs/licensing.zh-CN.md) · [MITNC-1.0](../LICENSE)

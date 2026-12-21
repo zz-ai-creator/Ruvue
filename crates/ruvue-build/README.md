@@ -56,4 +56,4 @@ The default Rust library has neither JS engine enabled. For TS try `ruvue new no
 
 Ruvis 0.2 resolves from the registry. Use local overrides only for development. An installed CLI caches generated hosts independently of the source project. Run `ruvue cache info --json` to locate them.
 
-[Guides](https://github.com/zz-ai-creator/Ruvue/blob/main/docs/README.md) · MIT
+[Guides](https://github.com/zz-ai-creator/Ruvue/blob/main/docs/README.md) · MITNC-1.0

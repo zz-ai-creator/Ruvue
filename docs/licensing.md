@@ -2,7 +2,7 @@
 
 [简体中文](licensing.zh-CN.md)
 
-Ruvue uses the [MIT License](../LICENSE). Include the copyright and permission notice in all copies or substantial portions of Ruvue, including templates or runtime code incorporated in generated applications. You may choose your own terms for your application code. Ruvue requires no visible branding or publication of application source.
+Ruvue uses the [MITNC-1.0 License](../LICENSE). Include the copyright notice, permission notice and Section 2 in all copies or substantial portions of Ruvue, including templates or runtime code incorporated in generated applications. You may choose your own terms for your application code. Ruvue requires no visible branding or publication of application source.
 
 ## Packaging
 

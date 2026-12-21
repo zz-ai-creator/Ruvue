@@ -9,7 +9,7 @@ repository = "https://github.com/zz-ai-creator/Ruvue"
 version = "0.2.0"
 edition = "2024"
 publish = ["crates-io"]
-license = "MIT"
+license-file = "LICENSE"
 
 [dependencies]
 ruvue-runtime = { version = "=0.2.0", path = "../ruvue-runtime" }
