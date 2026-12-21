@@ -295,13 +295,6 @@ pub fn standard_input_host(
     } else {
         ""
     };
-    let mut source = source.to_owned();
-    if let Some(start) = source.find("// @no_input_begin") {
-        let end = source[start..]
-            .find("// @no_input_end")
-            .expect("popover input boundary");
-        source.replace_range(start..start + end + "// @no_input_end".len(), "");
-    }
     let transport = match (drag, drag_effects) {
         (true, (true, true, _)) => include_str!("emit/drag_empty.rs"),
         (true, (true, false, _)) => concat!(
@@ -342,6 +335,7 @@ pub fn standard_input_host(
         include_str!("emit/drag_target.rs")
     };
     source.replace("// @dom_route_module",&format!("mod standard_input {{ {} {} {} {} }}\n{}",concat!(include_str!("emit/raw_input.rs"),"\n",include_str!("emit/toggle.rs")),clipboard_source,selection_source,format_args!("{transport}\n{drag_module}\n{callbacks}"),include_str!("emit/standard.inc")))
+    .replace("/* @popover_listener_body */", "$($body)*")
     .replace("// @anchored_toggle_close",r#"if self.native_events.ready && self.specs[k.0].popup.is_some_and(|(..,anchored)|anchored) && self.specs[k.0].close.is_none(){
         self.before_toggle(h,false,None);
         self.queue_toggle(h,false,None);

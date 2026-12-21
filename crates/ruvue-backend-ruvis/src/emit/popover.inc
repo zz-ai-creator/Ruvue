@@ -13,13 +13,12 @@ struct HtmlPopovers {
     restore: Option<(Handle,Handle)>,
     pending: Vec<(Handle,bool,Option<Handle>)>,
 }
+// Only compile dispatch sites when the host installs the standard event tree.
+// Auto and hint modes are rejected by needs_standard_input without that tree.
+macro_rules! with_popover_events {
+    ($($body:tt)*) => { /* @popover_listener_body */ };
+}
 impl Live {
-    // @no_input_begin
-    // No listener can be registered when the renderer has no input pipeline.
-    // Auto/hint modes and standard event listeners require that pipeline.
-    fn before_toggle(&self,_target:Handle,_opening:bool,_source:Option<Handle>)->bool {true}
-    fn queue_toggle(&self,_target:Handle,_opening:bool,_source:Option<Handle>) {}
-    // @no_input_end
     fn html_open(&self,key:&Key)->bool {
         self.html_popovers.borrow().open.iter().any(|(k,_,_)| k==key)
     }
@@ -46,7 +45,7 @@ impl Live {
         for (target,restore) in queue {
             let entry=self.html_popovers.borrow().open.iter().find(|x|x.1==target).cloned();
             let Some((_,_,opener))=entry else {continue};
-            self.before_toggle(target,false,None);
+            with_popover_events! { self.before_toggle(target,false,None); }
             let mut state=self.html_popovers.borrow_mut();
             state.open.retain(|x|x.1!=target);
             state.pending.push((target,false,None));
@@ -80,7 +79,9 @@ impl Live {
         let open=match action {"show"=>true,"hide"=>false,_=>!was};
         if open==was{return}
         let invoker=self.mounted[source].handle;
-        if !self.before_toggle(node.handle,open,Some(invoker)) && open {return}
+        with_popover_events! {
+            if !self.before_toggle(node.handle,open,Some(invoker)) && open {return}
+        }
         let mode=self.specs[key.0].popover.unwrap()[0];
         if mode!="manual" {
             let light=self.light_dismiss.borrow();
@@ -93,7 +94,7 @@ impl Live {
                 }).map(|x|x.1).collect();
             drop(light);
             for h in closing {
-                self.before_toggle(h,false,None);
+                with_popover_events! { self.before_toggle(h,false,None); }
                 let mut state=self.html_popovers.borrow_mut();
                 state.open.retain(|x|x.1!=h);
                 state.pending.push((h,false,None));
@@ -176,11 +177,13 @@ impl Live {
             }
         }
         drop(light);
-        let events=std::mem::take(&mut state.pending);
+        let _events=std::mem::take(&mut state.pending);
         drop(state);
-        for (target,open,source) in events {
-            if self.mounted.values().any(|m|m.handle==target) {
-                self.queue_toggle(target,open,source);
+        with_popover_events! {
+            for (target,open,source) in _events {
+                if self.mounted.values().any(|m|m.handle==target) {
+                    self.queue_toggle(target,open,source);
+                }
             }
         }
         Ok(())
