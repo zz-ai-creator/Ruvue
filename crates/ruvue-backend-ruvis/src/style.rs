@@ -3955,6 +3955,11 @@ impl Style {
             .get("display")
             .is_some_and(|v| v == "Display::Flex")
     }
+    // Match the exact serialization inputs, including signed zero and
+    // viewport formulae which are emitted separately from Style.
+    pub(crate) fn development_key(&self) -> Result<Vec<u8>, serde_json::Error> {
+        serde_json::to_vec(&(self, &self.viewport, &self.comparisons))
+    }
     pub(crate) fn development_style(&self) -> Option<serde_json::Value> {
         let mut value = serde_json::to_value(self).ok()?;
         if matches!(self.align.as_deref(), Some("Start" | "End")) {

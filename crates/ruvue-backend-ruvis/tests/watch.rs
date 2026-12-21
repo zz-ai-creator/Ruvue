@@ -171,3 +171,75 @@ fn mixed_desktop_uses_data_for_script_contracts_and_code_for_rust() {
     assert_eq!(before, after);
     std::fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn watch_revisions_match_full_lowering_and_reject_stale_dependencies() {
+    use ruvue_backend_ruvis::{WatchRevision, compile_watch};
+    use std::fs;
+    let root = std::env::temp_dir().join(format!("rv-watch-styles-{}", std::process::id()));
+    fs::create_dir_all(&root).unwrap();
+    let path = root.join("App.rv");
+    let style = root.join("style.css");
+    let leaf = root.join("leaf.css");
+    let app = r#"<template><window width="400px" height="300px"><div class="outer"><button class="a">A</button><button class="b">B</button><text>Other</text></div></window></template>
+<script setup lang="ts">const n=ref(0)</script>
+<style src="./style.css"></style>"#;
+    fs::write(&path, app).unwrap();
+    fs::write(&style, r#"@import "./leaf.css"; .b{color:blue}"#).unwrap();
+    let mut accepted = WatchRevision::default();
+    for (i, css) in [
+        ".a{margin-left:1px}",
+        ".a{margin-left:2px}",
+        ".b{margin-left:2px}",
+        ".outer{color:red}.a:hover{padding:3px}",
+        ".outer{color:blue}.a:hover{padding:4px}",
+        ".outer{--gap:1px}.a{margin-left:var(--gap)}",
+        ".outer{--gap:2px}.a{margin-left:var(--gap)}",
+        "@media (min-width:360px){.a{color:green}}",
+        "@media (min-width:380px){.a{color:green}}",
+        ".a{margin-left:1px}",
+    ]
+    .iter()
+    .enumerate()
+    {
+        fs::write(&leaf, css).unwrap();
+        let (program, next) = accepted.compile(&path, None, Default::default()).unwrap();
+        if i == 1 {
+            assert!(next.timings.reused > 0 && next.timings.computed > 0);
+        }
+        if i == 8 {
+            assert_eq!(next.timings.reused, 0);
+        }
+        let full = compile_watch(&path, None).unwrap();
+        for engine in ["quickjs", "v8"] {
+            let bytes = |p: &ruvue_backend_ruvis::Program| {
+                serde_json::to_vec(&p.development_ir(engine, "software", "desktop").unwrap())
+                    .unwrap()
+            };
+            assert!(bytes(&full) == bytes(&program), "revision {i}: {css}");
+        }
+        assert_eq!(full.sources, program.sources);
+        if i != 2 {
+            accepted = next;
+        }
+    }
+    fs::remove_file(&leaf).unwrap();
+    assert!(accepted.compile(&path, None, Default::default()).is_err());
+    fs::write(&leaf, ".a{margin-left:2px}").unwrap();
+    fs::write(
+        &path,
+        app.replace("class=\"a\"", "class=\"b\"")
+            .replace("Other", "Changed"),
+    )
+    .unwrap();
+    let (p, _) = accepted.compile(&path, None, Default::default()).unwrap();
+    let full = compile_watch(&path, None).unwrap();
+    assert_eq!(
+        p.binary_view("v8", "software", "desktop").unwrap(),
+        full.binary_view("v8", "software", "desktop").unwrap()
+    );
+    for file in [leaf, style, path] {
+        fs::remove_file(file).unwrap();
+    }
+    fs::remove_dir(root).unwrap();
+}

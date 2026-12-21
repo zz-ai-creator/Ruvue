@@ -211,10 +211,22 @@ impl Program {
         ruvue_view::binary::encode(view)
     }
     pub fn development_ir(&self, engine: &str, renderer: &str, mode: &str) -> Result<Json, String> {
+        self.encode_document(engine, renderer, mode, 8 * 1024 * 1024)
+    }
+    fn encode_document(
+        &self,
+        engine: &str,
+        renderer: &str,
+        mode: &str,
+        mut key_budget: usize,
+    ) -> Result<Json, String> {
         let ui = &self.ui;
         let root = &ui.nodes[0];
         let mut nodes = Vec::new();
         let mut dictionary = BTreeMap::new();
+        // Reuse the dictionary index before constructing another JSON tree.
+        // Bound extra keys per document, independently of the wire budget.
+        let mut encoded = BTreeMap::new();
         // A matching input selector is sufficient, but not necessary, for
         // sharing. After CSS resolution different selectors can converge.
         // Canonical owners must always point directly to an earlier full row.
@@ -235,6 +247,20 @@ impl Program {
                 &node.live_styles[..]
             };
             for s in variants {
+                let key = if node.id != 0
+                    && node.primitive != "img"
+                    && link.vector.is_none()
+                    && key_budget > 0
+                {
+                    let key = s.development_key().map_err(|e| e.to_string())?;
+                    if let Some(&index) = encoded.get(&key) {
+                        styles.push(index);
+                        continue;
+                    }
+                    Some(key)
+                } else {
+                    None
+                };
                 let mut style = s
                     .development_style()
                     .ok_or("Unsupported development effect or viewport formula")?;
@@ -279,6 +305,12 @@ impl Program {
                     pool.push(style);
                     index
                 });
+                if let Some(key) = key {
+                    key_budget = key_budget.saturating_sub(key.capacity());
+                    if key_budget > 0 {
+                        encoded.insert(key, index);
+                    }
+                }
                 styles.push(index);
             }
             let switch = ui
@@ -1328,4 +1360,44 @@ fn component_binding(m: &ruvue_compiler::rust::Module) -> String {
                 "Default::default()"
             },
         )
+}
+
+#[test]
+fn watch_budget_falls_back_to_exact_document() {
+    let path = std::env::temp_dir().join(format!("rv-budget-{}.rv", std::process::id()));
+    std::fs::write(
+        &path,
+        r#"<template><window><div class="a"/><div class="b"/><button>OK</button></window></template>
+<script setup lang="ts">const n=ref(1)</script>
+<style>.a{opacity:0}.b{opacity:-0} button {margin-left:2vw}</style>"#,
+    )
+    .unwrap();
+    let previous = WatchRevision::default();
+    let mut pass = revision::Pass::new(&previous);
+    pass.remaining = 1;
+    let program = compile_inner(
+        &path,
+        None,
+        false,
+        None,
+        true,
+        true,
+        Default::default(),
+        Some(&mut pass),
+    )
+    .unwrap();
+    assert!(pass.next.timings.budget_exceeded);
+    let full = compile_watch(&path, None).unwrap();
+    let expected = serde_json::to_vec(
+        &full
+            .encode_document("v8", "software", "desktop", 0)
+            .unwrap(),
+    )
+    .unwrap();
+    let actual =
+        serde_json::to_vec(&program.development_ir("v8", "software", "desktop").unwrap()).unwrap();
+    assert!(expected == actual);
+    let (_, next) = pass.next.compile(&path, None, Default::default()).unwrap();
+    assert_eq!(next.timings.reused, 0);
+    std::fs::remove_file(path).unwrap();
 }

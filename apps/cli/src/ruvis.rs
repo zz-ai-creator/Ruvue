@@ -51,6 +51,7 @@ fn reject_vm(o: &Options, chain: Vec<PathBuf>, mixed: bool) -> Result<Value> {
     }]}))
 }
 
+mod inputs;
 mod prepare;
 use prepare::OfflinePool;
 pub(crate) use prepare::prepare_offline;
@@ -731,24 +732,18 @@ fn watch(
     engine: &str,
     initial: &[u8],
 ) -> Result<std::process::ExitStatus> {
+    use ruvue_backend_ruvis::WatchRevision;
+    use std::time::Instant;
     use std::{io::Write, process::Stdio, time::Duration};
-    let snapshot = |paths: &[PathBuf]| {
-        paths
-            .iter()
-            .map(|p| fs::read(p).ok().map(Sha256::digest))
-            .collect::<Vec<_>>()
-    };
+    let audit = env::var_os("RUVUE_WATCH_AUDIT").is_some();
+    let mut styles = WatchRevision::default();
     let indexes = o
         .project
         .as_ref()
         .map(|p| p.watch_indexes())
         .unwrap_or_default();
     let mut project = o.project.clone();
-    let mut index_state = Vec::new();
-    let mut paths = program.sources.clone();
-    // Check once after the initial build too. A save during a cold Cargo
-    // build might otherwise be missed until the next edit.
-    let mut previous = Vec::new();
+    let mut tracked = inputs::Inputs::new(&program.sources, &indexes);
     let mut accepted = initial.to_vec();
     let session = format!(
         "{}-{:x}-{:x}",
@@ -783,17 +778,7 @@ fn watch(
                 // Retain creation/rename events for unresolved imports. Ignore unrelated
                 // build output and log writes even when the previous compile failed.
                 if let Ok(e) = &event
-                    && !e.need_rescan()
-                    && (e.kind.is_access()
-                        || (!e.paths.is_empty()
-                            && e.paths.iter().all(|path| {
-                                use ruvue_compiler::ResourceKind::*;
-                                !tracked_indexes.contains(path)
-                                    && !path.is_dir()
-                                    && ![Component, Script, Native, Style, Image]
-                                        .iter()
-                                        .any(|kind| kind.accepts(path))
-                            })))
+                    && !inputs::wakes(e, &tracked_indexes)
                 {
                     return;
                 }
@@ -851,87 +836,102 @@ fn watch(
         input.write_all(initial)?;
         input.write_all(b"\n")?;
         loop {
-            if !previous.is_empty() && !ended.load(std::sync::atomic::Ordering::Acquire) {
-                changed.recv()?;
+            if !ended.load(std::sync::atomic::Ordering::Acquire) {
+                tracked.wait(&changed)?;
             }
             if ended.load(std::sync::atomic::Ordering::Acquire) {
                 return Ok(child.wait()?);
             }
-            let mut now = snapshot(&paths);
-            let index = snapshot(&indexes);
-            now.extend_from_slice(&index);
-            if previous == now && !invalidated {
+            let start = Instant::now();
+            let Some(changes) = tracked.scan(invalidated) else {
                 continue;
-            }
-            previous = now;
-            invalidated = false;
-            if index != index_state
+            };
+            invalidated = true;
+            let failed = |stage: &str| {
+                if audit {
+                    eprintln!(
+                        "ruvue-compile {}",
+                        json!({"changes":changes,"accepted":false,"failed":stage,"elapsed_us":start.elapsed().as_micros()})
+                    );
+                }
+            };
+            if changes.indexes
                 && let Some(base) = &o.project
             {
                 match base.refresh_indexes() {
                     Ok(next) => {
                         project = Some(next);
-                        index_state = index;
                     }
                     Err(error) => {
                         if invalid != error.to_string() {
                             invalid = error.to_string();
                             eprintln!("{error}");
                         }
-                        invalidated = true;
+                        tracked.retry_indexes();
+                        failed("indexes");
                         continue;
                     }
                 }
             }
-            let p = match ruvue_backend_ruvis::compile_for_renderer(
+            let scanned = start.elapsed();
+            let empty = WatchRevision::default();
+            let prior = if changes.reset { &empty } else { &styles };
+            let (p, next) = match prior.compile(
                 &o.entry,
-                false,
                 project.as_ref().map(|p| p.resolver()),
-                true,
-                true,
                 program.ui.features,
             ) {
-                Ok(program) => program,
+                Ok(result) => result,
                 Err(e) => {
                     // A missing import may be created without another edit to its importer.
                     if invalid != e.to_string() {
                         invalid = e.to_string();
                         eprintln!("{e}");
                     }
-                    invalidated = true;
+                    failed("compile");
                     continue;
                 }
             };
             invalid.clear();
-            if paths != p.sources {
-                paths = p.sources.clone();
-                previous.clear();
-            }
+            let compiled = start.elapsed();
             let mut candidate = source(&p, false, false, &o.renderer, engine, false, false);
             if let Err(e) =
                 ruvue_build::bindings::install(o.project.as_ref(), &p.native, &mut candidate, true)
             {
                 eprintln!("{e}");
+                failed("bindings");
                 continue;
             }
             if p.behavior.is_none() || candidate != code {
                 eprintln!(
                     "Rust declarations or implementation changed. Restart to rebuild the application."
                 );
+                failed("restart");
                 continue;
             }
-            let data = match p.development_ir(engine, &o.renderer, "desktop") {
-                Ok(view) => serde_json::to_vec(&view)?,
+            let prepared = start.elapsed();
+            let view = match p.development_ir(engine, &o.renderer, "desktop") {
+                Ok(view) => view,
                 Err(e) => {
                     eprintln!("{e}");
+                    failed("view");
                     continue;
                 }
             };
+            let built = start.elapsed();
+            let data = serde_json::to_vec(&view)?;
+            drop(view);
+            let encoded = start.elapsed();
             if data.len() > 128 << 20 {
                 eprintln!("Rust view exceeds 128 MiB");
+                failed("limit");
                 continue;
             }
-            if data != accepted {
+            let bytes = data.len();
+            let changed_view = data != accepted;
+            let compared = start.elapsed();
+            let mut success = true;
+            if changed_view {
                 let frame = ruvue_backend_ruvis::watch_wire::header(
                     &session,
                     revision,
@@ -955,7 +955,10 @@ fn watch(
                             accepted = data;
                             break;
                         }
-                        Ok(Some(reply)) if reply == format!("{frame} reject") => break,
+                        Ok(Some(reply)) if reply == format!("{frame} reject") => {
+                            success = false;
+                            break;
+                        }
                         Ok(None) => return Ok(child.wait()?),
                         Ok(Some(reply)) => {
                             eprintln!("Unexpected view reply {reply}");
@@ -967,6 +970,24 @@ fn watch(
                         Err(_) => return Ok(child.wait()?),
                     }
                 }
+            }
+            if audit {
+                eprintln!(
+                    "ruvue-compile {}",
+                    json!({"changes":changes,"revision":revision,"accepted":success,"sent":changed_view,
+                    "bytes":bytes,"scan_us":scanned.as_micros(),"compile_us":(compiled-scanned).as_micros(),
+                    "lower":next.timings,"host_us":(prepared-compiled).as_micros(),"view_us":(built-prepared).as_micros(),
+                    "encode_us":(encoded-built).as_micros(),"compare_us":(compared-encoded).as_micros(),
+                    "ack_us":if changed_view{(start.elapsed()-compared).as_micros()}else{0}})
+                );
+            }
+            if success {
+                styles = next;
+                // The compiler rereads sources after scanning. A queued edit
+                // followed by a revert can have the same digest as the scan
+                // while the candidate was built from the intermediate text.
+                invalidated = changed.try_recv().is_ok();
+                tracked.accept(&p.sources, invalidated);
             }
         }
     })();

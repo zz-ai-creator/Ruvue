@@ -32,6 +32,11 @@ pub fn warn(path: &Path, byte: usize, message: String) {
     });
 }
 
+/// Do not reuse styles from a pass that would need to replay diagnostics.
+pub fn has_warnings() -> bool {
+    CAPTURE.with_borrow(|slot| slot.as_ref().is_some_and(|set| !set.is_empty()))
+}
+
 struct Guard(Option<BTreeSet<Warning>>);
 impl Drop for Guard {
     fn drop(&mut self) {

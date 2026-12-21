@@ -1,15 +1,17 @@
 use super::*;
 mod live;
+mod revision;
 pub use live::{
     Program, compile_development, compile_for_renderer, compile_live, compile_program,
     compile_project, compile_test_program, compile_watch,
 };
+pub use revision::{WatchRevision, WatchTimings};
 use ruvue_compiler::{Content, Property, Role, UiNode};
 use std::fmt::Write;
 use std::sync::Arc;
 
 // Local to a single lowering pass, with a fixed rule set and switch order.
-#[derive(PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Serialize, PartialEq, Eq, PartialOrd, Ord)]
 struct StyleInputs<'a> {
     parent: Option<usize>,
     inherited: Vec<usize>,
@@ -37,7 +39,7 @@ pub struct StaticNode {
     #[serde(skip)]
     source_tag: String,
     pub primitive: String,
-    styles: Vec<crate::style::Style>,
+    styles: Arc<[crate::style::Style]>,
     #[serde(skip)]
     live_styles: Arc<[crate::style::Style]>,
     #[serde(skip)]
@@ -241,7 +243,13 @@ fn lower(
     switches: &[&str],
     error: impl Fn(usize, String) -> Diagnostic,
 ) -> Result<StaticUi, Diagnostic> {
-    lower_with_features(component, switches, error, RendererFeatures::default())
+    lower_with_features(
+        component,
+        switches,
+        error,
+        RendererFeatures::default(),
+        None,
+    )
 }
 
 fn lower_with_features(
@@ -249,6 +257,7 @@ fn lower_with_features(
     switches: &[&str],
     error: impl Fn(usize, String) -> Diagnostic,
     features: RendererFeatures,
+    mut revision: Option<&mut revision::Pass<'_>>,
 ) -> Result<StaticUi, Diagnostic> {
     let _diagnostics = ruvue_compiler::css_diagnostics::batch();
     validate_switches(switches).map_err(|message| error(0, message))?;
@@ -320,6 +329,20 @@ fn lower_with_features(
     };
     let (rules, relations) =
         relations::bind(&component.root, &component.styles).map_err(|(at, m)| error(at, m))?;
+    let system = rules.iter().any(|r| {
+        appearance_query(r)
+            || r.values.iter().any(|d| {
+                d.source.contains("light-dark(")
+                    || d.keyframes
+                        .iter()
+                        .flatten()
+                        .flat_map(|s| &s.frames)
+                        .any(|f| f.source.contains("light-dark("))
+            })
+    });
+    if let Some(session) = revision.as_deref_mut() {
+        session.begin(&ui, &rules, system);
+    }
     ui.push(
         &component.root,
         None,
@@ -328,6 +351,8 @@ fn lower_with_features(
         &mut BTreeMap::new(),
         &relations,
         &template_classes(&component.root),
+        system,
+        &mut revision,
     )
     .map_err(|(at, m)| error(at, m))?;
     for (index, name) in switches.iter().enumerate() {
@@ -355,6 +380,9 @@ fn lower_with_features(
                 ));
             }
         }
+    }
+    if let Some(session) = revision {
+        session.finish(rules);
     }
     ui.inline_lines();
     let root = &ui.nodes[0];
@@ -410,7 +438,7 @@ impl StaticUi {
         let mut groups = vec![(false, true); self.nodes.len()];
         for child in &self.nodes {
             let Some(parent) = child.parent else { continue };
-            for s in child.live_styles.iter().chain(&child.styles) {
+            for s in child.live_styles.iter().chain(child.styles.iter()) {
                 if s.layout
                     .get("display")
                     .is_some_and(|d| d == "Display::None")
@@ -442,7 +470,10 @@ impl StaticUi {
             let item = n.parent.is_some_and(|id| lines[id]);
             n.style_owner = *owners.entry((n.style_owner, line, item)).or_insert(n.id);
             if line || item {
-                for s in n.styles.iter_mut().chain(Arc::make_mut(&mut n.live_styles)) {
+                for s in Arc::make_mut(&mut n.styles)
+                    .iter_mut()
+                    .chain(Arc::make_mut(&mut n.live_styles))
+                {
                     if item {
                         s.inline_item();
                     }
@@ -484,6 +515,8 @@ impl StaticUi {
         cache: &mut BTreeMap<StyleInputs<'a>, usize>,
         relations: &[relations::Query],
         possible: &std::collections::BTreeSet<&str>,
+        system: bool,
+        revision: &mut Option<&mut revision::Pass<'_>>,
     ) -> Result<(), (usize, String)> {
         let parent = parents.map(|(_, style)| style);
         let id = self.nodes.len();
@@ -661,9 +694,11 @@ impl StaticUi {
         } else {
             0
         };
+        let mut selected_rules = Vec::new();
         let applicable: Vec<_> = rules
             .iter()
-            .filter(|rule| {
+            .enumerate()
+            .filter(|(_, rule)| {
                 if matches!(
                     node.source_tag.as_str(),
                     "$before"
@@ -719,6 +754,15 @@ impl StaticUi {
                 }
                 matched || !node.inline_children.is_empty()
             })
+            .map(|(index, rule)| {
+                if let Some(r) = revision.as_deref_mut()
+                    && node.inline_children.is_empty()
+                    && node.source_tag != "$viewport"
+                {
+                    r.select(&mut selected_rules, index);
+                }
+                rule
+            })
             .collect();
         // Projected body children remain siblings in the source tree. Their
         // token reads and selector paths must survive this intermediate box.
@@ -747,6 +791,7 @@ impl StaticUi {
         };
         // Keep class bit order but exclude the instance-specific script paths.
         // Inline runs carry their own selector trees and cannot use this key.
+        let mut inputs = Vec::new();
         let owner = if node.inline_children.is_empty() {
             let key = StyleInputs {
                 parent: parent.map(|i| self.nodes[i].style_owner),
@@ -765,7 +810,28 @@ impl StaticUi {
                 switches: bindings.clone(),
                 classes: local.iter().map(|x| x.0).collect(),
             };
-            *cache.entry(key).or_insert(id)
+            let entry = cache.entry(key);
+            // The viewport consults its child directly. Inline runs have
+            // their own selector trees. Recompute both conservatively.
+            if revision.as_ref().is_some_and(|r| r.enabled())
+                && node.source_tag != "$viewport"
+                && matches!(&entry, std::collections::btree_map::Entry::Vacant(_))
+            {
+                inputs = serde_json::to_vec(&(
+                    entry.key(),
+                    node.byte,
+                    &node.attributes,
+                    node.attributes
+                        .iter()
+                        .map(|a| &a.spelling)
+                        .collect::<Vec<_>>(),
+                    &node.raw_text,
+                    node.children.is_empty(),
+                    state_mask,
+                ))
+                .expect("style inputs");
+            }
+            *entry.or_insert(id)
         } else {
             id
         };
@@ -775,7 +841,18 @@ impl StaticUi {
         let sizes = dimensions * (self.extra_axes[2].len() * 2 + 1);
         let bands = sizes << usize::from(self.orientation_media);
         let motion_stride = (bands << self.switches.len()) * 2;
-        let (styles, live_styles, lookup) = if owner != id {
+        let prior = revision.as_ref().filter(|_| owner == id).and_then(|r| {
+            r.find(
+                id,
+                parent.map(|p| self.nodes[p].style_owner),
+                &inputs,
+                &selected_rules,
+            )
+        });
+        let hit = prior.is_some();
+        let (styles, live_styles, lookup) = if let Some(t) = prior {
+            (t.styles, t.live, t.lookup)
+        } else if owner != id {
             let old = &self.nodes[owner];
             (
                 old.styles.clone(),
@@ -783,17 +860,6 @@ impl StaticUi {
                 old.lookup.clone(),
             )
         } else {
-            let system = rules.iter().any(|r| {
-                appearance_query(r)
-                    || r.values.iter().any(|d| {
-                        d.source.contains("light-dark(")
-                            || d.keyframes
-                                .iter()
-                                .flatten()
-                                .flat_map(|s| &s.frames)
-                                .any(|f| f.source.contains("light-dark("))
-                    })
-            });
             let parent_ids = |group: usize| {
                 let Some(i) = parent else {
                     return std::collections::BTreeSet::from([0]);
@@ -933,8 +999,23 @@ impl StaticUi {
                     },
                 )?);
             }
-            (styles, Arc::from(live_styles), Arc::new(lookup))
+            (Arc::from(styles), Arc::from(live_styles), Arc::new(lookup))
         };
+        if owner == id
+            && let Some(session) = revision
+        {
+            session.record(
+                id,
+                inputs,
+                selected_rules,
+                revision::Tables {
+                    styles: styles.clone(),
+                    live: live_styles.clone(),
+                    lookup: lookup.clone(),
+                },
+                hit,
+            );
+        }
         let contents = live_styles.iter().any(|style| style.contents);
         if contents && live_styles.iter().any(|style| !style.contents) {
             return Err((
@@ -989,6 +1070,8 @@ impl StaticUi {
                 cache,
                 relations,
                 possible,
+                system,
+                revision,
             )?;
             if child.source_tag == "$details-content" {
                 body = index;

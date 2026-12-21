@@ -2218,6 +2218,7 @@ fn compile_module(
         deferred,
         false,
         RendererFeatures::default(),
+        None,
     )
 }
 
@@ -2230,8 +2231,33 @@ pub fn compile_for_renderer(
     watch: bool,
     features: RendererFeatures,
 ) -> Result<Program, Diagnostic> {
-    compile_inner(path, None, trace, resolver, deferred, watch, features)
+    compile_inner(path, None, trace, resolver, deferred, watch, features, None)
 }
+impl WatchRevision {
+    /// Return a candidate. Only the caller receiving a successful host ACK
+    /// may promote its style tables for the next revision.
+    pub fn compile(
+        &self,
+        path: &Path,
+        resolver: Option<Resolver>,
+        features: RendererFeatures,
+    ) -> Result<(Program, Self), Diagnostic> {
+        let mut pass = revision::Pass::new(self);
+        let program = compile_inner(
+            path,
+            None,
+            false,
+            resolver,
+            true,
+            true,
+            features,
+            Some(&mut pass),
+        )?;
+        Ok((program, pass.next))
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
 fn compile_inner(
     path: &Path,
     explicit: Option<&[&str]>,
@@ -2240,7 +2266,9 @@ fn compile_inner(
     deferred: bool,
     watch: bool,
     features: RendererFeatures,
+    mut revision: Option<&mut revision::Pass<'_>>,
 ) -> Result<Program, Diagnostic> {
+    let start = std::time::Instant::now();
     let resolver =
         resolver.unwrap_or_else(|| Resolver::standalone(path.parent().unwrap_or(Path::new("."))));
     let (src, mut c) = if watch {
@@ -2518,7 +2546,9 @@ fn compile_inner(
         }
         Diagnostic::new(path, &src, at, message)
     };
-    let ui = lower_with_features(&c, switches, diagnostic, features)?;
+    let lowering = std::time::Instant::now();
+    let ui = lower_with_features(&c, switches, diagnostic, features, revision.as_deref_mut())?;
+    let finish = std::time::Instant::now();
     for link in &pass.links {
         if let Some(fields) = &link.surface {
             for field in fields {
@@ -2633,6 +2663,11 @@ fn compile_inner(
         for module in root.declarations() {
             native.extend(module.script_native.iter().cloned());
         }
+    }
+    if let Some(r) = revision {
+        r.next.timings.frontend_us = (lowering - start).as_micros();
+        r.next.timings.styles_us = (finish - lowering).as_micros();
+        r.next.timings.finish_us = finish.elapsed().as_micros();
     }
     Ok(Program {
         layout_warnings,

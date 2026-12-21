@@ -120,7 +120,7 @@ pub struct Keyframes {
     pub layer: Vec<String>,
     pub byte: usize,
 }
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct PropertyRegistration {
     pub syntax: String,
     pub inherits: bool,
@@ -133,7 +133,7 @@ impl PropertyRegistration {
     }
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct Declaration {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub registration: Option<PropertyRegistration>,

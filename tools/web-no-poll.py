@@ -37,6 +37,17 @@ def drain_deadline(text, offset):
             and re.search(r"Err\(mpsc::RecvTimeoutError::Timeout\) => \{\s*errors\.push\([^\n]+;\s*break;\s*\}", after))
 
 
+def watch_burst(text, offset):
+    # Only a blocking notification may start this bounded drain.
+    before = "".join(text[:offset].split())
+    after = "".join(text[offset:].split())
+    return (text.count("recv_timeout(") == 1
+            and before.endswith("if!self.rescan{events.recv()?;"
+                                "letend=Instant::now()+Duration::from_millis(12);"
+                                "whileletSome(left)=end.checked_duration_since(Instant::now()){ifevents.")
+            and after.startswith("recv_timeout(left.min(Duration::from_millis(2))).is_err(){break;}}}Ok(())}"))
+
+
 errors = []
 for folder in sources:
     for file in folder.rglob("*"):
@@ -44,6 +55,8 @@ for folder in sources:
             continue
         text = file.read_text(encoding="utf8")
         for hit in (script_pattern if file.suffix==".js" else pattern).finditer(text):
+            if file == root / "apps/cli/src/ruvis/inputs.rs" and watch_burst(text, hit.start()):
+                continue
             if file.name=="ruvis.rs" and text.startswith("recv_timeout(Duration::from_secs(3).saturating_sub(sent.elapsed()))",hit.start()):
                 continue
             if file == root / "crates/ruvue-runtime/src/teardown.rs" and drain_deadline(text, hit.start()):
