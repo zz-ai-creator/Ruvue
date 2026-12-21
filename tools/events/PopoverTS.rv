@@ -1,0 +1,20 @@
+<script setup lang="ts">
+const message = ref("Log")
+function capture(){message.value += "C"}
+function veto(){message.value += "V"}
+function before(can,prevented){message.value += can ? (prevented ? "P" : "O") : (prevented ? "X" : "H")}
+function changed(old, current){message.value += " " + old + "-" + current}
+function unexpected(){message.value += "X"}
+</script>
+<template>
+  <window width="600px" height="320px">
+    <div @beforetoggle.capture="capture()" @beforetoggle="unexpected()" @toggle="unexpected()">
+      <button type="button" popovertarget="p" @click.prevent.once="veto()">Open</button>
+      <section id="p" popover="auto" @beforetoggle.prevent.once="veto()" @beforetoggle="before($event.cancelable,$event.defaultPrevented)" @toggle="changed($event.oldState,$event.newState)">
+        <button type="button" popovertarget="p" popovertargetaction="hide">Close</button>
+      </section>
+    </div>
+    <text>{{ message }}</text>
+  </window>
+</template>
+<style>section {width:160px;height:90px}button {width:90px;height:40px}</style>

@@ -9935,7 +9935,7 @@
       {
         "bubbles": "No",
         "cancelable": "Conditional",
-        "candidateBinding": "router-only",
+        "candidateBinding": "html-popover",
         "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
@@ -9970,7 +9970,7 @@
       {
         "bubbles": "No",
         "cancelable": "No",
-        "candidateBinding": "details-anchored-popup",
+        "candidateBinding": "details-anchored-popup-and-html-popover",
         "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
