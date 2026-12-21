@@ -290,6 +290,11 @@ fn numeric(s: &str) -> Option<Term> {
         _ => None,
     }
 }
+pub(super) fn incompatible_length(s: &str) -> bool {
+    matches!(numeric(s), Some(Term::Angle(_) | Term::Time(_)))
+        || matches!(numeric(s), Some(Term::Number(n)) if n != 0.)
+}
+
 pub fn measure(s: &str) -> Option<Length> {
     match numeric(s)? {
         Term::Length(l) => Some(l),

@@ -535,6 +535,20 @@ fn layout_defaults(key: &str) -> (&'static str, &'static [&'static str]) {
     }
 }
 
+fn box_path(key: &str) -> String {
+    match key {
+        "top" | "left" | "bottom" | "right" => format!("inset.{key}"),
+        "column-gap" => "gap.width".into(),
+        "row-gap" => "gap.height".into(),
+        _ => key.replace('-', "."),
+    }
+}
+fn box_property(key: &str) -> bool {
+    spacing_property(key)
+        || matches!(key, "left" | "top" | "right" | "bottom" | "inset")
+        || key.starts_with("inset-")
+}
+
 fn spacing_property(key: &str) -> bool {
     matches!(key, "gap" | "row-gap" | "column-gap" | "margin" | "padding")
         || matches!(
@@ -1599,6 +1613,7 @@ impl Style {
             }
         }
         cascade.sort_by_key(|item| item.0);
+        let mut boxes = Vec::new();
         // Roll back before resolving inherited custom properties, motion or
         // colors. Keep placeholder, default and author cascades independent.
         if cascade.iter().any(|v| {
@@ -1610,6 +1625,17 @@ impl Style {
             cascade.reverse();
             cascade.retain(
                 |&((author, important, inline, rank, _, _, _), d, placeholder, _)| {
+                    // Logical axes cannot be expanded until direction wins.
+                    if !placeholder && box_property(&d.name) {
+                        boxes.push((
+                            author,
+                            inline,
+                            if important { usize::MAX - rank } else { rank },
+                            d,
+                        ));
+                        return !d.source.eq_ignore_ascii_case("revert")
+                            && !d.source.eq_ignore_ascii_case("revert-layer");
+                    }
                     let property = (author, placeholder, d.name.as_str());
                     let layer = (
                         property,
@@ -1745,6 +1771,7 @@ impl Style {
         let mut border_current = false;
         let mut hide_indicator = false;
         let mut generated = false;
+        let mut masks = None;
         for &(priority, d, hint, origin) in cascade
             .iter()
             // Direction is a computed input to logical properties regardless of source order.
@@ -1760,6 +1787,47 @@ impl Style {
         {
             if d.name.starts_with("--") {
                 continue;
+            }
+            // Apply shorthands atomically, restoring only the components
+            // excluded by a higher priority rollback in this origin/layer.
+            let mut restore = Vec::new();
+            let mut active = Vec::new();
+            if !hint && !boxes.is_empty() && box_property(&d.name) {
+                let blocked = masks.get_or_insert_with(|| {
+                    let mut origins = std::collections::BTreeSet::new();
+                    let mut layers = std::collections::BTreeSet::new();
+                    let mut blocked = BTreeMap::new();
+                    for &(author, inline, rank, decl) in &boxes {
+                        for field in style.box_fields(&decl.name) {
+                            let origin = (author, field);
+                            let layer = (origin, inline, rank);
+                            if origins.contains(&origin) || layers.contains(&layer) {
+                                blocked.insert((std::ptr::from_ref(decl), field), ());
+                            } else if decl.source.eq_ignore_ascii_case("revert") {
+                                origins.insert(origin);
+                            } else if decl.source.eq_ignore_ascii_case("revert-layer") {
+                                layers.insert(layer);
+                            }
+                        }
+                    }
+                    blocked
+                });
+                for field in style.box_fields(&d.name) {
+                    if blocked.contains_key(&(std::ptr::from_ref(d), field)) {
+                        let path = box_path(field);
+                        restore.push((
+                            field,
+                            style.computed_lengths.get(field).cloned(),
+                            style.layout.get(&path).cloned(),
+                            path,
+                        ));
+                    } else {
+                        active.push(field);
+                    }
+                }
+                if active.is_empty() {
+                    continue;
+                }
             }
             let mut reset_warning = None;
             let previous = origin.map(|_| style.clone());
@@ -1819,6 +1887,22 @@ impl Style {
                         }
                         reset_warning = Some(message);
                         "unset".to_string()
+                    }
+                    Ok(v)
+                        if dimension_property(&d.name)
+                            && d.source.to_ascii_lowercase().contains("var(")
+                            && (color(&v).is_some() || values::incompatible_length(&v))
+                            && has_computed_reset(&d.name, node, viewport.features) =>
+                    {
+                        let message = format!(
+                            "Invalid computed dimension for {} after substitution: {}",
+                            d.name, d.source
+                        );
+                        if origin.is_none() {
+                            return Err((d.byte, message));
+                        }
+                        reset_warning = Some(message);
+                        "unset".to_owned()
                     }
                     Ok(v) => v,
                     Err(reason) => {
@@ -2390,12 +2474,7 @@ impl Style {
                         || matches!(first, "inset" | "left" | "right" | "top" | "bottom"))
                 {
                     let mut inherit = |key: &str| {
-                        let path = match key {
-                            "top" | "left" | "bottom" | "right" => format!("inset.{key}"),
-                            "column-gap" => "gap.width".into(),
-                            "row-gap" => "gap.height".into(),
-                            _ => key.replace('-', "."),
-                        };
+                        let path = box_path(key);
                         let initial = if path.starts_with("inset.") {
                             "auto"
                         } else {
@@ -2492,6 +2571,28 @@ impl Style {
                     continue;
                 }
                 return Err((at, message));
+            }
+            if !restore.is_empty() {
+                for (field, computed, layout, path) in restore {
+                    style.layout.remove(&path);
+                    style.computed_lengths.remove(field);
+                    if let Some(v) = layout {
+                        style.layout.insert(path, v);
+                    }
+                    if let Some(v) = computed {
+                        style.computed_lengths.insert(field.into(), v);
+                    }
+                }
+                if d.important {
+                    for field in active {
+                        if !style.important.iter().any(|s| s == field) {
+                            style.important.push(field.into());
+                        }
+                    }
+                }
+                if reset_warning.is_none() {
+                    continue;
+                }
             }
             if !hint && matches!(d.name.as_str(), "background" | "background-color") {
                 text_fill_source = Some((d.byte, origin));
@@ -2887,6 +2988,24 @@ impl Style {
             return Err((node.byte, "Ellipsis requires white-space: nowrap".into()));
         }
         Ok(style)
+    }
+
+    fn box_fields<'a>(&self, key: &'a str) -> Vec<&'a str> {
+        match key {
+            "padding" => vec![
+                "padding-top",
+                "padding-right",
+                "padding-bottom",
+                "padding-left",
+            ],
+            "margin" => vec!["margin-top", "margin-right", "margin-bottom", "margin-left"],
+            "gap" => vec!["row-gap", "column-gap"],
+            "inset" => vec!["top", "right", "bottom", "left"],
+            _ => {
+                let (first, second) = self.physical_edges(key);
+                std::iter::once(first).chain(second).collect()
+            }
+        }
     }
 
     fn physical_edges<'a>(&self, key: &'a str) -> (&'a str, Option<&'a str>) {
@@ -4556,6 +4675,95 @@ mod selector_list_tests {
                 ruvue_compiler::compile(&source, std::path::Path::new(".")).is_err(),
                 "{invalid}"
             );
+        }
+    }
+
+    #[test]
+    fn rollback_applies_to_each_spacing_longhand() {
+        for (css, left, top) in [
+            (
+                ".item{padding:13px;padding-left:revert}",
+                None,
+                Some("length(13.0)"),
+            ),
+            (
+                ".item{padding:13px!important;padding-left:revert!important}",
+                None,
+                Some("length(13.0)"),
+            ),
+            (".item{padding-left:13px;padding:revert}", None, None),
+            (
+                "@layer a,b;@layer a{.item{padding-left:19px}}@layer b{.item{padding:13px;padding-left:revert-layer}}",
+                Some("length(19.0)"),
+                Some("length(13.0)"),
+            ),
+            (
+                ".item{--pad:8px 10px; padding:var(--pad);padding-inline-end:revert;direction:rtl}",
+                None,
+                Some("length(8.0)"),
+            ),
+        ] {
+            let mut c = ruvue_compiler::compile(
+                &format!(r#"<template><div class="item"/></template><style>{css}</style>"#),
+                std::path::Path::new("."),
+            )
+            .unwrap();
+            prepare(&mut c.styles);
+            let item = Style::lower(
+                &c.root,
+                &c.styles.iter().collect::<Vec<_>>(),
+                None,
+                &[],
+                0,
+                640.,
+            )
+            .unwrap();
+            assert_eq!(
+                item.layout.get("padding.left").map(String::as_str),
+                left,
+                "{css}"
+            );
+            assert_eq!(
+                item.layout.get("padding.top").map(String::as_str),
+                top,
+                "{css}"
+            );
+        }
+        let item = css_box("margin:11px;margin-left:revert").unwrap();
+        assert!(!item.layout.contains_key("margin.left"));
+        assert_eq!(item.layout["margin.right"], "length(11.0)");
+    }
+
+    #[test]
+    fn invalid_dimension_substitutions_do_not_revive_an_earlier_value() {
+        for (value, reset) in [
+            ("var(--x)", true),
+            ("var(--wrong,red)", true),
+            ("calc(var(--bad)*1deg)", true),
+            ("red", false),
+            ("var(--wrong,1cqw)", false),
+        ] {
+            let mut c=ruvue_compiler::compile(&format!(r#"<template><window><div class="item"/></window></template><style>.item{{width:13px;--x:red;--bad:1;width:{value}}}</style>"#),std::path::Path::new(".")).unwrap();
+            let warnings = ruvue_compiler::CssWarnings::default();
+            for rule in &mut c.styles {
+                rule.origin = Some("dimension.css".into());
+                rule.css_warnings = Some(warnings.clone());
+            }
+            let style = Style::lower(
+                &c.root.children[0],
+                &c.styles.iter().collect::<Vec<_>>(),
+                None,
+                &[],
+                0,
+                640.,
+            )
+            .unwrap();
+            assert_eq!(
+                style.computed_lengths["width"],
+                if reset { "auto" } else { "13px" },
+                "{value}"
+            );
+            assert_eq!(warnings.lock().unwrap().len(), 1);
         }
     }
 
