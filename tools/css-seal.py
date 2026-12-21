@@ -15,9 +15,12 @@ OUT = ROOT / "target/css-seal"
 PYTHON = [sys.executable, "-X", "utf8", "-u"]
 
 
-def run(*args, cwd=ROOT):
+def run(*args, cwd=ROOT, registry=False):
     print("Running", *args, flush=True)
-    subprocess.run(args, cwd=cwd, check=True)
+    env = os.environ.copy()
+    if registry:
+        env.pop("RUVIS_PATH", None)
+    subprocess.run(args, cwd=cwd, check=True, env=env)
 
 
 def check_inputs():
@@ -78,7 +81,9 @@ def main():
     run("cargo", "build", "--locked", "-p", "ruvue-cli", "--target-dir", ROOT / "target")
     cli = ROOT / "target/debug" / ("ruvue.exe" if os.name == "nt" else "ruvue")
     digest = hashlib.sha256(cli.read_bytes()).hexdigest()
-    run(*PYTHON, ROOT / "tools/docs.py", cli, "--check")
+    # Published references describe the Cargo.lock renderer. Desktop probes
+    # separately exercise the additional capabilities in the specified tree.
+    run(*PYTHON, ROOT / "tools/docs.py", cli, "--check", registry=True)
     if not args.core:
         fixtures()
         run(*PYTHON, SUITE / "verify.py", cli, "--browser", browser)
