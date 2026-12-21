@@ -7,6 +7,14 @@ use std::{
     path::{Path, PathBuf},
 };
 
+/// Complete native subscription group, also consumed by CLI contract generation.
+pub const STANDARD_INPUT: &[&str] = &[
+    "raw-input",
+    "edit-preview",
+    "motion-events",
+    "activation-preview",
+];
+
 #[derive(Default, Debug)]
 pub struct Renderer {
     pub root: Option<PathBuf>,
@@ -101,14 +109,7 @@ fn parse(doc: &toml::Table) -> Result<RendererFeatures> {
         drag_effects: supports("drag-effects"),
         drag_empty: supports("drag-empty"),
         drag_modifiers: supports("drag-source-modifiers"),
-        standard_input: [
-            "raw-input",
-            "edit-preview",
-            "motion-events",
-            "activation-preview",
-        ]
-        .iter()
-        .all(|cap| supports(cap)),
+        standard_input: STANDARD_INPUT.iter().all(|cap| supports(cap)),
         observer_geometry: supports("layout-boxes") && supports("intersection-geometry"),
     })
 }

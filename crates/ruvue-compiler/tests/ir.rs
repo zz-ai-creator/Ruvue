@@ -157,5 +157,5 @@ fn built_in_aliases_do_not_rewrite_component_props_or_case_sensitive_values() {
     assert_eq!(child("input").attribute("data-status"), Some("Ready"));
     assert_eq!(child("input").attribute("readonly"), Some("readonly"));
     assert_eq!(child("figure").source_tag, "figure");
-    assert_eq!(layout_tag(&child("figure").source_tag), "div");
+    assert_eq!(elements::layout_tag(&child("figure").source_tag), "div");
 }

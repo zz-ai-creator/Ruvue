@@ -33,6 +33,21 @@ def run(*cmd, **kwargs):
         raise
 
 
+# The syntax/value crates must remain usable without the compiler, host or VM.
+metadata = json.loads(run("cargo", "metadata", "--locked", "--no-deps", "--format-version", "1",
+                          stdout=subprocess.PIPE).stdout)
+packages = {pkg["name"]: pkg for pkg in metadata["packages"]}
+for name, required in {
+    "ruvue-css": set(), "ruvue-web": set(), "ruvue-view": set(),
+    "ruvue-compiler": {"ruvue-css", "ruvue-view", "ruvue-parser"},
+    "ruvue-backend-ruvis": {"ruvue-css", "ruvue-view", "ruvue-compiler"},
+    "ruvue-runtime": {"ruvue-view", "ruvue-web"},
+}.items():
+    local = {d["name"] for d in packages[name]["dependencies"]
+             if d["kind"] != "dev" and (d["name"] in packages or d["name"] in {"ruvis", "ruvue-v8"})}
+    if local != required:
+        raise SystemExit(f"Unexpected dependencies for {name}: {sorted(local)}")
+
 # Exact published declaration surface at ba30972, normalized for CRLF.
 surface = Path("types/ruvue.d.ts").read_text(encoding="utf8").encode()
 if hashlib.sha256(surface).hexdigest() != "d405e72e0e870a391e92b8fa4ecfb90cc4bd05f79e031932d15c573031614fcb":

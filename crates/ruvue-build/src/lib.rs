@@ -8,7 +8,7 @@ use std::{
 };
 
 mod renderer;
-pub use renderer::Renderer;
+pub use renderer::{Renderer, STANDARD_INPUT};
 
 pub mod bindings;
 pub mod host_features;

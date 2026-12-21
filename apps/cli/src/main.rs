@@ -1,9 +1,11 @@
 mod builder;
 mod cache;
+mod capabilities;
 mod css_contract;
 mod dynamic;
 mod editor;
 mod elements;
+mod event_contract;
 mod packages;
 mod project;
 mod ruvis;

@@ -16,7 +16,7 @@ impl Style {
         {
             self.visible_overflow = [true; 2];
         }
-        if n.source_tag != "div" && ruvue_compiler::layout_tag(&n.source_tag) == "div" {
+        if n.source_tag != "div" && ruvue_compiler::elements::layout_tag(&n.source_tag) == "div" {
             self.block_defaults();
             if n.source_tag == "address" {
                 self.italic = true;

@@ -295,7 +295,39 @@ fn describe(name: &str, api: &Value) -> Result<Value> {
 
 /// Owner and access form cannot be inferred from capitalization or a dotted name.
 /// Feed both the capability dump and individual lookups from the same records.
-pub(super) fn register(doc: &mut Value) {
+pub(crate) fn document() -> Value {
+    let mut doc = json!({
+        "level":"partial","source":"UI thread Live / Scene","aliases":false,
+        "queries":["getElementById","querySelector","querySelectorAll","activeElement","defaultView","hasFocus","hidden","visibilityState"],
+        "window":{"properties":["innerWidth","innerHeight","devicePixelRatio","performance.timeOrigin"],"events":["resize","focus","blur"],"documentEvents":["visibilitychange"],"mediaEvents":["change"],"methods":["performance.now","performance.mark","performance.measure","performance.clearMarks","performance.clearMeasures","performance.getEntries","performance.getEntriesByName","performance.getEntriesByType","requestAnimationFrame","cancelAnimationFrame","matchMedia"],"frames":"Scene before layout, asynchronous worker delivery, 256 pending","media":"single width/height in px, orientation, prefers-color-scheme, prefers-reduced-motion; change on presented transitions"},
+        "elementQueries":["querySelector","querySelectorAll","matches","closest","parentElement","isConnected","children","childElementCount","firstElementChild","lastElementChild","previousElementSibling","nextElementSibling","ownerDocument","isSameNode","contains","nodeType","localName","tagName","nodeName","getAttribute","hasAttribute"],
+        "properties":["scrollTop","scrollLeft","readOnly","selectionStart","selectionEnd","selectedText","id","className","disabled","placeholder","value","textLength","selectionDirection","offsetWidth","offsetHeight","checked","indeterminate","required"],
+        "selectors":"ASCII tag, *, #id, .class, [id], space, >, comma. 4096 UTF-8 bytes max",
+        "selectorError":"Rust UnsupportedSelector / JS RangeError RUVUE-DOM-0012",
+        "geometry":{"getBoundingClientRect":"logical viewport, pre-transform, nullable"},
+        "style":["classList","getComputedStyle"],
+        "timers":{"rust":["Tasks::after","Tasks::every","Tasks::cancel","Tasks::after_frame","Tasks::on_web_ready"],"jsTs":"ruvue/timers"},
+        "compatibility":{"query":"partial","eventTarget":"partial","layout":"native","style":"native","animation":"partial","observer":"partial"},
+        "animate":"2-128 equally spaced linear opacity keyframes, unsigned duration ms, active currentTime/playState/pause/play/cancel",
+        "attributes":["id","class","placeholder"],
+        "cancellation":{"AbortController":"listener group","AbortSignal":[],"rust":"Subscription drop or remove_event_listener"},
+        "observers":{"PerformanceObserver":format!("mark and measure, supportedEntryTypes, JSON mark detail up to {} bytes, 512 pending",ruvue_compiler::web::WebChanges::MAX_DETAIL),"ResizeObserver":"presented border box","IntersectionObserver":"rectangular clip, takeRecords, time, rootBounds, inward rootMargin in px or %, up to 128 thresholds","delivery":"coalesced worker"},
+        "canvas":{"api":"getContext(2d)","state":["textAlign","textBaseline","font","globalAlpha","strokeStyle","lineWidth","fillStyle","lineDashOffset","lineCap","lineJoin","globalCompositeOperation","imageSmoothingEnabled","miterLimit","shadowBlur","shadowOffsetX","shadowOffsetY","shadowColor"],"methods":["createLinearGradient","createRadialGradient","createConicGradient","save","restore","beginPath","closePath","fill","stroke","clip","fillRect","strokeRect","clearRect","rect","moveTo","lineTo","translate","scale","rotate","arc","quadraticCurveTo","bezierCurveTo","reset","resetTransform","setTransform","transform","setLineDash","arcTo","ellipse","roundRect","getLineDash","getTransform","measureText","isPointInPath","isPointInStroke","getImageData","createImageData","putImageData","drawImage","fillText","strokeText"],"maxPixels":ruvue_compiler::web::WebChanges::MAX_PIXELS,"maxDash":ruvue_compiler::web::WebChanges::MAX_DASH,"scope":"initial logical size, exclusive, straight RGBA8, mounted 2D drawImage source, 2D DOMMatrix"},
+        "canvasExport":["toDataURL","toBlob"],"commands":["setPointerCapture","hasPointerCapture","releasePointerCapture","focus","scrollTo","scrollBy","scrollIntoView","setSelectionRange","select","insertText","undo"],
+        "returns":"synchronous boolean","selection":"UTF-16 offsets, explicit direction retained while endpoints match",
+        "transport":{"error":"takeWebError","errors":["callbackException","queueFull","expired","disconnected","unsupportedEvent","listenerLimit","unsupportedMedia","resourceLimit","frameLimit"],"queueCapacity":256,"acceptanceDeadlineMs":1000,"afterAcceptance":"wait for UI result"},
+        "identity":"window + mount id; scope-owned wrappers","delivery":"window readiness notification, batched frames and observations by owner, no periodic Web timer",
+        "events":{"rust":"WebElement::add_event_listener / Subscription::drain","requires":ruvue_build::STANDARD_INPUT,"registryAvailable":false,"methods":["addEventListener","removeEventListener"],"nativeInput":"Router, passive worker delivery, 256 notices, shared worker delivery"},
+        "unsupported":["dataset","getAttributeNames","MutationObserver","innerHTML","blur","dispatchEvent","clientWidth","clientHeight","scrollWidth","scrollHeight","createElement","appendChild","removeChild","setAttribute","removeAttribute","elementFromPoint"],
+        "limitations":["live CSSOM","synchronous worker cancellation"],
+        "collections":"live read-only children with id-only namedItem, static NodeList.item, NodeList.forEach, NodeList.entries, NodeList.keys, NodeList.values, iteration snapshots membership",
+        "eventFields":["type","currentTarget","targetId","eventPhase","bubbles","cancelable","timeStamp","isTrusted"]
+    });
+    register(&mut doc);
+    doc
+}
+
+fn register(doc: &mut Value) {
     let mut members = serde_json::Map::new();
     let mut add = |owner: &str, member: &str, kind: &str, rust: Option<&str>| {
         let qualified = if member.is_empty() {

@@ -586,3 +586,282 @@ pub(crate) fn contract() -> Value {
     }).collect());
     contract
 }
+
+/// High-level feature summary. Probe outcomes are maintained separately.
+pub(crate) fn summary() -> Value {
+    let mut css = json!({
+        "parser": "cssparser",
+        "selectorLists": true,
+        "selectors": [
+            "element",
+            "class",
+            "compound",
+            "descendant",
+            ":root"
+        ],
+        "stylesheets": {
+            "blocks": [
+                "global",
+                "scoped"
+            ],
+            "multiple": true,
+            "src": true,
+            "imports": [
+                "relative",
+                "package"
+            ],
+            "exports": "package.metadata.ruvue.styles",
+            "priority": [
+                "specificity",
+                "source-order",
+                "inline"
+            ],
+            "important": true,
+            "layers": true,
+            "scopeEscapes": [
+                ":deep()",
+                ":global()"
+            ]
+        },
+        "bindings": {
+            "class": [
+                "string",
+                "object",
+                "array"
+            ],
+            "style": [
+                "literal",
+                "string",
+                "object",
+                "array",
+                "null"
+            ]
+        },
+        "pseudoClasses": [
+            "hover",
+            "active",
+            "focus",
+            "focus-visible",
+            "focus-within",
+            "disabled"
+        ],
+        "media": [
+            "min-width",
+            "max-width",
+            "prefers-reduced-motion"
+        ],
+        "units": [
+            "px",
+            "%",
+            "rem",
+            "vw",
+            "vh"
+        ]
+    });
+    css["documentCascade"] = json!({
+        "order":["html", "body", "window"], "remRoot":"html", "independentLayout":true
+    });
+    css["fixedLengths"] = json!(["px", "in", "cm", "mm", "q", "pt", "pc"]);
+    css["angles"] = json!(["deg", "grad", "rad", "turn"]);
+    css["staticMath"] = json!(ruvue_backend_ruvis::STATIC_MATH_FUNCTIONS);
+    css["layoutShorthands"] = json!([
+        "place-items",
+        "place-content",
+        "place-self",
+        "flex-flow",
+        "gap"
+    ]);
+    css["gridGapAliases"] = json!(["grid-gap", "grid-row-gap", "grid-column-gap"]);
+    css["individualTransforms"] =
+        json!({"order":["translate","rotate","scale","transform"],"dimensions":2,"shear":false});
+    css["interaction"] = json!({
+        "cursor":["auto","default","pointer","text","grab","grabbing","crosshair","move","col-resize","row-resize","ew-resize","ns-resize","not-allowed","no-drop","none"],
+        "userSelect":{"target":"scene-text","values":["auto","text","none"]},
+        "overscrollBehavior":{"scope":"wheel-chain-both-axes","values":["auto","contain","none"]},
+        "appearance":["button","checkbox","radio","progress","select-indicator"]
+    });
+    css["fontRelativeLengths"] = json!(["em", "rem"]);
+    css["displayContents"] = json!({
+        "scope":"fixed display on non-root containers",
+        "verified":["nested flex children","grid children","inheritance","source selectors","v-show"],
+        "limitations":["no dynamic switching between contents and a box","no replaced controls","no inline formatting context"]
+    });
+    css["detailsContent"] = json!({
+        "selector":"details::details-content",
+        "layout":"generated box for body children after summary",
+        "selectors":"source tree",
+        "verifiedInheritance":["font-size","color","custom properties"],
+        "limitations":["no discrete collapse transition","no dynamic display:contents switching","inactive rules can retain an unstyled box"]
+    });
+    css["startingStyle"] = json!({
+        "syntax":["top-level","nested"],"entry":["mount","own or ancestor display:none to visible"],
+        "registry":["opacity","scale","rotate","translate","transform"],
+        "legacy":["opacity","independent scale, rotate and absolute translate with common timing"],
+        "tracks":["opacity","scale","rotate","translate","transform"],
+        "limitations":["hosts without motion-tracks 1 require zero delay and no combined transform list","no discrete display transitions"]
+    });
+    css["fontShorthand"] = json!({
+        "prefix":["normal","italic","small-caps","bold","integer weight 1-1000"],
+        "size":"positive supported length or percentage",
+        "lineHeight":"normal, positive number, length or percentage",
+        "family":"quoted names or identifier lists",
+        "limitations":["system font keywords","relative weights","font stretch"]
+    });
+    css["fontPercentages"] = json!(["font-size", "line-height"]);
+    css["logicalSelectorAtoms"] = json!([
+        "type",
+        "class",
+        "static-attribute",
+        ":root",
+        "universal",
+        "compound"
+    ]);
+    css["staticAttributes"] = json!({"operators":["=","~=","|=","^=","$=","*="],"flags":["i","s"],"values":"ASCII word, hyphen, underscore or empty"});
+    css["selectorFunctions"] = json!({"compound":[":is",":where",":not"],"depth":16});
+    css["liveRelations"] = json!({
+        "operators":[":checked",":has(compound)",":has(> compound)","+", "~"],
+        "sources":["type","class","static-attribute","input:checked"],
+        "maxPredicates":10,"projectedRows":true
+    });
+    css["elementPredicates"] = json!({
+        "editors":[":read-only",":read-write","[readonly]"],
+        "dialogs":[":modal",":open",":popover-open"],
+        "controls":[":enabled"],"links":[":any-link"],"language":"inherited literal :lang with subtag prefix"
+    });
+    css["popover"] = json!({
+        "status":"partial","modes":["auto","hint","manual"],"emptyMode":"auto",
+        "invoker":"button[popovertarget]","actions":["toggle","show","hide"],
+        "state":":popover-open","scope":"literal attributes on independent div, text and button layout boxes",
+        "lightDismiss":["auto","hint"],"events":["beforetoggle","toggle"],
+        "cancelable":"opening beforetoggle only",
+        "requiresStandardInput":["auto","hint","beforetoggle","toggle"],
+        "standardInput":["raw-input","edit-preview","activation-preview","motion-events"],
+        "focusClearRequires":"element-blur=1",
+        "limitations":["one literal ID in the same view","viewport projection","no modal behavior"]
+    });
+    css["atomicLines"] = json!({
+        "children":["inline-block","inline-flex","inline-grid"],
+        "scope":"homogeneous in-flow children of blocks","parentFontStrut":false,"autoMargins":"zero","flexSizing":false
+    });
+    css["textBackground"] = json!({
+        "renderer":"software","target":"rectangular clipped text boxes",
+        "values":"solid colors including alpha","inlineRuns":false,"visibleOverflow":false
+    });
+    css["boxAlignment"] = json!({
+        "families":["align","justify","place"],"axes":["items","self","content"],
+        "positionModifiers":["safe","unsafe"],"independentAxes":true,
+        "keywords":["initial","inherit","unset"],"featureQueries":true,
+        "limits":["no legacy alignment","no first or last baseline pair","no left or right positions"]
+    });
+    css["spacingKeywords"] = json!({
+        "families":["margin","padding","inset","gap"],"logicalAliases":true,
+        "values":["initial","inherit","unset"],
+        "scope":"supported physical and logical edges, row and column gaps on panels"
+    });
+    css["dimensionKeywords"] = json!({
+        "properties":["width","height","min-width","min-height","max-width","max-height"],
+        "logicalAliases":true,"values":["initial","inherit","unset"],
+        "scope":"non-root boxes with supported size declarations"
+    });
+    css["intrinsicSizes"] = json!({
+        "widthAndFlexBasis":["min-content","max-content","fit-content","fit-content(px or %)","stretch"],
+        "height":"stretch or intrinsic on flex and grid items",
+        "gridTracks":["min-content","max-content","fit-content(px or %)"],
+        "minMaxBounds":false
+    });
+    css["pseudoClassAliases"] = json!({":-moz-focusring":":focus-visible",":-moz-placeholder":":placeholder-shown",":-ms-input-placeholder":":placeholder-shown"});
+    css["selectIndicator"] = json!({
+        "selectors":["::picker-icon","::-ms-expand"],
+        "display":["none","block","inline","initial","unset"],
+        "limits":["single select indicator visibility only","appearance:none suppresses the indicator","no picker panel styling"]
+    });
+    css["pointerEvents"] = json!({
+        "requires":"pointer-events=1","values":["auto","none","initial","inherit","unset"],
+        "inherited":true,"keyboardFocusUnaffected":true
+    });
+    css["scrollbarParts"] = json!({
+        "selector":"::-webkit-scrollbar",
+        "display":["none","block","initial","unset"],
+        "limits":["only suppress or restore host overlay bars on scrollable panels","no track or thumb styling"]
+    });
+    css["progressParts"] = json!({
+        "track":"::-webkit-progress-bar","value":["::-webkit-progress-value","::-moz-progress-bar","::-ms-fill"],
+        "appearance":"none","range":"HTML value/max, including bindings",
+        "limits":["horizontal","no indeterminate fill animation","no inline-size transition"]
+    });
+    css["gridKeywords"] = json!({
+        "values":["initial","inherit","unset"],
+        "families":["grid","grid-template","grid-auto-*","grid-area","grid-row","grid-column"],
+        "placement":"explicit lines, including equal and reversed lines, remain separate from spans",
+        "namedLinesAndAreas":["shared","compiled","rust-view","static-rust"]
+    });
+    css["gridShorthands"] = json!({
+        "grid-template":"explicit rows / columns","grid":"explicit or one auto-flow axis"
+    });
+    css["conditions"] = json!({
+        "orientation":["portrait","landscape"],
+        "viewportRanges":{"features":["width","height","aspect-ratio","resolution"],"resolutionUnits":["dpi","dpcm","dppx","x"],"maxBreakpointsPerAxis":32,"maxCombinedBands":512},
+        "width":{"fractional":true,"chained":true,"operators":["<","<=","=",">=",">"],"screen":true,"and":true,"nested":true,"maxBreakpoints":32},
+        "supports":{"operators":["not","and","or"],"partial":true,"families":["gap","margin","padding","inset","color","background-color","appearance","display","overflow","box-sizing","flex-direction","flex-wrap","flex-flow","font","font-variant","text-wrap","text-wrap-mode"]}
+    });
+    css["cascade"] = json!({"rollback":["revert","revert-layer"],"exactProperty":true,"emptyCustomProperties":true});
+    css["textTransform"] = json!(["none", "uppercase", "lowercase", "capitalize"]);
+    css["itemBlockification"] = json!(["inline-block", "inline-grid", "inline-flex"]);
+    css["edgeBorders"] = json!({
+        "edges":["top","right","bottom","left","block","inline","block-start","block-end","inline-start","inline-end"],
+        "style":["solid","none","hidden"],"parts":["width","style","color"],"writingMode":"horizontal-tb"
+    });
+    css["softwareComposite"] = json!({
+        "tag":"div", "clipped":true,"maxGradientImages":15,"emptyImageSlots":true,"finalBackgroundColor":true,"doublePositionStops":"strictly increasing","gradientImages":["axis-aligned linear","corner keyword linear","radial","square conic"],"singleAlphaMask":["axis-aligned linear","corner keyword linear","radial","square conic"],"maxFilters":16, "maxBlurPx":128,
+        "filter":["blur","brightness","contrast","invert","opacity","saturate","grayscale","sepia","hue-rotate","drop-shadow"],
+        "backdropFilter":["blur"], "mixBlendMode":"normal through luminosity"
+    });
+    css["textWrapMode"] = json!(["wrap", "nowrap"]);
+    css["logicalOverflow"] = json!({"inline":"x","block":"y"});
+    css["outline"] = json!({"styles":["none","solid","auto (native focus)"],"width":["px","thin","medium","thick"],"defaultColor":"currentColor","textBox":true,"shorthandOrder":"any solid components"});
+    css["mediaLogic"] =
+        json!({"operators":["not","and","or"],"nested":true,"maxBranches":128,"maxDepth":32});
+    css["outlineOffset"] = json!("signed-px");
+    css["sceneTypography"] = json!([
+        "letter-spacing",
+        "font-feature-settings",
+        "font-variation-settings",
+        "font-kerning",
+        "font-variant",
+        "font-variant-alternates",
+        "font-variant-east-asian",
+        "font-variant-numeric",
+        "font-variant-ligatures",
+        "font-variant-caps"
+    ]);
+    let motion = json!([
+        "opacity",
+        "translate",
+        "rotate",
+        "scale",
+        "transform",
+        "transform-origin",
+        "color",
+        "background-color",
+        "background-image",
+        "border-color",
+        "box-shadow",
+        "border-radius",
+        "width",
+        "height",
+        "left",
+        "right",
+        "top",
+        "bottom",
+        "margin",
+        "padding",
+        "column-gap",
+        "row-gap",
+        "d",
+        "offset-distance"
+    ]);
+    css["animations"] = motion.clone();
+    css["transitions"] = motion;
+    css["motionTracks"] = json!({"revision":1,"requires":"Ruvis motion-tracks 1","registryDefault":true,"keyframes":"per-property","clock":"nanoseconds","multiple":true,"playState":true});
+    css
+}

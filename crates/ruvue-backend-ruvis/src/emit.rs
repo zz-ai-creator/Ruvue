@@ -583,19 +583,7 @@ impl StaticUi {
             if attr.role == Role::Selector {
                 continue;
             }
-            if attr.role == Role::Literal
-                && (matches!(key, "class" | "lang" | "dir")
-                    || (node.source_tag == "input"
-                        && matches!(node.attribute("type"), Some("radio" | "checkbox"))
-                        && matches!(key, "value" | "name"))
-                    || (ruvue_compiler::metadata_attribute(&node.source_tag, key)
-                        && !(node.root && key == "title"))
-                    || (crate::style::is_editor_node(node)
-                        && ruvue_compiler::intrinsic_count(&node.source_tag, key))
-                    || key == "hidden"
-                        && !node.root
-                        && matches!(attr.value.as_str(), "" | "hidden"))
-            {
+            if attr.role == Role::Literal && crate::elements::source_attribute(node, attr) {
                 continue;
             }
             if attr.role != Role::Literal {

@@ -74,7 +74,7 @@ fn matches_source(node: &UiNode, source: &str, scope: Option<usize>, possible: b
         if atom == "@placeholder-shown" {
             // The placeholder binding has moved to the live link by now.
             // Only projection knows whether this editor actually has a hint.
-            return crate::style::is_editor_node(node);
+            return crate::elements::is_editor(node);
         }
         if atom == "@indeterminate" {
             return node.source_tag == "progress" && node.attribute("value").is_none()

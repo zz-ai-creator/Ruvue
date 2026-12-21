@@ -1,5 +1,6 @@
 //! Portable contract checks and static Rust generation for Ruvis.
 pub use ruvue_view::binary;
+mod elements;
 mod emit;
 mod renderer;
 mod style;

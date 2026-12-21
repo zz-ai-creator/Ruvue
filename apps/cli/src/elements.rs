@@ -1,7 +1,7 @@
 //! Template vocabulary shared by list, inspect, capabilities and context.
 use serde_json::{Value, json};
 
-pub(crate) use ruvue_compiler::TAGS;
+use ruvue_compiler::elements::{self, TAGS};
 
 pub(crate) fn contracts() -> Value {
     Value::Object(
@@ -14,7 +14,7 @@ pub(crate) fn contracts() -> Value {
 pub(crate) fn inspect(tag: &str) -> Option<Value> {
     let canonical = tag.to_ascii_lowercase();
     let tag = canonical.as_str();
-    let layout = ruvue_compiler::layout_tag(tag);
+    let layout = ruvue_compiler::elements::layout_tag(tag);
     let (fields, text, elements, mut data) = match layout {
         "window" => (
             "title width height tab-boundary @resize",
@@ -242,12 +242,7 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
     if tag == "div" || matches!(tag, "h1" | "h2" | "h3" | "h4" | "h5" | "h6") {
         data["headingLevels"] = json!([1, 2, 3, 4, 5, 6]);
     }
-    data["semantics"] = match tag {
-        "window" | "switch" | "text" | "surface" | "canvas" | "drawing" => "native",
-        "svg" => "svg-subset",
-        _ => "html-subset",
-    }
-    .into();
+    data["semantics"] = elements::semantics(tag).into();
     match tag {
         "strong" | "b" => data["defaults"]["fontWeight"] = json!(700),
         "nav" => data["defaults"]["role"] = json!("navigation"),
@@ -326,7 +321,7 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
             attrs.push(json!(key));
         }
     };
-    if ruvue_compiler::popover_box(layout) {
+    if ruvue_compiler::elements::popover_box(layout) {
         add("popover");
     }
     if layout == "button" {
@@ -434,26 +429,14 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
         attrs.retain(|v| v != "disabled" && v != ":disabled");
     }
     if !matches!(layout, "span" | "option" | "br") {
-        data["attributeAliases"] = json!({"className":"class","ariaHidden":"aria-hidden","ariaDescription":"aria-description"});
-        if tag == "label" {
-            data["attributeAliases"]["htmlFor"] = "for".into();
-        }
-        if data["attributes"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|v| v == "aria-current")
-        {
-            data["attributeAliases"]["ariaCurrent"] = "aria-current".into();
-        }
-        if data["attributes"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|v| v == "aria-label")
-        {
-            data["attributeAliases"]["ariaLabel"] = "aria-label".into();
-        }
+        let fields = data["attributes"].as_array().unwrap();
+        data["attributeAliases"] = elements::attribute_aliases(tag)
+            .filter(|(_, key)| {
+                !matches!(*key, "aria-current" | "aria-label") || fields.iter().any(|v| v == key)
+            })
+            .map(|(alias, key)| (alias.to_owned(), Value::from(key)))
+            .collect::<serde_json::Map<_, _>>()
+            .into();
     }
     if !data["limitations"].is_array() {
         data["limitations"] = json!([]);
@@ -489,11 +472,11 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
         data["content"]["inlineTags"] = json!(
             TAGS.iter()
                 .copied()
-                .filter(|t| matches!(ruvue_compiler::layout_tag(t), "span" | "br"))
+                .filter(|t| matches!(ruvue_compiler::elements::layout_tag(t), "span" | "br"))
                 .collect::<Vec<_>>()
         );
     }
-    if ruvue_compiler::popover_box(layout) {
+    if ruvue_compiler::elements::popover_box(layout) {
         data["limitations"].as_array_mut().unwrap().push(json!("Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."));
     }
     data["cssContract"] = crate::css_contract::tag_ref(tag);

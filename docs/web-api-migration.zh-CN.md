@@ -1,5 +1,7 @@
 # Web API 单一数据源与验收
 
+> 本文记录各轮历史验收。当前候选仅接受 RVUI v6，旧视图须重新执行 ruvue prepare。下文的 v5 仅对应当时的提交。
+
 基线为 codex/script-api 的 2bf4f2f。RVUI 固定唯一格式。模板与挂载身份由 Template 和 Live 持有。Scene 提供实际布局和交互。Rust Router 负责事件派发。工作线程只传输操作参数、实例号和按需结果，不持有 Scene 或整树副本。原生扩展仅覆盖没有 Web 对应物的宿主能力。改动限于 Ruvue。
 
 ## R0 基线

@@ -419,8 +419,8 @@ impl Commands for Project {
             }
             if o.command == "context" {
                 data["files"] = json!(seen);
-                data["capabilities"] = ruvis::capabilities();
-                data["registered"] = json!(ruvis::TAGS);
+                data["capabilities"] = crate::capabilities::capabilities();
+                data["registered"] = json!(ruvue_compiler::elements::TAGS);
             }
             return Ok(data);
         }
@@ -481,7 +481,10 @@ pub fn dispatch(mut o: Options) -> Result<Value> {
     if matches!(
         o.command.as_str(),
         "list" | "capabilities" | "api" | "themes"
-    ) || (o.command == "inspect" && o.tag.as_deref().is_none_or(|s| ruvis::TAGS.contains(&s)))
+    ) || (o.command == "inspect"
+        && o.tag
+            .as_deref()
+            .is_none_or(|s| ruvue_compiler::elements::TAGS.contains(&s)))
     {
         return ruvis::execute(&o);
     }

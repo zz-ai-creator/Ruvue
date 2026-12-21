@@ -1,24 +1,15 @@
 use super::*;
+use crate::elements::is_editor;
 
 // User-agent defaults precede all author declarations. Keep internal panels,
 // overlays, choice indicators and the window on their native sizing model.
-pub(super) fn is_editor(node: &UiNode) -> bool {
-    matches!(node.source_tag.as_str(), "input" | "textarea")
-        && !node.attributes.iter().any(|a| {
-            a.name == "class"
-                && a.value
-                    .split_whitespace()
-                    .any(|c| matches!(c, "rvCheckboxDefault" | "rvRadioDefault"))
-        })
-}
-
 impl Style {
     pub(super) fn browser_defaults(&mut self, node: &UiNode, state: usize) {
         let tag = node.source_tag.as_str();
         let editor = is_editor(node);
         // Semantic aliases share the layout defaults of their box type.
         let ordinary = matches!(
-            ruvue_compiler::layout_tag(tag),
+            ruvue_compiler::elements::layout_tag(tag),
             "div"
                 | "html"
                 | "body"
@@ -162,6 +153,7 @@ impl Style {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::elements::is_editor;
 
     fn style(tag: &str, css: &str, state: usize) -> Style {
         let component = ruvue_compiler::compile(

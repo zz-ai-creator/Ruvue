@@ -56,6 +56,14 @@ def dump(data):
 
 cap = cli("capabilities")
 host = cap["scriptHost"]
+release = cap["rustView"]["release"]
+if release["viewFormats"] != [release["viewFormat"]]:
+    raise SystemExit("A single RVUI format is required")
+if cap["elements"] != list(dict.fromkeys(cap["elements"])) or set(cap["elements"]) != set(cap["elementContracts"]):
+    raise SystemExit("Element vocabulary and inspect contracts differ")
+required = dict.fromkeys(host["document"]["events"]["requires"], 1)
+if required != cap["eventContract"]["candidateRequires"]:
+    raise SystemExit("Host and event subscription requirements differ")
 types = (ROOT / "tools/host-types.d.ts.in").read_text(encoding="utf8")
 methods = [name + "(" + ("value: " + arg if arg else "") + "): string | null"
            for name,arg in host["native"].items()]

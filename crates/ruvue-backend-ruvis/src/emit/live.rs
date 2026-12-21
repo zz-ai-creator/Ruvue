@@ -312,7 +312,7 @@ fn read_source(
     choices::disclosures(&mut c).map_err(|(at, msg)| Diagnostic::new(path, &src, at, msg))?;
     // Classify all projected children before inspecting mixed inline content.
     fn classify(n: &mut UiNode) {
-        let layout = ruvue_compiler::layout_tag(&n.tag);
+        let layout = ruvue_compiler::elements::layout_tag(&n.tag);
         if layout != n.tag {
             n.tag = layout.to_owned();
         }
@@ -1004,7 +1004,7 @@ impl Pass<'_> {
                 match a.name.as_str() {
                     "popover" => {
                         if n.root
-                            || !ruvue_compiler::popover_box(&n.tag)
+                            || !ruvue_compiler::elements::popover_box(&n.tag)
                             || choice
                             || field
                             || link.popup.is_some()
@@ -1859,7 +1859,7 @@ impl Pass<'_> {
                 ));
             }
         } else if matches!(role, Some("navigation" | "list" | "listitem" | "dialog")) {
-            if ruvue_compiler::layout_tag(&n.source_tag) != "div"
+            if ruvue_compiler::elements::layout_tag(&n.source_tag) != "div"
                 || activation
                 || !link.keys.is_empty()
                 || link.tab_index.is_some()

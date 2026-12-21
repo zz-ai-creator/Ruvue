@@ -690,7 +690,7 @@ fn corner_radius(key: &str) -> bool {
 fn has_computed_reset(key: &str, node: &UiNode, features: crate::RendererFeatures) -> bool {
     match key {
         "cursor" => true,
-        "user-select" => !defaults::is_editor(node),
+        "user-select" => !crate::elements::is_editor(node),
         "pointer-events" => features.pointer_events,
         k if spacing_property(k) => node.tag != "text" || !k.ends_with("gap"),
         "inset" => true,
@@ -731,11 +731,8 @@ fn rgb(s: &str) -> Option<u32> {
     let (rgb, a) = color(s)?;
     (a == 255).then_some(rgb)
 }
-mod defaults;
-pub(crate) fn is_editor_node(node: &UiNode) -> bool {
-    defaults::is_editor(node)
-}
 mod composite;
+mod defaults;
 mod edges;
 mod effects;
 mod inline;
@@ -2264,7 +2261,7 @@ impl Style {
                     return Ok(());
                 }
                 if d.name == "user-select"
-                    && !defaults::is_editor(node)
+                    && !crate::elements::is_editor(node)
                     && matches!(
                         v,
                         "text" | "none" | "auto" | "inherit" | "initial" | "unset"
@@ -2322,7 +2319,7 @@ impl Style {
                 }
                 if d.name == "appearance"
                     && (matches!(node.source_tag.as_str(), "select" | "progress")
-                        || node.source_tag == "input" && !defaults::is_editor(node))
+                        || node.source_tag == "input" && !crate::elements::is_editor(node))
                     && matches!(v, "none" | "auto" | "initial" | "unset")
                 {
                     style.plain_control = v != "auto";
@@ -2805,7 +2802,7 @@ impl Style {
                 .layout
                 .insert("display".into(), "Display::None".into());
         }
-        if defaults::is_editor(node) {
+        if crate::elements::is_editor(node) {
             let em = style.size.unwrap_or(CONTROL_SIZE);
             let multiline = node.source_tag == "textarea";
             let count = |key: &str, default: f32| -> Result<f32, Error> {

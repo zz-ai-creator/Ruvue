@@ -101,13 +101,18 @@ pub(super) fn prepare(
         n.inline_children.push(br);
         n.tag = "text".into();
     }
-    if !n.inline_children.is_empty() || ruvue_compiler::layout_tag(&n.source_tag) == "span" {
+    if !n.inline_children.is_empty()
+        || ruvue_compiler::elements::layout_tag(&n.source_tag) == "span"
+    {
         for c in n.inline_children.iter().flat_map(UiNode::descendants) {
             if !phrasing(c)
                 || c.attributes.iter().any(|a| {
                     c.tag != "span"
                         || (a.name != "class"
-                            && !ruvue_compiler::metadata_attribute(&c.source_tag, &a.name))
+                            && !ruvue_compiler::elements::metadata_attribute(
+                                &c.source_tag,
+                                &a.name,
+                            ))
                         || a.role != Role::Literal
                 })
             {

@@ -1,0 +1,207 @@
+//! Source element vocabulary, layout classification and literal normalization.
+use crate::{Role, UiNode};
+
+pub fn semantics(tag: &str) -> &'static str {
+    match tag {
+        "window" | "switch" | "text" | "surface" | "canvas" | "drawing" => "native",
+        "svg" => "svg-subset",
+        _ => "html-subset",
+    }
+}
+
+pub fn attribute_aliases(tag: &str) -> impl Iterator<Item = (&'static str, &'static str)> {
+    [
+        ("className", "class"),
+        ("ariaLabel", "aria-label"),
+        ("ariaDescription", "aria-description"),
+        ("ariaHidden", "aria-hidden"),
+        ("ariaCurrent", "aria-current"),
+    ]
+    .into_iter()
+    .chain((tag == "label").then_some(("htmlFor", "for")))
+}
+
+pub const TAGS: &[&str] = &[
+    "window",
+    "switch",
+    "div",
+    "button",
+    "text",
+    "input",
+    "textarea",
+    "label",
+    "dialog",
+    "svg",
+    "surface",
+    "img",
+    "span",
+    "p",
+    "br",
+    "hr",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "a",
+    "form",
+    "select",
+    "option",
+    "progress",
+    "canvas",
+    "drawing",
+    "nav",
+    "strong",
+    "b",
+    "section",
+    "article",
+    "main",
+    "aside",
+    "header",
+    "footer",
+    "em",
+    "i",
+    "u",
+    "ins",
+    "small",
+    "mark",
+    "code",
+    "kbd",
+    "samp",
+    "var",
+    "cite",
+    "abbr",
+    "time",
+    "data",
+    "dfn",
+    "figure",
+    "figcaption",
+    "blockquote",
+    "address",
+    "hgroup",
+    "dl",
+    "dt",
+    "dd",
+    "search",
+    "ul",
+    "ol",
+    "li",
+    "fieldset",
+    "details",
+    "summary",
+    "legend",
+    "output",
+];
+
+/// Layout primitives eligible for a literal HTML popover on a standalone box.
+/// The backend additionally rejects roots, choice controls and anchored dialogs.
+pub fn popover_box(layout: &str) -> bool {
+    matches!(layout, "div" | "text" | "button")
+}
+
+/// Keep source identity for CSS. This maps only the layout primitive.
+pub fn layout_tag(tag: &str) -> &str {
+    match tag {
+        "strong" | "b" | "em" | "i" | "u" | "ins" | "small" | "mark" | "code" | "kbd" | "samp"
+        | "var" | "cite" | "abbr" | "time" | "data" | "dfn" => "span",
+        "figure" | "figcaption" | "blockquote" | "address" | "hgroup" | "dl" | "dt" | "dd"
+        | "search" | "ul" | "ol" | "li" | "fieldset" | "legend" | "output" => "div",
+        "summary" => "button",
+        "details" => "div",
+        "nav" | "section" | "article" | "main" | "aside" | "header" | "footer" => "div",
+        _ => tag,
+    }
+}
+
+/// HTML editor dimensions expressed in rows or character columns.
+pub fn intrinsic_count(tag: &str, key: &str) -> bool {
+    matches!(
+        (tag, key),
+        ("input", "size") | ("textarea", "rows" | "cols")
+    )
+}
+
+/// Literal attributes preserved for CSS matching or source inspection.
+pub fn metadata_attribute(tag: &str, key: &str) -> bool {
+    (key == "title" && tag != "window")
+        || key.starts_with("data-")
+        || matches!(
+            (tag, key),
+            ("input" | "button", "type")
+                | ("time" | "ins", "datetime")
+                | ("data", "value")
+                | ("blockquote" | "ins", "cite")
+        )
+}
+
+// Component imports take precedence even when their name differs from a
+// built-in by case alone. Never lowercase prop names or binding expressions.
+pub(crate) fn normalize_builtins(n: &mut UiNode, imported: &impl Fn(&str) -> bool) {
+    let lower = n.tag.to_ascii_lowercase();
+    // PascalCase names can be registered primitives even without imports.
+    let pascal =
+        n.tag.starts_with(char::is_uppercase) && n.tag.chars().any(|c| c.is_ascii_lowercase());
+    if !pascal && !imported(&n.tag) && TAGS.contains(&lower.as_str()) {
+        n.tag = lower;
+        n.source_tag.clone_from(&n.tag);
+        if n.tag == "svg" {
+            return;
+        }
+        for a in &mut n.attributes {
+            if !matches!(a.role, Role::Literal | Role::Binding) || a.name.starts_with("v-") {
+                continue;
+            }
+            a.name.make_ascii_lowercase();
+            if let Some((_, canonical)) =
+                attribute_aliases(&n.tag).find(|(alias, _)| a.name.eq_ignore_ascii_case(alias))
+            {
+                a.name = canonical.to_owned();
+            }
+            if a.role == Role::Binding {
+                a.spelling = format!(":{}", a.name);
+                match a.name.as_str() {
+                    "class" => a.role = Role::Class,
+                    "style" => a.role = Role::Style,
+                    _ => {}
+                }
+            } else {
+                a.spelling.clone_from(&a.name);
+                if matches!(
+                    a.name.as_str(),
+                    "dir"
+                        | "role"
+                        | "type"
+                        | "aria-checked"
+                        | "aria-hidden"
+                        | "aria-current"
+                        | "aria-pressed"
+                        | "aria-selected"
+                        | "aria-expanded"
+                        | "aria-invalid"
+                        | "aria-disabled"
+                        | "aria-required"
+                        | "aria-modal"
+                        | "aria-orientation"
+                        | "aria-haspopup"
+                        | "tab-boundary"
+                ) || matches!(
+                    a.name.as_str(),
+                    "autofocus"
+                        | "checked"
+                        | "disabled"
+                        | "required"
+                        | "readonly"
+                        | "selected"
+                        | "hidden"
+                ) && a.value.eq_ignore_ascii_case(&a.name)
+                {
+                    a.value.make_ascii_lowercase();
+                }
+            }
+        }
+    }
+    for child in &mut n.children {
+        normalize_builtins(child, imported);
+    }
+}

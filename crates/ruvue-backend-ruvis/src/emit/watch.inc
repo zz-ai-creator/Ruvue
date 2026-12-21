@@ -327,6 +327,8 @@ impl Live {
                     .map_err(|e| format!("Retire view: {e:?}"))?;
             }
         }
+        // Filtering translated keys can shift every retained instance's position.
+        self.positions.take();
         self.order = self.order.iter().filter_map(translate).collect();
         self.popups = self.popups.iter().filter_map(translate).collect();
         self.mounted = retained;
