@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import re
 
-MANIFEST = Path(__file__).with_name("cases.json")
+from verify import digest, manifest, read_unique, validate_coverage
 
 
 def rows(path):
@@ -13,12 +13,23 @@ def rows(path):
 
 
 def audit(folder):
-    cases = json.loads(MANIFEST.read_text(encoding="utf8"))
+    timings = rows(folder / "timings.jsonl")
+    grouped = any(t["label"] == "batch" for t in timings)
+    if grouped:
+        summary = read_unique(folder / "summary.json")
+        snapshot = folder / "contracts.json"
+        if digest(snapshot) != summary["contracts_sha256"]:
+            raise ValueError("Changed gate manifest")
+        cases = read_unique(snapshot)
+        if summary["passed"] != list(cases):
+            raise ValueError("Expected a complete candidate suite")
+    else:
+        cases = manifest()
     groups = {}
     totals = Counter()
     covered = set()
     batch_cases = {k: v for k, v in cases.items() if v != "isolated"}
-    for timing in rows(folder / "timings.jsonl"):
+    for timing in timings:
         label = timing["label"]
         contract = batch_cases if label == "batch" else cases.get(label)
         labels = set(batch_cases) if label == "batch" else {label}
@@ -28,9 +39,15 @@ def audit(folder):
         hosts = rows(folder / f"{label}.hosts.jsonl")
         if label == "batch":
             run = Path(json.loads((folder / "batch-receipt.json").read_bytes())["directory"])
-            report = json.loads((run / "report.json").read_bytes())
-            if report["status"] != "passed" or report["mode"] != "seal":
-                raise ValueError("Missing passing batch evidence")
+            seal = summary["batch"]
+            path = run / "report.json"
+            if (seal["groups"] != list(batch_cases) or str(run) != seal["directory"]
+                    or digest(path) != seal["report_sha256"]):
+                raise ValueError("Wrong batch evidence")
+            report = read_unique(path)
+            validate_coverage(report, batch_cases)
+            if report["cli"] != seal["cli"] or report["releaseCli"] != summary["cli_sha256"]:
+                raise ValueError("Wrong batch CLI")
             for part, mode in ((report, "pooled"), (report["quickjs"], "pooled-quickjs"),
                                (report["generated"], "static-rust")):
                 hosts.extend(dict(cache=h["cache"], execution=h.get("target", mode), cases=h["cases"])
@@ -56,8 +73,10 @@ def audit(folder):
                              links=links, hosts=hosts)
     if covered != cases.keys():
         raise ValueError(f"Missing gates: {cases.keys() - covered}")
+    phases = timings + ([summary["batch"]["cli_build"]] if grouped else [])
     return dict(groups=groups, covered=len(covered), totals=totals, links=sum(totals.values()),
-                seconds=sum(g["seconds"] for g in groups.values()))
+                units=sum(t["rustc"]["units"] for t in phases),
+                seconds=sum(t["seconds"] for t in phases))
 
 
 if __name__ == "__main__":

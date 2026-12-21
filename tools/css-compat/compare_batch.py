@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 from native_hosts import verify_actions
+from verify import manifest, read_unique, validate_coverage
 
 
 def digest(data):
@@ -29,8 +30,14 @@ def workload(folder, info):
             options, len(actions), actions.count({"screenshot": True}))
 
 
-def compare(baseline, run):
-    report = json.loads((run / "report.json").read_bytes())
+def compare(baseline, run, labels=None):
+    contracts = {k: v for k, v in manifest().items() if v != "isolated"}
+    if labels is not None:
+        if not labels or len(labels) != len(set(labels)) or not set(labels) <= contracts.keys():
+            raise ValueError("Invalid comparison scope")
+        contracts = {label: contracts[label] for label in labels}
+    report = read_unique(run / "report.json")
+    validate_coverage(report, contracts)
     if report["status"] != "passed" or report["mode"] != "seal":
         raise ValueError("Expected a complete batch seal")
     names = set(report["inputs"])
@@ -44,6 +51,8 @@ def compare(baseline, run):
         steps = json.loads((run / key / "steps.json").read_bytes())
         for suite in [report, report["generated"]] + ([report["quickjs"]] if key in scripts else []):
             verify_actions({"steps": suite["inputs"][key]["results"]}, steps)
+    if set(grouped) != set(contracts):
+        raise ValueError("Incomplete comparison")
     for label, actual in grouped.items():
         rows = [json.loads(line) for line in (baseline / f"{label}.hosts.jsonl").read_bytes().splitlines()]
         if any(row["mode"] not in ("required", "off") for row in rows):
@@ -72,5 +81,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("baseline", type=Path)
     parser.add_argument("run", type=Path)
+    parser.add_argument("--case", action="append", help="Explicit subset of complete gate labels")
     args = parser.parse_args()
-    print(compare(args.baseline, args.run))
+    print(compare(args.baseline, args.run, args.case))

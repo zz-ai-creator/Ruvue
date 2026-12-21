@@ -11,6 +11,8 @@ import unittest
 from unittest.mock import patch
 
 import relations
+from compare_batch import compare
+from link_inventory import audit
 
 from gate_metrics import counts, run_gate
 from measure_static import evidence
@@ -19,6 +21,52 @@ from verify import HERE, manifest, verify_diagnostics, seal_batch
 
 
 class StaticGates(unittest.TestCase):
+    def test_comparison_rejects_empty_missing_duplicate_and_wrong_totals(self):
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            path = folder / "report.json"
+            report = dict(status="passed", mode="seal", inputs={}, generated={"inputs": {}},
+                          quickjs={"inputs": {}}, steps=999)
+            path.write_text(json.dumps(report))
+            with self.assertRaises(ValueError):
+                compare(folder, folder)
+            for labels in ([], ["relations", "relations"], ["unknown"]):
+                with self.assertRaises(ValueError):
+                    compare(folder, folder, labels)
+            item = dict(behavior="rust", results=[{}] * 6)
+            report["generated"]["inputs"]["alignment"] = item
+            report["inputs"]["alignment"] = item
+            path.write_text(json.dumps(report))
+            with self.assertRaisesRegex(ValueError, "step total"):
+                compare(folder, folder, ["alignment"])
+            report["steps"] = 6
+            path.write_text(json.dumps(report))
+            with self.assertRaisesRegex(ValueError, "coverage"):
+                compare(folder, folder, ["alignment", "edges"])
+            path.write_text('{"status":"passed","status":"failed"}')
+            with self.assertRaises(ValueError):
+                compare(folder, folder)
+
+    def test_inventory_rejects_partial_batch_even_with_matching_receipt(self):
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            scope = dict(one=dict(runner="pixels", steps=1, behavior="script"),
+                         two=dict(runner="pixels", steps=1, behavior="script"))
+            contracts = json.dumps(scope).encode()
+            (folder / "contracts.json").write_bytes(contracts)
+            inputs = dict(one=dict(behavior="script", results=[{}]))
+            report = json.dumps(dict(status="passed", mode="seal", steps=1, inputs=inputs,
+                                     generated=dict(inputs=inputs), quickjs=dict(inputs=inputs))).encode()
+            (folder / "report.json").write_bytes(report)
+            seal = dict(directory=str(folder), groups=list(scope), report_sha256=hashlib.sha256(report).hexdigest())
+            (folder / "summary.json").write_text(json.dumps(dict(passed=list(scope), batch=seal,
+                contracts_sha256=hashlib.sha256(contracts).hexdigest())))
+            (folder / "batch-receipt.json").write_text(json.dumps(dict(directory=str(folder))))
+            (folder / "timings.jsonl").write_text(json.dumps(dict(label="batch", returncode=0)))
+            (folder / "batch.hosts.jsonl").write_bytes(b"")
+            with self.assertRaisesRegex(ValueError, "coverage"):
+                audit(folder)
+
     def test_batch_requires_both_engines_and_generated_steps(self):
         selected = {"paint": dict(runner="paint", steps=2, behavior="script")}
         with TemporaryDirectory() as tmp:

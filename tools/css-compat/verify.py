@@ -6,8 +6,9 @@ import os
 from pathlib import Path
 import sys
 import subprocess
+import time
 
-from gate_metrics import run_gate, rust_trace
+from gate_metrics import counts, run_gate, rust_trace
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -94,13 +95,17 @@ def coverage(imports):
     return dict(**verify_imports(imports), visual=len(visual), gallery=len(gallery), settled=6)
 
 
-def manifest():
+def read_unique(path):
     def unique(pairs):
         data = dict(pairs)
         if len(data) != len(pairs):
             raise ValueError("Duplicate CSS case")
         return data
-    return json.loads((HERE / "cases.json").read_bytes(), object_pairs_hook=unique)
+    return json.loads(path.read_bytes(), object_pairs_hook=unique)
+
+
+def manifest():
+    return read_unique(HERE / "cases.json")
 
 
 def inventory(cli, browser, out, candidate=True):
@@ -182,10 +187,10 @@ def inventory(cli, browser, out, candidate=True):
     return commands
 
 
-def batch_cli():
+def batch_cli(env):
     build = subprocess.run(["cargo", "build", "--locked", "-p", "ruvue-cli",
                             "--message-format=json-render-diagnostics"],
-                           cwd=ROOT, stdout=subprocess.PIPE, check=True)
+                           cwd=ROOT, env=env, stdout=subprocess.PIPE, check=True)
     artifacts = [json.loads(line) for line in build.stdout.splitlines()]
     binary, = [a["executable"] for a in artifacts if a.get("executable")
                and a["target"]["name"] == "ruvue" and a["profile"]["debug_assertions"]]
@@ -193,7 +198,14 @@ def batch_cli():
 
 
 def seal_batch(out, cli, browser, env, trace, selected):
-    debug = batch_cli()
+    build_env = env.copy()
+    if trace:
+        trace_file = out / "batch-cli.rustc"
+        trace_file.write_bytes(b"")
+        build_env["TRACE_FILE"] = str(trace_file)
+    start = time.monotonic()
+    debug = batch_cli(build_env)
+    cli_build = dict(seconds=time.monotonic() - start, rustc=counts(trace_file) if trace else None)
     fingerprint = digest(debug)
     folder = ROOT / "target/css-batch"
     receipt = out / "batch-receipt.json"
@@ -207,17 +219,25 @@ def seal_batch(out, cli, browser, env, trace, selected):
     run = Path(json.loads(receipt.read_bytes())["directory"])
     if run.parent.resolve() != folder.resolve():
         raise ValueError("Unexpected batch directory")
-    report = json.loads((run / "report.json").read_bytes())
+    report = read_unique(run / "report.json")
+    if (report["status"] != "passed" or report["mode"] != "seal"
+            or report["cli"] != fingerprint or digest(debug) != fingerprint
+            or report["releaseCli"] != digest(cli)):
+        raise ValueError("Batch CLI or status mismatch")
+    validate_coverage(report, selected)
+    return dict(directory=str(run), cli=fingerprint, groups=list(selected), steps=report["steps"],
+                cli_build=cli_build, report_sha256=digest(run / "report.json"))
+
+
+def validate_coverage(report, selected):
+    if not selected or report["status"] != "passed" or report["mode"] != "seal":
+        raise ValueError("Expected a nonempty passing batch")
     expected = {}
     for key, spec in selected.items():
         if spec["runner"] in ("relations", "series", "multi"):
             expected.update({f"{key}/{k}": (v[0], v[1]) for k, v in spec["scenarios"].items()})
         else:
             expected[key] = (spec["steps"], spec["behavior"])
-    if (report["status"] != "passed" or report["mode"] != "seal"
-            or report["cli"] != fingerprint or digest(debug) != fingerprint
-            or report["releaseCli"] != digest(cli)):
-        raise ValueError("Batch CLI or status mismatch")
     required_rejections = {"viewport_axes/live", "resolution"}.intersection(expected)
     if sorted(report.get("rejections", [])) != sorted(required_rejections):
         raise ValueError("Missing viewport rejection diagnostics")
@@ -231,7 +251,8 @@ def seal_batch(out, cli, browser, env, trace, selected):
         observed = {k: (len(v["results"]), v["behavior"]) for k, v in suite["inputs"].items()}
         if observed != scope:
             raise ValueError("Batch coverage mismatch")
-    return dict(directory=str(run), cli=fingerprint, groups=list(selected), steps=report["steps"])
+    if sum(n for n, _ in expected.values()) != report["steps"]:
+        raise ValueError("Batch step total mismatch")
 
 
 def main():
@@ -255,7 +276,9 @@ def main():
     env = rust_trace(out)[0] if trace else os.environ.copy()
     candidate = None
     gates = inventory(cli, browser, out, bool(os.getenv("RUVIS_PATH")))
-    contracts = manifest()
+    snapshot = out / "contracts.json"
+    snapshot.write_bytes((HERE / "cases.json").read_bytes())
+    contracts = read_unique(snapshot)
     selected = {name: contracts[name] for name, _, _ in gates if contracts[name] != "isolated"}
     batch = None
     for label, command, registry in gates:
@@ -274,7 +297,7 @@ def main():
         raise SystemExit("CLI changed during the run")
     if sorted(checked) != sorted(label for label, _, _ in gates):
         raise ValueError("Incomplete CSS suite")
-    report = dict(batch=batch, candidate=candidate, cli_sha256=fingerprint, passed=[label for label, _, _ in gates], **coverage(out / "imports"))
+    report = dict(contracts_sha256=digest(snapshot), batch=batch, candidate=candidate, cli_sha256=fingerprint, passed=[label for label, _, _ in gates], **coverage(out / "imports"))
     summary.write_text(json.dumps(report, indent=2) + "\n", encoding="utf8")
     print(report)
 
