@@ -40,3 +40,27 @@
 热更新验证使用实际 rust-tasks 项目。普通布局和 display: contents 在插入兄弟节点及间距从 10px 变到 11px 后保留编辑器、焦点、选区和撤销重做。真实换父验证旧句柄失效、新句柄及文本保留，未验证换父时保留选区。Web 静止测试独立记录两个引擎的帧数，不能推断所有 CSS 页面静止成本。
 
 正式结论以同一提交的完整报告及主线集成后的复验为准。独立候选的分项结果不能替代这两次验证。
+
+## 两个候选的完整验收记录
+
+两个工作树各自运行完整桌面验收。下表记录被测版本，后续文档提交不属于被测代码。两次均使用 Ruvis `141f46d10cebdb4fcd2ef0cac169124ff01c64c1`。
+
+| 范围 | Git 提交 | CLI SHA-256 |
+| --- | --- | --- |
+| CSS 候选 | `d4a96342c18d74a83422409083ad6e3fb5542147` | `b2c1f0165483610723ca51f7af5d7dc7f6ac8743967e7ee6ca927bd66f5dd6de` |
+| AG4–AG8 架构整合候选 | `7c484e110c7856b9cefa4f770833e99f58c7411c` | `a27cdf3474d16fc4fc507f5d0892828306f9094b21604c4ed16f866cc6332e13` |
+
+两份 desktop.json 分别与各自的 CSS 汇总和 CLI 文件哈希一致。两次通过的 115 个测试组名称及顺序相同。六库两套配置各通过 101 个导入样例和 11 个生成样式检查。锁定配置记录 1,856 条警告，候选配置记录 1,845 条。后者减少的 11 条对应 pointer-events。两次 Chrome 对照均通过 69 帧，最大 MAE 为 0.806。Gallery 通过 12 个画面及 6 个稳定态，最大即时 MAE 为 0.970。
+
+逐项比较以下四份 JSON，两个候选内容相同。哈希按 Python 的 `json.dumps(data, sort_keys=True).encode("utf8")` 计算。相同的汇总不代表所有原始截图逐像素一致。
+
+| 报告相对路径 | SHA-256 |
+| --- | --- |
+| `tools/css-compat/results/visual/summary.json` | `f219d7f34a90edc89466ae59a7fc71ccb15924c269d6aa76e725fe6182f8418f` |
+| `examples/css-gallery/results/summary.json` | `fbb4a9add26542f42bc4bd64eabd08aee1035f2b5eafc03c63a13d285833c5bf` |
+| `target/css-gates/imports/warning-detail.json` | `62e75f6dbfeb177ef340c557394f55b8ec82ef54df7d43c1b3a1ed05dde83c3d` |
+| `target/css-gates/candidate-imports/warning-detail.json` | `ccf2d223a46c5269fc90e155018dd8d61a156cd473785da97325b6c7ee8db0ca` |
+
+边框使用值修复保留原生控件默认样式，未声明边框样式的普通盒不再占用 medium 宽度。原版 daisyUI Tabs 的初始、选中和恢复状态在 Chrome 与两种 Rust 宿主间整帧 RGB 一致。进度条与重排测试使用显式零参调用，原有交互断言不变。
+
+以上结论限于两个候选。主线合入和主线版本的完整复验仍待完成。
