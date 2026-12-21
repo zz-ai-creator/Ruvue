@@ -109,16 +109,26 @@ impl Wire for usize {
 // A leading 2 is invalid for the former optional handler ID.
 impl Wire for DragMode {
     fn put(&self, w: &mut Writer) {
-        match self.0 {
-            None => [0u8; 3],
-            Some(v) => [2, v as u8, 0],
+        match &self.0 {
+            None => [0u8; 3].put(w),
+            Some((false, value)) => [2u8, u8::from(value == "true"), 0].put(w),
+            Some((true, path)) => {
+                [3u8, 0, 0].put(w);
+                path.put(w);
+            }
         }
-        .put(w)
     }
     fn read(r: &mut Reader) -> R<Self> {
         match r.get::<[u8; 3]>()? {
             [0, 0, 0] => Ok(Self(None)),
-            [2, v @ 0..=1, 0] => Ok(Self(Some(v == 1))),
+            [2, v @ 0..=1, 0] => Ok(Self(Some((false, (v == 1).to_string())))),
+            [3, 0, 0] => {
+                let path = r.get::<String>()?;
+                if path.is_empty() {
+                    return Err(BAD);
+                }
+                Ok(Self(Some((true, path))))
+            }
             _ => Err(BAD),
         }
     }
@@ -330,7 +340,14 @@ variants!(ListSource {
 variants!(LayoutValue {
     0 => Literal(x),
     1 => Formula(x,y),
-    2 => Comparison(x,y)
+    2 => Comparison(x,y),
+    3 => Grid(x)
+});
+variants!(GridValue {
+    0 => Names(groups),
+    1 => Areas(rows,cols,areas),
+    2 => Line(name,n),
+    3 => Span(name,n)
 });
 variants!(CssOp {
     0 => Translate(x),
@@ -366,10 +383,10 @@ macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($head:ident),* ; $($fie
  impl Wire for Bindings{
  fn put(&self,w:&mut Writer){
  let point=self.popup_x.is_some() || self.popup_y.is_some();
- let standard=!self.standard.is_empty(); let extra=self.selection.is_some() || self.reset_action.is_some() || self.lazy_editor || standard || point || self.windowed || self.scrollbars || self.gestures.is_some() || self.viewport_event.is_some();
+ let standard=!self.standard.is_empty(); let extra=self.popover.is_some() || self.selection.is_some() || self.reset_action.is_some() || self.lazy_editor || standard || point || self.windowed || self.scrollbars || self.gestures.is_some();
  let mask=((extra as u64)<<63) $(| ((self.$opt.is_some() as u64)<<$bit))*;
  mask.put(w);
- if extra { self.gestures.put(w); self.viewport_event.put(w); ((self.scrollbars as u8) | ((self.windowed as u8)<<1) | ((point as u8)<<2) | ((standard as u8)<<3) | ((self.lazy_editor as u8)<<5) | ((self.reset_action.is_some() as u8)<<6) | ((self.selection.is_some() as u8)<<7)).put(w); if let Some(s)=&self.selection{s.put(w);} if let Some(reset)=&self.reset_action{reset.put(w);} if standard { self.standard.put(w); } if point {self.popup_x.put(w); self.popup_y.put(w);} }
+ if extra { self.gestures.put(w); 0u8.put(w); ((self.scrollbars as u8) | ((self.windowed as u8)<<1) | ((point as u8)<<2) | ((standard as u8)<<3) | ((self.popover.is_some() as u8)<<4) | ((self.lazy_editor as u8)<<5) | ((self.reset_action.is_some() as u8)<<6) | ((self.selection.is_some() as u8)<<7)).put(w); if let Some(s)=&self.selection{s.put(w);} if let Some(reset)=&self.reset_action{reset.put(w);} if standard { self.standard.put(w); } if point {self.popup_x.put(w); self.popup_y.put(w);} if let Some(popover)=&self.popover {popover.put(w);} }
  $(if let Some(v)=&self.$opt{v.put(w)})*
  $(self.$head.put(w);)*
  // Reserved bytes. Retired edge listeners are not a valid source of events.
@@ -392,16 +409,29 @@ macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($head:ident),* ; $($fie
  let extra=mask>>63 != 0;
  let mask=mask & !(1u64<<63);
  if mask & !(0u64 $(| (1u64<<$bit))*) !=0{return Err(BAD)}
- let (gestures,viewport_event,flags)=if extra {(r.get()?,r.get()?,r.get::<u8>()?)} else {(None,None,0)};
- if flags & !239 != 0{return Err(BAD)}
+ let (gestures,flags)=if extra {
+ let gestures=r.get()?;
+ // Reserved byte for the removed viewport callback.
+ if r.get::<u8>()?!=0{return Err(BAD)}
+ (gestures,r.get::<u8>()?)
+ } else {(None,0)};
+
  let selection=if flags&128!=0{Some(r.get::<[String;3]>()?)}else{None};
  let reset_action=if flags&64!=0{Some(r.get::<String>()?)}else{None};
  let standard:Vec<(String,String,Option<String>)>=if flags&8!=0{r.get()?}else{vec![]};
- if standard.iter().any(|(name,handler,_)|handler.is_empty() || (crate::event_binding::native_fields(name).is_none() && !crate::event_binding::choice_notification(name)) || crate::event_binding::lower(&format!("@{name}"),crate::event_binding::Handler::Any,0).is_err()){return Err(BAD)}
+ if standard.iter().any(|(name,handler,_)|{
+    use crate::event_binding::{choice_notification,dynamic_path,lower,native_fields,Handler};
+    handler.is_empty() || (handler.starts_with("@control/") && crate::event_binding::control_steps(handler).is_none()) || if name.starts_with('[') {
+        dynamic_path(name).is_none()
+    } else {
+        (native_fields(name).is_none() && !choice_notification(name)) || lower(&format!("@{name}"),Handler::Any,0).is_err()
+    }
+ }){return Err(BAD)}
  let (popup_x,popup_y)=if flags&4!=0{match (r.get()?,r.get()?){(Some(x),Some(y))=>(Some(x),Some(y)),_=>return Err(BAD)}}else{(None,None)};
  let (scrollbars,windowed)=(flags&1!=0,flags&2!=0);
  let mut entry_name=None;let mut entry_value=None;let mut form_id=None; let mut no_validate=false;
- let result=Self{selection,reset_action,lazy_editor:flags&32!=0,standard,gestures,viewport_event,scrollbars,windowed,popup_x,popup_y,$($opt:if mask&(1<<$bit)!=0{Some(r.get()?)}else{None},)* $($head:r.get()?,)* keys: { match r.get::<[u8;4]>()? {
+ let popover=if flags&16!=0{Some(r.get()?)}else{None};
+ let result=Self{popover,selection,reset_action,lazy_editor:flags&32!=0,standard,gestures,scrollbars,windowed,popup_x,popup_y,$($opt:if mask&(1<<$bit)!=0{Some(r.get()?)}else{None},)* $($head:r.get()?,)* keys: { match r.get::<[u8;4]>()? {
     [0,0,0,0]=>{},
     [2,skip @ 0..=1,owner @ 0..=1,entry @ 0..=1] if skip|owner|entry!=0=>{
         no_validate=skip!=0;
@@ -419,7 +449,11 @@ macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($head:ident),* ; $($fie
  if result.default_value.is_some() && result.editor.is_none() &&
     !(matches!(result.role.as_deref(),Some("checkbox"|"radio")) && result.default_value.as_deref()==Some("checked")){return Err(BAD)}
  if result.lazy_editor && (result.editor.is_none() || !result.standard.iter().any(|(name,_,_)|name=="change")){return Err(BAD)}
- if result.standard.iter().any(|(name,_,_)|crate::event_binding::choice_notification(name) && ((result.role.as_deref()==Some("combobox") && result.selection.is_none()) || (result.editor.is_some() && !result.lazy_editor && name.split('.').next()==Some("input")))){return Err(BAD)}
+ if result.role.as_deref()==Some("combobox") && result.selection.is_none()
+    && result.standard.iter().any(|(name,_,_)|crate::event_binding::choice_notification(name)){return Err(BAD)}
+ // A controlled editor may have only a capture/once listener. Never poll it as well.
+ if result.editor_input.is_some()
+    && result.standard.iter().any(|(name,_,_)|crate::event_binding::editor_input_listener(name)){return Err(BAD)}
  if result.gestures.is_some() || result.pick.is_some(){return Err(BAD)}
  Ok(result)
  }
@@ -432,9 +466,6 @@ bindings!(
     3: surface,
     4: graphics,
     5: pick,
-    6: load,
-    7: layout_event,
-    8: error,
     9: model_owner,
     10: generation,
     11: label_field,
@@ -529,9 +560,15 @@ record!(Length {
 });
 variants!(LayerField {
     0=>Conic(center,turns),
-    1=>Radial(center,radii)
+    1=>Radial(center,radii),2=>Linear(start,end)
 });
 record!(LayerFill { field, stops });
+variants!(LayerFilter { 0=>Blur(radius),1=>Matrix(values),2=>Shadow(offset,sigma,rgba) });
+record!(Composite {
+    filters,
+    backdrop,
+    blend
+});
 // Tag 2 carries additional paint fields when a layer is needed.
 impl Wire for Effects {
     fn put(&self, w: &mut Writer) {
@@ -540,8 +577,18 @@ impl Wire for Effects {
         self.mask.put(w);
         self.opacity.put(w);
         self.z.put(w);
-        if self.layer_background.is_some() || self.layer_mask.is_some() {
-            2u8.put(w);
+        let composite = self.composite != Composite::default();
+        if composite || self.layer_background.is_some() || self.layer_mask.is_some() {
+            if !self.underlays.is_empty() {
+                4u8.put(w);
+                self.underlays.put(w);
+                self.composite.put(w);
+            } else if composite {
+                3u8.put(w);
+                self.composite.put(w);
+            } else {
+                2u8.put(w);
+            }
             self.gradient.put(w);
             self.layer_background.put(w);
             self.layer_mask.put(w);
@@ -567,14 +614,30 @@ impl Wire for Effects {
         let mask = r.get()?;
         let opacity = r.get()?;
         let z = r.get()?;
+        let mut composite = Composite::default();
+        let mut underlays: Vec<LayerFill> = Vec::new();
         let (gradient, layer_background, layer_mask) = match r.get::<u8>()? {
             0 => (None, None, None),
             1 => (Some(r.get()?), None, None),
-            2 => {
+            tag @ (2..=4) => {
+                if tag == 4 {
+                    underlays = r.get()?;
+                    if !(1..=14).contains(&underlays.len()) || underlays.iter().any(|f| !f.valid())
+                    {
+                        return Err(BAD);
+                    }
+                }
+                if tag >= 3 {
+                    composite = r.get()?;
+                    if !composite.valid() || tag == 3 && composite == Composite::default() {
+                        return Err(BAD);
+                    }
+                }
                 let gradient: Option<Gradient> = r.get()?;
                 let bg: Option<LayerFill> = r.get()?;
                 let alpha: Option<LayerFill> = r.get()?;
-                if bg.is_none() && alpha.is_none()
+                if tag == 4 && bg.is_none()
+                    || tag == 2 && bg.is_none() && alpha.is_none()
                     || bg.is_some() && (gradient.is_some() || Option::is_some(&overlay))
                     || alpha.is_some() && Option::is_some(&mask)
                     || bg.iter().chain(&alpha).any(|v| !v.valid())
@@ -593,7 +656,9 @@ impl Wire for Effects {
             z,
             gradient,
             layer_background,
+            underlays,
             layer_mask,
+            composite,
             transform: r.get()?,
             opacity_ns: r.get()?,
             transform_ns: r.get()?,
@@ -628,11 +693,49 @@ record!(CssKey {
     easing
 });
 record!(CssPlayer { timing, tracks });
-record!(CssPlan {
-    animations,
-    transitions,
-    base
-});
+// An impossible animation count prefixes plans with an entry style.
+// Older readers fail closed. Unextended plans retain their original bytes.
+impl Wire for CssPlan {
+    fn put(&self, w: &mut Writer) {
+        if !self.starting.is_empty() {
+            w.bytes.extend_from_slice(&[255; 9]);
+            self.starting.put(w);
+        }
+        self.animations.put(w);
+        self.transitions.put(w);
+        self.base.put(w);
+    }
+    fn read(r: &mut Reader) -> R<Self> {
+        let starting = if r.bytes.starts_with(&[255; 9]) {
+            r.take::<9>()?;
+            let values: Vec<(String, CssValue)> = r.get()?;
+            if values.is_empty()
+                || values.len() > 5
+                || values.iter().enumerate().any(|(i, (name, value))| {
+                    values[..i].iter().any(|(k, _)| k == name)
+                        || !matches!(
+                            (name.as_str(), value),
+                            ("opacity" | "rotate", CssValue::Scalar(_))
+                                | ("scale", CssValue::Pair(_))
+                                | ("translate", CssValue::Position(_))
+                                | ("transform", CssValue::Transform(_))
+                        )
+                })
+            {
+                return Err(BAD);
+            }
+            values
+        } else {
+            vec![]
+        };
+        Ok(Self {
+            starting,
+            animations: r.get()?,
+            transitions: r.get()?,
+            base: r.get()?,
+        })
+    }
+}
 
 record!(ScriptFactory{source,revision,types,events,exposed} skip symbols);
 record!(Plan {
@@ -875,6 +978,7 @@ impl<'a> Archive<'a> {
     fn style_value(&self, i: usize, budget: &mut usize) -> R<Paint> {
         let row = self.style(i).ok_or(BAD)?;
         let mut r = self.reader(row.payload, budget);
+        let scroll_flags;
         let v = Paint {
             transition: row.transition,
             important: r.get()?,
@@ -885,7 +989,15 @@ impl<'a> Archive<'a> {
             themed_button: r.get()?,
             cursor: r.get()?,
             selectable: r.get()?,
-            contain_scroll: r.get()?,
+            contain_scroll: {
+                scroll_flags = r.get::<u8>()?;
+                if scroll_flags & !7 != 0 {
+                    return Err(BAD);
+                }
+                scroll_flags & 1 != 0
+            },
+            hide_scrollbars: scroll_flags & 2 != 0,
+            pointer_excluded: scroll_flags & 4 != 0,
             plain_control: r.get()?,
             hide_outline: r.get()?,
             inset_outline: r.get()?,
@@ -928,6 +1040,7 @@ impl<'a> Archive<'a> {
     fn materialize(&self, mut observe: impl FnMut(&'static str)) -> R<View> {
         let mut budget = LIMIT * 2;
         let mut r = self.reader(&self.bytes[HEADER..self.nodes], &mut budget);
+        let media_flags: u8;
         let mut view = View {
             version: r.get()?,
             contract: r.get()?,
@@ -938,7 +1051,32 @@ impl<'a> Archive<'a> {
             tab_boundary: r.get()?,
             size: r.get()?,
             switches: r.get()?,
-            motion_media: r.get()?,
+            motion_media: {
+                media_flags = r.get()?;
+                if media_flags > 31 {
+                    return Err(BAD);
+                }
+                media_flags & 1 != 0
+            },
+            orientation_media: media_flags & 2 != 0,
+            extra_axes: if media_flags & 4 != 0 {
+                let axes: [Vec<f32>; 2] = [r.get()?, r.get()?];
+                if axes.iter().all(Vec::is_empty) {
+                    return Err(BAD);
+                }
+                axes
+            } else {
+                Default::default()
+            },
+            resolution: if media_flags & 16 != 0 {
+                let points: Vec<f32> = r.get()?;
+                if points.is_empty() {
+                    return Err(BAD);
+                }
+                points
+            } else {
+                vec![]
+            },
             breakpoints: r.get()?,
             strings: r.get()?,
             script: r.get()?,
@@ -994,7 +1132,22 @@ pub fn encode(mut view: View) -> Result<Vec<u8>, String> {
     view.tab_boundary.put(&mut w);
     view.size.put(&mut w);
     view.switches.put(&mut w);
-    view.motion_media.put(&mut w);
+    let extra = view.extra_axes.iter().any(|v| !v.is_empty());
+    (u8::from(view.motion_media)
+        | (u8::from(view.orientation_media) << 1)
+        | (u8::from(extra) << 2)
+        | (u8::from(!view.resolution.is_empty())<<4)
+        // Older hosts must not mount a flattened subtree as display:none.
+        | (u8::from(view.nodes.iter().any(|node|node.tag=="contents")) << 3))
+        .put(&mut w);
+    if extra {
+        for axis in &view.extra_axes {
+            axis.put(&mut w);
+        }
+    }
+    if !view.resolution.is_empty() {
+        view.resolution.put(&mut w);
+    }
     view.breakpoints.put(&mut w);
     view.strings.put(&mut w);
     view.script.put(&mut w);
@@ -1041,7 +1194,11 @@ pub fn encode(mut view: View) -> Result<Vec<u8>, String> {
         v.themed_button.put(&mut w);
         v.cursor.put(&mut w);
         v.selectable.put(&mut w);
-        v.contain_scroll.put(&mut w);
+        // Legacy bool bytes 0/1 retain their meaning.
+        (u8::from(v.contain_scroll)
+            | (u8::from(v.hide_scrollbars) << 1)
+            | (u8::from(v.pointer_excluded) << 2))
+            .put(&mut w);
         v.plain_control.put(&mut w);
         v.hide_outline.put(&mut w);
         v.inset_outline.put(&mut w);

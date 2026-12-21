@@ -55,8 +55,10 @@ struct Document {
     tab_boundary: ui::TabBoundary,
     tags: ViewTable<&'static str>,
     strings: ViewTable<String>,
+    orientation_media: bool,
     motion_media: bool,
     breakpoints: ViewTable<f32>,
+    extra_axes:[Vec<f32>;3],
     switches: usize,
     nodes: Vec<rvui::Node>,
     styles: Vec<ViewPaint>,
@@ -110,10 +112,10 @@ fn decode_document(data:Wire)->Result<Document,String>{
     #[cfg(feature = "script")]
     for n in &data.nodes {
         let b=&n.bindings;
-        for s in [&b.viewport_event,&b.click,&b.close,&b.reset_action,&b.load,&b.error]
+        for s in [&b.click,&b.close,&b.reset_action]
             .into_iter().filter_map(Option::as_deref)
             .chain(b.selection.iter().flat_map(|s|s[1..].iter().map(String::as_str)))
-            .chain(b.standard.iter().map(|item|item.1.as_str()).filter(|s|!matches!(*s,"@setPointerCapture"|"@releasePointerCapture"))).chain(b.keys.iter().map(|k|k.handler.as_str())) {
+            .chain(b.standard.iter().map(|item|item.1.as_str()).filter(|s|!ruvue_runtime::view::event_binding::host_action(s))).chain(b.keys.iter().map(|k|k.handler.as_str())) {
             let name=/* @event_name */;
             handlers.insert(symbol(s),symbol(&name));
         }
@@ -132,8 +134,10 @@ fn decode_document(data:Wire)->Result<Document,String>{
         tags:table(data.nodes.iter().map(|n|symbol(&n.tag))),
         nodes:data.nodes,
         strings:data.strings.into(),
+        orientation_media:data.orientation_media,
         motion_media:data.motion_media,
         breakpoints:data.breakpoints.into(),
+        extra_axes:{let [height,ratio]=data.extra_axes;[height,ratio,data.resolution]},
         #[cfg(feature = "script")]
         // @behavior_init
         #[cfg(feature = "script")]
@@ -179,7 +183,7 @@ fn templates() -> ViewTable<Template> {
         let effects=styles.clone();
         let layouts=ids.clone();
         let bases=bases.clone();
-        let viewport:Vec<bool>=variants.clone().map(|v|v.layout.values().any(|v|!matches!(v,rvui::LayoutValue::Literal(_)))).collect();
+        let viewport:Vec<bool>=variants.clone().map(|v|v.layout.values().any(|v|matches!(v,rvui::LayoutValue::Formula(..)|rvui::LayoutValue::Comparison(..)))).collect();
         let inherited=source.inherited.clone();
         let lookup=source.lookup.clone();
         let layout_doc=document();
@@ -190,7 +194,7 @@ fn templates() -> ViewTable<Template> {
                     language: data[0].language.bind(),
         mask,
         motion_sensitive: lookup.last().is_some_and(|((g,_,_),_)| {
-            *g >= ((document().breakpoints.len() * 2 + 1) << document().switches) * 2
+            *g >= ((document().breakpoints.len() * 2 + 1)*(document().extra_axes[0].len()*2+1)*(document().extra_axes[1].len()*2+1)*(document().extra_axes[2].len()*2+1) << (document().switches + usize::from(document().orientation_media))) * 2
         }),
         system: lookup.iter().any(|((g, _, _), _)| g % 2 == 1),
         select: Box::new(move |group, parent, flags| {
@@ -204,7 +208,7 @@ fn templates() -> ViewTable<Template> {
         inset_outlines:table(variants.clone().map(|v|v.inset_outline.as_ref().map(|(w,c)|(*w,ink(Some(c)).unwrap())))),
         outer_outlines:table(variants.clone().map(|v|v.outer_outline.as_ref().map(|(w,c)|(*w,ink(Some(c)).unwrap())))),
         outline_offsets:table(variants.clone().map(|v|v.outline_offset.unwrap_or_default())),
-        interaction:table(variants.clone().map(|v|(v.cursor.bind(),v.selectable,v.contain_scroll,v.plain_control))),
+        interaction:table(variants.clone().map(|v|(v.cursor.bind(),v.selectable,v.contain_scroll,v.plain_control,v.hide_scrollbars,v.pointer_excluded))),
         typography:table(variants.clone().map(|v|{
             let t=&v.typography;
             (t.spacing,table(t.features.iter().copied()),table(t.variations.iter().copied()))
@@ -258,14 +262,13 @@ fn template(node:&rvui::Node,block:std::rc::Rc<TemplateBlock>)->Template{
         }
         Some(std::rc::Rc::new(ImageSpec {
             src: image.literal.bind(),
-            load: b.load.bind(),
-            error: b.error.bind(),
             lookup: Box::new(move |name| files.get(name).cloned()),
             styles: table(variants.clone().map(image_style)),
         }))
     }else{None};
     Template {
         block,
+        contents: node.tag == "contents",
         source_tag: node.source_tag.bind(),
         image,
         role,
@@ -274,7 +277,6 @@ fn template(node:&rvui::Node,block:std::rc::Rc<TemplateBlock>)->Template{
         native_choice: matches!(node.tag.as_str(),"input" | "progress" | "select") && b.editor.is_none(),
         state: state.bind(),
         event: b.click.bind(),
-        layout_event: b.layout_event.bind(),
         parent: node.parent.bind(),
         switch: node.switch.bind(),
         literal_text: literal,
@@ -343,6 +345,7 @@ fn template(node:&rvui::Node,block:std::rc::Rc<TemplateBlock>)->Template{
         form_id:b.form_id.bind(),
         no_validate:b.no_validate,
         button_action: b.button_action.bind(),
+        popover:b.popover.bind(),
         popup: b.popup.bind(),
         fragments: table(b.fragments.iter().map(Bind::bind)),
         list: b.list.bind(),
@@ -350,9 +353,8 @@ fn template(node:&rvui::Node,block:std::rc::Rc<TemplateBlock>)->Template{
         condition: b.condition.bind(),
         text: b.text.bind(),
         close: b.close.bind(),
-        draggable: b.draggable.0,
+        draggable: b.draggable.0.bind(),
         standard: table(b.standard.iter().map(|item|item.bind())),
-        viewport_event: b.viewport_event.bind(),
         scrollbars:b.scrollbars,
         windowed:b.windowed,
         lazy_editor:b.lazy_editor,

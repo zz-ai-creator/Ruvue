@@ -8,3 +8,5 @@ impl Images {
     fn pending(&self) -> bool {false}
     fn pump(&mut self, _: &mut Scene, _: bool) -> Result<Vec<ImageEvent>,String> {Ok(Vec::new())}
 }
+
+fn drag_image_uri(_: &Template, _: &Mounted) -> Option<&'static str> { None }

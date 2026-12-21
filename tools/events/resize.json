@@ -1,0 +1,7 @@
+[
+  {"assertVisible":"Log:"},
+  {"setViewport":{"width":240,"height":160,"scale":2}},{"assertVisible":"Log:"},
+  {"setViewport":{"width":280,"height":160,"scale":2}},{"assertVisible":"Log:R"},
+  {"setViewport":{"width":280,"height":160,"scale":2}},{"assertVisible":"Log:R"},
+  {"setViewport":{"width":280,"height":190,"scale":1}},{"assertVisible":"Log:RR"}
+]

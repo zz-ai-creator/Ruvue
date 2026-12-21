@@ -1,0 +1,25 @@
+<script setup lang="ts">
+const log=ref("")
+const name=ref("")
+let stamp=0
+let previous: Event | null=null
+function start(){name.value="click"}
+function record(e:Event){
+    if(previous && (previous.currentTarget!==null || previous.eventPhase!==0)) log.value+="stale"
+    previous=e
+    if(e.eventPhase===1) stamp=e.timeStamp
+    if(!e.target || !("id" in e.target) || !e.currentTarget || !("id" in e.currentTarget)) return
+    if(e.type==="click" && e.target.id==="child" && e.timeStamp>=0 && e.timeStamp===stamp && e.bubbles && e.cancelable && !e.isTrusted){
+        log.value+=" "+e.currentTarget.id+e.eventPhase+(e.defaultPrevented?"!":"")
+    }
+}
+</script>
+<template>
+  <window width="540px" height="240px">
+    <button @click="start()">Start</button>
+    <div id="outer" @[name].capture="record" @click="record">
+      <button id="child" @click.prevent="record">Test</button>
+    </div>
+    <text>Log{{ log }}</text>
+  </window>
+</template>

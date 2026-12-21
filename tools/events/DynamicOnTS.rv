@@ -1,0 +1,16 @@
+<script setup lang="ts">
+const name=ref("")
+const log=ref("")
+function toggle(){name.value=name.value==="click"?"pointerdown":"click"}
+function record(e:Event){if(!("clientX" in e && "relatedTarget" in e && "button" in e) ||
+    e.clientX!==20 || e.relatedTarget!==null || e.button!==0) log.value+="bad"
+ log.value+=e.type}
+function once(){log.value+="!"}
+</script>
+<template>
+ <window width="520px" height="200px">
+  <button style="height:40px;width:100px" @click="toggle()">Switch</button>
+  <button style="height:40px;width:100px" @click.capture.once="once()" @[name].once="record">Target</button>
+  <text>Log{{ log }}</text>
+ </window>
+</template>

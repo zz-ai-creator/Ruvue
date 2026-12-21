@@ -1,8 +1,8 @@
 use super::*;
 mod live;
 pub use live::{
-    Program, compile_development, compile_live, compile_program, compile_project,
-    compile_test_program, compile_watch,
+    Program, compile_development, compile_for_renderer, compile_live, compile_program,
+    compile_project, compile_test_program, compile_watch,
 };
 use ruvue_compiler::{Content, Property, Role, UiNode};
 use std::fmt::Write;
@@ -77,10 +77,20 @@ fn motion_sensitive_rule(rule: &ruvue_compiler::StyleRule) -> bool {
             .any(|f| f.reduced_motion.is_some())
 }
 
+/// Renderer-dependent CSS features. Unadvertised capabilities stay diagnostic.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct RendererFeatures {
+    pub pointer_events: bool,
+}
+
 #[derive(Debug, Serialize)]
 pub struct StaticUi {
+    #[serde(skip)]
+    features: RendererFeatures,
     motion_media: bool,
+    orientation_media: bool,
     breakpoints: Vec<f32>,
+    extra_axes: [Vec<f32>; 3],
     nodes: Vec<StaticNode>,
     resources: Vec<String>,
     switches: Vec<String>,
@@ -236,6 +246,15 @@ fn lower(
     switches: &[&str],
     error: impl Fn(usize, String) -> Diagnostic,
 ) -> Result<StaticUi, Diagnostic> {
+    lower_with_features(component, switches, error, RendererFeatures::default())
+}
+
+fn lower_with_features(
+    component: &Component,
+    switches: &[&str],
+    error: impl Fn(usize, String) -> Diagnostic,
+    features: RendererFeatures,
+) -> Result<StaticUi, Diagnostic> {
     validate_switches(switches).map_err(|message| error(0, message))?;
     let catalog = profile();
     validate::check(component, &catalog, &BTreeMap::new(), true).map_err(|(at, m)| error(at, m))?;
@@ -261,8 +280,42 @@ fn lower(
     if breakpoints.len() > 32 {
         return Err(error(0, "At most 32 distinct width breakpoints".into()));
     }
+    let mut extra_axes: [Vec<f32>; 3] = Default::default();
+    for rule in &component.styles {
+        for bounds in std::iter::once(rule.viewport_ranges).chain(
+            rule.values
+                .iter()
+                .flat_map(|d| d.keyframes.iter().flatten().map(|f| f.viewport_ranges)),
+        ) {
+            for (axis, pair) in extra_axes.iter_mut().zip(bounds.0) {
+                axis.extend(pair.into_iter().flatten());
+            }
+        }
+    }
+    let mut total = breakpoints.len() * 2 + 1;
+    for axis in &mut extra_axes {
+        axis.sort_by(f32::total_cmp);
+        axis.dedup();
+        total *= axis.len() * 2 + 1;
+        if axis.len() > 32 || total > 512 {
+            return Err(error(
+                0,
+                "Viewport media queries exceed 32 breakpoints per axis or 512 combined bands"
+                    .into(),
+            ));
+        }
+    }
     let mut ui = StaticUi {
+        features,
+        extra_axes,
         motion_media: component.styles.iter().any(motion_sensitive_rule),
+        orientation_media: component.styles.iter().any(|r| {
+            r.landscape.is_some()
+                || r.values
+                    .iter()
+                    .flat_map(|d| d.keyframes.iter().flatten())
+                    .any(|f| f.landscape.is_some())
+        }),
         breakpoints,
         nodes: Vec::new(),
         resources: Vec::new(),
@@ -291,7 +344,8 @@ fn lower(
     }
     for n in &ui.nodes {
         for field in &n.class_fields {
-            if !field.starts_with('.')
+            if field != "$popover-open"
+                && !field.starts_with('.')
                 && !component
                     .setup
                     .interface
@@ -306,6 +360,7 @@ fn lower(
             }
         }
     }
+    ui.inline_lines();
     let root = &ui.nodes[0];
     if root.px("width", 480.) * root.px("height", 240.) > 32_000_000. {
         return Err(error(
@@ -355,6 +410,54 @@ fn template_classes(root: &UiNode) -> std::collections::BTreeSet<&str> {
 }
 
 impl StaticUi {
+    fn inline_lines(&mut self) {
+        let mut groups = vec![(false, true); self.nodes.len()];
+        for child in &self.nodes {
+            let Some(parent) = child.parent else { continue };
+            for s in child.live_styles.iter().chain(&child.styles) {
+                if s.layout
+                    .get("display")
+                    .is_some_and(|d| d == "Display::None")
+                    || s.layout
+                        .get("position")
+                        .is_some_and(|v| v == "Position::Absolute")
+                {
+                    continue;
+                }
+                groups[parent].0 |= s.atomic_inline;
+                groups[parent].1 &= s.atomic_inline;
+            }
+        }
+        // The style cache key deliberately excludes children. Partition
+        // owners before changing layout to avoid leaking the line format.
+        let lines = self
+            .nodes
+            .iter()
+            .zip(groups)
+            .map(|(n, (any, all))| {
+                any && all
+                    && n.live_styles
+                        .iter()
+                        .any(crate::style::Style::block_container)
+            })
+            .collect::<Vec<_>>();
+        let mut owners = BTreeMap::new();
+        for (n, &line) in self.nodes.iter_mut().zip(&lines) {
+            let item = n.parent.is_some_and(|id| lines[id]);
+            n.style_owner = *owners.entry((n.style_owner, line, item)).or_insert(n.id);
+            if line || item {
+                for s in n.styles.iter_mut().chain(Arc::make_mut(&mut n.live_styles)) {
+                    if item {
+                        s.inline_item();
+                    }
+                    if line {
+                        s.inline_line();
+                    }
+                }
+            }
+        }
+    }
+
     fn tab_boundary(&self) -> &'static str {
         match self
             .nodes
@@ -379,13 +482,14 @@ impl StaticUi {
     fn push<'a>(
         &mut self,
         node: &'a UiNode,
-        parent: Option<usize>,
+        parents: Option<(usize, usize)>,
         pool: &mut BTreeMap<String, usize>,
         rules: &[ruvue_compiler::StyleRule],
         cache: &mut BTreeMap<StyleInputs<'a>, usize>,
         relations: &[relations::Query],
         possible: &std::collections::BTreeSet<&str>,
     ) -> Result<(), (usize, String)> {
+        let parent = parents.map(|(_, style)| style);
         let id = self.nodes.len();
         let mut properties = BTreeMap::new();
         let mut intern = |s: &str| {
@@ -571,8 +675,14 @@ impl StaticUi {
         let applicable: Vec<_> = rules
             .iter()
             .filter(|rule| {
-                if matches!(node.source_tag.as_str(), "$before" | "$after")
-                    && !rule.class.ends_with(&format!("@{}", node.source_tag))
+                if matches!(
+                    node.source_tag.as_str(),
+                    "$before"
+                        | "$after"
+                        | "$details-content"
+                        | "$progress-track"
+                        | "$progress-value"
+                ) && !rule.class.ends_with(&format!("@{}", node.source_tag))
                 {
                     return false;
                 }
@@ -621,9 +731,28 @@ impl StaticUi {
                 matched || !node.inline_children.is_empty()
             })
             .collect();
-        let reads = crate::style::subtree_tokens(node, rules);
+        // Projected body children remain siblings in the source tree. Their
+        // token reads and selector paths must survive this intermediate box.
+        let disclosure = matches!(
+            node.source_tag.as_str(),
+            "$details-content" | "$progress-track"
+        );
+        let reads = if disclosure {
+            None
+        } else {
+            crate::style::subtree_tokens(node, rules)
+        };
         let inherited_ids = if let Some(i) = parent {
-            crate::style::inherited_ids(node, rules, &self.nodes[i].live_styles, reads.as_deref())
+            if disclosure {
+                (0..self.nodes[i].live_styles.len()).collect()
+            } else {
+                crate::style::inherited_ids(
+                    node,
+                    rules,
+                    &self.nodes[i].live_styles,
+                    reads.as_deref(),
+                )
+            }
         } else {
             vec![0]
         };
@@ -651,7 +780,11 @@ impl StaticUi {
         } else {
             id
         };
-        let bands = self.breakpoints.len() * 2 + 1;
+        let widths = self.breakpoints.len() * 2 + 1;
+        let heights = self.extra_axes[0].len() * 2 + 1;
+        let dimensions = widths * heights * (self.extra_axes[1].len() * 2 + 1);
+        let sizes = dimensions * (self.extra_axes[2].len() * 2 + 1);
+        let bands = sizes << usize::from(self.orientation_media);
         let motion_stride = (bands << self.switches.len()) * 2;
         let (styles, live_styles, lookup) = if owner != id {
             let old = &self.nodes[owner];
@@ -718,16 +851,29 @@ impl StaticUi {
                     .collect::<Vec<_>>();
                 for theme in 0..=usize::from(separate) {
                     for index in 0..variants {
-                        let band = index % bands;
-                        let viewport = if band == 0 {
-                            -1.
-                        } else {
-                            let edge = self.breakpoints[(band - 1) / 2];
+                        let landscape = index % bands >= sizes;
+                        let sample = |points: &[f32], band: usize| {
+                            if band == 0 {
+                                return -1.;
+                            }
+                            let edge = points[(band - 1) / 2];
                             if band.is_multiple_of(2) {
                                 edge.next_up()
                             } else {
                                 edge
                             }
+                        };
+                        let viewport = crate::style::Viewport {
+                            features: self.features,
+                            width: sample(&self.breakpoints, index % widths),
+                            extra: [
+                                sample(&self.extra_axes[0], index / widths % heights),
+                                sample(
+                                    &self.extra_axes[1],
+                                    index % dimensions / (widths * heights),
+                                ),
+                                sample(&self.extra_axes[2], index % sizes / dimensions),
+                            ],
                         };
                         let group = (index * (1 << self.switches.len()) + state) * 2 + theme;
                         let parents = parent_ids(group);
@@ -754,7 +900,10 @@ impl StaticUi {
                                         &applicable,
                                         inherited.as_ref(),
                                         &selected,
-                                        flags | (theme << 13) | ((index / bands) << 14),
+                                        flags
+                                            | (theme << 13)
+                                            | ((index / bands) << 14)
+                                            | (usize::from(landscape) << 15),
                                         viewport,
                                     )?;
                                     if system {
@@ -789,11 +938,21 @@ impl StaticUi {
                     parent.and_then(|i| self.nodes[i].styles.get(state)),
                     &active,
                     0,
-                    0.,
+                    crate::style::Viewport {
+                        features: self.features,
+                        ..0f32.into()
+                    },
                 )?);
             }
             (styles, Arc::from(live_styles), Arc::new(lookup))
         };
+        let contents = live_styles.iter().any(|style| style.contents);
+        if contents && live_styles.iter().any(|style| !style.contents) {
+            return Err((
+                node.byte,
+                "Changing display:contents requires dynamic layout reparenting".into(),
+            ));
+        }
         self.nodes.push(StaticNode {
             style_owner: owner,
             motion_sensitive: lookup
@@ -809,9 +968,10 @@ impl StaticUi {
             query_classes,
             class_fields: local.into_iter().map(|(_, k)| k).collect(),
             id,
-            parent,
+            parent: parents.map(|(source, _)| source),
             source_tag: node.source_tag.clone(),
             primitive: match node.source_tag.as_str() {
+                _ if contents => "contents".into(),
                 "p" | "hr" | "a" | "span" | "br" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" => {
                     node.source_tag.clone()
                 }
@@ -823,8 +983,27 @@ impl StaticUi {
             properties,
             byte: node.byte,
         });
+        let mut body = id;
         for child in node.children.iter().filter(|n| n.content.is_none()) {
-            self.push(child, Some(id), pool, rules, cache, relations, possible)?;
+            let index = self.nodes.len();
+            let style_parent =
+                if matches!(child.source_tag.as_str(), "$before" | "$after" | "summary") {
+                    id
+                } else {
+                    body
+                };
+            self.push(
+                child,
+                Some((id, style_parent)),
+                pool,
+                rules,
+                cache,
+                relations,
+                possible,
+            )?;
+            if child.source_tag == "$details-content" {
+                body = index;
+            }
         }
         Ok(())
     }
@@ -881,13 +1060,18 @@ impl StaticUi {
     /// Generate a standalone Rust entry point against Ruvis's desktop API.
     pub fn rust(&self) -> String {
         if self.motion_media
+            || self.orientation_media
+            || self.extra_axes.iter().any(|a| !a.is_empty())
             || !self.breakpoints.is_empty()
             || self.nodes.iter().any(|n| {
                 !n.relations.is_empty()
                     || n.state_mask != 0
                     || n.lookup.keys().any(|(g, _, _)| g % 2 == 1)
                     || n.live_styles.iter().any(|s| {
-                        s.needs_scene_style() || s.visible_overflow != n.styles[0].visible_overflow
+                        s.needs_scene_style()
+                            || (matches!(n.primitive.as_str(), "text" | "span" | "br")
+                                && s.text_background().is_some())
+                            || s.visible_overflow != n.styles[0].visible_overflow
                     })
             })
         {
@@ -915,7 +1099,10 @@ fn build() -> (Scene, Vec<ui::Handle>) {{
         );
         for n in &self.nodes[1..] {
             let id = n.id;
-            let parent = n.parent.unwrap();
+            let mut parent = n.parent.unwrap();
+            while self.nodes[parent].primitive == "contents" {
+                parent = self.nodes[parent].parent.unwrap();
+            }
             let (layout, visual) = n.values(0);
             writeln!(
                 out,
@@ -1011,6 +1198,47 @@ impl StaticNode {
 #[cfg(test)]
 mod reuse_tests {
     use super::*;
+
+    #[test]
+    fn atomic_lines_partition_style_owners_without_changing_selector_parents() {
+        let src = r#"<template><window>
+            <div class="wrap"><div class="a"/><div class="b"/></div>
+            <div class="wrap"><div/></div>
+            <div class="wrap"><div class="a"/></div>
+            </window></template><style>
+            .wrap>.a {display:inline-block;color:red;flex:1 1 8px;margin-left:auto;align-self:end} .b {display:inline-grid}
+            </style>"#;
+        let mut c = ruvue_compiler::compile(src, Path::new(".")).unwrap();
+        crate::style::prepare(&mut c.styles);
+        let ui = lower(&c, &[], |at, m| {
+            Diagnostic::new(Path::new("Lines.rv"), src, at, m)
+        })
+        .unwrap();
+        let parents = ui
+            .nodes
+            .iter()
+            .filter(|n| n.parent == Some(0))
+            .collect::<Vec<_>>();
+        assert_eq!(parents.len(), 3);
+        assert_eq!(
+            parents[0].live_styles[0].layout["flex_wrap"],
+            "FlexWrap::Wrap"
+        );
+        for item in [&ui.nodes[2].styles[0], &ui.nodes[2].live_styles[0]] {
+            assert_eq!(item.layout["flex_shrink"], "0.0");
+            for key in ["flex_grow", "flex_basis", "align_self", "margin.left"] {
+                assert!(!item.layout.contains_key(key), "{key}");
+            }
+        }
+        assert_eq!(parents[0].styles[0].layout["display"], "Display::Flex");
+        assert!(parents[1].live_styles[0].block_container());
+        assert_ne!(parents[0].style_owner, parents[1].style_owner);
+        assert_eq!(parents[0].style_owner, parents[2].style_owner);
+        assert_eq!(
+            ui.nodes[2].live_styles[0].text_ink(),
+            "ui::Ink::Rgb(16711680)"
+        );
+    }
 
     #[test]
     fn document_canvas_retains_both_body_paint_variants() {

@@ -210,7 +210,7 @@ impl Preview {
                 let events=self.live.images.pump(&mut self.scene,true)?;
                 if !events.is_empty() {
                     #[cfg(feature="script")]
-                    self.bridge.image_events(events).map_err(|e|e.to_string())?;
+                    self.live.image_events(events);
                     continue;
                 }
             }
@@ -470,7 +470,7 @@ impl Preview {
                 .ok_or("Element is not actionable")?;
         }
         let before=self.live.keys.borrow().len();
-        let action=self.scene.dispatch(Input::Click(h));
+        let action=self.dispatch_activation(Input::Click(h),self.input.modifiers());
         if action.is_none() && self.live.keys.borrow().len()==before{return Err("Element is outside the active scope".into())}
         Ok(action)
     }
@@ -502,7 +502,22 @@ impl Preview {
             return Ok(json!({"action":op,"ok":true}));
         }
         // @await_tasks
-        if op == "setMotion" {
+        if op == "setViewport" {
+            if arg.as_object().map(|obj|obj.len())!=Some(3) {
+                return Err("Expected logical width, height and scale".into());
+            }
+            let scale=arg["scale"].as_f64().filter(|s|(0.1..=16.).contains(s))
+                .ok_or("Expected viewport scale from 0.1 to 16")? as f32;
+            let dimension=|key:&str| -> Check<u32> {
+                let pixels=(arg[key].as_f64().ok_or_else(||format!("Expected numeric {key}"))? * f64::from(scale)).round();
+                if !(1.0..=32_000_000.).contains(&pixels) {return Err(format!("Invalid viewport {key}"));}
+                Ok(pixels as u32)
+            };
+            self.scene.resize(dimension("width")?,dimension("height")?,scale)
+                .map_err(|e|format!("Invalid viewport: {e:?}"))?;
+            self.scale=scale;
+            self.flush()?;
+        } else if op == "setMotion" {
             let reduce = match arg.as_str() {
                 Some("reduce") => true,
                 Some("no-preference") => false,

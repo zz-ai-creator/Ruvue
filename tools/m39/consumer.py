@@ -53,6 +53,8 @@ engine="native"
     css = app / "src/local.css"
     entry.write_text(source)
     css.write_text("div { border-bottom: 1px solid red; }")
+    check("--fast", "--strict", ok=True)
+    css.write_text("div { border-bottom: 1px dashed red; }")
     warning = check("--fast", "--strict", ok=False)["diagnostics"][0]
     assert warning["code"] == "RV9102" and warning["byte"] == 6
     css.write_text("div { width: 120px; height: 36px; }")
@@ -69,8 +71,12 @@ engine="native"
     scenario.write_text('[{"assertVisible":"Open"},{"click":"Open"},{"assertVisible":"Opened"}]')
     normal = check("--mount")
     assert normal["checkMode"] == "mount" and not normal["requiresVm"]
-    assert normal["toolchain"]["host"]["complexScripts"]["available"] is False
-    check("--mount", "--complex-scripts", ok=False)
+    # The pinned registry release (0.2.3) now exports complex-scripts.
+    enabled = check("--mount", "--complex-scripts")
+    for expected, report in [(False, normal), (True, enabled)]:
+        feature = report["toolchain"]["host"]["complexScripts"]
+        assert feature["available"] is True and feature["enabled"] is expected
+    assert normal["hostCache"]["key"] != enabled["hostCache"]["key"]
     local = check("--scenario", scenario, "--ruvis-path", renderer)
     active = check("--scenario", scenario, "--ruvis-path", renderer, "--complex-scripts")
     for expected, report in [(False, local), (True, active)]:

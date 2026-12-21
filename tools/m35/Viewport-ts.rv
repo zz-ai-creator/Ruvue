@@ -1,14 +1,25 @@
 <script setup lang="ts">
+import { document } from "ruvue/host"
 const first = ref("")
 const second = ref("")
 const count = ref(0)
-function observe(x: number, y: number, mx: number, my: number, w: number, h: number, shown: boolean) { count.value++; first.value = ["A", count.value, x,y,mx,my,w,h,shown].join(" ") }
-function other(x: number, y: number) { second.value = ["B",x,y].join(" ") }
+function observe(){
+    const node=document.getElementById("first")
+    const box=node.getBoundingClientRect()
+    const child=document.getElementById("content").getBoundingClientRect()
+    count.value++
+    first.value=["A",count.value,node.scrollLeft,node.scrollTop,child.width-box.width,child.height-box.height,box.width,box.height,!!box].join(" ")
+}
+function other(){
+    const node=document.getElementById("second")
+    second.value=["B",node.scrollLeft,node.scrollTop].join(" ")
+}
+document.defaultView.requestAnimationFrame(()=>{observe();other()})
 </script>
 <template>
   <window width="480px" height="300px">
-    <div class="panel" @viewport="observe"><div class="content"/></div>
-    <div class="panel" @viewport="other"><div class="content"/></div>
+    <div class="panel" id="first" @scroll="observe()"><div id="content" class="content"/></div>
+    <div class="panel" id="second" @scroll="other()"><div class="content"/></div>
     <text>{{ first }}</text>
     <text>{{ second }}</text>
   </window>

@@ -7,6 +7,7 @@ use super::{Error, Style, values};
 use data::*;
 use ruvue_compiler::{Declaration, Keyframes};
 use std::collections::BTreeMap;
+pub(super) use value::angle;
 
 // The CSS document background is painted on the viewport. Keep its
 // channels there exactly once, leaving layout and other paint on the source.
@@ -233,12 +234,13 @@ impl<'a> Cascade<'a> {
     pub fn finish(
         self,
         style: &mut Style,
-        viewport: f32,
-        reduce: bool,
-        system_dark: bool,
+        viewport: super::Viewport,
+        environment: usize,
         dark: bool,
         at: usize,
     ) -> Result<(), Error> {
+        let reduce = environment & 16384 != 0;
+        let system_dark = environment & 8192 != 0;
         if !self.ordered_transform
             && !self.has_transition
             && self.history.is_empty()
@@ -327,14 +329,20 @@ impl<'a> Cascade<'a> {
                 let mut found = false;
                 for set in animation.sets.iter().filter(|set| set.name == timing.name) {
                     found = true;
-                    if set.prefers_dark.is_some_and(|dark| dark != system_dark)
+                    if !set.viewport_ranges.matches(viewport.extra)
+                        || set.prefers_dark.is_some_and(|dark| dark != system_dark)
+                        || set
+                            .landscape
+                            .is_some_and(|v| v != (environment & 32768 != 0))
                         || set.reduced_motion.is_some_and(|v| v != reduce)
-                        || set.media_upper.is_some_and(|max| viewport > max)
-                        || set.media.is_some_and(
-                            |(min, x)| {
-                                if min { viewport < x } else { viewport > x }
-                            },
-                        )
+                        || set.media_upper.is_some_and(|max| viewport.width > max)
+                        || set.media.is_some_and(|(min, x)| {
+                            if min {
+                                viewport.width < x
+                            } else {
+                                viewport.width > x
+                            }
+                        })
                     {
                         continue;
                     }

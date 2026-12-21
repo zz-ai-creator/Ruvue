@@ -1,0 +1,13 @@
+<script setup lang="js">
+const title=ref("")
+const log=ref("")
+function block(data){log.value+=" blocked-"+data}
+function seen(value){log.value+=" "+value+"/"+title.value}
+</script>
+<template>
+ <window width="480px" height="220px">
+  <textarea aria-label="Notes" @beforeinput.prevent.once="block($event.data)" v-model="title" @input="seen($event.target.value)"/>
+  <text>Title:{{ title }}</text>
+  <text>Log{{ log }}</text>
+ </window>
+</template>

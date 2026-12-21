@@ -1,0 +1,11 @@
+<script setup lang="js">
+const count = ref(0)
+function press(x,y){count.value += x+y}
+</script>
+
+<template>
+ <window width="240px" height="160px">
+  <div style="width:160px;height:80px;background-color:#3388cc" @click.middle="press($event.button,$event.clientY)"/>
+  <text>Total {{ count }}</text>
+ </window>
+</template>

@@ -1,0 +1,19 @@
+<script lang="rust">
+use crate::views::Emitter;
+#[derive(Default)]
+struct State { log:String, hidden:bool }
+impl State {
+    fn toggle(&mut self){self.hidden=!self.hidden;}
+    fn both(&mut self,id:i32,flag:bool){self.log.push_str(&format!(" {id}/{flag}"));}
+    fn first(&mut self,id:i32){self.log.push_str(&format!(" {id}"));}
+}
+</script>
+<template>
+  <window width="420px" height="200px">
+    <div v-if="!hidden">
+      <Emitter @select="both" @select.once="first($event)" v-on:click.once="first($event)"/>
+    </div>
+    <button @click="toggle()">Toggle</button>
+    <text>Log{{ log }}</text>
+  </window>
+</template>

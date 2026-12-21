@@ -1,0 +1,18 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { title:String, log:String }
+impl State {
+ fn edit(&mut self,v:String,ty:String){
+   if ty=="insertText"{self.title=v;}
+ }
+ fn commit(&mut self,v:String){self.log.push_str(&format!(" C{v}"));}
+}
+</script>
+<template>
+ <window width="500px" height="180px">
+  <input aria-label="Title" :value="title" @input.capture.once="edit($event.target.value,$event.inputType)" @change="commit($event.target.value)"/>
+  <button>Next</button>
+  <text>Model {{ title }}</text>
+  <text>Log{{ log }}</text>
+ </window>
+</template>

@@ -1,0 +1,34 @@
+<script setup lang="ts">
+const log=ref("")
+const name=ref("")
+function start(){name.value="click"}
+function here(){log.value+="T"}
+function outer(){log.value+="P"}
+function stopHere(e:Event){if (e.bubbles) e.stopPropagation()}
+const immediate=(e:Event)=>{if (!e.defaultPrevented) { e.stopImmediatePropagation() }}
+function cancel(e:Event){if (e.cancelable) e.preventDefault()}
+function both(e:Event){if (e.composed) e.preventDefault(); if (e.defaultPrevented) e.stopPropagation()}
+function passive(e:Event){e.preventDefault(); if (e.defaultPrevented) e.stopPropagation()}
+</script>
+<template>
+  <window width="400px" height="360px">
+    <button @click="start()">Start</button>
+    <div @click="outer()">
+      <button @click.once="stopHere" @click="here()">Stop</button>
+      <button @click.once="immediate" @click="here()">Immediate</button>
+      <details>
+        <summary @click.once="cancel" @click="here()">More</summary>
+        <div><text>Body</text></div>
+      </details>
+      <details>
+        <summary @[name].once="both" @click="here()">Both</summary>
+        <div><text>Other</text></div>
+      </details>
+      <details>
+        <summary @click.passive="passive">Passive</summary>
+        <div><text>Allowed</text></div>
+      </details>
+    </div>
+    <text>Log{{ log }}</text>
+  </window>
+</template>

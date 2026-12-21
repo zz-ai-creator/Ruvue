@@ -1,0 +1,6 @@
+[
+  {"assertVisible":"Log sfade::before0"},
+  {"advanceMs":150},{"assertVisible":"Log sfade::before0 efade::before100"},
+  {"advanceMs":100},{"assertVisible":"Log sfade::before0 efade::before100 sfade::after0"},
+  {"click":"Stop"},{"assertVisible":"Log sfade::before0 efade::before100 sfade::after0 cfade::after50"}
+]

@@ -1,0 +1,13 @@
+<script setup lang="ts">
+const log=ref("")
+function record(e:Event){log.value+=" "+e.type+"/"+e.composed}
+</script>
+<template>
+  <window width="540px" height="240px">
+    <details @toggle="record">
+      <summary @click="record">More</summary>
+      <div><text>Body</text></div>
+    </details>
+    <text>Log{{ log }}</text>
+  </window>
+</template>

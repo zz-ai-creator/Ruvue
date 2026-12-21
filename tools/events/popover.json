@@ -1,0 +1,38 @@
+[
+  {
+    "click": "Open"
+  },
+  {
+    "assertHidden": "Close"
+  },
+  {
+    "assertVisible": "LogV"
+  },
+  {
+    "click": "Open"
+  },
+  {
+    "assertHidden": "Close"
+  },
+  {
+    "assertVisible": "LogVCVshowP"
+  },
+  {
+    "click": "Open"
+  },
+  {
+    "assertVisible": "Close"
+  },
+  {
+    "assertVisible": "LogVCVshowPCshowO closed-openshow"
+  },
+  {
+    "click": "Close"
+  },
+  {
+    "assertHidden": "Close"
+  },
+  {
+    "assertVisible": "LogVCVshowPCshowO closed-openshowChideH open-closedhide"
+  }
+]

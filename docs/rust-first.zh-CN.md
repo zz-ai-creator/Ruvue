@@ -403,7 +403,7 @@ Cargo 先解析特性，构建脚本不能事后取消已启用的 VM 依赖。�
 | --- | --- |
 | [M8 编译前端](../crates/ruvue-compiler/src/lib.rs) | 复用组件树、源码位置、类型、读写权限、事件、条件和列表。将 Rust 声明接到同一检查入口。工具查询 IR 缺少执行数据 |
 | [Ruvis 静态描述](../crates/ruvue-backend-ruvis/src/emit.rs) 和 [M16 样式](m16.zh-CN.md) | 复用节点父子索引、资源表、层叠、继承和样式变体。输出为数据，避免让样式或节点决定 Rust 函数体 |
-| [M14 文档编码](../crates/ruvue-backend-ruvis/src/emit/development.rs) 和 [加载器](../crates/ruvue-backend-ruvis/src/emit/development.inc) | 已有样式去重、版本检查和宿主复用。需要独立 Rust 入口表，补齐具名网格等专用路径。当前加载器按每进程一份文档分配，进程内反复重载前必须改用可释放的所有权 |
+| [M14 文档编码](../crates/ruvue-backend-ruvis/src/emit/development.rs) 和 [加载器](../crates/ruvue-backend-ruvis/src/emit/development.inc) | 已有样式去重、版本检查和宿主复用。需要独立 Rust 入口表，补齐专用路径。具名网格已支持共享宿主。当前加载器按每进程一份文档分配，进程内反复重载前必须改用可释放的所有权 |
 | [UiHost](../crates/ruvue-runtime/src/host.rs) | 保留输入快照、修订和补丁发布。将行为挂载与 VM 创建分开，Ruvis 继续负责布局、输入、绘制和时钟 |
 
 现有开发宿主的 Windows 探针只用于验证设计依据。固定原生静态界面，预热后分别修改三次 CSS 与三次静态文字，CLI `tree` 进程耗时中位数为共享 267 / 274 ms、专用 2163 / 2163 ms，十次调用分别使用 1 / 7 个宿主。另在同一份 TS 脚本下改变节点层次、派生值绑定、点击处理器与样式，QuickJS 和 V8 每种引擎五次均命中同一宿主，合计 30 步通过。以上未测 Rust 脚本、进程内热更新或渲染耗时。

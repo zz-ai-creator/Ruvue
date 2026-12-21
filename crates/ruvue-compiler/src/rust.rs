@@ -19,9 +19,24 @@ pub fn valid_marker(name: &str) -> bool {
 }
 pub(crate) use composition::value_type;
 use syn::Type as SynType;
+/// Trailing native snapshot fields. The authored parameter slot carries
+/// the same path as EventPath, including target and current target IDs.
+pub const SNAPSHOT_FIELDS: &[(&str, &str, Type)] = &[
+    ("$event.type", "event_type", Type::String),
+    ("$event.eventPhase", "event_phase", Type::F64),
+    ("$event.timeStamp", "event_time", Type::F64),
+    ("$event.bubbles", "event_bubbles", Type::Bool),
+    ("$event.cancelable", "event_cancelable", Type::Bool),
+    ("$event.defaultPrevented", "event_prevented", Type::Bool),
+    ("$event.isTrusted", "event_trusted", Type::Bool),
+    ("$event.composed", "event_composed", Type::Bool),
+];
 #[derive(Clone, Debug)]
 pub struct Action {
     pub form_data: Option<usize>,
+    pub drag_data: Option<usize>,
+    pub event_path: Option<usize>,
+    pub event_snapshot: Option<usize>,
     pub tasks: bool,
     pub args: Vec<Type>,
     pub code: String,
@@ -72,6 +87,7 @@ pub(crate) struct Scope {
     pub guard: Option<usize>,
     pub payload: Option<Type>,
     pub checkbox_event: bool,
+    pub common_event: bool,
     pub native_fields: Option<&'static [(&'static str, Type)]>,
 }
 
@@ -531,6 +547,9 @@ impl Module {
             return Ok(());
         }
         let mut form_data = None;
+        let mut drag_data = None;
+        let mut event_path = None;
+        let mut event_snapshot = None;
         let mut args = vec![];
         let mut params = vec![];
         let mut mutable = false;
@@ -589,6 +608,51 @@ impl Module {
                                 continue;
                             }
                         }
+                    }
+                    if let SynType::Path(path) = &*p.ty
+                        && path.path.is_ident("EventSnapshot")
+                    {
+                        if event_snapshot.replace(args.len()).is_some() {
+                            return Err(Error::new(
+                                self.offset,
+                                "Expected one EventSnapshot parameter",
+                            ));
+                        }
+                        params.push(format!("super::EventSnapshot::from_projection(event_type,*event_phase,*event_time,[*event_bubbles,*event_cancelable,*event_prevented,*event_trusted,*event_composed],&arg{})?",args.len()));
+                        args.push(Type::String);
+                        continue;
+                    }
+                    if let SynType::Path(path) = &*p.ty
+                        && path.path.is_ident("EventPath")
+                    {
+                        if event_path.replace(args.len()).is_some() {
+                            return Err(Error::new(
+                                self.offset,
+                                "Expected one EventPath parameter",
+                            ));
+                        }
+                        params.push(format!(
+                            "super::EventPath::from_event_json(&arg{})?",
+                            args.len()
+                        ));
+                        args.push(Type::String);
+                        continue;
+                    }
+                    if let SynType::Path(path) = &*p.ty
+                        && path.path.is_ident("DataTransfer")
+                    {
+                        if drag_data.replace(args.len()).is_some() {
+                            return Err(Error::new(
+                                self.offset,
+                                "Expected one DataTransfer parameter",
+                            ));
+                        }
+                        params.push(format!(
+                            "super::DataTransfer::from_event_json(&arg{})?",
+                            args.len()
+                        ));
+                        args.push(Type::String);
+                        continue;
                     }
                     if let SynType::Path(path) = &*p.ty
                         && path.path.is_ident("FormData")
@@ -652,6 +716,9 @@ impl Module {
                         name.clone(),
                         Action {
                             form_data,
+                            drag_data,
+                            event_path,
+                            event_snapshot,
                             args,
                             code,
                             emits,
@@ -914,15 +981,34 @@ impl Module {
             && let Some(field) = name.strip_prefix("$event.")
         {
             if self.scope.checkbox_event
-                && let Some(index) = ["target.checked", "target.indeterminate"]
+                && let Some((index, (_, ty))) = ruvue_view::event_binding::CHOICE_FIELDS
                     .iter()
-                    .position(|key| *key == field)
+                    .enumerate()
+                    .find(|(_, (key, _))| *key == field)
             {
+                return Some(Expr::Local(self.local_count() + fields.len() + index, *ty));
+            }
+            if self.scope.common_event
+                && let Some((i, (_, ty))) = ruvue_view::event_binding::COMMON
+                    .iter()
+                    .enumerate()
+                    .find(|(_, (key, _))| *key == field)
+            {
+                let extra = if self.scope.checkbox_event {
+                    ruvue_view::event_binding::CHOICE_FIELDS.len()
+                } else {
+                    0
+                };
                 return Some(Expr::Local(
-                    self.local_count() + fields.len() + index,
-                    Type::Bool,
+                    self.local_count() + fields.len() + extra + i,
+                    *ty,
                 ));
             }
+            let field = match field {
+                "x" => "clientX",
+                "y" => "clientY",
+                other => other,
+            };
             let (i, (_, ty)) = fields
                 .iter()
                 .enumerate()

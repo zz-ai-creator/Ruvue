@@ -314,6 +314,21 @@ pub(super) fn bind(root: &UiNode, rules: &[StyleRule]) -> Bound {
                 let mut own = Vec::new();
                 for part in branches(source, '&') {
                     if matches!(kind, 1 | 2)
+                        && let Some(rank) = part
+                            .strip_prefix("@rank(")
+                            .and_then(|s| s.strip_suffix(')'))
+                    {
+                        let axis = rank.split(',').next().and_then(|s| s.parse().ok());
+                        if !matches!(axis, Some(13 | 14)) || dependency.is_some() {
+                            return Err((r.byte, "Invalid filtered relative ordinal".into()));
+                        }
+                        dependency = Some(Query {
+                            kind: axis.unwrap(),
+                            dependency: 0,
+                            source: normalize(rank),
+                            scope: rule.scope,
+                        });
+                    } else if matches!(kind, 1 | 2)
                         && let Some((op @ ("@prev" | "@earlier"), arg)) = part.split_once('(')
                     {
                         dependency = Some(Query {

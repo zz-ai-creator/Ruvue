@@ -1,0 +1,1 @@
+[{"click":"Accept"},{"assertVisible":"Log panel1 opt2 true panel3"},{"click":"Accept"},{"assertVisible":"Log panel1 opt2 true panel3 panel1 opt2 false panel3"}]

@@ -1,11 +1,12 @@
 //! Portable contract checks and static Rust generation for Ruvis.
 mod emit;
 mod style;
+pub use style::STATIC_MATH_FUNCTIONS;
 pub mod watch_wire;
 pub use emit::{
-    Program, StaticNode, StaticProperty, StaticUi, compile_development, compile_live,
-    compile_program, compile_project, compile_static, compile_test_program, compile_watch,
-    compile_with_switches,
+    Program, RendererFeatures, StaticNode, StaticProperty, StaticUi, compile_development,
+    compile_for_renderer, compile_live, compile_program, compile_project, compile_static,
+    compile_test_program, compile_watch, compile_with_switches,
 };
 mod validate;
 use ruvue_compiler::{Access, Backend, Component, Contract, ValueType};
@@ -277,6 +278,7 @@ pub fn standard_input_host(
     parent: bool,
     popup: bool,
     drag: bool,
+    drag_effects: (bool, bool, bool),
 ) -> String {
     if !source.contains("// @dom_route_module")
         || !(source.contains("// @standard_rust") || source.contains("// @dom_route_dispatch"))
@@ -293,17 +295,54 @@ pub fn standard_input_host(
     } else {
         ""
     };
-    source.replace("// @dom_route_module",&format!("mod standard_input {{ {} {} {} {} }}\n{}",concat!(include_str!("emit/raw_input.rs"),"\n",include_str!("emit/toggle.rs")),clipboard_source,selection_source,if drag {include_str!("emit/drag.rs")}else{""},include_str!("emit/standard.inc")))
+    let transport = match (drag, drag_effects) {
+        (true, (true, true, _)) => include_str!("emit/drag_empty.rs"),
+        (true, (true, false, _)) => concat!(
+            include_str!("emit/drag_primary.rs"),
+            include_str!("emit/drag_required.rs")
+        ),
+        (true, _) => include_str!("emit/drag_primary.rs"),
+        _ => "",
+    };
+    let callbacks = if !drag {
+        ""
+    } else if drag_effects.0 && drag_effects.2 {
+        include_str!("emit/drag_native.rs")
+    } else if drag_effects.0 {
+        concat!(
+            include_str!("emit/drag_callbacks.rs"),
+            "\n",
+            include_str!("emit/drag_end_effect.rs")
+        )
+    } else {
+        include_str!("emit/drag_callbacks.rs")
+    };
+    let drag_module = if drag && drag_effects.0 {
+        concat!(
+            include_str!("emit/drag.rs"),
+            "\n",
+            include_str!("emit/drag_effects.rs")
+        )
+    } else if drag {
+        concat!(
+            include_str!("emit/drag.rs"),
+            "\n",
+            include_str!("emit/drag_bool.rs"),
+            "\n",
+            include_str!("emit/drag_target.rs")
+        )
+    } else {
+        include_str!("emit/drag_target.rs")
+    };
+    source.replace("// @dom_route_module",&format!("mod standard_input {{ {} {} {} {} }}\n{}",concat!(include_str!("emit/raw_input.rs"),"\n",include_str!("emit/toggle.rs")),clipboard_source,selection_source,format_args!("{transport}\n{drag_module}\n{callbacks}"),include_str!("emit/standard.inc")))
+    .replace("/* @popover_listener_body */", "$($body)*")
     .replace("// @anchored_toggle_close",r#"if self.native_events.ready && self.specs[k.0].popup.is_some_and(|(..,anchored)|anchored) && self.specs[k.0].close.is_none(){
         self.before_toggle(h,false,None);
         self.queue_toggle(h,false,None);
         self.native_events.toggles.flush_target(&self.native_events.tree,h);
     }"#)
-    .replace("// @drag_source", if drag {r#"
-        if spec.draggable==Some(true) {
-            let offer=ui::DragOffer::new(ui::Transfer::Text(String::new()),None).map_err(|e|format!("Drag source: {e:?}"))?;
-            ids.push(scene.listen_drag_source(h,offer).map_err(|e|format!("Drag source: {e:?}"))?);
-        }"#}else{r#"if spec.draggable==Some(true){return Err("draggable requires Ruvis drag-events revision 1".into())}"#})
+    .replace("/* @auto_drag */",if drag {" || s.href.is_some() || s.image.is_some()"}else{""})
+    .replace("// @drag_source", if drag {include_str!("emit/drag_source.inc")}else{r#"if m.semantics.draggable==Some(true){return Err("draggable requires Ruvis drag-events revision 1".into())}"#})
     .replace("// @drag_install",if drag{"tree.install_drag(scene);"}else{""})
     .replace("// @dialog_state",if popup{"dialogs:std::rc::Rc<std::cell::RefCell<std::collections::HashSet<Handle>>>,"}else{""})
     .replace("// @dialog_install",if popup{include_str!("emit/dialog_events.inc")}else{r#"
@@ -358,8 +397,18 @@ pub fn standard_input_host(
         }
     "#}else{""})
     .replace("// @dom_route_start","if !self.native_events.ready && self.needs_standard_input(){self.native_events.motions.install(scene);}")
+    .replace("// @resource_events",r#"if self.native_events.ready {
+            use ruvue_runtime::events::{Kind,Event,Data};
+            let tree=&self.native_events.tree;
+            for &(h,loaded) in &events {
+                let Some(target)=tree.element(h) else {continue};
+                let kind=if loaded {Kind::Load}else{Kind::Error};
+                let event=Event::new(kind,Data::Base,false,false).expect("resource flags");
+                let _=tree.router.dispatch(target,&event);
+            }
+        }"#)
     .replace("// @dom_route_focus","if live.native_events.ready{live.native_events.tree.sync_focus(scene);}")
-    .replace("// @dom_route_flush","if live.native_events.ready{live.native_events.motions.flush(&live.native_events.tree);live.native_events.toggles.flush(&live.native_events.tree);live.native_events.tree.sync_focus(scene);/* @flush_selection */sent|=!live.keys.borrow().is_empty();}")
+    .replace("// @dom_route_flush","if live.native_events.ready{live.native_events.sample_window_size(scene);live.native_events.motions.flush(&live.native_events.tree);live.native_events.toggles.flush(&live.native_events.tree);live.native_events.tree.sync_focus(scene);/* @flush_selection */sent|=!live.keys.borrow().is_empty();}")
     .replace("/* @flush_selection */",if selection {"live.native_events.tree.flush_selection();"}else{""})
     .replace("// @dom_choice_model",r#"if self.native_events.ready && spec.source_tag=="input" && matches!(spec.role,Some("checkbox"|"radio")){return false;}"#)
     .replace("// @prune_subscriptions",r#"{
@@ -374,6 +423,8 @@ pub fn standard_input_host(
     .replace("// @dom_route_init","native_events: Default::default(),")
     .replace("// @dom_route_variant","Standard(&'static str,String,&'static str,Vec<ruvue_runtime::Value>),")
     .replace("false /* @invalid_event */","live.form_event(m.handle,ruvue_runtime::events::Kind::Invalid,None)")
+    .replace("false /* @unhandled_edit */",r#"t.editor.is_some() && t.standard.iter().any(|(name,_,_)|name.split('.').next()==Some("input")) && prev.as_ref().is_some_and(|p|self.native_events.tree.unhandled_edit(p.handle))"#)
+    .replace("// @skip_unhandled_edit","if live.native_events.tree.unhandled_edit(node.handle){continue;}")
     .replace("// @clear_change_baseline","live.native_events.tree.reset_editor(node.handle);")
     .replace("// @dispatch_form_event",r#"if live.form_event(form.handle,if reset{ruvue_runtime::events::Kind::Reset}else{ruvue_runtime::events::Kind::Submit},submitter){return Ok(());}
         if !reset {
@@ -395,6 +446,9 @@ pub fn standard_input_host(
                 tree.router.construct_form_data(el,entries).map_err(|e|ScriptError::Script(format!("Form data: {e:?}")))?;
             }
         }"#)
+    // Rust projects optional target IDs as strings. Script listeners keep the nullable object.
+    .replace("/* @script_payload */true",if source.contains("// @standard_rust"){"false"}else{"true"})
+    .replace("/* @missing_target */V::Null",if source.contains("// @standard_rust"){"V::String(String::new())"}else{"V::Null"})
     .replace("// @dom_route_dispatch",r#"RoutedCall::Standard(event,row,_name,values)=>{
         let mut args=vec![Value::String(row)];
         args.extend(values);
@@ -410,11 +464,53 @@ pub fn standard_input_host(
     .replace(r#"if self.needs_standard_input(){return Err("Standard events require Ruvis raw-input, edit-preview, activation-preview and motion-events revision 1".into())}"#,"self.sync_standard(scene)?;")
     .replace(r#"Err("auxClick requires raw-input revision 1".into())"#,r#"
         for phase in [ui::PointerPhase::Start,ui::PointerPhase::End] {
-            self.scene.preview_pointer(ui::Contact{id:u64::MAX,device:ui::PointerDevice::Mouse,phase,position:[_x as f64,_y as f64],pressure:None,tilt:None},_button,Default::default());
+            self.scene.preview_pointer(ui::Contact{id:u64::MAX,device:ui::PointerDevice::Mouse,phase,position:[_x as f64,_y as f64],pressure:None,tilt:None},_button,self.pointer_modifiers());
             self.flush()?;
         }
         Ok(())"#)
-    .replace("self.scene.pointer_move(x, y);","if self.scene.preview_pointer(ui::Contact{id:u64::MAX,device:ui::PointerDevice::Mouse,phase:ui::PointerPhase::Move,position:[x as f64,y as f64],pressure:None,tilt:None},-1,Default::default()){return;} self.scene.pointer_move(x,y);")
-    .replace("fn press_pointer(&mut self, x: i32, y: i32) {","fn press_pointer(&mut self, x: i32, y: i32) { if self.scene.preview_pointer(ui::Contact{id:u64::MAX,device:ui::PointerDevice::Mouse,phase:ui::PointerPhase::Start,position:[x as f64,y as f64],pressure:None,tilt:None},0,Default::default()){return;}")
-    .replace("fn release_pointer(&mut self, x: i32, y: i32, require_action: bool) -> Check<()> {","fn release_pointer(&mut self, x: i32, y: i32, require_action: bool) -> Check<()> { if self.scene.preview_pointer(ui::Contact{id:u64::MAX,device:ui::PointerDevice::Mouse,phase:ui::PointerPhase::End,position:[x as f64,y as f64],pressure:None,tilt:None},0,Default::default()){self.scene.cancel_pointer_action();return Ok(());}")
+    .replace("impl ScenarioInput {", "impl Preview { fn pointer_modifiers(&self)->ui::ActivationModifiers { let [shift,ctrl,alt,meta]=self.input.modifiers(); ui::ActivationModifiers{shift,ctrl,alt,meta} } } impl ScenarioInput {")
+    .replace("// @drag_modifiers", if drag && drag_effects.0 {"self.scene.set_drag_modifiers(self.pointer_modifiers());"} else {""})
+    .replace("false /* @contact_preview */", "self.scene.preview_pointer(sample,if phase==ui::PointerPhase::Move{-1}else{0},self.pointer_modifiers())")
+    .replace("None /* @wheel_preview */",r#"Some({
+                    let [shift,ctrl,alt,meta]=keys;
+                    let scale=if lines {1.}else{f64::from(self.scale)};
+                    self.scene.preview_wheel([f64::from(x),f64::from(y)],[dx*scale,dy*scale],lines,ui::ActivationModifiers{shift,ctrl,alt,meta})
+                })"#)
+    .replace("self.scene.pointer_move(x, y);","if self.scene.preview_pointer(ui::Contact{id:u64::MAX,device:ui::PointerDevice::Mouse,phase:ui::PointerPhase::Move,position:[x as f64,y as f64],pressure:None,tilt:None},-1,self.pointer_modifiers()){return;} self.scene.pointer_move(x,y);")
+    .replace("fn press_pointer(&mut self, x: i32, y: i32) {","fn press_pointer(&mut self, x: i32, y: i32) { if self.scene.preview_pointer(ui::Contact{id:u64::MAX,device:ui::PointerDevice::Mouse,phase:ui::PointerPhase::Start,position:[x as f64,y as f64],pressure:None,tilt:None},0,self.pointer_modifiers()){return;}")
+    .replace("fn release_pointer(&mut self, x: i32, y: i32, require_action: bool) -> Check<()> {","fn release_pointer(&mut self, x: i32, y: i32, require_action: bool) -> Check<()> { if self.scene.preview_pointer(ui::Contact{id:u64::MAX,device:ui::PointerDevice::Mouse,phase:ui::PointerPhase::End,position:[x as f64,y as f64],pressure:None,tilt:None},0,self.pointer_modifiers()){self.scene.cancel_pointer_action();return Ok(());}")
+}
+
+#[doc(hidden)]
+pub fn install_observer_geometry(host: &mut String) {
+    let Some(start) = host.find("// @layout_sample_begin") else {
+        return;
+    };
+    let end = start
+        + host[start..]
+            .find("// @layout_sample_end")
+            .expect("layout sample end");
+    host.replace_range(start..end, include_str!("emit/observer_geometry.inc"));
+}
+
+pub fn element_blur_host(source: &str) -> String {
+    source
+        .replace(
+            "// @blur_closed_popover",
+            "self.blur_closed_popover(scene)?;",
+        )
+        .replace(
+            "// @blur_closing_focus",
+            r#"scene.blur_if_focused(focus).map_err(|e|format!("Popover blur: {e:?}"))?;"#,
+        )
+}
+
+/// Enable per-node hit testing only for pointer-events revision 1.
+pub fn pointer_events_host(source: &str) -> String {
+    source.replace(r#"/* @pointer_events */ if pointer_excluded { return Err("pointer-events requires renderer revision 1".into()); }"#,r#"scene.set_pointer_events(h,!pointer_excluded).map_err(|e|format!("Pointer events: {e:?}"))?;"#)
+}
+
+/// Raw-input revision 1 exposes the exact device scale before layout.
+pub fn media_scale_host(source: &str) -> String {
+    source.replace("/* @media_scale */ None", "Some(_scene.scale_factor())")
 }

@@ -1,0 +1,6 @@
+[
+ {"focus":"Title"},{"type":"a"},{"assertVisible":"Title:a"},
+ {"assertVisible":"Log insertText:a:a/ insertText:a:a/a"},
+ {"key":"Backspace"},{"assertVisible":"Title:"},
+ {"assertVisible":"Log insertText:a:a/ insertText:a:a/a deleteContentBackward::/a deleteContentBackward::/"}
+]

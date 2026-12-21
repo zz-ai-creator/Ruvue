@@ -73,7 +73,36 @@ fn contract_matches_cli_and_generated_reference() {
     assert_eq!(contract["nativeRouting"], false);
     for item in contract["events"].as_array().unwrap() {
         let name = item["name"].as_str().unwrap();
-        assert!(Kind::parse(name).is_some());
+        let spec = Kind::parse(name).unwrap().spec();
+        assert_eq!(item["candidateBinding"], spec.candidate_binding());
+        for field in spec.fields() {
+            let details = item["fieldOverrides"]
+                .get(field)
+                .unwrap_or(&contract["fieldContracts"][field]);
+            assert_eq!(
+                details,
+                &serde_json::json!(spec.field_contract(field).unwrap())
+            );
+        }
+        match name {
+            "beforetoggle" => assert_eq!(item["candidateBinding"], "html-popover"),
+            "toggle" => assert_eq!(
+                item["candidateBinding"],
+                "details-anchored-popup-and-html-popover"
+            ),
+            _ => {}
+        }
+        if spec.stage == "E4" {
+            assert_eq!(
+                item["candidateBinding"],
+                match name {
+                    "load" | "error" => "img-request",
+                    "abort" => "router-only",
+                    "resize" => "window-size",
+                    _ => "css-motion",
+                }
+            );
+        }
         assert!(include_str!("../../../types/events.d.ts").contains(&format!("  {name}: ")));
     }
 }

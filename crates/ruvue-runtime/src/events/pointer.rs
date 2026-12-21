@@ -56,7 +56,9 @@ impl Router {
         }
         Ok(())
     }
-    fn capture_change(&self, p: Pointer) {
+    fn capture_change(&self, mut p: Pointer) {
+        p.movement_x = 0.;
+        p.movement_y = 0.;
         let (old, next, root) = {
             let mut map = self.pointers.borrow_mut();
             let s = map.get_mut(&p.pointer_id).unwrap();
@@ -168,6 +170,8 @@ impl Router {
             };
             p.buttons = 0;
             p.pressure = 0.;
+            p.movement_x = 0.;
+            p.movement_y = 0.;
             let _ = self.pointer_edge(root, Kind::Pointercancel, p);
         }
     }
@@ -200,6 +204,8 @@ impl Router {
         let emit = |target, kind, related, is_mouse| {
             let data = Pointer {
                 related_target: related,
+                movement_x: 0.,
+                movement_y: 0.,
                 ..p
             };
             let payload = if is_mouse {

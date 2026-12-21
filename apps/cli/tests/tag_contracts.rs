@@ -50,13 +50,84 @@ fn contracts_are_available_without_a_project_and_during_repairs() {
     let list = cli(&["list"]);
     let capabilities = cli(&["capabilities"]);
     assert_eq!(list["registered"], capabilities["elements"]);
+    let mut css = capabilities["cssContract"].clone();
+    let rows = css.as_object_mut().unwrap().remove("probes").unwrap();
+    assert_eq!(css, list["cssContract"]);
+    let rows = rows.as_array().unwrap();
+    assert_eq!(rows.len(), 496);
+    for row in rows {
+        assert_eq!(
+            row["state"],
+            if row["outcome"] == "accepted" {
+                "partial"
+            } else {
+                "unsupported"
+            }
+        );
+        for profile in std::iter::once(row).chain(row.get("renderer")) {
+            let gates = profile["stageGates"].as_object().unwrap();
+            assert_eq!(gates.len(), 6);
+            for stage in css["evidence"].as_array().unwrap() {
+                let gate = &gates[stage.as_str().unwrap()];
+                if let Some(path) = gate.as_str() {
+                    assert!(
+                        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                            .join("../..")
+                            .join(path)
+                            .is_file(),
+                        "{path}"
+                    );
+                } else {
+                    assert!(gate.is_null());
+                }
+            }
+        }
+    }
+    assert_eq!(
+        rows.iter()
+            .map(|r| r["property"].as_str().unwrap())
+            .collect::<std::collections::HashSet<_>>()
+            .len(),
+        rows.len()
+    );
     let contracts = &capabilities["elementContracts"];
+    for (tag, attr, expected) in [
+        ("div", "popover", true),
+        ("section", "popover", true),
+        ("text", "popover", true),
+        ("button", "popover", true),
+        ("button", "popovertarget", true),
+        ("button", "popovertargetaction", true),
+        ("div", "popovertarget", false),
+        ("input", "popover", false),
+        ("span", "popover", false),
+        ("select", "popover", false),
+        ("window", "popover", false),
+    ] {
+        assert_eq!(
+            contracts[tag]["attributes"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|x| x == attr),
+            expected,
+            "{tag} {attr}"
+        );
+    }
+    assert_eq!(
+        capabilities["cssLite"]["popover"]["modes"],
+        serde_json::json!(["auto", "hint", "manual"])
+    );
     for tag in capabilities["elements"].as_array().unwrap() {
         let tag = tag.as_str().unwrap();
         let mut data = cli(&["inspect", tag]);
         data.as_object_mut().unwrap().remove("ok");
         data.as_object_mut().unwrap().remove("schemaVersion");
         assert_eq!(data, contracts[tag]);
+        assert_eq!(
+            data["cssContract"]["samples"],
+            rows.iter().filter(|r| r["tag"] == tag).count()
+        );
     }
     for tag in ["strong", "b"] {
         assert_eq!(contracts[tag]["defaults"]["fontWeight"], 700);
@@ -64,7 +135,8 @@ fn contracts_are_available_without_a_project_and_during_repairs() {
     for (tag, name) in [
         ("div", "data-*"),
         ("div", "scrollbars"),
-        ("div", "@viewport"),
+        ("div", "@scroll"),
+        ("div", "@scrollend"),
         ("div", "@dblclick"),
         ("div", "@contextmenu"),
         ("button", "@dblclick"),
@@ -84,6 +156,15 @@ fn contracts_are_available_without_a_project_and_during_repairs() {
                 .iter()
                 .any(|v| v == name),
             "{tag} {name}"
+        );
+    }
+    for contract in contracts.as_object().unwrap().values() {
+        assert!(
+            !contract["attributes"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|a| a == "@layout" || a == "@viewport")
         );
     }
     assert_eq!(contracts["nav"]["defaults"]["role"], "navigation");
@@ -106,6 +187,10 @@ fn contracts_are_available_without_a_project_and_during_repairs() {
         &cli(&["context", "App.rv"])["capabilities"]["elementContracts"],
         contracts
     );
+    assert_eq!(
+        cli(&["context", "App.rv"])["capabilities"]["cssContract"],
+        css
+    );
     fs::write(
         dir.join("App.rv"),
         APP.replace("<textarea ", r#"<textarea type="text" "#),
@@ -113,6 +198,7 @@ fn contracts_are_available_without_a_project_and_during_repairs() {
     .unwrap();
     let failed = invoke(&dir, &["context", "App.rv"], "auto", false);
     assert_eq!(&failed["capabilities"]["elementContracts"], contracts);
+    assert_eq!(failed["capabilities"]["cssContract"], css);
     assert!(failed["diagnostics"][0]["line"].as_u64().is_some());
     fs::remove_dir_all(dir).unwrap();
 }
@@ -616,6 +702,16 @@ fn strict_check_reports_external_declarations_at_original_source_offsets() {
     fs::write(dir.join("App.rv"),r#"<template><window><div class="item"/></window></template><style src="./local.css"></style>"#).unwrap();
     let css = "/* 示例 */\n.item { color: red; border-bottom: 1px solid blue; }";
     fs::write(dir.join("local.css"), css).unwrap();
+    let supported = invoke(
+        &dir,
+        &["check", "App.rv", "--fast", "--strict"],
+        "auto",
+        true,
+    );
+    assert_eq!(supported["diagnostics"], serde_json::json!([]));
+    // Exercise the same shorthand and byte offset with an unsupported line style.
+    let css = css.replace("solid", "dashed");
+    fs::write(dir.join("local.css"), &css).unwrap();
     let normal = invoke(&dir, &["check", "App.rv", "--fast"], "auto", true);
     let strict = invoke(
         &dir,

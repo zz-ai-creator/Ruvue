@@ -28,6 +28,7 @@ fn preview_role(role: &Role) -> (&'static str, Option<bool>) {
         Role::TabList=>("TabList",None),
         Role::RadioGroup=>("RadioGroup",None),
         Role::CheckboxMixed=>("Checkbox",None),
+        // @slider_role
         Role::ProgressBar=>("ProgressBar",None),
         Role::SpinButton => ("SpinButton", None),
         Role::TextInput => ("TextInput", None),

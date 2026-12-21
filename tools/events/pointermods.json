@@ -1,0 +1,10 @@
+[
+ {"keyDown":"Shift"},{"pointerDown":[40,20]},
+ {"keyDown":"Control"},{"pointerMove":[44,20]},
+ {"keyUp":"Shift"},{"pointerUp":[44,20]},{"keyUp":"Control"},
+ {"assertVisible":"Log 1000 1100 0100 0100"},
+ {"keyDown":"Alt"},{"auxClick":{"point":[44,20],"button":1}},{"keyUp":"Alt"},
+ {"assertVisible":"Log 1000 1100 0100 0100 0010 0010 0010"},
+ {"keyDown":"Meta"},{"click":"Run"},{"keyUp":"Meta"},{"click":"Run"},
+ {"assertVisible":"Log 1000 1100 0100 0100 0010 0010 0010 0001 0000"}
+]

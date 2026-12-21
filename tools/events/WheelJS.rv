@@ -1,0 +1,21 @@
+<script setup lang="js">
+const log=ref("")
+function seen(e){
+ if(e.deltaZ===0 && !e.altKey && !e.metaKey && e.eventPhase===3 && e.x===e.clientX && e.y===e.clientY)
+   log.value+=" "+e.x+"/"+e.y+":"+e.deltaX+"/"+e.deltaY+"/"+e.deltaMode+":"+e.shiftKey+"/"+e.ctrlKey+"/"+e.defaultPrevented
+}
+function scrolled(y){log.value+=" S"+y}
+function voided(){}
+</script>
+<template>
+ <window width="900px" height="220px">
+  <div @wheel="seen">
+   <div class="panel" @wheel.prevent.once="voided()" @scroll="scrolled($event.target.scrollTop)"><div class="content"/></div>
+  </div>
+  <text>Log{{ log }}</text>
+ </window>
+</template>
+<style>
+.panel { width:200px;height:80px;overflow:auto;display:flex;flex-direction:column; }
+.content { width:400px;height:280px;flex-shrink:0; }
+</style>

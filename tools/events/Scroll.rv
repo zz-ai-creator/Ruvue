@@ -1,0 +1,23 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { status: String }
+impl State {
+    fn notice(&mut self,x:f64,y:f64,outer:f64) {
+        self.status.push_str(&format!(" C{x}/{y}/{outer}"));
+    }
+    fn end(&mut self,y:f64) { self.status.push_str(&format!(" E{y}")); }
+    fn bubble(&mut self) { self.status.push_str(" unexpected"); }
+}
+</script>
+<template>
+  <window width="480px" height="300px">
+    <div @scroll.capture="notice($event.target.scrollLeft,$event.target.scrollTop,$event.currentTarget.scrollTop)" @scrollend.capture="end($event.target.scrollTop)" @scroll="bubble()">
+      <div class="panel"><div class="content"/></div>
+    </div>
+    <text>Log{{ status }}</text>
+  </window>
+</template>
+<style>
+.panel { width:200px; height:80px; overflow:auto; display:flex; flex-direction:column; }
+.content { width:400px; height:280px; flex-shrink:0; }
+</style>

@@ -1,0 +1,14 @@
+<script setup lang="ts">
+const log=ref("")
+function record(e:MouseEvent){log.value+=" "+e.movementX+","+e.movementY}
+</script>
+<template>
+ <window width="920px" height="220px">
+  <div @pointermove="record" @mousemove="record" @pointerdown="record" @pointerup="record">
+   <div class="region" @pointerout="record"/>
+   <div class="region" @pointerover="record"/>
+  </div>
+  <text>Log{{ log }}</text>
+ </window>
+</template>
+<style>.region {width:180px;height:60px;background:#aaa;}</style>

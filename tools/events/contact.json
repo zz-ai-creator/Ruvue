@@ -1,0 +1,92 @@
+[
+  {
+    "contact": {
+      "id": 8,
+      "device": "touch",
+      "phase": "start",
+      "point": [
+        40,
+        20
+      ],
+      "pressure": 0.25
+    }
+  },
+  {
+    "contact": {
+      "id": 9,
+      "device": "touch",
+      "phase": "start",
+      "point": [
+        40,
+        20
+      ],
+      "pressure": 0.25
+    }
+  },
+  {
+    "contact": {
+      "id": 8,
+      "device": "touch",
+      "phase": "move",
+      "point": [
+        40,
+        20
+      ],
+      "pressure": 0
+    }
+  },
+  {
+    "contact": {
+      "id": 9,
+      "device": "touch",
+      "phase": "cancel",
+      "point": [
+        40,
+        20
+      ],
+      "pressure": 0
+    }
+  },
+  {
+    "contact": {
+      "id": 8,
+      "device": "touch",
+      "phase": "end",
+      "point": [
+        40,
+        20
+      ],
+      "pressure": 0
+    }
+  },
+  {
+    "assertVisible": "Log touch/true/0.25 touch/false/0.25MXU"
+  },
+  {
+    "contact": {
+      "id": 8,
+      "device": "pen",
+      "phase": "start",
+      "point": [
+        40,
+        20
+      ],
+      "pressure": 0.25
+    }
+  },
+  {
+    "contact": {
+      "id": 8,
+      "device": "pen",
+      "phase": "end",
+      "point": [
+        40,
+        20
+      ],
+      "pressure": 0
+    }
+  },
+  {
+    "assertVisible": "Log touch/true/0.25 touch/false/0.25MXU pen/true/0.25UC"
+  }
+]

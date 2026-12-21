@@ -160,7 +160,7 @@ impl State {
         .development_ir("native", "software", "inspect")
         .unwrap();
     let bindings = &ir["nodes"][1]["bindings"];
-    assert_eq!(bindings["draggable"], true);
+    assert_eq!(bindings["draggable"], serde_json::json!([false, "true"]));
     assert_eq!(bindings["standard"][1][0], "drag");
     assert!(compile(&src.replace("x: f64", "x: String")).is_err());
     assert!(compile(&src.replace("$event.clientX", "$event.dx")).is_err());
@@ -514,26 +514,48 @@ fn live_bindings_report_invalid_lifetimes() {
 }
 
 #[test]
-fn layout_observers_require_an_eligible_node_and_script_handler() {
+fn resize_belongs_to_window_only() {
+    let project = Project::new("window-resize");
+    let entry = project.0.join("App.rv");
+    let source = r#"<script setup>
+function resized() {}
+</script><template><window @resize="resized()"><div/></window></template>"#;
+    project.write("App.rv", source);
+    ruvue_backend_ruvis::compile_program(&entry).unwrap();
+    project.write(
+        "App.rv",
+        &source.replace(
+            r#"<window @resize="resized()"><div/>"#,
+            r#"<window><div @resize.capture="resized()"/>"#,
+        ),
+    );
+    let failure = ruvue_backend_ruvis::compile_program(&entry).err().unwrap();
+    assert!(
+        failure.message.contains("resize targets window only"),
+        "{failure}"
+    );
+}
+
+#[test]
+fn reject_nonstandard_layout_listeners() {
     let project = Project::new("layout-event");
     let path = project.0.join("App.rv");
     let app = r#"<script setup>
 function measured(box) {}
 </script><template><window><div @layout="measured"/></window></template>"#;
     project.write("App.rv", app);
-    let program = ruvue_backend_ruvis::compile_program(&path).unwrap();
-    assert!(
-        program
-            .script
-            .as_ref()
-            .unwrap()
-            .contains("globalThis.__rvLayout")
-    );
-    let ir = program
-        .development_ir("quickjs", "software", "test")
-        .unwrap();
-    assert_eq!(ir["nodes"][1]["bindings"]["layout_event"][0], "measured");
     for bad in [
+        app.replace("@layout=", "@viewport="),
+        app.replace("@layout=", "v-on:viewport="),
+    ] {
+        project.write("App.rv", &bad);
+        let error = ruvue_backend_ruvis::compile_program(&path).err().unwrap();
+        assert!(error.message.contains("@viewport"), "{error}");
+    }
+    for bad in [
+        app.to_owned(),
+        app.replace("@layout=", "v-on:layout="),
+        app.replace("@layout=", "@layout.once="),
         app.replace("<div ", "<button "),
         app.replace("@layout=\"measured\"", "@layout=\"measured()\""),
         app.replace("function measured(box) {}", "const other = ref(0)"),
@@ -799,6 +821,221 @@ fn component_boundaries_are_checked_before_emission() {
         assert!(error.message.contains(why), "{why}: {error}");
     }
 }
+#[test]
+fn rust_native_method_receives_only_a_real_event_snapshot() {
+    let p = Project::new("event-snapshot");
+    for expr in [
+        "text",
+        "text($event)",
+        "record('fake')",
+        "record($event.type)",
+        "start",
+        "pair",
+    ] {
+        p.write(
+            "App.rv",
+            &format!(
+                r#"<script lang="rust">
+#[derive(Default)] struct State {{}}
+impl State {{
+ fn record(&mut self, e:EventSnapshot){{}}
+ fn pair(&mut self, e:EventSnapshot, value:String){{}}
+ fn start(&mut self){{}}
+ fn text(&mut self, value:String){{}}
+}}
+</script>
+<template><window><button @click="{expr}">Run</button></window></template>"#
+            ),
+        );
+        let error = ruvue_backend_ruvis::compile_program(&p.0.join("App.rv"))
+            .err()
+            .expect("invalid snapshot binding");
+        assert!(
+            error.message.contains("EventSnapshot"),
+            "{expr}: {}",
+            error.message
+        );
+    }
+}
+
+#[test]
+fn event_path_requires_a_native_method_call_and_typed_destination() {
+    let p = Project::new("event-path");
+    for expr in [
+        "path('fake')",
+        "text($event.composedPath())",
+        "path($event.composedPath(1))",
+    ] {
+        p.write(
+            "App.rv",
+            &format!(
+                r#"<script lang="rust">
+#[derive(Default)] struct State {{}}
+impl State {{
+ fn path(&mut self, route:EventPath){{}}
+ fn text(&mut self, text:String){{}}
+}}
+</script>
+<template><window><button @click="{expr}">Run</button></window></template>"#
+            ),
+        );
+        let error = ruvue_backend_ruvis::compile_program(&p.0.join("App.rv"))
+            .err()
+            .expect("invalid path binding");
+        assert!(
+            error.message.contains("EventPath"),
+            "{expr}: {}",
+            error.message
+        );
+    }
+}
+
+#[test]
+fn event_controls_require_standalone_calls() {
+    let p = Project::new("event-controls");
+    for expr in [
+        "$event.preventDefault(1)",
+        "if (state) $event.preventDefault()",
+        "if ($event.bubbles) { update(); $event.stopPropagation() }",
+        "if ($event.cancelable) $event.preventDefault(); else update()",
+        "$event.stopPropagation(); update()",
+        "update(); $event.stopImmediatePropagation()",
+    ] {
+        p.write(
+            "App.rv",
+            &format!(
+                r#"<script setup lang="ts">function update(){{}}</script>
+<template><window><button @click="{expr}">Run</button></window></template>"#
+            ),
+        );
+        let error = ruvue_backend_ruvis::compile_program(&p.0.join("App.rv"))
+            .err()
+            .expect("expected control diagnostic");
+        assert!(
+            error.message.contains("standalone"),
+            "{expr}: {}",
+            error.message
+        );
+    }
+}
+
+#[test]
+fn dynamic_native_listener_contract() {
+    let p = Project::new("dynamic-native");
+    let src = r#"<script setup lang="ts">
+const name=ref("")
+function record(e:Event){}
+</script>
+<template><window><button @[name].once="record">Target</button></window></template>"#;
+    for (before, after, expected) in [
+        (
+            "e:Event",
+            "e:KeyboardEvent",
+            "Dynamic listeners require a common Event",
+        ),
+        (
+            "name=ref(\"\")",
+            "name=ref(false)",
+            "Expected a string field for the event name",
+        ),
+        (
+            "[name].once",
+            "[name].passive.prevent",
+            "Invalid dynamic event modifiers",
+        ),
+    ] {
+        p.write("App.rv", &src.replace(before, after));
+        let error = ruvue_backend_ruvis::compile_program(&p.0.join("App.rv"))
+            .err()
+            .expect("expected dynamic listener error");
+        assert!(error.message.contains(expected), "{}", error.message);
+    }
+}
+
+#[test]
+fn component_payloads_win_over_native_names() {
+    let p = Project::new("component-payloads");
+    let entry = p.0.join("App.rv");
+    p.write(
+        "Item.rv",
+        r#"<script setup lang="ts">
+const emit=defineEmits<{ select:[id:number, flag:boolean]; click:[] }>()
+</script><template><button>Choose</button></template>"#,
+    );
+    for (binding, accepted) in [
+        ("@select='both' @click='noop'", true),
+        ("v-on:select='first($event)'", true),
+        ("v-on='listeners'", true),
+        ("v-on='badListeners'", false),
+        ("v-on='{select:both,click:noop}'", true),
+        ("v-on='{select:wrong,select:both}'", true),
+        ("v-on='{select:wrong}'", false),
+        ("v-on='{click:noop()}'", false),
+        ("v-on='{[key]:both}'", false),
+        ("v-on='{...listeners}'", false),
+        ("@select='wrong'", false),
+        ("@click='first'", false),
+    ] {
+        p.write(
+            "App.rv",
+            &format!(
+                r#"<script setup lang="ts">
+import Item from './Item.rv'
+function both(id:number,flag:boolean){{}}
+function first(id:number){{}}
+function wrong(id:boolean,flag:boolean){{}}
+function noop(){{}}
+const listeners={{select:both, click:noop}}
+const badListeners={{select:wrong}}
+</script><template><window><Item {binding}/></window></template>"#
+            ),
+        );
+        let error = ruvue_backend_ruvis::compile_program(&entry).err();
+        if accepted {
+            assert!(error.is_none(), "{binding}: {error:?}");
+        } else {
+            let expected = match binding {
+                "v-on='{click:noop()}'" => "v-on expects method references",
+                "v-on='{[key]:both}'" | "v-on='{...listeners}'" => "Expected an object literal",
+                _ => "argument type",
+            };
+            let message = error.unwrap().message;
+            assert!(message.contains(expected), "{binding}: {message}");
+        }
+    }
+    p.write(
+        "Item.rv",
+        r#"<script lang="rust">
+#[derive(Default)]
+struct State {}
+enum Emit { Select(i32,bool) }
+</script><template><button>Choose</button></template>"#,
+    );
+    for handler in ["both", "first($event)", "noop()", "first", "noop"] {
+        p.write(
+            "App.rv",
+            &format!(
+                r#"<script lang="rust">
+use crate::views::Item;
+#[derive(Default)]
+struct State {{}}
+impl State {{
+ fn both(&mut self,id:i32,flag:bool){{}}
+ fn first(&mut self,id:i32){{}}
+ fn noop(&mut self){{}}
+}}
+</script><template><window><Item @select="{handler}"/></window></template>"#
+            ),
+        );
+        let error = ruvue_backend_ruvis::compile_program(&entry).err();
+        if matches!(handler, "first" | "noop") {
+            assert!(error.unwrap().message.contains("supplies 2 arguments"));
+        } else {
+            assert!(error.is_none(), "{handler}: {error:?}");
+        }
+    }
+}
+
 #[test]
 fn require_explicit_component_and_clock_apis() {
     let p = Project::new("contracts");
@@ -1840,6 +2077,7 @@ function open() {}
 .page { font-size: 16px; }
 .line { margin: 0; overflow-x: clip; }
 .alt { color: #123456; font-style: italic; }
+a:any-link[href] { color: #135790; }
 .weight { font-weight: bold; }
 </style>"##);
     let p = ruvue_backend_ruvis::compile_program(&path).unwrap();
@@ -1864,6 +2102,10 @@ function open() {}
     );
     assert_eq!(nodes[5]["bindings"]["role"], "separator");
     assert_eq!(nodes[6]["bindings"]["role"], "link");
+    assert_eq!(
+        ir["styles"][nodes[6]["styles"][0].as_u64().unwrap() as usize]["color"],
+        0x135790
+    );
     assert_eq!(nodes[6]["bindings"]["href"], "#chapter");
     assert!(p.rust.contains("set_text_runs"));
     assert!(p.rust.contains("Role::Heading(2)"));
@@ -2664,5 +2906,216 @@ fn animation_global_keywords_resolve_before_keyframe_lookup() {
     );
     for invalid in ["missing", "inherit 2s", "slide 1s,initial"] {
         assert!(compile(&format!(".child{{animation:{invalid}}}")).is_err());
+    }
+}
+
+#[test]
+fn software_text_background_requires_a_bounded_box() {
+    let project = Project::new("text-background");
+    let path = project.0.join("App.rv");
+    for (css, supported) in [
+        ("overflow:clip;background:red", true),
+        ("background:red;overflow:hidden", true),
+        ("overflow:visible;background:red", false),
+        ("overflow:clip;border-radius:3px;background:red", false),
+        ("overflow:visible;background:red;background:none", true),
+    ] {
+        project.write("App.rv",&format!(r#"<template><window><div><text class="sample">Text</text></div></window></template><style>.sample {{{css}}}</style>"#));
+        let result = ruvue_backend_ruvis::compile_program(&path);
+        assert_eq!(result.is_ok(), supported, "{css}");
+        if let Err(err) = result {
+            assert!(format!("{err:?}").contains("rectangular, clipped text box"));
+        }
+    }
+}
+
+#[test]
+fn manual_popover_keeps_source_and_invoker_metadata() {
+    let p = Project::new("ordinary-popover");
+    let path = p.0.join("App.rv");
+    let wrap = |body: &str| {
+        format!(
+            r#"<template><window>{body}</window></template><script lang="rust">type State=();</script>"#
+        )
+    };
+    p.write(
+        "App.rv",
+        &wrap(
+            r#"<section id="help" popover="MANUAL"><button>Inside</button></section>
+        <button popovertarget="help" popovertargetaction="SHOW">Open</button>"#,
+        ),
+    );
+    let app = ruvue_backend_ruvis::compile_program(&path).unwrap();
+    let bytes = app.binary_view("native", "software", "desktop").unwrap();
+    let mut view = ruvue_view::binary::decode(&bytes).unwrap();
+    let target = view
+        .nodes
+        .iter()
+        .find(|n| n.source_tag == "section")
+        .unwrap();
+    assert_eq!(target.bindings.popover.as_ref().unwrap()[0], "manual");
+    assert!(target.bindings.popup.is_none());
+    let invoker = view
+        .nodes
+        .iter_mut()
+        .find(|n| n.bindings.popover.as_ref().is_some_and(|p| p[1] == "help"))
+        .unwrap();
+    assert_eq!(invoker.bindings.popover.as_ref().unwrap()[2], "show");
+    invoker.bindings.popover.as_mut().unwrap()[2] = "unexpected".into();
+    assert!(view.validate_tables().is_err());
+    for (value, expected) in [
+        ("", "auto"),
+        ("auto", "auto"),
+        ("HINT", "hint"),
+        ("manual", "manual"),
+    ] {
+        p.write(
+            "App.rv",
+            &wrap(&format!(r#"<div id="help" popover="{value}"/>"#)),
+        );
+        let app = ruvue_backend_ruvis::compile_program(&path).unwrap();
+        let bytes = app.binary_view("native", "software", "desktop").unwrap();
+        let view = ruvue_view::binary::decode(&bytes).unwrap();
+        let target = view
+            .nodes
+            .iter()
+            .find_map(|n| n.bindings.popover.as_ref())
+            .unwrap();
+        assert_eq!(target[0], expected);
+    }
+    for invalid in [
+        r#"<div popovertarget="help"/>"#,
+        r#"<button popovertarget="a b">Bad</button>"#,
+        r#"<div popover="invalid"/>"#,
+    ] {
+        p.write("App.rv", &wrap(invalid));
+        assert!(
+            ruvue_backend_ruvis::compile_program(&path).is_err(),
+            "{invalid}"
+        );
+    }
+}
+
+#[test]
+fn panel_layer_background_accepts_visible_overflow() {
+    let project = Project::new("layer-overflow");
+    let path = project.0.join("App.rv");
+    for css in [
+        "overflow:clip",
+        "overflow:visible;overflow:hidden",
+        "overflow:visible",
+        "overflow:visible;background-image:none",
+    ] {
+        project.write("App.rv",&format!(r#"<template><window><div class="sample"/></window></template><style>.sample {{width:64px;height:32px;background-image:linear-gradient(to top right,red,blue);{css}}}</style>"#));
+        ruvue_backend_ruvis::compile_program(&path).unwrap();
+    }
+}
+
+#[test]
+fn progress_range_normalization_is_specific_to_html_controls() {
+    let project = Project::new("progress-parts");
+    let path = project.0.join("App.rv");
+    for (body, valid) in [
+        (r#"<progress aria-label="A" value="12" max="4"/>"#, true),
+        (r#"<progress aria-label="A" value="-2" max="0"/>"#, true),
+        (
+            r#"<div aria-label="A" role="progressbar" aria-valuenow="12" aria-valuemax="4"/>"#,
+            false,
+        ),
+        (
+            r#"<div aria-label="A" role="progressbar" aria-valuenow="-2" aria-valuemax="0"/>"#,
+            false,
+        ),
+    ] {
+        project.write(
+            "App.rv",
+            &format!(
+                r#"<template><window>{body}</window></template>
+        <style>progress{{appearance:none}}progress::-moz-progress-bar{{background:blue}}</style>"#
+            ),
+        );
+        let result = ruvue_backend_ruvis::compile_program(&path);
+        assert_eq!(result.is_ok(), valid, "{body}: {:?}", result.as_ref().err());
+    }
+}
+
+#[test]
+fn scrollbar_rules_never_apply_to_the_owner_box() {
+    let project = Project::new("scrollbar-parts");
+    for (css, valid) in [
+        (
+            ".pane::-webkit-scrollbar{display:none!important; display:block}",
+            true,
+        ),
+        (".pane::-webkit-scrollbar{display:flex}", false),
+        (".pane::-webkit-scrollbar{background:red}", false),
+        (".pane::-webkit-scrollbar{width:10px}", false),
+        (".pane:-webkit-scrollbar{display:none}", false),
+    ] {
+        project.write(
+            "App.rv",
+            &format!(
+                r#"<template><window><div class="pane" scrollbars="auto"/></window></template>
+<style>.pane{{overflow:auto}}{css}</style>"#
+            ),
+        );
+        let result = ruvue_backend_ruvis::compile_program(&project.0.join("App.rv"));
+        assert_eq!(result.is_ok(), valid, "{css}: {:?}", result.as_ref().err());
+    }
+}
+
+#[test]
+fn select_indicator_display_is_independent_from_owner_and_other_controls() {
+    let project = Project::new("select-indicator");
+    for (css, valid) in [
+        ("select::picker-icon{display:none}", true),
+        ("::-ms-expand{display:none}", true),
+        ("select::picker-icon{color:red}", false),
+        ("select::picker-icon{display:flex}", false),
+        ("select:picker-icon{display:none}", false),
+    ] {
+        project.write("App.rv",&format!(r#"<template><window><select aria-label="Mode" v-model="mode"><option value="">First</option></select><button>Other</button></window></template>
+<script lang="rust">
+#[derive(Default)]
+struct State {{ mode:String }}
+</script>
+<style>{css}</style>"#));
+        let result = ruvue_backend_ruvis::compile_program(&project.0.join("App.rv"));
+        assert_eq!(result.is_ok(), valid, "{css}: {:?}", result.as_ref().err());
+    }
+}
+
+#[test]
+fn pointer_events_require_renderer_support_and_html_values() {
+    use ruvue_backend_ruvis::{RendererFeatures, compile_for_renderer};
+    let project = Project::new("pointer-events");
+    let path = project.0.join("App.rv");
+    let compile = |pointer_events| {
+        compile_for_renderer(
+            &path,
+            false,
+            None,
+            false,
+            false,
+            RendererFeatures { pointer_events },
+        )
+    };
+    for value in [
+        "none",
+        "auto",
+        "inherit",
+        "initial",
+        "unset",
+        "visiblePainted",
+    ] {
+        project.write("App.rv",&format!("<template><window><div><button>Hit</button></div></window></template><style>div{{pointer-events:{value}}}</style>"));
+        assert!(
+            compile(false)
+                .err()
+                .unwrap()
+                .to_string()
+                .contains("pointer-events")
+        );
+        assert_eq!(compile(true).is_ok(), value != "visiblePainted", "{value}");
     }
 }

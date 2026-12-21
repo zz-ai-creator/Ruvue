@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -19,7 +20,27 @@ def digest(path):
         return sha.hexdigest()
 
 
-def coverage(imports):
+def verify_diagnostics(detail, baseline):
+    """Check source identity and event multiplicities, independent of emission order."""
+    from collections import Counter
+
+    if detail.keys() != baseline.keys():
+        raise ValueError("Changed diagnostic case set")
+    differences = []
+    for case, expected in baseline.items():
+        actual = detail[case]
+        if any(actual[key] != expected[key] for key in ("file", "sha256")):
+            raise ValueError(f"Changed stylesheet for case {case}")
+        old = Counter(map(tuple, expected["events"]))
+        new = Counter(map(tuple, actual["events"]))
+        for change, events in (("lost", old - new), ("added", new - old)):
+            for event, count in events.items():
+                differences.append(f"{case} {change} {count} x {event!r}")
+    if differences:
+        raise ValueError("Review diagnostic changes\n" + "\n".join(differences))
+
+
+def verify_imports(imports, candidate=False):
     rows = json.loads((imports / "summary.json").read_bytes())
     cases = {row["case"] for row in rows}
     expected = {str(i) for i in range(1, 96)}
@@ -29,9 +50,27 @@ def coverage(imports):
         raise ValueError("Incomplete or failed six-library imports")
     if {r["case"] for r in rows if r.get("effect")} != {str(i) for i in range(1, 12)}:
         raise ValueError("Missing emitted-style evidence")
+    detail = json.loads((imports / "warning-detail.json").read_bytes())
+    if set(detail) != cases:
+        raise ValueError("Missing warning trace")
+    baseline = json.loads((HERE / "warning-baseline.json").read_bytes())
+    if candidate:
+        delta = json.loads((HERE / "pointer-events-delta.json").read_bytes())
+        for case, events in delta.items():
+            for event in events:
+                if event[0] != "style/pointer-events":
+                    raise ValueError("Unexpected renderer change")
+                baseline[case]["events"].remove(event)
+    verify_diagnostics(detail, baseline)
+    return dict(imports=len(rows), effects=11, warnings=sum(len(case["events"]) for case in detail.values()))
+
+
+def coverage(imports):
     visual = json.loads((HERE / "results/visual/summary.json").read_bytes())
     if len(visual) != 69 or len({r["case"] for r in visual}) != 69 or not all(r["pass"] for r in visual):
         raise ValueError("Incomplete or failed browser comparison")
+    if sorted(row["case"] for row in visual) != json.loads((HERE / "visual-cases.json").read_bytes()):
+        raise ValueError("Missing, duplicated or renamed browser case")
     gallery = json.loads((GALLERY / "results/summary.json").read_bytes())
     libraries = {"Pure", "Pico", "Bulma", "Bootstrap", "Daisy", "Tailwind"}
     required = {(name, state) for name in libraries for state in ("base", "focus")}
@@ -39,11 +78,7 @@ def coverage(imports):
         raise ValueError("Incomplete Gallery comparison")
     if not all(r["within_mae"] and (r["state"] != "focus" or r["settled_pass"]) for r in gallery):
         raise ValueError("Failed Gallery comparison")
-    detail = json.loads((imports / "warning-detail.json").read_bytes())
-    if set(detail) != cases:
-        raise ValueError("Missing warning trace")
-    return dict(imports=len(rows), effects=11, visual=len(visual), gallery=len(gallery),
-                settled=6, warnings=sum(len(case["events"]) for case in detail.values()))
+    return dict(**verify_imports(imports), visual=len(visual), gallery=len(gallery), settled=6)
 
 
 def main():
@@ -62,31 +97,83 @@ def main():
     fingerprint = digest(cli)
     checked = []
 
-    def run(label, *command):
+    def run(label, *command, registry=False):
+        env = os.environ.copy()
+        if registry:
+            env.pop("RUVIS_PATH", None)
         log = out / (label + ".log")
         print("Running", label, flush=True)
         with log.open("wb") as stream:
-            result = subprocess.run(command, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT)
+            result = subprocess.run(command, cwd=ROOT, env=env, stdout=stream, stderr=subprocess.STDOUT)
         if result.returncode:
             raise SystemExit(f"{label} failed ({result.returncode}), see {log}")
         checked.append(label)
 
     python = [sys.executable, "-X", "utf8", "-u"]
     run("rust", "cargo", "test", "-p", "ruvue-compiler", "-p", "ruvue-backend-ruvis")
-    run("imports", *python, HERE / "run.py", cli, out / "imports")
+    run("properties", *python, HERE / "properties.py", cli, out / "properties.csv", "--check", "--wide", registry=True)
+    run("imports", *python, HERE / "run.py", cli, out / "imports", registry=True)
+    verify_imports(out / "imports")
+    candidate = None
+    if os.environ.get("RUVIS_PATH"):
+        run("candidate-properties", *python, HERE / "properties.py", cli, out / "candidate.csv",
+            "--check", "--wide", "--candidate")
+        run("candidate-imports", *python, HERE / "run.py", cli, out / "candidate-imports")
+        candidate = verify_imports(out / "candidate-imports", candidate=True)
     run("warning-capabilities", *python, HERE / "warning_capabilities.py", out / "imports")
-    for name in ("relations", "computed", "constraints", "layers", "placeholder", "floating", "generated", "states", "siblings", "menu", "tabs", "progress", "input_direction", "dropdown", "validator", "text_corners", "shadows", "visual"):
+    for name in ("relations", "computed", "constraints", "layers", "edges", "composite", "background_stack_bytes", "background_slots", "linear_masks", "hue", "drop_shadow", "drop_shadow_blur", "orientation", "viewport_axes", "resolution", "dimension_inherit", "flex_keywords", "spacing_keywords", "paint_reset", "static_math", "atomic_sizing", "spacing_queries", "alignment", "grid_keywords", "grid_lines", "grid_implicit", "grid_named", "intrinsic", "blur", "wrapping", "placeholder", "floating", "generated", "states", "siblings", "menu", "tabs", "progress", "progress_parts", "input_direction", "dropdown", "validator", "text_corners", "outline", "shadows", "visual"):
         run(name, *python, HERE / (name + ".py"), cli, "--browser", browser)
+    for name in ("paint_reset", "static_math", "atomic_sizing", "background_slots", "spacing_queries", "grid_keywords", "grid_lines", "grid_implicit", "grid_named"):
+        run(name + "-script", *python, HERE / (name + ".py"), cli, "--browser", browser, "--script")
+    run("paired-stops", *python, HERE / "layers.py", cli, "--browser", browser, "--paired")
+    run("media-logic", *python, HERE / "orientation.py", cli, "--browser", browser, "--logical")
+    run("outline-script", *python, HERE / "outline.py", cli, "--browser", browser, "--script")
+    run("progress-parts-script", *python, HERE / "progress_parts.py", cli, "--browser", browser, "--script")
+    run("hint-state", *python, HERE / "hint_state.py", cli, "--browser", browser)
+    run("hint-state-script", *python, HERE / "hint_state.py", cli, "--browser", browser, "--script")
+    for suffix, options in (("", []), ("-ms", ["--ms"])):
+        run("select-indicator" + suffix, *python, HERE / "select_indicator.py", cli, "--browser", browser, *options)
+        run("select-indicator-script" + suffix, *python, HERE / "select_indicator.py", cli, "--browser", browser, "--script", *options)
+    run("scrollbar-parts", *python, HERE / "scrollbar_parts.py", cli, "--browser", browser)
+    run("scrollbar-parts-script", *python, HERE / "scrollbar_parts.py", cli, "--browser", browser, "--script")
+    run("progress-parts-ms", *python, HERE / "progress_parts.py", cli, "--browser", browser, "--ms")
+    run("progress-parts-ms-script", *python, HERE / "progress_parts.py", cli, "--browser", browser, "--ms", "--script")
+    run("progress-parts-moz", *python, HERE / "progress_parts.py", cli, "--browser", browser, "--moz")
+    run("alignment-script", *python, HERE / "alignment.py", cli, "--browser", browser, "--script")
+    run("spacing-keywords-script", *python, HERE / "spacing_keywords.py", cli, "--browser", browser, "--script")
+    run("flex-keywords-script", *python, HERE / "flex_keywords.py", cli, "--browser", browser, "--script")
+    run("dimension-inherit-script", *python, HERE / "dimension_inherit.py", cli, "--browser", browser, "--script")
+    run("linear-masks-script", *python, HERE / "linear_masks.py", cli, "--browser", browser, "--script")
+    run("background-stack-script", *python, HERE / "background_stack_bytes.py", cli, "--browser", browser, "--script")
+    run("drop-shadow-script", *python, HERE / "drop_shadow.py", cli, "--browser", browser, "--script")
+    run("starting-style", *python, HERE / "starting_style.py", cli, "--browser", browser)
+    run("starting-scale", *python, HERE / "starting_style.py", cli, "--browser", browser, "--scale")
+    run("starting-ancestor", *python, HERE / "starting_style.py", cli, "--browser", browser, "--scale", "--ancestor")
+    run("starting-delayed-translate", *python, HERE / "starting_style.py", cli, "--browser", browser, "--translate", "--ancestor")
+    run("font-shorthand", *python, HERE / "font_shorthand.py", cli, "--browser", browser)
+    run("constraint-focus", *python, HERE / "constraints.py", cli, "--browser", browser, "--focus-chain")
+    run("text-background-clipped", *python, HERE / "text_background.py", cli, "--browser", browser, "--clipped")
+    run("text-bound-clipped", *python, HERE / "text_bound.py", cli, "--clipped")
+    for name, flags in [("popover", []), ("popover-rust", ["--rust"]), ("popover-autofocus", ["--autofocus"])]:
+        run(name, *python, HERE / "popover.py", cli, "--browser", browser, *flags)
+    run("contents", *python, HERE / "contents.py", cli, "--browser", browser)
+    run("contents-order", *python, HERE / "contents_order.py", cli, "--browser", browser)
+    run("boxed-order", *python, HERE / "contents_order.py", cli, "--browser", browser, "--boxed")
+    run("contents-order-rust", *python, HERE / "contents_order.py", cli, "--browser", browser, "--rust")
+    run("contents-grid", *python, HERE / "contents.py", cli, "--browser", browser, "--grid")
+    run("details-content", *python, HERE / "details_content.py", cli, "--browser", browser)
+    run("details-content-owner", *python, HERE / "details_content.py", cli, "--browser", browser, "--owner-state")
+    run("details-content-inherit", *python, HERE / "details_content.py", cli, "--browser", browser, "--inherit")
     run("disclosure", *python, HERE / "disclosure.py", cli, "--browser", browser)
     run("bound-corners", *python, HERE / "text_corners.py", cli, "--browser", browser, "--bound")
     run("siblings-flex", *python, HERE / "siblings.py", cli, "--browser", browser, "--flex", "--strict")
     run("gallery", *python, GALLERY / "gallery.py", "--cli", cli, "--browser", browser)
-    for name in ("interaction", "text_case", "open_state"):
+    for name in ("interaction", "text_case", "open_state", "overlay_state", "overlay_relations", "editable", "intrinsic_text", "font_variant"):
         run(name, *python, HERE / (name + ".py"), cli)
     run("release", *python, ROOT / "tools/motion/release.py", cli)
     if digest(cli) != fingerprint:
         raise SystemExit("CLI changed during the run")
-    report = dict(cli_sha256=fingerprint, passed=checked, **coverage(out / "imports"))
+    report = dict(candidate=candidate, cli_sha256=fingerprint, passed=checked, **coverage(out / "imports"))
     summary.write_text(json.dumps(report, indent=2) + "\n", encoding="utf8")
     print(report)
 

@@ -1,56 +1,66 @@
-# Layout events
+# Layout observations
 
-Use `@layout` on a `div` or `surface` to report the element's border box to
-a named setup function. A surface uses the same observer as a div and still
-requires its native source. The event requires a QuickJS or V8 script host.
+Use a window resize listener for changes to the viewport. For an element,
+observe its border box or its intersection with the viewport. A position
+change alone does not notify a size observer. Read the current logical
+coordinates with `getBoundingClientRect()` or `get_bounding_client_rect()`.
 
-```vue
-<script setup>
-const size = ref('Waiting')
-function measure(box) {
-    size.value = box ? box.width + ' × ' + box.height : 'Hidden'
+## Rust
+
+Register once the element exists. The task owns its observer. Cancelling
+the task drops the subscription. The example uses a string field named
+`status` on the component state.
+
+```rust
+fn start(&mut self, tasks: &mut Tasks<Self>) {
+    let document = tasks.host().document();
+    let Some(node) = document.get_element_by_id("box") else { return };
+    let Some(observer) = node.observe(app::ObservationKind::Resize) else { return };
+    tasks.on_web_ready("box-size", &[ruvue_runtime::tasks::WebSource::Layout], move |state| {
+        if let Some(rect) = observer.take_record().and_then(|e| e.rect) {
+            state.status = format!("{} x {}", rect.width, rect.height);
+        }
+    }).unwrap();
 }
-</script>
-
-<template>
-    <window width="480px" height="240px">
-        <div class="stack">
-            <div class="viewport" @layout="measure"/>
-            <text>{{ size }}</text>
-        </div>
-    </window>
-</template>
-
-<style scoped>
-.stack { display: flex; flex-direction: column; width: 100%; }
-.viewport { width: 100%; height: 120px; }
-</style>
+fn stop(&mut self, tasks: &mut Tasks<Self>) {
+    tasks.cancel("box-size");
+}
 ```
 
-## Coordinates and lifetime
+For thresholds and clipping see [the Rust intersection example](../tools/events/Intersect.rv).
 
-- The first argument is a fresh `{ x, y, width, height }` record in logical
-  pixels, relative to the window's client origin. It includes scrolling and
-  popup placement. Coordinates precede transforms and device-pixel rounding.
-  A partially clipped element reports the full box.
-- A mounted element with no visible layout box reports `null`. This includes
-  fully clipped elements and those hidden by `v-show`. Becoming visible again
-  delivers the current box.
-- A root script observing a keyed list can take the string row key as a
-  second argument. Component listeners run on the owning mounted instance.
-- The first completed frame of a mount delivers an initial sample. Subsequent
-  frames report changes in any coordinate or visibility. Unchanged frames
-  do not call the handler. Removing the node with `v-if` drops its observation
-  without a final callback. Remounting starts a new observation. Use
-  `onUnmounted` in a component to dispose resources.
-- Desktop delivery is asynchronous after presentation. Script updates take
-  effect on a subsequent frame. Intermediate writes within a frame can
-  produce a single sample. Avoid cyclic writes to the observed geometry.
-  Offline commands settle image and layout events before returning and
-  report an error if they fail to settle within 64 passes.
+## TypeScript and JavaScript
 
-The [layout scenario](../crates/ruvue-backend-ruvis/tests/fixtures/layout-events/layout.json)
-checks initial delivery, unchanged geometry, resizing, visibility, component
-routing and remounting. Run it from its directory with
-`ruvue test App.rv --scenario layout.json --engine quickjs --scale 1 --json`.
-Repeat with `--engine v8` and `--scale 2` to verify logical coordinates.
+```ts
+import { document } from "ruvue/host"
+const status = ref("")
+const sizes = new document.defaultView.ResizeObserver(([entry]) => {
+    const size = entry.borderBoxSize[0]
+    status.value = size.inlineSize + " x " + size.blockSize
+})
+function start() {
+    const node = document.getElementById("box")
+    if (node) sizes.observe(node)
+}
+function stop() { sizes.disconnect() }
+```
+
+During setup use `document.defaultView.requestAnimationFrame(start)` to wait
+for the first viewport. Observe a replacement node again even if its ID is
+unchanged. Offline tests must advance the clock for a subsequent frame.
+A previously observed box that disappears reports zero size once.
+Unloading the component releases outstanding subscriptions and callbacks.
+
+## Scope and verification
+
+The sealed API exposes border box sizes and viewport-root intersections.
+Content boxes, device pixel boxes and custom intersection roots remain
+outside the public contract. Accurate offscreen measurements require
+Ruvis capabilities `layout-boxes` and `intersection-geometry` revision 1.
+The registry release 0.2.3 does not provide them.
+
+Run [the lifecycle scenario](../crates/ruvue-backend-ruvis/tests/fixtures/layout-events/layout.json)
+from its directory with
+`ruvue test App.rv --scenario layout.json --ruvis-path <renderer> --engine quickjs --scale 1 --json`.
+Repeat with V8 and at scale 2. Run `python tools/m35/clip.py <cli>` with
+`RUVIS_PATH` set to the same renderer to check ancestor clipping at three scales.

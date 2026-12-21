@@ -51,6 +51,8 @@ pub struct CssPlayer {
 }
 #[derive(Debug, Default, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct CssPlan {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub starting: Vec<(String, CssValue)>,
     pub animations: Vec<CssPlayer>,
     pub transitions: Vec<CssTiming>,
     pub base: Vec<(String, CssValue)>,

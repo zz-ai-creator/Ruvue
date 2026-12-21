@@ -17,7 +17,7 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
     let layout = ruvue_compiler::layout_tag(tag);
     let (fields, text, elements, mut data) = match layout {
         "window" => (
-            "title width height tab-boundary",
+            "title width height tab-boundary @resize",
             false,
             true,
             json!({
@@ -27,7 +27,7 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
             }),
         ),
         "div" => (
-            "@layout @click @keydown @keyup disabled :disabled aria-label accessible-label role aria-modal dismiss-focus aria-pressed aria-expanded aria-selected aria-controls aria-haspopup aria-disabled aria-checked aria-orientation aria-valuemin aria-valuemax aria-valuenow aria-valuetext aria-invalid aria-labelledby aria-describedby aria-required tabindex",
+            "@click @keydown @keyup disabled :disabled aria-label accessible-label role aria-modal dismiss-focus aria-pressed aria-expanded aria-selected aria-controls aria-haspopup aria-disabled aria-checked aria-orientation aria-valuemin aria-valuemax aria-valuenow aria-valuetext aria-invalid aria-labelledby aria-describedby aria-required tabindex",
             true,
             true,
             json!({
@@ -218,7 +218,7 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
             }),
         ),
         "surface" => (
-            ":source width height :width :height @layout",
+            ":source width height :width :height",
             false,
             false,
             json!({"defaults":{"objectFit":"fill","objectPosition":"50% 50%"},"requiredAttributes":[":source"],
@@ -326,6 +326,13 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
             attrs.push(json!(key));
         }
     };
+    if ruvue_compiler::popover_box(layout) {
+        add("popover");
+    }
+    if layout == "button" {
+        add("popovertarget");
+        add("popovertargetaction");
+    }
     if !matches!(layout, "br" | "option") {
         add("data-*");
         if tag != "window" {
@@ -375,6 +382,7 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
             add(":value");
         }
         add("draggable");
+        add(":draggable");
     }
     if matches!(tag, "time" | "ins") {
         add("datetime");
@@ -411,7 +419,8 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
         add("@contextmenu");
     }
     if tag == "div" {
-        add("@viewport");
+        add("@scroll");
+        add("@scrollend");
         add("scrollbars");
         add("windowing");
     }
@@ -470,11 +479,6 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
     if tag == "div" {
         data["windowing"] = json!({"values":["none","fixed"],"default":"none","dynamic":false,"limit":"one vertical viewport with a direct keyed fixed-height repeat"});
         data["scrollbars"] = json!({"values":["none","auto"],"default":"none","dynamic":false});
-        data["viewport"] = json!({
-            "arguments":["x","y","maxX","maxY","width","height","visible","left","top","right","bottom"],
-            "rangeAndSize":"logical px","clip":"physical client px, half-open",
-            "frequency":"first sample and changes after layout","occlusion":false
-        });
     }
     let inline = matches!(
         layout,
@@ -489,5 +493,9 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
                 .collect::<Vec<_>>()
         );
     }
+    if ruvue_compiler::popover_box(layout) {
+        data["limitations"].as_array_mut().unwrap().push(json!("Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."));
+    }
+    data["cssContract"] = crate::css_contract::tag_ref(tag);
     Some(data)
 }

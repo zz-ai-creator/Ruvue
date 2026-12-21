@@ -74,4 +74,4 @@ impl State {
 1. 双击上方绘图区红色方块内部，结果包含图形 ID 1 和局部坐标。下方画布重放记录的路径。
 2. 先按 Swap 切到蓝色，再按 Pan 或 Zoom。两个动作都更新第二个相机。双击移动后的图形，核对 ID 不变。保留字符串 ID，避免丢失 64 位精度。
 3. 两次 Hide 验证隐藏恢复，两次 Mount 移除并重建视图。父级仍持有两个来源，不再使用时释放所有者。
-4. 外部帧参阅[生产者](../../examples/surface/preview.rs)和[绑定](../../examples/surface/App.rv)。调整大小后对比生产尺寸与 `@layout`。单独核验像素和设备回退后再判断 GPU 绘制。
+4. 外部帧参阅[生产者](../../examples/surface/preview.rs)和[绑定](../../examples/surface/App.rv)。调整大小后对比生产尺寸与 `ResizeObserver`。单独核验像素和设备回退后再判断 GPU 绘制。

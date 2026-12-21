@@ -9,8 +9,9 @@ from native_hosts import NativeHosts
 parser = argparse.ArgumentParser()
 parser.add_argument("cli", type=Path)
 parser.add_argument("--browser", type=Path)
+parser.add_argument("--focus-chain",action="store_true")
 args = parser.parse_args()
-out = Path(__file__).resolve().parents[2] / "target/css-constraints"
+out = Path(__file__).resolve().parents[2] / ("target/css-constraint-focus" if args.focus_chain else "target/css-constraints")
 out.mkdir(parents=True, exist_ok=True)
 markup = """<div class="form">
 <input aria-label="Email" type="email" required aria-invalid="false" v-model="state.email"/>
@@ -27,6 +28,11 @@ input:optional {height:32px}
 input:valid {width:148px}
 input:invalid {width:112px}
 .form:has(> input:invalid) > button {width:162px}
+"""
+if args.focus_chain:
+    css += """
+input:focus:invalid:focus {width:136px}
+input:focus:invalid {width:124px}
 """
 script = """<script lang="rust">
 #[derive(Default)]
@@ -49,6 +55,8 @@ with sync_playwright() as pw:
             ("Report", 80 if email and consent else 162, 30),
         ]:
             box = page.get_by_role("button", name=label) if label == "Report" else page.get_by_label(label)
+            if args.focus_chain and label=="Email" and not email and box.evaluate("el=>el.matches(':focus')"):
+                width=136
             bounds = box.bounding_box()
             assert bounds and (bounds["width"], bounds["height"]) == (width, height), (label, bounds)
             steps.append({"assertBounds": dict(label=label, width=width, height=height, tolerance=0)})

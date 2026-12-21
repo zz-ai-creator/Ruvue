@@ -13,5 +13,7 @@
   {"click":"Grow"},
   {"assertVisible":"4 8/8/160/24"},
   {"click":"Mount"},
+  {"assertVisible":"4 8/8/160/24"},
+  {"advanceMs":16},
   {"assertVisible":"5 8/8/80/24"}
 ]

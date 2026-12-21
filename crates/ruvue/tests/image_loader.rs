@@ -1,5 +1,5 @@
+use ruvue::ruvue_runtime::images::ImageCancellation;
 use ruvue::{ImageLoader, ruvue_runtime::images::Transport, set_image_loader};
-use std::sync::atomic::AtomicBool;
 
 struct Custom;
 impl ImageLoader for Custom {
@@ -15,7 +15,7 @@ impl ImageLoader for Custom {
 #[test]
 fn registered_loader_is_authoritative() {
     let mut worker = Transport::default();
-    let flag = AtomicBool::new(false);
+    let flag = ImageCancellation::default();
     #[cfg(not(feature = "network-images"))]
     assert_eq!(
         worker

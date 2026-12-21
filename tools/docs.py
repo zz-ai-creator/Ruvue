@@ -1,6 +1,9 @@
 """Generate bilingual reference pages from the built CLI. Python 3.10+."""
 import argparse
+import csv
+import io
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -30,9 +33,15 @@ def output(path, text):
         path.write_text(text, encoding="utf8", newline="\n")
 
 
+# The published reference always describes the locked Cargo renderer.
+# Developer overrides remain active for separate runtime and desktop checks.
+reference_env = os.environ.copy()
+reference_env.pop("RUVIS_PATH", None)
+
+
 def cli(*command, diagnostic=False):
     result = subprocess.run([args.cli.resolve(), *command, "--json"], cwd=ROOT,
-                            capture_output=True, timeout=600)
+                            capture_output=True, timeout=600, env=reference_env)
     if result.returncode and not diagnostic:
         raise RuntimeError(result.stderr, result.stdout[:900])
     data = json.loads(result.stdout)
@@ -167,6 +176,14 @@ button|-webkit-appearance:button
 for side in ("top", "left", "right", "bottom"):
     samples += f"div|padding-{side}:2px;margin-{side}:2px;border-{side}:1px solid #000\n"
 
+for edge in ("top", "right", "bottom", "left", "inline", "block",
+             "inline-start", "inline-end", "block-start", "block-end"):
+    if edge.startswith(("inline", "block")):
+        samples += f"div|border-{edge}:2px solid red\n"
+    samples += f"div|border-{edge}-width:3px;border-{edge}-style:solid;border-{edge}-color:red\n"
+
+samples += "div|overflow-inline:hidden;overflow-block:auto\ntext|text-wrap:wrap;text-wrap-mode:nowrap\n"
+samples += "div|filter:invert(100%);backdrop-filter:blur(2px);mix-blend-mode:multiply\n"
 probes = []
 with tempfile.TemporaryDirectory() as tmp:
     path = Path(tmp) / "App.rv"
@@ -189,6 +206,20 @@ if not any(p["status"] == "rejected" for p in probes) or not any(
 
 keys = "schemaVersion contract eventContract elements elementContracts directives cssLite dynamicStyles commands rustView modules scriptHost keyboard complexScripts".split()
 data = {k: cap[k] for k in keys}
+css_contract = cap["cssContract"]
+records = css_contract["probes"]
+if len(records) != 496 or len({r["property"] for r in records}) != len(records):
+    raise SystemExit("CSS contract requires 496 distinct declaration probes")
+data["cssContract"] = {k: v for k, v in css_contract.items() if k != "probes"}
+data["cssContract"]["reference"] = "css-probes.json"
+output(REF / "css-probes.json", dump(css_contract))
+matrix = io.StringIO()
+writer = csv.writer(matrix, lineterminator="\n")
+writer.writerow(["property", "tag", "value", "expected", "diagnostic"])
+for probe in records:
+    writer.writerow([probe[key] for key in ("property", "tag", "value", "outcome")] +
+                    [probe.get("diagnostic", "")])
+output(ROOT / "tools/css-compat/properties.csv", matrix.getvalue())
 data["cssProbes"] = probes
 output(REF / "capabilities.json", dump(data))
 # Keep the target contract separate from currently usable template bindings.
@@ -196,23 +227,58 @@ contract = data["eventContract"]
 events = contract["events"]
 names = [e["name"] for e in events]
 assert len(names) == len(set(names)) == 68
+assert all(type(e["composed"]) is bool for e in events)
+snapshot = contract["standardListenerSnapshot"]
+assert next(e for e in events if e["name"]=="input")["editorModelFields"]==["target.value","inputType","isComposing","data"]
+assert "composed" in snapshot["fields"] and snapshot["dispatch"] == "queued"
+assert snapshot["rust"] == {"parameter":"EventSnapshot","methodReference":True,"explicitArgument":"$event","cancellation":False}
+common_fields = ", ".join(f"`{key}`" for key in snapshot["fields"])
+controls = ", ".join(f"`$event.{key}()`" for key in snapshot["synchronousTemplateControls"])
 assert {e["test"] for e in events} == {"E0.registry." + n for n in names}
 assert not {"dragcancel", "viewport", "layout"} & set(names)
 assert contract["templateReady"] is False and contract["nativeRouting"] is False
 types = ["// E0 contract only. No ambient host bindings. Requires lib.dom.", "export interface NativeEventMap {"]
 for e in events:
-    types.append(f'  {e["name"]}: {e["interface"]};')
+    interface = e["interface"]
+    if interface == "ToggleEvent":
+        # lib.dom in TS 5.9 omits source. Keep the correction local to this map.
+        interface += " & { readonly source: " + contract["fieldContracts"]["source"]["type"] + " }"
+    types.append(f'  {e["name"]}: {interface};')
 types.extend(["}", "export type NativeListener<K extends keyof NativeEventMap> = (event: NativeEventMap[K]) => void;"])
 output(ROOT / "types/events.d.ts", "\n".join(types))
 for lang in ("en", "zh"):
     zh = lang == "zh"
     lines = ["# E0 事件契约" if zh else "# E0 event contract", "",
-             "候选宿主仅部分接入。projected 表示编译器可投影列出的字段，native-click 覆盖普通元素、原生控件和显式 ARIA 按钮。div 的独立焦点和键盘行为要求 element-behavior 1，controlled-value 为受控输入。checkbox-radio-editor-single-select 包括复选框、单选按钮、文本编辑器与单选下拉框。文本提交用 change 读取 target.value。对复选框与单选按钮，click、input 和 change 的 choiceFields 提供 target.checked 和 target.indeterminate。router-only 仅验证事件管线，details-anchored-popup 覆盖折叠元素和锚定弹层的 toggle，模态对话框的 cancel 与 close 需要 popup-events 1，formdata 模板回调读取有序字符串快照，unverified 尚未确认。原生路由要求 Ruvis 的 raw-input、activation-preview、edit-preview、motion-events 均为版本 1，注册表 0.2.3 不具备。Conditional 取决于来源。" if zh else
-             "Partial integration. projected lists compiler projections, native-click covers ordinary elements, native controls and explicit ARIA buttons. Independent focus and keyboard behavior on div requires element-behavior 1, controlled-value covers controlled editors. For text controls change exposes target.value on commit. For checkboxes and radios, click, input and change expose target.checked and target.indeterminate via choiceFields. router-only verifies dispatch alone and details-anchored-popup covers toggle on disclosures and anchored popups. Modal cancel and close require popup-events 1. Formdata handlers in templates receive ordered string snapshots. Native routing requires revision 1 of raw-input, activation-preview, edit-preview and motion-events, unavailable in registry 0.2.3. Conditional flags depend on the producer.",
-             "", "| Name | Interface | Target | Bubbles | Cancelable | Stage | Candidate | Projected fields |", "|---|---|---|---|---|---|---|---|"]
+             "候选宿主仅部分接入。projected 表示编译器可投影列出的字段，native-click 覆盖普通元素、原生控件和显式 ARIA 按钮。div 的独立焦点和键盘行为要求 element-behavior 1，controlled-value 为受控输入。checkbox-radio-editor-single-select 包括复选框、单选按钮、文本编辑器与单选下拉框。焦点和指针边界事件中，Rust 用 `$event.relatedTarget.id` 读取关联节点 ID。没有关联节点或节点无 ID 时都得到空字符串。JS/TS 方法中可用 `event.relatedTarget?.id` 区分 null 目标和空 ID。文本提交用 change 读取 target.value。对复选框与单选按钮，click、input 和 change 的 choiceFields 提供 target.checked、target.indeterminate 和 [target.value](../../tools/events/ChoiceValue.rv)。未指定 value 时提交值为 on，取消选中不改变该值。router-only 仅验证事件管线，普通元素 popover 的 beforetoggle 仅在打开时可取消，状态切换后排队发送 toggle。details 只发送 toggle。模态对话框的 cancel 与 close 需要 popup-events 1，formdata 模板回调读取有序字符串快照，unverified 尚未确认。原生路由要求 Ruvis 的 raw-input、activation-preview、edit-preview、motion-events 均为版本 1，注册表 0.2.3 不具备。Conditional 取决于来源。" if zh else
+             "Partial integration. projected lists compiler projections, native-click covers ordinary elements, native controls and explicit ARIA buttons. Independent focus and keyboard behavior on div requires element-behavior 1, controlled-value covers controlled editors. For focus and pointer boundary events, Rust projects `$event.relatedTarget.id` as an empty string if the node is absent or has no ID. In JS/TS methods, use `event.relatedTarget?.id` to distinguish a null target from an empty ID. For text controls change exposes target.value on commit. For checkboxes and radios, click, input and change expose target.checked, target.indeterminate and [target.value](../../tools/events/ChoiceValue.rv) via choiceFields. The default value is on and stays unchanged when unchecked. router-only verifies dispatch alone. On ordinary elements with popover, beforetoggle is cancelable only when opening. A state change queues toggle. The details element fires only toggle. Modal cancel and close require popup-events 1. Formdata handlers in templates receive ordered string snapshots. Native routing requires revision 1 of raw-input, activation-preview, edit-preview and motion-events, unavailable in registry 0.2.3. Conditional flags depend on the producer.",
+             "",
+             "图片请求（img-request）成功时派发 load，失败时派发 error。换源或卸载会丢弃过期结果，不会合成 abort。window-size 仅用于窗口。css-motion 表示元素的 CSS 动画和过渡，生成的 ::before 和 ::after 以所属元素为事件目标。延迟动画取消时的浏览器差异见[时序对照](../../tools/events/README.md#generated-boxes)。" if zh else
+             "img-request delivers load or error for the current image. Replacing the source or unmounting discards stale results without synthesizing abort. window-size covers the window only. css-motion covers CSS animations and transitions on elements. Generated ::before and ::after boxes target the originating element. See the [delayed cancellation discrepancy](../../tools/events/README.md#generated-boxes).",
+             "",
+             ("标准监听器的排队快照包含 " if zh else "Queued standard listener snapshots include ") + common_fields + ("。" if zh else "."),
+             ("模板中可独立同步调用 " if zh else "Standalone synchronous template calls include ") + controls + ("。" if zh else "."),
+             ("当前 isTrusted 为 false。composed 是事件标志。Chrome 的 submit 差异见[实测记录](../../tools/events/README.md#composed-flag)。" if zh else "Currently isTrusted is false. For the Chrome submit difference see [composed flag observations](../../tools/events/README.md#composed-flag)."),
+             "",
+             'Rust 方法引用 `@click="record"` 将公共事件字段传给 `fn record(&mut self, e: EventSnapshot)`。显式调用可写 `record($event)`，也可将快照与单独的字段组合。用 `e.target_id()`、`e.current_target_id()` 和 `e.composed_path()` 读取派发时的路径。快照不能取消默认动作。需要取消时使用 `.prevent` 或同步控制语句。参见 [Rust 示例](../../tools/events/Snapshot.rv) 和 [TypeScript 对照](../../tools/events/CommonTS.rv)。' if zh else
+             'The Rust method reference `@click="record"` passes common event fields to `fn record(&mut self, e: EventSnapshot)`. An explicit call may use `record($event)` or combine the snapshot with scalar projections. Read the dispatch path with `e.target_id()`, `e.current_target_id()` and `e.composed_path()`. A snapshot cannot cancel a default action. Use `.prevent` or synchronous control statements for cancellation. See the [Rust example](../../tools/events/Snapshot.rv) and [TypeScript equivalent](../../tools/events/CommonTS.rv).',
+             "",
+             '[编辑前事件](../../tools/events/BeforeValue.rv) 的 `target.value` 是本次修改前的已提交文本，`input` 读取修改后文本。密码框不传原文。阻止可取消的 `beforeinput` 后不会产生对应的 `input`。[父容器委托](../../tools/events/EditorParent.rv) 可从 `@input.capture`、`@input` 和 `@change` 读取后代控件的 `target.value`。复选框的 value 是提交值，勾选状态另看 checked。下拉框和复选框触发普通 Event，Rust 委托监听中缺少的 inputType 和 data 投影为空字符串，isComposing 为 false。普通文本框使用 `v-model` 或 [受控 `:value`](../../tools/events/Controlled.rv) 配合 `@input` 时，可读取 `target.value`、`inputType`、`isComposing`、`data`。删除时 `data` 在 Rust 字符串投影中为空，在 JS/TS 中为 null。受控输入由处理函数决定是否写回，处理函数拒绝后恢复原值，失焦不提交被拒绝的修改。[一次性监听](../../tools/events/ControlledOnce.rv) 消耗后，后续输入保留在编辑器中，失焦仍可提交 change。普通模型在目标捕获监听后、普通输入监听前更新，`.lazy` 等到 change。参见 [Rust](../../tools/events/ModelInput.rv) 和 [TS](../../tools/events/ModelInputTS.rv)。[捕获阶段触发界面刷新](../../tools/events/README.md#text-input-and-model-listeners) 仍有时序差异。' if zh else
+             '[Beforeinput](../../tools/events/BeforeValue.rv) projects the previous committed text as `target.value`. Input projects the resulting text. Password text stays private. Preventing a cancelable beforeinput suppresses the corresponding input. [Delegated listeners](../../tools/events/EditorParent.rv) on a container read a descendant control’s `target.value` in `@input.capture`, `@input` and `@change`. A checkbox value is its submission value. Its checked state is separate. Selects and checkboxes fire plain Events. Rust projects absent inputType and data as empty strings and isComposing as false in delegated input handlers. Text editors using `@input` with `v-model` or [controlled `:value`](../../tools/events/Controlled.rv) expose `target.value`, `inputType`, `isComposing` and `data`. Deletion projects `data` as an empty Rust string or JS/TS null. For controlled inputs the handler decides whether to update the source. Edits rejected by the handler revert without a change event on blur. After a [once listener](../../tools/events/ControlledOnce.rv) runs, subsequent edits stay in the editor and can trigger change on blur. With `v-model`, the model updates after target capture and before ordinary input listeners. The `.lazy` modifier waits for change. See [Rust](../../tools/events/ModelInput.rv), [TS](../../tools/events/ModelInputTS.rv) and the [reactive capture timing difference](../../tools/events/README.md#text-input-and-model-listeners).',
+             "", "| Name | Interface | Target | Bubbles | Cancelable | Composed | Stage | Candidate | Projected fields |", "|---|---|---|---|---|---|---|---|---|"]
     for e in events:
         lines.append("| " + " | ".join(str(e[k]).replace("|", " or ") for k in
-                     ("name", "interface", "target", "bubbles", "cancelable", "stage", "candidateBinding")) + " | " + ", ".join(e["projectedFields"]) + " |")
+                     ("name", "interface", "target", "bubbles", "cancelable", "composed", "stage", "candidateBinding")) + " | " + ", ".join(e["projectedFields"]) + " |")
+    lines += ["", "## 事件字段类型与单位" if zh else "## Event field types and units", "",
+              "下表描述接口契约。模板可读字段见上表 Projected fields。deltaMode 为 0、1、2 时分别按 CSS 像素、行、页计算。" if zh else
+              "These types describe the interface. See Projected fields above for template access. A deltaMode of 0, 1 or 2 selects CSS pixels, lines or pages respectively.",
+              "", "| Field | Type | Unit |", "|---|---|---|"]
+    fields = dict(contract["fieldContracts"])
+    for e in events:
+        for name, field in e.get("fieldOverrides", {}).items():
+            fields[e["interface"] + "." + name] = field
+    for name, field in sorted(fields.items()):
+        ty = field["type"].replace("|", "or")
+        lines.append(f"| {name} | {ty} | {field['unit'] or '—'} |")
     output(REF / ("events.zh-CN.md" if zh else "events.md"), "\n".join(lines))
 
 print("Tags", len(contracts), "CSS", len(probes), {s: sum(p["status"] == s for p in probes)
@@ -326,6 +392,12 @@ for zh in (False, True):
     output(REF / f"elements{suffix}.md", "\n\n".join(filter(None, lines)))
 
     lines = page("css", tr("CSS reference", "CSS 支持参考"))
+    lines.append(tr(
+        "The [496 declaration probes](css-probes.json) record compile outcomes on the locked renderer. "
+        "Each value is scoped to its sample tag. `wideAccepted` lists accepted CSS-wide keywords. "
+        "A `renderer` entry specifies an additional capability requirement.",
+        "[496 项声明探针](css-probes.json) 记录锁定渲染器的编译结果。取值限于样例标签。"
+        "`wideAccepted` 列出可编译的全局关键字，`renderer` 指出附加能力要求。"))
     lines.append(tr("Each row is one isolated Rust component checked with `ruvue context`. "
                     "Accepted means no diagnostic for this combination. A warning needs inspection. "
                     "Rejection applies to this sample. No row certifies painting or browser parity.",
@@ -432,6 +504,9 @@ for engine, tag in (("native", "input"), ("quickjs", "button"), ("v8", "select")
     query = json.loads(subprocess.check_output([
         sys.executable, ROOT / "tools/doc_query.py", engine, tag, "--property", "display"
     ]))
+    if query["declarationProbes"] != [
+            r for r in records if r["tag"] == tag and r["property"] == "display"]:
+        errors.append(f"CSS probe drift: {engine}/{tag}")
     if query["element"] != contracts[tag] or query["samples"] != [
             p for p in probes if p["tag"] == tag and p["property"] == "display"]:
         errors.append(f"Query contract drift: {engine}/{tag}")

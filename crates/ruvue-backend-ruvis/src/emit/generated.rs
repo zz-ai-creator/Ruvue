@@ -4,21 +4,61 @@ use super::*;
 pub(super) fn expand(c: &mut Component) {
     let mut generators = Vec::new();
     let available = template_classes(&c.root);
+    let possible = |base: &str| {
+        !base.split_whitespace().any(|part| {
+            crate::style::selector(part).0.split('.').any(|atom| {
+                !atom.is_empty()
+                    && !atom.starts_with('@')
+                    && !crate::style::matches_atom(&c.root, atom, |name| available.contains(name))
+            })
+        })
+    };
+    let mut disclosures = Vec::new();
+    let mut progress = false;
     for rule in &mut c.styles {
+        // Native parts are painted by the owner. Keep their declarations
+        // in a private namespace so they cannot hide or recolor the owner.
+        if let Some((base, part @ ("-webkit-scrollbar" | "picker-icon"))) =
+            rule.class.rsplit_once("::")
+        {
+            for d in &mut rule.values {
+                d.name = format!("::{part}/{}", d.name);
+            }
+            rule.class = base.to_owned();
+            continue;
+        }
+        if let Some((base, part)) = rule.class.rsplit_once("::")
+            && matches!(
+                part,
+                "-webkit-progress-bar"
+                    | "-webkit-progress-value"
+                    | "-moz-progress-bar"
+                    | "-ms-fill"
+            )
+        {
+            progress |= possible(base);
+            let side = if part == "-webkit-progress-bar" {
+                "$progress-track"
+            } else {
+                "$progress-value"
+            };
+            rule.class = format!("{base}> @{side}");
+            continue;
+        }
+        if let Some(base) = rule.class.strip_suffix("::details-content") {
+            let subject = base.split_whitespace().next_back().unwrap_or_default();
+            if possible(base) {
+                disclosures.push((crate::style::selector(subject).0.to_owned(), rule.scope));
+            }
+            rule.class = format!("{base}> @$details-content");
+            continue;
+        }
         for side in ["before", "after"] {
             let Some(base) = rule.class.strip_suffix(&format!("::{side}")) else {
                 continue;
             };
             if let Some(d) = rule.values.iter().find(|d| d.name == "content")
-                && !base.split_whitespace().any(|part| {
-                    crate::style::selector(part).0.split('.').any(|atom| {
-                        !atom.is_empty()
-                            && !atom.starts_with('@')
-                            && !crate::style::matches_atom(&c.root, atom, |name| {
-                                available.contains(name)
-                            })
-                    })
-                })
+                && possible(base)
             {
                 let subject = base.split_whitespace().next_back().unwrap_or_default();
                 generators.push((
@@ -33,6 +73,98 @@ pub(super) fn expand(c: &mut Component) {
             }
             rule.class = format!("{base}> @${side}");
         }
+    }
+    fn disclosure_boxes(n: &mut UiNode, rules: &[(String, Option<usize>)]) {
+        for child in &mut n.children {
+            disclosure_boxes(child, rules);
+        }
+        if n.source_tag != "details"
+            || !rules.iter().any(|(subject, scope)| {
+                scope.is_none_or(|id| n.scopes.contains(&id))
+                    && subject.split('.').all(|atom| {
+                        // Binding attributes (including open) are projected later.
+                        // Only rule out unavailable literal classes at this stage.
+                        atom.starts_with('@')
+                            || crate::style::matches_atom(n, atom, |name| {
+                                n.attributes.iter().any(|a| {
+                                    a.name == "class"
+                                        && (a.role == Role::Class
+                                            || a.value.split_whitespace().any(|v| v == name))
+                                })
+                            })
+                    })
+            })
+        {
+            return;
+        }
+        let Some(mut gate) = n
+            .attributes
+            .iter()
+            .find(|a| a.name == "rv-disclosure")
+            .cloned()
+        else {
+            return;
+        };
+        gate.name = "rv-content-open".into();
+        gate.spelling = "@[details-content]".into();
+        let Some(index) = n
+            .children
+            .iter()
+            .position(|child| child.source_tag == "summary")
+        else {
+            return;
+        };
+        n.children.insert(
+            index + 1,
+            UiNode {
+                source_tag: "$details-content".into(),
+                tag: "div".into(),
+                scopes: n.scopes.clone(),
+                flow: ruvue_compiler::Flow::Always,
+                byte: n.byte,
+                root: false,
+                attributes: vec![gate],
+                children: vec![],
+                inline_children: vec![],
+                content: None,
+                conditional: false,
+                raw_text: None,
+                origin: n.origin.clone(),
+            },
+        );
+    }
+    if !disclosures.is_empty() {
+        disclosure_boxes(&mut c.root, &disclosures);
+    }
+    fn progress_boxes(n: &mut UiNode) {
+        if n.source_tag == "progress" {
+            let part = |name: &str, children| UiNode {
+                source_tag: name.into(),
+                tag: "div".into(),
+                scopes: n.scopes.clone(),
+                flow: ruvue_compiler::Flow::Always,
+                byte: n.byte,
+                root: false,
+                attributes: vec![],
+                children,
+                inline_children: vec![],
+                content: None,
+                conditional: false,
+                raw_text: None,
+                origin: n.origin.clone(),
+            };
+            n.children.push(part(
+                "$progress-track",
+                vec![part("$progress-value", vec![])],
+            ));
+            return;
+        }
+        for child in &mut n.children {
+            progress_boxes(child);
+        }
+    }
+    if progress {
+        progress_boxes(&mut c.root);
     }
     if generators.is_empty() {
         return;

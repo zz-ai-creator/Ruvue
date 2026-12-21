@@ -1,1 +1,6 @@
-[{"assertVisible":"Elapsed 0"},{"advanceMs":350},{"assertVisible":"Elapsed 600"}]
+[
+  {"assertVisible":"Elapsed 0"},
+  {"advanceMs":110},{"assertVisible":"Elapsed 100"},
+  {"advanceMs":100},{"assertVisible":"Elapsed 300"},
+  {"advanceMs":140},{"assertVisible":"Elapsed 600"}
+]

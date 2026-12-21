@@ -292,3 +292,173 @@ fn dimension_comparison_tables() {
         }
     }
 }
+
+#[test]
+fn compositing_roundtrip_and_bounds() {
+    use binary::{Composite, LayerFilter};
+    let mut view: View = binary::decode(&example()).unwrap();
+    let value = Composite {
+        filters: vec![
+            LayerFilter::Blur(2.),
+            LayerFilter::Matrix([0.5; 20]),
+            LayerFilter::Shadow([-2., 4.], 3., 0x12345678),
+        ],
+        backdrop: 8.,
+        blend: 1,
+    };
+    view.styles[0].effects.composite = value.clone();
+    let mut view: View = binary::decode(&binary::encode(view).unwrap()).unwrap();
+    assert_eq!(view.styles[0].effects.composite, value);
+    view.styles[0].effects.composite.blend = 16;
+    assert!(view.validate_tables().is_err());
+}
+
+#[test]
+fn viewport_orientation_and_motion_round_trip_independently() {
+    let bytes = example();
+    for orientation in [false, true] {
+        for motion in [false, true] {
+            let mut view = binary::decode(&bytes).unwrap();
+            view.orientation_media = orientation;
+            view.motion_media = motion;
+            let encoded = binary::encode(view).unwrap();
+            if !orientation && !motion {
+                assert_eq!(encoded, bytes);
+            }
+            let restored = binary::decode(&encoded).unwrap();
+            assert_eq!(restored.orientation_media, orientation);
+            assert_eq!(restored.motion_media, motion);
+        }
+    }
+}
+
+#[test]
+fn extra_viewport_axes_round_trip_and_validate() {
+    let mut view = binary::decode(&example()).unwrap();
+    view.extra_axes = [vec![120.5, 240.], vec![1., 4. / 3.]];
+    view.resolution = vec![1.25, 2.];
+    view.orientation_media = true;
+    view.motion_media = true;
+    let expected = view.extra_axes.clone();
+    let mut restored = binary::decode(&binary::encode(view).unwrap()).unwrap();
+    assert_eq!(restored.extra_axes, expected);
+    assert_eq!(restored.resolution, vec![1.25, 2.]);
+    assert!(restored.orientation_media && restored.motion_media);
+    for invalid in [
+        vec![1., 1.],
+        vec![-1.],
+        vec![f32::NAN],
+        vec![f32::INFINITY],
+        vec![2., 1.],
+    ] {
+        restored.extra_axes[1] = invalid;
+        assert!(restored.validate_tables().is_err());
+    }
+}
+
+#[test]
+fn starting_values_roundtrip_and_reject_mismatched_tracks() {
+    use binary::motion::{CssPlan, CssValue};
+    let mut view = binary::decode(&example()).unwrap();
+    let mut plan = CssPlan::default();
+    plan.starting
+        .push(("opacity".into(), CssValue::Scalar(0.2)));
+    view.styles[0].effects.motion = Some(plan.clone());
+    let encoded = binary::encode(view).unwrap();
+    let mut restored = binary::decode(&encoded).unwrap();
+    assert_eq!(restored.styles[0].effects.motion.as_ref(), Some(&plan));
+    plan.starting[0].0 = "translate".into();
+    restored.styles[0].effects.motion = Some(plan);
+    assert!(
+        binary::encode(restored)
+            .and_then(|b| binary::decode(&b))
+            .is_err()
+    );
+}
+
+#[test]
+fn background_layers_round_trip_in_order_and_validate_together() {
+    use binary::{LayerField, LayerFill};
+    let mut view = binary::decode(&example()).unwrap();
+    let fill = LayerFill {
+        field: LayerField::Linear([0., 0.], [0., 1.]),
+        stops: vec![(0., 0x11223344), (1., 0xff0000ff)],
+    };
+    let fx = &mut view.styles[0].effects;
+    fx.layer_background = Some(fill.clone());
+    fx.underlays = vec![fill.clone(); 14];
+    let mut decoded = binary::decode(&binary::encode(view).unwrap()).unwrap();
+    let fx = &mut decoded.styles[0].effects;
+    assert_eq!(fx.underlays, vec![fill.clone(); 14]);
+    fx.underlays.push(fill);
+    assert!(decoded.validate_tables().is_err());
+    decoded.styles[0].effects.underlays.truncate(1);
+    decoded.styles[0].effects.layer_background = None;
+    assert!(decoded.validate_tables().is_err());
+}
+
+#[test]
+fn named_grid_metadata_roundtrips_and_rejects_invalid_geometry() {
+    use binary::{GridValue as G, LayoutValue};
+    let mut view: View = binary::decode(&example()).unwrap();
+    let areas = "grid_template_areas";
+    let names = "grid_template_row_names";
+    let line = "grid_column.start";
+    for (key, value, ok) in [
+        (names, G::Names(vec![vec!["列".into()], vec![]]), true),
+        (names, G::Names(vec![vec![]; 258]), false),
+        (names, G::Names(vec![vec![String::new()], vec![]]), false),
+        (line, G::Line("a".into(), -2), true),
+        (line, G::Span("a".into(), 2), true),
+        (line, G::Line("a".into(), 32768), false),
+        (line, G::Span("b".into(), 65535), false),
+        (names, G::Line("a".into(), 1), false),
+        (
+            areas,
+            G::Areas(1, 2, vec![("a".into(), [1, 1, 2, 3])]),
+            true,
+        ),
+        (
+            areas,
+            G::Areas(1, 2, vec![("a".into(), [1, 1, 2, 4])]),
+            false,
+        ),
+        (
+            areas,
+            G::Areas(1, 2, vec![("a".into(), [0, 1, 2, 3])]),
+            false,
+        ),
+        (
+            areas,
+            G::Areas(
+                1,
+                2,
+                vec![("a".into(), [1, 1, 2, 3]), ("b".into(), [1, 2, 2, 3])],
+            ),
+            false,
+        ),
+        (
+            areas,
+            G::Areas(
+                1,
+                2,
+                vec![("a".into(), [1, 1, 2, 2]), ("a".into(), [1, 2, 2, 3])],
+            ),
+            false,
+        ),
+    ] {
+        let expected = serde_json::to_value(&value).unwrap();
+        view.styles[0]
+            .layout
+            .insert(key.into(), LayoutValue::Grid(value));
+        assert_eq!(view.validate_tables().is_ok(), ok, "{expected}");
+        if ok {
+            view = binary::decode(&binary::encode(view).unwrap()).unwrap();
+            assert_eq!(
+                serde_json::to_value(&view.styles[0].layout[key]).unwrap(),
+                expected
+            );
+        }
+        view.styles[0].layout.remove(key);
+    }
+}

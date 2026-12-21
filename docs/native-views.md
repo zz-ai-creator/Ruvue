@@ -230,7 +230,22 @@ Use pointer events for scrubbing. Save the starting coordinate and value on pres
 
 The capture modifier selects the dispatch phase. The inline method captures the pointer synchronously so moves outside the control still reach it. Release or cancellation ends capture. Use logical client coordinates to compute displacement. Capture alone does not suppress click. See [Timeline.rv](../examples/rust-workbench/kit/src/Timeline.rv).
 
-For data transfer, use `draggable="true"` on the source and `@dragover.prevent` on the target. Handle the operation on `@drop.prevent` and clean up on `@dragend`. This requires the Ruvis candidate with `drag-events=1`. Current template projections provide client coordinates. Synchronous text writes are available through the Rust router.
+### Transferring data
+
+Use a Ruvis checkout with `drag-events=1` and `drag-effects=1` for this example. The source limits operations, the target accepts a drop during dragover, and the final dragend reports the confirmed result. A canceled start has no end event.
+
+```html
+<div :draggable="enabled"
+     @dragstart.capture="$event.dataTransfer.effectAllowed = 'copyMove'"
+     @dragstart="$event.dataTransfer.setData('text/plain', 'Parcel')"
+     @dragend="finish($event.dataTransfer.dropEffect)">Source</div>
+<div @dragover.prevent="$event.dataTransfer.dropEffect = 'move'"
+     @drop.prevent="receive($event.dataTransfer)">Target</div>
+```
+
+The inline writes above run during dispatch. They support string literals in `setData`, `clearData`, `effectAllowed` and `dropEffect`. For computed values, synchronous Rust router listeners can use `ctx.data_transfer()`. A queued Rust handler receives an owned snapshot in `fn receive(&mut self, data: DataTransfer)`. Read `data.get_data("text/plain")` and `data.drop_effect`. In JS or TS use `data.getData("text/plain")` and `data.dropEffect`. Only dragstart and drop can read text. Native file paths stay out of these snapshots.
+
+A literal or bound draggable value accepts true, false or the automatic default. In automatic mode links provide their authored URI and plain text, and images provide their authored URI. HTML serialization, image file export and automatic selection dragging remain open. See [Rust](../tools/events/Data.rv) and [TypeScript](../tools/events/DataTS.rv).
 
 ## Native graphics
 
@@ -284,3 +299,51 @@ For a Cargo application containing Rust components and script components, select
 Keep `ruvue::prepared!();` at crate root and call `run()` from `main`. Run `ruvue prepare` before `cargo build`. Engine selection is part of the generated Rust host and the view document. Changing the engine requires preparing and rebuilding the host. Editing a template or CSS within the existing contract updates the view alone. A hidden script component still contributes an engine dependency, but its VM is created only when needed.
 
 Pure Rust continues to use `engine = "native"` with dependency defaults off. Existing script-only projects keep their current entry. This command does not rewrite your manifest or migrate an existing build script.
+
+## Observing mounted element sizes
+
+Use `<window @resize="refresh()">` for logical viewport changes. For a mounted
+`<div id="panel"/>`, call these handlers after the first layout. The Rust
+methods belong to the state implementation with a `width: f64` field.
+
+```rust
+fn start(&mut self, tasks: &mut Tasks<Self>) {
+    let Some(panel) = tasks.host().reference("panel") else { return };
+    let observer = tasks.resize_observer("panel-size", |state, entries, _| {
+        state.width = entries[0].boxes.content_rect[2] as f64;
+    }).expect("layout-boxes 1");
+    observer.observe(&panel, app::ResizeBox::ContentBox);
+}
+fn stop(&mut self, tasks: &mut Tasks<Self>) {
+    tasks.cancel("panel-size");
+}
+```
+
+```ts
+import { elements, ResizeObserver } from "ruvue/host"
+const width = ref(0)
+const observer = new ResizeObserver(([entry]) => {
+  width.value = entry.contentRect.width
+})
+function start() {
+  const panel = elements("panel")[0]
+  if (panel) observer.observe(panel, { box: "content-box" })
+}
+function stop() { observer.disconnect() }
+```
+
+This requires Ruvis `layout-boxes 1` (tested with local d59f243, unavailable
+in registry 0.2.3). Rust registration returns `TaskError::Unavailable` when
+the hook is absent. Script observation throws. A reference identifies one
+mount. Reordering retains the subscription. A replacement needs a fresh
+reference and observation.
+
+Each observer reports changed targets in observation order after layout.
+Content and border dimensions are logical, before transforms and clipping.
+Choose `BorderBox` / `border-box` or `DevicePixelContentBox` /
+`device-pixel-content-box` to track a different size. Only that size
+triggers delivery. A hidden target with a previously nonzero size reports
+zero. Cancellation invalidates pending delivery. Callbacks run on the
+component worker and changes may coalesce. Delivery can follow presentation.
+Browser pre-paint depth iteration and resize loop errors are not implemented.
+See [Rust](../tools/events/Observe.rv) and [TypeScript](../tools/events/ObserveTS.rv).

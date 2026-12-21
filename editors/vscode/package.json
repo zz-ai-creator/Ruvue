@@ -63,6 +63,7 @@
       ]
     }
   },
+  "activationEvents": ["onLanguage:ruvue"],
   "main": "./dist/extension.cjs",
   "scripts": {
     "build": "esbuild extension.cjs --bundle --platform=node --target=node18 --external:vscode --outfile=dist/extension.cjs",

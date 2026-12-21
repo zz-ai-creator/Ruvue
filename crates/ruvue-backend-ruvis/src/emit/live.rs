@@ -26,7 +26,8 @@ fn invalid_image_content(node: &UiNode, hidden: bool) -> bool {
             || a.name == "tabindex"
             || a.role == Role::Reference
             || (matches!(a.role, Role::Event | Role::NativeListener)
-                && !(node.tag == "img" && matches!(a.name.as_str(), "load" | "error")))
+                && !(node.tag == "img"
+                    && matches!(a.name.split('.').next(), Some("load" | "error" | "abort"))))
     }) || node
         .children
         .iter()
@@ -54,9 +55,6 @@ struct Link {
     image: Option<images::Source>,
     surface: Option<[String; 3]>,
     graphics: Option<(bool, String)>,
-    load: Option<String>,
-    layout_event: Option<(String, Option<String>)>,
-    error: Option<String>,
     model_owner: Option<(usize, String)>,
     generation: Option<String>,
     label_field: Option<String>,
@@ -70,12 +68,11 @@ struct Link {
     text: Option<String>,
     click: Option<String>,
     close: Option<String>,
-    draggable: Option<bool>,
+    draggable: Option<(bool, String)>,
     standard: Vec<(String, String, Option<String>)>,
     scrollbars: bool,
     windowed: bool,
     lazy_editor: bool,
-    viewport_event: Option<String>,
     hint: bool,
     slot_label: Option<(bool, String)>,
     slot_description: Option<(bool, String)>,
@@ -133,6 +130,7 @@ struct Link {
     form_id: Option<String>,
     no_validate: bool,
     button_action: Option<String>,
+    popover: Option<[String; 3]>,
     popup: Option<(String, u32, u32, bool)>,
 }
 
@@ -297,7 +295,7 @@ fn read_source(
     }
     let imports = c.setup.imports.clone();
     let mut contracts = BTreeMap::new();
-    ruvue_compiler::lower_bindings(&mut c, |tag, name| {
+    ruvue_compiler::lower_component_bindings(&mut c, |tag| {
         let source = imports.get(tag)?;
         if !contracts.contains_key(tag) {
             let file = path.parent()?.join(source);
@@ -305,13 +303,9 @@ fn read_source(
             let api = ruvue_compiler::compile_with_resolver(&contents, file.parent()?, resolver)
                 .ok()?
                 .public_api();
-            contracts.insert(tag.to_string(), api);
+            contracts.insert(tag.to_string(), std::rc::Rc::new(api));
         }
-        let api = contracts.get(tag)?;
-        api.props
-            .get(name)
-            .or_else(|| api.models.get(name))
-            .map(|p| p.ty.clone())
+        contracts.get(tag).cloned()
     })
     .map_err(diagnostic)?;
     choices::native_controls(&mut c).map_err(|(at, msg)| Diagnostic::new(path, &src, at, msg))?;
@@ -836,6 +830,11 @@ impl Pass<'_> {
             } else {
                 px("height")?
             };
+            let authored_popover = n
+                .attributes
+                .iter()
+                .find(|a| a.name == "popover")
+                .map(selector_input);
             link.popup = Some((id.into(), width, height, anchored));
             n.attributes.retain(|a| {
                 !matches!(
@@ -852,6 +851,15 @@ impl Pass<'_> {
                         | ":anchor-x"
                         | ":anchor-y"
                 )
+            });
+            n.attributes.extend(authored_popover);
+            let state = if anchored { "$popover" } else { "$modal" };
+            n.attributes.push(ruvue_compiler::Attribute {
+                name: state.into(),
+                role: Role::SelectorBool,
+                value: link.popup.as_ref().unwrap().0.clone(),
+                byte: n.byte,
+                spelling: format!("@[{state}]"),
             });
             n.tag = "div".into();
         }
@@ -979,7 +987,77 @@ impl Pass<'_> {
             ));
         }
         let mut attrs = vec![];
+        let mut popover_names = BTreeSet::new();
         for a in std::mem::take(&mut n.attributes) {
+            if a.role == Role::Literal
+                && matches!(
+                    a.name.as_str(),
+                    "popover" | "popovertarget" | "popovertargetaction"
+                )
+            {
+                if !popover_names.insert(a.name.clone()) {
+                    return Err(error(a.byte, format!("Duplicate {}", a.name)));
+                }
+                let info = link
+                    .popover
+                    .get_or_insert_with(|| [String::new(), String::new(), "toggle".into()]);
+                match a.name.as_str() {
+                    "popover" => {
+                        if n.root
+                            || !ruvue_compiler::popover_box(&n.tag)
+                            || choice
+                            || field
+                            || link.popup.is_some()
+                        {
+                            return Err(error(
+                                a.byte,
+                                "Expected an independent HTML popover box".into(),
+                            ));
+                        }
+                        info[0] = match a.value.to_ascii_lowercase().as_str() {
+                            "" | "auto" => "auto",
+                            "manual" => "manual",
+                            "hint" => "hint",
+                            _ => {
+                                return Err(error(
+                                    a.byte,
+                                    "Expected auto, hint or manual popover".into(),
+                                ));
+                            }
+                        }
+                        .into();
+                        attrs.push(ruvue_compiler::Attribute {
+                            name: "$popover".into(),
+                            role: Role::SelectorBool,
+                            value: "$popover-open".into(),
+                            byte: a.byte,
+                            spelling: "@[$popover]".into(),
+                        });
+                    }
+                    _ if !button => {
+                        return Err(error(a.byte, "A popover invoker must be a button".into()));
+                    }
+                    "popovertarget" => {
+                        if a.value.is_empty() || a.value.chars().any(char::is_whitespace) {
+                            return Err(error(
+                                a.byte,
+                                "Expected a single popover target ID".into(),
+                            ));
+                        }
+                        info[1] = a.value.clone();
+                    }
+                    _ => {
+                        info[2] = match a.value.to_ascii_lowercase().as_str() {
+                            "show" => "show",
+                            "hide" => "hide",
+                            _ => "toggle",
+                        }
+                        .into()
+                    }
+                }
+                attrs.push(selector_input(&a));
+                continue;
+            }
             if n.source_tag == "details" && a.name == "rv-disclosure" && a.role == Role::Binding {
                 attrs.push(ruvue_compiler::Attribute {
                     name: "open".into(),
@@ -1064,12 +1142,7 @@ impl Pass<'_> {
                         || a.name != "click"
                             && ruvue_view::event_binding::native_fields(&a.name).is_some() =>
                 {
-                    if !name(&a.value)
-                        && !matches!(
-                            a.value.as_str(),
-                            "@setPointerCapture" | "@releasePointerCapture"
-                        )
-                    {
+                    if !name(&a.value) && !ruvue_view::event_binding::host_action(&a.value) {
                         return Err(error(a.byte, "Expected a native event handler".into()));
                     }
                     if let Some(key) = KeyBinding::parse(&a.name, a.value.clone())
@@ -1084,12 +1157,21 @@ impl Pass<'_> {
                             "Duplicate normalized keyboard listener".into(),
                         ));
                     }
-                    link.standard.push((a.name, a.value, None));
-                }
-                Role::Event if a.name == "viewport" && n.source_tag == "div" && name(&a.value) => {
-                    if link.viewport_event.replace(a.value).is_some() {
-                        return Err(error(a.byte, "Duplicate viewport listener".into()));
+                    if a.name.split('.').next() == Some("resize") && n.source_tag != "window" {
+                        return Err(error(
+                            a.byte,
+                            "resize targets window only. Observe element size with ResizeObserver"
+                                .into(),
+                        ));
                     }
+                    let listener = if let Some((path, mods)) =
+                        a.name.strip_prefix('[').and_then(|s| s.split_once(']'))
+                    {
+                        format!("[{}:{}]{mods}", binding(path, a.byte)?, a.byte)
+                    } else {
+                        a.name
+                    };
+                    link.standard.push((listener, a.value, None));
                 }
                 Role::Literal if a.name == "windowing" && n.source_tag == "div" => {
                     link.windowed = match a.value.as_str() {
@@ -1104,29 +1186,6 @@ impl Pass<'_> {
                         "none" => false,
                         _ => return Err(error(a.byte, "Expected scrollbars=auto or none".into())),
                     };
-                }
-                Role::Event if a.name == "layout" => {
-                    if !matches!(n.source_tag.as_str(), "div" | "surface") || !name(&a.value) {
-                        return Err(error(
-                            a.byte,
-                            "@layout requires a named script handler on div or surface".into(),
-                        ));
-                    }
-                    if link.layout_event.replace((a.value, None)).is_some() {
-                        return Err(error(a.byte, "Duplicate layout listener".into()));
-                    }
-                }
-                Role::Event
-                    if image && name(&a.value) && matches!(a.name.as_str(), "load" | "error") =>
-                {
-                    let slot = if a.name == "load" {
-                        &mut link.load
-                    } else {
-                        &mut link.error
-                    };
-                    if slot.replace(a.value).is_some() {
-                        return Err(error(a.byte, "Duplicate image listener".into()));
-                    }
                 }
                 Role::Literal | Role::Binding
                     if matches!(
@@ -1238,9 +1297,6 @@ impl Pass<'_> {
                                 a.byte,
                                 "Bind border-radius on a panel, button or text box".into(),
                             ));
-                        }
-                        if key == "background" && n.tag == "text" {
-                            return Err(error(a.byte, "Use background on a panel".into()));
                         }
                         link.inline.push((key.into(), binding(value, a.byte)?));
                     }
@@ -1476,6 +1532,7 @@ impl Pass<'_> {
                         && matches!(
                             a.name.as_str(),
                             "aria-invalid"
+                                | "readonly"
                                 | "aria-disabled"
                                 | "aria-expanded"
                                 | "aria-required"
@@ -1520,9 +1577,13 @@ impl Pass<'_> {
                 Role::Binding if a.name == "hidden" && !n.root && n.tag != "dialog" => link
                     .inline
                     .push(("hidden".into(), binding(&a.value, a.byte)?)),
-                Role::Binding if a.name == "v-show" => link
-                    .inline
-                    .push(("v-show".into(), binding(&a.value, a.byte)?)),
+                Role::Binding
+                    if a.name == "v-show"
+                        || (a.name == "rv-content-open" && a.spelling == "@[details-content]") =>
+                {
+                    link.inline
+                        .push(("v-show".into(), binding(&a.value, a.byte)?))
+                }
                 _ if a.spelling == ":disabled" => link.disabled = Some(binding(&a.value, a.byte)?),
                 _ if a.spelling == "disabled" => {
                     if !matches!(a.value.as_str(), "" | "disabled") {
@@ -1586,12 +1647,19 @@ impl Pass<'_> {
                     }
                     link.keys.push(b);
                 }
-                Role::Literal if a.name == "draggable" => {
-                    attrs.push(selector_input(&a));
-                    link.draggable = match a.value.to_ascii_lowercase().as_str() {
-                        "true" => Some(true),
-                        "false" => Some(false),
-                        _ => None,
+                Role::Literal | Role::Binding if a.name == "draggable" => {
+                    if link.draggable.is_some() {
+                        return Err(error(a.byte, "Duplicate draggable".into()));
+                    }
+                    link.draggable = if a.role == Role::Binding {
+                        Some((true, binding(&a.value, a.byte)?))
+                    } else {
+                        attrs.push(selector_input(&a));
+                        match a.value.to_ascii_lowercase().as_str() {
+                            "true" => Some((false, "true".into())),
+                            "false" => Some((false, "false".into())),
+                            _ => None,
+                        }
                     };
                 }
                 Role::DefaultAction
@@ -1659,8 +1727,9 @@ impl Pass<'_> {
         }
         let activation = link.click.is_some()
             || link.standard.iter().any(|(name, _, _)| {
-                matches!(name.split('.').next(), Some("click"))
-                    && !name.split('.').any(|m| matches!(m, "right" | "middle"))
+                name.starts_with('[')
+                    || matches!(name.split('.').next(), Some("click"))
+                        && !name.split('.').any(|m| matches!(m, "right" | "middle"))
             });
         if label_element && (activation || link.role.is_some()) {
             return Err(error(
@@ -1688,6 +1757,13 @@ impl Pass<'_> {
                     "Provide a text label, aria-label or aria-labelledby for a button".into(),
                 ));
             }
+        }
+        if popover_names.contains("popovertargetaction") && !popover_names.contains("popovertarget")
+        {
+            return Err(error(
+                n.byte,
+                "popovertargetaction needs popovertarget".into(),
+            ));
         }
         let mut document_role = inline::semantics(n, &mut link).map_err(|m| error(n.byte, m))?;
         if link.role.as_deref() == Some("heading") {
@@ -1868,6 +1944,14 @@ impl Pass<'_> {
             let min = numeric(&link.value_min, Some(0.));
             let max = numeric(&link.value_max, Some(100.));
             let now = numeric(&link.value_now, None);
+            // HTML progress normalizes its range before exposing it to ARIA.
+            // Keep the authored attributes intact for selectors.
+            let (max, now) = if n.source_tag == "progress" {
+                let max = max.map(|x| if x <= 0. { 1. } else { x });
+                (max, now.map(|x| x.clamp(0., max.unwrap_or(f64::MAX))))
+            } else {
+                (max, now)
+            };
             if min.zip(max).is_some_and(|(a, b)| a >= b)
                 || now.zip(min).is_some_and(|(x, a)| x < a)
                 || now.zip(max).is_some_and(|(x, b)| x > b)
@@ -1941,7 +2025,14 @@ impl Pass<'_> {
                     .into(),
             ));
         }
-        if field && link.editor_input.is_none() && has_bound_value {
+        if field
+            && link.editor_input.is_none()
+            && has_bound_value
+            && !link
+                .standard
+                .iter()
+                .any(|(name, _, _)| ruvue_view::event_binding::editor_input_listener(name))
+        {
             return Err(error(n.byte, "Editor :value requires @input".into()));
         }
         if field && (link.editor.is_none() || unnamed && link.element_id.is_none()) {
@@ -1961,6 +2052,15 @@ impl Pass<'_> {
                 n.byte,
                 "A host switch cannot also own a click listener".into(),
             ));
+        }
+        if field {
+            attrs.push(ruvue_compiler::Attribute {
+                name: "$editor".into(),
+                role: Role::Selector,
+                value: String::new(),
+                byte: n.byte,
+                spelling: "@[$editor]".into(),
+            });
         }
         n.attributes = attrs;
         for child in &mut n.children {
@@ -2110,7 +2210,14 @@ pub fn compile_development(
     compile_module(path, None, trace, resolver, true)
 }
 pub fn compile_watch(path: &Path, resolver: Option<Resolver>) -> Result<Program, Diagnostic> {
-    compile_inner(path, None, false, resolver, true, true)
+    compile_for_renderer(
+        path,
+        false,
+        resolver,
+        true,
+        true,
+        RendererFeatures::default(),
+    )
 }
 fn compile_module(
     path: &Path,
@@ -2119,7 +2226,27 @@ fn compile_module(
     resolver: Option<Resolver>,
     deferred: bool,
 ) -> Result<Program, Diagnostic> {
-    compile_inner(path, explicit, trace, resolver, deferred, false)
+    compile_inner(
+        path,
+        explicit,
+        trace,
+        resolver,
+        deferred,
+        false,
+        RendererFeatures::default(),
+    )
+}
+
+/// Compile using the renderer selected by the host, including watch reloads.
+pub fn compile_for_renderer(
+    path: &Path,
+    trace: bool,
+    resolver: Option<Resolver>,
+    deferred: bool,
+    watch: bool,
+    features: RendererFeatures,
+) -> Result<Program, Diagnostic> {
+    compile_inner(path, None, trace, resolver, deferred, watch, features)
 }
 fn compile_inner(
     path: &Path,
@@ -2128,6 +2255,7 @@ fn compile_inner(
     resolver: Option<Resolver>,
     deferred: bool,
     watch: bool,
+    features: RendererFeatures,
 ) -> Result<Program, Diagnostic> {
     let resolver =
         resolver.unwrap_or_else(|| Resolver::standalone(path.parent().unwrap_or(Path::new("."))));
@@ -2189,19 +2317,6 @@ fn compile_inner(
         ));
     }
     for link in &mut pass.links {
-        if let Some((event, generation)) = &mut link.layout_event {
-            if !c.setup.functions.contains_key(event) {
-                return Err(Diagnostic::new(
-                    path,
-                    &src,
-                    link.byte,
-                    format!("@layout requires a script handler: {event}"),
-                ));
-            }
-            if let Some((site, _)) = graph.handlers.get(event) {
-                *generation = graph.generations.get(site).cloned();
-            }
-        }
         for (_, event, version) in &mut link.standard {
             if let Some((site, _)) = graph.handlers.get(event) {
                 *version = graph.generations.get(site).cloned();
@@ -2248,8 +2363,6 @@ fn compile_inner(
             .as_ref()
             .or(link.close.as_ref())
             .or(link.editor_input.as_ref())
-            .or(link.load.as_ref())
-            .or(link.error.as_ref())
             .and_then(|e| graph.handlers.get(e))
         {
             link.generation = graph.generations.get(site).cloned();
@@ -2293,6 +2406,7 @@ fn compile_inner(
                 &link.aria_description,
                 ValueType::String,
             ),
+            ("draggable", &link.draggable, ValueType::String),
             ("indeterminate", &link.indeterminate, ValueType::Bool),
             ("aria-required", &link.aria_required, ValueType::Bool),
             ("aria-labelledby", &link.labelled_by, ValueType::String),
@@ -2315,7 +2429,7 @@ fn compile_inner(
                 && !source.starts_with('.')
                 && !c.setup.interface.properties.get(source).is_some_and(|p| {
                     p.ty == ty
-                        || attr == "aria-current" && p.ty == ValueType::Bool
+                        || matches!(attr, "aria-current" | "draggable") && p.ty == ValueType::Bool
                         || ty == ValueType::Float && p.ty == ValueType::Int
                         || matches!(attr, "aria-valuemin" | "aria-valuemax" | "aria-valuenow")
                             && link.role.as_deref() == Some("spinbutton")
@@ -2392,12 +2506,17 @@ fn compile_inner(
                 format!("dialog requires a writable boolean: {id}"),
             ));
         }
+        let handles_input = link.editor_input.is_some()
+            || link
+                .standard
+                .iter()
+                .any(|(name, _, _)| ruvue_view::event_binding::editor_input_listener(name));
         if let Some(field) = &link.editor
-            && !(c.rust.is_some() && field.starts_with('.') && link.editor_input.is_some())
+            && !(c.rust.is_some() && field.starts_with('.') && handles_input)
             && !c.setup.interface.properties.get(field).is_some_and(|p| {
                 p.ty == ValueType::String
                     && (matches!(p.access, Access::Private | Access::Model | Access::Output)
-                        || link.editor_input.is_some() && p.access == Access::Computed)
+                        || handles_input && p.access == Access::Computed)
             })
         {
             return Err(Diagnostic::new(
@@ -2415,7 +2534,7 @@ fn compile_inner(
         }
         Diagnostic::new(path, &src, at, message)
     };
-    let ui = lower(&c, switches, diagnostic)?;
+    let ui = lower_with_features(&c, switches, diagnostic, features)?;
     for link in &pass.links {
         if let Some(fields) = &link.surface {
             for field in fields {
@@ -2514,8 +2633,6 @@ fn compile_inner(
                 || l.runs.iter().any(|(kind, _)| *kind == 1)
                 || l.condition.is_some()
                 || l.close.is_some()
-                || l.load.is_some()
-                || l.error.is_some()
                 || l.click.as_ref().is_some_and(|e| !e.contains('.'))
         })
     {
@@ -2612,7 +2729,11 @@ fn layout_bases(ui: &StaticUi) -> (Vec<String>, Vec<String>) {
         if !base.is_empty() {
             declarations[id].push(base);
         }
-        declarations[id].extend(fields.iter().map(|(k, v)| format!("s.{k} = {v};")));
+        declarations[id].extend(
+            fields
+                .iter()
+                .map(|(k, v)| format!("s.{k} = {};", crate::style::grid::rust(v))),
+        );
     }
     let lengths = ruvue_view::pool::bases(&declarations);
     let mut bases = BTreeMap::new();
@@ -2661,7 +2782,19 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
     )
     .unwrap();
     writeln!(out, "const SWITCH_COUNT:usize={};", ui.switches.len()).unwrap();
+    writeln!(
+        out,
+        "const ORIENTATION_MEDIA:bool={};",
+        ui.orientation_media
+    )
+    .unwrap();
     writeln!(out, "const MOTION_MEDIA:bool={};", ui.motion_media).unwrap();
+    writeln!(
+        out,
+        "const EXTRA_AXES:[&[f32];3]=[&{:?},&{:?},&{:?}];",
+        ui.extra_axes[0], ui.extra_axes[1], ui.extra_axes[2]
+    )
+    .unwrap();
     writeln!(out, "const BREAKPOINTS:&[f32]=&{:?};", ui.breakpoints).unwrap();
     out.push_str("fn templates()->&'static [Template]{static DATA:&[Template]=&[\n");
     // Inherited selectors and tokens can differ even when the generated
@@ -2682,7 +2815,13 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
             .iter()
             .find_map(|(&index, &id)| (node.id == id).then(|| (index, &ui.switches[index])));
         let row_start = out.len();
-        writeln!(out, "Template{{source_tag:{:?},", node.source_tag).unwrap();
+        writeln!(
+            out,
+            "Template{{source_tag:{:?},contents:{},",
+            node.source_tag,
+            node.primitive == "contents"
+        )
+        .unwrap();
         let mut attrs = String::new();
         writeln!(
             attrs,
@@ -2718,10 +2857,9 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         .unwrap();
         writeln!(
             attrs,
-            "graphics:{:?},draggable:{:?},viewport_event:{:?},scrollbars:{:?},windowed:{:?},hint:{:?},slot_label:{:?},slot_description:{:?},model_owner:{:?},editor:{:?},label:{:?},popup:{:?},close:{:?},editor_input:{:?},lazy_editor:{},",
+            "graphics:{:?},draggable:{:?},scrollbars:{:?},windowed:{:?},hint:{:?},slot_label:{:?},slot_description:{:?},model_owner:{:?},editor:{:?},label:{:?},popup:{:?},close:{:?},editor_input:{:?},lazy_editor:{},",
             link.graphics,
             link.draggable,
-            link.viewport_event,
             link.scrollbars,
             link.windowed,
             link.hint,link.slot_label,link.slot_description,link.model_owner, link.editor, link.label, link.popup, link.close,   link.editor_input,link.lazy_editor
@@ -2741,7 +2879,6 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
             link.aria_hidden, link.aria_description, link.indeterminate, link.autofocus
         )
         .unwrap();
-        writeln!(attrs, "layout_event:{:?},", link.layout_event).unwrap();
         writeln!(
             out,
             "query_classes:&{:?},class_fields:&{:?},relations:&{:?},text_case:&{:?},",
@@ -2778,8 +2915,8 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         .unwrap();
         write!(
             attrs,
-            "default_value:{:?},reset_action:{:?},selection:{:?},entry_name:{:?},entry_value:{:?},form_id:{:?},no_validate:{},button_action:{:?},",
-            link.default_value, link.reset_action, link.selection, link.entry_name,link.entry_value,link.form_id, link.no_validate, link.button_action
+            "popover:{:?},default_value:{:?},reset_action:{:?},selection:{:?},entry_name:{:?},entry_value:{:?},form_id:{:?},no_validate:{},button_action:{:?},",
+            link.popover,link.default_value, link.reset_action, link.selection, link.entry_name,link.entry_value,link.form_id, link.no_validate, link.button_action
         )
         .unwrap();
         let next = options.len();
@@ -2846,8 +2983,13 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         for style in node.live_styles.iter() {
             write!(
                 out,
-                "({:?},{:?},{},{}),",
-                style.cursor, style.selectable, style.contain_scroll, style.plain_control
+                "({:?},{:?},{},{},{},{}),",
+                style.cursor,
+                style.selectable,
+                style.contain_scroll,
+                style.plain_control,
+                style.hide_scrollbars,
+                style.pointer_excluded
             )
             .unwrap();
         }
@@ -2885,7 +3027,9 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         out.push_str("(id:usize)->Effects{static FX:&[fn()->Effects]=&[");
         for s in node.live_styles.iter() {
             let next = effect_factories.len();
-            let id = effect_factories.entry(s.effects()).or_insert(next);
+            let id = effect_factories
+                .entry(s.effects(matches!(node.primitive.as_str(), "text" | "span" | "br")))
+                .or_insert(next);
             write!(out, "effect_{id},").unwrap();
         }
         out.push_str("];FX[id]()}");
@@ -3078,28 +3222,6 @@ fn script_module(
         }
         exports.push_str("});\n");
     }
-    let layouts = links
-        .iter()
-        .filter_map(|l| l.layout_event.as_ref().map(|(name, _)| name))
-        .collect::<BTreeSet<_>>();
-    if !layouts.is_empty() {
-        // Pass only scalars across the worker boundary. Construct the public
-        // record in the receiving engine, with no reference to a scene handle.
-        exports.push_str(
-            "globalThis.__rvLayout=((listeners)=>(name,key,version,x,y,width,height)=>{\n\
-             const box=x==null?null:{x,y,width,height},fn=listeners[name];\n\
-             if(version==null)fn(box,key);else fn(box,key,version);\n\
-             })({\n",
-        );
-        for name in layouts {
-            if let Some((site, method)) = graph.handlers.get(name) {
-                writeln!(exports, "[{name:?}]:(box,key,version)=>__dispatchComponent({site},{method:?},key,version,undefined,box),").unwrap();
-            } else {
-                writeln!(exports, "[{name:?}]:{name},").unwrap();
-            }
-        }
-        exports.push_str("});\n");
-    }
     for l in links {
         for (_, field) in l.runs.iter().filter(|(kind, _)| *kind == 1) {
             if !field.starts_with('.') && !props.contains_key(field) {
@@ -3117,23 +3239,15 @@ fn script_module(
         for event in l
             .click
             .iter()
-            .chain(l.viewport_event.iter())
             .chain(
                 l.standard
                     .iter()
-                    .filter(|(_, handler, _)| {
-                        !matches!(
-                            handler.as_str(),
-                            "@setPointerCapture" | "@releasePointerCapture"
-                        )
-                    })
+                    .filter(|(_, handler, _)| !ruvue_view::event_binding::host_action(handler))
                     .map(|entry| &entry.1),
             )
             .chain(l.close.iter())
             .chain(l.reset_action.iter())
             .chain(l.selection.iter().flat_map(|s| s[1..].iter()))
-            .chain(l.load.iter())
-            .chain(l.error.iter())
             .chain(l.keys.iter().map(|k| &k.handler))
             .filter(|e| !e.contains('.'))
         {
@@ -3222,16 +3336,10 @@ fn script_module(
             l.click
                 .as_deref()
                 .into_iter()
-                .chain(l.viewport_event.as_deref())
                 .chain(
                     l.standard
                         .iter()
-                        .filter(|(_, handler, _)| {
-                            !matches!(
-                                handler.as_str(),
-                                "@setPointerCapture" | "@releasePointerCapture"
-                            )
-                        })
+                        .filter(|(_, handler, _)| !ruvue_view::event_binding::host_action(handler))
                         .map(|entry| entry.1.as_str()),
                 )
                 .chain(l.close.as_deref())
@@ -3241,8 +3349,6 @@ fn script_module(
                         .iter()
                         .flat_map(|s| s[1..].iter().map(String::as_str)),
                 )
-                .chain(l.load.as_deref())
-                .chain(l.error.as_deref())
                 .chain(l.keys.iter().map(|k| k.handler.as_str()))
         })
         .filter(|e| !e.contains('.'))
@@ -3304,9 +3410,14 @@ fn runtime(ui: &StaticUi, links: &[Link], shared: bool) -> String {
     let data = if shared {
         "use ruvue_runtime::view::binary::motion::*;".to_owned()
     } else {
-        ruvue_view::binary::MOTION_SOURCE.replace(", serde::Serialize, serde::Deserialize)]", ")]")
+        ruvue_view::binary::MOTION_SOURCE
+            .lines()
+            .filter(|line| !line.trim_start().starts_with("#[serde("))
+            .collect::<Vec<_>>()
+            .join("\n")
+            .replace(", serde::Serialize, serde::Deserialize)]", ")]")
     };
-    let mut out = include_str!("runtime.inc").replace("// @css_motion", &format!("{data}\n{}",include_str!("motion.inc"))).replace(
+    let mut out = include_str!("runtime.inc").replace("// @native_order_methods",include_str!("native_order.inc")).replace("// @html_popovers",include_str!("popover.inc")).replace("// @css_motion", &format!("{data}\n{}",include_str!("motion.inc"))).replace(
         "// @apply_inset_outline",
         if shared || inset {
             r#"

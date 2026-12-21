@@ -1,0 +1,13 @@
+<script setup lang="ts">
+const log=ref("")
+function seen(s:boolean,c:boolean,a:boolean,m:boolean){log.value+=" "+Number(s)+Number(c)+Number(a)+Number(m)}
+</script>
+<template>
+ <window width="720px" height="200px">
+  <div style="width:160px;height:80px;background-color:#3388cc"
+    @pointerdown="seen($event.shiftKey,$event.ctrlKey,$event.altKey,$event.metaKey)" @pointermove="seen($event.shiftKey,$event.ctrlKey,$event.altKey,$event.metaKey)" @pointerup="seen($event.shiftKey,$event.ctrlKey,$event.altKey,$event.metaKey)"
+    @click="seen($event.shiftKey,$event.ctrlKey,$event.altKey,$event.metaKey)" @auxclick="seen($event.shiftKey,$event.ctrlKey,$event.altKey,$event.metaKey)"/>
+  <button @click="seen($event.shiftKey,$event.ctrlKey,$event.altKey,$event.metaKey)">Run</button>
+  <text>Log{{ log }}</text>
+ </window>
+</template>

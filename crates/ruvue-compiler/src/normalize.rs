@@ -19,6 +19,16 @@ pub fn normalize(xml: &str) -> String {
         } else if tag && matches!(c, b'\'' | b'"') {
             quote = Some(c)
         } else if tag && i > 0 && out[i - 1].is_ascii_whitespace() {
+            if out[i..].starts_with(b"@[") || out[i..].starts_with(b"v-on:[") {
+                for b in &mut out[i..] {
+                    if b.is_ascii_whitespace() || matches!(*b, b'=' | b'>') {
+                        break;
+                    }
+                    if matches!(*b, b'[' | b']') {
+                        *b = b'_';
+                    }
+                }
+            }
             if out[i..].starts_with(b"v-bind:") {
                 out[i + 6] = b'-';
             }

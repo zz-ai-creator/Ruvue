@@ -85,6 +85,18 @@ function clear() {
 - `<slot/>` 和 `<slot name="icon"/>` 支持回退内容。父级用 `<template #icon>` 投影内容，保留父级绑定和样式作用域。主题变量、字体、语言元数据和排版方向沿视图树继承，可局部覆盖。
 - JS/TS 模板使用单层带行键的 `v-for`。[原生 Rust 视图](native-views.zh-CN.md) 还支持嵌套循环。重排保留实例，删除行或关闭 `v-if` 时调用 `onUnmounted`。
 
+### 组件事件与原生事件同名时
+
+子组件声明了 `select` 和 `click` 后，父级的监听只接收组件发出的参数。子组件内按钮的原生点击不会再次调用这些监听。
+
+```vue
+<Emitter @select="both" @select.once="first($event)" v-on:click="first($event)" />
+```
+
+子组件发出 `select(42, true)` 时，`both` 收到两个参数，`first` 只收到 42。再次发出时只调用 `both`。每个组件实例独立记录已经调用的 `.once` 监听，`v-if` 卸载后重新挂载会重新注册。Rust 方法引用须匹配完整参数元组。若要忽略全部参数，显式写 `reset()`。JS 的 `defineEmits(['select'])` 只声明名称，TS 的 `defineEmits<{ select: [] }>()` 则要求零个参数。
+
+对照示例提供 [Rust](../tools/events/ComponentOnce.rv)、[TS](../tools/events/ComponentOnceTS.rv) 和 [JS](../tools/events/ComponentOnceJS.rv) 三种写法。
+
 ## 模板绑定和组件引用
 
 `v-bind:prop` 与 `:prop` 等价，`v-on:click` 与 `@click` 等价。模板直接写字段名，脚本用 `.value`。插值、条件、动态标签和样式支持单个 JS 表达式。编译器解析表达式并生成工作线程上的派生值和事件函数。调用、赋值和自增可用于事件，绑定中禁止赋值和自增。组件事件的第一个参数可用 `$event` 读取。原生点击不提供 DOM 事件对象。闭包、多条语句和依赖行变量的复杂计算放在脚本中。行模板可直接绑定 `row.field`。

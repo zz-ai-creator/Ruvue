@@ -18,3 +18,13 @@ jobs:
         run: npm install --prefix "$env:RUNNER_TEMP/contract" --no-audit --no-fund --ignore-scripts typescript@5.9.3
       - name: Check frozen Web API, bilingual references and local links
         run: python tools/web-seal.py --core --tsc-js "$env:RUNNER_TEMP/contract/node_modules/typescript/lib/tsc.js"
+      - name: Check frozen CSS inputs and Rust contracts
+        run: python tools/css-seal.py --core
+      - name: Check editor CSS references
+        working-directory: editors/vscode
+        run: |
+          npm ci --no-audit --no-fund
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm test
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm run build

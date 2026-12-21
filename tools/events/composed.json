@@ -1,0 +1,6 @@
+[
+  {"assertVisible":"Log"},{"assertHidden":"Body"},
+  {"click":"More"},{"assertVisible":"Body"},{"assertVisible":"Log click/true toggle/false"},
+  {"click":"More"},{"assertHidden":"Body"},{"assertVisible":"Log click/true toggle/false click/true toggle/false"},
+  {"advanceMs":500},{"assertVisible":"Log click/true toggle/false click/true toggle/false"}
+]

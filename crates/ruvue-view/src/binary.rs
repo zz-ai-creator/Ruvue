@@ -26,7 +26,13 @@ pub struct View {
     pub size: (u32, u32),
     pub switches: usize,
     pub motion_media: bool,
+    #[serde(default)]
+    pub orientation_media: bool,
     pub breakpoints: Vec<f32>,
+    #[serde(default)]
+    pub extra_axes: [Vec<f32>; 2],
+    #[serde(default)]
+    pub resolution: Vec<f32>,
     pub strings: Vec<String>,
     pub script: Option<String>,
     pub bridge: Option<Bridge>,
@@ -76,9 +82,9 @@ pub struct Image {
     pub literal: Option<String>,
     pub paths: BTreeMap<String, (String, String)>,
 }
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(transparent)]
-pub struct DragMode(pub Option<bool>);
+pub struct DragMode(pub Option<(bool, String)>);
 
 #[derive(Serialize, Deserialize)]
 pub struct Bindings {
@@ -89,9 +95,6 @@ pub struct Bindings {
     pub surface: Option<[String; 3]>,
     pub graphics: Option<(bool, String)>,
     pub pick: Option<(String, String)>,
-    pub load: Option<String>,
-    pub layout_event: Option<(String, Option<String>)>,
-    pub error: Option<String>,
     pub model_owner: Option<(usize, String)>,
     pub generation: Option<String>,
     pub label_field: Option<String>,
@@ -115,7 +118,6 @@ pub struct Bindings {
     pub windowed: bool,
     #[serde(default)]
     pub lazy_editor: bool,
-    pub viewport_event: Option<String>,
     pub hint: bool,
     pub slot_label: Option<(bool, String)>,
     pub slot_description: Option<(bool, String)>,
@@ -182,6 +184,9 @@ pub struct Bindings {
     #[serde(default)]
     pub no_validate: bool,
     pub button_action: Option<String>,
+    /// HTML popover mode, invoker target ID and action, independent of dialog bindings.
+    #[serde(default)]
+    pub popover: Option<[String; 3]>,
     pub popup: Option<(String, u32, u32, bool)>,
 }
 #[derive(Serialize, Deserialize)]
@@ -226,11 +231,73 @@ pub enum LayoutValue {
     Literal(String),
     Formula(Length, bool),
     Comparison(u8, Vec<Length>),
+    Grid(GridValue),
+}
+
+/// Structured grid metadata shared by the compiler and dynamic layout host.
+#[derive(Serialize, Deserialize)]
+pub enum GridValue {
+    Names(Vec<Vec<String>>),
+    Areas(u16, u16, Vec<(String, [u16; 4])>),
+    Line(String, i32),
+    Span(String, u16),
+}
+impl GridValue {
+    fn valid(&self, key: &str) -> bool {
+        let placement = matches!(
+            key,
+            "grid_row.start" | "grid_row.end" | "grid_column.start" | "grid_column.end"
+        );
+        match self {
+            Self::Names(groups) => {
+                matches!(
+                    key,
+                    "grid_template_column_names" | "grid_template_row_names"
+                ) && (2..=257).contains(&groups.len())
+                    && groups.iter().flatten().all(|n| !n.is_empty())
+            }
+            Self::Areas(rows, cols, areas) => {
+                if key != "grid_template_areas"
+                    || !(1..=256).contains(rows)
+                    || !(1..=256).contains(cols)
+                {
+                    return false;
+                }
+                let mut names = std::collections::BTreeSet::new();
+                let mut used = vec![false; usize::from(*rows) * usize::from(*cols)];
+                for (name, [t, l, b, r]) in areas {
+                    if name.is_empty()
+                        || !names.insert(name)
+                        || *t == 0
+                        || *l == 0
+                        || t >= b
+                        || l >= r
+                        || *b > *rows + 1
+                        || *r > *cols + 1
+                    {
+                        return false;
+                    }
+                    for y in *t..*b {
+                        for x in *l..*r {
+                            let i = usize::from(y - 1) * usize::from(*cols) + usize::from(x - 1);
+                            if std::mem::replace(&mut used[i], true) {
+                                return false;
+                            }
+                        }
+                    }
+                }
+                true
+            }
+            Self::Line(name, n) => placement && !name.is_empty() && (-32767..=32767).contains(n),
+            Self::Span(name, n) => placement && !name.is_empty() && *n <= 32767,
+        }
+    }
 }
 pub type Layout = BTreeMap<String, LayoutValue>;
 /// Relative geometry in the border box. Conic turns start on the positive x axis.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub enum LayerField {
+    Linear([f32; 2], [f32; 2]),
     Conic([f32; 2], f32),
     Radial([f32; 2], [f32; 2]),
 }
@@ -243,6 +310,7 @@ impl LayerFill {
     pub fn valid(&self) -> bool {
         let finite = |point: [f32; 2]| point.into_iter().all(f32::is_finite);
         let geometry = match self.field {
+            LayerField::Linear(a, b) => finite(a) && finite(b) && a != b,
             LayerField::Conic(center, turns) => finite(center) && turns.is_finite(),
             LayerField::Radial(center, radii) => {
                 finite(center) && finite(radii) && radii.iter().all(|v| *v > 0.)
@@ -255,6 +323,35 @@ impl LayerFill {
     }
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub enum LayerFilter {
+    /// Signed offset, CSS standard deviation and packed RGBA.
+    Shadow([f32; 2], f32, u32),
+    Blur(f32),
+    Matrix([f32; 20]),
+}
+
+#[derive(Debug, Default, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Composite {
+    pub filters: Vec<LayerFilter>,
+    pub backdrop: f32,
+    pub blend: u8,
+}
+impl Composite {
+    fn valid(&self) -> bool {
+        self.blend <= 15
+            && (0.0..=128.).contains(&self.backdrop)
+            && self.filters.len() <= 16
+            && self.filters.iter().all(|f| match f {
+                LayerFilter::Shadow(offset, sigma, _) => {
+                    offset.iter().all(|n| n.abs() <= 4096.) && (0.0..=64.).contains(sigma)
+                }
+                LayerFilter::Blur(v) => (0.0..=128.).contains(v),
+                LayerFilter::Matrix(m) => m.iter().all(|x| x.is_finite()),
+            })
+    }
+}
+
 #[derive(Serialize, Deserialize)]
 pub struct Effects {
     pub motion: Option<CssPlan>,
@@ -264,6 +361,10 @@ pub struct Effects {
     pub z: i32,
     pub gradient: Option<Gradient>,
     pub layer_background: Option<LayerFill>,
+    #[serde(default)]
+    pub underlays: Vec<LayerFill>,
+    #[serde(default)]
+    pub composite: Composite,
     pub layer_mask: Option<LayerFill>,
     pub transform: Option<Transform>,
     pub opacity_ns: u64,
@@ -286,6 +387,10 @@ pub struct Paint {
     pub cursor: Option<String>,
     pub selectable: Option<bool>,
     pub contain_scroll: bool,
+    #[serde(default)]
+    pub hide_scrollbars: bool,
+    #[serde(default)]
+    pub pointer_excluded: bool,
     pub plain_control: bool,
     pub transition: u64,
     pub hide_outline: bool,
@@ -331,7 +436,18 @@ fn error(e: impl std::fmt::Display) -> String {
 impl View {
     /// Check all indices used during template materialization before interning symbols.
     pub fn validate_tables(&self) -> Result<(), String> {
-        if self.breakpoints.len() > 32
+        let mut bands = self.breakpoints.len() * 2 + 1;
+        for axis in self.extra_axes.iter().chain([&self.resolution]) {
+            if axis.len() > 32
+                || axis.iter().any(|x| !x.is_finite() || *x < 0.)
+                || axis.windows(2).any(|w| w[0] >= w[1])
+            {
+                return Err("invalid additional viewport breakpoints".into());
+            }
+            bands *= axis.len() * 2 + 1;
+        }
+        if bands > 512
+            || self.breakpoints.len() > 32
             || self
                 .breakpoints
                 .iter()
@@ -349,7 +465,12 @@ impl View {
             return Err(error("invalid root"));
         }
         for style in &self.styles {
-            for value in style.layout.values() {
+            for (key, value) in &style.layout {
+                if let LayoutValue::Grid(grid) = value
+                    && !grid.valid(key)
+                {
+                    return Err(error("invalid grid metadata"));
+                }
                 if let LayoutValue::Comparison(op, terms) = value
                     && (*op > 2
                         || !(1..=64).contains(&terms.len())
@@ -364,11 +485,15 @@ impl View {
         }
         for paint in &self.styles {
             let fx = &paint.effects;
-            if fx.layer_background.is_some() && (fx.gradient.is_some() || fx.overlay.is_some())
+            if fx.underlays.len() > 14
+                || (!fx.underlays.is_empty() && fx.layer_background.is_none())
+                || !fx.composite.valid()
+                || fx.layer_background.is_some() && (fx.gradient.is_some() || fx.overlay.is_some())
                 || fx.layer_mask.is_some() && fx.mask.is_some()
                 || fx
                     .layer_background
                     .iter()
+                    .chain(&fx.underlays)
                     .chain(&fx.layer_mask)
                     .any(|fill| !fill.valid())
             {
@@ -392,6 +517,17 @@ impl View {
                             || local.trailing_zeros() as usize - 13 >= node.classes.len()))
             }) {
                 return Err(error("invalid query class binding"));
+            }
+            if let Some([mode, target, action]) = &node.bindings.popover
+                && (!matches!(mode.as_str(), "" | "manual" | "auto" | "hint")
+                    || !matches!(action.as_str(), "show" | "hide" | "toggle")
+                    || mode.is_empty() && target.is_empty()
+                    || target.chars().any(char::is_whitespace)
+                    || !target.is_empty() && node.tag != "button"
+                    || node.bindings.popup.is_some()
+                    || node.parent.is_none())
+            {
+                return Err(error("invalid HTML popover binding"));
             }
             // Ten predicate bits. Each filtered rank can carry up to 64 alternatives.
             if node.relations.len() > 10 * 66

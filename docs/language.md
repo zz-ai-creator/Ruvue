@@ -85,6 +85,18 @@ function clear() {
 - Use `<slot/>` and `<slot name="icon"/>` with optional fallback content. Project children with `<template #icon>`. Projected expressions and scoped classes belong to the caller. Theme tokens, fonts, language metadata and direction inherit through the view tree with local overrides.
 - JS/TS templates support one keyed `v-for` level. [Native Rust views](native-views.md) also support nested iteration. Reordering preserves instances. Removing a key or a `v-if` branch runs `onUnmounted`.
 
+### Component events with native names
+
+When the child declares `select` and `click`, these listeners receive the child's emitted arguments. A native click on a button inside the child does not call them again.
+
+```vue
+<Emitter @select="both" @select.once="first($event)" v-on:click="first($event)" />
+```
+
+When the child emits `select(42, true)`, `both` gets both arguments and `first` gets only 42. A second emission calls only `both`. Each instance tracks its own one-time listeners. Remounting after `v-if` registers them again. Rust method references must match the entire tuple. Write `reset()` to discard all arguments. In JS, `defineEmits(['select'])` declares only a name. In TS, `defineEmits<{ select: [] }>()` requires zero arguments.
+
+Compare the [Rust](../tools/events/ComponentOnce.rv), [TS](../tools/events/ComponentOnceTS.rv) and [JS](../tools/events/ComponentOnceJS.rv) examples.
+
 ## Template bindings and component references
 
 Use `v-bind:prop` or `:prop`, and `v-on:click` or `@click`. Use field names in the template and `.value` in script. Interpolations, conditions, dynamic labels and styles accept single JS expressions. The compiler parses expressions and emits worker-side derivations and event handlers. Events can call functions, assign values and increment refs. Bindings reject assignment and increment. Use `$event` for the first component event argument. Native clicks provide no DOM event object. Keep closures, multiple statements and complex row calculations in script. Row templates can bind `row.field` directly.

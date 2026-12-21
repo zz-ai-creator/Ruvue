@@ -38,7 +38,7 @@ impl ObservationKind {
                     && thresholds.iter().all(|v| (0.0..=1.).contains(v))
                     && margin.iter().all(|v| {
                         let n = v.pixels(100.);
-                        n.is_finite() && n <= 0. && n >= -1e6
+                        n.is_finite() && (-1e6..=0.).contains(&n)
                     })
             }
         }
@@ -58,6 +58,15 @@ impl LayoutSubscription {
             kind,
             last: None,
             pending: None,
+        }
+    }
+    #[doc(hidden)]
+    pub fn intersection_margin(&self, width: f32) -> Option<[f32; 4]> {
+        match &self.kind {
+            ObservationKind::Resize => None,
+            ObservationKind::Intersection { margin, .. } => {
+                Some(margin.map(|m| m.pixels(width.into()) as f32))
+            }
         }
     }
     pub fn root_bounds(&self, [w, h]: [f32; 2]) -> DomRect {
@@ -84,8 +93,19 @@ impl LayoutSubscription {
                 is_intersecting: false,
             }),
             ObservationKind::Resize => {
-                self.last = None;
-                self.pending = None;
+                // No initial notification for a box that has never existed.
+                // Losing a previously observed box changes its size to zero.
+                if self.last.is_some() {
+                    let zero = DomRect::new(0., 0., 0., 0.);
+                    self.sample(LayoutObservation {
+                        time,
+                        root_bounds,
+                        rect: Some(zero),
+                        intersection_rect: zero,
+                        intersection_ratio: 0.,
+                        is_intersecting: false,
+                    });
+                }
             }
         }
     }
@@ -216,6 +236,23 @@ fn hidden_and_reentry() {
     sub.sample(rect(8.));
     assert!(sub.pending.take().unwrap().is_intersecting);
 }
+#[test]
+fn resize_reports_loss_of_box_once_and_repeats_on_restore() {
+    let mut sub = LayoutSubscription::new(1, ObservationKind::Resize);
+    let root = DomRect::new(0., 0., 20., 20.);
+    sub.no_box(0., root);
+    assert!(sub.pending.is_none());
+    sub.sample(LayoutObservation::clipped(root, [20., 20.]));
+    assert!(sub.pending.take().is_some());
+    sub.no_box(1., root);
+    let zero = sub.pending.take().unwrap().rect.unwrap();
+    assert_eq!((zero.width, zero.height), (0., 0.));
+    sub.no_box(2., root);
+    assert!(sub.pending.is_none());
+    sub.sample(LayoutObservation::clipped(root, [20., 20.]));
+    assert!(sub.pending.take().is_some());
+}
+
 #[test]
 fn sample_on_threshold_crossings() {
     let mut sub = LayoutSubscription::new(2, ObservationKind::intersection(vec![0.]));

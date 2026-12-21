@@ -1,8 +1,37 @@
 """Run a CSS fixture on distinct native execution paths and verify CLI evidence."""
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
+
+
+def verify_steps(report, scenario, engine, execution):
+    steps = scenario["steps"] if isinstance(scenario, dict) else scenario
+    if not isinstance(steps, list) or not steps or any(
+            not isinstance(step, dict) or len(step) != 1 for step in steps):
+        raise ValueError("Expected a nonempty scenario of single-action steps")
+    expected = [next(iter(step)) for step in steps]
+    actual = report.get("steps")
+    if (report.get("ok") is not True or report.get("engine") != engine
+            or report.get("requiresVm") is not (engine != "native")
+            or report.get("execution") != execution
+            or not isinstance(actual, list) or len(actual) != len(expected)
+            or any(not isinstance(step, dict) or step.get("ok") is not True
+                   or step.get("action") != action for step, action in zip(actual, expected))):
+        raise RuntimeError((engine, execution, expected, report))
+
+
+def expected_host(source, index, behavior=None):
+    script = re.search(rb"<script\b([^>]*)>", source, re.I)
+    rust = script and re.search(rb"""\blang\s*=\s*['"]rust['"]""", script[1], re.I)
+    if rust:
+        return "native", ("rust-view", "static-rust")[index]
+    # Scriptless templates may synthesize a model for unbound inputs.
+    # Lock that decision to the compiler context, independent of the test report.
+    if not script and behavior not in ("static", "script"):
+        raise ValueError("Expected a compiler profile for a scriptless template")
+    return ("quickjs" if script or behavior == "script" else "native"), ("shared", "compiled")[index]
 
 
 class NativeHosts:
@@ -13,19 +42,26 @@ class NativeHosts:
         # A Rust model always uses rust-view in development, even with
         # RUVUE_DEV_HOST=off. Static Rust generation requires release mode.
         source = (out / "App.rv").read_bytes()
-        rust = b'<script lang="rust">' in source
-        expected = ("rust-view", "static-rust") if rust else ("shared", "compiled")
         index = ("required", "off").index(mode)
+        scenario = json.loads((out / "steps.json").read_bytes())
+        behavior = None
+        if not re.search(rb"<script\b", source, re.I):
+            profile = json.loads(subprocess.check_output([cli, "context", "App.rv", "--json"], cwd=out))
+            if not profile.get("ok"):
+                raise RuntimeError(profile.get("diagnostics"))
+            behavior = profile["behavior"]
+        engine, execution = expected_host(source, index, behavior)
+        if "--engine" in options:
+            engine = options[options.index("--engine") + 1]
         command = [cli, "test", "App.rv", "--scenario", "steps.json", *options, "--json"]
-        if rust and index:
+        if execution == "static-rust":
             command.append("--release")
         result = subprocess.run(command, cwd=out, capture_output=True,
                                 env=dict(os.environ, RUVUE_DEV_HOST=mode))
         if result.returncode:
             return result
         report = json.loads(result.stdout)
-        if not report["ok"] or report["execution"] != expected[index]:
-            raise RuntimeError((mode, expected[index], report))
+        verify_steps(report, scenario, engine, execution)
         executable = Path(report["executable"]).resolve(strict=True)
         if not index:
             self.executables[source] = executable

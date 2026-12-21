@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { document } from "ruvue/host"
 import { create_preview } from "./preview.rs"
 
 const preview = create_preview()
@@ -10,15 +11,20 @@ function change() {
     wide.value = !wide.value
     width.value = wide.value ? 1920 : 1080
 }
-function measure(box) {
-    status.value = box ? box.width + " × " + box.height : "Hidden"
-}
+const observer = new document.defaultView.ResizeObserver(([entry]) => {
+    const box = entry.borderBoxSize[0]
+    status.value = box.inlineSize + " x " + box.blockSize
+})
+document.defaultView.requestAnimationFrame(() => {
+    const stage = document.getElementById("stage")
+    if (stage) observer.observe(stage)
+})
 </script>
 
 <template>
   <window title="Surface layout" width="640px" height="480px" class="page">
-    <button @click="change">Change aspect ratio</button>
-    <surface class="stage" :source="preview" :width="width" :height="height" @layout="measure" />
+    <button @click="change()">Change aspect ratio</button>
+    <surface class="stage" :source="preview" :width="width" :height="height" id="stage" />
     <text>{{ status }}</text>
   </window>
 </template>

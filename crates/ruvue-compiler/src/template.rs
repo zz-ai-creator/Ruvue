@@ -6,6 +6,204 @@ use oxc_ast_visit::Visit;
 use oxc_span::{GetSpan, SourceType};
 use std::fmt::Write;
 
+// A host control is a complete, side-effect-free predicate and a single
+// operation. Never move a decision across a worker call or a state mutation.
+fn control_step(stmt: &Statement<'_>, receiver: &str) -> Option<String> {
+    let mut step = String::new();
+    let mut action = stmt;
+    if let Statement::IfStatement(branch) = stmt {
+        if branch.alternate.is_some() {
+            return None;
+        }
+        let mut test = &branch.test;
+        let mut prefix = '?';
+        if let Expression::UnaryExpression(u) = test {
+            if u.operator.as_str() != "!" {
+                return None;
+            }
+            prefix = '!';
+            test = &u.argument;
+        }
+        let Expression::StaticMemberExpression(prop) = test else {
+            return None;
+        };
+        if prop.optional || !matches!(&prop.object,Expression::Identifier(id) if id.name==receiver)
+        {
+            return None;
+        }
+        step.push(prefix);
+        step.push(match prop.property.name.as_str() {
+            "bubbles" => 'b',
+            "cancelable" => 'c',
+            "defaultPrevented" => 'd',
+            "composed" => 'o',
+            "isTrusted" => 't',
+            "shiftKey" => 's',
+            "altKey" => 'a',
+            "metaKey" => 'm',
+            "ctrlKey" => 'k',
+            "repeat" => 'r',
+            _ => return None,
+        });
+        action = &branch.consequent;
+        if let Statement::BlockStatement(block) = action {
+            let [one] = block.body.as_slice() else {
+                return None;
+            };
+            action = one;
+        }
+    }
+    let Statement::ExpressionStatement(stmt) = action else {
+        return None;
+    };
+    let Expression::CallExpression(call) = &stmt.expression else {
+        return None;
+    };
+    let Expression::StaticMemberExpression(member) = &call.callee else {
+        return None;
+    };
+    if call.optional
+        || member.optional
+        || !call.arguments.is_empty()
+        || !matches!(&member.object,Expression::Identifier(id) if id.name==receiver)
+    {
+        return None;
+    }
+    step.push(match member.property.name.as_str() {
+        "preventDefault" => 'p',
+        "stopPropagation" => 's',
+        "stopImmediatePropagation" => 'i',
+        _ => return None,
+    });
+    Some(step)
+}
+
+fn control_program(stmts: &[Statement<'_>], receiver: &str) -> Option<String> {
+    let mut steps = String::new();
+    for stmt in stmts {
+        if !matches!(stmt, Statement::EmptyStatement(_)) {
+            steps.push_str(&control_step(stmt, receiver)?);
+        }
+    }
+    (!steps.is_empty()).then(|| format!("@control/{steps}"))
+}
+pub(super) fn method_controls(
+    params: &FormalParameters<'_>,
+    body: &FunctionBody<'_>,
+) -> Option<String> {
+    let [param] = params.items.as_slice() else {
+        return None;
+    };
+    if params.rest.is_some() || param.initializer.is_some() {
+        return None;
+    }
+    let BindingPattern::BindingIdentifier(id) = &param.pattern else {
+        return None;
+    };
+    control_program(&body.statements, id.name.as_str())
+}
+fn control_action(src: &str, at: usize) -> Result<Option<String>> {
+    if !src.contains("$event")
+        || ![
+            "preventDefault",
+            "stopPropagation",
+            "stopImmediatePropagation",
+        ]
+        .iter()
+        .any(|s| src.contains(s))
+    {
+        return Ok(None);
+    }
+    let arena = Allocator::default();
+    let parsed = oxc_parser::Parser::new(&arena, src, SourceType::mjs()).parse();
+    // Names in string literals or unrelated calls are not event controls.
+    #[derive(Default)]
+    struct UsesControl(bool);
+    impl<'a> Visit<'a> for UsesControl {
+        fn visit_static_member_expression(&mut self, m: &StaticMemberExpression<'a>) {
+            self.0 |= matches!(&m.object,Expression::Identifier(id) if id.name=="$event")
+                && matches!(
+                    m.property.name.as_str(),
+                    "preventDefault" | "stopPropagation" | "stopImmediatePropagation"
+                );
+            oxc_ast_visit::walk::walk_static_member_expression(self, m);
+        }
+    }
+    let mut found = UsesControl::default();
+    found.visit_program(&parsed.program);
+    if !found.0 && parsed.diagnostics.is_empty() {
+        return Ok(None);
+    }
+    if parsed.diagnostics.is_empty()
+        && parsed.program.directives.is_empty()
+        && let Some(action) = control_program(&parsed.program.body, "$event")
+    {
+        return Ok(Some(action));
+    }
+    Err(Error::new(
+        at,
+        "Use standalone, zero-argument $event control calls, optionally guarded by an event boolean",
+    ))
+}
+
+fn drag_action(src: &str, at: usize) -> Result<Option<String>> {
+    let arena = Allocator::default();
+    let expr = parse(&arena, src.trim().trim_end_matches(';'), at)?;
+    let bad = || {
+        Error::new(
+            at,
+            "Use literal strings for synchronous DataTransfer writes",
+        )
+    };
+    let literal = |arg: &Argument<'_>| match arg.as_expression() {
+        Some(Expression::StringLiteral(s)) => Ok(s.value.as_str().ok_or_else(bad)?.to_owned()),
+        _ => Err(bad()),
+    };
+    let is_store = |obj: &Expression<'_>| matches!(obj,Expression::StaticMemberExpression(m) if !m.optional && m.property.name=="dataTransfer" && matches!(&m.object,Expression::Identifier(id) if id.name=="$event"));
+    match expr {
+        Expression::AssignmentExpression(a) if a.operator.as_str() == "=" => {
+            let AssignmentTarget::StaticMemberExpression(left) = &a.left else {
+                return Ok(None);
+            };
+            if !is_store(&left.object) {
+                return Ok(None);
+            }
+            let Expression::StringLiteral(s) = &a.right else {
+                return Err(bad());
+            };
+            match left.property.name.as_str() {
+                "effectAllowed" | "dropEffect" => Ok(Some(format!(
+                    "@drag/{}:{}",
+                    left.property.name,
+                    s.value.as_str().ok_or_else(bad)?
+                ))),
+                _ => Err(bad()),
+            }
+        }
+        Expression::CallExpression(c) if !c.optional => {
+            let Expression::StaticMemberExpression(m) = &c.callee else {
+                return Ok(None);
+            };
+            if !is_store(&m.object) || m.optional {
+                return Ok(None);
+            }
+            match (m.property.name.as_str(), c.arguments.as_slice()) {
+                ("setData", [ty, value]) => {
+                    let ty = literal(ty)?;
+                    if ty.contains('\0') {
+                        return Err(bad());
+                    }
+                    Ok(Some(format!("@drag/set:{ty}\0{}", literal(value)?)))
+                }
+                ("clearData", []) => Ok(Some("@drag/clear".into())),
+                ("clearData", [ty]) => Ok(Some(format!("@drag/clear:{}", literal(ty)?))),
+                _ => Err(bad()),
+            }
+        }
+        _ => Ok(None),
+    }
+}
+
 pub(super) fn ident(s: &str) -> bool {
     s.starts_with(|c: char| c == '_' || c.is_ascii_alphabetic())
         && s.chars().all(|c| c == '_' || c.is_ascii_alphanumeric())
@@ -167,11 +365,125 @@ impl<'a> Visit<'a> for Rewrite<'_> {
         }
     }
 }
+fn listener_properties(kind: &str, interface: &str, fields: &[(&str, ruvue_view::Type)]) -> String {
+    let mut properties = fields
+        .iter()
+        .enumerate()
+        .map(|(i, (field, _))| {
+            if interface == "DragEvent" && *field == "dataTransfer" {
+                r#"dataTransfer:(([effectAllowed,dropEffect,pairs])=>({effectAllowed,dropEffect,types:Object.freeze(pairs.map(p=>p[0])),getData:name=>{const key=String(name).toLowerCase(),ty=key==='text'?'text/plain':key==='url'?'text/uri-list':key;const value=pairs.find(p=>p[0]===ty)?.[1]??'';return key==='url'?value.split(/\r?\n/).find(s=>s&&!s.startsWith('#'))??'':value}}))(JSON.parse(args[$slot]))"#.replace("$slot",&i.to_string())
+            } else if interface == "DragEvent" && field.starts_with("dataTransfer.") {
+                String::new()
+            } else if matches!(*field, "relatedTarget.id" | "source.id") {
+                let name = field.trim_end_matches(".id");
+                format!("{name}:args[{i}]==null?null:{{id:args[{i}]}}")
+            } else {
+                format!("{field}:args[{i}]")
+            }
+        })
+        .filter(|property| !property.is_empty())
+        .collect::<Vec<_>>()
+        .join(",");
+    if fields == ruvue_view::event_binding::EDITOR_INPUT {
+        properties =
+            "target:{value:args[0]},inputType:args[1],isComposing:args[2],data:args[3]".into();
+    } else if matches!(kind, "scroll" | "scrollend") {
+        properties="target:{scrollLeft:args[0],scrollTop:args[1],id:args[2]},currentTarget:{scrollLeft:args[3],scrollTop:args[4],id:args[5]}".into();
+    } else if kind == "formdata" {
+        properties="formData:((pairs)=>({get:k=>pairs.find(p=>p[0]===String(k))?.[1]??null,getAll:k=>pairs.filter(p=>p[0]===String(k)).map(p=>p[1]),has:k=>pairs.some(p=>p[0]===String(k)),entries:()=>pairs[Symbol.iterator](),[Symbol.iterator]:()=>pairs[Symbol.iterator]()}))(JSON.parse(args[0]))".into();
+    } else if kind == "submit" {
+        properties = "submitter:args[0]==null?null:{id:args[0]}".into();
+    } else if fields
+        .first()
+        .is_some_and(|(field, _)| *field == "target.id")
+    {
+        properties = "target:{id:args[0]}".into();
+    }
+    if fields.starts_with(&[
+        ("clientX", ruvue_view::Type::F64),
+        ("clientY", ruvue_view::Type::F64),
+    ]) {
+        properties.push_str(",x:args[0],y:args[1]");
+    }
+    properties
+}
+
+// Generate once per component. Decode by the actual dispatched type so a
+// rebind cannot reinterpret an already queued event using the new name.
+fn dynamic_event_helper(setup: &mut Setup) {
+    if std::mem::replace(&mut setup.dynamic_event_helper, true) {
+        return;
+    }
+    let mut groups = std::collections::BTreeMap::<String, Vec<&str>>::new();
+    for spec in ruvue_view::events::ALL {
+        let Some(fields) = ruvue_view::event_binding::native_fields(spec.name) else {
+            continue;
+        };
+        let mut props = listener_properties(spec.name, spec.interface, fields);
+        if spec.name == "click" {
+            write!(
+                props,
+                ",target:{{checked:args[{}],indeterminate:args[{}],value:args[{}]}}",
+                fields.len(),
+                fields.len() + 1,
+                fields.len() + 2
+            )
+            .unwrap();
+        }
+        if !props.is_empty() {
+            groups.entry(props).or_default().push(spec.name);
+        }
+    }
+    setup
+        .code
+        .push_str("\n;function __rvDynamicFields(type,args){switch(type){");
+    for (props, names) in groups {
+        for name in names {
+            write!(setup.code, "case '{name}':").unwrap();
+        }
+        write!(setup.code, "return {{{props}}};").unwrap();
+    }
+    setup.code.push_str(
+        r#"
+        case 'input':case 'change':
+          if(type==='input' && args.length===4)return {target:{value:args[0]},inputType:args[1],isComposing:args[2],data:args[3]};
+          if(typeof args[0]==='boolean')return {target:{checked:args[0],indeterminate:args[1],value:args[2]}};
+          if(typeof args[1]==='boolean')return {inputType:args[0],isComposing:args[1],data:args[2]};
+          if(typeof args[0]==='string')return {target:{value:args[0]}};
+    }return {}}
+"#,
+    );
+}
+// Queued handlers get an owned snapshot. Never expose a Scene handle to JS.
+fn listener_code(setup: &mut Setup, symbol: &str, method: &str, properties: &str) {
+    let count = ruvue_view::event_binding::COMMON.len();
+    writeln!(setup.code,r#"
+;function {symbol}(id,...args){{
+ let [type,targetId,currentId,eventPhase,timeStamp,bubbles,cancelable,defaultPrevented,isTrusted,composed,pathJSON]=args.splice(-{count});
+ const e={{type,eventPhase,timeStamp,bubbles,cancelable,defaultPrevented,isTrusted,composed,{properties}}};
+ e.target={{...e.target,id:targetId}};
+ e.currentTarget=eventPhase===2?e.target:{{...e.currentTarget,id:currentId}};
+ let path;
+ e.composedPath=()=>{{
+   if(pathJSON===null)return [];
+   if(!path){{
+     const [current,ids]=JSON.parse(pathJSON);
+     path=ids.map((id,i)=>i===0?e.target:i===current?e.currentTarget:{{id}});
+   }}
+   return path.slice();
+ }};
+ try{{return {method}.__rvRow?{method}.__rvRow(id,e):{method}(e)}}
+ finally{{e.currentTarget=null;e.eventPhase=0;path=null;pathJSON=null}}
+}}"#).unwrap();
+    setup.functions.insert(symbol.into(), vec![]);
+}
 struct Pass<'s> {
     rust: Option<&'s mut rust::Module>,
     setup: &'s mut Setup,
+    components: &'s mut dyn FnMut(&str) -> Option<std::rc::Rc<ComponentApi>>,
     lookup: &'s mut dyn FnMut(&str, &str) -> Option<ValueType>,
     serial: usize,
+    ancestor_input: bool,
     outlets: Vec<BTreeMap<String, Vec<UiNode>>>,
     styles: &'s mut Vec<StyleRule>,
 }
@@ -604,15 +916,19 @@ impl NativeClasses<'_> {
 
 // Object keys are known at compile time, so the normal prop, event and
 // class/style checks also apply to the object forms of v-bind and v-on.
-fn native_attributes(n: &mut UiNode) -> Result<()> {
+fn native_attributes(n: &mut UiNode, rust: bool, setup: &mut Setup) -> Result<()> {
     if !n
         .attributes
         .iter()
-        .any(|a| matches!(a.spelling.as_str(), "v-bind" | "v-on" | "v-text"))
+        .any(|a| a.spelling == "v-on" || rust && matches!(a.spelling.as_str(), "v-bind" | "v-text"))
     {
         return Ok(());
     }
     for a in std::mem::take(&mut n.attributes) {
+        if !rust && a.spelling != "v-on" {
+            n.attributes.push(a);
+            continue;
+        }
         if a.spelling == "v-text" {
             if !matches!(
                 n.tag.as_str(),
@@ -662,10 +978,26 @@ fn native_attributes(n: &mut UiNode) -> Result<()> {
             )
         };
         let arena = Allocator::default();
-        let Expression::ObjectExpression(obj) = parse(&arena, &a.value, a.byte)? else {
+        let events = a.spelling == "v-on";
+        let source = a.value.trim();
+        let named = events && !rust && ident(source);
+        let expression = if named {
+            let body = setup.listener_objects.get(source).ok_or_else(|| {
+                Error::new(
+                    a.byte,
+                    "v-on requires a const listener map with static keys",
+                )
+            })?;
+            oxc_parser::Parser::new(&arena, body, SourceType::ts())
+                .parse_expression()
+                .map_err(|_| bad())?
+        } else {
+            parse(&arena, &a.value, a.byte)?
+        };
+        let Expression::ObjectExpression(obj) = expression else {
             return Err(bad());
         };
-        let events = a.spelling == "v-on";
+        let mut keys = std::collections::BTreeMap::new();
         for property in &obj.properties {
             let ObjectPropertyKind::ObjectProperty(p) = property else {
                 return Err(bad());
@@ -676,9 +1008,9 @@ fn native_attributes(n: &mut UiNode) -> Result<()> {
                 _ => return Err(bad()),
             };
             if name.is_empty()
-                || !name
-                    .bytes()
-                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+                || !name.bytes().all(|b| {
+                    b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_') || events && b == b':'
+                })
             {
                 return Err(bad());
             }
@@ -691,29 +1023,70 @@ fn native_attributes(n: &mut UiNode) -> Result<()> {
                     _ => Role::Binding,
                 }
             };
-            n.attributes.push(Attribute {
+            let attr = Attribute {
                 name: name.into(),
                 role,
                 spelling: format!("{}{name}", if events { '@' } else { ':' }),
-                value: match &p.value {
-                    Expression::ArrowFunctionExpression(f)
-                        if events
-                            && f.body.as_expression().is_some()
-                            && !f.r#async
-                            && f.params.items.is_empty()
-                            && f.params.rest.is_none() =>
-                    {
-                        f.body
-                            .as_expression()
-                            .unwrap()
-                            .span()
-                            .source_text(&a.value)
-                            .into()
+                value: if named {
+                    let body = &setup.listener_objects[source];
+                    let signature = match &p.value {
+                        Expression::Identifier(id) => setup
+                            .functions
+                            .get(id.name.as_str())
+                            .cloned()
+                            .ok_or_else(|| Error::new(a.byte, "Unknown listener map method"))?,
+                        Expression::ArrowFunctionExpression(f) => setup::params(&f.params, body),
+                        Expression::FunctionExpression(f) => setup::params(&f.params, body),
+                        _ => {
+                            return Err(Error::new(
+                                a.byte,
+                                "Expected a callable listener map member",
+                            ));
+                        }
+                    };
+                    // The binding is constant, but its members can change between events.
+                    let symbol = format!("__rvObjectListener{}", setup.functions.len());
+                    writeln!(
+                        setup.code,
+                        "\n;function {symbol}(){{return (0,{source}[{name:?}])?.(...arguments)}}"
+                    )
+                    .unwrap();
+                    setup.functions.insert(symbol.clone(), signature);
+                    symbol
+                } else {
+                    match &p.value {
+                        Expression::ArrowFunctionExpression(f)
+                            if events
+                                && f.body.as_expression().is_some()
+                                && !f.r#async
+                                && f.params.items.is_empty()
+                                && f.params.rest.is_none() =>
+                        {
+                            f.body
+                                .as_expression()
+                                .unwrap()
+                                .span()
+                                .source_text(&a.value)
+                                .into()
+                        }
+                        expr if events && !matches!(expr, Expression::Identifier(_)) => {
+                            return Err(Error::new(
+                                a.byte,
+                                "v-on expects method references or zero-argument expression arrows",
+                            ));
+                        }
+                        expr => expr.span().source_text(&a.value).into(),
                     }
-                    expr => expr.span().source_text(&a.value).into(),
                 },
                 byte: a.byte,
-            });
+            };
+            // Object literals keep insertion order but the last value wins.
+            if events && let Some(&index) = keys.get(name) {
+                n.attributes[index] = attr;
+            } else {
+                keys.insert(name, n.attributes.len());
+                n.attributes.push(attr);
+            }
         }
     }
     Ok(())
@@ -751,6 +1124,7 @@ impl Pass<'_> {
                 "v-model.lazy requires a text input or textarea",
             ));
         }
+        native_attributes(n, self.rust.is_some(), self.setup)?;
         let Some(m) = self.rust.as_deref_mut() else {
             return self.visit_inner(n, outer);
         };
@@ -764,7 +1138,6 @@ impl Pass<'_> {
                 "Rust v-model modifiers are not supported. Use :value and @input on an editor",
             ));
         }
-        native_attributes(n)?;
         let before = m.scope.clone();
         m.begin_loop(n, self.setup)?;
         if let Some(name) = m.current().imports.get(&n.tag) {
@@ -1050,10 +1423,9 @@ impl Pass<'_> {
             && n.attributes
                 .iter()
                 .any(|a| a.name == "role" && a.value == "spinbutton");
-        let controlled_editor = n
-            .attributes
-            .iter()
-            .any(|a| a.role == Role::Event && a.name == "input");
+        let controlled_editor = n.attributes.iter().any(|a| {
+            a.role == Role::Event && ruvue_view::event_binding::editor_input_listener(&a.name)
+        });
         let tab = n
             .attributes
             .iter()
@@ -1066,15 +1438,42 @@ impl Pass<'_> {
         let mut attrs = BTreeSet::new();
         // Keep component emits separate from listeners on the concrete root.
         let lazy_editor = n.attribute_node("v-model.lazy").is_some();
-        let mut lazy_listener = None;
+        let mut model_listener = None;
         let choice_input =
             n.source_tag == "input" && matches!(n.attribute("type"), Some("checkbox" | "radio"));
         let text_control = Self::is_text_control(n);
-        let select_path = n.source_tag == "select"
-            || n.attributes.iter().any(|a| {
+        let routed_model = text_control
+            && n.attribute_node("v-model").is_some()
+            && (self.ancestor_input
+                || n.attributes.iter().any(|a| {
+                    a.role == Role::Event
+                        && (a.name.starts_with('[') || a.name.split('.').next() == Some("input"))
+                }));
+        let editor_path = !text_control
+            && !choice_input
+            && n.source_tag != "select"
+            && n.attributes.iter().any(|a| {
                 a.role == Role::Event && ruvue_view::event_binding::choice_notification(&a.name)
-            }) && n.descendants().iter().any(|d| d.source_tag == "select");
-        let dom_click = !self.setup.imports.contains_key(&n.tag) && n.source_tag != "switch";
+            })
+            && n.descendants().iter().any(|d| {
+                Self::is_text_control(d)
+                    || d.source_tag == "select"
+                    || d.source_tag == "input"
+                        && matches!(d.attribute("type"), Some("checkbox" | "radio"))
+            });
+        let select_path = n.source_tag == "select";
+        let imported = self.setup.imports.contains_key(&n.tag);
+        let dom_click = !imported && n.source_tag != "switch";
+        let api = if imported
+            && self.rust.is_none()
+            && n.attributes
+                .iter()
+                .any(|a| matches!(a.role, Role::Event | Role::Binding))
+        {
+            (self.components)(&n.tag)
+        } else {
+            None
+        };
         for a in &mut n.attributes {
             // The backend can keep the original CSS literal beside its
             // lowered host property. It is not a second template binding.
@@ -1256,7 +1655,7 @@ impl Pass<'_> {
                     }
                     a.value = format!("{{{}}}", fields.join(","));
                 }
-                Role::Model if a.spelling == "v-model.lazy" => {
+                Role::Model if a.spelling == "v-model.lazy" || routed_model => {
                     let handler = if let Some(m) = self.rust.as_deref_mut() {
                         let h = m.lazy_assignment(self.setup, a)?;
                         a.value = m.model(self.setup, a, ruvue_view::Type::String)?;
@@ -1267,7 +1666,7 @@ impl Pass<'_> {
                         {
                             return Err(Error::new(a.byte, "Expected a writable text model"));
                         }
-                        let h = format!("__rvLazy{}", self.setup.functions.len());
+                        let h = format!("__rvTextModel{}", self.setup.functions.len());
                         writeln!(
                             self.setup.code,
                             ";function {h}(_row,text){{{}.value=text;}}",
@@ -1277,11 +1676,12 @@ impl Pass<'_> {
                         self.setup.functions.insert(h.clone(), vec![]);
                         h
                     };
-                    lazy_listener = Some(Attribute {
+                    let trigger = if lazy_editor { "change" } else { "input" };
+                    model_listener = Some(Attribute {
                         role: Role::NativeListener,
-                        name: "change".into(),
+                        name: trigger.into(),
                         value: handler,
-                        spelling: "@change".into(),
+                        spelling: format!("@{trigger}"),
                         byte: a.byte,
                     });
                 }
@@ -1294,16 +1694,116 @@ impl Pass<'_> {
                     a.value = self.rust.as_deref_mut().unwrap().model(self.setup, a, ty)?;
                 }
                 Role::Event => {
+                    if let Some(rest) = a.name.strip_prefix('[') {
+                        let (expr, suffix) = rest
+                            .split_once(']')
+                            .ok_or_else(|| Error::new(a.byte, "Unclosed event argument"))?;
+                        if !ident(expr)
+                            || !suffix.is_empty() && !suffix.starts_with('.')
+                            || api.is_some()
+                        {
+                            return Err(Error::new(a.byte, "Expected a native event name binding"));
+                        }
+                        if ruvue_view::event_binding::dynamic_path(&a.name).is_none() {
+                            return Err(Error::new(a.byte, "Invalid dynamic event modifiers"));
+                        }
+                        if self.rust.is_none()
+                            && !self
+                                .setup
+                                .interface
+                                .properties
+                                .get(expr)
+                                .is_some_and(|prop| prop.ty == ValueType::String)
+                        {
+                            return Err(Error::new(
+                                a.byte,
+                                "Expected a string field for the event name",
+                            ));
+                        }
+                        let path = self.expression(expr, a.byte, Some(ValueType::String))?;
+                        a.name = format!("[{path}]{suffix}");
+                        a.role = Role::NativeListener;
+                        if let Some(control) = control_action(&a.value, a.byte)? {
+                            a.value = control;
+                            continue;
+                        }
+                        if let Some(m) = self.rust.as_deref_mut() {
+                            m.scope.native_fields = Some(&[]);
+                            m.scope.common_event = true;
+                            let handler = m.handler(self.setup, &a.value, &[], a.byte);
+                            m.scope.common_event = false;
+                            m.scope.native_fields = None;
+                            a.value = handler?;
+                        } else {
+                            let method =
+                                self.scoped_expression(&a.value, a.byte, None, row, false)?;
+                            let signature =
+                                self.setup.functions.get(&method).ok_or_else(|| {
+                                    Error::new(a.byte, "Unknown dynamic listener")
+                                })?;
+                            if signature.len() > 1
+                                || signature
+                                    .first()
+                                    .is_some_and(|ty| ty != "_" && ty != "Event")
+                            {
+                                return Err(Error::new(
+                                    a.byte,
+                                    "Dynamic listeners require a common Event",
+                                ));
+                            }
+                            if let Some(control) = self.setup.event_controls.get(&method) {
+                                a.value = control.clone();
+                                continue;
+                            }
+                            let symbol =
+                                format!("__rvDynamicListener{}", self.setup.functions.len());
+                            dynamic_event_helper(self.setup);
+                            listener_code(
+                                self.setup,
+                                &symbol,
+                                &method,
+                                "...__rvDynamicFields(type,args)",
+                            );
+                            a.value = symbol;
+                        }
+                        continue;
+                    }
+                    // A declared component emit has its own payload, even when the
+                    // spelling is also a DOM event. Native fallthrough comes later.
+                    if api
+                        .as_ref()
+                        .is_some_and(|api| api.emits.contains_key(a.emit_name()))
+                    {
+                        a.value = self.scoped_expression(&a.value, a.byte, None, row, false)?;
+                        continue;
+                    }
+                    if a.name.split('.').next() == Some("viewport") {
+                        return Err(Error::new(
+                            a.byte,
+                            "@viewport is not an HTML event. Use @scroll, ResizeObserver and IntersectionObserver",
+                        ));
+                    }
+                    if a.name.split('.').next() == Some("layout") {
+                        return Err(Error::new(
+                            a.byte,
+                            "@layout is not an HTML event. Use ResizeObserver for sizes and getBoundingClientRect() for position",
+                        ));
+                    }
                     let authored_click = a.name == "click" && dom_click;
                     let notification =
                         choice_input && ruvue_view::event_binding::choice_notification(&a.name);
-                    let commit = select_path
-                        && ruvue_view::event_binding::choice_notification(&a.name)
-                        || text_control
-                            && (a.name.split('.').next() == Some("change")
-                                || lazy_editor && a.name.split('.').next() == Some("input"));
+                    let input_value = (editor_path
+                        || text_control && (lazy_editor || routed_model || controlled_editor))
+                        && a.name.split('.').next() == Some("input");
+                    let commit = input_value
+                        || select_path && ruvue_view::event_binding::choice_notification(&a.name)
+                        || (editor_path || text_control)
+                            && a.name.split('.').next() == Some("change");
                     if (a.name != "click" || authored_click)
                         && let Some(fields) = ruvue_view::event_binding::native_fields(&a.name)
+                            .or_else(|| {
+                                input_value.then_some(ruvue_view::event_binding::EDITOR_INPUT)
+                            })
                             .or_else(|| notification.then_some(&[][..]))
                             .or_else(|| {
                                 commit.then_some(&[("target.value", ruvue_view::Type::String)][..])
@@ -1315,6 +1815,16 @@ impl Pass<'_> {
                         use ruvue_view::event_binding::{Handler, lower};
                         let plan = lower(&format!("@{}", a.name), Handler::Any, a.byte)
                             .map_err(|d| Error::new(d.byte, d.reason))?;
+                        if let Some(control) = control_action(&a.value, a.byte)? {
+                            a.value = control;
+                            continue;
+                        }
+                        if plan.kind.spec().interface == "DragEvent"
+                            && let Some(action) = drag_action(&a.value, a.byte)?
+                        {
+                            a.value = action;
+                            continue;
+                        }
                         // Pointer capture must happen during dispatch, before the next native edge.
                         if plan.kind.spec().interface == "PointerEvent" {
                             let expr = a.value.trim().trim_end_matches(';').trim();
@@ -1335,28 +1845,13 @@ impl Pass<'_> {
                             }
                         }
                         if let Some(m) = self.rust.as_deref_mut() {
-                            if (!a.value.contains('(')
-                                && !m
-                                    .current()
-                                    .script_args
-                                    .get(&a.value)
-                                    .is_some_and(Vec::is_empty))
-                                || a.value
-                                    .split(|c: char| {
-                                        !c.is_alphanumeric() && c != '$' && c != '.' && c != '_'
-                                    })
-                                    .any(|v| v == "$event")
-                            {
-                                return Err(Error::new(
-                                    a.byte,
-                                    "Use an explicit Rust call with event field projections",
-                                ));
-                            }
                             m.scope.checkbox_event =
                                 notification || choice_input && plan.kind.spec().name == "click";
+                            m.scope.common_event = true;
                             m.scope.native_fields = Some(fields);
                             let registered = m.handler(self.setup, &a.value, &[], a.byte);
                             m.scope.checkbox_event = false;
+                            m.scope.common_event = false;
                             m.scope.native_fields = None;
                             a.value = registered?;
                         } else {
@@ -1371,6 +1866,8 @@ impl Pass<'_> {
                                     ty != "_"
                                         && ty != "Event"
                                         && ty != plan.kind.spec().interface
+                                        && !(input_value
+                                            && matches!(ty.as_str(), "InputEvent" | "UIEvent"))
                                         && !(ty == "MouseEvent"
                                             && matches!(
                                                 plan.kind.spec().interface,
@@ -1383,24 +1880,19 @@ impl Pass<'_> {
                                     format!("Expected {} listener", plan.kind.spec().interface),
                                 ));
                             }
+                            if let Some(control) = self.setup.event_controls.get(&method) {
+                                a.value = control.clone();
+                                continue;
+                            }
                             let symbol =
                                 format!("__rvNativeListener{}", self.setup.functions.len());
-                            let kind = a.name.split('.').next().unwrap();
-                            let mut properties = fields
-                                .iter()
-                                .enumerate()
-                                .map(|(i, (field, _))| format!("{field}:args[{i}]"))
-                                .collect::<Vec<_>>()
-                                .join(",");
-                            if kind == "formdata" {
-                                properties="formData:((pairs)=>({get:k=>pairs.find(p=>p[0]===String(k))?.[1]??null,getAll:k=>pairs.filter(p=>p[0]===String(k)).map(p=>p[1]),has:k=>pairs.some(p=>p[0]===String(k)),entries:()=>pairs[Symbol.iterator](),[Symbol.iterator]:()=>pairs[Symbol.iterator]()}))(JSON.parse(args[0]))".into();
-                            } else if kind == "submit" {
-                                properties =
-                                    "submitter:args[0]===undefined?null:{id:args[0]}".into();
-                            } else if kind == "invalid" {
-                                properties = "target:{id:args[0]}".into();
-                            }
-                            if commit {
+                            let spec = plan.kind.spec();
+                            let mut properties =
+                                listener_properties(spec.name, spec.interface, fields);
+                            if editor_path && commit {
+                                dynamic_event_helper(self.setup);
+                                properties = "...__rvDynamicFields(type,args)".into();
+                            } else if commit && !input_value {
                                 properties = "target:{value:args[0]}".into();
                             }
                             if notification || plan.kind.spec().name == "click" {
@@ -1409,29 +1901,18 @@ impl Pass<'_> {
                                 }
                                 write!(
                                     properties,
-                                    "target:{{checked:args[{}],indeterminate:args[{}]}}",
+                                    "target:{{checked:args[{}],indeterminate:args[{}],value:args[{}]}}",
                                     fields.len(),
-                                    fields.len() + 1
+                                    fields.len() + 1,fields.len()+2
                                 )
                                 .unwrap();
                             }
-                            writeln!(self.setup.code,";function {symbol}(id,...args){{const e={{type:{kind:?},{properties}}};return {method}.__rvRow?{method}.__rvRow(id,e):{method}(e)}}").unwrap();
-                            self.setup.functions.insert(symbol.clone(), vec![]);
+                            listener_code(self.setup, &symbol, &method, &properties);
                             a.value = symbol;
                         }
                         continue;
                     }
                     if let Some(m) = self.rust.as_deref_mut() {
-                        if a.name == "viewport" && n.tag == "div" {
-                            use ruvue_view::Type::{Bool, F64};
-                            a.value = m.handler(
-                                self.setup,
-                                &a.value,
-                                &[F64, F64, F64, F64, F64, F64, Bool, F64, F64, F64, F64],
-                                a.byte,
-                            )?;
-                            continue;
-                        }
                         if matches!(
                             a.name.as_str(),
                             "keydown" | "keyup" | "keydown.prevent" | "keyup.prevent"
@@ -1455,24 +1936,16 @@ impl Pass<'_> {
                             m.scope.native_fields =
                                 Some(&[("target.value", ruvue_view::Type::String)]);
                             let result = m.handler(self.setup, &a.value, &[], a.byte);
+                            m.scope.common_event = false;
                             m.scope.native_fields = None;
                             a.value = result?;
                             continue;
                         }
                     }
-                    if self.rust.is_some() && matches!(a.name.as_str(), "layout" | "change") {
+                    if self.rust.is_some() && a.name == "change" {
                         return Err(Error::new(
                             a.byte,
                             "Rust handlers with event payloads are not supported yet",
-                        ));
-                    }
-                    if a.name == "layout"
-                        && matches!(n.tag.as_str(), "div" | "surface")
-                        && !ident(a.value.trim())
-                    {
-                        return Err(Error::new(
-                            a.byte,
-                            "@layout requires a named script handler",
                         ));
                     }
                     a.value = self.scoped_expression(&a.value, a.byte, None, row, false)?;
@@ -1615,6 +2088,7 @@ impl Pass<'_> {
                             a.value = format!("({})", a.value);
                             Some(ValueType::String)
                         }
+                        "draggable" => Some(ValueType::String),
                         "aria-valuemin" | "aria-valuemax" | "aria-valuenow" => {
                             Some(ValueType::Float)
                         }
@@ -1634,7 +2108,12 @@ impl Pass<'_> {
                                 .split_once('.')
                                 .is_some_and(|(x, y)| ident(x) && ident(y)) =>
                         {
-                            (self.lookup)(&n.tag, &a.name)
+                            api.as_ref()
+                                .and_then(|api| {
+                                    api.props.get(&a.name).or_else(|| api.models.get(&a.name))
+                                })
+                                .map(|p| p.ty.clone())
+                                .or_else(|| (self.lookup)(&n.tag, &a.name))
                         }
                         _ => None,
                     };
@@ -1648,10 +2127,17 @@ impl Pass<'_> {
         n.attributes
             .retain(|a| !matches!(a.role, Role::Class | Role::Style) || a.value != "{}");
         n.attributes.extend(extra);
-        if let Some(listener) = lazy_listener {
+        if let Some(listener) = model_listener {
             n.attributes.insert(0, listener);
         }
+        let inherited = self.ancestor_input;
+        self.ancestor_input |= n.attributes.iter().any(|a| {
+            a.role == Role::NativeListener
+                && (a.name.starts_with('[')
+                    || ruvue_view::event_binding::editor_input_listener(&a.name))
+        });
         self.children(n, row)?;
+        self.ancestor_input = inherited;
         if let Some(m) = self.rust.as_deref_mut() {
             m.scope.guard = outer_guard;
         }
@@ -1686,14 +2172,33 @@ impl Pass<'_> {
 }
 pub fn lower_bindings(
     c: &mut Component,
+    lookup: impl FnMut(&str, &str) -> Option<ValueType>,
+) -> Result<()> {
+    lower(c, lookup, |_| None)
+}
+
+/// Resolve an imported component's typed props, models and declared events
+/// together, before choosing a native event interface.
+pub fn lower_component_bindings(
+    c: &mut Component,
+    components: impl FnMut(&str) -> Option<std::rc::Rc<ComponentApi>>,
+) -> Result<()> {
+    lower(c, |_, _| None, components)
+}
+
+fn lower(
+    c: &mut Component,
     mut lookup: impl FnMut(&str, &str) -> Option<ValueType>,
+    mut components: impl FnMut(&str) -> Option<std::rc::Rc<ComponentApi>>,
 ) -> Result<()> {
     Pass {
+        components: &mut components,
         rust: c.rust.as_mut(),
         setup: &mut c.setup,
         lookup: &mut lookup,
         styles: &mut c.styles,
         serial: 0,
+        ancestor_input: false,
         outlets: vec![BTreeMap::new()],
     }
     .visit(&mut c.root, None)

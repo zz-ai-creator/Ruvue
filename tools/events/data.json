@@ -1,0 +1,74 @@
+[
+  {
+    "pointerDown": [
+      20,
+      20
+    ]
+  },
+  {
+    "pointerMove": [
+      40,
+      90
+    ]
+  },
+  {
+    "pointerUp": [
+      40,
+      90
+    ]
+  },
+  {
+    "assertVisible": "Log"
+  },
+  {
+    "click": "Toggle"
+  },
+  {
+    "pointerDown": [
+      20,
+      20
+    ]
+  },
+  {
+    "pointerMove": [
+      40,
+      90
+    ]
+  },
+  {
+    "assertVisible": "Log copyMove text/plain"
+  },
+  {
+    "pointerUp": [
+      40,
+      90
+    ]
+  },
+  {
+    "assertVisible": "Log copyMove text/plain Parcel move move"
+  },
+  {
+    "click": "Toggle"
+  },
+  {
+    "pointerDown": [
+      20,
+      20
+    ]
+  },
+  {
+    "pointerMove": [
+      40,
+      90
+    ]
+  },
+  {
+    "pointerUp": [
+      40,
+      90
+    ]
+  },
+  {
+    "assertVisible": "Log copyMove text/plain Parcel move move"
+  }
+]

@@ -265,6 +265,7 @@ impl CssClocks {
         scene: &mut Scene,
         h: Handle,
         plan: Option<&CssPlan>,
+        entering:bool,
         paint: Option<ui::Ink>,
     ) -> Result<(), ui::Error> {
         if self.previous.as_ref() == plan {
@@ -310,10 +311,15 @@ impl CssClocks {
                 }
             }
         }
+        if entering {
+            channels.extend(next.starting.iter().map(|(name,_)|css_property(name)));
+        }
         for p in channels {
+            let initial=if entering {next.starting.iter().find(|(k,_)|css_property(k)==p).map(|(_,v)|css_value(v))} else {None};
+            let has_previous=before.is_some() || initial.is_some();
             // A transition declaration alone must not repaint static style
             // (in particular, border/shadow shorthands and inherited ink).
-            if before.is_none()
+            if !has_previous
                 && !matches!(
                     p,
                     CssProp::Transform
@@ -327,7 +333,7 @@ impl CssClocks {
             {
                 continue;
             }
-            let from = base(old, p);
+            let from = initial.or_else(||base(old, p));
             // A static variant may no longer need a plan. Restore its
             // computed paint when the preceding animation is retired.
             let to = if matches!(p, CssProp::Background | CssProp::Color)
@@ -389,7 +395,7 @@ impl CssClocks {
             }
             scene.set_motion_base(h, p, to.clone())?;
             if let (Some(t), Some(start), Some(reverse)) = (timing, start, from) {
-                if before.is_none() || start == to || t.duration as i128 + t.delay as i128 <= 0 {
+                if !has_previous || start == to || t.duration as i128 + t.delay as i128 <= 0 {
                     continue;
                 }
                 let mut time = css_timing(t, u32::MAX);

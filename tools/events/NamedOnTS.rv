@@ -1,0 +1,16 @@
+<script setup lang="ts">
+import Emitter from './EmitterTS.rv'
+const log=ref("")
+function both(id:number,flag:boolean){log.value+=" "+id+"/"+flag}
+function reset(){log.value="";listeners.select=second}
+function second(id:number,flag:boolean){log.value+=" "+flag+"/"+id}
+const listeners={select:both,click:both}
+const actions={click:(e:MouseEvent)=>reset()}
+</script>
+<template>
+  <window width="420px" height="200px">
+    <Emitter v-on="listeners"/>
+    <button v-on="actions">Clear</button>
+    <text>Log{{ log }}</text>
+  </window>
+</template>

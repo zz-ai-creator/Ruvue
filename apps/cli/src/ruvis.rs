@@ -1,5 +1,5 @@
 use super::*;
-use ruvue_backend_ruvis::{Program, compile_program};
+use ruvue_backend_ruvis::Program;
 use sha2::{Digest, Sha256};
 use std::fmt::Write;
 
@@ -64,7 +64,7 @@ pub(super) fn capabilities() -> Value {
         },
         "loop": true,
         "eventArguments": true,
-        "dragSource":{"attribute":"draggable","events":["dragstart","drag","dragend"],"requires":"drag-events 1"},
+        "dragSource":{"attribute":"draggable","binding":":draggable","auto":["a[href]","img[src]"],"events":["dragstart","drag","dragend"],"requires":"drag-events 1","multiFormat":"drag-effects 1","forwardedSourceModifiers":"drag-source-modifiers 1","operations":["copy","move","link","none"],"inlineWrites":["setData","clearData","effectAllowed","dropEffect"],"writes":"literal operands during dispatch","queuedRead":"DataTransfer snapshot, no native paths"},
         "graphics":{"canvas":"CanvasSource","drawing":"DrawingSource","canvas2d":2,"drawingApi":2,"pathSubmission":1,"drawingHit":"Action::Pick"},
         "tasks": {"parameter":"&mut Tasks<State>", "methods":["debounce","throttle","after","every","ordered","latest","cancel","pending","on_notify","after_frame"],"checkpoint":"awaitTasks"},
         "watch": true,
@@ -139,7 +139,7 @@ pub(super) fn capabilities() -> Value {
     });
     capabilities["cssLite"]["fixedLengths"] = json!(["px", "in", "cm", "mm", "q", "pt", "pc"]);
     capabilities["cssLite"]["angles"] = json!(["deg", "grad", "rad", "turn"]);
-    capabilities["cssLite"]["staticMath"] = json!(["calc", "min", "max", "clamp"]);
+    capabilities["cssLite"]["staticMath"] = json!(ruvue_backend_ruvis::STATIC_MATH_FUNCTIONS);
     capabilities["cssLite"]["layoutShorthands"] = json!([
         "place-items",
         "place-content",
@@ -158,6 +158,32 @@ pub(super) fn capabilities() -> Value {
         "appearance":["button","checkbox","radio","progress","select-indicator"]
     });
     capabilities["cssLite"]["fontRelativeLengths"] = json!(["em", "rem"]);
+    capabilities["cssLite"]["displayContents"] = json!({
+        "scope":"fixed display on non-root containers",
+        "verified":["nested flex children","grid children","inheritance","source selectors","v-show"],
+        "limitations":["no dynamic switching between contents and a box","no replaced controls","no inline formatting context"]
+    });
+    capabilities["cssLite"]["detailsContent"] = json!({
+        "selector":"details::details-content",
+        "layout":"generated box for body children after summary",
+        "selectors":"source tree",
+        "verifiedInheritance":["font-size","color","custom properties"],
+        "limitations":["no discrete collapse transition","no dynamic display:contents switching","inactive rules can retain an unstyled box"]
+    });
+    capabilities["cssLite"]["startingStyle"] = json!({
+        "syntax":["top-level","nested"],"entry":["mount","own or ancestor display:none to visible"],
+        "registry":["opacity","scale","rotate","translate","transform"],
+        "legacy":["opacity","independent scale, rotate and absolute translate with common timing"],
+        "tracks":["opacity","scale","rotate","translate","transform"],
+        "limitations":["hosts without motion-tracks 1 require zero delay and no combined transform list","no discrete display transitions"]
+    });
+    capabilities["cssLite"]["fontShorthand"] = json!({
+        "prefix":["normal","italic","small-caps","bold","integer weight 1-1000"],
+        "size":"positive supported length or percentage",
+        "lineHeight":"normal, positive number, length or percentage",
+        "family":"quoted names or identifier lists",
+        "limitations":["system font keywords","relative weights","font stretch"]
+    });
     capabilities["cssLite"]["fontPercentages"] = json!(["font-size", "line-height"]);
     capabilities["cssLite"]["logicalSelectorAtoms"] = json!([
         "type",
@@ -175,21 +201,115 @@ pub(super) fn capabilities() -> Value {
         "sources":["type","class","static-attribute","input:checked"],
         "maxPredicates":10,"projectedRows":true
     });
+    capabilities["cssLite"]["elementPredicates"] = json!({
+        "editors":[":read-only",":read-write","[readonly]"],
+        "dialogs":[":modal",":open",":popover-open"],
+        "controls":[":enabled"],"links":[":any-link"],"language":"inherited literal :lang with subtag prefix"
+    });
+    capabilities["cssLite"]["popover"] = json!({
+        "status":"partial","modes":["auto","hint","manual"],"emptyMode":"auto",
+        "invoker":"button[popovertarget]","actions":["toggle","show","hide"],
+        "state":":popover-open","scope":"literal attributes on independent div, text and button layout boxes",
+        "lightDismiss":["auto","hint"],"events":["beforetoggle","toggle"],
+        "cancelable":"opening beforetoggle only",
+        "requiresStandardInput":["auto","hint","beforetoggle","toggle"],
+        "standardInput":["raw-input","edit-preview","activation-preview","motion-events"],
+        "focusClearRequires":"element-blur=1",
+        "limitations":["one literal ID in the same view","viewport projection","no modal behavior"]
+    });
+    capabilities["cssLite"]["atomicLines"] = json!({
+        "children":["inline-block","inline-flex","inline-grid"],
+        "scope":"homogeneous in-flow children of blocks","parentFontStrut":false,"autoMargins":"zero","flexSizing":false
+    });
+    capabilities["cssLite"]["textBackground"] = json!({
+        "renderer":"software","target":"rectangular clipped text boxes",
+        "values":"solid colors including alpha","inlineRuns":false,"visibleOverflow":false
+    });
+    capabilities["cssLite"]["boxAlignment"] = json!({
+        "families":["align","justify","place"],"axes":["items","self","content"],
+        "positionModifiers":["safe","unsafe"],"independentAxes":true,
+        "keywords":["initial","inherit","unset"],"featureQueries":true,
+        "limits":["no legacy alignment","no first or last baseline pair","no left or right positions"]
+    });
+    capabilities["cssLite"]["spacingKeywords"] = json!({
+        "families":["margin","padding","inset","gap"],"logicalAliases":true,
+        "values":["initial","inherit","unset"],
+        "scope":"supported physical and logical edges, row and column gaps on panels"
+    });
+    capabilities["cssLite"]["dimensionKeywords"] = json!({
+        "properties":["width","height","min-width","min-height","max-width","max-height"],
+        "logicalAliases":true,"values":["initial","inherit","unset"],
+        "scope":"non-root boxes with supported size declarations"
+    });
+    capabilities["cssLite"]["intrinsicSizes"] = json!({
+        "widthAndFlexBasis":["min-content","max-content","fit-content","fit-content(px or %)","stretch"],
+        "height":"stretch or intrinsic on flex and grid items",
+        "gridTracks":["min-content","max-content","fit-content(px or %)"],
+        "minMaxBounds":false
+    });
+    capabilities["cssLite"]["pseudoClassAliases"] = json!({":-moz-focusring":":focus-visible",":-moz-placeholder":":placeholder-shown",":-ms-input-placeholder":":placeholder-shown"});
+    capabilities["cssLite"]["selectIndicator"] = json!({
+        "selectors":["::picker-icon","::-ms-expand"],
+        "display":["none","block","inline","initial","unset"],
+        "limits":["single select indicator visibility only","appearance:none suppresses the indicator","no picker panel styling"]
+    });
+    capabilities["cssLite"]["pointerEvents"] = json!({
+        "requires":"pointer-events=1","values":["auto","none","initial","inherit","unset"],
+        "inherited":true,"keyboardFocusUnaffected":true
+    });
+    capabilities["cssLite"]["scrollbarParts"] = json!({
+        "selector":"::-webkit-scrollbar",
+        "display":["none","block","initial","unset"],
+        "limits":["only suppress or restore host overlay bars on scrollable panels","no track or thumb styling"]
+    });
+    capabilities["cssLite"]["progressParts"] = json!({
+        "track":"::-webkit-progress-bar","value":["::-webkit-progress-value","::-moz-progress-bar","::-ms-fill"],
+        "appearance":"none","range":"HTML value/max, including bindings",
+        "limits":["horizontal","no indeterminate fill animation","no inline-size transition"]
+    });
+    capabilities["cssLite"]["gridKeywords"] = json!({
+        "values":["initial","inherit","unset"],
+        "families":["grid","grid-template","grid-auto-*","grid-area","grid-row","grid-column"],
+        "placement":"explicit lines, including equal and reversed lines, remain separate from spans",
+        "namedLinesAndAreas":["shared","compiled","rust-view","static-rust"]
+    });
+    capabilities["cssLite"]["gridShorthands"] = json!({
+        "grid-template":"explicit rows / columns","grid":"explicit or one auto-flow axis"
+    });
     capabilities["cssLite"]["conditions"] = json!({
-        "width":{"fractional":true,"screen":true,"and":true,"nested":true,"maxBreakpoints":32},
-        "supports":{"operators":["not","and","or"],"partial":true,"families":["color","background-color","appearance","display","overflow"]}
+        "orientation":["portrait","landscape"],
+        "viewportRanges":{"features":["width","height","aspect-ratio","resolution"],"resolutionUnits":["dpi","dpcm","dppx","x"],"maxBreakpointsPerAxis":32,"maxCombinedBands":512},
+        "width":{"fractional":true,"chained":true,"operators":["<","<=","=",">=",">"],"screen":true,"and":true,"nested":true,"maxBreakpoints":32},
+        "supports":{"operators":["not","and","or"],"partial":true,"families":["gap","margin","padding","inset","color","background-color","appearance","display","overflow","box-sizing","flex-direction","flex-wrap","flex-flow","font","font-variant","text-wrap","text-wrap-mode"]}
     });
     capabilities["cssLite"]["cascade"] = json!({"rollback":["revert","revert-layer"],"exactProperty":true,"emptyCustomProperties":true});
     capabilities["cssLite"]["textTransform"] =
         json!(["none", "uppercase", "lowercase", "capitalize"]);
     capabilities["cssLite"]["itemBlockification"] =
         json!(["inline-block", "inline-grid", "inline-flex"]);
+    capabilities["cssLite"]["edgeBorders"] = json!({
+        "edges":["top","right","bottom","left","block","inline","block-start","block-end","inline-start","inline-end"],
+        "style":["solid","none","hidden"],"parts":["width","style","color"],"writingMode":"horizontal-tb"
+    });
+    capabilities["cssLite"]["softwareComposite"] = json!({
+        "tag":"div", "clipped":true,"maxGradientImages":15,"emptyImageSlots":true,"finalBackgroundColor":true,"doublePositionStops":"strictly increasing","gradientImages":["axis-aligned linear","corner keyword linear","radial","square conic"],"singleAlphaMask":["axis-aligned linear","corner keyword linear","radial","square conic"],"maxFilters":16, "maxBlurPx":128,
+        "filter":["blur","brightness","contrast","invert","opacity","saturate","grayscale","sepia","hue-rotate","drop-shadow"],
+        "backdropFilter":["blur"], "mixBlendMode":"normal through luminosity"
+    });
+    capabilities["cssLite"]["textWrapMode"] = json!(["wrap", "nowrap"]);
+    capabilities["cssLite"]["logicalOverflow"] = json!({"inline":"x","block":"y"});
+    capabilities["cssLite"]["outline"] = json!({"styles":["none","solid","auto (native focus)"],"width":["px","thin","medium","thick"],"defaultColor":"currentColor","textBox":true,"shorthandOrder":"any solid components"});
+    capabilities["cssLite"]["mediaLogic"] =
+        json!({"operators":["not","and","or"],"nested":true,"maxBranches":128,"maxDepth":32});
     capabilities["cssLite"]["outlineOffset"] = json!("signed-px");
     capabilities["cssLite"]["sceneTypography"] = json!([
         "letter-spacing",
         "font-feature-settings",
         "font-variation-settings",
         "font-kerning",
+        "font-variant",
+        "font-variant-alternates",
+        "font-variant-east-asian",
         "font-variant-numeric",
         "font-variant-ligatures",
         "font-variant-caps"
@@ -309,24 +429,31 @@ pub(super) fn capabilities() -> Value {
             let mut entry = json!(spec);
             entry["fields"] = json!(spec.fields());
             let name = spec.name;
+            let overrides = spec
+                .fields()
+                .into_iter()
+                .filter_map(|field| spec.field_override(field).map(|contract| (field, contract)))
+                .collect::<std::collections::BTreeMap<_, _>>();
+            if !overrides.is_empty() {
+                entry["fieldOverrides"] = json!(overrides);
+            }
             let projection = ruvue_compiler::event_binding::native_fields(name);
-            entry["candidateBinding"] = json!(match name {
-                "copy" | "cut" | "paste" => "clipboard-preview=1",
-                "selectionchange" | "select" =>
-                    "editor-commands; selection-events=1 for pointer and document",
-                "cancel" | "close" => "dialog popup-events=1",
-                "dragstart" | "drag" | "dragend" => "drag-events=1",
-                "formdata" => "ordered-string-snapshot",
-                "beforetoggle" => "router-only",
-                "toggle" => "details-anchored-popup",
-                "click" => "native-click",
-                "input" => "controlled-value",
-                "change" => "checkbox-radio-editor-single-select",
-                _ if projection.is_some() => "projected",
-                _ => "unverified",
-            });
+            entry["candidateBinding"] = json!(spec.candidate_binding());
             if matches!(name, "input" | "click" | "change") {
-                entry["choiceFields"] = json!(["target.checked", "target.indeterminate"]);
+                entry["choiceFields"] = json!(
+                    ruvue_compiler::event_binding::CHOICE_FIELDS
+                        .iter()
+                        .map(|(name, _)| name)
+                        .collect::<Vec<_>>()
+                );
+            }
+            if name == "input" {
+                entry["editorModelFields"] = json!(
+                    ruvue_compiler::event_binding::EDITOR_INPUT
+                        .iter()
+                        .map(|(name, _)| name)
+                        .collect::<Vec<_>>()
+                );
             }
             entry["projectedFields"] = if matches!(name, "input" | "change") {
                 json!(["target.value"])
@@ -335,7 +462,15 @@ pub(super) fn capabilities() -> Value {
                     projection
                         .unwrap_or_default()
                         .iter()
-                        .map(|(k, _)| k)
+                        .map(|(k, _)| *k)
+                        .chain(
+                            projection
+                                .filter(|fields| fields
+                                    .first()
+                                    .is_some_and(|(k, _)| *k == "clientX"))
+                                .into_iter()
+                                .flat_map(|_| ["x", "y"])
+                        )
                         .collect::<Vec<_>>()
                 )
             };
@@ -351,12 +486,29 @@ pub(super) fn capabilities() -> Value {
             entry
         })
         .collect::<Vec<_>>();
+    let mut field_contracts = std::collections::BTreeMap::new();
+    for spec in ruvue_compiler::events::ALL {
+        for name in spec.fields() {
+            field_contracts.entry(name).or_insert_with(|| {
+                ruvue_compiler::events::field_contract(name).expect("registered event field")
+            });
+        }
+    }
     capabilities["eventContract"] = json!({
+        "fieldContracts":field_contracts,
+        "standardListenerSnapshot": {
+            "fields":ruvue_compiler::event_binding::COMMON.iter().map(|(name,_)|name).collect::<Vec<_>>(),
+            "isTrusted":false,
+            "dispatch":"queued",
+            "rust":{"parameter":"EventSnapshot","methodReference":true,"explicitArgument":"$event","cancellation":false},
+            "synchronousTemplateControls":["preventDefault","stopPropagation","stopImmediatePropagation"]
+        },
         "version": 1, "status": "partial",
         "candidateRequires":{"raw-input":1,"edit-preview":1,"motion-events":1,"activation-preview":1},
         "engines": {"rust":"partial","quickjs":"partial","v8":"partial"},
         "nativeRouting": false, "templateReady": false, "events": events
     });
+    capabilities["cssContract"] = crate::css_contract::index();
     capabilities
 }
 
@@ -425,13 +577,17 @@ pub fn execute(o: &Options) -> Result<Value> {
     }
     match cmd {
         "editor" => return editor::module(o),
-        "capabilities" => return Ok(capabilities()),
+        "capabilities" => {
+            let mut data = capabilities();
+            data["cssContract"] = crate::css_contract::contract();
+            return Ok(data);
+        }
         "api" => {
             return web_api::lookup(o.tag.as_deref(), &capabilities()["scriptHost"]["document"]);
         }
         "list" => {
             return Ok(if o.json {
-                json!({"backend":"ruvis","registered":TAGS})
+                json!({"backend":"ruvis","registered":TAGS,"cssContract":crate::css_contract::index()})
             } else {
                 TAGS.join("\n").into()
             });
@@ -448,11 +604,6 @@ pub fn execute(o: &Options) -> Result<Value> {
         }
         _ => {}
     }
-    let compile = if cmd == "test" {
-        ruvue_backend_ruvis::compile_test_program
-    } else {
-        compile_program
-    };
     let selection = env::var("RUVUE_DEV_HOST").unwrap_or_else(|_| "auto".into());
     if !matches!(selection.as_str(), "auto" | "required" | "off") {
         return Err("Expected RUVUE_DEV_HOST=auto, required or off".into());
@@ -468,19 +619,15 @@ pub fn execute(o: &Options) -> Result<Value> {
     if o.watch && !eligible {
         return Err("--watch requires the development host".into());
     }
-    let compiled = if o.watch || o.ui {
-        ruvue_backend_ruvis::compile_watch(&o.entry, o.project.as_ref().map(|p| p.resolver()))
-    } else if eligible {
-        ruvue_backend_ruvis::compile_development(
-            &o.entry,
-            cmd == "test",
-            o.project.as_ref().map(|p| p.resolver()),
-        )
-    } else if let Some(project) = &o.project {
-        ruvue_backend_ruvis::compile_project(&o.entry, cmd == "test", project.resolver())
-    } else {
-        compile(&o.entry)
-    };
+    let watching = o.watch || o.ui;
+    let compiled = ruvue_backend_ruvis::compile_for_renderer(
+        &o.entry,
+        cmd == "test" && !watching,
+        o.project.as_ref().map(|p| p.resolver()),
+        eligible || watching,
+        watching,
+        renderer_features(o)?,
+    );
     let program = match compiled {
         Ok(p) => p,
         Err(e) if o.json => {
@@ -1173,9 +1320,13 @@ fn watch(
                     }
                 }
             }
-            let p = match ruvue_backend_ruvis::compile_watch(
+            let p = match ruvue_backend_ruvis::compile_for_renderer(
                 &o.entry,
+                false,
                 project.as_ref().map(|p| p.resolver()),
+                true,
+                true,
+                renderer_features(o)?,
             ) {
                 Ok(program) => program,
                 Err(e) => {
@@ -1337,6 +1488,9 @@ fn host_tail(p: &Program, offline: bool, probe: bool, shared: bool) -> String {
     out
 }
 
+fn renderer_features(o: &Options) -> Result<ruvue_backend_ruvis::RendererFeatures> {
+    ruvue_build::renderer_features(crate_dir(o)?.map(|p| p.join("Cargo.toml")).as_deref())
+}
 fn crate_dir(o: &Options) -> Result<Option<PathBuf>> {
     let configured = o
         .ruvis_path

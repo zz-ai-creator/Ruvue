@@ -1,3 +1,4 @@
+const { cssProbeAt, describe } = require('./css-contract.cjs')
 const vscode = require('vscode')
 const path = require('node:path')
 const fs = require('node:fs/promises')
@@ -9,6 +10,12 @@ function inside(root, file) {
 }
 
 function activate(context) {
+  context.subscriptions.push(vscode.languages.registerHoverProvider('ruvue', {
+    provideHover(document, position) {
+      const row = cssProbeAt(document.getText(), document.offsetAt(position))
+      if (row) return new vscode.Hover(new vscode.MarkdownString().appendText(describe(row)))
+    }
+  }))
   const panels = new Map()
   context.subscriptions.push(vscode.commands.registerCommand('ruvue.openPreview', () => {
     const doc = vscode.window.activeTextEditor?.document

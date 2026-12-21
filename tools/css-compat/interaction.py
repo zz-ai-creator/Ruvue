@@ -1,7 +1,18 @@
 """Exercise the emitted host against real Ruvis scene input, without a desktop window."""
+import json
+import os
 import subprocess
 import sys
 from pathlib import Path
+
+# Compile the emitted code against the same renderer that the CLI inspected.
+renderer = 'version = "=0.2.3"'
+if os.getenv("RUVIS_PATH"):
+    crate = Path(os.environ["RUVIS_PATH"]).resolve(strict=True)
+    if (crate / "crates/ruvis/Cargo.toml").is_file():
+        crate = crate / "crates/ruvis"
+    os.environ["RUVIS_PATH"] = str(crate)
+    renderer = "path = " + json.dumps(crate.as_posix(), ensure_ascii=False)
 
 root = Path(__file__).resolve().parent
 out = root / "results" / "interaction"
@@ -26,8 +37,8 @@ path = "elements.rs"
 gles = []
 script = []
 [dependencies]
-ruvis = { version = "=0.2.3", features = ["desktop"] }
+ruvis = { %s, features = ["desktop"] }
 [profile.dev]
 debug = 0
-""", encoding="utf8")
+""" % renderer, encoding="utf8")
 subprocess.run(["cargo", "test", "--quiet"], cwd=out, check=True)

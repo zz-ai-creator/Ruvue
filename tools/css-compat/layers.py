@@ -11,8 +11,9 @@ parser = argparse.ArgumentParser()
 parser.add_argument("cli", type=Path)
 parser.add_argument("--browser", type=Path, required=True)
 parser.add_argument("--strict", action="store_true")
+parser.add_argument("--paired",action="store_true")
 args = parser.parse_args()
-out = Path(__file__).resolve().parents[2] / "target/css-layers"
+out = Path(__file__).resolve().parents[2] / ("target/css-paired-stops" if args.paired else "target/css-layers")
 out.mkdir(exist_ok=True, parents=True)
 markup = """<div class="stage"><div class="row"><div class="angle"></div><div class="ellipse"></div><div class="mask"><div class="child"></div></div></div><input type="checkbox" aria-label="Toggle"/></div>"""
 css = """
@@ -25,6 +26,12 @@ body {margin:0}
 .mask {mask-image:radial-gradient(ellipse 50% 40%,black 25%,transparent 90%)}
 .child {width:96px;height:48px;background:#e02919}
 .stage:has(:checked) .row div {background-image:none;mask-image:none}
+"""
+if args.paired:
+    css += """
+.angle {background-image:conic-gradient(red 0deg 60deg,currentColor 120deg 240deg,red 300deg 360deg)}
+.ellipse {background-image:radial-gradient(ellipse 45% 35% at 40% 60%,white 0% 20%,black 80% 100%)}
+.mask {mask-image:linear-gradient(to right,black 0% 25%,transparent 75% 100%)}
 """
 (out / "App.rv").write_text(
     '<template><window width="320px" height="140px">' +
@@ -63,6 +70,11 @@ for mode in ("required", "off"):
             other = Image.open(out / f"required-{name}.png").convert("RGB")
             assert ImageChops.difference(image, other).getbbox() is None
         expected = Image.open(out / f"chrome-{name}.png").convert("RGB")
+        # The two gutters and trailing space must stay clear even when the
+        # panel allows children to overflow. Compare outside the sampled boxes.
+        for x, right in ((96, 104), (200, 208), (304, 320)):
+            area = (x, 0, right, 96)
+            assert ImageChops.difference(image.crop(area), expected.crop(area)).getbbox() is None, (mode, name, area)
         for index in range(3):
             x = index * 104
             delta = ImageChops.difference(image, expected).crop((x, 0, x+96, 96))

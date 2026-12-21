@@ -1,6 +1,45 @@
 //! Grid syntax is tokenized at compile time. Generated applications only construct Taffy values.
-use super::{BTreeMap, Measure, track};
+use super::{BTreeMap, track};
 use cssparser::{ParseError, Parser, Token};
+use ruvue_view::binary::GridValue;
+
+// Layout fields use strings as their canonical sort and deduplication keys.
+// Keep user-provided identifiers as data until choosing the host.
+fn metadata(value: GridValue) -> String {
+    format!("@{}", serde_json::to_string(&value).unwrap())
+}
+
+pub(crate) fn rust(value: &str) -> std::borrow::Cow<'_, str> {
+    let Some(raw) = value.strip_prefix('@') else {
+        return value.into();
+    };
+    let rendered = match serde_json::from_str::<GridValue>(raw).expect("compiler grid metadata") {
+        GridValue::Names(groups) => {
+            let groups = groups
+                .iter()
+                .map(|names| {
+                    let entries = names
+                        .iter()
+                        .map(|n| format!("{n:?}.into()"))
+                        .collect::<Vec<_>>()
+                        .join(",");
+                    format!("vec![{entries}]")
+                })
+                .collect::<Vec<_>>()
+                .join(",");
+            format!("vec![{groups}]")
+        }
+        GridValue::Areas(rows, cols, areas) => {
+            let areas=areas.into_iter().map(|(name,[t,l,b,r])|format!("ui::taffy::GridTemplateArea{{name:{name:?}.into(),row_start:{t},row_end:{b},column_start:{l},column_end:{r}}}")).collect::<Vec<_>>().join(",");
+            format!(
+                "Some(ui::taffy::GridTemplateAreas{{areas:vec![{areas}],row_count:{rows},column_count:{cols}}})"
+            )
+        }
+        GridValue::Line(n, i) => format!("GridPlacement::NamedLine({n:?}.into(),{i})"),
+        GridValue::Span(n, i) => format!("GridPlacement::NamedSpan({n:?}.into(),{i})"),
+    };
+    rendered.into()
+}
 
 fn valid(name: &str) -> bool {
     !matches!(
@@ -27,7 +66,7 @@ fn list(
                         if !valid(&n) {
                             return Err(ParseError::<()>::unexpected_token());
                         }
-                        boundary.push(format!("{n:?}.into()"));
+                        boundary.push(n.to_string());
                     }
                     Ok(())
                 })
@@ -53,6 +92,17 @@ fn list(
                 })
                 .ok()?;
                 continue;
+            }
+            Token::Function(n) if *n == "fit-content" => {
+                let limit = p
+                    .parse_nested_block(|q| {
+                        let start = q.position();
+                        q.next()?;
+                        super::length(q.slice_from(start).trim(), false)
+                            .ok_or_else(ParseError::<()>::unexpected_token)
+                    })
+                    .ok()?;
+                sizes.push(format!("fit_content({limit})"));
             }
             Token::Function(n) if *n == "minmax" => {
                 p.parse_nested_block(|q| {
@@ -95,32 +145,98 @@ pub(super) fn tracks(v: &str, implicit: bool) -> Option<(String, String)> {
         return None;
     }
     let boundaries = if names.iter().all(Vec::is_empty) {
-        String::new()
+        "vec![]".into()
     } else {
-        names
-            .iter()
-            .map(|n| format!("vec![{}]", n.join(",")))
-            .collect::<Vec<_>>()
-            .join(",")
+        metadata(GridValue::Names(names))
     };
-    Some((
-        format!("vec![{}]", sizes.join(",")),
-        format!("vec![{boundaries}]"),
-    ))
+    Some((format!("vec![{}]", sizes.join(",")), boundaries))
 }
+/// Explicit tracks and the two auto-flow forms. Validate both axes before
+/// modifying any longhand. Template-only declarations leave implicit tracks alone.
+pub(super) fn shorthand(layout: &mut BTreeMap<String, String>, key: &str, v: &str) -> Option<()> {
+    let (mut rows, mut columns) = match v {
+        "none" | "initial" | "unset" => ("none", "none"),
+        _ => v.split_once('/')?,
+    };
+    let mut implicit_rows = None;
+    let mut implicit_columns = None;
+    let mut flow = "Row";
+    if key == "grid" {
+        for (axis, implicit, normal, dense) in [
+            (&mut rows, &mut implicit_rows, "Row", "RowDense"),
+            (&mut columns, &mut implicit_columns, "Column", "ColumnDense"),
+        ] {
+            let mut words = axis.split_whitespace().peekable();
+            let first_dense = words.peek() == Some(&"dense");
+            if first_dense {
+                words.next();
+            }
+            if words.next() != Some("auto-flow") {
+                continue;
+            }
+            let last_dense = words.peek() == Some(&"dense");
+            if last_dense {
+                if first_dense {
+                    return None;
+                }
+                words.next();
+            }
+            let rest = words.collect::<Vec<_>>().join(" ");
+            *implicit = Some(tracks(if rest.is_empty() { "auto" } else { &rest }, true)?.0);
+            flow = if first_dense || last_dense {
+                dense
+            } else {
+                normal
+            };
+            *axis = "none";
+        }
+    }
+    if implicit_rows.is_some() && implicit_columns.is_some() {
+        return None;
+    }
+    let (r, rn) = tracks(rows.trim(), false)?;
+    let (c, cn) = tracks(columns.trim(), false)?;
+    for (name, value) in [
+        ("grid_template_rows", r),
+        ("grid_template_row_names", rn),
+        ("grid_template_columns", c),
+        ("grid_template_column_names", cn),
+        ("grid_template_areas", "None".to_owned()),
+    ] {
+        layout.insert(name.into(), value);
+    }
+    if key == "grid" {
+        layout.insert("grid_auto_flow".into(), format!("GridAutoFlow::{flow}"));
+        for (k, val) in [
+            ("grid_auto_rows", implicit_rows),
+            ("grid_auto_columns", implicit_columns),
+        ] {
+            if let Some(tracks) = val {
+                layout.insert(k.into(), tracks);
+            } else {
+                layout.remove(k);
+            }
+        }
+    }
+    Some(())
+}
+
 pub(super) fn areas(v: &str) -> Option<String> {
     if v == "none" {
         return Some("None".into());
     }
     let mut p = Parser::new(v);
     let mut bounds = BTreeMap::new();
-    let (mut rows, mut cols) = (0, 0);
+    let (mut rows, mut cols) = (0u16, 0u16);
     while !p.is_exhausted() {
         let row = p.expect_string().ok()?;
         rows += 1;
         let mut width = 0;
         for name in row.split_ascii_whitespace() {
             width += 1;
+            if width > 256 {
+                return None;
+            }
             if name.chars().all(|c| c == '.') {
                 continue;
             }
@@ -147,12 +263,12 @@ pub(super) fn areas(v: &str) -> Option<String> {
     }
     let mut areas = vec![];
     for (name, (t, l, b, r, count)) in bounds {
-        if (b - t + 1) * (r - l + 1) != count {
+        if usize::from(b - t + 1) * usize::from(r - l + 1) != count {
             return None;
         }
-        areas.push(format!("ui::taffy::GridTemplateArea{{name:{name:?}.into(),row_start:{t},row_end:{},column_start:{l},column_end:{}}}",b+1,r+1));
+        areas.push((name, [t, l, b + 1, r + 1]));
     }
-    (rows>0).then(||format!("Some(ui::taffy::GridTemplateAreas{{areas:vec![{}],row_count:{rows},column_count:{cols}}})",areas.join(",")))
+    (rows > 0).then(|| metadata(GridValue::Areas(rows, cols, areas)))
 }
 fn placement(raw: &str) -> Option<(String, bool)> {
     let mut p = Parser::new(raw);
@@ -177,32 +293,15 @@ fn placement(raw: &str) -> Option<(String, bool)> {
     let value = match (span, name) {
         (false, None) => format!("line({})", num?),
         (true, None) => format!("span({})", num?),
-        (false, Some(n)) => format!(
-            "GridPlacement::NamedLine({n:?}.into(),{})",
-            num.unwrap_or(0)
-        ),
-        (true, Some(n)) => format!(
-            "GridPlacement::NamedSpan({n:?}.into(),{})",
-            num.unwrap_or(0)
-        ),
+        (false, Some(n)) => metadata(GridValue::Line(n, num.unwrap_or(0))),
+        (true, Some(n)) => metadata(GridValue::Span(n, num.unwrap_or(0) as u16)),
     };
     Some((value, bare))
 }
-pub(super) fn place(
-    layout: &mut BTreeMap<String, String>,
-    key: &str,
-    v: &str,
-    m: &Measure,
-) -> Option<()> {
+pub(super) fn place(layout: &mut BTreeMap<String, String>, key: &str, v: &str) -> Option<()> {
+    // An explicit end line must remain fixed when a later longhand
+    // overrides the start. Only an authored span moves with the start.
     let axis = key.replace('-', "_");
-    if let Measure::GridPlacement { start, span } = *m {
-        if u32::from(start) + u32::from(span) > 32768 {
-            return None;
-        }
-        layout.insert(format!("{axis}.start"), format!("line({start})"));
-        layout.insert(format!("{axis}.end"), format!("span({span})"));
-        return Some(());
-    }
     if let Some((axis, end @ ("start" | "end"))) = axis.rsplit_once('_') {
         layout.insert(format!("{axis}.{end}"), placement(v)?.0);
         return Some(());

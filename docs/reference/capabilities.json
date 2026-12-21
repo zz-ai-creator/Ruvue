@@ -26,6 +26,26 @@
     "requires": "ruvis/complex-scripts"
   },
   "contract": 1,
+  "cssContract": {
+    "count": 496,
+    "evidence": [
+      "parse",
+      "cascade",
+      "layout",
+      "paint",
+      "interaction",
+      "visual"
+    ],
+    "lookup": "ruvue capabilities --json",
+    "reference": "css-probes.json",
+    "scope": "single-declaration",
+    "states": [
+      "standard",
+      "partial",
+      "native",
+      "unsupported"
+    ]
+  },
   "cssLite": {
     "angles": [
       "deg",
@@ -59,6 +79,17 @@
       "d",
       "offset-distance"
     ],
+    "atomicLines": {
+      "autoMargins": "zero",
+      "children": [
+        "inline-block",
+        "inline-flex",
+        "inline-grid"
+      ],
+      "flexSizing": false,
+      "parentFontStrut": false,
+      "scope": "homogeneous in-flow children of blocks"
+    },
     "bindings": {
       "class": [
         "string",
@@ -73,6 +104,34 @@
         "null"
       ]
     },
+    "boxAlignment": {
+      "axes": [
+        "items",
+        "self",
+        "content"
+      ],
+      "families": [
+        "align",
+        "justify",
+        "place"
+      ],
+      "featureQueries": true,
+      "independentAxes": true,
+      "keywords": [
+        "initial",
+        "inherit",
+        "unset"
+      ],
+      "limits": [
+        "no legacy alignment",
+        "no first or last baseline pair",
+        "no left or right positions"
+      ],
+      "positionModifiers": [
+        "safe",
+        "unsafe"
+      ]
+    },
     "cascade": {
       "emptyCustomProperties": true,
       "exactProperty": true,
@@ -82,13 +141,29 @@
       ]
     },
     "conditions": {
+      "orientation": [
+        "portrait",
+        "landscape"
+      ],
       "supports": {
         "families": [
+          "gap",
+          "margin",
+          "padding",
+          "inset",
           "color",
           "background-color",
           "appearance",
           "display",
-          "overflow"
+          "overflow",
+          "box-sizing",
+          "flex-direction",
+          "flex-wrap",
+          "flex-flow",
+          "font",
+          "font-variant",
+          "text-wrap",
+          "text-wrap-mode"
         ],
         "operators": [
           "not",
@@ -97,13 +172,84 @@
         ],
         "partial": true
       },
+      "viewportRanges": {
+        "features": [
+          "width",
+          "height",
+          "aspect-ratio",
+          "resolution"
+        ],
+        "maxBreakpointsPerAxis": 32,
+        "maxCombinedBands": 512,
+        "resolutionUnits": [
+          "dpi",
+          "dpcm",
+          "dppx",
+          "x"
+        ]
+      },
       "width": {
         "and": true,
+        "chained": true,
         "fractional": true,
         "maxBreakpoints": 32,
         "nested": true,
+        "operators": [
+          "<",
+          "<=",
+          "=",
+          ">=",
+          ">"
+        ],
         "screen": true
       }
+    },
+    "detailsContent": {
+      "layout": "generated box for body children after summary",
+      "limitations": [
+        "no discrete collapse transition",
+        "no dynamic display:contents switching",
+        "inactive rules can retain an unstyled box"
+      ],
+      "selector": "details::details-content",
+      "selectors": "source tree",
+      "verifiedInheritance": [
+        "font-size",
+        "color",
+        "custom properties"
+      ]
+    },
+    "dimensionKeywords": {
+      "logicalAliases": true,
+      "properties": [
+        "width",
+        "height",
+        "min-width",
+        "min-height",
+        "max-width",
+        "max-height"
+      ],
+      "scope": "non-root boxes with supported size declarations",
+      "values": [
+        "initial",
+        "inherit",
+        "unset"
+      ]
+    },
+    "displayContents": {
+      "limitations": [
+        "no dynamic switching between contents and a box",
+        "no replaced controls",
+        "no inline formatting context"
+      ],
+      "scope": "fixed display on non-root containers",
+      "verified": [
+        "nested flex children",
+        "grid children",
+        "inheritance",
+        "source selectors",
+        "v-show"
+      ]
     },
     "documentCascade": {
       "independentLayout": true,
@@ -113,6 +259,50 @@
         "window"
       ],
       "remRoot": "html"
+    },
+    "edgeBorders": {
+      "edges": [
+        "top",
+        "right",
+        "bottom",
+        "left",
+        "block",
+        "inline",
+        "block-start",
+        "block-end",
+        "inline-start",
+        "inline-end"
+      ],
+      "parts": [
+        "width",
+        "style",
+        "color"
+      ],
+      "style": [
+        "solid",
+        "none",
+        "hidden"
+      ],
+      "writingMode": "horizontal-tb"
+    },
+    "elementPredicates": {
+      "controls": [
+        ":enabled"
+      ],
+      "dialogs": [
+        ":modal",
+        ":open",
+        ":popover-open"
+      ],
+      "editors": [
+        ":read-only",
+        ":read-write",
+        "[readonly]"
+      ],
+      "language": "inherited literal :lang with subtag prefix",
+      "links": [
+        ":any-link"
+      ]
     },
     "fixedLengths": [
       "px",
@@ -131,11 +321,54 @@
       "em",
       "rem"
     ],
+    "fontShorthand": {
+      "family": "quoted names or identifier lists",
+      "limitations": [
+        "system font keywords",
+        "relative weights",
+        "font stretch"
+      ],
+      "lineHeight": "normal, positive number, length or percentage",
+      "prefix": [
+        "normal",
+        "italic",
+        "small-caps",
+        "bold",
+        "integer weight 1-1000"
+      ],
+      "size": "positive supported length or percentage"
+    },
     "gridGapAliases": [
       "grid-gap",
       "grid-row-gap",
       "grid-column-gap"
     ],
+    "gridKeywords": {
+      "families": [
+        "grid",
+        "grid-template",
+        "grid-auto-*",
+        "grid-area",
+        "grid-row",
+        "grid-column"
+      ],
+      "namedLinesAndAreas": [
+        "shared",
+        "compiled",
+        "rust-view",
+        "static-rust"
+      ],
+      "placement": "explicit lines, including equal and reversed lines, remain separate from spans",
+      "values": [
+        "initial",
+        "inherit",
+        "unset"
+      ]
+    },
+    "gridShorthands": {
+      "grid": "explicit or one auto-flow axis",
+      "grid-template": "explicit rows / columns"
+    },
     "individualTransforms": {
       "dimensions": 2,
       "order": [
@@ -188,6 +421,22 @@
         ]
       }
     },
+    "intrinsicSizes": {
+      "gridTracks": [
+        "min-content",
+        "max-content",
+        "fit-content(px or %)"
+      ],
+      "height": "stretch or intrinsic on flex and grid items",
+      "minMaxBounds": false,
+      "widthAndFlexBasis": [
+        "min-content",
+        "max-content",
+        "fit-content",
+        "fit-content(px or %)",
+        "stretch"
+      ]
+    },
     "itemBlockification": [
       "inline-block",
       "inline-grid",
@@ -217,6 +466,10 @@
         "input:checked"
       ]
     },
+    "logicalOverflow": {
+      "block": "y",
+      "inline": "x"
+    },
     "logicalSelectorAtoms": [
       "type",
       "class",
@@ -230,6 +483,16 @@
       "max-width",
       "prefers-reduced-motion"
     ],
+    "mediaLogic": {
+      "maxBranches": 128,
+      "maxDepth": 32,
+      "nested": true,
+      "operators": [
+        "not",
+        "and",
+        "or"
+      ]
+    },
     "motionTracks": {
       "clock": "nanoseconds",
       "keyframes": "per-property",
@@ -239,8 +502,100 @@
       "requires": "Ruvis motion-tracks 1",
       "revision": 1
     },
+    "outline": {
+      "defaultColor": "currentColor",
+      "shorthandOrder": "any solid components",
+      "styles": [
+        "none",
+        "solid",
+        "auto (native focus)"
+      ],
+      "textBox": true,
+      "width": [
+        "px",
+        "thin",
+        "medium",
+        "thick"
+      ]
+    },
     "outlineOffset": "signed-px",
     "parser": "cssparser",
+    "pointerEvents": {
+      "inherited": true,
+      "keyboardFocusUnaffected": true,
+      "requires": "pointer-events=1",
+      "values": [
+        "auto",
+        "none",
+        "initial",
+        "inherit",
+        "unset"
+      ]
+    },
+    "popover": {
+      "actions": [
+        "toggle",
+        "show",
+        "hide"
+      ],
+      "cancelable": "opening beforetoggle only",
+      "emptyMode": "auto",
+      "events": [
+        "beforetoggle",
+        "toggle"
+      ],
+      "focusClearRequires": "element-blur=1",
+      "invoker": "button[popovertarget]",
+      "lightDismiss": [
+        "auto",
+        "hint"
+      ],
+      "limitations": [
+        "one literal ID in the same view",
+        "viewport projection",
+        "no modal behavior"
+      ],
+      "modes": [
+        "auto",
+        "hint",
+        "manual"
+      ],
+      "requiresStandardInput": [
+        "auto",
+        "hint",
+        "beforetoggle",
+        "toggle"
+      ],
+      "scope": "literal attributes on independent div, text and button layout boxes",
+      "standardInput": [
+        "raw-input",
+        "edit-preview",
+        "activation-preview",
+        "motion-events"
+      ],
+      "state": ":popover-open",
+      "status": "partial"
+    },
+    "progressParts": {
+      "appearance": "none",
+      "limits": [
+        "horizontal",
+        "no indeterminate fill animation",
+        "no inline-size transition"
+      ],
+      "range": "HTML value/max, including bindings",
+      "track": "::-webkit-progress-bar",
+      "value": [
+        "::-webkit-progress-value",
+        "::-moz-progress-bar",
+        "::-ms-fill"
+      ]
+    },
+    "pseudoClassAliases": {
+      ":-moz-focusring": ":focus-visible",
+      ":-moz-placeholder": ":placeholder-shown",
+      ":-ms-input-placeholder": ":placeholder-shown"
+    },
     "pseudoClasses": [
       "hover",
       "active",
@@ -254,10 +609,44 @@
       "font-feature-settings",
       "font-variation-settings",
       "font-kerning",
+      "font-variant",
+      "font-variant-alternates",
+      "font-variant-east-asian",
       "font-variant-numeric",
       "font-variant-ligatures",
       "font-variant-caps"
     ],
+    "scrollbarParts": {
+      "display": [
+        "none",
+        "block",
+        "initial",
+        "unset"
+      ],
+      "limits": [
+        "only suppress or restore host overlay bars on scrollable panels",
+        "no track or thumb styling"
+      ],
+      "selector": "::-webkit-scrollbar"
+    },
+    "selectIndicator": {
+      "display": [
+        "none",
+        "block",
+        "inline",
+        "initial",
+        "unset"
+      ],
+      "limits": [
+        "single select indicator visibility only",
+        "appearance:none suppresses the indicator",
+        "no picker panel styling"
+      ],
+      "selectors": [
+        "::picker-icon",
+        "::-ms-expand"
+      ]
+    },
     "selectorFunctions": {
       "compound": [
         ":is",
@@ -274,6 +663,91 @@
       "descendant",
       ":root"
     ],
+    "softwareComposite": {
+      "backdropFilter": [
+        "blur"
+      ],
+      "clipped": true,
+      "doublePositionStops": "strictly increasing",
+      "emptyImageSlots": true,
+      "filter": [
+        "blur",
+        "brightness",
+        "contrast",
+        "invert",
+        "opacity",
+        "saturate",
+        "grayscale",
+        "sepia",
+        "hue-rotate",
+        "drop-shadow"
+      ],
+      "finalBackgroundColor": true,
+      "gradientImages": [
+        "axis-aligned linear",
+        "corner keyword linear",
+        "radial",
+        "square conic"
+      ],
+      "maxBlurPx": 128,
+      "maxFilters": 16,
+      "maxGradientImages": 15,
+      "mixBlendMode": "normal through luminosity",
+      "singleAlphaMask": [
+        "axis-aligned linear",
+        "corner keyword linear",
+        "radial",
+        "square conic"
+      ],
+      "tag": "div"
+    },
+    "spacingKeywords": {
+      "families": [
+        "margin",
+        "padding",
+        "inset",
+        "gap"
+      ],
+      "logicalAliases": true,
+      "scope": "supported physical and logical edges, row and column gaps on panels",
+      "values": [
+        "initial",
+        "inherit",
+        "unset"
+      ]
+    },
+    "startingStyle": {
+      "entry": [
+        "mount",
+        "own or ancestor display:none to visible"
+      ],
+      "legacy": [
+        "opacity",
+        "independent scale, rotate and absolute translate with common timing"
+      ],
+      "limitations": [
+        "hosts without motion-tracks 1 require zero delay and no combined transform list",
+        "no discrete display transitions"
+      ],
+      "registry": [
+        "opacity",
+        "scale",
+        "rotate",
+        "translate",
+        "transform"
+      ],
+      "syntax": [
+        "top-level",
+        "nested"
+      ],
+      "tracks": [
+        "opacity",
+        "scale",
+        "rotate",
+        "translate",
+        "transform"
+      ]
+    },
     "staticAttributes": {
       "flags": [
         "i",
@@ -293,7 +767,23 @@
       "calc",
       "min",
       "max",
-      "clamp"
+      "clamp",
+      "abs",
+      "sign",
+      "sqrt",
+      "pow",
+      "hypot",
+      "exp",
+      "log",
+      "sin",
+      "cos",
+      "tan",
+      "asin",
+      "acos",
+      "atan",
+      "atan2",
+      "mod",
+      "rem"
     ],
     "stylesheets": {
       "blocks": [
@@ -319,11 +809,22 @@
       ],
       "src": true
     },
+    "textBackground": {
+      "inlineRuns": false,
+      "renderer": "software",
+      "target": "rectangular clipped text boxes",
+      "values": "solid colors including alpha",
+      "visibleOverflow": false
+    },
     "textTransform": [
       "none",
       "uppercase",
       "lowercase",
       "capitalize"
+    ],
+    "textWrapMode": [
+      "wrap",
+      "nowrap"
     ],
     "transitions": [
       "opacity",
@@ -382,11 +883,9 @@
       "value": "block"
     },
     {
-      "codes": [
-        "RV9001"
-      ],
+      "codes": [],
       "property": "display",
-      "status": "rejected",
+      "status": "accepted",
       "tag": "div",
       "value": "inline-block"
     },
@@ -974,11 +1473,9 @@
       "value": "none"
     },
     {
-      "codes": [
-        "RV9001"
-      ],
+      "codes": [],
       "property": "filter",
-      "status": "rejected",
+      "status": "accepted",
       "tag": "div",
       "value": "blur(1px)"
     },
@@ -1187,11 +1684,9 @@
       "value": "2px"
     },
     {
-      "codes": [
-        "RV9001"
-      ],
+      "codes": [],
       "property": "border-top",
-      "status": "rejected",
+      "status": "accepted",
       "tag": "div",
       "value": "1px solid #000"
     },
@@ -1210,11 +1705,9 @@
       "value": "2px"
     },
     {
-      "codes": [
-        "RV9001"
-      ],
+      "codes": [],
       "property": "border-left",
-      "status": "rejected",
+      "status": "accepted",
       "tag": "div",
       "value": "1px solid #000"
     },
@@ -1233,11 +1726,9 @@
       "value": "2px"
     },
     {
-      "codes": [
-        "RV9001"
-      ],
+      "codes": [],
       "property": "border-right",
-      "status": "rejected",
+      "status": "accepted",
       "tag": "div",
       "value": "1px solid #000"
     },
@@ -1256,13 +1747,312 @@
       "value": "2px"
     },
     {
-      "codes": [
-        "RV9001"
-      ],
+      "codes": [],
       "property": "border-bottom",
-      "status": "rejected",
+      "status": "accepted",
       "tag": "div",
       "value": "1px solid #000"
+    },
+    {
+      "codes": [],
+      "property": "border-top-width",
+      "status": "accepted",
+      "tag": "div",
+      "value": "3px"
+    },
+    {
+      "codes": [],
+      "property": "border-top-style",
+      "status": "accepted",
+      "tag": "div",
+      "value": "solid"
+    },
+    {
+      "codes": [],
+      "property": "border-top-color",
+      "status": "accepted",
+      "tag": "div",
+      "value": "red"
+    },
+    {
+      "codes": [],
+      "property": "border-right-width",
+      "status": "accepted",
+      "tag": "div",
+      "value": "3px"
+    },
+    {
+      "codes": [],
+      "property": "border-right-style",
+      "status": "accepted",
+      "tag": "div",
+      "value": "solid"
+    },
+    {
+      "codes": [],
+      "property": "border-right-color",
+      "status": "accepted",
+      "tag": "div",
+      "value": "red"
+    },
+    {
+      "codes": [],
+      "property": "border-bottom-width",
+      "status": "accepted",
+      "tag": "div",
+      "value": "3px"
+    },
+    {
+      "codes": [],
+      "property": "border-bottom-style",
+      "status": "accepted",
+      "tag": "div",
+      "value": "solid"
+    },
+    {
+      "codes": [],
+      "property": "border-bottom-color",
+      "status": "accepted",
+      "tag": "div",
+      "value": "red"
+    },
+    {
+      "codes": [],
+      "property": "border-left-width",
+      "status": "accepted",
+      "tag": "div",
+      "value": "3px"
+    },
+    {
+      "codes": [],
+      "property": "border-left-style",
+      "status": "accepted",
+      "tag": "div",
+      "value": "solid"
+    },
+    {
+      "codes": [],
+      "property": "border-left-color",
+      "status": "accepted",
+      "tag": "div",
+      "value": "red"
+    },
+    {
+      "codes": [],
+      "property": "border-inline",
+      "status": "accepted",
+      "tag": "div",
+      "value": "2px solid red"
+    },
+    {
+      "codes": [],
+      "property": "border-inline-width",
+      "status": "accepted",
+      "tag": "div",
+      "value": "3px"
+    },
+    {
+      "codes": [],
+      "property": "border-inline-style",
+      "status": "accepted",
+      "tag": "div",
+      "value": "solid"
+    },
+    {
+      "codes": [],
+      "property": "border-inline-color",
+      "status": "accepted",
+      "tag": "div",
+      "value": "red"
+    },
+    {
+      "codes": [],
+      "property": "border-block",
+      "status": "accepted",
+      "tag": "div",
+      "value": "2px solid red"
+    },
+    {
+      "codes": [],
+      "property": "border-block-width",
+      "status": "accepted",
+      "tag": "div",
+      "value": "3px"
+    },
+    {
+      "codes": [],
+      "property": "border-block-style",
+      "status": "accepted",
+      "tag": "div",
+      "value": "solid"
+    },
+    {
+      "codes": [],
+      "property": "border-block-color",
+      "status": "accepted",
+      "tag": "div",
+      "value": "red"
+    },
+    {
+      "codes": [],
+      "property": "border-inline-start",
+      "status": "accepted",
+      "tag": "div",
+      "value": "2px solid red"
+    },
+    {
+      "codes": [],
+      "property": "border-inline-start-width",
+      "status": "accepted",
+      "tag": "div",
+      "value": "3px"
+    },
+    {
+      "codes": [],
+      "property": "border-inline-start-style",
+      "status": "accepted",
+      "tag": "div",
+      "value": "solid"
+    },
+    {
+      "codes": [],
+      "property": "border-inline-start-color",
+      "status": "accepted",
+      "tag": "div",
+      "value": "red"
+    },
+    {
+      "codes": [],
+      "property": "border-inline-end",
+      "status": "accepted",
+      "tag": "div",
+      "value": "2px solid red"
+    },
+    {
+      "codes": [],
+      "property": "border-inline-end-width",
+      "status": "accepted",
+      "tag": "div",
+      "value": "3px"
+    },
+    {
+      "codes": [],
+      "property": "border-inline-end-style",
+      "status": "accepted",
+      "tag": "div",
+      "value": "solid"
+    },
+    {
+      "codes": [],
+      "property": "border-inline-end-color",
+      "status": "accepted",
+      "tag": "div",
+      "value": "red"
+    },
+    {
+      "codes": [],
+      "property": "border-block-start",
+      "status": "accepted",
+      "tag": "div",
+      "value": "2px solid red"
+    },
+    {
+      "codes": [],
+      "property": "border-block-start-width",
+      "status": "accepted",
+      "tag": "div",
+      "value": "3px"
+    },
+    {
+      "codes": [],
+      "property": "border-block-start-style",
+      "status": "accepted",
+      "tag": "div",
+      "value": "solid"
+    },
+    {
+      "codes": [],
+      "property": "border-block-start-color",
+      "status": "accepted",
+      "tag": "div",
+      "value": "red"
+    },
+    {
+      "codes": [],
+      "property": "border-block-end",
+      "status": "accepted",
+      "tag": "div",
+      "value": "2px solid red"
+    },
+    {
+      "codes": [],
+      "property": "border-block-end-width",
+      "status": "accepted",
+      "tag": "div",
+      "value": "3px"
+    },
+    {
+      "codes": [],
+      "property": "border-block-end-style",
+      "status": "accepted",
+      "tag": "div",
+      "value": "solid"
+    },
+    {
+      "codes": [],
+      "property": "border-block-end-color",
+      "status": "accepted",
+      "tag": "div",
+      "value": "red"
+    },
+    {
+      "codes": [],
+      "property": "overflow-inline",
+      "status": "accepted",
+      "tag": "div",
+      "value": "hidden"
+    },
+    {
+      "codes": [],
+      "property": "overflow-block",
+      "status": "accepted",
+      "tag": "div",
+      "value": "auto"
+    },
+    {
+      "codes": [],
+      "property": "text-wrap",
+      "status": "accepted",
+      "tag": "text",
+      "value": "wrap"
+    },
+    {
+      "codes": [],
+      "property": "text-wrap-mode",
+      "status": "accepted",
+      "tag": "text",
+      "value": "nowrap"
+    },
+    {
+      "codes": [],
+      "property": "filter",
+      "status": "accepted",
+      "tag": "div",
+      "value": "invert(100%)"
+    },
+    {
+      "codes": [],
+      "property": "backdrop-filter",
+      "status": "accepted",
+      "tag": "div",
+      "value": "blur(2px)"
+    },
+    {
+      "codes": [],
+      "property": "mix-blend-mode",
+      "status": "accepted",
+      "tag": "div",
+      "value": "multiply"
     }
   ],
   "directives": [
@@ -1329,6 +2119,7 @@
         "@focus",
         "@blur",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -1357,6 +2148,11 @@
         ],
         "mixed": true,
         "text": true
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "a",
+        "samples": 0
       },
       "defaults": {
         "role": "link"
@@ -1407,6 +2203,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "abbr",
+        "samples": 0
+      },
       "defaults": {
         "display": "inline"
       },
@@ -1426,7 +2227,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -1462,6 +2262,7 @@
         "lang",
         "dir",
         "v-show",
+        "popover",
         "data-*",
         "title",
         "aria-hidden",
@@ -1475,6 +2276,7 @@
         "@focus",
         "@blur",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -1504,6 +2306,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "address",
+        "samples": 0
+      },
       "defaults": {
         "display": "block",
         "fontStyle": "italic",
@@ -1514,7 +2321,8 @@
       "limitations": [
         "Use display: flex for flex layout. Inline content supports text, span and br.",
         "Use separate text nodes when combining text with child elements.",
-        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.",
+        "Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."
       ],
       "name": "address",
       "semantics": "html-subset"
@@ -1528,7 +2336,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -1564,6 +2371,7 @@
         "lang",
         "dir",
         "v-show",
+        "popover",
         "data-*",
         "title",
         "aria-hidden",
@@ -1577,6 +2385,7 @@
         "@focus",
         "@blur",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -1606,6 +2415,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "article",
+        "samples": 0
+      },
       "defaults": {
         "display": "block",
         "position": "static"
@@ -1614,7 +2428,8 @@
       "layoutTag": "div",
       "limitations": [
         "Block layout and type selector only. No implicit landmark role.",
-        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.",
+        "Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."
       ],
       "name": "article",
       "semantics": "html-subset"
@@ -1628,7 +2443,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -1664,6 +2478,7 @@
         "lang",
         "dir",
         "v-show",
+        "popover",
         "data-*",
         "title",
         "aria-hidden",
@@ -1677,6 +2492,7 @@
         "@focus",
         "@blur",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -1706,6 +2522,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "aside",
+        "samples": 0
+      },
       "defaults": {
         "display": "block",
         "position": "static"
@@ -1714,7 +2535,8 @@
       "layoutTag": "div",
       "limitations": [
         "Block layout and type selector only. No implicit landmark role.",
-        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.",
+        "Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."
       ],
       "name": "aside",
       "semantics": "html-subset"
@@ -1753,6 +2575,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "b",
+        "samples": 0
+      },
       "defaults": {
         "display": "inline",
         "fontWeight": 700
@@ -1773,7 +2600,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -1809,6 +2635,7 @@
         "lang",
         "dir",
         "v-show",
+        "popover",
         "data-*",
         "title",
         "aria-hidden",
@@ -1822,6 +2649,7 @@
         "@focus",
         "@blur",
         "draggable",
+        ":draggable",
         "cite",
         "className"
       ],
@@ -1852,6 +2680,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "blockquote",
+        "samples": 0
+      },
       "defaults": {
         "display": "block",
         "position": "static"
@@ -1860,7 +2693,8 @@
       "layoutTag": "div",
       "limitations": [
         "Block layout and type selector only. No implicit landmark role.",
-        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.",
+        "Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."
       ],
       "name": "blockquote",
       "semantics": "html-subset"
@@ -1872,6 +2706,11 @@
         "elements": false,
         "mixed": false,
         "text": false
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "br",
+        "samples": 0
       },
       "defaults": {},
       "layoutTag": "br",
@@ -1919,6 +2758,9 @@
         "lang",
         "dir",
         "v-show",
+        "popover",
+        "popovertarget",
+        "popovertargetaction",
         "data-*",
         "title",
         "aria-hidden",
@@ -1932,6 +2774,7 @@
         "@focus",
         "@blur",
         "draggable",
+        ":draggable",
         "autofocus",
         "className",
         "@dblclick",
@@ -1964,6 +2807,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "button",
+        "samples": 2
+      },
       "defaults": {
         "alignItems": "center",
         "disabled": false,
@@ -1979,7 +2827,8 @@
         "Supported types are button, submit and reset. Form actions require an enclosing form. Provide a name through child text or an accessible label. Style the control explicitly.",
         "Do not nest interactive controls. Use aria-label or aria-labelledby without a single text label.",
         "Separate text from child elements using <text>.",
-        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.",
+        "Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."
       ],
       "name": "button",
       "pointerGestures": {
@@ -2023,6 +2872,7 @@
         "@pointerenter",
         "@pointerleave",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -2030,6 +2880,11 @@
         "elements": false,
         "mixed": false,
         "text": false
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "canvas",
+        "samples": 0
       },
       "defaults": {},
       "events": [],
@@ -2081,6 +2936,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "cite",
+        "samples": 0
+      },
       "defaults": {
         "display": "inline",
         "fontStyle": "italic"
@@ -2125,6 +2985,11 @@
         ],
         "mixed": true,
         "text": true
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "code",
+        "samples": 0
       },
       "defaults": {
         "display": "inline"
@@ -2171,6 +3036,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "data",
+        "samples": 0
+      },
       "defaults": {
         "display": "inline"
       },
@@ -2190,7 +3060,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -2226,6 +3095,7 @@
         "lang",
         "dir",
         "v-show",
+        "popover",
         "data-*",
         "title",
         "aria-hidden",
@@ -2239,6 +3109,7 @@
         "@focus",
         "@blur",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -2268,6 +3139,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "dd",
+        "samples": 0
+      },
       "defaults": {
         "display": "block",
         "position": "static"
@@ -2276,7 +3152,8 @@
       "layoutTag": "div",
       "limitations": [
         "Block layout and type selector only. No implicit landmark role.",
-        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.",
+        "Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."
       ],
       "name": "dd",
       "semantics": "html-subset"
@@ -2290,7 +3167,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -2326,6 +3202,7 @@
         "lang",
         "dir",
         "v-show",
+        "popover",
         "data-*",
         "title",
         "aria-hidden",
@@ -2339,6 +3216,7 @@
         "@focus",
         "@blur",
         "draggable",
+        ":draggable",
         "className",
         "open"
       ],
@@ -2369,6 +3247,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "details",
+        "samples": 0
+      },
       "defaults": {
         "display": "block",
         "position": "static"
@@ -2377,7 +3260,8 @@
       "layoutTag": "div",
       "limitations": [
         "Requires a leading summary and explicit body elements. Literal open only. No name groups or repeated rows.",
-        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.",
+        "Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."
       ],
       "name": "details",
       "semantics": "html-subset"
@@ -2415,6 +3299,11 @@
         ],
         "mixed": true,
         "text": true
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "dfn",
+        "samples": 0
       },
       "defaults": {
         "display": "inline",
@@ -2458,6 +3347,7 @@
         "@pointerenter",
         "@pointerleave",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -2465,6 +3355,11 @@
         "elements": true,
         "mixed": false,
         "text": false
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "dialog",
+        "samples": 0
       },
       "defaults": {},
       "layoutTag": "dialog",
@@ -2489,7 +3384,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -2525,6 +3419,7 @@
         "lang",
         "dir",
         "v-show",
+        "popover",
         "data-*",
         "title",
         "aria-hidden",
@@ -2538,11 +3433,13 @@
         "@focus",
         "@blur",
         "draggable",
+        ":draggable",
         "aria-level",
         "className",
         "@dblclick",
         "@contextmenu",
-        "@viewport",
+        "@scroll",
+        "@scrollend",
         "scrollbars",
         "windowing"
       ],
@@ -2573,6 +3470,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "div",
+        "samples": 418
+      },
       "defaults": {
         "display": "block",
         "position": "static"
@@ -2591,7 +3493,8 @@
         "Use display: flex for flex layout. Inline content supports text, span and br.",
         "Use separate text nodes when combining text with child elements.",
         "A noninteractive role=heading defaults to level 2. Literal aria-level accepts 1 through 6.",
-        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.",
+        "Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."
       ],
       "name": "div",
       "pointerGestures": {
@@ -2615,25 +3518,6 @@
         ]
       },
       "semantics": "html-subset",
-      "viewport": {
-        "arguments": [
-          "x",
-          "y",
-          "maxX",
-          "maxY",
-          "width",
-          "height",
-          "visible",
-          "left",
-          "top",
-          "right",
-          "bottom"
-        ],
-        "clip": "physical client px, half-open",
-        "frequency": "first sample and changes after layout",
-        "occlusion": false,
-        "rangeAndSize": "logical px"
-      },
       "windowing": {
         "default": "none",
         "dynamic": false,
@@ -2653,7 +3537,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -2689,6 +3572,7 @@
         "lang",
         "dir",
         "v-show",
+        "popover",
         "data-*",
         "title",
         "aria-hidden",
@@ -2702,6 +3586,7 @@
         "@focus",
         "@blur",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -2731,6 +3616,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "dl",
+        "samples": 0
+      },
       "defaults": {
         "display": "block",
         "position": "static"
@@ -2739,7 +3629,8 @@
       "layoutTag": "div",
       "limitations": [
         "Block layout and type selector only. No implicit landmark role.",
-        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.",
+        "Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."
       ],
       "name": "dl",
       "semantics": "html-subset"
@@ -2771,6 +3662,7 @@
         "@pointerenter",
         "@pointerleave",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -2778,6 +3670,11 @@
         "elements": false,
         "mixed": false,
         "text": false
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "drawing",
+        "samples": 0
       },
       "defaults": {},
       "events": [
@@ -2806,7 +3703,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -2842,6 +3738,7 @@
         "lang",
         "dir",
         "v-show",
+        "popover",
         "data-*",
         "title",
         "aria-hidden",
@@ -2855,6 +3752,7 @@
         "@focus",
         "@blur",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -2884,6 +3782,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "dt",
+        "samples": 0
+      },
       "defaults": {
         "display": "block",
         "position": "static"
@@ -2892,7 +3795,8 @@
       "layoutTag": "div",
       "limitations": [
         "Block layout and type selector only. No implicit landmark role.",
-        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.",
+        "Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."
       ],
       "name": "dt",
       "semantics": "html-subset"
@@ -2931,6 +3835,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "em",
+        "samples": 0
+      },
       "defaults": {
         "display": "inline",
         "fontStyle": "italic"
@@ -2951,7 +3860,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -2985,6 +3893,7 @@
         "lang",
         "dir",
         "v-show",
+        "popover",
         "data-*",
         "title",
         "aria-hidden",
@@ -2998,6 +3907,7 @@
         "@focus",
         "@blur",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -3027,6 +3937,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "fieldset",
+        "samples": 0
+      },
       "defaults": {
         "display": "block",
         "position": "static",
@@ -3036,7 +3951,8 @@
       "layoutTag": "div",
       "limitations": [
         "Group only. Use aria-label or aria-labelledby. No implicit legend association or disabled propagation.",
-        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.",
+        "Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."
       ],
       "name": "fieldset",
       "semantics": "html-subset"
@@ -3050,7 +3966,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -3086,6 +4001,7 @@
         "lang",
         "dir",
         "v-show",
+        "popover",
         "data-*",
         "title",
         "aria-hidden",
@@ -3099,6 +4015,7 @@
         "@focus",
         "@blur",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -3128,6 +4045,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "figcaption",
+        "samples": 0
+      },
       "defaults": {
         "display": "block",
         "position": "static"
@@ -3136,7 +4058,8 @@
       "layoutTag": "div",
       "limitations": [
         "Block layout and type selector only. No implicit landmark role.",
-        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.",
+        "Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."
       ],
       "name": "figcaption",
       "semantics": "html-subset"
@@ -3150,7 +4073,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -3186,6 +4108,7 @@
         "lang",
         "dir",
         "v-show",
+        "popover",
         "data-*",
         "title",
         "aria-hidden",
@@ -3199,6 +4122,7 @@
         "@focus",
         "@blur",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -3228,6 +4152,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "figure",
+        "samples": 0
+      },
       "defaults": {
         "display": "block",
         "position": "static"
@@ -3236,7 +4165,8 @@
       "layoutTag": "div",
       "limitations": [
         "Block layout and type selector only. No implicit landmark role.",
-        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.",
+        "Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."
       ],
       "name": "figure",
       "semantics": "html-subset"
@@ -3250,7 +4180,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -3286,6 +4215,7 @@
         "lang",
         "dir",
         "v-show",
+        "popover",
         "data-*",
         "title",
         "aria-hidden",
@@ -3299,6 +4229,7 @@
         "@focus",
         "@blur",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -3328,6 +4259,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "footer",
+        "samples": 0
+      },
       "defaults": {
         "display": "block",
         "position": "static"
@@ -3336,7 +4272,8 @@
       "layoutTag": "div",
       "limitations": [
         "Block layout and type selector only. No implicit landmark role.",
-        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.",
+        "Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."
       ],
       "name": "footer",
       "semantics": "html-subset"
@@ -3375,6 +4312,7 @@
         "@pointerenter",
         "@pointerleave",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -3382,6 +4320,11 @@
         "elements": true,
         "mixed": false,
         "text": false
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "form",
+        "samples": 0
       },
       "defaults": {
         "display": "block",
@@ -3425,6 +4368,7 @@
         "@pointerenter",
         "@pointerleave",
         "draggable",
+        ":draggable",
         "aria-level",
         "className"
       ],
@@ -3454,6 +4398,11 @@
         ],
         "mixed": true,
         "text": true
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "h1",
+        "samples": 0
       },
       "defaults": {
         "display": "block",
@@ -3505,6 +4454,7 @@
         "@pointerenter",
         "@pointerleave",
         "draggable",
+        ":draggable",
         "aria-level",
         "className"
       ],
@@ -3534,6 +4484,11 @@
         ],
         "mixed": true,
         "text": true
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "h2",
+        "samples": 0
       },
       "defaults": {
         "display": "block",
@@ -3585,6 +4540,7 @@
         "@pointerenter",
         "@pointerleave",
         "draggable",
+        ":draggable",
         "aria-level",
         "className"
       ],
@@ -3614,6 +4570,11 @@
         ],
         "mixed": true,
         "text": true
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "h3",
+        "samples": 0
       },
       "defaults": {
         "display": "block",
@@ -3665,6 +4626,7 @@
         "@pointerenter",
         "@pointerleave",
         "draggable",
+        ":draggable",
         "aria-level",
         "className"
       ],
@@ -3694,6 +4656,11 @@
         ],
         "mixed": true,
         "text": true
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "h4",
+        "samples": 0
       },
       "defaults": {
         "display": "block",
@@ -3745,6 +4712,7 @@
         "@pointerenter",
         "@pointerleave",
         "draggable",
+        ":draggable",
         "aria-level",
         "className"
       ],
@@ -3774,6 +4742,11 @@
         ],
         "mixed": true,
         "text": true
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "h5",
+        "samples": 0
       },
       "defaults": {
         "display": "block",
@@ -3825,6 +4798,7 @@
         "@pointerenter",
         "@pointerleave",
         "draggable",
+        ":draggable",
         "aria-level",
         "className"
       ],
@@ -3854,6 +4828,11 @@
         ],
         "mixed": true,
         "text": true
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "h6",
+        "samples": 0
       },
       "defaults": {
         "display": "block",
@@ -3885,7 +4864,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -3921,6 +4899,7 @@
         "lang",
         "dir",
         "v-show",
+        "popover",
         "data-*",
         "title",
         "aria-hidden",
@@ -3934,6 +4913,7 @@
         "@focus",
         "@blur",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -3963,6 +4943,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "header",
+        "samples": 0
+      },
       "defaults": {
         "display": "block",
         "position": "static"
@@ -3971,7 +4956,8 @@
       "layoutTag": "div",
       "limitations": [
         "Block layout and type selector only. No implicit landmark role.",
-        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.",
+        "Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."
       ],
       "name": "header",
       "semantics": "html-subset"
@@ -3985,7 +4971,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -4021,6 +5006,7 @@
         "lang",
         "dir",
         "v-show",
+        "popover",
         "data-*",
         "title",
         "aria-hidden",
@@ -4034,6 +5020,7 @@
         "@focus",
         "@blur",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -4063,6 +5050,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "hgroup",
+        "samples": 0
+      },
       "defaults": {
         "display": "block",
         "position": "static"
@@ -4071,7 +5063,8 @@
       "layoutTag": "div",
       "limitations": [
         "Block layout and type selector only. No implicit landmark role.",
-        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.",
+        "Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."
       ],
       "name": "hgroup",
       "semantics": "html-subset"
@@ -4101,6 +5094,7 @@
         "@pointerenter",
         "@pointerleave",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -4108,6 +5102,11 @@
         "elements": false,
         "mixed": false,
         "text": false
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "hr",
+        "samples": 0
       },
       "defaults": {
         "display": "block",
@@ -4155,6 +5154,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "i",
+        "samples": 0
+      },
       "defaults": {
         "display": "inline",
         "fontStyle": "italic"
@@ -4199,6 +5203,7 @@
         "@pointerenter",
         "@pointerleave",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -4206,6 +5211,11 @@
         "elements": false,
         "mixed": false,
         "text": false
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "img",
+        "samples": 2
       },
       "defaults": {
         "objectFit": "fill",
@@ -4274,6 +5284,7 @@
         "@input",
         ":value",
         "draggable",
+        ":draggable",
         "autofocus",
         "size",
         "indeterminate",
@@ -4285,6 +5296,11 @@
         "elements": false,
         "mixed": false,
         "text": false
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "input",
+        "samples": 1
       },
       "defaults": {
         "disabled": false,
@@ -4362,6 +5378,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "ins",
+        "samples": 0
+      },
       "defaults": {
         "display": "inline",
         "textDecoration": "underline"
@@ -4407,6 +5428,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "kbd",
+        "samples": 0
+      },
       "defaults": {
         "display": "inline"
       },
@@ -4447,6 +5473,7 @@
         "@pointerenter",
         "@pointerleave",
         "draggable",
+        ":draggable",
         "htmlFor",
         "className"
       ],
@@ -4477,6 +5504,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "label",
+        "samples": 0
+      },
       "defaults": {},
       "example": "<label for=\"query\">Search</label>",
       "layoutTag": "label",
@@ -4500,7 +5532,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -4536,6 +5567,7 @@
         "lang",
         "dir",
         "v-show",
+        "popover",
         "data-*",
         "title",
         "aria-hidden",
@@ -4549,6 +5581,7 @@
         "@focus",
         "@blur",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -4578,6 +5611,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "legend",
+        "samples": 0
+      },
       "defaults": {
         "display": "block",
         "position": "static"
@@ -4586,7 +5624,8 @@
       "layoutTag": "div",
       "limitations": [
         "Block content only. No native legend border, form calculation or live region.",
-        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.",
+        "Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."
       ],
       "name": "legend",
       "semantics": "html-subset"
@@ -4600,7 +5639,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -4636,6 +5674,7 @@
         "lang",
         "dir",
         "v-show",
+        "popover",
         "data-*",
         "title",
         "aria-hidden",
@@ -4649,6 +5688,7 @@
         "@focus",
         "@blur",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -4678,6 +5718,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "li",
+        "samples": 1
+      },
       "defaults": {
         "display": "block",
         "position": "static",
@@ -4687,7 +5732,8 @@
       "layoutTag": "div",
       "limitations": [
         "List and listitem accessibility roles. No automatic bullets, counters or numbering.",
-        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.",
+        "Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."
       ],
       "name": "li",
       "semantics": "html-subset"
@@ -4701,7 +5747,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -4737,6 +5782,7 @@
         "lang",
         "dir",
         "v-show",
+        "popover",
         "data-*",
         "title",
         "aria-hidden",
@@ -4750,6 +5796,7 @@
         "@focus",
         "@blur",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -4779,6 +5826,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "main",
+        "samples": 0
+      },
       "defaults": {
         "display": "block",
         "position": "static"
@@ -4787,7 +5839,8 @@
       "layoutTag": "div",
       "limitations": [
         "Block layout and type selector only. No implicit landmark role.",
-        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.",
+        "Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."
       ],
       "name": "main",
       "semantics": "html-subset"
@@ -4826,6 +5879,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "mark",
+        "samples": 0
+      },
       "defaults": {
         "display": "inline"
       },
@@ -4845,7 +5903,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -4881,6 +5938,7 @@
         "lang",
         "dir",
         "v-show",
+        "popover",
         "data-*",
         "title",
         "aria-hidden",
@@ -4894,6 +5952,7 @@
         "@focus",
         "@blur",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -4923,6 +5982,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "nav",
+        "samples": 0
+      },
       "defaults": {
         "display": "block",
         "position": "static",
@@ -4933,7 +5997,8 @@
       "limitations": [
         "Use display: flex for flex layout. Inline content supports text, span and br.",
         "Use separate text nodes when combining text with child elements.",
-        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.",
+        "Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."
       ],
       "name": "nav",
       "semantics": "html-subset"
@@ -4947,7 +6012,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -4983,6 +6047,7 @@
         "lang",
         "dir",
         "v-show",
+        "popover",
         "data-*",
         "title",
         "aria-hidden",
@@ -4996,6 +6061,7 @@
         "@focus",
         "@blur",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -5025,6 +6091,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "ol",
+        "samples": 0
+      },
       "defaults": {
         "display": "block",
         "position": "static",
@@ -5034,7 +6105,8 @@
       "layoutTag": "div",
       "limitations": [
         "List and listitem accessibility roles. No automatic bullets, counters or numbering.",
-        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.",
+        "Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."
       ],
       "name": "ol",
       "semantics": "html-subset"
@@ -5052,6 +6124,11 @@
         "elements": false,
         "mixed": false,
         "text": true
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "option",
+        "samples": 0
       },
       "defaults": {
         "disabled": false,
@@ -5073,7 +6150,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -5109,6 +6185,7 @@
         "lang",
         "dir",
         "v-show",
+        "popover",
         "data-*",
         "title",
         "aria-hidden",
@@ -5122,6 +6199,7 @@
         "@focus",
         "@blur",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -5151,6 +6229,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "output",
+        "samples": 0
+      },
       "defaults": {
         "display": "block",
         "position": "static"
@@ -5159,7 +6242,8 @@
       "layoutTag": "div",
       "limitations": [
         "Block content only. No native legend border, form calculation or live region.",
-        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.",
+        "Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."
       ],
       "name": "output",
       "semantics": "html-subset"
@@ -5191,6 +6275,7 @@
         "@pointerenter",
         "@pointerleave",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -5219,6 +6304,11 @@
         ],
         "mixed": true,
         "text": true
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "p",
+        "samples": 0
       },
       "defaults": {
         "display": "block"
@@ -5265,6 +6355,7 @@
         "@pointerenter",
         "@pointerleave",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -5272,6 +6363,11 @@
         "elements": false,
         "mixed": false,
         "text": false
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "progress",
+        "samples": 0
       },
       "defaults": {
         "max": 1,
@@ -5320,6 +6416,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "samp",
+        "samples": 0
+      },
       "defaults": {
         "display": "inline"
       },
@@ -5339,7 +6440,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -5375,6 +6475,7 @@
         "lang",
         "dir",
         "v-show",
+        "popover",
         "data-*",
         "title",
         "aria-hidden",
@@ -5388,6 +6489,7 @@
         "@focus",
         "@blur",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -5417,6 +6519,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "search",
+        "samples": 0
+      },
       "defaults": {
         "display": "block",
         "position": "static"
@@ -5425,7 +6532,8 @@
       "layoutTag": "div",
       "limitations": [
         "Block layout and type selector only. No implicit landmark role.",
-        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.",
+        "Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."
       ],
       "name": "search",
       "semantics": "html-subset"
@@ -5439,7 +6547,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -5475,6 +6582,7 @@
         "lang",
         "dir",
         "v-show",
+        "popover",
         "data-*",
         "title",
         "aria-hidden",
@@ -5488,6 +6596,7 @@
         "@focus",
         "@blur",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -5517,6 +6626,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "section",
+        "samples": 0
+      },
       "defaults": {
         "display": "block",
         "position": "static"
@@ -5525,7 +6639,8 @@
       "layoutTag": "div",
       "limitations": [
         "Block layout and type selector only. No implicit landmark role.",
-        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.",
+        "Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."
       ],
       "name": "section",
       "semantics": "html-subset"
@@ -5568,6 +6683,7 @@
         "@focus",
         "@blur",
         "draggable",
+        ":draggable",
         "autofocus",
         "className"
       ],
@@ -5576,6 +6692,11 @@
         "elements": true,
         "mixed": false,
         "text": false
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "select",
+        "samples": 0
       },
       "defaults": {
         "multiple": false,
@@ -5624,6 +6745,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "small",
+        "samples": 0
+      },
       "defaults": {
         "display": "inline",
         "fontSize": "83.3333%"
@@ -5669,6 +6795,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "span",
+        "samples": 0
+      },
       "defaults": {
         "display": "inline"
       },
@@ -5712,6 +6843,11 @@
         ],
         "mixed": true,
         "text": true
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "strong",
+        "samples": 0
       },
       "defaults": {
         "display": "inline",
@@ -5761,6 +6897,9 @@
         "lang",
         "dir",
         "v-show",
+        "popover",
+        "popovertarget",
+        "popovertargetaction",
         "data-*",
         "title",
         "aria-hidden",
@@ -5774,6 +6913,7 @@
         "@focus",
         "@blur",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -5803,6 +6943,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "summary",
+        "samples": 0
+      },
       "defaults": {
         "alignItems": "center",
         "disabled": false,
@@ -5816,7 +6961,8 @@
       "layoutTag": "button",
       "limitations": [
         "First child of details. Activation and expanded state are managed by the disclosure. No automatic marker.",
-        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.",
+        "Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."
       ],
       "name": "summary",
       "semantics": "html-subset"
@@ -5833,7 +6979,6 @@
         "height",
         ":width",
         ":height",
-        "@layout",
         "id",
         "class",
         "style",
@@ -5852,6 +6997,7 @@
         "@pointerenter",
         "@pointerleave",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -5859,6 +7005,11 @@
         "elements": false,
         "mixed": false,
         "text": false
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "surface",
+        "samples": 0
       },
       "defaults": {
         "objectFit": "fill",
@@ -5901,6 +7052,7 @@
         "@pointerenter",
         "@pointerleave",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -5908,6 +7060,11 @@
         "elements": true,
         "mixed": false,
         "text": false
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "svg",
+        "samples": 0
       },
       "defaults": {},
       "layoutTag": "svg",
@@ -5952,6 +7109,7 @@
         "@pointerenter",
         "@pointerleave",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -5959,6 +7117,11 @@
         "elements": true,
         "mixed": false,
         "text": false
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "switch",
+        "samples": 0
       },
       "defaults": {
         "role": "switch"
@@ -5991,6 +7154,7 @@
         "lang",
         "dir",
         "v-show",
+        "popover",
         "data-*",
         "title",
         "aria-hidden",
@@ -6001,6 +7165,7 @@
         "@pointerenter",
         "@pointerleave",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -6009,11 +7174,17 @@
         "mixed": false,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "text",
+        "samples": 70
+      },
       "defaults": {},
       "layoutTag": "text",
       "limitations": [
         "Provide one text value through content or the text attribute.",
-        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.",
+        "Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."
       ],
       "name": "text",
       "semantics": "native"
@@ -6066,6 +7237,7 @@
         "@input",
         ":value",
         "draggable",
+        ":draggable",
         "autofocus",
         "rows",
         "cols",
@@ -6076,6 +7248,11 @@
         "elements": false,
         "mixed": false,
         "text": true
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "textarea",
+        "samples": 2
       },
       "defaults": {
         "disabled": false,
@@ -6131,6 +7308,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "time",
+        "samples": 0
+      },
       "defaults": {
         "display": "inline"
       },
@@ -6175,6 +7357,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "u",
+        "samples": 0
+      },
       "defaults": {
         "display": "inline",
         "textDecoration": "underline"
@@ -6195,7 +7382,6 @@
         "className": "class"
       },
       "attributes": [
-        "@layout",
         "@click",
         "@keydown",
         "@keyup",
@@ -6231,6 +7417,7 @@
         "lang",
         "dir",
         "v-show",
+        "popover",
         "data-*",
         "title",
         "aria-hidden",
@@ -6244,6 +7431,7 @@
         "@focus",
         "@blur",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -6273,6 +7461,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "ul",
+        "samples": 0
+      },
       "defaults": {
         "display": "block",
         "position": "static",
@@ -6282,7 +7475,8 @@
       "layoutTag": "div",
       "limitations": [
         "List and listitem accessibility roles. No automatic bullets, counters or numbering.",
-        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.",
+        "Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."
       ],
       "name": "ul",
       "semantics": "html-subset"
@@ -6321,6 +7515,11 @@
         "mixed": true,
         "text": true
       },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "var",
+        "samples": 0
+      },
       "defaults": {
         "display": "inline",
         "fontStyle": "italic"
@@ -6343,6 +7542,7 @@
         "width",
         "height",
         "tab-boundary",
+        "@resize",
         "id",
         "class",
         "style",
@@ -6358,6 +7558,7 @@
         "@pointerenter",
         "@pointerleave",
         "draggable",
+        ":draggable",
         "className"
       ],
       "backend": "ruvis",
@@ -6365,6 +7566,11 @@
         "elements": true,
         "mixed": false,
         "text": false
+      },
+      "cssContract": {
+        "lookup": "cssContract.probes",
+        "sampleTag": "window",
+        "samples": 0
       },
       "defaults": {
         "display": "flex",
@@ -6476,8 +7682,10 @@
         "candidateBinding": "native-click",
         "choiceFields": [
           "target.checked",
-          "target.indeterminate"
+          "target.indeterminate",
+          "target.value"
         ],
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "PointerEvent"
@@ -6535,7 +7743,12 @@
           "pointerType",
           "isPrimary",
           "pressure",
-          "detail"
+          "detail",
+          "relatedTarget.id",
+          "movementX",
+          "movementY",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -6546,6 +7759,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "PointerEvent"
@@ -6603,7 +7817,12 @@
           "pointerType",
           "isPrimary",
           "pressure",
-          "detail"
+          "detail",
+          "relatedTarget.id",
+          "movementX",
+          "movementY",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -6614,6 +7833,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "PointerEvent"
@@ -6671,7 +7891,12 @@
           "pointerType",
           "isPrimary",
           "pressure",
-          "detail"
+          "detail",
+          "relatedTarget.id",
+          "movementX",
+          "movementY",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -6682,6 +7907,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "PointerEvent"
@@ -6739,7 +7965,12 @@
           "pointerType",
           "isPrimary",
           "pressure",
-          "detail"
+          "detail",
+          "relatedTarget.id",
+          "movementX",
+          "movementY",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -6750,6 +7981,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "PointerEvent"
@@ -6807,7 +8039,12 @@
           "pointerType",
           "isPrimary",
           "pressure",
-          "detail"
+          "detail",
+          "relatedTarget.id",
+          "movementX",
+          "movementY",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -6818,6 +8055,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "PointerEvent"
@@ -6875,7 +8113,12 @@
           "pointerType",
           "isPrimary",
           "pressure",
-          "detail"
+          "detail",
+          "relatedTarget.id",
+          "movementX",
+          "movementY",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -6886,6 +8129,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "PointerEvent"
@@ -6943,7 +8187,12 @@
           "pointerType",
           "isPrimary",
           "pressure",
-          "detail"
+          "detail",
+          "relatedTarget.id",
+          "movementX",
+          "movementY",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -6954,6 +8203,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "PointerEvent"
@@ -7011,7 +8261,12 @@
           "pointerType",
           "isPrimary",
           "pressure",
-          "detail"
+          "detail",
+          "relatedTarget.id",
+          "movementX",
+          "movementY",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7022,6 +8277,7 @@
         "bubbles": "Yes",
         "cancelable": "No",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "PointerEvent"
@@ -7079,7 +8335,12 @@
           "pointerType",
           "isPrimary",
           "pressure",
-          "detail"
+          "detail",
+          "relatedTarget.id",
+          "movementX",
+          "movementY",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7090,6 +8351,7 @@
         "bubbles": "Yes",
         "cancelable": "No",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "PointerEvent"
@@ -7147,7 +8409,12 @@
           "pointerType",
           "isPrimary",
           "pressure",
-          "detail"
+          "detail",
+          "relatedTarget.id",
+          "movementX",
+          "movementY",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7158,6 +8425,7 @@
         "bubbles": "Yes",
         "cancelable": "No",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "PointerEvent"
@@ -7215,7 +8483,12 @@
           "pointerType",
           "isPrimary",
           "pressure",
-          "detail"
+          "detail",
+          "relatedTarget.id",
+          "movementX",
+          "movementY",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7226,6 +8499,7 @@
         "bubbles": "No",
         "cancelable": "No",
         "candidateBinding": "projected",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "PointerEvent"
@@ -7283,7 +8557,12 @@
           "pointerType",
           "isPrimary",
           "pressure",
-          "detail"
+          "detail",
+          "relatedTarget.id",
+          "movementX",
+          "movementY",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7294,6 +8573,7 @@
         "bubbles": "No",
         "cancelable": "No",
         "candidateBinding": "projected",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "PointerEvent"
@@ -7351,7 +8631,12 @@
           "pointerType",
           "isPrimary",
           "pressure",
-          "detail"
+          "detail",
+          "relatedTarget.id",
+          "movementX",
+          "movementY",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7362,6 +8647,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "MouseEvent"
@@ -7409,7 +8695,12 @@
           "ctrlKey",
           "altKey",
           "metaKey",
-          "detail"
+          "detail",
+          "relatedTarget.id",
+          "movementX",
+          "movementY",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7420,6 +8711,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "MouseEvent"
@@ -7467,7 +8759,12 @@
           "ctrlKey",
           "altKey",
           "metaKey",
-          "detail"
+          "detail",
+          "relatedTarget.id",
+          "movementX",
+          "movementY",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7478,6 +8775,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "MouseEvent"
@@ -7525,7 +8823,12 @@
           "ctrlKey",
           "altKey",
           "metaKey",
-          "detail"
+          "detail",
+          "relatedTarget.id",
+          "movementX",
+          "movementY",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7536,6 +8839,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "MouseEvent"
@@ -7583,7 +8887,12 @@
           "ctrlKey",
           "altKey",
           "metaKey",
-          "detail"
+          "detail",
+          "relatedTarget.id",
+          "movementX",
+          "movementY",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7594,6 +8903,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "MouseEvent"
@@ -7641,7 +8951,12 @@
           "ctrlKey",
           "altKey",
           "metaKey",
-          "detail"
+          "detail",
+          "relatedTarget.id",
+          "movementX",
+          "movementY",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7652,6 +8967,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "MouseEvent"
@@ -7699,7 +9015,12 @@
           "ctrlKey",
           "altKey",
           "metaKey",
-          "detail"
+          "detail",
+          "relatedTarget.id",
+          "movementX",
+          "movementY",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7710,6 +9031,7 @@
         "bubbles": "No",
         "cancelable": "No",
         "candidateBinding": "projected",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "MouseEvent"
@@ -7757,7 +9079,12 @@
           "ctrlKey",
           "altKey",
           "metaKey",
-          "detail"
+          "detail",
+          "relatedTarget.id",
+          "movementX",
+          "movementY",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7768,6 +9095,7 @@
         "bubbles": "No",
         "cancelable": "No",
         "candidateBinding": "projected",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "MouseEvent"
@@ -7815,7 +9143,12 @@
           "ctrlKey",
           "altKey",
           "metaKey",
-          "detail"
+          "detail",
+          "relatedTarget.id",
+          "movementX",
+          "movementY",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7826,6 +9159,7 @@
         "bubbles": "Yes",
         "cancelable": "Conditional",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "WheelEvent"
@@ -7873,7 +9207,14 @@
           "clientY",
           "deltaX",
           "deltaY",
-          "deltaMode"
+          "deltaMode",
+          "deltaZ",
+          "shiftKey",
+          "ctrlKey",
+          "altKey",
+          "metaKey",
+          "x",
+          "y"
         ],
         "requires": "native-input",
         "stage": "E1",
@@ -7884,6 +9225,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "KeyboardEvent"
@@ -7930,6 +9272,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "KeyboardEvent"
@@ -7976,6 +9319,7 @@
         "bubbles": "No",
         "cancelable": "No",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "FocusEvent"
@@ -7995,7 +9339,9 @@
         ],
         "interface": "FocusEvent",
         "name": "focus",
-        "projectedFields": [],
+        "projectedFields": [
+          "relatedTarget.id"
+        ],
         "requires": "native-input",
         "stage": "E1",
         "target": "focus",
@@ -8005,6 +9351,7 @@
         "bubbles": "No",
         "cancelable": "No",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "FocusEvent"
@@ -8024,7 +9371,9 @@
         ],
         "interface": "FocusEvent",
         "name": "blur",
-        "projectedFields": [],
+        "projectedFields": [
+          "relatedTarget.id"
+        ],
         "requires": "native-input",
         "stage": "E1",
         "target": "focus",
@@ -8034,6 +9383,7 @@
         "bubbles": "Yes",
         "cancelable": "No",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "FocusEvent"
@@ -8053,7 +9403,9 @@
         ],
         "interface": "FocusEvent",
         "name": "focusin",
-        "projectedFields": [],
+        "projectedFields": [
+          "relatedTarget.id"
+        ],
         "requires": "native-input",
         "stage": "E1",
         "target": "focus",
@@ -8063,6 +9415,7 @@
         "bubbles": "Yes",
         "cancelable": "No",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "FocusEvent"
@@ -8082,7 +9435,9 @@
         ],
         "interface": "FocusEvent",
         "name": "focusout",
-        "projectedFields": [],
+        "projectedFields": [
+          "relatedTarget.id"
+        ],
         "requires": "native-input",
         "stage": "E1",
         "target": "focus",
@@ -8092,6 +9447,7 @@
         "bubbles": "No",
         "cancelable": "No",
         "candidateBinding": "projected",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "Event"
@@ -8110,7 +9466,14 @@
         ],
         "interface": "Event",
         "name": "scroll",
-        "projectedFields": [],
+        "projectedFields": [
+          "target.scrollLeft",
+          "target.scrollTop",
+          "target.id",
+          "currentTarget.scrollLeft",
+          "currentTarget.scrollTop",
+          "currentTarget.id"
+        ],
         "requires": "native-input",
         "stage": "E1",
         "target": "scroll",
@@ -8120,6 +9483,7 @@
         "bubbles": "No",
         "cancelable": "No",
         "candidateBinding": "projected",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "Event"
@@ -8138,7 +9502,14 @@
         ],
         "interface": "Event",
         "name": "scrollend",
-        "projectedFields": [],
+        "projectedFields": [
+          "target.scrollLeft",
+          "target.scrollTop",
+          "target.id",
+          "currentTarget.scrollLeft",
+          "currentTarget.scrollTop",
+          "currentTarget.id"
+        ],
         "requires": "native-input",
         "stage": "E1",
         "target": "scroll",
@@ -8148,6 +9519,7 @@
         "bubbles": "Yes",
         "cancelable": "Conditional",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "InputEvent"
@@ -8171,8 +9543,10 @@
         "interface": "InputEvent",
         "name": "beforeinput",
         "projectedFields": [
+          "target.value",
           "inputType",
-          "isComposing"
+          "isComposing",
+          "data"
         ],
         "requires": "editing-form",
         "stage": "E2",
@@ -8185,12 +9559,20 @@
         "candidateBinding": "controlled-value",
         "choiceFields": [
           "target.checked",
-          "target.indeterminate"
+          "target.indeterminate",
+          "target.value"
         ],
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "InputEvent",
           "Event"
+        ],
+        "editorModelFields": [
+          "target.value",
+          "inputType",
+          "isComposing",
+          "data"
         ],
         "fields": [
           "type",
@@ -8220,8 +9602,10 @@
         "candidateBinding": "checkbox-radio-editor-single-select",
         "choiceFields": [
           "target.checked",
-          "target.indeterminate"
+          "target.indeterminate",
+          "target.value"
         ],
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "Event"
@@ -8252,6 +9636,7 @@
         "bubbles": "Yes",
         "cancelable": "No",
         "candidateBinding": "editor-commands; selection-events=1 for pointer and document",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "Event"
@@ -8280,6 +9665,7 @@
         "bubbles": "Conditional",
         "cancelable": "No",
         "candidateBinding": "editor-commands; selection-events=1 for pointer and document",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "Event"
@@ -8308,10 +9694,17 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "CompositionEvent"
         ],
+        "fieldOverrides": {
+          "data": {
+            "type": "string",
+            "unit": null
+          }
+        },
         "fields": [
           "type",
           "target",
@@ -8339,10 +9732,17 @@
         "bubbles": "Yes",
         "cancelable": "No",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "CompositionEvent"
         ],
+        "fieldOverrides": {
+          "data": {
+            "type": "string",
+            "unit": null
+          }
+        },
         "fields": [
           "type",
           "target",
@@ -8370,10 +9770,17 @@
         "bubbles": "Yes",
         "cancelable": "No",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "CompositionEvent"
         ],
+        "fieldOverrides": {
+          "data": {
+            "type": "string",
+            "unit": null
+          }
+        },
         "fields": [
           "type",
           "target",
@@ -8401,6 +9808,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "clipboard-preview=1",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "ClipboardEvent"
@@ -8430,6 +9838,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "clipboard-preview=1",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "ClipboardEvent"
@@ -8459,6 +9868,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "clipboard-preview=1",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "ClipboardEvent"
@@ -8488,6 +9898,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "SubmitEvent"
@@ -8519,6 +9930,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "Event"
@@ -8547,6 +9959,7 @@
         "bubbles": "No",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "Event"
@@ -8577,6 +9990,7 @@
         "bubbles": "Yes",
         "cancelable": "No",
         "candidateBinding": "ordered-string-snapshot",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "FormDataEvent"
@@ -8607,7 +10021,8 @@
       {
         "bubbles": "No",
         "cancelable": "Conditional",
-        "candidateBinding": "router-only",
+        "candidateBinding": "html-popover",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "ToggleEvent"
@@ -8631,7 +10046,8 @@
         "name": "beforetoggle",
         "projectedFields": [
           "oldState",
-          "newState"
+          "newState",
+          "source.id"
         ],
         "requires": "activation",
         "stage": "E3",
@@ -8641,7 +10057,8 @@
       {
         "bubbles": "No",
         "cancelable": "No",
-        "candidateBinding": "details-anchored-popup",
+        "candidateBinding": "details-anchored-popup-and-html-popover",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "ToggleEvent"
@@ -8665,7 +10082,8 @@
         "name": "toggle",
         "projectedFields": [
           "oldState",
-          "newState"
+          "newState",
+          "source.id"
         ],
         "requires": "activation",
         "stage": "E3",
@@ -8676,6 +10094,7 @@
         "bubbles": "No",
         "cancelable": "Conditional",
         "candidateBinding": "dialog popup-events=1",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "Event"
@@ -8704,6 +10123,7 @@
         "bubbles": "No",
         "cancelable": "No",
         "candidateBinding": "dialog popup-events=1",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "Event"
@@ -8732,6 +10152,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "drag-events=1",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "DragEvent"
@@ -8773,7 +10194,19 @@
         "name": "dragstart",
         "projectedFields": [
           "clientX",
-          "clientY"
+          "clientY",
+          "dataTransfer",
+          "dataTransfer.effectAllowed",
+          "dataTransfer.dropEffect",
+          "shiftKey",
+          "ctrlKey",
+          "altKey",
+          "metaKey",
+          "button",
+          "buttons",
+          "detail",
+          "x",
+          "y"
         ],
         "requires": "activation",
         "stage": "E3",
@@ -8784,6 +10217,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "drag-events=1",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "DragEvent"
@@ -8825,7 +10259,19 @@
         "name": "drag",
         "projectedFields": [
           "clientX",
-          "clientY"
+          "clientY",
+          "dataTransfer",
+          "dataTransfer.effectAllowed",
+          "dataTransfer.dropEffect",
+          "shiftKey",
+          "ctrlKey",
+          "altKey",
+          "metaKey",
+          "button",
+          "buttons",
+          "detail",
+          "x",
+          "y"
         ],
         "requires": "activation",
         "stage": "E3",
@@ -8836,6 +10282,7 @@
         "bubbles": "Yes",
         "cancelable": "No",
         "candidateBinding": "drag-events=1",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "DragEvent"
@@ -8877,7 +10324,19 @@
         "name": "dragend",
         "projectedFields": [
           "clientX",
-          "clientY"
+          "clientY",
+          "dataTransfer",
+          "dataTransfer.effectAllowed",
+          "dataTransfer.dropEffect",
+          "shiftKey",
+          "ctrlKey",
+          "altKey",
+          "metaKey",
+          "button",
+          "buttons",
+          "detail",
+          "x",
+          "y"
         ],
         "requires": "activation",
         "stage": "E3",
@@ -8888,6 +10347,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "DragEvent"
@@ -8929,7 +10389,19 @@
         "name": "dragenter",
         "projectedFields": [
           "clientX",
-          "clientY"
+          "clientY",
+          "dataTransfer",
+          "dataTransfer.effectAllowed",
+          "dataTransfer.dropEffect",
+          "shiftKey",
+          "ctrlKey",
+          "altKey",
+          "metaKey",
+          "button",
+          "buttons",
+          "detail",
+          "x",
+          "y"
         ],
         "requires": "activation",
         "stage": "E3",
@@ -8940,6 +10412,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "DragEvent"
@@ -8981,7 +10454,19 @@
         "name": "dragover",
         "projectedFields": [
           "clientX",
-          "clientY"
+          "clientY",
+          "dataTransfer",
+          "dataTransfer.effectAllowed",
+          "dataTransfer.dropEffect",
+          "shiftKey",
+          "ctrlKey",
+          "altKey",
+          "metaKey",
+          "button",
+          "buttons",
+          "detail",
+          "x",
+          "y"
         ],
         "requires": "activation",
         "stage": "E3",
@@ -8992,6 +10477,7 @@
         "bubbles": "Yes",
         "cancelable": "Yes",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "DragEvent"
@@ -9033,7 +10519,19 @@
         "name": "drop",
         "projectedFields": [
           "clientX",
-          "clientY"
+          "clientY",
+          "dataTransfer",
+          "dataTransfer.effectAllowed",
+          "dataTransfer.dropEffect",
+          "shiftKey",
+          "ctrlKey",
+          "altKey",
+          "metaKey",
+          "button",
+          "buttons",
+          "detail",
+          "x",
+          "y"
         ],
         "requires": "activation",
         "stage": "E3",
@@ -9044,6 +10542,7 @@
         "bubbles": "Yes",
         "cancelable": "No",
         "candidateBinding": "projected",
+        "composed": true,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "DragEvent"
@@ -9085,7 +10584,19 @@
         "name": "dragleave",
         "projectedFields": [
           "clientX",
-          "clientY"
+          "clientY",
+          "dataTransfer",
+          "dataTransfer.effectAllowed",
+          "dataTransfer.dropEffect",
+          "shiftKey",
+          "ctrlKey",
+          "altKey",
+          "metaKey",
+          "button",
+          "buttons",
+          "detail",
+          "x",
+          "y"
         ],
         "requires": "activation",
         "stage": "E3",
@@ -9095,7 +10606,8 @@
       {
         "bubbles": "No",
         "cancelable": "No",
-        "candidateBinding": "unverified",
+        "candidateBinding": "img-request",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "Event"
@@ -9114,7 +10626,9 @@
         ],
         "interface": "Event",
         "name": "load",
-        "projectedFields": [],
+        "projectedFields": [
+          "target.id"
+        ],
         "requires": "render-resource",
         "stage": "E4",
         "target": "resource",
@@ -9123,7 +10637,8 @@
       {
         "bubbles": "No",
         "cancelable": "No",
-        "candidateBinding": "unverified",
+        "candidateBinding": "img-request",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "Event"
@@ -9142,7 +10657,9 @@
         ],
         "interface": "Event",
         "name": "error",
-        "projectedFields": [],
+        "projectedFields": [
+          "target.id"
+        ],
         "requires": "render-resource",
         "stage": "E4",
         "target": "resource",
@@ -9151,7 +10668,8 @@
       {
         "bubbles": "No",
         "cancelable": "No",
-        "candidateBinding": "unverified",
+        "candidateBinding": "router-only",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "Event"
@@ -9170,7 +10688,9 @@
         ],
         "interface": "Event",
         "name": "abort",
-        "projectedFields": [],
+        "projectedFields": [
+          "target.id"
+        ],
         "requires": "render-resource",
         "stage": "E4",
         "target": "resource",
@@ -9179,10 +10699,11 @@
       {
         "bubbles": "No",
         "cancelable": "No",
-        "candidateBinding": "unverified",
+        "candidateBinding": "window-size",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
-          "UIEvent"
+          "Event"
         ],
         "fields": [
           "type",
@@ -9196,7 +10717,7 @@
           "composed",
           "isTrusted"
         ],
-        "interface": "UIEvent",
+        "interface": "Event",
         "name": "resize",
         "projectedFields": [],
         "requires": "render-resource",
@@ -9207,7 +10728,8 @@
       {
         "bubbles": "Yes",
         "cancelable": "No",
-        "candidateBinding": "projected",
+        "candidateBinding": "css-motion",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "TransitionEvent"
@@ -9242,7 +10764,8 @@
       {
         "bubbles": "Yes",
         "cancelable": "No",
-        "candidateBinding": "projected",
+        "candidateBinding": "css-motion",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "TransitionEvent"
@@ -9277,7 +10800,8 @@
       {
         "bubbles": "Yes",
         "cancelable": "No",
-        "candidateBinding": "projected",
+        "candidateBinding": "css-motion",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "TransitionEvent"
@@ -9312,7 +10836,8 @@
       {
         "bubbles": "Yes",
         "cancelable": "No",
-        "candidateBinding": "projected",
+        "candidateBinding": "css-motion",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "TransitionEvent"
@@ -9347,7 +10872,8 @@
       {
         "bubbles": "Yes",
         "cancelable": "No",
-        "candidateBinding": "projected",
+        "candidateBinding": "css-motion",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "AnimationEvent"
@@ -9382,7 +10908,8 @@
       {
         "bubbles": "Yes",
         "cancelable": "No",
-        "candidateBinding": "projected",
+        "candidateBinding": "css-motion",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "AnimationEvent"
@@ -9417,7 +10944,8 @@
       {
         "bubbles": "Yes",
         "cancelable": "No",
-        "candidateBinding": "projected",
+        "candidateBinding": "css-motion",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "AnimationEvent"
@@ -9452,7 +10980,8 @@
       {
         "bubbles": "Yes",
         "cancelable": "No",
-        "candidateBinding": "projected",
+        "candidateBinding": "css-motion",
+        "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
           "AnimationEvent"
@@ -9485,7 +11014,269 @@
         "test": "E0.registry.animationcancel"
       }
     ],
+    "fieldContracts": {
+      "altKey": {
+        "type": "boolean",
+        "unit": null
+      },
+      "animationName": {
+        "type": "string",
+        "unit": null
+      },
+      "bubbles": {
+        "type": "boolean",
+        "unit": null
+      },
+      "button": {
+        "type": "number",
+        "unit": null
+      },
+      "buttons": {
+        "type": "number",
+        "unit": null
+      },
+      "cancelable": {
+        "type": "boolean",
+        "unit": null
+      },
+      "clientX": {
+        "type": "number",
+        "unit": "CSS px"
+      },
+      "clientY": {
+        "type": "number",
+        "unit": "CSS px"
+      },
+      "clipboardData": {
+        "type": "DataTransfer | null",
+        "unit": null
+      },
+      "code": {
+        "type": "string",
+        "unit": null
+      },
+      "composed": {
+        "type": "boolean",
+        "unit": null
+      },
+      "ctrlKey": {
+        "type": "boolean",
+        "unit": null
+      },
+      "currentTarget": {
+        "type": "EventTarget | null",
+        "unit": null
+      },
+      "data": {
+        "type": "string | null",
+        "unit": null
+      },
+      "dataTransfer": {
+        "type": "DataTransfer | null",
+        "unit": null
+      },
+      "defaultPrevented": {
+        "type": "boolean",
+        "unit": null
+      },
+      "deltaMode": {
+        "type": "number",
+        "unit": null
+      },
+      "deltaX": {
+        "type": "number",
+        "unit": "deltaMode"
+      },
+      "deltaY": {
+        "type": "number",
+        "unit": "deltaMode"
+      },
+      "deltaZ": {
+        "type": "number",
+        "unit": "deltaMode"
+      },
+      "detail": {
+        "type": "number",
+        "unit": null
+      },
+      "elapsedTime": {
+        "type": "number",
+        "unit": "s"
+      },
+      "eventPhase": {
+        "type": "number",
+        "unit": null
+      },
+      "formData": {
+        "type": "FormData",
+        "unit": null
+      },
+      "height": {
+        "type": "number",
+        "unit": "CSS px"
+      },
+      "inputType": {
+        "type": "string",
+        "unit": null
+      },
+      "isComposing": {
+        "type": "boolean",
+        "unit": null
+      },
+      "isPrimary": {
+        "type": "boolean",
+        "unit": null
+      },
+      "isTrusted": {
+        "type": "boolean",
+        "unit": null
+      },
+      "key": {
+        "type": "string",
+        "unit": null
+      },
+      "location": {
+        "type": "number",
+        "unit": null
+      },
+      "metaKey": {
+        "type": "boolean",
+        "unit": null
+      },
+      "movementX": {
+        "type": "number",
+        "unit": "CSS px"
+      },
+      "movementY": {
+        "type": "number",
+        "unit": "CSS px"
+      },
+      "newState": {
+        "type": "string",
+        "unit": null
+      },
+      "offsetX": {
+        "type": "number",
+        "unit": "CSS px"
+      },
+      "offsetY": {
+        "type": "number",
+        "unit": "CSS px"
+      },
+      "oldState": {
+        "type": "string",
+        "unit": null
+      },
+      "pageX": {
+        "type": "number",
+        "unit": "CSS px"
+      },
+      "pageY": {
+        "type": "number",
+        "unit": "CSS px"
+      },
+      "pointerId": {
+        "type": "number",
+        "unit": null
+      },
+      "pointerType": {
+        "type": "string",
+        "unit": null
+      },
+      "pressure": {
+        "type": "number",
+        "unit": null
+      },
+      "propertyName": {
+        "type": "string",
+        "unit": null
+      },
+      "pseudoElement": {
+        "type": "string",
+        "unit": null
+      },
+      "relatedTarget": {
+        "type": "EventTarget | null",
+        "unit": null
+      },
+      "repeat": {
+        "type": "boolean",
+        "unit": null
+      },
+      "screenX": {
+        "type": "number",
+        "unit": "CSS px"
+      },
+      "screenY": {
+        "type": "number",
+        "unit": "CSS px"
+      },
+      "shiftKey": {
+        "type": "boolean",
+        "unit": null
+      },
+      "source": {
+        "type": "Element | null",
+        "unit": null
+      },
+      "submitter": {
+        "type": "HTMLElement | null",
+        "unit": null
+      },
+      "target": {
+        "type": "EventTarget | null",
+        "unit": null
+      },
+      "timeStamp": {
+        "type": "number",
+        "unit": "ms"
+      },
+      "type": {
+        "type": "string",
+        "unit": null
+      },
+      "width": {
+        "type": "number",
+        "unit": "CSS px"
+      },
+      "x": {
+        "type": "number",
+        "unit": "CSS px"
+      },
+      "y": {
+        "type": "number",
+        "unit": "CSS px"
+      }
+    },
     "nativeRouting": false,
+    "standardListenerSnapshot": {
+      "dispatch": "queued",
+      "fields": [
+        "type",
+        "target.id",
+        "currentTarget.id",
+        "eventPhase",
+        "timeStamp",
+        "bubbles",
+        "cancelable",
+        "defaultPrevented",
+        "isTrusted",
+        "composed",
+        "composedPath()"
+      ],
+      "isTrusted": false,
+      "rust": {
+        "cancellation": false,
+        "explicitArgument": "$event",
+        "methodReference": true,
+        "parameter": "EventSnapshot"
+      },
+      "synchronousTemplateControls": [
+        "preventDefault",
+        "stopPropagation",
+        "stopImmediatePropagation"
+      ]
+    },
     "status": "partial",
     "templateReady": false,
     "version": 1
@@ -9688,12 +11479,33 @@
     ],
     "dragSource": {
       "attribute": "draggable",
+      "auto": [
+        "a[href]",
+        "img[src]"
+      ],
+      "binding": ":draggable",
       "events": [
         "dragstart",
         "drag",
         "dragend"
       ],
-      "requires": "drag-events 1"
+      "forwardedSourceModifiers": "drag-source-modifiers 1",
+      "inlineWrites": [
+        "setData",
+        "clearData",
+        "effectAllowed",
+        "dropEffect"
+      ],
+      "multiFormat": "drag-effects 1",
+      "operations": [
+        "copy",
+        "move",
+        "link",
+        "none"
+      ],
+      "queuedRead": "DataTransfer snapshot, no native paths",
+      "requires": "drag-events 1",
+      "writes": "literal operands during dispatch"
     },
     "eventArguments": true,
     "externalRows": {

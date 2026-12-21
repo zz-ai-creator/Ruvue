@@ -2,17 +2,31 @@
 #[derive(Default)]
 struct State { report: String, count: i32 }
 impl State {
-    fn observe(&mut self, _x: f64, _y: f64, _mx: f64, _my: f64, _w: f64, _h: f64, shown: bool,
-               left: f64, top: f64, right: f64, bottom: f64) {
-        self.count += 1;
-        self.report = format!("{} {shown} {left} {top} {right} {bottom}", self.count);
+    fn mounted(&mut self,tasks:&mut Tasks<Self>){
+        let document=tasks.host().document();
+        let host=tasks.host().clone();
+        let mut observer=None;
+        use ruvue_runtime::tasks::WebSource;
+        tasks.on_web_ready("clip",&[WebSource::Viewport,WebSource::Layout],move|s|{
+            if observer.is_none() && let Some(node)=document.get_element_by_id("child"){
+                observer=node.observe(app::ObservationKind::intersection(vec![0.,0.5]));
+            }
+            if let Some(entry)=observer.as_ref().and_then(|o|o.take_record()){
+                let rect=entry.intersection_rect;
+                let viewport=host.viewport().unwrap();
+                let scale=f64::from(viewport.physical[0])/f64::from(viewport.logical[0]);
+                let [l,t,r,b]=[rect.left,rect.top,rect.right,rect.bottom].map(|v|v*scale);
+                s.count+=1;
+                s.report=format!("{} {} {l} {t} {r} {b}",s.count,entry.is_intersecting);
+            }
+        }).unwrap();
     }
 }
 </script>
 <template>
   <window width="480px" height="300px">
     <div class="panel">
-      <div class="child" @viewport="observe"/>
+      <div class="child" id="child"/>
       <div class="child"/>
     </div>
     <text>{{ report }}</text>

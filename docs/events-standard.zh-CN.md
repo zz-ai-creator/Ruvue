@@ -28,7 +28,7 @@
 | E2 | submit、reset、invalid、formdata | SubmitEvent.submitter、表单归属、约束验证、默认操作。invalid 不冒泡。没有真实表单数据构造阶段时不宣称支持 formdata |
 | E3 | beforetoggle、toggle、cancel、close | ToggleEvent 用于 popover、dialog 和 details 的适用步骤。details 仅 toggle。dialog 的关闭请求可触发 cancel，close 在关闭后通知 |
 | E3 | dragstart、drag、dragenter、dragover、dragleave、drop、dragend | DragEvent + DataTransfer。按源和目标分别派发，遵守数据访问阶段和 dropEffect。阻止 dragstart 则不发 dragend。启动后 Esc 取消发 dragend，dropEffect 为 none，不发 drop |
-| E4 | load、error、abort、resize | 只对规范定义的目标开放。图片加载与窗口 resize 分开。普通元素尺寸变化走 ResizeObserver |
+| E4 | load、error、abort、resize | 只对规范定义的目标开放。图片加载与窗口 resize 分开。普通元素尺寸变化走 ResizeObserver。窗口 resize 是普通 Event，无 detail，不冒泡且不可取消 |
 | E4 | transitionrun、transitionstart、transitionend、transitioncancel、animationstart、animationiteration、animationend、animationcancel | 按属性或动画实例报告名称、elapsedTime 和 pseudoElement。中断不能补发成功结束 |
 
 范围外能力另行提案，包括媒体、页面导航、Touch Events、pointerrawupdate 和浏览器文档生命周期。不得用宿主窗口关闭代替页面卸载。不新增过时的 keypress、mousewheel 或 DOM 变更事件。

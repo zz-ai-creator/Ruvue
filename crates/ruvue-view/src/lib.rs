@@ -515,6 +515,25 @@ pub struct Site {
     pub model_events: std::collections::BTreeMap<String, usize>,
     pub depth: usize,
 }
+impl Site {
+    /// Component listeners use the existing string-keyed site table. Consumption
+    /// belongs to the mounted instance, never the shared view plan.
+    pub fn event_listeners(&self, name: &str) -> (Option<&str>, Option<&str>) {
+        let regular = self.listeners.get(name).map(String::as_str);
+        let once = if self.listeners.len() > usize::from(regular.is_some()) {
+            self.listeners
+                .get(&format!("{name}.once"))
+                .map(String::as_str)
+        } else {
+            None
+        };
+        (regular, once)
+    }
+    pub fn observes(&self, name: &str) -> bool {
+        !matches!(self.event_listeners(name), (None, None))
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Slot {
     pub site: usize,
@@ -584,8 +603,7 @@ impl Plan {
                 return Err("Invalid script context keys");
             }
             for (event, args) in &s.script_payloads {
-                if !s.listeners.contains_key(event) || args.is_empty() || args.contains(&Type::Rows)
-                {
+                if !s.observes(event) || args.is_empty() || args.contains(&Type::Rows) {
                     return Err("Invalid script listener payload");
                 }
             }
@@ -614,17 +632,19 @@ impl Plan {
             }
             for (name, id) in &s.model_events {
                 let direct = s.models.contains_key(id);
-                let observer = s.listeners.get(name);
+                let (normal, once) = s.event_listeners(name);
+                let observer = normal.is_some() || once.is_some();
                 if i == 0
                     || *id >= types.len()
-                    || (!direct && observer.is_none() && !s.local_models.contains_key(id))
-                    || (observer.is_some()
+                    || (!direct && !observer && !s.local_models.contains_key(id))
+                    || (observer
                         && s.local_models.get(id).is_some_and(|port| {
                             !matches!(s.props.get(*port), Some(Expr::Const(Scalar::Absent(_))))
                         }))
-                    || observer.is_some_and(|event| {
-                        self.events.get(event).is_none_or(|e| e.site != s.parent)
-                    })
+                    || normal
+                        .into_iter()
+                        .chain(once)
+                        .any(|event| self.events.get(event).is_none_or(|e| e.site != s.parent))
                 {
                     return Err("Invalid native model binding");
                 }

@@ -1,0 +1,147 @@
+"""Gate the frozen CSS contract. Full mode also needs Chrome, npm and a desktop renderer."""
+import argparse
+import csv
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+SUITE = ROOT / "tools/css-compat"
+OUT = ROOT / "target/css-seal"
+PYTHON = [sys.executable, "-X", "utf8", "-u"]
+
+
+def run(*args, cwd=ROOT):
+    print("Running", *args, flush=True)
+    subprocess.run(args, cwd=cwd, check=True)
+
+
+def check_inputs():
+    with (SUITE / "properties.csv").open(encoding="utf8", newline="") as stream:
+        names = [row["property"] for row in csv.DictReader(stream)]
+    if len(names) != 496 or len(set(names)) != 496:
+        raise ValueError("Expected 496 distinct CSS probes")
+    cases = json.loads((SUITE / "visual-cases.json").read_bytes())
+    if len(cases) != 69 or len(set(cases)) != 69:
+        raise ValueError("Expected 69 different browser frames")
+    baseline = json.loads((SUITE / "warning-baseline.json").read_bytes())
+    samples = json.loads((SUITE / "samples.json").read_bytes())
+    expected = {}
+    for index, sample in enumerate(samples, 1):
+        expected[str(index)] = sample
+        if "matched" in sample:
+            expected[f"{index}-matched"] = sample
+    if len(expected) != 101 or baseline.keys() != expected.keys():
+        raise ValueError("Unexpected sample matrix")
+    for key, sample in expected.items():
+        if any(baseline[key][field] != sample[field] for field in ("file", "sha256")):
+            raise ValueError(f"CSS baseline identity changed in {key}")
+
+
+def fixtures():
+    npm = shutil.which("npm")
+    if not npm:
+        raise SystemExit("npm is required")
+    run(npm, "ci", "--no-audit", "--no-fund", cwd=SUITE)
+    entry = SUITE / "node_modules/@tailwindcss/cli/dist/index.mjs"
+    for source, output, options in [
+        ("tw", "output", []), ("tw", "output.min", ["--minify"]),
+        ("responsive", "output-responsive", []), ("gallery", "output-gallery", ["--minify"]),
+    ]:
+        run("node", entry, "-i", source + ".css", "-o", output + ".css", *options, cwd=SUITE)
+
+
+def revision(directory):
+    return subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=directory, text=True).strip()
+
+
+def lifecycle(cli, args):
+    tsc = ["--tsc-js", args.tsc_js.resolve(strict=True)] if args.tsc_js else []
+    run(*PYTHON, ROOT / "tools/web-seal.py", "--cli", cli, *tsc)
+    # Keep the generated test crate separate from both the app and the host cache.
+    env = os.environ.copy()
+    env.setdefault("RUVUE_CACHE_DIR", str(OUT / "watch-cache"))
+    with tempfile.TemporaryDirectory(dir=OUT) as folder:
+        subprocess.run([*PYTHON, ROOT / "tools/check-watch-transaction.py", cli, folder],
+                       env=env, cwd=ROOT, check=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--core", action="store_true")
+    parser.add_argument("--browser", type=Path)
+    parser.add_argument("--tsc-js", type=Path, help="TypeScript lib/tsc.js if tsc is not on PATH")
+    args = parser.parse_args()
+    head = revision(ROOT)
+    evidence = dict(core=args.core, revision=head)
+    if not __debug__ or os.getenv("PYTHONOPTIMIZE"):
+        raise SystemExit("Enable Python assertions")
+    OUT.mkdir(parents=True, exist_ok=True)
+    report = OUT / ("core.json" if args.core else "desktop.json")
+    report.unlink(missing_ok=True)
+    check_inputs()
+    run(*PYTHON, SUITE / "test_verify.py")
+    if not args.core:
+        if not args.browser or not os.getenv("RUVIS_PATH"):
+            parser.error("Full acceptance requires --browser and RUVIS_PATH")
+        browser = args.browser.resolve(strict=True)
+        renderer = Path(os.environ["RUVIS_PATH"]).resolve(strict=True)
+        os.environ["RUVIS_PATH"] = str(renderer)
+        evidence["renderer"] = revision(renderer)
+    run("cargo", "test", "--locked", "-p", "ruvue-compiler", "-p", "ruvue-view",
+        "-p", "ruvue-backend-ruvis")
+    run("cargo", "test", "--locked", "-p", "ruvue-cli", "--test", "tag_contracts",
+        "contracts_are_available_without_a_project_and_during_repairs")
+    profile = "debug" if args.core else "release"
+    flags = [] if args.core else ["--release"]
+    run("cargo", "build", "--locked", "-p", "ruvue-cli", "--target-dir", ROOT / "target", *flags)
+    cli = ROOT / "target" / profile / ("ruvue.exe" if os.name == "nt" else "ruvue")
+    digest = hashlib.sha256(cli.read_bytes()).hexdigest()
+    # Published references describe the Cargo.lock renderer. Desktop probes
+    # separately exercise the additional capabilities in the specified tree.
+    run(*PYTHON, ROOT / "tools/docs.py", cli, "--check")
+    if not args.core:
+        lifecycle(cli, args)
+        evidence["lifecycle"] = ["web-seal", "web-idle", "host-studio", "rust-tasks:ordinary",
+                                 "rust-tasks:contents", "rust-tasks:reparent"]
+        run(*PYTHON, SUITE / "rollback.py", cli, "--browser", browser)
+        # Geometry and movement must agree across scale changes and both VMs.
+        run(*PYTHON, ROOT / "tools/m35/clip.py", cli, renderer)
+        for scale in ("1", "1.25", "2"):
+            run(*PYTHON, ROOT / "tools/events/matrix.py", cli, renderer,
+                "--case", "Movement", "--scale", scale)
+        fixtures()
+        run(*PYTHON, SUITE / "verify.py", cli, "--browser", browser)
+        for extra in ([], ["--script"]):
+            run(*PYTHON, SUITE / "pointer_events.py", cli, "--browser", browser, *extra)
+            run(*PYTHON, SUITE / "pointer_events.py", cli, "--browser", browser, *extra,
+                "--invalid-variable")
+        run(*PYTHON, SUITE / "popover_events.py", cli, renderer)
+        for mode in ([], ["--negative"], ["--focus"], ["--focus", "--manual-parent"]):
+            run(*PYTHON, SUITE / "popover_stack.py", cli, renderer, browser, *mode)
+        for mode in ("auto", "manual", "hint"):
+            for extra in ([], ["--rust"]):
+                run(*PYTHON, SUITE / "popover.py", cli, "--browser", browser,
+                    "--ruvis-path", renderer, "--mode", mode, "--autofocus", "--blur", *extra)
+    if hashlib.sha256(cli.read_bytes()).hexdigest() != digest:
+        raise SystemExit("CLI changed during acceptance")
+    if revision(ROOT) != head:
+        raise SystemExit("Source changed during acceptance")
+    if not args.core:
+        if revision(renderer) != evidence["renderer"]:
+            raise SystemExit("Renderer changed during acceptance")
+        summary = json.loads((ROOT / "target/css-gates/summary.json").read_bytes())
+        if summary["cli_sha256"] != digest or not summary["candidate"]:
+            raise SystemExit("Missing matching desktop evidence")
+        evidence["suite"] = summary
+    evidence["cli_sha256"] = digest
+    report.write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf8")
+
+
+if __name__ == "__main__":
+    main()

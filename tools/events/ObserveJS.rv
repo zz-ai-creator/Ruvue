@@ -1,0 +1,28 @@
+<script setup lang="js">
+import { elements, ResizeObserver } from "ruvue/host"
+const status=ref("")
+const wide=ref(false)
+const hidden=ref(false)
+const sizes=new ResizeObserver(entries=>{
+    const b=entries[0]
+    status.value += " "+b.contentRect.width+":"+b.borderBoxSize[0].inlineSize+":"+b.devicePixelContentBoxSize[0].inlineSize
+})
+function start(){sizes.observe(elements("box")[0])}
+function stop(){sizes.disconnect()}
+function change(){wide.value=!wide.value}
+function hide(){hidden.value=!hidden.value}
+</script>
+<template>
+  <window width="400px" height="300px">
+    <div id="box" class="sample" :class="{ wide: wide }" v-show="!hidden"/>
+    <button @click="start()">Start</button>
+    <button @click="change()">Change</button>
+    <button @click="hide()">Hide</button>
+    <button @click="stop()">Stop</button>
+    <text>Sizes{{ status }}</text>
+  </window>
+</template>
+<style>
+.sample {box-sizing:border-box;width:100px;height:40px;padding:4px;border:1px solid black;}
+.wide {width:120px;}
+</style>

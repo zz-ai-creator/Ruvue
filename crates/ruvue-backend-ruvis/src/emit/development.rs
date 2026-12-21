@@ -254,11 +254,10 @@ impl Program {
                 for (key, value) in layout.iter_mut() {
                     let Some(v) = value.as_str() else { continue };
                     if key.starts_with("grid_")
-                        && (v.contains("Named")
-                            || v.contains("GridTemplateArea")
-                            || v.contains(".into()"))
+                        && let Some(raw) = v.strip_prefix('@')
                     {
-                        return Err("Named grid lines and areas require native lowering".into());
+                        *value = serde_json::from_str(raw).map_err(|e| e.to_string())?;
+                        continue;
                     }
                     *value = json!(
                         v.strip_prefix("Some(")
@@ -324,7 +323,7 @@ impl Program {
             "tabBoundary":ui.tab_boundary(),
             "title":root.resource("title").map_or("Ruvue",|i|&ui.resources[i]),
             "size":[root.px("width",480.) as u32,root.px("height",240.) as u32],
-            "strings":ui.resources,"motionMedia":ui.motion_media,"breakpoints":ui.breakpoints,"switches":ui.switches.len(),
+            "strings":ui.resources,"motionMedia":ui.motion_media,"orientationMedia":ui.orientation_media,"extraAxes":&ui.extra_axes[..2],"resolution":ui.extra_axes[2],"breakpoints":ui.breakpoints,"switches":ui.switches.len(),
             "script":self.script,"bridge":self.script_data
         });
         if matches!(mode, "desktop" | "inspect")
@@ -406,9 +405,6 @@ impl Program {
                 .replace("/* @native_epoch */", r#", row.and_then(|r| r.get("rvEpoch"))
                     .map(|epoch| epoch.parse::<u64>().map_err(|_| "Invalid row epoch"))
                     .transpose()?.unwrap_or_default()"#)
-                .replace("// @native_order_methods",include_str!("native_order.inc"))
-                .replace("false /* @native_order_plan */", "!branch && self.plan_child_order(scene,desired,&positions,_orders)?")
-                .replace("// @native_order_apply","self.apply_child_order(scene, orders)?;")
                 .replace("// @native_control",r#"scene.set_editor_controlled(h,true).map_err(|e| format!("Controlled field: {e:?}"))?;
                     d.text=scene.editor(h).map(|e|e.text().to_owned());"#)
                 .replace("// @native_reconcile",r#"
@@ -425,6 +421,10 @@ impl Program {
                             d.text=Some(editor.text().to_owned());
                         }
                     }
+                }"#)
+                .replace("// @routed_draft",r#"if self.session.worker.busy() || self.session.worker.queued()!=0 {
+                    self.model.drafts.insert(node.handle,text.to_string());
+                    continue;
                 }"#)
                 .replace("// @native_input",r#"if let Some(previous)=self.model.drafts.get(&node.handle) {
                     if previous==text {continue;}
@@ -554,7 +554,9 @@ impl Program {
             ("TITLE,", "development_title(),"),
             ("TAGS[", "document().tags["),
             ("STRINGS[", "document().strings["),
+            ("ORIENTATION_MEDIA", "document().orientation_media"),
             ("MOTION_MEDIA", "document().motion_media"),
+            ("EXTRA_AXES[", "document().extra_axes["),
             ("BREAKPOINTS.", "document().breakpoints."),
             ("SWITCH_COUNT", "document().switches"),
             ("SCRIPT,", "document().script,"),
@@ -688,7 +690,7 @@ pub(super) fn worker_source(rust: bool, bindings: bool) -> String {
     )
     .replace("\r\n", "\n");
     if rust {
-        shared.replace("// @dom_route_dispatch","// @standard_rust").replace("// @viewport_payload",r#"if !self.queue_layout("__rvViewport",args)?{return Ok(true)}"#).replace("// @keyboard_payload",r#"self.session.worker.push("__rvKeyboard",args,Policy::Ordered)?;"#).replace("// @refresh",r#"self.session.worker.push("__rvEdited", vec![], Policy::Latest)?;"#).replace("// @engine\n","")
+        shared.replace("// @dom_route_dispatch","// @standard_rust").replace("// @keyboard_payload",r#"self.session.worker.push("__rvKeyboard",args,Policy::Ordered)?;"#).replace("// @refresh",r#"self.session.worker.push("__rvEdited", vec![], Policy::Latest)?;"#).replace("// @engine\n","")
         .replace("// @start\n","fn start(wake: impl Fn() + Send + 'static) -> ScriptResult<Self> {\n")
         .replace("event.starts_with(\"__rvRowExpr\")","event.starts_with(\"rvOn\")")
         .replace("// @native_delta",r#"
@@ -750,6 +752,8 @@ pub(super) fn worker_source(rust: bool, bindings: bool) -> String {
         let signal=native.port();
         let tasks=ruvue_runtime::tasks::TaskPort::new(move || signal.notify());
         let app=tasks.host().clone();
+        // @enable_boxes
+        // @ix_enable_boxes
         let port=tasks.clone();
         // @factory
         let worker=Worker::mount(move |inputs|ruvue_runtime::native_view::NativeView::@constructor(&document().plan,FACTORIES,native_full(),port,inputs@extra),KINDS, Host.snapshot(&slots)?, move ||notifier.notify())?;
@@ -771,7 +775,6 @@ impl Bridge {
 "#
     } else {
         shared
-            .replace("// @viewport_payload",r#"args.drain(..2);if !self.queue_layout(handler(event),args)?{return Ok(true)}"#)
             .replace("// @keyboard_payload",r#"args.drain(..2);self.session.worker.push(handler(event),args,Policy::Ordered)?;"#)
             .replace("// @pointer_payload",r#"
                     args.drain(..2);
@@ -985,6 +988,21 @@ fn emit_factory(code: &mut String, name: &str, m: &ruvue_compiler::rust::Module)
     } else {
         ""
     };
+    let form_import = if m.actions.values().any(|a| a.event_path.is_some()) {
+        format!("{form_import} use super::ruvue_runtime::events::EventPath;")
+    } else {
+        form_import.to_owned()
+    };
+    let form_import = if m.actions.values().any(|a| a.event_snapshot.is_some()) {
+        format!("{form_import} use super::ruvue_runtime::events::EventSnapshot;")
+    } else {
+        form_import
+    };
+    let form_import = if m.actions.values().any(|a| a.drag_data.is_some()) {
+        format!("{form_import} use super::ruvue_runtime::events::DataTransfer;")
+    } else {
+        form_import.to_owned()
+    };
     let imports = if m.actions.values().chain(m.hooks.values()).any(|a| a.tasks) {
         "#[allow(unused_imports)] use super::ruvue_runtime::{tasks::{Tasks,TaskError,Cancellation,Notifier},app};"
     } else {
@@ -1167,6 +1185,12 @@ fn component_binding(m: &ruvue_compiler::rust::Module) -> String {
             .iter()
             .enumerate()
             .map(|(i, t)| format!("Scalar::{t:?}(arg{i})"))
+            .chain(
+                ruvue_compiler::rust::SNAPSHOT_FIELDS
+                    .iter()
+                    .filter(|_| a.event_snapshot.is_some())
+                    .map(|(_, key, t)| format!("Scalar::{t:?}({key})")),
+            )
             .collect::<Vec<_>>()
             .join(",");
         let locals = (0..a.args.len())

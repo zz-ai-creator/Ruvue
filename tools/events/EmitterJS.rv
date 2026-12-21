@@ -1,0 +1,11 @@
+<script setup lang="js">
+const emit=defineEmits(['select','click'])
+function pick(){emit('select',42,true)}
+function activate(){emit('click',7,false)}
+</script>
+<template>
+  <div>
+    <button @click="pick()">Pick</button>
+    <button @click="activate()">Activate</button>
+  </div>
+</template>

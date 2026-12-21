@@ -1,0 +1,4 @@
+[
+ {"focus":"Notes"},{"type":"x"},{"assertVisible":"Title:"},{"assertVisible":"Log blocked-x"},
+ {"type":"y"},{"assertVisible":"Title:y"},{"assertVisible":"Log blocked-x y/y"}
+]

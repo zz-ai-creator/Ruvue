@@ -5,6 +5,31 @@ const vm = require("node:vm")
 const constants = [...fs.readFileSync(require.resolve("../crates/ruvue-view/src/web.rs"),"utf8").matchAll(/(\w+):\s*\w+\s*=\s*(\d+),/g)].map(([,k,v])=>"const "+k+"="+v+";").join("")
 const fragment=name=>fs.readFileSync(require.resolve("../crates/ruvue-backend-ruvis/src/emit/web/"+name+".js"),"utf8")
 const source=fragment("scheduler").replace(/\/\*WEB:(\w+)\*\//g,(_,name)=>fragment(name)).replace("/*WEB_CONSTANTS*/",constants)
+{
+  const clock=vm.runInNewContext(source+"\n__newTimers()",{
+    __rvHost(name,_,raw){
+      if(name==="subscription")return "1"
+      if(name==="viewport")return "null"
+      if(name==="now")return "17"
+      if(name==="web"&&JSON.parse(raw).requestFrame)return "null"
+      throw Error(name)
+    }
+  })
+  let dispose, calls=0
+  const a=clock.scope(fn=>dispose=fn).document.defaultView
+  const b=clock.scope(()=>{}).document.defaultView
+  const cancelled=a.requestAnimationFrame(()=>assert.fail("cancelled before mount"))
+  b.cancelAnimationFrame(cancelled)
+  a.requestAnimationFrame(()=>assert.fail("disposed before mount"))
+  b.requestAnimationFrame(function(t){assert.equal(t,17);assert.equal(this,b);calls++})
+  dispose()
+  const mask=clock.entries()[1]
+  assert.notEqual(mask,0)
+  clock.flush(mask)
+  clock.flush(mask)
+  assert.equal(calls,1)
+  assert.equal(clock.entries()[1],0)
+}
 for (const WeakRef of [globalThis.WeakRef, undefined]) {
   const active = new Set()
   let next = 0, fail = false, disposed

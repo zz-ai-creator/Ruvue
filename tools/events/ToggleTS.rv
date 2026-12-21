@@ -1,11 +1,11 @@
 <script setup lang="ts">
 const message = ref("Log")
-function changed(old, current){message.value += " " + old + "-" + current}
+function changed(e){message.value += e.source === null ? " " + e.oldState + "-" + e.newState : "X"}
 function unexpected(){message.value += "X"}
 </script>
 <template>
   <window width="320px" height="180px">
-    <details @beforetoggle="unexpected()" @toggle="changed($event.oldState,$event.newState)">
+    <details @beforetoggle="unexpected()" @toggle="changed">
       <summary>More</summary>
       <div><text>Details body</text></div>
     </details>

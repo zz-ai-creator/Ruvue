@@ -62,7 +62,7 @@ impl Router {
             }
         };
         let event = Event::new(kind, Data::Clipboard(transfer), true, true)?;
-        let result = self.dispatch_scoped(target, &event, writer)?;
+        let result = self.dispatch_scoped(target, &event, writer, None)?;
         Ok(if !result.target_alive {
             ClipboardDecision::Cancel
         } else if !result.default_prevented {

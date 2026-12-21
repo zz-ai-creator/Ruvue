@@ -1,0 +1,15 @@
+<script lang="rust">
+#[derive(Default)]
+struct State {}
+enum Emit { Select(i32,bool), Click(i32,bool) }
+impl State {
+    fn pick(&mut self)->Emit { Emit::Select(42,true) }
+    fn activate(&mut self)->Emit { Emit::Click(7,false) }
+}
+</script>
+<template>
+  <div>
+    <button @click="pick()">Pick</button>
+    <button @click="activate()">Activate</button>
+  </div>
+</template>
