@@ -250,6 +250,7 @@ fn lower_with_features(
     error: impl Fn(usize, String) -> Diagnostic,
     features: RendererFeatures,
 ) -> Result<StaticUi, Diagnostic> {
+    let _diagnostics = ruvue_compiler::css_diagnostics::batch();
     validate_switches(switches).map_err(|message| error(0, message))?;
     let catalog = profile();
     validate::check(component, &catalog, &BTreeMap::new(), true).map_err(|(at, m)| error(at, m))?;

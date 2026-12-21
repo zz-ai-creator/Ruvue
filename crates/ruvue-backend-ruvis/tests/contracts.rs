@@ -184,6 +184,14 @@ fn version_and_catalog_validation() {
 }
 
 #[test]
+fn imported_progress_uses_the_component_value_contract() {
+    let p = Project::new("progress-property");
+    p.write("Child.rv",r#"<script setup lang="ts">defineProps<{ value:string }>()</script><template><text>{{ value }}</text></template>"#);
+    p.write("App.rv",r#"<script setup lang="ts">import progress from './Child.rv'</script><template><window><progress :value="'abc'"/></window></template>"#);
+    ruvue_backend_ruvis::compile_program(&p.0.join("App.rv")).unwrap();
+}
+
+#[test]
 fn script_imports_win_over_semantic_aliases_and_native_controls() {
     use ruvue_backend_ruvis::{compile_program, compile_watch};
     let p = Project::new("lowercase-component");

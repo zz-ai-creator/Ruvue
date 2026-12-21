@@ -309,6 +309,7 @@ impl Live {
             // @dialog_register
             let el=tree.mount(h,parent).map_err(|e|format!("Event tree: {e:?}"))?;
             if let Some(parent)=parent {
+                if !spec.source_element(){tree.retarget_input(h,parent);}
                 match spec.source_tag {
                     "$before"=>{state.pseudo_origins.insert(h,(parent,"::before"));},
                     "$after"=>{state.pseudo_origins.insert(h,(parent,"::after"));},

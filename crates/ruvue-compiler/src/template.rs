@@ -1463,7 +1463,7 @@ impl Pass<'_> {
                         && matches!(d.attribute("type"), Some("checkbox" | "radio"))
             });
         let select_path = n.source_tag == "select";
-        let imported = self.setup.imports.contains_key(&n.tag);
+        let imported = n.imported;
         let dom_click = !imported && n.source_tag != "switch";
         let api = if imported
             && self.rust.is_none()
@@ -2061,7 +2061,9 @@ impl Pass<'_> {
                     }
                     let ty = match a.name.as_str() {
                         "anchor-x" | "anchor-y" if n.tag == "dialog" => Some(ValueType::Float),
-                        "value" | "max" if n.tag == "progress" => Some(ValueType::Float),
+                        "value" | "max" if !imported && n.tag == "progress" => {
+                            Some(ValueType::Float)
+                        }
                         "src" if self.rust.is_some() => Some(ValueType::String),
                         "text" | "accessible-label" | "aria-valuetext" | "placeholder" => {
                             Some(ValueType::String)

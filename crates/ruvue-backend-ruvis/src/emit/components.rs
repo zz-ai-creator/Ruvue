@@ -335,18 +335,29 @@ impl Graph {
         c.styles = std::mem::take(&mut g.styles);
         crate::style::prepare(&mut c.styles);
         let mut offsets = BTreeMap::new();
+        let mut file_base = |file: &Path| {
+            *offsets.entry(file.to_owned()).or_insert_with(|| {
+                let base = g.next_offset;
+                let src = std::fs::read_to_string(file).unwrap_or_default();
+                g.next_offset += src.len() + 1;
+                g.style_sources.insert(base, (file.to_owned(), src));
+                base
+            })
+        };
         for rule in &mut c.styles {
             if let Some(file) = &rule.origin {
-                let base = *offsets.entry(file.clone()).or_insert_with(|| {
-                    let base = g.next_offset;
-                    let src = std::fs::read_to_string(file).unwrap_or_default();
-                    g.next_offset += src.len() + 1;
-                    g.style_sources.insert(base, (file.clone(), src));
-                    base
-                });
-                rule.declaration_base = base;
-                for decl in &mut rule.values {
-                    decl.byte += base;
+                rule.declaration_base = file_base(file);
+            }
+            for decl in &mut rule.values {
+                decl.byte += rule.declaration_base;
+                for set in decl.keyframes.iter_mut().flatten() {
+                    if let Some(file) = &set.origin {
+                        set.declaration_base = file_base(file);
+                    }
+                    set.byte += set.declaration_base;
+                    for frame in &mut set.frames {
+                        frame.byte += set.declaration_base;
+                    }
                 }
             }
         }
@@ -1377,11 +1388,17 @@ impl Graph {
             self.style_sources
                 .insert(self.next_offset, (path.into(), src.clone()));
             for rule in &mut child.styles {
-                if rule.origin.is_some() {
-                    continue;
+                if rule.origin.is_none() {
+                    rule.declaration_base = self.next_offset;
                 }
-                for declaration in &mut rule.values {
-                    declaration.byte += self.next_offset;
+                for set in rule
+                    .values
+                    .iter_mut()
+                    .flat_map(|d| d.keyframes.iter_mut().flatten())
+                {
+                    if set.origin.is_none() {
+                        set.declaration_base = self.next_offset;
+                    }
                 }
             }
             self.next_offset += src.len() + 1;

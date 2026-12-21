@@ -722,6 +722,17 @@ fn strict_css_uses_the_definition_file_and_collects_recovered_values() {
     }
     let strict = run(frames, animation);
     assert_ne!(strict["diagnostics"][0]["code"], "RV9102", "{strict}");
+    fs::write(dir.join("frames.css"), frames).unwrap();
+    let nested = run("", &format!(r#"@import "frames.css"; {animation}"#));
+    let diagnostic = &nested["diagnostics"][0];
+    assert!(
+        diagnostic["file"].as_str().unwrap().ends_with("frames.css"),
+        "{nested}"
+    );
+    assert_eq!(
+        diagnostic["byte"],
+        frames.find("background-position-x").unwrap()
+    );
     fs::remove_dir_all(dir).unwrap();
 }
 

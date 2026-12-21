@@ -681,9 +681,15 @@ pub fn compile_with_resolver(src: &str, dir: &Path, resolver: &Resolver) -> Resu
         }
     }
     remap(&mut root, base, &expanded);
+    // Named package imports are resolved later. Their local names already
+    // shadow built-ins even before the resolver knows the concrete path.
+    let aliases: BTreeSet<_> = setup
+        .component_imports
+        .iter()
+        .filter_map(|site| site.alias.as_deref())
+        .collect();
     elements::normalize_builtins(&mut root, &|name| {
-        setup.imports.contains_key(name)
-            || rust.as_ref().is_some_and(|m| m.imports.contains_key(name))
+        aliases.contains(name) || rust.as_ref().is_some_and(|m| m.imports.contains_key(name))
     });
     if rust.is_some() {
         rust::branches(&mut root)?;

@@ -18,7 +18,7 @@ impl InputTree {
             self.selections.replace(Selections::default());
             return;
         }
-        for (&h, &el) in self.elements.borrow().iter() {
+        for (&h, &(el, _)) in self.elements.borrow().iter() {
             self.seed_selection(scene, h, el);
         }
         let tree = self.clone();

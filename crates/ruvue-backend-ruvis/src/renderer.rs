@@ -162,7 +162,7 @@ fn standard_input_host(source: &str, features: RendererFeatures) -> String {
     .replace("// @node_parent", if parent {r#"
         let mut cursor=h;
         while let Some(node)=cursor {
-            if let Some(el)=tree.element(node){return Some(el)}
+            if let Some(el)=tree.input_target(node){return Some(el)}
             cursor=scene.node_parent(node);
         }"#}else{""})
     .replace("// @logical_click",r#"
@@ -173,7 +173,7 @@ fn standard_input_host(source: &str, features: RendererFeatures) -> String {
                 && tree.router.listens_on_path(el,&[ruvue_runtime::events::Kind::Click]) {
                 self.move_pointer(x,y);
                 let tree=&self.live.native_events.tree;
-                let hit=self.scene.hovered_node().and_then(|node|tree.element(node));
+                let hit=self.scene.hovered_node().and_then(|node|tree.input_target(node));
                 if hit.and_then(|at|tree.router.common_target(at,el))!=Some(el){
                     return Err("Click target is outside the visible input scope".into())
                 }

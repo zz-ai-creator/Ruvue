@@ -101,10 +101,9 @@ impl Loader<'_> {
                         ),
                     );
                 }
-                if let Some(file) = file {
-                    for set in &mut frames {
-                        set.recovery_source = Some(file.clone());
-                    }
+                for set in &mut frames {
+                    set.origin = self.stack.last().cloned();
+                    set.recover = direct;
                 }
                 self.frames[scope.is_some() as usize].extend(frames);
                 let warnings = direct.then(Default::default);

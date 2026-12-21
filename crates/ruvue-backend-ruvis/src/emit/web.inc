@@ -19,7 +19,8 @@ impl ruvue_runtime::app::Tree for WebTree<'_> {
     type Key=Key;
     fn parent(&self,key:&Key)->Option<&Key>{
         let mounts=&self.live.mounted;
-        Some(mounts.get(key)?.logical_parent(mounts,&self.live.specs)?.0)
+        let (parent,_)=mounts.get(key)?.logical_parent(mounts,&self.live.specs)?;
+        self.live.specs[parent.0].source_element().then_some(parent)
     }
     fn tag(&self,key:&Key)->&str{self.live.specs[key.0].source_tag}
     fn id(&self,key:&Key)->Option<&str>{self.live.mounted.get(key)?.semantics.element_id.as_deref()}

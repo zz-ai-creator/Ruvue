@@ -724,7 +724,8 @@ impl Mounted {
     fn logical_parent<'a>(&self, mounted:&'a BTreeMap<Key,Mounted>,specs:&[Template])->Option<(&'a Key,&'a Mounted)>{
         let mut next=self.parent.as_ref();
         while let Some((key,parent))=next.and_then(|key|mounted.get_key_value(key)) {
-            if specs[key.0].source_element(){return Some((key,parent))}
+            // The native window still owns key capture above CSS html/body boxes.
+            if specs[key.0].source_element() || specs[key.0].source_tag=="$viewport"{return Some((key,parent))}
             next=parent.parent.as_ref();
         }
         None

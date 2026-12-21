@@ -78,6 +78,37 @@ with tempfile.TemporaryDirectory() as folder:
         entry.write_text(markup + (native if engine=="native" else script),encoding="utf8")
         exercise(entry,engine,scenario)
 
+    # A generated CSS box cannot own a pointer hit. The native viewport
+    # still owns the window's key listener when CSS inserts html/body.
+    event_markup="""<template>
+      <window width="320px" height="240px" @keydown.capture.prevent="key($event.code)">
+        <div id="owner" class="hit" @pointerdown.self="hit()"/>
+        <button>Test</button><text>Log {{ message }}</text>
+      </window>
+    </template>
+    <style>body{margin:0}.hit{width:80px;height:80px}.hit::before{content:"";width:56px;height:56px}</style>"""
+    event_rust="""<script lang="rust">
+    #[derive(Default)]
+    struct State {message:String}
+    impl State {
+        fn hit(&mut self){self.message="owner".into()}
+        fn key(&mut self,code:String){self.message=code}
+    }
+    </script>"""
+    event_script="""<script setup lang="ts">
+    const message=ref("")
+    function hit(){message.value="owner"}
+    function key(code:string){message.value=code}
+    </script>"""
+    scenario.write_text(json.dumps([
+        {"pointerDown":[20,20]},{"pointerUp":[20,20]},{"assertVisible":"Log owner"},
+        {"focus":"Test"},{"keyEdge":{"key":"A","code":"KeyA","pressed":True,"shift":True}},
+        {"assertVisible":"Log KeyA"}]),encoding="utf8")
+    for engine in ("native","quickjs","v8"):
+        entry=path / "ElementEvents.rv"
+        entry.write_text(event_markup+(event_rust if engine=="native" else event_script),encoding="utf8")
+        exercise(entry,engine,scenario)
+
 cap = run("capabilities")
 assert cap["scriptHost"]["window"]["returns"] == "queued"
 types = (example.parents[1] / "types/ruvue.d.ts").read_text(encoding="utf-8")

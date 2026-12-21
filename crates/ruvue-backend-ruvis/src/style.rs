@@ -5374,7 +5374,8 @@ mod selector_list_tests {
                 .iter_mut()
                 .flat_map(|d| d.keyframes.iter_mut().flatten())
             {
-                frame.recovery_source = Some("external.css".into());
+                frame.origin = Some("external.css".into());
+                frame.recover = true;
             }
         }
         let (_, warnings) = ruvue_compiler::css_diagnostics::capture(|| {

@@ -389,11 +389,12 @@ impl Cascade {
                         // Only direct external styles opt into recovery. One
                         // unsupported channel must not discard other tracks.
                         if !channel(k)
-                            && let Some(file) = &set.recovery_source
+                            && set.recover
+                            && let Some(file) = &set.origin
                         {
                             ruvue_compiler::css_diagnostics::warn(
                                 file,
-                                frame.byte,
+                                frame.byte - set.declaration_base,
                                 format!("skipped declaration: Unsupported keyframe property {k}"),
                             );
                             continue;

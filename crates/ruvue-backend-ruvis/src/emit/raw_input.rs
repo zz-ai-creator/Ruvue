@@ -70,7 +70,8 @@ pub struct InputTree {
     drag_defaults: RefCell<HashMap<Handle, (bool, String)>>,
     last_release: std::cell::Cell<Option<Pointer>>,
     focus: std::cell::Cell<Option<Element>>,
-    elements: RefCell<HashMap<Handle, Element>>,
+    // A pseudo-element has its own motion lifecycle but shares its owner's input target.
+    elements: RefCell<HashMap<Handle, (Element, Element)>>,
     reverse: RefCell<HashMap<Element, Handle>>,
 }
 impl InputTree {
@@ -82,15 +83,21 @@ impl InputTree {
             return Ok(prev);
         }
         let el = self.router.mount(parent)?;
-        self.elements.borrow_mut().insert(h, el);
+        self.elements.borrow_mut().insert(h, (el,el));
         self.reverse.borrow_mut().insert(el, h);
         Ok(el)
     }
     pub fn element(&self, h: Handle) -> Option<Element> {
-        self.elements.borrow().get(&h).copied()
+        self.elements.borrow().get(&h).map(|v| v.0)
+    }
+    pub fn input_target(&self, h:Handle) -> Option<Element> {
+        self.elements.borrow().get(&h).map(|v|v.1)
+    }
+    pub fn retarget_input(&self, h:Handle, owner:Element) {
+        if let Some(row)=self.elements.borrow_mut().get_mut(&h) {row.1=owner;}
     }
     pub fn remove(&self, h: Handle) {
-        let Some(at) = self.elements.borrow_mut().remove(&h) else {
+        let Some((at,_)) = self.elements.borrow_mut().remove(&h) else {
             return;
         };
         self.reverse.borrow_mut().remove(&at);
@@ -109,7 +116,7 @@ impl InputTree {
         selections.prune(&self.router);
         self.elements
             .borrow_mut()
-            .retain(|_, e| self.router.mounted(*e));
+            .retain(|_, (e,_)| self.router.mounted(*e));
         self.reverse
             .borrow_mut()
             .retain(|e, _| self.router.mounted(*e));
@@ -295,7 +302,7 @@ impl InputTree {
             let mut reply = RawReply::default();
             let lookup = |h: Option<Handle>| {
                 // @node_parent
-                h.and_then(|v| tree.element(v))
+                h.and_then(|v| tree.input_target(v))
                     .or_else(|| tree.element(scene.root()))
             };
             match raw {
@@ -820,7 +827,7 @@ impl MotionQueue {
             .elements
             .borrow()
             .iter()
-            .filter_map(|(&h, &el)| scene.properties(h).is_err().then_some(el))
+            .filter_map(|(&h, &(el,_))| scene.properties(h).is_err().then_some(el))
             .collect();
         let mut terminal = vec![];
         self.samples.borrow_mut().retain(|e| {

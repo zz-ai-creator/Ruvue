@@ -512,6 +512,12 @@ fn workspace_resolves_only_public_components_and_tracks_resources() {
     let src = cli(&root, &["emit", "-p", "client"], true);
     let code = src["rust"].as_str().unwrap();
     assert!(code.contains("FromKit") && !code.contains("Independent"));
+    for alias in ["nav", "summary"] {
+        fs::write(dir.join("src/App.rv"), body.replace("Tile", alias)).unwrap();
+        let emitted = cli(&root, &["emit", "-p", "client"], true);
+        assert!(emitted["rust"].as_str().unwrap().contains("FromKit"));
+    }
+    fs::write(dir.join("src/App.rv"), body).unwrap();
     let assets = cli(&dir, &["inspect", "assets"], true);
     fs::write(dir.join("media/a.txt"), "two").unwrap();
     assert_ne!(assets, cli(&dir, &["inspect", "assets"], true));
