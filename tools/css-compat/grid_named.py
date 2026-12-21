@@ -19,4 +19,5 @@ body {margin:0}
 .stage:has(:checked) .second {grid-template-areas:"b b a"}
 .stage:has(:checked) .third .ink {grid-column-end:span 1 end}
 """
-compare("target/css-grid-named", markup, css)
+if __name__ == "__main__":
+    compare("target/css-grid-named", markup, css)

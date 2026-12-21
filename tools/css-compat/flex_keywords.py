@@ -21,4 +21,5 @@ body {margin:0}
 .stage:has(:checked) .second .ink {flex:initial}
 .stage:has(:checked) .third .ink {box-sizing:border-box}
 """
-compare("target/css-flex-keywords", markup, css)
+if __name__ == "__main__":
+    compare("target/css-flex-keywords", markup, css)

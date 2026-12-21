@@ -7,6 +7,21 @@ from native_hosts import NativeHosts
 from PIL import Image, ImageChops
 from playwright.sync_api import sync_playwright
 
+def native_source(markup, css, scripted=False, external=False):
+    script = '<script lang="rust">type State=bool;</script>'
+    if scripted:
+        script = '<script setup lang="ts">const state=ref(false)</script>'
+    style = '<style src="style.css"></style>' if external else '<style>' + css + '</style>'
+    return (
+        '<template><window width="320px" height="140px">' +
+        markup.replace('<input ', '<input v-model="state" ') +
+        '</window></template>' + script + style)
+
+
+def browser_source(markup, css):
+    return "<!doctype html><style>" + css + "</style>" + markup
+
+
 def compare(folder, markup, css, *, blur=False, check_layout=None, external=False):
     parser = argparse.ArgumentParser()
     parser.add_argument("cli", type=Path)
@@ -14,25 +29,19 @@ def compare(folder, markup, css, *, blur=False, check_layout=None, external=Fals
 
     parser.add_argument("--script", action="store_true")
     args = parser.parse_args()
-    script = '<script lang="rust">type State=bool;</script>'
     if args.script:
         folder += "-script"
-        script = '<script setup lang="ts">const state=ref(false)</script>'
     out = Path(__file__).resolve().parents[2] / folder
     out.mkdir(exist_ok=True, parents=True)
     if external:
         (out / "style.css").write_text(css, encoding="utf8")
-    style = '<style src="style.css"></style>' if external else '<style>' + css + '</style>'
-    (out / "App.rv").write_text(
-        '<template><window width="320px" height="140px">' +
-        markup.replace('<input ', '<input v-model="state" ') +
-        '</window></template>' + script + style, encoding="utf8")
+    (out / "App.rv").write_text(native_source(markup, css, args.script, external), encoding="utf8")
     steps = []
     frames = ["base", "changed", "reset"]
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=args.browser)
         page = browser.new_page(viewport={"width": 320, "height": 140})
-        page.set_content("<!doctype html><style>" + css + "</style>" + markup)
+        page.set_content(browser_source(markup, css))
         for name in frames:
             if name == "changed":
                 page.keyboard.press("Tab")

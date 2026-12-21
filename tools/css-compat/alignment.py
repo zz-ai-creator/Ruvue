@@ -22,4 +22,5 @@ body {margin:0}
 .stage:has(:checked) .second .inner {align-items:initial;justify-content:unset}
 .stage:has(:checked) .third .inner {justify-content:unsafe center}
 """
-compare("target/css-alignment", markup, css)
+if __name__ == "__main__":
+    compare("target/css-alignment", markup, css)

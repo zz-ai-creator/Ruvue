@@ -14,4 +14,5 @@ body {margin:0}
 .third .ink {grid-area:1 / 2 / 2 / 5}
 .stage:has(:checked) .ink {grid-area:unset}
 """
-compare("target/css-grid-lines", markup, css)
+if __name__ == "__main__":
+    compare("target/css-grid-lines", markup, css)

@@ -15,4 +15,5 @@ body {margin:0}
 .third .inner {grid-auto-columns:initial}
 .stage:has(:checked) .slot {grid-auto-columns:40px;grid-auto-rows:48px}
 """
-compare("target/css-grid-implicit", markup, css)
+if __name__ == "__main__":
+    compare("target/css-grid-implicit", markup, css)
