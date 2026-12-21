@@ -1867,7 +1867,7 @@ impl Style {
                     "transform-origin" | "offset-path" | "offset-distance"
                 )
         });
-        let mut edges = edges::Edges::default();
+        let mut edges = edges::Edges::from_defaults(&style);
         let mut border_current = false;
         let mut hide_indicator = false;
         let mut generated = false;
