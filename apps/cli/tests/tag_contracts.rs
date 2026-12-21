@@ -696,6 +696,36 @@ fn checkbox_visibility_and_description() {
 }
 
 #[test]
+fn strict_css_uses_the_definition_file_and_collects_recovered_values() {
+    let dir = std::env::temp_dir().join(format!("rv-strict-definition-{}", std::process::id()));
+    fs::create_dir_all(&dir).unwrap();
+    let frames = "@keyframes x{to{background-position-x:2px;opacity:1}}";
+    let animation = ".item{animation:x 1s}";
+    let run = |inline: &str, external: &str| {
+        fs::write(dir.join("App.rv"),format!(r#"<template><window><div class="item"/></window></template><style>{inline}</style><style src="./local.css"></style>"#)).unwrap();
+        fs::write(dir.join("local.css"), external).unwrap();
+        invoke(
+            &dir,
+            &["check", "App.rv", "--fast", "--strict"],
+            "auto",
+            false,
+        )
+    };
+    for (inline, external) in [
+        ("", ".item{width:13px;--x:red;width:var(--x)}"),
+        (animation, frames),
+    ] {
+        let result = run(inline, external);
+        let d = &result["diagnostics"][0];
+        assert_eq!(d["code"], "RV9102", "{result}");
+        assert!(d["file"].as_str().unwrap().ends_with("local.css"));
+    }
+    let strict = run(frames, animation);
+    assert_ne!(strict["diagnostics"][0]["code"], "RV9102", "{strict}");
+    fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn strict_check_reports_external_declarations_at_original_source_offsets() {
     let dir = std::env::temp_dir().join(format!("rv-strict-css-{}", std::process::id()));
     fs::create_dir_all(&dir).unwrap();

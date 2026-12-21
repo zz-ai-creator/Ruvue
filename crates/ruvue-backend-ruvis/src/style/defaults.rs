@@ -153,7 +153,6 @@ impl Style {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::elements::is_editor;
 
     fn style(tag: &str, css: &str, state: usize) -> Style {
         let component = ruvue_compiler::compile(

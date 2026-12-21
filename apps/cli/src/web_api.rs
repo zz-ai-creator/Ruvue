@@ -79,7 +79,8 @@ pub(super) fn lookup(name: Option<&str>, api: &Value) -> Result<Value> {
             "animate" => "synchronous handle, asynchronous playback",
             "scrollTo" | "scrollBy" => "synchronous acceptance, asynchronous smooth motion",
             "matchMedia" => "synchronous last presented viewport, readiness-driven changes",
-            "requestAnimationFrame" => "before layout, asynchronous delivery",
+            "requestAnimationFrame" =>
+                "before layout, asynchronous delivery. Setup requests wait for the first viewport",
             "addEventListener" | "removeEventListener" =>
                 "synchronous registration, passive worker delivery",
             "PerformanceObserver" => "worker delivery on matching entries",

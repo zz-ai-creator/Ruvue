@@ -18,7 +18,7 @@ pub(crate) fn source_attribute(node: &UiNode, attr: &Attribute) -> bool {
         || (node.source_tag == "input"
             && matches!(node.attribute("type"), Some("radio" | "checkbox"))
             && matches!(name, "value" | "name"))
-        || (elements::metadata_attribute(&node.source_tag, name) && !(node.root && name == "title"))
+        || elements::metadata_attribute(&node.source_tag, name)
         || (is_editor(node) && elements::intrinsic_count(&node.source_tag, name))
         || (name == "hidden" && !node.root && matches!(attr.value.as_str(), "" | "hidden"))
 }

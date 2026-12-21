@@ -224,7 +224,7 @@ fn read_source(
     };
     let mut c = ruvue_compiler::compile_with_resolver(&src, dir, resolver).map_err(diagnostic)?;
     fn mark(node: &mut UiNode, path: &Path) {
-        if node.tag == "img" {
+        if !node.imported && node.tag == "img" {
             node.origin = Some(path.to_owned());
         }
         for child in &mut node.children {
@@ -313,7 +313,7 @@ fn read_source(
     // Classify all projected children before inspecting mixed inline content.
     fn classify(n: &mut UiNode) {
         let layout = ruvue_compiler::elements::layout_tag(&n.tag);
-        if layout != n.tag {
+        if !n.imported && layout != n.tag {
             n.tag = layout.to_owned();
         }
         for child in &mut n.children {
@@ -324,7 +324,8 @@ fn read_source(
     // A single text run becomes an anonymous text leaf. Preserve the
     // original interpolation and source location through component expansion.
     fn text_runs(n: &mut UiNode) -> Result<(), (usize, &'static str)> {
-        if matches!(n.tag.as_str(), "div" | "label" | "button")
+        if !n.imported
+            && matches!(n.tag.as_str(), "div" | "label" | "button")
             && !n
                 .children
                 .iter()
@@ -345,6 +346,7 @@ fn read_source(
                     *v = v.split_ascii_whitespace().collect::<Vec<_>>().join(" ");
                 }
                 n.children.push(UiNode {
+                    imported: false,
                     scopes: vec![0],
                     source_tag: String::new(),
                     inline_children: Vec::new(),
@@ -375,7 +377,7 @@ fn read_source(
             n.byte,
             "Use <switch v-model> for boolean state. Reserve ref for component instances.",
         );
-        if n.tag == "switch" {
+        if !n.imported && n.tag == "switch" {
             let model = n
                 .attributes
                 .iter()
@@ -458,7 +460,10 @@ fn read_source(
                 a.spelling = "ref".into();
             }
             n.tag = "div".into();
-        } else if n.tag == "div" && n.attributes.iter().any(|a| a.role == Role::Reference) {
+        } else if !n.imported
+            && n.tag == "div"
+            && n.attributes.iter().any(|a| a.role == Role::Reference)
+        {
             return Err(invalid);
         }
         for child in &mut n.children {

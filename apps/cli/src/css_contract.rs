@@ -735,7 +735,7 @@ pub(crate) fn summary() -> Value {
         "lightDismiss":["auto","hint"],"events":["beforetoggle","toggle"],
         "cancelable":"opening beforetoggle only",
         "requiresStandardInput":["auto","hint","beforetoggle","toggle"],
-        "standardInput":["raw-input","edit-preview","activation-preview","motion-events"],
+        "standardInput":ruvue_build::STANDARD_INPUT,
         "focusClearRequires":"element-blur=1",
         "limitations":["one literal ID in the same view","viewport projection","no modal behavior"]
     });

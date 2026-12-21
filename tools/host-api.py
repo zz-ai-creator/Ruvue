@@ -27,6 +27,57 @@ def exercise(entry, engine, scenario):
     return result["steps"]
 
 
+# Anonymous rendering boxes must never change element order or exposed ancestry.
+with tempfile.TemporaryDirectory() as folder:
+    path = Path(folder)
+    markup = """<template><window width="360px" height="320px">
+    <button @click="check()">Probe</button><text>{{ status }}</text>
+    <div class="box" id="empty"/>
+    <details open><summary>More</summary><button id="child">Child</button></details>
+    </window></template>
+    <style>
+    .box { width:20px; height:20px }
+    .box::before { content:""; width:4px; height:4px }
+    .box::after { content:""; width:4px; height:4px }
+    details::details-content { display:flex; padding:4px }
+    </style>"""
+    native = """<script lang="rust">
+    #[derive(Default)]
+    struct State {status:String}
+    impl State {
+        fn check(&mut self,tasks:&mut Tasks<Self>){
+            let doc=tasks.host().document();
+            let Some(empty)=doc.get_element_by_id("empty") else{return};
+            let Some(child)=doc.get_element_by_id("child") else{return};
+            let Some(owner)=child.parent_element() else{return};
+            if empty.child_element_count()==0 && empty.query_selector_all("*").unwrap().is_empty()
+                && child.child_element_count()==0 && owner.child_element_count()==2
+                && owner.local_name().as_deref()==Some("details")
+                && doc.query_selector_all("details > button").unwrap().len()==1
+                && child.previous_element_sibling().and_then(|n|n.local_name()).as_deref()==Some("summary")
+            { self.status="passed".into(); }
+        }
+    }
+    </script>"""
+    script = """<script setup lang="ts">
+    import {document} from "ruvue/host"
+    const status=ref("")
+    function check(){
+        const empty=document.getElementById("empty"), child=document.getElementById("child")
+        if(empty.children.length===0 && empty.querySelectorAll("*").length===0
+           && child.childElementCount===0 && child.parentElement.children.length===2
+           && child.parentElement.localName==="details"
+           && document.querySelectorAll("details > button").length===1
+           && child.previousElementSibling.localName==="summary")status.value="passed"
+    }
+    </script>"""
+    scenario=path / "probe.json"
+    scenario.write_text('[{"click":"Probe"},{"assertVisible":"passed"}]',encoding="utf8")
+    for engine in ("native","quickjs","v8"):
+        entry=path / "ElementTree.rv"
+        entry.write_text(markup + (native if engine=="native" else script),encoding="utf8")
+        exercise(entry,engine,scenario)
+
 cap = run("capabilities")
 assert cap["scriptHost"]["window"]["returns"] == "queued"
 types = (example.parents[1] / "types/ruvue.d.ts").read_text(encoding="utf-8")

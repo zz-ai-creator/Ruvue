@@ -2223,6 +2223,7 @@ impl<'i> AtRuleParser<'i> for Sheet<'_> {
             }
             frames.sort_by(|a, b| a.offset.total_cmp(&b.offset));
             self.animations.push(Keyframes {
+                recovery_source: None,
                 name: name.clone(),
                 frames,
                 media: None,

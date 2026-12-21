@@ -9,13 +9,17 @@ The [virtual workspace](../Cargo.toml) centralizes package metadata, local depen
 | [ruvue](../crates/ruvue/src/lib.rs) | Desktop application entry and runtime dependencies |
 | [ruvue-build](../crates/ruvue-build/src/lib.rs) | Cargo build scripts, component package resolution and code generation |
 | [ruvue-parser](../crates/ruvue-parser/src/lib.rs) | Borrowed component blocks and byte offsets |
-| [ruvue-compiler](../crates/ruvue-compiler/src/lib.rs) | Toolkit-independent template, CSS, component contracts and UI IR |
+| [ruvue-css](../crates/ruvue-css/src/lib.rs) | CSS syntax, values, media queries, keyframes and source offsets |
+| [ruvue-view](../crates/ruvue-view/src/lib.rs) | Shared event contracts, view model and RVUI codec |
+| [ruvue-web](../crates/ruvue-web/src/lib.rs) | Web values and algorithms independent of the host and VM |
+| [ruvue-v8](../crates/ruvue-v8/src/lib.rs) | V8 adapter with its own manifest and lockfile |
+| [ruvue-compiler](../crates/ruvue-compiler/src/lib.rs) | Templates, source elements, stylesheet resolution, component contracts and UI IR |
 | [ruvue-backend-ruvis](../crates/ruvue-backend-ruvis/src/lib.rs) | Capability versions, import graphs, contract checks and static Rust emission |
 | [ruvue-runtime](../crates/ruvue-runtime/src/lib.rs) | Script engine interface, values and session lifecycle |
 | [ruvue-quickjs](../crates/ruvue-quickjs/src/lib.rs) | QuickJS adapter and syntax checker |
 | [ruvue-cli](../apps/cli/src/main.rs) | The `ruvue` binary, project configuration, generated desktop and preview hosts |
 
-Default builds include the parser, compiler, Ruvis adapter and CLI.
+Default builds include the parser, CSS rules, compiler, Ruvis adapter and CLI.
 
 ## Verification
 

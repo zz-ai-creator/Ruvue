@@ -455,7 +455,7 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
     }
     if matches!(tag, "button" | "div") {
         data["pointerGestures"] = json!({
-            "events":["dblclick","contextmenu"],"requires":"raw-input 1, activation-preview 1, edit-preview 1, motion-events 1",
+            "events":["dblclick","contextmenu"],"requires":ruvue_build::STANDARD_INPUT.iter().map(|name|format!("{name} 1")).collect::<Vec<_>>().join(", "),
             "arguments":["$event.clientX","$event.clientY"],"units":"logical client px"
         });
     }

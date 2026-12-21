@@ -117,6 +117,7 @@ pub(super) fn expand(c: &mut Component) {
         n.children.insert(
             index + 1,
             UiNode {
+                imported: false,
                 source_tag: "$details-content".into(),
                 tag: "div".into(),
                 scopes: n.scopes.clone(),
@@ -139,6 +140,7 @@ pub(super) fn expand(c: &mut Component) {
     fn progress_boxes(n: &mut UiNode) {
         if n.source_tag == "progress" {
             let part = |name: &str, children| UiNode {
+                imported: false,
                 source_tag: name.into(),
                 tag: "div".into(),
                 scopes: n.scopes.clone(),
@@ -182,6 +184,7 @@ pub(super) fn expand(c: &mut Component) {
                 continue;
             };
             let mut child = UiNode {
+                imported: false,
                 source_tag: side.into(),
                 tag: "div".into(),
                 scopes: n.scopes.clone(),
@@ -258,10 +261,13 @@ pub(super) fn expand(c: &mut Component) {
                 }
             } else if reported.insert((*byte, *side)) {
                 let offset = byte.saturating_sub(*base);
-                eprintln!(
-                    "warning: {}:{offset}: skipped declaration: Unsupported Ruvis CSS declaration on {}: content: generated {side} requires a container",
-                    path.as_deref().unwrap_or("<style>"),
-                    node.source_tag
+                ruvue_compiler::css_diagnostics::warn(
+                    std::path::Path::new(path.as_deref().unwrap_or("<style>")),
+                    offset,
+                    format!(
+                        "skipped declaration: Unsupported Ruvis CSS declaration on {}: content: generated {side} requires a container",
+                        node.source_tag
+                    ),
                 );
             }
         }

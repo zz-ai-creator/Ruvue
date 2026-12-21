@@ -340,6 +340,10 @@ impl Host {
                 self.0.lock().unwrap().web_error = Some(WebError::CallbackException);
                 serde_json::Value::Null
             }
+            ("frameLimit", []) => {
+                self.0.lock().unwrap().web_error = Some(WebError::FrameLimit);
+                serde_json::Value::Null
+            }
             ("takeWebError", []) => serde_json::json!(self.take_web_error()),
             ("subscription", []) => serde_json::json!(self.next_subscription()),
             ("events", [Text(ids)]) => {

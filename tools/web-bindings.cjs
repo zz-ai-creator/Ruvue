@@ -6,9 +6,12 @@ const constants = [...fs.readFileSync(require.resolve("../crates/ruvue-view/src/
 const fragment=name=>fs.readFileSync(require.resolve("../crates/ruvue-backend-ruvis/src/emit/web/"+name+".js"),"utf8")
 const source=fragment("scheduler").replace(/\/\*WEB:(\w+)\*\//g,(_,name)=>fragment(name)).replace("/*WEB_CONSTANTS*/",constants)
 {
+  let error=null
   const clock=vm.runInNewContext(source+"\n__newTimers()",{
     __rvHost(name,_,raw){
       if(name==="subscription")return "1"
+      if(name==="frameLimit"){error=name;return "null"}
+      if(name==="takeWebError"){const e=error;error=null;return JSON.stringify(e)}
       if(name==="viewport")return "null"
       if(name==="now")return "17"
       if(name==="web"&&JSON.parse(raw).requestFrame)return "null"
@@ -17,7 +20,14 @@ const source=fragment("scheduler").replace(/\/\*WEB:(\w+)\*\//g,(_,name)=>fragme
   })
   let dispose, calls=0
   const a=clock.scope(fn=>dispose=fn).document.defaultView
-  const b=clock.scope(()=>{}).document.defaultView
+  const scope=clock.scope(()=>{})
+  const b=scope.document.defaultView
+  const ids=Array.from({length:256},()=>b.requestAnimationFrame(()=>assert.fail("cancelled")))
+  assert.equal(new Set(ids).size,256)
+  assert.equal(b.requestAnimationFrame(()=>{}),null)
+  assert.equal(scope.takeWebError(),"frameLimit")
+  assert.equal(scope.takeWebError(),null)
+  for(const id of ids)b.cancelAnimationFrame(id)
   const cancelled=a.requestAnimationFrame(()=>assert.fail("cancelled before mount"))
   b.cancelAnimationFrame(cancelled)
   a.requestAnimationFrame(()=>assert.fail("disposed before mount"))

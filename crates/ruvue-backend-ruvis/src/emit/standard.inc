@@ -268,9 +268,8 @@ impl Live {
             let Some(m)=self.mounted.get(key) else{continue};
             let h=m.handle;
             if self.specs[key.0].source_tag=="summary"
-                && let Some(parent)=m.parent.as_ref()
+                && let Some((parent,owner))=m.logical_parent(&self.mounted,&self.specs)
                 && self.specs[parent.0].source_tag=="details"
-                && let Some(owner)=self.mounted.get(parent)
                 && let Some(el)=tree.element(owner.handle)
                 && let Some(open)=m.semantics.expanded
                 && state.disclosures.insert(el,open).unwrap_or(false)!=open
@@ -306,7 +305,7 @@ impl Live {
             }
             let fresh=tree.element(h).is_none();
             state.bound.remove(key);
-            let parent=self.logical_parent(key).and_then(|k|self.mounted.get(k)).and_then(|m|tree.element(m.handle));
+            let parent=m.logical_parent(&self.mounted,&self.specs).and_then(|(_,parent)|tree.element(parent.handle));
             // @dialog_register
             let el=tree.mount(h,parent).map_err(|e|format!("Event tree: {e:?}"))?;
             if let Some(parent)=parent {

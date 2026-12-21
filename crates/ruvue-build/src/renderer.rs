@@ -86,6 +86,10 @@ fn parse(doc: &toml::Table) -> Result<RendererFeatures> {
             .is_some_and(|n| n >= 1)
     };
     for cap in [
+        "physical-key-listener",
+        "activation-modifiers",
+        "overlay-point",
+        "frame-callbacks",
         "clip-bounds",
         "list-navigation",
         "listener-lifecycle",
@@ -99,6 +103,7 @@ fn parse(doc: &toml::Table) -> Result<RendererFeatures> {
     Ok(RendererFeatures {
         pointer_events: supports("pointer-events"),
         element_blur: supports("element-blur"),
+        element_behavior: supports("element-behavior"),
         raw_input: supports("raw-input"),
         slider: supports("slider"),
         clipboard: supports("clipboard-preview"),
@@ -124,6 +129,10 @@ mod tests {
 name="ruvis"
 version="0.2.3"
 [package.metadata.ruvis.capabilities]
+physical-key-listener=1
+activation-modifiers=1
+overlay-point=1
+frame-callbacks=1
 clip-bounds=1
 list-navigation=1
 listener-lifecycle=1

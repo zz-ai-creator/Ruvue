@@ -178,6 +178,7 @@ fn document_boxes(c: &mut Component) {
     }
     let root = &mut c.root;
     let mut viewport = UiNode {
+        imported: false,
         source_tag: "$viewport".into(),
         tag: "window".into(),
         scopes: root.scopes.clone(),
@@ -583,7 +584,12 @@ impl StaticUi {
             if attr.role == Role::Selector {
                 continue;
             }
-            if attr.role == Role::Literal && crate::elements::source_attribute(node, attr) {
+            // Only the emitted scene root owns the native title. Validation also
+            // sees the independent source roots of imported components.
+            if attr.role == Role::Literal
+                && !(node.root && key == "title")
+                && crate::elements::source_attribute(node, attr)
+            {
                 continue;
             }
             if attr.role != Role::Literal {

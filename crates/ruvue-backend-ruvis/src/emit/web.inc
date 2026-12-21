@@ -10,13 +10,17 @@ impl WebTree<'_> {
             ((g==0 || self.switches & g != 0) && (l==0 || local & l != 0)).then_some(name))
     }
     fn descendant(&self,key:&Key,root:u64)->bool{
-        std::iter::successors(self.live.logical_parent(key),|p|self.live.logical_parent(p))
-            .any(|p|self.live.mounted.get(p).is_some_and(|m|m.instance==root))
+        let mounts=&self.live.mounted;
+        std::iter::successors(mounts[key].logical_parent(mounts,&self.live.specs),|(_,m)|m.logical_parent(mounts,&self.live.specs))
+            .any(|(_,m)|m.instance==root)
     }
 }
 impl ruvue_runtime::app::Tree for WebTree<'_> {
     type Key=Key;
-    fn parent(&self,key:&Key)->Option<&Key>{self.live.logical_parent(key)}
+    fn parent(&self,key:&Key)->Option<&Key>{
+        let mounts=&self.live.mounted;
+        Some(mounts.get(key)?.logical_parent(mounts,&self.live.specs)?.0)
+    }
     fn tag(&self,key:&Key)->&str{self.live.specs[key.0].source_tag}
     fn id(&self,key:&Key)->Option<&str>{self.live.mounted.get(key)?.semantics.element_id.as_deref()}
     fn has_class(&self,key:&Key,name:&str)->bool{self.classes(key).any(|c|c==name)}
@@ -118,7 +122,7 @@ impl Bridge {
                 }
                 W::RequestFrame(owner)=>{
                     let frames=self.web_frames.clone();
-                    if frames.borrow().len()>=256{return V::Failure(ruvue_runtime::app::WebError::FrameLimit)}
+                    if frames.borrow().len()>=ruvue_runtime::app::WebChanges::MAX_FRAMES{return V::Failure(ruvue_runtime::app::WebError::FrameLimit)}
                     let mut id=self.frame_serial.get().wrapping_add(1).max(1);
                     while frames.borrow().contains_key(&id){id=id.wrapping_add(1).max(1)}
                     self.frame_serial.set(id);
@@ -151,6 +155,7 @@ impl Bridge {
                     let mut ids=vec![];
                     for key in &live.order{
                         let Some(m)=live.mounted.get(key) else {continue};
+                        if !live.specs[key.0].source_element(){continue}
                         if instance!=0 && !tree.descendant(key,instance){continue}
                         let hit=match &op{
                             W::ById(id)=>!id.is_empty() && tree.id(key)==Some(id.as_str()),
@@ -205,13 +210,16 @@ impl Bridge {
                 W::Children|W::ChildCount|W::ChildAt(_)|W::NamedItem(_)|W::LastChild|W::Next|W::Previous=>{
                     // by_instance above resolves this position in the existing Live index.
                     let Some(&index)=live.positions.get().and_then(|map|map.get(&instance)) else{return V::Missing};
-                    let before=live.order[..index].iter().rev().filter_map(|k|live.mounted.get(k));
-                    let after=live.order[index+1..].iter().filter_map(|k|live.mounted.get(k));
+                    let element=|k:&Key|if live.specs[k.0].source_element(){live.mounted.get(k)}else{None};
+                    let parent=|m:&Mounted|m.logical_parent(&live.mounted,&live.specs).map(|(k,_)|k);
+                    let after=live.order[index+1..].iter().filter_map(element);
                     if matches!(op,W::Previous|W::Next){
-                        let sibling=|m:&&Mounted|m.parent==node.parent;
+                        let owner=parent(node);
+                        let sibling=|m:&&Mounted|parent(m)==owner;
+                        let before=live.order[..index].iter().rev().filter_map(element);
                         return if matches!(op,W::Previous){before.into_iter().find(sibling)}else{after.into_iter().find(sibling)}.map(one).unwrap_or(V::Missing)
                     }
-                    let mut children=after.filter(|m|m.parent.as_ref()==Some(key));
+                    let mut children=after.filter(|m|parent(m)==Some(key));
                     return match op{
                         W::ChildCount=>V::Number(children.count() as f64),
                         W::NamedItem(name)=>children.find(|m|!name.is_empty()&&m.semantics.element_id.as_deref()==Some(name.as_str())).map(one).unwrap_or(V::Missing),

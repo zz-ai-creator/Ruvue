@@ -18,15 +18,17 @@ thread_local! {
 
 /// Preserve the human-readable diagnostic for existing callers and CSS regression tools.
 pub fn warn(path: &Path, byte: usize, message: String) {
-    eprintln!("warning: {}:{byte}: {message}", path.display());
     CAPTURE.with_borrow_mut(|slot| {
-        if let Some(warnings) = slot {
-            warnings.insert(Warning {
+        if let Some(warnings) = slot
+            && !warnings.insert(Warning {
                 file: path.to_owned(),
                 byte,
-                message,
-            });
+                message: message.clone(),
+            })
+        {
+            return;
         }
+        eprintln!("warning: {}:{byte}: {message}", path.display());
     });
 }
 

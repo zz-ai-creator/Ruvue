@@ -49,6 +49,7 @@ fn element(tag: &str, at: usize) -> UiNode {
         inline_children: vec![],
         tag: tag.into(),
         scopes: vec![0],
+        imported: false,
         source_tag: tag.into(),
         flow: Flow::Always,
         byte: at,
@@ -117,14 +118,14 @@ pub(super) fn prepare_models(c: &mut Component) -> ResultAt<()> {
         setup: &mut Setup,
         radios: &mut BTreeMap<String, String>,
     ) -> ResultAt<()> {
-        if n.tag == "form" {
+        if !n.imported && n.tag == "form" {
             let mut local = BTreeMap::new();
             for child in &mut n.children {
                 visit(child, setup, &mut local)?;
             }
             return Ok(());
         }
-        if n.attribute("v-model").is_none() {
+        if !n.imported && n.attribute("v-model").is_none() {
             let at = n.byte;
             let field = format!("__rvChoice{at}");
             let mut binding = None;
@@ -202,7 +203,7 @@ fn model(n: &mut UiNode, setup: &Setup, ty: ValueType) -> ResultAt<String> {
     {
         return Err((a.byte, format!("Expected writable {ty:?} v-model")));
     }
-    if n.tag != "select" {
+    if n.imported || n.tag != "select" {
         n.attributes.push(attr(":$choice", &a.value, a.byte));
     }
     Ok(a.value)
@@ -338,7 +339,7 @@ fn option_rows(n: &mut UiNode) -> ResultAt<(Vec<OptionRow>, Option<usize>)> {
         if matches!(&option.content,Some(Content::Literal(s)) if s.trim().is_empty()) {
             continue;
         }
-        if option.tag != "option" || !matches!(option.flow, Flow::Always) {
+        if option.imported || option.tag != "option" || !matches!(option.flow, Flow::Always) {
             return Err((option.byte, "Use static option children in select".into()));
         }
         let label = match option.children.as_slice() {
@@ -577,7 +578,11 @@ fn walk(
     let inherited = inherited || selection_events(n);
     let mut out = vec![];
     for mut child in std::mem::take(&mut n.children) {
-        let tag = child.tag.as_str();
+        let tag = if child.imported {
+            ""
+        } else {
+            child.tag.as_str()
+        };
         let popup = match tag {
             "input" if matches!(child.attribute("type"), Some("checkbox" | "radio")) => {
                 *used = true;
@@ -611,7 +616,7 @@ fn walk(
 }
 pub(super) fn native_styles(c: &mut Component) {
     if c.root.descendants().iter().any(|n| {
-        matches!(n.tag.as_str(), "progress" | "select")
+        !n.imported && matches!(n.tag.as_str(), "progress" | "select")
             || matches!(n.attribute("type"), Some("checkbox" | "radio"))
     }) || c.rust.as_ref().is_some_and(|m| !m.modules.is_empty())
     {
@@ -691,7 +696,11 @@ pub(super) fn native_controls(c: &mut Component) -> ResultAt<()> {
         let mut out = Vec::new();
         for mut child in std::mem::take(&mut n.children) {
             let at = child.byte;
-            match child.tag.as_str() {
+            match if child.imported {
+                ""
+            } else {
+                child.tag.as_str()
+            } {
                 "progress" => progress(&mut child)?,
                 "option" => return Err((at, "Place option inside select".into())),
                 "select" => {
@@ -780,7 +789,7 @@ pub(super) fn disclosures(c: &mut Component) -> ResultAt<()> {
         let in_list = in_list
             || matches!(n.flow, ruvue_compiler::Flow::For { .. })
             || n.attributes.iter().any(|a| a.spelling == "v-for");
-        if n.source_tag == "details" {
+        if !n.imported && n.source_tag == "details" {
             let at = n.byte;
             if in_list {
                 return Err((at, "Repeated details need keyed disclosure state".into()));
@@ -806,7 +815,7 @@ pub(super) fn disclosures(c: &mut Component) -> ResultAt<()> {
                 .filter(|child| !child.source_tag.is_empty());
             let summary = elements
                 .next()
-                .filter(|child| child.source_tag == "summary")
+                .filter(|child| !child.imported && child.source_tag == "summary")
                 .ok_or((at, "details requires a leading summary".into()))?;
             if summary.attributes.iter().any(|a| {
                 a.name == "aria-expanded" || (a.name == "click" && a.role != Role::NativeListener)
@@ -834,7 +843,7 @@ pub(super) fn disclosures(c: &mut Component) -> ResultAt<()> {
             summary.attributes.push(attr(":aria-expanded", &open, at));
             n.attributes.push(attr(":rv-disclosure", &open, at));
             for child in elements {
-                if child.source_tag == "summary" {
+                if !child.imported && child.source_tag == "summary" {
                     return Err((child.byte, "Use a single summary inside details".into()));
                 }
                 // Keep disclosure suppression independent of author visibility.
@@ -844,7 +853,7 @@ pub(super) fn disclosures(c: &mut Component) -> ResultAt<()> {
             }
         }
         for child in &mut n.children {
-            if child.source_tag == "summary" && n.source_tag != "details" {
+            if !child.imported && child.source_tag == "summary" && n.source_tag != "details" {
                 return Err((child.byte, "Place summary inside details".into()));
             }
             visit(child, setup, module, in_list)?;

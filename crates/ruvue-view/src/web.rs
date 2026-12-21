@@ -14,6 +14,7 @@ contract! {
     WINDOW: u8 = 16,
     CLIPBOARD: u8 = 32,
     PERFORMANCE: u8 = 64,
+    MAX_FRAMES: usize = 256,
     MAX_PIXELS: u64 = 262144,
     MAX_DASH: usize = 1024,
     MAX_DETAIL: usize = 65536,

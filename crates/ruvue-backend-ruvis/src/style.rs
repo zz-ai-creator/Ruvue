@@ -1358,6 +1358,7 @@ impl Style {
         let document;
         let parent = if node.root && node.source_tag == "window" && parent.is_none() {
             let mut ancestor = UiNode {
+                imported: false,
                 source_tag: "html".into(),
                 tag: "div".into(),
                 scopes: node.scopes.clone(),
@@ -2568,9 +2569,6 @@ impl Style {
                     )
                     .ok_or_else(bad)?;
                 if handled {
-                    if matches!(d.name.as_str(), "animation" | "animation-name") {
-                        motion.external_frames = origin.map(|(file, warnings, _)| (file, warnings));
-                    }
                     motion_at = Some(d.byte);
                     motion_dark = use_dark;
                     if d.name == "transition" {
@@ -2735,7 +2733,7 @@ impl Style {
             if let (Some((file, warnings, base)), Some(message)) = (origin, reset_warning) {
                 let at = d.byte - base;
                 if warnings.lock().unwrap().insert((at, message.clone())) {
-                    eprintln!("warning: {}:{at}: {message}", file.display());
+                    ruvue_compiler::css_diagnostics::warn(file, at, message);
                 }
             }
             if !partial && !hint && d.important && !d.name.starts_with("--") {
@@ -3077,9 +3075,10 @@ impl Style {
             if let Some((file, warnings, base)) = origin {
                 let offset = at - base;
                 if warnings.lock().unwrap().insert((offset, reason.into())) {
-                    eprintln!(
-                        "warning: {}:{offset}: skipped declaration: {reason}",
-                        file.display()
+                    ruvue_compiler::css_diagnostics::warn(
+                        file,
+                        offset,
+                        format!("skipped declaration: {reason}"),
                     );
                 }
                 if index == 0 {
@@ -5368,19 +5367,30 @@ mod selector_list_tests {
             Style::lower(&c.root, &rules, None, &[], 0, 640.)
         };
         assert!(lower(&c).unwrap_err().1.contains("background-position-x"));
-        let warnings = ruvue_css::CssWarnings::default();
-        for r in &mut c.styles {
-            r.origin = Some("external.css".into());
-            r.css_warnings = Some(warnings.clone());
+        // The definition owns recovery even if a different, strict sheet refers to it.
+        for rule in &mut c.styles {
+            for frame in rule
+                .values
+                .iter_mut()
+                .flat_map(|d| d.keyframes.iter_mut().flatten())
+            {
+                frame.recovery_source = Some("external.css".into());
+            }
         }
-        for _ in 0..2 {
-            let style = lower(&c).unwrap();
-            let tracks = &style.effects.motion.as_ref().unwrap().animations[0].tracks;
-            assert_eq!(tracks.len(), 1);
-            assert_eq!(tracks[0].0, "opacity");
-            assert_eq!(tracks[0].1.len(), 2);
-        }
-        assert_eq!(warnings.lock().unwrap().len(), 1);
+        let (_, warnings) = ruvue_compiler::css_diagnostics::capture(|| {
+            for _ in 0..2 {
+                let style = lower(&c).unwrap();
+                let tracks = &style.effects.motion.as_ref().unwrap().animations[0].tracks;
+                assert_eq!(tracks.len(), 1);
+                assert_eq!(tracks[0].0, "opacity");
+                assert_eq!(tracks[0].1.len(), 2);
+            }
+        });
+        assert_eq!(warnings.len(), 1);
+        assert_eq!(
+            warnings.first().unwrap().file,
+            std::path::Path::new("external.css")
+        );
     }
 
     #[test]

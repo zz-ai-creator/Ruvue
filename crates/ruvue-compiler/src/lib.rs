@@ -234,6 +234,9 @@ pub struct UiNode {
     /// Original tag before lowering native controls into layout primitives.
     #[serde(skip)]
     pub source_tag: String,
+    /// Resolved in the declaring component, before built-in control lowering.
+    #[serde(skip)]
+    pub imported: bool,
     /// Text and span subtrees retained for shaping within one anonymous line box.
     #[serde(skip)]
     pub inline_children: Vec<UiNode>,
@@ -356,6 +359,7 @@ impl UiNode {
         Ok(Self {
             scopes: vec![0],
             source_tag: tag.clone(),
+            imported: false,
             inline_children: Vec::new(),
             tag,
             flow,

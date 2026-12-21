@@ -44,7 +44,7 @@ for name, required in {
     "ruvue-runtime": {"ruvue-view", "ruvue-web"},
 }.items():
     local = {d["name"] for d in packages[name]["dependencies"]
-             if d["kind"] != "dev" and (d["name"] in packages or d["name"] in {"ruvis", "ruvue-v8"})}
+             if d["kind"] != "dev" and (d["name"] in packages or d["name"] in {"ruvis", "ruvue-v8", "v8", "rquickjs", "rquickjs-sys"})}
     if local != required:
         raise SystemExit(f"Unexpected dependencies for {name}: {sorted(local)}")
 
@@ -63,6 +63,8 @@ run(py, "tools/docs.py", cli, "--check")
 run("node", "--expose-gc", "tools/web-bindings.cjs")
 tsc = ["node", args.tsc_js] if args.tsc_js else [shutil.which("tsc") or "tsc"]
 run(*tsc, "--strict", "--noEmit", "--target", "ES2022", "tools/web-api-contract.ts")
+if args.tsc_js:
+    run(py, "tools/events/field_types.py", args.tsc_js)
 run("cargo", "test", "--locked", "-p", "ruvue-runtime", "--features", "network-images",
     "--test", "web_members", "--test", "web_geometry", "--test", "resource_teardown",
     "--lib", "-p", "ruvue-build", "-p", "ruvue-backend-ruvis", "-p", "ruvue-css", "-p", "ruvue-compiler", "-p", "ruvue-view", "-p", "ruvue-web")

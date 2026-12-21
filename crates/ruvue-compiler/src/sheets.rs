@@ -89,7 +89,7 @@ impl Loader<'_> {
                     recovery.trace =
                         Some(|stage, offset| eprintln!("css-recovery {stage} {offset}"));
                 }
-                let (mut rules, frames) =
+                let (mut rules, mut frames) =
                     css::sheet(&text[pos..], base + pos, file.map(|_| &mut recovery))?;
                 if let (Some(file), Some(first)) = (file, recovery.first) {
                     css_diagnostics::warn(
@@ -100,6 +100,11 @@ impl Loader<'_> {
                             recovery.rules, recovery.declarations, first.message
                         ),
                     );
+                }
+                if let Some(file) = file {
+                    for set in &mut frames {
+                        set.recovery_source = Some(file.clone());
+                    }
                 }
                 self.frames[scope.is_some() as usize].extend(frames);
                 let warnings = direct.then(Default::default);
@@ -236,7 +241,13 @@ pub fn load(
             .css_warnings
             .is_some()
             .then_some(&mut collect as &mut dyn FnMut(css::Error));
-        css::bind_frames(std::slice::from_mut(rule), &loader.frames[index], warn)?;
+        css::bind_frames(std::slice::from_mut(rule), &loader.frames[index], warn).map_err(
+            |error| Error {
+                file: rule.origin.clone(),
+                offset: error.offset,
+                message: error.message,
+            },
+        )?;
         for e in warnings {
             css_diagnostics::warn(
                 rule.origin.as_deref().unwrap_or(Path::new("<style>")),

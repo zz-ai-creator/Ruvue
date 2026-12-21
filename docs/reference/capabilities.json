@@ -570,8 +570,8 @@
       "standardInput": [
         "raw-input",
         "edit-preview",
-        "activation-preview",
-        "motion-events"
+        "motion-events",
+        "activation-preview"
       ],
       "state": ":popover-open",
       "status": "partial"
@@ -2840,7 +2840,7 @@
           "dblclick",
           "contextmenu"
         ],
-        "requires": "raw-input 1, activation-preview 1, edit-preview 1, motion-events 1",
+        "requires": "raw-input 1, edit-preview 1, motion-events 1, activation-preview 1",
         "units": "logical client px"
       },
       "semantics": "html-subset"
@@ -3506,7 +3506,7 @@
           "dblclick",
           "contextmenu"
         ],
-        "requires": "raw-input 1, activation-preview 1, edit-preview 1, motion-events 1",
+        "requires": "raw-input 1, edit-preview 1, motion-events 1, activation-preview 1",
         "units": "logical client px"
       },
       "scrollbars": {

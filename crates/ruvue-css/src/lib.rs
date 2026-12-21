@@ -98,6 +98,9 @@ impl ViewportRanges {
 /// A definition stays distinct until the active media and layer are known.
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct Keyframes {
+    /// Set by the loader only for a definition in a recoverable style src.
+    #[serde(skip)]
+    pub recovery_source: Option<std::path::PathBuf>,
     pub name: String,
     pub frames: Vec<FrameDeclaration>,
     pub media: Option<(bool, f32)>,

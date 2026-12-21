@@ -9,13 +9,17 @@
 | [ruvue](../crates/ruvue/src/lib.rs) | 应用运行入口和传递依赖 |
 | [ruvue-build](../crates/ruvue-build/src/lib.rs) | Cargo 构建脚本、包解析与代码生成 |
 | [ruvue-parser](../crates/ruvue-parser/src/lib.rs) | 借用源码分块、定位字节偏移 |
-| [ruvue-compiler](../crates/ruvue-compiler/src/lib.rs) | 工具包无关的模板、样式、组件接口与 UI IR |
+| [ruvue-css](../crates/ruvue-css/src/lib.rs) | CSS 语法、值、媒体条件、关键帧及诊断偏移 |
+| [ruvue-view](../crates/ruvue-view/src/lib.rs) | 共享事件、视图模型与 RVUI 编解码 |
+| [ruvue-web](../crates/ruvue-web/src/lib.rs) | 无宿主和脚本引擎依赖的 Web 值类型与纯算法 |
+| [ruvue-v8](../crates/ruvue-v8/src/lib.rs) | 独立清单与锁文件的 V8 适配器 |
+| [ruvue-compiler](../crates/ruvue-compiler/src/lib.rs) | 模板、源元素、样式表解析路径、组件接口与 UI IR |
 | [ruvue-backend-ruvis](../crates/ruvue-backend-ruvis/src/lib.rs) | 能力版本、导入图、组件契约检查与静态 Rust 生成 |
 | [ruvue-runtime](../crates/ruvue-runtime/src/lib.rs) | 脚本引擎接口、值类型与会话生命周期 |
 | [ruvue-quickjs](../crates/ruvue-quickjs/src/lib.rs) | QuickJS 适配器与语法检查器 |
 | [ruvue-cli](../apps/cli/src/main.rs) | `ruvue` 命令、项目配置、桌面与预览宿主生成 |
 
-默认构建包含解析器、编译器、Ruvis 适配层和 CLI。使用脚本的项目需要 CLI 能访问源码工作区。
+默认构建包含解析器、CSS 规则库、编译器、Ruvis 适配层和 CLI。使用脚本的项目需要 CLI 能访问源码工作区。
 
 ## 验证
 

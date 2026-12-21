@@ -6,7 +6,8 @@ use ruvue_compiler::{Attribute, Setup};
 // consume name/value to build their model bindings.
 pub(super) fn entries(n: &mut UiNode) {
     let choice = n.tag == "input" && matches!(n.attribute("type"), Some("checkbox" | "radio"));
-    if matches!(n.tag.as_str(), "input" | "button" | "select" | "textarea")
+    if !n.imported
+        && matches!(n.tag.as_str(), "input" | "button" | "select" | "textarea")
         && let Some(name) = n
             .attribute("name")
             .filter(|s| !s.is_empty())
@@ -39,9 +40,11 @@ pub(super) fn entries(n: &mut UiNode) {
 
 pub(super) fn normalize(c: &mut Component) -> Result<(), (usize, String)> {
     fn editors(n: &mut UiNode, setup: &mut Setup) -> Result<(), (usize, String)> {
-        let multi = n.tag == "textarea";
+        let multi = !n.imported && n.tag == "textarea";
         if multi
-            || n.tag == "input" && matches!(n.attribute("type"), None | Some("text" | "password"))
+            || !n.imported
+                && n.tag == "input"
+                && matches!(n.attribute("type"), None | Some("text" | "password"))
         {
             let at = n.byte;
             let mut initial = None;
@@ -115,12 +118,17 @@ pub(super) fn normalize(c: &mut Component) -> Result<(), (usize, String)> {
         Ok(())
     }
     editors(&mut c.root, &mut c.setup)?;
-    for form in c.root.descendants().into_iter().filter(|n| n.tag == "form") {
+    for form in c
+        .root
+        .descendants()
+        .into_iter()
+        .filter(|n| !n.imported && n.tag == "form")
+    {
         if let Some(child) = form
             .descendants()
             .into_iter()
             .skip(1)
-            .find(|n| n.tag == "form")
+            .find(|n| !n.imported && n.tag == "form")
         {
             return Err((child.byte, "Forms cannot be nested".into()));
         }

@@ -142,7 +142,8 @@ pub(crate) fn normalize_builtins(n: &mut UiNode, imported: &impl Fn(&str) -> boo
     // PascalCase names can be registered primitives even without imports.
     let pascal =
         n.tag.starts_with(char::is_uppercase) && n.tag.chars().any(|c| c.is_ascii_lowercase());
-    if !pascal && !imported(&n.tag) && TAGS.contains(&lower.as_str()) {
+    n.imported = imported(&n.tag);
+    if !pascal && !n.imported && TAGS.contains(&lower.as_str()) {
         n.tag = lower;
         n.source_tag.clone_from(&n.tag);
         if n.tag == "svg" {

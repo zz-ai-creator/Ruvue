@@ -218,32 +218,6 @@ struct KeyBinding {
     handler: &'static str,
     generation: Option<&'static str>,
 }
-#[allow(dead_code)]
-#[derive(Default)]
-struct LegacyActivation { shift:bool, ctrl:bool, alt:bool, meta:bool }
-#[allow(dead_code)]
-trait ActivationFallback {
-    fn set_overlay_point(&mut self,_:Handle,_:Option<[f32;2]>)->Result<(),&'static str>{Err("Point anchors require Ruvis overlay-point 1")}
-    fn activation_modifiers(&self)->LegacyActivation {LegacyActivation::default()}
-    fn dispatch_with_modifiers(&mut self,_:ui::Input,_:LegacyActivation)->Option<Handle>{None}
-}
-impl ActivationFallback for Scene {}
-#[allow(dead_code)]
-trait ElementBehaviorFallback {
-    fn set_focusable(&mut self,_:Handle,_:Option<bool>)->Result<(),&'static str>{Err("Requires Ruvis element-behavior 1")}
-    fn set_keyboard_activation(&mut self,_:Handle,_:bool)->Result<(),&'static str>{Err("Requires Ruvis element-behavior 1")}
-}
-impl ElementBehaviorFallback for Scene {}
-// Older renderers supply the logical edge but no physical code.
-#[allow(dead_code)]
-trait LogicalKeyFallback {
-    fn on_physical_key(&mut self, h:Handle, mut_handler:impl FnMut(Handle,&ui::KeyInput,Option<&str>)->bool+'static)->Result<(),ui::Error>;
-}
-impl LogicalKeyFallback for Scene {
-    fn on_physical_key(&mut self,h:Handle,mut handler:impl FnMut(Handle,&ui::KeyInput,Option<&str>)->bool+'static)->Result<(),ui::Error>{
-        self.on_key(h,move |target,edge| handler(target,edge,None))
-    }
-}
 enum RoutedCall {
     Choice(&'static str, Key, Handle, Option<String>, bool),
     Keyboard(&'static str, String, ui::KeyInput, String),
@@ -740,6 +714,22 @@ struct Live {
     css_clocks: HashMap<Handle,CssClocks>,
     animations: HashMap<(Handle,u8), PaintClock>,
 }
+impl Template {
+    fn source_element(&self)->bool {
+        !self.source_tag.is_empty() && !self.source_tag.starts_with('$')
+    }
+}
+impl Mounted {
+    // Anonymous CSS boxes participate in layout and inheritance only.
+    fn logical_parent<'a>(&self, mounted:&'a BTreeMap<Key,Mounted>,specs:&[Template])->Option<(&'a Key,&'a Mounted)>{
+        let mut next=self.parent.as_ref();
+        while let Some((key,parent))=next.and_then(|key|mounted.get_key_value(key)) {
+            if specs[key.0].source_element(){return Some((key,parent))}
+            next=parent.parent.as_ref();
+        }
+        None
+    }
+}
 impl Live {
     fn present_bitmaps(&mut self, _scene: &mut Scene) -> Result<(), String> {
         // @graphics_present
@@ -882,10 +872,6 @@ impl Live {
         }
     }
 
-    // Logical links follow the template, including nodes rendered in overlays.
-    fn logical_parent(&self,key:&Key)->Option<&Key>{
-        self.mounted.get(key)?.parent.as_ref()
-    }
     fn by_instance(&self,id:u64)->Option<(&Key,&Mounted)>{
         Self::lookup_instance(&self.positions,&self.order,&self.mounted,id)
     }
@@ -1673,6 +1659,7 @@ impl Live {
         }
         // @dom_route_sync
         if self.needs_standard_input(){return Err("Standard events require Ruvis raw-input, edit-preview, activation-preview and motion-events revision 1".into())}
+        // @dom_route_sync_end
         // @surface_sync
         // @graphics_sync
         // @image_sync
@@ -2756,8 +2743,9 @@ impl Live {
                 // implicit focusability or a native keyboard default action.
                 if t.source_tag=="div" && (d.semantics.index.is_some() ||
                     matches!(t.role, Some("button"|"combobox"|"option"|"menuitem"|"menuitemcheckbox"|"menuitemradio"|"tab"|"checkbox"|"switch"|"radio"))) {
-                    scene.set_focusable(h,Some(d.semantics.index.is_some())).map_err(|e|format!("Element focus: {e:?}"))?;
-                    scene.set_keyboard_activation(h,false).map_err(|e|format!("Element keyboard activation: {e:?}"))?;
+                    // @behavior_begin
+                    return Err("Requires Ruvis element-behavior 1".into());
+                    // @behavior_end
                 }
                 if t.role == Some("group") && t.has_activation() {
                     scene.set_pointer_click(h, !d.disabled)

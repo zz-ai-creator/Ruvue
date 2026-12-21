@@ -40,7 +40,7 @@ Static data-* is metadata. Bound data-* requires a matching CSS equality selecto
 - 布局分类 · `div`
 - 属性别名 · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
 - 标题级别 · `[1, 2, 3, 4, 5, 6]`
-- 指针手势 · `{"arguments": ["$event.clientX", "$event.clientY"], "events": ["dblclick", "contextmenu"], "requires": "raw-input 1, activation-preview 1, edit-preview 1, motion-events 1", "units": "logical client px"}`
+- 指针手势 · `{"arguments": ["$event.clientX", "$event.clientY"], "events": ["dblclick", "contextmenu"], "requires": "raw-input 1, edit-preview 1, motion-events 1, activation-preview 1", "units": "logical client px"}`
 - 滚动条 · `{"default": "none", "dynamic": false, "values": ["none", "auto"]}`
 - 窗口化 · `{"default": "none", "dynamic": false, "limit": "one vertical viewport with a direct keyed fixed-height repeat", "values": ["none", "fixed"]}`
 
@@ -882,7 +882,7 @@ Static data-* is metadata. Bound data-* requires a matching CSS equality selecto
 - 激活 · `["click", "Enter", "Space"]`
 - 布局分类 · `button`
 - 属性别名 · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
-- 指针手势 · `{"arguments": ["$event.clientX", "$event.clientY"], "events": ["dblclick", "contextmenu"], "requires": "raw-input 1, activation-preview 1, edit-preview 1, motion-events 1", "units": "logical client px"}`
+- 指针手势 · `{"arguments": ["$event.clientX", "$event.clientY"], "events": ["dblclick", "contextmenu"], "requires": "raw-input 1, edit-preview 1, motion-events 1, activation-preview 1", "units": "logical client px"}`
 
 Supported types are button, submit and reset. Form actions require an enclosing form. Provide a name through child text or an accessible label. Style the control explicitly.
 

@@ -199,7 +199,11 @@ const __newTimers=(()=>{
                 if(!live)return null;
                 let id=web("0",{requestFrame:route()});
                 if(!id){
-                    if(call("viewport")||initialFrames.size>=256)return null;
+                    if(call("viewport"))return null;
+                    if(initialFrames.size>=MAX_FRAMES){
+                        call("frameLimit");
+                        return null;
+                    }
                     id=initialId--;
                     initialFrames.add(id);
                 }

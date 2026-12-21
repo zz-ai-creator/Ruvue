@@ -1252,6 +1252,7 @@ impl Pass<'_> {
             // Lower only the caller's attributes, in its lexical and row scope.
             self.rust.as_deref_mut().unwrap().scope.site = parent;
             n.tag.clone_from(&root.tag);
+            n.imported = false;
             n.flow = Flow::Always;
             n.attributes = forward;
             self.visit_inner(n, None)?;

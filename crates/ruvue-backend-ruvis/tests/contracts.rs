@@ -184,6 +184,43 @@ fn version_and_catalog_validation() {
 }
 
 #[test]
+fn script_imports_win_over_semantic_aliases_and_native_controls() {
+    use ruvue_backend_ruvis::{compile_program, compile_watch};
+    let p = Project::new("lowercase-component");
+    p.write(
+        "Child.rv",
+        r#"<template><div><text>Child</text></div></template>"#,
+    );
+    for alias in ["nav", "summary", "select", "details"] {
+        p.write("App.rv",&format!(r#"<script setup>import {alias} from './Child.rv'</script><template><window><{alias}/></window></template>"#));
+        for watch in [false, true] {
+            let path = p.0.join("App.rv");
+            let program = if watch {
+                compile_watch(&path, None)
+            } else {
+                compile_program(&path)
+            }
+            .unwrap_or_else(|e| panic!("{alias}, watch={watch}: {e:?}"));
+            let view = program
+                .development_ir("quickjs", "software", "inspect")
+                .unwrap();
+            assert!(view.to_string().contains("Child"), "{alias}, watch={watch}");
+        }
+    }
+}
+
+#[test]
+fn a_component_root_title_is_metadata() {
+    let p = Project::new("component-root-title");
+    p.write("App.rv", r#"<script setup>import Panel from './Panel.rv'</script><template><window><Panel/></window></template>"#);
+    p.write("Panel.rv", r#"<template><Box title="source"/></template>"#);
+    Adapter::new(catalog())
+        .unwrap()
+        .resolve(&p.0.join("App.rv"))
+        .unwrap();
+}
+
+#[test]
 fn resolves_diamond_and_mixed_extensions() {
     let p = Project::new("graph");
     p.write(

@@ -41,10 +41,9 @@ struct Assignment {
     revert_origin: bool,
 }
 #[derive(Default)]
-pub(super) struct Cascade<'a> {
+pub(super) struct Cascade {
     history: Vec<Assignment>,
     transition: timing::List,
-    pub(super) external_frames: Option<(&'a std::path::Path, &'a ruvue_css::CssWarnings)>,
     properties: BTreeMap<String, String>,
     has_transition: bool,
     ordered_transform: bool,
@@ -115,7 +114,7 @@ fn name(key: &str) -> &str {
         key
     }
 }
-impl<'a> Cascade<'a> {
+impl Cascade {
     fn animation_declaration(
         &mut self,
         d: &Declaration,
@@ -390,21 +389,13 @@ impl<'a> Cascade<'a> {
                         // Only direct external styles opt into recovery. One
                         // unsupported channel must not discard other tracks.
                         if !channel(k)
-                            && let Some((file, warnings)) = self.external_frames
+                            && let Some(file) = &set.recovery_source
                         {
-                            let message = format!("Unsupported keyframe property {k}");
-                            // Frame bytes are local. Linking offsets declaration bytes only.
-                            if warnings
-                                .lock()
-                                .unwrap()
-                                .insert((frame.byte, message.clone()))
-                            {
-                                eprintln!(
-                                    "warning: {}:{}: skipped declaration: {message}",
-                                    file.display(),
-                                    frame.byte
-                                );
-                            }
+                            ruvue_compiler::css_diagnostics::warn(
+                                file,
+                                frame.byte,
+                                format!("skipped declaration: Unsupported keyframe property {k}"),
+                            );
                             continue;
                         }
                         let v = resolve(style, frame)?;
