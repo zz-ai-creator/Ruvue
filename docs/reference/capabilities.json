@@ -7659,6 +7659,8 @@
           "pressure",
           "detail",
           "relatedTarget.id",
+          "movementX",
+          "movementY",
           "x",
           "y"
         ],
@@ -7731,6 +7733,8 @@
           "pressure",
           "detail",
           "relatedTarget.id",
+          "movementX",
+          "movementY",
           "x",
           "y"
         ],
@@ -7803,6 +7807,8 @@
           "pressure",
           "detail",
           "relatedTarget.id",
+          "movementX",
+          "movementY",
           "x",
           "y"
         ],
@@ -7875,6 +7881,8 @@
           "pressure",
           "detail",
           "relatedTarget.id",
+          "movementX",
+          "movementY",
           "x",
           "y"
         ],
@@ -7947,6 +7955,8 @@
           "pressure",
           "detail",
           "relatedTarget.id",
+          "movementX",
+          "movementY",
           "x",
           "y"
         ],
@@ -8019,6 +8029,8 @@
           "pressure",
           "detail",
           "relatedTarget.id",
+          "movementX",
+          "movementY",
           "x",
           "y"
         ],
@@ -8091,6 +8103,8 @@
           "pressure",
           "detail",
           "relatedTarget.id",
+          "movementX",
+          "movementY",
           "x",
           "y"
         ],
@@ -8163,6 +8177,8 @@
           "pressure",
           "detail",
           "relatedTarget.id",
+          "movementX",
+          "movementY",
           "x",
           "y"
         ],
@@ -8235,6 +8251,8 @@
           "pressure",
           "detail",
           "relatedTarget.id",
+          "movementX",
+          "movementY",
           "x",
           "y"
         ],
@@ -8307,6 +8325,8 @@
           "pressure",
           "detail",
           "relatedTarget.id",
+          "movementX",
+          "movementY",
           "x",
           "y"
         ],
@@ -8379,6 +8399,8 @@
           "pressure",
           "detail",
           "relatedTarget.id",
+          "movementX",
+          "movementY",
           "x",
           "y"
         ],
@@ -8451,6 +8473,8 @@
           "pressure",
           "detail",
           "relatedTarget.id",
+          "movementX",
+          "movementY",
           "x",
           "y"
         ],
@@ -8523,6 +8547,8 @@
           "pressure",
           "detail",
           "relatedTarget.id",
+          "movementX",
+          "movementY",
           "x",
           "y"
         ],
@@ -8585,6 +8611,8 @@
           "metaKey",
           "detail",
           "relatedTarget.id",
+          "movementX",
+          "movementY",
           "x",
           "y"
         ],
@@ -8647,6 +8675,8 @@
           "metaKey",
           "detail",
           "relatedTarget.id",
+          "movementX",
+          "movementY",
           "x",
           "y"
         ],
@@ -8709,6 +8739,8 @@
           "metaKey",
           "detail",
           "relatedTarget.id",
+          "movementX",
+          "movementY",
           "x",
           "y"
         ],
@@ -8771,6 +8803,8 @@
           "metaKey",
           "detail",
           "relatedTarget.id",
+          "movementX",
+          "movementY",
           "x",
           "y"
         ],
@@ -8833,6 +8867,8 @@
           "metaKey",
           "detail",
           "relatedTarget.id",
+          "movementX",
+          "movementY",
           "x",
           "y"
         ],
@@ -8895,6 +8931,8 @@
           "metaKey",
           "detail",
           "relatedTarget.id",
+          "movementX",
+          "movementY",
           "x",
           "y"
         ],
@@ -8957,6 +8995,8 @@
           "metaKey",
           "detail",
           "relatedTarget.id",
+          "movementX",
+          "movementY",
           "x",
           "y"
         ],
@@ -9019,6 +9059,8 @@
           "metaKey",
           "detail",
           "relatedTarget.id",
+          "movementX",
+          "movementY",
           "x",
           "y"
         ],

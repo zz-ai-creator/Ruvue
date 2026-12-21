@@ -1,0 +1,17 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { log:String }
+impl State {
+ fn record(&mut self,x:f64,y:f64){self.log.push_str(&format!(" {x},{y}"));}
+}
+</script>
+<template>
+ <window width="920px" height="220px">
+  <div @pointermove="record($event.movementX,$event.movementY)" @mousemove="record($event.movementX,$event.movementY)" @pointerdown="record($event.movementX,$event.movementY)" @pointerup="record($event.movementX,$event.movementY)">
+   <div class="region" @pointerout="record($event.movementX,$event.movementY)"/>
+   <div class="region" @pointerover="record($event.movementX,$event.movementY)"/>
+  </div>
+  <text>Log{{ log }}</text>
+ </window>
+</template>
+<style>.region {width:180px;height:60px;background:#aaa;}</style>

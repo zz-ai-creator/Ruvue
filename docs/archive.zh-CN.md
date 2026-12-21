@@ -65,7 +65,7 @@
 - [Ruvue 可选国际化模块计划](i18n-plan.zh-CN.md) · `i18n-plan.zh-CN.md`
 - [Ruvue language and components](language.md) · `language.md`
 - [Ruvue 语言与组件](language.zh-CN.md) · `language.zh-CN.md`
-- [Layout events](layout-events.md) · `layout-events.md`
+- [Layout observations](layout-events.md) · `layout-events.md`
 - [Licensing and distribution](licensing.md) · `licensing.md`
 - [许可与分发](licensing.zh-CN.md) · `licensing.zh-CN.md`
 - [RV Explorer M1 发布与启动回归](native-release-m1.md) · `native-release-m1.md`

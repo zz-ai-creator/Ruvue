@@ -78,6 +78,9 @@ fn project_native_fields(
     if let Some(other)=related{
         values.push(other.map_or_else(||/* @missing_target */V::Null,|el|V::String(router.id(el).unwrap_or_default())));
     }
+    if let Data::Pointer(p)|Data::Mouse(p)=ctx.event.data(){
+        values.extend([p.movement_x,p.movement_y].map(V::Number));
+    }
     // Only choice elements reserve these Rust scalar slots. Script listeners
     // also observe a descendant's checked state via the event target.
     if (/* @script_payload */true || ctx.target()==ctx.current_target)
