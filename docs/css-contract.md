@@ -1,6 +1,6 @@
 # CSS contract
 
-The frozen scope combines the CSS paint tree at `94c97af`, the HTML popover behavior tested at `e329e78` and the main Web API at `02c7a93`. Integration is under review. See the [current CSS scope](css-scope.md) and [generated reference](reference/css.md).
+The frozen scope combines the CSS paint tree at `94c97af`, the HTML popover behavior tested at `e329e78` and the main Web API at `02c7a93`. Local main passed the frozen CSS acceptance suite at `a4bf19a`. See the [acceptance record](css-seal.zh-CN.md). See the [current CSS scope](css-scope.md) and [generated reference](reference/css.md).
 
 ## How to read a capability
 

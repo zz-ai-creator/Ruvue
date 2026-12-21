@@ -1,6 +1,6 @@
 # CSS 封版记录
 
-当前状态为集成验证中，尚未封版。冻结范围见 [CSS 契约](css-contract.zh-CN.md)，已知局限参见[问题台账](css-compat-issues.zh-CN.md)。
+本地主线 `a4bf19a` 已通过 S1–S9 冻结范围的技术封版验收。新增功能继续冻结。本记录不涉及推送或发包。冻结范围见 [CSS 契约](css-contract.zh-CN.md)，已知局限参见[问题台账](css-compat-issues.zh-CN.md)。
 
 ## 集成基线
 
@@ -40,3 +40,41 @@
 热更新验证使用实际 rust-tasks 项目。普通布局和 display: contents 在插入兄弟节点及间距从 10px 变到 11px 后保留编辑器、焦点、选区和撤销重做。真实换父验证旧句柄失效、新句柄及文本保留，未验证换父时保留选区。Web 静止测试独立记录两个引擎的帧数，不能推断所有 CSS 页面静止成本。
 
 正式结论以同一提交的完整报告及主线集成后的复验为准。独立候选的分项结果不能替代这两次验证。
+
+## 两个候选的完整验收记录
+
+两个工作树各自运行完整桌面验收。下表记录被测版本，后续文档提交不属于被测代码。两次均使用 Ruvis `141f46d10cebdb4fcd2ef0cac169124ff01c64c1`。
+
+| 范围 | Git 提交 | CLI SHA-256 |
+| --- | --- | --- |
+| CSS 候选 | `d4a96342c18d74a83422409083ad6e3fb5542147` | `b2c1f0165483610723ca51f7af5d7dc7f6ac8743967e7ee6ca927bd66f5dd6de` |
+| AG4–AG8 架构整合候选 | `7c484e110c7856b9cefa4f770833e99f58c7411c` | `a27cdf3474d16fc4fc507f5d0892828306f9094b21604c4ed16f866cc6332e13` |
+
+两份 desktop.json 分别与各自的 CSS 汇总和 CLI 文件哈希一致。两次通过的 115 个测试组名称及顺序相同。六库两套配置各通过 101 个导入样例和 11 个生成样式检查。锁定配置记录 1,856 条警告，候选配置记录 1,845 条。后者减少的 11 条对应 pointer-events。两次 Chrome 对照均通过 69 帧，最大 MAE 为 0.806。Gallery 通过 12 个画面及 6 个稳定态，最大即时 MAE 为 0.970。
+
+逐项比较以下四份 JSON，两个候选内容相同。哈希按 Python 的 `json.dumps(data, sort_keys=True).encode("utf8")` 计算。相同的汇总不代表所有原始截图逐像素一致。
+
+| 报告相对路径 | SHA-256 |
+| --- | --- |
+| `tools/css-compat/results/visual/summary.json` | `f219d7f34a90edc89466ae59a7fc71ccb15924c269d6aa76e725fe6182f8418f` |
+| `examples/css-gallery/results/summary.json` | `fbb4a9add26542f42bc4bd64eabd08aee1035f2b5eafc03c63a13d285833c5bf` |
+| `target/css-gates/imports/warning-detail.json` | `62e75f6dbfeb177ef340c557394f55b8ec82ef54df7d43c1b3a1ed05dde83c3d` |
+| `target/css-gates/candidate-imports/warning-detail.json` | `ccf2d223a46c5269fc90e155018dd8d61a156cd473785da97325b6c7ee8db0ca` |
+
+边框使用值修复保留原生控件默认样式，未声明边框样式的普通盒不再占用 medium 宽度。原版 daisyUI Tabs 的初始、选中和恢复状态在 Chrome 与两种 Rust 宿主间整帧 RGB 一致。进度条与重排测试使用显式零参调用，原有交互断言不变。
+
+## 本地主线复验
+
+受测提交为 `a4bf19ad5023ca2df0f02d60b666d84c09283dbc`，包含两个候选和许可证清单修正。Ruvis 固定为 `141f46d10cebdb4fcd2ef0cac169124ff01c64c1`。验收使用未修改的第三方 CSS 和原阈值。独立工作树复跑核心检查及编辑器测试，桌面实测取自主线整合方的完整验收，已核对归档、工作树报告和 CLI 实物。
+
+| 证据 | 结果 |
+| --- | --- |
+| 核心 CLI SHA-256 | `e1184c357d62d4c634f4535051a17aedd9d706c5c0851c67711bb56af69a648d` |
+| 桌面 CLI SHA-256 | `bfef356e35be5e2a1ee3dc32d33164a897ec7e3e9df8936a05c5d8c243574b42` |
+| 核心与编辑器 | 229 份文档，VS Code 12 项测试及构建通过 |
+| Rust | 工作区 518 通过、50 忽略，真实宿主 41 通过，V8 14 通过 |
+| 桌面 CSS | 115 组通过。上表四份明细的内容及哈希与主线一致 |
+| Web 与应用 | Studio、双引擎生命周期和三类 Rust 热更新事务通过。两个引擎在 1600 ms 观察中均记录到 0 个稳定期帧 |
+| 496 项单值探针 | 锁定配置接受 218 项，候选渲染器接受 219 项。两者各含 15 项重置值拒绝，不能据此推断整项属性的绘制能力 |
+
+复核范围内无遗留已知 P0/P1。打开弹层时重建导航顺序的成本仍为 P2，详见问题台账。三项独立 AI 复核与主线自动化复验各自保留证据，不宣称外部人工认证或全量浏览器等价。
