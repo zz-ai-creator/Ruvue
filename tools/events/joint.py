@@ -61,6 +61,7 @@ if "--selection" in sys.argv:
     tests.append("selection")
 modules = [f'#[cfg(test)] #[path="../../../tools/events/{name}.rs"] mod {name};' for name in tests]
 (out / "src/lib.rs").write_text(
-    "\n".join(["pub mod input {", *sources, "}", *modules, ""]), encoding="utf-8"
+    "\n".join(["use ruvis::ui;", "use ruvue_runtime::events;",
+               "pub mod input {", *sources, "}", *modules, ""]), encoding="utf-8"
 )
 subprocess.run(["cargo", "test", *sys.argv[2:]], cwd=out, check=True)
