@@ -125,9 +125,24 @@ def expected(exe, frame):
 
 def sample(proc, generation):
     usage = proc.memory_info()
-    return dict(generation=generation, threads=proc.num_threads(), rss=usage.rss,
+    ids = sorted(t.id for t in proc.threads())
+    require(ids, "no thread sample")
+    return dict(generation=generation, threads=len(ids), thread_ids=ids, rss=usage.rss,
                 handles=proc.num_handles() if os.name == "nt" else proc.num_fds(),
                 private=getattr(usage, "private", usage.rss))
+
+
+def thread_growth(samples):
+    # Idle Windows loader threads can retire after 30s. Keep the raw counts, but
+    # never allow such a retirement to offset a newly observed worker.
+    initial = set(samples[0]["thread_ids"])
+    low = len(initial)
+    growth = []
+    for sample in samples:
+        active = set(sample["thread_ids"])
+        low = min(low, len(active))
+        growth.append(max(len(active - initial), len(active) - low))
+    return growth
 
 
 def batch(exe, frames, oracle, sequence, traces, label):
@@ -309,7 +324,9 @@ def main():
             if args.count >= 1000:
                 require(len(samples) >= 10, "missing samples")
                 for k, limit in (("threads", 2), ("handles", 8), ("private", 32 << 20), ("rss", 48 << 20)):
-                    series = [s[k] for s in samples]
+                    series = thread_growth(samples) if k == "threads" else [s[k] for s in samples]
+                    if k == "threads":
+                        item["thread_growth"] = series
                     require(max(series) - min(series) <= limit, (k, series))
                     # Compare post-warm-up windows. Ignore one-off sampling spikes.
                     drift = median(series[-3:]) - median(series[3:6])
