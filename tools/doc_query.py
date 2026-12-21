@@ -20,6 +20,10 @@ else:
     output["mixedBoundary"] = data["rustView"]["scriptAdapter"]
     output["scriptWatch"] = data["rustView"]["scriptWatch"]
 if args.property:
+    reference = Path(__file__).resolve().parents[1] / "docs/reference" / data["cssContract"]["reference"]
+    records = json.loads(reference.read_bytes())["probes"]
+    output["declarationProbes"] = [r for r in records
+                                   if r["tag"] == args.tag and r["property"] == args.property]
     output["samples"] = [probe for probe in data["cssProbes"]
                          if probe["tag"] == args.tag and probe["property"] == args.property]
 print(json.dumps(output, indent=2, ensure_ascii=True))

@@ -15,12 +15,9 @@ OUT = ROOT / "target/css-seal"
 PYTHON = [sys.executable, "-X", "utf8", "-u"]
 
 
-def run(*args, cwd=ROOT, registry=False):
+def run(*args, cwd=ROOT):
     print("Running", *args, flush=True)
-    env = os.environ.copy()
-    if registry:
-        env.pop("RUVIS_PATH", None)
-    subprocess.run(args, cwd=cwd, check=True, env=env)
+    subprocess.run(args, cwd=cwd, check=True)
 
 
 def check_inputs():
@@ -85,8 +82,13 @@ def main():
     digest = hashlib.sha256(cli.read_bytes()).hexdigest()
     # Published references describe the Cargo.lock renderer. Desktop probes
     # separately exercise the additional capabilities in the specified tree.
-    run(*PYTHON, ROOT / "tools/docs.py", cli, "--check", registry=True)
+    run(*PYTHON, ROOT / "tools/docs.py", cli, "--check")
     if not args.core:
+        # Geometry and movement must agree across scale changes and both VMs.
+        run(*PYTHON, ROOT / "tools/m35/clip.py", cli, renderer)
+        for scale in ("1", "1.25", "2"):
+            run(*PYTHON, ROOT / "tools/events/matrix.py", cli, renderer,
+                "--case", "Movement", "--scale", scale)
         fixtures()
         run(*PYTHON, SUITE / "verify.py", cli, "--browser", browser)
         for extra in ([], ["--script"]):

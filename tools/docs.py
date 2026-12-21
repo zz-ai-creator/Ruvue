@@ -3,6 +3,7 @@ import argparse
 import csv
 import io
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -32,9 +33,15 @@ def output(path, text):
         path.write_text(text, encoding="utf8", newline="\n")
 
 
+# The published reference always describes the locked Cargo renderer.
+# Developer overrides remain active for separate runtime and desktop checks.
+reference_env = os.environ.copy()
+reference_env.pop("RUVIS_PATH", None)
+
+
 def cli(*command, diagnostic=False):
     result = subprocess.run([args.cli.resolve(), *command, "--json"], cwd=ROOT,
-                            capture_output=True, timeout=600)
+                            capture_output=True, timeout=600, env=reference_env)
     if result.returncode and not diagnostic:
         raise RuntimeError(result.stderr, result.stdout[:900])
     data = json.loads(result.stdout)
@@ -497,6 +504,9 @@ for engine, tag in (("native", "input"), ("quickjs", "button"), ("v8", "select")
     query = json.loads(subprocess.check_output([
         sys.executable, ROOT / "tools/doc_query.py", engine, tag, "--property", "display"
     ]))
+    if query["declarationProbes"] != [
+            r for r in records if r["tag"] == tag and r["property"] == "display"]:
+        errors.append(f"CSS probe drift: {engine}/{tag}")
     if query["element"] != contracts[tag] or query["samples"] != [
             p for p in probes if p["tag"] == tag and p["property"] == "display"]:
         errors.append(f"Query contract drift: {engine}/{tag}")
