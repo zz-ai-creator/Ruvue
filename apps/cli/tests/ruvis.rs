@@ -529,6 +529,9 @@ function open(){ count.value++ }
 #[ignore = "Requires Ruvis layout-boxes 1 and both script engines"]
 fn resize_observers_follow_visibility_and_mount_lifetime() {
     let dir = root().join("crates/ruvue-backend-ruvis/tests/fixtures/layout-events");
+    let scenario: Vec<Value> =
+        serde_json::from_slice(&fs::read(dir.join("layout.json")).unwrap()).unwrap();
+    assert!(!scenario.is_empty());
     for engine in ["quickjs", "v8"] {
         for scale in ["1", "2"] {
             let result = cli(
@@ -545,7 +548,9 @@ fn resize_observers_follow_visibility_and_mount_lifetime() {
                 ],
                 true,
             );
-            assert_eq!(result["steps"].as_array().unwrap().len(), 15);
+            let steps = result["steps"].as_array().unwrap();
+            assert_eq!(steps.len(), scenario.len());
+            assert!(steps.iter().all(|step| step["ok"] == true));
         }
     }
 }
