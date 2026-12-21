@@ -25,12 +25,12 @@ class BatchTests(unittest.TestCase):
     def test_inventory_and_scopes(self):
         cases, isolated = run.plan([])
         self.assertEqual(len(manifest()), 122)
-        self.assertEqual(len(isolated), 12)
-        self.assertEqual(len(cases), 162)
+        self.assertEqual(len(isolated), 10)
+        self.assertEqual(len(cases), 168)
         rust = [c for c in cases.values() if c["behavior"] == "rust"]
-        self.assertEqual((len(rust), sum(c["steps"] for c in rust)), (100, 1063))
-        self.assertEqual(sum(c["steps"] for c in cases.values()), 1861)
-        self.assertEqual(sum(c["behavior"] == "script" for c in cases.values()), 45)
+        self.assertEqual((len(rust), sum(c["steps"] for c in rust)), (105, 1079))
+        self.assertEqual(sum(c["steps"] for c in cases.values()), 1889)
+        self.assertEqual(sum(c["behavior"] == "script" for c in cases.values()), 46)
         self.assertEqual(len(inventory(None, None, ROOT, False)), 113)
         self.assertEqual(len(run.plan(["relations"])[0]), 32)
         self.assertEqual(list(run.plan(["grid_lines", "relations/focus"])[0]),
@@ -43,6 +43,24 @@ class BatchTests(unittest.TestCase):
         for bad in ('{"grid":1,"grid":2}', '{}'):
             with patch.object(Path, "read_bytes", return_value=bad.encode()), self.assertRaises(ValueError):
                 inventory(None, None, ROOT)
+
+    def test_frame_evidence_follows_scenario_not_output_directory(self):
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            case = folder / "paint"
+            case.mkdir()
+            path = case / "frame.png"
+            steps = [{"screenshot": str(path)}]
+            (case / "steps.json").write_text(json.dumps(steps))
+            (case / "other.png").write_bytes(b"previous")
+            path.write_bytes(b"raw")
+            info = {"files": {}}
+            report = {"inputs": {"paint": info}}
+            paints = {"paint": lambda mode: path.replace(case / (mode + ".png"))}
+            run.check_output("paint", folder, paints, report, "required")
+            self.assertEqual(info["pixels"], {"frame.png": run.digest(b"raw")})
+            with self.assertRaises(FileNotFoundError):
+                run.check_output("paint", folder, paints, report, "off")
 
     def test_steps_and_oracle(self):
         expected = [{"key":"Tab"}, {"assertVisible":"Example"}]

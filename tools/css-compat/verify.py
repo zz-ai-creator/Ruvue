@@ -218,6 +218,14 @@ def seal_batch(out, cli, browser, env, trace, selected):
             or report["cli"] != fingerprint or digest(debug) != fingerprint
             or report["releaseCli"] != digest(cli)):
         raise ValueError("Batch CLI or status mismatch")
+    required_rejections = {"viewport_axes/live", "resolution"}.intersection(expected)
+    if sorted(report.get("rejections", [])) != sorted(required_rejections):
+        raise ValueError("Missing viewport rejection diagnostics")
+    if "text_case" in selected or "placeholder" in selected:
+        for suite in (report, report["generated"]):
+            for group, proof in (("text_case", "literalComparison"), ("placeholder", "aliasComparison")):
+                if group in selected and suite.get(proof) is not True:
+                    raise ValueError(f"Missing {group} comparisons")
     for suite, scope in ((report, expected), (report["generated"], expected),
                          (report["quickjs"], {k: v for k, v in expected.items() if v[1] == "script"})):
         observed = {k: (len(v["results"]), v["behavior"]) for k, v in suite["inputs"].items()}

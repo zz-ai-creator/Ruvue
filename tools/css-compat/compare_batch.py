@@ -46,8 +46,19 @@ def compare(baseline, run):
             verify_actions({"steps": suite["inputs"][key]["results"]}, steps)
     for label, actual in grouped.items():
         rows = [json.loads(line) for line in (baseline / f"{label}.hosts.jsonl").read_bytes().splitlines()]
-        if any(row["returncode"] or row["mode"] not in ("required", "off") for row in rows):
-            raise ValueError(f"{label}: expected only successful, paired CLI probes")
+        if any(row["mode"] not in ("required", "off") for row in rows):
+            raise ValueError(f"{label}: unexpected host")
+        rejected = [row for row in rows if row["returncode"]]
+        if rejected:
+            name = "viewport_axes/live" if label == "viewport_axes" else label
+            invalid = [{"setViewport": {"width": 0, "height": 240, "scale": 1}}]
+            expected = digest(json.dumps(invalid, sort_keys=True).encode())
+            if (name not in report.get("rejections", [])
+                    or sorted(r["mode"] for r in rejected) != ["off", "required"]
+                    or any(r["scenario"] != expected or r["source"] != report["inputs"][name]["files"]["App.rv"]
+                           for r in rejected)):
+                raise ValueError(f"{label}: changed CLI rejection coverage")
+            rows = [row for row in rows if not row["returncode"]]
         for mode in ("required", "off"):
             expected = Counter((r["source"], r["scenario"], r.get("stylesheet"),
                                 tuple(r.get("options", [])), r["steps"], r["frames"])

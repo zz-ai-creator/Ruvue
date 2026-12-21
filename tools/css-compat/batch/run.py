@@ -25,6 +25,8 @@ import disclosure
 import states
 from filter import prepare as prepare_filter
 import placeholder
+import viewport_axes
+from viewport_case import reject_zero_width
 from PIL import Image
 
 
@@ -111,6 +113,8 @@ def prepare_inputs(browser, cases, work, report):
             group, slot = name.split("/")
             if group == "placeholder":
                 steps, paints[name] = placeholder.prepare(browser, out, slot)
+            elif group == "viewport_axes":
+                steps, paints[name] = viewport_axes.prepare(browser, out, slot)
             elif group == "states":
                 if slot == "side":
                     steps, paints[name] = prepare_filter(browser, out, True)
@@ -142,18 +146,31 @@ def prepare_inputs(browser, cases, work, report):
             steps = fixture.prepare(browser, out, spec["behavior"] == "script", references)
             paints[name] = partial(fixture.verify, out)
         require(len(steps) == spec["steps"], (name, len(steps), spec))
+        # Independent CLI fixtures may use names relative to their own working
+        # directory. A shared process needs an explicit case-local destination.
+        for step in steps:
+            if "screenshot" in step:
+                path = (out / step["screenshot"]).resolve()
+                require(path.parent == out and path.suffix == ".png", (name, path))
+                step["screenshot"] = str(path)
         files = [out / "App.rv", *sorted(out.glob("*.css"))]
         scenario = out / "steps.json"
         scenario.write_bytes(encode(steps))
         inputs.append(dict(id=name, files=list(map(str, files)), scenario=str(scenario), theme=theme))
         report["inputs"][name] = dict(behavior=spec["behavior"], files={p.name: digest(p.read_bytes()) for p in files},
             theme=theme, steps=len(steps), scenario=digest(encode(steps).replace(encode(str(out))[1:-1], b"$CASE")),
-            chrome={p.name: digest(p.read_bytes()) for p in out.glob("chrome-*.png")})
+            chrome={p.name: digest(p.read_bytes()) for p in out.glob("chrome*.png")})
     report["referenceTriplets"] = len(references)
     return inputs, paints
 
 
 def check_output(name, work, paints, report, mode):
+    # Some oracles move screenshots to mode-specific filenames. Record just
+    # this replay's raw frames before any such move or crop.
+    steps = json.loads((work / name / "steps.json").read_bytes())
+    frames = [Path(step["screenshot"]) for step in steps if "screenshot" in step]
+    require(len(set(frames)) == len(frames), (name, "repeated frame destination"))
+    report["inputs"][name]["pixels"] = {p.name: digest(p.read_bytes()) for p in frames}
     if name.startswith(("orientation/", "media-logic/")):
         orientation.compare(work / name / "actual.png", work / name / "chrome-frame.png")
     if name.startswith("text_case/") and not report.get("literalComparison") and all(
@@ -174,8 +191,6 @@ def check_output(name, work, paints, report, mode):
     info = report["inputs"][name]
     for file, sha in info["files"].items():
         require(digest((work / name / file).read_bytes()) == sha, (name, file, "changed source"))
-    info["pixels"] = {p.name: digest(p.read_bytes()) for p in (work / name).glob("*.png")
-                      if not p.name.startswith("chrome-")}
 
 
 def individual(cli, inputs, cases, engine, work, paints, report):
@@ -262,7 +277,7 @@ def replay(cli, inputs, cases, engine, slot, work, paints, report, prefix=""):
 def generated_hosts(cli, inputs, slot, work, paints, report, target):
     engine = "quickjs" if target == "script" else "native"
     profile = "release" if target == "rust" else "dev"
-    # Limit peak release compiler memory. Each generated main starts in a fresh process.
+    # Limit peak compiler memory. Each generated main starts in a fresh process.
     for offset in reversed(range(0, len(inputs), 8)):
         chunk = inputs[offset:offset + 8]
         report["active"] = [item["id"] for item in chunk]
@@ -300,6 +315,14 @@ def seal(cli, release, inputs, cases, out, work, paints, report):
     report.update(mode="seal", releaseCli=digest(release.read_bytes()))
     scripts = {k: v for k, v in cases.items() if v["behavior"] == "script"}
     rust = [i for i in inputs if cases[i["id"]]["behavior"] == "rust"]
+    for name in ("resolution", "viewport_axes/live"):
+        if name in cases:
+            fixture = out / "negative" / name
+            fixture.mkdir(exist_ok=True, parents=True)
+            (fixture / "App.rv").write_bytes((work / name / "App.rv").read_bytes())
+            for mode in ("required", "off"):
+                reject_zero_width(release, fixture, mode)
+            report.setdefault("rejections", []).append(name)
     if "computed" in cases:
         for action in ("check", "emit"):
             child = subprocess.run([release, action, "App.rv"], cwd=work / "computed",
@@ -427,7 +450,9 @@ def main():
     finally:
         report["seconds"] = time.monotonic() - start
         (work / "report.json").write_text(json.dumps(report, indent=2), encoding="utf8")
-        print(report["status"], len(report["inputs"]), "cases", len(report["hosts"]), "hosts",
+        total_hosts = sum(len(part.get("hosts", [])) for part in
+                          (report, report.get("quickjs", {}), report.get("generated", {})))
+        print(report["status"], len(report["inputs"]), "cases", total_hosts, "hosts",
               round(report["seconds"], 3), "s")
     if args.receipt:
         with args.receipt.open("x", encoding="utf8") as stream:
