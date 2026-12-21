@@ -16,7 +16,7 @@ from browser_case import chrome
 from native_hosts import NativeHosts, verify_actions, verify_steps
 from offline_batch import batch, digest, encode, require
 from verify import ROOT, inventory, manifest
-from paint_triplet import FRAMES
+from functools import partial
 import computed
 import relations
 import orientation
@@ -36,7 +36,7 @@ def plan(selected):
                             for key, (n, b, c) in spec["scenarios"].items()}
         else:
             item = dict(spec, browser=True)
-            if spec["runner"] == "scenario":
+            if spec["runner"] in ("scenario", "pixels"):
                 item["module"] = next(p.stem for p in command if isinstance(p, Path) and p.parent == HERE)
                 item["browser"] = "--browser" in command
                 item["options"] = [v for v in command if isinstance(v, str) and v.startswith("--") and v != "--browser"]
@@ -105,14 +105,18 @@ def prepare_inputs(browser, cases, work, report):
             if reference:
                 reference.replace(out / "chrome-frame.png")
             steps = [{"screenshot": str(out / "actual.png")}]
-        elif spec["runner"] == "scenario":
-            steps = importlib.import_module(spec["module"]).prepare(browser, out, spec["options"])
+        elif spec["runner"] in ("scenario", "pixels"):
+            prepared = importlib.import_module(spec["module"]).prepare(browser, out, spec["options"])
+            if spec["runner"] == "pixels":
+                steps, paints[name] = prepared
+            else:
+                steps = prepared
         elif spec["runner"] == "computed":
             steps = computed.prepare(browser, out)
         else:
             fixture = importlib.import_module(spec["module"]).fixture
             steps = fixture.prepare(browser, out, spec["behavior"] == "script", references)
-            paints[name] = fixture
+            paints[name] = partial(fixture.verify, out)
         require(len(steps) == spec["steps"], (name, len(steps), spec))
         files = [out / "App.rv", *sorted(out.glob("*.css"))]
         scenario = out / "steps.json"
@@ -137,7 +141,7 @@ def check_output(name, work, paints, report, mode):
         from details_content import verify_inheritance
         verify_inheritance(work / name, mode)
     if name in paints:
-        paints[name].verify(work / name, mode)
+        paints[name](mode)
     info = report["inputs"][name]
     for file, sha in info["files"].items():
         require(digest((work / name / file).read_bytes()) == sha, (name, file, "changed source"))
@@ -222,7 +226,8 @@ def replay(cli, inputs, cases, engine, slot, work, paints, report, prefix=""):
     report["replaySeconds"] = time.monotonic() - start
     for name in cases:
         report["active"] = name
-        check_output(name, work, paints, report, "batch")
+        paired = report.get("mode") == "seal" and (engine == "quickjs" or cases[name]["behavior"] != "script")
+        check_output(name, work, paints, report, "required" if paired else "batch")
 
 
 def static_rust(cli, inputs, slot, work, paints, report):
@@ -256,7 +261,7 @@ def static_rust(cli, inputs, slot, work, paints, report):
             result = json.loads(child.stdout)
             verify_actions(result, json.loads(Path(item["scenario"]).read_bytes()))
             report["inputs"][name]["results"] = result["steps"]
-            check_output(name, work, paints, report, "static-rust")
+            check_output(name, work, paints, report, "off" if report.get("mode") == "seal" else "static-rust")
 
 
 def seal(cli, release, inputs, cases, out, work, paints, report):
@@ -272,11 +277,13 @@ def seal(cli, release, inputs, cases, out, work, paints, report):
 
     def clear(names):
         for name in names:
-            if "/" in name and cases[name]["runner"] == "series":
-                (work / name / "actual.png").unlink(missing_ok=True)
-            if name in paints:
-                for frame in FRAMES:
-                    (work / name / (frame + ".png")).unlink(missing_ok=True)
+            folder = work / name
+            steps = json.loads((folder / "steps.json").read_bytes())
+            for step in steps:
+                if "screenshot" in step:
+                    path = Path(step["screenshot"])
+                    require(path.parent == folder and path.suffix == ".png", (name, path))
+                    path.unlink(missing_ok=True)
 
     for name in ("contents", "contents-grid"):
         if name in cases:
@@ -289,17 +296,14 @@ def seal(cli, release, inputs, cases, out, work, paints, report):
     shared = {k: Path(host["executable"]).resolve() for host in report["hosts"] for k in host["cases"]}
     if scripts:
         clear(scripts)
-        quick = report["quickjs"] = dict(inputs={k: pending(k) for k in scripts})
+        quick = report["quickjs"] = dict(mode="seal", inputs={k: pending(k) for k in scripts})
         replay(cli, [i for i in inputs if i["id"] in scripts], scripts, "quickjs",
                out / "slot", work, paints, quick, "quickjs-")
         shared.update({k: Path(host["executable"]).resolve() for host in quick["hosts"] for k in host["cases"]})
-    # The original full-frame comparison used QuickJS for scripts and native otherwise.
-    for name in paints:
-        paints[name].verify(work / name, "required")
     clear(cases)
-    generated = report["generated"] = dict(hosts=[], inputs={k: pending(k) for k in report["inputs"]})
+    generated = report["generated"] = dict(mode="seal", hosts=[], inputs={k: pending(k) for k in report["inputs"]})
     # Preserve the existing release chunks when extending the interaction suite.
-    rust.sort(key=lambda i: {"scenario": 1, "series": 2}.get(cases[i["id"]]["runner"], 0))
+    rust.sort(key=lambda i: {"scenario": 1, "series": 2, "pixels": 3}.get(cases[i["id"]]["runner"], 0))
     static_rust(cli, rust, out / "static-slot", work, paints, generated)
     for host in generated["hosts"]:
         for name in host["cases"]:
@@ -313,9 +317,7 @@ def seal(cli, release, inputs, cases, out, work, paints, report):
             result = json.loads(child.stdout)
             require(Path(result["executable"]).resolve() != shared[name], name)
             generated["inputs"][name]["results"] = result["steps"]
-            check_output(name, work, paints, generated, "compiled")
-        if name in paints:
-            paints[name].verify(work / name, "off")
+            check_output(name, work, paints, generated, "off")
     require(digest(release.read_bytes()) == report["releaseCli"], "Release CLI changed")
 
 
