@@ -169,7 +169,12 @@ fn prepare(state: &Rc<RefCell<WindowState>>, scene: &mut Scene) {
     }
     if let Err(e) = view.live.present_bitmaps(scene) { view.fail(e); return; }
     match view.live.images.pump(scene,false) {
-        Ok(events)=>if let Err(e)=view.bridge.image_events(events){view.fail(e);},
+        Ok(events) if !events.is_empty()=>{
+            view.live.image_events(events);
+            let view=&mut *view;
+            if let Err(e)=view.bridge.keyboard(&view.live,scene){view.fail(e);return}
+        }
+        Ok(_)=>{},
         Err(e)=>view.fail(e),
     }
     if let Err(e)=view.bridge.native_message(None){view.fail(e);return}

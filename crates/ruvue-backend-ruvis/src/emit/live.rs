@@ -26,7 +26,8 @@ fn invalid_image_content(node: &UiNode, hidden: bool) -> bool {
             || a.name == "tabindex"
             || a.role == Role::Reference
             || (matches!(a.role, Role::Event | Role::NativeListener)
-                && !(node.tag == "img" && matches!(a.name.as_str(), "load" | "error")))
+                && !(node.tag == "img"
+                    && matches!(a.name.split('.').next(), Some("load" | "error" | "abort"))))
     }) || node
         .children
         .iter()
@@ -54,9 +55,6 @@ struct Link {
     image: Option<images::Source>,
     surface: Option<[String; 3]>,
     graphics: Option<(bool, String)>,
-    load: Option<String>,
-    layout_event: Option<(String, Option<String>)>,
-    error: Option<String>,
     model_owner: Option<(usize, String)>,
     generation: Option<String>,
     label_field: Option<String>,
@@ -70,12 +68,11 @@ struct Link {
     text: Option<String>,
     click: Option<String>,
     close: Option<String>,
-    draggable: Option<bool>,
+    draggable: Option<(bool, String)>,
     standard: Vec<(String, String, Option<String>)>,
     scrollbars: bool,
     windowed: bool,
     lazy_editor: bool,
-    viewport_event: Option<String>,
     hint: bool,
     slot_label: Option<(bool, String)>,
     slot_description: Option<(bool, String)>,
@@ -297,7 +294,7 @@ fn read_source(
     }
     let imports = c.setup.imports.clone();
     let mut contracts = BTreeMap::new();
-    ruvue_compiler::lower_bindings(&mut c, |tag, name| {
+    ruvue_compiler::lower_component_bindings(&mut c, |tag| {
         let source = imports.get(tag)?;
         if !contracts.contains_key(tag) {
             let file = path.parent()?.join(source);
@@ -305,13 +302,9 @@ fn read_source(
             let api = ruvue_compiler::compile_with_resolver(&contents, file.parent()?, resolver)
                 .ok()?
                 .public_api();
-            contracts.insert(tag.to_string(), api);
+            contracts.insert(tag.to_string(), std::rc::Rc::new(api));
         }
-        let api = contracts.get(tag)?;
-        api.props
-            .get(name)
-            .or_else(|| api.models.get(name))
-            .map(|p| p.ty.clone())
+        contracts.get(tag).cloned()
     })
     .map_err(diagnostic)?;
     choices::native_controls(&mut c).map_err(|(at, msg)| Diagnostic::new(path, &src, at, msg))?;
@@ -1064,12 +1057,7 @@ impl Pass<'_> {
                         || a.name != "click"
                             && ruvue_view::event_binding::native_fields(&a.name).is_some() =>
                 {
-                    if !name(&a.value)
-                        && !matches!(
-                            a.value.as_str(),
-                            "@setPointerCapture" | "@releasePointerCapture"
-                        )
-                    {
+                    if !name(&a.value) && !ruvue_view::event_binding::host_action(&a.value) {
                         return Err(error(a.byte, "Expected a native event handler".into()));
                     }
                     if let Some(key) = KeyBinding::parse(&a.name, a.value.clone())
@@ -1084,12 +1072,21 @@ impl Pass<'_> {
                             "Duplicate normalized keyboard listener".into(),
                         ));
                     }
-                    link.standard.push((a.name, a.value, None));
-                }
-                Role::Event if a.name == "viewport" && n.source_tag == "div" && name(&a.value) => {
-                    if link.viewport_event.replace(a.value).is_some() {
-                        return Err(error(a.byte, "Duplicate viewport listener".into()));
+                    if a.name.split('.').next() == Some("resize") && n.source_tag != "window" {
+                        return Err(error(
+                            a.byte,
+                            "resize targets window only. Observe element size with ResizeObserver"
+                                .into(),
+                        ));
                     }
+                    let listener = if let Some((path, mods)) =
+                        a.name.strip_prefix('[').and_then(|s| s.split_once(']'))
+                    {
+                        format!("[{}:{}]{mods}", binding(path, a.byte)?, a.byte)
+                    } else {
+                        a.name
+                    };
+                    link.standard.push((listener, a.value, None));
                 }
                 Role::Literal if a.name == "windowing" && n.source_tag == "div" => {
                     link.windowed = match a.value.as_str() {
@@ -1104,29 +1101,6 @@ impl Pass<'_> {
                         "none" => false,
                         _ => return Err(error(a.byte, "Expected scrollbars=auto or none".into())),
                     };
-                }
-                Role::Event if a.name == "layout" => {
-                    if !matches!(n.source_tag.as_str(), "div" | "surface") || !name(&a.value) {
-                        return Err(error(
-                            a.byte,
-                            "@layout requires a named script handler on div or surface".into(),
-                        ));
-                    }
-                    if link.layout_event.replace((a.value, None)).is_some() {
-                        return Err(error(a.byte, "Duplicate layout listener".into()));
-                    }
-                }
-                Role::Event
-                    if image && name(&a.value) && matches!(a.name.as_str(), "load" | "error") =>
-                {
-                    let slot = if a.name == "load" {
-                        &mut link.load
-                    } else {
-                        &mut link.error
-                    };
-                    if slot.replace(a.value).is_some() {
-                        return Err(error(a.byte, "Duplicate image listener".into()));
-                    }
                 }
                 Role::Literal | Role::Binding
                     if matches!(
@@ -1586,12 +1560,19 @@ impl Pass<'_> {
                     }
                     link.keys.push(b);
                 }
-                Role::Literal if a.name == "draggable" => {
-                    attrs.push(selector_input(&a));
-                    link.draggable = match a.value.to_ascii_lowercase().as_str() {
-                        "true" => Some(true),
-                        "false" => Some(false),
-                        _ => None,
+                Role::Literal | Role::Binding if a.name == "draggable" => {
+                    if link.draggable.is_some() {
+                        return Err(error(a.byte, "Duplicate draggable".into()));
+                    }
+                    link.draggable = if a.role == Role::Binding {
+                        Some((true, binding(&a.value, a.byte)?))
+                    } else {
+                        attrs.push(selector_input(&a));
+                        match a.value.to_ascii_lowercase().as_str() {
+                            "true" => Some((false, "true".into())),
+                            "false" => Some((false, "false".into())),
+                            _ => None,
+                        }
                     };
                 }
                 Role::DefaultAction
@@ -1659,8 +1640,9 @@ impl Pass<'_> {
         }
         let activation = link.click.is_some()
             || link.standard.iter().any(|(name, _, _)| {
-                matches!(name.split('.').next(), Some("click"))
-                    && !name.split('.').any(|m| matches!(m, "right" | "middle"))
+                name.starts_with('[')
+                    || matches!(name.split('.').next(), Some("click"))
+                        && !name.split('.').any(|m| matches!(m, "right" | "middle"))
             });
         if label_element && (activation || link.role.is_some()) {
             return Err(error(
@@ -1941,7 +1923,14 @@ impl Pass<'_> {
                     .into(),
             ));
         }
-        if field && link.editor_input.is_none() && has_bound_value {
+        if field
+            && link.editor_input.is_none()
+            && has_bound_value
+            && !link
+                .standard
+                .iter()
+                .any(|(name, _, _)| ruvue_view::event_binding::editor_input_listener(name))
+        {
             return Err(error(n.byte, "Editor :value requires @input".into()));
         }
         if field && (link.editor.is_none() || unnamed && link.element_id.is_none()) {
@@ -2189,19 +2178,6 @@ fn compile_inner(
         ));
     }
     for link in &mut pass.links {
-        if let Some((event, generation)) = &mut link.layout_event {
-            if !c.setup.functions.contains_key(event) {
-                return Err(Diagnostic::new(
-                    path,
-                    &src,
-                    link.byte,
-                    format!("@layout requires a script handler: {event}"),
-                ));
-            }
-            if let Some((site, _)) = graph.handlers.get(event) {
-                *generation = graph.generations.get(site).cloned();
-            }
-        }
         for (_, event, version) in &mut link.standard {
             if let Some((site, _)) = graph.handlers.get(event) {
                 *version = graph.generations.get(site).cloned();
@@ -2248,8 +2224,6 @@ fn compile_inner(
             .as_ref()
             .or(link.close.as_ref())
             .or(link.editor_input.as_ref())
-            .or(link.load.as_ref())
-            .or(link.error.as_ref())
             .and_then(|e| graph.handlers.get(e))
         {
             link.generation = graph.generations.get(site).cloned();
@@ -2293,6 +2267,7 @@ fn compile_inner(
                 &link.aria_description,
                 ValueType::String,
             ),
+            ("draggable", &link.draggable, ValueType::String),
             ("indeterminate", &link.indeterminate, ValueType::Bool),
             ("aria-required", &link.aria_required, ValueType::Bool),
             ("aria-labelledby", &link.labelled_by, ValueType::String),
@@ -2315,7 +2290,7 @@ fn compile_inner(
                 && !source.starts_with('.')
                 && !c.setup.interface.properties.get(source).is_some_and(|p| {
                     p.ty == ty
-                        || attr == "aria-current" && p.ty == ValueType::Bool
+                        || matches!(attr, "aria-current" | "draggable") && p.ty == ValueType::Bool
                         || ty == ValueType::Float && p.ty == ValueType::Int
                         || matches!(attr, "aria-valuemin" | "aria-valuemax" | "aria-valuenow")
                             && link.role.as_deref() == Some("spinbutton")
@@ -2392,12 +2367,17 @@ fn compile_inner(
                 format!("dialog requires a writable boolean: {id}"),
             ));
         }
+        let handles_input = link.editor_input.is_some()
+            || link
+                .standard
+                .iter()
+                .any(|(name, _, _)| ruvue_view::event_binding::editor_input_listener(name));
         if let Some(field) = &link.editor
-            && !(c.rust.is_some() && field.starts_with('.') && link.editor_input.is_some())
+            && !(c.rust.is_some() && field.starts_with('.') && handles_input)
             && !c.setup.interface.properties.get(field).is_some_and(|p| {
                 p.ty == ValueType::String
                     && (matches!(p.access, Access::Private | Access::Model | Access::Output)
-                        || link.editor_input.is_some() && p.access == Access::Computed)
+                        || handles_input && p.access == Access::Computed)
             })
         {
             return Err(Diagnostic::new(
@@ -2514,8 +2494,6 @@ fn compile_inner(
                 || l.runs.iter().any(|(kind, _)| *kind == 1)
                 || l.condition.is_some()
                 || l.close.is_some()
-                || l.load.is_some()
-                || l.error.is_some()
                 || l.click.as_ref().is_some_and(|e| !e.contains('.'))
         })
     {
@@ -2718,10 +2696,9 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         .unwrap();
         writeln!(
             attrs,
-            "graphics:{:?},draggable:{:?},viewport_event:{:?},scrollbars:{:?},windowed:{:?},hint:{:?},slot_label:{:?},slot_description:{:?},model_owner:{:?},editor:{:?},label:{:?},popup:{:?},close:{:?},editor_input:{:?},lazy_editor:{},",
+            "graphics:{:?},draggable:{:?},scrollbars:{:?},windowed:{:?},hint:{:?},slot_label:{:?},slot_description:{:?},model_owner:{:?},editor:{:?},label:{:?},popup:{:?},close:{:?},editor_input:{:?},lazy_editor:{},",
             link.graphics,
             link.draggable,
-            link.viewport_event,
             link.scrollbars,
             link.windowed,
             link.hint,link.slot_label,link.slot_description,link.model_owner, link.editor, link.label, link.popup, link.close,   link.editor_input,link.lazy_editor
@@ -2741,7 +2718,6 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
             link.aria_hidden, link.aria_description, link.indeterminate, link.autofocus
         )
         .unwrap();
-        writeln!(attrs, "layout_event:{:?},", link.layout_event).unwrap();
         writeln!(
             out,
             "query_classes:&{:?},class_fields:&{:?},relations:&{:?},text_case:&{:?},",
@@ -3078,28 +3054,6 @@ fn script_module(
         }
         exports.push_str("});\n");
     }
-    let layouts = links
-        .iter()
-        .filter_map(|l| l.layout_event.as_ref().map(|(name, _)| name))
-        .collect::<BTreeSet<_>>();
-    if !layouts.is_empty() {
-        // Pass only scalars across the worker boundary. Construct the public
-        // record in the receiving engine, with no reference to a scene handle.
-        exports.push_str(
-            "globalThis.__rvLayout=((listeners)=>(name,key,version,x,y,width,height)=>{\n\
-             const box=x==null?null:{x,y,width,height},fn=listeners[name];\n\
-             if(version==null)fn(box,key);else fn(box,key,version);\n\
-             })({\n",
-        );
-        for name in layouts {
-            if let Some((site, method)) = graph.handlers.get(name) {
-                writeln!(exports, "[{name:?}]:(box,key,version)=>__dispatchComponent({site},{method:?},key,version,undefined,box),").unwrap();
-            } else {
-                writeln!(exports, "[{name:?}]:{name},").unwrap();
-            }
-        }
-        exports.push_str("});\n");
-    }
     for l in links {
         for (_, field) in l.runs.iter().filter(|(kind, _)| *kind == 1) {
             if !field.starts_with('.') && !props.contains_key(field) {
@@ -3117,23 +3071,15 @@ fn script_module(
         for event in l
             .click
             .iter()
-            .chain(l.viewport_event.iter())
             .chain(
                 l.standard
                     .iter()
-                    .filter(|(_, handler, _)| {
-                        !matches!(
-                            handler.as_str(),
-                            "@setPointerCapture" | "@releasePointerCapture"
-                        )
-                    })
+                    .filter(|(_, handler, _)| !ruvue_view::event_binding::host_action(handler))
                     .map(|entry| &entry.1),
             )
             .chain(l.close.iter())
             .chain(l.reset_action.iter())
             .chain(l.selection.iter().flat_map(|s| s[1..].iter()))
-            .chain(l.load.iter())
-            .chain(l.error.iter())
             .chain(l.keys.iter().map(|k| &k.handler))
             .filter(|e| !e.contains('.'))
         {
@@ -3222,16 +3168,10 @@ fn script_module(
             l.click
                 .as_deref()
                 .into_iter()
-                .chain(l.viewport_event.as_deref())
                 .chain(
                     l.standard
                         .iter()
-                        .filter(|(_, handler, _)| {
-                            !matches!(
-                                handler.as_str(),
-                                "@setPointerCapture" | "@releasePointerCapture"
-                            )
-                        })
+                        .filter(|(_, handler, _)| !ruvue_view::event_binding::host_action(handler))
                         .map(|entry| entry.1.as_str()),
                 )
                 .chain(l.close.as_deref())
@@ -3241,8 +3181,6 @@ fn script_module(
                         .iter()
                         .flat_map(|s| s[1..].iter().map(String::as_str)),
                 )
-                .chain(l.load.as_deref())
-                .chain(l.error.as_deref())
                 .chain(l.keys.iter().map(|k| k.handler.as_str()))
         })
         .filter(|e| !e.contains('.'))

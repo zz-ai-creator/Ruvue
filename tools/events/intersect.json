@@ -1,0 +1,7 @@
+[
+  {"click":"Start"},{"assertVisible":"Seen Y0"},
+  {"click":"Change"},{"assertVisible":"Seen Y0 Y50"},
+  {"click":"Hide"},{"assertVisible":"Seen Y0 Y50 N0"},
+  {"click":"Hide"},{"assertVisible":"Seen Y0 Y50 N0 Y50"},
+  {"click":"Stop"},{"click":"Change"},{"assertVisible":"Seen Y0 Y50 N0 Y50"}
+]

@@ -25,16 +25,28 @@ with tempfile.TemporaryDirectory() as temp:
     for engine in ("quickjs", "v8"):
         check(folder, engine, """
 <template><window width="320px" height="240px">
-  <text>layouts {{ count }}</text>
-  <div v-for="row in rows" :key="row.id" class="box" @layout="measure"/>
+  <button @click="start()">Start</button><text>layouts {{ count }}</text>
+  <div v-for="row in rows" :key="row.id" class="box"/>
 </window></template>
 <script setup lang="js">
+import {document} from "ruvue/host"
 const count=ref(0)
 const rows=ref(Array.from({length:1025},(_,i)=>({id:String(i)})))
-function measure(box){count.value++}
+function start(){
+  const seen=new Set()
+  for(const box of document.querySelectorAll("div")){
+    const observer=new document.defaultView.ResizeObserver(entries=>{
+      if(entries.length!==1||entries[0].target!==box||seen.has(box))throw Error("invalid layout delivery")
+      seen.add(box)
+      count.value++
+      observer.disconnect()
+    })
+    observer.observe(box)
+  }
+}
 </script>
 <style>.box { height:1px; flex-shrink:0; }</style>
-""", [{"advanceMs":40},{"assertVisible":"layouts 1025"}])
+""", [{"click":"Start"},{"advanceMs":40},{"assertVisible":"layouts 1025"}])
     keys = ",".join(f'"k{i}"' for i in range(1024))
     check(folder, "native", """
 <template><window width="320px" height="240px">

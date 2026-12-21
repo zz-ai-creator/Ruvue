@@ -1,0 +1,23 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { log:String, accepted:bool }
+impl State {
+ fn record(&mut self, e:EventSnapshot){
+    if e.target_id()=="opt" && e.event_type()=="click" {
+        self.log.push_str(&format!(" {}{}",e.current_target_id(),e.event_phase()));
+    }
+ }
+ fn choice(&mut self, e:EventSnapshot, checked:bool){
+    self.record(e);
+    self.log.push_str(&format!(" {checked}"));
+ }
+}
+</script>
+<template>
+ <window width="480px" height="240px">
+  <div id="panel" @click.capture="record" @click="record">
+   <input id="opt" type="checkbox" aria-label="Accept" v-model="accepted" @click="choice($event,$event.target.checked)"/>
+  </div>
+  <text>Log{{ log }}</text>
+ </window>
+</template>

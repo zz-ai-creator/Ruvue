@@ -26,17 +26,19 @@ impl WebEffects {
         self.scroll_origins.clear();
         self.directions.retain(|&id,(offsets,_)|live.by_instance(id).and_then(|(_,node)|scene.editor(node.handle)).is_some_and(|ed|ed.selection_offsets()==*offsets));
         if self.observations.is_empty(){return false}
-        let time=app.document().default_view().performance_now();
+        let time=app.frame_timestamp(std::time::Instant::now());
         let mut ready=false;
         self.observations.retain(|_,(owner,sub)|{
             let Some((_,node))=live.by_instance(sub.instance) else{ready|=*owner!=0;return *owner!=0};
             let pending=sub.pending.is_some();
             let root=sub.root_bounds(scene.logical_size());
+            // @layout_sample_begin
             if let Ok(Some(bounds))=scene.layout_bounds(node.handle){
                 use ruvue_runtime::app::DomRect;
                 let [x,y,w,h]=bounds.map(f64::from);
                 sub.sample(web_intersection(scene,node.handle,DomRect::new(x,y,w,h),root,time));
             }else{sub.no_box(time,root)}
+            // @layout_sample_end
             ready|=!pending&&sub.pending.is_some();
             true
         });
@@ -45,7 +47,9 @@ impl WebEffects {
     fn apply(&mut self,instance:u64,h:Handle,scene:&mut Scene,op:ruvue_runtime::app::WebOp)->ruvue_runtime::app::WebValue{
         use ruvue_runtime::app::{WebOp as W,WebValue as V,WebError,LayoutSubscription};
         if matches!(op,W::Observe(..)|W::Animate(..)){
-            if self.observations.len()+self.animations.len()>=512||self.serial==u32::MAX{return V::Failure(WebError::ResourceLimit)}
+            // Keep layout subscriptions bounded while allowing a full worker queue plus overflow.
+            let limit=if matches!(op,W::Observe(..)){2048}else{512};
+            if self.observations.len()+self.animations.len()>=limit||self.serial==u32::MAX{return V::Failure(WebError::ResourceLimit)}
             self.serial+=1;
         }
         match op{

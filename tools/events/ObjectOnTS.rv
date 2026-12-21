@@ -1,0 +1,13 @@
+<script setup lang="ts">
+import Emitter from './EmitterTS.rv'
+const log=ref("")
+function both(id:number,flag:boolean){log.value+=" "+id+"/"+flag}
+function reset(){log.value=""}
+</script>
+<template>
+  <window width="420px" height="200px">
+    <Emitter v-on="{select:both,click:both}"/>
+    <button v-on="{click: () => reset()}">Clear</button>
+    <text>Log{{ log }}</text>
+  </window>
+</template>

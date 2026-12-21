@@ -1,0 +1,17 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { checked:bool, pick:String, log:String }
+impl State {
+ fn seen(&mut self,e:EventSnapshot,v:String,checked:bool,partial:bool){
+  if e.event_phase()==2 && !partial {self.log.push_str(&format!(" {}:{v}:{checked}",e.event_type()));}
+ }
+}
+</script>
+<template>
+ <window width="960px" height="220px">
+  <input type="checkbox" aria-label="Default" v-model="checked" @click="seen($event,$event.target.value,$event.target.checked,$event.target.indeterminate)" @input="seen($event,$event.target.value,$event.target.checked,$event.target.indeterminate)" @change="seen($event,$event.target.value,$event.target.checked,$event.target.indeterminate)"/>
+  <input type="radio" name="mode" aria-label="Read" value="read" v-model="pick" @click="seen($event,$event.target.value,$event.target.checked,$event.target.indeterminate)" @input="seen($event,$event.target.value,$event.target.checked,$event.target.indeterminate)" @change="seen($event,$event.target.value,$event.target.checked,$event.target.indeterminate)"/>
+  <input type="radio" name="mode" aria-label="Write" value="write" v-model="pick" @click="seen($event,$event.target.value,$event.target.checked,$event.target.indeterminate)" @input="seen($event,$event.target.value,$event.target.checked,$event.target.indeterminate)" @change="seen($event,$event.target.value,$event.target.checked,$event.target.indeterminate)"/>
+  <text>Log{{ log }}</text>
+ </window>
+</template>

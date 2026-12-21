@@ -132,11 +132,13 @@ pub enum WebOp {
     InsertText(String),
     Undo,
 }
+type WebBatch = (Vec<(u32, f64)>, Vec<(u32, Option<LayoutObservation>)>);
+
 #[derive(Serialize, Debug)]
 #[serde(untagged)]
 #[doc(hidden)]
 pub enum WebValue {
-    Batch((Vec<(u32, f64)>, Vec<(u32, Option<LayoutObservation>)>)),
+    Batch(WebBatch),
     Nodes(Vec<u64>),
     Bool(bool),
     Classes(Vec<String>),

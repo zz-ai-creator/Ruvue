@@ -1,6 +1,6 @@
 <template>
   <window width="500px" height="420px">
-    <div id="rows" class="rows" @viewport="observe"/>
+    <div id="rows" class="rows" @scroll="observe()"/>
     <button @click="load">Load</button>
     <button @click="seek">Seek</button>
     <button @click="measure">Measure</button>
@@ -17,8 +17,11 @@ const viewport = ref("")
 const status = ref("")
 const ticket = ref("")
 const query = ref("")
-function observe(x: number,y: number,mx: number,my: number) {
-  viewport.value = ["Scroll",y,"limit",my].join(" ")
+function observe() {
+  afterFrame(()=>{
+    const [y,my] = elements("rows")[0].snapshot().scroll
+    viewport.value = ["Scroll",y,"limit",my].join(" ")
+  })
 }
 function load() {
   document.getElementById("rows").native.collection({rows:Array.from({length:10000},(_,i)=>[i,24,"Item "+i])})

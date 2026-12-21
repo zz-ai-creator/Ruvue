@@ -18,9 +18,19 @@ body{margin:0} #parent{width:200px;height:100px} #inside{width:80px;height:40px}
 <button id="after">After</button></main>"""
 
 
-def record(browser, scale, vue):
+RELATED = {
+    "one": {"pointerover": "P", "mouseout": "M", "focus": "F", "blur": "B"},
+    "two": {"pointerover": "P", "focus": "F", "blur": "A"},
+}
+RELATED_HTML = """<!doctype html><style>
+body{margin:0} button{display:block;width:120px;height:40px}
+</style><main id="app"><button id="one">One</button><button id="two">Two</button>
+<button>Three</button></main>"""
+
+
+def record(browser, scale, vue, related=False):
     page = browser.new_page(viewport={"width": 320, "height": 220}, device_scale_factor=scale)
-    page.set_content(HTML)
+    page.set_content(RELATED_HTML if related else HTML)
     page.evaluate("""() => {
         window.trace=[];
         window.mark=(symbol,e)=>trace.push({symbol,type:e.type,phase:e.eventPhase,
@@ -40,11 +50,17 @@ def record(browser, scale, vue):
             }
         }
         if(vue) Vue.createApp({methods:{mark:window.mark}}).mount('#app');
-    }""", [LISTENERS, vue])
-    for x, y in [(20, 20), (140, 60), (280, 180)]:
-        page.mouse.move(x, y)
-    page.keyboard.press("Tab")
-    page.keyboard.press("Tab")
+    }""", [RELATED if related else LISTENERS, vue])
+    if related:
+        page.mouse.move(20, 20)
+        page.mouse.move(20, 60)
+        for button in page.locator("button").all():
+            button.focus()
+    else:
+        for x, y in [(20, 20), (140, 60), (280, 180)]:
+            page.mouse.move(x, y)
+        page.keyboard.press("Tab")
+        page.keyboard.press("Tab")
     result = page.evaluate("window.trace")
     page.close()
     return result
@@ -68,7 +84,14 @@ def main():
             order = "".join(e["symbol"] for e in html)
             if order != expected:
                 raise RuntimeError((order, expected))
-            print(browser.version, scale, order)
+            left, right = [record(browser, scale, mode, True) for mode in (False, True)]
+            sequence = "".join(e["symbol"] + (e.get("related") or "") for e in left)
+            steps = json.loads(Path(__file__).with_name("related.json").read_bytes())
+            if (left != right or [e.get("related") for e in left] !=
+                    [None, "one", "two", None, "two", "one", ""] or
+                    "Order " + sequence != steps[-1]["assertVisible"]):
+                raise RuntimeError((left, right))
+            print(browser.version, scale, order, sequence)
         browser.close()
 
 

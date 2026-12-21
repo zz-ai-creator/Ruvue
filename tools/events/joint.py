@@ -21,10 +21,35 @@ ruvue-compiler={path="../../crates/ruvue-compiler"}
 """ % json.dumps(renderer.as_posix(), ensure_ascii=False), encoding="utf-8")
 sources = ['include!("../../../crates/ruvue-backend-ruvis/src/emit/raw_input.rs");']
 sources.append('include!("../../../crates/ruvue-backend-ruvis/src/emit/toggle.rs");')
-tests = ["joint", "toggle"]
+tests = ["joint", "toggle", "resources"]
+effects = "--effects" in sys.argv
+empty = "--empty" in sys.argv
+if empty:
+    sys.argv.remove("--empty")
+    assert effects
+    tests.append("empty")
+for module in (["drag_empty"] if empty else ["drag_primary", "drag_required"] if effects else ["drag_primary"] if "--drag" in sys.argv else []):
+    sources.append(f'include!("../../../crates/ruvue-backend-ruvis/src/emit/{module}.rs");')
+if effects:
+    sys.argv.remove("--effects")
+    sources.append('include!("../../../crates/ruvue-backend-ruvis/src/emit/drag_effects.rs");')
+    tests.append("effects")
+else:
+    sources.append('include!("../../../crates/ruvue-backend-ruvis/src/emit/drag_target.rs");')
 if "--drag" in sys.argv:
+    if not effects:
+        sources.append('include!("../../../crates/ruvue-backend-ruvis/src/emit/drag_bool.rs");')
     sys.argv.remove("--drag")
     sources.append('include!("../../../crates/ruvue-backend-ruvis/src/emit/drag.rs");')
+    native = "--source-modifiers" in sys.argv
+    if native:
+        assert effects
+        sys.argv.remove("--source-modifiers")
+        tests.append("source_modifiers")
+    elif effects:
+        sources.append('include!("../../../crates/ruvue-backend-ruvis/src/emit/drag_end_effect.rs");')
+    callbacks = "drag_native" if native else "drag_callbacks"
+    sources.append(f'include!("../../../crates/ruvue-backend-ruvis/src/emit/{callbacks}.rs");')
     tests.append("drag")
 if "--clipboard" in sys.argv:
     sys.argv.remove("--clipboard")

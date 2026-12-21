@@ -1,16 +1,22 @@
 <script setup lang="ts">
+import { document, viewport } from "ruvue/host"
 const count = ref(0)
 const report = ref("")
-function observe(x: number, y: number, mx: number, my: number, w: number, h: number, shown: boolean,
-                 left: number, top: number, right: number, bottom: number) {
-  count.value++
-  report.value = [count.value,shown,left,top,right,bottom].join(" ")
-}
+const observer=new document.defaultView.IntersectionObserver(entries=>{
+    const v=viewport()
+    for(const entry of entries){
+        const box=entry.intersectionRect
+        const sx=v.physical[0]/v.logical[0], sy=v.physical[1]/v.logical[1]
+        count.value++
+        report.value=[count.value,entry.isIntersecting,box.left*sx,box.top*sy,box.right*sx,box.bottom*sy].join(" ")
+    }
+},{threshold:[0,.5]})
+document.defaultView.requestAnimationFrame(()=>observer.observe(document.getElementById("child")))
 </script>
 <template>
   <window width="480px" height="300px">
     <div class="panel">
-      <div class="child" @viewport="observe"/>
+      <div class="child" id="child"/>
       <div class="child"/>
     </div>
     <text>{{ report }}</text>

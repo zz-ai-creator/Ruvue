@@ -1,0 +1,8 @@
+[
+  {"assertVisible":"Log sfade0"},
+  {"advanceMs":50},{"setMotion":"reduce"},
+  {"assertVisible":"Log sfade0 cfade50"},
+  {"advanceMs":400},{"assertVisible":"Log sfade0 cfade50"},
+  {"setMotion":"no-preference"},{"assertVisible":"Log sfade0 cfade50 sfade0"},
+  {"advanceMs":350},{"assertVisible":"Log sfade0 cfade50 sfade0 efade300"}
+]

@@ -1,0 +1,12 @@
+<script setup lang="js">
+import Emitter from './EmitterJS.rv'
+const log=ref("")
+function both(id,flag){log.value+=" "+id+"/"+flag}
+function first(id){log.value+=" "+id}
+</script>
+<template>
+  <window width="420px" height="200px">
+    <Emitter @select="both" v-on:click="first($event)"/>
+    <text>Log{{ log }}</text>
+  </window>
+</template>

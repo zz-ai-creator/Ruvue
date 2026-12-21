@@ -1,0 +1,16 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { name:String, log:String }
+impl State {
+ fn toggle(&mut self){ self.name=if self.name=="click" {"pointerdown"} else {"click"}.into(); }
+ fn record(&mut self,kind:String){self.log.push_str(&kind);}
+ fn once(&mut self){self.log.push('!');}
+}
+</script>
+<template>
+ <window width="520px" height="200px">
+  <button style="height:40px;width:100px" @click="toggle()">Switch</button>
+  <button style="height:40px;width:100px" @click.capture.once="once()" v-on:[name].once="record($event.type)">Target</button>
+  <text>Log{{ log }}</text>
+ </window>
+</template>

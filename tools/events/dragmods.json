@@ -1,0 +1,9 @@
+[
+ {"pointerDown":[20,20]},{"keyDown":"Control"},{"pointerMove":[40,90]},
+ {"assertVisible":"Log none/0100 copy/0100"},
+ {"keyUp":"Control"},{"keyDown":"Shift"},{"pointerUp":[40,90]},{"keyUp":"Shift"},
+ {"assertVisible":"Log none/0100 copy/0100 moved move/1000 move/1000"},
+ {"pointerDown":[20,20]},{"keyDown":"Meta"},{"pointerMove":[40,90]},
+ {"keyUp":"Meta"},{"keyDown":"Alt"},{"pointerUp":[40,90]},{"keyUp":"Alt"},
+ {"assertVisible":"Log none/0100 copy/0100 moved move/1000 move/1000 none/0001 copy/0001 link/0010 link/0010"}
+]

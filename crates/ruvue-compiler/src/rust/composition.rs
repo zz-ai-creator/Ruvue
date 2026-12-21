@@ -13,7 +13,7 @@ impl Module {
             .partition(|a| match a.role {
                 Role::Class | Role::Style => true,
                 Role::Event => {
-                    !self.emits.contains_key(&kebab(&a.name))
+                    !self.emits.contains_key(&kebab(a.emit_name()))
                         && (matches!(
                             a.name.as_str(),
                             "click" | "focus" | "blur" | "pointerenter" | "pointerleave"
@@ -155,7 +155,24 @@ impl Module {
         assign: Option<Target>,
         next: Option<String>,
     ) -> String {
-        let key = format!("rvOn{}", self.plan.events.len());
+        // The scalar event ABI is a prefix of the path-aware ABI. Opt out
+        // explicitly so unmarked JS and mixed component handlers keep the path.
+        let prefix = if self.scope.common_event
+            && self.current().actions.get(&name).is_some_and(|action| {
+                action.event_path.is_none() && action.event_snapshot.is_none()
+            }) {
+            "rvOnScalar"
+        } else {
+            "rvOn"
+        };
+        // Delegated editor listeners reserve typed slots even for a descendant
+        // whose input is a plain Event. Keep the common snapshot at a fixed offset.
+        let projection = match self.scope.native_fields {
+            Some(fields) if fields == ruvue_view::event_binding::EDITOR_INPUT => "Editor",
+            Some([("target.value", _)]) if self.scope.common_event => "Value",
+            _ => "",
+        };
+        let key = format!("{prefix}{projection}{}", self.plan.events.len());
         self.plan.events.insert(
             key.clone(),
             Event {
@@ -220,14 +237,54 @@ impl Module {
                 .args
                 .clone()
         };
-        let args = if let Some(args) = arguments {
+        let snapshot = self
+            .current()
+            .actions
+            .get(name)
+            .and_then(|a| a.event_snapshot);
+        if snapshot.is_some() && !self.scope.common_event {
+            return Err(Error::new(
+                at,
+                "EventSnapshot requires a native Event listener",
+            ));
+        }
+        let mut args = if let Some(args) = arguments {
             self.scope.payload = payload.first().copied();
             let args = args
                 .iter()
-                .map(|a| self.expression(a.as_expression().ok_or_else(bad)?, at, 0))
+                .enumerate()
+                .map(|(i,a)|{
+                    let expr=a.as_expression().ok_or_else(bad)?;
+                    if snapshot==Some(i){
+                        if !matches!(expr,E::Identifier(id) if id.name=="$event"){
+                            return Err(Error::new(at,"Pass $event to the EventSnapshot parameter"));
+                        }
+                        return self.local("$event.composedPath()").ok_or_else(bad);
+                    }
+                    if self.scope.common_event && matches!(expr,E::Identifier(id) if id.name=="$event"){
+                        return Err(Error::new(at,"Use an EventSnapshot parameter for $event or project a scalar field"));
+                    }
+                    let path_arg=self.current().actions.get(name).and_then(|a|a.event_path)==Some(i);
+                    let path_call=matches!(expr,E::CallExpression(c) if !c.optional && c.arguments.is_empty() && c.type_arguments.is_none() && path(&c.callee).as_deref()==Some("$event.composedPath"));
+                    if path_arg || path_call {
+                        if path_arg && path_call && self.scope.common_event {
+                            return self.local("$event.composedPath()").ok_or_else(bad);
+                        }
+                        return Err(Error::new(at,"Pass $event.composedPath() to an EventPath parameter of a native listener"));
+                    }
+                    self.expression(expr,at,0)
+                })
                 .collect::<Result<Vec<_>>>()?;
             self.scope.payload = None;
             args
+        } else if self.scope.common_event && !self.current().script_args.contains_key(name) {
+            if snapshot != Some(0) || expected.len() != 1 {
+                return Err(Error::new(
+                    at,
+                    "A native Rust method listener requires one EventSnapshot parameter. Use an explicit call for other arguments",
+                ));
+            }
+            vec![self.local("$event.composedPath()").ok_or_else(bad)?]
         } else {
             payload
                 .iter()
@@ -258,8 +315,19 @@ impl Module {
                 "Pass $event.formData to the FormData argument of a formdata listener",
             ));
         }
+        if let Some(index)=self.current().actions.get(name).and_then(|action|action.drag_data)
+            && !self.scope.native_fields.is_some_and(|fields|fields.iter().enumerate().any(|(slot,(field,_))|*field=="dataTransfer" && matches!(args.get(index),Some(Expr::Local(i,Type::String)) if *i==self.local_count()+slot))){
+            return Err(Error::new(at,"Pass $event.dataTransfer to the DataTransfer parameter of a drag listener"));
+        }
         for (expr, ty) in args.iter().zip(expected) {
             self.check(expr, ty, at)?;
+        }
+        if snapshot.is_some() {
+            for &(field, _, ty) in SNAPSHOT_FIELDS {
+                let expr = self.local(field).ok_or_else(bad)?;
+                self.check(&expr, ty, at)?;
+                args.push(expr);
+            }
         }
         Ok(self.register(setup, name.into(), args, None, None))
     }
@@ -643,7 +711,8 @@ impl Module {
                 continue;
             }
             if a.role == Role::Event {
-                if let Some(model) = a.name.strip_prefix("update:") {
+                let declared = a.emit_name();
+                if let Some(model) = declared.strip_prefix("update:") {
                     let key = kebab(model).replace('-', "_");
                     if !child.models.contains(&key) {
                         return Err(Error::new(
@@ -658,7 +727,7 @@ impl Module {
                     ));
                     continue;
                 }
-                let event = kebab(&a.name);
+                let event = kebab(declared);
                 let (_, args) = child
                     .emits
                     .get(&event)
@@ -764,6 +833,24 @@ impl Module {
             site.model_events.insert(event, field);
         }
         for (a, name, args) in handlers {
+            // Bare Rust component methods consume the entire emitted tuple.
+            // Explicit calls can ignore it or project its first argument via $event.
+            if let Some(action) = self.current().actions.get(a.value.trim())
+                && action.args.len() != args.len()
+            {
+                return Err(Error::new(
+                    a.byte,
+                    format!(
+                        "Component event {name} supplies {} arguments. Use an explicit call to select arguments",
+                        args.len()
+                    ),
+                ));
+            }
+            let name = if a.name.ends_with(".once") {
+                format!("{name}.once")
+            } else {
+                name
+            };
             if site
                 .listeners
                 .insert(name, self.handler(setup, &a.value, &args, a.byte)?)

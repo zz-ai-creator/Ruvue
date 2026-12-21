@@ -1,0 +1,6 @@
+[
+  {"assertVisible":"Log sfade0"},
+  {"advanceMs":50},{"click":"Stop"},
+  {"assertVisible":"Log sfade0 cfade50"},
+  {"advanceMs":400},{"assertVisible":"Log sfade0 cfade50"}
+]

@@ -22,6 +22,174 @@ fn key(k: &str) -> Event {
     .unwrap()
 }
 #[test]
+fn snapshots_validate_phase_and_anonymous_path_positions() {
+    let path = r#"[1,["","","root"]]"#;
+    let flags = [true, true, false, false, true];
+    let make = |phase, time| EventSnapshot::from_projection("click", phase, time, flags, path);
+    let e = make(3., 0.).unwrap();
+    assert_eq!(e.kind, Kind::Click);
+    assert_eq!(e.phase, Phase::Bubble);
+    assert_eq!(e.current_target_id(), "");
+    assert_eq!(e.composed_path().current_index(), 1);
+    assert!(make(0., 0.).is_err());
+    assert!(make(2., 0.).is_err());
+    assert!(make(1., f64::NAN).is_err());
+    assert!(EventSnapshot::from_projection("bad", 1., 1., flags, path).is_err());
+}
+
+#[test]
+fn guarded_controls_read_current_flags_and_modifiers() {
+    for (field, modifiers) in [
+        (
+            "s",
+            Modifiers {
+                shift_key: true,
+                ..Default::default()
+            },
+        ),
+        (
+            "k",
+            Modifiers {
+                ctrl_key: true,
+                ..Default::default()
+            },
+        ),
+        (
+            "m",
+            Modifiers {
+                meta_key: true,
+                ..Default::default()
+            },
+        ),
+        (
+            "a",
+            Modifiers {
+                alt_key: true,
+                ..Default::default()
+            },
+        ),
+    ] {
+        let router = Router::default();
+        let el = router.mount(None).unwrap();
+        router
+            .listen(el, Kind::Click, Options::default(), move |_, ctx| {
+                assert!(ctx.apply_controls(&format!("@control/?{field}p?di")));
+            })
+            .unwrap();
+        let event = Event::new(
+            Kind::Click,
+            Data::Pointer(Pointer {
+                modifiers,
+                ..Default::default()
+            }),
+            true,
+            true,
+        )
+        .unwrap();
+        assert!(router.dispatch(el, &event).unwrap().default_prevented);
+        assert!(!router.dispatch(el, &click()).unwrap().default_prevented);
+    }
+}
+#[test]
+fn malformed_control_is_atomic_and_uncancelable_remains_uncanceled() {
+    let router = Router::default();
+    let el = router.mount(None).unwrap();
+    router
+        .listen(el, Kind::Resize, Options::default(), |_, ctx| {
+            for invalid in [
+                "@control/ipx",
+                "@control/i?",
+                "@control/i!x",
+                "@control/i?zsp",
+                "@control/i?d!cp",
+            ] {
+                assert!(!ctx.apply_controls(invalid));
+            }
+            assert!(ctx.apply_controls("@control/p"));
+            assert!(!ctx.event.default_prevented());
+        })
+        .unwrap();
+    let called = Rc::new(Cell::new(false));
+    let second = called.clone();
+    router
+        .listen(el, Kind::Resize, Options::default(), move |_, _| {
+            second.set(true)
+        })
+        .unwrap();
+    let event = Event::new(Kind::Resize, Data::Base, false, false).unwrap();
+    assert!(!router.dispatch(el, &event).unwrap().default_prevented);
+    assert!(called.get());
+}
+
+#[test]
+fn event_path_preserves_duplicate_ids_without_exposing_handles() {
+    let path = EventPath::from_event_json(r#"[1,["same","same",""]]"#).unwrap();
+    assert_eq!(path.ids(), ["same", "same", ""]);
+    assert_eq!(path.current_index(), 1);
+    assert!(EventPath::from_event_json("[0,[]]").is_err());
+    assert!(EventPath::from_event_json(r#"[1,["x"]]"#).is_err());
+}
+
+#[test]
+fn projection_keeps_interface_prefix_and_dispatch_phase() {
+    use ruvue_runtime::Value as V;
+    let router = Router::default();
+    let outer = router.mount(None).unwrap();
+    let child = router.mount(Some(outer)).unwrap();
+    router.set_id(child, Some("child")).unwrap();
+    let event = click();
+    let time = Rc::new(Cell::new(None));
+    for (el, capture, phase) in [(outer, true, 1.), (child, false, 2.), (outer, false, 3.)] {
+        let time = time.clone();
+        router
+            .listen(
+                el,
+                Kind::Click,
+                Options {
+                    capture,
+                    ..Default::default()
+                },
+                move |router, ctx| {
+                    if phase == 2. {
+                        ctx.prevent_default();
+                    }
+                    let mut values = vec![V::String("prefix".into())];
+                    router.project_common(ctx, &mut values);
+                    let mut scalars = vec![];
+                    router.project_listener(ctx, &mut scalars, false);
+                    assert_eq!(scalars, &values[1..values.len() - 1]);
+                    let V::Number(ms) = values[5] else {
+                        panic!("missing timestamp")
+                    };
+                    assert!(ms >= 0.);
+                    if let Some(last) = time.replace(Some(ms)) {
+                        assert_eq!(ms, last);
+                    }
+                    assert_eq!(
+                        values,
+                        vec![
+                            V::String("prefix".into()),
+                            V::String("click".into()),
+                            V::String("child".into()),
+                            V::String(if phase == 2. { "child" } else { "" }.into()),
+                            V::Number(phase),
+                            V::Number(ms),
+                            V::Bool(true),
+                            V::Bool(true),
+                            V::Bool(phase != 1.),
+                            V::Bool(false),
+                            V::Bool(true),
+                            V::String(format!(r#"[{},["child",""]]"#, usize::from(phase != 2.))),
+                        ]
+                    );
+                },
+            )
+            .unwrap();
+    }
+    assert!(router.dispatch(child, &event).unwrap().default_prevented);
+}
+
+#[test]
 fn route_and_unmount() {
     let r = Router::default();
     let root = r.mount(None).unwrap();
@@ -424,7 +592,6 @@ fn every_registered_interface_can_dispatch() {
         for ty in spec.core_payloads() {
             let data = match *ty {
                 "Event" => Data::Base,
-                "UIEvent" => Data::Ui { detail: 0 },
                 "PointerEvent" => Data::Pointer(p),
                 "MouseEvent" => Data::Mouse(p),
                 "WheelEvent" => Data::Wheel {
@@ -437,6 +604,7 @@ fn every_registered_interface_can_dispatch() {
                     related_target: None,
                 },
                 "InputEvent" => Data::Input {
+                    target_value: Some("".into()),
                     data: Some("中".into()),
                     input_type: "insertText".into(),
                     is_composing: false,
@@ -860,4 +1028,112 @@ fn formdata_preserves_order_and_shares_mutations_during_bubbling() {
             .map(|(k, v)| (String::from(k), String::from(v)))
         );
     }
+}
+
+#[test]
+fn drag_data_preserves_order_and_redacts_protected_phases() {
+    let r = Router::default();
+    let el = r.mount(None).unwrap();
+    let d = DragSession::new(Transfer {
+        files: vec!["private/secret.txt".into()],
+        ..Default::default()
+    });
+    r.listen(el, Kind::Dragstart, Options::default(), |_, ctx| {
+        let store = ctx.data_transfer().unwrap();
+        assert_eq!(store.effect_allowed(), "uninitialized");
+        assert!(store.set_data("Text", "A"));
+        assert!(store.set_data("URL", "# link\r\nhttps://example.org/"));
+        assert!(store.set_data("TEXT/PLAIN", "B"));
+        assert_eq!(store.types(), ["text/plain", "text/uri-list", "Files"]);
+        assert_eq!(store.get_data("url"), "https://example.org/");
+        assert!(store.clear_data(Some("uRL")));
+        assert_eq!(store.types(), ["text/plain", "Files"]);
+        assert!(store.clear_data(None));
+        assert_eq!(store.types(), ["Files"]);
+        assert!(store.set_data("text", "sensitive"));
+        assert!(store.set_effect_allowed("linkMove"));
+        assert!(!store.set_effect_allowed("uninitialized"));
+        assert!(!store.set_effect_allowed("invalid"));
+    })
+    .unwrap();
+    for kind in [
+        Kind::Dragstart,
+        Kind::Drag,
+        Kind::Dragenter,
+        Kind::Dragover,
+        Kind::Drop,
+        Kind::Dragend,
+    ] {
+        r.listen(el, kind, Options::default(), move |_, ctx| {
+            let store = ctx.data_transfer().unwrap();
+            let encoded = store.event_json();
+            assert!(!encoded.contains("secret.txt"));
+            let data = DataTransfer::from_event_json(&encoded).unwrap();
+            assert_eq!(data.types().collect::<Vec<_>>(), ["text/plain", "Files"]);
+            assert_eq!(
+                data.get_data("TEXT"),
+                if matches!(kind, Kind::Drop | Kind::Dragstart) {
+                    "sensitive"
+                } else {
+                    ""
+                }
+            );
+            assert_eq!(data.effect_allowed, "linkMove");
+            if kind != Kind::Dragstart {
+                assert!(!store.set_effect_allowed("copy"));
+                assert!(!store.clear_data(None));
+                assert!(!store.set_data("text", "changed"));
+            }
+            if kind == Kind::Dragover {
+                assert!(store.set_drop_effect("move"));
+                assert!(!store.set_drop_effect("all"));
+                ctx.prevent_default();
+            }
+            if kind == Kind::Drop {
+                ctx.prevent_default();
+            }
+            if matches!(kind, Kind::Drop | Kind::Dragend) {
+                assert_eq!(data.drop_effect, "move");
+            }
+        })
+        .unwrap();
+        assert!(d.dispatch(&r, el, kind, Pointer::default()).unwrap());
+    }
+}
+
+#[test]
+fn rejected_dragover_resets_the_previous_operation() {
+    let r = Router::default();
+    let el = r.mount(None).unwrap();
+    let d = DragSession::default();
+    r.listen(
+        el,
+        Kind::Dragover,
+        Options {
+            once: true,
+            ..Default::default()
+        },
+        |_, ctx| ctx.prevent_default(),
+    )
+    .unwrap();
+    assert!(
+        d.dispatch(&r, el, Kind::Dragover, Pointer::default())
+            .unwrap()
+    );
+    assert_eq!(d.operation(), "copy");
+    assert!(
+        !d.dispatch(&r, el, Kind::Dragover, Pointer::default())
+            .unwrap()
+    );
+    assert_eq!(d.operation(), "none");
+}
+
+#[test]
+fn window_resize_is_a_plain_non_bubbling_event() {
+    let spec = Kind::Resize.spec();
+    assert_eq!(spec.interface, "Event");
+    assert!(!spec.has_field("detail"));
+    assert!(Event::new(Kind::Resize, Data::Base, false, false).is_ok());
+    assert!(Event::new(Kind::Resize, Data::Base, true, false).is_err());
+    assert!(Event::new(Kind::Resize, Data::Base, false, true).is_err());
 }

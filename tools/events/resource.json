@@ -1,0 +1,5 @@
+[
+  {"assertVisible":"Log photoL"},
+  {"click":"Switch"},{"assertVisible":"Log photoLphotoE"},
+  {"click":"Switch"},{"assertVisible":"Log photoLphotoEphoto"}
+]

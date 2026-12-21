@@ -1,0 +1,20 @@
+<script setup lang="ts">
+const status=ref("")
+function notice(e){
+    status.value+=" C"+e.target.scrollLeft+"/"+e.target.scrollTop+"/"+e.currentTarget.scrollTop
+}
+function end(e){status.value+=" E"+e.target.scrollTop}
+function bubble(){status.value+=" unexpected"}
+</script>
+<template>
+  <window width="480px" height="300px">
+    <div @scroll.capture="notice" @scrollend.capture="end" @scroll="bubble()">
+      <div class="panel"><div class="content"/></div>
+    </div>
+    <text>Log{{ status }}</text>
+  </window>
+</template>
+<style>
+.panel { width:200px; height:80px; overflow:auto; display:flex; flex-direction:column; }
+.content { width:400px; height:280px; flex-shrink:0; }
+</style>

@@ -1,0 +1,9 @@
+<script setup lang="ts">
+const message = ref("Log:")
+function record(){message.value += 'R'}
+</script>
+<template>
+  <window width="240px" height="160px" @resize="record()">
+    <text>{{ message }}</text>
+  </window>
+</template>

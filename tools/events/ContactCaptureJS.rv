@@ -1,0 +1,20 @@
+<script setup lang="js">
+const log=ref("")
+function down(kind,primary,p){log.value+=" "+kind+"/"+primary+"/"+p}
+function moved(){log.value+="M"}
+function up(){log.value+="U"}
+function cancel(){log.value+="X"}
+function click(){log.value+="C"}
+function got(){log.value+="G"}
+function lost(){log.value+="L"}
+function block(){}
+</script>
+<template>
+ <window width="900px" height="200px">
+  <div @pointerdown="down($event.pointerType,$event.isPrimary,$event.pressure)"
+       @pointermove="moved()" @pointerup="up()" @pointercancel="cancel()">
+   <button style="width:160px;height:80px" @pointerdown.prevent.once="block()" @click="click()" @gotpointercapture="got()" @lostpointercapture="lost()">Tap</button>
+  </div>
+  <text>Log{{ log }}</text>
+ </window>
+</template>

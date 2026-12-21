@@ -940,18 +940,19 @@ impl Graph {
                 }
                 Role::Binding if a.name == "key" => attrs.push(a),
                 Role::Event => {
-                    let update = a
-                        .name
+                    let declared = a.emit_name();
+                    let update = declared
                         .strip_prefix("update:")
                         .and_then(|k| child.setup.models.get(k))
                         .map(|local| vec![contract.properties[local].ty.clone()]);
-                    if let Some(types) = update.as_ref().or_else(|| contract.events.get(&a.name)) {
+                    if let Some(types) = update.as_ref().or_else(|| contract.events.get(declared)) {
                         let params = parent
                             .setup
                             .functions
                             .get(&a.value)
                             .ok_or_else(|| err(format!("Unknown listener {}", a.value)))?;
-                        if !params.is_empty()
+                        if !child.setup.untyped_event(declared)
+                            && !params.is_empty()
                             && (params.len() != types.len()
                                 || params
                                     .iter()
@@ -1313,7 +1314,12 @@ impl Graph {
                     })
                 })
                 .collect::<Result<Vec<_>, _>>()?;
-            emitters.push(format!("{key:?}:__rv.event({key:?},{sig:?})"));
+            let signature = if child.setup.untyped_event(key) {
+                "null".to_owned()
+            } else {
+                format!("{sig:?}")
+            };
+            emitters.push(format!("{key:?}:__rv.event({key:?},{signature})"));
         }
         if let Some(emitter) = &child.setup.emitter {
             writeln!(before,"const {emitter}=(event,...args)=>{{const fn=({{__proto__:null,{}}})[event];if(!fn)throw TypeError('Unknown component event '+event);fn(...args)}};",emitters.join(",")).unwrap();

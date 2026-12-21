@@ -73,14 +73,26 @@ pub fn renderer_host<'a>(
     .iter()
     .all(|cap| supports(cap))
     {
-        return Ok(Cow::Owned(ruvue_backend_ruvis::standard_input_host(
+        let mut host = ruvue_backend_ruvis::standard_input_host(
             source,
             supports("clipboard-preview"),
             supports("selection-events"),
             supports("node-parent"),
             supports("popup-events"),
             supports("drag-events"),
-        )));
+            (
+                supports("drag-effects"),
+                supports("drag-empty"),
+                supports("drag-source-modifiers"),
+            ),
+        );
+        if supports("slider") {
+            host = host.replace("// @slider_role", r#"Role::Slider => ("Slider", None),"#);
+        }
+        if supports("layout-boxes") && supports("intersection-geometry") {
+            ruvue_backend_ruvis::install_observer_geometry(&mut host);
+        }
+        return Ok(Cow::Owned(host));
     }
     Ok(Cow::Borrowed(source))
 }

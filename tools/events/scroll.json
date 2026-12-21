@@ -1,0 +1,13 @@
+[
+  {"assertVisible":"Log"},
+  {"wheel":{"at":[20,30],"deltaX":40,"deltaY":60}},
+  {"assertVisible":"Log C40/60/0"},
+  {"advanceMs":150},
+  {"assertVisible":"Log C40/60/0 E60"},
+  {"wheel":{"at":[20,30],"deltaY":500}},
+  {"advanceMs":150},
+  {"assertVisible":"Log C40/60/0 E60 C40/200/0 E200"},
+  {"wheel":{"at":[20,30],"deltaY":500}},
+  {"advanceMs":150},
+  {"assertVisible":"Log C40/60/0 E60 C40/200/0 E200"}
+]

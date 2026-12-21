@@ -1,0 +1,10 @@
+[
+ {"wheel":{"at":[20,32],"deltaX":4,"deltaY":60,"ctrlKey":true}},
+ {"assertVisible":"Log 20/32:4/60/0:false/true/true"},
+ {"wheel":{"at":[20,32],"deltaY":28}},
+ {"assertVisible":"Log 20/32:4/60/0:false/true/true 20/32:0/28/0:false/false/false S28"},
+ {"keyDown":"Shift"},
+ {"wheel":{"at":[20,32],"deltaY":1,"deltaMode":1}},
+ {"keyUp":"Shift"},
+ {"assertVisible":"Log 20/32:4/60/0:false/true/true 20/32:0/28/0:false/false/false S28 20/32:0/1/1:true/false/false S64"}
+]

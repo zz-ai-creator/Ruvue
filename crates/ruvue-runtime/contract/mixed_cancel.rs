@@ -51,7 +51,7 @@ fn failing_child(props: &[Scalar]) -> Result<Box<dyn Component>> {
     ScriptRoot::create(
         || BUILD.take().unwrap()(),
         r#"
-        function __rvMount(){return "[[],[],[]]"}
+        function __rvMount(){return "[[],[[],0],[]]"}
         function __rvDispatch(){
             if (globalThis.stall) stall()
             throw Error("failed after native edit")
@@ -235,6 +235,7 @@ pub fn repeated_writes(factory: Factory) {
 
 pub fn cleanup_hooks(factory: Factory) {
     let adapter = include_str!("../../ruvue-backend-ruvis/src/emit/script_root.js")
+        .replace("/* @timers */", "const __rvclock = null;")
         .replace("/* @types */", "{}")
         .replace("/* @events */", "[]")
         .replace("/* @references */", "{}")
@@ -317,7 +318,7 @@ pub fn release(factory: Factory) {
                 if (active.size) throw Error("Previous child still active")
                 active.add(id)
                 notify(id)
-                return "[[],[],[]]"
+                return "[[],[[],0],[]]"
             }
             function __rvUnmount(id) {
                 if (!active.delete(id)) throw Error("Unknown child")
@@ -325,7 +326,7 @@ pub fn release(factory: Factory) {
                 return "[]"
             }
             function __rvReleaseInstance(id) { notify(0) }
-            function __rvDispatch() { return "[[],[],[]]" }
+            function __rvDispatch() { return "[[],[[],0],[]]" }
             "#,
             1,
             &[],

@@ -49,7 +49,10 @@ impl Activations {
 #[derive(Default)]
 struct TextChanges {
     baseline: String,
-    edited: Option<String>,
+    edited: Option<Rc<str>>,
+    // A consumed once listener (or a stopped event) did not submit a value
+    // to the model. The native editor owns that edit until a new write.
+    unhandled: bool,
 }
 type RawObserver = Rc<dyn Fn(&ui::Scene, &RawInput, &mut RawReply)>;
 #[derive(Default)]
@@ -57,15 +60,23 @@ pub struct InputTree {
     raw_observer: RefCell<Option<RawObserver>>,
     pub router: Router,
     changes: RefCell<HashMap<Element, TextChanges>>,
+    pub choice_values: RefCell<HashMap<Element, &'static str>>,
     selections: RefCell<Selections>,
     selection_observed: std::cell::Cell<bool>,
     activations: Activations,
+    drag_source: RefCell<Option<(ui::DragOffer, Rc<DragSession>)>>,
+    drag_scale: std::cell::Cell<f64>,
+    drag_modifiers: std::cell::Cell<ui::ActivationModifiers>,
+    drag_defaults: RefCell<HashMap<Handle, (bool, String)>>,
     last_release: std::cell::Cell<Option<Pointer>>,
     focus: std::cell::Cell<Option<Element>>,
     elements: RefCell<HashMap<Handle, Element>>,
     reverse: RefCell<HashMap<Element, Handle>>,
 }
 impl InputTree {
+    pub fn drag_defaults_remove(&self, h: Handle) {
+        self.drag_defaults.borrow_mut().remove(&h);
+    }
     pub fn mount(&self, h: Handle, parent: Option<Element>) -> Result<Element, Error> {
         if let Some(prev) = self.element(h) {
             return Ok(prev);
@@ -84,6 +95,9 @@ impl InputTree {
         };
         self.reverse.borrow_mut().remove(&at);
         self.router.unmount(at);
+        self.choice_values
+            .borrow_mut()
+            .retain(|e, _| self.router.mounted(*e));
         self.changes
             .borrow_mut()
             .retain(|e, _| self.router.mounted(*e));
@@ -100,8 +114,14 @@ impl InputTree {
             .borrow_mut()
             .retain(|e, _| self.router.mounted(*e));
     }
-    pub fn edited_value(&self, el: Element) -> Option<String> {
-        self.changes.borrow().get(&el)?.edited.clone()
+    pub fn unhandled_edit(&self, h: Handle) -> bool {
+        self.element(h)
+            .is_some_and(|el| self.changes.borrow().get(&el).is_some_and(|s| s.unhandled))
+    }
+    pub fn handled_edit(&self, el: Element) {
+        if let Some(state) = self.changes.borrow_mut().get_mut(&el) {
+            state.unhandled = false;
+        }
     }
     pub fn reset_editor(&self, h: Handle) {
         if let Some(el) = self.element(h)
@@ -131,17 +151,18 @@ impl InputTree {
             let Some(state) = changes.get_mut(&el) else {
                 return;
             };
-            let TextChanges { baseline, edited } = std::mem::take(state);
+            let baseline = std::mem::take(&mut state.baseline);
+            let edited = state.edited.take();
             let Some(text) = edited else {
                 return;
             };
             // Reconciled or scripted writes do not commit the rejected edit.
-            if editor.is_password() || text != editor.text() || text == baseline {
+            if editor.is_password() || text.as_ref() != editor.text() || text.as_ref() == baseline {
                 return;
             }
             text
         };
-        self.fire(el, Kind::Change, Data::TextCommit(text), false);
+        self.fire(el, Kind::Change, Data::TextCommit(text.to_string()), false);
     }
     pub fn sync_focus(&self, scene: &ui::Scene) {
         let next = scene.focused().and_then(|h| self.element(h));
@@ -178,9 +199,17 @@ impl InputTree {
         h: Handle,
     ) -> Result<[ui::ListenerId; 2], ui::Error> {
         let at = self.element(h).ok_or(ui::Error::Invalid)?;
+        self.router.set_scroll_offset(
+            at,
+            [
+                scene.horizontal_range(h).map_or(0., |v| v.0),
+                scene.scroll_range(h).map_or(0., |v| v.0),
+            ],
+        );
         let observe = |kind| {
             let tree = self.clone();
-            move |_: ui::ScrollChange| {
+            move |change: ui::ScrollChange| {
+                tree.router.set_scroll_offset(at, change.offset);
                 let ev = Event::new(kind, Data::Base, false, false).unwrap();
                 let _ = tree.router.dispatch(at, &ev);
             }
@@ -261,6 +290,7 @@ impl InputTree {
         let mut route = move |scene: &ui::Scene, raw: &RawInput| {
             tree.sync_focus(scene);
             let scale = f64::from(scene.scale_factor());
+            tree.drag_scale.set(scale);
             let mut reply = RawReply::default();
             let lookup = |h: Option<Handle>| {
                 // @node_parent
@@ -277,6 +307,12 @@ impl InputTree {
                     let Some(el) = lookup(Some(*target)) else {
                         return reply;
                     };
+                    tree.drag_modifiers.set(ui::ActivationModifiers {
+                        shift: event.shift,
+                        ctrl: event.ctrl,
+                        alt: event.alt,
+                        meta: event.meta,
+                    });
                     let data = Data::Keyboard(Key {
                         key: if event.key == "Space" {
                             " ".into()
@@ -370,6 +406,7 @@ impl InputTree {
                     ..
                 } => {
                     let Some(el) = lookup(*hit) else { return reply };
+                    tree.drag_modifiers.set(*modifiers);
                     let mouse = contact.device == PointerDevice::Mouse;
                     let id = if mouse {
                         1
@@ -642,11 +679,22 @@ impl InputTree {
                 Redo => ("historyRedo", None),
                 _ => return false,
             };
-            let payload = Data::Input {
+            let mut payload = Data::Input {
+                target_value: None,
                 data: if redacted { None } else { data },
                 input_type: input_type.to_owned(),
                 is_composing: composing,
             };
+            // Delegation can be the only listener. Resolve it once per actual
+            // edit instead of scanning all mounted editors on every update.
+            if !redacted
+                && !tree.changes.borrow().contains_key(&el)
+                && tree
+                    .router
+                    .listens_on_path(el, &[Kind::Input, Kind::Change])
+            {
+                tree.watch_change(el);
+            }
             if !redacted
                 && let Some(state) = tree.changes.borrow_mut().get_mut(&el)
                 && state.edited.as_deref() != Some(editor.text())
@@ -655,6 +703,12 @@ impl InputTree {
                 state.edited = None;
             }
             *before.borrow_mut() = Some((el, selection, composing, Some(payload.clone())));
+            if !tree.router.listens_on_path(el, &[Kind::Beforeinput]) {
+                return false;
+            }
+            if !redacted && let Data::Input { target_value, .. } = &mut payload {
+                *target_value = Some(Rc::from(editor.text()));
+            }
             tree.fire(el, Kind::Beforeinput, payload, !composing)
         });
         let tree = self.clone();
@@ -667,12 +721,16 @@ impl InputTree {
             }
             let Some(editor) = s.editor(h) else { return };
             if matches!(outcome, ui::EditOutcome::Changed)
-                && let Some(data) = data
+                && let Some(mut data) = data
             {
                 if !editor.is_password()
                     && let Some(state) = tree.changes.borrow_mut().get_mut(&el)
+                    && let Data::Input { target_value, .. } = &mut data
                 {
-                    state.edited = Some(editor.text().to_owned());
+                    let text: Rc<str> = editor.text().into();
+                    *target_value = Some(text.clone());
+                    state.edited = Some(text);
+                    state.unhandled = true;
                 }
                 tree.fire(el, Kind::Input, data, false);
             }
@@ -698,63 +756,6 @@ impl InputTree {
         });
     }
 }
-impl InputTree {
-    pub fn observe_drop(
-        self: &Rc<Self>,
-        scene: &mut ui::Scene,
-        h: Handle,
-    ) -> Result<ui::ListenerId, ui::Error> {
-        let tree = self.clone();
-        let el = self.element(h).ok_or(ui::Error::Invalid)?;
-        let scale = f64::from(scene.scale_factor());
-        scene.listen_drop(h, move |phase, xy, data| {
-            use ui::DropPhase::*;
-            if !tree.router.mounted(el) {
-                return false;
-            }
-            let mut transfer = Transfer::default();
-            // Before drop, the data store is protected. Never expose native file paths here.
-            match data {
-                ui::Transfer::Text(v) => transfer.strings.push((
-                    "text/plain".into(),
-                    if phase == Drop {
-                        v.clone()
-                    } else {
-                        String::new()
-                    },
-                )),
-                ui::Transfer::Files(v) => {
-                    if phase == Drop {
-                        transfer.files.clone_from(v)
-                    }
-                }
-                _ => return false,
-            }
-            let mouse = point(xy.map(f64::from), scale, Default::default());
-            let send = |kind| {
-                tree.fire(
-                    el,
-                    kind,
-                    Data::Drag {
-                        mouse,
-                        transfer: transfer.clone(),
-                    },
-                    kind != Kind::Dragleave,
-                )
-            };
-            if phase == Enter {
-                send(Kind::Dragenter);
-            }
-            let accepted = match phase {
-                Enter | Over => send(Kind::Dragover),
-                Leave => send(Kind::Dragleave),
-                Drop => send(Kind::Drop),
-            };
-            accepted && tree.router.mounted(el)
-        })
-    }
-}
-
 /// Queue during the native clock callback. A first sample can precede play_motion returning its ID.
 #[derive(Default)]
 pub struct MotionQueue {
@@ -763,6 +764,8 @@ pub struct MotionQueue {
 }
 struct CssTrack {
     element: Element,
+    target: Element,
+    pseudo: &'static str,
     name: String,
     transition: bool,
     last: Option<ui::MotionEvent>,
@@ -773,16 +776,63 @@ impl MotionQueue {
         scene.on_motion_event(move |event| samples.borrow_mut().push(event));
     }
     pub fn track(&mut self, id: ui::ClockId, element: Element, name: String, transition: bool) {
+        self.track_origin(id, element, name, transition, None)
+    }
+    pub fn track_origin(
+        &mut self,
+        id: ui::ClockId,
+        element: Element,
+        name: String,
+        transition: bool,
+        origin: Option<(Element, &'static str)>,
+    ) {
+        let (target, pseudo) = origin.unwrap_or((element, ""));
         self.tracks.entry(id).or_insert(CssTrack {
             element,
+            target,
+            pseudo,
             name,
             transition,
             last: None,
         });
     }
+    pub fn flush_removed(&mut self, tree: &InputTree, scene: &ui::Scene) {
+        if !self
+            .samples
+            .borrow()
+            .iter()
+            .any(|e| e.kind == ui::MotionEventKind::Removed)
+        {
+            return;
+        }
+        // Detaching a subtree preserves its internal capture and bubble paths.
+        // Other clocks may not have been associated with their CSS names yet.
+        let removed: std::collections::HashSet<_> = tree
+            .elements
+            .borrow()
+            .iter()
+            .filter_map(|(&h, &el)| scene.properties(h).is_err().then_some(el))
+            .collect();
+        let mut terminal = vec![];
+        self.samples.borrow_mut().retain(|e| {
+            if let Some(el) = tree.element(e.owner)
+                && removed.contains(&el)
+            {
+                tree.router.detach_branch(el, &removed);
+                terminal.push(*e);
+                false
+            } else {
+                true
+            }
+        });
+        self.dispatch_samples(tree, terminal);
+    }
     pub fn flush(&mut self, tree: &InputTree) {
-        use ui::{MotionEventKind as Cause, MotionPhase as Phase};
         let samples = std::mem::take(&mut *self.samples.borrow_mut());
+        self.dispatch_samples(tree, samples);
+    }
+    fn dispatch_samples(&mut self, tree: &InputTree, samples: Vec<ui::MotionEvent>) {
+        use ui::{MotionEventKind as Cause, MotionPhase as Phase};
         for e in samples {
             let Some(t) = self.tracks.get_mut(&e.id) else {
                 continue;
@@ -799,7 +849,7 @@ impl MotionQueue {
                         Data::Transition {
                             property_name: t.name.clone(),
                             elapsed_time,
-                            pseudo_element: String::new(),
+                            pseudo_element: t.pseudo.into(),
                         },
                     )
                 } else {
@@ -808,42 +858,68 @@ impl MotionQueue {
                         Data::Animation {
                             animation_name: t.name.clone(),
                             elapsed_time,
-                            pseudo_element: String::new(),
+                            pseudo_element: t.pseudo.into(),
                         },
                     )
                 };
-                tree.fire(t.element, kind, data, false);
+                tree.fire(t.target, kind, data, false);
             };
             let start = (e.timing.delay_ns.saturating_neg().max(0) as u128).min(e.active_ns);
             if t.last.is_none() && t.transition {
                 send(Kind::Animationstart, Kind::Transitionrun, start);
             }
+            let previous = t.last.map(|sample| sample.phase);
             if !matches!(e.kind, Cause::Sample) {
-                send(Kind::Animationcancel, Kind::Transitioncancel, e.active_ns);
+                if previous != Some(Phase::After) {
+                    send(Kind::Animationcancel, Kind::Transitioncancel, e.active_ns);
+                }
                 self.tracks.remove(&e.id);
                 continue;
             }
-            if e.phase != Phase::Before {
-                if t.last.is_none_or(|prev| prev.phase == Phase::Before) {
+            // CSS Animations 2, event dispatch: compare sampled phases. A long
+            // frame must not replay unsampled iterations or produce an unbounded loop.
+            match (previous, e.phase) {
+                (None | Some(Phase::Before), Phase::Active | Phase::After) => {
                     send(Kind::Animationstart, Kind::Transitionstart, start);
-                }
-                let period = e.timing.duration.as_nanos();
-                if !t.transition && period > 0 {
-                    let first = t.last.map_or(start, |prev| prev.active_ns) / period + 1;
-                    let last = (e
-                        .active_ns
-                        .saturating_sub(u128::from(e.phase == Phase::After)))
-                        / period;
-                    for n in first..=last {
-                        send(Kind::Animationiteration, Kind::Transitionend, n * period);
+                    if e.phase == Phase::After {
+                        send(Kind::Animationend, Kind::Transitionend, e.active_ns);
                     }
                 }
-                if e.phase == Phase::After {
-                    send(Kind::Animationend, Kind::Transitionend, e.active_ns);
-                    self.tracks.remove(&e.id);
-                    continue;
+                (Some(Phase::Active), Phase::After) => {
+                    send(Kind::Animationend, Kind::Transitionend, e.active_ns)
                 }
+                (Some(Phase::Active), Phase::Active) if !t.transition => {
+                    let prev = t.last.unwrap();
+                    let old = prev.active_ns.checked_div(prev.timing.duration.as_nanos());
+                    let period = e.timing.duration.as_nanos();
+                    if let (Some(old), Some(new)) = (old, e.active_ns.checked_div(period))
+                        && old != new
+                    {
+                        let boundary = new + u128::from(old > new);
+                        send(
+                            Kind::Animationiteration,
+                            Kind::Transitionend,
+                            boundary.saturating_mul(period),
+                        );
+                    }
+                }
+                (Some(Phase::Active), Phase::Before) => {
+                    send(Kind::Animationend, Kind::Transitionend, start)
+                }
+                (Some(Phase::After), Phase::Active | Phase::Before) => {
+                    send(
+                        Kind::Animationstart,
+                        Kind::Transitionstart,
+                        t.last.unwrap().active_ns,
+                    );
+                    if e.phase == Phase::Before {
+                        send(Kind::Animationend, Kind::Transitionend, start);
+                    }
+                }
+                _ => {}
             }
+            // A finished clock remains in the CSS player list until removed.
+            // Retain its phase to suppress duplicate ends and spurious cancellation.
             t.last = Some(e);
         }
     }

@@ -1,0 +1,8 @@
+[
+  {"click":"Start"},{"assertVisible":"Sizes 90:100:90"},
+  {"setViewport":{"width":400,"height":300,"scale":2}},{"assertVisible":"Sizes 90:100:90"},
+  {"click":"Change"},{"assertVisible":"Sizes 90:100:90 110:120:220"},
+  {"click":"Hide"},{"assertVisible":"Sizes 90:100:90 110:120:220 0:0:0"},
+  {"click":"Hide"},{"assertVisible":"Sizes 90:100:90 110:120:220 0:0:0 110:120:220"},
+  {"click":"Stop"},{"click":"Change"},{"assertVisible":"Sizes 90:100:90 110:120:220 0:0:0 110:120:220"}
+]

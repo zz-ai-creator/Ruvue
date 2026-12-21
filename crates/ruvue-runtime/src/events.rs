@@ -4,7 +4,7 @@ pub use event_target::EventListener;
 pub(crate) use event_target::propagation;
 mod clipboard;
 mod drag;
-pub use drag::DragDecision;
+pub use drag::{DataTransfer, DragSession, ScopedTransfer};
 mod form;
 pub use clipboard::{ClipboardAction, ClipboardDecision};
 pub use form::FormData;
@@ -141,9 +141,6 @@ pub enum Data {
         mouse: Pointer,
         transfer: Transfer,
     },
-    Ui {
-        detail: i32,
-    },
     Transition {
         property_name: String,
         elapsed_time: f64,
@@ -156,6 +153,8 @@ pub enum Data {
     },
     Keyboard(Key),
     Input {
+        /// Committed editor value at dispatch. Never populated for passwords.
+        target_value: Option<Rc<str>>,
         data: Option<String>,
         input_type: String,
         is_composing: bool,
@@ -196,7 +195,6 @@ impl Event {
             Data::FormData(_) => "FormDataEvent",
             Data::Toggle { .. } => "ToggleEvent",
             Data::Drag { .. } => "DragEvent",
-            Data::Ui { .. } => "UIEvent",
             Data::Transition { .. } => "TransitionEvent",
             Data::Animation { .. } => "AnimationEvent",
             Data::Pointer(_) => "PointerEvent",
@@ -235,8 +233,114 @@ impl Event {
     pub fn time_stamp(&self) -> Instant {
         self.time
     }
+    pub fn composed(&self) -> bool {
+        self.kind.spec().composed
+    }
     pub fn is_trusted(&self) -> bool {
         false
+    }
+}
+/// Owned logical path for a queued Rust handler. Entries are authored IDs,
+/// ordered from target to root. Position, not an ID string, identifies the current node.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EventPath {
+    ids: Vec<String>,
+    current: usize,
+}
+impl EventPath {
+    pub fn ids(&self) -> &[String] {
+        &self.ids
+    }
+    pub fn current_index(&self) -> usize {
+        self.current
+    }
+    #[doc(hidden)]
+    pub fn from_event_json(json: &str) -> crate::Result<Self> {
+        let bad = || crate::Error::Type("Invalid event path".into());
+        let (current, ids): (usize, Vec<String>) = serde_json::from_str(json).map_err(|_| bad())?;
+        if current >= ids.len() {
+            return Err(bad());
+        }
+        Ok(Self { ids, current })
+    }
+}
+/// Owned common Event fields as seen by one native listener. No live handles
+/// or cancellation methods escape the synchronous UI dispatch.
+/// ```compile_fail
+/// use ruvue_runtime::events::EventSnapshot;
+/// fn too_late(e: EventSnapshot) { e.prevent_default(); }
+/// ```
+#[derive(Clone, Debug, PartialEq)]
+pub struct EventSnapshot {
+    pub kind: Kind,
+    pub phase: Phase,
+    /// Milliseconds since the router's monotonic time origin.
+    pub time_stamp: f64,
+    pub bubbles: bool,
+    pub cancelable: bool,
+    pub default_prevented: bool,
+    pub is_trusted: bool,
+    pub composed: bool,
+    path: EventPath,
+}
+impl EventSnapshot {
+    pub fn target_id(&self) -> &str {
+        &self.path.ids[0]
+    }
+    pub fn current_target_id(&self) -> &str {
+        &self.path.ids[self.path.current]
+    }
+    pub fn composed_path(&self) -> &EventPath {
+        &self.path
+    }
+    pub fn event_type(&self) -> &'static str {
+        self.kind.spec().name
+    }
+    pub fn event_phase(&self) -> u8 {
+        match self.phase {
+            Phase::Capture => 1,
+            Phase::Target => 2,
+            Phase::Bubble => 3,
+        }
+    }
+    #[doc(hidden)]
+    pub fn from_projection(
+        name: &str,
+        phase: f64,
+        time_stamp: f64,
+        flags: [bool; 5],
+        path: &str,
+    ) -> crate::Result<Self> {
+        let bad = || crate::Error::Type("Invalid native event snapshot".into());
+        let kind = Kind::parse(name).ok_or_else(bad)?;
+        let phase = match phase {
+            1.0 => Phase::Capture,
+            2.0 => Phase::Target,
+            3.0 => Phase::Bubble,
+            _ => return Err(bad()),
+        };
+        let path = EventPath::from_event_json(path)?;
+        if !time_stamp.is_finite()
+            || time_stamp < 0.
+            || (phase == Phase::Target) != (path.current == 0)
+        {
+            return Err(bad());
+        }
+        let [bubbles, cancelable, default_prevented, is_trusted, composed] = flags;
+        if default_prevented && !cancelable {
+            return Err(bad());
+        }
+        Ok(Self {
+            kind,
+            phase,
+            time_stamp,
+            bubbles,
+            cancelable,
+            default_prevented,
+            is_trusted,
+            composed,
+            path,
+        })
     }
 }
 /// A listener may retain copied payloads but cannot retain dispatch authority.
@@ -249,8 +353,10 @@ pub struct Context<'a> {
     pub current_target: Element,
     pub phase: Phase,
     path: &'a [Element],
+    current_index: usize,
     passive: bool,
     transfer_output: Option<&'a RefCell<Option<String>>>,
+    drag_access: Option<&'a drag::DragAccess<'a>>,
     stopped: &'a Cell<bool>,
     immediate: &'a Cell<bool>,
 }
@@ -260,6 +366,42 @@ impl Context<'_> {
     }
     pub fn composed_path(&self) -> &[Element] {
         self.path
+    }
+    /// Apply template event controls synchronously, after modifier guards.
+    pub fn apply_controls(&self, handler: &str) -> bool {
+        let Some(steps) = event_binding::control_steps(handler) else {
+            return false;
+        };
+        let mut bytes = steps.bytes();
+        while let Some(mut step) = bytes.next() {
+            if matches!(step, b'?' | b'!') {
+                let condition = match bytes.next().unwrap() {
+                    b'b' => self.event.bubbles(),
+                    b'c' => self.event.cancelable(),
+                    b'd' => self.event.default_prevented(),
+                    b'o' => self.event.composed(),
+                    b't' => self.event.is_trusted(),
+                    b's' => modifiers(self.event.data()).shift_key,
+                    b'a' => modifiers(self.event.data()).alt_key,
+                    b'm' => modifiers(self.event.data()).meta_key,
+                    b'k' => modifiers(self.event.data()).ctrl_key,
+                    b'r' => matches!(self.event.data(),Data::Keyboard(k) if k.repeat),
+                    _ => unreachable!(),
+                };
+                let run = condition == (step == b'?');
+                step = bytes.next().unwrap();
+                if !run {
+                    continue;
+                }
+            }
+            match step {
+                b'p' => self.prevent_default(),
+                b's' => self.stop_propagation(),
+                b'i' => self.stop_immediate_propagation(),
+                _ => unreachable!(),
+            }
+        }
+        true
     }
     pub fn stop_propagation(&self) {
         self.stopped.set(true)
@@ -289,6 +431,7 @@ pub struct CheckboxState {
     pub indeterminate: bool,
 }
 struct Node {
+    scroll: [f64; 2],
     id: Option<String>,
     radio: Option<Rc<str>>,
     checkbox: Option<CheckboxState>,
@@ -297,6 +440,7 @@ struct Node {
 }
 #[derive(Default)]
 pub struct Router {
+    origin: std::cell::OnceCell<Instant>,
     constructing: RefCell<std::collections::HashSet<Element>>,
     selected: RefCell<HashMap<Rc<str>, Element>>,
     pointers: RefCell<HashMap<i32, pointer::Stream>>,
@@ -348,10 +492,82 @@ impl Router {
         }
         false
     }
+    /// Sever the edge to the still-mounted parent before terminal events.
+    /// Listeners and descendant links remain valid until unmount.
+    #[doc(hidden)]
+    pub fn detach_branch(&self, at: Element, removed: &std::collections::HashSet<Element>) {
+        let mut nodes = self.nodes.borrow_mut();
+        let mut root = at;
+        while let Some(node) = nodes.get_mut(&root) {
+            match node.parent {
+                Some(parent) if removed.contains(&parent) => root = parent,
+                _ => {
+                    node.parent = None;
+                    break;
+                }
+            }
+        }
+    }
     pub fn mounted(&self, at: Element) -> bool {
         self.nodes.borrow().contains_key(&at)
     }
+    /// Capture the dispatch state now. Later listeners may change the cancellation
+    /// flag, and the worker must not borrow a live element or dispatch context.
+    pub fn project_common(&self, ctx: &Context<'_>, out: &mut Vec<crate::Value>) {
+        self.project_listener(ctx, out, true);
+    }
+    #[doc(hidden)]
+    pub fn project_listener(
+        &self,
+        ctx: &Context<'_>,
+        out: &mut Vec<crate::Value>,
+        include_path: bool,
+    ) {
+        use crate::Value as V;
+        let event = ctx.event;
+        let origin = *self.origin.get_or_init(Instant::now);
+        let phase = match ctx.phase {
+            Phase::Capture => 1.,
+            Phase::Target => 2.,
+            Phase::Bubble => 3.,
+        };
+        let nodes = self.nodes.borrow();
+        let id = |key: &Element| {
+            nodes
+                .get(key)
+                .and_then(|n| n.id.as_deref())
+                .unwrap_or_default()
+        };
+        let fields = [
+            V::String(event.kind().spec().name.into()),
+            V::String(id(&ctx.target()).into()),
+            V::String(id(&ctx.current_target).into()),
+            V::Number(phase),
+            V::Number(
+                event
+                    .time_stamp()
+                    .saturating_duration_since(origin)
+                    .as_secs_f64()
+                    * 1000.,
+            ),
+            V::Bool(event.bubbles()),
+            V::Bool(event.cancelable()),
+            V::Bool(event.default_prevented()),
+            V::Bool(event.is_trusted()),
+            V::Bool(event.composed()),
+        ];
+        const {
+            assert!(ruvue_view::event_binding::COMMON.len() == 11);
+        }
+        out.extend(fields);
+        if include_path {
+            let ids = ctx.path.iter().map(id).collect::<Vec<_>>();
+            let path = serde_json::to_string(&(ctx.current_index, ids)).expect("event path ids");
+            out.push(V::String(path));
+        }
+    }
     pub fn mount(&self, parent: Option<Element>) -> Result<Element, Error> {
+        self.origin.get_or_init(Instant::now);
         let mut nodes = self.nodes.borrow_mut();
         if parent.is_some_and(|p| !nodes.contains_key(&p)) {
             return Err(Error::Unmounted);
@@ -360,6 +576,7 @@ impl Router {
         nodes.insert(
             id,
             Node {
+                scroll: [0.; 2],
                 parent,
                 id: None,
                 checkbox: None,
@@ -383,6 +600,16 @@ impl Router {
             .borrow()
             .get(&at)
             .map(|n| n.id.clone().unwrap_or_default())
+    }
+    /// Last observed logical CSS pixel offsets. Dispatch updates these before capture.
+    pub fn scroll_offset(&self, at: Element) -> Option<[f64; 2]> {
+        self.nodes.borrow().get(&at).map(|node| node.scroll)
+    }
+    #[doc(hidden)]
+    pub fn set_scroll_offset(&self, at: Element, offset: [f64; 2]) {
+        if let Some(node) = self.nodes.borrow_mut().get_mut(&at) {
+            node.scroll = offset;
+        }
     }
     pub fn unmount(&self, id: Element) -> bool {
         let mut nodes = self.nodes.borrow_mut();
@@ -459,13 +686,14 @@ impl Router {
         true
     }
     pub fn dispatch(&self, target: Element, event: &Event) -> Result<Outcome, Error> {
-        self.dispatch_scoped(target, event, None)
+        self.dispatch_scoped(target, event, None, None)
     }
     fn dispatch_scoped(
         &self,
         target: Element,
         event: &Event,
         transfer_output: Option<&RefCell<Option<String>>>,
+        drag_access: Option<&drag::DragAccess>,
     ) -> Result<Outcome, Error> {
         let mut path = vec![];
         let mut next = Some(target);
@@ -525,7 +753,9 @@ impl Router {
                         current_target: at,
                         phase,
                         path: &path,
+                        current_index: i,
                         transfer_output,
+                        drag_access,
                         passive: l.options.passive,
                         stopped: &stopped,
                         immediate: &immediate,
@@ -688,15 +918,18 @@ fn key_matches(filter: &str, key: &str) -> bool {
         _ => filter.replace('-', "").eq_ignore_ascii_case(key) || key == filter,
     }
 }
-fn passes(c: &Context<'_>, b: &Binding) -> bool {
-    let mods = match c.event.data() {
+fn modifiers(data: &Data) -> Modifiers {
+    match data {
         Data::Pointer(p)
         | Data::Mouse(p)
         | Data::Wheel { mouse: p, .. }
         | Data::Drag { mouse: p, .. } => p.modifiers,
         Data::Keyboard(k) => k.modifiers,
         _ => Modifiers::default(),
-    };
+    }
+}
+fn passes(c: &Context<'_>, b: &Binding) -> bool {
+    let mods = modifiers(c.event.data());
     let mut key_filter = false;
     let mut matched = false;
     for guard in &b.guards {

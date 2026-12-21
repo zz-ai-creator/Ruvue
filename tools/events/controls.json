@@ -1,0 +1,12 @@
+[
+  {"click":"Start"},
+  {"click":"Stop"},{"assertVisible":"LogT"},
+  {"click":"Stop"},{"assertVisible":"LogTTP"},
+  {"click":"Immediate"},{"assertVisible":"LogTTP"},
+  {"click":"Immediate"},{"assertVisible":"LogTTPTP"},
+  {"click":"More"},{"assertHidden":"Body"},{"assertVisible":"LogTTPTPTP"},
+  {"click":"More"},{"assertVisible":"Body"},{"assertVisible":"LogTTPTPTPTP"},
+  {"click":"Both"},{"assertHidden":"Other"},{"assertVisible":"LogTTPTPTPTPT"},
+  {"click":"Both"},{"assertVisible":"Other"},{"assertVisible":"LogTTPTPTPTPTTP"},
+  {"click":"Passive"},{"assertVisible":"Allowed"},{"assertVisible":"LogTTPTPTPTPTTPP"}
+]

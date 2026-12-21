@@ -1,0 +1,18 @@
+<script setup lang="ts">
+const log=ref("")
+function record(e:DragEvent){
+ if(e.x===e.clientX && e.y===e.clientY)
+   log.value+=" "+e.clientX+","+e.clientY+"/"+e.button+e.buttons+e.detail
+}
+function accept(){}
+</script>
+<template>
+ <window width="820px" height="200px">
+  <div class="region" draggable="true"
+      @dragstart="record" @dragend="record">Source</div>
+  <div class="region" @dragenter="record"
+      @dragover.prevent="accept()" @drop.prevent="record">Target</div>
+  <text>Log{{ log }}</text>
+ </window>
+</template>
+<style>.region {width:180px;height:60px;background:#aaa;}</style>

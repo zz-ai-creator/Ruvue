@@ -76,9 +76,9 @@ pub struct Image {
     pub literal: Option<String>,
     pub paths: BTreeMap<String, (String, String)>,
 }
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(transparent)]
-pub struct DragMode(pub Option<bool>);
+pub struct DragMode(pub Option<(bool, String)>);
 
 #[derive(Serialize, Deserialize)]
 pub struct Bindings {
@@ -89,9 +89,6 @@ pub struct Bindings {
     pub surface: Option<[String; 3]>,
     pub graphics: Option<(bool, String)>,
     pub pick: Option<(String, String)>,
-    pub load: Option<String>,
-    pub layout_event: Option<(String, Option<String>)>,
-    pub error: Option<String>,
     pub model_owner: Option<(usize, String)>,
     pub generation: Option<String>,
     pub label_field: Option<String>,
@@ -115,7 +112,6 @@ pub struct Bindings {
     pub windowed: bool,
     #[serde(default)]
     pub lazy_editor: bool,
-    pub viewport_event: Option<String>,
     pub hint: bool,
     pub slot_label: Option<(bool, String)>,
     pub slot_description: Option<(bool, String)>,

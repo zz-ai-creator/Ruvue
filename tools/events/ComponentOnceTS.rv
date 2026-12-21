@@ -1,0 +1,17 @@
+<script setup lang="ts">
+import Emitter from './EmitterTS.rv'
+const log=ref("")
+const hidden=ref(false)
+function toggle(){hidden.value=!hidden.value}
+function both(id:number,flag:boolean){log.value+=" "+id+"/"+flag}
+function first(id:number){log.value+=" "+id}
+</script>
+<template>
+  <window width="420px" height="200px">
+    <div v-if="!hidden">
+      <Emitter @select="both" @select.once="first($event)" v-on:click.once="first($event)"/>
+    </div>
+    <button @click="toggle()">Toggle</button>
+    <text>Log{{ log }}</text>
+  </window>
+</template>
