@@ -18,3 +18,5 @@ assert.throws(() => accept(handle), /released/);
 handle.dispose();
 scope.close();
 assert.deepEqual(releases, [17, 19]);
+assert.throws(() => __rvListen("late", () => {}, null, scope), /closed/);
+assert.equal(scope.listeners.size, 0);

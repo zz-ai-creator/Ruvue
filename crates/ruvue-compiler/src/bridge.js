@@ -23,6 +23,7 @@
         }
     });
     globalThis.__rvListen = (event, fn, cleanup, scope) => {
+        if (scope && !scope.live) throw Error("Native component closed");
         if (typeof event !== "string" || !event || typeof fn !== "function")
             throw new TypeError("Expected event name and listener");
         const set = listeners.get(event) || new Set();

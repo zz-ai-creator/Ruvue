@@ -195,16 +195,23 @@ impl ScriptSession {
             .is_some_and(crate::InstanceId::is_closed)
     }
     pub(super) fn revision_budget(&self, active: bool) -> Result<()> {
-        self.trial.set(active);
         let result = self
             .engine
             .try_borrow_mut()
             .map_err(|_| Error::Busy)?
             .revision_budget(active);
+        self.trial.set(active && result.is_ok());
         if !active && let Some(id) = self.mounting.take() {
-            self.call("__rvReleaseInstance", &[Value::Number(id as f64)])?;
+            // The failed mount never acquired a ScriptRoot. Its cleanup must
+            // still be checked before acknowledging a successful rollback.
+            self.release(id);
         }
         result
+    }
+    fn release(&self, id: u64) {
+        if let Err(error) = self.call("__rvReleaseInstance", &[Value::Number(id as f64)]) {
+            self.release_failure.set(Some(error));
+        }
     }
     pub(super) fn set_action_start(&self, start: Option<std::time::Instant>) -> Result<()> {
         self.engine
@@ -286,11 +293,7 @@ impl Drop for ScriptRoot {
     fn drop(&mut self) {
         if let Some(session) = &self.session {
             session.owners.borrow_mut().remove(&self.id);
-            if let Err(error) =
-                session.call("__rvReleaseInstance", &[Value::Number(self.id as f64)])
-            {
-                session.release_failure.set(Some(error));
-            }
+            session.release(self.id);
         }
     }
 }
@@ -677,4 +680,53 @@ impl Component for ScriptRoot {
         self.dispatch(&values)?;
         Ok(self.take_events())
     }
+}
+
+#[test]
+fn failed_budget_and_unowned_trial_release_cannot_leak_across_revisions() {
+    struct Broken;
+    impl ScriptEngine for Broken {
+        fn revision_budget(&mut self, active: bool) -> Result<()> {
+            if active { Err(Error::Busy) } else { Ok(()) }
+        }
+        fn call(&mut self, name: &str, args: &[Value]) -> Result<Value> {
+            assert_eq!(name, "__rvReleaseInstance");
+            assert_eq!(args, [Value::Number(17.)]);
+            Err(Error::Script("release failed".into()))
+        }
+        fn eval(&mut self, _: &str) -> Result<Value> {
+            unreachable!()
+        }
+        fn get(&mut self, _: &str) -> Result<Value> {
+            unreachable!()
+        }
+        fn set(&mut self, _: &str, _: Value) -> Result<()> {
+            unreachable!()
+        }
+        fn register(&mut self, _: &str, _: crate::HostFunction) -> Result<()> {
+            unreachable!()
+        }
+    }
+    let session = ScriptSession {
+        trial: Default::default(),
+        worker: None,
+        engine: std::cell::RefCell::new(Box::new(Broken)),
+        _vm: crate::teardown::Vm::new(),
+        serial: Cell::new(17),
+        mounting: Cell::new(None),
+        release_failure: Default::default(),
+        installed: Default::default(),
+        owners: Default::default(),
+        dirty: Default::default(),
+        profile: Default::default(),
+    };
+    assert_eq!(session.revision_budget(true), Err(Error::Busy));
+    assert!(!session.trial.get());
+    session.mounting.set(Some(17));
+    session.revision_budget(false).unwrap();
+    assert_eq!(
+        session.release_failure.take(),
+        Some(Error::Script("release failed".into()))
+    );
+    assert_eq!(session.mounting.get(), None);
 }

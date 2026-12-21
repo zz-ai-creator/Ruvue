@@ -559,7 +559,11 @@ impl Worker {
                                         }
                                     }
                                     Err(e) => {
-                                        root.0.finish_reproject(false)?;
+                                        root.0.finish_reproject(false).map_err(|failure| {
+                                            Error::Script(format!(
+                                                "Projection failed: {e}; rollback failed: {failure}"
+                                            ))
+                                        })?;
                                         if !send(Err(e)) {
                                             break;
                                         }
