@@ -70,12 +70,13 @@ fn project_native_fields(
             values.extend([V::String(String::new()),V::Bool(false),V::String(String::new())]);
         }
     }
-    let related=match ctx.event.data(){
+    let reference=match ctx.event.data(){
         Data::Pointer(p)|Data::Mouse(p)=>Some(p.related_target),
         Data::Focus{related_target}=>Some(*related_target),
+        Data::Toggle{source,..}=>Some(*source),
         _=>None,
     };
-    if let Some(other)=related{
+    if let Some(other)=reference{
         values.push(other.map_or_else(||/* @missing_target */V::Null,|el|V::String(router.id(el).unwrap_or_default())));
     }
     if let Data::Pointer(p)|Data::Mouse(p)=ctx.event.data(){

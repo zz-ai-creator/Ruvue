@@ -325,6 +325,7 @@ impl Spec {
     }
     pub fn has_field(&self, f: &str) -> bool {
         self.fields().contains(&f)
+            || (f == "source.id" && self.fields().contains(&"source"))
             || (f == "relatedTarget.id" && self.fields().contains(&"relatedTarget"))
             || matches!(
                 f,
