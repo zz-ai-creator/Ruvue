@@ -534,11 +534,28 @@ fn execute_one(o: &Options, pool: Option<&mut OfflinePool>) -> Result<Value> {
                 generate(probe)?
             };
             if let Some(pool) = pool {
-                if o.release {
-                    if !compiled || engine != "native" || has_rs || !assets.is_empty() {
-                        return Err("Static batches require standalone Rust fixtures".into());
+                use prepare::Target;
+                if pool.target != Target::View {
+                    let compatible = match pool.target {
+                        Target::Rust => compiled && engine == "native",
+                        Target::Static => {
+                            !rust
+                                && engine == "native"
+                                && !program
+                                    .ui
+                                    .nodes()
+                                    .iter()
+                                    .any(|node| node.primitive == "img")
+                        }
+                        Target::Script => !rust && engine == "quickjs",
+                        Target::View => unreachable!(),
+                    };
+                    if !compatible || has_rs || !assets.is_empty() || shared {
+                        return Err(
+                            "Generated batches require compatible standalone fixtures".into()
+                        );
                     }
-                    result["offline"] = pool.prepare_static(o, &renderer, &program, &code)?;
+                    result["offline"] = pool.prepare_generated(o, &renderer, &program, &code)?;
                     return Ok(result);
                 }
                 let view = document

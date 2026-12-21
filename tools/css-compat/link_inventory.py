@@ -33,7 +33,7 @@ def audit(folder):
                 raise ValueError("Missing passing batch evidence")
             for part, mode in ((report, "pooled"), (report["quickjs"], "pooled-quickjs"),
                                (report["generated"], "static-rust")):
-                hosts.extend(dict(cache=h["cache"], execution=mode, cases=h["cases"])
+                hosts.extend(dict(cache=h["cache"], execution=h.get("target", mode), cases=h["cases"])
                              for h in part["hosts"])
         by_key = {}
         for host in hosts:

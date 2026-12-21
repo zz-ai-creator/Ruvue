@@ -12,6 +12,16 @@ struct Fixture {
     theme: Option<String>,
 }
 
+#[derive(Clone, Copy, Default, PartialEq, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub(super) enum Target {
+    #[default]
+    View,
+    Rust,
+    Static,
+    Script,
+}
+
 // A module's catalog includes its canonical path. Reuse one *empty* slot
 // across fixtures instead of rewriting the catalog or weakening its checks.
 #[derive(serde::Deserialize)]
@@ -20,7 +30,7 @@ struct Request {
     slot: PathBuf,
     cases: Vec<Fixture>,
     #[serde(default)]
-    static_rust: bool,
+    target: Target,
 }
 
 struct Stage<'a>(&'a PathBuf, Vec<PathBuf>);
@@ -36,6 +46,7 @@ impl Drop for Stage<'_> {
 
 #[derive(Default)]
 pub(super) struct OfflinePool {
+    pub(super) target: Target,
     remaining: usize,
     modules: String,
     arms: String,
@@ -45,13 +56,18 @@ pub(super) struct OfflinePool {
 impl OfflinePool {
     // Compile each unmodified generated entry in its own module. The child
     // process selects an index, never a user-supplied Rust identifier.
-    pub(super) fn prepare_static(
+    pub(super) fn prepare_generated(
         &mut self,
         o: &Options,
         renderer: &ruvue_build::Renderer,
         program: &Program,
         code: &str,
     ) -> Result<Value> {
+        let engine = if self.target == Target::Script {
+            "quickjs"
+        } else {
+            "native"
+        };
         // Renderer specialization edits unique sections in one generated host.
         // Assemble each module before joining so every fixture gets all hooks.
         let code = renderer.features.assemble(code);
@@ -72,7 +88,7 @@ fn main() {{ match std::env::var(\"RUVUE_STATIC_CASE\").as_deref() {{ {} _ => pa
             let (artifact, _) = build(
                 o,
                 renderer,
-                "native",
+                engine,
                 &code,
                 true,
                 false,
@@ -80,9 +96,9 @@ fn main() {{ match std::env::var(\"RUVUE_STATIC_CASE\").as_deref() {{ {} _ => pa
                 Some(program),
                 HostSource::AssembledModules,
             )?;
-            let built = artifact.ok_or("Missing static test host")?;
+            let built = artifact.ok_or("Missing generated test host")?;
             self.hosts.insert(
-                ("native".into(), Sha256::digest(code.as_bytes()).into()),
+                (engine.into(), Sha256::digest(code.as_bytes()).into()),
                 json!({"executable":built.binary,"cache":built.cache_info,
                 "buildUs":start.elapsed().as_micros(),"rebuilt":built.rebuilt}),
             );
@@ -126,22 +142,28 @@ fn main() {{ match std::env::var(\"RUVUE_STATIC_CASE\").as_deref() {{ {} _ => pa
 }
 
 pub(crate) fn prepare_offline() -> Result<Value> {
-    if env::var("RUVUE_DEV_HOST").as_deref() != Ok("required")
-        || env::var_os("RUVUE_OUTPUT_DIR").is_some()
-    {
-        return Err("Offline preparation requires isolated development hosts".into());
-    }
     let engine = env::var("RUVUE_PREPARE_OFFLINE")?;
     let Request {
         slot,
         cases: fixtures,
-        static_rust,
+        target,
     } = serde_json::from_reader(std::io::stdin().lock())?;
+    let selection = if target == Target::View {
+        "required"
+    } else {
+        "off"
+    };
+    if env::var("RUVUE_DEV_HOST").as_deref() != Ok(selection)
+        || env::var_os("RUVUE_OUTPUT_DIR").is_some()
+    {
+        return Err("Offline preparation requires matching isolated hosts".into());
+    }
     if fixtures.is_empty() {
         return Err("No offline inputs".into());
     }
     let mut pool = OfflinePool {
         remaining: fixtures.len(),
+        target,
         ..Default::default()
     };
     let mut records = BTreeMap::new();
@@ -168,7 +190,7 @@ pub(crate) fn prepare_offline() -> Result<Value> {
             renderer: "software".into(),
             entry: slot.join("App.rv"),
             json: true,
-            release: static_rust,
+            release: target == Target::Rust,
             preview: json!({"command":"test","scenario":fixture.scenario}),
             ..Options::default()
         };

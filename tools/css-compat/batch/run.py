@@ -13,7 +13,7 @@ import time
 HERE = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(HERE), str(HERE.parent)]
 from browser_case import chrome
-from native_hosts import NativeHosts, verify_actions, verify_steps
+from native_hosts import verify_actions, verify_steps
 from offline_batch import batch, digest, encode, require
 from verify import ROOT, inventory, manifest
 from functools import partial
@@ -231,29 +231,31 @@ def replay(cli, inputs, cases, engine, slot, work, paints, report, prefix=""):
         check_output(name, work, paints, report, "required" if paired else "batch")
 
 
-def static_rust(cli, inputs, slot, work, paints, report):
+def generated_hosts(cli, inputs, slot, work, paints, report, target):
+    engine = "quickjs" if target == "script" else "native"
+    profile = "release" if target == "rust" else "dev"
     # Limit peak release compiler memory. Each generated main starts in a fresh process.
     for offset in reversed(range(0, len(inputs), 8)):
         chunk = inputs[offset:offset + 8]
         report["active"] = [item["id"] for item in chunk]
-        request = dict(slot=str(slot), cases=chunk, static_rust=True)
+        request = dict(slot=str(slot), cases=chunk, target=target)
         run = subprocess.run([cli, "--json"], input=encode(request), capture_output=True,
-                             env=dict(os.environ, RUVUE_PREPARE_OFFLINE="v8", RUVUE_DEV_HOST="required"),
+                             env=dict(os.environ, RUVUE_PREPARE_OFFLINE="quickjs" if target == "script" else "v8", RUVUE_DEV_HOST="off"),
                              timeout=1800)
-        (work / f"release-{offset}.log").write_bytes(run.stderr)
+        (work / f"{target}-{offset}.log").write_bytes(run.stderr)
         require(not run.returncode, (run.stdout[:700], run.stderr[-500:]))
         pack = json.loads(run.stdout)
-        require(pack["ok"] and set(pack["cases"]) == set(report["active"]), "Static inventory mismatch")
+        require(pack["ok"] and set(pack["cases"]) == set(report["active"]), "Generated inventory mismatch")
         host, = pack["hosts"]
-        require(host["cache"]["profile"] == "release" and host["cache"]["engine"] == "native", host)
-        report["hosts"].append(dict(host, cases=report["active"]))
+        require(host["cache"]["profile"] == profile and host["cache"]["engine"] == engine, host)
+        report["hosts"].append(dict(host, cases=report["active"], target=target))
         for index, item in enumerate(reversed(chunk)):
             name = item["id"]
             record = pack["cases"][name]
             frame = record["frame"]
             opts = frame["options"]
-            require(record["behavior"] == "rust" and record["engine"] == "native"
-                    and record["requiresVm"] is False and frame["index"] == index
+            require(record["behavior"] == target and record["engine"] == engine
+                    and record["requiresVm"] is (target == "script") and frame["index"] == index
                     and opts["scenario"] == item["scenario"] and opts.get("theme") == item["theme"], name)
             child = subprocess.run([host["executable"], json.dumps(opts, ensure_ascii=False)],
                                    cwd=work / name, capture_output=True, timeout=120,
@@ -286,6 +288,9 @@ def seal(cli, release, inputs, cases, out, work, paints, report):
                     require(path.parent == folder and path.suffix == ".png", (name, path))
                     path.unlink(missing_ok=True)
 
+    if "progress" in cases:
+        from progress import check_diagnostics
+        check_diagnostics(release, work / "progress")
     for name in ("contents", "contents-grid"):
         if name in cases:
             from contents import check_diagnostics
@@ -311,20 +316,13 @@ def seal(cli, release, inputs, cases, out, work, paints, report):
         return {"scenario": 1, "series": 2, "pixels": 3}.get(spec["runner"], 0)
 
     rust.sort(key=cohort)
-    static_rust(cli, rust, out / "static-slot", work, paints, generated)
+    for target in ("static", "script", "rust"):
+        selected = rust if target == "rust" else [i for i in inputs if cases[i["id"]]["behavior"] == target]
+        generated_hosts(cli, selected, out / "static-slot", work, paints, generated, target)
+    require(sum(len(h["cases"]) for h in generated["hosts"]) == len(inputs), "Incomplete generated batch")
     for host in generated["hosts"]:
         for name in host["cases"]:
             require(Path(host["executable"]).resolve() != shared[name], name)
-    for item in inputs:
-        name = item["id"]
-        if cases[name]["behavior"] != "rust":
-            options = ["--theme", item["theme"]] if item["theme"] else []
-            child = NativeHosts().run(release, work / name, "off", *options)
-            require(not child.returncode, (name, child.stdout[:500], child.stderr[-500:]))
-            result = json.loads(child.stdout)
-            require(Path(result["executable"]).resolve() != shared[name], name)
-            generated["inputs"][name]["results"] = result["steps"]
-            check_output(name, work, paints, generated, "off")
     require(digest(release.read_bytes()) == report["releaseCli"], "Release CLI changed")
 
 
@@ -384,7 +382,7 @@ def main():
         if args.seal:
             seal(cli, args.seal.resolve(strict=True), inputs, cases, out, work, paints, report)
         elif args.static_rust:
-            static_rust(cli, inputs, out / "static-slot", work, paints, report)
+            generated_hosts(cli, inputs, out / "static-slot", work, paints, report, "rust")
         elif args.individual:
             individual(cli, inputs, cases, args.engine, work, paints, report)
         else:
