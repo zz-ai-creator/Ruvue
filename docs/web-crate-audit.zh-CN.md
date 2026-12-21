@@ -1,6 +1,6 @@
 # L0–L1 · ruvue-web 架构决策
 
-基线为本地 main 与 codex/script-api 共有的 02c7a93。范围以 [S1–S9 封版](web-api-migration.zh-CN.md) 为准。事件整合分支及其他 Ruvis 工作树上的新能力不计入基线。本文只记录决策，尚未创建或发布新包。
+基线为本地 main 与 codex/script-api 共有的 02c7a93。范围以 [S1–S9 封版](web-api-migration.zh-CN.md) 为准。事件整合分支及其他 Ruvis 工作树上的新能力不计入基线。以下 L0–L1 记录拆分前的决策。
 
 **结论：有条件拆分。** 首批只提取能脱离组件、窗口、VM 和渲染器单独测试的值类型与借用式选择器。长期由 Web API 专项维护这些规则和跨语言测试，资源所有者负责执行。若拆分需要第二份节点数据、另一套命令协议或同步宿主往返，则保留原位置。
 
@@ -47,4 +47,18 @@ Window、Monitor、Drawing、Surface、GPU、VirtualGrid、Tasks 与诊断继续
 3. **L4–L6** 仅复核事件、观察器和绑定所有权，逐项检查生成契约及重复定义。不得以迁移为由扩大标准范围、恢复旧接口、建立通用宿主 trait 或新增固定调度。未证明有收益的模块留在原处。
 4. **L7** 检查 cargo tree 的普通与 feature 依赖、独立 V8 和离线发布演练。运行 cargo fmt --all --check、cargo test --workspace --locked、cargo clippy --workspace --all-targets --locked -- -D warnings 及完整 python tools/web-seal.py，另验热更新与真实宿主。声明摘要、能力范围和原用例必须保持，核实新库测试实际执行。独立评审 P0/P1 清零后结束。
 
-每批单独提交，失败时整体回退该批代码、清单、锁文件和测试配置，不保留双实现。L0–L1 到此结束，L2 及以后均为待立项方案。
+每批单独提交，失败时整体回退该批代码、清单、锁文件和测试配置，不保留双实现。
+
+## L2–L7 · 实施状态
+
+- L2–L3 已在 [ruvue-web](../crates/ruvue-web/src/lib.rs) 集中几何值、借用式查询、Tree 与 UnsupportedSelector。runtime 通过同一组公开类型提供原 app 入口。运行时身份测试仍调用借用查询，新库直接测试几何及非法查询。新包随工作区参加离线打包演练，未上传。
+- L4–L6 检查了宿主 WebTree、监听、观察器和调度。继续使用既有资源和通知，未移动组件句柄或新建事件管线。生成宿主按 Ruvis 原生能力声明识别 Slider，未变更公开的 Web 成员。Rust、Node、QuickJS、V8 共用 crates/ruvue-runtime/tests/matrix.json，真实 Worker 用例见 tools/web-pressure.py。JS 仍在 Worker 同步执行几何运算。
+- L7 通过 tools/web-seal.py 运行含新包的封版检查。使用 Ruvis 坐标工作树 141f46d，不改动其源码。独立架构复核未发现 P0/P1。发布前仍需对实际发布提交运行完整验收。
+
+### 本轮验收记录
+
+- 本地 Windows，Rust 纯路径依赖树未引入 QuickJS 或 V8。工作区 427 通过、50 忽略，独立 V8 14 通过。格式、严格 Clippy、离线打包演练和 Chromium 对照通过。
+- 完整 Web 封版脚本两次通过。第二次使用独立目录构建的修正版 CLI。脚本内 Rust 与 CLI 205 通过、4 忽略，包含新库 4 项。双引擎通过共用矩阵、压力、预览、Studio 和监听器检查，稳定空闲区间零呈帧。另测 8 次热更新，P50 为 152 ms，P95 和最大值为 291 ms。
+- 额外执行 CLI 默认忽略的 41 项真实宿主测试。首轮 31 通过，10 失败。更新样例、显式键盘行为及 Rust 诊断源码偏移后，分批复测全部失败项，按测试名核对无遗漏。以上各套件有交集，不能相加。
+- 自定义 ARIA 控件显式声明焦点和键盘处理。Choice 的 Tab 未取消默认行为，因此重置后焦点移至下一控件。Groups 的选择更新与 PointerGroup 的锁定检查、停止冒泡均由样例逻辑完成，不能推断 ARIA 角色自带行为或普通 div 具备原生禁用语义。
+- 独立评审覆盖初始迁移、诊断修正和最终样例变化，未发现未解决的 P0/P1。没有修改 Ruvis 或发布声明。
