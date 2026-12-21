@@ -92,7 +92,7 @@
 - [Workspace layout and builds](workspace.md) · `workspace.md`
 - [工程目录与构建](workspace.zh-CN.md) · `workspace.zh-CN.md`
 
-## 历史记录和计划 (98)
+## 历史记录和计划 (99)
 
 - [M10-8B · Performance optimization](m10-8b.md) · `m10-8b.md`
 - [M10-8B · 性能优化](m10-8b.zh-CN.md) · `m10-8b.zh-CN.md`
@@ -192,6 +192,7 @@
 - [Rust 组件窗口化实施计划 · M22.13～M22.18](superpowers/plans/2026-12-19-rust-windowing.md) · `superpowers/plans/2026-12-19-rust-windowing.md`
 - [Vue 3 and CSS syntax audit](syntax-audit.md) · `syntax-audit.md`
 - [Vue 3 与 CSS 语法审查](syntax-audit.zh-CN.md) · `syntax-audit.zh-CN.md`
+- [L0–L1 · ruvue-web 架构决策](web-crate-audit.zh-CN.md) · `web-crate-audit.zh-CN.md`
 
 ## 数据和证据 (17)
 
