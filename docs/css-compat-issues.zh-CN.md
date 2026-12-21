@@ -351,3 +351,11 @@ Ruvis v0.2.2 的 ui/contract.rs 声明 disclosure 1，ui/forms.rs 的 set_select
 - S3 layers.py 分别比较圆锥背景、椭圆径向背景、子树径向遮罩。两种 Rust 宿主整帧一致。初始和恢复时，各区相对 Chrome 有 4549、1105、8 个像素不同，MAE 约 0.1646、0.1199、0.0007，单通道峰值均为 1。移除图层时三块区域逐像素一致。--strict 仍报告量化差异。保留上游 CSS-39 的非正方形极角、重复渐变、硬色标及 GPU 缺口。未将此结果外推为 daisyUI 的完整渐变动画还原。
 
 协议变更仅在使用新功能时出现。折叠计划新增 Expr 11 和 Target 3，约束关系使用状态列第 21～29 位，保留第 20 位。Effects 的渐变标记 0/1 保持原编码，2 为图层扩展。旧客户端需重建后才能读取新功能。
+
+## CSS 封版复核台账
+
+- 已修复。间距、边框与圆角简写在长属性 revert 或 revert-layer 后错误保留旧值。使用计算方向和分量级回滚。回归见后端 rollback_applies_to_each_spacing_longhand 及 tools/css-compat/rollback.py。
+- 已修复已审类型。变量替换为不合语法的尺寸及间距时不再恢复先前声明。仍不把无法计算的合法单位归为非法值。
+- 已修复。负 tabindex 触发器保留弹层的顺序锚点，跳过锚点本身。回归见 popover_stack.py --negative。
+- 已修复。视图更新独立重映射布局父节点与逻辑父节点，避免未换父编辑器重建。回归见 tools/check-watch-transaction.py。
+- P2 待测。弹层打开时 commit_popovers 在同步中重建顺序表与轻触关闭归属。大树深层级的耗时尚未量化。需对比静止、密集局部更新及多层弹层，分别记录遍历节点数与帧耗时。目前未发现静止轮询。
