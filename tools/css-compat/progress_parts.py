@@ -21,8 +21,8 @@ markup = """<div class="stage">
 <progress aria-label="Load" :value="amount" :max="limit"></progress>
 <progress aria-label="Waiting"></progress>
 <progress aria-label="Overflow" value="9" max="4"></progress>
-<button @click="advance">Advance</button>
-<button @click="resize">Resize</button>
+<button @click="advance()">Advance</button>
+<button @click="resize()">Resize</button>
 <input type="checkbox" v-model="native" aria-label="Native"/>
 </div>"""
 css = """
