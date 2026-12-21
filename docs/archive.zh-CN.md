@@ -2,7 +2,7 @@
 
 先读[当前指南](README.zh-CN.md)。历史里程碑反映当时的版本，部分记录仅有中文。以当前 CLI 与参考手册为准。
 
-## 使用与工程文档 (92)
+## 使用与工程文档 (93)
 
 - [Ruvue documentation](README.md) · `README.md`
 - [Ruvue 文档](README.zh-CN.md) · `README.zh-CN.md`
@@ -34,6 +34,7 @@
 - [M30 文档体系复审](development/m30.zh-CN.md) · `development/m30.zh-CN.md`
 - [Drawing 视口接入计划](drawing-surface-plan.zh-CN.md) · `drawing-surface-plan.zh-CN.md`
 - [E0 标准事件架构与性能复审](e0-review.zh-CN.md) · `e0-review.zh-CN.md`
+- [标准事件与 Web 封版集成复审](events-seal-review.zh-CN.md) · `events-seal-review.zh-CN.md`
 - [Ruvue 元素与事件标准](events-standard.zh-CN.md) · `events-standard.zh-CN.md`
 - [Components, events and lifetime](guide/components.md) · `guide/components.md`
 - [组件、事件与生命周期](guide/components.zh-CN.md) · `guide/components.zh-CN.md`
