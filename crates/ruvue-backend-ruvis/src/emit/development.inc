@@ -4,41 +4,28 @@ type Wire=rvui::View;
 fn table<T>(it: impl Iterator<Item = T>) -> ViewTable<T> {
     it.collect()
 }
-// Only binding symbols cross the static listener ABI. Share them across
-// versions. Never retain the JSON, view tables or decoded paint objects here.
-fn symbol(s: &str) -> &'static str {
-    static POOL: std::sync::Mutex<(std::collections::BTreeSet<&'static str>,usize)> =
-        std::sync::Mutex::new((std::collections::BTreeSet::new(),0));
-    let mut pool=POOL.lock().unwrap();
-    if let Some(&old)=pool.0.get(s){return old}
-    let size=s.len()+64;
-    if pool.1+size > 16<<20 {drop(pool);panic!("Development binding symbol budget exceeded")}
-    pool.1+=size;
-    let value:&'static str=Box::leak(s.to_owned().into_boxed_str());
-    pool.0.insert(value);
-    value
-}
-trait Bind {
+// @symbols
+trait Bind<'d> {
     type Output;
-    fn bind(&self)->Self::Output;
+    fn bind(&'d self)->Self::Output;
 }
-impl Bind for String {
+impl<'d> Bind<'d> for String {
     type Output=&'static str;
-    fn bind(&self)->Self::Output{symbol(self)}
+    fn bind(&'d self)->Self::Output{symbol(self)}
 }
-impl<T:Bind> Bind for Option<T>{
+impl<'d,T:Bind<'d>> Bind<'d> for Option<T>{
     type Output=Option<T::Output>;
-    fn bind(&self)->Self::Output{self.as_ref().map(Bind::bind)}
+    fn bind(&'d self)->Self::Output{self.as_ref().map(Bind::bind)}
 }
-impl<T:Bind,const N:usize> Bind for [T;N]{
+impl<'d,T:Bind<'d>,const N:usize> Bind<'d> for [T;N]{
     type Output=[T::Output;N];
-    fn bind(&self)->Self::Output{std::array::from_fn(|i|self[i].bind())}
+    fn bind(&'d self)->Self::Output{std::array::from_fn(|i|self[i].bind())}
 }
 macro_rules! tuple_binding {
     ($($name:ident:$i:tt),*) => {
-        impl<$($name:Bind),*> Bind for ($($name),*) {
+        impl<'d,$($name:Bind<'d>),*> Bind<'d> for ($($name),*) {
             type Output=($($name::Output),*);
-            fn bind(&self)->Self::Output {($(self.$i.bind()),*)}
+            fn bind(&'d self)->Self::Output {($(self.$i.bind()),*)}
         }
     }
 }
@@ -46,7 +33,7 @@ tuple_binding!(A:0,B:1);
 tuple_binding!(A:0,B:1,C:2);
 tuple_binding!(A:0,B:1,C:2,D:3);
 macro_rules! scalar_binding{
-    ($($t:ty),*)=>{$(impl Bind for $t{type Output=$t;fn bind(&self)->$t{*self}})*};
+    ($($t:ty),*)=>{$(impl<'d> Bind<'d> for $t{type Output=$t;fn bind(&'d self)->$t{*self}})*};
 }
 scalar_binding!(bool,u8,u32,usize);
 struct Document {

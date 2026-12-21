@@ -7,12 +7,19 @@
         live: true, touch, handles: new Set(), listeners: new Set(),
         close() {
             this.live = false;
-            for (const off of this.listeners) off();
+            let failed = false, reason;
+            const attempt = fn => {
+                try { fn(); }
+                catch (error) { if (!failed) reason = error; failed = true; }
+            };
+            for (const off of this.listeners) attempt(off);
+            this.listeners.clear();
             for (const [id, job] of tasks) {
                 if (job.scope === this) tasks.set(id, {cancelled: true, mode: job.mode});
             }
-            for (const id of this.handles) globalThis.__rvRelease(id);
+            for (const handle of this.handles) attempt(handle.dispose);
             this.handles.clear();
+            if (failed) throw reason;
         }
     });
     globalThis.__rvListen = (event, fn, cleanup, scope) => {
@@ -24,7 +31,7 @@
             if (scope && !scope.live) return;
             scope?.touch();
             const result = fn(value);
-            scope?.observe(result);
+            scope?.observe?.(result);
         };
         set.add(callback);
         const off = () => {
@@ -46,12 +53,12 @@
         if (mode === 1) return value;
         const handle = Object.freeze({
             dispose() {
-                scope?.handles.delete(value);
+                scope?.handles.delete(handle);
                 surfaces.delete(handle);
                 if (objects.delete(handle)) globalThis.__rvRelease(value);
             }
         });
-        scope?.handles.add(value);
+        scope?.handles.add(handle);
         objects.set(handle, value);
         if (mode === 3) surfaces.set(handle, value);
         return handle;
@@ -65,7 +72,7 @@
             const job = tasks.get(key);
             if (!job) return;
             tasks.delete(key);
-            if (job.cancelled) {
+            if (job.cancelled || job.scope?.live === false) {
                 if (ok && job.mode >= 2) globalThis.__rvRelease(data);
                 return;
             }

@@ -8,7 +8,7 @@ struct PaintClock {
 enum PaintTarget {
     Panel(f32),
     Text(String, f32, u16),
-    Vector(&'static str),
+    Vector(String),
     Border(ui::Decoration),
 }
 fn channels(ink: ui::Ink) -> Option<u32> {

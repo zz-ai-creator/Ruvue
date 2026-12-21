@@ -1,0 +1,20 @@
+// Fault injection against the actual bridge, independent of the native transport.
+const assert = require("node:assert/strict");
+require("../crates/ruvue-compiler/src/bridge.js");
+const releases = [];
+globalThis.__rvRelease = id => releases.push(id);
+const scope = __rvBridgeScope(() => assert.fail("late delivery"));
+const create = __rvNativeCall(() => "[true,17]", "get", 0, false, [], 3, scope);
+const accept = __rvNativeCall(() => "[true,0]", "use", 1, false, [0], 1, null);
+const later = __rvNativeCall(() => "[true,18]", "later", 0, true, [], 2, scope);
+const handle = create();
+assert.equal(__rvSurfaceId(handle), 17);
+later().then(() => assert.fail("late callback"));
+scope.listeners.add(() => { throw Error("cleanup failed"); });
+assert.throws(() => scope.close(), /cleanup failed/);
+__rvNativeDeliver("[18,true,19]");
+assert.throws(() => __rvSurfaceId(handle), /live SurfaceSource/);
+assert.throws(() => accept(handle), /released/);
+handle.dispose();
+scope.close();
+assert.deepEqual(releases, [17, 19]);

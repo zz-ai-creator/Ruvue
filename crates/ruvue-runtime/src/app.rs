@@ -118,6 +118,7 @@ pub use ruvue_view::web::WebChanges;
 #[derive(Default)]
 struct State {
     web_ready: u8,
+    web_paused: bool,
     origin: TimeOrigin,
     performance: VecDeque<PerformanceEntry>,
     performance_observers: BTreeMap<u64, PerformanceQueue>,
@@ -140,6 +141,8 @@ struct State {
     view: Option<Viewport>,
     native: VecDeque<(u64, NativeOp, u64)>,
     window: Option<Box<dyn Fn(Window) -> bool + Send + Sync>>,
+    // Last field: the close receipt covers destructors of retained callbacks.
+    _run: crate::teardown::Ticket,
 }
 /// Last presented data and bounded requests for one application window.
 /// Obtain this port from [crate::tasks::Tasks::host].

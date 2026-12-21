@@ -2,13 +2,14 @@
 
 先读[当前指南](README.zh-CN.md)。历史里程碑反映当时的版本，部分记录仅有中文。以当前 CLI 与参考手册为准。
 
-## 使用与工程文档 (99)
+## 使用与工程文档 (100)
 
 - [Ruvue documentation](README.md) · `README.md`
 - [Ruvue 文档](README.zh-CN.md) · `README.zh-CN.md`
 - [Ruvue 架构审计与功能冻结 · AG0–AG3](architecture/ag0-ag3.zh-CN.md) · `architecture/ag0-ag3.zh-CN.md`
 - [AG4–AG8 集成契约与迁移](architecture/ag4-ag8.zh-CN.md) · `architecture/ag4-ag8.zh-CN.md`
 - [并行开发与合入方案](architecture/integration.zh-CN.md) · `architecture/integration.zh-CN.md`
+- [离线宿主验证](architecture/offline-shell.zh-CN.md) · `architecture/offline-shell.zh-CN.md`
 - [AG2–AG3 · 模块、状态与标准所有权](architecture/ownership.zh-CN.md) · `architecture/ownership.zh-CN.md`
 - [SH2–SH9 · 测试宿主实施与验收计划](architecture/sh2-sh9-plan.zh-CN.md) · `architecture/sh2-sh9-plan.zh-CN.md`
 - [Ruvis scenario protocol v1](automation.md) · `automation.md`

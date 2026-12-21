@@ -536,6 +536,7 @@ pub fn execute(o: &Options) -> Result<Value> {
             )?;
             result["toolchain"]["host"] = report;
             let Built {
+                fingerprint,
                 binary,
                 cached,
                 cache_info,
@@ -585,6 +586,13 @@ pub fn execute(o: &Options) -> Result<Value> {
                         .trim()
                         .to_string()
                         .into());
+                }
+                // Private verification capture. Keep the normal execution and its result.
+                if cfg!(debug_assertions)
+                    && env::var("RUVUE_CAPTURE_OFFLINE").as_deref() == Ok("1")
+                    && let (Some(host), Some(view)) = (fingerprint, document.as_deref())
+                {
+                    result["offline"] = json!({"host":host,"options":o.preview,"view":serde_json::from_slice::<Value>(view)?});
                 }
                 let data: Value = serde_json::from_slice(&output.stdout)?;
                 for (key, v) in data.as_object().ok_or("Invalid Ruvis response")? {
@@ -1030,6 +1038,7 @@ fn stage_angle(dir: &Path, host: &Path) -> Result<()> {
 }
 
 struct Built {
+    fingerprint: Option<String>,
     binary: PathBuf,
     cached: bool,
     cache_info: Value,
@@ -1387,8 +1396,22 @@ ruvis={{{},{defaults}features={feature_list}}}
     builder::update(&host.join("LICENSE-Ruvis.txt"), &notice)?;
     let path = host.join("Cargo.toml");
     let manifest_changed = builder::update_changed(&path, &manifest)?;
-    let source_changed =
-        builder::update_changed(&host.join("main.rs"), &format!("{source}{aliases}"))?;
+    // Seal the final assembled source, feature set, implementation and resolved manifest.
+    let mut unit = format!("{source}{aliases}");
+    let marker = r#"/* @offline_host */"""#;
+    let fingerprint = if offline && shared && unit.contains(marker) {
+        let mut key = Sha256::new();
+        for part in [&hash, &unit, &manifest] {
+            key.update(part.len().to_le_bytes());
+            key.update(part.as_bytes());
+        }
+        let id = format!("{:x}", key.finalize());
+        unit = unit.replacen(marker, &format!("{id:?}"), 1);
+        Some(id)
+    } else {
+        None
+    };
+    let source_changed = builder::update_changed(&host.join("main.rs"), &unit)?;
     let mut cmd = Command::new("cargo");
     cmd.args([if checking { "check" } else { "rustc" }, "--manifest-path"])
         .arg(path)
@@ -1455,7 +1478,7 @@ ruvis={{{},{defaults}features={feature_list}}}
                     .into_iter()
                     .flatten()
                     .filter(|_| diag["target"]["name"] == name)
-                    .filter_map(|s| rust_diagnostic(o, m, source, s))
+                    .filter_map(|s| rust_diagnostic(o, m, &unit, s))
                     .collect::<Vec<_>>();
                 let code = msg["code"]["code"].as_str().unwrap_or("rustc");
                 let text = format!("{code} {}", msg["message"].as_str().unwrap_or_default());
@@ -1598,6 +1621,7 @@ ruvis={{{},{defaults}features={feature_list}}}
     }
     Ok((
         Some(Built {
+            fingerprint,
             binary,
             cached: fresh && assets_fresh && !missing,
             cache_info: json!({"key":hash,"mode":mode,"engine":engine,"renderer":o.renderer,

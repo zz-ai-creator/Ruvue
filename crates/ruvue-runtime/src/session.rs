@@ -94,8 +94,9 @@ impl Patch {
 /// any staged write becomes visible, including failures in later packets.
 pub struct Session {
     engine: Option<Box<dyn ScriptEngine>>,
+    _vm: crate::teardown::Vm,
     pending: Rc<RefCell<Patch>>,
-    types: &'static [Kind],
+    types: std::rc::Rc<[Kind]>,
     read: Rc<dyn Fn(usize) -> Result<Value>>,
     frame: Option<String>,
     hot: Option<String>,
@@ -105,13 +106,16 @@ impl Session {
     pub fn mount(
         mut engine: Box<dyn ScriptEngine>,
         source: &str,
-        types: &'static [Kind],
+        types: &[Kind],
         read: impl Fn(usize) -> Result<Value> + 'static,
     ) -> Result<(Self, Patch)> {
         let pending = Rc::new(RefCell::new(Patch::default()));
         let out = pending.clone();
         let read = Rc::new(read);
         let lazy = read.clone();
+        let types: Rc<[Kind]> = types.into();
+        let load = types.clone();
+        let send = types.clone();
         engine.register(
             "__rvLoad",
             Box::new(move |args| {
@@ -119,7 +123,7 @@ impl Session {
                     return Err(Error::Type("Expected model index".into()));
                 };
                 let i = index(key)?;
-                let ty = types.get(i).ok_or(Error::Closed)?;
+                let ty = load.get(i).ok_or(Error::Closed)?;
                 let v = lazy(i)?;
                 ty.validate(&v)?;
                 Ok(v)
@@ -130,7 +134,7 @@ impl Session {
             Box::new(move |args| {
                 out.try_borrow_mut()
                     .map_err(|_| Error::Busy)?
-                    .receive(types, args)
+                    .receive(&send, args)
             }),
         )?;
         engine.eval(include_str!("reactive.js"))?;
@@ -138,6 +142,7 @@ impl Session {
         engine.eval(source)?;
         let mut session = Self {
             engine: Some(engine),
+            _vm: crate::teardown::Vm::new(),
             pending,
             types,
             read,
@@ -247,10 +252,20 @@ impl Session {
         engine.call(name, args)?;
         engine.jobs()
     }
-    pub fn close(&mut self) {
+    fn dispose(&mut self) -> Result<()> {
         self.frame = None;
-        self.engine = None;
+        let result = self
+            .engine
+            .take()
+            .map(|mut engine| engine.call("__rvDisposeSession", &[]))
+            .transpose();
         self.pending.take();
+        result.map(|_| ())
+    }
+    pub fn close(&mut self) {
+        if let Err(error) = self.dispose() {
+            crate::teardown::failure(format!("Session cleanup: {error}"));
+        }
     }
 }
 
@@ -258,11 +273,13 @@ impl Session {
 impl crate::Worker {
     pub fn spawn(
         factory: impl FnOnce() -> Result<Box<dyn ScriptEngine>> + Send + 'static,
-        source: &'static str,
-        types: &'static [Kind],
+        source: impl Into<std::sync::Arc<str>>,
+        types: &[Kind],
         initial: Vec<Value>,
         wake: impl Fn() + Send + 'static,
     ) -> Result<Self> {
+        let source = source.into();
+        let kinds = types.to_vec();
         Self::mount(
             move |inputs| {
                 let engine = factory()?;
@@ -272,7 +289,7 @@ impl crate::Worker {
                 if inputs.instance().is_closed() {
                     return Err(Error::Closed);
                 }
-                Session::mount(engine, source, types, move |i| inputs.get(i))
+                Session::mount(engine, &source, &kinds, move |i| inputs.get(i))
             },
             types,
             initial,
@@ -287,8 +304,8 @@ impl crate::Behavior for Session {
     fn settle(&mut self) -> Result<Patch> {
         self.flush_frame()
     }
-    fn unmount(&mut self) {
-        self.close();
+    fn close_component(&mut self) -> Result<()> {
+        self.dispose()
     }
     fn begin_profile(&mut self) -> Result<()> {
         Session::begin_profile(self)

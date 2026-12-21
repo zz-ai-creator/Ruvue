@@ -60,7 +60,7 @@ pub struct InputTree {
     raw_observer: RefCell<Option<RawObserver>>,
     pub router: Router,
     changes: RefCell<HashMap<Element, TextChanges>>,
-    pub choice_values: RefCell<HashMap<Element, &'static str>>,
+    pub choice_values: RefCell<HashMap<Element, String>>,
     selections: RefCell<Selections>,
     selection_observed: std::cell::Cell<bool>,
     activations: Activations,

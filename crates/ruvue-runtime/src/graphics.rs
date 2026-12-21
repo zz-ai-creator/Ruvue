@@ -182,11 +182,14 @@ impl DrawingSource {
 /// never identify replacement sources. The UI may retain a resolved frame.
 #[doc(hidden)]
 #[derive(Default, Clone)]
-pub struct GraphicsPort(Arc<Mutex<BTreeMap<u64, Weak<Revision>>>>);
+pub struct GraphicsPort {
+    entries: Arc<Mutex<BTreeMap<u64, Weak<Revision>>>>,
+    _run: crate::teardown::Ticket,
+}
 
 impl GraphicsPort {
     fn publish(&self, revision: &Arc<Revision>) -> String {
-        let mut entries = self.0.lock().unwrap();
+        let mut entries = self.entries.lock().unwrap();
         if entries.len() >= 256 && entries.len().is_power_of_two() {
             entries.retain(|_, v| v.strong_count() != 0);
         }
@@ -198,7 +201,7 @@ impl GraphicsPort {
 
     pub fn resolve(&self, key: &str) -> Option<Frame> {
         let id = key.parse::<u64>().ok()?;
-        let revision = self.0.lock().ok()?.get(&id)?.upgrade()?;
+        let revision = self.entries.lock().ok()?.get(&id)?.upgrade()?;
         Some(revision.frame.clone())
     }
 }
@@ -246,6 +249,6 @@ mod tests {
             drop(source);
             assert!(port.resolve(&key).is_none());
         }
-        assert!(port.0.lock().unwrap().len() <= 256);
+        assert!(port.entries.lock().unwrap().len() <= 256);
     }
 }

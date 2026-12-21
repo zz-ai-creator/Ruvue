@@ -186,6 +186,32 @@ pub(crate) struct Call {
     deadline: Instant,
 }
 impl Host {
+    // A projection receipt is awaited on the UI thread. Never synchronously
+    // enqueue work back to that blocked thread, including from cleanup hooks.
+    pub(crate) fn suspend_requests(&self) -> impl Drop + use<> {
+        struct Restore(Host, bool);
+        impl Drop for Restore {
+            fn drop(&mut self) {
+                self.0.0.lock().unwrap().web_paused = self.1;
+            }
+        }
+        let previous = std::mem::replace(&mut self.0.lock().unwrap().web_paused, true);
+        Restore(self.clone(), previous)
+    }
+    // Only retire calls not yet handed to dispatch. A claimed call retains
+    // its reply channel and must report its actual outcome.
+    #[doc(hidden)]
+    pub fn close_preview(&self) {
+        let calls = {
+            let mut state = self.0.lock().unwrap();
+            state.view = None;
+            state.wake = None;
+            std::mem::take(&mut state.calls)
+        };
+        for call in calls {
+            let _ = call.reply.send(WebValue::Failure(WebError::Disconnected));
+        }
+    }
     pub(crate) fn invoke(&self, target: u64, op: WebOp) -> WebValue {
         if let WebOp::Media(ref query) = op {
             let Some(view) = self.viewport() else {
@@ -222,6 +248,9 @@ impl Host {
             let mut state = self.0.lock().unwrap();
             if state.view.is_none() {
                 return WebValue::Missing;
+            }
+            if state.web_paused {
+                return WebValue::Failure(WebError::Disconnected);
             }
             if state.calls.len() >= 256 {
                 return WebValue::Failure(WebError::QueueFull);
@@ -277,7 +306,16 @@ impl Host {
             dispatch(target, op);
         }
         for call in batch {
-            if Instant::now() < call.deadline && !call.claimed.swap(true, Ordering::AcqRel) {
+            let state = self.0.lock().unwrap();
+            if state.view.is_none() {
+                drop(state);
+                let _ = call.reply.send(WebValue::Failure(WebError::Disconnected));
+                continue;
+            }
+            let accepted =
+                Instant::now() < call.deadline && !call.claimed.swap(true, Ordering::AcqRel);
+            drop(state);
+            if accepted {
                 let result = dispatch(call.target, call.op);
                 let _ = call.reply.send(result);
             } else {
@@ -344,6 +382,46 @@ mod tests {
         assert_eq!(h.take_web_error(), None);
     }
     #[test]
+    fn projection_cleanup_rejects_sync_calls_without_blocking_releases() {
+        let host = Host::default();
+        host.present(Viewport::default());
+        {
+            let _paused = host.suspend_requests();
+            for _ in 0..3 {
+                assert!(matches!(
+                    host.invoke(5, WebOp::Undo),
+                    WebValue::Failure(WebError::Disconnected)
+                ));
+            }
+            host.release(0, WebOp::CancelFrame(9));
+        }
+        assert!(host.service_web(|_, op| {
+            assert!(matches!(op, WebOp::CancelFrame(9)));
+            WebValue::Missing
+        }));
+        assert!(!host.0.lock().unwrap().web_paused);
+    }
+    #[test]
+    fn closing_preview_completes_unclaimed_calls_and_stops_admission() {
+        let host = Host::default();
+        host.present(Viewport::default());
+        let (tx, rx) = std::sync::mpsc::channel();
+        host.wake_ui(move || tx.send(()).unwrap());
+        std::thread::scope(|scope| {
+            let waiting = scope.spawn(|| {
+                host.invoke_until(5, WebOp::Undo, Instant::now() + Duration::from_secs(10))
+            });
+            rx.recv_timeout(Duration::from_secs(1)).unwrap();
+            host.close_preview();
+            assert!(matches!(
+                waiting.join().unwrap(),
+                WebValue::Failure(WebError::Disconnected)
+            ));
+            assert!(matches!(host.invoke(5, WebOp::Undo), WebValue::Missing));
+            assert!(!host.service_web(|_, _| panic!("cancelled mutation")));
+        });
+    }
+    #[test]
     fn accepted_operation_cannot_report_a_false_timeout() {
         let host = Host::default();
         host.present(Viewport::default());
@@ -353,13 +431,23 @@ mod tests {
         std::thread::scope(|scope| {
             let worker = scope.spawn(|| host.invoke_until(5, WebOp::Undo, deadline));
             ready.recv_timeout(Duration::from_secs(1)).unwrap();
-            host.service_web(|_, _| {
+            let second = scope.spawn(|| {
+                host.invoke_until(6, WebOp::Undo, Instant::now() + Duration::from_secs(5))
+            });
+            ready.recv_timeout(Duration::from_secs(1)).unwrap();
+            host.service_web(|id, _| {
+                assert_eq!(id, 5);
+                host.close_preview();
                 std::thread::sleep(
                     deadline.saturating_duration_since(Instant::now()) + Duration::from_millis(10),
                 );
                 WebValue::Bool(true)
             });
             assert!(matches!(worker.join().unwrap(), WebValue::Bool(true)));
+            assert!(matches!(
+                second.join().unwrap(),
+                WebValue::Failure(WebError::Disconnected)
+            ));
         });
     }
 }

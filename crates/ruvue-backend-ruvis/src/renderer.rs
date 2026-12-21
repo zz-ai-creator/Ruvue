@@ -142,7 +142,19 @@ fn standard_input_host(source: &str, features: RendererFeatures) -> String {
     } else {
         include_str!("emit/drag_target.rs")
     };
-    source.replace("// @dom_route_module",&format!("mod standard_input {{ {} {} {} {} }}\n{}",concat!(include_str!("emit/raw_input.rs"),"\n",include_str!("emit/toggle.rs")),clipboard_source,selection_source,format_args!("{transport}\n{drag_module}\n{callbacks}"),include_str!("emit/standard.inc")))
+    let scoped = source
+        .lines()
+        .find(|line| line.starts_with("struct Live ") || line.starts_with("struct Live<"))
+        .is_some_and(|line| line.starts_with("struct Live<"));
+    let standard = include_str!("emit/standard.inc").replace(
+        "impl Live {",
+        if scoped {
+            "impl Live<'_> {"
+        } else {
+            "impl Live {"
+        },
+    );
+    source.replace("// @dom_route_module",&format!("mod standard_input {{ {} {} {} {} }}\n{}",concat!(include_str!("emit/raw_input.rs"),"\n",include_str!("emit/toggle.rs")),clipboard_source,selection_source,format_args!("{transport}\n{drag_module}\n{callbacks}"),standard))
     .replace("/* @popover_listener_body */", "$($body)*")
     .replace("// @anchored_toggle_close",r#"if self.native_events.ready && self.specs[k.0].popup.is_some_and(|(..,anchored)|anchored) && self.specs[k.0].close.is_none(){
         self.before_toggle(h,false,None);
@@ -229,7 +241,7 @@ fn standard_input_host(source: &str, features: RendererFeatures) -> String {
     .replace("fn needs_standard_input(&self)->bool {","fn needs_standard_input(&self)->bool {self.native_events.dynamic || ")
     .replace("// @dom_route_state","native_events: NativeEvents,")
     .replace("// @dom_route_init","native_events: Default::default(),")
-    .replace("// @dom_route_variant","Standard(&'static str,String,&'static str,Vec<ruvue_runtime::Value>),")
+    .replace("// @dom_route_variant","Standard(String,String,Vec<ruvue_runtime::Value>),")
     .replace("false /* @invalid_event */","live.form_event(m.handle,ruvue_runtime::events::Kind::Invalid,None)")
     .replace("false /* @unhandled_edit */",r#"t.editor.is_some() && t.standard.iter().any(|(name,_,_)|name.split('.').next()==Some("input")) && prev.as_ref().is_some_and(|p|self.native_events.tree.unhandled_edit(p.handle))"#)
     .replace("// @skip_unhandled_edit","if live.native_events.tree.unhandled_edit(node.handle){continue;}")
@@ -257,13 +269,13 @@ fn standard_input_host(source: &str, features: RendererFeatures) -> String {
     // Rust projects optional target IDs as strings. Script listeners keep the nullable object.
     .replace("/* @script_payload */true",if source.contains("// @standard_rust"){"false"}else{"true"})
     .replace("/* @missing_target */V::Null",if source.contains("// @standard_rust"){"V::String(String::new())"}else{"V::Null"})
-    .replace("// @dom_route_dispatch",r#"RoutedCall::Standard(event,row,_name,values)=>{
+    .replace("// @dom_route_dispatch",r#"RoutedCall::Standard(event,row,values)=>{
         let mut args=vec![Value::String(row)];
         args.extend(values);
-        self.session.worker.push(handler(event),args,Policy::Ordered)?;
+        self.session.worker.push(&handler(&event),args,Policy::Ordered)?;
         continue;
     }"#)
-    .replace("// @standard_rust",r#"RoutedCall::Standard(event,row,_name,values)=>{
+    .replace("// @standard_rust",r#"RoutedCall::Standard(event,row,values)=>{
         let mut args=vec![Value::String(event.into()),Value::String(row)];
         args.extend(values);
         self.session.worker.push("__rvStandard",args,Policy::Ordered)?;
@@ -275,7 +287,7 @@ fn standard_input_host(source: &str, features: RendererFeatures) -> String {
             self.flush()?;
         }
         Ok(())"#)
-    .replace("impl ScenarioInput {", "impl Preview { fn pointer_modifiers(&self)->ui::ActivationModifiers { let [shift,ctrl,alt,meta]=self.input.modifiers(); ui::ActivationModifiers{shift,ctrl,alt,meta} } } impl ScenarioInput {")
+    .replace("impl ScenarioInput {", &"impl Preview { fn pointer_modifiers(&self)->ui::ActivationModifiers { let [shift,ctrl,alt,meta]=self.input.modifiers(); ui::ActivationModifiers{shift,ctrl,alt,meta} } } impl ScenarioInput {".replace("impl Preview {",if scoped {"impl Preview<'_> {"}else{"impl Preview {"}))
     .replace("// @drag_modifiers", if drag && drag_effects.0 {"self.scene.set_drag_modifiers(self.pointer_modifiers());"} else {""})
     .replace("false /* @contact_preview */", "self.scene.preview_pointer(sample,if phase==ui::PointerPhase::Move{-1}else{0},self.pointer_modifiers())")
     .replace("None /* @wheel_preview */",r#"Some({

@@ -1,6 +1,7 @@
 // Loaded once per component, before the application closure.
 (() => {
     "use strict";
+    globalThis.__rvDisposeSession = () => {};
     const load = globalThis.__rvLoad;
     const send = globalThis.__rvSend;
     const same = Object.is;

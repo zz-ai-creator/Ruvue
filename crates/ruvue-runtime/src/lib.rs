@@ -31,6 +31,8 @@ pub use ruvue_view as view;
 pub mod graphics;
 pub mod native_view;
 pub mod tasks;
+#[doc(hidden)]
+pub mod teardown;
 mod worker;
 pub use worker::{
     Behavior, Inputs, InstanceId, Interrupt, MAX_BYTES, MAX_EVENTS, Policy, ScriptCancellation,

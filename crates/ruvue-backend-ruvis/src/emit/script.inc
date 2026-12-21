@@ -211,7 +211,7 @@ impl Bridge {
                 // @dom_route_dispatch
                 // @pick_dispatch
                 RoutedCall::Keyboard(event, row, edge, code) => {
-                    let mut args=vec![Value::String(event.into()),Value::String(row),Value::String(edge.key),Value::String(code)];
+                    let mut args=vec![Value::String(event.clone()),Value::String(row),Value::String(edge.key),Value::String(code)];
                     args.extend([edge.shift,edge.ctrl,edge.alt,edge.meta,edge.repeat].map(Value::Bool));
                     // @keyboard_payload
                     continue;
@@ -233,7 +233,7 @@ impl Bridge {
             };
             self.session
                 .worker
-                .push(handler(event), args, Policy::Ordered)?;
+                .push(&handler(&event), args, Policy::Ordered)?;
         }
         let actions = std::mem::take(&mut live.navigation.borrow_mut().pending);
         for action in actions {
@@ -334,7 +334,7 @@ impl Bridge {
                     let args=if let Some(generation)=&node.generation {
                         vec![Value::String(k.1.clone()),Value::String(generation.clone())]
                     } else if !k.1.is_empty() && reset.starts_with("rvOn"){vec![Value::String(k.1.clone())]} else {vec![]};
-                    self.session.worker.push(handler(reset),args,Policy::Ordered)?;
+                    self.session.worker.push(&handler(reset),args,Policy::Ordered)?;
                     continue;
                 }
                 if spec.native_choice && matches!(spec.role,Some("checkbox"|"radio")) {
@@ -387,7 +387,7 @@ impl Bridge {
             } else {
                 vec![Value::String(key)]
             };
-            self.session.worker.push(name, args, Policy::Ordered)?;
+            self.session.worker.push(&name, args, Policy::Ordered)?;
             Ok(false)
         } else {
             {
@@ -526,7 +526,7 @@ impl Bridge {
         for (event, args) in closed {
             self.session
                 .worker
-                .push(handler(event), args, Policy::Ordered)?;
+                .push(&handler(&event), args, Policy::Ordered)?;
         }
         // @refresh
         Ok(true)

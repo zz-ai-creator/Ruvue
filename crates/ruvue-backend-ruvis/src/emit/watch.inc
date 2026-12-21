@@ -170,6 +170,11 @@ impl WindowState {
                     Ok(())
                 })
             })
+            .inspect_err(|e| {
+                if self.bridge.session.worker.instance().is_closed() {
+                    self.failure=Some(e.to_string());
+                }
+            })
             .map_err(|e| e.to_string())?;
         let validated = start.elapsed();
         let old = document();
@@ -179,7 +184,10 @@ impl WindowState {
         self.bridge.model = model;
         self.bridge.tasks.update_routes(&mut self.bridge.routes);
         self.bridge.mounted = true;
-        self.live.revise(scene, next, &mapping)?;
+        if let Err(reason)=self.live.revise(scene, next, &mapping) {
+            self.fail(&reason);
+            return Err(reason);
+        }
         self.sync(scene);
         let retained = self.live.prior.len();
         self.live.prior.clear();

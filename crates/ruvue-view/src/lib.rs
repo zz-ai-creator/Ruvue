@@ -470,9 +470,6 @@ pub struct ScriptFactory {
     pub types: Vec<Type>,
     pub events: Vec<(String, Option<Vec<Type>>)>,
     pub exposed: Vec<usize>,
-    /// Populated by the host's bounded symbol pool at decode time.
-    #[serde(skip)]
-    pub symbols: Vec<&'static str>,
 }
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Plan {

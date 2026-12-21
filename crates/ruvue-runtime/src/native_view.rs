@@ -123,7 +123,7 @@ mod script;
 pub use script::{ScriptEvents, ScriptRoot, ScriptSession};
 pub mod lists;
 use dependencies::{Changes, Dependency, dependencies};
-pub type Emissions = Vec<(&'static str, Vec<Scalar>)>;
+pub type Emissions = Vec<(String, Vec<Scalar>)>;
 pub type BoundEngine = Box<dyn FnOnce(Profiler) -> Result<Box<dyn crate::ScriptEngine>>>;
 pub trait Component {
     fn event_suspended(&self) -> bool {
@@ -1117,13 +1117,13 @@ impl NativeView {
         for (name, args) in events {
             let plan = self.plan.clone();
             let binding = &plan.sites[site];
-            if let Some(index) = binding.model_events.get(name) {
+            if let Some(index) = binding.model_events.get(&name) {
                 let [value] = args.as_slice() else {
                     return Err(error("Expected one model value"));
                 };
                 self.assign(site, row, Target::Field(*index), value.clone())?;
             } else {
-                self.notify_component(site, row, name, &args)?;
+                self.notify_component(site, row, &name, &args)?;
             }
         }
         Ok(())
@@ -1452,6 +1452,11 @@ impl Behavior for NativeView {
         Ok(())
     }
     fn unmount(&mut self) {
+        if let Err(err) = self.close_component() {
+            eprintln!("Component unmount failed: {err:?}");
+        }
+    }
+    fn close_component(&mut self) -> Result<()> {
         if let Some(previous) = self.previous.take() {
             self.instances.extend(previous.detached);
             for (key, disclosures) in previous.disclosures {
@@ -1466,15 +1471,14 @@ impl Behavior for NativeView {
             }
         }
         self.active.clear();
-        if let Err(err) = self.retire() {
-            eprintln!("Component unmount failed: {err:?}");
-        }
+        let result = self.retire();
         if self.audit_instances
             && let Err(err) = self.trace_instances("unmount", None)
         {
-            eprintln!("Instance audit failed: {err:?}");
+            return result.and(Err(err));
         }
         self.audit_sessions("unmount");
+        result
     }
     fn publication(&self) -> u64 {
         self.serial
@@ -1494,6 +1498,7 @@ impl Behavior for NativeView {
         self.profile.0.take().unwrap_or_default()
     }
     fn reproject(&mut self, plan: &Plan) -> Result<Patch> {
+        let _paused = self.tasks.host().suspend_requests();
         if self.previous.is_some() {
             return Err(Error::Busy);
         }
@@ -1576,14 +1581,16 @@ impl Behavior for NativeView {
         result
     }
     fn finish_reproject(&mut self, commit: bool) -> Result<()> {
+        let _paused = self.tasks.host().suspend_requests();
         let Some(previous) = self.previous.take() else {
             return Ok(());
         };
         if !commit {
-            self.instances.extend(previous.detached);
             for (key, instance) in &mut self.instances {
                 instance.disclosures = previous.disclosures.get(key).cloned().unwrap_or_default();
+                instance.pending_choice = previous.choices.get(key).cloned();
             }
+            self.instances.extend(previous.detached);
             self.plan = previous.plan;
             self.version = previous.version;
             self.rows = previous.rows;
@@ -1595,10 +1602,9 @@ impl Behavior for NativeView {
         } else {
             self.hooks.extend(previous.hooks);
             let detached = Self::dispose(previous.detached.into_values().rev());
-            if let Err(e) = detached.and(self.retire()) {
-                eprintln!("Committed view cleanup failed: {e:?}");
-            }
+            detached.and(self.retire())?;
         }
+        self.check_release()?;
         if self.audit_instances {
             self.trace_instances(if commit { "accepted" } else { "rejected" }, None)?;
         }
@@ -1753,6 +1759,12 @@ impl NativeView {
         }
         result
     }
+    fn check_release(&self) -> Result<()> {
+        self.scripts
+            .as_ref()
+            .and_then(|s| s.release_failure.take())
+            .map_or(Ok(()), Err)
+    }
     fn retire(&mut self) -> Result<()> {
         // Child identities extend their parent's path. Reverse order disposes children first.
         let retired = self
@@ -1760,7 +1772,7 @@ impl NativeView {
             .extract_if(.., |key, _| !self.active.contains(key))
             .map(|(_, instance)| instance)
             .collect::<Vec<_>>();
-        Self::dispose(retired.into_iter().rev())
+        Self::dispose(retired.into_iter().rev()).and(self.check_release())
     }
     fn reset_projection(&mut self) -> Result<()> {
         self.pending.clear();

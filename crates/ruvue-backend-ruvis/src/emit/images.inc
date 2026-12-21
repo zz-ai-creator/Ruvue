@@ -31,9 +31,11 @@ impl ImageWorker {
         // Bound both directions. The scene thread only uses nonblocking operations.
         let (send, jobs) = std::sync::mpsc::sync_channel::<ImageJob>(2);
         let (results, recv) = std::sync::mpsc::sync_channel(2);
+        let run=ruvue_runtime::teardown::Ticket::default();
         std::thread::Builder::new()
             .name("ruvue-images".into())
             .spawn(move || {
+                let _run=run;
                 let mut cache = ui::ImageCache::new(32 * 1024 * 1024);
                 let mut transport = ruvue_runtime::images::Transport::default();
                 for job in jobs {

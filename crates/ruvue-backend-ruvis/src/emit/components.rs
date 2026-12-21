@@ -1382,7 +1382,7 @@ impl Graph {
             {
                 spec["propDependencies"] = json!(child.setup.prop_dependencies);
             }
-            self.pending.insert(id, (spec, format!("setup(__rv,onUnmounted,__refs,__ctx){{\n\"use strict\";\nconst {{provide,inject}}=__ctx;\n{before}\n{}\n;return {{{}}};}}",child.setup.code,callbacks.join(","))));
+            self.pending.insert(id, (spec, format!("setup(__rv,onUnmounted,__refs,__ctx,__rvNativeScope){{\n\"use strict\";\nconst {{provide,inject}}=__ctx;\n{before}\n{}\n;return {{{}}};}}",child.setup.code,callbacks.join(","))));
         }
         if !child.styles.is_empty() {
             self.style_sources

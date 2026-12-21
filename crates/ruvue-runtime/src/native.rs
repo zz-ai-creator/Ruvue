@@ -49,6 +49,8 @@ struct State {
     sleepers: Mutex<BTreeMap<usize, SyncSender<()>>>,
     wake: Mutex<Option<WakeFn>>,
     tx: SyncSender<Packet>,
+    // Last field: the close receipt covers destructors of retained callbacks.
+    _run: crate::teardown::Ticket,
 }
 #[derive(Clone)]
 pub struct NativePort(Arc<State>);
@@ -60,6 +62,7 @@ impl NativeHub {
     pub fn new(wake: impl Fn() + Send + 'static) -> Self {
         let (tx, rx) = mpsc::sync_channel(MESSAGES);
         let port = NativePort(Arc::new(State {
+            _run: Default::default(),
             window: OnceLock::new(),
             objects: Mutex::default(),
             serial: AtomicUsize::new(1),

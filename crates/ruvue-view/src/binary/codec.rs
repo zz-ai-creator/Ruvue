@@ -737,7 +737,13 @@ impl Wire for CssPlan {
     }
 }
 
-record!(ScriptFactory{source,revision,types,events,exposed} skip symbols);
+record!(ScriptFactory {
+    source,
+    revision,
+    types,
+    events,
+    exposed
+});
 record!(Plan {
     script_factories,
     slots,

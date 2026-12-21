@@ -6,7 +6,7 @@ const _: () = assert!(ui::CONTRACT_VERSION == 1);
 type Row = BTreeMap<String, String>;
 #[derive(Default)]
 struct Model {
-    revisions: BTreeMap<&'static str,u64>,
+    revisions: BTreeMap<String,u64>,
     changes: std::cell::RefCell<RowChanges>,
     // @native_drafts
     // @surface_model
@@ -44,7 +44,10 @@ enum Inline {
     Paint(&'static str, u32, bool),
 }
 impl Inline {
-    fn parse(key: &'static str, value: &str) -> Result<Option<Self>, String> {
+    fn parse(key: &str, value: &str) -> Result<Option<Self>, String> {
+        // Only the supported property vocabulary is stored in a mounted inline value.
+        const PROPERTIES:&[&str]=&/* @inline_style_keys */;
+        let key=PROPERTIES.iter().copied().chain(["hidden","v-show"]).find(|&k|k==key).ok_or_else(||format!("Unknown inline property {key}"))?;
         let v = value.trim();
         if key=="hidden" {
             return match v {"true"=>Ok(Some(Self::Hidden)),"false"=>Ok(None),_=>Err("Expected a boolean hidden value".into())};
@@ -211,18 +214,18 @@ fn css_text_background(mut fx:Effects,ink:ui::Ink)->Effects {
     fx
 }
 // @paint_clock
-struct KeyBinding {
-    key: &'static str,
+struct KeyBinding<S:AsRef<str>=&'static str> {
+    key: S,
     pressed: bool,
     prevent: bool,
-    handler: &'static str,
-    generation: Option<&'static str>,
+    handler: S,
+    generation: Option<S>,
 }
 enum RoutedCall {
-    Choice(&'static str, Key, Handle, Option<String>, bool),
-    Keyboard(&'static str, String, ui::KeyInput, String),
+    Choice(String, Key, Handle, Option<String>, bool),
+    Keyboard(String, String, ui::KeyInput, String),
     // @dom_route_variant
-    Key(&'static str, String, Option<String>),
+    Key(String, String, Option<String>),
 }
 #[derive(Clone, PartialEq, Default)]
 struct Semantics {
@@ -636,7 +639,7 @@ impl Interaction {
 }
 #[derive(Default)]
 struct RowChanges {
-    indices: BTreeMap<&'static str, BTreeSet<usize>>,
+    indices: BTreeMap<String, BTreeSet<usize>>,
     structural: bool,
 }
 // Only an independent flat repeat can be narrowed. The index is rebuilt after
@@ -1859,7 +1862,7 @@ impl Live {
                     .flatten()
                 {
                     if let Some(&(list, i)) = index.handles.get(&handle) {
-                        changes.indices.entry(list).or_default().insert(i);
+                        changes.indices.entry(list.into()).or_default().insert(i);
                     }
                 }
             }
@@ -2382,7 +2385,7 @@ impl Live {
                 if restyle || prev.as_ref().is_some_and(|p| p.text != d.text) {
                     let target = || match &visual {
                         Visual::Text(s,size,w,_)=> PaintTarget::Text(s.clone(),*size,*w),
-                        Visual::Picture(_) => PaintTarget::Vector(t.vector.expect("SVG template")),
+                        Visual::Picture(_) => PaintTarget::Vector(t.vector.expect("SVG template").to_owned()),
                         Visual::Panel(_,r) => PaintTarget::Panel(*r),
                         _ => PaintTarget::Panel(0.),
                     };
@@ -2566,7 +2569,9 @@ impl Live {
                 )
             {
                 let nav = self.navigation.clone();
-                let handlers = Clone::clone(&t.keys);
+                let handlers:Vec<_> = t.keys.iter().map(|b|KeyBinding{
+                    key:b.key.to_owned(),handler:b.handler.to_owned(),pressed:b.pressed,prevent:b.prevent,generation:None
+                }).collect();
                 let versions = d.versions.clone();
                 let row = d.key.1.clone();
                 let queue = self.keys.clone();
@@ -2580,13 +2585,13 @@ impl Live {
                             return nav.borrow_mut().route(h, event);
                         }
                         if let Some(b)=handlers.iter().find(|b|b.key=="*" && b.pressed==event.pressed) {
-                            queue.borrow_mut().push(RoutedCall::Keyboard(b.handler,row.clone(),event.clone(),code.unwrap_or_default().to_owned()));
+                            queue.borrow_mut().push(RoutedCall::Keyboard(b.handler.clone(),row.clone(),event.clone(),code.unwrap_or_default().to_owned()));
                             if b.prevent {return true}
                         }
                         for (i, b) in handlers.iter().enumerate() {
                             if b.key != "*" && b.pressed == event.pressed && b.key == event.key {
                                 queue.borrow_mut().push(RoutedCall::Key(
-                                    b.handler,
+                                    b.handler.clone(),
                                     row.clone(),
                                     versions[i].clone(),
                                 ));

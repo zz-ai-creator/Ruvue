@@ -2,7 +2,7 @@
 
 [审计和所有权](sh0-sh1-audit.zh-CN.md) · [协作规则](integration.zh-CN.md) · [验收分级](../verification.zh-CN.md)
 
-**本计划待实施。** SH0–SH1 只交付审计结果。首轮限定现有软件渲染离线宿主，保留独立进程对照，不改变应用默认引擎、Web API 范围、RVUI 版本、Ruvis 或现有封版门禁。
+**实现和验收分开记录。** 参见[离线宿主验证](offline-shell.zh-CN.md)。首轮限定现有软件渲染离线宿主，保留独立进程对照，不改变应用默认引擎、Web API 范围、RVUI 版本、Ruvis 或现有封版门禁。
 
 ## 顺序和协作
 

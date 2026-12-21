@@ -96,6 +96,8 @@ struct Shared {
     dirty: AtomicBool,
     available: Condvar,
     wake: Box<dyn Fn() + Send + Sync>,
+    // Last field: the close receipt covers destructors of retained callbacks.
+    run: crate::teardown::Ticket,
 }
 
 /// Generated host endpoint. The UI transfers opaque IDs, never component state.
@@ -116,6 +118,7 @@ impl TaskPort {
     }
     pub fn new(wake: impl Fn() + Send + Sync + 'static) -> Self {
         Self(Arc::new(Shared {
+            run: Default::default(),
             graphics: Default::default(),
             app: Default::default(),
             registry: Mutex::default(),
@@ -564,9 +567,12 @@ impl<S> Tasks<S> {
         let flag = token.clone();
         let session = Arc::downgrade(&self.port.0);
         let (tx, rx) = mpsc::sync_channel(1);
+        let run = self.port.0.run.clone();
+        run.job();
         let started = std::thread::Builder::new()
             .name("ruvue-task".into())
             .spawn(move || {
+                let _run = run;
                 let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| job(flag)))
                     .map_err(|_| TaskError::Panicked);
                 let _ = tx.send(result);

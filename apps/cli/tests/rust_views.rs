@@ -114,26 +114,28 @@ fn full_check_maps_rustc_ranges_and_related_spans() {
             )
         };
         fs::write(f.0.join(path), &src).unwrap();
-        let data = invoke(&f.0, &["check", "App.rv"], false);
-        let ds = data["diagnostics"].as_array().unwrap();
-        for (code, needle) in [("E0308", "\"错误\""), ("E0425", "missing_value")] {
-            let d = ds.iter().find(|d| d["rustcCode"] == code).unwrap();
-            assert_eq!(d["code"], "RV9002");
-            assert!(d["file"].as_str().unwrap().ends_with(path));
-            let start = src.find(needle).unwrap();
-            assert_eq!(d["byte"], start);
-            assert_eq!(d["endByte"], start + needle.len());
-            let before = &src[..start];
-            let col = before.rsplit('\n').next().unwrap().encode_utf16().count();
-            assert_eq!(d["range"]["start"]["character"], col);
-            assert_eq!(
-                d["range"]["end"]["character"],
-                col + needle.encode_utf16().count()
-            );
-            assert_eq!(d["range"]["start"]["line"], before.lines().count() - 1);
-            assert!(d["rustc"]["rendered"].as_str().unwrap().contains(code));
-            if code == "E0308" {
-                assert_eq!(d["related"][0]["byte"], src.find("self.n").unwrap());
+        for command in ["check", "tree"] {
+            let data = invoke(&f.0, &[command, "App.rv"], false);
+            let ds = data["diagnostics"].as_array().unwrap();
+            for (code, needle) in [("E0308", "\"错误\""), ("E0425", "missing_value")] {
+                let d = ds.iter().find(|d| d["rustcCode"] == code).unwrap();
+                assert_eq!(d["code"], "RV9002");
+                assert!(d["file"].as_str().unwrap().ends_with(path));
+                let start = src.find(needle).unwrap();
+                assert_eq!(d["byte"], start);
+                assert_eq!(d["endByte"], start + needle.len());
+                let before = &src[..start];
+                let col = before.rsplit('\n').next().unwrap().encode_utf16().count();
+                assert_eq!(d["range"]["start"]["character"], col);
+                assert_eq!(
+                    d["range"]["end"]["character"],
+                    col + needle.encode_utf16().count()
+                );
+                assert_eq!(d["range"]["start"]["line"], before.lines().count() - 1);
+                assert!(d["rustc"]["rendered"].as_str().unwrap().contains(code));
+                if code == "E0308" {
+                    assert_eq!(d["related"][0]["byte"], src.find("self.n").unwrap());
+                }
             }
         }
         fs::write(

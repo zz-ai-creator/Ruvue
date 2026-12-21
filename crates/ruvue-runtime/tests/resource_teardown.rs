@@ -194,3 +194,138 @@ fn late_result_cannot_reach_replacement_after_root_termination() {
         assert_eq!(port.next(None).unwrap(), None);
     }
 }
+
+#[test]
+fn offline_fence_waits_for_detached_jobs_and_rejects_stale_ports() {
+    use ruvue_runtime::teardown::scoped;
+    let (release, wait) = mpsc::channel();
+    let (finished, done) = mpsc::channel();
+    let result = scoped(Duration::from_millis(30), || {
+        let port = TaskPort::default();
+        let mut tasks = Tasks::<()>::attach(&port, &("page".into(), String::new()));
+        tasks
+            .latest(
+                "hold",
+                None,
+                move |cancel| {
+                    wait.recv_timeout(WAIT).unwrap();
+                    finished.send(cancel.is_cancelled()).unwrap();
+                },
+                |_, _| panic!("late completion"),
+            )
+            .unwrap();
+        Ok(())
+    });
+    assert!(result.unwrap_err().contains("draining"));
+    release.send(()).unwrap();
+    assert!(done.recv_timeout(WAIT).unwrap());
+
+    let mut retained = None;
+    let result = scoped(Duration::from_millis(30), || {
+        retained = Some(TaskPort::default().host().clone());
+        Ok(())
+    });
+    assert!(result.unwrap_err().contains("draining"));
+    drop(retained);
+    let mut graphics = None;
+    let result = scoped(Duration::from_millis(30), || {
+        graphics = Some(TaskPort::default().graphics().clone());
+        Ok(())
+    });
+    assert!(result.unwrap_err().contains("draining"));
+    drop(graphics);
+    let (_, stats) = scoped(WAIT, || {
+        drop(TaskPort::default());
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!((stats.vm_created, stats.vm_dropped, stats.jobs), (0, 0, 0));
+}
+
+struct RejectCleanup;
+impl Behavior for RejectCleanup {
+    fn action(&mut self, _: &str, _: &[Value]) -> Result<()> {
+        Ok(())
+    }
+    fn settle(&mut self) -> Result<Patch> {
+        Ok(Patch::default())
+    }
+    fn close_component(&mut self) -> Result<()> {
+        Err(Error::Script("failed unmount".into()))
+    }
+    fn reproject(&mut self, _: &ruvue_runtime::view::Plan) -> Result<Patch> {
+        self.settle()
+    }
+    fn finish_reproject(&mut self, commit: bool) -> Result<()> {
+        Err(Error::Script(
+            if commit {
+                "failed commit"
+            } else {
+                "failed restore"
+            }
+            .into(),
+        ))
+    }
+}
+
+#[test]
+fn failed_cleanup_is_terminal_including_commit_and_restore() {
+    for mode in ["commit", "restore", "unmount"] {
+        let mut worker = Worker::mount(
+            |_| Ok((RejectCleanup, Patch::default())),
+            &[],
+            vec![],
+            || {},
+        )
+        .unwrap();
+        worker.checkpoint(WAIT).unwrap();
+        let error = if mode == "unmount" {
+            worker.shutdown(WAIT).unwrap_err()
+        } else {
+            worker
+                .try_reproject(&Default::default(), &[], |_| {
+                    if mode == "commit" {
+                        Ok(())
+                    } else {
+                        Err(Error::Busy)
+                    }
+                })
+                .unwrap_err()
+        };
+        assert!(
+            error.to_string().contains(&format!("failed {mode}")),
+            "{error}"
+        );
+        assert!(worker.instance().is_closed());
+        assert_eq!(
+            worker.push("late", vec![], Policy::Ordered),
+            Err(Error::Closed)
+        );
+    }
+}
+
+#[test]
+fn receipt_includes_destruction_of_the_last_wake_callback() {
+    struct Wake(mpsc::Sender<()>, std::sync::Mutex<mpsc::Receiver<()>>);
+    impl Drop for Wake {
+        fn drop(&mut self) {
+            self.0.send(()).unwrap();
+            self.1.get_mut().unwrap().recv_timeout(WAIT).unwrap();
+        }
+    }
+    let (entered, ready) = mpsc::channel();
+    let (release, gate) = mpsc::channel();
+    std::thread::scope(|scope| {
+        let result = ruvue_runtime::teardown::scoped(Duration::from_millis(30), || {
+            let wake = Wake(entered, std::sync::Mutex::new(gate));
+            let port = TaskPort::new(move || {
+                std::hint::black_box(&wake);
+            });
+            scope.spawn(move || drop(port));
+            ready.recv_timeout(WAIT).unwrap();
+            Ok(())
+        });
+        release.send(()).unwrap();
+        assert!(result.unwrap_err().contains("draining"));
+    });
+}

@@ -61,8 +61,9 @@ struct Preview {
 #[cfg(feature = "script")]
 impl Drop for Preview {
     fn drop(&mut self) {
+        self.bridge.app.close_preview();
         if let Err(error) = self.bridge.session.worker.shutdown(std::time::Duration::from_secs(2)) {
-            eprintln!("Preview shutdown: {error:?}");
+            ruvue_runtime::teardown::failure(format!("Preview shutdown: {error:?}"));
         }
     }
 }
@@ -604,7 +605,16 @@ impl Preview {
 fn execute() -> Check<Json> {
     let opts: Json = serde_json::from_str(&std::env::args().nth(1).ok_or("Expected options")?)
         .map_err(|e| e.to_string())?;
+    #[cfg(not(feature="script"))]
+    return execute_options(opts,&mut None);
+    #[cfg(feature="script")]
+    ruvue_runtime::teardown::scoped(std::time::Duration::from_secs(2), || {
+        execute_options(opts,&mut None)
+    }).map(|(value,_)|value)
+}
+fn execute_options(opts: Json, closing: &mut Option<std::time::Instant>) -> Check<Json> {
     let start = std::time::Instant::now();
+    // @preview_owner
     let mut app = Preview::new(&opts)?;
     if let Some(ms) = opts["advanceMs"].as_u64() {
         app.advance(ms)?;
@@ -691,6 +701,7 @@ fn execute() -> Check<Json> {
         }
         return Ok(json!({"done":true}));
     }
+    let result=(|| {
     let (w, h) = (app.scene.logical_size()[0], app.scene.logical_size()[1]);
     match opts["command"].as_str() {
         Some("tree") => {
@@ -741,6 +752,9 @@ fn execute() -> Check<Json> {
         }
         _ => Err("Unknown preview operation".into()),
     }
+    })();
+    *closing=Some(std::time::Instant::now());
+    result
 }
 fn main() {
     match execute() {

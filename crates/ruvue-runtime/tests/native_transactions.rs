@@ -152,9 +152,14 @@ impl Component for State {
             "hide" => self.hidden = true,
             "show" => self.hidden = false,
             "mark" => TRACE.with_borrow_mut(|t| t.push(("listener", "called"))),
-            "burst" => return Ok(vec![("tick", vec![]); 2]),
-            "fan" => return Ok(vec![("done", vec![]); ruvue_runtime::MAX_EVENTS / 2 - 1]),
-            "overflow" => return Ok(vec![("done", vec![]); ruvue_runtime::MAX_EVENTS / 2]),
+            "burst" => return Ok(vec![("tick".into(), vec![]); 2]),
+            "fan" => {
+                return Ok(vec![
+                    ("done".into(), vec![]);
+                    ruvue_runtime::MAX_EVENTS / 2 - 1
+                ]);
+            }
+            "overflow" => return Ok(vec![("done".into(), vec![]); ruvue_runtime::MAX_EVENTS / 2]),
             "inc" => self.value.push('x'),
             "index" => self.value = args[0].clone().text(),
             "edit" => self.value = args[0].clone().text(),

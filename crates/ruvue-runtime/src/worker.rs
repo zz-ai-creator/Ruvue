@@ -24,7 +24,7 @@ pub enum Policy {
 struct Event {
     origin: u64,
     input_origin: u64,
-    name: &'static str,
+    name: Box<str>,
     args: Vec<Value>,
     inputs: Vec<(usize, u64, Value)>,
     policy: Policy,
@@ -157,7 +157,12 @@ enum Message {
     Shutdown,
     Commit,
     Events(Request),
-    Reproject(Box<crate::view::Plan>, Arc<[Kind]>, Receiver<bool>),
+    Reproject(
+        Box<crate::view::Plan>,
+        Arc<[Kind]>,
+        Receiver<bool>,
+        SyncSender<Result<()>>,
+    ),
 }
 struct Request {
     events: Vec<Event>,
@@ -260,6 +265,11 @@ pub trait Behavior {
         self.settle()
     }
     fn unmount(&mut self) {}
+    #[doc(hidden)]
+    fn close_component(&mut self) -> Result<()> {
+        self.unmount();
+        Ok(())
+    }
     fn begin_profile(&mut self) -> Result<()> {
         Ok(())
     }
@@ -271,10 +281,18 @@ pub trait Behavior {
     }
 }
 
-struct Mounted<B: Behavior>(B);
+struct Mounted<B: Behavior>(B, bool);
 impl<B: Behavior> Drop for Mounted<B> {
     fn drop(&mut self) {
-        self.0.unmount();
+        if !self.1 {
+            let cleanup =
+                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.0.close_component()));
+            match cleanup {
+                Ok(Ok(())) => {}
+                Ok(Err(error)) => crate::teardown::failure(format!("Unmount failed: {error}")),
+                Err(_) => crate::teardown::failure("Unmount panicked".into()),
+            }
+        }
     }
 }
 
@@ -387,10 +405,10 @@ impl Mirror {
                 if let Some(started) = callback {
                     started()
                 }
-                s.action(event.name, &event.args)?;
+                s.action(&event.name, &event.args)?;
                 t.stats.execution += start.elapsed();
             } else {
-                s.action(event.name, &event.args)?;
+                s.action(&event.name, &event.args)?;
             }
         }
         self.flush(s, trace.as_deref_mut(), true)?;
@@ -447,10 +465,12 @@ impl Worker {
         let handle = interrupt.clone();
         let worker_types: Arc<[Kind]> = types.into();
         let cancelled = stop.clone();
+        let run_ticket = crate::teardown::Ticket::default();
         std::thread::Builder::new()
             .name("ruvue-component".into())
             .stack_size(4 * 1024 * 1024)
             .spawn(move || {
+                run_ticket.install();
                 let send = |reply| {
                     if replies.send(reply).is_err() {
                         return false;
@@ -474,7 +494,7 @@ impl Worker {
                         interrupt: handle,
                         instance: InstanceId(cancelled.clone(), 1),
                     })?;
-                    let mut root = Mounted(behavior);
+                    let mut root = Mounted(behavior, Default::default());
                     mirror.accept(patch, true)?;
                     if !send(Ok((
                         mirror.output()?,
@@ -504,7 +524,7 @@ impl Worker {
                                 continue;
                             }
                             Message::Events(batch) => batch,
-                            Message::Reproject(plan, types, decision) => {
+                            Message::Reproject(plan, types, decision, finished) => {
                                 let result = (|| {
                                     let patch = root.0.reproject(&plan)?;
                                     let mut next = Mirror {
@@ -531,7 +551,9 @@ impl Worker {
                                             break;
                                         }
                                         let commit = decision.recv().unwrap_or(false);
-                                        root.0.finish_reproject(commit)?;
+                                        let cleanup = root.0.finish_reproject(commit);
+                                        let _ = finished.send(cleanup.clone());
+                                        cleanup?;
                                         if commit {
                                             mirror = next;
                                         }
@@ -551,7 +573,8 @@ impl Worker {
                             break;
                         }
                     }
-                    Ok(())
+                    root.1 = true;
+                    root.0.close_component()
                 };
                 let closed = cancelled.clone();
                 if let Err(e) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(run))
@@ -589,7 +612,7 @@ impl Worker {
     pub fn push_to(
         &mut self,
         target: &InstanceId,
-        name: &'static str,
+        name: &str,
         args: Vec<Value>,
         policy: Policy,
     ) -> Result<()> {
@@ -617,29 +640,24 @@ impl Worker {
         self.inputs.push((i, *revision, v));
         Ok(())
     }
-    pub fn push(&mut self, name: &'static str, args: Vec<Value>, policy: Policy) -> Result<()> {
+    pub fn push(&mut self, name: &str, args: Vec<Value>, policy: Policy) -> Result<()> {
         self.enqueue(name, args, policy, self.publication)
     }
-    fn enqueue(
-        &mut self,
-        name: &'static str,
-        args: Vec<Value>,
-        policy: Policy,
-        origin: u64,
-    ) -> Result<()> {
+    fn enqueue(&mut self, name: &str, args: Vec<Value>, policy: Policy, origin: u64) -> Result<()> {
         if self.stop.load(Ordering::Acquire) {
             return Err(Error::Closed);
         }
-        let cost = args.iter().map(size).sum::<usize>();
+        let cost = name.len() + args.iter().map(size).sum::<usize>();
         if policy != Policy::Ordered
             && self.inputs.is_empty()
             && let Some(last) = self.events.last_mut()
-            && last.name == name
+            && last.name.as_ref() == name
             && last.policy == policy
             && last.origin == origin
         {
             if policy == Policy::Latest {
-                let bytes = self.bytes - last.args.iter().map(size).sum::<usize>() + cost;
+                let bytes =
+                    self.bytes - last.name.len() - last.args.iter().map(size).sum::<usize>() + cost;
                 if bytes > MAX_BYTES {
                     return Err(Error::Busy);
                 }
@@ -658,7 +676,7 @@ impl Worker {
         self.events.push(Event {
             origin,
             input_origin: self.input_origin,
-            name,
+            name: name.into(),
             args,
             inputs: std::mem::take(&mut self.inputs),
             policy,
@@ -680,11 +698,13 @@ impl Worker {
             return Err(Error::Busy);
         }
         let (ack, decision) = mpsc::sync_channel(1);
+        let (finished, receipt) = mpsc::sync_channel(1);
         self.tx
             .try_send(Message::Reproject(
                 Box::new(plan.clone()),
                 types.into(),
                 decision,
+                finished,
             ))
             .map_err(|_| Error::Closed)?;
         let (values, _, publication, pending_commit) =
@@ -694,6 +714,14 @@ impl Worker {
             })??;
         let checked = validate(&values);
         ack.send(checked.is_ok()).map_err(|_| Error::Closed)?;
+        // The candidate is provisional until commit or rollback has completed.
+        if let Err(error) = receipt
+            .recv_timeout(Duration::from_secs(2))
+            .unwrap_or(Err(Error::Closed))
+        {
+            self.cancel();
+            return Err(Error::Script(format!("Projection cleanup failed: {error}")));
+        }
         checked?;
         self.publication = publication;
         self.pending_commit = pending_commit;
@@ -827,10 +855,15 @@ impl Worker {
     /// Drop and cancel remain nonblocking for ordinary ownership changes.
     pub fn shutdown(&mut self, limit: Duration) -> Result<()> {
         let start = Instant::now();
-        if self.tx.try_send(Message::Shutdown).is_err() {
-            self.cancel();
-        }
         let mut result = Ok(());
+        if !self.stop.load(Ordering::Acquire)
+            && let Err(mpsc::TrySendError::Full(_)) = self.tx.try_send(Message::Shutdown)
+        {
+            self.cancel();
+            result = Err(Error::Script(
+                "Shutdown queue full, forced cancellation may skip hooks".into(),
+            ));
+        }
         loop {
             // Drain outstanding replies without publishing them. The only
             // sender belongs to the worker and outlives its mounted root.
@@ -866,4 +899,39 @@ impl Drop for Worker {
     fn drop(&mut self) {
         self.cancel()
     }
+}
+
+#[cfg(test)]
+#[test]
+fn shutdown_with_a_full_request_slot_cannot_acknowledge_clean_teardown() {
+    struct Empty;
+    impl Behavior for Empty {
+        fn action(&mut self, _: &str, _: &[Value]) -> Result<()> {
+            Ok(())
+        }
+        fn settle(&mut self) -> Result<Patch> {
+            Ok(Patch::default())
+        }
+    }
+    let (started, ready) = mpsc::channel();
+    let (release, wait) = mpsc::channel();
+    let mut worker = Worker::mount(
+        move |inputs| {
+            inputs.on_interrupt(Arc::new(move || {
+                let _ = release.send(());
+            }));
+            started.send(()).unwrap();
+            wait.recv_timeout(Duration::from_secs(5)).unwrap();
+            Ok((Empty, Patch::default()))
+        },
+        &[],
+        vec![],
+        || {},
+    )
+    .unwrap();
+    ready.recv_timeout(Duration::from_secs(5)).unwrap();
+    assert!(worker.tx.try_send(Message::Commit).is_ok());
+    let error = worker.shutdown(Duration::from_secs(5)).unwrap_err();
+    assert!(error.to_string().contains("queue full"), "{error}");
+    assert!(worker.instance().is_closed());
 }

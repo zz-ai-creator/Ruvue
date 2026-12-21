@@ -35,6 +35,28 @@ let __rvRecordEmission;
 
 function __components(rootContext,rootRefs,root, callbacks, sites, lists, publish = (key, value) => { root(key).value = value; }) {
     const live = new Map();
+    function retire(keep) {
+        let changed = false, failed = false, failure;
+        function attempt(fn) {
+            try { fn(); }
+            catch (error) { if (!failed) failure = error; failed = true; }
+        }
+        // Remove children first. A throwing callback must not strand its siblings.
+        for (const [id, inst] of [...live].reverse()) {
+            if (keep.has(id)) continue;
+            live.delete(id);
+            changed = true;
+            attempt(() => { inst.refs.begin(); inst.refs.commit(); });
+            for (const dispose of inst.cleanup.splice(0).reverse()) attempt(dispose);
+            inst.active = false;
+        }
+        if (failed) throw failure;
+        return changed;
+    }
+    globalThis.__rvDisposeSession = () => {
+        try { retire(new Set()); }
+        finally { rootRefs.begin(); rootRefs.commit(); }
+    };
     let serial = 0;
     const getKey = (site, key) => site + ":" + key;
     const checked = __checkValue;
@@ -179,10 +201,19 @@ function __components(rootContext,rootRefs,root, callbacks, sites, lists, publis
         };
         instance.refs = __references();
         instance.context = __context(context);
-        instance.handlers = site.setup(api, fn => {
-            if (typeof fn !== "function") throw TypeError("Expected a cleanup function");
-            instance.cleanup.push(fn);
-        }, instance.refs, instance.context);
+        const scope = globalThis.__rvBridgeScope?.(() => {});
+        if (scope) {
+            instance.cleanup.push(() => scope.close());
+        }
+        try {
+            instance.handlers = site.setup(api, fn => {
+                if (typeof fn !== "function") throw TypeError("Expected a cleanup function");
+                instance.cleanup.push(fn);
+            }, instance.refs, instance.context, scope);
+        } catch (error) {
+            scope?.close();
+            throw error;
+        }
         if (site.reference) {
             const exposed = Object.create(null);
             for (const [name, field] of Object.entries(site.expose)) {
@@ -324,15 +355,7 @@ function __components(rootContext,rootRefs,root, callbacks, sites, lists, publis
                 project(inst, false, previous);
             }
         }
-        for (const [id, inst] of [...live].reverse()) {
-            if (keep.has(id)) continue;
-            live.delete(id);
-            lifecycleChanged = true;
-            inst.refs.begin();
-            inst.refs.commit();
-            try { for (const dispose of inst.cleanup.reverse()) dispose(); }
-            finally { inst.active = false; }
-        }
+        if (retire(keep)) lifecycleChanged = true;
         if (tracked) {
             rootRefs.commit();
             for (const inst of live.values()) inst.refs.commit();

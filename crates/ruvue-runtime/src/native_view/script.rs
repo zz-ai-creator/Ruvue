@@ -170,10 +170,12 @@ impl Drop for Timers {
 }
 type EngineFactory = fn() -> Result<Box<dyn ScriptEngine>>;
 pub struct ScriptSession {
+    pub(super) release_failure: Cell<Option<Error>>,
     trial: Rc<Cell<bool>>,
     installed: std::cell::RefCell<std::collections::BTreeMap<usize, String>>,
     worker: Option<crate::InstanceId>,
     engine: std::cell::RefCell<Box<dyn ScriptEngine>>,
+    _vm: crate::teardown::Vm,
     serial: Cell<u64>,
     mounting: Cell<Option<u64>>,
     pub(super) owners: std::cell::RefCell<std::collections::BTreeMap<u64, (usize, Key)>>,
@@ -263,12 +265,12 @@ pub struct ScriptRoot {
     host: crate::app::Host,
     timers: Timers,
     engine: EngineFactory,
-    script: &'static str,
+    script: std::sync::Arc<str>,
     module: usize,
     id: u64,
     session: Option<Rc<ScriptSession>>,
     props: Vec<Scalar>,
-    events: Vec<(&'static str, Option<Vec<Type>>)>,
+    events: Vec<(String, Option<Vec<Type>>)>,
     listener_payloads: Option<BTreeMap<String, Vec<Type>>>,
     pending: Emissions,
     suspended: bool,
@@ -284,14 +286,18 @@ impl Drop for ScriptRoot {
     fn drop(&mut self) {
         if let Some(session) = &self.session {
             session.owners.borrow_mut().remove(&self.id);
-            let _ = session.call("__rvReleaseInstance", &[Value::Number(self.id as f64)]);
+            if let Err(error) =
+                session.call("__rvReleaseInstance", &[Value::Number(self.id as f64)])
+            {
+                session.release_failure.set(Some(error));
+            }
         }
     }
 }
 impl ScriptRoot {
     pub fn create(
         engine: EngineFactory,
-        script: &'static str,
+        script: impl Into<std::sync::Arc<str>>,
         module: usize,
         types: &'static [Type],
         props: &[Scalar],
@@ -301,7 +307,7 @@ impl ScriptRoot {
     }
     pub fn create_with_exposed(
         engine: EngineFactory,
-        script: &'static str,
+        script: impl Into<std::sync::Arc<str>>,
         module: usize,
         types: &'static [Type],
         props: &[Scalar],
@@ -312,14 +318,14 @@ impl ScriptRoot {
             host: Default::default(),
             timers: Timers::default(),
             engine,
-            script,
+            script: script.into(),
             module,
             id: 0,
             session: None,
             props: props.to_vec(),
             events: events
                 .iter()
-                .map(|&(name, tys)| (name, tys.map(<[Type]>::to_vec)))
+                .map(|&(name, tys)| (name.into(), tys.map(<[Type]>::to_vec)))
                 .collect(),
             listener_payloads: None,
             pending: vec![],
@@ -365,7 +371,7 @@ impl ScriptRoot {
         let events = emissions
             .into_iter()
             .map(|(id, args)| {
-                let &(name, ref types) = self
+                let (name, types) = self
                     .events
                     .get(id)
                     .ok_or_else(|| error("Unknown script event"))?;
@@ -377,7 +383,7 @@ impl ScriptRoot {
                 }) else {
                     // A names-only event with no consuming listener needs no
                     // conversion. Still route it for ordering and event limits.
-                    return Ok((name, Vec::new()));
+                    return Ok((name.clone(), Vec::new()));
                 };
                 if types.len() != args.len() {
                     return Err(error("Script event arity mismatch"));
@@ -387,7 +393,7 @@ impl ScriptRoot {
                     .zip(types)
                     .map(|(v, ty)| scalar(v, ty))
                     .collect::<Result<Vec<_>>>()?;
-                Ok((name, values))
+                Ok((name.clone(), values))
             })
             .collect::<Result<Emissions>>()?;
         self.timers.sync(timers)?;
@@ -545,12 +551,7 @@ impl Component for ScriptRoot {
         self.trial = trial;
         self.types.clone_from(&factory.types);
         self.exposed.clone_from(&factory.exposed);
-        self.events = factory
-            .symbols
-            .iter()
-            .zip(&factory.events)
-            .map(|(&name, (_, types))| (name, types.clone()))
-            .collect();
+        self.events.clone_from(&factory.events);
         self.replacement = Some(factory.source.clone());
     }
     fn bind_script(
@@ -575,15 +576,17 @@ impl Component for ScriptRoot {
             }
             let trial = Rc::new(Cell::new(self.trial));
             self.host.install_guarded(engine.as_mut(), trial.clone())?;
-            engine.eval(self.script)?;
+            engine.eval(&self.script)?;
             if self.trial {
                 engine.revision_budget(true)?;
             }
             *slot = Some(Rc::new(ScriptSession {
+                release_failure: Cell::default(),
                 trial,
                 worker: cancel.map(crate::ScriptCancellation::instance),
                 installed: Default::default(),
                 engine: std::cell::RefCell::new(engine),
+                _vm: crate::teardown::Vm::new(),
                 serial: Cell::new(0),
                 mounting: Cell::new(None),
                 owners: Default::default(),

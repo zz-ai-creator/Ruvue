@@ -63,11 +63,11 @@ fn project_native_fields(
     // A select or choice produces Event, not InputEvent. Rust still needs
     // fixed scalar offsets before the common EventSnapshot tail.
     let choice_value=if matches!(ctx.event.kind(),Kind::Click|Kind::Input|Kind::Change){
-        input_tree.as_ref().and_then(|t|t.upgrade()).and_then(|t|t.choice_values.borrow().get(&ctx.target()).copied())
+        input_tree.as_ref().and_then(|t|t.upgrade()).and_then(|t|t.choice_values.borrow().get(&ctx.target()).cloned())
     }else{None};
     if !(/* @script_payload */true) && ctx.target()!=ctx.current_target {
         let abi=handler.strip_prefix("rvOnScalar").or_else(||handler.strip_prefix("rvOn")).unwrap_or("");
-        if (abi.starts_with("Editor") || abi.starts_with("Value")) && let Some(value)=choice_value {
+        if (abi.starts_with("Editor") || abi.starts_with("Value")) && let Some(value)=choice_value.as_deref() {
             values.push(V::String(value.into()));
         }
         if abi.starts_with("Editor") && !matches!(ctx.event.data(),Data::Input{..}){
@@ -105,7 +105,7 @@ struct NativeEvents {
     dynamic:bool,
     hooks:WebHooks,
     subscriptions:BTreeMap<u64,ruvue_runtime::app::Registration>,
-    bound:BTreeMap<Key,(Handle,u64,ViewTable<(&'static str,&'static str,Option<&'static str>)>,std::rc::Rc<[Option<String>]>)>,
+    bound:BTreeMap<Key,(Handle,u64,Vec<(String,String,Option<String>)>,std::rc::Rc<[Option<String>]>)>,
     dynamic_names:std::collections::HashMap<(Handle,usize),(String,ruvue_runtime::events::Site)>,
     sources:std::collections::HashMap<Handle,ui::ListenerId>,
     ready:bool,
@@ -254,7 +254,7 @@ impl Live {
         }
         state.motions.flush_removed(tree,scene);
         state.bound.retain(|key,(h,id,old,versions)|{
-            if self.mounted.get(key).is_some_and(|m|m.handle==*h && m.instance==*id && m.versions.starts_with(versions) && self.specs[key.0].standard[..]==old[..]){return true}
+            if self.mounted.get(key).is_some_and(|m|m.handle==*h && m.instance==*id && m.versions.starts_with(versions) && self.specs[key.0].standard.iter().copied().eq(old.iter().map(|(n,e,g)|(n.as_str(),e.as_str(),g.as_deref())))){return true}
             if let Some(token)=state.sources.remove(h){scene.unlisten(token);tree.drag_defaults_remove(*h);}
             state.pseudo_origins.remove(h);
             state.dynamic_names.retain(|(owner,_),_|owner!=h);
@@ -323,27 +323,29 @@ impl Live {
             tree.router.set_id(el,m.semantics.element_id.as_deref()).map_err(|e|format!("Element id: {e:?}"))?;
             if checkbox || radio {
                 sync_choice(el)?;
-                tree.choice_values.borrow_mut().insert(el,spec.entry_value.unwrap_or("on"));
+                tree.choice_values.borrow_mut().insert(el,spec.entry_value.unwrap_or("on").into());
                 // Vue installs the choice model on change, ahead of user bubble listeners.
                 if let Some(action)=spec.event {
+                    let action=action.to_owned();
                     let queue=self.keys.clone();
                     let at=key.clone();
                     let version=m.generation.clone();
                     tree.router.listen(el,Kind::Change,Default::default(),move|router,ctx|{
                         if ctx.target()==el {
                             let checked=router.checkbox(el).is_none_or(|state|state.checked);
-                            queue.borrow_mut().push(RoutedCall::Choice(action,at.clone(),h,version.clone(),checked));
+                            queue.borrow_mut().push(RoutedCall::Choice(action.clone(),at.clone(),h,version.clone(),checked));
                         }
                     }).map_err(|e|format!("Choice model: {e:?}"))?;
                 }
             }
             if let Some([_,accept,_])=spec.selection {
+                let accept=accept.to_owned();
                 let queue=self.keys.clone();
                 let row=key.1.clone();
                 let version=m.generation.clone();
                 tree.router.listen(el,Kind::Change,Default::default(),move|_,ctx|{
                     if ctx.target()==el && matches!(ctx.event.data(),Data::SelectValue(_)){
-                        queue.borrow_mut().push(RoutedCall::Key(accept,row.clone(),version.clone()));
+                        queue.borrow_mut().push(RoutedCall::Key(accept.clone(),row.clone(),version.clone()));
                     }
                 }).map_err(|e|format!("Select model: {e:?}"))?;
             }
@@ -366,7 +368,9 @@ impl Live {
                 let queue=self.keys.clone();
                 let input_tree=matches!(plan.kind,Kind::Click|Kind::Input|Kind::Change).then(||std::rc::Rc::downgrade(tree));
                 let mut site=Site::default();
+                let action=event.to_owned();
                 site.install(&tree.router,el,plan,move|router,ctx|{
+                    let event=action.as_str();
                     if ctx.apply_controls(event){return}
                     if let Data::Pointer(p)=ctx.event.data(){
                         match event {
@@ -390,14 +394,14 @@ impl Live {
                     if !project_native_fields(router,ctx,event,&input_tree,&mut values){return}
                     if ctx.target()==el && ctx.event.kind()==Kind::Input && let Some(tree)=input_tree.as_ref().and_then(|t|t.upgrade()){tree.handled_edit(ctx.target());}
                     router.project_listener(ctx,&mut values,!event.starts_with("rvOnScalar"));
-                    queue.borrow_mut().push(RoutedCall::Standard(event,row.clone(),name,values));
+                    queue.borrow_mut().push(RoutedCall::Standard(action.clone(),row.clone(),values));
                 }).map_err(|e|format!("Listener: {e:?}"))?;
             }
             state.hooks.template(tree,scene,m,el,false,drop_target)?;
             if fresh && spec.popup.is_some_and(|(..,anchored)|anchored) && spec.close.is_none(){
                 state.toggles.push(tree,h,true,None);
             }
-            state.bound.insert(key.clone(),(h,m.instance,Clone::clone(&spec.standard),if dynamic.is_empty(){m.versions.clone()}else{m.versions[..spec.keys.len()+spec.standard.len()].into()}));
+            state.bound.insert(key.clone(),(h,m.instance,spec.standard.iter().map(|&(n,e,g)|(n.to_owned(),e.to_owned(),g.map(str::to_owned))).collect(),if dynamic.is_empty(){m.versions.clone()}else{m.versions[..spec.keys.len()+spec.standard.len()].into()}));
         }
         for key in &self.order{
             let Some(m)=self.mounted.get(key) else{continue};
@@ -426,13 +430,15 @@ impl Live {
                 let version=m.versions[spec.keys.len()+i].clone();
                 if matches!(kind,Kind::Change|Kind::Input) && spec.editor.is_some(){tree.watch_change(el);}
                 let input_tree=matches!(kind,Kind::Click|Kind::Input|Kind::Change).then(||std::rc::Rc::downgrade(tree));
+                let action=event.to_owned();
                 site.bind(&tree.router,el,&format!("@{ty}{mods}"),Handler::Any,byte,move|router,ctx|{
+                    let event=action.as_str();
                     if ctx.apply_controls(event){return}
                     let mut values=Vec::new();
                     if let Some(version)=&version{values.extend([V::String(version.clone()),V::String(row.clone())]);}
                     if /* @script_payload */true && !project_native_fields(router,ctx,event,&input_tree,&mut values){return}
                     router.project_listener(ctx,&mut values,!event.starts_with("rvOnScalar"));
-                    queue.borrow_mut().push(RoutedCall::Standard(event,row.clone(),name,values));
+                    queue.borrow_mut().push(RoutedCall::Standard(action.clone(),row.clone(),values));
                 }).map_err(|e|format!("Dynamic listener at byte {}: {}",e.byte,e.reason))?;
                 if kind==Kind::Resize && state.resize.is_none(){state.resize=Some((el,None));}
                 previous.clone_from(ty);
@@ -473,7 +479,7 @@ impl Live {
             }
             let mut queue=self.keys.borrow_mut();
             if !queue[begin..].iter().any(|r|matches!(r,RoutedCall::Key(id,_,_) if *id==accept)) {
-                queue.push(RoutedCall::Key(discard,key.1.clone(),m.generation.clone()));
+                queue.push(RoutedCall::Key(discard.to_owned(),key.1.clone(),m.generation.clone()));
             }
         }
         for (&h,clocks) in &self.css_clocks{

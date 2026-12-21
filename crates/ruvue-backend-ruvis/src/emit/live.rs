@@ -1269,29 +1269,8 @@ impl Pass<'_> {
                     for pair in body.split(',') {
                         let (key, value) = pair.split_once(':').ok_or_else(bad)?;
                         let key = key.trim().trim_matches(char::from(39));
-                        if !matches!(
-                            key,
-                            "$css"
-                                | "border-radius"
-                                | "width"
-                                | "height"
-                                | "min-width"
-                                | "max-width"
-                                | "min-height"
-                                | "max-height"
-                                | "left"
-                                | "top"
-                                | "right"
-                                | "bottom"
-                                | "gap"
-                                | "padding"
-                                | "margin"
-                                | "flex-basis"
-                                | "flex-grow"
-                                | "flex-shrink"
-                                | "background"
-                                | "color"
-                        ) || n.root && (key.contains("width") || key.contains("height"))
+                        if key != "$css" && !INLINE_STYLE_KEYS.contains(&key)
+                            || n.root && (key.contains("width") || key.contains("height"))
                         {
                             return Err(bad());
                         }
@@ -3406,6 +3385,28 @@ fn web_binding() -> String {
     }
     out
 }
+const INLINE_STYLE_KEYS: &[&str] = &[
+    "border-radius",
+    "width",
+    "height",
+    "min-width",
+    "max-width",
+    "min-height",
+    "max-height",
+    "left",
+    "top",
+    "right",
+    "bottom",
+    "gap",
+    "padding",
+    "margin",
+    "flex-basis",
+    "flex-grow",
+    "flex-shrink",
+    "background",
+    "color",
+];
+
 fn runtime(ui: &StaticUi, links: &[Link], shared: bool) -> String {
     let inset = ui
         .nodes
@@ -3422,7 +3423,7 @@ fn runtime(ui: &StaticUi, links: &[Link], shared: bool) -> String {
             .join("\n")
             .replace(", serde::Serialize, serde::Deserialize)]", ")]")
     };
-    let mut out = include_str!("runtime.inc").replace("// @native_order_methods",include_str!("native_order.inc")).replace("// @html_popovers",include_str!("popover.inc")).replace("// @css_motion", &format!("{data}\n{}",include_str!("motion.inc"))).replace(
+    let mut out = include_str!("runtime.inc").replace("/* @inline_style_keys */", &format!("{INLINE_STYLE_KEYS:?}")).replace("// @native_order_methods",include_str!("native_order.inc")).replace("// @html_popovers",include_str!("popover.inc")).replace("// @css_motion", &format!("{data}\n{}",include_str!("motion.inc"))).replace(
         "// @apply_inset_outline",
         if shared || inset {
             r#"

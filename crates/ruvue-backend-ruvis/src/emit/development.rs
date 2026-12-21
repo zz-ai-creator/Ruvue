@@ -1,5 +1,7 @@
 //! Versioned data sent to one-shot development hosts.
 use super::*;
+#[path = "offline.rs"]
+mod offline;
 #[path = "static_view.rs"]
 mod static_view;
 use serde_json::{Value as Json, json};
@@ -559,7 +561,7 @@ impl Program {
             ("EXTRA_AXES[", "document().extra_axes["),
             ("BREAKPOINTS.", "document().breakpoints."),
             ("SWITCH_COUNT", "document().switches"),
-            ("SCRIPT,", "document().script,"),
+            ("SCRIPT,", "document().script.clone(),"),
             ("KINDS", "document().kinds.as_ref()"),
             ("ARRAYS.", "document().arrays."),
             ("SLOTS", "document().slots"),
@@ -591,7 +593,14 @@ impl Program {
                 .replace("// @startup_parse", r#"startup::mark("rvui_parse");"#)
                 .replace("// @startup_decode", r#"startup::mark("rvui_decode");"#);
         }
-        host.push_str(&load);
+        if mode == "inspect"
+            && renderer == "software"
+            && matches!(kind, HostKind::Development)
+            && host.contains("fn execute() -> Check<Json>")
+        {
+            host = offline::specialize(host, &mut load);
+        }
+        host.push_str(&load.replace("// @symbols", include_str!("symbols.inc")));
         host.push_str(include_str!("development_style.inc"));
         if prepared {
             for (name, enabled) in [
@@ -615,7 +624,7 @@ impl Program {
                     .replace("/* @revision_shadow */ !t.inset_shadows[m.variant].is_empty()","self.prior.get(&m.handle).map_or_else(|| !t.inset_shadows[m.variant].is_empty(),|p|p.1)")
                     .replace("// @watch_state","watch:Option<ViewUpdates>,")
                     .replace("// @watch_init","watch:ViewUpdates::new(wake.clone()),")
-                    .replace("// @watch_update",r#"if let Err(e)=view.reload(scene){eprintln!("Ruvue view rejected: {e}");}"#);
+                    .replace("// @watch_update",r#"if let Err(e)=view.reload(scene){eprintln!("Ruvue view rejected: {e}");if view.failure.is_some(){return}}"#);
                 host.push_str("mod watch_wire {\n");
                 host.push_str(include_str!("../watch_wire.rs"));
                 host.push_str("}\n");
@@ -663,6 +672,10 @@ fn append_behavior(
                 "fn initial_adapter()->Option<&'static str>{{Some({adapter:?})}}"
             )
             .unwrap();
+        } else if host.contains("fn offline_batch(") {
+            host.push_str(
+                "fn initial_adapter()->Option<std::sync::Arc<str>>{document().adapter.clone()}",
+            );
         } else if !can_watch {
             host.push_str(
                 "fn initial_adapter()->Option<&'static str>{document().adapter.as_deref()}",
@@ -698,7 +711,7 @@ pub(super) fn worker_source(rust: bool, bindings: bool) -> String {
                     let rows=ruvue_runtime::native_view::lists::unpack_window(&raw)?;
                     model.nested_lists.remove(name);
                     model.lists.insert(name.into(),rows);
-                    model.revisions.insert(name,0);
+                    model.revisions.insert(name.into(),0);
                     model.changes.get_mut().structural=true;
                     continue;
                 }
@@ -708,14 +721,14 @@ pub(super) fn worker_source(rust: bool, bindings: bool) -> String {
                     let indices=ruvue_runtime::native_view::lists::apply(&raw,revision,rows)?;
                     let changes=model.changes.get_mut();
                     if let Some(indices)=indices {
-                        changes.indices.entry(name).or_default().extend(indices);
+                        changes.indices.entry(name.into()).or_default().extend(indices);
                     }else{
                         changes.structural=true;
                     }
                     continue;
                 }
                 if !native_full() {
-                    model.revisions.insert(name,0);
+                    model.revisions.insert(name.into(),0);
                     model.changes.get_mut().structural=true;
                 }"#)
         .replace("// @nested_lists",r#"
@@ -775,10 +788,10 @@ impl Bridge {
 "#
     } else {
         shared
-            .replace("// @keyboard_payload",r#"args.drain(..2);self.session.worker.push(handler(event),args,Policy::Ordered)?;"#)
+            .replace("// @keyboard_payload",r#"args.drain(..2);self.session.worker.push(&handler(&event),args,Policy::Ordered)?;"#)
             .replace("// @pointer_payload",r#"
                     args.drain(..2);
-                    self.session.worker.push(handler(event), args, Policy::Ordered)?;
+                    self.session.worker.push(&handler(&event), args, Policy::Ordered)?;
             "#)
             .replace("// @refresh",r#"self.session.worker.push("__rvEvent_refreshBindings", vec![], Policy::Latest)?;"#)
             .replace("ScriptResult, UiHost", "ScriptResult, ScriptEngine, UiHost")
@@ -813,7 +826,6 @@ fn loader(
             if module.is_some()!=SCRIPT_MODULES[i]{return Err("Invalid native module boundary".into());}
             if let Some(m)=module{
                 if m.exposed.iter().any(|&j|j>=m.types.len()){return Err("Invalid exposed field".into());}
-                m.symbols=m.events.iter().map(|(name,_)|symbol(name)).collect();
             }
         }
         for (i,module) in doc.plan.script_factories.iter().enumerate(){
@@ -824,10 +836,10 @@ fn loader(
     } else {
         loader
             .replace("// @validate_plan", "")
-            .replace("// @behavior_field", "script: &'static str,")
+            .replace("// @behavior_field", "script: std::sync::Arc<str>,")
             .replace(
                 "// @behavior_init",
-                "script: symbol(data.script.as_deref().ok_or(\"Missing script\")?),",
+                "script: data.script.ok_or(\"Missing script\")?.into(),",
             )
             .replace(
                 "/* @behavior_check */",
@@ -1216,7 +1228,7 @@ fn component_binding(m: &ruvue_compiler::rust::Module) -> String {
                     .join(",");
                 writeln!(
                     arms,
-                    "super::Emit::{variant}{pat}=>({event:?},vec![{values}]),"
+                    "super::Emit::{variant}{pat}=>({event:?}.into(),vec![{values}]),"
                 )
                 .unwrap();
             }
