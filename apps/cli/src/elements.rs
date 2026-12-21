@@ -326,6 +326,13 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
             attrs.push(json!(key));
         }
     };
+    if ruvue_compiler::popover_box(layout) {
+        add("popover");
+    }
+    if layout == "button" {
+        add("popovertarget");
+        add("popovertargetaction");
+    }
     if !matches!(layout, "br" | "option") {
         add("data-*");
         if tag != "window" {
@@ -485,6 +492,9 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
                 .filter(|t| matches!(ruvue_compiler::layout_tag(t), "span" | "br"))
                 .collect::<Vec<_>>()
         );
+    }
+    if ruvue_compiler::popover_box(layout) {
+        data["limitations"].as_array_mut().unwrap().push(json!("Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."));
     }
     data["cssContract"] = crate::css_contract::tag_ref(tag);
     Some(data)

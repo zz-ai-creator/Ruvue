@@ -3,7 +3,22 @@ import copy
 import json
 import unittest
 
+from native_hosts import verify_steps
 from verify import HERE, verify_diagnostics
+
+
+class HostEvidence(unittest.TestCase):
+    def test_step_identity_and_execution(self):
+        scenario = [{"click": "Open"}, {"assertFocused": "Child"}]
+        steps = [{"action": name, "ok": True} for name in ("click", "assertFocused")]
+        report = dict(ok=True, engine="quickjs", execution="shared", requiresVm=True, steps=steps)
+        for fixture in (scenario, {"version": 1, "steps": scenario}):
+            verify_steps(report, fixture, "quickjs", "shared")
+            for change in (dict(steps=[]), dict(steps=steps[:-1]), dict(steps=steps[::-1]),
+                           dict(steps=steps + steps), dict(engine="v8"), dict(requiresVm=False),
+                           dict(execution="compiled"), dict(steps=[steps[0], dict(steps[1], ok=False)])):
+                with self.assertRaises(RuntimeError):
+                    verify_steps({**report, **change}, fixture, "quickjs", "shared")
 
 
 class DiagnosticEvidence(unittest.TestCase):

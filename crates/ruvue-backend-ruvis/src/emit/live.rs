@@ -1004,7 +1004,7 @@ impl Pass<'_> {
                 match a.name.as_str() {
                     "popover" => {
                         if n.root
-                            || !matches!(n.tag.as_str(), "div" | "text" | "button")
+                            || !ruvue_compiler::popover_box(&n.tag)
                             || choice
                             || field
                             || link.popup.is_some()

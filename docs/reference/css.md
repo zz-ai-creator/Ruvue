@@ -40,7 +40,6 @@ For example, flex-direction alone warns on a block. Set display:flex on the cont
 - liveRelations · `{"maxPredicates": 10, "operators": [":checked", ":has(compound)", ":has(> compound)", "+", "~"], "projectedRows": true, "sources": ["type", "class", "static-attribute", "input:checked"]}`
 - logicalOverflow · `{"block": "y", "inline": "x"}`
 - logicalSelectorAtoms · `type` `class` `static-attribute` `:root` `universal` `compound`
-- manualPopover · `{"actions": ["toggle", "show", "hide"], "invoker": "button[popovertarget]", "limitations": ["no light dismissal", "no toggle listeners on this host", "viewport projection, not a native modal"], "mode": "manual", "scope": "independent div, text or button boxes and layout aliases, literal attributes", "state": ":popover-open"}`
 - media · `min-width` `max-width` `prefers-reduced-motion`
 - mediaLogic · `{"maxBranches": 128, "maxDepth": 32, "nested": true, "operators": ["not", "and", "or"]}`
 - motionTracks · `{"clock": "nanoseconds", "keyframes": "per-property", "multiple": true, "playState": true, "registryDefault": true, "requires": "Ruvis motion-tracks 1", "revision": 1}`
@@ -48,6 +47,7 @@ For example, flex-direction alone warns on a block. Set display:flex on the cont
 - outlineOffset · `signed-px`
 - parser · `cssparser`
 - pointerEvents · `{"inherited": true, "keyboardFocusUnaffected": true, "requires": "pointer-events=1", "values": ["auto", "none", "initial", "inherit", "unset"]}`
+- popover · `{"actions": ["toggle", "show", "hide"], "cancelable": "opening beforetoggle only", "emptyMode": "auto", "events": ["beforetoggle", "toggle"], "focusClearRequires": "element-blur=1", "invoker": "button[popovertarget]", "lightDismiss": ["auto", "hint"], "limitations": ["one literal ID in the same view", "viewport projection", "no modal behavior"], "modes": ["auto", "hint", "manual"], "requiresStandardInput": ["auto", "hint", "beforetoggle", "toggle"], "scope": "literal attributes on independent div, text and button layout boxes", "standardInput": ["raw-input", "edit-preview", "activation-preview", "motion-events"], "state": ":popover-open", "status": "partial"}`
 - progressParts · `{"appearance": "none", "limits": ["horizontal", "no indeterminate fill animation", "no inline-size transition"], "range": "HTML value/max, including bindings", "track": "::-webkit-progress-bar", "value": ["::-webkit-progress-value", "::-moz-progress-bar", "::-ms-fill"]}`
 - pseudoClassAliases · `{":-moz-focusring": ":focus-visible", ":-moz-placeholder": ":placeholder-shown", ":-ms-input-placeholder": ":placeholder-shown"}`
 - pseudoClasses · `hover` `active` `focus` `focus-visible` `focus-within` `disabled`

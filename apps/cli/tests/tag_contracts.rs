@@ -63,6 +63,33 @@ fn contracts_are_available_without_a_project_and_during_repairs() {
         rows.len()
     );
     let contracts = &capabilities["elementContracts"];
+    for (tag, attr, expected) in [
+        ("div", "popover", true),
+        ("section", "popover", true),
+        ("text", "popover", true),
+        ("button", "popover", true),
+        ("button", "popovertarget", true),
+        ("button", "popovertargetaction", true),
+        ("div", "popovertarget", false),
+        ("input", "popover", false),
+        ("span", "popover", false),
+        ("select", "popover", false),
+        ("window", "popover", false),
+    ] {
+        assert_eq!(
+            contracts[tag]["attributes"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|x| x == attr),
+            expected,
+            "{tag} {attr}"
+        );
+    }
+    assert_eq!(
+        capabilities["cssLite"]["popover"]["modes"],
+        serde_json::json!(["auto", "hint", "manual"])
+    );
     for tag in capabilities["elements"].as_array().unwrap() {
         let tag = tag.as_str().unwrap();
         let mut data = cli(&["inspect", tag]);

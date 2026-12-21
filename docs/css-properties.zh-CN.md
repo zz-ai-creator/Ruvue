@@ -57,7 +57,7 @@ Pure 按钮组的初始、聚焦和稳定帧仍有局部差异。原始规则给
 
 ### 弹层与过滤序号
 
-`overlay_state.py` 与 `overlay_relations.py` 验证已有 dialog 的 :modal、:popover-open、相邻触发器及父节点的 :has()。支持单段子代或后代查询中 :nth-child 和 :nth-last-child 的 of 列表，筛选计数和目标条件独立，沿用十个动态关系谓词上限。复杂路径与多重序号仍会诊断。此项未实现普通元素的 popovertarget 默认动作。
+`overlay_state.py` 与 `overlay_relations.py` 验证已有 dialog 的 :modal、:popover-open、相邻触发器及父节点的 :has()。支持单段子代或后代查询中 :nth-child 和 :nth-last-child 的 of 列表，筛选计数和目标条件独立，沿用十个动态关系谓词上限。复杂路径与多重序号仍会诊断。普通元素的 popovertarget 默认动作另由独立弹层用例验证。
 
 六库 101 例通过，有警告的仍为 61 例。按每条原始诊断计数，首轮 2638 条，加入相邻弹层匹配后 2566 条，加入关系中的过滤序号后 2206 条，分为 54 个排查组。Tailwind 主样本 28 条不变，daisyUI 主样本从 961 降到 745。以上不表示完整组件还原率。
 
@@ -82,11 +82,11 @@ orientation 以 Scene 当前逻辑尺寸判断，宽大于高为 landscape，其
 
 Ruvis CSS-43 跟踪软件背景在可见溢出时超出盒边界。未加裁剪的 `text_bound.py` 和 `text_background.py` 保留原始探针，当前不安全组合会拒绝。独立的 `--clipped` 变体检查显式裁剪的路径，前者验证绑定、前景字形和重置，后者逐区域比较 Chrome。未更改宿主溢出策略。
 
-## 普通元素的手动弹层
+## 普通元素弹层
 
 在独立布局盒上使用字面量 `popover="manual"`，用 `<button type="button" popovertarget="box">` 指向同一视图的 `id="box"`。可用 `popovertargetaction="show"` 或 `"hide"`，省略时切换。支持 div、独立 text、button 及映射到相应盒的语义标签。保留原元素与逻辑父链，关闭时隐藏，打开时在视口层布局。`:popover-open` 和父级 `:has()` 跟随状态更新。显式 autofocus 可转移焦点。手动模式下 Escape 和外部点击均不关闭。
 
-`tools/css-compat/popover.py` 用 section 验证裁剪祖先、键盘与指针操作、重复显示和隐藏、焦点及弹层底色的像素边界。通过 `--rust` 和 `--autofocus` 分别覆盖 Rust 状态与自动聚焦。用例明确指定尺寸、边框、内边距和背景，未验证浏览器默认外观或所有顶层叠放组合。当前独立宿主尚未接入 beforetoggle 和 toggle 监听，auto 与 hint 保留诊断。RVUI 使用 Bindings 第 4 位（16），与 dialog 绑定独立。
+`tools/css-compat/popover.py` 用 section 验证裁剪祖先、键盘与指针操作、重复显示和隐藏、焦点及弹层底色的像素边界。通过 `--rust` 和 `--autofocus` 分别覆盖 Rust 状态与自动聚焦。用例明确指定尺寸、边框、内边距和背景，未验证浏览器默认外观或所有顶层叠放组合。标准输入宿主已接入 beforetoggle 和 toggle，支持 auto 与 hint 的轻触关闭。关闭前主动清焦依赖 element-blur。RVUI 使用 Bindings 第 4 位（16），与 dialog 绑定独立。
 
 ## ID 选择器
 

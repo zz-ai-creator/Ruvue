@@ -478,22 +478,6 @@
       "universal",
       "compound"
     ],
-    "manualPopover": {
-      "actions": [
-        "toggle",
-        "show",
-        "hide"
-      ],
-      "invoker": "button[popovertarget]",
-      "limitations": [
-        "no light dismissal",
-        "no toggle listeners on this host",
-        "viewport projection, not a native modal"
-      ],
-      "mode": "manual",
-      "scope": "independent div, text or button boxes and layout aliases, literal attributes",
-      "state": ":popover-open"
-    },
     "media": [
       "min-width",
       "max-width",
@@ -547,6 +531,50 @@
         "inherit",
         "unset"
       ]
+    },
+    "popover": {
+      "actions": [
+        "toggle",
+        "show",
+        "hide"
+      ],
+      "cancelable": "opening beforetoggle only",
+      "emptyMode": "auto",
+      "events": [
+        "beforetoggle",
+        "toggle"
+      ],
+      "focusClearRequires": "element-blur=1",
+      "invoker": "button[popovertarget]",
+      "lightDismiss": [
+        "auto",
+        "hint"
+      ],
+      "limitations": [
+        "one literal ID in the same view",
+        "viewport projection",
+        "no modal behavior"
+      ],
+      "modes": [
+        "auto",
+        "hint",
+        "manual"
+      ],
+      "requiresStandardInput": [
+        "auto",
+        "hint",
+        "beforetoggle",
+        "toggle"
+      ],
+      "scope": "literal attributes on independent div, text and button layout boxes",
+      "standardInput": [
+        "raw-input",
+        "edit-preview",
+        "activation-preview",
+        "motion-events"
+      ],
+      "state": ":popover-open",
+      "status": "partial"
     },
     "progressParts": {
       "appearance": "none",
@@ -2234,6 +2262,7 @@
         "lang",
         "dir",
         "v-show",
+        "popover",
         "data-*",
         "title",
         "aria-hidden",
@@ -2292,7 +2321,8 @@
       "limitations": [
         "Use display: flex for flex layout. Inline content supports text, span and br.",
         "Use separate text nodes when combining text with child elements.",
-        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.",
+        "Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."
       ],
       "name": "address",
       "semantics": "html-subset"
@@ -2341,6 +2371,7 @@
         "lang",
         "dir",
         "v-show",
+        "popover",
         "data-*",
         "title",
         "aria-hidden",
@@ -2397,7 +2428,8 @@
       "layoutTag": "div",
       "limitations": [
         "Block layout and type selector only. No implicit landmark role.",
-        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.",
+        "Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."
       ],
       "name": "article",
       "semantics": "html-subset"
@@ -2446,6 +2478,7 @@
         "lang",
         "dir",
         "v-show",
+        "popover",
         "data-*",
         "title",
         "aria-hidden",
@@ -2502,7 +2535,8 @@
       "layoutTag": "div",
       "limitations": [
         "Block layout and type selector only. No implicit landmark role.",
-        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.",
+        "Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."
       ],
       "name": "aside",
       "semantics": "html-subset"
@@ -2601,6 +2635,7 @@
         "lang",
         "dir",
         "v-show",
+        "popover",
         "data-*",
         "title",
         "aria-hidden",
@@ -2658,7 +2693,8 @@
       "layoutTag": "div",
       "limitations": [
         "Block layout and type selector only. No implicit landmark role.",
-        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.",
+        "Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."
       ],
       "name": "blockquote",
       "semantics": "html-subset"
@@ -2722,6 +2758,9 @@
         "lang",
         "dir",
         "v-show",
+        "popover",
+        "popovertarget",
+        "popovertargetaction",
         "data-*",
         "title",
         "aria-hidden",
@@ -2788,7 +2827,8 @@
         "Supported types are button, submit and reset. Form actions require an enclosing form. Provide a name through child text or an accessible label. Style the control explicitly.",
         "Do not nest interactive controls. Use aria-label or aria-labelledby without a single text label.",
         "Separate text from child elements using <text>.",
-        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.",
+        "Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."
       ],
       "name": "button",
       "pointerGestures": {
@@ -3055,6 +3095,7 @@
         "lang",
         "dir",
         "v-show",
+        "popover",
         "data-*",
         "title",
         "aria-hidden",
@@ -3111,7 +3152,8 @@
       "layoutTag": "div",
       "limitations": [
         "Block layout and type selector only. No implicit landmark role.",
-        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.",
+        "Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."
       ],
       "name": "dd",
       "semantics": "html-subset"
@@ -3160,6 +3202,7 @@
         "lang",
         "dir",
         "v-show",
+        "popover",
         "data-*",
         "title",
         "aria-hidden",
@@ -3217,7 +3260,8 @@
       "layoutTag": "div",
       "limitations": [
         "Requires a leading summary and explicit body elements. Literal open only. No name groups or repeated rows.",
-        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.",
+        "Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."
       ],
       "name": "details",
       "semantics": "html-subset"
@@ -3375,6 +3419,7 @@
         "lang",
         "dir",
         "v-show",
+        "popover",
         "data-*",
         "title",
         "aria-hidden",
@@ -3448,7 +3493,8 @@
         "Use display: flex for flex layout. Inline content supports text, span and br.",
         "Use separate text nodes when combining text with child elements.",
         "A noninteractive role=heading defaults to level 2. Literal aria-level accepts 1 through 6.",
-        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.",
+        "Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."
       ],
       "name": "div",
       "pointerGestures": {
@@ -3526,6 +3572,7 @@
         "lang",
         "dir",
         "v-show",
+        "popover",
         "data-*",
         "title",
         "aria-hidden",
@@ -3582,7 +3629,8 @@
       "layoutTag": "div",
       "limitations": [
         "Block layout and type selector only. No implicit landmark role.",
-        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.",
+        "Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."
       ],
       "name": "dl",
       "semantics": "html-subset"
@@ -3690,6 +3738,7 @@
         "lang",
         "dir",
         "v-show",
+        "popover",
         "data-*",
         "title",
         "aria-hidden",
@@ -3746,7 +3795,8 @@
       "layoutTag": "div",
       "limitations": [
         "Block layout and type selector only. No implicit landmark role.",
-        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.",
+        "Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."
       ],
       "name": "dt",
       "semantics": "html-subset"
@@ -3843,6 +3893,7 @@
         "lang",
         "dir",
         "v-show",
+        "popover",
         "data-*",
         "title",
         "aria-hidden",
@@ -3900,7 +3951,8 @@
       "layoutTag": "div",
       "limitations": [
         "Group only. Use aria-label or aria-labelledby. No implicit legend association or disabled propagation.",
-        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.",
+        "Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."
       ],
       "name": "fieldset",
       "semantics": "html-subset"
@@ -3949,6 +4001,7 @@
         "lang",
         "dir",
         "v-show",
+        "popover",
         "data-*",
         "title",
         "aria-hidden",
@@ -4005,7 +4058,8 @@
       "layoutTag": "div",
       "limitations": [
         "Block layout and type selector only. No implicit landmark role.",
-        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.",
+        "Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."
       ],
       "name": "figcaption",
       "semantics": "html-subset"
@@ -4054,6 +4108,7 @@
         "lang",
         "dir",
         "v-show",
+        "popover",
         "data-*",
         "title",
         "aria-hidden",
@@ -4110,7 +4165,8 @@
       "layoutTag": "div",
       "limitations": [
         "Block layout and type selector only. No implicit landmark role.",
-        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.",
+        "Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."
       ],
       "name": "figure",
       "semantics": "html-subset"
@@ -4159,6 +4215,7 @@
         "lang",
         "dir",
         "v-show",
+        "popover",
         "data-*",
         "title",
         "aria-hidden",
@@ -4215,7 +4272,8 @@
       "layoutTag": "div",
       "limitations": [
         "Block layout and type selector only. No implicit landmark role.",
-        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.",
+        "Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."
       ],
       "name": "footer",
       "semantics": "html-subset"
@@ -4841,6 +4899,7 @@
         "lang",
         "dir",
         "v-show",
+        "popover",
         "data-*",
         "title",
         "aria-hidden",
@@ -4897,7 +4956,8 @@
       "layoutTag": "div",
       "limitations": [
         "Block layout and type selector only. No implicit landmark role.",
-        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.",
+        "Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."
       ],
       "name": "header",
       "semantics": "html-subset"
@@ -4946,6 +5006,7 @@
         "lang",
         "dir",
         "v-show",
+        "popover",
         "data-*",
         "title",
         "aria-hidden",
@@ -5002,7 +5063,8 @@
       "layoutTag": "div",
       "limitations": [
         "Block layout and type selector only. No implicit landmark role.",
-        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.",
+        "Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."
       ],
       "name": "hgroup",
       "semantics": "html-subset"
@@ -5505,6 +5567,7 @@
         "lang",
         "dir",
         "v-show",
+        "popover",
         "data-*",
         "title",
         "aria-hidden",
@@ -5561,7 +5624,8 @@
       "layoutTag": "div",
       "limitations": [
         "Block content only. No native legend border, form calculation or live region.",
-        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.",
+        "Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."
       ],
       "name": "legend",
       "semantics": "html-subset"
@@ -5610,6 +5674,7 @@
         "lang",
         "dir",
         "v-show",
+        "popover",
         "data-*",
         "title",
         "aria-hidden",
@@ -5667,7 +5732,8 @@
       "layoutTag": "div",
       "limitations": [
         "List and listitem accessibility roles. No automatic bullets, counters or numbering.",
-        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.",
+        "Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."
       ],
       "name": "li",
       "semantics": "html-subset"
@@ -5716,6 +5782,7 @@
         "lang",
         "dir",
         "v-show",
+        "popover",
         "data-*",
         "title",
         "aria-hidden",
@@ -5772,7 +5839,8 @@
       "layoutTag": "div",
       "limitations": [
         "Block layout and type selector only. No implicit landmark role.",
-        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.",
+        "Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."
       ],
       "name": "main",
       "semantics": "html-subset"
@@ -5870,6 +5938,7 @@
         "lang",
         "dir",
         "v-show",
+        "popover",
         "data-*",
         "title",
         "aria-hidden",
@@ -5928,7 +5997,8 @@
       "limitations": [
         "Use display: flex for flex layout. Inline content supports text, span and br.",
         "Use separate text nodes when combining text with child elements.",
-        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.",
+        "Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."
       ],
       "name": "nav",
       "semantics": "html-subset"
@@ -5977,6 +6047,7 @@
         "lang",
         "dir",
         "v-show",
+        "popover",
         "data-*",
         "title",
         "aria-hidden",
@@ -6034,7 +6105,8 @@
       "layoutTag": "div",
       "limitations": [
         "List and listitem accessibility roles. No automatic bullets, counters or numbering.",
-        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.",
+        "Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."
       ],
       "name": "ol",
       "semantics": "html-subset"
@@ -6113,6 +6185,7 @@
         "lang",
         "dir",
         "v-show",
+        "popover",
         "data-*",
         "title",
         "aria-hidden",
@@ -6169,7 +6242,8 @@
       "layoutTag": "div",
       "limitations": [
         "Block content only. No native legend border, form calculation or live region.",
-        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.",
+        "Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."
       ],
       "name": "output",
       "semantics": "html-subset"
@@ -6401,6 +6475,7 @@
         "lang",
         "dir",
         "v-show",
+        "popover",
         "data-*",
         "title",
         "aria-hidden",
@@ -6457,7 +6532,8 @@
       "layoutTag": "div",
       "limitations": [
         "Block layout and type selector only. No implicit landmark role.",
-        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.",
+        "Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."
       ],
       "name": "search",
       "semantics": "html-subset"
@@ -6506,6 +6582,7 @@
         "lang",
         "dir",
         "v-show",
+        "popover",
         "data-*",
         "title",
         "aria-hidden",
@@ -6562,7 +6639,8 @@
       "layoutTag": "div",
       "limitations": [
         "Block layout and type selector only. No implicit landmark role.",
-        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.",
+        "Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."
       ],
       "name": "section",
       "semantics": "html-subset"
@@ -6819,6 +6897,9 @@
         "lang",
         "dir",
         "v-show",
+        "popover",
+        "popovertarget",
+        "popovertargetaction",
         "data-*",
         "title",
         "aria-hidden",
@@ -6880,7 +6961,8 @@
       "layoutTag": "button",
       "limitations": [
         "First child of details. Activation and expanded state are managed by the disclosure. No automatic marker.",
-        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.",
+        "Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."
       ],
       "name": "summary",
       "semantics": "html-subset"
@@ -7072,6 +7154,7 @@
         "lang",
         "dir",
         "v-show",
+        "popover",
         "data-*",
         "title",
         "aria-hidden",
@@ -7100,7 +7183,8 @@
       "layoutTag": "text",
       "limitations": [
         "Provide one text value through content or the text attribute.",
-        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.",
+        "Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."
       ],
       "name": "text",
       "semantics": "native"
@@ -7333,6 +7417,7 @@
         "lang",
         "dir",
         "v-show",
+        "popover",
         "data-*",
         "title",
         "aria-hidden",
@@ -7390,7 +7475,8 @@
       "layoutTag": "div",
       "limitations": [
         "List and listitem accessibility roles. No automatic bullets, counters or numbering.",
-        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
+        "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.",
+        "Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."
       ],
       "name": "ul",
       "semantics": "html-subset"

@@ -98,6 +98,12 @@ pub const TAGS: &[&str] = &[
     "output",
 ];
 
+/// Layout primitives eligible for a literal HTML popover on a standalone box.
+/// The backend additionally rejects roots, choice controls and anchored dialogs.
+pub fn popover_box(layout: &str) -> bool {
+    matches!(layout, "div" | "text" | "button")
+}
+
 /// Keep source identity for CSS. This maps only the layout primitive.
 pub fn layout_tag(tag: &str) -> &str {
     match tag {

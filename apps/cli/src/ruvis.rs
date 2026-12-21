@@ -206,11 +206,16 @@ pub(super) fn capabilities() -> Value {
         "dialogs":[":modal",":open",":popover-open"],
         "controls":[":enabled"],"links":[":any-link"],"language":"inherited literal :lang with subtag prefix"
     });
-    capabilities["cssLite"]["manualPopover"] = json!({
-        "mode":"manual","invoker":"button[popovertarget]",
-        "actions":["toggle","show","hide"],"state":":popover-open",
-        "scope":"independent div, text or button boxes and layout aliases, literal attributes",
-        "limitations":["no light dismissal","no toggle listeners on this host","viewport projection, not a native modal"]
+    capabilities["cssLite"]["popover"] = json!({
+        "status":"partial","modes":["auto","hint","manual"],"emptyMode":"auto",
+        "invoker":"button[popovertarget]","actions":["toggle","show","hide"],
+        "state":":popover-open","scope":"literal attributes on independent div, text and button layout boxes",
+        "lightDismiss":["auto","hint"],"events":["beforetoggle","toggle"],
+        "cancelable":"opening beforetoggle only",
+        "requiresStandardInput":["auto","hint","beforetoggle","toggle"],
+        "standardInput":["raw-input","edit-preview","activation-preview","motion-events"],
+        "focusClearRequires":"element-blur=1",
+        "limitations":["one literal ID in the same view","viewport projection","no modal behavior"]
     });
     capabilities["cssLite"]["atomicLines"] = json!({
         "children":["inline-block","inline-flex","inline-grid"],
