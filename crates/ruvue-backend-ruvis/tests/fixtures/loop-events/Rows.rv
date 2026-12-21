@@ -10,7 +10,7 @@ function reorder() {
 <template>
   <window width="360px" height="320px" class="page">
     <div v-for="scene in scenes" :key="scene.id" class="row">
-      <div :aria-label="scene.name" @click="stage(scene.id)" @keydown.arrow-down.prevent="result = scene.name + 1"><text>{{ scene.name }}</text></div>
+      <button :aria-label="scene.name" @click="stage(scene.id)" @keydown.arrow-down.prevent="result = scene.name + 1">{{ scene.name }}</button>
       <Pick :title="scene.action" @picked="result = scene.name + $event"/>
     </div>
     <div aria-label="Reorder" @click="reorder"><text>Reorder</text></div>

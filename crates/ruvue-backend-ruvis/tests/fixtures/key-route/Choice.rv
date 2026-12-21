@@ -9,7 +9,7 @@ function reset(){ n.value=0 }
 function last(){ n.value=9 }
 </script>
 <template>
-  <div role="combobox" :aria-expanded="active" :aria-valuetext="status" :aria-label="label" @click="next" @keydown.arrow-down.prevent="next"
+  <div role="combobox" tabindex="0" :aria-expanded="active" :aria-valuetext="status" :aria-label="label" @click="next" @keydown.arrow-down.prevent="next"
     @keydown.tab="reset" @keydown.up.prevent="prev" @keydown.escape.prevent="reset" @keydown.end.prevent="last"
     @keyup.home.prevent="reset" class="choice">
     <text>{{ status }}</text>

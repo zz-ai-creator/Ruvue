@@ -21,7 +21,7 @@ function reset() {
       <input v-model="email" accessible-label="Email address" class="field"/>
       <div class="row">
         <switch v-model="autosave" accessible-label="Autosave" class="button" :class="{ enabled: autosave }"><text>Autosave</text></switch>
-        <div class="button flexLayout" accessible-label="Reset profile" @click="reset"><text>Reset</text></div>
+        <button class="button flexLayout" aria-label="Reset profile" @click="reset">Reset</button>
       </div>
       <text class="status">{{ status }}</text>
     </div>

@@ -1,1 +1,1 @@
-[{"assertVisible":"Paused"},{"click":"Start or pause"},{"assertVisible":"Running"},{"advanceMs":1050},{"assertVisible":"1 second"},{"click":"Start or pause"},{"assertVisible":"Paused"},{"click":"Reset"},{"assertVisible":"0 seconds"}]
+[{"assertVisible":"Paused"},{"click":"Start"},{"assertVisible":"Running"},{"advanceMs":1050},{"assertVisible":"1 second"},{"click":"Pause"},{"assertVisible":"Paused"},{"click":"Reset"},{"assertVisible":"0 seconds"}]

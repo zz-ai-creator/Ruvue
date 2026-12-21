@@ -17,7 +17,7 @@ function change(amount: number) { n.value += amount }
   <window title="Bindings" width="680px" height="560px" class="page">
     <div class="row">
       <div class="flexLayout" v-on:click="active = !active" aria-label="Appearance"><text>Appearance</text></div>
-      <div class="flexLayout" @click="change(2)" v-bind:aria-label="'Add ' + n"><text>Value {{ n }}</text></div>
+      <button class="flexLayout" @click="change(2)" v-bind:aria-label="'Add ' + n">Value {{ n }}</button>
       <div class="flexLayout" @click="visible = !visible"><text>Visibility</text></div>
       <div class="flexLayout" @click="mounted = !mounted"><text>Mount</text></div>
       <div class="flexLayout" @click="reverse()"><text>Reverse</text></div>

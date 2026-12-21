@@ -13,8 +13,8 @@ function lock() { locked.value = !locked.value }
       <text class="summary">Select a mode and adjust the progress. Long descriptions are truncated to fit the available width.</text>
       <div class="meter"><div accessible-label="Progress bar" class="bar" :style="{ width: progress + 'px' }"/></div>
       <div class="actions">
-        <div class="button flexLayout" @click="advance" :disabled="locked" accessible-label="Advance"><text>Advance</text></div>
-        <div class="button flexLayout" @click="lock" accessible-label="Lock"><text>Lock</text></div>
+        <button class="button flexLayout" @click="advance" :disabled="locked" aria-label="Advance">Advance</button>
+        <button class="button flexLayout" @click="lock" aria-label="Lock">Lock</button>
         <switch class="button" v-model="compact"><text>Compact</text></switch>
       </div>
       <div class="details flexLayout" :class="{ hidden: compact }"><text :text="status"/></div>
