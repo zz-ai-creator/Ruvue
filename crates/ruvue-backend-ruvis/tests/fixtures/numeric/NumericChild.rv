@@ -9,7 +9,7 @@ function tryWrites() {
   if (rejected === 5 && x.value === 0) status.value = 'Safe'
   x.value = 2147483647
 }
-</script><template><div class="flexLayout" @click="tryWrites" accessible-label="Run"><text>{{ status }}</text></div></template>
+</script><template><button class="flexLayout" @click="tryWrites" aria-label="Run">{{ status }}</button></template>
 
 <style scoped>
 .flexLayout { display: flex; }

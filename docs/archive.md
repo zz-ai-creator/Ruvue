@@ -123,7 +123,7 @@ Start with [current guides](README.md). Historical milestones describe the revis
 - [rvui-native-v2.csv](rvui-native-v2.csv) · `rvui-native-v2.csv`
 - [static-crt-m1.csv](static-crt-m1.csv) · `static-crt-m1.csv`
 
-## Historical records and plans (98)
+## Historical records and plans (99)
 
 - [M10-8B · Performance optimization](m10-8b.md) · `m10-8b.md`
 - [M10-8B · 性能优化](m10-8b.zh-CN.md) · `m10-8b.zh-CN.md`
@@ -223,3 +223,4 @@ Start with [current guides](README.md). Historical milestones describe the revis
 - [Rust 组件窗口化实施计划 · M22.13～M22.18](superpowers/plans/2026-12-19-rust-windowing.md) · `superpowers/plans/2026-12-19-rust-windowing.md`
 - [Vue 3 and CSS syntax audit](syntax-audit.md) · `syntax-audit.md`
 - [Vue 3 与 CSS 语法审查](syntax-audit.zh-CN.md) · `syntax-audit.zh-CN.md`
+- [L0–L1 · ruvue-web 架构决策](web-crate-audit.zh-CN.md) · `web-crate-audit.zh-CN.md`

@@ -509,7 +509,7 @@ const count = ref(0)
 function open(){ count.value++ }
 </script>
 <template><window><div class="page">
-<div class="action" accessible-label="Fields" @click="open"><text>Fields</text></div>
+<button class="action" aria-label="Fields" @click="open">Fields</button>
 <text>Fields</text>
 <text>{{ count }}</text>
 </div></window></template>
@@ -881,7 +881,7 @@ fn init() -> State {{ 0 }}
 fn add(n: &mut State) {{ *n += 1; }}
 </script>
 <template><window{attribute}>
-<button @click="add">One</button><button @click="add">Two</button>
+<button @click="add()">One</button><button @click="add()">Two</button>
 </window></template>"#
             ),
         )

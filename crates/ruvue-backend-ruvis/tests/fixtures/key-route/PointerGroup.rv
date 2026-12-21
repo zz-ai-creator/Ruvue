@@ -2,16 +2,16 @@
 const checked = ref(false)
 const locked = ref(false)
 const trace = ref("Start")
-function activate() { trace.value += "G" }
+function activate() { if (!locked.value) trace.value += "G" }
 function toggle() { checked.value = !checked.value; trace.value += "C" }
 function lock() { locked.value = !locked.value; trace.value += "B" }
 </script>
 <template>
   <window width="240px" height="220px">
     <div class="box" role="group" aria-label="Container" @click="activate" :disabled="locked">
-      <div class="check" role="checkbox" aria-label="Local" :aria-checked="checked" @click="toggle" @keydown.enter.prevent="toggle"/>
+      <div tabindex="0" class="check" role="checkbox" aria-label="Local" :aria-checked="checked" @click="toggle" @keyup.space.prevent="toggle" @keydown.enter.prevent="toggle"/>
       <text>Content</text>
-      <button class="child" @click="lock">Lock</button>
+      <button class="child" @click.stop="lock">Lock</button>
       <button class="blocked" disabled @click="lock">Blocked</button>
     </div>
     <text>{{ trace }}</text>

@@ -5,7 +5,6 @@ mod performance;
 pub use performance::*;
 mod environment;
 pub use environment::*;
-mod geometry;
 mod listeners;
 #[cfg(test)]
 mod tests;
@@ -15,18 +14,14 @@ pub use canvas::*;
 mod effects;
 mod observation;
 pub use effects::*;
-mod selectors;
 mod transport;
-pub use geometry::{DomMatrix, DomPoint, DomRect};
 pub use observation::{
     LayoutObservation, ScrollAlignment, ScrollBehavior, ScrollIntoViewOptions, ScrollOptions,
     StyleSnapshot,
 };
-pub use selectors::{Selector, Tree};
+pub use ruvue_web::{DomMatrix, DomPoint, DomRect, Selector, Tree, UnsupportedSelector};
 pub(super) use transport::Call;
 pub use transport::{WebError, WebOp, WebValue};
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct UnsupportedSelector;
 
 #[derive(Clone, Debug, Serialize, PartialEq)]
 #[serde(tag = "status", content = "value", rename_all = "camelCase")]

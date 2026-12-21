@@ -11,7 +11,7 @@ function step() {
 </script>
 <template>
   <div class="flexLayout">
-    <div class="flexLayout" :disabled="options.locked" @click="step" accessible-label="Step"><text>{{ caption }}</text></div>
+    <button class="flexLayout" :disabled="options.locked" @click="step" aria-label="Step">{{ caption }}</button>
     <text>{{ hint }}</text>
     <slot name="detail"/>
   </div>

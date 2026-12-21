@@ -18,9 +18,6 @@ impl Tree for Rows {
 }
 #[test]
 fn borrowed_queries_and_identity() {
-    for bad in ["", "[", "a,", "div + span", "div >", "::before"] {
-        assert!(Selector::parse(bad).is_err(), "{bad}")
-    }
     let query = Selector::parse("#root > div.row, .row").unwrap();
     assert_eq!(
         (0..10001).filter(|k| query.matches(&Rows, k)).count(),

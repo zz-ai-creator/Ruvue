@@ -7,6 +7,7 @@ const FRAMEWORK: &[&str] = &[
     "ruvue",
     "ruvue-runtime",
     "ruvue-view",
+    "ruvue-web",
     "ruvue-build",
     "ruvue-compiler",
 ];

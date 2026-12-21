@@ -3497,6 +3497,7 @@ dependencies = [
  "base64 0.22.1",
  "reqwest",
  "ruvue-view",
+ "ruvue-web",
  "serde",
  "serde_json",
  "tokio",
@@ -3515,6 +3516,13 @@ name = "ruvue-view"
 version = "0.2.0"
 dependencies = [
  "crc32fast",
+ "serde",
+]
+
+[[package]]
+name = "ruvue-web"
+version = "0.2.0"
+dependencies = [
  "serde",
 ]
 

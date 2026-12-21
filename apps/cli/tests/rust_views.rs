@@ -380,13 +380,15 @@ fn release_emits_typed_tables_without_the_document_host() {
     for forbidden in [
         "app.rvui",
         "decode_document",
-        "document()",
         "RUVUE_VIEW_STDIN",
         "ViewUpdates",
         "decode_style(",
     ] {
         assert!(!code.contains(forbidden), "{forbidden}");
     }
+    // app.document() is a Web API method. Only the free document() accessor
+    // belongs to the dynamic host.
+    assert!(!code.replace(".document()", "").contains("document()"));
     let dynamic = invoke(
         &dir.0,
         &["emit", "Counter.rv", "--release", "--dynamic-view"],

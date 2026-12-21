@@ -1,5 +1,6 @@
 //! Bounded selector subset over a borrowed tree.
-use super::*;
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct UnsupportedSelector;
 
 #[derive(Default)]
 struct Compound<'a> {
@@ -150,5 +151,12 @@ impl<'a> Selector<'a> {
             }
             false
         })
+    }
+}
+
+#[test]
+fn rejects_unsupported_queries() {
+    for bad in ["", "[", "a,", "div + span", "div >", "::before"] {
+        assert!(Selector::parse(bad).is_err(), "{bad}")
     }
 }

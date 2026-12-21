@@ -14,9 +14,9 @@ function pickSecond() { value.value = "Second" }
 <template>
   <window width="240px" height="160px">
     <div class="tabs" role="tablist" aria-label="Tabs" aria-orientation="horizontal">
-      <div role="tab" aria-label="First" :aria-selected="first" @focus="enterFirst" @blur="leaveFirst" @click="pickFirst"><text>First</text></div>
-      <div role="tab" aria-label="Second" :aria-selected="second" @focus="enterSecond" @click="pickSecond"><text>Second</text></div>
-      <div role="tab" aria-label="Third" :disabled="locked" :aria-selected="locked ? undefined : false" @click="pickFirst"><text>Third</text></div>
+      <div tabindex="0" role="tab" aria-label="First" :aria-selected="first" @focus="enterFirst" @blur="leaveFirst" @click="pickFirst"><text>First</text></div>
+      <div tabindex="0" role="tab" aria-label="Second" :aria-selected="second" @focus="enterSecond" @click="pickSecond"><text>Second</text></div>
+      <div tabindex="0" role="tab" aria-label="Third" :disabled="locked" :aria-selected="locked ? undefined : false" @click="pickFirst"><text>Third</text></div>
     </div>
     <button aria-label="Toggle" @click="toggle">Toggle</button>
     <text>{{ trace }}</text>

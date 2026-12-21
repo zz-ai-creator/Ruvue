@@ -22,20 +22,20 @@ function reset() { ticks.value = 0 }
     <div class="card">
       <div class="header">
         <text class="title">Session timer</text>
-        <div class="secondary flexLayout" @click="openDetails" accessible-label="Session details"><text>Details</text></div>
+        <button class="secondary flexLayout" @click="openDetails" aria-label="Session details">Details</button>
       </div>
       <text class="time">{{ elapsed }}</text>
       <text class="status">{{ status }}</text>
       <div class="row">
-        <div class="primary flexLayout" @click="toggle" accessible-label="Start or pause"><text>{{ action }}</text></div>
-        <div class="secondary flexLayout" @click="reset" accessible-label="Reset timer"><text>Reset</text></div>
+        <button class="primary flexLayout" @click="toggle" aria-label="Start or pause">{{ action }}</button>
+        <button class="secondary flexLayout" @click="reset" aria-label="Reset timer">Reset</button>
       </div>
     </div>
     <dialog v-model="info" width="312px" height="158px" class="overlay">
       <div class="details">
         <text class="heading">Session details</text>
         <text>Elapsed time excludes pauses.</text>
-        <div class="primary flexLayout" @click="closeDetails" accessible-label="Close details"><text>Close</text></div>
+        <button class="primary flexLayout" @click="closeDetails" aria-label="Close details">Close</button>
       </div>
     </dialog>
   </window>

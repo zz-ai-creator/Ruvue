@@ -15,13 +15,13 @@ function grow() { tall.value = true }
 </script>
 <template>
   <window class="column" width="240px" height="280px">
-    <div class="button" aria-label="Toggle" @click="toggle"><text>Toggle</text></div>
+    <button class="button" aria-label="Toggle" @click="toggle">Toggle</button>
     <div class="panel" :class="{ open: open, curved: curved }" :style="{ height: overrideHeight }">
-      <div class="body" aria-label="Content" @click="grow" :class="{ tall: tall }"><text>Content</text></div>
+      <button class="body" aria-label="Content" @click="grow" :class="{ tall: tall }">Content</button>
     </div>
-    <div class="button" aria-label="Grow" @click="grow"><text>Grow</text></div>
-    <div class="button" aria-label="Later" @click="later"><text>Later</text></div>
-    <div class="button" aria-label="Collapse" @click="collapse"><text>Collapse</text></div>
+    <button class="button" aria-label="Grow" @click="grow">Grow</button>
+    <button class="button" aria-label="Later" @click="later">Later</button>
+    <button class="button" aria-label="Collapse" @click="collapse">Collapse</button>
   </window>
 </template>
 <style scoped>

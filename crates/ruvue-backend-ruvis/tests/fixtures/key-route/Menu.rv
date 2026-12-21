@@ -12,19 +12,19 @@ function choose() { picked.value = true }
 <template>
   <window width="320px" height="240px">
     <div class="row">
-      <div class="trigger" aria-label="Actions" aria-haspopup="menu" :aria-expanded="open" aria-controls="commands" @click="show"><text>Actions</text></div>
+      <button class="trigger" aria-label="Actions" aria-haspopup="menu" :aria-expanded="open" aria-controls="commands" @click="show">Actions</button>
       <dialog class="host" popover="auto" width="138px" gap="0px" height="130px" v-model="open">
         <div role="menu" id="commands" aria-label="Commands" class="menu">
-          <div class="item" role="menuitem" aria-label="Copy" @click="close"><text>Copy</text></div>
-          <div class="item muted" role="menuitem" aria-label="Paste" aria-disabled="true" @click="forbidden"><text>Paste</text></div>
+          <div tabindex="-1" class="item" role="menuitem" aria-label="Copy" @keydown.enter.prevent="close" @keydown.space.prevent="close" @click="close"><text>Copy</text></div>
+          <div tabindex="-1" class="item muted" role="menuitem" aria-label="Paste" aria-disabled="true" @click="forbidden"><text>Paste</text></div>
           <div class="line" role="separator"/>
           <div class="group" role="group" aria-label="Options">
-            <div class="item" role="menuitemcheckbox" aria-label="Wrap" :aria-checked="flag" @click="toggle"><text>Wrap</text></div>
-            <div class="item" role="menuitemradio" aria-label="Sort" :aria-checked="picked" @click="choose"><text>Sort</text></div>
+            <div tabindex="-1" class="item" role="menuitemcheckbox" aria-label="Wrap" :aria-checked="flag" @keydown.enter.prevent="toggle" @keydown.space.prevent="toggle" @click="toggle"><text>Wrap</text></div>
+            <div tabindex="-1" class="item" role="menuitemradio" aria-label="Sort" :aria-checked="picked" @keydown.enter.prevent="choose" @keydown.space.prevent="choose" @click="choose"><text>Sort</text></div>
           </div>
         </div>
       </dialog>
-      <div class="trigger" aria-label="After" @click="close"><text>After</text></div>
+      <div tabindex="0" class="trigger" aria-label="After" @click="close"><text>After</text></div>
     </div>
     <text>{{ calls }}</text>
   </window>

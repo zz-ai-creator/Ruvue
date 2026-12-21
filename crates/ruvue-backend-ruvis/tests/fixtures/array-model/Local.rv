@@ -8,7 +8,7 @@ function clear() {
 }
 </script>
 <template>
-  <div class="flexLayout" @click="clear" aria-label="Clear"><text>{{ state }}</text></div>
+  <button class="flexLayout" @click="clear" aria-label="Clear">{{ state }}</button>
 </template>
 
 <style scoped>

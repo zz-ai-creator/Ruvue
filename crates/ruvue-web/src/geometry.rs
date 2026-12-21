@@ -1,4 +1,4 @@
-use super::*;
+use serde::Serialize;
 
 /// A homogeneous point. A two-dimensional transform leaves z and w unchanged.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]

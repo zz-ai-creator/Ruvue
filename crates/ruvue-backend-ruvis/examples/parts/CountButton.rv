@@ -4,7 +4,7 @@ const count = ref(0)
 defineExpose({ count, label })
 </script>
 <template>
-  <div class="flexLayout" @click="count++" :aria-label="label"><text>{{ props.label + ' ' + count }}</text></div>
+  <button class="flexLayout" @click="count++" :aria-label="label">{{ props.label + ' ' + count }}</button>
 </template>
 
 <style scoped>

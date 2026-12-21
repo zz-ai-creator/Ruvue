@@ -15,7 +15,7 @@ function choose(value: string) {
 </script>
 <template>
   <div>
-    <div role="combobox" aria-label="Color" :aria-valuetext="selected" :aria-expanded="opened" class="row" @click="toggle">
+    <div tabindex="0" role="combobox" aria-label="Color" :aria-valuetext="selected" :aria-expanded="opened" class="row" @click="toggle">
       <text>{{ selected }}</text>
     </div>
     <dialog popover="auto" width="100%" :height="height" v-model="opened" class="list">
