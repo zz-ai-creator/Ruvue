@@ -10,6 +10,7 @@ one_shots = {
     ("worker.rs", "recv_timeout(limit)"),
     ("worker.rs", "recv_timeout(limit.saturating_sub(start.elapsed()))"),
     ("tasks.rs", "wait_timeout(r, remaining)"),
+    ("teardown.rs", "recv_timeout(budget.saturating_sub(start.elapsed()))"),
     ("native.rs", "recv_timeout(wait.unwrap())"),
     ("network.rs", "timeout(DEADLINE)"),
     ("network.rs", "timeout(DEADLINE, fetch("),
@@ -31,6 +32,11 @@ for folder in sources:
         text = file.read_text(encoding="utf8")
         for hit in (script_pattern if file.suffix==".js" else pattern).finditer(text):
             if file.name=="ruvis.rs" and text.startswith("recv_timeout(Duration::from_secs(3).saturating_sub(sent.elapsed()))",hit.start()):
+                continue
+            if (file.name == "worker.rs" and text.startswith("recv_timeout(Duration::from_secs(5))",hit.start())
+                    and text[:hit.start()].rsplit("\n}", 1)[-1].startswith(
+                        "\n\n#[cfg(test)]\n#[test]\nfn shutdown_with_a_full_request_slot_cannot_acknowledge_clean_teardown() {")):
+                # Bound the two test rendezvous even if the worker fails to signal.
                 continue
             if file.name in {"native.rs","transport.rs"} and "#[cfg(test)]\nmod tests {" in text[:hit.start()]:
                 # These three synchronization points are limited to the teardown tests.
