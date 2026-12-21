@@ -1,6 +1,7 @@
 """Run a CSS fixture on distinct native execution paths and verify CLI evidence."""
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 
@@ -21,6 +22,15 @@ def verify_steps(report, scenario, engine, execution):
         raise RuntimeError((engine, execution, expected, report))
 
 
+def expected_host(source, index):
+    script = re.search(rb"<script\b([^>]*)>", source, re.I)
+    rust = script and re.search(rb"""\blang\s*=\s*['"]rust['"]""", script[1], re.I)
+    if rust:
+        return "native", ("rust-view", "static-rust")[index]
+    # A scriptless template runs the shared/compiled paths without a VM.
+    return ("quickjs" if script else "native"), ("shared", "compiled")[index]
+
+
 class NativeHosts:
     def __init__(self):
         self.executables = {}
@@ -29,22 +39,20 @@ class NativeHosts:
         # A Rust model always uses rust-view in development, even with
         # RUVUE_DEV_HOST=off. Static Rust generation requires release mode.
         source = (out / "App.rv").read_bytes()
-        rust = b'<script lang="rust">' in source
-        expected = ("rust-view", "static-rust") if rust else ("shared", "compiled")
         index = ("required", "off").index(mode)
         scenario = json.loads((out / "steps.json").read_bytes())
-        engine = "native" if rust else "quickjs"
+        engine, execution = expected_host(source, index)
         if "--engine" in options:
             engine = options[options.index("--engine") + 1]
         command = [cli, "test", "App.rv", "--scenario", "steps.json", *options, "--json"]
-        if rust and index:
+        if execution == "static-rust":
             command.append("--release")
         result = subprocess.run(command, cwd=out, capture_output=True,
                                 env=dict(os.environ, RUVUE_DEV_HOST=mode))
         if result.returncode:
             return result
         report = json.loads(result.stdout)
-        verify_steps(report, scenario, engine, expected[index])
+        verify_steps(report, scenario, engine, execution)
         executable = Path(report["executable"]).resolve(strict=True)
         if not index:
             self.executables[source] = executable

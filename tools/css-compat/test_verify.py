@@ -3,11 +3,19 @@ import copy
 import json
 import unittest
 
-from native_hosts import verify_steps
+from native_hosts import expected_host, verify_steps
 from verify import HERE, verify_diagnostics
 
 
 class HostEvidence(unittest.TestCase):
+    def test_host_profiles(self):
+        for body, engine, modes in [
+                (b"<template><button>One</button></template>", "native", ("shared", "compiled")),
+                (b"<script setup lang='ts'>", "quickjs", ("shared", "compiled")),
+                (b'<script lang="rust">', "native", ("rust-view", "static-rust"))]:
+            for index, mode in enumerate(modes):
+                self.assertEqual(expected_host(body, index), (engine, mode))
+
     def test_step_identity_and_execution(self):
         scenario = [{"click": "Open"}, {"assertFocused": "Child"}]
         steps = [{"action": name, "ok": True} for name in ("click", "assertFocused")]
