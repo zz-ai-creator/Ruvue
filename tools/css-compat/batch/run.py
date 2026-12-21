@@ -183,6 +183,40 @@ def replay(cli, inputs, cases, engine, slot, work, paints, report):
         check_output(name, work, paints, report, "batch")
 
 
+def static_rust(cli, inputs, slot, work, paints, report):
+    # Limit peak release compiler memory. Each generated main starts in a fresh process.
+    for offset in range(0, len(inputs), 8):
+        chunk = inputs[offset:offset + 8]
+        report["active"] = [item["id"] for item in chunk]
+        request = dict(slot=str(slot), cases=chunk, static_rust=True)
+        run = subprocess.run([cli, "--json"], input=encode(request), capture_output=True,
+                             env=dict(os.environ, RUVUE_PREPARE_OFFLINE="v8", RUVUE_DEV_HOST="required"),
+                             timeout=1800)
+        (work / f"release-{offset}.log").write_bytes(run.stderr)
+        require(not run.returncode, (run.stdout[:700], run.stderr[-500:]))
+        pack = json.loads(run.stdout)
+        require(pack["ok"] and set(pack["cases"]) == set(report["active"]), "Static inventory mismatch")
+        host, = pack["hosts"]
+        require(host["cache"]["profile"] == "release" and host["cache"]["engine"] == "native", host)
+        report["hosts"].append(dict(host, cases=report["active"]))
+        for index, item in enumerate(reversed(chunk)):
+            name = item["id"]
+            record = pack["cases"][name]
+            frame = record["frame"]
+            opts = frame["options"]
+            require(record["behavior"] == "rust" and record["engine"] == "native"
+                    and record["requiresVm"] is False and frame["index"] == index
+                    and opts["scenario"] == item["scenario"] and opts.get("theme") == item["theme"], name)
+            child = subprocess.run([host["executable"], json.dumps(opts, ensure_ascii=False)],
+                                   cwd=work / name, capture_output=True, timeout=120,
+                                   env=dict(os.environ, RUVUE_STATIC_CASE=str(index)))
+            require(not child.returncode, (name, child.stderr[-500:]))
+            result = json.loads(child.stdout)
+            verify_actions(result, json.loads(Path(item["scenario"]).read_bytes()))
+            report["inputs"][name]["results"] = result["steps"]
+            check_output(name, work, paints, report, "static-rust")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cli", type=Path, nargs="?")
@@ -190,13 +224,20 @@ def main():
     parser.add_argument("--case", action="append")
     parser.add_argument("--list", action="store_true")
     parser.add_argument("--engine", choices=["v8", "quickjs"], default="v8")
-    parser.add_argument("--individual", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--individual", action="store_true")
+    mode.add_argument("--static-rust", action="store_true")
     parser.add_argument("--script-only", action="store_true")
     parser.add_argument("--out", type=Path, default=ROOT / "target/css-batch")
     args = parser.parse_args()
     if not __debug__:
         parser.error("Python assertions must be enabled")
     cases, isolated = plan(args.case)
+    if args.static_rust:
+        if args.script_only or args.engine != "v8":
+            parser.error("Static Rust tests use the native engine")
+        cases = {k: v for k, v in cases.items() if v["behavior"] == "rust"}
+        require(cases, "No Rust fixtures")
     if args.script_only:
         cases = {name: spec for name, spec in cases.items() if spec["behavior"] == "script"}
         require(cases, "No selected script scenarios")
@@ -215,8 +256,8 @@ def main():
                 if renderer else "registry")
     report = dict(platform=sys.platform, renderer=renderer, lock=digest((ROOT / "Cargo.lock").read_bytes()),
                   dirty=bool(subprocess.check_output(["git","status","--porcelain"], cwd=ROOT)),
-                  status="failed", engine=args.engine, inputs={}, hosts=[], isolated=isolated,
-                  mode="individual" if args.individual else "batch", cli=digest(cli.read_bytes()),
+                  status="failed", engine="native" if args.static_rust else args.engine, inputs={}, hosts=[], isolated=isolated,
+                  mode="static-rust" if args.static_rust else "individual" if args.individual else "batch", cli=digest(cli.read_bytes()),
                   revision=subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip())
     print(work, flush=True)
     try:
@@ -225,7 +266,9 @@ def main():
             report["chrome"] = browser.version if browser else None
             inputs, paints = prepare_inputs(browser, cases, work, report)
         report["referenceSeconds"] = time.monotonic() - start
-        if args.individual:
+        if args.static_rust:
+            static_rust(cli, inputs, out / "static-slot", work, paints, report)
+        elif args.individual:
             individual(cli, inputs, cases, args.engine, work, paints, report)
         else:
             replay(cli, inputs, cases, args.engine, out / "slot", work, paints, report)

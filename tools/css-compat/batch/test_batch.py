@@ -27,6 +27,8 @@ class BatchTests(unittest.TestCase):
         self.assertEqual(len(manifest()), 122)
         self.assertEqual(len(isolated), 80)
         self.assertEqual(len(cases), 73)
+        rust = [c for c in cases.values() if c["behavior"] == "rust"]
+        self.assertEqual((len(rust), sum(c["steps"] for c in rust)), (44, 439))
         self.assertEqual(sum(c["steps"] for c in cases.values()), 646)
         self.assertEqual(sum(c["behavior"] == "script" for c in cases.values()), 17)
         self.assertEqual(len(inventory(None, None, ROOT, False)), 113)

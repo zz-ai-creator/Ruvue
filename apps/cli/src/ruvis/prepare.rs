@@ -19,6 +19,8 @@ struct Fixture {
 struct Request {
     slot: PathBuf,
     cases: Vec<Fixture>,
+    #[serde(default)]
+    static_rust: bool,
 }
 
 struct Stage<'a>(&'a PathBuf, Vec<PathBuf>);
@@ -34,10 +36,57 @@ impl Drop for Stage<'_> {
 
 #[derive(Default)]
 pub(super) struct OfflinePool {
+    remaining: usize,
+    modules: String,
+    arms: String,
     hosts: BTreeMap<(String, [u8; 32]), Value>,
 }
 
 impl OfflinePool {
+    // Compile each unmodified generated entry in its own module. The child
+    // process selects an index, never a user-supplied Rust identifier.
+    pub(super) fn prepare_static(
+        &mut self,
+        o: &Options,
+        renderer: &ruvue_build::Renderer,
+        program: &Program,
+        code: &str,
+    ) -> Result<Value> {
+        self.remaining -= 1;
+        let index = self.remaining;
+        writeln!(
+            self.modules,
+            "mod case_{index} {{
+{code}
+pub(super) fn launch() {{ main() }}
+}}"
+        )?;
+        writeln!(self.arms, "Ok(\"{index}\") => case_{index}::launch(),")?;
+        if index == 0 {
+            let code = format!("{}
+fn main() {{ match std::env::var(\"RUVUE_STATIC_CASE\").as_deref() {{ {} _ => panic!(\"Invalid static case\") }} }}",self.modules,self.arms);
+            let start = Instant::now();
+            let (artifact, _) = build(
+                o,
+                renderer,
+                "native",
+                &code,
+                true,
+                false,
+                &[],
+                Some(program),
+                true,
+            )?;
+            let built = artifact.ok_or("Missing static test host")?;
+            self.hosts.insert(
+                ("native".into(), Sha256::digest(code.as_bytes()).into()),
+                json!({"executable":built.binary,"cache":built.cache_info,
+                "buildUs":start.elapsed().as_micros(),"rebuilt":built.rebuilt}),
+            );
+        }
+        Ok(json!({"index":index,"options":o.preview}))
+    }
+
     pub(super) fn prepare(
         &mut self,
         o: &Options,
@@ -73,11 +122,15 @@ pub(crate) fn prepare_offline() -> Result<Value> {
     let Request {
         slot,
         cases: fixtures,
+        static_rust,
     } = serde_json::from_reader(std::io::stdin().lock())?;
     if fixtures.is_empty() {
         return Err("No offline inputs".into());
     }
-    let mut pool = OfflinePool::default();
+    let mut pool = OfflinePool {
+        remaining: fixtures.len(),
+        ..Default::default()
+    };
     let mut records = BTreeMap::new();
     for fixture in fixtures {
         let id = fixture.id;
@@ -102,6 +155,7 @@ pub(crate) fn prepare_offline() -> Result<Value> {
             renderer: "software".into(),
             entry: slot.join("App.rv"),
             json: true,
+            release: static_rust,
             preview: json!({"command":"test","scenario":fixture.scenario}),
             ..Options::default()
         };

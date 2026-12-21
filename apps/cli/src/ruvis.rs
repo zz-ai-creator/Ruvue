@@ -534,6 +534,13 @@ fn execute_one(o: &Options, pool: Option<&mut OfflinePool>) -> Result<Value> {
                 generate(probe)?
             };
             if let Some(pool) = pool {
+                if o.release {
+                    if !compiled || engine != "native" || has_rs || !assets.is_empty() {
+                        return Err("Static batches require standalone Rust fixtures".into());
+                    }
+                    result["offline"] = pool.prepare_static(o, &renderer, &program, &code)?;
+                    return Ok(result);
+                }
                 let view = document
                     .as_deref()
                     .ok_or("Batch requires a development view")?;
