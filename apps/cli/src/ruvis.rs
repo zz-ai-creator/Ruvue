@@ -51,6 +51,7 @@ fn reject_vm(o: &Options, chain: Vec<PathBuf>, mixed: bool) -> Result<Value> {
     }]}))
 }
 
+mod delta;
 mod inputs;
 mod prepare;
 use prepare::OfflinePool;
@@ -927,47 +928,70 @@ fn watch(
                 failed("limit");
                 continue;
             }
-            let bytes = data.len();
             let changed_view = data != accepted;
+            let mut patch = (changed_view
+                && !changes.reset
+                && changes.causes.len() == 1
+                && changes
+                    .causes
+                    .iter()
+                    .all(|c| matches!(*c, "style" | "component")))
+            .then(|| delta::patch(&accepted, &data))
+            .flatten();
+            let mut bytes = 0;
+            let mut local = false;
             let compared = start.elapsed();
             let mut success = true;
             if changed_view {
-                let frame = ruvue_backend_ruvis::watch_wire::header(
-                    &session,
-                    revision,
-                    revision + 1,
-                    &data,
-                );
-                let mut transmit = || -> std::io::Result<()> {
-                    write!(input, "{frame} ")?;
-                    input.write_all(&data)?;
-                    input.write_all(b"\n")?;
-                    input.flush()
-                };
-                transmit()?;
-                let mut sent = std::time::Instant::now();
-                // One outstanding complete snapshot. A save during processing is
-                // picked up by the next source scan, including a revert.
-                loop {
-                    match acks.recv_timeout(Duration::from_secs(3).saturating_sub(sent.elapsed())) {
-                        Ok(Some(reply)) if reply == format!("{frame} ok") => {
-                            revision += 1;
-                            accepted = data;
-                            break;
+                'send: loop {
+                    let payload = patch.as_deref().unwrap_or(&data);
+                    let frame = ruvue_backend_ruvis::watch_wire::header(
+                        &session,
+                        revision,
+                        revision + 1,
+                        payload,
+                    );
+                    let mut transmit = || -> std::io::Result<()> {
+                        bytes += payload.len();
+                        write!(input, "{frame} ")?;
+                        input.write_all(payload)?;
+                        input.write_all(b"\n")?;
+                        input.flush()
+                    };
+                    transmit()?;
+                    let mut sent = std::time::Instant::now();
+                    // One outstanding revision. A save during processing is
+                    // picked up by the next source scan, including a revert.
+                    loop {
+                        match acks
+                            .recv_timeout(Duration::from_secs(3).saturating_sub(sent.elapsed()))
+                        {
+                            Ok(Some(reply)) if reply == format!("{frame} ok") => {
+                                revision += 1;
+                                local = patch.is_some();
+                                accepted = data;
+                                break 'send;
+                            }
+                            Ok(Some(reply))
+                                if patch.is_some() && reply == format!("{frame} snapshot") =>
+                            {
+                                patch = None;
+                                continue 'send;
+                            }
+                            Ok(Some(reply)) if reply == format!("{frame} reject") => {
+                                success = false;
+                                break 'send;
+                            }
+                            Ok(None) => return Ok(child.wait()?),
+                            Ok(Some(reply)) => {
+                                eprintln!("Unexpected view reply {reply}");
+                            }
+                            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
+                                transmit()?;
+                                sent = std::time::Instant::now();
+                            }
+                            Err(_) => return Ok(child.wait()?),
                         }
-                        Ok(Some(reply)) if reply == format!("{frame} reject") => {
-                            success = false;
-                            break;
-                        }
-                        Ok(None) => return Ok(child.wait()?),
-                        Ok(Some(reply)) => {
-                            eprintln!("Unexpected view reply {reply}");
-                        }
-                        Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
-                            transmit()?;
-                            sent = std::time::Instant::now();
-                        }
-                        Err(_) => return Ok(child.wait()?),
                     }
                 }
             }
@@ -975,7 +999,7 @@ fn watch(
                 eprintln!(
                     "ruvue-compile {}",
                     json!({"changes":changes,"revision":revision,"accepted":success,"sent":changed_view,
-                    "bytes":bytes,"scan_us":scanned.as_micros(),"compile_us":(compiled-scanned).as_micros(),
+                    "bytes":bytes,"local":local,"scan_us":scanned.as_micros(),"compile_us":(compiled-scanned).as_micros(),
                     "lower":next.timings,"host_us":(prepared-compiled).as_micros(),"view_us":(built-prepared).as_micros(),
                     "encode_us":(encoded-built).as_micros(),"compare_us":(compared-encoded).as_micros(),
                     "ack_us":if changed_view{(start.elapsed()-compared).as_micros()}else{0}})

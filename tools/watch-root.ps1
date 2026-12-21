@@ -23,10 +23,21 @@ function step(){count.value+=1}
 </script>
 <style src="./app.css"></style>
 "@
-    [IO.File]::WriteAllText($style,'button { margin-left:0px; }')
+    if ($StyleNodes) {
+        $rows=foreach($idx in 0..($StyleNodes-1)){ '<button id="b'+$idx+'" class="c'+($idx%16)+'">Item '+$idx+'</button>' }
+        $init=$init.Replace('<button @click="step">Version 0 {{ count }}</button>','<div>'+($rows -join '')+'</div>')
+        $fixed=((1..15 | ForEach-Object {".c$_ {padding:$($_)px} .c${_}:hover {color:blue}"}) -join '')
+        [IO.File]::WriteAllText($style,$fixed+'.c0 {margin-left:0px}')
+    } else {
+        [IO.File]::WriteAllText($style,'button { margin-left:0px; }')
+    }
     [IO.File]::WriteAllText($source,$init)
 }
 function Test-RootRevision {
+    if ($StyleNodes) {
+        Test-StyleRevision
+        return
+    }
     $button=Wait-WatchControl 'Version 0 0'
     $left=$button.Current.BoundingRectangle.Left
     Invoke-WatchAction $button
@@ -66,4 +77,21 @@ function Test-RootRevision {
     [IO.File]::WriteAllText($source,$init)
     Invoke-WatchAction (Wait-WatchControl 'Version 0 0')
     $null=Wait-WatchControl 'Version 0 1'
+}
+function Test-StyleRevision {
+    $button=Wait-WatchControl 'Item 0'
+    $left=$button.Current.BoundingRectangle.Left
+    $samples=foreach($i in 1..$Saves){
+        $sw=[Diagnostics.Stopwatch]::StartNew()
+        [IO.File]::WriteAllText($style,$fixed+".c0 {margin-left:$($i)px}")
+        do {
+            $button=Wait-WatchControl 'Item 0'
+            if($button.Current.BoundingRectangle.Left -gt $left){break}
+            if($sw.ElapsedMilliseconds -gt 16000){throw "CSS timeout $i"}
+            Start-Sleep -Milliseconds 10
+        }while($true)
+        $left=$button.Current.BoundingRectangle.Left
+        [pscustomobject]@{revision=$i;ms=$sw.ElapsedMilliseconds;left=$left}
+    }
+    $samples|Export-Csv "$folder/samples.csv" -NoTypeInformation
 }

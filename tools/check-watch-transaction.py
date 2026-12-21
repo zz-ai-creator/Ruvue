@@ -15,7 +15,7 @@ fn revision_transaction(){
     let pending=Arc::new(std::sync::Mutex::new(None));
     let (tx,rx)=std::sync::mpsc::channel();
     let mut state=WindowState{
-        watch:Some(ViewUpdates{pending:pending.clone(),revisions:0,last:None,session:"test".into()}),
+        watch:Some(ViewUpdates{pending:pending.clone(),revisions:0,snapshot_required:false,last:None,session:"test".into()}),
         bridge:Bridge::start(move||{let _=tx.send(());}).unwrap(), live:Live::new(),
         frame_trace:None,clipboard:None,watchdog:None,
         clocks:Default::default(),failure:None,
@@ -41,11 +41,55 @@ fn revision_transaction(){
     assert_eq!(scene.editor(h).unwrap().text(),"abc");
     scene.edit(Edit::Left(true));
     assert_eq!(scene.editor(h).unwrap().selected(),"c");
+    // Differential check on the existing fixture, also covering duplicate ACKs,
+    // gaps across later syncs, editor state and the snapshot fallback barrier.
+    let (key,m)=state.live.mounted.iter().find(|(_,m)|scene.properties(m.handle).unwrap().1.gap.height==length(10.)).unwrap();
+    let id=paint_slot(&document(),key.0,m.variant);
+    let stack=m.handle;
+    let (button,b)=state.live.mounted.iter().find(|(key,_)| document().nodes[key.0].tag=="button").unwrap();
+    let color_id=paint_slot(&document(),button.0,b.variant);
+    let button_handle=b.handle;
+    let message=|base,body:&str| *pending.lock().unwrap()=Some(format!("{} {body}",watch_wire::header("test",base,base+1,body.as_bytes())));
+    let delta=|px:u32|format!("!{}",serde_json::json!([{"slot":id,"edges":{"gap.height":format!("length({px})")}},{"slot":color_id,"edges":{},"background":1193046}]));
+    let initial_pixels=scene.pixels().to_vec();
+    for _ in 0..2 {
+        message(0,&delta(14));
+        state.reload(&mut scene).unwrap();
+        assert_eq!(state.watch.as_ref().unwrap().revisions,1);
+        assert!(gaps(&state,&scene,14.)>0);
+        assert_eq!(scene.editor(h).unwrap().selected(),"c");
+    }
+    scene.render().unwrap();
+    assert!(matches!(scene.properties(button_handle).unwrap().0,Visual::Panel(ui::Ink::Rgb(1193046),_)));
+    let local=scene.pixels().to_vec();
+    assert_ne!(local,initial_pixels);
+    state.live.viewport=[0.;2];
+    state.sync(&mut scene);
+    scene.render().unwrap();
+    assert_eq!(local,scene.pixels());
+    let mut oracle:serde_json::Value=serde_json::from_str(include_str!("initial.json")).unwrap();
+    oracle["styles"][id]["layout"]["gap.height"]=serde_json::json!("length(14)");
+    oracle["styles"][color_id]["background"]=serde_json::json!(1193046);
+    message(1,&oracle.to_string());
+    state.reload(&mut scene).unwrap();
+    flush(&mut state,&mut scene);
+    assert!(state.live.style_edits.is_empty());
+    assert_eq!(local,scene.pixels());
+    assert!(!state.live.apply_style_edits(&mut scene,&delta(500000)[1..]));
+    scene.set_scroll_y(stack,true).unwrap();
+    message(2,&delta(16));
+    state.reload(&mut scene).unwrap();
+    assert!(state.watch.as_ref().unwrap().snapshot_required);
+    scene.set_scroll_y(stack,false).unwrap();
+    message(2,&delta(16));
+    state.reload(&mut scene).unwrap();
+    assert_eq!(state.watch.as_ref().unwrap().revisions,2);
+    assert!(gaps(&state,&scene,14.)>0);
     let body=include_str!("next.json").trim();
     let send=|base|*pending.lock().unwrap()=Some(format!("{} {body}",watch_wire::header("test",base,base+1,body.as_bytes())));
     send(7);
     assert!(state.reload(&mut scene).unwrap_err().contains("Stale"));
-    send(0);
+    send(2);
     scene.edit(Edit::Preedit("x".into(),None));
     assert!(scene.editor(h).unwrap().composing());
     state.reload(&mut scene).unwrap();
@@ -65,10 +109,11 @@ fn revision_transaction(){
     assert!(gaps(&state,&scene,11.)>0);
     assert_eq!(gaps(&state,&scene,10.),0);
     let first=document();
-    send(0);
+    send(2);
     state.reload(&mut scene).unwrap();
     assert!(Arc::ptr_eq(&first,&document()));
-    assert_eq!(state.watch.as_ref().unwrap().revisions,1);
+    assert_eq!(state.watch.as_ref().unwrap().revisions,3);
+    assert!(!state.watch.as_ref().unwrap().snapshot_required);
     scene.edit(Edit::Undo);
     assert_eq!(scene.editor(h).unwrap().text(),"");
     scene.edit(Edit::Redo);

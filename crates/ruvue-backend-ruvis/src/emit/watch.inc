@@ -30,6 +30,7 @@ fn store_document(doc: Document) -> Result<(), ()> {
 struct ViewUpdates {
     pending: Arc<std::sync::Mutex<Option<String>>>,
     revisions: u64,
+    snapshot_required: bool,
     session: String,
     last: Option<String>,
 }
@@ -53,6 +54,7 @@ impl ViewUpdates {
         Some(Self {
             pending,
             revisions: 0,
+            snapshot_required: false,
             last: None,
             session: std::env::var("RUVUE_WATCH_SESSION").ok()?,
         })
@@ -96,12 +98,28 @@ impl WindowState {
             return Ok(());
         }
         let result = if expected == frame {
-            self.apply_update(scene, input)
+            if let Some(delta) = input.strip_prefix('!') {
+                if watch.snapshot_required || !self.live.apply_style_edits(scene,delta) {
+                    // A timeout duplicate must not commit after fallback was requested.
+                    watch.snapshot_required = true;
+                    // Refusal is side-effect free. Retry this same revision as a snapshot.
+                    println!("\n@ruvue-watch {} {} snapshot", watch.session, frame);
+                    return Ok(());
+                }
+                if std::env::var("RUVUE_INSTANCE_AUDIT").as_deref() == Ok("1")
+                    && let Err(e)=self.bridge.session.worker.audit_style_commit() {
+                    eprintln!("Watch instance audit failed: {e}");
+                }
+                Ok(())
+            } else {
+                self.apply_update(scene, input)
+            }
         } else {
             Err("Stale or damaged view update".into())
         };
         let watch = self.watch.as_mut().unwrap();
         if result.is_ok() {
+            watch.snapshot_required = false;
             watch.revisions = revision;
             watch.last = Some(frame.to_owned());
             eprintln!("Ruvue applied view revision {revision}");
@@ -345,6 +363,7 @@ impl Live {
         self.parked_focus = None;
         self.parked_selection = None;
         self.row_window = None;
+        self.style_edits.clear();
         self.specs = next.specs;
         // @selection_config_changed
         self.reduce_motion = next.reduce_motion;

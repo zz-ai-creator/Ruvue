@@ -1497,6 +1497,9 @@ impl Behavior for NativeView {
     fn native_profile(&mut self) -> NativeProfile {
         self.profile.0.take().unwrap_or_default()
     }
+    fn audit_instances(&self) -> Result<()> {
+        self.trace_instances("accepted", None)
+    }
     fn reproject(&mut self, plan: &Plan) -> Result<Patch> {
         let _paused = self.tasks.host().suspend_requests();
         if self.previous.is_some() {

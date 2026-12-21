@@ -155,6 +155,7 @@ impl Trace {
 
 enum Message {
     Shutdown,
+    AuditInstances(SyncSender<Result<()>>),
     Commit,
     Events(Request),
     Reproject(
@@ -238,6 +239,9 @@ impl Inputs {
 /// One behavior per root, created and dropped on its worker. Only projected
 /// values cross the boundary. Private state need not implement Send or Clone.
 pub trait Behavior {
+    fn audit_instances(&self) -> Result<()> {
+        Ok(())
+    }
     fn pending_commit(&self) -> bool {
         false
     }
@@ -510,6 +514,10 @@ impl Worker {
                         }
                         let batch = match batch {
                             Message::Shutdown => break,
+                            Message::AuditInstances(reply) => {
+                                let _ = reply.send(root.0.audit_instances());
+                                continue;
+                            }
                             Message::Commit => {
                                 root.0.after_commit()?;
                                 mirror.flush(&mut root.0, None, true)?;
@@ -686,6 +694,15 @@ impl Worker {
             policy,
         });
         Ok(())
+    }
+    /// Watch-only observation after a local style commit. No VM reprojection.
+    pub fn audit_style_commit(&self) -> Result<()> {
+        let (tx, rx) = mpsc::sync_channel(1);
+        self.tx
+            .try_send(Message::AuditInstances(tx))
+            .map_err(|_| Error::Closed)?;
+        rx.recv_timeout(Duration::from_secs(2))
+            .map_err(|_| Error::Closed)?
     }
     /// Development only. Rebind between batches on the original component worker.
     pub fn reproject(&mut self, plan: &crate::view::Plan, types: &[Kind]) -> Result<Output> {

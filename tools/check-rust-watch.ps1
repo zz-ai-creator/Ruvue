@@ -1,6 +1,7 @@
 # Run in Windows PowerShell 5.1. Only interact with the window created by this CLI.
-param([Parameter(Mandatory)][string]$Binary, [switch]$Pure, [switch]$RootScript, [switch]$Components, [switch]$Jobs, [switch]$Viewport, [switch]$Editing, [switch]$Lifecycle, [ValidateSet('quickjs','v8')][string]$Mixed, [ValidateSet('ts','js')][string]$Language='ts', [switch]$Modules, [switch]$ScriptParent, [switch]$Context, [switch]$EventBinding, [switch]$ModelBinding, [switch]$Projection, [switch]$Preview, [switch]$Graphics, [switch]$Dialogs, [int]$Payload=0, [int]$Saves=0, [switch]$Tags)
+param([Parameter(Mandatory)][string]$Binary, [switch]$Pure, [switch]$RootScript, [switch]$Components, [switch]$Jobs, [switch]$Viewport, [switch]$Editing, [switch]$Lifecycle, [ValidateSet('quickjs','v8')][string]$Mixed, [ValidateSet('ts','js')][string]$Language='ts', [switch]$Modules, [switch]$ScriptParent, [switch]$Context, [switch]$EventBinding, [switch]$ModelBinding, [switch]$Projection, [switch]$Preview, [switch]$Graphics, [switch]$Dialogs, [ValidateSet(0,256,1024)][int]$StyleNodes=0, [int]$Payload=0, [int]$Saves=0, [switch]$Tags)
 $ErrorActionPreference = 'Stop'
+if ($StyleNodes -and !$RootScript) {throw 'Use -StyleNodes with -RootScript'}
 if ($Tags -and ($Mixed -or $Saves -lt 1)) { throw "Use -Tags with native -Saves" }
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
@@ -297,7 +298,7 @@ try {
     if ($RootScript) {
         $before=$process.MainWindowHandle
         Test-RootRevision
-        $final='Pure script root, external CSS and rollback'
+        $final=if ($StyleNodes) {'Local CSS updates'} else {'Pure script root, external CSS and rollback'}
     } elseif ($Modules) {
         $before=$process.MainWindowHandle
         Test-ModuleRevision

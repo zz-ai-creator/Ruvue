@@ -650,8 +650,9 @@ impl Program {
         if let Some(module) = &self.behavior {
             if can_watch {
                 host=host
-                    .replace("// @revision_state","prior:HashMap<Handle,(Effects,bool)>,")
-                    .replace("// @revision_init","prior:Default::default(),")
+                    .replace("// @revision_state","prior:HashMap<Handle,(Effects,bool)>,style_edits:BTreeMap<usize,StyleOverride>,")
+                    .replace("// @revision_init","prior:Default::default(),style_edits:Default::default(),")
+                    .replace("// @watch_style","if !self.style_edits.is_empty() { self.override_style(d.key.0,variant,&mut layout,&mut visual); }")
                     .replace("/* @revision_effects */ (t.effects)(m.variant)","self.prior.get(&m.handle).map_or_else(|| (t.effects)(m.variant), |p| p.0.clone())")
                     .replace("/* @revision_shadow */ !t.inset_shadows[m.variant].is_empty()","self.prior.get(&m.handle).map_or_else(|| !t.inset_shadows[m.variant].is_empty(),|p|p.1)")
                     .replace("// @watch_state","watch:Option<ViewUpdates>,")
@@ -661,6 +662,7 @@ impl Program {
                 host.push_str(include_str!("../watch_wire.rs"));
                 host.push_str("}\n");
                 host.push_str(include_str!("watch.inc"));
+                host.push_str(include_str!("style_update.inc"));
             }
             append_behavior(&mut host, module, engine, kind, mode);
         }

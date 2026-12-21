@@ -2202,6 +2202,7 @@ impl Live {
                 continue;
             }
             let (mut layout, mut visual, mut extra) = (t.style)(variant, scene.logical_size());
+            // @watch_style
             let mut bound_radius = None;
             for binding in &d.inline {
                 if let Inline::Measure("border-radius", radius, _) = binding {

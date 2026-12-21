@@ -7,3 +7,32 @@ pub fn checksum(bytes: &[u8]) -> u64 {
 pub fn header(session: &str, base: u64, next: u64, content: &[u8]) -> String {
     format!("rv1/{session}/{base}/{next}/{:016x}", checksum(content))
 }
+
+// Only scalar edits. A revision never changes pool membership or any reference.
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StyleEdit {
+    pub slot: usize,
+    pub edges: std::collections::BTreeMap<String, Option<String>>,
+    pub background: Option<u32>,
+}
+impl StyleEdit {
+    pub fn valid(&self) -> bool {
+        (!self.edges.is_empty() || self.background.is_some())
+            && self.background.is_none_or(|rgb| rgb <= 0xffffff)
+            && self.edges.iter().all(|(key, value)| {
+                matches!(
+                    key.split_once('.'),
+                    Some(
+                        ("margin" | "padding", "left" | "right" | "top" | "bottom")
+                            | ("gap", "width" | "height")
+                    )
+                ) && value.as_deref().is_none_or(|s| {
+                    s.strip_prefix("length(")
+                        .and_then(|v| v.strip_suffix(')'))
+                        .and_then(|v| v.parse::<f32>().ok())
+                        .is_some_and(|v| (0.0..=4096.).contains(&v))
+                })
+            })
+    }
+}
