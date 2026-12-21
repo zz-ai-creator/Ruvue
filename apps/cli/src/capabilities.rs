@@ -191,7 +191,7 @@ pub(crate) fn capabilities() -> Value {
         "cancel"
     ]);
     capabilities["scriptHost"] = json!({
-        "revision":10,"rust":"Tasks::host","rendererVersion":"0.2.3",
+        "revision":10,"rust":"Tasks::host","rendererVersion":"0.2.4",
         "document":web_api::document(),
         "desktop":{"eventsRequires":"desktop-events 1","registryEvents":true,"instances":"same entry, independent workers","watch":false,"maxWindows":64,"eventCapacity":128,"messageBytes":65536,"ownership":"opener or direct child","close":"guard request then resolve, close bypasses guard","coordinates":"physical","observation":"windowState"},
         "input":{"listeners":["shortcut","clearShortcuts","gesture","contact","touch","dragSource","drop","events","unlisten"],"unlistenRequires":"listener-lifecycle 1","eventCapacity":128,"testActions":["contact","dragOverText","dropText"],"scope":"mounted node"},

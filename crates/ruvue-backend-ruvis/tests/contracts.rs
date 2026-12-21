@@ -3167,3 +3167,41 @@ fn pointer_events_require_renderer_support_and_html_values() {
         assert_eq!(compile(true).is_ok(), value != "visiblePainted", "{value}");
     }
 }
+
+#[test]
+fn renderer_capabilities_gate_independent_paint_and_scroll_requests() {
+    use ruvue_backend_ruvis::{RendererFeatures, compile_for_renderer};
+    let project = Project::new("paint-scroll-revisions");
+    let path = project.0.join("App.rv");
+    let compile = |features| compile_for_renderer(&path, false, None, false, false, features);
+    for (css, features) in [
+        (
+            "visibility:hidden",
+            RendererFeatures {
+                visibility: true,
+                ..Default::default()
+            },
+        ),
+        (
+            "background:red;overflow:visible",
+            RendererFeatures {
+                text_background: true,
+                ..Default::default()
+            },
+        ),
+        (
+            "overscroll-behavior:none auto",
+            RendererFeatures {
+                scroll_axes: true,
+                ..Default::default()
+            },
+        ),
+    ] {
+        let tag = if features.scroll_axes { "div" } else { "text" };
+        project.write("App.rv",&format!("<template><window><{tag}>Example</{tag}></window></template><style>{tag}{{{css}}}</style>"));
+        assert!(compile(RendererFeatures::default()).is_err(), "{css}");
+        if let Err(err) = compile(features) {
+            panic!("{css}: {err:?}")
+        }
+    }
+}

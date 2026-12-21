@@ -185,6 +185,7 @@ fn css_layers(background:Vec<ui::LayerFill>,mask:Option<ui::LayerFill>,filters:V
 }
 #[derive(Clone)]
 struct Effects {
+    text_fill: Option<ui::Ink>,
     layers: Option<ui::LayerStyle>,
     plan: Option<std::sync::Arc<CssPlan>>,
     overlay: Option<([f32;2],[f32;2],[(f32,u32);3])>,
@@ -205,7 +206,9 @@ struct Effects {
 // Text uses the visual ink for glyphs. A software group paints the CSS
 // background below the glyphs without changing the logical node or its layout.
 #[allow(dead_code)]
+const NATIVE_TEXT_FILL:bool = /* @native_text_fill */ false;
 fn css_text_background(mut fx:Effects,ink:ui::Ink)->Effects {
+    if NATIVE_TEXT_FILL {fx.text_fill=Some(ink);return fx;}
     fx.layers.get_or_insert_with(Default::default).backgrounds.insert(0,
         ui::LayerFill {field:ui::Field::Solid(ink),stops:Vec::new()});
     fx
@@ -385,7 +388,7 @@ impl std::ops::Deref for Template {
 }
 struct TemplateBlock {
     outline_offsets: ViewTable<f32>,
-    interaction: ViewTable<(Option<&'static str>, Option<bool>, bool, bool, bool, bool)>,
+    interaction: ViewTable<(Option<&'static str>, Option<bool>, [u8;2], bool, bool, bool, Option<bool>)>,
     typography: ViewTable<TypographySpec>,
     run_styles: ViewTable<ViewTable<RunPaint>>,
     placeholder_inks: ViewTable<ui::Ink>,
@@ -2261,12 +2264,13 @@ impl Live {
                     _ => None,
                 })
             {
-                if let Some(layer) = fx.layers.as_mut() {
+                fx.text_fill=None;
+                if !NATIVE_TEXT_FILL && let Some(layer) = fx.layers.as_mut() {
                     layer.backgrounds.clear();
                     if *layer == ui::LayerStyle::default() {fx.layers=None;}
                 }
                 if !matches!(ink,ui::Ink::Rgba(c) if c & 255 == 0) {
-                    if let Extras::Text(_,visible,_,_,radii)=&extra
+                    if !NATIVE_TEXT_FILL && let Extras::Text(_,visible,_,_,radii)=&extra
                         && (visible.contains(&true) || radii.iter().any(|&r|r!=0.)) {
                         return Err("Text backgrounds require a rectangular, clipped text box".into());
                     }
@@ -2604,7 +2608,9 @@ impl Live {
                     })
                     .map_err(|e| format!("Keyboard listener: {e:?}"))?;
             }
-            let (cursor, selectable, contain_scroll, plain_control, hide_scrollbars, pointer_excluded) = t.interaction[variant];
+            let (cursor, selectable, overscroll, plain_control, hide_scrollbars, pointer_excluded, visibility) = t.interaction[variant];
+            // @apply_visibility
+            // @apply_text_fill
             if pointer_excluded || prev.as_ref().is_some_and(|m| t.interaction.get(m.variant).is_some_and(|v| v.5)) {
                 /* @pointer_events */ if pointer_excluded { return Err("pointer-events requires renderer revision 1".into()); }
             }
@@ -2631,7 +2637,7 @@ impl Live {
             // non-scroll CSS box must not disable an attached keyed list or grid.
             let css_scroll=matches!(&extra,Extras::Panel(_,axes,..) if axes[0]||axes[1]);
             let sync_axes=css_scroll || prev.as_ref().is_none_or(|p|p.handle!=h || p.css_scroll);
-            extras.push((h, sync_axes, extra, d.disabled, clip_children, &t.typography[variant], selectable, contain_scroll,t.scrollbars && !hide_scrollbars));
+            extras.push((h, sync_axes, extra, d.disabled, clip_children, &t.typography[variant], selectable, overscroll,t.scrollbars && !hide_scrollbars));
             if !d.sections.is_empty() {
                 let mut word=false;
                 let sections=d.sections.iter().map(|s|css_case(s,case,&mut word)).collect::<Vec<_>>();
@@ -2894,7 +2900,7 @@ impl Live {
         if !changes.is_empty() {
             scene.apply(changes).map_err(|e| format!("{e:?}"))?
         }
-        for (h, sync_axes, extra, disabled, clip_children, typography, selectable, contain_scroll,bars) in extras {
+        for (h, sync_axes, extra, disabled, clip_children, typography, selectable, overscroll,bars) in extras {
             let err = |e| format!("Native style error: {e:?}");
             scene.set_disabled(h, disabled).map_err(err)?;
             match extra {
@@ -2908,7 +2914,7 @@ impl Live {
                     // @apply_overflow_visible
                     if sync_axes {scene.set_scroll_axes(h, scroll[0], scroll[1], bars).map_err(err)?;}
                     if scroll[0] || scroll[1] {
-                        scene.set_scroll_chain(h, if contain_scroll { ui::ScrollChain::Contain } else { ui::ScrollChain::Edge }).map_err(err)?;
+                        /* @scroll_axes */ scene.set_scroll_chain(h, if overscroll[0]!=0 { ui::ScrollChain::Contain } else { ui::ScrollChain::Edge }).map_err(err)?;
                     }
                 }
                 Extras::Text(text, _visible, border, _colors, radii) => {

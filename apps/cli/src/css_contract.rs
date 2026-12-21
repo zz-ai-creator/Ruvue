@@ -345,11 +345,11 @@ const PROBES: &[(&str, &str, &str, ResultKind)] = &[
     ("overflow-wrap", "text", "anywhere", Rejected),
     ("overflow-x", "div", "scroll", Accepted(ROLLBACK)),
     ("overflow-y", "div", "auto", Accepted(ROLLBACK)),
-    ("overscroll-behavior", "div", "contain", Accepted(RESET)),
+    ("overscroll-behavior", "div", "contain", Accepted(WIDE)),
     ("overscroll-behavior-block", "div", "contain", Rejected),
     ("overscroll-behavior-inline", "div", "contain", Rejected),
-    ("overscroll-behavior-x", "div", "contain", Rejected),
-    ("overscroll-behavior-y", "div", "contain", Rejected),
+    ("overscroll-behavior-x", "div", "contain", Needs("scroll-chain-axes=1")),
+    ("overscroll-behavior-y", "div", "contain", Needs("scroll-chain-axes=1")),
     ("padding", "div", "clamp(2px,1cm,3in)", Accepted(WIDE)),
     ("padding-block", "div", "4px", Accepted(WIDE)),
     ("padding-block-end", "div", "4px", Accepted(WIDE)),
@@ -369,7 +369,7 @@ const PROBES: &[(&str, &str, &str, ResultKind)] = &[
     ("place-content", "div", "space-between center", Accepted(WIDE)),
     ("place-items", "div", "center end", Accepted(WIDE)),
     ("place-self", "div", "auto", Accepted(WIDE)),
-    ("pointer-events", "div", "none", Needs("pointer-events=1")),
+    ("pointer-events", "div", "none", Accepted(WIDE)),
     ("position", "div", "relative", Accepted(ROLLBACK)),
     ("print-color-adjust", "div", "exact", Rejected),
     ("quotes", "div", "\"[\" \"]\"", Rejected),
@@ -499,7 +499,7 @@ const PROBES: &[(&str, &str, &str, ResultKind)] = &[
     ("view-transition-group", "div", "nearest", Rejected),
     ("view-transition-name", "div", "sample", Rejected),
     ("view-transition-scope", "div", "initial", Rejected),
-    ("visibility", "div", "hidden", Rejected),
+    ("visibility", "div", "hidden", Needs("visibility=1")),
     ("white-space", "text", "nowrap", Accepted(ROLLBACK)),
     ("white-space-collapse", "div", "preserve", Rejected),
     ("widows", "div", "2", Rejected),
@@ -677,7 +677,7 @@ pub(crate) fn summary() -> Value {
     css["interaction"] = json!({
         "cursor":["auto","default","pointer","text","grab","grabbing","crosshair","move","col-resize","row-resize","ew-resize","ns-resize","not-allowed","no-drop","none"],
         "userSelect":{"target":"scene-text","values":["auto","text","none"]},
-        "overscrollBehavior":{"scope":"wheel-chain-both-axes","values":["auto","contain","none"]},
+        "overscrollBehavior":{"scope":"wheel-chain-both-axes","independentAxesRequires":"scroll-chain-axes=1","boundaryFeedbackRequires":"scroll-chain-axes=1","boundaryFeedback":"logical deltas, no platform drawing","values":["auto","contain","none"]},
         "appearance":["button","checkbox","radio","progress","select-indicator"]
     });
     css["fontRelativeLengths"] = json!(["em", "rem"]);
@@ -775,6 +775,8 @@ pub(crate) fn summary() -> Value {
         "display":["none","block","inline","initial","unset"],
         "limits":["single select indicator visibility only","appearance:none suppresses the indicator","no picker panel styling"]
     });
+    css["visibility"] = json!({"requires":"visibility=1","values":["visible","hidden","initial","inherit","unset"],"inherited":true});
+    css["textBackground"] = json!({"unclippedRequires":"text-background=1","inlineRuns":false});
     css["pointerEvents"] = json!({
         "requires":"pointer-events=1","values":["auto","none","initial","inherit","unset"],
         "inherited":true,"keyboardFocusUnaffected":true

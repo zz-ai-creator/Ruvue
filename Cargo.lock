@@ -3334,9 +3334,9 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
 name = "ruvis"
-version = "0.2.3"
+version = "0.2.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "919a0948dad556d6afa71c4e8e59f8cb5f8a07ce088ddc4310e4458d07c9cab7"
+checksum = "33f7cc207dbd89ed1adb0ffa4690e8d505802daf91ac0ee237b4acbac49125eb"
 dependencies = [
  "accesskit",
  "accesskit_winit",
@@ -3395,9 +3395,9 @@ dependencies = [
 
 [[package]]
 name = "ruvis-surface-win"
-version = "0.1.1"
+version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3a4ba8415cfbc197dd1afb2281538ee9a54c20547b9f1cb31e4f672c442a0152"
+checksum = "cf7152a57f3ab4e4abf2f93573f2a9c3492c50e9f1b48d748f943a02d66b68d4"
 dependencies = [
  "raw-window-handle",
  "windows-sys 0.61.2",

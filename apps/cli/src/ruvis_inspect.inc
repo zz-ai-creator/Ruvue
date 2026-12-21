@@ -118,6 +118,31 @@ impl Preview {
         Ok(target)
     }
 
+    fn inspect_color(&self,ink:&ui::Ink)->String {
+        match ink {
+            ui::Ink::Accent => format!("#{:06x}", self.scene.accent()),
+            ui::Ink::Rgb(rgb) => format!("#{rgb:06x}"),
+            ui::Ink::Rgba(rgba) => format!("#{rgba:08x}"),
+        }
+    }
+    fn visual_style(&self, visual:&Visual)->Json {
+        let color = |ink:&ui::Ink| self.inspect_color(ink);
+        let mut style = json!({});
+        match visual {
+            Visual::Panel(fill, radius) => {
+                style["background"] = json!(color(fill));
+                style["borderRadius"] = json!(radius);
+            }
+            Visual::Text(_, size, weight, ink) => {
+                style["color"] = json!(color(ink));
+                style["fontSize"] = json!(size);
+                style["fontWeight"] = json!(weight);
+            }
+            _ => {}
+        }
+        style
+    }
+
     fn inspect_element(&self, label: &str, role: Option<&str>) -> Check<Json> {
         let h = self.inspect_target(label, role)?;
         let [x, y, right, bottom] = self
@@ -131,24 +156,10 @@ impl Preview {
         let width = logical(right - x);
         let height = logical(bottom - y);
         let (visual, _) = self.scene.properties(h).map_err(|e| format!("{e:?}"))?;
-        let color = |ink: &ui::Ink| match ink {
-            ui::Ink::Accent => format!("#{:06x}", self.scene.accent()),
-            ui::Ink::Rgb(rgb) => format!("#{rgb:06x}"),
-            ui::Ink::Rgba(rgba) => format!("#{rgba:08x}"),
-        };
-        let mut style = json!({"width": width, "height": height});
-        match visual {
-            Visual::Panel(fill, radius) => {
-                style["background"] = json!(color(fill));
-                style["borderRadius"] = json!(radius);
-            }
-            Visual::Text(_, size, weight, ink) => {
-                style["color"] = json!(color(ink));
-                style["fontSize"] = json!(size);
-                style["fontWeight"] = json!(weight);
-            }
-            _ => {}
-        }
+        let color = |ink:&ui::Ink| self.inspect_color(ink);
+        let mut style=self.visual_style(visual);
+        style["width"]=json!(width);
+        style["height"]=json!(height);
         // Keep the container's geometry and role, but inspect the actual glyph
         // style only when one visible descendant renders the requested text.
         if matches!(self.scene.semantics(h), Some((_, Role::Label | Role::Separator | Role::Alert | Role::Heading(_) | Role::Tooltip))) {
@@ -298,7 +309,21 @@ impl Preview {
         .ok_or("Expected a nonempty target label")?;
         // An aria-labelledby target may have the same name as its dialog.
         let role = role.or_else(|| arg.get("role").and_then(Json::as_str));
-        let info = self.inspect_element(label, role)?;
+        // Computed style remains observable when visibility suppresses drawing.
+        // Never make a hidden node eligible for action, focus or bounds queries.
+        let info = if op=="assertStyle" && role.is_none()
+            && self.inspect_in(label,None,false)?.is_none()
+            && self.inspect_in(label,None,true)?.is_none() {
+            let mut matches=self.live.mounted.iter().filter(|(k,m)|{
+                !m.hidden && !m.ancestor_hidden
+                    && self.live.specs[k.0].interaction[m.variant].6==Some(false)
+                    && (m.label.as_deref()==Some(label)||self.text(m.handle)==Some(label))
+            });
+            let (_,m)=matches.next().ok_or_else(||format!("No styled element labelled {label}"))?;
+            if matches.next().is_some(){return Err(format!("Ambiguous styled label {label}"))}
+            let (visual,_)=self.scene.properties(m.handle).map_err(|e|format!("{e:?}"))?;
+            json!({"style":self.visual_style(visual)})
+        } else {self.inspect_element(label, role)?};
         let actual = &info[section];
         match op {
             "inspect" => return Ok(Some(info)),

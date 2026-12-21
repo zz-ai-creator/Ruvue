@@ -986,15 +986,22 @@ impl<'a> Archive<'a> {
             themed_button: r.get()?,
             cursor: r.get()?,
             selectable: r.get()?,
-            contain_scroll: {
+            overscroll: {
                 scroll_flags = r.get::<u8>()?;
-                if scroll_flags & !7 != 0 {
+                let x = scroll_flags & 3;
+                let y = (scroll_flags >> 2) & 3;
+                if x == 3 || y == 3 || scroll_flags >> 6 == 3 {
                     return Err(BAD);
                 }
-                scroll_flags & 1 != 0
+                [x, y]
             },
-            hide_scrollbars: scroll_flags & 2 != 0,
-            pointer_excluded: scroll_flags & 4 != 0,
+            visibility: match scroll_flags >> 6 {
+                0 => None,
+                1 => Some(false),
+                _ => Some(true),
+            },
+            hide_scrollbars: scroll_flags & 16 != 0,
+            pointer_excluded: scroll_flags & 32 != 0,
             plain_control: r.get()?,
             hide_outline: r.get()?,
             inset_outline: r.get()?,
@@ -1198,10 +1205,11 @@ pub fn encode(mut view: View) -> Result<Vec<u8>, String> {
         v.themed_button.put(&mut w);
         v.cursor.put(&mut w);
         v.selectable.put(&mut w);
-        // Legacy bool bytes 0/1 retain their meaning.
-        (u8::from(v.contain_scroll)
-            | (u8::from(v.hide_scrollbars) << 1)
-            | (u8::from(v.pointer_excluded) << 2))
+        (v.overscroll[0]
+            | (v.overscroll[1] << 2)
+            | (u8::from(v.hide_scrollbars) << 4)
+            | (u8::from(v.pointer_excluded) << 5)
+            | (v.visibility.map_or(0, |b| 1 + u8::from(b)) << 6))
             .put(&mut w);
         v.plain_control.put(&mut w);
         v.hide_outline.put(&mut w);

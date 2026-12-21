@@ -69,6 +69,7 @@ fn decode_style(v: &ViewPaint, literal: bool, style:Style) -> (Style, Visual, Ex
         stops:fill.stops.iter().map(|&(pos,rgba)|(pos,ui::Ink::Rgba(rgba))).collect(),
     };
     let effects=Effects{
+        text_fill:None,
         layers:css_layers(fx.underlays.iter().rev().chain(&fx.layer_background).map(layer).collect(),fx.layer_mask.as_ref().map(layer),
             fx.composite.filters.iter().map(|f|match f{
                 rvui::LayerFilter::Shadow(offset,sigma,rgba)=>ui::Effect::Shadow(*offset,2.*sigma,ui::Ink::Rgba(*rgba)),

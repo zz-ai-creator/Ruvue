@@ -2988,13 +2988,14 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         for style in node.live_styles.iter() {
             write!(
                 out,
-                "({:?},{:?},{},{},{},{}),",
+                "({:?},{:?},{:?},{},{},{},{:?}),",
                 style.cursor,
                 style.selectable,
-                style.contain_scroll,
+                style.overscroll,
                 style.plain_control,
                 style.hide_scrollbars,
-                style.pointer_excluded
+                style.pointer_excluded,
+                style.visibility
             )
             .unwrap();
         }
