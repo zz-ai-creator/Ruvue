@@ -18,13 +18,18 @@ const status = ref("")
 const ticket = ref("")
 const query = ref("")
 function observe() {
-  afterFrame(()=>{
-    const [y,my] = elements("rows")[0].snapshot().scroll
-    viewport.value = ["Scroll",y,"limit",my].join(" ")
+  const list=document.getElementById("rows")
+  const last=list.native.collection({row:9999})
+  document.defaultView.requestAnimationFrame(()=>{
+    const reply=takeResult(last)
+    if(reply?.status!=="data" || !("offset" in reply.value))return
+    const limit=reply.value.offset+reply.value.height-list.getBoundingClientRect().height
+    viewport.value=["Scroll",list.scrollTop,"limit",limit].join(" ")
   })
 }
 function load() {
   document.getElementById("rows").native.collection({rows:Array.from({length:10000},(_,i)=>[i,24,"Item "+i])})
+  observe()
 }
 function seek() { document.getElementById("rows").scrollTo(0,120005) }
 function measure() {

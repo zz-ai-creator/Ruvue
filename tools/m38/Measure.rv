@@ -18,14 +18,23 @@ struct State { viewport: String, status: String, ticket: u64, query: u64 }
 impl State {
     fn observe(&mut self, tasks: &mut Tasks<Self>) {
         let host=tasks.host().clone();
-        tasks.after_frame("observe",move|s|{
-            let (y,my)=host.element("rows").unwrap().scroll.unwrap();
-            s.viewport=format!("Scroll {y} limit {my}");
+        let list=host.document().get_element_by_id("rows").unwrap();
+        let last=list.collection(C::Row(9999)).unwrap();
+        let window=host.document().default_view();
+        let id=window.request_animation_frame().unwrap();
+        tasks.on_web_ready("observe",&[ruvue_runtime::tasks::WebSource::Frame],move|s|{
+            if window.take_animation_frame(&id).is_some() && let Some(Reply::Data(row))=host.take_result(last) {
+                let y=list.scroll_top().unwrap();
+                let end=row["offset"].as_f64().unwrap()+row["height"].as_f64().unwrap();
+                let limit=end-list.get_bounding_client_rect().unwrap().height;
+                s.viewport=format!("Scroll {y} limit {limit}");
+            }
         }).unwrap();
     }
     fn load(&mut self, tasks: &mut Tasks<Self>) {
         let list = tasks.host().document().get_element_by_id("rows").unwrap();
         list.collection(C::Rows((0..10000).map(|k| (k, 24., format!("Item {k}"))).collect()));
+        self.observe(tasks);
     }
     fn seek(&mut self, tasks: &mut Tasks<Self>) {
         tasks.host().document().get_element_by_id("rows").unwrap().scroll_to(app::ScrollOptions{left:Some(0.),top:Some(120005.),..Default::default()});
