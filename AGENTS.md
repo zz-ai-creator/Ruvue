@@ -123,7 +123,17 @@ Adapt filenames and engine to the project. Inspect diagnostics even when the com
 
 Use Rust components as the baseline for every template evaluation. Verify the native host with `--engine native`, check `requiresVm: false`, and use Rust parents and children when testing composition. Consult `ruvue capabilities --json` under `rustView`. JS/TS scenarios and Vue syntax comparisons provide extra compatibility coverage only. For view-only changes run `python tools/check-rust-view.py <CLI> --cargo` to verify changed output and zero Rust compilation or linking after warm-up. Include a Rust script edit as a positive control. See the [native binding fixture](apps/cli/tests/fixtures/rust/bindings/App.rv).
 
-Keep syntax and resolution in ruvue-compiler, UI lowering in ruvue-backend-ruvis, Cargo integration in ruvue-build, session behavior in ruvue-runtime and CLI behavior in apps/cli. Keep engine-specific code in the engine adapters. Update capability discovery, documentation and focused tests with behavior changes. Run `cargo fmt --all --check`, `cargo test --workspace --locked` and `cargo clippy --workspace --all-targets --locked -- -D warnings`. Real host tests are separate: `cargo test -p ruvue-cli --locked -- --ignored --test-threads=1`.
+Keep syntax and resolution in ruvue-compiler, UI lowering in ruvue-backend-ruvis, Cargo integration in ruvue-build, session behavior in ruvue-runtime and CLI behavior in apps/cli. Keep engine-specific code in the engine adapters. Update capability discovery, documentation and focused tests with behavior changes.
+
+### Verification levels
+
+Use [the verification guide](docs/verification.zh-CN.md) and `pwsh -File tools/verify.ps1 -Level L1 -Plan` to inspect the selection. The feature freeze remains in effect.
+
+- During editing use L0 for formatting and incremental checking. Use L1 for direct package tests. Add a relevant visual case for layout changes. A manually specified package or case is a focused probe only.
+- Before delivery use L2 with the task's starting revision as `-Base`. Cover changed packages, dependents and cross-module behavior. Include the relevant engine, native, error and visual cases above. Check both additions and deletions.
+- The integrator owns L3 on the exact combined commit before merging. Escalate unknown impact, shared contracts, runtime, lockfiles or toolchain changes to full regression. Keep workspace tests, strict Clippy, all ignored CLI host tests, standalone V8, event and browser checks. Do not claim completion from a core-only run.
+- Release owners run L4, platform CI and dedicated GPU, native input and IME checks. Nightly jobs retain full coverage. Missing hardware or CI results must be reported as pending.
+- Keep writable build directories isolated per worktree. Reuse local passes only for matching inputs and settings. Never reuse failures or replace L3/L4 with cached success. Report revision, executed, reused, skipped and pending checks, elapsed time and failures. Keep the machine-readable report with the test evidence.
 
 ## CSS compatibility across Ruvue and Ruvis
 

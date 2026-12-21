@@ -1,46 +1,18 @@
-# Run from any directory with PowerShell 7.
-param([switch]$Native, [switch]$WebParity)
+# PowerShell 7 entry point. Keep the original default, -Native and -WebParity suites.
+param(
+    [ValidateSet('Core','L0','L1','L2','L3','L4')][string]$Level = 'Core',
+    [string]$Base, [string[]]$Package, [string]$Case, [string]$Report,
+    [switch]$Native, [switch]$WebParity, [switch]$Plan, [switch]$Reuse
+)
 $ErrorActionPreference = 'Stop'
-function Invoke-RuvueCargo {
-    & cargo @args
-    if ($LASTEXITCODE -ne 0) { throw "cargo $args failed ($LASTEXITCODE)" }
-}
-
-Push-Location (Join-Path $PSScriptRoot '..')
-try {
-    Invoke-RuvueCargo fmt --all --check
-    $dependencies = Invoke-RuvueCargo tree --locked --workspace --all-features --prefix none
-    if ($dependencies -match '^(?:ruvue-backend-slint|(?:i-)?slint(?:-[^ ]+)? )') {
-        throw 'Unexpected retired UI dependency.'
-    }
-    $runtime = Invoke-RuvueCargo tree --locked -p ruvue-runtime --all-features --edges normal --prefix none
-    if ($runtime -match '^cssparser(?:-color)? ') {
-        throw 'Stylesheet parsing must stay in the compiler.'
-    }
-    Invoke-RuvueCargo test --locked -p ruvue-compiler -p ruvue-backend-ruvis --all-features
-    Invoke-RuvueCargo test --locked -p ruvue-cli
-    Invoke-RuvueCargo clippy --workspace --all-targets --all-features --locked '--' -D warnings
-    Invoke-RuvueCargo test --workspace --locked
-    if ($Native -or $WebParity) {
-        Invoke-RuvueCargo test --locked -p ruvue-cli --test ruvis --test ruvis_visual '--' --include-ignored --test-threads=1
-    }
-    if ($WebParity) {
-        Invoke-RuvueCargo build --locked -p ruvue-cli
-        $metadata = Invoke-RuvueCargo metadata --locked --no-deps --format-version 1 | ConvertFrom-Json
-        $binary = if ($IsWindows) { 'ruvue.exe' } else { 'ruvue' }
-        $cli = Join-Path $metadata.target_directory 'debug' $binary
-        & python tools/test_css_parity.py
-        if ($LASTEXITCODE -ne 0) { throw "Web reference stability test failed ($LASTEXITCODE)" }
-        & python tools/css-parity.py --cli $cli --inline-widths
-        $widthStatus = $LASTEXITCODE
-        & python tools/css-parity.py --cli $cli
-        if ($widthStatus -ne 0 -or $LASTEXITCODE -ne 0) {
-            throw "Web parity failed (intrinsic layout $widthStatus, CSS $LASTEXITCODE)"
-        }
-    }
-    if ($Native) {
-        Invoke-RuvueCargo test --locked -p ruvue-cli --test native_examples '--' --ignored --test-threads=1
-    }
-} finally {
-    Pop-Location
-}
+$arguments = @((Join-Path $PSScriptRoot 'verify.py'), '--level', $Level)
+if ($Native) { $arguments += '--native' }
+if ($WebParity) { $arguments += '--web-parity' }
+if ($Base) { $arguments += @('--base', $Base) }
+foreach ($item in $Package) { $arguments += @('--package', $item) }
+if ($Case) { $arguments += @('--case', $Case) }
+if ($Report) { $arguments += @('--report', $Report) }
+if ($Plan) { $arguments += '--plan' }
+if ($Reuse) { $arguments += '--reuse' }
+& python -X utf8 @arguments
+if ($LASTEXITCODE) { throw "Verification failed ($LASTEXITCODE)" }

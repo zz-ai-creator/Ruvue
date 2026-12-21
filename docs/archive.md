@@ -2,7 +2,7 @@
 
 Start with [current guides](README.md). Historical milestones describe the revision tested then. Some records only exist in Chinese. The installed CLI and the current reference take precedence.
 
-## Documentation (97)
+## Documentation (98)
 
 - [Ruvue documentation](README.md) · `README.md`
 - [Ruvue 文档](README.zh-CN.md) · `README.zh-CN.md`
@@ -97,6 +97,7 @@ Start with [current guides](README.md). Historical milestones describe the revis
 - [Web API 与原生扩展](script-api.zh-CN.md) · `script-api.zh-CN.md`
 - [Windows 静态 CRT 与 RV-Explorer M1](static-crt-m1.md) · `static-crt-m1.md`
 - [组件与样式池化对照](template-pool.zh-CN.md) · `template-pool.zh-CN.md`
+- [Ruvue 验证分级与复验](verification.zh-CN.md) · `verification.zh-CN.md`
 - [Web API 单一数据源与验收](web-api-migration.zh-CN.md) · `web-api-migration.zh-CN.md`
 - [Ruvue Web API 标准化规范](web-api-standard.zh-CN.md) · `web-api-standard.zh-CN.md`
 - [Workspace layout and builds](workspace.md) · `workspace.md`

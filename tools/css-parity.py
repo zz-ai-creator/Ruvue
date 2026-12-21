@@ -1,5 +1,9 @@
 """Compare native CSS Lite boxes with the same stylesheet in Chromium."""
 import argparse
+import functools
+import os
+import platform
+import base64
 import hashlib
 import itertools
 import time
@@ -70,7 +74,66 @@ def reference(page, path):
         (EVIDENCE / "references.json").write_text(json.dumps(REFERENCES, indent=2), encoding="utf-8")
 
 
+REFERENCE_CACHE = None
+HOSTS = set()
+HOST_HITS = 0
+
+
+@functools.lru_cache(maxsize=1)
+def environment():
+    """Pin reference data to the actual local font files. No guessed fallback."""
+    import sys
+    import importlib.metadata
+    if os.name != "nt":
+        return None
+    roots = [Path(os.environ["WINDIR"]) / "Fonts",
+             Path(os.environ["LOCALAPPDATA"]) / "Microsoft/Windows/Fonts"]
+    if not roots[0].is_dir():
+        return None
+    fonts = hashlib.sha256()
+    for folder in roots:
+        for path in sorted(folder.glob("*")):
+            if path.is_file():
+                fonts.update(path.name.encode())
+                fonts.update(hashlib.sha256(path.read_bytes()).digest())
+    return [platform.platform(), platform.machine(), fonts.hexdigest(), sys.version,
+            importlib.metadata.version("playwright"), hashlib.sha256(Path(__file__).read_bytes()).hexdigest()]
+
+
+def reference_key(env, browser, source, width, scale, theme):
+    return hashlib.sha256(json.dumps([env, browser, source, width, HEIGHT, scale, theme],
+                                      sort_keys=True).encode()).hexdigest()
+
+
 def web(browser, source, width, scale, theme, path):
+    # Only the self-contained, script-free boxes fixture has reusable references.
+    if not REFERENCE_CACHE or not (env := environment()):
+        return render_web(browser, source, width, scale, theme, path)
+    key = reference_key(env, [browser.version, REFERENCE_CACHE[1]], source, width, scale, theme)
+    cache = REFERENCE_CACHE[0] / (key + ".json")
+    try:
+        data = json.loads(cache.read_bytes())
+        checksum = data.pop("digest")
+        if checksum == hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest() and data["key"] == key:
+            pixels = base64.b64decode(data["png"], validate=True)
+            if data["frames"] == [hashlib.sha256(pixels).hexdigest()] * 5:
+                path.write_bytes(pixels)
+                REFERENCES[path.name] = dict(stable=True, frames=data["frames"], differences=[], reused=key)
+                return data["boxes"]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        pass
+    boxes = render_web(browser, source, width, scale, theme, path)
+    data = dict(boxes=boxes, key=key, frames=REFERENCES[path.name]["frames"],
+                png=base64.b64encode(path.read_bytes()).decode())
+    data["digest"] = hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    tmp = cache.with_suffix(f".{os.getpid()}.tmp")
+    tmp.write_text(json.dumps(data), encoding="utf8")
+    tmp.replace(cache)
+    return boxes
+
+
+def render_web(browser, source, width, scale, theme, path):
     template = ET.fromstring("<root>" + source.replace("<style scoped>", "<style>") + "</root>")
     window = template.find("template/window")
     window.tag = "main"
@@ -100,10 +163,21 @@ def native(cli, path, width, scale, theme, expected, image):
     scenario.write_text(json.dumps(actions), encoding="utf-8")
     args = [cli, "test", path, "--backend", "ruvis", "--scenario", scenario,
             "--width", str(width), "--scale", str(scale), "--theme", theme, "--json"]
+    global HOST_HITS
     result = subprocess.run(args, capture_output=True, encoding="utf-8", timeout=300)
     if result.returncode:
         raise RuntimeError(result.stdout or result.stderr)
-    steps = json.loads(result.stdout)["steps"][:-1]
+    data = json.loads(result.stdout)
+    # The CLI owns the host lease, input validation and RVUI transport.
+    # Count only actual cache hits on the same native host across fresh processes.
+    if data.get("execution") == "shared" and data.get("requiresVm") is False and data.get("executable"):
+        binary = data["executable"]
+        if data.get("cached") and binary in HOSTS:
+            HOST_HITS += 1
+        HOSTS.add(binary)
+    if len(data["steps"]) != len(actions) or not all(s["ok"] for s in data["steps"]):
+        raise RuntimeError(data)
+    steps = data["steps"][:-1]
     return [dict(label=s["label"], bounds=s["bounds"], background=s["style"]["background"])
             for s in steps]
 
@@ -181,7 +255,7 @@ def controls(browser, cli, scale):
     try:
         page.set_content('<!doctype html><style>*{box-sizing:border-box}body{margin:0}' + css +
                          '</style><body class="page"><input class="field dark" value="MMMM">'
-                         '<div class="toggle" tabindex="0">Change colors</div></body>')
+                         '<button class="toggle" tabindex="0">Change colors</button></body>')
         reference(page, path("rest", "web"))
         page.keyboard.press("Tab")
         page.keyboard.press("Tab")
@@ -499,7 +573,19 @@ def main():
     parser.add_argument("--cli", default="ruvue")
     parser.add_argument("--channel", choices=("chrome", "msedge", "chromium"), default="chrome")
     parser.add_argument("--inline-widths", action="store_true", help="Run the intrinsic text layout suite alone")
+    global REFERENCE_CACHE, OUTPUT, EVIDENCE
+    parser.add_argument("--case", choices=["boxes","vectors","edges","baselines","groups","editors","controls"])
+    parser.add_argument("--reuse-references", action="store_true")
     options = parser.parse_args()
+    if options.case and options.inline_widths:
+        parser.error("Select either a case or intrinsic widths")
+    if options.reuse_references:
+        REFERENCE_CACHE = (OUTPUT / "reference-cache", options.channel)
+    if options.case or options.reuse_references:
+        OUTPUT = OUTPUT / "runs" / f"{time.time_ns()}-{os.getpid()}"
+        EVIDENCE = OUTPUT / "references"
+        EVIDENCE.mkdir(parents=True)
+
     OUTPUT.mkdir(parents=True, exist_ok=True)
     fixture = SOURCE.with_name("InlineWidths.rv") if options.inline_widths else SOURCE
     source = fixture.read_text(encoding="utf-8")
@@ -513,18 +599,20 @@ def main():
             suites = {"cases": [inline_widths(browser, options.cli, scale, fixture, source) for scale in (1, 2)]}
         else:
             cases = itertools.product((320, 640), (1, 2), ("light", "dark"), ("ltr", "rtl"))
-            records = [run(browser, options.cli, source, *params) for params in cases]
-            extra = [row for scale in (1, 2) for row in controls(browser, options.cli, scale)]
-            editors = [text_direction(browser, options.cli, scale, direction)
-                       for scale in (1, 2) for direction in ("ltr", "rtl")]
-            groups = [row for scale in (1, 2) for row in within(browser, options.cli, scale)]
-            vectors = [row for scale in (1, 2) for row in vector(browser, options.cli, scale)]
-            sides = [row for scale in (1, 2) for row in edges(browser, options.cli, scale)]
-            baselines = [baseline(browser, options.cli, scale) for scale in (1, 2)]
-            suites = dict(cases=records, vectors=vectors, edges=sides, baselines=baselines,
-                          groups=groups, editors=editors, controls=extra)
+            checks = {
+                "boxes": lambda: [run(browser, options.cli, source, *params) for params in cases],
+                "controls": lambda: [row for scale in (1, 2) for row in controls(browser, options.cli, scale)],
+                "editors": lambda: [text_direction(browser, options.cli, scale, direction)
+                                    for scale in (1, 2) for direction in ("ltr", "rtl")],
+                "groups": lambda: [row for scale in (1, 2) for row in within(browser, options.cli, scale)],
+                "vectors": lambda: [row for scale in (1, 2) for row in vector(browser, options.cli, scale)],
+                "edges": lambda: [row for scale in (1, 2) for row in edges(browser, options.cli, scale)],
+                "baselines": lambda: [baseline(browser, options.cli, scale) for scale in (1, 2)],
+            }
+            suites = {("cases" if name == "boxes" else name): fn() for name, fn in checks.items()
+                      if options.case is None or options.case == name}
         failed = any(case["errors"] for group in suites.values() for case in group)
-        report = dict(status="failed" if failed else "passed", references=REFERENCES,
+        report = dict(hostHits=HOST_HITS, status="failed" if failed else "passed", references=REFERENCES,
                       evidence=EVIDENCE.relative_to(OUTPUT).as_posix(), browser=browser.version,
                       channel=options.channel, fixture=hashlib.sha256(source.encode()).hexdigest(),
                       **suites)

@@ -6,7 +6,7 @@ function toggle() { dark.value = !dark.value }
 <template>
   <window width="240px" height="120px" class="page">
     <input aria-label="Content" v-model="content" class="field" :class="{ dark }" />
-    <div aria-label="Change colors" @click="toggle" class="toggle"><text>Change colors</text></div>
+    <button tabindex="0" aria-label="Change colors" @click="toggle" class="toggle">Change colors</button>
   </window>
 </template>
 <style scoped>

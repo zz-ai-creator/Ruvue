@@ -48,5 +48,16 @@ class Stability(unittest.TestCase):
             self.assertFalse(tools["REFERENCES"][path.name]["stable"])
 
 
+class ReferenceKey(unittest.TestCase):
+    def test_all_inputs_invalidate(self):
+        tools = runpy.run_path(str(Path(__file__).with_name("css-parity.py")))
+        key = tools["reference_key"]
+        values = [["os", "fonts"], ["version", "channel"], "markup/css", 320, 1, "dark"]
+        for i in range(len(values)):
+            changed = values.copy()
+            changed[i] = "different"
+            self.assertNotEqual(key(*values), key(*changed))
+
+
 if __name__ == "__main__":
     unittest.main()

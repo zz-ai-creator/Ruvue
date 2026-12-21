@@ -1,0 +1,155 @@
+name: Verification
+on:
+  pull_request:
+  push:
+    branches: [main, 'release/**']
+    tags: ['v*']
+  schedule:
+    - cron: '27 2 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: verify-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  scope:
+    runs-on: windows-latest
+    outputs:
+      matrix: ${{ steps.scope.outputs.matrix }}
+      full: ${{ steps.scope.outputs.full }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - id: scope
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: python tools/verify_ci.py matrix
+      - run: python tools/test_verify.py
+      - run: cargo fmt --all --check
+  modules:
+    needs: scope
+    if: needs.scope.outputs.full == 'false'
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.scope.outputs.matrix) }}
+    name: Module ${{ matrix.module }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+          key: cargo-${{ runner.os }}-${{ matrix.module }}-${{ hashFiles('**/Cargo.lock') }}
+      - name: Test selected packages
+        env:
+          PACKAGES: ${{ toJSON(matrix.packages) }}
+        run: ./tools/verify.ps1 -Level L1 -Package ($env:PACKAGES | ConvertFrom-Json)
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: verify-${{ matrix.module }}
+          path: target/verification/report.json
+  regression:
+    needs: scope
+    if: needs.scope.outputs.full == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/cache/restore@v4
+        if: github.event_name == 'schedule'
+        with:
+          path: target/trend
+          key: timings-${{ runner.os }}-${{ github.run_id }}
+          restore-keys: timings-${{ runner.os }}-
+      - run: ./tools/verify.ps1
+      - run: cargo test --locked --manifest-path crates/ruvue-v8/Cargo.toml --target-dir target
+      - name: Report stage times
+        if: always()
+        run: python tools/verify_ci.py summary target/verification/report.json target/trend/core.json >> $env:GITHUB_STEP_SUMMARY
+      - uses: actions/cache/save@v4
+        if: success() && github.event_name == 'schedule'
+        with:
+          path: target/trend
+          key: timings-${{ runner.os }}-${{ github.run_id }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: verify-core
+          path: target/verification/report.json
+      - name: Record pending device coverage
+        if: vars.RUVUE_DESKTOP_RUNNER != 'enabled'
+        run: '"Pending L3/L4 desktop, GPU and IME verification. No provisioned runner." >> $env:GITHUB_STEP_SUMMARY'
+  browser:
+    needs: scope
+    if: needs.scope.outputs.full == 'true' || contains(needs.scope.outputs.matrix, 'renderer')
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install pillow playwright
+      - run: python tools/test_css_parity.py
+  portable:
+    if: github.event_name != 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: cargo test --locked -p ruvue-web -p ruvue-css -p ruvue-parser -p ruvue-view
+  desktop:
+    # Run only trusted refs on a provisioned, isolated Windows machine.
+    if: >-
+      vars.RUVUE_DESKTOP_RUNNER == 'enabled' &&
+      github.event_name != 'pull_request' &&
+      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/heads/release/'))
+    runs-on: [self-hosted, Windows, ruvue-desktop]
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check pinned renderer
+        shell: pwsh
+        env:
+          PIN: ${{ vars.RUVUE_RENDERER_SHA }}
+        run: |
+          if (!$env:RUVIS_PATH -or !$env:PIN -or (git -C $env:RUVIS_PATH rev-parse HEAD) -ne $env:PIN) { throw 'Unexpected renderer' }
+          if (git -C $env:RUVIS_PATH status --porcelain) { throw 'Dirty renderer' }
+      - shell: pwsh
+        run: ./tools/verify.ps1 -Level ${{ startsWith(github.ref, 'refs/tags/v') && 'L4' || 'L3' }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: verify-desktop
+          path: |
+            target/verification/report.json
+            target/css-seal/desktop.json
+            target/css-gates/summary.json
