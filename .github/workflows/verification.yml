@@ -176,6 +176,17 @@ jobs:
           restore-keys: timings-desktop-
       - run: ./tools/verify.ps1 -Level $env:LEVEL
       - run: python tools/ci_evidence.py $env:LEVEL
+      - name: Stage tested CLI with build number
+        id: cli
+        if: github.event_name == 'push'
+        run: python tools/verify_ci.py stage-cli
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push'
+        with:
+          name: ${{ steps.cli.outputs.name }}
+          path: ${{ steps.cli.outputs.path }}
+          if-no-files-found: error
+          retention-days: 30
       - name: Stage times and pending device checks
         if: always()
         run: |
