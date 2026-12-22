@@ -2943,7 +2943,12 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         writeln!(out, "options:&OPTIONS_{id},").unwrap();
         let resize: Vec<_> = node.live_styles.iter().map(|s| s.resize).collect();
         write!(out, "resize:&{resize:?},").unwrap();
-        if link.editor.is_some() || node.live_styles.iter().any(|s| s.inline_rtl) {
+        if link.editor.is_some()
+            || node
+                .live_styles
+                .iter()
+                .any(|s| s.inline_direction.is_some())
+        {
             out.push_str("editor_style:|id|match id{");
             for (id, s) in node.live_styles.iter().enumerate() {
                 writeln!(out, "{id}=>{},", s.editor_style()).unwrap();
@@ -3016,9 +3021,18 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         let rtl = node
             .live_styles
             .iter()
-            .map(|s| s.inline_rtl)
+            .map(|s| s.inline_direction)
             .collect::<Vec<_>>();
-        write!(out, "],inline_rtl:&{rtl:?},paragraph:&[").unwrap();
+        let bidi = node
+            .live_styles
+            .iter()
+            .map(|s| s.inline_bidi)
+            .collect::<Vec<_>>();
+        write!(
+            out,
+            "],inline_direction:&{rtl:?},inline_bidi:&{bidi:?},paragraph:&["
+        )
+        .unwrap();
         for style in node.live_styles.iter() {
             write!(out, "{:?},", style.paragraph).unwrap();
         }

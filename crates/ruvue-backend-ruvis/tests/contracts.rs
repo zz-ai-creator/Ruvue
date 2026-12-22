@@ -2151,7 +2151,8 @@ a:any-link[href] { color: #135790; }
             true,
             false,
             [[], null, false, false],
-            [0.0, [], []]
+            [0.0, [], []],
+            [null, null]
         ])
     );
     assert_eq!(nodes[5]["bindings"]["role"], "separator");
@@ -3213,4 +3214,59 @@ fn renderer_capabilities_gate_independent_paint_and_scroll_requests() {
             panic!("{css}: {err:?}")
         }
     }
+}
+
+#[test]
+fn atomic_bidi_and_span_paragraphs_require_renderer_support() {
+    use ruvue_backend_ruvis::{RendererFeatures, compile_for_renderer};
+    let project = Project::new("atomic-bidi");
+    let path = project.0.join("App.rv");
+    let compile = |modern| {
+        compile_for_renderer(
+            &path,
+            false,
+            None,
+            false,
+            false,
+            RendererFeatures {
+                inline_direction: true,
+                inline_bidi: modern,
+                paragraph_style: true,
+                run_paragraphs: modern,
+                text_language: true,
+                ..Default::default()
+            },
+        )
+    };
+    for (mode, base) in [
+        ("isolate", 1),
+        ("bidi-override", 3),
+        ("isolate-override", 5),
+    ] {
+        for (direction, delta) in [("ltr", 0), ("rtl", 1)] {
+            project.write("App.rv",&format!(r#"<template><window><div style="display:block"><div style="display:inline-block;unicode-bidi:{mode};direction:{direction}"/></div></window></template>"#));
+            assert!(compile(false).is_err());
+            let ir = compile(true)
+                .unwrap()
+                .development_ir("quickjs", "software", "test")
+                .unwrap();
+            assert!(
+                ir["styles"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|s| s["inline_bidi"] == base + delta)
+            );
+        }
+    }
+    for attr in [r#"lang="ja""#, r#"style="word-break:break-all""#] {
+        project.write(
+            "App.rv",
+            &format!("<template><window><p>X<span {attr}>ABC</span>Z</p></window></template>"),
+        );
+        assert!(compile(false).is_err());
+        compile(true).unwrap();
+    }
+    project.write("App.rv",r#"<template><window><div style="display:flex"><div style="unicode-bidi:isolate"/></div></window></template>"#);
+    assert!(compile(true).is_err());
 }

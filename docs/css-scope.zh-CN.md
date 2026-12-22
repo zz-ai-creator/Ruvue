@@ -230,6 +230,8 @@ disclosure.py 核对两个独立折叠区的键盘和鼠标操作、焦点顺序
 检测到 `run-styles` 后，嵌套 span 支持字体栈、纯色背景、下划线、上划线和删除线。`run-typography` 进一步支持逐段字距、OpenType 特性和可变轴。空绑定在样式表中保留对应位置，字形和可用轴取决于实际字体。
 
 `paragraph-style` 支持 word-spacing 长度、word-break（normal、break-all、keep-all）、overflow-wrap 和 word-wrap（normal、anywhere、break-word）、line-break（auto、normal、loose、strict、anywhere）。white-space 仍决定是否允许软换行。auto 使用 normal 的断行强度。
-`text-language` 将继承的语言传给文字整形。`inline-direction` 与 `inline-context` 同时存在时，由原子行内盒组成的块容器可按 RTL 排序。文字与独立控件混排、显式双向隔离和强制方向覆盖不在该路径内。
+`text-language` 将继承的语言传给文字整形。`inline-direction` 与 `inline-context` 同时存在时，由原子行内盒组成的块容器可按 RTL 排序。具备 `inline-bidi` 时，原子子项可结合 LTR 或 RTL 使用 isolate、bidi-override 和 isolate-override。排序只作用于盒之间，不反转单个文字叶内部的字形，也不覆盖文字与独立控件混排。具备 `run-paragraphs` 和 `paragraph-style` 时，嵌套 span 可指定词距及断行规则。逐段 lang 还需要 `text-language`。无法映射的写法保留诊断。
 
-IR 34 需要重新生成视图并重建宿主。执行 `python tools/css-compat/text_editor.py target/debug/ruvue.exe target/text --exercise` 验证两种 Rust 宿主。测试扩展能力时设置 RUVIS_PATH 并追加 `--modern`。
+运行 `tools/css-compat/inline_bidi.py` 和 `tools/css-compat/run_paragraphs.py`，传入 CLI 路径和 `--browser PATH`，即可将两种 Rust 宿主与 Chrome 对照。前者验证 RGB，后者验证实际占用行数。前者加 `--adjacent` 可复测相邻复选框焦点框的影响。
+
+IR 35 需要重新生成视图并重建宿主。执行 `python tools/css-compat/text_editor.py target/debug/ruvue.exe target/text --exercise` 验证两种 Rust 宿主。测试扩展能力时设置 RUVIS_PATH 并追加 `--modern`。

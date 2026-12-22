@@ -25,7 +25,7 @@ def fixture(tag, css):
     if tag == "rtl":
         body = '<div class="probe" style="display:block;width:120px"><div style="display:inline-block;width:24px;height:24px;background:red"/><div style="display:inline-block;width:32px;height:24px;background:blue"/></div>'
     elif tag == "span":
-        body = '<p>Left <span>{{ state.entry }}</span><span class="probe">ABC 123</span> right</p>'
+        body = '<p>Left <span>{{ state }}</span><span class="probe">ABC 123</span> right</p>'
     elif tag == "p":
         body = '<p class="probe">one two abcdefghijklmnopqrstuvwxyz0123456789</p>'
     else:

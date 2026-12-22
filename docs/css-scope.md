@@ -241,9 +241,18 @@ line-break (auto, normal, loose, strict, anywhere). White-space still controls
 soft wrapping. The renderer uses normal strictness for auto.
 `text-language` passes the inherited language to shaping.
 `inline-direction` with `inline-context` enables explicit RTL ordering for
-block lines made of atomic inline boxes. Mixed text and controls, explicit
-bidi isolation and overrides are outside this path.
+block lines made of atomic inline boxes. With `inline-bidi`, atomic children
+support isolate, bidi-override and isolate-override with LTR or RTL direction.
+This orders boxes only. It does not reorder glyphs within a single text leaf
+or enable mixed controls and text. With `run-paragraphs` and `paragraph-style`,
+nested spans can specify word spacing and line breaking. Span lang also
+requires `text-language`. Unsupported mappings retain diagnostics.
 
-Regenerate the view and rebuild the host together for IR 34.
+Compare both Rust hosts against Chrome with `tools/css-compat/inline_bidi.py`
+and `tools/css-compat/run_paragraphs.py` using the CLI path and `--browser PATH`.
+The former checks RGB, the latter counts occupied lines. The optional
+`--adjacent` bidi probe includes the neighboring checkbox focus ring.
+
+Regenerate the view and rebuild the host together for IR 35.
 Run `python tools/css-compat/text_editor.py target/debug/ruvue.exe target/text --exercise`.
 Set RUVIS_PATH and add `--modern` for the extended renderer fixture.

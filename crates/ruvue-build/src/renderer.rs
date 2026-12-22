@@ -110,6 +110,10 @@ fn parse(doc: &toml::Table) -> Result<RendererFeatures> {
         run_typography: supports("run-typography"),
         editor_typography: supports("editor-typography"),
         editor_selectable: supports("editor-selectable"),
+        inline_bidi: supports("inline-bidi")
+            && supports("inline-direction")
+            && supports("inline-context"),
+        run_paragraphs: supports("run-paragraphs") && supports("paragraph-style"),
         inline_direction: supports("inline-direction") && supports("inline-context"),
         text_language: supports("text-language"),
         visibility: supports("visibility"),
@@ -170,7 +174,7 @@ layout-boxes=1
         let caps = doc["package"]["metadata"]["ruvis"]["capabilities"]
             .as_table_mut()
             .unwrap();
-        let markers = "// @run_styles\n// @run_typography\n// @editor_selection_style\n// @paragraph\n// @inline_direction\n// @text_language";
+        let markers = "// @run_styles\n// @run_typography\n// @editor_selection_style\n// @paragraph\n// @inline_direction\n// @inline_bidi\n// @run_paragraphs\n// @text_language";
         assert_eq!(partial.assemble(markers), markers);
         for name in [
             "run-styles",
@@ -178,6 +182,8 @@ layout-boxes=1
             "editor-selectable",
             "paragraph-style",
             "inline-direction",
+            "inline-bidi",
+            "run-paragraphs",
             "text-language",
         ] {
             caps.insert(name.into(), 1.into());
@@ -186,7 +192,7 @@ layout-boxes=1
         caps.insert("intersection-geometry".into(), 1.into());
         let full = parse(&doc).unwrap();
         assert!(full.standard_input && full.observer_geometry);
-        assert!(!full.inline_direction);
+        assert!(!full.inline_direction && !full.inline_bidi && full.run_paragraphs);
         doc["package"]["metadata"]["ruvis"]["capabilities"]
             .as_table_mut()
             .unwrap()
@@ -199,6 +205,8 @@ layout-boxes=1
             "set_editor_selectable",
             "set_paragraph_style",
             "set_inline_direction",
+            "set_inline_bidi",
+            "set_run_paragraphs",
             "set_text_language",
         ] {
             assert!(code.contains(method), "{method}");

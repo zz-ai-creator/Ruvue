@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 pub const FORMAT: usize = 6;
-pub const IR_VERSION: u32 = 34;
+pub const IR_VERSION: u32 = 35;
 
 pub fn format_name() -> String {
     format!("rvui-binary-v{FORMAT}")
@@ -241,6 +241,7 @@ pub type RunPaint = (
     bool,
     (Vec<String>, Option<u32>, bool, bool),
     (f32, Vec<([u8; 4], u16)>, Vec<([u8; 4], f32)>),
+    (Option<String>, Option<Paragraph>),
 );
 #[derive(Serialize, Deserialize)]
 pub struct Length {
@@ -442,7 +443,9 @@ pub struct Paint {
     pub italic: bool,
     pub underline: bool,
     #[serde(default)]
-    pub inline_rtl: bool,
+    pub inline_direction: Option<bool>,
+    #[serde(default)]
+    pub inline_bidi: u8,
     pub paragraph: Option<Paragraph>,
     pub runs: Vec<RunPaint>,
     pub white_space: Option<bool>,

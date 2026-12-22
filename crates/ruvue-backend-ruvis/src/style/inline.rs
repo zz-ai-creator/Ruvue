@@ -139,6 +139,7 @@ impl Style {
                 self.overline,
             ),
             (t.spacing, t.features.clone(), t.variations.clone()),
+            (self.language.clone(), self.paragraph),
         )
     }
     pub(super) fn apply_decoration(&mut self, v: &str) -> Option<()> {

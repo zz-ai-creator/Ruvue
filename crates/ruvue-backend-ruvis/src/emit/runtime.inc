@@ -301,7 +301,8 @@ impl Navigation {
     }
 }
 type ImageEvent = (Handle, bool);
-type RunPaint<S> = (f32,u16,u32,bool,bool,bool,(ViewTable<S>,Option<u32>,bool,bool),TypographySpec);
+// @decode_paragraph
+type RunPaint<S> = (f32,u16,u32,bool,bool,bool,(ViewTable<S>,Option<u32>,bool,bool),TypographySpec,(Option<S>,Option<(f32,u8,u8,u8)>));
 // Collapse HTML whitespace across run boundaries without splitting Unicode.
 // Hard breaks are explicit fragments and do not inherit surrounding spaces.
 fn shape_content(
@@ -394,7 +395,8 @@ impl std::ops::Deref for Template {
 struct TemplateBlock {
     outline_offsets: ViewTable<f32>,
     interaction: ViewTable<(Option<&'static str>, Option<bool>, [u8;2], bool, bool, bool, Option<bool>)>,
-    inline_rtl:ViewTable<bool>,
+    inline_direction:ViewTable<Option<bool>>,
+    inline_bidi:ViewTable<u8>,
     paragraph:ViewTable<Option<(f32,u8,u8,u8)>>,
     typography: ViewTable<TypographySpec>,
     run_styles: ViewTable<ViewTable<RunPaint<&'static str>>>,
@@ -2570,6 +2572,7 @@ impl Live {
             if fx.plan.is_some() || self.css_clocks.contains_key(&h) {
                 css_updates.push((h,fx.plan.clone(),hidden,entering,paint_targets[0]));
             }
+            // @inline_bidi
             // @inline_direction
             // @text_language
             // @paragraph

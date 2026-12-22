@@ -75,7 +75,9 @@ pub(crate) struct Style {
     underline: bool,
     strike: bool,
     overline: bool,
-    pub(crate) inline_rtl: bool,
+    pub(crate) inline_direction: Option<bool>,
+    // 0 normal, then LTR/RTL pairs for isolate, override and isolate-override.
+    pub(crate) inline_bidi: u8,
     pub(crate) paragraph: Option<ruvue_view::binary::Paragraph>,
     pub(crate) runs: Vec<RunPaint>,
     white_space: Option<bool>,
@@ -874,6 +876,11 @@ fn candidate_property(tag: &str, name: &str) -> bool {
                 | "letter-spacing"
                 | "font-feature-settings"
                 | "font-variation-settings"
+                | "word-spacing"
+                | "word-break"
+                | "overflow-wrap"
+                | "word-wrap"
+                | "line-break"
         ),
         "text" => {
             !matches!(
@@ -1543,6 +1550,12 @@ impl Style {
                     }) {
                         return Err((attr.byte, "Expected a language tag".into()));
                     }
+                    if node.tag == "span" && !viewport.features.run_paragraphs {
+                        return Err((
+                            attr.byte,
+                            "Inline lang requires Ruvis run-paragraphs".into(),
+                        ));
+                    }
                     style.language = Some(attr.value.clone());
                 }
                 "dir" => {
@@ -1990,6 +2003,15 @@ impl Style {
                             | "text-decoration"
                             | "text-decoration-line"
                     )
+                    && !(viewport.features.run_paragraphs
+                        && matches!(
+                            d.name.as_str(),
+                            "word-spacing"
+                                | "line-break"
+                                | "word-break"
+                                | "overflow-wrap"
+                                | "word-wrap"
+                        ))
                     && !(viewport.features.run_styles
                         && matches!(d.name.as_str(), "font-family" | "background-color"))
                     && !(viewport.features.run_typography
@@ -2300,6 +2322,22 @@ impl Style {
                         "inherit" | "unset" => parent.and_then(|p| p.cursor.clone()),
                         "initial" | "auto" => None,
                         _ => Some(v.into()),
+                    };
+                    return Ok(());
+                }
+                if d.name == "unicode-bidi" && viewport.features.inline_bidi {
+                    let rtl = u8::from(
+                        style
+                            .layout
+                            .get("direction")
+                            .is_some_and(|s| s.ends_with("::Rtl")),
+                    );
+                    style.inline_bidi = match v {
+                        "normal" | "unset" | "initial" => 0,
+                        "isolate" => 1 + rtl,
+                        "bidi-override" => 3 + rtl,
+                        "isolate-override" => 5 + rtl,
+                        _ => return Err((d.byte, format!("Unsupported unicode-bidi: {v}"))),
                     };
                     return Ok(());
                 }

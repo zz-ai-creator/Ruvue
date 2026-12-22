@@ -176,13 +176,14 @@ fn templates() -> ViewTable<Template> {
         let layout_doc=document();
         let editor_doc=document();
         std::rc::Rc::new(TemplateBlock {
-            inline_rtl:table(variants.clone().map(|v|v.inline_rtl)),
+            inline_direction:table(variants.clone().map(|v|v.inline_direction)),
+            inline_bidi:table(variants.clone().map(|v|v.inline_bidi)),
             paragraph:table(variants.clone().map(|v|v.paragraph)),
             run_styles: table(variants.clone().map(|v| table(v.runs.iter().map(|r|{
                 let (f,b,s,o)=&r.6;
                 let (spacing,features,axes)=&r.7;
                 (r.0,r.1,r.2,r.3,r.4,r.5,(table(f.iter().map(Bind::bind)),*b,*s,*o),
-                 (*spacing,table(features.iter().copied()),table(axes.iter().copied())))
+                 (*spacing,table(features.iter().copied()),table(axes.iter().copied())),(r.8.0.bind(),r.8.1))
             })))) ,
             resize: table(data.iter().copied().map(|v| v.resize)),
                     language: data[0].language.bind(),

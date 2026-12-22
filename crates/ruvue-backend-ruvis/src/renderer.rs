@@ -10,6 +10,8 @@ pub struct RendererFeatures {
     pub editor_selectable: bool,
     pub editor_typography: bool,
     pub inline_direction: bool,
+    pub inline_bidi: bool,
+    pub run_paragraphs: bool,
     pub text_language: bool,
     pub visibility: bool,
     pub text_background: bool,
@@ -45,8 +47,14 @@ impl RendererFeatures {
             ));
         }
         if self.paragraph_style {
-            source =
-                Cow::Owned(source.replace("// @paragraph", include_str!("emit/paragraph.inc")));
+            source = Cow::Owned(
+                source
+                    .replace("// @paragraph", include_str!("emit/paragraph.inc"))
+                    .replace(
+                        "// @decode_paragraph",
+                        include_str!("emit/paragraph_helper.inc"),
+                    ),
+            );
         }
         if self.editor_typography {
             source=Cow::Owned(source.replace("// @editor_typography",r#"let (spacing,features,axes)=&t.typography[variant];
@@ -54,6 +62,16 @@ impl RendererFeatures {
         }
         if self.editor_selectable {
             source=Cow::Owned(source.replace("// @editor_selection_style",r#"scene.set_editor_selectable(h, t.interaction[variant].1.unwrap_or(true)).map_err(|e|format!("Editor selection: {e:?}"))?;"#));
+        }
+        if self.run_paragraphs {
+            source = Cow::Owned(source.replace(
+                "// @run_paragraphs",
+                include_str!("emit/run_paragraphs.inc"),
+            ));
+        }
+        if self.inline_bidi {
+            source =
+                Cow::Owned(source.replace("// @inline_bidi", include_str!("emit/inline_bidi.inc")));
         }
         if self.inline_direction {
             source = Cow::Owned(source.replace(

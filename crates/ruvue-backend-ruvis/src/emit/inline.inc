@@ -9,4 +9,5 @@ for (handle, sections, paints) in styled_text {
             scene.set_text_runs(handle,runs).map_err(|e|format!("Inline text: {e:?}"))?;
             // @run_styles
             // @run_typography
+            // @run_paragraphs
         }
