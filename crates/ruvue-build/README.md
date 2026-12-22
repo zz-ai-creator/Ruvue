@@ -2,10 +2,10 @@
 
 Build scripts for Ruvue components. Use `compile_rust` for an embedded Rust view, `compile` for script applications and `export` for component packages.
 
-Install stable Rust 1.98 or newer and a native linker. On Windows use MSVC with the C++ build tools and Windows SDK. The initial build downloads dependencies. The following commands target version 0.2.0. Before a release use the repository rehearsal or build the matching checkout.
+Install stable Rust 1.98 or newer and a native linker. On Windows use MSVC with the C++ build tools and Windows SDK. The initial build downloads dependencies. The following commands target version 0.2.1. Before a release use the repository rehearsal or build the matching checkout.
 
 ```sh
-cargo install ruvue-cli --version "=0.2.0" --locked
+cargo install ruvue-cli --version "=0.2.1" --locked
 ruvue new desk
 cd desk
 ruvue check --json

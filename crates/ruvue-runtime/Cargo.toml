@@ -14,9 +14,9 @@ network-images = ["dep:reqwest", "dep:tokio"]
 
 [dependencies]
 scoped-tls = "1.0.1"
-ruvue-web = { version = "=0.2.0", path = "../ruvue-web" }
+ruvue-web = { version = "=0.2.1", path = "../ruvue-web" }
 base64 = "0.22.1"
-ruvue-view = { version = "=0.2.0", path = "../ruvue-view" }
+ruvue-view = { version = "=0.2.1", path = "../ruvue-view" }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"], optional = true }
 tokio = { version = "1", features = ["rt", "time", "net"], optional = true }
 serde = "1"

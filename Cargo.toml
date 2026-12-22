@@ -18,18 +18,18 @@ default-members = ["crates/ruvue-parser", "crates/ruvue-css", "crates/ruvue-comp
 
 [workspace.package]
 edition = "2024"
-version = "0.2.0"
+version = "0.2.1"
 license-file = "LICENSE"
 repository = "https://github.com/zz-ai-creator/Ruvue"
 publish = ["crates-io"]
 rust-version = "1.98"
 
 [workspace.dependencies]
-ruvue-css = { version = "=0.2.0", path = "crates/ruvue-css" }
-ruvue-backend-ruvis = { version = "=0.2.0", path = "crates/ruvue-backend-ruvis" }
-ruvue-parser = { version = "=0.2.0", path = "crates/ruvue-parser" }
-ruvue-compiler = { version = "=0.2.0", path = "crates/ruvue-compiler" }
-ruvue-runtime = { version = "=0.2.0", path = "crates/ruvue-runtime" }
+ruvue-css = { version = "=0.2.1", path = "crates/ruvue-css" }
+ruvue-backend-ruvis = { version = "=0.2.1", path = "crates/ruvue-backend-ruvis" }
+ruvue-parser = { version = "=0.2.1", path = "crates/ruvue-parser" }
+ruvue-compiler = { version = "=0.2.1", path = "crates/ruvue-compiler" }
+ruvue-runtime = { version = "=0.2.1", path = "crates/ruvue-runtime" }
 serde_json = "1"
 
 [workspace.lints.rust]

@@ -2682,7 +2682,7 @@ dependencies = [
 
 [[package]]
 name = "ruvue"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "ruvis",
  "ruvue-quickjs",
@@ -2693,7 +2693,7 @@ dependencies = [
 
 [[package]]
 name = "ruvue-backend-ruvis"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "cssparser",
  "cssparser-color",
@@ -2707,7 +2707,7 @@ dependencies = [
 
 [[package]]
 name = "ruvue-build"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "ruvue-backend-ruvis",
  "ruvue-compiler",
@@ -2719,7 +2719,7 @@ dependencies = [
 
 [[package]]
 name = "ruvue-compiler"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "cssparser",
  "oxc_allocator",
@@ -2741,7 +2741,7 @@ dependencies = [
 
 [[package]]
 name = "ruvue-css"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "cssparser",
  "cssparser-color",
@@ -2750,11 +2750,11 @@ dependencies = [
 
 [[package]]
 name = "ruvue-parser"
-version = "0.2.0"
+version = "0.2.1"
 
 [[package]]
 name = "ruvue-quickjs"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "rquickjs",
  "ruvue-runtime",
@@ -2762,7 +2762,7 @@ dependencies = [
 
 [[package]]
 name = "ruvue-runtime"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "base64",
  "ruvue-view",
@@ -2774,7 +2774,7 @@ dependencies = [
 
 [[package]]
 name = "ruvue-view"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "crc32fast",
  "ruvue-web",
@@ -2784,7 +2784,7 @@ dependencies = [
 
 [[package]]
 name = "ruvue-web"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "serde",
 ]

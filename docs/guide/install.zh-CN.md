@@ -2,10 +2,10 @@
 
 [English](install.md) · [入门](start.zh-CN.md)
 
-安装 Rust 1.98 或更新的稳定版和原生链接器。Windows 使用 MSVC、C++ 生成工具和 Windows SDK。首次构建需下载依赖。下列命令针对 0.2.0。使用当前源码时请按[仓库构建说明](start.zh-CN.md)操作。
+安装 Rust 1.98 或更新的稳定版和原生链接器。Windows 使用 MSVC、C++ 生成工具和 Windows SDK。首次构建需下载依赖。下列命令针对 0.2.1。使用当前源码时请按[仓库构建说明](start.zh-CN.md)操作。
 
 ```sh
-cargo install ruvue-cli --version "=0.2.0" --locked
+cargo install ruvue-cli --version "=0.2.1" --locked
 ruvue new desk
 cd desk
 ruvue check --json

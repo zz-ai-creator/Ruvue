@@ -2,10 +2,10 @@
 
 Create, inspect, test and build native Ruvue applications. Install the CLI to get the `ruvue` command.
 
-Install stable Rust 1.98 or newer and a native linker. On Windows use MSVC with the C++ build tools and Windows SDK. The initial build downloads dependencies. The following commands target version 0.2.0. Before a release use the repository rehearsal or build the matching checkout.
+Install stable Rust 1.98 or newer and a native linker. On Windows use MSVC with the C++ build tools and Windows SDK. The initial build downloads dependencies. The following commands target version 0.2.1. Before a release use the repository rehearsal or build the matching checkout.
 
 ```sh
-cargo install ruvue-cli --version "=0.2.0" --locked
+cargo install ruvue-cli --version "=0.2.1" --locked
 ruvue new desk
 cd desk
 ruvue check --json

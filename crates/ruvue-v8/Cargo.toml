@@ -6,13 +6,13 @@ name = "ruvue-v8"
 description = "Optional V8 script adapter for Ruvue"
 rust-version = "1.98"
 repository = "https://github.com/zz-ai-creator/Ruvue"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2024"
 publish = ["crates-io"]
 license-file = "LICENSE"
 
 [dependencies]
-ruvue-runtime = { version = "=0.2.0", path = "../ruvue-runtime" }
+ruvue-runtime = { version = "=0.2.1", path = "../ruvue-runtime" }
 v8 = "=158.1.0"
 
 [lints.rust]
@@ -22,4 +22,4 @@ unsafe_code = "forbid"
 debug = 0
 
 [dev-dependencies]
-ruvue-quickjs = { version = "=0.2.0", path = "../ruvue-quickjs" }
+ruvue-quickjs = { version = "=0.2.1", path = "../ruvue-quickjs" }
