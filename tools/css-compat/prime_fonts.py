@@ -7,7 +7,9 @@ import sys
 from PIL import Image
 from native_hosts import verify_actions
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+# Batch execution already places css-compat before tools for its own verify.py.
+if __name__ == "__main__":
+    sys.path.append(str(Path(__file__).resolve().parents[1]))
 from offline_batch import digest, encode, require
 
 
