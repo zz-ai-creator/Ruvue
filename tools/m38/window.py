@@ -31,6 +31,29 @@ def measure(host, env, scale, steps, *, view=None):
     assert len(samples)==len(steps)
     return samples
 
+def prime_font_rasterization():
+    # Separate processes with unrelated input. No list state or reference
+    # screenshots are shared with either measured host.
+    work = out / "alphabet"
+    work.mkdir(parents=True, exist_ok=True)
+    source = work / "Text.rv"
+    alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789"
+    buttons = "".join(f'<button style="{style}">{alphabet}</button>'
+                      for style in ("", "font-family:Calibri"))
+    source.write_text('<template><window width="680px" height="100px"><div>' +
+                      buttons + '</div></window></template><style>button { display:block; width:650px; height:40px; }</style>')
+    for scale in (1, 1.25, 2):
+        dest = out / f"alphabet-{scale}.png"
+        dest.unlink(missing_ok=True)
+        scenario = work / "steps.json"
+        scenario.write_text(json.dumps([{"screenshot":str(dest)}]))
+        subprocess.run([cli, "test", source, "--engine", "native", "--scale", str(scale),
+                        "--json", "--scenario", scenario], check=True, stdout=subprocess.DEVNULL, timeout=240)
+        with Image.open(dest) as shot:
+            assert shot.size == (int(680*scale), int(100*scale))
+            assert len(shot.getcolors(shot.width * shot.height)) > 10
+
+
 def read_frame(prefix, index, scale):
     with Image.open(f"{prefix}-{index}.png") as image:
         assert image.size == (round(360*scale), round(280*scale)), (prefix, image.size)
@@ -109,6 +132,7 @@ def diagnose(app, label, scale):
 profiles = {"": (here / "Window.rv", wire)}
 if "--font-matrix" in sys.argv:
     assert (Path(os.environ["WINDIR"]) / "Fonts/calibri.ttf").is_file()
+    prime_font_rasterization()
     folder = out / "font"
     folder.mkdir(exist_ok=True)
     app = folder / "Window.rv"
