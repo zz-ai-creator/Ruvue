@@ -16,6 +16,7 @@ concurrency:
   group: verify-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 env:
+  RUVUE_CI_CHROME: hosted
   PYTHONUTF8: '1'
   CARGO_TERM_COLOR: never
   CARGO_INCREMENTAL: '0'

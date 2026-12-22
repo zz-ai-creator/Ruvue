@@ -21,6 +21,18 @@ class InlineWidths(unittest.TestCase):
             compare(web, nodes[:1])
 
 
+class Hosted(unittest.TestCase):
+    def test_independent_exact_references(self):
+        import hashlib
+        oracle = runpy.run_path(str(Path(__file__).with_name("css-parity.py")))["oracle"]
+        refs = {"frame": dict(desktop=hashlib.sha256(b"a").hexdigest(), hosted=hashlib.sha256(b"b").hexdigest())}
+        self.assertEqual(oracle("frame", b"a", b"b", refs)[0], [])
+        for native, web in [(b"b", b"b"), (b"a", b"a"), (b"c", b"c")]:
+            self.assertTrue(oracle("frame", native, web, refs)[0])
+        with self.assertRaises(KeyError):
+            oracle("missing", b"a", b"b", refs)
+
+
 class Stability(unittest.TestCase):
     def test_unstable_pixels(self):
         tools = runpy.run_path(str(Path(__file__).with_name("css-parity.py")))

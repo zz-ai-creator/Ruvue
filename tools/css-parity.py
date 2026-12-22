@@ -344,7 +344,18 @@ def text_direction(browser, cli, scale, direction):
     return dict(case=stem, web=a, native=b, errors=errors)
 
 
-def within(browser, cli, scale):
+def oracle(key, native, web, references):
+    # Each digest is derived from Chrome alone. Neither side can compensate for
+    # a regression in the other, including when both drift to identical RGB.
+    actual = dict(desktop=hashlib.sha256(native).hexdigest(),
+                  hosted=hashlib.sha256(web).hexdigest())
+    expected = references[key]
+    errors = [f"{key} diverged from {side} Chrome" for side in actual if expected[side] != actual[side]]
+    print("Chrome references", key, actual, "live equal", native == web, flush=True)
+    return errors, dict(digests=actual, liveEqual=native == web)
+
+
+def within(browser, cli, scale, references=None):
     entry = SOURCE.with_name("Within.rv")
     css = entry.read_text(encoding="utf-8").split("<style scoped>")[1].split("</style>")[0]
     page = browser.new_page(viewport={"width": 240, "height": 120}, device_scale_factor=scale)
@@ -400,9 +411,15 @@ def within(browser, cli, scale):
                 rgb = image.convert("RGB")
                 samples[kind] = [rgb.getpixel((100 * scale, y * scale)) for y in (50, 54, 64, 80, 96)]
                 samples[kind].extend(rgb.getpixel((160 * scale, y * scale)) for y in (64, 80, 96))
-        errors = [] if samples["native"] == samples["web"] else ["bar, sibling or opacity color"]
+        proof = {}
+        if references is None:
+            errors = [] if samples["native"] == samples["web"] else ["bar, sibling or opacity color"]
+        else:
+            def encode(side):
+                return json.dumps(samples[side], separators=(",", ":")).encode()
+            errors, proof = oracle(f"within-{scale}-{state}", encode("native"), encode("web"), references)
         print("within", scale, state, samples, errors, flush=True)
-        yield dict(state=state, scale=scale, errors=errors, **samples)
+        yield dict(state=state, scale=scale, errors=errors, **proof, **samples)
 
 
 def vector(browser, cli, scale):
@@ -517,7 +534,7 @@ def baseline(browser, cli, scale):
     return dict(scale=scale, web=rows[0], native=rows[1], errors=errors)
 
 
-def edges(browser, cli, scale):
+def edges(browser, cli, scale, references=None):
     entry = SOURCE.with_name("Edges.rv")
     doc = ET.fromstring("<root>" + entry.read_text(encoding="utf-8").replace("<style scoped>", "<style>") + "</root>")
     window = doc.find("template/window")
@@ -561,11 +578,18 @@ def edges(browser, cli, scale):
             diff.save(path(state, "diff"))
             changed = changed_pixels(diff)
             maximum = [hi for _, hi in diff.getextrema()]
-            if changed:
+            proof = {}
+            if references is not None:
+                if web_image.size != (240 * scale, 120 * scale):
+                    raise RuntimeError("Unexpected size for the pinned RGB reference")
+                drift, proof = oracle(f"edges-{scale}-{state}", native_image.convert("RGB").tobytes(),
+                                      web_image.convert("RGB").tobytes(), references)
+                errors.extend(drift)
+            elif changed:
                 errors.append("full-frame RGB mismatch")
         print("edges", scale, state, changed, maximum, errors, flush=True)
         yield dict(state=state, scale=scale, points=points, errors=errors,
-                   differentPixels=changed, maxChannelDelta=maximum, **samples)
+                   differentPixels=changed, maxChannelDelta=maximum, **proof, **samples)
 
 
 def main():
@@ -595,6 +619,11 @@ def main():
     print("Reference evidence", EVIDENCE, flush=True)
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel=options.channel)
+        references = None
+        if os.getenv("RUVUE_CI_CHROME") == "hosted" and not options.inline_widths:
+            if options.channel != "chrome" or os.getenv("GITHUB_ACTIONS") != "true":
+                raise RuntimeError("Hosted references require Chrome on GitHub Actions")
+            references = json.loads(Path(__file__).with_name("ci-chrome.json").read_bytes())["references"]
         if options.inline_widths:
             suites = {"cases": [inline_widths(browser, options.cli, scale, fixture, source) for scale in (1, 2)]}
         else:
@@ -604,15 +633,23 @@ def main():
                 "controls": lambda: [row for scale in (1, 2) for row in controls(browser, options.cli, scale)],
                 "editors": lambda: [text_direction(browser, options.cli, scale, direction)
                                     for scale in (1, 2) for direction in ("ltr", "rtl")],
-                "groups": lambda: [row for scale in (1, 2) for row in within(browser, options.cli, scale)],
+                "groups": lambda: [row for scale in (1, 2) for row in within(browser, options.cli, scale, references)],
                 "vectors": lambda: [row for scale in (1, 2) for row in vector(browser, options.cli, scale)],
-                "edges": lambda: [row for scale in (1, 2) for row in edges(browser, options.cli, scale)],
+                "edges": lambda: [row for scale in (1, 2) for row in edges(browser, options.cli, scale, references)],
                 "baselines": lambda: [baseline(browser, options.cli, scale) for scale in (1, 2)],
             }
             suites = {("cases" if name == "boxes" else name): fn() for name, fn in checks.items()
                       if options.case is None or options.case == name}
+        if references is not None:
+            for group, prefix in (("groups", "within"), ("edges", "edges")):
+                if group in suites:
+                    actual = [f"{prefix}-{r['scale']}-{r['state']}" for r in suites[group]]
+                    expected = [k for k in references if k.startswith(prefix + "-")]
+                    if not expected or sorted(actual) != sorted(expected):
+                        raise RuntimeError(f"Incomplete Chrome reference coverage for {group}")
         failed = any(case["errors"] for group in suites.values() for case in group)
-        report = dict(hostHits=HOST_HITS, status="failed" if failed else "passed", references=REFERENCES,
+        report = dict(comparison="dual" if references is not None else "live",
+                      hostHits=HOST_HITS, status="failed" if failed else "passed", references=REFERENCES,
                       evidence=EVIDENCE.relative_to(OUTPUT).as_posix(), browser=browser.version,
                       channel=options.channel, fixture=hashlib.sha256(source.encode()).hexdigest(),
                       **suites)
