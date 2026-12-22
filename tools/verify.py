@@ -102,7 +102,8 @@ def plan(args, metadata):
         cargo("hosts", "test", "-p", "ruvue-cli", *[i for b in bins for i in ("--test", b)],
               "--", "--include-ignored" if selected and "ruvue-cli" not in selected else "--ignored",
               "--test-threads=1")
-    visual = full or args.web_parity or args.case or (level == "L2" and VISUAL.intersection(selected))
+    visual = (full or args.web_parity or args.case or getattr(args, "browser_only", False)
+              or (level == "L2" and VISUAL.intersection(selected)))
     if visual or css_cases:
         cli = Path(metadata["target_directory"]) / "debug" / ("ruvue.exe" if os.name == "nt" else "ruvue")
         cargo("cli-build", "build", "-p", "ruvue-cli")
@@ -246,11 +247,13 @@ def main():
     parser.add_argument("--css-case", action="append")
     parser.add_argument("--case", choices=["inline","boxes","vectors","edges","baselines","groups","editors","controls"])
     parser.add_argument("--report", type=Path, default=ROOT / "target/verification/report.json")
-    for flag in ("native", "web-parity", "plan", "reuse"):
+    for flag in ("native", "web-parity", "browser-only", "plan", "reuse"):
         parser.add_argument("--" + flag, action="store_true")
     args = parser.parse_args()
     if args.level is None:
         args.level = "Core" if args.native or args.web_parity else "L1"
+    if args.browser_only and args.level != "Core":
+        parser.error("--browser-only is for Core PR browser checks")
     if args.css_case:
         if args.level not in ("L1", "L2") or args.case:
             parser.error("--css-case requires L1/L2 and cannot be combined with --case")

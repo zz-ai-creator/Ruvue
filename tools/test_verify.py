@@ -67,6 +67,12 @@ class Planner(unittest.TestCase):
             (v.ROOT / "new file").write_text("new")
             self.assertEqual(v.changed(None), {"deleted", "staged", "new file"})
 
+    def test_pr_browser_scope(self):
+        steps = dict(self.plan("Core", browser_only=True)[1])
+        self.assertNotIn("hosts", steps)
+        self.assertTrue({"stability", "inline", "parity", "cli-build"} <= steps.keys())
+        self.assertIn("hosts", dict(self.plan("L3")[1]))
+
     def test_native_coverage(self):
         core = dict(self.plan("Core", native=True, web_parity=True)[1])
         self.assertIn("--all-features", core["features"])

@@ -42,6 +42,7 @@ jobs:
           FULL: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft || startsWith(github.head_ref, 'codex/ci-pilot-') }}
         run: python tools/verify_ci.py scope
       - run: python tools/test_verify.py
+      - run: python tools/test_ci.py
       - run: cargo fmt --all --check
 
   affected:
@@ -68,7 +69,7 @@ jobs:
         run: ./tools/verify.ps1 -Level L2 -Base $env:BASE
       - name: Broad PR checks for unknown or shared changes
         if: needs.scope.outputs.broad == 'true'
-        run: ./tools/verify.ps1 -Level Core -WebParity
+        run: python tools/verify.py --level Core --browser-only
       - if: needs.scope.outputs.broad == 'true'
         run: cargo test --locked --manifest-path crates/ruvue-v8/Cargo.toml --target-dir target
       - uses: actions/upload-artifact@v4
@@ -137,6 +138,13 @@ jobs:
           restore-keys: timings-desktop-
       - run: ./tools/verify.ps1 -Level $env:LEVEL
       - run: python tools/ci_evidence.py $env:LEVEL
+      - name: Confirm P10/P11 projection, eviction and million-row state
+        run: |
+          python tools/m38/window.py target/debug/ruvue.exe --memory
+          if ($LASTEXITCODE) { throw 'List projection failed' }
+          foreach ($file in 'public-fixed', 'million', 'memory') {
+            if (!(Test-Path "target/m38-window/$file.json")) { throw "Missing $file report" }
+          }
       - name: Stage times and pending device checks
         if: always()
         run: |
@@ -157,9 +165,13 @@ jobs:
             target/css-seal/desktop.json
             target/css-gates/summary.json
             target/css-gates/*.log
+            target/css-gates/*.jsonl
+            target/m38-window/public-fixed.json
+            target/m38-window/million.json
+            target/m38-window/memory.json
 
   gate:
-    name: Ruvue Gate
+    name: ${{ needs.scope.outputs.full == 'false' && 'L2 feedback' || 'Ruvue Gate' }}
     needs: [scope, affected, portable, desktop]
     if: always()
     runs-on: ubuntu-latest
@@ -174,10 +186,12 @@ jobs:
           PORTABLE: ${{ needs.portable.result }}
         run: |
           test "$SCOPE" = success
-          if [ "$FULL" != true ]; then
-            echo "::error::Draft PR has L2 only. Mark the combined candidate ready to run L3."
-            exit 1
+          if [ "$FULL" = false ]; then
+            test "$AFFECTED" = success
+            echo "Draft PR has L2 only. Mark the combined candidate ready for the required Ruvue Gate."
+            exit 0
           fi
+          test "$FULL" = true
           if [ "$PROBES" = true ]; then test "$AFFECTED" = success; fi
           test "$DESKTOP" = success
           test "$PORTABLE" = success

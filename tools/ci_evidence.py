@@ -25,7 +25,7 @@ def inventory(report, suite, batch):
     return dict(stages=[s["name"] for s in report["stages"]],
                 tests={k: sorted(v) for k, v in sorted(tests.items())},
                 css=sorted(suite["passed"]), groups=sorted(suite["batch"]["groups"]),
-                cases={k: [v["behavior"], len(v["results"])] for k, v in sorted(batch["inputs"].items())},
+                cases={k: [v["behavior"], len(v["results"]), v["scenario"]] for k, v in sorted(batch["inputs"].items())},
                 quickjs=sorted(batch["quickjs"]["inputs"]))
 
 
@@ -45,6 +45,9 @@ def check(report, desktop, batch, baseline, revision, level):
     require(desktop["core"] is False and suite["candidate"] and
             desktop["cli_sha256"] == suite["cli_sha256"] == batch["releaseCli"] and
             batch["cli"] == suite["batch"]["cli"], "CLI mismatch")
+    require(desktop["lifecycle"] == baseline["lifecycle"] and desktop["probes"] == baseline["probes"],
+            "Incomplete independent desktop probes")
+    require(batch["dirty"] is False, "Dirty batch")
     require(batch["mode"] == "seal" and batch["engine"] == "v8" and batch["status"] == "passed",
             "Incomplete batch")
     actual = inventory(report, suite, batch)
@@ -52,24 +55,31 @@ def check(report, desktop, batch, baseline, revision, level):
     if level == "L4":
         stages[-1:-1] = ["packaging", "release"]
     require(actual["stages"] == stages, "Stage inventory changed")
+    reuse = False
     for row in report["stages"]:
         if row["name"] == "cli" and row["status"] == "reused":
             require(row.get("evidence") == "identical CLI artifacts in workspace", "Unverified reuse")
-            for runs in actual["tests"].values():
-                if "workspace" in runs:
-                    runs.append("cli")
+            rows = {s["name"]: s for s in report["stages"]}
+            artifacts = rows["workspace"].get("cli_artifacts", {})
+            require(len(artifacts) > 1 and artifacts == rows["cli-artifacts"].get("cli_artifacts")
+                    and any(Path(p).stem == "ruvue" for p in artifacts)
+                    and all(re.fullmatch("[a-f0-9]{64}", h) for h in artifacts.values()), "Wrong CLI artifacts")
+            reuse = True
         else:
             require(row["status"] == "passed", f"Incomplete {row['name']}")
     for name in ("css", "groups", "quickjs"):
         missing = set(baseline[name]) - set(actual[name])
         require(not missing, f"Missing {name} {sorted(missing)}")
-    for case, (behavior, steps) in baseline["cases"].items():
+    for case, (behavior, steps, scenario) in baseline["cases"].items():
         for run in [batch, batch["generated"]] + ([batch["quickjs"]] if behavior == "script" else []):
             data = run["inputs"][case]
-            require(data["behavior"] == behavior and len(data["results"]) >= steps and
+            require(data["scenario"] == scenario and data["behavior"] == behavior and len(data["results"]) >= steps and
                     all(step["ok"] is True for step in data["results"]), f"Reduced batch case {case}")
     for test, expected in baseline["tests"].items():
-        missing = collections.Counter(expected) - collections.Counter(actual["tests"].get(test, []))
+        runs = collections.Counter(actual["tests"].get(test, []))
+        if reuse and "cli" in expected:
+            runs["cli"] = min(expected.count("cli"), runs["workspace"])
+        missing = collections.Counter(expected) - runs
         require(not missing, f"Missing passing test {test} {missing}")
     return actual
 

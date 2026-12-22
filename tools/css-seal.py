@@ -109,27 +109,33 @@ def main():
         lifecycle(cli, args)
         evidence["lifecycle"] = ["web-seal", "web-idle", "host-studio", "rust-tasks:ordinary",
                                  "rust-tasks:contents", "rust-tasks:reparent"]
-        run(*PYTHON, SUITE / "rollback.py", cli, "--browser", browser)
+        probes = evidence["probes"] = []
+
+        def probe(script, *options):
+            run(*PYTHON, script, cli, *options)
+            probes.append([script.name, *[arg for arg in options if isinstance(arg, str)]])
+
+        probe(SUITE / "rollback.py", "--browser", browser)
         # Geometry and movement must agree across scale changes and both VMs.
-        run(*PYTHON, ROOT / "tools/m35/clip.py", cli, renderer)
+        probe(ROOT / "tools/m35/clip.py", renderer)
         for scale in ("1", "1.25", "2"):
-            run(*PYTHON, ROOT / "tools/events/matrix.py", cli, renderer,
+            probe(ROOT / "tools/events/matrix.py", renderer,
                 "--case", "Movement", "--scale", scale)
         fixtures()
-        run(*PYTHON, SUITE / "verify.py", cli, "--browser", browser)
+        probe(SUITE / "verify.py", "--browser", browser)
         for extra in ([], ["--script"]):
-            run(*PYTHON, SUITE / "pointer_events.py", cli, "--browser", browser, *extra)
-            run(*PYTHON, SUITE / "pointer_events.py", cli, "--browser", browser, *extra,
+            probe(SUITE / "pointer_events.py", "--browser", browser, *extra)
+            probe(SUITE / "pointer_events.py", "--browser", browser, *extra,
                 "--invalid-variable")
-        run(*PYTHON, SUITE / "plain_click.py", cli)
-        for probe in ("details_events.py", "progress_events.py"):
-            run(*PYTHON, SUITE / probe, cli, renderer)
-        run(*PYTHON, SUITE / "popover_events.py", cli, renderer)
+        probe(SUITE / "plain_click.py")
+        for script in ("details_events.py", "progress_events.py"):
+            probe(SUITE / script, renderer)
+        probe(SUITE / "popover_events.py", renderer)
         for mode in ([], ["--negative"], ["--focus"], ["--focus", "--manual-parent"]):
-            run(*PYTHON, SUITE / "popover_stack.py", cli, renderer, browser, *mode)
+            probe(SUITE / "popover_stack.py", renderer, browser, *mode)
         for mode in ("auto", "manual", "hint"):
             for extra in ([], ["--rust"]):
-                run(*PYTHON, SUITE / "popover.py", cli, "--browser", browser,
+                probe(SUITE / "popover.py", "--browser", browser,
                     "--ruvis-path", renderer, "--mode", mode, "--autofocus", "--blur", *extra)
     if hashlib.sha256(cli.read_bytes()).hexdigest() != digest:
         raise SystemExit("CLI changed during acceptance")

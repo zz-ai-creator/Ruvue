@@ -1,0 +1,100 @@
+"""Integration and evidence rejection tests for the GitHub-only gate."""
+from pathlib import Path
+import tempfile
+import unittest
+
+from ci_batch import git, prepare
+from ci_evidence import check, inventory
+
+
+class Integration(unittest.TestCase):
+    def test_reviewed_batch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            def cmd(*args):
+                return git(root, *args)
+            cmd("init", "-q", "-b", "main")
+            cmd("config", "user.name", "test")
+            cmd("config", "user.email", "test@example.invalid")
+            cmd("remote", "add", "origin", root.as_posix())
+            cmd("commit", "--allow-empty", "-qm", "base")
+            base = cmd("rev-parse", "HEAD")
+            entries = []
+            for i, file in enumerate(["one", "two", "one"], 1):
+                cmd("switch", "-q", "--detach", base)
+                (root / file).write_text(str(i))
+                cmd("add", file)
+                cmd("commit", "-qm", file)
+                sha = cmd("rev-parse", "HEAD")
+                cmd("update-ref", f"refs/pull/{i}/head", sha)
+                entries.append(f"{i}@{sha}")
+            cmd("switch", "-q", "main")
+            head, branch = prepare(root, base, entries[:2], publish=True)
+            self.assertEqual(head, cmd("rev-parse", branch))
+            self.assertEqual(cmd("ls-tree", "--name-only", head).splitlines(), ["one", "two"])
+            for invalid in [[], entries, entries[:1] * 2, [f"1@{base}"], ["--help"]]:
+                with self.assertRaises(ValueError):
+                    prepare(root, base, invalid, publish=True)
+            with self.assertRaises(ValueError):
+                prepare(root, head, entries[:2], publish=True)
+            self.assertEqual(cmd("rev-parse", "HEAD"), base)
+            self.assertEqual(cmd("status", "--porcelain"), "")
+
+
+class Evidence(unittest.TestCase):
+    def setUp(self):
+        ids = dict(revision="commit", renderer="pin")
+        self.report = dict(**ids, level="L3", requested="L3", revision_verified=True, dirty=False,
+                           stages=[dict(name="hosts", tests=["test host ... ok"], status="passed")])
+        self.suite = dict(candidate=True, cli_sha256="cli", passed=["css"],
+                          batch=dict(cli="debug", groups=["group"]))
+        self.desktop = dict(**ids, lifecycle=["web"], probes=[["cli"]], core=False, suite=self.suite, cli_sha256="cli")
+        def inputs():
+            return {"case": dict(behavior="script", scenario="actions", results=[dict(ok=True)])}
+        self.batch = dict(**ids, dirty=False, mode="seal", engine="v8", cli="debug", releaseCli="cli",
+                          status="passed", inputs=inputs(), quickjs=dict(inputs=inputs()),
+                          generated=dict(inputs=inputs()))
+        self.baseline = dict(renderer="pin", lifecycle=["web"], probes=[["cli"]], **inventory(self.report, self.suite, self.batch))
+
+    def validate(self):
+        check(self.report, self.desktop, self.batch, self.baseline, "commit", "L3")
+
+    def test_cli_reuse_needs_both_artifact_maps_and_passing_tests(self):
+        self.baseline["stages"] = ["workspace", "cli-artifacts", "cli"]
+        self.baseline["tests"] = {"host": ["cli", "workspace"]}
+        rows = self.report["stages"] = [
+            dict(name="workspace", tests=["test host ... ok"], status="passed"),
+            dict(name="cli-artifacts", status="passed"),
+            dict(name="cli", status="reused", evidence="identical CLI artifacts in workspace")]
+        with self.assertRaises(ValueError):
+            self.validate()
+        for row in rows[:2]:
+            row["cli_artifacts"] = {"ruvue.exe": "a" * 64, "tests.exe": "b" * 64}
+        self.validate()
+        rows[1]["cli_artifacts"]["tests.exe"] = "c" * 64
+        with self.assertRaises(ValueError):
+            self.validate()
+
+    def test_missing_or_failed(self):
+        self.validate()
+        for obj, key, value in [
+            (self.report, "revision_verified", False), (self.report, "dirty", True),
+            (self.report, "revision", "stale"), (self.report, "stages", []),
+            (self.report["stages"][0], "tests", ["test host ... ignored"]),
+            (self.report["stages"][0], "status", "reused"),
+            (self.desktop, "probes", []), (self.desktop, "lifecycle", []),
+            (self.batch, "dirty", True), (self.batch["inputs"]["case"], "scenario", "replacement"),
+            (self.desktop, "renderer", "other"), (self.suite, "passed", []),
+            (self.batch, "engine", "quickjs"), (self.batch, "releaseCli", "other"),
+            (self.batch["generated"]["inputs"]["case"], "results", []),
+            (self.batch["quickjs"]["inputs"]["case"], "results", [dict(ok=False)]),
+        ]:
+            with self.subTest(key=key):
+                old, obj[key] = obj[key], value
+                with self.assertRaises(ValueError):
+                    self.validate()
+                obj[key] = old
+
+
+if __name__ == "__main__":
+    unittest.main()

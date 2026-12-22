@@ -1,16 +1,16 @@
 # Ruvue 验证分级与复验
 
-在仓库根目录使用 PowerShell 7、Python 3.12 和项目 Rust 工具链。先用 `-Plan` 查看实际命令。默认 Core 保留格式、依赖边界、编译器与后端全特性、严格 Clippy、工作区和独立 CLI 配置。原有 `-Native` 与 `-WebParity` 可叠加。
+在仓库根目录使用 PowerShell 7、Python 3.12 和项目 Rust 工具链。先用 `-Plan` 查看实际命令。默认 L1 只跑定向验证。显式 `-Level Core` 保留格式、依赖边界、编译器与后端全特性、严格 Clippy、工作区和独立 CLI 配置。原有 `-Native` 与 `-WebParity` 可叠加。
 
 | 责任人 | 入口 | 范围 |
 | --- | --- | --- |
 | 开发 | `./tools/verify.ps1 -Level L0` | 格式和工作区静态检查 |
 | 开发 | `./tools/verify.ps1 -Level L1 -Base main` | Git 直接改动的包 |
-| 交付 | `./tools/verify.ps1 -Level L2 -Base main` | 反向依赖闭包、严格检查、适用的视觉验证 |
-| 集成 | `./tools/verify.ps1 -Level L3` | Core、默认特性 Clippy、所有 CLI 忽略项、Chrome、独立 V8、网络图片、运行时探针、事件联编、CSS 与 Web 封版、Rust 热构建 |
-| 发布 | `./tools/verify.ps1 -Level L4` | L3、离线打包演练、release 工作区测试。另附跨平台与真机证据 |
+| GitHub 草稿 PR | `./tools/verify.ps1 -Level L2 -Base main` | 反向依赖闭包、严格检查、适用的视觉验证 |
+| GitHub 集成 | `./tools/verify.ps1 -Level L3` | Core、默认特性 Clippy、所有 CLI 忽略项、Chrome、独立 V8、网络图片、运行时探针、事件联编、CSS 与 Web 封版、Rust 热构建 |
+| GitHub 发布 | `./tools/verify.ps1 -Level L4` | L3、离线打包演练、release 工作区测试。另附跨平台与真机证据 |
 
-`-Base` 应指定任务起始提交。计算合并基点到工作树的差异，包括暂存、删除、移动两端和未跟踪文件。省略基点只看本地未提交差异。未知影响、空集合、清单和共享边界升级 L3。独立 V8 工程依赖 runtime 与 QuickJS，L2 闭包触及任一即升级。`-Package` 和单独指定的 `-Case` 用于定向复现，交付时须重新按基点选择。
+`-Base` 应指定任务起始提交。计算合并基点到工作树的差异，包括暂存、删除、移动两端和未跟踪文件。省略基点只看本地未提交差异。本地 L1 遇到未知影响、空集合、清单和共享边界时停止并要求显式选择包或用例。L2 独立命令遇到这些情况会升级 L3，只在完整环境执行。独立 V8 工程依赖 runtime 与 QuickJS，L2 闭包触及任一即升级。`-Package` 和单独指定的 `-Case` 用于定向复现，交付时由 CI 按基点重选。
 
 ```powershell
 ./tools/verify.ps1 -Level L1 -Package ruvue-web -Reuse
@@ -35,7 +35,21 @@ python tools/test_css_parity.py
 
 ## GitHub Actions
 
-PR 按反向依赖分组并行，不确定时跑完整 Core 和独立 V8。主线、发布分支和每日 UTC 02:27 跑回归及 Linux/macOS 纯库，定时记录上次成功阶段耗时。浏览器稳定性任务单列。可信主线和发布引用使用独立的 Windows 自托管 ruvue-desktop 执行器，设置仓库变量 RUVUE_DESKTOP_RUNNER 为 enabled，RUVUE_RENDERER_SHA 为完整提交，执行器设置 RUVIS_PATH。版本标签执行 L4。未配置时桌面验证待补，PR 不调度自托管机器。
+### 开发和合入
+
+1. 开发时运行 L0 或明确范围的 L1。用户要求只跑云端时，连定向测试也交由 Actions。在 PR 描述中提供仍需验证的行为。
+2. 草稿 PR 的 affected 作业在 GitHub 合并提交上按基点运行 L2，包括反向依赖、严格 lint 和适用的浏览器对照。未知影响跑 Core、浏览器稳定性和像素对照、独立 V8，必须在合入前通过 L3。草稿只提供反馈，不能作为准入凭据。
+3. 审阅后可将多项改动合为一个候选。使用 `python tools/ci_batch.py --base BASE_SHA 12@HEAD_SHA_12 15@HEAD_SHA_15`，将示例编号和所有 SHA 替换为已审阅的 40 位实际值。预览只写 Git 对象。加 `--publish` 再次确认远端引用并推送新候选分支。脚本从 origin 读取 main 和 PR 的 head，按给定顺序构造双亲提交，遇到冲突、重复或旧引用停止，不切换工作树。单项可直接用原 PR。
+4. 将目标为 main 的候选 PR 标记为 ready，触发合并结果的 L3。候选包含的提交、基点或合并树改变时，更新候选重新验证。失败先看报告，必要时按原审阅顺序拆批。合入只用普通合并提交，保留各来源历史。合入后核实原 PR 已包含在主线，再清理临时分支。
+5. 仓库所有者在 Settings → Rules → Rulesets 导入 [主线规则](../.github/ruvue-main.ruleset.json)。启用严格最新基点、禁止直推、删除和强推，要求 GitHub Actions 的 `Ruvue Gate` 和 `reference`。前者汇总范围规划、Windows 桌面和两种便携平台，后者验证双语文档、Web、CSS 和编辑器。认证状态以 GitHub 的实际规则与当前候选检查为准。无可用 Runner、跳过必需作业或缺少证据时禁止合入。信任有写权限的维护者。检查名称与应用绑定不会阻止改写工作流本身，工作流、基线及测试变更须单独审阅。
+
+### 证据与运行环境
+
+[工作流](../.github/workflows/verification.yml)在一次性托管 Windows 虚拟机取干净的固定 Ruvis 提交。用已安装 Chrome 和同次生成的参考图，保留原有像素阈值。记录镜像、浏览器、Rust、依赖版本和阶段耗时。不能将不同镜像和字体环境下的绝对时间当成同工况提速。真实 GPU、原生输入和系统 IME 需要专机另验，发布负责人在发布前核对，禁止把公开 PR 调度到持久化私有机器。
+
+基线来自封版提交 `d52c0cc`，含 22 个 L3 阶段、各阶段通过的 Rust 测试名称与次数、122 个 CSS 组、168 个批量用例和独立 QuickJS 子集。工具对比同一合并 SHA、Ruvis 版本、CLI 和批量回执摘要。额外核对独立探针、场景摘要及百万行列表离屏恢复。新增用例允许通过，删除或改名须在独立评审后更新基线。下载 verify-desktop 下的报告排查失败。灰度分支 `codex/ci-pilot-*` 在草稿上同时跑定向样本和完整门禁，比较同一合并提交两台独立冷启动 Windows 虚拟机的任务时间，单列队列和准备开销。这个时间差表示开发者等待范围变化。
+
+主线、发布分支、每日 UTC 02:27 和手工触发保留完整桌面和 Linux/macOS 纯库回归。每日只复用上次成功运行的阶段耗时做趋势对照。版本标签附加 L4 打包和 release 测试。尚未进入默认分支的配置不会接管每日任务。
 
 ## Windows 本地实测
 
