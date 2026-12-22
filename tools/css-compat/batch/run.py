@@ -15,6 +15,7 @@ sys.path[:0] = [str(HERE), str(HERE.parent)]
 import browser_case
 import visual_policy
 from browser_case import chrome
+from prime_fonts import prime_editor_font
 from native_hosts import verify_actions, verify_steps
 from offline_batch import batch, digest, encode, require
 from verify import ROOT, inventory, manifest
@@ -326,6 +327,8 @@ def generated_hosts(cli, inputs, slot, work, paints, report, target):
 def seal(cli, release, inputs, cases, out, work, paints, report):
     """Share one Chrome reference set across both engines and generated code."""
     report.update(mode="seal", releaseCli=digest(release.read_bytes()))
+    if browser_case.hosted() and "placeholder/standard" in cases:
+        report["fontPrime"] = prime_editor_font(cli, work)
     scripts = {k: v for k, v in cases.items() if v["behavior"] == "script"}
     rust = [i for i in inputs if cases[i["id"]]["behavior"] == "rust"]
     for name in ("resolution", "viewport_axes/live"):

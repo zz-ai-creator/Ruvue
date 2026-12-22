@@ -121,6 +121,8 @@ if __name__ == "__main__":
     data = path.read_bytes()
     require(hashlib.sha256(data).hexdigest() == suite["batch"]["report_sha256"], "Stale batch")
     batch = json.loads(data)
+    prime = path.parent / "font-prime/alphabet.png"
+    require(hashlib.sha256(prime.read_bytes()).hexdigest() == batch["fontPrime"], "Stale font prime")
     visual_receipts(batch, read(ROOT / "tools/css-compat/native-goldens.json"))
     actual = check(report, desktop, batch, read(BASE), os.environ["GITHUB_SHA"], sys.argv[1])
     (out / "verification/inventory.json").write_text(json.dumps(actual, indent=2), encoding="utf8")
