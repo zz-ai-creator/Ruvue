@@ -1,0 +1,11 @@
+<script setup lang="ts">
+import Relay from "./RelayTS.rv"
+const log=ref("")
+function record(e:PointerEvent){ if(e.currentTarget && "id" in e.currentTarget) log.value+=" "+e.type+"-"+e.currentTarget.id }
+</script>
+<template>
+  <window width="400px" height="200px">
+    <Relay @forward="record"/>
+    <text>Log{{ log }}</text>
+  </window>
+</template>

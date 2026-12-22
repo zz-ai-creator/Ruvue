@@ -1,0 +1,16 @@
+<script setup lang="ts">
+const value=ref("")
+const log=ref("")
+function block(e:InputEvent){
+ if(e.data==="X"){e.preventDefault();if(e.defaultPrevented) log.value+="!"}
+}
+function record(e:InputEvent){
+ if(e.target && "value" in e.target) log.value+=e.target.value
+}
+</script>
+<template>
+ <window width="640px" height="180px">
+  <input aria-label="Name" v-model="value" @beforeinput="block" @input="record"/>
+  <text>Log{{ log }}</text>
+ </window>
+</template>

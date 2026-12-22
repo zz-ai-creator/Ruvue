@@ -1,0 +1,12 @@
+<script lang="rust">
+use crate::views::NameField;
+#[derive(Default)]
+struct State {}
+</script>
+<template>
+  <window width="400px" height="320px">
+    <NameField>First</NameField>
+    <NameField/>
+    <NameField>Second</NameField>
+  </window>
+</template>

@@ -1,0 +1,4 @@
+<script lang="rust">
+struct Props { label:String }
+</script>
+<template><button>{{ label }}</button></template>

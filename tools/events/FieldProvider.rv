@@ -1,0 +1,10 @@
+<template><div><slot/></div></template>
+<script lang="rust">
+struct Props { required: bool }
+#[derive(Default)]
+struct State {}
+impl State {
+    fn provide_field_required(&self, props: &Props) -> bool { props.required }
+    fn provide_field_id(&self) -> String { "Account".into() }
+}
+</script>

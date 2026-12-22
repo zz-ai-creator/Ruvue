@@ -7,6 +7,8 @@ impl Style {
     pub(super) fn browser_defaults(&mut self, node: &UiNode, state: usize) {
         let tag = node.source_tag.as_str();
         let editor = is_editor(node);
+        // Inline SVG participates as a replaced atomic box until display overrides it.
+        self.atomic_inline = tag == "svg";
         // Semantic aliases share the layout defaults of their box type.
         let ordinary = matches!(
             ruvue_compiler::elements::layout_tag(tag),

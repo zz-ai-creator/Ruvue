@@ -38,8 +38,8 @@ metadata = json.loads(run("cargo", "metadata", "--locked", "--no-deps", "--forma
                           stdout=subprocess.PIPE).stdout)
 packages = {pkg["name"]: pkg for pkg in metadata["packages"]}
 for name, required in {
-    "ruvue-css": set(), "ruvue-web": set(), "ruvue-view": set(),
-    "ruvue-compiler": {"ruvue-css", "ruvue-view", "ruvue-parser"},
+    "ruvue-css": set(), "ruvue-web": set(), "ruvue-view": {"ruvue-web"},
+    "ruvue-compiler": {"ruvue-css", "ruvue-view", "ruvue-parser", "ruvue-web"},
     "ruvue-backend-ruvis": {"ruvue-css", "ruvue-view", "ruvue-compiler"},
     "ruvue-runtime": {"ruvue-view", "ruvue-web"},
 }.items():
@@ -48,10 +48,16 @@ for name, required in {
     if local != required:
         raise SystemExit(f"Unexpected dependencies for {name}: {sorted(local)}")
 
-# Exact published declaration surface at ba30972, normalized for CRLF.
-surface = Path("types/ruvue.d.ts").read_text(encoding="utf8").encode()
-if hashlib.sha256(surface).hexdigest() != "d405e72e0e870a391e92b8fa4ecfb90cc4bd05f79e031932d15c573031614fcb":
-    raise SystemExit("Public declaration drift from ba30972. Review outside the frozen release.")
+# E10 includes the event declarations and read-only Element.textContent. Lock the
+# complete transitive declaration surface, normalized for CRLF.
+for name, digest in {
+    "ruvue": "63359332744e602614b342ae7f7feac79352cb6a5f3101236e8c305a433c6c56",
+    "dispatch": "7cd8ca0723e32b80a938152d073fbad014c866494f6aa59983af5a2b9657375e",
+    "events": "13e033025fc05891d78e5307f1548397285841976c925374ed8abbd8696bbefc",
+}.items():
+    surface = Path(f"types/{name}.d.ts").read_text(encoding="utf8").encode()
+    if hashlib.sha256(surface).hexdigest() != digest:
+        raise SystemExit(f"Public declaration drift in {name}.d.ts from E10. Review before changing the contract.")
 if args.cli:
     cli = args.cli.resolve()
 else:

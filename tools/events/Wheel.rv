@@ -3,9 +3,9 @@
 struct State {log:String}
 impl State {
  fn voided(&mut self){}
- fn seen(&mut self,e:EventSnapshot,x:f64,y:f64,dx:f64,dy:f64,dz:f64,mode:f64,shift:bool,ctrl:bool,alt:bool,meta:bool){
+ fn seen(&mut self,e:Event,x:f64,y:f64,dx:f64,dy:f64,dz:f64,mode:f64,shift:bool,ctrl:bool,alt:bool,meta:bool){
    if dz==0. && !alt && !meta && e.event_phase()==3 {
-      self.log.push_str(&format!(" {x}/{y}:{dx}/{dy}/{mode}:{shift}/{ctrl}/{}",e.default_prevented));
+      self.log.push_str(&format!(" {x}/{y}:{dx}/{dy}/{mode}:{shift}/{ctrl}/{}",e.default_prevented()));
    }
  }
  fn scrolled(&mut self,y:f64){self.log.push_str(&format!(" S{y}"));}

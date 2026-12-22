@@ -46,6 +46,7 @@ fn same_rule(a: &StyleRule, b: &StyleRule) -> bool {
         default_rule,
         css_warnings,
         declaration_base,
+        component_source,
         scope,
         origin,
         media,
@@ -67,6 +68,7 @@ fn same_rule(a: &StyleRule, b: &StyleRule) -> bool {
         && *default_rule == b.default_rule
         && css_warnings.is_some() == b.css_warnings.is_some()
         && *declaration_base == b.declaration_base
+        && *component_source == b.component_source
         && *scope == b.scope
         && *origin == b.origin
         && *media == b.media

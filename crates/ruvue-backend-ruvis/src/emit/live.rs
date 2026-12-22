@@ -51,7 +51,9 @@ use ruvue_compiler::Resolver;
 struct Link {
     runs: Vec<(u8, String)>,
     href: Option<String>,
+    href_field: Option<(String, Option<String>)>,
     vector: Option<String>,
+    vector_fields: Option<[(bool, String); 2]>,
     image: Option<images::Source>,
     surface: Option<[String; 3]>,
     graphics: Option<(bool, String)>,
@@ -79,9 +81,13 @@ struct Link {
     editor_input: Option<String>,
     keys: Vec<KeyBinding>,
     role: Option<String>,
+    authored_role: Option<String>,
+    role_field: Option<String>,
     element_id: Option<(bool, String)>,
     label_for: Option<(bool, String)>,
     aria_current: Option<(bool, String)>,
+    inert: Option<(bool, String)>,
+    aria_busy: Option<(bool, String)>,
     aria_pressed: Option<(bool, String)>,
     aria_modal: Option<(bool, String)>,
     dismiss_clear: bool,
@@ -104,6 +110,7 @@ struct Link {
     value_text: Option<(bool, String)>,
     tab_index: Option<(bool, String)>,
     orientation: Option<(bool, String)>,
+    range_step: Option<(bool, String)>,
     value_min: Option<(bool, String)>,
     value_max: Option<(bool, String)>,
     value_now: Option<(bool, String)>,
@@ -125,6 +132,8 @@ struct Link {
     default_value: Option<String>,
     reset_action: Option<String>,
     selection: Option<[String; 3]>,
+    choice_name: Option<String>,
+    choice_value: Option<String>,
     entry_name: Option<String>,
     entry_value: Option<String>,
     form_id: Option<String>,
@@ -482,52 +491,65 @@ struct Pass<'a> {
     path: &'a Path,
     src: &'a str,
 
+    display_rules: Vec<ruvue_css::StyleRule>,
     inline_rules: BTreeMap<(usize, String), Vec<String>>,
     links: Vec<Link>,
     resolver: Resolver,
     inputs: BTreeSet<PathBuf>,
 }
 
-// Only serialize validated geometry. Never forward arbitrary XML to the host.
-fn vector(n: &UiNode) -> Result<String, &'static str> {
-    let bounds = n
-        .attribute("viewBox")
-        .and_then(|v| v.parse::<svgtypes::ViewBox>().ok())
-        .filter(|b| {
-            [b.x, b.y, b.w, b.h]
-                .iter()
-                .all(|x| x.is_finite() && x.abs() <= 1e6)
-                && b.w >= 0.001
-                && b.h >= 0.001
-        })
-        .ok_or("Expected a finite SVG viewBox with positive dimensions")?;
+fn vector(
+    n: &UiNode,
+    link: &mut Link,
+    binding: &impl Fn(&str, usize) -> Result<String, Diagnostic>,
+    error: &impl Fn(usize, String) -> Diagnostic,
+) -> Result<(), Diagnostic> {
     let [path] = n.children.as_slice() else {
-        return Err("Expected a single SVG path");
+        return Err(error(n.byte, "Expected a single SVG path".into()));
     };
     if path.tag != "path"
         || !path.children.is_empty()
         || !matches!(path.flow, Flow::Always)
-        || path
-            .attributes
-            .iter()
-            .any(|a| a.role != Role::Literal || !matches!(a.spelling.as_str(), "d" | "fill"))
+        || path.attributes.iter().any(|a| {
+            !matches!(
+                (a.name.as_str(), a.role),
+                ("d", Role::Literal | Role::Binding) | ("fill", Role::Literal)
+            )
+        })
         || path.attribute("fill") != Some("currentColor")
     {
-        return Err("Expected a static path with fill=\"currentColor\"");
+        return Err(error(
+            path.byte,
+            "Expected a single path with currentColor fill".into(),
+        ));
     }
-    let d = path.attribute("d").ok_or("Missing SVG path data")?;
-    if d.len() > 65536
-        || d.contains(['<', '>', '&', '"'])
-        || !d.is_ascii()
-        || d.trim().is_empty()
-        || svgtypes::PathParser::from(d).any(|s| s.is_err())
-    {
-        return Err("Invalid SVG path data");
+    let field = |node: &UiNode, name: &str| {
+        let mut attrs = node.attributes.iter().filter(|a| a.name == name);
+        let a = attrs
+            .next()
+            .filter(|_| attrs.next().is_none())
+            .ok_or_else(|| error(node.byte, format!("Expected one SVG {name}")))?;
+        match a.role {
+            Role::Literal => Ok((false, a.value.clone())),
+            Role::Binding => Ok((true, binding(&a.value, a.byte)?)),
+            _ => Err(error(a.byte, format!("Invalid SVG {name}"))),
+        }
+    };
+    let b = field(n, "viewBox")?;
+    let d = field(path, "d")?;
+    if b.0 || d.0 {
+        if !b.0 {
+            ruvue_view::svg::view_box(&b.1).map_err(|s| error(n.byte, s.into()))?;
+        }
+        if !d.0 {
+            ruvue_view::svg::validate_path(&d.1).map_err(|s| error(path.byte, s.into()))?;
+        }
+        link.vector_fields = Some([b, d]);
+    } else {
+        link.vector =
+            Some(ruvue_view::svg::template(&b.1, &d.1).map_err(|s| error(n.byte, s.into()))?);
     }
-    Ok(format!(
-        r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="{} {} {} {}"><path fill="currentColor" d="{d}"/></svg>"#,
-        bounds.x, bounds.y, bounds.w, bounds.h
-    ))
+    Ok(())
 }
 
 impl Pass<'_> {
@@ -540,12 +562,6 @@ impl Pass<'_> {
     ) -> Result<(), Diagnostic> {
         let error = |at, msg: String| Diagnostic::new(self.path, self.src, at, msg);
         link.byte = n.byte;
-        if n.tag == "svg" {
-            link.vector = Some(vector(n).map_err(|msg| error(n.byte, msg.into()))?);
-            n.tag = "div".into();
-            n.attributes.retain(|a| a.spelling != "viewBox");
-            n.children.clear();
-        }
         let row_name;
         let mut item = outer;
         match &n.flow {
@@ -587,7 +603,13 @@ impl Pass<'_> {
             }
             Err(error(at, format!("Invalid host binding {v}")))
         };
-        inline::prepare(n, &mut link, &binding, &error)?;
+        if n.tag == "svg" {
+            vector(n, &mut link, &binding, &error)?;
+            n.tag = "div".into();
+            n.attributes.retain(|a| a.name != "viewBox");
+            n.children.clear();
+        }
+        inline::prepare(n, &mut link, &self.display_rules, &binding, &error)?;
         if matches!(n.flow, Flow::If(_))
             && let Some(v) = link.condition.take()
         {
@@ -981,8 +1003,10 @@ impl Pass<'_> {
         // Native choice lowering retains authored literals separately.
         // Its synthesized accessibility attributes are not CSS attributes.
         let choice = matches!(n.source_tag.as_str(), "progress" | "select" | "option")
-            || n.source_tag == "input" && matches!(n.attribute("type"), Some("checkbox" | "radio"));
+            || n.source_tag == "input"
+                && matches!(n.attribute("type"), Some("checkbox" | "radio" | "range"));
         let mut heading_level = None;
+        let range_input = n.source_tag == "input" && n.attribute("type") == Some("range");
         let choice_checkbox = n.source_tag == "input" && n.attribute("role") == Some("checkbox");
         if n.attributes.iter().any(|a| a.name == "hidden")
             && n.attributes.iter().any(|a| a.name == "v-show")
@@ -1356,6 +1380,10 @@ impl Pass<'_> {
                         return Err(error(a.byte, "Duplicate aria-description".into()));
                     }
                 }
+                Role::Binding if a.name == "role" && n.source_tag == "button" => {
+                    link.role_field = Some(binding(&a.value, a.byte)?);
+                    link.role = Some("menuitem".into());
+                }
                 Role::Literal
                     if a.name == "role"
                         && matches!(
@@ -1370,6 +1398,7 @@ impl Pass<'_> {
                                 | "tab"
                                 | "tablist"
                                 | "radiogroup"
+                                | "slider"
                                 | "progressbar"
                                 | "spinbutton"
                                 | "menu"
@@ -1390,6 +1419,7 @@ impl Pass<'_> {
                     if !choice {
                         attrs.push(selector_input(&a));
                     }
+                    link.authored_role = Some(a.value.clone());
                     link.role = Some(a.value)
                 }
                 Role::Binding
@@ -1421,6 +1451,8 @@ impl Pass<'_> {
                         "aria-expanded"
                             | "aria-current"
                             | "aria-pressed"
+                            | "aria-busy"
+                            | "inert"
                             | "aria-modal"
                             | "aria-disabled"
                             | "aria-selected"
@@ -1431,6 +1463,7 @@ impl Pass<'_> {
                             | "aria-required"
                             | "tabindex"
                             | "aria-orientation"
+                            | "$range-step"
                             | "aria-valuemin"
                             | "aria-valuemax"
                             | "aria-valuenow"
@@ -1443,7 +1476,12 @@ impl Pass<'_> {
                     let dynamic = a.role == Role::Binding;
                     // Host bindings consume the value, but literal attributes
                     // remain CSS selector inputs. Never match a binding expression.
-                    let synthesized = choice && a.name == "aria-required"
+                    let synthesized = range_input
+                        && matches!(
+                            a.name.as_str(),
+                            "$range-step" | "aria-valuemin" | "aria-valuemax" | "aria-valuenow"
+                        )
+                        || choice && a.name == "aria-required"
                         || n.source_tag == "progress"
                             && matches!(a.name.as_str(), "aria-valuemax" | "aria-valuenow");
                     if !dynamic && !synthesized {
@@ -1453,7 +1491,7 @@ impl Pass<'_> {
                         binding(&a.value, a.byte)?
                     } else {
                         match a.name.as_str() {
-                            "aria-valuetext" | "placeholder" => a.value,
+                            "$range-step" | "aria-valuetext" | "placeholder" => a.value,
                             "aria-current"
                                 if matches!(
                                     a.value.as_str(),
@@ -1465,6 +1503,7 @@ impl Pass<'_> {
                             "aria-current" if !matches!(a.value.as_str(), "true" | "false") => {
                                 return Err(error(a.byte, "Invalid aria-current token".into()));
                             }
+                            "inert" => "true".into(),
                             "aria-checked" if a.value == "mixed" => a.value,
                             "tabindex" => match a.value.as_str() {
                                 "-1" | "0" => a.value,
@@ -1517,6 +1556,8 @@ impl Pass<'_> {
                         && matches!(
                             a.name.as_str(),
                             "aria-invalid"
+                                | "aria-busy"
+                                | "inert"
                                 | "readonly"
                                 | "aria-disabled"
                                 | "aria-expanded"
@@ -1536,6 +1577,8 @@ impl Pass<'_> {
                     }
                     let target = match a.name.as_str() {
                         "aria-current" => &mut link.aria_current,
+                        "inert" => &mut link.inert,
+                        "aria-busy" => &mut link.aria_busy,
                         "aria-pressed" => &mut link.aria_pressed,
                         "aria-modal" => &mut link.aria_modal,
                         "aria-expanded" => &mut link.expanded,
@@ -1548,6 +1591,7 @@ impl Pass<'_> {
                         "required" => &mut link.required,
                         "tabindex" => &mut link.tab_index,
                         "aria-orientation" => &mut link.orientation,
+                        "$range-step" => &mut link.range_step,
                         "aria-valuemin" => &mut link.value_min,
                         "aria-valuemax" => &mut link.value_max,
                         "aria-valuenow" => &mut link.value_now,
@@ -1578,6 +1622,17 @@ impl Pass<'_> {
                         ));
                     }
                     link.disabled = Some("true".into())
+                }
+                Role::Binding
+                    if (choice && n.source_tag == "input" || n.source_tag == "button")
+                        && matches!(a.name.as_str(), "name" | "value") =>
+                {
+                    let dest = if a.name == "name" {
+                        &mut link.choice_name
+                    } else {
+                        &mut link.choice_value
+                    };
+                    *dest = Some(binding(&a.value, a.byte)?);
                 }
                 Role::Binding if field && a.name == "value" && (name(&a.value) || self.native) => {
                     if link.editor.replace(binding(&a.value, a.byte)?).is_some() {
@@ -1723,10 +1778,15 @@ impl Pass<'_> {
             ));
         }
         if button {
-            if link.role.as_deref().is_some_and(|r| r != "button") {
+            if link.role.as_deref().is_some_and(|r| {
+                !matches!(
+                    r,
+                    "button" | "tab" | "menuitem" | "menuitemcheckbox" | "menuitemradio"
+                )
+            }) {
                 return Err(error(n.byte, "Conflicting role on button".into()));
             }
-            link.role = Some("button".into());
+            link.role.get_or_insert_with(|| "button".into());
             if link.label.is_none()
                 && link.label_field.is_none()
                 && link.slot_label.is_none()
@@ -1787,6 +1847,7 @@ impl Pass<'_> {
         if (link.aria_required.is_some() || link.invalid.is_some())
             && !field
             && !matches!(role, Some("combobox" | "checkbox" | "radio" | "radiogroup"))
+            && !(choice && role == Some("switch"))
         {
             return Err(error(
                 n.byte,
@@ -1801,7 +1862,11 @@ impl Pass<'_> {
             ));
         }
         let passive = matches!(role, Some("tablist" | "radiogroup" | "progressbar"));
-        if role == Some("spinbutton") {
+        if role == Some("slider") {
+            if !range_input {
+                return Err(error(n.byte, "Use input type=range for slider".into()));
+            }
+        } else if role == Some("spinbutton") {
             if !field || link.password || link.multiline {
                 return Err(error(
                     n.byte,
@@ -1862,20 +1927,27 @@ impl Pass<'_> {
                 ));
             }
         } else if matches!(role, Some("menu" | "form" | "separator")) {
-            if activation {
+            // A delegated DOM listener does not give a menu container
+            // a default activation action or a sequential focus stop.
+            if activation && role != Some("menu") {
                 return Err(error(
                     n.byte,
-                    "Menu, form and separator are noninteractive roles".into(),
+                    "Form and separator are noninteractive roles".into(),
                 ));
             }
         } else if passive {
-            if activation || unnamed {
+            if unnamed || activation && role != Some("tablist") {
                 return Err(error(
                     n.byte,
-                    "Group and progress roles require aria-label and do not accept @click".into(),
+                    "Group and progress roles require a name. Only tablist accepts delegated clicks here".into(),
                 ));
             }
-        } else if role.is_some() && !document_role && !button && (!activation || unnamed) {
+        } else if role.is_some()
+            && !document_role
+            && !button
+            && ((!activation && !(choice && matches!(role, Some("checkbox" | "radio" | "switch"))))
+                || unnamed)
+        {
             return Err(error(
                 n.byte,
                 "Interactive roles require @click and aria-label".into(),
@@ -1885,6 +1957,7 @@ impl Pass<'_> {
             link.role.as_deref(),
             Some("checkbox" | "radio" | "switch" | "menuitemcheckbox" | "menuitemradio")
         ) != link.checked.is_some()
+            && link.role_field.is_none()
         {
             return Err(error(
                 n.byte,
@@ -1943,7 +2016,7 @@ impl Pass<'_> {
             {
                 return Err(error(n.byte, "Invalid progressbar range or value".into()));
             }
-        } else if role != Some("spinbutton")
+        } else if !matches!(role, Some("spinbutton" | "slider"))
             && (link.value_min.is_some() || link.value_max.is_some() || link.value_now.is_some())
         {
             return Err(error(
@@ -1952,7 +2025,9 @@ impl Pass<'_> {
                     .into(),
             ));
         }
-        if role == Some("tab") && link.selected.is_none() {
+        // Synthesized tab groups need a selection binding for roving focus.
+        // Native buttons retain their own tabindex and may omit selection.
+        if role == Some("tab") && !button && link.selected.is_none() {
             return Err(error(n.byte, "A tab requires aria-selected".into()));
         }
         if link.aria_current.is_some() && role.is_none() && !field && !activation {
@@ -2001,7 +2076,10 @@ impl Pass<'_> {
             ));
         }
         if link.value_text.is_some()
-            && !matches!(role, Some("combobox" | "progressbar" | "spinbutton"))
+            && !matches!(
+                role,
+                Some("combobox" | "progressbar" | "spinbutton" | "slider")
+            )
             || link.selected.is_some() && !matches!(role, Some("option" | "tab"))
         {
             return Err(error(
@@ -2301,6 +2379,25 @@ fn compile_inner(
         native: c.rust.is_some(),
         path,
         src: &src,
+        display_rules: c
+            .styles
+            .iter()
+            .filter(|r| {
+                r.media.is_none()
+                    && r.media_upper.is_none()
+                    && r.prefers_dark.is_none()
+                    && r.landscape.is_none()
+                    && r.viewport_ranges.empty()
+                    && r.reduced_motion.is_none()
+                    && !r.starting
+                    && r.values.iter().any(|d| d.name == "display")
+            })
+            .map(|r| {
+                let mut rule = r.clone();
+                rule.values.retain(|d| d.name == "display");
+                rule
+            })
+            .collect(),
         inline_rules: c
             .styles
             .iter()
@@ -2403,6 +2500,8 @@ fn compile_inner(
             ("placement", &link.popup_placement, ValueType::String),
             ("for", &link.label_for, ValueType::String),
             ("aria-current", &link.aria_current, ValueType::String),
+            ("inert", &link.inert, ValueType::Bool),
+            ("aria-busy", &link.aria_busy, ValueType::Bool),
             ("aria-pressed", &link.aria_pressed, ValueType::Bool),
             ("aria-modal", &link.aria_modal, ValueType::Bool),
             ("aria-expanded", &link.expanded, ValueType::Bool),
@@ -2432,6 +2531,7 @@ fn compile_inner(
             ),
             ("tabindex", &link.tab_index, ValueType::Int),
             ("aria-orientation", &link.orientation, ValueType::String),
+            ("step", &link.range_step, ValueType::Float),
             ("aria-valuemin", &link.value_min, ValueType::Float),
             ("aria-valuemax", &link.value_max, ValueType::Float),
             ("aria-valuenow", &link.value_now, ValueType::Float),
@@ -2444,17 +2544,24 @@ fn compile_inner(
                     p.ty == ty
                         || matches!(attr, "aria-current" | "draggable") && p.ty == ValueType::Bool
                         || ty == ValueType::Float && p.ty == ValueType::Int
-                        || matches!(attr, "aria-valuemin" | "aria-valuemax" | "aria-valuenow")
-                            && link.role.as_deref() == Some("spinbutton")
-                            && p.access == Access::Computed
+                        || matches!(
+                            attr,
+                            "step" | "aria-valuemin" | "aria-valuemax" | "aria-valuenow"
+                        ) && matches!(
+                            link.role.as_deref(),
+                            Some("spinbutton" | "progressbar" | "slider")
+                        ) && p.access == Access::Computed
                             && p.ty == ValueType::String
-                        || attr == "tabindex" && p.ty == ValueType::Float
+                        || attr == "tabindex"
+                            && (p.ty == ValueType::Float
+                                || p.access == Access::Computed && p.ty == ValueType::String)
                         || attr == "aria-selected"
                             && link.role.as_deref() == Some("tab")
                             && p.access == Access::Computed
                             && p.ty == ValueType::String
                         || attr == "aria-checked"
-                            && link.role.as_deref() == Some("checkbox")
+                            && (link.role.as_deref() == Some("checkbox")
+                                || link.role_field.is_some())
                             && p.ty == ValueType::String
                 })
             {
@@ -2845,9 +2952,11 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         let mut attrs = String::new();
         writeln!(
             attrs,
-            "keys:&{:?},role:{:?},state:{:?},value_text:{:?},",
+            "role_field:{:?},keys:&{:?},role:{:?},authored_role:{:?},state:{:?},value_text:{:?},",
+            link.role_field,
             link.keys,
             link.role,
+            link.authored_role,
             link.expanded
                 .as_ref()
                 .filter(|_| link.role.as_deref() == Some("combobox"))
@@ -2858,15 +2967,15 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         .unwrap();
         writeln!(
             attrs,
-            "choice_model:{:?},radio_group:{:?},native_choice:{},aria_current:{:?},aria_pressed:{:?},aria_modal:{:?},dismiss_clear:{},viewport_modal:{},expanded:{:?},controls:{:?},aria_disabled:{:?},has_popup:{:?},popup_gap:{:?},popup_x:{:?},popup_y:{:?},popup_height:{:?},popup_auto_width:{},popup_autofocus:{},popup_placement:{:?},",
+            "choice_model:{:?},radio_group:{:?},native_choice:{},aria_current:{:?},inert:{:?},aria_busy:{:?},aria_pressed:{:?},aria_modal:{:?},dismiss_clear:{},viewport_modal:{},expanded:{:?},controls:{:?},aria_disabled:{:?},has_popup:{:?},popup_gap:{:?},popup_x:{:?},popup_y:{:?},popup_height:{:?},popup_auto_width:{},popup_autofocus:{},popup_placement:{:?},",
             link.choice_model,link.radio_group,matches!(node.primitive.as_str(),"input"|"progress"|"select") && link.editor.is_none(),
-            link.aria_current, link.aria_pressed, link.aria_modal,link.dismiss_clear,link.viewport_modal, link.expanded, link.controls, link.aria_disabled, link.has_popup, link.popup_gap, link.popup_x,link.popup_y,link.popup_height,link.popup_auto_width,link.popup_autofocus,link.popup_placement
+            link.aria_current, link.inert, link.aria_busy, link.aria_pressed, link.aria_modal,link.dismiss_clear,link.viewport_modal, link.expanded, link.controls, link.aria_disabled, link.has_popup, link.popup_gap, link.popup_x,link.popup_y,link.popup_height,link.popup_auto_width,link.popup_autofocus,link.popup_placement
         )
         .unwrap();
         writeln!(
             attrs,
-            "tab_index:{:?},orientation:{:?},value_min:{:?},value_max:{:?},value_now:{:?},",
-            link.tab_index, link.orientation, link.value_min, link.value_max, link.value_now
+            "tab_index:{:?},orientation:{:?},range_step:{:?},value_min:{:?},value_max:{:?},value_now:{:?},",
+            link.tab_index, link.orientation, link.range_step, link.value_min, link.value_max, link.value_now
         )
         .unwrap();
         writeln!(
@@ -2891,8 +3000,18 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
             link.inline, link.disabled, link.readonly, link.placeholder, link.invalid
         )
         .unwrap();
-        write!(out, "runs:&{:?},href:{:?},", link.runs, link.href).unwrap();
-        writeln!(attrs, "vector:{:?},", link.vector).unwrap();
+        write!(
+            out,
+            "runs:&{:?},href:{:?},href_field:{:?},",
+            link.runs, link.href, link.href_field
+        )
+        .unwrap();
+        writeln!(
+            attrs,
+            "vector:{:?},vector_fields:{:?},",
+            link.vector, link.vector_fields
+        )
+        .unwrap();
         writeln!(
             attrs,
             "aria_hidden:{:?},aria_description:{:?},indeterminate:{:?},autofocus:{},",
@@ -2926,7 +3045,12 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         writeln!(out, "literal_text:{:?},", node.resource("text")).unwrap();
         rows.push(out.split_off(row_start));
         inline::emit_runs(out, node, link);
-        writeln!(out, "language:{:?},", node.styles[0].language).unwrap();
+        writeln!(
+            out,
+            "html_rtl:{},language:{:?},",
+            node.styles[0].html_rtl, node.styles[0].language
+        )
+        .unwrap();
         write!(
             attrs,
             "multiline:{},password:{},",
@@ -2935,8 +3059,8 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         .unwrap();
         write!(
             attrs,
-            "popover:{:?},default_value:{:?},reset_action:{:?},selection:{:?},entry_name:{:?},entry_value:{:?},form_id:{:?},no_validate:{},button_action:{:?},",
-            link.popover,link.default_value, link.reset_action, link.selection, link.entry_name,link.entry_value,link.form_id, link.no_validate, link.button_action
+            "popover:{:?},default_value:{:?},reset_action:{:?},selection:{:?},choice_name:{:?},choice_value:{:?},entry_name:{:?},entry_value:{:?},form_id:{:?},no_validate:{},button_action:{:?},",
+            link.popover,link.default_value, link.reset_action, link.selection,link.choice_name,link.choice_value, link.entry_name,link.entry_value,link.form_id, link.no_validate, link.button_action
         )
         .unwrap();
         let next = options.len();
@@ -2945,6 +3069,7 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         let resize: Vec<_> = node.live_styles.iter().map(|s| s.resize).collect();
         write!(out, "resize:&{resize:?},").unwrap();
         if link.editor.is_some()
+            || link.image.is_some()
             || node
                 .live_styles
                 .iter()
@@ -2958,7 +3083,7 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         } else {
             out.push_str("editor_style:|_|unreachable!(),");
         }
-        let editor_inks = if link.editor.is_some() {
+        let editor_inks = if link.editor.is_some() || link.image.is_some() {
             node.live_styles
                 .iter()
                 .map(|s| s.text_ink())
@@ -3008,14 +3133,22 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         for style in node.live_styles.iter() {
             write!(
                 out,
-                "({:?},{:?},{:?},{},{},{},{:?}),",
+                "({:?},{:?},{:?},{},{},{},{:?},{:?},{},{:?},{},{:?}),",
                 style.cursor,
                 style.selectable,
                 style.overscroll,
                 style.plain_control,
                 style.hide_scrollbars,
                 style.pointer_excluded,
-                style.visibility
+                style.visibility,
+                (
+                    style.layout.contains_key("position"),
+                    style.compositing_hint
+                ),
+                style.range_vertical,
+                style.relative_background,
+                style.scheme.as_deref() == Some("dark"),
+                style.underline_style
             )
             .unwrap();
         }
@@ -3312,8 +3445,8 @@ fn script_module(
             let types = params
                 .iter()
                 .map(|ty| {
-                    components::binding_type(ty)
-                        .ok_or("Expected a scalar or scalar array event payload")
+                    components::event_type(ty)
+                        .ok_or("Expected an event, scalar or scalar array payload")
                 })
                 .collect::<Result<Vec<_>, _>>()?;
             events.push(format!("{event:?}:{types:?}"));
@@ -3324,7 +3457,7 @@ fn script_module(
             const types=({{__proto__:null,{events}}})[event];
             if(!types)throw TypeError("Unknown component event "+event);
             if(args.length!==types.length)throw TypeError("Invalid event arity: "+event);
-            args.forEach((v,i)=>__checkValue(types[i],v));
+            args.forEach((v,i)=>__rvCheckEvent(types[i],v,__checkValue));
             __rvRecordEmission?.(event,args,0,"");
         }};"#
         )
@@ -3425,6 +3558,7 @@ pub use delta::{WatchFrame, WatchState};
 
 fn web_binding() -> String {
     let source = include_str!("web/scheduler.js");
+    let platform = ruvue_compiler::web_event_adapter();
     let mut out = String::with_capacity(source.len());
     for part in source.split_inclusive('\n') {
         out.push_str(match part.trim() {
@@ -3433,6 +3567,8 @@ fn web_binding() -> String {
             "/*WEB:gradient*/" => include_str!("web/gradient.js"),
             "/*WEB:geometry*/" => include_str!("web/geometry.js"),
             "/*WEB:abort*/" => include_str!("web/abort.js"),
+            "/*WEB_PLATFORM*/" => &platform,
+            "/*WEB:synthetic*/" => include_str!("web/synthetic.js"),
             "/*WEB:events*/" => include_str!("web/events.js"),
             "/*WEB:collections*/" => include_str!("web/collections.js"),
             "/*WEB:observers*/" => include_str!("web/observers.js"),
@@ -3449,6 +3585,7 @@ fn web_binding() -> String {
     out
 }
 const INLINE_STYLE_KEYS: &[&str] = &[
+    "transform",
     "border-radius",
     "width",
     "height",
@@ -3467,6 +3604,7 @@ const INLINE_STYLE_KEYS: &[&str] = &[
     "flex-grow",
     "flex-shrink",
     "background",
+    "background-image",
     "color",
 ];
 
@@ -3486,7 +3624,7 @@ fn runtime(ui: &StaticUi, links: &[Link], shared: bool) -> String {
             .join("\n")
             .replace(", serde::Serialize, serde::Deserialize)]", ")]")
     };
-    let mut out = include_str!("runtime.inc").replace("/* @inline_style_keys */", &format!("{INLINE_STYLE_KEYS:?}")).replace("// @native_order_methods",include_str!("native_order.inc")).replace("// @html_popovers",include_str!("popover.inc")).replace("// @css_motion", &format!("{data}\n{}",include_str!("motion.inc"))).replace(
+    let mut out = include_str!("runtime.inc").replace("// @transform_values",include_str!("../style/motion/operation.rs")).replace("// @relative_parser",ruvue_css::RELATIVE_GRADIENT_SOURCE).replace("/* @inline_style_keys */", &format!("{INLINE_STYLE_KEYS:?}")).replace("// @native_order_methods",include_str!("native_order.inc")).replace("// @html_popovers",include_str!("popover.inc")).replace("// @css_motion", &format!("{data}\n{}",include_str!("motion.inc"))).replace(
         "// @apply_inset_outline",
         if shared || inset {
             r#"

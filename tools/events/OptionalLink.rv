@@ -1,0 +1,25 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { step:i32, clicks:i32 }
+impl State {
+    fn destination(&self)->Option<String> {
+        match self.step { 1=>Some(String::new()), 2=>Some("#target".into()), _=>None }
+    }
+    fn order(&self)->Option<i32> {
+        if self.step==2 { Some(-1) } else { None }
+    }
+    fn advance(&mut self) { self.step=(self.step+1)%3; }
+    fn follow(&mut self, event:PointerEvent) {
+        event.prevent_default();
+        if event.default_prevented() { self.clicks+=1; }
+    }
+}
+</script>
+<template>
+  <window width="360px" height="200px">
+    <button @click="advance()">Change</button>
+    <a role="link" :href="destination" :tabindex="order" @click="follow">Jump</a>
+    <button>Next</button>
+    <div>Clicks {{ clicks }}!</div>
+  </window>
+</template>

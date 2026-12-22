@@ -2298,6 +2298,7 @@ dependencies = [
  "base64",
  "ruvue-view",
  "ruvue-web",
+ "scoped-tls",
  "serde",
  "serde_json",
 ]
@@ -2307,7 +2308,9 @@ name = "ruvue-view"
 version = "0.2.0"
 dependencies = [
  "crc32fast",
+ "ruvue-web",
  "serde",
+ "svgtypes",
 ]
 
 [[package]]

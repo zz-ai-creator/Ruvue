@@ -22,18 +22,59 @@ fn anonymous(at: usize, conditional: bool, children: Vec<UiNode>) -> UiNode {
         children: vec![],
     }
 }
+fn span_container(n: &UiNode) -> bool {
+    n.tag == "span" && n.children.iter().any(|child| !phrasing(child))
+}
+
 fn phrasing(c: &UiNode) -> bool {
     c.content.is_some()
-        || matches!(c.tag.as_str(), "span" | "br")
+        || c.tag == "br"
+        || (c.tag == "span" && !span_container(c))
         || (c.tag == "text" && c.attributes.is_empty() && matches!(c.flow, Flow::Always))
 }
 
 pub(super) fn prepare(
     n: &mut UiNode,
     link: &mut Link,
+    display_rules: &[ruvue_css::StyleRule],
     binding: &impl Fn(&str, usize) -> Result<String, Diagnostic>,
     error: &impl Fn(usize, String) -> Diagnostic,
 ) -> Result<(), Diagnostic> {
+    let explicit_runs = n
+        .children
+        .iter()
+        .any(|c| matches!(c.tag.as_str(), "span" | "br"));
+    // A flex item has its own text metrics. Do not flatten it into the
+    // parent's shaped run before the normal style pass sees its selector.
+    let span_box = n.tag == "span" && explicit_runs;
+    if span_box {
+        n.tag = "div".into();
+    }
+    let flex_items = explicit_runs
+        && n.children.iter().all(|c| match &c.content {
+            Some(Content::Literal(s)) => s.trim().is_empty(),
+            Some(_) => false,
+            None => true,
+        })
+        && matches!(n.tag.as_str(), "div" | "button" | "label" | "a")
+        && !display_rules.is_empty()
+        && crate::style::Style::lower(
+            n,
+            &display_rules.iter().collect::<Vec<_>>(),
+            None,
+            &[],
+            0,
+            0.,
+        )
+        .is_ok_and(|s| s.explicit_flex());
+    // Keep the source span for selector matching, but give an explicit
+    // flex container its own layout box before shaping its child spans.
+    if span_box && !flex_items {
+        n.tag = "span".into();
+    }
+    if span_container(n) {
+        n.tag = "div".into();
+    }
     let tag = n.tag.as_str();
     if tag == "hr" {
         if !n.children.is_empty() {
@@ -45,28 +86,46 @@ pub(super) fn prepare(
     let paragraph = tag == "p" || HEADINGS.contains(&tag);
     let anchor = tag == "a";
     if anchor {
+        n.attributes
+            .retain(|a| !(a.name == "role" && a.role == Role::Literal && a.value == "link"));
         let mut targets = n.attributes.iter().filter(|a| a.name == "href");
         let href = targets
             .next()
-            .filter(|a| a.role == Role::Literal && targets.next().is_none())
-            .filter(|a| !a.value.trim().is_empty())
-            .ok_or_else(|| error(n.byte, "An anchor requires a literal href".into()))?;
-        link.href = Some(href.value.clone());
-        // Preserve the validated source attribute after moving navigation into the host.
-        for a in &mut n.attributes {
-            if a.name == "href" {
-                a.role = Role::Selector;
+            .filter(|_| targets.next().is_none())
+            .ok_or_else(|| {
+                error(
+                    n.byte,
+                    "An anchor requires a literal href or a binding".into(),
+                )
+            })?;
+        match href.role {
+            Role::Literal => {
+                link.href = Some(href.value.clone());
+                for a in &mut n.attributes {
+                    if a.name == "href" {
+                        a.role = Role::Selector;
+                    }
+                }
             }
+            Role::Binding => {
+                let present = n
+                    .attributes
+                    .iter()
+                    .find(|a| a.name == "$href-present")
+                    .map(|a| binding(&a.value, a.byte))
+                    .transpose()?;
+                link.href_field = Some((binding(&href.value, href.byte)?, present));
+                n.attributes
+                    .retain(|a| !matches!(a.name.as_str(), "href" | "$href-present"));
+            }
+            _ => return Err(error(n.byte, "Invalid href".into())),
         }
     }
     // With block siblings, explicit runs can be independent text leaves.
     // Never silently split a raw sentence around a control.
-    let explicit_runs = n
-        .children
-        .iter()
-        .any(|c| matches!(c.tag.as_str(), "span" | "br"));
-    let separate = (tag == "div" || tag == "label" && explicit_runs)
-        && n.children.iter().any(|c| !phrasing(c));
+    let separate = flex_items
+        || (tag == "div" || tag == "label" && explicit_runs)
+            && n.children.iter().any(|c| !phrasing(c));
     if separate {
         n.children
             .retain(|c| !matches!(&c.content,Some(Content::Literal(v)) if v.trim().is_empty()));
@@ -77,11 +136,19 @@ pub(super) fn prepare(
             ));
         }
     }
-    if paragraph
+    if anchor && flex_items {
+        n.tag = "div".into();
+    } else if paragraph
         || anchor
         || !separate && matches!(tag, "div" | "button" | "label") && explicit_runs
     {
         if let Some(c) = n.children.iter().find(|c| !phrasing(c)) {
+            if span_container(c) {
+                return Err(error(
+                    c.byte,
+                    "Inline runs cannot contain independent controls in this text context".into(),
+                ));
+            }
             return Err(error(c.byte, "Mixed inline content requires text, span or br. Put other controls in a separate block.".into()));
         }
         let children = std::mem::take(&mut n.children);
@@ -104,7 +171,7 @@ pub(super) fn prepare(
         n.tag = "text".into();
     }
     if !n.inline_children.is_empty()
-        || ruvue_compiler::elements::layout_tag(&n.source_tag) == "span"
+        || n.tag == "text" && ruvue_compiler::elements::layout_tag(&n.source_tag) == "span"
     {
         for c in n.inline_children.iter().flat_map(UiNode::descendants) {
             if !phrasing(c)
@@ -158,7 +225,12 @@ pub(super) fn semantics(n: &UiNode, link: &mut Link) -> Result<bool, String> {
         tag if HEADINGS.contains(&tag) => tag,
         _ => return Ok(false),
     };
-    if link.role.is_some() || (role != "link" && link.click.is_some()) {
+    if link
+        .role
+        .as_deref()
+        .is_some_and(|explicit| explicit != role)
+        || (role != "link" && link.click.is_some())
+    {
         return Err(format!("Unexpected role or activation on {}", n.source_tag));
     }
     link.role = Some(role.into());
@@ -192,9 +264,11 @@ pub(super) fn emit_runs(out: &mut String, node: &StaticNode, link: &Link) {
 
 pub(super) fn install(out: &mut String, links: &[Link], shared: bool, styled: bool) {
     if shared
-        || links
-            .iter()
-            .any(|l| l.href.is_some() || l.role.as_deref().is_some_and(|r| HEADINGS.contains(&r)))
+        || links.iter().any(|l| {
+            l.href.is_some()
+                || l.href_field.is_some()
+                || l.role.as_deref().is_some_and(|r| HEADINGS.contains(&r))
+        })
     {
         *out = out.replace(
             "// @document_roles",

@@ -1,0 +1,20 @@
+<script lang="rust">
+struct Props { checked: Option<bool>, label:String }
+#[derive(Default)]
+struct State { log:String }
+enum Emit { Click(PointerEvent) }
+fn forward(e:PointerEvent)->Emit { Emit::Click(e) }
+impl State {
+    fn tap(&mut self) { self.log.push('T'); }
+    fn toggle(&mut self,e:PointerEvent,props:&Props){
+        if e.default_prevented(){self.log.push('X');return;}
+        self.log.push(match props.checked {None=>'N',Some(false)=>'F',Some(true)=>'T'});
+    }
+}
+</script>
+<template>
+  <div>
+    <button @click="tap(); forward($event); toggle($event)">{{ label }}</button>
+    <text>{{ label }}={{ log }}|end</text>
+  </div>
+</template>

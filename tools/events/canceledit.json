@@ -1,0 +1,5 @@
+[
+ {"focus":"Memo"},{"ime":{"preedit":"n"}},{"ime":{"preedit":"ni"}},{"ime":{"commit":"你"}},
+ {"assertSelection":{"label":"Memo","display":"","caret":0}},{"assertVisible":"Trace S|end"},
+ {"type":"B"},{"assertVisible":"Trace SI|end"}
+]

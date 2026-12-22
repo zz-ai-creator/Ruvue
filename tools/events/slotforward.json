@@ -1,0 +1,12 @@
+[
+  {"click": "Missing Empty"},
+  {"assertVisible": "Count 1"},
+  {"click": "Icon Add Empty"},
+  {"assertVisible": "Count 2"},
+  {"click": "Missing Body Save"},
+  {"assertVisible": "Count 3"},
+  {"click": "Icon Star Body Mark"},
+  {"assertVisible": "Count 4"},
+  {"click": "Icon Missing Body Empty"},
+  {"assertVisible": "Count 5"}
+]

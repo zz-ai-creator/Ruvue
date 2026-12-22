@@ -1,0 +1,17 @@
+<template>
+  <window width="360px" height="180px">
+    <div role="tablist" aria-label="Tabs" aria-orientation="horizontal" @click="choose" @focusin="enter">
+      <button id="one" role="tab" value="one" :aria-selected="yes">One</button>
+      <button id="two" role="tab" value="two" :aria-selected="no">Two</button>
+      <button id="three" role="tab" value="three" disabled>Three</button>
+    </div>
+    <text>Log {{ log }}!</text>
+  </window>
+</template>
+<script setup lang="js">
+const log=ref("")
+const yes=ref(true)
+const no=ref(false)
+function choose(event){log.value+="C"+event.target.id}
+function enter(event){log.value+="F"+event.target.id}
+</script>

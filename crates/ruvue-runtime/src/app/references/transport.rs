@@ -4,7 +4,7 @@ use super::*;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{SyncSender, sync_channel};
 use std::time::{Duration, Instant};
-fn instance_id<'de, D: serde::Deserializer<'de>>(d: D) -> Result<u64, D::Error> {
+pub(super) fn instance_id<'de, D: serde::Deserializer<'de>>(d: D) -> Result<u64, D::Error> {
     String::deserialize(d)?
         .parse()
         .map_err(serde::de::Error::custom)
@@ -14,12 +14,19 @@ fn instance_id<'de, D: serde::Deserializer<'de>>(d: D) -> Result<u64, D::Error> 
 #[doc(hidden)]
 pub enum WebOp {
     Subscribe(String, bool, bool, u64),
+    SubscribeScript(String, bool, bool, u64, bool),
     Disconnected(Vec<String>),
     ById(String),
     First(String),
     All(String),
     Active,
     Parent,
+    EventPath(bool),
+    ChoiceBegin,
+    ChoiceFinish(bool),
+    ChoiceState,
+    TemplatePhase(String, bool),
+    TemplateClaim(String, String, [bool; 4], crate::events::ScriptGuards),
     Closest(String),
     Matches(String),
     Connected,
@@ -108,6 +115,7 @@ pub enum WebOp {
     Next,
     Contains(#[serde(deserialize_with = "instance_id")] u64),
     LocalName,
+    TextContent,
     Attribute(String),
     Value,
     TextLength,
@@ -140,11 +148,13 @@ type WebBatch = (Vec<(u32, f64)>, Vec<(u32, Option<LayoutObservation>)>);
 pub enum WebValue {
     Batch(WebBatch),
     Nodes(Vec<u64>),
+    EventPath(Vec<String>, Vec<(usize, bool, u8)>),
+    TemplateCall(String, String, [bool; 5]),
     Bool(bool),
     Classes(Vec<String>),
     Rect(DomRect),
     Style(StyleSnapshot),
-    Layout(LayoutObservation),
+    Layout(Box<LayoutObservation>),
     Selection([usize; 2]),
     Direction(SelectionDirection),
     Matrix([f32; 6]),
@@ -198,6 +208,19 @@ impl Host {
         let previous = std::mem::replace(&mut self.0.lock().unwrap().web_paused, true);
         Restore(self.clone(), previous)
     }
+    pub(crate) fn serving_request(&self) -> bool {
+        self.0.lock().unwrap().serving_request
+    }
+    fn enter_request(&self) -> impl Drop + use<> {
+        struct Restore(Host, bool);
+        impl Drop for Restore {
+            fn drop(&mut self) {
+                self.0.0.lock().unwrap().serving_request = self.1;
+            }
+        }
+        let prior = std::mem::replace(&mut self.0.lock().unwrap().serving_request, true);
+        Restore(self.clone(), prior)
+    }
     // Only retire calls not yet handed to dispatch. A claimed call retains
     // its reply channel and must report its actual outcome.
     #[doc(hidden)]
@@ -211,6 +234,9 @@ impl Host {
         for call in calls {
             let _ = call.reply.send(WebValue::Failure(WebError::Disconnected));
         }
+    }
+    pub(crate) fn same_document(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
     }
     pub(crate) fn invoke(&self, target: u64, op: WebOp) -> WebValue {
         if let WebOp::Media(ref query) = op {
@@ -231,7 +257,9 @@ impl Host {
             self.release(target, op);
             return WebValue::Bool(true);
         }
-        let result = self.invoke_until(target, op, Instant::now() + Duration::from_secs(1));
+        let result = crate::worker::listener_query(self, target, op).unwrap_or_else(|op| {
+            self.invoke_until(target, op, Instant::now() + Duration::from_secs(1))
+        });
         if let WebValue::Failure(error) = result {
             self.0.lock().unwrap().web_error = Some(error);
         }
@@ -316,6 +344,7 @@ impl Host {
                 Instant::now() < call.deadline && !call.claimed.swap(true, Ordering::AcqRel);
             drop(state);
             if accepted {
+                let _request = self.enter_request();
                 let result = dispatch(call.target, call.op);
                 let _ = call.reply.send(result);
             } else {
@@ -344,6 +373,29 @@ impl Host {
             WebValue::Failure(_) => serde_json::Value::Null,
             v => serde_json::json!(v),
         })
+    }
+}
+
+impl WebValue {
+    /// Snapshot the logical path once. Scripts keep the event and detail in their VM.
+    pub fn event_path(path: Vec<u64>, bubbles: bool) -> Self {
+        use crate::events::{Phase, propagation};
+        // The final two indices resolve to Document and Window in the VM.
+        // Keep non-element references out of the decimal instance ID list.
+        let steps = propagation(path.len() + 2, bubbles)
+            .map(|(index, capture, phase)| {
+                (
+                    index,
+                    capture,
+                    match phase {
+                        Phase::Capture => 1,
+                        Phase::Target => 2,
+                        Phase::Bubble => 3,
+                    },
+                )
+            })
+            .collect();
+        Self::EventPath(path.into_iter().map(|k| k.to_string()).collect(), steps)
     }
 }
 

@@ -1,6 +1,13 @@
 //! Shared listener plan and compiler diagnostics.
 pub use ruvue_view::event_binding::*;
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct EmitModifiers {
+    pub once: bool,
+    pub prevent: bool,
+    pub stop: bool,
+}
+
 /// The component declaration wins over root fallthrough, including names like click.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Source<'a> {
@@ -77,7 +84,7 @@ pub fn compile<'a>(
         }
     }
     let once = match &source {
-        Source::Emit(_) => declared != name,
+        Source::Emit(_) => attribute.emit_modifiers(false).map_err(fail)?.once,
         Source::Native(listener) => listener.binding.once,
     };
     Ok(Action {
@@ -114,6 +121,15 @@ mod tests {
         assert!(matches!(plan.source, Source::Emit("click")) && plan.once);
         let plan = compile(&attr, &[], Handler::Any).unwrap();
         assert!(matches!(plan.source, Source::Native(_)) && plan.once);
+        attr.name = "click.prevent.stop".into();
+        assert!(compile(&attr, &["click"], Handler::Any).is_err());
+        assert!(matches!(
+            compile(&attr, &[], Handler::Any).unwrap().source,
+            Source::Native(_)
+        ));
+        let modifiers = attr.emit_modifiers(true).unwrap();
+        assert!(modifiers.prevent && modifiers.stop && !modifiers.once);
+        attr.name = "click.once".into();
         attr.value = "select()".into();
         assert_eq!(
             compile(&attr, &[], Handler::Any).unwrap().call,

@@ -2110,6 +2110,7 @@
         "data-*",
         "title",
         "aria-hidden",
+        "aria-busy",
         "aria-description",
         ":data-*",
         "hidden",
@@ -2161,7 +2162,7 @@
       "example": "<a href=\"help\" @click=\"openHelp()\">Help</a>",
       "layoutTag": "a",
       "limitations": [
-        "Standalone anchor with literal href. Handle navigation explicitly in the application.",
+        "Standalone anchor with literal or bound href. An optional Rust getter may omit the address. Handle navigation explicitly in the application.",
         "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
       ],
       "name": "a",
@@ -2267,6 +2268,7 @@
         "data-*",
         "title",
         "aria-hidden",
+        "aria-busy",
         "aria-description",
         ":data-*",
         "hidden",
@@ -2376,6 +2378,7 @@
         "data-*",
         "title",
         "aria-hidden",
+        "aria-busy",
         "aria-description",
         ":data-*",
         "hidden",
@@ -2483,6 +2486,7 @@
         "data-*",
         "title",
         "aria-hidden",
+        "aria-busy",
         "aria-description",
         ":data-*",
         "hidden",
@@ -2640,6 +2644,7 @@
         "data-*",
         "title",
         "aria-hidden",
+        "aria-busy",
         "aria-description",
         ":data-*",
         "hidden",
@@ -2765,6 +2770,7 @@
         "data-*",
         "title",
         "aria-hidden",
+        "aria-busy",
         "aria-description",
         ":data-*",
         "hidden",
@@ -2866,6 +2872,7 @@
         "data-*",
         "title",
         "aria-hidden",
+        "aria-busy",
         "aria-description",
         ":data-*",
         "hidden",
@@ -3100,6 +3107,7 @@
         "data-*",
         "title",
         "aria-hidden",
+        "aria-busy",
         "aria-description",
         ":data-*",
         "hidden",
@@ -3207,6 +3215,7 @@
         "data-*",
         "title",
         "aria-hidden",
+        "aria-busy",
         "aria-description",
         ":data-*",
         "hidden",
@@ -3343,6 +3352,7 @@
         "data-*",
         "title",
         "aria-hidden",
+        "aria-busy",
         "aria-description",
         ":data-*",
         "@pointerenter",
@@ -3424,6 +3434,7 @@
         "data-*",
         "title",
         "aria-hidden",
+        "aria-busy",
         "aria-description",
         ":data-*",
         "hidden",
@@ -3577,6 +3588,7 @@
         "data-*",
         "title",
         "aria-hidden",
+        "aria-busy",
         "aria-description",
         ":data-*",
         "hidden",
@@ -3656,6 +3668,7 @@
         "data-*",
         "title",
         "aria-hidden",
+        "aria-busy",
         "aria-description",
         ":data-*",
         "hidden",
@@ -3743,6 +3756,7 @@
         "data-*",
         "title",
         "aria-hidden",
+        "aria-busy",
         "aria-description",
         ":data-*",
         "hidden",
@@ -3898,6 +3912,7 @@
         "data-*",
         "title",
         "aria-hidden",
+        "aria-busy",
         "aria-description",
         ":data-*",
         "hidden",
@@ -4006,6 +4021,7 @@
         "data-*",
         "title",
         "aria-hidden",
+        "aria-busy",
         "aria-description",
         ":data-*",
         "hidden",
@@ -4113,6 +4129,7 @@
         "data-*",
         "title",
         "aria-hidden",
+        "aria-busy",
         "aria-description",
         ":data-*",
         "hidden",
@@ -4220,6 +4237,7 @@
         "data-*",
         "title",
         "aria-hidden",
+        "aria-busy",
         "aria-description",
         ":data-*",
         "hidden",
@@ -4305,6 +4323,7 @@
         "data-*",
         "title",
         "aria-hidden",
+        "aria-busy",
         "aria-description",
         ":data-*",
         "hidden",
@@ -4361,6 +4380,7 @@
         "data-*",
         "title",
         "aria-hidden",
+        "aria-busy",
         "aria-description",
         ":data-*",
         "hidden",
@@ -4447,6 +4467,7 @@
         "data-*",
         "title",
         "aria-hidden",
+        "aria-busy",
         "aria-description",
         ":data-*",
         "hidden",
@@ -4533,6 +4554,7 @@
         "data-*",
         "title",
         "aria-hidden",
+        "aria-busy",
         "aria-description",
         ":data-*",
         "hidden",
@@ -4619,6 +4641,7 @@
         "data-*",
         "title",
         "aria-hidden",
+        "aria-busy",
         "aria-description",
         ":data-*",
         "hidden",
@@ -4705,6 +4728,7 @@
         "data-*",
         "title",
         "aria-hidden",
+        "aria-busy",
         "aria-description",
         ":data-*",
         "hidden",
@@ -4791,6 +4815,7 @@
         "data-*",
         "title",
         "aria-hidden",
+        "aria-busy",
         "aria-description",
         ":data-*",
         "hidden",
@@ -4904,6 +4929,7 @@
         "data-*",
         "title",
         "aria-hidden",
+        "aria-busy",
         "aria-description",
         ":data-*",
         "hidden",
@@ -5011,6 +5037,7 @@
         "data-*",
         "title",
         "aria-hidden",
+        "aria-busy",
         "aria-description",
         ":data-*",
         "hidden",
@@ -5088,6 +5115,7 @@
         "data-*",
         "title",
         "aria-hidden",
+        "aria-busy",
         "aria-description",
         ":data-*",
         "hidden",
@@ -5197,6 +5225,7 @@
         "data-*",
         "title",
         "aria-hidden",
+        "aria-busy",
         "aria-description",
         ":data-*",
         "hidden",
@@ -5273,6 +5302,7 @@
         "data-*",
         "title",
         "aria-hidden",
+        "aria-busy",
         "aria-description",
         ":data-*",
         "hidden",
@@ -5314,7 +5344,7 @@
       "layoutTag": "input",
       "limitations": [
         "Editors accept a writable string model or a local initial value. Provide an accessible name through aria-label, aria-labelledby or an associated label.",
-        "Use text or password for single-line editors, checkbox for a boolean and radio for a string choice. Use textarea for multiple lines.",
+        "Use text or password for single-line editors, checkbox for a boolean and radio for a string choice. Range supports min, max, step, value and input/change listeners. Use textarea for multiple lines.",
         "Positive integer size on input and rows/cols on textarea set editor fallback dimensions. CSS sizes take priority.",
         "Search, email, url and tel use the plain text editor. No validation or special keyboard. Indeterminate controls checkbox presentation independently of the boolean model.",
         "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
@@ -5337,6 +5367,7 @@
         "password",
         "checkbox",
         "radio",
+        "range",
         "search",
         "email",
         "url",
@@ -5467,6 +5498,7 @@
         "data-*",
         "title",
         "aria-hidden",
+        "aria-busy",
         "aria-description",
         ":data-*",
         "hidden",
@@ -5572,6 +5604,7 @@
         "data-*",
         "title",
         "aria-hidden",
+        "aria-busy",
         "aria-description",
         ":data-*",
         "hidden",
@@ -5679,6 +5712,7 @@
         "data-*",
         "title",
         "aria-hidden",
+        "aria-busy",
         "aria-description",
         ":data-*",
         "hidden",
@@ -5787,6 +5821,7 @@
         "data-*",
         "title",
         "aria-hidden",
+        "aria-busy",
         "aria-description",
         ":data-*",
         "hidden",
@@ -5943,6 +5978,7 @@
         "data-*",
         "title",
         "aria-hidden",
+        "aria-busy",
         "aria-description",
         ":data-*",
         "hidden",
@@ -6052,6 +6088,7 @@
         "data-*",
         "title",
         "aria-hidden",
+        "aria-busy",
         "aria-description",
         ":data-*",
         "hidden",
@@ -6190,6 +6227,7 @@
         "data-*",
         "title",
         "aria-hidden",
+        "aria-busy",
         "aria-description",
         ":data-*",
         "hidden",
@@ -6269,6 +6307,7 @@
         "data-*",
         "title",
         "aria-hidden",
+        "aria-busy",
         "aria-description",
         ":data-*",
         "hidden",
@@ -6348,6 +6387,7 @@
         "data-*",
         "title",
         "aria-hidden",
+        "aria-busy",
         "aria-description",
         ":data-*",
         "hidden",
@@ -6480,6 +6520,7 @@
         "data-*",
         "title",
         "aria-hidden",
+        "aria-busy",
         "aria-description",
         ":data-*",
         "hidden",
@@ -6587,6 +6628,7 @@
         "data-*",
         "title",
         "aria-hidden",
+        "aria-busy",
         "aria-description",
         ":data-*",
         "hidden",
@@ -6674,6 +6716,7 @@
         "data-*",
         "title",
         "aria-hidden",
+        "aria-busy",
         "aria-description",
         ":data-*",
         "hidden",
@@ -6904,6 +6947,7 @@
         "data-*",
         "title",
         "aria-hidden",
+        "aria-busy",
         "aria-description",
         ":data-*",
         "hidden",
@@ -6991,6 +7035,7 @@
         "data-*",
         "title",
         "aria-hidden",
+        "aria-busy",
         "aria-description",
         ":data-*",
         "hidden",
@@ -7046,6 +7091,7 @@
         "data-*",
         "title",
         "aria-hidden",
+        "aria-busy",
         "aria-description",
         ":data-*",
         "hidden",
@@ -7070,7 +7116,7 @@
       "defaults": {},
       "layoutTag": "svg",
       "limitations": [
-        "Provide exactly one static path with d and fill=currentColor.",
+        "Provide one path with fill=currentColor. viewBox and d accept literals or bound geometry strings.",
         "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
       ],
       "name": "svg",
@@ -7103,6 +7149,7 @@
         "data-*",
         "title",
         "aria-hidden",
+        "aria-busy",
         "aria-description",
         ":data-*",
         "hidden",
@@ -7159,6 +7206,7 @@
         "data-*",
         "title",
         "aria-hidden",
+        "aria-busy",
         "aria-description",
         ":data-*",
         "hidden",
@@ -7226,6 +7274,7 @@
         "data-*",
         "title",
         "aria-hidden",
+        "aria-busy",
         "aria-description",
         ":data-*",
         "hidden",
@@ -7422,6 +7471,7 @@
         "data-*",
         "title",
         "aria-hidden",
+        "aria-busy",
         "aria-description",
         ":data-*",
         "hidden",
@@ -7554,6 +7604,7 @@
         "v-show",
         "data-*",
         "aria-hidden",
+        "aria-busy",
         "aria-description",
         ":data-*",
         "@pointerenter",
@@ -7752,9 +7803,7 @@
           "y"
         ],
         "requires": "native-input",
-        "stage": "E1",
-        "target": "element",
-        "test": "E0.registry.click"
+        "target": "element"
       },
       {
         "bubbles": "Yes",
@@ -7826,9 +7875,7 @@
           "y"
         ],
         "requires": "native-input",
-        "stage": "E1",
-        "target": "element",
-        "test": "E0.registry.auxclick"
+        "target": "element"
       },
       {
         "bubbles": "Yes",
@@ -7900,9 +7947,7 @@
           "y"
         ],
         "requires": "native-input",
-        "stage": "E1",
-        "target": "element",
-        "test": "E0.registry.contextmenu"
+        "target": "element"
       },
       {
         "bubbles": "Yes",
@@ -7974,9 +8019,7 @@
           "y"
         ],
         "requires": "native-input",
-        "stage": "E1",
-        "target": "element",
-        "test": "E0.registry.pointerdown"
+        "target": "element"
       },
       {
         "bubbles": "Yes",
@@ -8048,9 +8091,7 @@
           "y"
         ],
         "requires": "native-input",
-        "stage": "E1",
-        "target": "element",
-        "test": "E0.registry.pointermove"
+        "target": "element"
       },
       {
         "bubbles": "Yes",
@@ -8122,9 +8163,7 @@
           "y"
         ],
         "requires": "native-input",
-        "stage": "E1",
-        "target": "element",
-        "test": "E0.registry.pointerup"
+        "target": "element"
       },
       {
         "bubbles": "Yes",
@@ -8196,9 +8235,7 @@
           "y"
         ],
         "requires": "native-input",
-        "stage": "E1",
-        "target": "element",
-        "test": "E0.registry.pointerover"
+        "target": "element"
       },
       {
         "bubbles": "Yes",
@@ -8270,9 +8307,7 @@
           "y"
         ],
         "requires": "native-input",
-        "stage": "E1",
-        "target": "element",
-        "test": "E0.registry.pointerout"
+        "target": "element"
       },
       {
         "bubbles": "Yes",
@@ -8344,9 +8379,7 @@
           "y"
         ],
         "requires": "native-input",
-        "stage": "E1",
-        "target": "element",
-        "test": "E0.registry.pointercancel"
+        "target": "element"
       },
       {
         "bubbles": "Yes",
@@ -8418,9 +8451,7 @@
           "y"
         ],
         "requires": "native-input",
-        "stage": "E1",
-        "target": "element",
-        "test": "E0.registry.gotpointercapture"
+        "target": "element"
       },
       {
         "bubbles": "Yes",
@@ -8492,9 +8523,7 @@
           "y"
         ],
         "requires": "native-input",
-        "stage": "E1",
-        "target": "element",
-        "test": "E0.registry.lostpointercapture"
+        "target": "element"
       },
       {
         "bubbles": "No",
@@ -8566,9 +8595,7 @@
           "y"
         ],
         "requires": "native-input",
-        "stage": "E1",
-        "target": "element",
-        "test": "E0.registry.pointerenter"
+        "target": "element"
       },
       {
         "bubbles": "No",
@@ -8640,9 +8667,7 @@
           "y"
         ],
         "requires": "native-input",
-        "stage": "E1",
-        "target": "element",
-        "test": "E0.registry.pointerleave"
+        "target": "element"
       },
       {
         "bubbles": "Yes",
@@ -8704,9 +8729,7 @@
           "y"
         ],
         "requires": "native-input",
-        "stage": "E1",
-        "target": "element",
-        "test": "E0.registry.dblclick"
+        "target": "element"
       },
       {
         "bubbles": "Yes",
@@ -8768,9 +8791,7 @@
           "y"
         ],
         "requires": "native-input",
-        "stage": "E1",
-        "target": "element",
-        "test": "E0.registry.mousedown"
+        "target": "element"
       },
       {
         "bubbles": "Yes",
@@ -8832,9 +8853,7 @@
           "y"
         ],
         "requires": "native-input",
-        "stage": "E1",
-        "target": "element",
-        "test": "E0.registry.mouseup"
+        "target": "element"
       },
       {
         "bubbles": "Yes",
@@ -8896,9 +8915,7 @@
           "y"
         ],
         "requires": "native-input",
-        "stage": "E1",
-        "target": "element",
-        "test": "E0.registry.mousemove"
+        "target": "element"
       },
       {
         "bubbles": "Yes",
@@ -8960,9 +8977,7 @@
           "y"
         ],
         "requires": "native-input",
-        "stage": "E1",
-        "target": "element",
-        "test": "E0.registry.mouseover"
+        "target": "element"
       },
       {
         "bubbles": "Yes",
@@ -9024,9 +9039,7 @@
           "y"
         ],
         "requires": "native-input",
-        "stage": "E1",
-        "target": "element",
-        "test": "E0.registry.mouseout"
+        "target": "element"
       },
       {
         "bubbles": "No",
@@ -9088,9 +9101,7 @@
           "y"
         ],
         "requires": "native-input",
-        "stage": "E1",
-        "target": "element",
-        "test": "E0.registry.mouseenter"
+        "target": "element"
       },
       {
         "bubbles": "No",
@@ -9152,9 +9163,7 @@
           "y"
         ],
         "requires": "native-input",
-        "stage": "E1",
-        "target": "element",
-        "test": "E0.registry.mouseleave"
+        "target": "element"
       },
       {
         "bubbles": "Yes",
@@ -9218,9 +9227,7 @@
           "y"
         ],
         "requires": "native-input",
-        "stage": "E1",
-        "target": "element",
-        "test": "E0.registry.wheel"
+        "target": "element"
       },
       {
         "bubbles": "Yes",
@@ -9265,9 +9272,7 @@
           "metaKey"
         ],
         "requires": "native-input",
-        "stage": "E1",
-        "target": "focus",
-        "test": "E0.registry.keydown"
+        "target": "focus"
       },
       {
         "bubbles": "Yes",
@@ -9312,9 +9317,7 @@
           "metaKey"
         ],
         "requires": "native-input",
-        "stage": "E1",
-        "target": "focus",
-        "test": "E0.registry.keyup"
+        "target": "focus"
       },
       {
         "bubbles": "No",
@@ -9344,9 +9347,7 @@
           "relatedTarget.id"
         ],
         "requires": "native-input",
-        "stage": "E1",
-        "target": "focus",
-        "test": "E0.registry.focus"
+        "target": "focus"
       },
       {
         "bubbles": "No",
@@ -9376,9 +9377,7 @@
           "relatedTarget.id"
         ],
         "requires": "native-input",
-        "stage": "E1",
-        "target": "focus",
-        "test": "E0.registry.blur"
+        "target": "focus"
       },
       {
         "bubbles": "Yes",
@@ -9408,9 +9407,7 @@
           "relatedTarget.id"
         ],
         "requires": "native-input",
-        "stage": "E1",
-        "target": "focus",
-        "test": "E0.registry.focusin"
+        "target": "focus"
       },
       {
         "bubbles": "Yes",
@@ -9440,9 +9437,7 @@
           "relatedTarget.id"
         ],
         "requires": "native-input",
-        "stage": "E1",
-        "target": "focus",
-        "test": "E0.registry.focusout"
+        "target": "focus"
       },
       {
         "bubbles": "No",
@@ -9476,9 +9471,7 @@
           "currentTarget.id"
         ],
         "requires": "native-input",
-        "stage": "E1",
-        "target": "scroll",
-        "test": "E0.registry.scroll"
+        "target": "scroll"
       },
       {
         "bubbles": "No",
@@ -9512,9 +9505,7 @@
           "currentTarget.id"
         ],
         "requires": "native-input",
-        "stage": "E1",
-        "target": "scroll",
-        "test": "E0.registry.scrollend"
+        "target": "scroll"
       },
       {
         "bubbles": "Yes",
@@ -9550,9 +9541,7 @@
           "data"
         ],
         "requires": "editing-form",
-        "stage": "E2",
-        "target": "editing",
-        "test": "E0.registry.beforeinput"
+        "target": "editing"
       },
       {
         "bubbles": "Yes",
@@ -9593,9 +9582,7 @@
           "target.value"
         ],
         "requires": "editing-form",
-        "stage": "E2",
-        "target": "editing",
-        "test": "E0.registry.input"
+        "target": "editing"
       },
       {
         "bubbles": "Yes",
@@ -9629,9 +9616,7 @@
           "target.value"
         ],
         "requires": "editing-form",
-        "stage": "E2",
-        "target": "control",
-        "test": "E0.registry.change"
+        "target": "control"
       },
       {
         "bubbles": "Yes",
@@ -9658,9 +9643,7 @@
         "name": "select",
         "projectedFields": [],
         "requires": "editing-form",
-        "stage": "E2",
-        "target": "control",
-        "test": "E0.registry.select"
+        "target": "control"
       },
       {
         "bubbles": "Conditional",
@@ -9687,12 +9670,11 @@
         "name": "selectionchange",
         "projectedFields": [],
         "requires": "editing-form",
-        "stage": "E2",
-        "target": "selection",
-        "test": "E0.registry.selectionchange"
+        "target": "selection"
       },
       {
         "bubbles": "Yes",
+        "cancelDefaultRequires": "composition-start=1",
         "cancelable": "Yes",
         "candidateBinding": "projected",
         "composed": true,
@@ -9725,9 +9707,7 @@
           "data"
         ],
         "requires": "editing-form",
-        "stage": "E2",
-        "target": "editing",
-        "test": "E0.registry.compositionstart"
+        "target": "editing"
       },
       {
         "bubbles": "Yes",
@@ -9763,9 +9743,7 @@
           "data"
         ],
         "requires": "editing-form",
-        "stage": "E2",
-        "target": "editing",
-        "test": "E0.registry.compositionupdate"
+        "target": "editing"
       },
       {
         "bubbles": "Yes",
@@ -9801,9 +9779,7 @@
           "data"
         ],
         "requires": "editing-form",
-        "stage": "E2",
-        "target": "editing",
-        "test": "E0.registry.compositionend"
+        "target": "editing"
       },
       {
         "bubbles": "Yes",
@@ -9831,9 +9807,7 @@
         "name": "copy",
         "projectedFields": [],
         "requires": "editing-form",
-        "stage": "E2",
-        "target": "editing",
-        "test": "E0.registry.copy"
+        "target": "editing"
       },
       {
         "bubbles": "Yes",
@@ -9861,9 +9835,7 @@
         "name": "cut",
         "projectedFields": [],
         "requires": "editing-form",
-        "stage": "E2",
-        "target": "editing",
-        "test": "E0.registry.cut"
+        "target": "editing"
       },
       {
         "bubbles": "Yes",
@@ -9891,9 +9863,7 @@
         "name": "paste",
         "projectedFields": [],
         "requires": "editing-form",
-        "stage": "E2",
-        "target": "editing",
-        "test": "E0.registry.paste"
+        "target": "editing"
       },
       {
         "bubbles": "Yes",
@@ -9923,9 +9893,7 @@
           "submitter.id"
         ],
         "requires": "editing-form",
-        "stage": "E2",
-        "target": "form",
-        "test": "E0.registry.submit"
+        "target": "form"
       },
       {
         "bubbles": "Yes",
@@ -9952,9 +9920,7 @@
         "name": "reset",
         "projectedFields": [],
         "requires": "editing-form",
-        "stage": "E2",
-        "target": "form",
-        "test": "E0.registry.reset"
+        "target": "form"
       },
       {
         "bubbles": "No",
@@ -9983,9 +9949,7 @@
           "target.id"
         ],
         "requires": "editing-form",
-        "stage": "E2",
-        "target": "control",
-        "test": "E0.registry.invalid"
+        "target": "control"
       },
       {
         "bubbles": "Yes",
@@ -10015,9 +9979,7 @@
           "formData"
         ],
         "requires": "editing-form",
-        "stage": "E2",
-        "target": "form",
-        "test": "E0.registry.formdata"
+        "target": "form"
       },
       {
         "bubbles": "No",
@@ -10051,9 +10013,7 @@
           "source.id"
         ],
         "requires": "activation",
-        "stage": "E3",
-        "target": "overlay",
-        "test": "E0.registry.beforetoggle"
+        "target": "overlay"
       },
       {
         "bubbles": "No",
@@ -10087,9 +10047,7 @@
           "source.id"
         ],
         "requires": "activation",
-        "stage": "E3",
-        "target": "disclosure",
-        "test": "E0.registry.toggle"
+        "target": "disclosure"
       },
       {
         "bubbles": "No",
@@ -10116,9 +10074,7 @@
         "name": "cancel",
         "projectedFields": [],
         "requires": "activation",
-        "stage": "E3",
-        "target": "dialog",
-        "test": "E0.registry.cancel"
+        "target": "dialog"
       },
       {
         "bubbles": "No",
@@ -10145,9 +10101,7 @@
         "name": "close",
         "projectedFields": [],
         "requires": "activation",
-        "stage": "E3",
-        "target": "dialog",
-        "test": "E0.registry.close"
+        "target": "dialog"
       },
       {
         "bubbles": "Yes",
@@ -10210,12 +10164,11 @@
           "y"
         ],
         "requires": "activation",
-        "stage": "E3",
-        "target": "drag-source",
-        "test": "E0.registry.dragstart"
+        "target": "drag-source"
       },
       {
         "bubbles": "Yes",
+        "cancelDefaultRequires": "drag-move-preview=1",
         "cancelable": "Yes",
         "candidateBinding": "drag-events=1",
         "composed": true,
@@ -10275,9 +10228,7 @@
           "y"
         ],
         "requires": "activation",
-        "stage": "E3",
-        "target": "drag-source",
-        "test": "E0.registry.drag"
+        "target": "drag-source"
       },
       {
         "bubbles": "Yes",
@@ -10340,9 +10291,7 @@
           "y"
         ],
         "requires": "activation",
-        "stage": "E3",
-        "target": "drag-source",
-        "test": "E0.registry.dragend"
+        "target": "drag-source"
       },
       {
         "bubbles": "Yes",
@@ -10405,9 +10354,7 @@
           "y"
         ],
         "requires": "activation",
-        "stage": "E3",
-        "target": "drop-target",
-        "test": "E0.registry.dragenter"
+        "target": "drop-target"
       },
       {
         "bubbles": "Yes",
@@ -10470,9 +10417,7 @@
           "y"
         ],
         "requires": "activation",
-        "stage": "E3",
-        "target": "drop-target",
-        "test": "E0.registry.dragover"
+        "target": "drop-target"
       },
       {
         "bubbles": "Yes",
@@ -10535,9 +10480,7 @@
           "y"
         ],
         "requires": "activation",
-        "stage": "E3",
-        "target": "drop-target",
-        "test": "E0.registry.drop"
+        "target": "drop-target"
       },
       {
         "bubbles": "Yes",
@@ -10600,9 +10543,7 @@
           "y"
         ],
         "requires": "activation",
-        "stage": "E3",
-        "target": "drop-target",
-        "test": "E0.registry.dragleave"
+        "target": "drop-target"
       },
       {
         "bubbles": "No",
@@ -10631,9 +10572,7 @@
           "target.id"
         ],
         "requires": "render-resource",
-        "stage": "E4",
-        "target": "resource",
-        "test": "E0.registry.load"
+        "target": "resource"
       },
       {
         "bubbles": "No",
@@ -10662,9 +10601,7 @@
           "target.id"
         ],
         "requires": "render-resource",
-        "stage": "E4",
-        "target": "resource",
-        "test": "E0.registry.error"
+        "target": "resource"
       },
       {
         "bubbles": "No",
@@ -10693,9 +10630,7 @@
           "target.id"
         ],
         "requires": "render-resource",
-        "stage": "E4",
-        "target": "resource",
-        "test": "E0.registry.abort"
+        "target": "resource"
       },
       {
         "bubbles": "No",
@@ -10722,9 +10657,7 @@
         "name": "resize",
         "projectedFields": [],
         "requires": "render-resource",
-        "stage": "E4",
-        "target": "window",
-        "test": "E0.registry.resize"
+        "target": "window"
       },
       {
         "bubbles": "Yes",
@@ -10758,9 +10691,7 @@
           "pseudoElement"
         ],
         "requires": "render-resource",
-        "stage": "E4",
-        "target": "element",
-        "test": "E0.registry.transitionrun"
+        "target": "element"
       },
       {
         "bubbles": "Yes",
@@ -10794,9 +10725,7 @@
           "pseudoElement"
         ],
         "requires": "render-resource",
-        "stage": "E4",
-        "target": "element",
-        "test": "E0.registry.transitionstart"
+        "target": "element"
       },
       {
         "bubbles": "Yes",
@@ -10830,9 +10759,7 @@
           "pseudoElement"
         ],
         "requires": "render-resource",
-        "stage": "E4",
-        "target": "element",
-        "test": "E0.registry.transitionend"
+        "target": "element"
       },
       {
         "bubbles": "Yes",
@@ -10866,9 +10793,7 @@
           "pseudoElement"
         ],
         "requires": "render-resource",
-        "stage": "E4",
-        "target": "element",
-        "test": "E0.registry.transitioncancel"
+        "target": "element"
       },
       {
         "bubbles": "Yes",
@@ -10902,9 +10827,7 @@
           "pseudoElement"
         ],
         "requires": "render-resource",
-        "stage": "E4",
-        "target": "element",
-        "test": "E0.registry.animationstart"
+        "target": "element"
       },
       {
         "bubbles": "Yes",
@@ -10938,9 +10861,7 @@
           "pseudoElement"
         ],
         "requires": "render-resource",
-        "stage": "E4",
-        "target": "element",
-        "test": "E0.registry.animationiteration"
+        "target": "element"
       },
       {
         "bubbles": "Yes",
@@ -10974,9 +10895,7 @@
           "pseudoElement"
         ],
         "requires": "render-resource",
-        "stage": "E4",
-        "target": "element",
-        "test": "E0.registry.animationend"
+        "target": "element"
       },
       {
         "bubbles": "Yes",
@@ -11010,9 +10929,7 @@
           "pseudoElement"
         ],
         "requires": "render-resource",
-        "stage": "E4",
-        "target": "element",
-        "test": "E0.registry.animationcancel"
+        "target": "element"
       }
     ],
     "fieldContracts": {
@@ -11250,8 +11167,14 @@
       }
     },
     "nativeRouting": false,
-    "standardListenerSnapshot": {
-      "dispatch": "queued",
+    "standardListener": {
+      "componentForwarding": {
+        "bubbles": false,
+        "originalEvent": true,
+        "rustAbiField": "eventObjects",
+        "synchronous": true
+      },
+      "dispatch": "synchronous",
       "fields": [
         "type",
         "target.id",
@@ -11266,11 +11189,62 @@
         "composedPath()"
       ],
       "isTrusted": false,
+      "listenerData": {
+        "clipboardData": {
+          "formats": [
+            "text/plain"
+          ],
+          "read": [
+            "paste"
+          ],
+          "write": [
+            "copy",
+            "cut"
+          ],
+          "writeRequiresPreventDefault": true
+        },
+        "dataTransfer": {
+          "filePaths": false,
+          "read": [
+            "dragstart",
+            "drop"
+          ],
+          "write": [
+            "dragstart"
+          ]
+        },
+        "formData": {
+          "entries": "ordered-strings",
+          "write": [
+            "append",
+            "set",
+            "delete"
+          ]
+        }
+      },
       "rust": {
-        "cancellation": false,
+        "cancellation": true,
+        "dispatch": "synchronous",
         "explicitArgument": "$event",
+        "interfaces": [
+          "Event",
+          "InputEvent",
+          "MouseEvent",
+          "PointerEvent",
+          "KeyboardEvent",
+          "WheelEvent",
+          "CompositionEvent",
+          "FocusEvent",
+          "SubmitEvent",
+          "ToggleEvent",
+          "AnimationEvent",
+          "TransitionEvent",
+          "ClipboardEvent",
+          "DragEvent",
+          "FormDataEvent"
+        ],
         "methodReference": true,
-        "parameter": "EventSnapshot"
+        "parameter": "Event"
       },
       "synchronousTemplateControls": [
         "preventDefault",
@@ -11342,6 +11316,8 @@
       "viewport",
       "document",
       "getComputedStyle",
+      "Event",
+      "CustomEvent",
       "navigator",
       "takeWebError",
       "takeResult"
@@ -11914,6 +11890,7 @@
         "isSameNode",
         "contains",
         "nodeType",
+        "textContent",
         "localName",
         "tagName",
         "nodeName",
@@ -11923,19 +11900,21 @@
       "eventFields": [
         "type",
         "currentTarget",
-        "targetId",
+        "target",
         "eventPhase",
         "bubbles",
         "cancelable",
         "timeStamp",
-        "isTrusted"
+        "isTrusted",
+        "defaultPrevented",
+        "composed"
       ],
       "events": {
         "methods": [
           "addEventListener",
           "removeEventListener"
         ],
-        "nativeInput": "Router, passive worker delivery, 256 notices, shared worker delivery",
+        "nativeInput": "synchronous script listeners on the Rust Router; passive only when requested",
         "registryAvailable": false,
         "requires": [
           "raw-input",
@@ -12047,8 +12026,7 @@
       "identity": "window + mount id; scope-owned wrappers",
       "level": "partial",
       "limitations": [
-        "live CSSOM",
-        "synchronous worker cancellation"
+        "live CSSOM"
       ],
       "members": {
         "AbortController": {
@@ -13079,9 +13057,9 @@
         }
       },
       "observers": {
-        "IntersectionObserver": "rectangular clip, takeRecords, time, rootBounds, inward rootMargin in px or %, up to 128 thresholds",
+        "IntersectionObserver": "rectangular clip, takeRecords, time, rootBounds, element or viewport root, signed rootMargin in px or %, up to 128 thresholds",
         "PerformanceObserver": "mark and measure, supportedEntryTypes, JSON mark detail up to 65536 bytes, 512 pending",
-        "ResizeObserver": "presented border box",
+        "ResizeObserver": "presented content, border and device pixel content boxes",
         "delivery": "coalesced worker"
       },
       "properties": [
@@ -13156,7 +13134,6 @@
         "MutationObserver",
         "innerHTML",
         "blur",
-        "dispatchEvent",
         "clientWidth",
         "clientHeight",
         "scrollWidth",
@@ -13299,6 +13276,41 @@
       "after_frame",
       "on_notify"
     ],
+    "scriptDispatch": {
+      "constructors": [
+        "Event",
+        "CustomEvent"
+      ],
+      "defaultViewConstructors": [
+        "AnimationEvent",
+        "ClipboardEvent",
+        "CompositionEvent",
+        "CustomEvent",
+        "DragEvent",
+        "Event",
+        "FocusEvent",
+        "FormDataEvent",
+        "InputEvent",
+        "KeyboardEvent",
+        "MediaQueryListEvent",
+        "MouseEvent",
+        "PointerEvent",
+        "SubmitEvent",
+        "ToggleEvent",
+        "TransitionEvent",
+        "UIEvent",
+        "WheelEvent"
+      ],
+      "listeners": "worker addEventListener",
+      "method": "dispatchEvent",
+      "nativeDefaultActions": false,
+      "platformListeners": "synchronous",
+      "route": "logical ancestors",
+      "rustSubscription": "deferred notice",
+      "synchronous": true,
+      "target": "WebElement",
+      "trusted": false
+    },
     "snapshotClock": "last presented frame",
     "snapshots": [
       "viewport"

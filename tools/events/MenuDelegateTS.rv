@@ -1,0 +1,43 @@
+<script setup lang="ts">
+import {document} from "ruvue/host"
+const log = ref("")
+const tracking = ref(false)
+function depart(){if(tracking.value)log.value+=document.activeElement?.id?"?":"B"}
+function arrive(){if(tracking.value)log.value+=document.activeElement?.id==="delete"?"F":"?"}
+function follow(){
+  tracking.value=true
+  for(const id of ["delete","copy","delete","delete"]){
+    document.getElementById(id).focus()
+    if(document.activeElement?.id!==id)log.value+="?"
+  }
+  for(const id of ["disabled","hidden"]){
+    document.getElementById(id).focus()
+    if(document.activeElement.id!=="delete")log.value+="!"
+  }
+}
+function choose(){log.value+="C"}
+function record(){
+  const item=document.getElementById("copy").getAttribute("ROLE")
+  const content=document.getElementById("menu").textContent
+  const group=document.getElementById("menu").getAttribute("role")
+  const implicit=document.getElementById("before").getAttribute("role")
+  log.value+=(content==="CopyPasteDelete" && item==="menuitem" && group==="menu" && implicit===null)?"M":"?"
+}
+</script>
+<template>
+  <window width="320px" height="240px">
+    <button id="before">Before</button>
+    <div id="menu" role="menu" aria-label="Actions" @click="record()">
+      <button id="copy" @blur="depart()" @focusout="depart()" role="menuitem" tabindex="-1" @click="choose()">Copy</button>
+      <button id="disabled" role="menuitem" tabindex="-1" disabled>Paste</button>
+      <button id="delete" @focus="arrive()" @focusin="arrive()" @mousemove="follow()" role="menuitem" tabindex="-1">Delete</button>
+    </div>
+    <button>After</button>
+    <button id="hidden" style="display:none">Invisible</button>
+    <text>Log{{ log }}!</text>
+  </window>
+</template>
+<style>
+div {display:flex;flex-direction:column}
+button {width:120px;height:32px}
+</style>

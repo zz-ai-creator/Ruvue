@@ -1,0 +1,13 @@
+<script lang="rust">
+use crate::views::RepeatedField;
+#[derive(Default)]
+struct State { count:i32 }
+impl State { fn increment(&mut self, _e:PointerEvent){self.count+=1;} }
+</script>
+<template>
+  <window width="400px" height="320px">
+    <RepeatedField icon-position="before"><template #icon><button @click="increment">First</button></template>Left</RepeatedField>
+    <RepeatedField icon-position="after"><template #icon><button @click="increment">Last</button></template>Right</RepeatedField>
+    <text>Count {{ count }}</text>
+  </window>
+</template>

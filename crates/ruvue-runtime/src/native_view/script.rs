@@ -231,8 +231,8 @@ impl ScriptSession {
         )?;
         Ok(())
     }
-    pub(super) fn deliver(&self, args: &[Value]) -> Result<()> {
-        self.call("__rvNativeDeliver", args)?;
+    pub(super) fn deliver(&self, name: &str, args: &[Value]) -> Result<()> {
+        self.call(name, args)?;
         self.jobs()?;
         let Value::String(packet) = self.call("__rvBridgeDirty", &[])? else {
             return Err(error("Missing native delivery recipients"));

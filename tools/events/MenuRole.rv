@@ -1,0 +1,18 @@
+<template>
+  <window title="Menu roles" width="320px" height="200px">
+    <div role="menu" aria-label="Settings">
+      <button type="button" :role="kind" :aria-checked="selected" @click="cycle">Option</button>
+    </div>
+  </window>
+</template>
+<script lang="rust">
+#[derive(Default)]
+struct State { index: i32 }
+impl State {
+    fn kind(&self) -> String {
+        match self.index { 0 => "menuitem", 1 => "menuitemcheckbox", _ => "menuitemradio" }.to_owned()
+    }
+    fn selected(&self) -> Option<bool> { (self.index != 0).then_some(self.index == 2) }
+    fn cycle(&mut self, _event: PointerEvent) { self.index = (self.index + 1) % 3; }
+}
+</script>

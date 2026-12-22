@@ -1,4 +1,4 @@
-// E0 contract only. No ambient host bindings. Requires lib.dom.
+// Native DOM listener types. No ambient host bindings. Requires lib.dom.
 export interface NativeEventMap {
   click: PointerEvent;
   auxclick: PointerEvent;
@@ -70,3 +70,73 @@ export interface NativeEventMap {
   animationcancel: AnimationEvent;
 }
 export type NativeListener<K extends keyof NativeEventMap> = (event: NativeEventMap[K]) => void;
+export interface ProjectedEventKeys {
+  click: "shiftKey" | "ctrlKey" | "altKey" | "metaKey" | "clientX" | "clientY" | "screenX" | "screenY" | "pageX" | "pageY" | "offsetX" | "offsetY" | "x" | "y" | "movementX" | "movementY" | "button" | "buttons" | "relatedTarget" | "detail" | "pointerId" | "pointerType" | "isPrimary" | "pressure" | "width" | "height";
+  auxclick: "shiftKey" | "ctrlKey" | "altKey" | "metaKey" | "clientX" | "clientY" | "screenX" | "screenY" | "pageX" | "pageY" | "offsetX" | "offsetY" | "x" | "y" | "movementX" | "movementY" | "button" | "buttons" | "relatedTarget" | "detail" | "pointerId" | "pointerType" | "isPrimary" | "pressure" | "width" | "height";
+  contextmenu: "shiftKey" | "ctrlKey" | "altKey" | "metaKey" | "clientX" | "clientY" | "screenX" | "screenY" | "pageX" | "pageY" | "offsetX" | "offsetY" | "x" | "y" | "movementX" | "movementY" | "button" | "buttons" | "relatedTarget" | "detail" | "pointerId" | "pointerType" | "isPrimary" | "pressure" | "width" | "height";
+  pointerdown: "shiftKey" | "ctrlKey" | "altKey" | "metaKey" | "clientX" | "clientY" | "screenX" | "screenY" | "pageX" | "pageY" | "offsetX" | "offsetY" | "x" | "y" | "movementX" | "movementY" | "button" | "buttons" | "relatedTarget" | "detail" | "pointerId" | "pointerType" | "isPrimary" | "pressure" | "width" | "height";
+  pointermove: "shiftKey" | "ctrlKey" | "altKey" | "metaKey" | "clientX" | "clientY" | "screenX" | "screenY" | "pageX" | "pageY" | "offsetX" | "offsetY" | "x" | "y" | "movementX" | "movementY" | "button" | "buttons" | "relatedTarget" | "detail" | "pointerId" | "pointerType" | "isPrimary" | "pressure" | "width" | "height";
+  pointerup: "shiftKey" | "ctrlKey" | "altKey" | "metaKey" | "clientX" | "clientY" | "screenX" | "screenY" | "pageX" | "pageY" | "offsetX" | "offsetY" | "x" | "y" | "movementX" | "movementY" | "button" | "buttons" | "relatedTarget" | "detail" | "pointerId" | "pointerType" | "isPrimary" | "pressure" | "width" | "height";
+  pointerover: "shiftKey" | "ctrlKey" | "altKey" | "metaKey" | "clientX" | "clientY" | "screenX" | "screenY" | "pageX" | "pageY" | "offsetX" | "offsetY" | "x" | "y" | "movementX" | "movementY" | "button" | "buttons" | "relatedTarget" | "detail" | "pointerId" | "pointerType" | "isPrimary" | "pressure" | "width" | "height";
+  pointerout: "shiftKey" | "ctrlKey" | "altKey" | "metaKey" | "clientX" | "clientY" | "screenX" | "screenY" | "pageX" | "pageY" | "offsetX" | "offsetY" | "x" | "y" | "movementX" | "movementY" | "button" | "buttons" | "relatedTarget" | "detail" | "pointerId" | "pointerType" | "isPrimary" | "pressure" | "width" | "height";
+  pointercancel: "shiftKey" | "ctrlKey" | "altKey" | "metaKey" | "clientX" | "clientY" | "screenX" | "screenY" | "pageX" | "pageY" | "offsetX" | "offsetY" | "x" | "y" | "movementX" | "movementY" | "button" | "buttons" | "relatedTarget" | "detail" | "pointerId" | "pointerType" | "isPrimary" | "pressure" | "width" | "height";
+  gotpointercapture: "shiftKey" | "ctrlKey" | "altKey" | "metaKey" | "clientX" | "clientY" | "screenX" | "screenY" | "pageX" | "pageY" | "offsetX" | "offsetY" | "x" | "y" | "movementX" | "movementY" | "button" | "buttons" | "relatedTarget" | "detail" | "pointerId" | "pointerType" | "isPrimary" | "pressure" | "width" | "height";
+  lostpointercapture: "shiftKey" | "ctrlKey" | "altKey" | "metaKey" | "clientX" | "clientY" | "screenX" | "screenY" | "pageX" | "pageY" | "offsetX" | "offsetY" | "x" | "y" | "movementX" | "movementY" | "button" | "buttons" | "relatedTarget" | "detail" | "pointerId" | "pointerType" | "isPrimary" | "pressure" | "width" | "height";
+  pointerenter: "shiftKey" | "ctrlKey" | "altKey" | "metaKey" | "clientX" | "clientY" | "screenX" | "screenY" | "pageX" | "pageY" | "offsetX" | "offsetY" | "x" | "y" | "movementX" | "movementY" | "button" | "buttons" | "relatedTarget" | "detail" | "pointerId" | "pointerType" | "isPrimary" | "pressure" | "width" | "height";
+  pointerleave: "shiftKey" | "ctrlKey" | "altKey" | "metaKey" | "clientX" | "clientY" | "screenX" | "screenY" | "pageX" | "pageY" | "offsetX" | "offsetY" | "x" | "y" | "movementX" | "movementY" | "button" | "buttons" | "relatedTarget" | "detail" | "pointerId" | "pointerType" | "isPrimary" | "pressure" | "width" | "height";
+  dblclick: "shiftKey" | "ctrlKey" | "altKey" | "metaKey" | "clientX" | "clientY" | "screenX" | "screenY" | "pageX" | "pageY" | "offsetX" | "offsetY" | "x" | "y" | "movementX" | "movementY" | "button" | "buttons" | "relatedTarget" | "detail";
+  mousedown: "shiftKey" | "ctrlKey" | "altKey" | "metaKey" | "clientX" | "clientY" | "screenX" | "screenY" | "pageX" | "pageY" | "offsetX" | "offsetY" | "x" | "y" | "movementX" | "movementY" | "button" | "buttons" | "relatedTarget" | "detail";
+  mouseup: "shiftKey" | "ctrlKey" | "altKey" | "metaKey" | "clientX" | "clientY" | "screenX" | "screenY" | "pageX" | "pageY" | "offsetX" | "offsetY" | "x" | "y" | "movementX" | "movementY" | "button" | "buttons" | "relatedTarget" | "detail";
+  mousemove: "shiftKey" | "ctrlKey" | "altKey" | "metaKey" | "clientX" | "clientY" | "screenX" | "screenY" | "pageX" | "pageY" | "offsetX" | "offsetY" | "x" | "y" | "movementX" | "movementY" | "button" | "buttons" | "relatedTarget" | "detail";
+  mouseover: "shiftKey" | "ctrlKey" | "altKey" | "metaKey" | "clientX" | "clientY" | "screenX" | "screenY" | "pageX" | "pageY" | "offsetX" | "offsetY" | "x" | "y" | "movementX" | "movementY" | "button" | "buttons" | "relatedTarget" | "detail";
+  mouseout: "shiftKey" | "ctrlKey" | "altKey" | "metaKey" | "clientX" | "clientY" | "screenX" | "screenY" | "pageX" | "pageY" | "offsetX" | "offsetY" | "x" | "y" | "movementX" | "movementY" | "button" | "buttons" | "relatedTarget" | "detail";
+  mouseenter: "shiftKey" | "ctrlKey" | "altKey" | "metaKey" | "clientX" | "clientY" | "screenX" | "screenY" | "pageX" | "pageY" | "offsetX" | "offsetY" | "x" | "y" | "movementX" | "movementY" | "button" | "buttons" | "relatedTarget" | "detail";
+  mouseleave: "shiftKey" | "ctrlKey" | "altKey" | "metaKey" | "clientX" | "clientY" | "screenX" | "screenY" | "pageX" | "pageY" | "offsetX" | "offsetY" | "x" | "y" | "movementX" | "movementY" | "button" | "buttons" | "relatedTarget" | "detail";
+  wheel: "shiftKey" | "ctrlKey" | "altKey" | "metaKey" | "clientX" | "clientY" | "screenX" | "screenY" | "pageX" | "pageY" | "offsetX" | "offsetY" | "x" | "y" | "movementX" | "movementY" | "button" | "buttons" | "relatedTarget" | "detail" | "deltaX" | "deltaY" | "deltaZ" | "deltaMode";
+  keydown: "shiftKey" | "ctrlKey" | "altKey" | "metaKey" | "key" | "code" | "location" | "repeat" | "isComposing";
+  keyup: "shiftKey" | "ctrlKey" | "altKey" | "metaKey" | "key" | "code" | "location" | "repeat" | "isComposing";
+  focus: "relatedTarget";
+  blur: "relatedTarget";
+  focusin: "relatedTarget";
+  focusout: "relatedTarget";
+  scroll: never;
+  scrollend: never;
+  beforeinput: "data" | "inputType" | "isComposing" | "dataTransfer";
+  input: "data" | "inputType" | "isComposing";
+  change: never;
+  select: never;
+  selectionchange: never;
+  compositionstart: "data";
+  compositionupdate: "data";
+  compositionend: "data";
+  copy: "clipboardData";
+  cut: "clipboardData";
+  paste: "clipboardData";
+  submit: "submitter";
+  reset: never;
+  invalid: never;
+  formdata: "formData";
+  beforetoggle: "oldState" | "newState" | "source";
+  toggle: "oldState" | "newState" | "source";
+  cancel: never;
+  close: never;
+  dragstart: "shiftKey" | "ctrlKey" | "altKey" | "metaKey" | "clientX" | "clientY" | "screenX" | "screenY" | "pageX" | "pageY" | "offsetX" | "offsetY" | "x" | "y" | "movementX" | "movementY" | "button" | "buttons" | "relatedTarget" | "detail" | "dataTransfer";
+  drag: "shiftKey" | "ctrlKey" | "altKey" | "metaKey" | "clientX" | "clientY" | "screenX" | "screenY" | "pageX" | "pageY" | "offsetX" | "offsetY" | "x" | "y" | "movementX" | "movementY" | "button" | "buttons" | "relatedTarget" | "detail" | "dataTransfer";
+  dragend: "shiftKey" | "ctrlKey" | "altKey" | "metaKey" | "clientX" | "clientY" | "screenX" | "screenY" | "pageX" | "pageY" | "offsetX" | "offsetY" | "x" | "y" | "movementX" | "movementY" | "button" | "buttons" | "relatedTarget" | "detail" | "dataTransfer";
+  dragenter: "shiftKey" | "ctrlKey" | "altKey" | "metaKey" | "clientX" | "clientY" | "screenX" | "screenY" | "pageX" | "pageY" | "offsetX" | "offsetY" | "x" | "y" | "movementX" | "movementY" | "button" | "buttons" | "relatedTarget" | "detail" | "dataTransfer";
+  dragover: "shiftKey" | "ctrlKey" | "altKey" | "metaKey" | "clientX" | "clientY" | "screenX" | "screenY" | "pageX" | "pageY" | "offsetX" | "offsetY" | "x" | "y" | "movementX" | "movementY" | "button" | "buttons" | "relatedTarget" | "detail" | "dataTransfer";
+  drop: "shiftKey" | "ctrlKey" | "altKey" | "metaKey" | "clientX" | "clientY" | "screenX" | "screenY" | "pageX" | "pageY" | "offsetX" | "offsetY" | "x" | "y" | "movementX" | "movementY" | "button" | "buttons" | "relatedTarget" | "detail" | "dataTransfer";
+  dragleave: "shiftKey" | "ctrlKey" | "altKey" | "metaKey" | "clientX" | "clientY" | "screenX" | "screenY" | "pageX" | "pageY" | "offsetX" | "offsetY" | "x" | "y" | "movementX" | "movementY" | "button" | "buttons" | "relatedTarget" | "detail" | "dataTransfer";
+  load: never;
+  error: never;
+  abort: never;
+  resize: never;
+  transitionrun: "propertyName" | "elapsedTime" | "pseudoElement";
+  transitionstart: "propertyName" | "elapsedTime" | "pseudoElement";
+  transitionend: "propertyName" | "elapsedTime" | "pseudoElement";
+  transitioncancel: "propertyName" | "elapsedTime" | "pseudoElement";
+  animationstart: "animationName" | "elapsedTime" | "pseudoElement";
+  animationiteration: "animationName" | "elapsedTime" | "pseudoElement";
+  animationend: "animationName" | "elapsedTime" | "pseudoElement";
+  animationcancel: "animationName" | "elapsedTime" | "pseudoElement";
+}

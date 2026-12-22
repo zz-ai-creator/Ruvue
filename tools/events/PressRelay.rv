@@ -1,0 +1,19 @@
+<script lang="rust">
+use crate::views::PressField;
+#[derive(Default)]
+struct State { flag:bool, count:i32 }
+impl State {
+    fn consume(&mut self,e:PointerEvent){
+        self.count+=1;
+        if self.count==1 {e.prevent_default();}
+    }
+}
+</script>
+<template>
+  <window width="400px" height="320px">
+    <PressField label="Local" :default-checked="true" @click="consume"/>
+    <PressField label="Controlled" :default-checked="true" v-model:checked="flag" @click="consume"/>
+    <text>Calls {{ count }}</text>
+    <text v-if="flag">Selected</text>
+  </window>
+</template>

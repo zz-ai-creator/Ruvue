@@ -1,9 +1,27 @@
+const environmentRows=new WeakMap();
 const environmentHandlers=new Set();
+function dispatchEnvironment(target,event,trusted){
+    const parent=target===document?defaultView:null;
+    return dispatchLocal(target,event,trusted,(node,type)=>environmentRows.get(node)?.get(type),parent);
+}
 function environmentEvents(types,read,details=()=>({}),sources=WINDOW){
     const rows=new Map();
     let previous;
+    // The document owns visibility tracking even for window-only listeners.
+    const observeVisibility=()=>{};
+    function refreshEnvironment(){
+        if(types.some(type=>rows.has(type))){
+            if(!deliveries.has(deliverEnvironment)){
+                previous=read();
+                deliveries.set(deliverEnvironment,sources);
+            }
+        }else deliveries.delete(deliverEnvironment);
+    }
     function cleanup(){
-        for(const set of rows.values())for(const row of set.values())row.unlink?.();
+        for(const set of rows.values()){
+            for(const row of set)row.unlink?.();
+            set.clear();
+        }
         rows.clear();
         environmentHandlers.delete(cleanup);
         deliveries.delete(deliverEnvironment)
@@ -13,37 +31,46 @@ function environmentEvents(types,read,details=()=>({}),sources=WINDOW){
         if(!live||!next)return;
         const before=previous;previous=next;
         if(!before)return;
-        const batch=Array.from(rows,([type,set])=>[type,set,[...set]]);
-        for(const [type,set,handlers] of batch){
-            if(next[type]===before[type]||next[type]==null||before[type]==null)continue;
+        for(const [type,set] of [...rows]){
+            if(!types.includes(type)||!live||rows.get(type)!==set||next[type]===before[type]||next[type]==null||before[type]==null)continue;
             if((type==="focus"||type==="blur")&&!next[type])continue;
-            for(const [fn,row] of handlers){
-                if(!live||rows.get(type)!==set||set.get(fn)!==row)continue;
-                const {target}=row;
-                if(row.once)target.removeEventListener(type,fn);
-                invoke(()=>fn.call(target,Object.freeze({type,target,currentTarget:target,...details(next)})))
-            }
+            const target=set.values().next().value.target;
+            const kind=type==="change"?"MediaQueryListEvent":
+                type==="focus"||type==="blur"?"FocusEvent":"Event";
+            const init=type==="visibilitychange"?{bubbles:true}:type==="change"?details(next):{view:target};
+            dispatchEnvironment(target,new __rvEventCore.interfaces[kind](type,init),true);
         }
-
     }
     return {
-        addEventListener(type,fn,options){
-            const signal=cancellation(options),once=!!options?.once;
-            if(signal?.aborted)return false;
-            if(!live||!types.includes(type)||typeof fn!=="function")return false;
-            if(!rows.size){previous=read();environmentHandlers.add(cleanup);deliveries.set(deliverEnvironment,sources);}
-            if(!rows.has(type))rows.set(type,new Map());
-            if(!rows.get(type).has(fn))rows.get(type).set(fn,{target:this,once,unlink:bindAbort(signal,()=>this.removeEventListener(type,fn))});
-            return true
+        dispatchEvent(event){return dispatchEnvironment(this,event,false)},
+        addEventListener(type,fn){
+            const row=listenerOptions(arguments);
+            if(!live||row.signal?.aborted||row.fn==null)return;
+            environmentRows.set(this,rows);
+            environmentHandlers.add(cleanup);
+            const visibility=this===defaultView&&row.type==="visibilitychange";
+            if(visibility&&!rows.has(row.type))document.addEventListener(row.type,observeVisibility);
+            if(!rows.has(row.type))rows.set(row.type,new Set());
+            const set=rows.get(row.type);
+            if(findLocal(set,row.fn,row.capture))return;
+            row.target=this;
+            row.detach=()=>{
+                if(!set.delete(row))return;
+                row.unlink?.();
+                if(!set.size){
+                    rows.delete(row.type);
+                    if(visibility)document.removeEventListener(row.type,observeVisibility);
+                    refreshEnvironment();
+                }
+                if(!rows.size)cleanup();
+            };
+            row.unlink=bindAbort(row.signal,row.detach);
+            set.add(row);
+            refreshEnvironment();
         },
         removeEventListener(type,fn){
-            const set=rows.get(type);
-            if(!set?.has(fn))return false;
-            set.get(fn).unlink?.();
-            set.delete(fn);
-            if(!set.size)rows.delete(type);
-            if(!rows.size)cleanup();
-            return true
+            const row=listenerOptions(arguments,true);
+            findLocal(rows.get(row.type),row.fn,row.capture)?.detach();
         }
     }
 }

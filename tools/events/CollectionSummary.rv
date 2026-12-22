@@ -1,0 +1,11 @@
+<template><text>{{ summary }}</text></template>
+<script lang="rust">
+struct Props { items:Vec<String>, pairs:Option<Vec<(String,String)>> }
+fn summary(props:&Props)->String {
+    match &props.pairs {
+        None=>"No selection".into(),
+        Some(pairs) if pairs.iter().map(|(_,v)|v).eq(props.items.iter())=>format!("Selected {}",props.items.len()),
+        _=>"Mismatch".into(),
+    }
+}
+</script>

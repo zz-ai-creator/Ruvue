@@ -131,6 +131,41 @@ fn event_path_preserves_duplicate_ids_without_exposing_handles() {
 }
 
 #[test]
+fn script_path_uses_mounts_for_duplicate_ids_without_rounding_u64() {
+    use ruvue_runtime::Value as V;
+    let router = Router::default();
+    let outer = router.mount(None).unwrap();
+    let child = router.mount(Some(outer)).unwrap();
+    for (el, instance) in [(child, u64::MAX), (outer, u64::MAX - 1)] {
+        router.set_id(el, Some("same")).unwrap();
+        router.set_instance(el, instance).unwrap();
+    }
+    let invoked = Rc::new(Cell::new(false));
+    let seen = invoked.clone();
+    router
+        .listen(
+            outer,
+            Kind::Click,
+            Options::default(),
+            move |router, ctx| {
+                let mut script = vec![];
+                router.project_script_listener(ctx, &mut script, true);
+                assert_eq!(
+                    script.last(),
+                    Some(&V::String(
+                        r#"[1,["same","same"],["18446744073709551615","18446744073709551614"]]"#
+                            .into()
+                    ))
+                );
+                seen.set(true);
+            },
+        )
+        .unwrap();
+    router.dispatch(child, &click()).unwrap();
+    assert!(invoked.get());
+}
+
+#[test]
 fn projection_keeps_interface_prefix_and_dispatch_phase() {
     use ruvue_runtime::Value as V;
     let router = Router::default();
@@ -337,7 +372,7 @@ fn ordered_guards_and_rollback() {
                 &click(),
                 || {
                     state.set(1);
-                    Box::new(|| state.set(0))
+                    || state.set(0)
                 },
                 || state.set(2),
             )
@@ -586,7 +621,7 @@ fn every_registered_interface_can_dispatch() {
     let root = tree.mount(None).unwrap();
     let p = Pointer::default();
     let mut count = 0;
-    for spec in ruvue_view::events::ALL {
+    for spec in ruvue_web::events::ALL {
         let kind = Kind::parse(spec.name).unwrap();
         assert!(!spec.core_payloads().is_empty(), "{}", spec.name);
         for ty in spec.core_payloads() {
@@ -1182,4 +1217,282 @@ fn derived_pointer_events_do_not_replay_motion() {
             (Lostpointercapture, 0., 0.)
         ]
     );
+}
+
+#[test]
+fn disabled_button_truncates_user_clicks_but_not_synthetic_dispatch() {
+    let router = Router::default();
+    let root = router.mount(None).unwrap();
+    let button = router.mount(Some(root)).unwrap();
+    let span = router.mount(Some(button)).unwrap();
+    let seen = Rc::new(RefCell::new(Vec::new()));
+    for at in [root, button, span] {
+        for capture in [true, false] {
+            let log = seen.clone();
+            router
+                .listen(
+                    at,
+                    Kind::Click,
+                    Options {
+                        capture,
+                        ..Default::default()
+                    },
+                    move |_, _| log.borrow_mut().push(at),
+                )
+                .unwrap();
+        }
+    }
+    router.set_disabled_control(button, true).unwrap();
+    assert!(router.click(button, &click()).unwrap().default_prevented);
+    router.click(span, &click()).unwrap();
+    assert_eq!(*seen.borrow(), [span, span]);
+    seen.borrow_mut().clear();
+    router.click_current(button).unwrap();
+    assert!(seen.borrow().is_empty());
+    router.click_current(span).unwrap();
+    assert_eq!(*seen.borrow(), [root, button, span, span, button, root]);
+    seen.borrow_mut().clear();
+    router.dispatch(span, &click()).unwrap();
+    assert_eq!(*seen.borrow(), [root, button, span, span, button, root]);
+    router.set_disabled_control(button, false).unwrap();
+    seen.borrow_mut().clear();
+    router.click(span, &click()).unwrap();
+    assert_eq!(seen.borrow().len(), 6);
+}
+
+#[test]
+fn projected_path_tracks_identity_edits_and_isolates_nested_dispatch() {
+    use ruvue_runtime::Value;
+    let router = Router::default();
+    let root = router.mount(None).unwrap();
+    let child = router.mount(Some(root)).unwrap();
+    router.set_id(root, Some("root")).unwrap();
+    router.set_id(child, Some("child")).unwrap();
+    router.set_instance(child, 7).unwrap();
+    let seen = Rc::new(RefCell::new(Vec::new()));
+    for (at, capture) in [(root, true), (child, false), (root, false)] {
+        let seen = seen.clone();
+        router
+            .listen(
+                at,
+                Kind::Click,
+                Options {
+                    capture,
+                    ..Default::default()
+                },
+                move |router, ctx| {
+                    let read = || {
+                        let mut projected = Vec::new();
+                        router.project_script_listener(ctx, &mut projected, true);
+                        let Some(Value::String(path)) = projected.pop() else {
+                            panic!()
+                        };
+                        seen.borrow_mut().push(path);
+                    };
+                    read();
+                    if capture && ctx.target() == child {
+                        router.dispatch(root, &click()).unwrap();
+                        read();
+                        router.set_id(child, Some("new")).unwrap();
+                        read();
+                        router.set_instance(child, 9).unwrap();
+                    } else if at == child {
+                        router.unmount(child);
+                    }
+                },
+            )
+            .unwrap();
+    }
+    router.dispatch(child, &click()).unwrap();
+    assert_eq!(
+        *seen.borrow(),
+        [
+            r#"[1,["child","root"],["7",null]]"#,
+            r#"[0,["root"],[null]]"#,
+            r#"[0,["root"],[null]]"#,
+            r#"[1,["child","root"],["7",null]]"#,
+            r#"[1,["new","root"],["7",null]]"#,
+            r#"[0,["new","root"],["9",null]]"#,
+            r#"[1,["","root"],[null,null]]"#,
+        ]
+    );
+}
+
+#[test]
+fn nested_dispatch_preserves_short_and_deep_paths() {
+    for depth in [1, 31, 32, 33, 96] {
+        let router = Router::default();
+        let other = router.mount(None).unwrap();
+        let mut nodes = Vec::new();
+        for _ in 0..depth {
+            nodes.push(router.mount(nodes.last().copied()).unwrap());
+        }
+        nodes.reverse();
+        let target = nodes[0];
+        let seen = Rc::new(Cell::new(false));
+        let called = seen.clone();
+        router
+            .listen(
+                *nodes.last().unwrap(),
+                Kind::Click,
+                Options::default(),
+                move |r, ctx| {
+                    assert_eq!(ctx.composed_path(), nodes);
+                    r.dispatch(other, &click()).unwrap();
+                    assert_eq!(ctx.composed_path(), nodes);
+                    called.set(true);
+                },
+            )
+            .unwrap();
+        router.dispatch(target, &click()).unwrap();
+        assert!(seen.get());
+    }
+}
+
+#[test]
+fn current_click_is_untrusted_nested_and_guarded_per_target() {
+    let router = Router::default();
+    let parent = router.mount(None).unwrap();
+    let one = router.mount(Some(parent)).unwrap();
+    let two = router.mount(Some(parent)).unwrap();
+    let log = Rc::new(RefCell::new(Vec::new()));
+    for at in [one, two, parent] {
+        let seen = log.clone();
+        router
+            .listen(at, Kind::Click, Options::default(), move |r, c| {
+                assert!(c.event.bubbles() && c.event.cancelable() && c.event.composed());
+                assert!(!c.event.is_trusted());
+                let Data::Pointer(p) = c.event.data() else {
+                    panic!()
+                };
+                assert_eq!(
+                    (
+                        p.pointer_id,
+                        p.detail,
+                        p.pointer_type,
+                        p.buttons,
+                        p.width,
+                        p.height
+                    ),
+                    (-1, 0, "", 0, 1., 1.)
+                );
+                seen.borrow_mut().push((at, c.target()));
+                if at == one {
+                    r.click_current(one).unwrap();
+                    r.click_current(two).unwrap();
+                }
+                if at == two {
+                    r.click_current(one).unwrap();
+                }
+            })
+            .unwrap();
+    }
+    router.click_current(one).unwrap();
+    assert_eq!(
+        *log.borrow(),
+        [(one, one), (two, two), (parent, two), (parent, one)]
+    );
+    log.borrow_mut().clear();
+    router.set_disabled_control(one, true).unwrap();
+    router.click_current(one).unwrap();
+    assert!(log.borrow().is_empty());
+    router.set_disabled_control(one, false).unwrap();
+    router.click_current(one).unwrap();
+    assert_eq!(log.borrow().len(), 4);
+    router.unmount(one);
+    assert_eq!(router.click_current(one), Err(Error::Unmounted));
+}
+
+#[test]
+fn activation_guard_skips_disabled_preparation() {
+    let router = Router::default();
+    let button = router.mount(None).unwrap();
+    router.set_disabled_control(button, true).unwrap();
+    let outcome = router
+        .activate(
+            button,
+            &click(),
+            || -> fn() { panic!("prepared disabled control") },
+            || panic!("committed disabled control"),
+        )
+        .unwrap();
+    assert!(outcome.default_prevented && outcome.target_alive);
+}
+
+#[test]
+fn activation_guard_rolls_back_on_unwind_and_can_run_again() {
+    let router = Router::default();
+    let button = router.mount(None).unwrap();
+    let original = CheckboxState {
+        checked: false,
+        indeterminate: true,
+    };
+    router.set_checkbox(button, original).unwrap();
+    router
+        .listen(
+            button,
+            Kind::Click,
+            Options {
+                once: true,
+                ..Default::default()
+            },
+            |_, _| panic!("listener interrupted activation"),
+        )
+        .unwrap();
+    let interrupted = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        router.click_current(button)
+    }));
+    assert!(interrupted.is_err());
+    assert_eq!(router.checkbox(button), Some(original));
+    router.click_current(button).unwrap();
+    assert_eq!(
+        router.checkbox(button),
+        Some(CheckboxState {
+            checked: true,
+            indeterminate: false
+        })
+    );
+}
+
+#[test]
+fn activation_guard_observes_listeners_added_during_click_and_input() {
+    let router = Router::default();
+    let parent = router.mount(None).unwrap();
+    let element = router.mount(Some(parent)).unwrap();
+    router
+        .set_checkbox(
+            element,
+            CheckboxState {
+                checked: false,
+                indeterminate: false,
+            },
+        )
+        .unwrap();
+    let seen = Rc::new(RefCell::new(Vec::new()));
+    let log = seen.clone();
+    let once = Options {
+        once: true,
+        ..Default::default()
+    };
+    router
+        .listen(element, Kind::Click, once, move |router, ctx| {
+            log.borrow_mut().push(ctx.event.kind());
+            let log = log.clone();
+            router
+                .listen(parent, Kind::Input, once, move |router, ctx| {
+                    log.borrow_mut().push(ctx.event.kind());
+                    let log = log.clone();
+                    router
+                        .listen(element, Kind::Change, once, move |_, ctx| {
+                            log.borrow_mut().push(ctx.event.kind())
+                        })
+                        .unwrap();
+                })
+                .unwrap();
+        })
+        .unwrap();
+    router.click_current(element).unwrap();
+    router.click_current(element).unwrap();
+    assert_eq!(*seen.borrow(), [Kind::Click, Kind::Input, Kind::Change]);
+    assert!(!router.checkbox(element).unwrap().checked);
 }

@@ -5,7 +5,10 @@ let stamp=0
 let previous: Event | null=null
 function start(){name.value="click"}
 function record(e:Event){
-    if(previous && (previous.currentTarget!==null || previous.eventPhase!==0)) log.value+="stale"
+    if(e.eventPhase===1){
+        if(previous && (previous===e || previous.currentTarget!==null ||
+            previous.eventPhase!==0 || previous.composedPath().length!==0)) log.value+="stale"
+    }else if(previous!==e) log.value+="different"
     previous=e
     if(e.eventPhase===1) stamp=e.timeStamp
     if(!e.target || !("id" in e.target) || !e.currentTarget || !("id" in e.currentTarget)) return

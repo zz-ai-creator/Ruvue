@@ -2,8 +2,8 @@
 #[derive(Default)]
 struct State { title:String, log:String }
 impl State {
- fn see(&mut self,e:EventSnapshot,v:String){
-   self.log.push_str(&format!(" {}{}:{v}",e.event_phase(),if e.default_prevented{"!"}else{""}));
+ fn see(&mut self,e:Event,v:String){
+   self.log.push_str(&format!(" {}{}:{v}",e.event_phase(),if e.default_prevented(){"!"}else{""}));
  }
 }
 </script>

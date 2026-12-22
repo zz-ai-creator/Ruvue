@@ -1,0 +1,38 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { log:String, enabled:bool }
+impl State {
+    fn toggle(&mut self){self.enabled=!self.enabled;}
+    fn begin(&mut self,e:DragEvent){
+        e.set_effect_allowed("copyMove");
+        e.set_data("text/html","temporary");
+        e.clear_data(Some("text/html"));
+        e.set_data("Text",format!("{}cel","Par"));
+    }
+    fn over(&mut self,e:DragEvent){
+        if !e.get_data("Text").is_empty() || e.set_data("Text","invalid"){self.log.push('!');}
+        e.prevent_default();
+        e.set_drop_effect("move");
+    }
+    fn enter(&mut self,d:DataTransfer) {
+        self.log.push_str(&format!(" {} {}",d.effect_allowed,d.types().collect::<Vec<_>>().join(",")));
+        self.log.push_str(&d.get_data("text"));
+    }
+    fn receive(&mut self,d:DataTransfer){self.log.push_str(&format!(" {} {}",d.get_data("text/plain"),d.drop_effect))}
+    fn finish(&mut self,effect:String){self.log.push_str(&format!(" {effect}"))}
+    fn message(&self)->String {format!("Log{}",self.log)}
+}
+</script>
+<template>
+  <window width="640px" height="200px">
+    <div class="region" :draggable="enabled"
+        @dragstart="begin"
+        @dragend="finish($event.dataTransfer.dropEffect)">Source</div>
+    <div class="region" @dragenter="enter($event.dataTransfer)"
+        @dragover="over"
+        @drop.prevent="receive($event.dataTransfer)">Target</div>
+    <text>{{ message }}</text>
+    <button @click="toggle()">Toggle</button>
+  </window>
+</template>
+<style>.region {width:180px;height:60px;background:#aaaaaa;}</style>

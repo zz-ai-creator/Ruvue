@@ -388,7 +388,12 @@ impl Setup {
                                     }
                                     _ => arg,
                                 };
-                                field_type(value.span().source_text(body), at)
+                                let ty = value.span().source_text(body).trim();
+                                if crate::events::DOM_EVENT_TYPES.contains(&ty) {
+                                    Ok(ValueType::Named(ty.into()))
+                                } else {
+                                    field_type(ty, at)
+                                }
                             })
                             .collect::<Result<Vec<_>>>()?;
                         if prop.optional

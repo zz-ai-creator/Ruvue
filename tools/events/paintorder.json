@@ -1,0 +1,9 @@
+[
+  {"key":"Tab"}, {"assertFocused":"Save"},
+  {"key":"Enter"}, {"assertVisible":"LogS!"},
+  {"key":"Tab"}, {"assertFocused":"Options"},
+  {"key":"Space"}, {"assertVisible":"LogSO!"},
+  {"key":"Tab"}, {"assertFocused":"Export"},
+  {"key":"Shift+Tab"}, {"assertFocused":"Options"},
+  {"key":"Shift+Tab"}, {"assertFocused":"Save"}
+]

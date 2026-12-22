@@ -55,6 +55,7 @@ pub(super) fn lookup(name: Option<&str>, api: &Value) -> Result<Value> {
                         | "nextElementSibling"
                         | "ownerDocument"
                         | "nodeType"
+                        | "textContent"
                         | "localName"
                         | "tagName"
                         | "nodeName"
@@ -82,7 +83,7 @@ pub(super) fn lookup(name: Option<&str>, api: &Value) -> Result<Value> {
             "requestAnimationFrame" =>
                 "before layout, asynchronous delivery. Setup requests wait for the first viewport",
             "addEventListener" | "removeEventListener" =>
-                "synchronous registration, passive worker delivery",
+                "synchronous registration and script dispatch, Rust subscriptions drain notices",
             "PerformanceObserver" => "worker delivery on matching entries",
             "ResizeObserver" | "IntersectionObserver" => "presented layout, coalesced delivery",
             "readText" | "writeText" => "desktop asynchronous",
@@ -301,7 +302,7 @@ pub(crate) fn document() -> Value {
         "level":"partial","source":"UI thread Live / Scene","aliases":false,
         "queries":["getElementById","querySelector","querySelectorAll","activeElement","defaultView","hasFocus","hidden","visibilityState"],
         "window":{"properties":["innerWidth","innerHeight","devicePixelRatio","performance.timeOrigin"],"events":["resize","focus","blur"],"documentEvents":["visibilitychange"],"mediaEvents":["change"],"methods":["performance.now","performance.mark","performance.measure","performance.clearMarks","performance.clearMeasures","performance.getEntries","performance.getEntriesByName","performance.getEntriesByType","requestAnimationFrame","cancelAnimationFrame","matchMedia"],"frames":"Scene before layout, asynchronous worker delivery, 256 pending","media":"single width/height in px, orientation, prefers-color-scheme, prefers-reduced-motion; change on presented transitions"},
-        "elementQueries":["querySelector","querySelectorAll","matches","closest","parentElement","isConnected","children","childElementCount","firstElementChild","lastElementChild","previousElementSibling","nextElementSibling","ownerDocument","isSameNode","contains","nodeType","localName","tagName","nodeName","getAttribute","hasAttribute"],
+        "elementQueries":["querySelector","querySelectorAll","matches","closest","parentElement","isConnected","children","childElementCount","firstElementChild","lastElementChild","previousElementSibling","nextElementSibling","ownerDocument","isSameNode","contains","nodeType","textContent","localName","tagName","nodeName","getAttribute","hasAttribute"],
         "properties":["scrollTop","scrollLeft","readOnly","selectionStart","selectionEnd","selectedText","id","className","disabled","placeholder","value","textLength","selectionDirection","offsetWidth","offsetHeight","checked","indeterminate","required"],
         "selectors":"ASCII tag, *, #id, .class, [id], space, >, comma. 4096 UTF-8 bytes max",
         "selectorError":"Rust UnsupportedSelector / JS RangeError RUVUE-DOM-0012",
@@ -312,17 +313,17 @@ pub(crate) fn document() -> Value {
         "animate":"2-128 equally spaced linear opacity keyframes, unsigned duration ms, active currentTime/playState/pause/play/cancel",
         "attributes":["id","class","placeholder"],
         "cancellation":{"AbortController":"listener group","AbortSignal":[],"rust":"Subscription drop or remove_event_listener"},
-        "observers":{"PerformanceObserver":format!("mark and measure, supportedEntryTypes, JSON mark detail up to {} bytes, 512 pending",ruvue_compiler::web::WebChanges::MAX_DETAIL),"ResizeObserver":"presented border box","IntersectionObserver":"rectangular clip, takeRecords, time, rootBounds, inward rootMargin in px or %, up to 128 thresholds","delivery":"coalesced worker"},
+        "observers":{"PerformanceObserver":format!("mark and measure, supportedEntryTypes, JSON mark detail up to {} bytes, 512 pending",ruvue_compiler::web::WebChanges::MAX_DETAIL),"ResizeObserver":"presented content, border and device pixel content boxes","IntersectionObserver":"rectangular clip, takeRecords, time, rootBounds, element or viewport root, signed rootMargin in px or %, up to 128 thresholds","delivery":"coalesced worker"},
         "canvas":{"api":"getContext(2d)","state":["textAlign","textBaseline","font","globalAlpha","strokeStyle","lineWidth","fillStyle","lineDashOffset","lineCap","lineJoin","globalCompositeOperation","imageSmoothingEnabled","miterLimit","shadowBlur","shadowOffsetX","shadowOffsetY","shadowColor"],"methods":["createLinearGradient","createRadialGradient","createConicGradient","save","restore","beginPath","closePath","fill","stroke","clip","fillRect","strokeRect","clearRect","rect","moveTo","lineTo","translate","scale","rotate","arc","quadraticCurveTo","bezierCurveTo","reset","resetTransform","setTransform","transform","setLineDash","arcTo","ellipse","roundRect","getLineDash","getTransform","measureText","isPointInPath","isPointInStroke","getImageData","createImageData","putImageData","drawImage","fillText","strokeText"],"maxPixels":ruvue_compiler::web::WebChanges::MAX_PIXELS,"maxDash":ruvue_compiler::web::WebChanges::MAX_DASH,"scope":"initial logical size, exclusive, straight RGBA8, mounted 2D drawImage source, 2D DOMMatrix"},
         "canvasExport":["toDataURL","toBlob"],"commands":["setPointerCapture","hasPointerCapture","releasePointerCapture","focus","scrollTo","scrollBy","scrollIntoView","setSelectionRange","select","insertText","undo"],
         "returns":"synchronous boolean","selection":"UTF-16 offsets, explicit direction retained while endpoints match",
         "transport":{"error":"takeWebError","errors":["callbackException","queueFull","expired","disconnected","unsupportedEvent","listenerLimit","unsupportedMedia","resourceLimit","frameLimit"],"queueCapacity":256,"acceptanceDeadlineMs":1000,"afterAcceptance":"wait for UI result"},
         "identity":"window + mount id; scope-owned wrappers","delivery":"window readiness notification, batched frames and observations by owner, no periodic Web timer",
-        "events":{"rust":"WebElement::add_event_listener / Subscription::drain","requires":ruvue_build::STANDARD_INPUT,"registryAvailable":false,"methods":["addEventListener","removeEventListener"],"nativeInput":"Router, passive worker delivery, 256 notices, shared worker delivery"},
-        "unsupported":["dataset","getAttributeNames","MutationObserver","innerHTML","blur","dispatchEvent","clientWidth","clientHeight","scrollWidth","scrollHeight","createElement","appendChild","removeChild","setAttribute","removeAttribute","elementFromPoint"],
-        "limitations":["live CSSOM","synchronous worker cancellation"],
+        "events":{"rust":"WebElement::add_event_listener / Subscription::drain","requires":ruvue_build::STANDARD_INPUT,"registryAvailable":false,"methods":["addEventListener","removeEventListener"],"nativeInput":"synchronous script listeners on the Rust Router; passive only when requested"},
+        "unsupported":["dataset","getAttributeNames","MutationObserver","innerHTML","blur","clientWidth","clientHeight","scrollWidth","scrollHeight","createElement","appendChild","removeChild","setAttribute","removeAttribute","elementFromPoint"],
+        "limitations":["live CSSOM"],
         "collections":"live read-only children with id-only namedItem, static NodeList.item, NodeList.forEach, NodeList.entries, NodeList.keys, NodeList.values, iteration snapshots membership",
-        "eventFields":["type","currentTarget","targetId","eventPhase","bubbles","cancelable","timeStamp","isTrusted"]
+        "eventFields":["type","currentTarget","target","eventPhase","bubbles","cancelable","timeStamp","isTrusted","defaultPrevented","composed"]
     });
     register(&mut doc);
     doc

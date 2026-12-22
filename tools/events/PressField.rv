@@ -1,0 +1,17 @@
+<script lang="rust">
+use crate::views::PressButton;
+struct Props { label:String, default_checked: Option<bool> }
+struct Models { checked: Option<bool> }
+enum Emit { Click(PointerEvent), UpdateChecked(bool) }
+fn selected(props:&Props,models:&Models)->bool{
+    models.checked.or(props.default_checked).unwrap_or(false)
+}
+fn forward(e:PointerEvent)->Emit{ Emit::Click(e) }
+fn toggle(e:PointerEvent,props:&Props,models:&Models)->Vec<Emit>{
+    if e.default_prevented(){return vec![];}
+    vec![Emit::UpdateChecked(!selected(props,models))]
+}
+</script>
+<template>
+  <PressButton :label="label" :aria-pressed="selected" @click="forward($event); toggle($event)"/>
+</template>

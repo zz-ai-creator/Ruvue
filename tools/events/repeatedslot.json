@@ -1,0 +1,5 @@
+[
+  {"assertVisible":"Left"},{"assertVisible":"Right"},
+  {"click":"First"},{"assertVisible":"Count 1"},
+  {"click":"Last"},{"assertVisible":"Count 2"}
+]

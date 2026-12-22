@@ -20,8 +20,8 @@ pub enum Policy {
     Latest,
     Accumulate,
 }
-#[derive(Debug)]
 struct Event {
+    listener: Option<Box<crate::events::dom::Frame>>,
     origin: u64,
     input_origin: u64,
     name: Box<str>,
@@ -155,6 +155,14 @@ impl Trace {
 
 enum Message {
     Shutdown,
+    Listener(
+        Option<crate::app::Host>,
+        u64,
+        Box<crate::events::dom::Frame>,
+        String,
+        Vec<Value>,
+        SyncSender<ListenerReply>,
+    ),
     AuditInstances(SyncSender<Result<()>>),
     Commit,
     Events(Request),
@@ -401,6 +409,10 @@ impl Mirror {
                 }
             }
             s.set_origin(event.origin);
+            let invoke = || match event.listener {
+                Some(frame) => frame.run(|| s.action(&event.name, &event.args)).map(|_| ()),
+                None => s.action(&event.name, &event.args),
+            };
             if let Some(t) = trace.as_mut() {
                 let start = Instant::now();
                 t.executing.active.store(true, Ordering::Release);
@@ -409,10 +421,10 @@ impl Mirror {
                 if let Some(started) = callback {
                     started()
                 }
-                s.action(&event.name, &event.args)?;
+                invoke()?;
                 t.stats.execution += start.elapsed();
             } else {
-                s.action(&event.name, &event.args)?;
+                invoke()?;
             }
         }
         self.flush(s, trace.as_deref_mut(), true)?;
@@ -428,6 +440,8 @@ impl Mirror {
 
 /// UI-owned endpoint. Queue edits before the event that observed them.
 pub struct Worker {
+    visible_origin: Arc<std::sync::atomic::AtomicU64>,
+    validating: Arc<AtomicBool>,
     pending_commit: bool,
     commit_rounds: u8,
     publication: u64,
@@ -446,7 +460,128 @@ pub struct Worker {
     bytes: usize,
     busy: bool,
 }
+// Answer bounded document queries while the UI waits for a synchronous listener.
+// No Scene crosses threads and no nested dispatch can run through this channel.
+use crate::app::{WebOp, WebValue};
+enum ListenerReply {
+    Done(Result<crate::events::dom::Decision>),
+    Query(u64, Box<WebOp>, SyncSender<WebValue>),
+}
+type QueryHandler = std::rc::Rc<dyn Fn(u64, WebOp) -> WebValue>;
+thread_local! {static REPLY:std::cell::RefCell<Option<(crate::app::Host,SyncSender<ListenerReply>)>>=const { std::cell::RefCell::new(None) };}
+struct ReplyScope;
+impl Drop for ReplyScope {
+    fn drop(&mut self) {
+        REPLY.with(|r| r.take());
+    }
+}
+pub(crate) fn listener_query(
+    host: &crate::app::Host,
+    target: u64,
+    op: WebOp,
+) -> std::result::Result<WebValue, WebOp> {
+    REPLY.with(|r| {
+        let slot = r.borrow();
+        let Some((owner, reply)) = slot.as_ref() else {
+            return Err(op);
+        };
+        if !owner.same_document(host) {
+            return Err(op);
+        }
+        let (tx, rx) = mpsc::sync_channel(1);
+        Ok(
+            if reply
+                .send(ListenerReply::Query(target, Box::new(op), tx))
+                .is_ok()
+            {
+                rx.recv().unwrap_or(WebValue::Missing)
+            } else {
+                WebValue::Missing
+            },
+        )
+    })
+}
+#[derive(Clone)]
+#[doc(hidden)]
+pub struct ListenerPort {
+    query: Option<(crate::app::Host, QueryHandler)>,
+    tx: SyncSender<Message>,
+    visible_origin: Arc<std::sync::atomic::AtomicU64>,
+    validating: Arc<AtomicBool>,
+    stopped: Arc<AtomicBool>,
+    owner: std::thread::ThreadId,
+}
+impl ListenerPort {
+    /// The behavior is awaiting this document's synchronous Web operation.
+    pub fn serving_request(&self) -> bool {
+        self.query
+            .as_ref()
+            .is_some_and(|(host, _)| host.serving_request())
+    }
+    pub fn with_document(
+        mut self,
+        host: crate::app::Host,
+        f: impl Fn(u64, WebOp) -> WebValue + 'static,
+    ) -> Self {
+        self.query = Some((host, std::rc::Rc::new(f)));
+        self
+    }
+    pub fn invoke(
+        &self,
+        frame: crate::events::dom::Frame,
+        name: impl Into<String>,
+        args: Vec<Value>,
+    ) -> Result<crate::events::dom::Decision> {
+        if self.stopped.load(Ordering::Acquire) {
+            return Err(Error::Closed);
+        }
+        // Reprojection parks the worker until the UI acknowledges the candidate.
+        if self.serving_request()
+            || self.validating.load(Ordering::Acquire)
+            || std::thread::current().id() != self.owner
+        {
+            return Err(Error::Busy);
+        }
+        let (tx, rx) = mpsc::sync_channel(1);
+        // The worker can finish one submitted batch without a UI acknowledgement.
+        // Wait for that slot instead of dropping an input edge under load.
+        self.tx
+            .send(Message::Listener(
+                self.query.as_ref().map(|(host, _)| host.clone()),
+                self.visible_origin.load(Ordering::Acquire),
+                Box::new(frame),
+                name.into(),
+                args,
+                tx,
+            ))
+            .map_err(|_| Error::Closed)?;
+        loop {
+            match rx.recv().map_err(|_| Error::Closed)? {
+                ListenerReply::Done(result) => return result,
+                ListenerReply::Query(target, op, tx) => {
+                    let value = self
+                        .query
+                        .as_ref()
+                        .map_or(WebValue::Missing, |(_, handler)| handler(target, *op));
+                    let _ = tx.send(value);
+                }
+            }
+        }
+    }
+}
 impl Worker {
+    #[doc(hidden)]
+    pub fn listener_port(&self) -> ListenerPort {
+        ListenerPort {
+            query: None,
+            tx: self.tx.clone(),
+            visible_origin: self.visible_origin.clone(),
+            validating: self.validating.clone(),
+            stopped: self.stop.clone(),
+            owner: std::thread::current().id(),
+        }
+    }
+
     pub fn mount<B: Behavior + 'static>(
         factory: impl FnOnce(Inputs) -> Result<(B, Patch)> + Send + 'static,
         types: &[Kind],
@@ -514,6 +649,14 @@ impl Worker {
                         }
                         let batch = match batch {
                             Message::Shutdown => break,
+                            Message::Listener(host, origin, frame, name, args, reply) => {
+                                let _scope = ReplyScope;
+                                REPLY.with(|r| r.replace(host.map(|host| (host, reply.clone()))));
+                                root.0.set_origin(origin);
+                                let result = frame.run(|| root.0.action(&name, &args));
+                                let _ = reply.send(ListenerReply::Done(result));
+                                continue;
+                            }
                             Message::AuditInstances(reply) => {
                                 let _ = reply.send(root.0.audit_instances());
                                 continue;
@@ -598,6 +741,8 @@ impl Worker {
             })
             .map_err(|e| Error::Script(e.to_string()))?;
         Ok(Self {
+            visible_origin: Arc::new(std::sync::atomic::AtomicU64::new(1)),
+            validating: Arc::default(),
             publication: 1,
             pending_commit: false,
             commit_rounds: 0,
@@ -652,6 +797,24 @@ impl Worker {
         self.inputs.push((i, *revision, v));
         Ok(())
     }
+    /// Ordered final notification after native routing, with no outstanding
+    /// propagation or default-action decision. Retain the actual event scope.
+    #[doc(hidden)]
+    pub fn push_notification(
+        &mut self,
+        name: &str,
+        args: Vec<Value>,
+        frame: Box<crate::events::dom::Frame>,
+    ) -> Result<()> {
+        let bytes = frame.notification_bytes().ok_or(Error::Busy)?;
+        if self.bytes + bytes + name.len() + args.iter().map(size).sum::<usize>() > MAX_BYTES {
+            return Err(Error::Busy);
+        }
+        self.push(name, args, Policy::Ordered)?;
+        self.bytes += bytes;
+        self.events.last_mut().expect("ordered event").listener = Some(frame);
+        Ok(())
+    }
     pub fn push(&mut self, name: &str, args: Vec<Value>, policy: Policy) -> Result<()> {
         self.enqueue(name, args, policy, self.publication)
     }
@@ -686,6 +849,7 @@ impl Worker {
         }
         self.bytes += cost;
         self.events.push(Event {
+            listener: None,
             origin,
             input_origin: self.input_origin,
             name: name.into(),
@@ -733,7 +897,16 @@ impl Worker {
                 self.cancel();
                 Error::Closed
             })??;
+        struct Validation<'a>(&'a AtomicBool);
+        impl Drop for Validation<'_> {
+            fn drop(&mut self) {
+                self.0.store(false, Ordering::Release)
+            }
+        }
+        self.validating.store(true, Ordering::Release);
+        let guard = Validation(&self.validating);
         let checked = validate(&values);
+        drop(guard);
         ack.send(checked.is_ok()).map_err(|_| Error::Closed)?;
         // The candidate is provisional until commit or rollback has completed.
         if let Err(error) = receipt
@@ -745,6 +918,7 @@ impl Worker {
         }
         checked?;
         self.publication = publication;
+        self.visible_origin.store(publication, Ordering::Release);
         self.pending_commit = pending_commit;
         self.types = types.into();
         self.revisions = vec![0; types.len()];
@@ -864,6 +1038,7 @@ impl Worker {
             self.commit_rounds = 0;
         }
         self.publication = publication;
+        self.visible_origin.store(publication, Ordering::Release);
         if let Some(mut t) = trace {
             t.stats.delivery = t.stamp.elapsed();
             self.profile.record(t.stats);

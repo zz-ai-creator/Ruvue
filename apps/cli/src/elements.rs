@@ -105,7 +105,7 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
             true,
             json!({
                 "defaults":{"role":"link"},"requiredAttributes":["href"],"activation":["click","Enter"],
-                "limitations":["Standalone anchor with literal href. Handle navigation explicitly in the application."],
+                "limitations":["Standalone anchor with literal or bound href. An optional Rust getter may omit the address. Handle navigation explicitly in the application."],
                 "example":r#"<a href="help" @click="openHelp()">Help</a>"#
             }),
         ),
@@ -142,12 +142,13 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
                 editor["example"] = r#"<textarea v-model="notes" aria-label="Notes" />"#.into();
             } else {
                 limits.push(
-                    "Use text or password for single-line editors, checkbox for a boolean and radio for a string choice. Use textarea for multiple lines."
+                    "Use text or password for single-line editors, checkbox for a boolean and radio for a string choice. Range supports min, max, step, value and input/change listeners. Use textarea for multiple lines."
                         .into(),
                 );
                 editor["defaults"]["type"] = "text".into();
                 editor["types"] = json!([
-                    "text", "password", "checkbox", "radio", "search", "email", "url", "tel"
+                    "text", "password", "checkbox", "radio", "range", "search", "email", "url",
+                    "tel"
                 ]);
                 editor["requiredAttributes"] = json!([]);
                 editor["models"] = json!({"text":"string","password":"string","checkbox":"boolean","radio":"string","search":"string","email":"string","url":"string","tel":"string"});
@@ -202,7 +203,7 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
             json!({
                 "defaults":{},
                 "requiredAttributes":["viewBox"],
-                "limitations":["Provide exactly one static path with d and fill=currentColor."]
+                "limitations":["Provide one path with fill=currentColor. viewBox and d accept literals or bound geometry strings."]
             }),
         ),
         "canvas" | "drawing" => (
@@ -334,7 +335,7 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
             add("title");
         }
         if layout != "span" {
-            for key in ["aria-hidden", "aria-description", ":data-*"] {
+            for key in ["aria-hidden", "aria-busy", "aria-description", ":data-*"] {
                 add(key);
             }
             if !matches!(tag, "window" | "dialog") {

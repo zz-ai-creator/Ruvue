@@ -177,6 +177,8 @@ pub(crate) fn normalize_builtins(n: &mut UiNode, imported: &impl Fn(&str) -> boo
                         | "aria-hidden"
                         | "aria-current"
                         | "aria-pressed"
+                        | "aria-busy"
+                        | "inert"
                         | "aria-selected"
                         | "aria-expanded"
                         | "aria-invalid"

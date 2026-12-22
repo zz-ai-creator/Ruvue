@@ -1,0 +1,14 @@
+<script lang="rust">
+struct Models { model_value: Option<String> }
+struct Data { value:String, edited:bool }
+enum Emit { Change(InputEvent, Data) }
+fn changed(event: InputEvent) -> Emit {
+    let value = event.target().value.clone().unwrap();
+    Emit::Change(event, Data{value,edited:true})
+}
+</script>
+<template>
+    <div id="shell">
+        <input id="name" aria-label="Name" v-model="model_value" @input="changed"/>
+    </div>
+</template>

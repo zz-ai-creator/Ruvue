@@ -59,14 +59,15 @@ impl InputTree {
         self.drag_source.replace(Some((offer.clone(), session)));
         false
     }
-    fn move_drag(&self, h: Handle, xy: [i32; 2], mods: ui::ActivationModifiers) {
+    fn move_drag(&self, h: Handle, xy: [i32; 2], mods: ui::ActivationModifiers) -> bool {
         let source = self.drag_source.borrow().clone();
         if let Some((_, session)) = source
             && let Some(el) = self.element(h)
         {
             let mouse = point(xy.map(f64::from), self.drag_scale.get(), mods);
-            let _ = session.dispatch(&self.router, el, Kind::Drag, mouse);
+            return !session.dispatch(&self.router, el, Kind::Drag, mouse).unwrap_or(false);
         }
+        true
     }
     fn end_drag(
         &self,

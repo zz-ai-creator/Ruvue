@@ -867,7 +867,7 @@ fn component_boundaries_are_checked_before_emission() {
     }
 }
 #[test]
-fn rust_native_method_receives_only_a_real_event_snapshot() {
+fn rust_native_method_receives_only_a_real_event() {
     let p = Project::new("event-snapshot");
     for expr in [
         "text",
@@ -883,8 +883,8 @@ fn rust_native_method_receives_only_a_real_event_snapshot() {
                 r#"<script lang="rust">
 #[derive(Default)] struct State {{}}
 impl State {{
- fn record(&mut self, e:EventSnapshot){{}}
- fn pair(&mut self, e:EventSnapshot, value:String){{}}
+ fn record(&mut self, e:Event){{}}
+ fn pair(&mut self, e:Event, value:String){{}}
  fn start(&mut self){{}}
  fn text(&mut self, value:String){{}}
 }}
@@ -895,11 +895,7 @@ impl State {{
         let error = ruvue_backend_ruvis::compile_program(&p.0.join("App.rv"))
             .err()
             .expect("invalid snapshot binding");
-        assert!(
-            error.message.contains("EventSnapshot"),
-            "{expr}: {}",
-            error.message
-        );
+        assert!(error.message.contains("Event"), "{expr}: {}", error.message);
     }
 }
 
@@ -1020,6 +1016,9 @@ const emit=defineEmits<{ select:[id:number, flag:boolean]; click:[] }>()
         ("v-on='{...listeners}'", false),
         ("@select='wrong'", false),
         ("@click='first'", false),
+        ("@click.once='noop'", true),
+        ("@click.prevent='noop'", false),
+        ("v-on:select.stop.once='both'", false),
     ] {
         p.write(
             "App.rv",
@@ -1042,6 +1041,9 @@ const badListeners={{select:wrong}}
             let expected = match binding {
                 "v-on='{click:noop()}'" => "v-on expects method references",
                 "v-on='{[key]:both}'" | "v-on='{...listeners}'" => "Expected an object literal",
+                "@click.prevent='noop'" | "v-on:select.stop.once='both'" => {
+                    "require a forwarded DOM event"
+                }
                 _ => "argument type",
             };
             let message = error.unwrap().message;
@@ -1742,6 +1744,14 @@ function select() {{}}
         );
         ruvue_backend_ruvis::compile_program(&path)
     };
+    compile(
+        r#"<div role="tablist" aria-label="Pages" @click="select()" @focusin="select()">
+        <button role="tab" aria-selected="true">Home</button>
+        <button role="tab" disabled>Locked</button>
+    </div>"#,
+    )
+    .unwrap();
+
     let program = compile(r#"
         <div role="tablist" aria-label="Pages" :aria-orientation="direction">
           <div role="tab" aria-label="One" :aria-selected="active" :tabindex="active ? 0 : -1" @click="select"/>
@@ -1898,10 +1908,15 @@ function toggle() {{ opened.value = !opened.value }}
     }
     // A group may observe a bubbling key without becoming a button or a Tab stop.
     compile(r#"<div aria-label="Example" role="group" @click="toggle" @keydown.enter.prevent="toggle"><button>Child</button></div>"#).unwrap();
+    // A menu may listen for bubbling clicks without acquiring button semantics.
+    let menu = compile(r#"<div aria-label="Example" role="menu" @click="toggle"/>"#).unwrap();
+    let links = &serde_json::to_value(&menu).unwrap()["links"];
+    assert_eq!(links[1]["role"], "menu");
+    assert!(links[1]["tab_index"].is_null());
+    assert!(compile(r#"<button role="menu">Invalid</button>"#).is_err());
     for attrs in [
         r#"role="separator" @click="toggle""#,
         r#"role="group" @click="toggle" tabindex="1""#,
-        r#"role="menu" @click="toggle""#,
         r#"role="menuitem""#,
         r#"role="menuitemcheckbox" @click="toggle""#,
         r#"role="menuitemradio" @click="toggle" aria-checked="mixed""#,
@@ -3217,6 +3232,43 @@ fn renderer_capabilities_gate_independent_paint_and_scroll_requests() {
 }
 
 #[test]
+fn inline_svg_uses_parent_strut_only_in_block_flow() {
+    use ruvue_backend_ruvis::{RendererFeatures, compile_for_renderer};
+    let project = Project::new("svg-strut");
+    for (container, svg, expected) in [
+        ("block", "", true),
+        ("block", "display:block", false),
+        ("flex", "", false),
+        ("block", "position:absolute", false),
+    ] {
+        project.write("App.rv", &format!(r#"<template><window><div style="display:{container};font-size:12px;line-height:16px"><svg style="width:1em;height:1em;{svg}" viewBox="0 0 20 20"><path fill="currentColor" d="M5 5H15V15Z"/></svg></div></window></template>"#));
+        let ir = compile_for_renderer(
+            &project.0.join("App.rv"),
+            false,
+            None,
+            false,
+            false,
+            RendererFeatures {
+                inline_direction: true,
+                ..Default::default()
+            },
+        )
+        .unwrap()
+        .development_ir("quickjs", "software", "test")
+        .unwrap();
+        assert_eq!(
+            ir["styles"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|s| s["inline_direction"] == false),
+            expected,
+            "{container} {svg}"
+        );
+    }
+}
+
+#[test]
 fn atomic_bidi_and_span_paragraphs_require_renderer_support() {
     use ruvue_backend_ruvis::{RendererFeatures, compile_for_renderer};
     let project = Project::new("atomic-bidi");
@@ -3269,4 +3321,206 @@ fn atomic_bidi_and_span_paragraphs_require_renderer_support() {
     }
     project.write("App.rv",r#"<template><window><div style="display:flex"><div style="unicode-bidi:isolate"/></div></window></template>"#);
     assert!(compile(true).is_err());
+}
+
+#[test]
+fn span_keeps_its_nested_editor_and_selector() {
+    let project = Project::new("span-editor");
+    project.write(
+        "App.rv",
+        r#"<script setup>const value = ref("")</script>
+<template><window><span class="field"><input aria-label="Name" v-model="value"/></span></window></template>
+<style>span.field { display:flex; --stroke:light-dark(red,blue); border:1px solid var(--stroke) }</style>"#,
+    );
+    let app = ruvue_backend_ruvis::compile_program(&project.0.join("App.rv")).unwrap();
+    let data = serde_json::to_value(&app).unwrap();
+    assert_eq!(data["links"].as_array().unwrap().len(), 3);
+}
+
+#[test]
+fn flex_span_items_keep_independent_line_heights() {
+    let project = Project::new("flex-span-items");
+    project.write(
+        "App.rv",
+        r#"<script setup>const title = ref("Title")</script>
+<template><window><div class="stack"><span class="title">{{ title }}</span><span>Body</span></div></window></template>
+<style>.stack {display:flex;flex-direction:column} .title {line-height:32px}</style>"#,
+    );
+    let app = ruvue_backend_ruvis::compile_program(&project.0.join("App.rv")).unwrap();
+    let data = serde_json::to_value(&app).unwrap();
+    assert_eq!(data["links"].as_array().unwrap().len(), 4);
+}
+
+#[test]
+fn nested_flex_span_preserves_conditional_text_items() {
+    let project = Project::new("nested-flex-span");
+    project.write(
+        "App.rv",
+        r#"<script setup>const visible = ref(true)</script>
+<template><window><button><span class="stack"><span>Create</span><span v-if="visible" class="detail">New file</span></span></button></window></template>
+<style>button {display:flex} span.stack {display:flex;flex-direction:column} .detail {line-height:12px}</style>"#,
+    );
+    let app = ruvue_backend_ruvis::compile_program(&project.0.join("App.rv")).unwrap();
+    let data = serde_json::to_value(&app).unwrap();
+    assert_eq!(data["links"].as_array().unwrap().len(), 5);
+}
+
+#[test]
+fn rust_forwards_default_slot_without_a_wrapper() {
+    let p = Project::new("rust-forwarded-slot");
+    p.write(
+        "Leaf.rv",
+        r#"<template><span><slot/></span></template>
+<script lang="rust">#[derive(Default)] struct State {}</script>"#,
+    );
+    p.write(
+        "Heading.rv",
+        r#"<template><Leaf><slot/></Leaf></template>
+<script lang="rust">use crate::views::Leaf;
+#[derive(Default)] struct State {}</script>"#,
+    );
+    let entry = p.0.join("App.rv");
+    let app = r#"<template><window><Heading>{{ title }}</Heading></window></template>
+<script lang="rust">use crate::views::Heading;
+#[derive(Default)] struct State { title: String }</script>"#;
+    p.write("App.rv", app);
+    ruvue_backend_ruvis::compile_program(&entry).unwrap();
+    p.write(
+        "App.rv",
+        &app.replace("{{ title }}", "<template #missing>Invalid</template>"),
+    );
+    let error = ruvue_backend_ruvis::compile_program(&entry).err().unwrap();
+    assert!(error.message.contains("Unknown slot missing"));
+}
+
+#[test]
+fn native_event_parameters_follow_declared_control_interfaces() {
+    let p = Project::new("native-event-types");
+    for (binding, ty, ok) in [
+        ("click", "PointerEvent", true),
+        ("click", "MouseEvent", true),
+        ("click", "KeyboardEvent", false),
+        ("keydown", "KeyboardEvent", true),
+        ("keydown", "InputEvent", false),
+        ("click", "EventSnapshot", false),
+    ] {
+        p.write(
+            "App.rv",
+            &format!(
+                r#"<script lang="rust">
+#[derive(Default)] struct State {{}}
+impl State {{fn handler(&mut self,e:{ty}){{}}}}
+</script>
+<template><window><button @{binding}="handler">Action</button></window></template>"#
+            ),
+        );
+        let result = ruvue_backend_ruvis::compile_program(&p.0.join("App.rv"));
+        assert_eq!(result.is_ok(), ok, "{binding} {ty}: {:?}", result.err());
+    }
+}
+
+#[test]
+fn embedded_rust_css_errors_point_to_the_declaring_file() {
+    for scope in ["", " scoped"] {
+        let p = Project::new("rust-css-owner");
+        p.write(
+            "Part.rv",
+            &format!(
+                r#"<template><div class="owned">Text</div></template>
+<script lang="rust">#[derive(Default)] struct State {{}}</script>
+<style{scope}>
+.owned {{
+  unsupported-property: 4px;
+}}
+</style>"#
+            ),
+        );
+        p.write(
+            "App.rv",
+            r#"<template><window><Part/></window></template>
+<script lang="rust">use crate::views::Part;
+#[derive(Default)] struct State {}</script>"#,
+        );
+        let err = ruvue_backend_ruvis::compile_program(&p.0.join("App.rv"))
+            .err()
+            .unwrap();
+        assert!(err.message.contains("unsupported-property"), "{err}");
+        assert!(err.file.ends_with("Part.rv"), "{err}");
+        assert_eq!(err.line, 5, "{err}");
+    }
+}
+
+#[test]
+fn compositing_hint_tracks_css_and_renderer_support() {
+    use ruvue_backend_ruvis::{RendererFeatures, compile_for_renderer};
+    let project = Project::new("compositing-hint");
+    for (value, enabled) in [
+        ("transform", true),
+        ("opacity, transform", true),
+        ("auto", false),
+    ] {
+        project.write(
+            "App.rv",
+            &format!(r#"<template><window><div style="will-change:{value}"/></window></template>"#),
+        );
+        let compile = |compositing_hint| {
+            compile_for_renderer(
+                &project.0.join("App.rv"),
+                false,
+                None,
+                false,
+                false,
+                RendererFeatures {
+                    compositing_hint,
+                    ..Default::default()
+                },
+            )
+        };
+        if enabled {
+            assert!(compile(false).is_err());
+        }
+        let ir = compile(true)
+            .unwrap()
+            .development_ir("quickjs", "software", "test")
+            .unwrap();
+        assert_eq!(
+            ir["styles"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|style| style["compositing_hint"] == true),
+            enabled,
+            "{value}"
+        );
+    }
+}
+
+#[test]
+fn rust_dialog_placement_projects_a_derived_string() {
+    let p = Project::new("dialog-placement");
+    p.write(
+        "App.rv",
+        r#"<script lang="rust">
+#[derive(Default)]
+struct State { open:bool }
+impl State {
+    fn placement(&self)->String {"right-start".to_owned()}
+    fn show(&mut self){self.open=true;}
+}
+</script>
+<template><window>
+<button @click="show()">Menu</button>
+<dialog popover="auto" v-model="open" :placement="placement" width="auto" height="auto" autofocus>
+<button>Child</button>
+</dialog></window></template>"#,
+    );
+    let program = ruvue_backend_ruvis::compile_program(&p.0.join("App.rv")).unwrap();
+    let ir = serde_json::to_value(program).unwrap();
+    assert!(
+        ir["links"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|link| link["popup_placement"][0] == true)
+    );
 }

@@ -1,0 +1,15 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { value:String }
+enum Emit { Editing(InputEvent), Change(InputEvent,String) }
+impl State {
+    fn before(&mut self,e:InputEvent)->Emit { Emit::Editing(e) }
+    fn notify(&mut self,e:InputEvent)->Emit {
+        let value=e.target().value.clone().unwrap();
+        Emit::Change(e,value)
+    }
+}
+</script>
+<template>
+    <input id="field" aria-label="Name" v-model="value" @beforeinput="before" @input="notify"/>
+</template>

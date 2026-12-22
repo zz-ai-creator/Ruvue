@@ -1,13 +1,13 @@
 <script setup lang="js">
-import { elements, ResizeObserver } from "ruvue/host"
+import { document } from "ruvue/host"
 const status=ref("")
 const wide=ref(false)
 const hidden=ref(false)
-const sizes=new ResizeObserver(entries=>{
+const sizes=new document.defaultView.ResizeObserver(entries=>{
     const b=entries[0]
     status.value += " "+b.contentRect.width+":"+b.borderBoxSize[0].inlineSize+":"+b.devicePixelContentBoxSize[0].inlineSize
 })
-function start(){sizes.observe(elements("box")[0])}
+function start(){sizes.observe(document.getElementById("box"))}
 function stop(){sizes.disconnect()}
 function change(){wide.value=!wide.value}
 function hide(){hidden.value=!hidden.value}

@@ -1,0 +1,23 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { log: String }
+impl State {
+    fn save(&mut self) { self.log.push('S'); }
+    fn options(&mut self) { self.log.push('O'); }
+}
+</script>
+<template>
+  <window width="360px" height="160px">
+    <div class="row">
+      <button @click="save()">Save</button>
+      <button @click="options()">Options</button>
+    </div>
+    <button>Export</button>
+    <text>Log{{ log }}!</text>
+  </window>
+</template>
+<style>
+.row { display: flex; }
+button { position: relative; }
+button:focus-visible { z-index: 1; }
+</style>

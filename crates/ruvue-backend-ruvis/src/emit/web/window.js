@@ -21,7 +21,7 @@ const defaultView=Object.freeze({
         const v=call("viewport"),focused=environment()?.focused;
         return {resize:v?.logical.join(","),focus:focused,blur:focused==null?null:!focused}
     },undefined,VIEWPORT|WINDOW),
-    Path2D,DOMRect,DOMRectReadOnly,DOMPoint,DOMPointReadOnly,DOMMatrixReadOnly,DOMMatrix,AbortSignal,AbortController,ResizeObserver,IntersectionObserver,PerformanceObserver,requestAnimationFrame,cancelAnimationFrame,
+    ...__rvEventCore.interfaces,Path2D,DOMRect,DOMRectReadOnly,DOMPoint,DOMPointReadOnly,DOMMatrixReadOnly,DOMMatrix,AbortSignal,AbortController,ResizeObserver,IntersectionObserver,PerformanceObserver,requestAnimationFrame,cancelAnimationFrame,
     matchMedia(media){
         if(typeof media!=="string")throw TypeError("Expected a media query");
         if(web("0",{media})==null)return null;
@@ -30,12 +30,13 @@ const defaultView=Object.freeze({
             if(!mediaCache.has(media))mediaCache.set(media,web("0",{media}));
             return mediaCache.get(media)
         };
-        return Object.freeze({media,get matches(){return current()},
+        return __rvEventCore.brand(Object.freeze({media,get matches(){return current()},
             ...environmentEvents(["change"],()=>({change:current()}),v=>({matches:v.change,media}),VIEWPORT)
-        })
+        }),"EventTarget")
     },
     performance,
     get innerWidth(){return web("0","width")},
     get innerHeight(){return web("0","height")},
     get devicePixelRatio(){return environment()?.scale ?? null}
 });
+__rvEventCore.brand(defaultView,"Window");

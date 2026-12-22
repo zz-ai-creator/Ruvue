@@ -55,3 +55,20 @@ fn ambiguous_public_names_are_rejected() {
         assert!(compile(&src, Path::new(".")).is_err(), "{body}");
     }
 }
+
+#[test]
+fn component_reports_the_forwarded_dom_interface() {
+    let module = compile(
+        r#"<template><div/></template><script lang="rust">
+#[derive(Default)] struct State {}
+enum Emit { ValueChanged(InputEvent,String) }
+</script>"#,
+        Path::new("."),
+    )
+    .unwrap();
+    let abi = module.public_api().rust_abi.unwrap();
+    assert_eq!(
+        abi.event_objects["valueChanged"],
+        (0, "InputEvent".to_owned())
+    );
+}

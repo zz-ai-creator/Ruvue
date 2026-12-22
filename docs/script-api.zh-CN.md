@@ -43,7 +43,7 @@ DOMRect 和 DOMRectReadOnly 提供 fromRect 与 toJSON。DOMPoint、DOMPointRead
 
 | 范围 | 可用接口和限制 |
 |---|---|
-| W1 实例与树 | children、classList 是只读实时视图，Rust 对应 children()、class_list()。每次开始迭代取当前成员。children 只含挂载元素，包含隐藏元素。支持首尾子元素、前后兄弟、contains、isSameNode、ownerDocument、nodeType、nodeName、tagName、localName。同一脚本调度器内按窗口和实例号判断身份。跨组件使用 isSameNode，同一组件内重复查询可直接使用 ===。classList 支持 value、keys、values、entries、forEach。 |
+| W1 实例与树 | children、classList 是只读实时视图，Rust 对应 children()、class_list()。每次开始迭代取当前成员。children 只含挂载元素，包含隐藏元素。支持首尾子元素、前后兄弟、contains、isSameNode、ownerDocument、nodeType、nodeName、tagName、localName。只读 textContent 对应 Rust text_content()，按挂载顺序拼接后代文本，不插入分隔符，不读取 aria-label 或编辑器当前值。同一脚本调度器内按窗口和实例号判断身份。跨组件使用 isSameNode，同一组件内重复查询可直接使用 ===。classList 支持 value、keys、values、entries、forEach。 |
 | W2 属性 | getAttribute、hasAttribute 仅查询 id、class、placeholder。class 来自当前生效的模板类。空 class 与缺失不可区分。模板未保留原始属性全集，因此不提供 dataset、getAttributeNames 或修改方法。 |
 | W3 编辑 | value、textLength 读取非密码编辑器。setSelectionRange 接受 UTF-16 偏移与可选方向。Rust 显式传 app::SelectionDirection。通过 setSelectionRange 指定的方向跟随当前挂载和端点保留。端点改变后按实际锚点判定。字素内部端点可能失败。disabled 表示挂载状态。required 读取表单约束，不把 aria-required 当作必填。checked 读取复选、单选及开关状态，indeterminate 只读复选框的混合状态，其他节点返回空。 |
 | W4 环境 | innerWidth、innerHeight 为逻辑视口。devicePixelRatio、hasFocus()、hidden、visibilityState 依赖桌面窗口快照，缺失返回空。可用 addEventListener 监听窗口 resize、focus、blur 和文档 visibilitychange。Rust 可用 Tasks::on_web_ready 读取 WebWindow::environment() 和 Host::viewport()。变化合并到最新快照，最小化或遮挡导致渲染暂停时，中间状态可能不交付。桌面状态缺失时不推断焦点与可见性。 |
@@ -59,9 +59,13 @@ DOMRect 和 DOMRectReadOnly 提供 fromRect 与 toJSON。DOMPoint、DOMPointRead
 
 ## 事件
 
-需要 Ruvis 0.2.3 提供 raw-input、edit-preview、motion-events 和 activation-preview。当前注册表包缺少这些可选钩子。未提供时，注册返回 None 或 false 并报告 unsupportedEvent。
+平台输入依赖宿主提供相应的输入、编辑、激活或动画钩子。按[事件清单](reference/events.zh-CN.md)核对每个事件的接口、默认行为与能力要求。
 
-Rust 用 Kind 和 Options 注册，持有 Subscription，调用 drain 取出通知。显式解绑或释放订阅即停止监听。脚本使用事件名、函数身份和 capture 去重与解绑。支持 once。UI 已触发一次性监听但通知尚未取走时，可以用同一函数重新注册。解绑也会撤销该函数尚未投递的通知。JS 注册和解绑返回布尔值。Rust 每个订阅独立持有身份。两端均为被动通知。Router 决定捕获、目标和冒泡顺序。脚本通过共享投递时钟检查通知。每窗口最多 256 个注册，保留最近 256 条通知。卸载后清理。通知提供 type、currentTarget、targetId、eventPhase。动态 scroll 与 scrollend 在监听目标上共用原生观察器，无需预先设置模板监听。工作线程无法同步取消默认动作或中断传播，需要同步控制时使用模板修饰符或 Rust UI Router。没有脚本 dispatchEvent。
+脚本中，`addEventListener` 和 `removeEventListener` 均返回 `undefined`。同一目标按事件名、回调身份与 capture 去重。once 监听器在调用前移除，可以在回调中再次注册。非被动监听器可以在同步派发期间调用 `preventDefault()` 取消可取消的默认动作。见[同步监听示例](../tools/events/PlatformListenerJS.rv)。
+
+`dispatchEvent(event)` 返回事件是否未被取消。脚本构造的事件不受信任，不触发原生默认动作。元素路径经文档到窗口，`load` 止于文档。文档自身派发也可由窗口捕获。媒体查询列表和取消信号只有目标阶段。回调结束且整次派发完成后，`currentTarget` 为 `null`，`eventPhase` 为 0，`composedPath()` 为空数组。见[主动派发](../tools/events/DispatchJS.rv)和[窗口监听](../tools/events/LocalTargetsJS.rv)。
+
+Rust 模板回调可在派发期间同步取消。通过 `Kind` 和 `Options` 建立的 `Subscription` 独立持有身份，`drain` 读取已发生的通知，无法再取消默认动作。显式解绑或释放订阅可停止通知。动态 scroll 与 scrollend 在同一目标共用原生观察器。
 
 ## 原生能力
 

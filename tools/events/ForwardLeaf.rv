@@ -1,0 +1,7 @@
+<template><text>{{ caption }}</text></template>
+<script lang="rust">
+struct Props { checked:Option<bool> }
+fn caption(props:&Props)->String {
+    match props.checked {None=>"Absent", Some(false)=>"Off", Some(true)=>"On"}.into()
+}
+</script>

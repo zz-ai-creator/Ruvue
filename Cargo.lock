@@ -3475,6 +3475,7 @@ dependencies = [
  "ruvue-css",
  "ruvue-parser",
  "ruvue-view",
+ "ruvue-web",
  "serde",
  "sha2",
  "syn 2.0.119",
@@ -3509,6 +3510,7 @@ dependencies = [
  "reqwest",
  "ruvue-view",
  "ruvue-web",
+ "scoped-tls",
  "serde",
  "serde_json",
  "tokio",
@@ -3527,7 +3529,9 @@ name = "ruvue-view"
 version = "0.2.0"
 dependencies = [
  "crc32fast",
+ "ruvue-web",
  "serde",
+ "svgtypes",
 ]
 
 [[package]]

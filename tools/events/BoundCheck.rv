@@ -1,0 +1,23 @@
+<template>
+  <window width="320px" height="260px">
+    <div @change="bubble">
+      <input type="checkbox" aria-label="Check" :checked="selected" :indeterminate="mixed" @click.prevent.once="cancel()" @change="changed"/>
+    </div>
+    <input type="checkbox" aria-label="Independent" :checked="selected" :required="selected" @change="changed" style="opacity:0"/>
+    <text>{{ status }}</text>
+  </window>
+</template>
+<script lang="rust">
+#[derive(Default)]
+struct State { selected:bool, status:String }
+impl State {
+    fn mixed(&self)->bool { !self.selected }
+    fn cancel(&mut self) {self.status.push('X');}
+    fn changed(&mut self,e:Event) {
+        let checked=e.target().checked.unwrap();
+        self.status.push(if checked {'T'} else {'F'});
+        if self.status.len()>3 {self.selected=checked;}
+    }
+    fn bubble(&mut self,e:Event) {if e.bubbles(){self.status.push('B');}}
+}
+</script>

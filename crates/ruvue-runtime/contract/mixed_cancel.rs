@@ -91,6 +91,8 @@ fn plan() -> &'static Plan {
         p.events.insert(
             "show".into(),
             Event {
+                prevent_default: false,
+                stop_propagation: false,
                 site: 0,
                 name: "show".into(),
                 args: vec![],
@@ -102,6 +104,8 @@ fn plan() -> &'static Plan {
         p.events.insert(
             "fail".into(),
             Event {
+                prevent_default: false,
+                stop_propagation: false,
                 site: 1,
                 name: "fail".into(),
                 args: vec![],

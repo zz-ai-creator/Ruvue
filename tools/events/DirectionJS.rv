@@ -1,0 +1,26 @@
+<template>
+  <window width="400px" height="220px">
+    <nav dir="rtl" aria-label="Trail">
+      <a id="link" class="crumb" href="#location" :aria-current="page" @click.prevent="check">
+        <span aria-hidden="true">+</span><span>Article</span>
+      </a>
+      <div dir="ltr"><button id="next" class="crumb">Next</button></div>
+      <text>{{ log }}</text>
+    </nav>
+  </window>
+</template>
+<style scoped>
+.crumb { display:flex; direction:ltr; height:40px }
+.crumb:dir(rtl) { background-color:#112233 }
+.crumb:dir(ltr) { background-color:#445566 }
+</style>
+<script setup lang="js">
+import {document} from "ruvue/host"
+const page=ref("page")
+const log=ref("")
+function check() {
+  if(document.getElementById("link").matches("a:dir( RTL )") &&
+     !document.getElementById("next").matches(":dir(rtl)")) log.value+="Y"
+  page.value=""
+}
+</script>

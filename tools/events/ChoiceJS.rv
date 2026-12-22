@@ -8,7 +8,7 @@ function changed(value){message.value += " C" + value + "/" + checked.value}
 </script>
 <template>
   <window width="820px" height="180px">
-    <input type="checkbox" aria-label="Accept" v-model="checked" @click="observe($event.target.checked,$event.target.indeterminate)" @click.prevent.once="blocked()" @input="input($event.target.checked)" @change="changed($event.target.checked)"/>
+    <input type="checkbox" aria-label="Accept" @keyup.a="$event.currentTarget.click()" v-model="checked" @click="observe($event.target.checked,$event.target.indeterminate)" @click.prevent.once="blocked()" @input="input($event.target.checked)" @change="changed($event.target.checked)"/>
     <text v-if="checked">Accepted</text>
     <text>{{ message }}</text>
   </window>

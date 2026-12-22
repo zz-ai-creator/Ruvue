@@ -347,6 +347,8 @@ fn plan() -> Plan {
         p.events.insert(
             name.into(),
             Event {
+                prevent_default: false,
+                stop_propagation: false,
                 site,
                 list,
                 name: action.into(),

@@ -22,7 +22,7 @@ impl Component for Instance {
     fn window_rows(&self,field:usize,key:usize,range:std::ops::Range<usize>,validate:bool)->Result<Option<(usize,Scalar)>>{
         match (field,key) {
             // @window_rows
-            _=>Ok(None)
+            _=>{let _=(range,validate);Ok(None)}
         }
     }
     fn read(&self,index:usize)->Result<Scalar>{

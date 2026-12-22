@@ -1,0 +1,6 @@
+[
+  {"assertVisible":"Absent"},{"assertHidden":"Off"},{"assertHidden":"On"},
+  {"click":"Cycle"},{"assertHidden":"Absent"},{"assertVisible":"Off"},
+  {"click":"Cycle"},{"assertHidden":"Off"},{"assertVisible":"On"},
+  {"click":"Cycle"},{"assertHidden":"On"},{"assertVisible":"Absent"}
+]

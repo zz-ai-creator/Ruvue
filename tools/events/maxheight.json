@@ -1,0 +1,9 @@
+[
+  {"inspect":"Marker"},{"click":"Flip"},{"inspect":"Marker"},
+  {"advanceMs":100},{"inspect":"Marker"},{"assertVisible":"Log!"},
+  {"advanceMs":100},{"inspect":"Marker"},{"assertVisible":"Logmax-height!"},
+  {"click":"Flip"},{"advanceMs":100},{"inspect":"Marker"},
+  {"advanceMs":100},{"inspect":"Marker"},{"assertVisible":"Logmax-heightmax-height!"},
+  {"click":"Limit"},{"inspect":"Marker"},{"advanceMs":200},{"assertVisible":"Logmax-heightmax-height!"},
+  {"click":"Limit"},{"inspect":"Marker"},{"advanceMs":200},{"assertVisible":"Logmax-heightmax-height!"}
+]

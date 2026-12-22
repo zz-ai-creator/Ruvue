@@ -1,0 +1,29 @@
+<template>
+  <window width="640px" height="240px">
+    <input id="box" type="checkbox" aria-label="Box" v-model="checked"
+      @keyup.a="$event.currentTarget.click()" @click="clicked" @input="input" @change="change"/>
+    <button @click="run">Run</button>
+    <text>Trace{{ trace }}!</text>
+    <text v-if="checked">Selected</text>
+  </window>
+</template>
+<script setup lang="ts">
+import { document } from "ruvue/host"
+const checked=ref(false)
+const trace=ref("")
+function clicked(e:Event){
+  trace.value+=e.target.checked?"Y":"N"
+  if(trace.value==="NY")e.preventDefault()
+}
+function input(e:Event){trace.value+=e.target.checked!==checked.value?"I":"X"}
+function change(e:Event){trace.value+=e.target.checked===checked.value?"C":"X"}
+function run(){
+ const box=document.getElementById("box")
+ const view=document.defaultView
+ box.dispatchEvent(new view.Event("click"))
+ const allowed=box.dispatchEvent(new view.MouseEvent("click",{cancelable:true}))
+ trace.value+=!allowed && !box.checked?"R":"X"
+ box.dispatchEvent(new view.KeyboardEvent("keyup",{key:"a"}))
+ trace.value+=box.checked?"T":"X"
+}
+</script>

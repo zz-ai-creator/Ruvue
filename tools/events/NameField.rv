@@ -1,0 +1,14 @@
+<script lang="rust">
+struct State { label_id:String }
+impl Default for State {
+    fn default()->Self{
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+        Self {label_id: format!("label-{}",NEXT.fetch_add(1,std::sync::atomic::Ordering::Relaxed))}
+    }
+}
+</script>
+<template>
+  <div style="height:32px" role="separator" aria-orientation="horizontal" :aria-labelledby="!!$slots.default ? label_id : ''">
+    <div v-if="!!$slots.default" :id="label_id"><slot/></div>
+  </div>
+</template>

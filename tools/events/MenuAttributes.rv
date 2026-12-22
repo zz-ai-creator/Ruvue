@@ -1,0 +1,32 @@
+<template>
+  <window title="Roles" width="300px" height="160px">
+    <div role="menu" aria-label="Choices" @click="select">
+      <button type="button" role="menuitemcheckbox" id="tags" :aria-checked="checked" :name="group" :value="item">Tags</button>
+      <button type="button" id="empty" value="">Empty</button>
+      <button type="button" id="bare" name="only">Bare</button>
+    </div>
+    <span>Selection {{ log }}.</span>
+  </window>
+</template>
+<script lang="rust">
+#[derive(Default)]
+struct State { log: String, checked: bool }
+impl State {
+    fn group(&self) -> String { if self.checked {"other"}else{"extras"}.to_owned() }
+    fn item(&self) -> String { if self.checked {"more"}else{"tags"}.to_owned() }
+    fn select(&mut self, event: PointerEvent, tasks: &mut Tasks<Self>) {
+        for target in event.composed_path() {
+            if target.id.is_empty() { continue; }
+            if let Some(node) = tasks.host().document().get_element_by_id(&target.id) {
+                if node.get_attribute("id").is_some() {
+                    let name=node.get_attribute("NAME").unwrap_or("-".into());
+                    let value=node.get_attribute("value").unwrap_or("-".into());
+                    self.log = format!("{name}={value}");
+                    self.checked = !self.checked;
+                    break;
+                }
+            }
+        }
+    }
+}
+</script>

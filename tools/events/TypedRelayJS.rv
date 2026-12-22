@@ -1,0 +1,11 @@
+<script setup lang="js">
+import Relay from "./RelayJS.rv"
+const log=ref("")
+function record(e){ log.value+=" "+e.type+"-"+e.currentTarget.id }
+</script>
+<template>
+  <window width="400px" height="200px">
+    <Relay @forward="record"/>
+    <text>Log{{ log }}</text>
+  </window>
+</template>

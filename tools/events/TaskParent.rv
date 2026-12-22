@@ -1,0 +1,16 @@
+<script lang="rust">
+use crate::views::TaskChild;
+#[derive(Default)]
+struct State { label:String, log:String, gone:bool }
+impl State {
+    fn change(&mut self){self.label="B".into();}
+    fn record(&mut self,value:String){self.log.push_str(&value);}
+    fn remove(&mut self){self.gone=true;}
+}
+</script>
+<template><window width="420px" height="320px">
+    <TaskChild v-if="!gone" :label="label" @tick="record"/>
+    <button @click="change()">Change</button>
+    <button @click="remove()">Remove</button>
+    <div>Log{{ log }}!</div>
+</window></template>

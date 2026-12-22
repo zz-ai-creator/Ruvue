@@ -163,6 +163,7 @@ fn registered_members() {
     let _ = WebElement::set_pointer_capture;
     let _ = WebElement::set_selection_range;
     let _ = WebElement::tag_name;
+    let _ = WebElement::text_content;
     let _ = WebElement::text_length;
     let _ = WebElement::to_blob;
     let _ = WebElement::to_data_url;

@@ -1,0 +1,10 @@
+<script lang="rust">
+struct Props { icon_position: String }
+</script>
+<template>
+  <div>
+    <div v-if="!!$slots.icon && icon_position !== 'after'"><slot name="icon"/></div>
+    <span><slot/></span>
+    <div v-if="!!$slots.icon && icon_position === 'after'"><slot name="icon"/></div>
+  </div>
+</template>

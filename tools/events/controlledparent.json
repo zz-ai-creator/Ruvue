@@ -1,0 +1,6 @@
+[
+ {"focus":"Name"},{"type":"A"},{"assertVisible":"Model A"},
+ {"assertVisible":"Log input:A/A"},
+ {"type":"B"},{"assertVisible":"Model AB"},{"assertVisible":"Log input:A/A input:AB/AB"},
+ {"focus":"Next"},{"assertVisible":"Log input:A/A input:AB/AB change:AB"}
+]

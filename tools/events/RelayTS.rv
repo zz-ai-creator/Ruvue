@@ -1,0 +1,12 @@
+<script setup lang="ts">
+const emit=defineEmits<{forward:[event:PointerEvent]}>()
+const name=ref("click")
+function forward(e:Event){if(e.type==="pointerdown" || e.type==="click") emit("forward",e as PointerEvent)}
+function swap(){name.value="pointerdown"}
+</script>
+<template>
+  <div>
+    <button style="height:40px;width:120px" id="target" @[name]="forward">Target</button>
+    <button @click="swap()">Swap</button>
+  </div>
+</template>

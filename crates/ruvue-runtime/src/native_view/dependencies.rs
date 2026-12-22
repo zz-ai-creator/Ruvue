@@ -27,7 +27,11 @@ impl Reads {
         if let Some(child) = slot.mount {
             let binding = &plan.sites[child];
             self.mounts.insert(child);
-            self.fields.extend(binding.context.iter().copied());
+            self.fields
+                .extend(binding.context.iter().filter_map(|source| match *source {
+                    ruvue_view::ContextSource::Provider(host, index) => Some((host, index)),
+                    ruvue_view::ContextSource::Absent(_) => None,
+                }));
             for input in &binding.props {
                 self.expr(binding.parent, input);
             }

@@ -5,30 +5,10 @@ pub fn length(v: &str) -> Option<[f32; 2]> {
     let value = crate::style::values::measure(v.trim())?;
     (value.vw == 0. && value.vh == 0.).then_some([value.px, value.percent])
 }
-fn finite(v: &str) -> Option<f32> {
-    v.trim().parse::<f32>().ok().filter(|v| v.is_finite())
-}
-fn ratio(v: &str) -> Option<f32> {
-    if let Some(n) = v.strip_suffix('%') {
-        Some(finite(n)? / 100.)
-    } else {
-        finite(v)
-    }
-}
-pub(in crate::style) fn angle(v: &str) -> Option<f32> {
-    for (unit, factor) in [
-        ("deg", std::f32::consts::PI / 180.),
-        ("turn", std::f32::consts::TAU),
-        ("grad", std::f32::consts::PI / 200.),
-        ("rad", 1.),
-    ] {
-        if let Some(n) = v.strip_suffix(unit) {
-            let r = finite(n)? * factor;
-            return r.is_finite().then_some(r);
-        }
-    }
-    (finite(v)? == 0.).then_some(0.)
-}
+#[path = "operation.rs"]
+mod operation;
+pub use operation::angle;
+use operation::{finite, ratio};
 fn position(v: &str, origin: bool) -> Option<[[f32; 2]; 2]> {
     // A calc expression occupies one axis even when its terms contain spaces.
     let mut depth = 0usize;
@@ -74,30 +54,6 @@ fn position(v: &str, origin: bool) -> Option<[[f32; 2]; 2]> {
     };
     Some([axis(x, "left", "right")?, axis(y, "top", "bottom")?])
 }
-fn operation(name: &str, v: &str) -> Option<CssOp> {
-    let parts = crate::style::branches(v, ',')
-        .map(str::trim)
-        .collect::<Vec<_>>();
-    let z = [0.; 2];
-    Some(match (name, parts.as_slice()) {
-        ("translate" | "translatex", [x]) => CssOp::Translate([length(x)?, z]),
-        ("translatey", [y]) => CssOp::Translate([z, length(y)?]),
-        ("translate", [x, y]) => CssOp::Translate([length(x)?, length(y)?]),
-        ("rotate", [a]) => CssOp::Rotate(angle(a)?),
-        ("scale", [n]) => CssOp::Scale([ratio(n)?; 2]),
-        ("scalex", [x]) => CssOp::Scale([ratio(x)?, 1.]),
-        ("scaley", [y]) => CssOp::Scale([1., ratio(y)?]),
-        ("scale", [x, y]) => CssOp::Scale([ratio(x)?, ratio(y)?]),
-        ("matrix", six) => CssOp::Matrix(
-            six.iter()
-                .map(|p| finite(p))
-                .collect::<Option<Vec<_>>>()?
-                .try_into()
-                .ok()?,
-        ),
-        _ => return None,
-    })
-}
 pub(super) fn transform(v: &str) -> Option<Vec<CssOp>> {
     if v == "none" {
         return Some(vec![]);
@@ -114,8 +70,14 @@ pub(super) fn transform(v: &str) -> Option<Vec<CssOp>> {
                 while !q.is_exhausted() {
                     q.next()?;
                 }
-                operation(&name.to_ascii_lowercase(), q.slice_from(pos).trim())
-                    .ok_or_else(ParseError::<()>::unexpected_token)
+                operation::parse(
+                    &name.to_ascii_lowercase(),
+                    &crate::style::branches(q.slice_from(pos).trim(), ',')
+                        .map(str::trim)
+                        .collect::<Vec<_>>(),
+                    length,
+                )
+                .ok_or_else(ParseError::<()>::unexpected_token)
             })
             .ok()?,
         );
@@ -275,11 +237,10 @@ pub fn parse(
         } else {
             ink(v)?
         }),
-        "width" | "height" | "left" | "top" | "right" | "bottom" | "padding" | "margin"
-        | "padding-left" | "padding-right" | "padding-top" | "padding-bottom" | "margin-left"
-        | "margin-right" | "margin-top" | "margin-bottom" | "column-gap" | "row-gap" => {
-            CssValue::Length(length(v)?)
-        }
+        "width" | "height" | "max-height" | "left" | "top" | "right" | "bottom" | "padding"
+        | "margin" | "padding-left" | "padding-right" | "padding-top" | "padding-bottom"
+        | "margin-left" | "margin-right" | "margin-top" | "margin-bottom" | "column-gap"
+        | "row-gap" => CssValue::Length(length(v)?),
         "border-radius" => CssValue::Scalar(super::super::px(v)?),
         "box-shadow" => {
             let shadows = super::super::box_shadows(v, dark, current)?;

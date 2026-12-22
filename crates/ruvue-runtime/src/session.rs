@@ -137,6 +137,91 @@ impl Session {
                     .receive(&send, args)
             }),
         )?;
+        engine.register(
+            "__rvFormControl",
+            Box::new(|args| {
+                let e = crate::events::dom::FormDataEvent::current()?;
+                let form = e.form_data();
+                match args {
+                    [Value::String(op), Value::String(key), Value::String(value)]
+                        if op == "append" =>
+                    {
+                        form.append(key, value)
+                    }
+                    [Value::String(op), Value::String(key), Value::String(value)]
+                        if op == "set" =>
+                    {
+                        form.set(key, value)
+                    }
+                    [Value::String(op), Value::String(key)] if op == "delete" => form.delete(key),
+                    _ => return Err(Error::Type("Unknown form operation".into())),
+                }
+                Ok(Value::String(form.event_json()))
+            }),
+        )?;
+        engine.register(
+            "__rvClipboardControl",
+            Box::new(|args| {
+                let e = crate::events::dom::ClipboardEvent::current()?;
+                Ok(match args {
+                    [] => Value::Bool(e.get_data("text/plain").is_some()),
+                    [Value::String(name)] => {
+                        Value::String(e.get_data(name).unwrap_or_default().into())
+                    }
+                    [Value::String(name), Value::String(value)]
+                        if name.eq_ignore_ascii_case("text/plain")
+                            || name.eq_ignore_ascii_case("text") =>
+                    {
+                        Value::Bool(e.set_text(value))
+                    }
+                    _ => return Err(Error::Type("Expected plain text clipboard data".into())),
+                })
+            }),
+        )?;
+        engine.register(
+            "__rvDragControl",
+            Box::new(|args| {
+                let e = crate::events::dom::DragEvent::current()?;
+                let [Value::String(method), rest @ ..] = args else {
+                    return Err(Error::Type("Expected drag method".into()));
+                };
+                Ok(match (method.as_str(), rest) {
+                    ("types", []) => {
+                        Value::String(serde_json::to_string(&e.types()).expect("strings"))
+                    }
+                    ("getData", [Value::String(name)]) => Value::String(e.get_data(name)),
+                    ("setData", [Value::String(name), Value::String(data)]) => {
+                        Value::Bool(e.set_data(name, data))
+                    }
+                    ("clearData", []) => Value::Bool(e.clear_data(None)),
+                    ("clearData", [Value::String(name)]) => Value::Bool(e.clear_data(Some(name))),
+                    ("dropEffect", []) => Value::String(e.drop_effect().into()),
+                    ("dropEffect", [Value::String(name)]) => Value::Bool(e.set_drop_effect(name)),
+                    ("effectAllowed", []) => Value::String(e.effect_allowed().into()),
+                    ("effectAllowed", [Value::String(name)]) => {
+                        Value::Bool(e.set_effect_allowed(name))
+                    }
+                    _ => return Err(Error::Type("Unknown drag operation".into())),
+                })
+            }),
+        )?;
+        engine.register(
+            "__rvEventControl",
+            Box::new(|args| {
+                let event = crate::events::dom::Event::current()?;
+                let [Value::String(method)] = args else {
+                    return Err(Error::Type("Expected DOM control".into()));
+                };
+                match method.as_str() {
+                    "identity" => return Ok(Value::String(event.identity().to_string())),
+                    "preventDefault" => event.prevent_default(),
+                    "stopPropagation" => event.stop_propagation(),
+                    "stopImmediatePropagation" => event.stop_immediate_propagation(),
+                    _ => return Err(Error::Type("Unknown DOM control".into())),
+                }
+                Ok(Value::Bool(event.default_prevented()))
+            }),
+        )?;
         engine.eval(include_str!("reactive.js"))?;
         engine.call("__rvInit", &[Value::Number(types.len() as f64)])?;
         engine.eval(source)?;
@@ -299,6 +384,9 @@ impl crate::Worker {
 }
 impl crate::Behavior for Session {
     fn action(&mut self, name: &str, args: &[Value]) -> Result<()> {
+        if name == "__rvEdited" {
+            return Ok(());
+        }
         self.enqueue(name, args)
     }
     fn settle(&mut self) -> Result<Patch> {

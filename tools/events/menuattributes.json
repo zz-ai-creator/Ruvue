@@ -1,0 +1,6 @@
+[
+  {"click":"Tags"},{"assertVisible":"Selection extras=tags."},
+  {"click":"Tags"},{"assertVisible":"Selection other=more."},
+  {"click":"Empty"},{"assertVisible":"Selection -=."},
+  {"click":"Bare"},{"assertVisible":"Selection only=-."}
+]

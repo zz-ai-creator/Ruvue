@@ -1,0 +1,6 @@
+[
+    {"click":"Start"},{"click":"Change"},{"advanceMs":100},{"assertVisible":"LogB!"},
+    {"advanceMs":100},{"assertVisible":"LogBB!"},
+    {"click":"Start"},{"click":"Stop"},{"advanceMs":150},{"assertVisible":"LogBB!"},
+    {"click":"Start"},{"click":"Remove"},{"advanceMs":150},{"assertVisible":"LogBB!"}
+]

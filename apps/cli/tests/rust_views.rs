@@ -664,6 +664,42 @@ fn component_refs_require_matching_public_snapshots() {
 }
 
 #[test]
+fn empty_collections_retain_their_shape_at_component_boundaries() {
+    let dir = Fixture::new();
+    let root = r#"<template><window><Reader :values="values"/></window></template>
+<script lang="rust">use crate::views::Reader; type State=i32;
+fn values()->Vec<String>{Vec::new()}
+fn provide_items()->Vec<String>{Vec::new()}
+</script>"#;
+    for (fields, expected) in [
+        (
+            "struct Props { values:Vec<(String,String)> }",
+            "Expected StringPairs",
+        ),
+        (
+            "struct Props { values:Vec<String> } struct Inject { items:Option<Vec<(String,String)>> }",
+            "Wrong context type",
+        ),
+    ] {
+        fs::write(
+            dir.0.join("Reader.rv"),
+            format!(
+                r#"<template><text>Items</text></template><script lang="rust">{fields}</script>"#
+            ),
+        )
+        .unwrap();
+        let result = dir.emit(root, false);
+        assert!(
+            result["diagnostics"][0]["message"]
+                .as_str()
+                .unwrap()
+                .contains(expected),
+            "{result}"
+        );
+    }
+}
+
+#[test]
 fn injected_inputs_are_resolved_against_render_ancestors() {
     let dir = Fixture::new();
     fs::write(dir.0.join("Reader.rv"),r#"<template><text>{{ tone }}</text></template><script lang="rust">struct Inject {tone:i32}</script>"#).unwrap();
@@ -930,13 +966,20 @@ fn rust_component_root_bindings_and_radio_values_are_checked() {
             "impl State { fn tap(&mut self) {} }\n</script>",
         );
     fs::write(dir.0.join("Action.rv"), &conflict).unwrap();
-    let duplicate = dir.emit(app, false);
-    assert!(
-        duplicate["diagnostics"][0]["message"]
-            .as_str()
-            .unwrap()
-            .contains("already handles @click")
+    // Fallthrough and a root listener belong to separate declarations.
+    // LiveParent covers their order and stopImmediatePropagation at runtime.
+    let combined = dir.emit(app, true);
+    assert_eq!(combined["requiresVm"], false);
+    assert_ne!(combined["view"], base["view"]);
+    // Duplicate attributes on a single element remain invalid.
+    let duplicate = dir.emit(
+        &app.replace(
+            "@click=\"resize()\"",
+            "@click=\"resize()\" @click=\"toggle()\"",
+        ),
+        false,
     );
+    assert!(!duplicate["diagnostics"].as_array().unwrap().is_empty());
     // The same names are valid as a declared input and output. They must
     // stay on the component rather than overwriting the native listener.
     fs::write(
@@ -1176,4 +1219,19 @@ fn native_list_viewport() {
         assert_eq!(fast[i]["trace"]["culledRoots"], skipped);
         assert_eq!(fast[i]["trace"]["collected"], 4005 - 3 * skipped);
     }
+}
+
+#[test]
+fn nested_event_target_compiles_on_the_cli_main_stack() {
+    let fixture = Fixture::new();
+    let source = format!(
+        r#"<script lang="rust">
+#[derive(Default)] struct State {{}}
+impl State {{fn choose(&mut self){{}}}}
+</script>
+<template><window>{}<button @click="choose()">Select</button>{}</window></template>"#,
+        "<div>".repeat(40),
+        "</div>".repeat(40)
+    );
+    fixture.emit(&source, true);
 }

@@ -1,0 +1,8 @@
+[
+  {"assertSemantics":{"label":"Alias","role":"TextInput","labelledBy":"name","description":"Letters only"}},
+  {"assertSemantics":{"label":"Letters only","role":"Alert"}},
+  {"click":"Toggle"},
+  {"assertSemantics":{"label":"Other","role":"TextInput","description":"Letters only"}},
+  {"click":"Toggle"},
+  {"assertSemantics":{"label":"Alias","role":"TextInput","labelledBy":"name"}}
+]

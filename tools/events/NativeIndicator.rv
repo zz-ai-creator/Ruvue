@@ -1,0 +1,19 @@
+<template>
+<window width="160px" height="80px">
+  <input type="checkbox" aria-label="Native" :checked="selected"/>
+  <input type="checkbox" role="switch" aria-label="Switch" :checked="selected"/>
+  <input type="checkbox" role="switch" aria-label="Plain" :checked="selected" style="appearance:none"/>
+  <button @click="toggle()">Toggle</button>
+</window>
+</template>
+<script lang="rust">
+#[derive(Default)]
+struct State{selected:bool}
+impl State { fn toggle(&mut self){self.selected = !self.selected;} }
+</script>
+<style>
+button {position:absolute;left:16px;top:42px;width:96px;height:32px}
+input {position:absolute;top:16px;left:16px;width:16px;height:16px;margin:0}
+[aria-label="Switch"] {left:56px}
+[aria-label="Plain"] {left:96px}
+</style>

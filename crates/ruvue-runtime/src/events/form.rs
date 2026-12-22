@@ -15,6 +15,10 @@ impl std::fmt::Debug for FormData {
 }
 
 impl FormData {
+    pub(super) fn replace_entries(&self, entries: Vec<(String, String)>) {
+        self.0.replace(entries);
+    }
+
     #[doc(hidden)]
     pub fn from_event_json(value: &str) -> crate::Result<Self> {
         serde_json::from_str(value)

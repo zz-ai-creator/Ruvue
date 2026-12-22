@@ -154,6 +154,9 @@ impl WebElement {
     pub fn node_type(&self) -> u16 {
         1
     }
+    pub fn text_content(&self) -> String {
+        self.string(WebOp::TextContent).unwrap_or_default()
+    }
     pub fn local_name(&self) -> Option<String> {
         self.string(WebOp::LocalName)
     }

@@ -85,6 +85,12 @@ impl<'a> Visit<'a> for SetupScan {
         self.depth -= 1;
     }
 
+    fn visit_ts_as_expression(&mut self, t: &TSAsExpression<'a>) {
+        // Preserve the expression and all source offsets for nested casts.
+        self.visit_expression(&t.expression);
+        self.annotations
+            .push(Span::new(t.expression.span().end, t.span.end));
+    }
     fn visit_ts_type_annotation(&mut self, t: &TSTypeAnnotation<'a>) {
         self.annotations.push(t.span)
     }

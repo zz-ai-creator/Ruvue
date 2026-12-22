@@ -100,6 +100,7 @@ fn css_property(key: &str) -> CssProp {
         "border-radius" => Radius,
         "width" => Width,
         "height" => Height,
+        // @max_height_channel
         "left" => Left,
         "top" => Top,
         "right" => Right,
@@ -182,7 +183,7 @@ fn css_default(p: CssProp) -> Option<CssNative> {
         Origin => CssNative::Position([css_length([0., 0.5]); 2]),
         Background => CssNative::Ink(ui::Ink::Rgba(0)),
         Shadow => CssNative::Shadows(vec![]),
-        Width | Height | Left | Right | Top | Bottom | Gradient | Path | OffsetPath | Color
+        /* @max_height_default */ Width | Height | Left | Right | Top | Bottom | Gradient | Path | OffsetPath | Color
         | BorderColor => return None,
         _ => CssNative::Length(css_length([0.; 2])),
     })
@@ -268,6 +269,12 @@ impl CssClocks {
         entering:bool,
         paint: Option<ui::Ink>,
     ) -> Result<(), ui::Error> {
+        if !(/* @max_height_supported */ false) && plan.is_some_and(|spec|
+            spec.transitions.iter().any(|t|t.name=="max-height")
+            || spec.animations.iter().any(|a|a.tracks.iter().any(|(name,_)|name=="max-height"))
+            || spec.starting.iter().any(|(name,_)|name=="max-height")
+            || spec.base.iter().any(|(name,_)|name=="max-height") && spec.transitions.iter().any(|t|t.name=="all")
+        ){ return Err(ui::Error::Invalid); }
         if self.previous.as_ref() == plan {
             return Ok(());
         }

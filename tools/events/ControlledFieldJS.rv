@@ -1,0 +1,6 @@
+<script setup lang="js">
+const model=defineModel({default:""})
+const emit=defineEmits(["change"])
+function changed(e){ if(e.target && "value" in e.target) emit("change",e,e.target.value) }
+</script>
+<template><div><input id="name" aria-label="Name" v-model="model" @input="changed"/></div></template>

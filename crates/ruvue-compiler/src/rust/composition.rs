@@ -13,12 +13,10 @@ impl Module {
             .partition(|a| match a.role {
                 Role::Class | Role::Style => true,
                 Role::Event => {
-                    !self.emits.contains_key(&kebab(a.emit_name()))
-                        && (matches!(
-                            a.name.as_str(),
-                            "click" | "focus" | "blur" | "pointerenter" | "pointerleave"
-                        ) || a.name.starts_with("keydown.")
-                            || a.name.starts_with("keyup."))
+                    let event = a.emit_name();
+                    !self.emits.contains_key(&kebab(event))
+                        && (event.starts_with('[')
+                            || ruvue_web::events::Kind::parse(event).is_some())
                 }
                 Role::Literal | Role::Binding => {
                     matches!(a.name.as_str(), "class" | "v-show")
@@ -155,15 +153,21 @@ impl Module {
         assign: Option<Target>,
         next: Option<String>,
     ) -> String {
-        // The scalar event ABI is a prefix of the path-aware ABI. Opt out
-        // explicitly so unmarked JS and mixed component handlers keep the path.
-        let prefix = if self.scope.common_event
-            && self.current().actions.get(&name).is_some_and(|action| {
-                action.event_path.is_none() && action.event_snapshot.is_none()
-            }) {
-            "rvOnScalar"
-        } else {
+        // One native dispatch projects operands for the entire call sequence.
+        // A serialized path also fills the live handle's reserved operand.
+        let action = self.current().actions.get(&name);
+        let tail = next.as_deref().unwrap_or("");
+        let prefix = if !self.scope.common_event
+            || action.is_none_or(|a| {
+                a.event_path.is_some() || (a.event_index.is_some() && a.live_event.is_none())
+            })
+            || (next.is_some() && !tail.starts_with("rvOnScalar") && !tail.starts_with("rvOnLive"))
+        {
             "rvOn"
+        } else if action.is_some_and(|a| a.live_event.is_some()) || tail.starts_with("rvOnLive") {
+            "rvOnLive"
+        } else {
+            "rvOnScalar"
         };
         // Delegated editor listeners reserve typed slots even for a descendant
         // whose input is a plain Event. Keep the common snapshot at a fixed offset.
@@ -176,6 +180,8 @@ impl Module {
         self.plan.events.insert(
             key.clone(),
             Event {
+                prevent_default: false,
+                stop_propagation: false,
                 site: self.scope.site,
                 list: self.scope.rows.last().map(|r| r.slot),
                 name,
@@ -193,6 +199,46 @@ impl Module {
         src: &str,
         payload: &[Type],
         at: usize,
+    ) -> Result<String> {
+        if self.scope.common_event && src.contains(';') {
+            use oxc_span::{GetSpan, SourceType};
+            let arena = Allocator::default();
+            let parsed = oxc_parser::Parser::new(&arena, src, SourceType::mjs()).parse();
+            if !parsed.diagnostics.is_empty()
+                || !parsed.program.directives.is_empty()
+                || parsed.program.body.len() > 16
+            {
+                return Err(Error::new(at, "Expected up to 16 inline event calls"));
+            }
+            let mut chain = None;
+            for statement in parsed.program.body.iter().rev() {
+                let oxc_ast::ast::Statement::ExpressionStatement(statement) = statement else {
+                    return Err(Error::new(at, "Expected an inline event call"));
+                };
+                if !matches!(statement.expression, E::CallExpression(_)) {
+                    return Err(Error::new(at, "Use explicit calls in a listener sequence"));
+                }
+                let span = statement.expression.span();
+                let id = self.single_handler(
+                    setup,
+                    span.source_text(src),
+                    payload,
+                    at + span.start as usize,
+                    chain,
+                )?;
+                chain = Some(id);
+            }
+            return chain.ok_or_else(|| Error::new(at, "Empty event listener"));
+        }
+        self.single_handler(setup, src, payload, at, None)
+    }
+    fn single_handler(
+        &mut self,
+        setup: &mut Setup,
+        src: &str,
+        payload: &[Type],
+        at: usize,
+        next: Option<String>,
     ) -> Result<String> {
         let arena = Allocator::default();
         let expr = template::parse(&arena, src.trim(), at)?;
@@ -237,18 +283,59 @@ impl Module {
                 .args
                 .clone()
         };
-        let snapshot = self
+        let snapshot = self.current().actions.get(name).and_then(|a| a.event_index);
+        let live_type = self
             .current()
             .actions
             .get(name)
-            .and_then(|a| a.event_snapshot);
-        if snapshot.is_some() && !self.scope.common_event {
+            .and_then(|a| a.live_event.clone());
+        let live = live_type.as_deref();
+        if let (Some(provided), Some(requested)) = (self.scope.event_interface, live)
+            && requested != "Event"
+            && !provided.split('|').any(|actual| {
+                actual == requested
+                    || requested == "MouseEvent"
+                        && matches!(actual, "PointerEvent" | "WheelEvent" | "DragEvent")
+            })
+        {
             return Err(Error::new(
                 at,
-                "EventSnapshot requires a native Event listener",
+                format!("Expected {provided} or Event, found {requested}"),
             ));
         }
-        let mut args = if let Some(args) = arguments {
+        if let Some((index, ty)) = &self.scope.forwarded {
+            if arguments.is_none()
+                && (snapshot != Some(*index)
+                    || !matches!(live,Some(actual) if actual==ty || actual=="Event"))
+            {
+                return Err(Error::new(
+                    at,
+                    format!("Expected {ty} at component argument {}", index + 1),
+                ));
+            }
+            if let Some(args) = arguments
+                && *index == 0
+            {
+                for (i, a) in args.iter().enumerate() {
+                    if matches!(a.as_expression(),Some(E::Identifier(id)) if id.name=="$event")
+                        && (snapshot != Some(i)
+                            || !matches!(live,Some(actual) if actual==ty || actual=="Event"))
+                    {
+                        return Err(Error::new(
+                            at,
+                            "Component $event must be received as its declared DOM event type",
+                        ));
+                    }
+                }
+            }
+        }
+        if snapshot.is_some()
+            && !self.scope.common_event
+            && (live.is_none() || self.scope.forwarded.is_none())
+        {
+            return Err(Error::new(at, "Event requires a native Event listener"));
+        }
+        let args = if let Some(args) = arguments {
             self.scope.payload = payload.first().copied();
             let args = args
                 .iter()
@@ -257,12 +344,16 @@ impl Module {
                     let expr=a.as_expression().ok_or_else(bad)?;
                     if snapshot==Some(i){
                         if !matches!(expr,E::Identifier(id) if id.name=="$event"){
-                            return Err(Error::new(at,"Pass $event to the EventSnapshot parameter"));
+                            return Err(Error::new(at,"Pass $event to the Event parameter"));
+                        }
+                        if !self.scope.common_event && live.is_some() {
+                            if !matches!(&self.scope.forwarded,Some((0,ty)) if Some(ty.as_str())==live || live==Some("Event")){return Err(bad())}
+                            return Ok(Expr::Local(self.local_count(),Type::String));
                         }
                         return self.local("$event.composedPath()").ok_or_else(bad);
                     }
                     if self.scope.common_event && matches!(expr,E::Identifier(id) if id.name=="$event"){
-                        return Err(Error::new(at,"Use an EventSnapshot parameter for $event or project a scalar field"));
+                        return Err(Error::new(at,"Use an Event parameter for $event or project a scalar field"));
                     }
                     let path_arg=self.current().actions.get(name).and_then(|a|a.event_path)==Some(i);
                     let path_call=matches!(expr,E::CallExpression(c) if !c.optional && c.arguments.is_empty() && c.type_arguments.is_none() && path(&c.callee).as_deref()==Some("$event.composedPath"));
@@ -281,7 +372,7 @@ impl Module {
             if snapshot != Some(0) || expected.len() != 1 {
                 return Err(Error::new(
                     at,
-                    "A native Rust method listener requires one EventSnapshot parameter. Use an explicit call for other arguments",
+                    "A native Rust method listener requires one Event parameter. Use an explicit call for other arguments",
                 ));
             }
             vec![self.local("$event.composedPath()").ok_or_else(bad)?]
@@ -322,14 +413,7 @@ impl Module {
         for (expr, ty) in args.iter().zip(expected) {
             self.check(expr, ty, at)?;
         }
-        if snapshot.is_some() {
-            for &(field, _, ty) in SNAPSHOT_FIELDS {
-                let expr = self.local(field).ok_or_else(bad)?;
-                self.check(&expr, ty, at)?;
-                args.push(expr);
-            }
-        }
-        Ok(self.register(setup, name.into(), args, None, None))
+        Ok(self.register(setup, name.into(), args, None, next))
     }
     pub(crate) fn choice(&mut self, n: &mut UiNode, setup: &mut Setup) -> Result<()> {
         if !self.scope.rows.is_empty()
@@ -363,6 +447,25 @@ impl Module {
             return Ok(());
         };
         let radio = role == "radio";
+        let semantic_role = if role == "checkbox" && n.attribute("role") == Some("switch") {
+            n.attributes.retain(|a| a.name != "role");
+            "switch"
+        } else {
+            role.as_str()
+        };
+        if matches!(role.as_str(), "checkbox" | "radio")
+            && let Some(a) = n.attribute_node(":checked")
+        {
+            if n.attribute_node("v-model").is_some() || n.attribute_node("checked").is_some() {
+                return Err(Error::new(a.byte, "Use a single choice state source"));
+            }
+            let checked = attr(":aria-checked", &a.value, a.byte);
+            n.attributes.retain(|a| a.spelling != ":checked");
+            lower_choice(n, &role, radio);
+            n.attributes
+                .extend([attr("role", semantic_role, n.byte), checked]);
+            return Ok(());
+        }
         if role != "switch"
             && let Some(a) = n.attributes.iter_mut().find(|a| a.spelling == "checked")
         {
@@ -442,21 +545,9 @@ impl Module {
             !matches!(a.spelling.as_str(), "v-model" | ":value")
                 && (role != "switch" || a.spelling != "@change")
         });
-        n.tag = "div".into();
-        if role != "switch" {
-            let class = if radio {
-                "rvRadioDefault"
-            } else {
-                "rvCheckboxDefault"
-            };
-            if let Some(a) = n.attributes.iter_mut().find(|a| a.spelling == "class") {
-                a.value = format!("{class} {}", a.value)
-            } else {
-                n.attributes.push(attr("class", class, n.byte));
-            }
-        }
+        lower_choice(n, &role, radio);
         n.attributes.extend([
-            attr("role", &role, n.byte),
+            attr("role", semantic_role, n.byte),
             attr(":aria-checked", &expr, n.byte),
             Attribute {
                 role: Role::DefaultAction,
@@ -626,33 +717,41 @@ impl Module {
                 for (index, (field, (ty, _))) in provider.reads.iter().enumerate() {
                     if let Some(key) = field.strip_prefix("provide_")
                         && provider.getters.contains(field)
-                        && *ty != Type::Rows
+                        && !matches!(ty, Type::Rows | Type::Strings | Type::StringPairs)
                         && keys.insert(key)
                     {
                         site.script_context.push(key.to_owned());
-                        site.context.push((host, index));
+                        site.context
+                            .push(ruvue_view::ContextSource::Provider(host, index));
                     }
                 }
             }
         }
         for (name, ty) in &child.inject {
             let getter = format!("provide_{name}");
-            let (host, source, field) = ancestors()
-                .find_map(|(id, provider)| {
-                    if provider.adapter.is_some() {
-                        provider
-                            .script_providers
-                            .get(name)
-                            .map(|f| (id, provider, f.as_deref()))
-                    } else {
-                        provider.getters.contains(&getter).then_some((
-                            id,
-                            provider,
-                            Some(getter.as_str()),
-                        ))
-                    }
-                })
-                .ok_or_else(|| Error::new(n.byte, format!("Missing context provider {getter}")))?;
+            let Some((host, source, field)) = ancestors().find_map(|(id, provider)| {
+                if provider.adapter.is_some() {
+                    provider
+                        .script_providers
+                        .get(name)
+                        .map(|f| (id, provider, f.as_deref()))
+                } else {
+                    provider.getters.contains(&getter).then_some((
+                        id,
+                        provider,
+                        Some(getter.as_str()),
+                    ))
+                }
+            }) else {
+                if child.optional.contains(name) {
+                    site.context.push(ruvue_view::ContextSource::Absent(*ty));
+                    continue;
+                }
+                return Err(Error::new(
+                    n.byte,
+                    format!("Missing context provider {getter}"),
+                ));
+            };
             let field = field.ok_or_else(|| {
                 Error::new(n.byte, format!("Expected a scalar ref for context {name}"))
             })?;
@@ -662,11 +761,20 @@ impl Module {
                     format!("Wrong context type for {getter}"),
                 ));
             }
-            site.context
-                .push((host, source.reads.keys().position(|k| k == field).unwrap()));
+            site.context.push(ruvue_view::ContextSource::Provider(
+                host,
+                source.reads.keys().position(|k| k == field).unwrap(),
+            ));
         }
         let mut props = BTreeMap::new();
         let mut handlers = vec![];
+        let mut explicit_models = Vec::new();
+        let explicit_update = |key: &str| {
+            let event = format!("update-{}", key.replace('_', "-"));
+            let ty = *child.props.get(key)?;
+            let (_, args) = child.emits.get(&event)?;
+            (args.as_slice() == [ty]).then_some(event)
+        };
         for a in &n.attributes {
             if a.name == "key" || matches!(a.role, Role::Condition | Role::Repeat) {
                 continue;
@@ -714,10 +822,10 @@ impl Module {
                 let declared = a.emit_name();
                 if let Some(model) = declared.strip_prefix("update:") {
                     let key = kebab(model).replace('-', "_");
-                    if !child.models.contains(&key) {
+                    if !child.models.contains(&key) && explicit_update(&key).is_none() {
                         return Err(Error::new(
                             a.byte,
-                            "An automatic @update event requires a matching Models field",
+                            "An automatic @update event requires a matching Models field or scalar Props field with a matching Update emit",
                         ));
                     }
                     handlers.push((
@@ -762,7 +870,50 @@ impl Module {
                     site.models.insert(field, target);
                     self.parse_expr(&a.value, a.byte)?
                 }
+                Role::Model if explicit_update(&key).is_some() => {
+                    let target = self.writable(&a.value, ty, a.byte)?;
+                    explicit_models.push((explicit_update(&key).unwrap(), target, ty));
+                    self.parse_expr(&a.value, a.byte)?
+                }
+                // Bound numeric literals take their type from the declared prop.
+                // Do not coerce expressions or writable model references.
+                Role::Binding
+                    if matches!(ty, Type::F32 | Type::F64)
+                        && a.value.trim().parse::<f64>().is_ok_and(f64::is_finite) =>
+                {
+                    let number = a.value.trim().parse::<f64>().unwrap();
+                    if ty == Type::F32 {
+                        if !(number as f32).is_finite() {
+                            return Err(Error::new(a.byte, "Expected finite f32"));
+                        }
+                        Expr::Const(Scalar::F32(number as f32))
+                    } else {
+                        Expr::Const(Scalar::F64(number))
+                    }
+                }
+                Role::Binding
+                    if child.optional.contains(&key)
+                        && self.local(a.value.trim()).is_none()
+                        && let Ok((field, _)) =
+                            self.field(&format!("$optional.{}", a.value.trim()), a.byte) =>
+                {
+                    Expr::Read(field)
+                }
+                Role::Binding
+                    if ty == Type::Strings
+                        && self.local(a.value.trim()).is_none()
+                        && let Ok((field, _)) =
+                            self.field(&format!("$strings.{}", a.value.trim()), a.byte) =>
+                {
+                    Expr::Read(field)
+                }
                 Role::Binding => self.parse_expr(&a.value, a.byte)?,
+                Role::Literal if matches!(ty, Type::Strings | Type::StringPairs) => {
+                    return Err(Error::new(
+                        a.byte,
+                        "Bind a typed collection rather than a literal",
+                    ));
+                }
                 Role::Literal if !child.models.contains(&key) => Expr::Const(match ty {
                     Type::String => Scalar::String(a.value.clone()),
                     Type::F32 => Scalar::F32(
@@ -833,6 +984,14 @@ impl Module {
             site.model_events.insert(event, field);
         }
         for (a, name, args) in handlers {
+            if let Some(action) = self.current().actions.get(a.value.trim())
+                && action.event_record.as_ref() != self.modules[module - 1].event_records.get(&name)
+            {
+                return Err(Error::new(
+                    a.byte,
+                    "Component event record fields must match the emitted record",
+                ));
+            }
             // Bare Rust component methods consume the entire emitted tuple.
             // Explicit calls can ignore it or project its first argument via $event.
             if let Some(action) = self.current().actions.get(a.value.trim())
@@ -846,18 +1005,42 @@ impl Module {
                     ),
                 ));
             }
-            let name = if a.name.ends_with(".once") {
-                format!("{name}.once")
-            } else {
-                name
-            };
-            if site
-                .listeners
-                .insert(name, self.handler(setup, &a.value, &args, a.byte)?)
-                .is_some()
-            {
+            self.scope.forwarded = self.modules[module - 1].forwarded.get(&name).cloned();
+            let crate::event_binding::EmitModifiers {
+                once,
+                prevent,
+                stop,
+            } = a
+                .emit_modifiers(matches!(self.scope.forwarded, Some((0, _))))
+                .map_err(|reason| Error::new(a.byte, reason))?;
+            let handler = self.handler(setup, &a.value, &args, a.byte)?;
+            if prevent || stop {
+                let event = self
+                    .plan
+                    .events
+                    .get_mut(&handler)
+                    .ok_or_else(|| Error::new(a.byte, "Expected component event handler"))?;
+                event.prevent_default = prevent;
+                event.stop_propagation = stop;
+            }
+            let name = if once { format!("{name}.once") } else { name };
+            if site.listeners.insert(name, handler).is_some() {
                 return Err(Error::new(a.byte, "Duplicate Rust component listener"));
             }
+            self.scope.forwarded = None;
+        }
+        // Explicit Props remain read-only. Lower v-model to a parent assignment
+        // before its optional observer, leaving standalone props untouched.
+        for (event, target, ty) in explicit_models {
+            let next = site.listeners.remove(&event);
+            let handler = self.register(
+                setup,
+                String::new(),
+                vec![Expr::Local(self.local_count(), ty)],
+                Some(target),
+                next,
+            );
+            site.listeners.insert(event, handler);
         }
         let id = self.plan.sites.len();
         self.plan.sites.push(site);
@@ -875,6 +1058,21 @@ impl Module {
             ValueType::Bool,
         );
         Ok(id)
+    }
+}
+fn lower_choice(n: &mut UiNode, role: &str, radio: bool) {
+    n.tag = "div".into();
+    if role != "switch" {
+        let class = if radio {
+            "rvRadioDefault"
+        } else {
+            "rvCheckboxDefault"
+        };
+        if let Some(a) = n.attributes.iter_mut().find(|a| a.spelling == "class") {
+            a.value = format!("{class} {}", a.value)
+        } else {
+            n.attributes.push(attr("class", class, n.byte));
+        }
     }
 }
 fn attr(key: &str, value: &str, byte: usize) -> Attribute {
@@ -897,7 +1095,8 @@ pub(crate) fn value_type(t: Type) -> ValueType {
         Type::Bool => ValueType::Bool,
         Type::Int => ValueType::Int,
         Type::F32 | Type::F64 => ValueType::Float,
-        Type::Rows => ValueType::List(Box::new(ValueType::Inferred)),
+        Type::Strings => ValueType::List(Box::new(ValueType::String)),
+        Type::StringPairs | Type::Rows => ValueType::List(Box::new(ValueType::Inferred)),
     }
 }
 /// Register the entire import graph independently of which tags are mounted.
@@ -1079,7 +1278,9 @@ pub fn load_library(c: &mut Component, path: &Path, resolver: &Resolver) -> Resu
         }
         mark(&mut component.root, id, &m.path);
         m.template = Some(component.root);
+        let source = std::sync::Arc::new(m.path.clone());
         for mut rule in component.styles {
+            rule.component_source = Some(source.clone());
             if rule.class.starts_with("!rvInline") {
                 rule.class.push_str(&format!("x{id}"));
             }
@@ -1125,7 +1326,7 @@ impl Module {
         model: &str,
         data: Vec<(String, String, bool)>,
         default: Option<usize>,
-        (routed, named): (bool, bool),
+        (routed, named, controlled): (bool, bool, bool),
         at: usize,
     ) -> Result<SelectBindings> {
         use ruvue_view::{SelectAction::*, Selection};
@@ -1135,15 +1336,28 @@ impl Module {
             .and_then(|i| self.plan.slots.get(i))
             .cloned()
             .ok_or_else(|| Error::new(at, "Expected a Rust select model"))?;
-        let Some(Target::Field(field)) = base.write else {
+        let field = if controlled {
+            let Expr::Read(field) = base.expr else {
+                return Err(Error::new(at, "Expected a string field for select :value"));
+            };
+            field
+        } else if let Some(Target::Field(field)) = base.write {
+            field
+        } else {
             return Err(Error::new(at, "Expected writable select field"));
         };
         let slot = self.plan.slots.len();
+        let initial = default.map(|i| data[i].0.clone());
         let mut bind = |read, ty| {
             self.push(
                 setup,
                 Slot {
-                    expr: Expr::Select { field, slot, read },
+                    expr: Expr::Select {
+                        field,
+                        slot,
+                        read,
+                        initial: initial.clone(),
+                    },
                     ty,
                     write: None,
                     ..base.clone()
@@ -1183,7 +1397,10 @@ impl Module {
                     setup,
                     String::new(),
                     vec![],
-                    Some(Target::Select(slot, Apply(accept))),
+                    Some(Target::Select(
+                        slot,
+                        if controlled { Restore } else { Apply(accept) },
+                    )),
                     None,
                 );
                 self.plan.events.get_mut(&key).unwrap().site = base.site;

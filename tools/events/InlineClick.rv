@@ -1,0 +1,18 @@
+<template>
+  <window width="380px" height="240px">
+    <a href="#one" @keyup.space.prevent="$event.currentTarget.click()" @click.prevent="visit()">One</a>
+    <a href="#two" @keyup.space="!$event.defaultPrevented && $event.currentTarget.click()" @click.prevent="visit()">Two</a>
+    <div @keyup.capture.prevent="block()">
+      <a href="#three" @keyup.space="!$event.defaultPrevented && $event.currentTarget.click()" @click.prevent="visit()">Three</a>
+    </div>
+    <text>Visits {{ clicks }}!</text>
+  </window>
+</template>
+<script lang="rust">
+#[derive(Default)]
+struct State { clicks:i32 }
+impl State {
+    fn visit(&mut self) { self.clicks+=1; }
+    fn block(&mut self) {}
+}
+</script>

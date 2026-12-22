@@ -1,0 +1,65 @@
+[
+  {
+    "focus": "Volume"
+  },
+  {
+    "key": "ArrowRight"
+  },
+  {
+    "assertVisible": "Current 4 Final 4"
+  },
+  {
+    "key": "End"
+  },
+  {
+    "assertVisible": "Current 10 Final 10"
+  },
+  {
+    "pointerDown": [
+      10,
+      10
+    ]
+  },
+  {
+    "assertVisible": "Current 0 Final 10"
+  },
+  {
+    "pointerMove": [
+      66,
+      10
+    ]
+  },
+  {
+    "assertVisible": "Current 5 Final 10"
+  },
+  {
+    "pointerUp": [
+      66,
+      10
+    ]
+  },
+  {
+    "assertVisible": "Current 5 Final 5"
+  },
+  {
+    "focus": "Rejected"
+  },
+  {
+    "key": "ArrowRight"
+  },
+  {
+    "assertVisible": "Requests31!"
+  },
+  {
+    "assertVisible": "Current 5 Final 30"
+  },
+  {
+    "key": "ArrowRight"
+  },
+  {
+    "assertVisible": "Requests3131!"
+  },
+  {
+    "assertVisible": "Current 5 Final 30"
+  }
+]

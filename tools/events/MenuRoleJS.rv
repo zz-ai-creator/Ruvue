@@ -1,0 +1,23 @@
+<template>
+  <window title="Menu roles" width="320px" height="200px">
+    <div role="menu" aria-label="Settings">
+      <button type="button" :role="kind" :aria-checked="selected" @click="cycle">Option</button>
+    </div>
+  </window>
+</template>
+<script setup lang="js">
+const kind=ref("menuitem")
+const selected=ref(false)
+function cycle(){
+  if(kind.value==="menuitem"){
+    kind.value="menuitemcheckbox"
+    selected.value=false
+  } else if(kind.value==="menuitemcheckbox"){
+    kind.value="menuitemradio"
+    selected.value=true
+  } else {
+    kind.value="menuitem"
+    selected.value=false
+  }
+}
+</script>

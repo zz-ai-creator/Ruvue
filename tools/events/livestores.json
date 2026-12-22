@@ -1,0 +1,6 @@
+[
+ {"focus":"Name"},{"type":"Ada"},{"key":"Control+a"},{"key":"Control+c"},
+ {"assertClipboard":"custom"},{"key":"Control+v"},{"assertVisible":"Value Ada"},
+ {"assertVisible":"Log custom"},{"click":"Send"},
+ {"assertVisible":"Log custom field=first field=second"}
+]

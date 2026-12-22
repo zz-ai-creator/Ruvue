@@ -3,6 +3,13 @@ use ruvis::ui::{self, Change, Handle, Role, Scene, Visual, taffy::prelude::*};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 const _: () = assert!(ui::CONTRACT_VERSION == 1);
+// Client rectangles include transforms and scrolling, independent of clipping.
+// Read only the last committed layout, including during listener dispatch.
+#[allow(dead_code)]
+fn client_bounds(scene:&Scene, h:Handle)->Option<[f32;4]> {
+    // @client_geometry
+    scene.layout_bounds(h).ok().flatten()
+}
 type Row = BTreeMap<String, String>;
 type ListRows = Vec<Row>;
 #[derive(Default)]
@@ -38,11 +45,35 @@ enum Extras {
     ),
     Text(ui::TextStyle, [bool; 2], Option<ui::Ink>, Option<[ui::Ink; 4]>, [f32; 4]),
 }
+mod transform_values {
+// @transform_values
+}
+fn inline_transform(mut s:&str)->Option<Vec<CssOp>> {
+    let mut ops=Vec::new();
+    if s.eq_ignore_ascii_case("none"){return Some(ops)}
+    while !s.is_empty() {
+        let (name,tail)=s.split_once('(')?;
+        let (args,rest)=tail.split_once(')')?;
+        let length=|v:&str|{
+            if let Some(x)=v.strip_suffix("px"){Some([transform_values::finite(x)?,0.])}
+            else if let Some(x)=v.strip_suffix('%'){Some([0.,transform_values::finite(x)?/100.])}
+            else {(transform_values::finite(v)?==0.).then_some([0.;2])}
+        };
+        ops.push(transform_values::parse(&name.to_ascii_lowercase(),&args.split(',').map(str::trim).collect::<Vec<_>>(),length)?);
+        s=rest.trim_start();
+    }
+    Some(ops)
+}
+mod relative_gradient {
+// @relative_parser
+}
 #[derive(Clone, Debug, PartialEq)]
 enum Inline {
+    Transform(Vec<CssOp>),
+    BackgroundImage(Option<String>),
     Measure(&'static str, f32, bool),
     Hidden,
-    AutoHeight,
+    AutoSize(&'static str),
     Paint(&'static str, u32, bool),
 }
 impl Inline {
@@ -51,6 +82,16 @@ impl Inline {
         const PROPERTIES:&[&str]=&/* @inline_style_keys */;
         let key=PROPERTIES.iter().copied().chain(["hidden","v-show"]).find(|&k|k==key).ok_or_else(||format!("Unknown inline property {key}"))?;
         let v = value.trim();
+        if key=="transform" {
+            if v.is_empty(){return Ok(None)}
+            return inline_transform(v).map(|ops|Some(Self::Transform(ops))).ok_or_else(||"Unsupported bound transform".into())
+        }
+        if key=="background-image" {
+            if v.is_empty(){return Ok(None)}
+            if v=="none"{return Ok(Some(Self::BackgroundImage(None)))}
+            if relative_gradient::parse(v).is_none(){return Err("Unsupported bound background-image".into())}
+            return Ok(Some(Self::BackgroundImage(Some(v.into()))))
+        }
         if key=="hidden" {
             return match v {"true"=>Ok(Some(Self::Hidden)),"false"=>Ok(None),_=>Err("Expected a boolean hidden value".into())};
         }
@@ -85,8 +126,8 @@ impl Inline {
         if v.is_empty() {
             return Ok(None);
         }
-        if key == "height" && v == "auto" {
-            return Ok(Some(Self::AutoHeight));
+        if (key=="height" && v=="auto") || (matches!(key,"max-height"|"max-width") && v=="none") {
+            return Ok(Some(Self::AutoSize(key)));
         }
         let ratio = matches!(key, "flex-grow" | "flex-shrink");
         let percent = v.ends_with('%');
@@ -116,8 +157,13 @@ impl Inline {
     }
     fn apply(&self, s: &mut Style, visual: &mut Visual, important: &[&str]) {
         let (k, n, p) = match *self {
-            Self::AutoHeight => {
-                s.size.height = auto();
+            Self::Transform(_)|Self::BackgroundImage(_)=>return,
+            Self::AutoSize(key) => {
+                match key {
+                    "max-height"=>s.max_size.height=auto(),
+                    "max-width"=>s.max_size.width=auto(),
+                    _=>s.size.height=auto(),
+                }
                 return;
             }
             Self::Hidden => {
@@ -234,6 +280,11 @@ enum RoutedCall {
 }
 #[derive(Clone, PartialEq, Default)]
 struct Semantics {
+    button_attrs: Option<Box<[Option<String>;2]>>,
+    bound_role: Option<&'static str>,
+    vector_fields:Option<Box<[String;2]>>,
+    href:Option<String>,
+    choice: Option<Box<ChoiceFields>>,
     draggable: Option<bool>,
     proposal:Option<String>,
     popup_point: Option<[f32;2]>,
@@ -247,6 +298,8 @@ struct Semantics {
     described_by: Option<String>,
     description: Option<String>,
     aria_current: Option<String>,
+    inert: bool,
+    aria_busy: Option<bool>,
     aria_pressed: Option<bool>,
     aria_modal: Option<bool>,
     expanded: Option<bool>,
@@ -257,6 +310,7 @@ struct Semantics {
     index: Option<i8>,
     vertical: bool,
     range: Option<(f64, f64, Option<f64>)>,
+    slider: Option<(ruvue_runtime::range::Range,f64)>,
     spin: Option<(Option<f64>, Option<f64>, Option<f64>)>,
 }
 #[derive(Clone, Copy)]
@@ -357,7 +411,7 @@ fn css_case(text:&str,mode:u8,word:&mut bool)->String{
     }
 }
 fn names_from_content(role: Option<&str>) -> bool {
-    matches!(role, Some("alert" | "tooltip" | "button" | "link" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6"))
+    matches!(role, Some("alert" | "tooltip" | "button" | "tab" | "menuitem" | "menuitemcheckbox" | "menuitemradio" | "link" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6"))
 }
 type TypographySpec = (f32, ViewTable<([u8;4],u16)>, ViewTable<([u8;4],f32)>);
 struct Template {
@@ -367,6 +421,7 @@ struct Template {
     source_tag: &'static str,
     runs: ViewTable<(u8, &'static str)>,
     href: Option<&'static str>,
+    href_field: Option<(&'static str,Option<&'static str>)>,
     image: Option<ImageSpec>,
     literal_text: Option<usize>,
     query_classes: ViewTable<(&'static str,usize,usize)>,
@@ -383,6 +438,11 @@ struct Template {
     block: &'static TemplateBlock,
     // @instance_options
 }
+#[derive(Clone,Debug,Default,PartialEq,Eq)]
+struct ChoiceFields {name:String,value:String,group:Option<String>}
+impl Semantics {
+    fn radio_group(&self)->Option<&str>{self.choice.as_ref()?.group.as_deref()}
+}
 impl Template {
     fn has_activation(&self)->bool {
         self.event.is_some() || self.standard.iter().any(|(name,_,_)| name.starts_with('[') || name.split('.').next()==Some("click") && !name.split('.').any(|m| matches!(m,"right"|"middle")))
@@ -394,7 +454,7 @@ impl std::ops::Deref for Template {
 }
 struct TemplateBlock {
     outline_offsets: ViewTable<f32>,
-    interaction: ViewTable<(Option<&'static str>, Option<bool>, [u8;2], bool, bool, bool, Option<bool>)>,
+    interaction: ViewTable<(Option<&'static str>, Option<bool>, [u8;2], bool, bool, bool, Option<bool>, (bool,bool), bool,Option<&'static str>,bool,Option<(bool,Option<u32>)>)>,
     inline_direction:ViewTable<Option<bool>>,
     inline_bidi:ViewTable<u8>,
     paragraph:ViewTable<Option<(f32,u8,u8,u8)>>,
@@ -402,6 +462,7 @@ struct TemplateBlock {
     run_styles: ViewTable<ViewTable<RunPaint<&'static str>>>,
     placeholder_inks: ViewTable<ui::Ink>,
     effects: fn(usize) -> Effects,
+    html_rtl: bool,
     language: Option<&'static str>,
     mask: usize,
     system: bool,
@@ -426,6 +487,8 @@ struct TemplateBlock {
     radio_group: Option<&'static str>,
     native_choice: bool,
     aria_current: Option<(bool, &'static str)>,
+    inert: Option<(bool, &'static str)>,
+    aria_busy: Option<(bool, &'static str)>,
     aria_pressed: Option<(bool, &'static str)>,
     aria_modal: Option<(bool, &'static str)>,
     viewport_modal: bool,
@@ -442,12 +505,15 @@ struct TemplateBlock {
     popup_height: Option<(bool,&'static str)>,
     tab_index: Option<(bool, &'static str)>,
     orientation: Option<(bool, &'static str)>,
+    range_step: Option<(bool, &'static str)>,
     value_min: Option<(bool, &'static str)>,
     value_max: Option<(bool, &'static str)>,
     value_now: Option<(bool, &'static str)>,
     element_id: Option<(bool, &'static str)>,
     label_for: Option<(bool, &'static str)>,
     role: Option<&'static str>,
+    authored_role: Option<&'static str>,
+    role_field: Option<&'static str>,
     state: Option<(bool, &'static str)>,
     value_text: Option<(bool, &'static str)>,
     readonly: Option<(bool, &'static str)>,
@@ -464,12 +530,14 @@ struct TemplateBlock {
     generation: Option<&'static str>,
     label_field: Option<&'static str>,
     vector: Option<&'static str>,
+    vector_fields:Option<[(bool,&'static str);2]>,
     disabled: Option<&'static str>,
     label: Option<&'static str>,
     model_owner: Option<(usize, &'static str)>,
     editor: Option<&'static str>,
     multiline: bool,
     password: bool,
+    choice_name:Option<&'static str>,choice_value:Option<&'static str>,
     entry_name:Option<&'static str>,
     entry_value:Option<&'static str>,
     form_id: Option<&'static str>,
@@ -687,7 +755,7 @@ struct Live {
     html_popovers: std::cell::RefCell<HtmlPopovers>,
     // A reset changes checkedness independently of the bound model.
     // Store only divergent controls, indexed by the actual mounted handle.
-    reset_choices: std::cell::RefCell<HashMap<Handle,(bool,bool)>>,
+    reset_choices: std::rc::Rc<std::cell::RefCell<HashMap<Handle,(bool,bool)>>>,
     choice_dirty: std::cell::Cell<bool>,
     // @dom_route_state
     window_id: Option<String>,
@@ -733,6 +801,11 @@ impl Template {
     }
 }
 impl Mounted {
+    fn with_source_text(&self,t:&Template,append:impl FnOnce(&str)){
+        if t.editor.is_some() || t.source_tag.starts_with('$'){return}
+        if let Some(text)=self.text.as_deref(){append(text)}
+        else if let Some(index)=t.literal_text {append(&STRINGS[index])}
+    }
     // Anonymous CSS boxes participate in layout and inheritance only.
     fn logical_parent<'a>(&self, mounted:&'a BTreeMap<Key,Mounted>,specs:&[Template])->Option<(&'a Key,&'a Mounted)>{
         let mut next=self.parent.as_ref();
@@ -819,6 +892,11 @@ impl Live {
         };
         for d in desired {
             let t = &self.specs[d.key.0];
+            // An empty IDREF list contributes no name requirement. An explicit
+            // nonempty reference must still resolve or have a fallback for
+            // controls. A group may have no accessible name, including while
+            // its optional heading is not mounted.
+            let has_name_ref=d.semantics.labelled_by.as_deref().is_some_and(|v|!v.trim().is_empty());
             d.label = resolve(&mut d.semantics.labelled_by)
                 .or_else(|| d.label.take())
                 .or_else(|| {
@@ -835,7 +913,7 @@ impl Live {
             }
             if t.role == Some("img") && d.semantics.aria_hidden {
                 d.label = None;
-            } else if (t.editor.is_some() || t.native_choice || t.labelled_by.is_some() || names_from_content(t.role) || t.role == Some("img")) && d.label.is_none() {
+            } else if (t.editor.is_some() || t.native_choice || (has_name_ref && t.role != Some("group")) || names_from_content(t.role) || t.role == Some("img")) && d.label.is_none() {
                 return Err("Expected a mounted accessible name or an aria-label fallback".into());
             }
             d.semantics.description = resolve(&mut d.semantics.described_by).or_else(||d.semantics.description.take());
@@ -984,7 +1062,12 @@ impl Live {
                         .map(read)
                         .transpose()?
                         .or_else(|| t.label.map(str::to_owned))
-                        .filter(|s| (t.label_for.is_none() && !matches!(t.role, Some("img" | "button"))) || t.label_field.is_none() || !s.trim().is_empty());
+                        // Ignore a blank bound aria-label when the logical tree can
+                        // still provide a label. resolve_references validates the result.
+                        .filter(|s| t.label_field.is_none() || !s.trim().is_empty()
+                            || (t.editor.is_none() && !t.native_choice && t.label_for.is_none()
+                                && t.labelled_by.is_none() && !names_from_content(t.role)
+                                && !matches!(t.role, Some("img" | "button"))));
                     if let Some((dynamic,raw))=t.slot_label {
                         let text=if dynamic {read(raw)?} else {raw.to_owned()};
                         if !text.trim().is_empty(){label=Some(text);}
@@ -998,7 +1081,9 @@ impl Live {
                             if field.is_empty() || read(field)?=="true" {
                                 inline.retain(|item|match item {
                                     Inline::Measure(k,..)|Inline::Paint(k,..)=>*k!=name,
-                                    Inline::AutoHeight=>name!="height",
+                                    Inline::Transform(_)=>name!="transform",
+                                    Inline::BackgroundImage(_)=>name!="background-image",
+                                    Inline::AutoSize(k)=>*k!=name,
                                     Inline::Hidden=>true,
                                 });
                             }
@@ -1031,10 +1116,12 @@ impl Live {
                             if self.html_open(&key){classes |= 1 << (index + 13);}
                             continue;
                         }
-                        match read(path)?.as_str() {
-                            "true" => classes |= 1 << (index + 13),
+                        for field in path.split('|') {
+                        match read(field)?.as_str() {
+                            "true" => {classes |= 1 << (index + 13);break;},
                             "false" => {}
-                            _ => return Err(format!("Expected boolean class field {path}")),
+                            _ => return Err(format!("Expected boolean class field {field}")),
+                        }
                         }
                     }
                     if grouped {
@@ -1047,6 +1134,14 @@ impl Live {
                         } else {
                             Ok(raw.to_owned())
                         }
+                    };
+                    let bound_role = match t.role_field.map(read).transpose()?.as_deref() {
+                        None=>None,
+                        Some("menuitem")=>Some("menuitem"),
+                        Some("menuitemcheckbox")=>Some("menuitemcheckbox"),
+                        Some("menuitemradio")=>Some("menuitemradio"),
+                        Some("button")=>Some("button"),
+                        Some(other)=>return Err(format!("Unsupported role on button: {other}")),
                     };
                     let boolean = |source: Option<(bool, &str)>| -> Result<bool, String> {
                         match source.map(resolve).transpose()?.as_deref() {
@@ -1062,7 +1157,7 @@ impl Live {
                     let index = match t.tab_index.map(resolve).transpose()?.as_deref() {
                         Some("0") => Some(0),
                         Some("-1") => Some(-1),
-                        None => None,
+                        None | Some("") => None,
                         _ => return Err("Expected tabindex 0 or -1".into()),
                     };
                     let vertical = match t.orientation.map(resolve).transpose()?.as_deref() {
@@ -1073,7 +1168,7 @@ impl Live {
                     let number = |v: Option<(bool, &str)>| -> Result<Option<f64>, String> {
                         v.map(resolve)
                             .transpose()?
-                            .filter(|s| t.role != Some("spinbutton") || !s.is_empty())
+                            .filter(|s| !matches!(t.role,Some("spinbutton"|"progressbar")) || !s.is_empty())
                             .map(|s| {
                                 s.parse::<f64>()
                                     .ok()
@@ -1083,15 +1178,17 @@ impl Live {
                             .transpose()
                     };
                     let range = if t.role == Some("progressbar") {
-                        let min = number(t.value_min)?.unwrap_or(0.);
-                        let max = number(t.value_max)?.unwrap_or(100.);
+                        let lower=number(t.value_min)?;
+                        let upper=number(t.value_max)?;
+                        let min = lower.unwrap_or(0.);
+                        let max = upper.unwrap_or(100.);
                         let now = number(t.value_now)?;
                         let max = if t.native_choice && max <= 0. { 1. } else { max };
                         let now = if t.native_choice { now.map(|v|v.clamp(0.,max)) } else { now };
                         if min >= max || now.is_some_and(|x| x < min || x > max) {
                             return Err("Invalid progress range".into());
                         }
-                        Some((min, max, now))
+                        if !t.native_choice && lower.is_none() && upper.is_none() && now.is_none() {None} else {Some((min, max, now))}
                     } else {
                         None
                     };
@@ -1115,7 +1212,28 @@ impl Live {
                     result.push(Desired {
                         graphics: t.graphics.map(|(drawing, path)| read(path).map(|key| (drawing, key))).transpose()?,
                         semantics: Semantics {
+                            button_attrs:if t.source_tag=="button" && (t.entry_name.is_some() || t.entry_value.is_some() || t.choice_name.is_some() || t.choice_value.is_some()){
+                                Some(Box::new([t.choice_name.map(read).transpose()?.or_else(||t.entry_name.map(str::to_owned)),
+                                    t.choice_value.map(read).transpose()?.or_else(||t.entry_value.map(str::to_owned))]))
+                            }else{None},
+                            bound_role,
+                            choice:if t.source_tag=="input" && matches!(t.role,Some("checkbox"|"radio"|"switch")) {
+                                let name=t.choice_name.map(read).transpose()?.unwrap_or_else(||t.entry_name.unwrap_or_default().to_owned());
+                                let value=t.choice_value.map(read).transpose()?.unwrap_or_else(||t.entry_value.unwrap_or("on").to_owned());
+                                let group=(t.role==Some("radio")).then(||{
+                                    if !name.is_empty(){format!("0:name:{name}")}
+                                    else if let Some(model)=t.radio_group{model.to_owned()}
+                                    else {format!("0:single:{key:?}")}
+                                });
+                                Some(Box::new(ChoiceFields{name,value,group}))
+                            }else{None},
                             draggable:t.draggable.map(resolve).transpose()?.and_then(|s|match s.to_ascii_lowercase().as_str(){"true"=>Some(true),"false"=>Some(false),_=>None}),
+                            vector_fields:match t.vector_fields {Some([b,d])=>Some(Box::new([resolve(b)?,resolve(d)?])),None=>None},
+                            href:match t.href_field {
+                                Some((_,Some(test))) if read(test)?=="false"=>None,
+                                Some((path,_))=>Some(read(path)?),
+                                None=>t.href.map(str::to_owned),
+                            },
                             proposal:t.selection.map(|s|read(s[0])).transpose()?.filter(|s|!s.is_empty()),
                             popup_placement: match t.popup_placement.map(resolve).transpose()?.as_deref() {
                                 Some("above-center") => Some(ui::OverlayPlacement::TopCenter),
@@ -1148,6 +1266,11 @@ impl Live {
                             description: t.aria_description.map(resolve).transpose()?.filter(|s|!s.is_empty()),
                             aria_current: t.aria_current.map(resolve).transpose()?.filter(|v| !v.is_empty()),
                             aria_modal: t.aria_modal.map(|v| boolean(Some(v))).transpose()?,
+                            inert: boolean(t.inert)?,
+                            aria_busy: match t.aria_busy.map(resolve).transpose()?.as_deref() {
+                                Some("true")=>Some(true),Some("false")=>Some(false),None|Some("")=>None,
+                                _=>return Err("Expected boolean aria-busy".into()),
+                            },
                             aria_pressed: t.aria_pressed.map(|v| boolean(Some(v))).transpose()?,
                             expanded: t.expanded.map(|v| boolean(Some(v))).transpose()?,
                             controls,
@@ -1157,12 +1280,23 @@ impl Live {
                             index,
                             vertical,
                             range,
+                            slider: if t.role==Some("slider"){
+                                let field=|x:Option<(bool,&str)>|x.map(resolve).transpose().map(|s|s.unwrap_or_default());
+                                let value=field(t.value_now)?;
+                                let attr=if matches!(t.value_now,Some((false,_))){value.as_str()}else{""};
+                                let limits=ruvue_runtime::range::Range::new(&field(t.value_min)?,&field(t.value_max)?,&field(t.range_step)?,attr);
+                                Some((limits,limits.value(&value)))
+                            }else{None},
                             spin: if t.role == Some("spinbutton") {
                                 Some((number(t.value_min)?, number(t.value_max)?, number(t.value_now)?))
                             } else { None },
                         },
                         state: {
-                            let value=!mixed && !tab_unspecified && boolean(t.state)?;
+                            let value=match bound_role {
+                                Some("button"|"menuitem")=>false,
+                                Some(_) if t.state.map(resolve).transpose()?.is_none_or(|v|v.is_empty())=>return Err("Checkable menu items require aria-checked".into()),
+                                _=>!mixed && !tab_unspecified && boolean(t.state)?,
+                            };
                             if t.native_choice && let Some(m)=self.mounted.get(&key) {
                                 let mut resets=self.reset_choices.borrow_mut();
                                 match resets.get(&m.handle).copied() {
@@ -1181,6 +1315,7 @@ impl Live {
                             .value_text
                             .map(resolve)
                             .transpose()?
+                            .filter(|text|!text.trim().is_empty())
                             .or_else(|| range.and_then(|(_, _, n)| n.map(|x| x.to_string()))),
                         key,
                         parent: parent.clone(),
@@ -1309,7 +1444,9 @@ impl Live {
             }
             let relation_state=|d:&Desired|{
                 let flags=transient.get(&d.key).copied().unwrap_or_default() & 63;
-                let flags=if d.disabled {(flags & !3)|8} else {flags};
+                // ARIA-disabled controls can still be hovered, pressed and focused.
+                // Only HTML-disabled controls match :disabled.
+                let flags=if d.disabled && !d.semantics.focusable_disabled {(flags & !3)|8} else {flags};
                 // Read the projected value, including edits and model resets,
                 // before mounting. An empty editor without a hint is distinct.
                 let hint=d.placeholder.is_some() && d.text.as_deref()==Some("") && self.specs[d.key.0].editor.is_some();
@@ -1324,7 +1461,7 @@ impl Live {
                 let spec=&self.specs[d.key.0];
                 let mut validation=if d.constraint_required {1<<21} else {1<<22};
                 if !d.disabled && !d.readonly {
-                    let valid=if spec.role==Some("checkbox") {
+                    let valid=if matches!(spec.role,Some("checkbox"|"switch")) {
                         !d.constraint_required || d.state
                     } else {
                         let text=d.text.as_deref().unwrap_or_default();
@@ -1618,7 +1755,7 @@ impl Live {
             let m = &self.mounted[k];
             let t = &self.specs[k.0];
             let flags = states.get(k).copied().unwrap_or_default();
-            let flags = if m.disabled {
+            let flags = if m.disabled && !m.semantics.focusable_disabled {
                 8 | (flags & (4 | 16 | 32 | 64 | 4096))
             } else {
                 flags
@@ -1649,7 +1786,7 @@ impl Live {
         let _ = events;
     }
     fn needs_standard_input(&self)->bool {
-        self.specs.iter().any(|s|matches!(s.draggable,Some((true,_)|(false,"true"))) || !s.standard.is_empty() /* @auto_drag */ || s.popover.is_some_and(|p|!p[0].is_empty()))
+        self.specs.iter().any(|s|s.role==Some("slider") || matches!(s.draggable,Some((true,_)|(false,"true"))) || !s.standard.is_empty() /* @auto_drag */ || s.popover.is_some_and(|p|!p[0].is_empty()))
     }
 
     fn sync(&mut self, scene: &mut Scene, model: &Model) -> Result<(), String> {
@@ -1977,7 +2114,7 @@ impl Live {
                         associations.push((d.key.clone(), None));
                         continue;
                     }
-                    if !t.has_activation() && !t.native_choice && t.role != Some("button") && t.editor.is_none() && t.switch.is_none() {
+                    if !t.has_activation() && !t.native_choice && t.source_tag != "button" && t.role != Some("button") && t.editor.is_none() && t.switch.is_none() {
                         return Err(format!("Label target {id} is not a control"));
                     }
                 }
@@ -2116,7 +2253,7 @@ impl Live {
             let keep_draft=same_model && (t.lazy_editor || reset_editor || false /* @unhandled_edit */);
             // @native_reconcile
             let flags = states.get(&d.key).copied().unwrap_or_default();
-            let flags = if d.disabled {
+            let flags = if d.disabled && !d.semantics.focusable_disabled {
                 8 | (flags & (4 | 16 | 32 | 64 | 4096))
             } else {
                 flags
@@ -2129,12 +2266,19 @@ impl Live {
                 parent,
                 (flags & t.mask) | d.classes,
             );
+            // @range_restore
+            if let Some((limits,value))=d.semantics.slider{
+                d.semantics.vertical=t.interaction[variant].8;
+                d.semantics.range=Some((limits.min,limits.max,Some(value)));
+            }
             let important = t.important[variant].as_ref();
             if !important.is_empty() {
                 d.inline.retain(|item| {
                     let name = match item {
                         Inline::Measure(key,..) | Inline::Paint(key,..) => *key,
-                        Inline::AutoHeight => "height",
+                        Inline::Transform(_)=>"transform",
+                        Inline::BackgroundImage(_)=>"background-image",
+                        Inline::AutoSize(k) => *k,
                         Inline::Hidden => "display",
                     };
                     !important.contains(&name) && !(important.contains(&"inset") && matches!(name,"top"|"left"|"bottom"|"right"))
@@ -2174,6 +2318,7 @@ impl Live {
                 d.inline.push(color.clone());
             }
             // @provider_diff
+            d.semantics.inert |= d.parent.as_ref().and_then(|p|self.mounted.get(p)).is_some_and(|p|p.semantics.inert);
             let ancestor_hidden = d.parent.as_ref().and_then(|p| self.mounted.get(p)).is_some_and(|p| p.hidden);
             if !resized
                 && keep.contains(&d.key)
@@ -2268,6 +2413,21 @@ impl Live {
             let width = layout.size.width;
             let height = layout.size.height;
             let mut fx = (t.effects)(variant);
+            if let Some(plan)=&mut fx.plan
+                && plan.transitions.iter().any(|t|matches!(t.name.as_str(),"max-height"|"all"))
+                && let Some(limit)=d.inline.iter().rev().find(|v|matches!(v,Inline::Measure("max-height",..)|Inline::AutoSize("max-height"))) {
+                let plan=std::sync::Arc::make_mut(plan);
+                plan.base.retain(|(key,_)|key!="max-height");
+                if let Inline::Measure(_,value,percent)=limit {
+                    plan.base.push(("max-height".into(),CssValue::Length(if *percent{[0.,*value]}else{[*value,0.]})));
+                }
+            }
+            if let Some(ops)=d.inline.iter().rev().find_map(|item|match item{Inline::Transform(ops)=>Some(ops),_=>None}) {
+                let plan=std::sync::Arc::make_mut(fx.plan.get_or_insert_with(Default::default));
+                plan.base.retain(|(key,_)|key!="transform");
+                plan.base.push(("transform".into(),CssValue::Transform(ops.clone())));
+                fx.transform=ui::Affine::default();
+            }
             // Inline declarations already passed the !important filter. Text has
             // no panel ink, so replace the solid layer instead of the glyph color.
             let is_text_visual = matches!(visual, Visual::Text(..));
@@ -2313,6 +2473,17 @@ impl Live {
             let parent_plan=if !t.local_colors[variant] {
                 d.parent.as_ref().and_then(|k|self.mounted[k].inherited_motion.as_deref())
             }else{None};
+            // Shorthands and logical edges can supply a computed border without
+            // a border-color declaration. Preserve this endpoint for transitions.
+            if let Some(plan)=&mut fx.plan
+                && plan.transitions.iter().any(|t| matches!(t.name.as_str(),"all"|"border-color"))
+                && !plan.base.iter().any(|(name,_)|name=="border-color")
+                && let Extras::Panel(dec,_,_,sides,_,_)=&extra
+                && let Some(inks)=sides.or_else(||dec.border.map(|ink|[ink;4]))
+                && let [Some(a),Some(b),Some(c),Some(d)]=inks.map(channels)
+            {
+                std::sync::Arc::make_mut(plan).base.push(("border-color".into(),CssValue::BorderColors([a,b,c,d])));
+            }
             let inherited_motion=css_foreground(&mut fx.plan,parent_plan,matches!(visual,Visual::Text(..)),fx.ink);
             let color_motion = if fx.color_ns == 0 && !t.local_colors[variant] {
                 d.parent.as_ref().map(|k|self.mounted[k].color_motion)
@@ -2321,10 +2492,17 @@ impl Live {
                 Inline::Paint("color", c, alpha) => Some(if *alpha {ui::Ink::Rgba(*c)} else {ui::Ink::Rgb(*c)}),
                 _ => None,
             }).unwrap_or(fx.ink);
+            let resolved_svg=if let Some(fields)=&d.semantics.vector_fields {
+                let svg=ruvue_runtime::view::svg::template(&fields[0],&fields[1])?;
+                let fill=format!("#{:08x}",channels(vector_ink).unwrap_or(255));
+                visual=Visual::Picture(ui::Image::svg(svg.replace("currentColor",&fill).as_bytes()).map_err(|e|format!("SVG geometry: {e:?}"))?);
+                Some(svg)
+            }else{None};
+            let vector_template=resolved_svg.as_deref().or(t.vector);
             let paint_targets = [
                 match &visual {
                     Visual::Panel(c,_) | Visual::Text(_,_,_,c) => Some(*c),
-                    Visual::Picture(_) if t.vector.is_some() => Some(vector_ink),
+                    Visual::Picture(_) if vector_template.is_some() => Some(vector_ink),
                     Visual::Empty if t.transition[variant]>0 => Some(ui::Ink::Rgba(0)),
                     _ => None,
                 },
@@ -2396,10 +2574,10 @@ impl Live {
                     }
                     changes.push(Change::Layout(h, Box::new(layout)))
                 }
-                if restyle || prev.as_ref().is_some_and(|p| p.text != d.text) {
+                if restyle || prev.as_ref().is_some_and(|p| p.text != d.text || p.semantics.vector_fields != d.semantics.vector_fields) {
                     let target = || match &visual {
                         Visual::Text(s,size,w,_)=> PaintTarget::Text(s.clone(),*size,*w),
-                        Visual::Picture(_) => PaintTarget::Vector(t.vector.expect("SVG template").to_owned()),
+                        Visual::Picture(_) => PaintTarget::Vector(vector_template.expect("SVG template").to_owned()),
                         Visual::Panel(_,r) => PaintTarget::Panel(*r),
                         _ => PaintTarget::Panel(0.),
                     };
@@ -2503,7 +2681,12 @@ impl Live {
                 && is_text_visual
                 && p.inline.iter().any(|item| matches!(item, Inline::Paint("background", ..))));
             if fx.layers.is_some() || old.is_some_and(|o|o.layers.is_some()) || reset_text_bg {
-                scene.set_layer_style(h,fx.layers.clone()).map_err(|e|format!("CSS layer needs the software renderer: {e:?}"))?;
+                let mut layers=fx.layers.clone();
+                let hard=|f:&ui::LayerFill| f.stops.windows(2).any(|w|w[0].0==w[1].0);
+                let needs_precise=|s:&ui::LayerStyle|s.backgrounds.iter().chain(&s.mask).any(hard);
+                let css_hard_stops=layers.as_ref().is_some_and(needs_precise);
+                // @precise_layers
+                scene.set_layer_style(h,layers).map_err(|e|format!("CSS layer needs the software renderer: {e:?}"))?;
             }
             if old.and_then(|o| o.mask) != fx.mask {
                 scene.set_radial_mask(h, fx.mask.map(|[center, offset, radii, alpha]| {
@@ -2627,7 +2810,19 @@ impl Live {
                     })
                     .map_err(|e| format!("Keyboard listener: {e:?}"))?;
             }
-            let (cursor, selectable, overscroll, plain_control, hide_scrollbars, pointer_excluded, visibility) = t.interaction[variant];
+            let (cursor, selectable, overscroll, plain_control, hide_scrollbars, pointer_excluded, visibility, (_positioned,_compositing), _, image, _dark_scheme, _decoration) = t.interaction[variant];
+            if _decoration.is_some() || prev.as_ref().is_some_and(|m|t.interaction[m.variant].11.is_some()){
+                // @underline_style
+            }
+            let relative=|variant:usize,items:&[Inline]|items.iter().rev().find_map(|v|match v{Inline::BackgroundImage(s)=>Some(s.clone()),_=>None}).unwrap_or_else(||t.interaction[variant].9.map(String::from));
+            if image.is_some() || d.inline.iter().any(|i|matches!(i,Inline::BackgroundImage(_))) ||
+                prev.as_ref().is_some_and(|m|t.interaction[m.variant].9.is_some()||m.inline.iter().any(|i|matches!(i,Inline::BackgroundImage(_)))) {
+                let image=relative(variant,&d.inline);
+                // @relative_fill
+            }
+            // @positioned_paint
+            // @compositing_hint
+            // @border_paint
             // @apply_visibility
             // @apply_text_fill
             if pointer_excluded || prev.as_ref().is_some_and(|m| t.interaction.get(m.variant).is_some_and(|v| v.5)) {
@@ -2734,10 +2929,10 @@ impl Live {
                         h,
                         d.label
                             .clone()
-                            .unwrap_or_else(|| if matches!(t.role,Some("navigation"|"list"|"listitem"|"group"|"dialog")) {
+                            .unwrap_or_else(|| if matches!(t.role,Some("navigation"|"list"|"listitem"|"group"|"dialog"|"separator")) {
                                 String::new()
                             } else { format!("{} {}", event, d.key.1) }),
-                        match t.role {
+                        match d.semantics.bound_role.or(t.role) {
                             // @form_role
                             Some("combobox") => Role::Select(d.state),
                             Some("option") => Role::Option(d.state),
@@ -2758,6 +2953,7 @@ impl Live {
                             Some("tab") => Role::Tab(d.state),
                             Some("tablist") => Role::TabList,
                             Some("radiogroup") => Role::RadioGroup,
+                            // @range_role
                             Some("progressbar") => Role::ProgressBar,
                             Some("checkbox") if d.semantics.mixed => Role::CheckboxMixed,
                             Some("checkbox") => Role::Checkbox(d.state),
@@ -2766,10 +2962,12 @@ impl Live {
                             _ => Role::Button,
                         },
                     )
-                    .map_err(|e| format!("Control: {e:?}"))?;
+                    .map_err(|e| if t.role==Some("separator") && d.label.as_deref().is_none_or(str::is_empty) {
+                        format!("Unnamed separator requires unnamed-separator=1: {e:?}")
+                    } else {format!("Control: {e:?}")})?;
                 // ARIA describes the accessible role; it does not give a div
                 // implicit focusability or a native keyboard default action.
-                if t.source_tag=="div" && (d.semantics.index.is_some() ||
+                if t.source_tag=="a" && t.href_field.is_some() || t.source_tag=="div" && (d.semantics.index.is_some() ||
                     matches!(t.role, Some("button"|"combobox"|"option"|"menuitem"|"menuitemcheckbox"|"menuitemradio"|"tab"|"checkbox"|"switch"|"radio"))) {
                     // @behavior_begin
                     return Err("Requires Ruvis element-behavior 1".into());
@@ -2784,7 +2982,7 @@ impl Live {
                     }
                 }
             }
-            if d.semantics.index.is_some() || t.editor.is_some() || t.switch.is_some() || (t.role.is_some() && t.has_activation() && t.role != Some("group")) || matches!(t.role, Some("button" | "link")) {
+            if d.semantics.index.is_some() || t.editor.is_some() || t.switch.is_some() || (t.role.is_some() && t.has_activation() && t.role != Some("group")) || t.source_tag == "button" || matches!(t.role, Some("button" | "link")) {
                 scene
                     .set_focus_ring(h, t.outlines[variant])
                     .map_err(|e| format!("Focus outline: {e:?}"))?;
@@ -2813,6 +3011,12 @@ impl Live {
                 scene.set_aria_modal(h, d.semantics.aria_modal)
                     .map_err(|e| format!("Dialog modality: {e:?}"))?;
             }
+            if d.semantics.inert || prev.as_ref().is_some_and(|p|p.handle==h && p.semantics.inert) {
+                // @html_inert
+            }
+            if t.aria_busy.is_some() || prev.as_ref().is_some_and(|p|p.handle==h && p.semantics.aria_busy.is_some()) {
+                // @aria_busy
+            }
             if t.aria_pressed.is_some() {
                 scene.set_aria_pressed(h, d.semantics.aria_pressed)
                     .map_err(|e| format!("Button toggle state: {e:?}"))?;
@@ -2822,7 +3026,7 @@ impl Live {
                     .set_expanded(h, d.semantics.expanded)
                     .map_err(|e| format!("Expanded: {e:?}"))?;
             }
-            if t.orientation.is_some() {
+            if t.orientation.is_some() && d.semantics.slider.is_none() {
                 scene.set_orientation_vertical(h, d.semantics.vertical)
                     .map_err(|e| format!("Orientation: {e:?}"))?;
             }
@@ -2858,13 +3062,15 @@ impl Live {
             if t.native_choice && t.role == Some("combobox") {
                 scene.set_select_indicator(h, (!plain_control).then_some(ui::Ink::Rgb(0))).map_err(|e|format!("Select indicator: {e:?}"))?;
             }
+            // @range_value
+            // @native_indicator
             if t.native_choice && matches!(t.role,Some("checkbox" | "radio" | "progressbar")) {
                 if let Some((_, max, now)) = d.semantics.range {
                     scene.set_progress(h, now, max).map_err(|e| format!("Progress: {e:?}"))?;
                 }
                 scene.set_native_appearance(h, !plain_control).map_err(|e| format!("Control appearance: {e:?}"))?;
             }
-            if d.semantics.spin.is_none() && (t.value_text.is_some() || d.semantics.range.is_some()) {
+            if d.semantics.spin.is_none() && (t.value_text.is_some() || t.role==Some("progressbar")) {
                 scene
                     .set_accessible_value(h, d.value_text.clone())
                     .map_err(|e| format!("Accessible value: {e:?}"))?;
@@ -3059,16 +3265,16 @@ impl Live {
         for k in &self.order {
             let item = &self.mounted[k];
             let role = self.specs[k.0].role;
-            if let Some(index) = item.semantics.index {
+            if let Some(index) = item.semantics.index.or_else(|| (self.specs[k.0].source_tag=="a").then_some(0)) {
                 stop(scene, item.handle, index == 0)?
             }
-            if let Some(name) = self.specs[k.0].radio_group {
-                let mut form = None;
+            if let Some(name) = item.semantics.radio_group() {
+                let form=self.form_owner(k);
                 let mut owner = item.parent.as_ref();
                 let mut active = !item.disabled && !item.hidden;
                 while let Some(pk) = owner {
                     let p = &self.mounted[pk];
-                    if self.specs[pk.0].role == Some("form") { form = Some(pk); }
+
                     active &= !p.hidden && !p.disabled;
                     owner = p.parent.as_ref();
                 }
@@ -3077,6 +3283,9 @@ impl Live {
                 continue;
             }
             let group = match role {
+                // An authored button retains its native tab order. The list
+                // owns roving tabindex and any arrow-key policy.
+                Some("tab") if self.specs[k.0].source_tag == "button" => continue,
                 Some("tab") => "tablist",
                 Some("radio") => "radiogroup",
                 Some("menuitem" | "menuitemcheckbox" | "menuitemradio") => "menu",
@@ -3200,10 +3409,10 @@ impl Live {
         let mut resets=self.reset_choices.borrow_mut();
         if !resets.is_empty() {
             let old=resets.remove(&h);
-            if let Some(group)=self.specs[key.0].radio_group {
+            if let Some(group)=self.mounted[key].semantics.radio_group() {
                 let owner=self.form_owner(key);
                 for k in &self.order {
-                    if self.specs[k.0].radio_group==Some(group) && self.form_owner(k)==owner
+                    if self.mounted[k].semantics.radio_group()==Some(group) && self.form_owner(k)==owner
                         && radio_owner(group,&key.1).ok()==radio_owner(group,&k.1).ok() {
                         resets.remove(&self.mounted[k].handle);
                     }
@@ -3232,7 +3441,7 @@ impl Live {
         }
         let spec = &self.specs[key.0];
         // @dom_choice_model
-        if spec.native_choice && matches!(spec.role,Some("checkbox"|"radio"))
+        if spec.native_choice && matches!(spec.role,Some("checkbox"|"radio"|"switch"))
             && !self.commit_choice(key,h,!self.mounted[key].state){return false;}
         if let Some((bit, _)) = spec.switch {
             model.switches ^= 1 << bit;

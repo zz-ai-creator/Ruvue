@@ -169,7 +169,7 @@ pub(crate) fn capabilities() -> Value {
         "modules":{"ruvue/bridge":["on"]},
         "components":["defineProps","withDefaults","defineModel","defineEmits","defineExpose","slot","$slots","onUnmounted","useTemplateRef","useId","provide","inject"],
         "directives":["v-bind","v-on","v-model","v-if","v-for","v-show"],
-        "accessibility":["aria-label","accessible-label","role","aria-modal","aria-pressed","aria-expanded","aria-selected","aria-checked","aria-controls","aria-haspopup","aria-disabled","aria-valuetext","aria-invalid","id","for","required","aria-required","aria-labelledby","aria-describedby","aria-orientation","aria-valuemin","aria-valuemax","aria-valuenow","tabindex"],
+        "accessibility":["aria-label","accessible-label","role","aria-modal","aria-busy","aria-pressed","aria-expanded","aria-selected","aria-checked","aria-controls","aria-haspopup","aria-disabled","aria-valuetext","aria-invalid","id","for","required","aria-required","aria-labelledby","aria-describedby","aria-orientation","aria-valuemin","aria-valuemax","aria-valuenow","tabindex"],
         "keyboard":{"events":["keydown","keyup"],
             "modifiers":["prevent"],
             "keys":["arrow-down","arrow-up","arrow-left","arrow-right","escape","home","end","page-down","page-up","enter","space","tab","backspace","delete"]},
@@ -190,9 +190,15 @@ pub(crate) fn capabilities() -> Value {
         "watchHost",
         "cancel"
     ]);
+    let view_events = ruvue_compiler::events::ALL
+        .iter()
+        .flat_map(|spec| spec.interface.split('|'))
+        .chain(["Event", "UIEvent", "CustomEvent", "MediaQueryListEvent"])
+        .collect::<std::collections::BTreeSet<_>>();
     capabilities["scriptHost"] = json!({
         "revision":10,"rust":"Tasks::host","rendererVersion":"0.2.6",
         "document":web_api::document(),
+        "scriptDispatch":{"constructors":["Event","CustomEvent"],"defaultViewConstructors":view_events,"target":"WebElement","method":"dispatchEvent","route":"logical ancestors","synchronous":true,"trusted":false,"nativeDefaultActions":false,"listeners":"worker addEventListener","platformListeners":"synchronous","rustSubscription":"deferred notice"},
         "desktop":{"eventsRequires":"desktop-events 1","registryEvents":true,"instances":"same entry, independent workers","watch":false,"maxWindows":64,"eventCapacity":128,"messageBytes":65536,"ownership":"opener or direct child","close":"guard request then resolve, close bypasses guard","coordinates":"physical","observation":"windowState"},
         "input":{"listeners":["shortcut","clearShortcuts","gesture","contact","touch","dragSource","drop","events","unlisten"],"unlistenRequires":"listener-lifecycle 1","eventCapacity":128,"testActions":["contact","dragOverText","dropText"],"scope":"mounted node"},
         "graphics":{"batchLimit":4096,"canvas":"full frame","drawing":"retained","export":"png up to 512x512","units":"logical px"},

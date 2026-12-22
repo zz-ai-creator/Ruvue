@@ -26,6 +26,7 @@ impl Bridge {
     }
     fn apply_host(&self, live: &mut Live, scene: &mut Scene, mut clipboard:impl FnMut(ruvue_runtime::app::Clipboard)->Result<Option<String>,String>) -> bool {
         use ruvue_runtime::app::NativeOp as A;
+        // @listener_focus
         self.service_web(live,scene);
         let mut changed = self.web_dirty.replace(false);
         use ruvue_runtime::app::{Reply as R,Clipboard as C};

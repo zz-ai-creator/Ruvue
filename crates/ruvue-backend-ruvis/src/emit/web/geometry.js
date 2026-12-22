@@ -86,6 +86,16 @@ class DOMMatrix extends DOMMatrixReadOnly{
     invertSelf(){return Object.assign(this,this.inverse())}
 }
 const rectangle=r=>r?DOMRect.fromRect(r):null;
+function resizeEntry(target,{rect,contentRect,deviceContentSize}){
+    const size=(inlineSize,blockSize)=>[Object.freeze({inlineSize,blockSize})];
+    const entry={target,borderBoxSize:size(rect.width,rect.height)};
+    if(contentRect){
+        entry.contentRect=rectangle(contentRect);
+        entry.contentBoxSize=size(contentRect.width,contentRect.height);
+    }
+    if(deviceContentSize)entry.devicePixelContentBoxSize=size(...deviceContentSize);
+    return entry;
+}
 const intersectionEntry=(target,{rect,intersectionRect,intersectionRatio,isIntersecting,time,rootBounds})=>({
     target,time,rootBounds:rectangle(rootBounds),boundingClientRect:rectangle(rect),intersectionRect:rectangle(intersectionRect),intersectionRatio,isIntersecting
 });

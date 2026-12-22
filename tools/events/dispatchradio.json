@@ -1,0 +1,1 @@
+[{"assertVisible":"ModelA!"},{"click":"Run"},{"assertVisible":"TraceBPRBIACBBT!"},{"assertVisible":"ModelB!"},{"click":"Pick A"},{"assertVisible":"ModelA!"}]

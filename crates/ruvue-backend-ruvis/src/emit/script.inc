@@ -42,10 +42,10 @@ impl UiHost for Host {
 struct Bridge {
     binding_ns:Option<u64>,
     app:ruvue_runtime::app::Host,
-    effects:RefCell<WebEffects>,
+    effects:std::rc::Rc<RefCell<WebEffects>>,
     frame_serial:std::cell::Cell<u32>,
     web_frames:WebFrames,
-    web_dirty:std::cell::Cell<bool>,
+    web_dirty:std::rc::Rc<std::cell::Cell<bool>>,
     ports:RefCell<script_tools::Ports>,
     // @task_field
     native: ruvue_runtime::NativeHub,
@@ -243,7 +243,7 @@ impl Bridge {
                     if select && scene.focused() == Some(h) {
                         // Arrow navigation activates a radio through the same
                         // cancelable click path as a pointer or Space.
-                        if live.listeners.get(&h).is_some_and(|k|live.specs[k.0].radio_group.is_some()) {
+                        if matches!(scene.semantics(h),Some((_,ui::Role::Radio(_)))) {
                             if scene.dispatch(ui::Input::Click(h)) == Some(h) {
                                 self.input(live, h)?;
                             }
@@ -302,8 +302,8 @@ impl Bridge {
                     scene.editor(m.handle).is_some_and(|e| e.text().is_empty())
                 } else if t.native_choice {
                     match t.role {
-                        Some("checkbox")=> !m.state,
-                        Some("radio")=> !controls.iter().any(|other| live.specs[other.0].radio_group==t.radio_group && live.mounted[*other].state),
+                        Some("checkbox"|"switch")=> !m.state,
+                        Some("radio")=> !controls.iter().any(|other| live.mounted[*other].semantics.radio_group()==live.mounted[k].semantics.radio_group() && live.mounted[*other].state),
                         Some("combobox")=> t.choice_model.and_then(|field|self.model.fields.get(field)).is_none_or(String::is_empty),
                         _=>false,
                     }
@@ -337,12 +337,12 @@ impl Bridge {
                     self.session.worker.push(&handler(reset),args,Policy::Ordered)?;
                     continue;
                 }
-                if spec.native_choice && matches!(spec.role,Some("checkbox"|"radio")) {
+                if spec.native_choice && matches!(spec.role,Some("checkbox"|"radio"|"switch")) {
                     let node=&live.mounted[k];
                     let mut resets=live.reset_choices.borrow_mut();
                     let baseline=resets.get(&node.handle).map_or(node.state,|v|v.0);
                     let mut reset=spec.default_value==Some("checked");
-                    if reset && let Some(group)=spec.radio_group {
+                    if reset && let Some(group)=node.semantics.radio_group() {
                         let row=radio_owner(group,&k.1).map_err(ScriptError::Script)?;
                         reset=checked_groups.insert((group,row));
                     }
@@ -560,8 +560,13 @@ impl Bridge {
         }
         Ok(changed)
     }
+    // Install before mounting. Native listeners capture this port when bound.
+    fn connect_listeners(&self, _live:&mut Live) {
+        // @listener_port
+    }
     #[allow(dead_code)]
     fn settle(&mut self,live:&mut Live,scene:&mut Scene,progress:&std::sync::mpsc::Receiver<()>) -> ScriptResult<bool> {
+        self.connect_listeners(live);
         let mut changed = false;
         let deadline=std::time::Instant::now()+Duration::from_secs(5);
         loop {

@@ -1,4 +1,7 @@
 const signalOwners=new Set();
+// Finished signals still support dispatchEvent. Keep listeners only while
+// their signal is reachable, and drop the scope's table on unmount.
+let signalRegistrations=new WeakMap();
 // A passive composite must not be kept alive by its source. Retain just
 // one deadline per borrowed timeout per scope until expiry or disposal.
 const borrowed=new Map();
@@ -40,35 +43,49 @@ class AbortSignal {
     static [Symbol.hasInstance](value){return signals.has(value)}
     constructor(key){
         if(key!==signals)throw TypeError("Use AbortController");
-        const s={signal:this,created:++signalOrder,aborted:false,callbacks:new Set(),events:new Map(),onabort:null};
-        s.retire=()=>signalOwners.delete(s);
+        __rvEventCore.brand(this,"EventTarget");
+        signalRegistrations.set(this,new Set());
+        const s={signal:this,created:++signalOrder,aborted:false,callbacks:new Set(),
+            get events(){return signalRegistrations.get(this.signal)??new Set()},
+            get abortListeners(){
+                for(const row of this.events)if(row.type==="abort")return true;
+                return false;
+            }
+        };
+        s.retire=()=>track(s);
         signals.set(this,s)
     }
     get aborted(){return readSignal(this).aborted}
     get reason(){return readSignal(this).reason}
     throwIfAborted(){if(this.aborted)throw this.reason}
-    get onabort(){return readSignal(this).onabort}
+    get onabort(){
+        return findHandler(readSignal(this))?.handler??null;
+    }
     set onabort(fn){
         const s=readSignal(this);
-        s.onabort=typeof fn==="function"?fn:null;
-        if(!s.onabort)s.events.delete(null);
-        else if(live&&!s.aborted&&!s.events.has(null))s.events.set(null,{});
+        if(!live)return;
+        const row=findHandler(s);
+        if(typeof fn!=="function")s.events.delete(row);
+        else if(row)row.handler=fn;
+        else s.events.add({type:"abort",fn:null,handler:fn,capture:false,passive:false,disposed:()=>!live});
         track(s)
     }
-    addEventListener(type,fn,options){
-        const s=readSignal(this),source=cancellation(options);
-        if(!live||type!=="abort"||typeof fn!=="function"||s.aborted||source?.aborted||s.events.has(fn))return false;
-        s.events.set(fn,{unlink:bindAbort(source,()=>this.removeEventListener(type,fn))});
+    dispatchEvent(event){
+        const s=readSignal(this);
+        return dispatchLocal(this,event,false,()=>s.events);
+    }
+    addEventListener(type,fn){
+        const s=readSignal(this),row=listenerOptions(arguments);
+        if(!live||row.fn==null||row.signal?.aborted||findLocal(s.events,row.fn,row.capture,row.type))return;
+        row.disposed=()=>!live;
+        row.detach=()=>{if(s.events.delete(row)){row.unlink?.();track(s)}};
+        row.unlink=bindAbort(row.signal,row.detach);
+        s.events.add(row);
         track(s);
-        return true
     }
     removeEventListener(type,fn){
-        const s=readSignal(this);
-        if(type!=="abort"||typeof fn!=="function"||!s.events.has(fn))return false;
-        s.events.get(fn).unlink?.();
-        s.events.delete(fn);
-        track(s);
-        return true
+        const s=readSignal(this),row=listenerOptions(arguments,true);
+        findLocal(s.events,row.fn,row.capture,row.type)?.detach();
     }
     static abort(reason){const c=new AbortController();c.abort(reason);return c.signal}
     static timeout(ms){
@@ -104,8 +121,11 @@ class AbortController{
     constructor(){Object.defineProperty(this,"signal",{value:new AbortSignal(signals)})}
     abort(reason){abort(readSignal(this.signal),reason)}
 }
+function findHandler(s){
+    for(const row of s.events)if(row.fn===null)return row;
+}
 function track(s){
-    if(s.events.size||s.clear)signalOwners.add(s);
+    if(live&&(s.clear||(!s.aborted&&s.abortListeners)||[...s.events].some(row=>row.unlink)))signalOwners.add(s);
     else signalOwners.delete(s);
     refresh(s)
 }

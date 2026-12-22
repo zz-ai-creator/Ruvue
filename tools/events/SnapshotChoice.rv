@@ -2,12 +2,12 @@
 #[derive(Default)]
 struct State { log:String, accepted:bool }
 impl State {
- fn record(&mut self, e:EventSnapshot){
-    if e.target_id()=="opt" && e.event_type()=="click" {
-        self.log.push_str(&format!(" {}{}",e.current_target_id(),e.event_phase()));
+ fn record(&mut self, e:Event){
+    if e.target().id=="opt" && e.event_type()=="click" {
+        self.log.push_str(&format!(" {}{}",e.current_target().unwrap().id,e.event_phase()));
     }
  }
- fn choice(&mut self, e:EventSnapshot, checked:bool){
+ fn choice(&mut self, e:Event, checked:bool){
     self.record(e);
     self.log.push_str(&format!(" {checked}"));
  }

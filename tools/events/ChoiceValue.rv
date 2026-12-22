@@ -2,8 +2,8 @@
 #[derive(Default)]
 struct State { checked:bool, pick:String, log:String }
 impl State {
- fn seen(&mut self,e:EventSnapshot,v:String,checked:bool,partial:bool){
-  if e.event_phase()==2 && !partial {self.log.push_str(&format!(" {}:{v}:{checked}",e.event_type()));}
+ fn seen(&mut self,e:Event,v:String,checked:bool,partial:bool){
+  if e.event_phase()==2 && !partial && e.target().value.as_ref()==Some(&v) && e.target().checked==Some(checked) {self.log.push_str(&format!(" {}:{v}:{checked}",e.event_type()));}
  }
 }
 </script>

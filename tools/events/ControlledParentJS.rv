@@ -1,0 +1,17 @@
+<script setup lang="js">
+import ControlledField from "./ControlledFieldJS.rv"
+const value=ref("")
+const log=ref("")
+function record(e,v){ log.value+=" "+e.type+":"+v+"/"+value.value }
+function commit(e){ if(e.target && "value" in e.target) log.value+=" "+e.type+":"+e.target.value }
+</script>
+<template>
+    <window width="640px" height="180px">
+        <div @change="commit">
+            <ControlledField v-model="value" @change="record"/>
+        </div>
+        <button>Next</button>
+        <text>Model {{ value }}</text>
+        <text>Log{{ log }}</text>
+    </window>
+</template>

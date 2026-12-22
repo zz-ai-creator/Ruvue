@@ -1,0 +1,27 @@
+<script lang="rust">
+use crate::views::LiveField;
+#[derive(Default)]
+struct State { log:String, observed:String }
+impl State {
+    fn block(&mut self,e:InputEvent){ if e.data()==Some("X"){e.prevent_default();} }
+    fn verify_cancel(&mut self,e:InputEvent){
+        assert_eq!(e.default_prevented(), e.data()==Some("X"));
+    }
+    fn observe(&mut self,e:InputEvent){
+        let value=e.target().value.as_deref().unwrap();
+        assert!(self.log.ends_with(&format!(" input:field:{value}")));
+        self.observed.push_str(value);
+    }
+    fn record(&mut self,e:InputEvent,value:String){
+        if value=="A" { e.stop_immediate_propagation(); }
+        self.log.push_str(&format!(" {}:{}:{value}",e.event_type(),e.current_target().unwrap().id));
+    }
+}
+</script>
+<template>
+    <window width="640px" height="180px">
+        <LiveField @editing="block" v-on:change="record" @beforeinput="verify_cancel" @input="observe"/>
+        <text>Log{{ log }}</text>
+        <text>Observed {{ observed }}|end</text>
+    </window>
+</template>

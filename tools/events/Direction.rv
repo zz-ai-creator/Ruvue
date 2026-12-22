@@ -1,0 +1,31 @@
+<template>
+  <window width="400px" height="220px">
+    <nav dir="rtl" aria-label="Trail">
+      <a id="link" class="crumb" href="#location" :aria-current="page" @click.prevent="check()">
+        <span aria-hidden="true">+</span><span>Article</span>
+      </a>
+      <div dir="ltr"><button id="next" class="crumb">Next</button></div>
+      <text>{{ log }}</text>
+    </nav>
+  </window>
+</template>
+<style scoped>
+.crumb { display:flex; direction:ltr; height:40px }
+.crumb:dir(rtl) { background-color:#112233 }
+.crumb:dir(ltr) { background-color:#445566 }
+</style>
+<script lang="rust">
+#[derive(Default)]
+struct State { changed:bool, log:String }
+impl State {
+    fn page(&self)->Option<String> { (!self.changed).then(||"page".into()) }
+    fn check(&mut self,tasks:&mut Tasks<Self>) {
+        let doc=tasks.host().document();
+        if doc.get_element_by_id("link").unwrap().matches("a:dir( RTL )")==Ok(true)
+           && doc.get_element_by_id("next").unwrap().matches(":dir(rtl)")==Ok(false) {
+            self.log.push('Y');
+        }
+        self.changed=true;
+    }
+}
+</script>

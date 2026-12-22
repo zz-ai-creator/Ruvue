@@ -1553,6 +1553,7 @@ fn append_rules(
             layer_rank: 0,
             default_rule: false,
             css_warnings: None,
+            component_source: None,
             declaration_base: 0,
             byte,
             values: if selectors.peek().is_some() {
@@ -1718,6 +1719,7 @@ pub fn marker(layer: Vec<String>, byte: usize) -> StyleRule {
         viewport_ranges: Default::default(),
         default_rule: false,
         css_warnings: None,
+        component_source: None,
         declaration_base: 0,
         values: vec![],
     }

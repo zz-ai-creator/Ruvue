@@ -22,6 +22,7 @@ impl ruvue_runtime::app::Tree for WebTree<'_> {
         let (parent,_)=mounts.get(key)?.logical_parent(mounts,&self.live.specs)?;
         self.live.specs[parent.0].source_element().then_some(parent)
     }
+    fn html_rtl(&self,key:&Key)->bool{self.live.specs[key.0].html_rtl}
     fn tag(&self,key:&Key)->&str{self.live.specs[key.0].source_tag}
     fn id(&self,key:&Key)->Option<&str>{self.live.mounted.get(key)?.semantics.element_id.as_deref()}
     fn has_class(&self,key:&Key,name:&str)->bool{self.classes(key).any(|c|c==name)}
@@ -55,7 +56,7 @@ impl Bridge {
         self.app.service_web(|instance,op| {
             use ruvue_runtime::app::{WebOp as W,WebValue as V,Tree,Selector,DomRect,StyleSnapshot,byte_offset};
             // @web_listeners
-            if matches!(op,W::Subscribe(..)|W::SetPointerCapture(_)|W::ReleasePointerCapture(_)|W::HasPointerCapture(_)){return V::Failure(ruvue_runtime::app::WebError::UnsupportedEvent)}
+            if matches!(op,W::Subscribe(..)|W::SubscribeScript(..)|W::SetPointerCapture(_)|W::ReleasePointerCapture(_)|W::HasPointerCapture(_)){return V::Failure(ruvue_runtime::app::WebError::UnsupportedEvent)}
             if let W::Disconnected(tokens)=op{
                 return V::Nodes(tokens.iter().filter_map(|s|s.parse().ok()).filter(|&id|live.by_instance(id).is_none()).collect())
             }
@@ -230,10 +231,20 @@ impl Bridge {
                     }
                 }
                 W::Contains(id)=>return V::Bool(live.by_instance(*id).is_some_and(|(k,_)|k==key||tree.descendant(k,instance))),
+                W::TextContent=>{
+                    let mut text=String::new();
+                    for k in &live.order {
+                        let Some(m)=live.mounted.get(k) else {continue};
+                        if k==key || tree.descendant(k,instance){m.with_source_text(&live.specs[k.0],|part|text.push_str(part));}
+                    }
+                    return V::Text(text)
+                }
                 W::LocalName=>return V::Text(tree.tag(key).to_ascii_lowercase()),
                 W::Attribute(name)=>return match name.to_ascii_lowercase().as_str(){
                     "id"=>tree.id(key).map(|s|V::Text(s.into())).unwrap_or(V::Missing),
                     "class"=>{let value=tree.classes(key).collect::<Vec<_>>().join(" ");if value.is_empty(){V::Missing}else{V::Text(value)}},
+                    "name"|"value"=>node.semantics.button_attrs.as_ref().and_then(|attrs|attrs[usize::from(name.eq_ignore_ascii_case("value"))].clone()).map(V::Text).unwrap_or(V::Missing),
+                    "role"=>node.semantics.bound_role.or(live.specs[key.0].authored_role).map(|s|V::Text(s.into())).unwrap_or(V::Missing),
                     "placeholder"=>node.placeholder.clone().map(V::Text).unwrap_or(V::Missing),
                     _=>V::Missing
                 },
@@ -262,6 +273,11 @@ impl Bridge {
                 }
                 W::Connected=>return V::Bool(true),
                 W::Matches(_)=>return V::Bool(selector.unwrap().matches(&tree,key)),
+                W::EventPath(bubbles)=>{
+                    let path=std::iter::successors(Some(key),|at|tree.parent(at))
+                        .map_while(|at|live.mounted.get(at).map(|m|m.instance)).collect();
+                    return V::event_path(path,*bubbles)
+                }
                 W::Closest(_)|W::Parent=>{
                     let mut next=if matches!(op,W::Parent){tree.parent(key)}else{Some(key)};
                     while let Some(at)=next{
@@ -286,7 +302,7 @@ impl Bridge {
                     return V::Number(bounds[if matches!(op,W::OffsetWidth){2}else{3}].round().into())
                 }
                 W::Rect=>{
-                    let Some(bounds)=scene.layout_bounds(h).ok().flatten() else{return V::Missing};
+                    let Some(bounds)=client_bounds(scene,h) else{return V::Missing};
                     let [x,y,w,height]=bounds.map(f64::from);
                     return V::Rect(DomRect::new(x,y,w,height))
                 }

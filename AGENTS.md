@@ -2,15 +2,21 @@
 
 ## AG0–AG3 · Feature freeze
 
-Keep the feature scope frozen at the [registered baselines and ownership rules](docs/architecture/ag0-ag3.zh-CN.md). AG0–AG3 is complete. The approved AG4–AG8 integration may consolidate shared contracts, invalidate incompatible RVUI and host artifacts, integrate the registered candidates and extract pure CSS rules in isolation. Keep existing public behavior frozen. Do not edit Ruvis. Finishing integration does not lift the freeze. Resume expansion only on an explicit project decision.
+Keep the feature scope frozen at the [registered baselines and ownership rules](docs/architecture/ag0-ag3.zh-CN.md). AG0–AG3 is complete. The approved AG4–AG8 integration may consolidate shared contracts, invalidate incompatible RVUI and host artifacts, integrate the registered candidates and extract pure CSS rules in isolation. Keep existing public behavior frozen. Limit changes to the Ruvue repository. Finishing integration does not lift the freeze. Resume expansion only on an explicit project decision.
 
 For subsequent integration, pin the actual revisions, name the owner of any shared contract, and verify the combined candidate before treating it as accepted. This review does not change the release-line policy.
+
+## DOM event architecture · E5–E12
+
+The approved [E5–E12 contract](docs/events-e5-e12.zh-CN.md) opens only this event migration under the feature freeze. Keep native event names, interfaces, field types, units and propagation flags in `ruvue-web::events`. Keep Vue syntax and renderer availability outside that registry. Use one Rust-first DOM dispatch core, HTML default actions and Vue 3 template and component semantics. Keep behavior independent of consumer libraries and retire conflicting legacy contracts.
+
+Internal representation, borrowing, caching and scheduling are Rust implementation choices. Observable behavior must honor the Web contract. Verify ordering, cancellation, model visibility, focus and teardown across hosts before adopting an optimization.
 
 ## Standing architecture and review rules
 
 1. **Build the UI first.** Start a feature with its smallest usable screen and interaction, using the existing state and action contracts. For UI updates and fixes, prefer template and CSS edits in a running watch session. Aim for zero Rust compilation, linking and host restarts after startup. If a change needs a new native contract, explain why and validate the necessary rebuild.
 2. **Keep `.rv` scripts focused on reactivity.** Bind state, derive presentation and delegate events. Put business decisions, authorization, persistence and network operations behind independently testable Rust APIs. A useful review question is whether a rule would still apply without a screen. If so, move it out of the view. Small presentation helpers can stay local.
-3. **Preserve standard markup and separate responsibilities.** Elements express semantics, attributes control behavior, and CSS defines appearance. Ruvis handles native layout, painting and input. Prefer standard HTML markup and official Vue syntax wherever applicable. Preserve source tags for selector matching and preserve accessible roles, names and states. Implement `popover`, `hidden`, `inert`, `tabindex`, `contenteditable` and `draggable` across their standard sets of eligible elements, respecting element-specific rules. For standardization, follow [the element and event contract](docs/events-standard.zh-CN.md). HTML and related Web standards govern behavior. Vue supplies template syntax. Remove conflicting custom contracts without legacy aliases or compatibility modes. Diagnose unsupported behavior explicitly. Never compensate for a particular library or component.
+3. **Preserve standard markup and separate responsibilities.** Use CSS for presentation and layout. Use HTML elements and attributes for semantics, forms, accessibility and default actions. Prefer standard HTML markup and official Vue syntax wherever applicable. Preserve source tags for selector matching and preserve accessible roles, names and states. Implement `popover`, `hidden`, `inert`, `tabindex`, `contenteditable` and `draggable` across their standard sets of eligible elements, respecting element-specific rules. For standardization, follow [the element and event contract](docs/events-standard.zh-CN.md). Derive event types, timing, propagation and cancellation from HTML, WHATWG DOM and the relevant Web specifications. Use Vue for templates, slots, fallthrough, component-specific events and two-way bindings. Use Rust Web APIs for complex interactions. Remove conflicting custom contracts without legacy aliases or compatibility modes. Diagnose unsupported behavior explicitly. Never compensate for a particular library or component.
 
 During design and review, check the original markup on representative eligible and ineligible elements. Verify selector matching, keyboard and pointer behavior, accessibility and rejection of retired contracts. Record gaps with a library-independent reproduction. Use the capability reference to determine current support.
 
@@ -41,7 +47,7 @@ Build the UI in `.rv` with CSS Lite. Preserve the project’s script language. F
 | Native calling convention and limits | `ruvue exports ruvue/bridge --json` |
 | Configuration keys | `ruvue schema --json` |
 
-In this repository build the CLI with `cargo build --locked -p ruvue-cli`. Use `target/debug/ruvue` (Windows `ruvue.exe`) if PATH points to another version. CLI host builds resolve Ruvis 0.2 from crates.io. Only explicit `--ruvis-path`, manifest `ruvis-path` or `RUVIS_PATH` overrides use local source. Cargo desktop builds use the Cargo dependency graph. For a new app run `ruvue new desk` and enter the generated directory. Use `--git URL` for a portable Git source. Keep the generated main.rs and build.rs hooks.
+In this repository build the CLI with `cargo build --locked -p ruvue-cli`. Use `target/debug/ruvue` (Windows `ruvue.exe`) if PATH points to another version. Ruvue CLI host builds resolve the renderer dependency from crates.io by default. Only explicit `--ruvis-path`, manifest `ruvis-path` or `RUVIS_PATH` overrides use local source. Cargo desktop builds use the Cargo dependency graph. For a new app run `ruvue new desk` and enter the generated directory. Use `--git URL` for a portable Git source. Keep the generated main.rs and build.rs hooks.
 
 ## Minimal Rust application
 
@@ -137,9 +143,9 @@ Use [the verification guide](docs/verification.zh-CN.md) and `pwsh -File tools/v
 - Release owners run L4, platform CI and dedicated GPU, native input and IME checks. Nightly jobs retain full coverage. Missing hardware or CI results must be reported as pending.
 - Keep writable build directories isolated per worktree. Reuse local passes only for matching inputs and settings. Never reuse failures or replace L3/L4 with cached success. Report revision, executed, reused, skipped and pending checks, elapsed time and failures. Keep the machine-readable report with the test evidence.
 
-## CSS compatibility across Ruvue and Ruvis
+## CSS compatibility in Ruvue
 
-Use third-party CSS libraries to find general gaps and run integration regressions. First reproduce a difference without the library. Fix parsing, selectors, cascade, inheritance, computed values and binding in Ruvue. Route native layout, text measurement, painting and input issues to Ruvis with the reproducer and required interface. Implement outline offsets in the native renderer, never with backgrounds or shadows.
+Use third-party CSS libraries to find general gaps and run integration regressions. First reproduce a difference without the library. Fix parsing, selectors, cascade, inheritance, computed values and binding in Ruvue. Document native rendering and input gaps with a minimal reproduction and the interface Ruvue needs. Use the renderer’s outline offset API when available. Never emulate it with backgrounds or shadows.
 
 During development, review and acceptance, prohibit exceptions keyed on libraries, classes, components, specific parameters or combinations. Never tune offsets, scales or colors to screenshots, substitute unrelated effects, rewrite or trim third-party CSS, change template tags to dodge a gap or relax acceptance criteria. Keep unresolved differences with their reproducer and results. Verify fixes with general tests and retain all six library and browser comparisons. Report importability, applied styles and visual parity separately.
 

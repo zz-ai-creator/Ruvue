@@ -1,7 +1,10 @@
 //! Synchronous UI-thread event dispatch. No Scene references cross callbacks.
+#[doc(hidden)]
+pub use crate::scoped_thread_local;
+pub mod dom;
 mod event_target;
-pub use event_target::EventListener;
 pub(crate) use event_target::propagation;
+pub use event_target::{AbortController, AbortSignal, EventListener, EventName};
 mod clipboard;
 mod drag;
 pub use drag::{DataTransfer, DragSession, ScopedTransfer};
@@ -9,7 +12,7 @@ mod form;
 pub use clipboard::{ClipboardAction, ClipboardDecision};
 pub use form::FormData;
 mod pointer;
-pub use ruvue_view::events::{Flag, Kind};
+pub use ruvue_web::events::{Flag, Kind};
 use std::{
     cell::{Cell, RefCell},
     collections::HashMap,
@@ -27,6 +30,11 @@ fn unique() -> u64 {
 pub struct Element(u64);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Token(u64);
+impl Token {
+    pub(crate) fn sequence(self) -> u64 {
+        self.0
+    }
+}
 #[derive(Default, Clone, Copy, Debug)]
 pub struct Options {
     pub capture: bool,
@@ -163,7 +171,20 @@ pub enum Data {
         related_target: Option<Element>,
     },
 }
+#[derive(Default, Clone, Copy)]
+pub struct EventInit {
+    pub bubbles: bool,
+    pub cancelable: bool,
+    pub composed: bool,
+}
+struct Custom {
+    name: String,
+    detail: Box<dyn std::any::Any>,
+    composed: bool,
+}
 pub struct Event {
+    identity: std::cell::OnceCell<u64>,
+    custom: Option<Custom>,
     kind: Kind,
     data: Data,
     time: Instant,
@@ -206,6 +227,8 @@ impl Event {
             return Err(Error::WrongInterface);
         }
         Ok(Self {
+            identity: Default::default(),
+            custom: None,
             kind,
             data,
             time: Instant::now(),
@@ -214,6 +237,33 @@ impl Event {
             active: Cell::new(false),
             prevented: Cell::new(false),
         })
+    }
+    /// DOM CustomEvent. The payload stays on the dispatch thread.
+    pub fn custom<T: 'static>(name: impl Into<String>, detail: T, init: EventInit) -> Self {
+        let name = name.into();
+        Self {
+            kind: Kind::parse(&name).unwrap_or(Kind::Custom),
+            identity: Default::default(),
+            custom: Some(Custom {
+                name,
+                detail: Box::new(detail),
+                composed: init.composed,
+            }),
+            data: Data::Base,
+            time: Instant::now(),
+            bubbles: init.bubbles,
+            cancelable: init.cancelable,
+            active: Cell::new(false),
+            prevented: Cell::new(false),
+        }
+    }
+    pub fn event_type(&self) -> &str {
+        self.custom
+            .as_ref()
+            .map_or_else(|| self.kind.spec().name, |c| c.name.as_str())
+    }
+    pub fn detail<T: 'static>(&self) -> Option<&T> {
+        self.custom.as_ref()?.detail.downcast_ref()
     }
     pub fn kind(&self) -> Kind {
         self.kind
@@ -234,7 +284,9 @@ impl Event {
         self.time
     }
     pub fn composed(&self) -> bool {
-        self.kind.spec().composed
+        self.custom
+            .as_ref()
+            .map_or_else(|| self.kind.spec().composed, |c| c.composed)
     }
     pub fn is_trusted(&self) -> bool {
         false
@@ -354,6 +406,8 @@ pub struct Context<'a> {
     pub phase: Phase,
     path: &'a [Element],
     current_index: usize,
+    script_path: Option<&'a ScriptPath<'a>>,
+    first_listener: Option<Token>,
     passive: bool,
     transfer_output: Option<&'a RefCell<Option<String>>>,
     drag_access: Option<&'a drag::DragAccess<'a>>,
@@ -418,9 +472,11 @@ impl Context<'_> {
 }
 type Callback = Rc<dyn Fn(&Router, &Context<'_>)>;
 struct Listener {
+    signal: Option<std::rc::Weak<event_target::AbortState>>,
     removed: Cell<bool>,
     id: Token,
     kind: Kind,
+    custom_name: Option<Box<str>>,
     options: Options,
     callback: Callback,
 }
@@ -430,21 +486,120 @@ pub struct CheckboxState {
     pub checked: bool,
     pub indeterminate: bool,
 }
+impl CheckboxState {
+    fn activated(self) -> Self {
+        Self {
+            checked: !self.checked,
+            indeterminate: false,
+        }
+    }
+}
+type Selection = HashMap<Rc<str>, Element>;
+
+/// Snapshot before dispatch. A click on an already selected radio still
+/// dispatches click, but does not generate input or change.
+enum ChoiceUndo {
+    Checkbox(CheckboxState),
+    Radio(Rc<str>, Option<Element>),
+}
+impl ChoiceUndo {
+    fn snapshot(
+        at: Element,
+        nodes: &RefCell<HashMap<Element, Node>>,
+        selected: &RefCell<Selection>,
+    ) -> Option<Self> {
+        let nodes = nodes.borrow();
+        let node = nodes.get(&at)?;
+        if let Some(group) = &node.radio {
+            let old = selected.borrow().get(group).copied();
+            return (old != Some(at)).then(|| Self::Radio(group.clone(), old));
+        }
+        node.checkbox.map(Self::Checkbox)
+    }
+    fn apply(
+        &self,
+        at: Element,
+        nodes: &RefCell<HashMap<Element, Node>>,
+        selected: &RefCell<Selection>,
+    ) {
+        match self {
+            Self::Checkbox(old) => {
+                nodes
+                    .borrow_mut()
+                    .get_mut(&at)
+                    .expect("mounted before activation")
+                    .checkbox = Some(old.activated())
+            }
+            Self::Radio(group, _) => {
+                selected.borrow_mut().insert(group.clone(), at);
+            }
+        }
+    }
+    fn restore(
+        self,
+        at: Element,
+        nodes: &RefCell<HashMap<Element, Node>>,
+        selected: &RefCell<Selection>,
+    ) {
+        match self {
+            Self::Checkbox(old) => {
+                if let Some(node) = nodes.borrow_mut().get_mut(&at)
+                    && node.checkbox.is_some()
+                {
+                    node.checkbox = Some(old);
+                }
+            }
+            Self::Radio(group, old) => {
+                let mut selected = selected.borrow_mut();
+                if selected.get(&group) == Some(&at) {
+                    selected.remove(&group);
+                }
+                if let Some(previous) = old
+                    && nodes.borrow().get(&previous).and_then(|n| n.radio.as_ref()) == Some(&group)
+                {
+                    selected.insert(group, previous);
+                }
+            }
+        }
+    }
+}
 struct Node {
+    instance: Option<std::num::NonZeroU64>,
+    disabled_control: bool,
     scroll: [f64; 2],
     id: Option<String>,
     radio: Option<Rc<str>>,
     checkbox: Option<CheckboxState>,
+    choice_value: Option<Box<str>>,
     parent: Option<Element>,
     listeners: Vec<Rc<Listener>>,
 }
+// The logical path is frozen for a dispatch, but projected ids and mount
+// references may change between listeners. Nested dispatch gets its own cache.
+struct ScriptPath<'a> {
+    revision: &'a Cell<u64>,
+    encoded: RefCell<Option<(u64, String)>>,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum ClickBoundary {
+    // dispatchEvent uses the full path, even on a disabled target.
+    Dispatch,
+    // HTMLElement.click() checks only the recipient.
+    Target,
+    // Pointer and keyboard activation stop before a disabled control.
+    Path,
+}
+
 #[derive(Default)]
 pub struct Router {
+    clicking: RefCell<std::collections::HashSet<Element>>,
+    path_revision: Cell<u64>,
     origin: std::cell::OnceCell<Instant>,
     constructing: RefCell<std::collections::HashSet<Element>>,
-    selected: RefCell<HashMap<Rc<str>, Element>>,
+    selected: Rc<RefCell<Selection>>,
     pointers: RefCell<HashMap<i32, pointer::Stream>>,
-    nodes: RefCell<HashMap<Element, Node>>,
+    nodes: Rc<RefCell<HashMap<Element, Node>>>,
 }
 #[derive(Debug, PartialEq, Eq)]
 pub struct Outcome {
@@ -472,6 +627,22 @@ impl Router {
             cursor = nodes.get(&id)?.parent;
         }
         None
+    }
+    /// A worker may finish an isolated notification only when nobody else
+    /// can observe the callback's propagation or cancellation decision.
+    #[doc(hidden)]
+    pub fn only_listener(&self, ctx: &Context<'_>) -> bool {
+        // A once listener was removed before its invocation. Counting the
+        // remaining listeners would mistake its successor for this callback.
+        let Some(current) = ctx.first_listener else {
+            return false;
+        };
+        let nodes = self.nodes.borrow();
+        ctx.composed_path()
+            .iter()
+            .filter_map(|key| nodes.get(key))
+            .flat_map(|node| node.listeners.iter())
+            .all(|l| l.id == current || l.removed.get() || l.kind != ctx.event.kind())
     }
     /// Check a bubbling event path without firing listeners or consuming once.
     pub fn listens_on_path(&self, target: Element, kinds: &[Kind]) -> bool {
@@ -523,6 +694,24 @@ impl Router {
         out: &mut Vec<crate::Value>,
         include_path: bool,
     ) {
+        self.project_fields(ctx, out, include_path, false);
+    }
+    #[doc(hidden)]
+    pub fn project_script_listener(
+        &self,
+        ctx: &Context<'_>,
+        out: &mut Vec<crate::Value>,
+        include_path: bool,
+    ) {
+        self.project_fields(ctx, out, include_path, true);
+    }
+    fn project_fields(
+        &self,
+        ctx: &Context<'_>,
+        out: &mut Vec<crate::Value>,
+        include_path: bool,
+        element_references: bool,
+    ) {
         use crate::Value as V;
         let event = ctx.event;
         let origin = *self.origin.get_or_init(Instant::now);
@@ -539,7 +728,7 @@ impl Router {
                 .unwrap_or_default()
         };
         let fields = [
-            V::String(event.kind().spec().name.into()),
+            V::String(event.event_type().into()),
             V::String(id(&ctx.target()).into()),
             V::String(id(&ctx.current_target).into()),
             V::Number(phase),
@@ -561,8 +750,42 @@ impl Router {
         }
         out.extend(fields);
         if include_path {
-            let ids = ctx.path.iter().map(id).collect::<Vec<_>>();
-            let path = serde_json::to_string(&(ctx.current_index, ids)).expect("event path ids");
+            if element_references
+                && let Some(cache) = ctx.script_path
+                && std::ptr::eq(cache.revision, &self.path_revision)
+            {
+                let revision = cache.revision.get();
+                let mut entry = cache.encoded.borrow_mut();
+                if entry.as_ref().is_none_or(|(seen, _)| *seen != revision) {
+                    let ids = PathValues(ctx.path.iter().map(id));
+                    let keys =
+                        PathValues(ctx.path.iter().map(|key| {
+                            nodes.get(key).and_then(|node| node.instance).map(MountKey)
+                        }));
+                    let encoded = serde_json::to_string(&(ids, keys)).expect("event path");
+                    *entry = Some((revision, encoded));
+                }
+                let (_, pair) = entry.as_ref().unwrap();
+                // The wire format is [currentIndex, ids, keys]. Only the
+                // current index changes when the same path is visited again.
+                let mut encoded = String::with_capacity(pair.len() + 22);
+                use std::fmt::Write;
+                write!(&mut encoded, "[{},{}", ctx.current_index, &pair[1..]).unwrap();
+                out.push(V::String(encoded));
+                return;
+            }
+            let ids = PathValues(ctx.path.iter().map(id));
+            let path = if element_references {
+                let keys = PathValues(
+                    ctx.path
+                        .iter()
+                        .map(|key| nodes.get(key).and_then(|node| node.instance).map(MountKey)),
+                );
+                serde_json::to_string(&(ctx.current_index, ids, keys))
+            } else {
+                serde_json::to_string(&(ctx.current_index, ids))
+            }
+            .expect("event path ids");
             out.push(V::String(path));
         }
     }
@@ -576,10 +799,13 @@ impl Router {
         nodes.insert(
             id,
             Node {
+                instance: None,
+                disabled_control: false,
                 scroll: [0.; 2],
                 parent,
                 id: None,
                 checkbox: None,
+                choice_value: None,
                 radio: None,
                 listeners: Vec::new(),
             },
@@ -587,11 +813,36 @@ impl Router {
         Ok(id)
     }
     /// The authored element id. An anonymous element has an empty id.
+    /// HTML disabled controls stop user clicks before capture and bubbling.
+    pub fn set_disabled_control(&self, at: Element, disabled: bool) -> Result<(), Error> {
+        self.nodes
+            .borrow_mut()
+            .get_mut(&at)
+            .ok_or(Error::Unmounted)?
+            .disabled_control = disabled;
+        Ok(())
+    }
+    #[doc(hidden)]
+    pub fn set_instance(&self, at: Element, instance: u64) -> Result<(), Error> {
+        let mut nodes = self.nodes.borrow_mut();
+        let node = nodes.get_mut(&at).ok_or(Error::Unmounted)?;
+        let next = std::num::NonZeroU64::new(instance);
+        if node.instance != next {
+            node.instance = next;
+            self.invalidate_path();
+        }
+        Ok(())
+    }
+    fn invalidate_path(&self) {
+        self.path_revision
+            .set(self.path_revision.get().wrapping_add(1));
+    }
     pub fn set_id(&self, at: Element, id: Option<&str>) -> Result<(), Error> {
         let mut nodes = self.nodes.borrow_mut();
         let node = nodes.get_mut(&at).ok_or(Error::Unmounted)?;
         if node.id.as_deref() != id {
             node.id = id.map(str::to_owned);
+            self.invalidate_path();
         }
         Ok(())
     }
@@ -616,6 +867,7 @@ impl Router {
         if !nodes.contains_key(&id) {
             return false;
         }
+        self.invalidate_path();
         let mut children: HashMap<Element, Vec<Element>> = HashMap::new();
         for (&key, n) in nodes.iter() {
             if let Some(p) = n.parent {
@@ -647,7 +899,7 @@ impl Router {
         options: Options,
         callback: impl Fn(&Router, &Context<'_>) + 'static,
     ) -> Result<Token, Error> {
-        self.insert_listener(at, kind, options, Rc::new(callback))
+        self.insert_listener(at, kind, options, Rc::new(callback), None, None)
     }
     fn insert_listener(
         &self,
@@ -655,7 +907,12 @@ impl Router {
         kind: Kind,
         options: Options,
         callback: Callback,
+        signal: Option<&AbortSignal>,
+        custom_name: Option<Box<str>>,
     ) -> Result<Token, Error> {
+        if kind == Kind::Custom && custom_name.is_none() {
+            return Err(Error::WrongInterface);
+        }
         let id = Token(unique());
         self.nodes
             .borrow_mut()
@@ -663,16 +920,21 @@ impl Router {
             .ok_or(Error::Unmounted)?
             .listeners
             .push(Rc::new(Listener {
+                signal: signal.map(|s| Rc::downgrade(&s.0)),
                 removed: Cell::new(false),
                 id,
                 kind,
+                custom_name,
                 options,
                 callback,
             }));
         Ok(id)
     }
     pub fn remove(&self, at: Element, id: Token) -> bool {
-        let mut nodes = self.nodes.borrow_mut();
+        Self::remove_from(&self.nodes, at, id)
+    }
+    fn remove_from(nodes: &RefCell<HashMap<Element, Node>>, at: Element, id: Token) -> bool {
+        let mut nodes = nodes.borrow_mut();
         let Some(n) = nodes.get_mut(&at) else {
             return false;
         };
@@ -695,15 +957,62 @@ impl Router {
         transfer_output: Option<&RefCell<Option<String>>>,
         drag_access: Option<&drag::DragAccess>,
     ) -> Result<Outcome, Error> {
-        let mut path = vec![];
+        self.dispatch_path(
+            target,
+            event,
+            transfer_output,
+            drag_access,
+            ClickBoundary::Dispatch,
+        )
+    }
+    fn dispatch_path(
+        &self,
+        target: Element,
+        event: &Event,
+        transfer_output: Option<&RefCell<Option<String>>>,
+        drag_access: Option<&drag::DragAccess>,
+        boundary: ClickBoundary,
+    ) -> Result<Outcome, Error> {
+        // Each dispatch owns its snapshot, including when a listener dispatches
+        // another event. Only deep trees need heap storage.
+        let mut local = [target; 32];
+        let mut depth = 0;
+        let mut spill = Vec::new();
         let mut next = Some(target);
         {
             let nodes = self.nodes.borrow();
             while let Some(id) = next {
-                path.push(id);
-                next = nodes.get(&id).ok_or(Error::Unmounted)?.parent;
+                let node = nodes.get(&id).ok_or(Error::Unmounted)?;
+                if node.disabled_control
+                    && (boundary == ClickBoundary::Path
+                        || (depth == 0 && boundary == ClickBoundary::Target))
+                {
+                    if depth == 0 {
+                        return Ok(Outcome {
+                            default_prevented: true,
+                            target_alive: true,
+                        });
+                    }
+                    break;
+                }
+                if depth < local.len() {
+                    local[depth] = id;
+                } else {
+                    if depth == local.len() {
+                        spill.reserve(local.len() * 2);
+                        spill.extend_from_slice(&local);
+                    }
+                    spill.push(id);
+                }
+                depth += 1;
+                next = node.parent;
             }
         }
+        let path = if depth <= local.len() {
+            &local[..depth]
+        } else {
+            &spill[..]
+        };
         if event.active.replace(true) {
             return Err(Error::Reentrant);
         }
@@ -716,6 +1025,12 @@ impl Router {
         let _guard = Reset(&event.active);
         let stopped = Cell::new(false);
         let immediate = Cell::new(false);
+        let script_path = ScriptPath {
+            revision: &self.path_revision,
+            encoded: RefCell::new(None),
+        };
+        let script_path = (path.len() > 1).then_some(&script_path);
+        let mut first_invocation = true;
         for (i, capture, phase) in propagation(path.len(), event.bubbles) {
             if stopped.get() {
                 break;
@@ -729,7 +1044,13 @@ impl Router {
                 let mut matching = n
                     .listeners
                     .iter()
-                    .filter(|l| l.kind == event.kind && l.options.capture == capture)
+                    .filter(|l| {
+                        l.kind == event.kind
+                            && l.options.capture == capture
+                            && l.custom_name
+                                .as_deref()
+                                .is_none_or(|n| n == event.event_type())
+                    })
                     .cloned();
                 let Some(first) = matching.next() else {
                     continue;
@@ -752,8 +1073,10 @@ impl Router {
                         event,
                         current_target: at,
                         phase,
-                        path: &path,
+                        path,
                         current_index: i,
+                        script_path,
+                        first_listener: std::mem::take(&mut first_invocation).then_some(l.id),
                         transfer_output,
                         drag_access,
                         passive: l.options.passive,
@@ -775,6 +1098,23 @@ impl Router {
         self.leave_radio(at, node.radio.take().as_ref());
         node.checkbox = Some(state);
         Ok(())
+    }
+    #[doc(hidden)]
+    pub fn set_choice_value(&self, at: Element, value: &str) -> Result<(), Error> {
+        let mut nodes = self.nodes.borrow_mut();
+        let node = nodes.get_mut(&at).ok_or(Error::Unmounted)?;
+        if node.choice_value.as_deref() != Some(value) {
+            node.choice_value = Some(value.into());
+        }
+        Ok(())
+    }
+    pub fn choice_value(&self, at: Element) -> Option<String> {
+        self.nodes
+            .borrow()
+            .get(&at)?
+            .choice_value
+            .as_deref()
+            .map(str::to_owned)
     }
     pub fn checkbox(&self, at: Element) -> Option<CheckboxState> {
         self.nodes.borrow().get(&at)?.checkbox
@@ -804,7 +1144,13 @@ impl Router {
         Some(self.selected.borrow().get(group) == Some(&at))
     }
     fn notify_choice(&self, at: Element) {
-        for kind in [Kind::Input, Kind::Change] {
+        // Click handlers may have registered observers during pre-activation.
+        // Only skip the pair when neither dispatch can invoke user code.
+        let kinds = [Kind::Input, Kind::Change];
+        if !self.listens_on_path(at, &kinds) {
+            return;
+        }
+        for kind in kinds {
             if !self.mounted(at) {
                 break;
             }
@@ -813,63 +1159,76 @@ impl Router {
             let _ = self.dispatch(at, &notification);
         }
     }
+    /// Dispatch a user double-click with the same boundary as the primary click.
+    pub fn double_click(&self, at: Element, event: &Event) -> Result<Outcome, Error> {
+        if event.kind() != Kind::Dblclick {
+            return Err(Error::WrongInterface);
+        }
+        self.dispatch_path(at, event, None, None, ClickBoundary::Path)
+    }
+    /// Resolve a template action without taking a mutable component borrow.
+    pub fn apply_template_action(&self, ctx: &Context<'_>, action: &str) -> bool {
+        match event_binding::template_click(action, ctx.event.default_prevented()) {
+            Some(false) => true,
+            Some(true) => {
+                let _ = self.click_current(ctx.current_target);
+                true
+            }
+            None => ctx.apply_controls(action),
+        }
+    }
+    /// Dispatch the untrusted PointerEvent for a template click() call.
+    /// The guard is per element and independent from real pointer sequences.
+    pub fn click_current(&self, at: Element) -> Result<(), Error> {
+        struct Guard<'a>(&'a Router, Element);
+        impl Drop for Guard<'_> {
+            fn drop(&mut self) {
+                self.0.clicking.borrow_mut().remove(&self.1);
+            }
+        }
+        if !self.clicking.borrow_mut().insert(at) {
+            return Ok(());
+        }
+        let _guard = Guard(self, at);
+        let event = Event::new(
+            Kind::Click,
+            Data::Pointer(Pointer {
+                pointer_id: -1,
+                width: 1.,
+                height: 1.,
+                ..Default::default()
+            }),
+            true,
+            true,
+        )?;
+        self.click_with_boundary(at, &event, ClickBoundary::Target)?;
+        Ok(())
+    }
     /// Run HTML pre-activation before the capture phase. The native caller
     /// applies the model action only if this dispatch returns an eligible target.
     pub fn click(&self, at: Element, event: &Event) -> Result<Outcome, Error> {
+        self.click_with_boundary(at, event, ClickBoundary::Path)
+    }
+
+    fn click_with_boundary(
+        &self,
+        at: Element,
+        event: &Event,
+        boundary: ClickBoundary,
+    ) -> Result<Outcome, Error> {
         if event.kind() != Kind::Click {
             return Err(Error::WrongInterface);
         }
-        let group = self.nodes.borrow().get(&at).and_then(|n| n.radio.clone());
-        if let Some(group) = group {
-            let old = self.selected.borrow().get(&group).copied();
-            if old == Some(at) {
-                return self.dispatch(at, event);
-            }
-            return self
-                .activate(
-                    at,
-                    event,
-                    || {
-                        self.selected.borrow_mut().insert(group.clone(), at);
-                        Box::new(move || {
-                            self.leave_radio(at, Some(&group));
-                            if let Some(previous) = old
-                                && self
-                                    .nodes
-                                    .borrow()
-                                    .get(&previous)
-                                    .and_then(|n| n.radio.as_ref())
-                                    == Some(&group)
-                            {
-                                self.selected.borrow_mut().insert(group, previous);
-                            }
-                        })
-                    },
-                    || self.notify_choice(at),
-                )
-                .map(|mut result| {
-                    result.target_alive = self.mounted(at);
-                    result
-                });
-        }
-        let Some(old) = self.checkbox(at) else {
-            return self.dispatch(at, event);
+        let Some(old) = ChoiceUndo::snapshot(at, &self.nodes, &self.selected) else {
+            return self.dispatch_path(at, event, None, None, boundary);
         };
-        self.activate(
+        self.activate_with_boundary(
+            boundary,
             at,
             event,
             || {
-                self.set_checkbox(
-                    at,
-                    CheckboxState {
-                        checked: !old.checked,
-                        indeterminate: false,
-                    },
-                )
-                .expect("mounted before activation");
-                Box::new(move || {
-                    let _ = self.set_checkbox(at, old);
-                })
+                old.apply(at, &self.nodes, &self.selected);
+                move || old.restore(at, &self.nodes, &self.selected)
             },
             || self.notify_choice(at),
         )
@@ -879,28 +1238,62 @@ impl Router {
         })
     }
     /// Pre-activation returns a rollback closure. No native mutable borrow is held during listeners.
-    pub fn activate<'a>(
+    pub fn activate<Undo: FnOnce()>(
         &self,
         target: Element,
         event: &Event,
-        prepare: impl FnOnce() -> Box<dyn FnOnce() + 'a>,
+        prepare: impl FnOnce() -> Undo,
         commit: impl FnOnce(),
     ) -> Result<Outcome, Error> {
-        if !self.nodes.borrow().contains_key(&target) {
-            return Err(Error::Unmounted);
-        }
+        let boundary = if event.kind() == Kind::Click {
+            ClickBoundary::Path
+        } else {
+            ClickBoundary::Dispatch
+        };
+        self.activate_with_boundary(boundary, target, event, prepare, commit)
+    }
+
+    fn activate_with_boundary<Undo: FnOnce()>(
+        &self,
+        boundary: ClickBoundary,
+        target: Element,
+        event: &Event,
+        prepare: impl FnOnce() -> Undo,
+        commit: impl FnOnce(),
+    ) -> Result<Outcome, Error> {
+        let disabled = self
+            .nodes
+            .borrow()
+            .get(&target)
+            .ok_or(Error::Unmounted)?
+            .disabled_control;
         if event.active.get() {
             return Err(Error::Reentrant);
         }
-        let undo = prepare();
-        let result = self.dispatch(target, event);
+        if disabled && event.kind() == Kind::Click {
+            return Ok(Outcome {
+                default_prevented: true,
+                target_alive: true,
+            });
+        }
+        // A listener can unwind through dispatch. Never leave provisional
+        // checkbox or radio state visible to a later activation.
+        struct Rollback<F: FnOnce()>(Option<F>);
+        impl<F: FnOnce()> Drop for Rollback<F> {
+            fn drop(&mut self) {
+                if let Some(undo) = self.0.take() {
+                    undo();
+                }
+            }
+        }
+        let mut rollback = Rollback(Some(prepare()));
+        let result = self.dispatch_path(target, event, None, None, boundary);
         if result
             .as_ref()
             .is_ok_and(|o| !o.default_prevented && o.target_alive)
         {
-            commit()
-        } else {
-            undo()
+            rollback.0 = None;
+            commit();
         }
         result
     }
@@ -975,6 +1368,8 @@ fn passes(c: &Context<'_>, b: &Binding) -> bool {
     }
     true
 }
+mod script_site;
+pub use script_site::{ScriptChoice, ScriptGuards, ScriptSite};
 /// Own one subscription per template site. The owner explicitly clears it on teardown.
 #[derive(Default)]
 pub struct Site(Option<(Element, Token)>);
@@ -1020,5 +1415,27 @@ impl Site {
         })?;
         self.0 = Some((at, id));
         Ok(())
+    }
+}
+
+// Stream both path columns into the JSON serializer without materializing arrays.
+struct PathValues<I>(I);
+
+impl<I> serde::Serialize for PathValues<I>
+where
+    I: Iterator + Clone,
+    I::Item: serde::Serialize,
+{
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_seq(self.0.clone())
+    }
+}
+
+// JavaScript numbers cannot represent all mount identities exactly.
+struct MountKey(std::num::NonZeroU64);
+
+impl serde::Serialize for MountKey {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_str(&self.0)
     }
 }

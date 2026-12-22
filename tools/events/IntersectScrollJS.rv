@@ -1,17 +1,17 @@
 <script setup lang="js">
-import { elements, IntersectionObserver } from "ruvue/host"
+import { document } from "ruvue/host"
 const status=ref("")
 const wide=ref(false)
 const hidden=ref(false)
 let sizes
-function start(){sizes=new IntersectionObserver(entries=>{
+function start(){sizes=new document.defaultView.IntersectionObserver(entries=>{
     const b=entries[0]
     status.value += " "+(b.isIntersecting?"Y":"N")+Math.round(100*b.intersectionRatio)
-},{root:elements("clip")[0],rootMargin:"0px 10%",threshold:[1,0.5,0]})
-sizes.observe(elements("box")[0])}
+},{root:document.getElementById("clip"),rootMargin:"0px 10%",threshold:[1,0.5,0]})
+sizes.observe(document.getElementById("box"))}
 function stop(){sizes.disconnect()}
-function change(){elements("clip")[0].request({scroll:[10,0]})}
-function hide(){elements("clip")[0].request({scroll:[30,0]})}
+function change(){document.getElementById("clip").scrollTo(10,0)}
+function hide(){document.getElementById("clip").scrollTo(30,0)}
 </script>
 <template>
   <window width="400px" height="300px">

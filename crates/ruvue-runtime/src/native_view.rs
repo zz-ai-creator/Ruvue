@@ -204,6 +204,9 @@ pub trait Component {
     fn handle_web_ready(&mut self, id: usize, _sources: u8) -> Result<bool> {
         Ok(self.deliver_task(id, true))
     }
+    fn take_task_action(&mut self, _id: usize) -> Option<&'static str> {
+        None
+    }
     fn handle_task(&mut self, id: usize, clock: bool) -> Result<bool> {
         Ok(self.deliver_task(id, clock))
     }
@@ -246,7 +249,10 @@ fn output(v: Scalar) -> Result<Value> {
         Scalar::F32(x) => Value::Number(x.into()),
         Scalar::F64(x) => Value::Number(x),
         Scalar::String(x) => Value::String(x),
-        Scalar::Rows(_) | Scalar::Absent(_) => return Err(error("Select a scalar column")),
+        Scalar::Absent(Type::String) => Value::String(String::new()),
+        Scalar::Rows(_) | Scalar::Strings(_) | Scalar::StringPairs(_) | Scalar::Absent(_) => {
+            return Err(error("Select a scalar column"));
+        }
     })
 }
 type Key = (String, String);
@@ -290,6 +296,7 @@ impl Instance {
     fn eval(&mut self, expr: &Expr, args: &[Scalar]) -> Result<Scalar> {
         if let Expr::Select {
             slot,
+            initial,
             field,
             read:
                 crate::view::Selection::Label(_)
@@ -298,8 +305,10 @@ impl Instance {
         } = expr
             && self.reset_choices.contains_key(slot)
         {
-            let Scalar::String(model) = self.get(*field)? else {
-                return Err(error("Expected selection string"));
+            let model = match self.get(*field)? {
+                Scalar::String(v) => v,
+                Scalar::Absent(Type::String) => initial.clone().unwrap_or_default(),
+                _ => return Err(error("Expected selection string")),
             };
             let (baseline, reset) = &self.reset_choices[slot];
             if *baseline == model {
@@ -1002,6 +1011,15 @@ impl NativeView {
         if !self.current(event.site, row)? {
             return Ok(());
         }
+        if event.prevent_default || event.stop_propagation {
+            let live = crate::events::dom::Event::current()?;
+            if event.prevent_default {
+                live.prevent_default();
+            }
+            if event.stop_propagation {
+                live.stop_propagation();
+            }
+        }
         let count = match event.list {
             Some(list) => row.level(list)?.end,
             None => 0,
@@ -1038,6 +1056,7 @@ impl NativeView {
                 expr:
                     Expr::Select {
                         field,
+                        initial,
                         read: crate::view::Selection::Label(options),
                         ..
                     },
@@ -1049,8 +1068,10 @@ impl NativeView {
             if *site != event.site {
                 return Err(error("Invalid selection owner"));
             }
-            let Scalar::String(current) = instance.get(*field)? else {
-                return Err(error("Expected selection string"));
+            let current = match instance.get(*field)? {
+                Scalar::String(v) => v,
+                Scalar::Absent(Type::String) => initial.clone().unwrap_or_default(),
+                _ => return Err(error("Expected selection string")),
             };
             let pending = instance
                 .pending_choice
@@ -1058,6 +1079,12 @@ impl NativeView {
                 .filter(|(id, _)| *id == slot)
                 .map(|(_, v)| v.clone());
             use crate::view::SelectAction::*;
+            if matches!(action, Restore) {
+                if instance.proposals.remove(&slot).is_some() {
+                    instance.reset_choices.remove(&slot);
+                }
+                return self.invalidate(*site, row, None);
+            }
             if let Apply(accept) = action {
                 let Some(value) = instance.proposals.remove(&slot) else {
                     return Ok(());
@@ -1087,7 +1114,7 @@ impl NativeView {
                 .filter(|(baseline, _)| *baseline == current)
                 .map_or(Some(&current), |(_, reset)| reset.as_ref());
             let value = match action {
-                Reset(_) | Apply(_) => unreachable!(),
+                Reset(_) | Apply(_) | Restore => unreachable!(),
                 Toggle if pending.is_none() => {
                     instance.pending_choice = Some((slot, live.cloned().unwrap_or_default()));
                     return self.invalidate(*site, row, None);
@@ -1162,6 +1189,11 @@ impl NativeView {
                 let component = &mut self.instance(event.site, row)?.component;
                 events = component.resume_event()?;
                 suspended = component.event_suspended();
+            }
+            // A Vue inline sequence shares one dispatch frame. Complete the
+            // synchronous component notification before evaluating the next call.
+            if let Some(next) = &event.next {
+                self.invoke_with(next, row, params)?;
             }
         }
         Ok(())
@@ -1275,8 +1307,13 @@ impl NativeView {
                     .iter()
                     .map(|x| parent.eval(x, locals))
                     .collect::<Result<Vec<_>>>()?;
-                for &(host, index) in &site.context {
-                    inputs.push(self.instance(host, row)?.get(index)?);
+                for source in &site.context {
+                    inputs.push(match *source {
+                        ruvue_view::ContextSource::Provider(host, index) => {
+                            self.instance(host, row)?.get(index)?
+                        }
+                        ruvue_view::ContextSource::Absent(ty) => Scalar::Absent(ty),
+                    });
                 }
                 self.ensure(child, row, &inputs)?;
                 Scalar::Bool(true)
@@ -1795,8 +1832,11 @@ impl Behavior for NativeView {
                 .collect::<Result<Vec<_>>>()?;
             return self.invoke(event, key, &values);
         }
-        if name == "__rvNativeDeliver" {
-            self.scripts.as_ref().ok_or(Error::Closed)?.deliver(args)?;
+        if matches!(name, "__rvNativeDeliver" | "__rvWebEvent") {
+            self.scripts
+                .as_ref()
+                .ok_or(Error::Closed)?
+                .deliver(name, args)?;
             return self.refresh_scripts();
         }
         if matches!(
@@ -1833,13 +1873,24 @@ impl Behavior for NativeView {
                 };
                 if let Some(key) = owner
                     && let Some(instance) = self.instances.get_mut(key.as_ref())
-                    && match sources {
-                        Some(mask) => instance.component.handle_web_ready(id, mask)?,
-                        None => instance.component.handle_task(id, clock)?,
-                    }
                 {
+                    let events = if clock
+                        && !frame
+                        && sources.is_none()
+                        && let Some(action) = instance.component.take_task_action(id)
+                    {
+                        instance.component.call(action, &[])?
+                    } else {
+                        let delivered = match sources {
+                            Some(mask) => instance.component.handle_web_ready(id, mask)?,
+                            None => instance.component.handle_task(id, clock)?,
+                        };
+                        if !delivered {
+                            continue;
+                        }
+                        instance.component.take_events()
+                    };
                     instance.cache.clear();
-                    let events = instance.component.take_events();
                     if let Some(site) = self
                         .plan
                         .sites

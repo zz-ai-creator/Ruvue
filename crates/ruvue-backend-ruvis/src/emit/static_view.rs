@@ -81,6 +81,14 @@ record!(
 record!(Slot, site, guard, ty, expr, write, mount, each);
 record!(Each, source, key, offset, parent, parent_guard, columns);
 record!(Event, site, list, name, args, assign, next);
+impl Emit for ContextSource {
+    fn emit(&self) -> String {
+        match self {
+            Self::Provider(site, field) => format!("ContextSource::Provider({site},{field})"),
+            Self::Absent(ty) => format!("ContextSource::Absent({})", ty.emit()),
+        }
+    }
+}
 impl Emit for Type {
     fn emit(&self) -> String {
         match self {
@@ -90,6 +98,8 @@ impl Emit for Type {
             Type::Int => "Type::Int".into(),
             Type::String => "Type::String".into(),
             Type::Rows => "Type::Rows".into(),
+            Type::Strings => "Type::Strings".into(),
+            Type::StringPairs => "Type::StringPairs".into(),
         }
     }
 }
@@ -102,7 +112,9 @@ impl Emit for Scalar {
             Scalar::Bool(a) => format!("Scalar::Bool({})", a.emit()),
             Scalar::Int(a) => format!("Scalar::Int({})", a.emit()),
             Scalar::String(a) => format!("Scalar::String({})", a.emit()),
-            Scalar::Rows(_) => unreachable!("rows are worker state"),
+            Scalar::Rows(_) | Scalar::Strings(_) | Scalar::StringPairs(_) => {
+                unreachable!("rows are worker state")
+            }
         }
     }
 }
@@ -146,6 +158,7 @@ impl Emit for SelectAction {
             SelectAction::Next => "SelectAction::Next".into(),
             SelectAction::First => "SelectAction::First".into(),
             SelectAction::Last => "SelectAction::Last".into(),
+            SelectAction::Restore => "SelectAction::Restore".to_owned(),
             SelectAction::Apply(v) => format!("SelectAction::Apply({v})"),
             SelectAction::Reset(a) => format!("SelectAction::Reset({a:?})"),
             SelectAction::Pick(a) => format!("SelectAction::Pick({})", a.emit()),
@@ -155,11 +168,17 @@ impl Emit for SelectAction {
 impl Emit for Expr {
     fn emit(&self) -> String {
         match self {
-            Expr::Select { field, slot, read } => format!(
-                "Expr::Select{{field: {},slot: {},read: {}}}",
+            Expr::Select {
+                field,
+                slot,
+                read,
+                initial,
+            } => format!(
+                "Expr::Select{{field: {},slot: {},read: {},initial:{}}}",
                 field.emit(),
                 slot.emit(),
-                read.emit()
+                read.emit(),
+                initial.emit()
             ),
             Expr::Disclosure(slot, initial) => format!("Expr::Disclosure({slot},{initial})"),
             Expr::Read(a) => format!("Expr::Read({})", a.emit()),
@@ -263,7 +282,7 @@ pub(super) fn bindings(plan: &Plan) -> String {
         .map(|s| match s.ty {
             Type::Int => "Kind::Int",
             Type::Bool => "Kind::Bool",
-            Type::String | Type::Rows => "Kind::String",
+            Type::String | Type::Rows | Type::Strings | Type::StringPairs => "Kind::String",
             Type::F32 | Type::F64 => "Kind::Float",
         })
         .collect::<Vec<_>>()
@@ -299,12 +318,12 @@ pub(super) fn bindings(plan: &Plan) -> String {
             (
                 e.site,
                 format!(
-                    "list: {},name: {},args: {},assign: {},next: {}",
+                    "list: {},name: {},args: {},assign: {},next: {},prevent_default: {},stop_propagation: {}",
                     e.list.emit(),
                     e.name.emit(),
                     e.args.emit(),
                     e.assign.emit(),
-                    e.next.emit()
+                    e.next.emit(),e.prevent_default,e.stop_propagation
                 ),
             )
         }),

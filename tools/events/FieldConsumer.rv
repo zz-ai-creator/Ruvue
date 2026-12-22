@@ -1,0 +1,10 @@
+<template><text>{{ caption }}</text></template>
+<script lang="rust">
+struct Props { required: Option<bool> }
+struct Inject { field_required: Option<bool>, field_id: Option<String> }
+fn caption(props: &Props, ctx: &Inject) -> String {
+    format!("{} {} {}",ctx.field_id.as_deref().unwrap_or("Standalone"),
+        if props.required.is_some() {"explicit"} else {"default"},
+        props.required.or(ctx.field_required).unwrap_or(false))
+}
+</script>

@@ -9,6 +9,14 @@ type Map<T> = BTreeMap<String, T>;
 type Slots = Map<Vec<UiNode>>;
 const SITE_MARKER: &str = "#component-site";
 
+pub(super) fn event_type(ty: &ValueType) -> Option<String> {
+    if let ValueType::Named(name) = ty
+        && ruvue_compiler::events::DOM_EVENT_TYPES.contains(&name.as_str())
+    {
+        return Some(format!("event:{name}"));
+    }
+    binding_type(ty)
+}
 pub(super) fn binding_type(ty: &ValueType) -> Option<String> {
     if let ValueType::List(item) = ty
         && let ValueType::Record(fields) = &**item
@@ -345,13 +353,13 @@ impl Graph {
             })
         };
         for rule in &mut c.styles {
-            if let Some(file) = &rule.origin {
+            if let Some(file) = rule.origin.as_ref().or(rule.component_source.as_deref()) {
                 rule.declaration_base = file_base(file);
             }
             for decl in &mut rule.values {
                 decl.byte += rule.declaration_base;
                 for set in decl.keyframes.iter_mut().flatten() {
-                    if let Some(file) = &set.origin {
+                    if let Some(file) = set.origin.as_ref().or(rule.component_source.as_deref()) {
                         set.declaration_base = file_base(file);
                     }
                     set.byte += set.declaration_base;
@@ -634,6 +642,12 @@ impl Graph {
                     }
                     Role::Event if a.spelling.is_empty() => {}
                     Role::Event | Role::NativeListener | Role::DefaultAction => {
+                        if a.role == Role::NativeListener
+                            && let Some((field, modifiers)) =
+                                a.name.strip_prefix('[').and_then(|s| s.split_once(']'))
+                        {
+                            a.name = format!("[{}]{modifiers}", scope.resolve(field, a.byte)?);
+                        }
                         if (a.name.starts_with("keydown.") || a.name.starts_with("keyup."))
                             && !scope
                                 .setup
@@ -960,6 +974,8 @@ impl Graph {
                         .and_then(|k| child.setup.models.get(k))
                         .map(|local| vec![contract.properties[local].ty.clone()]);
                     if let Some(types) = update.as_ref().or_else(|| contract.events.get(declared)) {
+                        a.emit_modifiers(false)
+                            .map_err(|reason| err(reason.to_owned()))?;
                         let params = parent
                             .setup
                             .functions
@@ -1320,10 +1336,10 @@ impl Graph {
             let sig = params
                 .iter()
                 .map(|ty| {
-                    binding_type(ty).ok_or_else(|| {
+                    event_type(ty).ok_or_else(|| {
                         scope.err(
                             child.setup_byte,
-                            "Expected a scalar or scalar array event payload",
+                            "Expected an event, scalar or scalar array payload",
                         )
                     })
                 })

@@ -1,0 +1,40 @@
+<template>
+  <window width="360px" height="200px">
+    <div id="outer" @click.capture="capture" @click.self="wrong">
+      <button id="inner" @keyup.space="!$event.defaultPrevented && $event.currentTarget.click()" @keydown.enter.ctrl.exact.prevent="onKey" @mousedown.middle.shift.exact="onMouse" @click.prevent.once="accept">Inner</button>
+    </div>
+    <button @click="run">Run</button>
+    <text>Trace{{ trace }}</text>
+  </window>
+</template>
+<script setup lang="js">
+import { document } from "ruvue/host"
+const trace=ref("")
+function onKey(){trace.value+="K"}
+function onMouse(){trace.value+="M"}
+function wrong(){trace.value+="X"}
+function capture(e){trace.value+=e.eventPhase===1?"C":"X"}
+function accept(e){trace.value+=e.defaultPrevented?"A":"X"}
+function run(){
+ const leaf=document.getElementById("inner")
+ const view=document.defaultView
+ leaf.dispatchEvent(new view.KeyboardEvent("keydown",{key:"Tab",ctrlKey:true}))
+ leaf.dispatchEvent(new view.KeyboardEvent("keydown",{key:"Enter",ctrlKey:true,shiftKey:true}))
+ const ok=leaf.dispatchEvent(new view.KeyboardEvent("keydown",{key:"Enter",ctrlKey:true,cancelable:true}))
+ trace.value+=ok?"X":"D"
+ leaf.dispatchEvent(new view.MouseEvent("mousedown",{button:0,shiftKey:true}))
+ leaf.dispatchEvent(new view.MouseEvent("mousedown",{button:1,shiftKey:true}))
+ const event=new document.defaultView.Event("click",{cancelable:true,bubbles:true})
+ leaf.addEventListener("click", e=>{trace.value+=e===event?"I":"X"},{once:true})
+ const allowed=leaf.dispatchEvent(event)
+ trace.value+=allowed?"X":"P"
+ const blocked=new view.KeyboardEvent("keyup",{key:" ",cancelable:true})
+ blocked.preventDefault()
+ leaf.dispatchEvent(blocked)
+ leaf.addEventListener("click",e=>{
+   trace.value+=e instanceof view.PointerEvent && e.pointerId===-1 && !e.isTrusted && e.bubbles && e.cancelable && e.composed && e.target===leaf?"U":"X"
+ },{once:true})
+ leaf.dispatchEvent(new view.KeyboardEvent("keyup",{key:" "}))
+ trace.value+="E"
+}
+</script>

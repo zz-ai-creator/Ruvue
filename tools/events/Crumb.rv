@@ -1,0 +1,26 @@
+<template>
+  <window title="Trail" width="320px" height="240px">
+    <nav aria-label="Location">
+      <ol role="list" aria-label="Trail">
+        <li aria-label="Entry"><button class="article" :aria-current="page" :aria-disabled="current">Article</button></li>
+        <li role="listitem" aria-hidden="true">/</li>
+      </ol>
+      <button @click="toggle()">Toggle</button>
+    </nav>
+    <button class="article" disabled>Blocked</button>
+  </window>
+</template>
+<style scoped>ol { list-style-type:none }
+.article { background-color:#112233 }
+.article:active { background-color:#445566 }
+.article:disabled { background-color:#778899 }
+</style>
+<script lang="rust">
+#[derive(Default)]
+struct State { inactive:bool }
+impl State {
+    fn current(&self) -> bool { !self.inactive }
+    fn page(&self) -> Option<String> { self.current().then(|| "page".into()) }
+    fn toggle(&mut self) { self.inactive = !self.inactive; }
+}
+</script>

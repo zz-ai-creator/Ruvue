@@ -1,0 +1,8 @@
+[
+  {"inspect":"Location"},{"inspect":"Trail"},{"inspect":"Entry"},
+  {"key":"Tab"},{"assertFocused":"Article"},{"inspect":"Article"},
+  {"click":"Toggle"},{"inspect":"Article"},
+  {"click":"Toggle"},{"inspect":"Article"},
+  {"pointerMove":[80,24]},{"pointerDown":[80,24]},{"inspect":"Article"},
+  {"pointerUp":[80,24]},{"inspect":"Article"},{"inspect":"Blocked"}
+]

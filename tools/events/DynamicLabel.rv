@@ -1,0 +1,20 @@
+<template>
+  <window width="360px" height="260px">
+    <div>
+      <text id="name">Alias</text>
+      <input :aria-label="fallback" :aria-labelledby="target" :aria-describedby="description" v-model="value"/>
+      <div role="alert" id="hint">Letters only</div>
+      <button @click="toggle()">Toggle</button>
+    </div>
+  </window>
+</template>
+<script lang="rust">
+#[derive(Default)]
+struct State { value: String, swapped:bool }
+impl State {
+    fn target(&self)->String { if self.swapped {""} else {"name"}.into() }
+    fn fallback(&self)->String { if self.swapped {"Other"} else {""}.into() }
+    fn description(&self)->String { "hint".into() }
+    fn toggle(&mut self) { self.swapped = !self.swapped; }
+}
+</script>

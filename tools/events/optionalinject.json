@@ -1,0 +1,9 @@
+[
+  {"assertVisible":"Standalone default false"},
+  {"assertVisible":"Account default true"},
+  {"assertVisible":"Account explicit false"},
+  {"click":"Toggle"},
+  {"assertVisible":"Account default false"},
+  {"assertVisible":"Account explicit false"},
+  {"assertVisible":"Standalone default false"}
+]

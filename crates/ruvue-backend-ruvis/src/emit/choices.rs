@@ -64,6 +64,11 @@ fn element(tag: &str, at: usize) -> UiNode {
     }
 }
 fn role(n: &mut UiNode, role: &str) -> ResultAt<()> {
+    let role = if role == "checkbox" && n.attribute("role") == Some("switch") {
+        "switch"
+    } else {
+        role
+    };
     if let Some(a) = take(n, "role") {
         if a.role != Role::Literal || a.value != role {
             return Err((a.byte, format!("Expected role={role}")));
@@ -131,7 +136,12 @@ pub(super) fn prepare_models(c: &mut Component) -> ResultAt<()> {
             let field = format!("__rvChoice{at}");
             let mut binding = None;
             match (n.tag.as_str(), n.attribute("type")) {
-                ("input", Some("checkbox")) => {
+                ("input", Some("checkbox"))
+                    if !n
+                        .attributes
+                        .iter()
+                        .any(|a| a.role == Role::Binding && a.name == "checked") =>
+                {
                     register(
                         setup,
                         &field,
@@ -141,7 +151,12 @@ pub(super) fn prepare_models(c: &mut Component) -> ResultAt<()> {
                     )?;
                     binding = Some(field);
                 }
-                ("input", Some("radio")) => {
+                ("input", Some("radio"))
+                    if !n
+                        .attributes
+                        .iter()
+                        .any(|a| a.role == Role::Binding && a.name == "checked") =>
+                {
                     let key = n
                         .attribute("name")
                         .filter(|s| !s.is_empty())
@@ -160,7 +175,7 @@ pub(super) fn prepare_models(c: &mut Component) -> ResultAt<()> {
                     n.attributes.push(attr("value", id, at));
                     binding = Some(field.clone());
                 }
-                ("select", _) => {
+                ("select", _) if n.attribute(":value").is_none() => {
                     let options = || n.children.iter().filter(|c| c.tag == "option");
                     let selected = options()
                         .rfind(|o| o.attribute("selected").is_some())
@@ -247,6 +262,32 @@ struct Groups {
 fn check(n: &mut UiNode, setup: &mut Setup, groups: &mut Groups) -> ResultAt<()> {
     let at = n.byte;
     let kind = literal(n, "type")?.unwrap();
+    if matches!(kind.as_str(), "radio" | "checkbox")
+        && let Some(mut checked) = take(n, ":checked")
+    {
+        if n.attributes
+            .iter()
+            .any(|a| a.role == Role::Model || a.name == "checked")
+        {
+            return Err((at, "Use a single checkbox state source".into()));
+        }
+        if !n.children.is_empty() {
+            return Err((at, "Choice inputs must be empty".into()));
+        }
+        role(n, &kind)?;
+        class(
+            n,
+            if kind == "radio" {
+                "rvRadioDefault"
+            } else {
+                "rvCheckboxDefault"
+            },
+        );
+        checked.name = "aria-checked".into();
+        checked.spelling = ":aria-checked".into();
+        n.attributes.extend([attr("type", kind, at), checked]);
+        return Ok(());
+    }
     let input_name = literal(n, "name")?;
     let value = literal(n, "value")?.unwrap_or_else(|| "on".into());
     if literal(n, "checked")?.is_some() {
@@ -287,6 +328,29 @@ fn check(n: &mut UiNode, setup: &mut Setup, groups: &mut Groups) -> ResultAt<()>
     n.attributes.push(attr("type", kind, at));
     n.attributes.push(attr(":aria-checked", state, at));
     handler(n, setup, "click", &body)
+}
+fn range_input(n: &mut UiNode) -> ResultAt<()> {
+    role(n, "slider")?;
+    class(n, "rvRangeDefault");
+    for (name, target) in [
+        ("min", "aria-valuemin"),
+        ("max", "aria-valuemax"),
+        ("value", "aria-valuenow"),
+        ("step", "$range-step"),
+    ] {
+        if let Some(a) = take(n, name) {
+            if a.role == Role::Literal {
+                n.attributes.push(selector_input(&a));
+            }
+            let key = if a.role == Role::Binding {
+                format!(":{target}")
+            } else {
+                target.into()
+            };
+            n.attributes.push(attr(&key, a.value, a.byte));
+        }
+    }
+    Ok(())
 }
 fn progress(n: &mut UiNode) -> ResultAt<()> {
     let at = n.byte;
@@ -381,13 +445,29 @@ fn select(n: &mut UiNode, setup: &mut Setup, inherited: bool) -> ResultAt<UiNode
         .iter()
         .map(|(_, v, l, d)| json!([v, l, d]))
         .collect::<Vec<_>>();
-    let m = model(n, setup, ValueType::String)?;
+    let bound = take(n, ":value");
+    let controlled = bound.is_some();
+    let m = if let Some(a) = bound {
+        if n.attributes.iter().any(|a| a.role == Role::Model)
+            || !name(&a.value)
+            || !setup
+                .interface
+                .properties
+                .get(&a.value)
+                .is_some_and(|p| p.ty == ValueType::String)
+        {
+            return Err((a.byte, "Expected one string ref for select :value".into()));
+        }
+        a.value
+    } else {
+        model(n, setup, ValueType::String)?
+    };
     let open = format!("__rvOpen{at}");
     let pending = format!("__rvPending{at}");
     let list = format!("__rvOptions{at}");
     let commit = format!("__rvChoose{at}");
     let step = format!("__rvStep{at}");
-    let routed = inherited || selection_events(n);
+    let routed = controlled || inherited || selection_events(n);
     register(setup, &open, ValueType::Bool, json!(false), at)?;
     register(setup, &pending, ValueType::String, json!(""), at)?;
     let table = json!(data);
@@ -419,7 +499,11 @@ fn select(n: &mut UiNode, setup: &mut Setup, inherited: bool) -> ResultAt<UiNode
         }
         selection_binding(n, [proposal.clone(), accept.clone(), discard.clone()]);
         clear = format!("{proposal}.value='';");
-        writeln!(setup.code,"function {accept}(){{if({proposal}.value){{{active}.value=false;{m}.value={proposal}.value.slice(1);{clear}}}}} function {discard}(){{{clear}}}").unwrap();
+        if controlled {
+            writeln!(setup.code,"function {accept}(){{{active}.value=false;{clear}}} function {discard}(){{{accept}()}}").unwrap();
+        } else {
+            writeln!(setup.code,"function {accept}(){{if({proposal}.value){{{active}.value=false;{m}.value={proposal}.value.slice(1);{clear}}}}} function {discard}(){{{clear}}}").unwrap();
+        }
         format!(
             "{baseline}={m}.value;{local}=__rvValue{at};{active}.value=true;{proposal}.value='+'+__rvValue{at};"
         )
@@ -585,6 +669,11 @@ fn walk(
             child.tag.as_str()
         };
         let popup = match tag {
+            "input" if child.attribute("type") == Some("range") => {
+                *used = true;
+                range_input(&mut child)?;
+                None
+            }
             "input" if matches!(child.attribute("type"), Some("checkbox" | "radio")) => {
                 *used = true;
                 check(&mut child, setup, groups)?;
@@ -618,7 +707,7 @@ fn walk(
 pub(super) fn native_styles(c: &mut Component) {
     if c.root.descendants().iter().any(|n| {
         !n.imported && matches!(n.tag.as_str(), "progress" | "select")
-            || matches!(n.attribute("type"), Some("checkbox" | "radio"))
+            || matches!(n.attribute("type"), Some("checkbox" | "radio" | "range"))
     }) || c.rust.as_ref().is_some_and(|m| !m.modules.is_empty())
     {
         let defaults = ruvue_css::parse(include_str!("choices.css"), 0).unwrap();
@@ -702,11 +791,21 @@ pub(super) fn native_controls(c: &mut Component) -> ResultAt<()> {
             } else {
                 child.tag.as_str()
             } {
+                "input" if child.attribute("type") == Some("range") => range_input(&mut child)?,
                 "progress" => progress(&mut child)?,
                 "option" => return Err((at, "Place option inside select".into())),
                 "select" => {
                     let (rows, default) = option_rows(&mut child)?;
-                    let field = model(&mut child, setup, ValueType::String)?;
+                    let bound = take(&mut child, ":value");
+                    let controlled = bound.is_some();
+                    let field = if let Some(a) = bound {
+                        if child.attributes.iter().any(|a| a.role == Role::Model) {
+                            return Err((at, "Use one select value source".into()));
+                        }
+                        a.value
+                    } else {
+                        model(&mut child, setup, ValueType::String)?
+                    };
                     let routed = inherited || selection_events(&child);
                     let data = rows
                         .iter()
@@ -718,7 +817,11 @@ pub(super) fn native_controls(c: &mut Component) -> ResultAt<()> {
                             &field,
                             data,
                             default,
-                            (routed, child.attribute("$entryName").is_some()),
+                            (
+                                routed || controlled,
+                                child.attribute("$entryName").is_some(),
+                                controlled,
+                            ),
                             at,
                         )
                         .map_err(|e| (e.offset, e.message))?;

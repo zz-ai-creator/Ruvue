@@ -1,0 +1,20 @@
+<script setup lang="js">
+const value=ref("")
+const log=ref("")
+let blocked=false
+function before(e){
+    if(e.inputType==="insertLineBreak" && e.data===null && e.cancelable){
+        log.value+=" before"
+        if(!blocked){blocked=true;e.preventDefault()}
+    }
+}
+function after(e){
+    log.value+=" "+e.inputType+"-"+e.data
+}
+</script>
+<template>
+  <window width="640px" height="180px">
+    <textarea aria-label="Memo" v-model="value" @beforeinput="before" @input="after"/>
+    <text>Trace{{ log }}|end</text>
+  </window>
+</template>

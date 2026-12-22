@@ -41,7 +41,14 @@ pub(crate) struct Style {
     pub(crate) visibility: Option<bool>,
     pub(crate) hide_scrollbars: bool,
     pub(crate) pointer_excluded: bool,
+    pub(crate) relative_background: Option<String>,
+    #[serde(default)]
+    pub underline_style: Option<(bool, Option<u32>)>,
+    #[serde(default)]
+    pub(crate) compositing_hint: bool,
+    pub(crate) range_vertical: bool,
     pub(crate) plain_control: bool,
+    plain_select: bool,
     pub(crate) transition: u64,
     #[serde(skip)]
     outline: Outline,
@@ -65,8 +72,7 @@ pub(crate) struct Style {
     families: Vec<String>,
     pub language: Option<String>,
     // HTML directionality survives independent CSS direction overrides.
-    #[serde(skip)]
-    html_rtl: bool,
+    pub(crate) html_rtl: bool,
     line: Option<f32>,
     #[serde(skip)]
     line_factor: Option<f32>,
@@ -86,7 +92,7 @@ pub(crate) struct Style {
     #[serde(skip)]
     pub(crate) atomic_inline: bool,
     ellipsis: bool,
-    scheme: Option<String>,
+    pub(crate) scheme: Option<String>,
     alpha: Option<u32>,
     text_alpha: Option<u32>,
     placeholder: Option<String>,
@@ -152,6 +158,20 @@ enum OutlineLine {
     Auto,
 }
 
+fn edge_color(v: &str, dark: bool) -> Option<Option<String>> {
+    if v.eq_ignore_ascii_case("currentcolor") {
+        return Some(None);
+    }
+    if let Some(pair) = v
+        .strip_prefix("light-dark(")
+        .and_then(|s| s.strip_suffix(')'))
+    {
+        let (a, b) = pair.split_once(',')?;
+        let (a, b) = (ink(a.trim())?, ink(b.trim())?);
+        return Some(Some(if dark { b } else { a }));
+    }
+    ink(v).map(Some)
+}
 impl Outline {
     fn width(v: &str) -> Option<f32> {
         match v {
@@ -160,20 +180,6 @@ impl Outline {
             "thick" => Some(5.),
             _ => px(v),
         }
-    }
-    fn color(v: &str, dark: bool) -> Option<Option<String>> {
-        if v.eq_ignore_ascii_case("currentcolor") {
-            return Some(None);
-        }
-        if let Some(pair) = v
-            .strip_prefix("light-dark(")
-            .and_then(|s| s.strip_suffix(')'))
-        {
-            let (a, b) = pair.split_once(',')?;
-            let (a, b) = (ink(a.trim())?, ink(b.trim())?);
-            return Some(Some(if dark { b } else { a }));
-        }
-        ink(v).map(Some)
     }
     fn parse(v: &str, dark: bool) -> Option<Self> {
         let mut result = Self::default();
@@ -195,7 +201,7 @@ impl Outline {
                     result.width = Self::width(&lower)
                 }
                 _ if !color => {
-                    result.color = Self::color(part, dark)?;
+                    result.color = edge_color(part, dark)?;
                     color = true;
                 }
                 _ => return None,
@@ -908,9 +914,9 @@ fn candidate_property(tag: &str, name: &str) -> bool {
 
 // A selector prefix can only affect this branch if its next compound
 // can occur here. Include every dynamic class candidate, even when inactive.
-fn can_continue(node: &UiNode, compound: &str, scope: Option<usize>) -> bool {
+fn can_match_here(node: &UiNode, compound: &str, scope: Option<usize>) -> bool {
     let name = selector(compound).0;
-    (scope.is_none_or(|id| node.scopes.contains(&id))
+    scope.is_none_or(|id| node.scopes.contains(&id))
         && name.split('.').all(|atom| {
             matches_atom(node, atom, |class| {
                 node.attributes.iter().any(|a| match a.role {
@@ -929,7 +935,11 @@ fn can_continue(node: &UiNode, compound: &str, scope: Option<usize>) -> bool {
                     _ => false,
                 })
             })
-        }))
+        })
+}
+
+fn can_continue(node: &UiNode, compound: &str, scope: Option<usize>) -> bool {
+    can_match_here(node, compound, scope)
         || node
             .children
             .iter()
@@ -1002,7 +1012,19 @@ pub(super) fn inherited_ids(
             .class
             .split_whitespace()
             .next_back()
-            .is_none_or(|last| can_continue(node, last, None))
+            .is_none_or(|last| {
+                // Layout inheritance reads the immediate parent only. A rule on
+                // a descendant cannot read through an intervening layout box.
+                let scope = rule.scope.filter(|_| {
+                    rule.local_prefix
+                        .is_none_or(|count| rule.class.split_whitespace().count() <= count)
+                });
+                can_match_here(node, last, scope)
+                    || node
+                        .inline_children
+                        .iter()
+                        .any(|child| can_continue(child, last, scope))
+            })
     });
     let mut buckets = BTreeMap::new();
     parents
@@ -1252,6 +1274,9 @@ impl Style {
             style.wrap = p.wrap;
             style.italic = p.italic;
             style.underline = p.underline;
+            if p.underline {
+                style.underline_style = p.underline_style;
+            }
             style.strike = p.strike;
             style.overline = p.overline;
             style.paragraph = p.paragraph;
@@ -1491,6 +1516,13 @@ impl Style {
                 style
                     .layout
                     .insert("display".into(), "Display::Block".into());
+            }
+            "$select-value" if parent.is_some_and(|p| p.plain_select) => {
+                // The author owns the padding and line box when appearance is none.
+                style
+                    .layout
+                    .insert("align_self".into(), "Some(AlignSelf::SAFE_CENTER)".into());
+                style.wrap = false;
             }
             "$select-value" => {
                 // The anonymous single-select value box uses a normal line box,
@@ -1917,8 +1949,17 @@ impl Style {
             // Background paints, including nested color-mix(), use the winning ink.
             .chain(cascade.iter().filter(|v| !v.2 && v.1.name == "color"))
             .chain(cascade.iter().filter(|v| {
-                !v.2 && !matches!(v.1.name.as_str(), "direction" | "color" | "box-shadow")
+                !v.2 && !matches!(
+                    v.1.name.as_str(),
+                    "direction" | "color" | "box-shadow" | "mask" | "mask-image"
+                )
             }))
+            // Resolve mixed radial stops against the winning definite width.
+            .chain(
+                cascade
+                    .iter()
+                    .filter(|v| !v.2 && matches!(v.1.name.as_str(), "mask" | "mask-image")),
+            )
             // Omitted shadow colors and currentColor use the winning text ink.
             .chain(cascade.iter().filter(|v| !v.2 && v.1.name == "box-shadow"))
             .chain(cascade.iter().filter(|v| v.2))
@@ -2539,7 +2580,7 @@ impl Style {
                             style.outline.color = match v {
                                 "inherit" => inherited.and_then(|o| o.color.clone()),
                                 _ if reset => None,
-                                _ => Outline::color(v, use_dark).ok_or_else(bad)?,
+                                _ => edge_color(v, use_dark).ok_or_else(bad)?,
                             }
                         }
                         _ => {
@@ -2575,11 +2616,44 @@ impl Style {
                                 | "border-right-color"
                                 | "border-bottom-color"
                                 | "border-left-color"
+                                | "text-decoration-color"
                         )
                     {
                         return Err((d.byte, "Expected two literal colors".into()));
                     }
                     v = if use_dark { dark.trim() } else { light.trim() };
+                }
+                if d.name == "will-change" && viewport.features.compositing_hint {
+                    if matches!(v, "auto" | "initial" | "unset") {
+                        style.compositing_hint = false;
+                        return Ok(());
+                    }
+                    if v.split(',')
+                        .all(|part| matches!(part.trim(), "transform" | "opacity"))
+                    {
+                        style.compositing_hint = true;
+                        return Ok(());
+                    }
+                }
+                if viewport.features.underline_style {
+                    match d.name.as_str() {
+                        "text-decoration-style" if matches!(v, "solid" | "double") => {
+                            style.underline_style.get_or_insert_default().0 = v == "double";
+                            return Ok(());
+                        }
+                        "text-decoration-color" => {
+                            let ink = if v.eq_ignore_ascii_case("currentcolor") {
+                                None
+                            } else {
+                                let (rgb, a) = color(v)
+                                    .ok_or((d.byte, "Invalid text decoration color".to_owned()))?;
+                                Some((rgb << 8) | u32::from(a))
+                            };
+                            style.underline_style.get_or_insert_default().1 = ink;
+                            return Ok(());
+                        }
+                        _ => {}
+                    }
                 }
                 if hint {
                     let key = v.to_ascii_lowercase();
@@ -2660,7 +2734,10 @@ impl Style {
                     }
                     return Ok(());
                 }
-                if edges.apply(&mut style, &d.name, v).ok_or_else(bad)? {
+                if edges
+                    .apply(&mut style, &d.name, v, use_dark)
+                    .ok_or_else(bad)?
+                {
                     return Ok(());
                 }
                 if d.name == "border-style" {
@@ -2682,7 +2759,7 @@ impl Style {
                     return Ok(());
                 }
                 if d.name == "border" {
-                    border_current = edges.shorthand(&mut style, v).ok_or_else(bad)?;
+                    border_current = edges.shorthand(&mut style, v, use_dark).ok_or_else(bad)?;
                     return Ok(());
                 }
                 let handled = motion
@@ -2810,14 +2887,14 @@ impl Style {
                 && origin.is_none()
                 && !d.name.starts_with("--")
                 && track_sources
-                && rules.iter().any(|rule| {
+                && let Some(owner) = rules.iter().find(|rule| {
                     rule.origin.is_none()
                         && rule.scope.unwrap_or(0) == node.scopes.first().copied().unwrap_or(0)
                         && rule.values.iter().any(|decl| std::ptr::eq(decl, d))
                 })
             {
                 Arc::make_mut(style.origins.get_or_insert_with(Default::default))
-                    .push((d.name.clone(), d.byte));
+                    .push((d.name.clone(), d.byte - owner.declaration_base));
             }
             if let Err((at, message)) = result {
                 if let (Some((file, warnings, base)), Some(before)) = (origin, previous) {
@@ -3035,6 +3112,7 @@ impl Style {
         // For select the native appearance flag controls the indicator only.
         // Keep its cascade separate from appearance until both have resolved.
         if node.source_tag == "select" {
+            style.plain_select = style.plain_control;
             style.plain_control |= hide_indicator;
         }
         edges.finish(&mut style, border_current);
@@ -3378,6 +3456,16 @@ impl Style {
                 };
                 return Some(());
             }
+            "writing-mode"
+                if node.source_tag == "input" && node.attribute("type") == Some("range") =>
+            {
+                self.range_vertical = match v {
+                    "horizontal-tb" | "initial" | "unset" => false,
+                    "vertical-lr" | "vertical-rl" => true,
+                    _ => return None,
+                };
+                return Some(());
+            }
             "direction" => direction(v)?,
             "mask-image" | "mask" if node.tag != "window" => {
                 let current = self
@@ -3385,7 +3473,11 @@ impl Style {
                     .map_or((self.color.unwrap_or(0), 255), |c| (c >> 8, c as u8));
                 let simple = effects::radial_mask(v);
                 let layer = if simple.is_none() && !matches!(v, "none" | "initial" | "unset") {
-                    Some(layers::parse(v, current)?)
+                    let width = self
+                        .layout
+                        .get("size.width")
+                        .and_then(|s| s.strip_prefix("length(")?.strip_suffix(')')?.parse().ok());
+                    Some(layers::parse_mask(v, current, width)?)
                 } else {
                     None
                 };
@@ -3412,6 +3504,16 @@ impl Style {
                 } else {
                     Some(effects::transform(v)?)
                 };
+                return Some(());
+            }
+            "background" | "background-image"
+                if node.tag == "div" && ruvue_css::relative::parse(v).is_some() =>
+            {
+                self.relative_background = Some(v.into());
+                self.effects.underlays.clear();
+                self.effects.layer_background = None;
+                self.effects.gradient = None;
+                self.effects.overlay = None;
                 return Some(());
             }
             "background" | "background-image"
@@ -3456,6 +3558,7 @@ impl Style {
                 }
                 self.effects.underlays.clear();
                 self.effects.layer_background = None;
+                self.relative_background = None;
                 self.effects.overlay = effects::overlay(v, dark);
                 self.effects.gradient = if v == "none" || self.effects.overlay.is_some() {
                     None
@@ -3557,6 +3660,8 @@ impl Style {
                 };
                 return Some(());
             }
+            // Lists currently have no generated marker. Only accept explicit suppression.
+            "list-style-type" | "list-style" if v.eq_ignore_ascii_case("none") => return Some(()),
             "box-sizing" => match v {
                 "border-box" => "BoxSizing::BorderBox",
                 "content-box" => "BoxSizing::ContentBox",
@@ -3852,6 +3957,12 @@ impl Style {
             }
             "flex-grow" | "flex-shrink" => format!("{:?}", number(v)?),
             "flex-basis" => dimension(v)?,
+            "position" if v == "static" => {
+                // Taffy uses Relative as its default. Preserve the distinction
+                // between normal flow and an explicitly positioned box.
+                self.layout.remove("position");
+                return Some(());
+            }
             "position" => match v {
                 "absolute" => "Position::Absolute",
                 "relative" => "Position::Relative",
@@ -4071,7 +4182,7 @@ impl Style {
             value["align"] = serde_json::json!(self.resolved_align());
         }
         let map = value.as_object_mut()?;
-        for key in ["basis", "content", "tokens", "rem", "scheme"] {
+        for key in ["basis", "content", "tokens", "rem"] {
             map.remove(key);
         }
         for (key, formula) in &self.viewport {
@@ -4754,6 +4865,40 @@ pub fn selector(s: &str) -> (&str, usize) {
 #[cfg(test)]
 mod selector_list_tests {
     use super::*;
+
+    #[test]
+    fn inherited_layout_distinguishes_only_reachable_parent_reads() {
+        let mut source = ruvue_compiler::compile(
+            r#"<template><div class="panel"><div class="inner"/></div></template>
+               <style>.inner { width: inherit; }</style>"#,
+            std::path::Path::new("."),
+        )
+        .unwrap();
+        let parents = ["20", "30"].map(|width| {
+            let mut style = Style::default();
+            style.layout.insert("size.width".into(), width.into());
+            style
+        });
+        let ids = |node: &UiNode, rules: &[StyleRule]| inherited_ids(node, rules, &parents, None);
+        let panel = source
+            .root
+            .descendants()
+            .into_iter()
+            .find(|n| n.attribute("class") == Some("panel"))
+            .unwrap();
+        assert_eq!(ids(panel, &source.styles), [0, 0]);
+        let inner = &panel.children[0];
+        assert_eq!(ids(inner, &source.styles), [0, 1]);
+        let rule = source
+            .styles
+            .iter_mut()
+            .find(|r| r.class == "inner")
+            .unwrap();
+        rule.scope = Some(usize::MAX);
+        assert_eq!(ids(inner, std::slice::from_ref(rule)), [0, 0]);
+        rule.local_prefix = Some(0);
+        assert_eq!(ids(inner, std::slice::from_ref(rule)), [0, 1]);
+    }
 
     #[test]
     fn placeholder_alpha_and_custom_properties_are_scoped() {
@@ -5675,6 +5820,42 @@ mod selector_list_tests {
             let style = css_box(&format!("transition:width 200ms linear;{suffix}")).unwrap();
             assert_eq!(style.effects.width_ns, ns, "{suffix}");
         }
+    }
+
+    #[test]
+    fn positioned_paint_tracks_computed_position() {
+        for (css, positioned) in [
+            ("display:flex", false),
+            ("position:relative;display:flex", true),
+            ("position:absolute", true),
+            ("position:relative;position:static", false),
+        ] {
+            assert_eq!(
+                css_box(css).unwrap().layout.contains_key("position"),
+                positioned,
+                "{css}"
+            );
+        }
+    }
+
+    #[test]
+    fn transparent_border_preserves_geometry_and_paint() {
+        let s = css_box("box-sizing:border-box;border-radius:10000px;border:1px solid transparent")
+            .unwrap();
+        for side in ["left", "right", "top", "bottom"] {
+            assert_eq!(s.layout[&format!("border.{side}")], "length(1.0)");
+        }
+        assert_eq!(s.border.as_deref(), Some("ui::Ink::Rgba(0)"));
+    }
+
+    #[test]
+    fn themed_border_shorthand_after_substitution() {
+        let s =
+            css_box("--stroke:light-dark(#d1d1d1,#666666);border:1px solid var(--stroke)").unwrap();
+        assert_eq!(s.layout["border.left"], "length(1.0)");
+        assert_eq!(s.border, ink("#d1d1d1"));
+        let s = css_box("color-scheme:dark;border:light-dark(#d1d1d1,#666666) solid 1px").unwrap();
+        assert_eq!(s.border, ink("#666666"));
     }
 
     #[test]

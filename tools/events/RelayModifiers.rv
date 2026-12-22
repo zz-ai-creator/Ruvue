@@ -1,0 +1,20 @@
+<script lang="rust">
+use crate::views::PressField;
+#[derive(Default)]
+struct State { count:i32, bubbles:i32 }
+impl State {
+    fn consume(&mut self,e:PointerEvent){
+        assert!(e.default_prevented());
+        self.count+=1;
+    }
+    fn observe(&mut self){self.bubbles+=1;}
+}
+</script>
+<template>
+  <window width="400px" height="320px">
+    <div @click="observe()">
+      <PressField label="Local" :default-checked="true" @click.once.prevent.stop="consume"/>
+    </div>
+    <text>Calls {{ count }} bubbles {{ bubbles }}!</text>
+  </window>
+</template>

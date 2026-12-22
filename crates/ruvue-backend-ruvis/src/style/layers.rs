@@ -78,6 +78,7 @@ fn field(p: &mut Parser<'_>, conic: bool) -> Parsed<LayerField> {
     let mut prelude = false;
     let mut angle = 0.;
     let mut radii = None;
+    let mut closest = false;
     if conic {
         if p.try_parse(|q| q.expect_ident_matching("from")).is_ok() {
             angle = turns(p)?;
@@ -87,6 +88,12 @@ fn field(p: &mut Parser<'_>, conic: bool) -> Parsed<LayerField> {
         prelude = p.try_parse(|q| q.expect_ident_matching("ellipse")).is_ok();
         if let Ok(x) = p.try_parse(|q| q.expect_percentage()) {
             radii = Some([x, p.expect_percentage()?]);
+            prelude = true;
+        } else if p
+            .try_parse(|q| q.expect_ident_matching("closest-side"))
+            .is_ok()
+        {
+            closest = true;
             prelude = true;
         } else if p
             .try_parse(|q| q.expect_ident_matching("farthest-corner"))
@@ -104,6 +111,9 @@ fn field(p: &mut Parser<'_>, conic: bool) -> Parsed<LayerField> {
     if prelude {
         p.expect_comma()?;
     }
+    if closest {
+        radii = Some(center.map(|c| c.abs().min((1. - c).abs())));
+    }
     Ok(if conic {
         // CSS starts at twelve o'clock. Both systems increase clockwise.
         LayerField::Conic(center, angle - 0.25)
@@ -118,10 +128,13 @@ fn field(p: &mut Parser<'_>, conic: bool) -> Parsed<LayerField> {
 }
 
 pub(super) fn parse(value: &str, current: (u32, u8)) -> Option<LayerFill> {
-    let mut parser = Parser::new(value);
-    parse_one(&mut parser, current)
+    parse_mask(value, current, None)
 }
-fn parse_one(parser: &mut Parser<'_>, current: (u32, u8)) -> Option<LayerFill> {
+pub(super) fn parse_mask(value: &str, current: (u32, u8), width: Option<f32>) -> Option<LayerFill> {
+    let mut parser = Parser::new(value);
+    parse_one(&mut parser, current, width)
+}
+fn parse_one(parser: &mut Parser<'_>, current: (u32, u8), width: Option<f32>) -> Option<LayerFill> {
     let name = parser.expect_function().ok()?.to_ascii_lowercase();
     let conic = match name.as_str() {
         "linear-gradient" => false,
@@ -158,6 +171,31 @@ fn parse_one(parser: &mut Parser<'_>, current: (u32, u8)) -> Option<LayerFill> {
                     if conic {
                         return turns(q).map(Some);
                     }
+                    // CSS radial gradient lengths are measured along the
+                    // horizontal radius of the ending ellipse.
+                    if let LayerField::Radial(_, radii) = &field {
+                        q.skip_whitespace();
+                        let start = q.position();
+                        if matches!(q.next()?, Token::Function(_)) {
+                            q.parse_nested_block(|inner| -> Parsed<()> {
+                                while inner.next().is_ok() {}
+                                Ok(())
+                            })?;
+                        }
+                        let length = super::values::measure(q.slice_from(start))
+                            .ok_or_else(ParseError::unexpected_token)?;
+                        if length.vw != 0. || length.vh != 0. {
+                            return Err(ParseError::unexpected_token());
+                        }
+                        if length.px == 0. {
+                            return Ok(Some(length.percent));
+                        }
+                        let radius = width.ok_or_else(ParseError::unexpected_token)? * radii[0];
+                        if radius <= 0. {
+                            return Err(ParseError::unexpected_token());
+                        }
+                        return Ok(Some(length.percent + length.px / radius));
+                    }
                     if q.expect_number()? == 0. {
                         Ok(Some(0.))
                     } else {
@@ -188,6 +226,17 @@ fn parse_one(parser: &mut Parser<'_>, current: (u32, u8)) -> Option<LayerFill> {
                         item.0 = Some(start + delta * (j + 1) as f32);
                     }
                     previous = i;
+                }
+            }
+            // Non-repeating conic fields extend the endpoint colors. A
+            // coincident pair alone would have no span in the renderer.
+            if conic && stops.first().unwrap().0 == stops.last().unwrap().0 {
+                let (first, last) = (stops[0], *stops.last().unwrap());
+                if first.0.unwrap() > 0. {
+                    stops.insert(0, (Some(0.), first.1));
+                }
+                if last.0.unwrap() < 1. {
+                    stops.push((Some(1.), last.1));
                 }
             }
             Ok(LayerFill {
@@ -323,8 +372,18 @@ fn stop_interpolation_and_geometry() {
     )
     .unwrap();
     assert_eq!(mask.field, LayerField::Radial([0.5, 0.5], [0.3, 0.5]));
+    let sector = parse("conic-gradient(red 20%,blue 20%)", current).unwrap();
+    assert_eq!(
+        sector.stops,
+        [
+            (0., 0xff0000ff),
+            (0.2, 0xff0000ff),
+            (0.2, 0x0000ffff),
+            (1., 0x0000ffff)
+        ]
+    );
     for invalid in [
-        "conic-gradient(red 20%,blue 20%)",
+        "conic-gradient(red 20%,blue 19%)",
         "conic-gradient(red 90%,blue 20%)",
         "repeating-conic-gradient(red,blue)",
         "radial-gradient(ellipse 0% 30%,red,blue)",
@@ -338,7 +397,7 @@ fn stop_interpolation_and_geometry() {
 fn conic_requires_square_geometry_and_rejects_unrepresentable_stops() {
     for (size, image) in [
         ("width:80px;height:40px", "conic-gradient(red,blue)"),
-        ("width:80px;height:80px", "conic-gradient(red 50%,blue 50%)"),
+        ("width:80px;height:80px", "conic-gradient(red 50%,blue 49%)"),
         (
             "width:80px;height:80px",
             "repeating-conic-gradient(red,blue)",
@@ -473,4 +532,42 @@ fn whole_tile_shorthands_reset_images_and_validate_each_layer() {
     ] {
         assert!(stack(raw, current, true).is_none(), "{raw}");
     }
+}
+
+#[test]
+fn radial_stop_lengths_use_horizontal_ending_radius() {
+    let css = "radial-gradient(closest-side,transparent calc(100% - 3px - 1px),white calc(100% - 3px) calc(100% - 1px),transparent 100%)";
+    let fill = parse_mask(css, (0, 255), Some(32.)).unwrap();
+    assert_eq!(
+        fill.stops.iter().map(|s| s.0).collect::<Vec<_>>(),
+        [0.75, 0.8125, 0.9375, 1.]
+    );
+    assert!(parse_mask(css, (0, 255), None).is_none());
+    assert!(parse_mask(css, (0, 255), Some(0.)).is_none());
+    let fill = parse_mask(
+        "radial-gradient(closest-side at 25% 50%,red 2px,blue 75%)",
+        (0, 255),
+        Some(32.),
+    )
+    .unwrap();
+    assert_eq!(fill.stops[0].0, 0.25);
+}
+
+#[test]
+fn radial_mask_uses_winning_variables_even_before_dimensions() {
+    let source = r#"<template><window><div/></window></template><style>
+        div { mask-image: radial-gradient(closest-side,
+              transparent calc(100% - var(--stroke) - 1px),
+              white calc(100% - var(--stroke)) calc(100% - 1px), transparent 100%);
+              width:16px; height:32px; --stroke:3px }
+        div { width:32px }
+    </style>"#;
+    let c = ruvue_compiler::compile(source, std::path::Path::new(".")).unwrap();
+    let refs = c.styles.iter().collect::<Vec<_>>();
+    let style = super::Style::lower(&c.root.children[0], &refs, None, &[], 0, 640.).unwrap();
+    let fill = style.effects.layer_mask.unwrap();
+    assert_eq!(
+        fill.stops.iter().map(|s| s.0).collect::<Vec<_>>(),
+        [0.75, 0.8125, 0.9375, 1.]
+    );
 }

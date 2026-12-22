@@ -567,7 +567,12 @@ impl Preview {
                     "ArrowUp" if multi => Edit::Up(shift),
                     "ArrowDown" if multi => Edit::Down(shift),
                     "Enter" if multi => Edit::Type("\n".into()),
-                    "ArrowUp" | "ArrowDown" | "Enter" => return Ok(()),
+                    // Single-line readonly fields collapse either vertical arrow
+                    // to the start. Shift extends the selection in both modes.
+                    "ArrowUp" => Edit::Home(shift),
+                    "ArrowDown" if !shift && editing.is_some_and(ui::Editor::is_read_only) => Edit::Home(false),
+                    "ArrowDown" => Edit::End(shift),
+                    "Enter" => return Ok(()),
                     "Home" => Edit::Home(shift),
                     "End" => Edit::End(shift),
                     "Backspace" => Edit::Backspace,
@@ -588,6 +593,8 @@ impl Preview {
             // Unbound arrows do not alter closed controls on the desktop.
             "Home" | "End" | "PageUp" | "PageDown" | "Backspace" | "Delete" | "ArrowLeft"
             | "ArrowRight" | "ArrowDown" | "ArrowUp" => return Ok(()),
+            // Printable keys have already reached keydown listeners. Only editors insert text.
+            s if s.chars().count()==1 => return Ok(()),
             _ => return Err(format!("Unsupported key {key}")),
         };
         if let Some(h) = self.scene.dispatch(event) {

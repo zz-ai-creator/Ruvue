@@ -7,7 +7,7 @@ impl InputTree {
             tree.start_drag(h, xy, offer, tree.drag_modifiers.get())
         });
         let tree = self.clone();
-        scene.on_drag_move(move |h, xy| tree.move_drag(h, xy, tree.drag_modifiers.get()));
+        scene.on_drag_move(move |h, xy| { tree.move_drag(h, xy, tree.drag_modifiers.get()); });
         install_end(scene, self.clone());
     }
 }

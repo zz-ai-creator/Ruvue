@@ -447,7 +447,7 @@
     "rust_component_root_bindings_and_radio_values_are_checked": ["cli", "workspace"],
     "rust_counter_real_hosts": ["hosts"],
     "rust_model_observers_require_matching_types": ["cli", "workspace"],
-    "rust_native_method_receives_only_a_real_event_snapshot": ["desktop", "features", "workspace"],
+    "rust_native_method_receives_only_a_real_event": ["desktop", "features", "workspace"],
     "rust_preserves_delimiters": ["workspace"],
     "rust_tag_boundaries_are_checked_before_host_compilation": ["cli", "workspace"],
     "ruvis::inputs::edits_and_missing_dependencies": ["cli", "workspace"],

@@ -1,0 +1,176 @@
+[
+  {
+    "focus": "Locked"
+  },
+  {
+    "key": "Home"
+  },
+  {
+    "key": "Shift+End"
+  },
+  {
+    "assertSelection": {
+      "label": "Locked",
+      "text": "ABCD"
+    }
+  },
+  {
+    "key": "ArrowUp"
+  },
+  {
+    "assertSelection": {
+      "label": "Locked",
+      "text": ""
+    }
+  },
+  {
+    "key": "Shift+ArrowRight"
+  },
+  {
+    "assertSelection": {
+      "label": "Locked",
+      "text": "A"
+    }
+  },
+  {
+    "key": "Home"
+  },
+  {
+    "key": "Shift+End"
+  },
+  {
+    "assertSelection": {
+      "label": "Locked",
+      "text": "ABCD"
+    }
+  },
+  {
+    "key": "ArrowDown"
+  },
+  {
+    "assertSelection": {
+      "label": "Locked",
+      "text": ""
+    }
+  },
+  {
+    "key": "Shift+ArrowRight"
+  },
+  {
+    "assertSelection": {
+      "label": "Locked",
+      "text": "A"
+    }
+  },
+  {
+    "key": "Home"
+  },
+  {
+    "key": "ArrowRight"
+  },
+  {
+    "key": "Shift+ArrowDown"
+  },
+  {
+    "assertSelection": {
+      "label": "Locked",
+      "text": "BCD"
+    }
+  },
+  {
+    "key": "Shift+ArrowUp"
+  },
+  {
+    "assertSelection": {
+      "label": "Locked",
+      "text": "A"
+    }
+  },
+  {
+    "focus": "Editable"
+  },
+  {
+    "key": "Home"
+  },
+  {
+    "key": "Shift+End"
+  },
+  {
+    "assertSelection": {
+      "label": "Editable",
+      "text": "ABCD"
+    }
+  },
+  {
+    "key": "ArrowUp"
+  },
+  {
+    "assertSelection": {
+      "label": "Editable",
+      "text": ""
+    }
+  },
+  {
+    "key": "Shift+ArrowRight"
+  },
+  {
+    "assertSelection": {
+      "label": "Editable",
+      "text": "A"
+    }
+  },
+  {
+    "key": "Home"
+  },
+  {
+    "key": "Shift+End"
+  },
+  {
+    "assertSelection": {
+      "label": "Editable",
+      "text": "ABCD"
+    }
+  },
+  {
+    "key": "ArrowDown"
+  },
+  {
+    "assertSelection": {
+      "label": "Editable",
+      "text": ""
+    }
+  },
+  {
+    "key": "Shift+ArrowLeft"
+  },
+  {
+    "assertSelection": {
+      "label": "Editable",
+      "text": "D"
+    }
+  },
+  {
+    "key": "Home"
+  },
+  {
+    "key": "ArrowRight"
+  },
+  {
+    "key": "Shift+ArrowDown"
+  },
+  {
+    "assertSelection": {
+      "label": "Editable",
+      "text": "BCD"
+    }
+  },
+  {
+    "key": "Shift+ArrowUp"
+  },
+  {
+    "assertSelection": {
+      "label": "Editable",
+      "text": "A"
+    }
+  }
+]

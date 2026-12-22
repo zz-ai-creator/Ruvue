@@ -1,0 +1,19 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { value:String, log:String }
+impl State {
+    fn block(&mut self,e:InputEvent){
+        if e.data()==Some("X"){
+            e.prevent_default();
+            if e.default_prevented(){self.log.push('!');}
+        }
+    }
+    fn record(&mut self,e:InputEvent){self.log.push_str(e.target().value.as_deref().unwrap());}
+}
+</script>
+<template>
+ <window width="640px" height="180px">
+  <input aria-label="Name" v-model="value" @beforeinput="block" @input="record"/>
+  <text>Log{{ log }}</text>
+ </window>
+</template>

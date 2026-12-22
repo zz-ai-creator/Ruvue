@@ -1,5 +1,5 @@
 //! E0 listener lowering. The result is independent of the script engine.
-use crate::events::Kind;
+use ruvue_web::events::Kind;
 #[derive(Debug, PartialEq, Eq)]
 pub struct Diagnostic {
     pub byte: usize,
@@ -84,7 +84,7 @@ pub fn dynamic_path(name: &str) -> Option<&str> {
     }
     if suffix.is_empty()
         || suffix.starts_with('.')
-            && crate::events::ALL
+            && ruvue_web::events::ALL
                 .iter()
                 .any(|spec| lower(&format!("@{}{suffix}", spec.name), Handler::Any, 0).is_ok())
     {
@@ -110,9 +110,18 @@ pub fn control_steps(handler: &str) -> Option<&str> {
     }
     (!steps.is_empty()).then_some(steps)
 }
+/// None denotes a different action. A guarded click reads cancellation after modifiers.
+pub fn template_click(handler: &str, canceled: bool) -> Option<bool> {
+    match handler {
+        "@clickCurrent" => Some(true),
+        "@clickUnlessCanceled" => Some(!canceled),
+        _ => None,
+    }
+}
 pub fn host_action(handler: &str) -> bool {
     control_steps(handler).is_some()
         || handler.starts_with("@drag/")
+        || template_click(handler, false).is_some()
         || matches!(handler, "@setPointerCapture" | "@releasePointerCapture")
 }
 /// Common tail after interface-specific fields in a queued native listener.
@@ -401,6 +410,51 @@ impl Call {
         }
     }
 }
+/// Host capability groups are independent of the Web event vocabulary.
+pub fn required_host(kind: Kind) -> &'static str {
+    use Kind::*;
+    match kind {
+        Click | Auxclick | Contextmenu | Pointerdown | Pointermove | Pointerup | Pointerover
+        | Pointerout | Pointercancel | Gotpointercapture | Lostpointercapture | Pointerenter
+        | Pointerleave | Dblclick | Mousedown | Mouseup | Mousemove | Mouseover | Mouseout
+        | Mouseenter | Mouseleave | Wheel | Keydown | Keyup | Focus | Blur | Focusin | Focusout
+        | Scroll | Scrollend => "native-input",
+        Beforeinput | Input | Change | Select | Selectionchange | Compositionstart
+        | Compositionupdate | Compositionend | Copy | Cut | Paste | Submit | Reset | Invalid
+        | Formdata => "editing-form",
+        Beforetoggle | Toggle | Cancel | Close | Dragstart | Drag | Dragend | Dragenter
+        | Dragover | Drop | Dragleave => "activation",
+        Load | Error | Abort | Resize | Transitionrun | Transitionstart | Transitionend
+        | Transitioncancel | Animationstart | Animationiteration | Animationend
+        | Animationcancel => "render-resource",
+        Custom => "dispatch",
+    }
+}
+
+/// Candidate delivery path. Field projection alone does not imply a producer.
+pub fn candidate_binding(spec: &ruvue_web::events::Spec) -> &'static str {
+    match spec.name {
+        "copy" | "cut" | "paste" => "clipboard-preview=1",
+        "selectionchange" | "select" => {
+            "editor-commands; selection-events=1 for pointer and document"
+        }
+        "cancel" | "close" => "dialog popup-events=1",
+        "dragstart" | "drag" | "dragend" => "drag-events=1",
+        "formdata" => "ordered-string-snapshot",
+        "beforetoggle" => "html-popover",
+        "toggle" => "details-anchored-popup-and-html-popover",
+        "click" => "native-click",
+        "input" => "controlled-value",
+        "change" => "checkbox-radio-editor-single-select",
+        "load" | "error" => "img-request",
+        "abort" => "router-only",
+        "resize" => "window-size",
+        _ if matches!(spec.interface, "TransitionEvent" | "AnimationEvent") => "css-motion",
+        _ if crate::event_binding::native_fields(spec.name).is_some() => "projected",
+        _ => "unverified",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

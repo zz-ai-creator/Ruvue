@@ -1,0 +1,8 @@
+[
+ {"click":"Check"},{"assertVisible":"X"},
+ {"click":"Check"},{"assertVisible":"XTB"},
+ {"click":"Check"},{"assertVisible":"XTBTB"},
+ {"click":"Check"},{"assertVisible":"XTBTBFB"},
+ {"click":"Independent"},{"assertFocused":"Independent"},{"assertVisible":"XTBTBFBT"},
+ {"assertSemantics":{"label":"Independent","role":"Switch","checked":true}}
+]

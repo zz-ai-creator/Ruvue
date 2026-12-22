@@ -1,0 +1,7 @@
+[
+  {"pointerDown":[30,60]},{"pointerUp":[30,60]},{"assertVisible":"Hits1!"},
+  {"click":"Toggle"},{"key":"Tab"},{"assertFocused":"After"},
+  {"pointerDown":[30,60]},{"pointerUp":[30,60]},{"assertVisible":"Hits1!"},
+  {"click":"Toggle"},{"key":"Tab"},{"assertFocused":"Inside"},
+  {"key":"Enter"},{"assertVisible":"Hits2!"},{"key":"Tab"},{"assertFocused":"After"}
+]

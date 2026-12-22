@@ -1,0 +1,25 @@
+<template>
+  <window width="400px" height="260px">
+    <div class="panel"><div id="surface"/></div>
+    <button @click="read">Measure</button>
+    <text>Log {{ status }}!</text>
+  </window>
+</template>
+<style>
+.panel { width: 200px; height: 80px; overflow: auto; display: flex; flex-direction: column; }
+#surface { width: 400px; height: 280px; flex-shrink: 0; transform: translateX(20px); }
+</style>
+<script lang="rust">
+#[derive(Default)]
+struct State { status: String }
+impl State {
+    fn read(&mut self, _event: PointerEvent, tasks: &mut Tasks<Self>) {
+        let Some(node) = tasks.host().document().get_element_by_id("surface") else { return };
+        let sample = move || node.get_bounding_client_rect()
+            .map(|r| format!("{}/{}/{}/{}", r.x, r.y, r.width, r.height))
+            .unwrap_or_default();
+        self.status = sample();
+        tasks.after("read", 10, move |s| s.status.push_str(&format!(" {}", sample()))).unwrap();
+    }
+}
+</script>

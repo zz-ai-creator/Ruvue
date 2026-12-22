@@ -1,0 +1,6 @@
+[
+  {"focus":"Alpha"},{"key":"Enter"},{"assertFocused":"Gamma"},{"assertVisible":"Logaczo!"},
+  {"focus":"Alpha"},{"key":"Enter"},{"assertFocused":"Gamma"},{"assertVisible":"Logaocz!"},
+  {"focus":"Alpha"},{"key":"Enter"},{"assertFocused":"Gamma"},{"assertVisible":"Logaobdxcz!"},
+  {"focus":"Alpha"},{"key":"Enter"},{"assertFocused":"Gamma"},{"assertVisible":"Logaobidxcz!"}
+]

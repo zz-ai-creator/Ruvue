@@ -1,0 +1,92 @@
+<template>
+ <window width="480px" height="240px">
+  <div id="outer" @click="bubble"><button id="leaf" @click="target">Leaf</button></div>
+  <button @click="install">Install</button>
+  <input id="edit" aria-label="Title" v-model="title"/>
+  <button @click="replay">Replay</button>
+  <text>Log{{ log }}!</text>
+ </window>
+</template>
+<script setup lang="ts">
+import {document} from "ruvue/host"
+let captured=null
+const title=ref("")
+const log=ref("")
+function bubble(e:Event){ log.value+=e.defaultPrevented?"B":"b" }
+function target(e:Event){ log.value+=e.defaultPrevented?"T":"t" }
+function replay(){
+  const edit=document.getElementById("edit")
+  edit.addEventListener("click",e=>{
+    log.value+=e===captured && !e.isTrusted && e.target===edit && e.currentTarget===edit && e.eventPhase===e.AT_TARGET?"R":"?"
+  },{once:true})
+  const result=edit.dispatchEvent(captured)
+  log.value+=!result && captured.defaultPrevented && captured.currentTarget===null && captured.composedPath().length===0?"D":"?"
+}
+function verifyConstructors(view){
+  const seen=[]
+  const init={
+    get pointerId(){seen.push("pointer");return 4294967295},
+    get buttons(){seen.push("buttons");return -1},
+    get clientX(){seen.push("x");return 12.5},
+    get button(){seen.push("button");return 65535},
+    get detail(){seen.push("detail");return 4294967297},
+    get bubbles(){seen.push("bubbles");return true},
+    pressure:0.2,width:1.2
+  }
+  const pen=new view.PointerEvent("ink",init)
+  if(seen.join(",")!=="bubbles,detail,button,buttons,x,pointer")return false
+  if(pen.pointerId!==-1||pen.button!==-1||pen.buttons!==65535||pen.detail!==1||
+    pen.clientX!==12.5||pen.width!==1.2||pen.pressure!==Math.fround(0.2))return false
+  if(new view.InputEvent("input",{data:42}).data!=="42"||
+    new view.InputEvent("input",{data:null}).data!==null||
+    new view.KeyboardEvent("keydown",{location:-1}).location!==4294967295||
+    new view.WheelEvent("wheel",{deltaMode:-1}).deltaMode!==4294967295)return false
+  for(const probe of [
+    ()=>new view.Event("x",false),
+    ()=>new view.MouseEvent("click",{relatedTarget:{}}),
+    ()=>new view.FocusEvent("focus",{view:{}}),
+    ()=>new view.SubmitEvent("submit",{submitter:{}}),
+    ()=>new view.InputEvent("input",{dataTransfer:{}}),
+    ()=>new view.FormDataEvent("formdata",{formData:{}}),
+    ()=>new view.Event(Symbol("type")),
+    ()=>new view.InputEvent("input",{data:Symbol("data")}),
+    ()=>new view.PointerEvent("x",{pressure:1e50}),
+    ()=>new view.WheelEvent("wheel",{deltaX:Infinity}),
+    ()=>new view.MouseEvent("click",{clientX:NaN}),
+    ()=>new view.AnimationEvent("a",{elapsedTime:Infinity})
+  ]){
+    try{probe();return false}catch(error){if(error.name!=="TypeError")return false}
+  }
+  const edit=document.getElementById("edit")
+  const focus=new view.FocusEvent("focus",{view,relatedTarget:edit})
+  return new view.Event("x",null).type==="x" && focus.view===view && focus.relatedTarget===edit
+}
+function install(){
+  if(!verifyConstructors(document.defaultView))log.value+="?"
+  const edit=document.getElementById("edit")
+  edit.addEventListener("beforeinput", e=>{
+    log.value+=e instanceof document.defaultView.InputEvent && e.target===edit && e.data==="x" && e.inputType==="insertText"?"X":"?"
+    e.preventDefault()
+    e.stopImmediatePropagation()
+  },{once:true})
+  edit.addEventListener("beforeinput", e=>{ log.value+="N" })
+  edit.addEventListener("input", e=>{ log.value+=e instanceof document.defaultView.InputEvent ? e.target.value : "?" })
+  const outer=document.getElementById("outer")
+  const leaf=document.getElementById("leaf")
+  outer.addEventListener("click", e=>{
+    const EventClass=document.defaultView.Event
+    if(!(e instanceof document.defaultView.PointerEvent) || !(e instanceof document.defaultView.MouseEvent) || !(e instanceof document.defaultView.UIEvent) || !(e instanceof EventClass) || e.CAPTURING_PHASE!==e.eventPhase) log.value+="?"
+    if(Reflect.set(e,"type","forged") || Reflect.set(e,"isTrusted",true)) log.value+="?"
+    try{leaf.dispatchEvent(e);log.value+="?"}
+    catch(error){if(error.name!=="InvalidStateError")log.value+="?"}
+    captured=e
+    log.value+=e.target===leaf && e.currentTarget===outer && e.composedPath()[0]===leaf && e.target.id==="leaf" && e.currentTarget.id==="outer" && e.eventPhase===1?"C":"?"
+    e.preventDefault()
+  },{capture:true,once:true})
+  leaf.addEventListener("click", e=>{
+    if(e.currentTarget!==leaf || (e.defaultPrevented ? captured!==e : captured===e || captured.currentTarget!==null || captured.eventPhase!==0 || captured.composedPath().length!==0)) log.value+="?"
+    log.value+=e.defaultPrevented?"L":"l"
+    e.preventDefault()
+  },{passive:true})
+}
+</script>

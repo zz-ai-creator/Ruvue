@@ -1,0 +1,17 @@
+<template>
+  <window width="400px" height="300px">
+    <div style="display:flex;flex-direction:column;width:300px">
+      <button style="height:40px" @click="toggle()">Toggle</button>
+      <div :inert="locked"><button style="height:40px;width:200px" @click="hit()">Inside</button></div>
+      <div inert><button style="height:40px" @click="hit()">Static</button></div>
+      <button style="height:40px">After</button>
+      <text>Hits{{ count }}!</text>
+    </div>
+  </window>
+</template>
+<script setup lang="ts">
+const locked=ref(false)
+const count=ref(0)
+function toggle(){locked.value=!locked.value}
+function hit(){count.value++}
+</script>

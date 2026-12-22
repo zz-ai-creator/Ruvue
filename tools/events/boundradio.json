@@ -1,0 +1,9 @@
+[
+ {"key":"Tab"},{"assertFocused":"One"},
+ {"key":"ArrowRight"},{"assertFocused":"Two"},{"assertVisible":"Log B!"},
+ {"assertSemantics":{"label":"One","role":"Radio","checked":true}},
+ {"assertSemantics":{"label":"Two","role":"Radio","checked":false}},
+ {"key":"Space"},{"assertVisible":"Log BC!"},
+ {"assertSemantics":{"label":"Two","role":"Radio","checked":true}},
+ {"key":"ArrowLeft"},{"assertFocused":"One"},{"assertVisible":"Log BCA!"}
+]

@@ -1,0 +1,8 @@
+[
+  {"assertVisible":"No selection"},{"assertVisible":"Missing"},{"assertHidden":"Items 0"},
+  {"click":"Advance"},{"assertVisible":"Items 0"},
+  {"click":"Items 0"},{"assertVisible":"Logone=!"},{"assertVisible":"Selected 0"},
+  {"click":"Advance"},{"assertVisible":"Items 3"},
+  {"click":"Items 3"},{"assertVisible":"Logone=a,b|é!"},{"assertVisible":"Selected 2"},
+  {"click":"Advance"},{"assertHidden":"Items 3"},{"assertHidden":"Items 0"}
+]

@@ -6,7 +6,7 @@ use ruvue_runtime::events;
 // Rust dynamic listeners can only refer to common Event fields.
 fn project_native_fields(
     router:&ruvue_runtime::events::Router, ctx:&ruvue_runtime::events::Context<'_>,
-    handler:&str, input_tree:&Option<std::rc::Weak<standard_input::InputTree>>,
+    handler:&str,
     values:&mut Vec<ruvue_runtime::Value>,
 )->bool {
     use ruvue_runtime::{Value as V,events::{Data,Kind}};
@@ -61,12 +61,12 @@ fn project_native_fields(
         _=>{}
     }
     // A select or choice produces Event, not InputEvent. Rust still needs
-    // fixed scalar offsets before the common EventSnapshot tail.
+    // fixed scalar offsets before the common event fields.
     let choice_value=if matches!(ctx.event.kind(),Kind::Click|Kind::Input|Kind::Change){
-        input_tree.as_ref().and_then(|t|t.upgrade()).and_then(|t|t.choice_values.borrow().get(&ctx.target()).cloned())
+        router.choice_value(ctx.target())
     }else{None};
     if !(/* @script_payload */true) && ctx.target()!=ctx.current_target {
-        let abi=handler.strip_prefix("rvOnScalar").or_else(||handler.strip_prefix("rvOn")).unwrap_or("");
+        let abi=handler.strip_prefix("rvOnLive").or_else(||handler.strip_prefix("rvOnScalar")).or_else(||handler.strip_prefix("rvOn")).unwrap_or("");
         if (abi.starts_with("Editor") || abi.starts_with("Value")) && let Some(value)=choice_value.as_deref() {
             values.push(V::String(value.into()));
         }
@@ -95,16 +95,67 @@ fn project_native_fields(
         }else if let Some(checked)=router.radio_checked(ctx.target()){
             values.extend([V::Bool(checked),V::Bool(false)]);
         }
-        if let Some(value)=choice_value{values.push(V::String(value.into()));}
+        if let Some(value)=choice_value{
+            values.push(V::String(value.into()));
+            if /* @script_payload */true {
+                let kind=if router.checkbox(ctx.target()).is_some(){"checkbox"}else{"radio"};
+                values.push(V::String(kind.into()));
+            }
+        }
     }
     true
 }
+fn dispatch_model(router:&ruvue_runtime::events::Router,ctx:&ruvue_runtime::events::Context<'_>,queue:&std::cell::RefCell<Vec<RoutedCall>>,port:&ruvue_runtime::ListenerPort,event:&str,row:&str,version:Option<&str>){
+    use ruvue_runtime::Value as V;
+    let args=if let Some(g)=version {vec![V::String(row.into()),V::String(g.into())]}
+        else if !row.is_empty() && event.starts_with("__rvRowExpr"){vec![V::String(row.into())]}
+        else {vec![]};
+    let result=port.invoke(router.listener_frame(ctx),handler(event),args);
+    queue.borrow_mut().push(RoutedCall::Listener(result.map(|_|())));
+}
+fn register_script(reg:&mut ruvue_runtime::app::Registration,passive:bool,id:u64,
+    bridge:std::rc::Weak<std::cell::RefCell<Option<ruvue_runtime::ListenerPort>>>,
+    queue:std::rc::Weak<std::cell::RefCell<Vec<RoutedCall>>>) {
+    reg.script_listener(passive,move|router,ctx|{
+        let (Some(port),Some(queue))=(bridge.upgrade().and_then(|p|p.borrow().clone()),queue.upgrade()) else{return};
+        let mut args=vec![ruvue_runtime::Value::String(id.to_string())];
+        if !project_native_fields(router,ctx,"",&mut args){return}
+        router.project_script_listener(ctx,&mut args,true);
+        let result=port.invoke(router.listener_frame(ctx),"__rvWebEvent",args);
+        if let Ok(decision)=&result{decision.apply(ctx);}
+        queue.borrow_mut().push(RoutedCall::Listener(result.map(|_|())));
+    });
+}
+fn dispatch_listener(router:&ruvue_runtime::events::Router,ctx:&ruvue_runtime::events::Context<'_>,queue:&std::cell::RefCell<Vec<RoutedCall>>,port:Option<&ruvue_runtime::ListenerPort>,event:&str,row:&str,notification:bool,mut values:Vec<ruvue_runtime::Value>){
+    use ruvue_runtime::Value as V;
+    let active=event.starts_with("rvOnLive");
+    router./* @projection */project_listener(ctx,&mut values,!active && !event.starts_with("rvOnScalar"));
+    if active { values.push(V::String(String::new())); }
+    if let Some(port)=port {
+        let (method,mut args)=/* @dom_method */("__rvStandard",vec![V::String(event.into()),V::String(row.into())]);
+        args.extend(values);
+        if notification && (ctx.event.kind()==ruvue_runtime::events::Kind::Click || port.serving_request()) && ctx.target()==ctx.current_target && router.only_listener(ctx) {
+            queue.borrow_mut().push(RoutedCall::Notification(method.into(),args,Box::new(router.listener_frame(ctx))));
+            return;
+        }
+        let result=port.invoke(router.listener_frame(ctx),method,args);
+        if let Ok(decision)=&result {decision.apply(ctx);}
+        queue.borrow_mut().push(RoutedCall::Listener(result.map(|_|())));
+    } else {
+        queue.borrow_mut().push(RoutedCall::Listener(Err(ruvue_runtime::Error::Closed)));
+    }
+}
 #[derive(Default)]
 struct NativeEvents {
+    // @range_state
+    focus_requests:std::rc::Rc<std::cell::RefCell<Vec<(u64,ruvue_runtime::events::Element)>>>,
+    document:std::rc::Rc<std::cell::RefCell<ruvue_runtime::app::ListenerDocument>>,
+    port:Option<ruvue_runtime::ListenerPort>,
+    web_port:std::rc::Rc<std::cell::RefCell<Option<ruvue_runtime::ListenerPort>>>,
     tree:std::rc::Rc<standard_input::InputTree>,
     dynamic:bool,
     hooks:WebHooks,
-    subscriptions:BTreeMap<u64,ruvue_runtime::app::Registration>,
+    subscriptions:std::rc::Rc<std::cell::RefCell<BTreeMap<u64,ruvue_runtime::app::Registration>>>,
     bound:BTreeMap<Key,(Handle,u64,Vec<(String,String,Option<String>)>,std::rc::Rc<[Option<String>]>)>,
     dynamic_names:std::collections::HashMap<(Handle,usize),(String,ruvue_runtime::events::Site)>,
     sources:std::collections::HashMap<Handle,ui::ListenerId>,
@@ -113,6 +164,7 @@ struct NativeEvents {
     // @dialog_state
     proposals:std::collections::HashMap<ruvue_runtime::events::Element,String>,
     selection_configured:bool,
+    accepted_select:std::rc::Rc<std::cell::Cell<Option<ruvue_runtime::events::Element>>>,
     motions:standard_input::MotionQueue,
     pseudo_origins:std::collections::HashMap<Handle,(ruvue_runtime::events::Element,&'static str)>,
     toggles:standard_input::ToggleQueue,
@@ -192,7 +244,7 @@ impl Live {
     fn queue_toggle(&self,target:Handle,opening:bool,source:Option<Handle>) {
         self.native_events.toggles.push(&self.native_events.tree,target,opening,source);
     }
-    fn sync_standard(&mut self,scene:&mut Scene)->Result<(),String>{
+    fn sync_standard(&mut self,scene:&mut Scene,switches:usize)->Result<(),String>{
         use ruvue_runtime::events::{Data,Handler,Kind,Site,event_binding};
         use ruvue_runtime::Value as V;
         let needs_input=self.needs_standard_input() || self.native_events.dynamic;
@@ -204,8 +256,10 @@ impl Live {
             // @drag_install
             // @dialog_install
             let dismissal=self.light_dismiss.clone();
+            // @range_init
             tree.observe_raw(move |scene,event,reply|{
                 use ui::{PointerPhase,RawInput};
+                // @range_raw
                 let mut state=dismissal.borrow_mut();
                 if let RawInput::Key{event,..}=event && event.pressed && event.key=="Tab"
                     && !reply.prevent_default && !event.ctrl && !event.alt && !event.meta
@@ -266,7 +320,37 @@ impl Live {
             let mut parts=name.split('.');
             (name.starts_with('[') || matches!(parts.next(),Some("scroll"|"scrollend")))&&parts.any(|p|p=="capture")
         }));
+        // A sibling editor may observe edits requested by the terminal click.
+        // Its input listeners still run synchronously during the edit.
+        let notifications=!state.dynamic && self.specs.iter().all(|s|
+            s.standard.iter().all(|(name,_,_)|*name=="click" || (s.editor.is_some() && *name=="input")) &&
+            !matches!(s.source_tag,"form"|"details"|"dialog"|"a"|"label") &&
+            s.popover.is_none() && s.popup.is_none() && s.href.is_none() && s.href_field.is_none());
         let mut selected=Vec::new();
+        {
+            let mut document=state.document.borrow_mut();
+            document.begin();
+            for key in &self.order {
+                let spec=&self.specs[key.0];
+                let Some(m)=self.mounted.get(key) else{continue};
+                let parent=m.logical_parent(&self.mounted,&self.specs)
+                    .filter(|(k,_)|self.specs[k.0].source_element()).map(|(_,m)|m.instance);
+                if !spec.source_element(){
+                    if spec.source_tag.is_empty() && let Some(owner)=parent {
+                        m.with_source_text(spec,|text|document.append_text(owner,text));
+                    }
+                    continue
+                }
+                document.push(m.instance,parent,spec.source_tag,m.semantics.element_id.as_deref(),m.semantics.bound_role.or(spec.authored_role),
+                    spec.query_classes.iter().filter_map(|&(name,g,l)|
+                        ((g==0 || switches & g != 0) && (l==0 || m.classes & l != 0)).then_some(name)));
+                document.set_html_rtl(m.instance,spec.html_rtl);
+                if let Some(attrs)=m.semantics.button_attrs.as_ref(){document.button_attributes(m.instance,attrs);}
+                m.with_source_text(spec,|text|document.append_text(m.instance,text));
+            }
+            document.finish();
+        }
+        // @range_cleanup
         state.disclosures.retain(|el,_| tree.router.mounted(*el));
         for key in &self.order{
             let Some(m)=self.mounted.get(key) else{continue};
@@ -281,11 +365,19 @@ impl Live {
                 state.toggles.push(tree,owner.handle,open,None);
             }
             let spec=&self.specs[key.0];
-            let checkbox=spec.source_tag=="input" && spec.role==Some("checkbox");
+            // @range_register
+            let checkbox=spec.source_tag=="input" && matches!(spec.role,Some("checkbox"|"switch"));
             let radio=spec.source_tag=="input" && spec.role==Some("radio");
+            let blocked=m.semantics.inert || m.hidden || (m.disabled && !m.semantics.focusable_disabled) || /* @focus_blocked */ false;
+            let associate=|el|{
+                state.document.borrow_mut().associate(m.instance,el,blocked);
+            };
+            let sync_disabled=|el|tree.router.set_disabled_control(el,m.disabled && !m.semantics.focusable_disabled && matches!(spec.source_tag,"button"|"input"|"select"|"textarea"|"option"|"optgroup")).map_err(|e|format!("Disabled state: {e:?}"));
             let sync_choice=|el|->Result<(),String>{
+                let fields=m.semantics.choice.as_ref().ok_or("Missing choice fields")?;
+                tree.router.set_choice_value(el,&fields.value).map_err(|e|format!("Choice value: {e:?}"))?;
                 if radio {
-                    let name=spec.radio_group.ok_or("Missing radio group")?;
+                    let name=m.semantics.radio_group().ok_or("Missing radio group")?;
                     let form=Self::owner_key(&self.specs,&self.order,&self.mounted,key).map(|k|self.mounted[k].handle);
                     let group=format!("{:?}",(name,radio_owner(name,&key.1)?,form));
                     tree.router.set_radio(el,group.into(),m.state)
@@ -302,7 +394,10 @@ impl Live {
             let observe_scroll=dynamic.iter().any(|name|matches!(name.as_deref(),Some("scroll"|"scrollend"))) || spec.standard.iter().any(|(name,_,_)| matches!(name.split('.').next(),Some("scroll"|"scrollend")))
                 || captures_scroll && (m.css_scroll || spec.editor.is_some() || m.semantics.element_id.is_some());
             if state.bound.contains_key(key) && let Some(el)=tree.element(h){
-                tree.router.set_id(el,m.semantics.element_id.as_deref()).map_err(|e|format!("Element id: {e:?}"))?;
+                associate(el);
+                sync_disabled(el)?;
+                tree.router.set_instance(el,m.instance).map_err(|e|format!("Element instance: {e:?}"))?;
+            tree.router.set_id(el,m.semantics.element_id.as_deref()).map_err(|e|format!("Element id: {e:?}"))?;
                 state.hooks.template(tree,scene,m,el,true,observe_scroll)?;
                 if checkbox || radio {sync_choice(el)?;}
                 continue
@@ -312,6 +407,8 @@ impl Live {
             let parent=m.logical_parent(&self.mounted,&self.specs).and_then(|(_,parent)|tree.element(parent.handle));
             // @dialog_register
             let el=tree.mount(h,parent).map_err(|e|format!("Event tree: {e:?}"))?;
+            associate(el);
+            sync_disabled(el)?;
             if let Some(parent)=parent {
                 if !spec.source_element(){tree.retarget_input(h,parent);}
                 match spec.source_tag {
@@ -320,19 +417,31 @@ impl Live {
                     _=>{}
                 }
             }
+            tree.router.set_instance(el,m.instance).map_err(|e|format!("Element instance: {e:?}"))?;
             tree.router.set_id(el,m.semantics.element_id.as_deref()).map_err(|e|format!("Element id: {e:?}"))?;
             if checkbox || radio {
                 sync_choice(el)?;
-                tree.choice_values.borrow_mut().insert(el,spec.entry_value.unwrap_or("on").into());
+
+                if state.port.is_some() {
+                    let model=spec.event.map(|name|handler(name).to_string()).unwrap_or_default();
+                    state.document.borrow_mut().register_choice(m.instance,tree.router.script_choice(el,&model,&key.1));
+                }
                 // Vue installs the choice model on change, ahead of user bubble listeners.
                 if let Some(action)=spec.event {
                     let action=action.to_owned();
                     let queue=self.keys.clone();
                     let at=key.clone();
                     let version=m.generation.clone();
+                    let port=state.port.clone();
+                    let resets=self.reset_choices.clone();
                     tree.router.listen(el,Kind::Change,Default::default(),move|router,ctx|{
                         if ctx.target()==el {
                             let checked=router.checkbox(el).is_none_or(|state|state.checked);
+                            // Make the model visible to subsequent synchronous change listeners.
+                            if let Some(port)=&port && resets.borrow().is_empty() {
+                                dispatch_model(router,ctx,&queue,port,&action,&at.1,version.as_deref());
+                                return;
+                            }
                             queue.borrow_mut().push(RoutedCall::Choice(action.clone(),at.clone(),h,version.clone(),checked));
                         }
                     }).map_err(|e|format!("Choice model: {e:?}"))?;
@@ -343,9 +452,14 @@ impl Live {
                 let queue=self.keys.clone();
                 let row=key.1.clone();
                 let version=m.generation.clone();
-                tree.router.listen(el,Kind::Change,Default::default(),move|_,ctx|{
+                let port=state.port.clone();
+                let accepted=state.accepted_select.clone();
+                tree.router.listen(el,Kind::Change,Default::default(),move|router,ctx|{
                     if ctx.target()==el && matches!(ctx.event.data(),Data::SelectValue(_)){
-                        queue.borrow_mut().push(RoutedCall::Key(accept.clone(),row.clone(),version.clone()));
+                        if let Some(port)=&port {
+                            dispatch_model(router,ctx,&queue,port,&accept,&row,version.as_deref());
+                            accepted.set(Some(el));
+                        }
                     }
                 }).map_err(|e|format!("Select model: {e:?}"))?;
             }
@@ -368,10 +482,16 @@ impl Live {
                 let queue=self.keys.clone();
                 let input_tree=matches!(plan.kind,Kind::Click|Kind::Input|Kind::Change).then(||std::rc::Rc::downgrade(tree));
                 let mut site=Site::default();
+                let notification=notifications && ((name=="click" && matches!(spec.source_tag,"button"|"div"|"span"))
+                    || (name=="input" && spec.editor.is_some()))
+                    && spec.event.is_none() && spec.switch.is_none() && spec.close.is_none()
+                    && spec.selection.is_none() && !event.starts_with("rvOnLive");
                 let action=event.to_owned();
+                let port=state.port.clone();
+                // @static_script_binding
                 site.install(&tree.router,el,plan,move|router,ctx|{
                     let event=action.as_str();
-                    if ctx.apply_controls(event){return}
+                    if router.apply_template_action(ctx,event){return}
                     if let Data::Pointer(p)=ctx.event.data(){
                         match event {
                             "@setPointerCapture"=>{let _=router.set_pointer_capture(ctx.current_target,p.pointer_id);return;}
@@ -391,11 +511,11 @@ impl Live {
                     }
                     let mut values=Vec::new();
                     if let Some(version)=&version{values.extend([V::String(version.clone()),V::String(row.clone())]);}
-                    if !project_native_fields(router,ctx,event,&input_tree,&mut values){return}
+                    if !project_native_fields(router,ctx,event,&mut values){return}
                     if ctx.target()==el && ctx.event.kind()==Kind::Input && let Some(tree)=input_tree.as_ref().and_then(|t|t.upgrade()){tree.handled_edit(ctx.target());}
-                    router.project_listener(ctx,&mut values,!event.starts_with("rvOnScalar"));
-                    queue.borrow_mut().push(RoutedCall::Standard(action.clone(),row.clone(),values));
+                    dispatch_listener(router,ctx,&queue,port.as_ref(),event,&row,notification,values);
                 }).map_err(|e|format!("Listener: {e:?}"))?;
+                // @script_site
             }
             state.hooks.template(tree,scene,m,el,false,drop_target)?;
             if fresh && spec.popup.is_some_and(|(..,anchored)|anchored) && spec.close.is_none(){
@@ -429,23 +549,25 @@ impl Live {
                 let row=key.1.clone();
                 let version=m.versions[spec.keys.len()+i].clone();
                 if matches!(kind,Kind::Change|Kind::Input) && spec.editor.is_some(){tree.watch_change(el);}
-                let input_tree=matches!(kind,Kind::Click|Kind::Input|Kind::Change).then(||std::rc::Rc::downgrade(tree));
+
                 let action=event.to_owned();
+                let port=state.port.clone();
                 site.bind(&tree.router,el,&format!("@{ty}{mods}"),Handler::Any,byte,move|router,ctx|{
                     let event=action.as_str();
-                    if ctx.apply_controls(event){return}
+                    if router.apply_template_action(ctx,event){return}
                     let mut values=Vec::new();
                     if let Some(version)=&version{values.extend([V::String(version.clone()),V::String(row.clone())]);}
-                    if /* @script_payload */true && !project_native_fields(router,ctx,event,&input_tree,&mut values){return}
-                    router.project_listener(ctx,&mut values,!event.starts_with("rvOnScalar"));
-                    queue.borrow_mut().push(RoutedCall::Standard(action.clone(),row.clone(),values));
+                    if /* @script_payload */true && !project_native_fields(router,ctx,event,&mut values){return}
+                    dispatch_listener(router,ctx,&queue,port.as_ref(),event,&row,false,values);
                 }).map_err(|e|format!("Dynamic listener at byte {}: {}",e.byte,e.reason))?;
                 if kind==Kind::Resize && state.resize.is_none(){state.resize=Some((el,None));}
+                // @dynamic_script_binding
+                // @script_site
                 previous.clone_from(ty);
             }
             state.hooks.template(tree,scene,m,el,false,drop_target)?;
         }
-        let registrations=&mut state.subscriptions;
+        let mut subscriptions=state.subscriptions.borrow_mut();let registrations=&mut *subscriptions;
         registrations.retain(|_,registration|{
             let target=Self::lookup_instance(&self.positions,&self.order,&self.mounted,registration.instance).map(|(_,m)|m)
                 .and_then(|m|tree.element(m.handle));
@@ -459,18 +581,18 @@ impl Live {
         }
         // Finish mounting the path before publishing the two independent events.
         for key in &self.order {
-            let Some([_,accept,discard])=self.specs[key.0].selection else{continue};
+            let Some([_,_,discard])=self.specs[key.0].selection else{continue};
             let Some(m)=self.mounted.get(key) else{continue};
             let Some(el)=tree.element(m.handle) else{continue};
             if let Some(text)=m.semantics.proposal.as_deref().and_then(|s|s.strip_prefix('+')){
                 if !state.proposals.get(&el).is_some_and(|old|old==text){
                     state.proposals.insert(el,text.into());
-                    selected.push((key,m,el,text,accept,discard));
+                    selected.push((key,m,el,text,discard));
                 }
             }else{state.proposals.remove(&el);}
         }
-        for (key,m,el,text,accept,discard) in selected {
-            let begin=self.keys.borrow().len();
+        for (key,m,el,text,discard) in selected {
+            state.accepted_select.set(None);
             for kind in [Kind::Input,Kind::Change] {
                 if !tree.router.mounted(el){break;}
                 let event=ruvue_runtime::events::Event::new(kind,Data::SelectValue(text.into()),true,false)
@@ -478,7 +600,7 @@ impl Live {
                 tree.router.dispatch(el,&event).map_err(|e|format!("Select dispatch: {e:?}"))?;
             }
             let mut queue=self.keys.borrow_mut();
-            if !queue[begin..].iter().any(|r|matches!(r,RoutedCall::Key(id,_,_) if *id==accept)) {
+            if state.accepted_select.take()!=Some(el) {
                 queue.push(RoutedCall::Key(discard.to_owned(),key.1.clone(),m.generation.clone()));
             }
         }

@@ -1,0 +1,5 @@
+[
+  {"assertVisible":"First"},{"assertVisible":"Second"},
+  {"assertSemantics":{"label":"First","role":"Separator","orientation":"horizontal","labelledBy":"label-1"}},
+  {"assertSemantics":{"label":"Second","role":"Separator","orientation":"horizontal","labelledBy":"label-3"}}
+]

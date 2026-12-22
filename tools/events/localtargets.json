@@ -1,0 +1,7 @@
+[
+  {"click":"Listen"},{"assertVisible":"Listening"},
+  {"setViewport":{"width":480,"height":200,"scale":1}},
+  {"click":"Inspect"},{"assertVisible":"Log CBRM!"},
+  {"setViewport":{"width":320,"height":200,"scale":1}},
+  {"click":"Inspect"},{"assertVisible":"Log CBXRM!"}
+]

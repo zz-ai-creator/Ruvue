@@ -3,6 +3,14 @@
 const __newTimers=(()=>{
     const nodes=new WeakMap(),paths=new WeakMap(),gradients=new WeakMap();
     const signals=new WeakMap();
+/*WEB:synthetic*/
+    const platformRows=new Map();
+/*WEB_PLATFORM*/
+    // A component may mount more than once in this Worker. Subscription IDs
+    // are allocated by the host, independent of component-local clocks.
+    function __rvNotifyPlatform(){}
+    __rvNotifyPlatform.__rvRow=(id,event)=>platformRows.get(id)?.receive(event);
+    globalThis.__rvWebEvent=(id,...payload)=>__rvCallPlatform(id,...payload);
     let abortOrder=0,signalOrder=0;
     const hex=Array.from({length:256},(_,n)=>n.toString(16).padStart(2,"0"));
     return function(observe) {
@@ -63,9 +71,8 @@ const __newTimers=(()=>{
                     if(!row||row.pending===undefined)continue;
                     const {target,observer,pending:record}=row;
                     if(!record){observation.get(observer).remove(target);continue}
-                    const {rect}=record;
                     if(!batches.has(observer))batches.set(observer,[]);
-                    batches.get(observer).push([id,observation.get(observer).kind==="resize"?{target,borderBoxSize:[{inlineSize:rect.width,blockSize:rect.height}]}:
+                    batches.get(observer).push([id,observation.get(observer).kind==="resize"?resizeEntry(target,record):
                         intersectionEntry(target,record)]);
                 }
                 for(const [observer,batch] of batches){
@@ -130,6 +137,7 @@ const __newTimers=(()=>{
                     s.orphan=true;refresh(s)
                 }
                 signalOwners.clear();
+                signalRegistrations=new WeakMap();
                 for(const lease of borrowed.values())lease.release();
                 borrowed.clear();
                 for(const id of pathIds)releasePath(id);
@@ -219,9 +227,10 @@ const __newTimers=(()=>{
 /*WEB:canvas*/
 /*WEB:element*/
 /*WEB:document*/
+            if (!dispose && typeof __rvEventNodes !== "undefined") __rvEventNodes.reference=reference;
             return {
                 takeWebError: () => live ? call("takeWebError") : null,
-                document,
+                document, Event, CustomEvent,
                 getComputedStyle: el => web(tokenOf(el),"style"),
                 watchHost: watch,
                 takeResult: ticket => live ? call("takeResult", ticket) : null,

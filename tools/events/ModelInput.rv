@@ -6,8 +6,8 @@ impl State {
  fn capture(&mut self,value:String,ty:String,data:String){
     self.captured=format!(" {ty}:{data}:{value}/{}",self.title);
  }
- fn see(&mut self,e:EventSnapshot,value:String,ty:String,data:String,composing:bool){
-    if e.event_type()=="input" && !e.cancelable && !composing {
+ fn see(&mut self,e:Event,value:String,ty:String,data:String,composing:bool){
+    if e.event_type()=="input" && !e.cancelable() && !composing {
       if self.pending!=format!("{ty}:{data}"){self.log.push_str("mismatch");}
       self.pending.clear();
       self.log.push_str(&self.captured);

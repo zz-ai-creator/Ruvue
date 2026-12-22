@@ -119,6 +119,7 @@ pub use ruvue_view::web::WebChanges;
 struct State {
     web_ready: u8,
     web_paused: bool,
+    serving_request: bool,
     origin: TimeOrigin,
     performance: VecDeque<PerformanceEntry>,
     performance_observers: BTreeMap<u64, PerformanceQueue>,
@@ -349,9 +350,9 @@ impl Host {
             }
             ("takeWebError", []) => serde_json::json!(self.take_web_error()),
             ("subscription", []) => serde_json::json!(self.next_subscription()),
-            ("events", [Text(ids)]) => {
+            ("retiredSubscriptions", [Text(ids)]) => {
                 let ids: Vec<u64> = serde_json::from_str(ids).map_err(err)?;
-                serde_json::json!(self.take_events(&ids))
+                serde_json::json!(self.retired_subscriptions(&ids))
             }
             ("subscribed", [Text(id)]) => {
                 serde_json::json!(id.parse().is_ok_and(|id| self.subscribed(id)))

@@ -384,7 +384,7 @@ fn lower_with_features(
         }
     }
     for n in &ui.nodes {
-        for field in &n.class_fields {
+        for field in n.class_fields.iter().flat_map(|field| field.split('|')) {
             if field != "$popover-open"
                 && !field.starts_with('.')
                 && !component
@@ -454,9 +454,88 @@ fn template_classes(root: &UiNode) -> std::collections::BTreeSet<&str> {
     names
 }
 
+// Keep independent fields first so DOM class queries and relation masks
+// retain their bit positions. Each equality group uses 0 for no match and
+// 1..=N for its alternatives. A bit is the disjunction of its input fields.
+// Host field identifiers cannot contain the OR separator.
+fn pack_choices(local: &[(&str, String)], ordinary: usize) -> (Vec<String>, Vec<usize>) {
+    let mut fields: Vec<_> = local[..ordinary]
+        .iter()
+        .map(|(_, key)| key.clone())
+        .collect();
+    let mut codes = vec![0; local.len()];
+    let mut groups = BTreeMap::<&str, Vec<usize>>::new();
+    for (i, (name, _)) in local.iter().enumerate() {
+        if i < ordinary {
+            codes[i] = 1 << i;
+        } else {
+            groups
+                .entry(name.split_once('=').unwrap().0)
+                .or_default()
+                .push(i);
+        }
+    }
+    for group in groups.values() {
+        let base = fields.len();
+        for (ordinal, &i) in group.iter().enumerate() {
+            codes[i] = (ordinal + 1) << base;
+        }
+        for bit in 0..group.len().ilog2() + 1 {
+            fields.push(
+                group
+                    .iter()
+                    .filter(|&&i| codes[i] & (1 << (base + bit as usize)) != 0)
+                    .map(|&i| local[i].1.as_str())
+                    .collect::<Vec<_>>()
+                    .join("|"),
+            );
+        }
+    }
+    (fields, codes)
+}
+
+// A data attribute can equal at most one literal. Keep the all-off
+// alternative for missing and unknown values, and retain the wire bit order.
+fn local_variants(local: &[(&str, String)], mask: usize) -> Result<Vec<usize>, String> {
+    let mut groups = std::collections::BTreeMap::<&str, usize>::new();
+    let mut independent = 0;
+    let mut variants = vec![0usize];
+    for (index, (name, _)) in local.iter().enumerate() {
+        if index >= usize::BITS as usize {
+            return Err("Too many local selector alternatives".into());
+        }
+        let bit = 1usize << index;
+        if mask & (bit << 13) != 0 {
+            return Err("Local attribute choices overlap the node's relation bits".into());
+        }
+        let alternatives =
+            if let Some((key, _)) = name.strip_prefix("@[data-").and_then(|n| n.split_once('=')) {
+                let set = groups.entry(key).or_default();
+                *set |= bit;
+                *set
+            } else {
+                independent += 1;
+                if independent > 8 {
+                    return Err("At most eight local class conditions per node".into());
+                }
+                0
+            };
+        for i in 0..variants.len() {
+            if variants[i] & alternatives == 0 {
+                variants.push(variants[i] | bit);
+                if variants.len() > 8192 {
+                    return Err("Too many inherited style combinations".into());
+                }
+            }
+        }
+    }
+    Ok(variants)
+}
+
 impl StaticUi {
     fn inline_lines(&mut self, native_direction: bool) -> Result<(), (usize, &'static str)> {
         let mut bidi = vec![false; self.nodes.len()];
+        let mut replaced = vec![false; self.nodes.len()];
         let mut groups = vec![(false, true); self.nodes.len()];
         for child in &self.nodes {
             let Some(parent) = child.parent else { continue };
@@ -470,6 +549,7 @@ impl StaticUi {
                 {
                     continue;
                 }
+                replaced[parent] |= s.atomic_inline && child.source_tag == "svg";
                 groups[parent].0 |= s.atomic_inline;
                 groups[parent].1 &= s.atomic_inline;
             }
@@ -507,7 +587,7 @@ impl StaticUi {
         for (n, &line) in self.nodes.iter_mut().zip(&lines) {
             let item = n.parent.is_some_and(|id| lines[id]);
             n.style_owner = *owners
-                .entry((n.style_owner, line, item, bidi[n.id]))
+                .entry((n.style_owner, line, item, bidi[n.id], replaced[n.id]))
                 .or_insert(n.id);
             if line || item {
                 for s in Arc::make_mut(&mut n.styles)
@@ -522,7 +602,10 @@ impl StaticUi {
                             .layout
                             .get("direction")
                             .is_some_and(|v| v.ends_with("::Rtl"));
-                        if native_direction && s.block_container() && (rtl || bidi[n.id]) {
+                        if native_direction
+                            && s.block_container()
+                            && (rtl || bidi[n.id] || replaced[n.id])
+                        {
                             s.inline_direction = Some(rtl);
                         }
                         s.inline_line();
@@ -587,6 +670,7 @@ impl StaticUi {
             .collect();
         let mut bindings = vec![];
         let mut local = vec![];
+        let mut choices = Vec::new();
         for attr in &node.attributes {
             if attr.role == Role::Reference {
                 let i = self
@@ -627,14 +711,16 @@ impl StaticUi {
                     }) {
                         return Err((attr.byte, format!("Unknown CSS class {class}")));
                     }
-                    if let Some(i) = self.switches.iter().position(|s| s == flag.trim()) {
+                    if class.starts_with("@[data-") {
+                        choices.push((class, flag.trim().to_owned()));
+                    } else if let Some(i) = self.switches.iter().position(|s| s == flag.trim()) {
                         bindings.push((class, 1usize << i));
                         query_classes.push((class.to_owned(), 1usize << i, 0));
                     } else {
-                        if local.len() >= 8 {
+                        if local.len() >= 19 {
                             return Err((
                                 attr.byte,
-                                "At most eight local class conditions per node".into(),
+                                "At most nineteen local selector fields per node".into(),
                             ));
                         }
                         query_classes.push((class.to_owned(), 0, 1 << (local.len() + 13)));
@@ -654,10 +740,10 @@ impl StaticUi {
                             .is_some_and(|(key, [off, on])| key == attr.spelling && off != on)
                     })
                 }) {
-                    if local.len() >= 8 {
+                    if local.len() >= 19 {
                         return Err((
                             attr.byte,
-                            "At most eight local class and attribute conditions per node".into(),
+                            "At most nineteen local selector fields per node".into(),
                         ));
                     }
                     local.push((attr.spelling.as_str(), attr.value.clone()));
@@ -721,6 +807,8 @@ impl StaticUi {
                 _ => {}
             }
         }
+        let ordinary = local.len();
+        local.extend(choices);
         let mut styles = vec![];
         let mut live_styles = Vec::new();
         let mut buckets: BTreeMap<u64, Vec<usize>> = BTreeMap::new();
@@ -818,6 +906,26 @@ impl StaticUi {
                 rule
             })
             .collect();
+        let local_bits = local_variants(&local, 0).map_err(|e| (node.byte, e))?;
+        let (class_fields, codes) = pack_choices(&local, ordinary);
+        if class_fields.len() > 19 || (((1usize << class_fields.len()) - 1) << 13) & state_mask != 0
+        {
+            return Err((
+                node.byte,
+                "Local selector bits exceed available style slots".into(),
+            ));
+        }
+        let sources = relations::sources(node, relations, &local);
+        if local.len() > 8
+            && sources
+                .iter()
+                .any(|r| r[3] != 0 && matches!(r[1],0..=4|15..=17))
+        {
+            return Err((
+                node.byte,
+                "Relational source selectors support eight local conditions".into(),
+            ));
+        }
         // Projected body children remain siblings in the source tree. Their
         // token reads and selector paths must survive this intermediate box.
         let disclosure = matches!(
@@ -992,7 +1100,12 @@ impl StaticUi {
                                 style.retain_tokens(reads.as_deref());
                                 style
                             });
-                            for bits in 0..(1usize << local.len()) {
+                            for &bits in &local_bits {
+                                let packed = codes
+                                    .iter()
+                                    .enumerate()
+                                    .filter(|(i, _)| bits & (1 << i) != 0)
+                                    .fold(0, |acc, (_, code)| acc | code);
                                 let mut selected = active.clone();
                                 selected.extend(local.iter().enumerate().filter_map(
                                     |(i, (class, _))| (bits & (1 << i) != 0).then_some(*class),
@@ -1029,11 +1142,18 @@ impl StaticUi {
                                             ids.push(id);
                                             id
                                         });
-                                    lookup.insert((group, pid, flags | (bits << 13)), id);
+                                    lookup.insert((group, pid, flags | (packed << 13)), id);
                                     if lookup.len() > 8192 {
                                         return Err((
                                             node.byte,
-                                            "Too many inherited style combinations".into(),
+                                            format!(
+                                                "Too many inherited style combinations on {}.{} (limit 8192, {} local variants, state mask {state_mask:#x}, {} groups, {} inherited styles)",
+                                                node.source_tag,
+                                                node.attribute("class").unwrap_or_default(),
+                                                local_bits.len(),
+                                                groups * (1 + usize::from(separate)),
+                                                parent_ids(group).len()
+                                            ),
                                         ));
                                     }
                                 }
@@ -1088,9 +1208,9 @@ impl StaticUi {
             live_styles,
             lookup,
             state_mask,
-            relations: relations::sources(node, relations, &local),
+            relations: sources,
             query_classes,
-            class_fields: local.into_iter().map(|(_, k)| k).collect(),
+            class_fields,
             id,
             parent: parents.map(|(source, _)| source),
             component_sites: node.component_sites.clone(),
@@ -1423,6 +1543,75 @@ impl Program {
 #[cfg(test)]
 mod reuse_tests {
     use super::*;
+
+    #[test]
+    fn attribute_choices_include_unknown_but_never_combine_values_of_one_attribute() {
+        let mut fields = vec![("checked", String::new())];
+        fields.extend(
+            [
+                "@[data-size=s]",
+                "@[data-size=m]",
+                "@[data-size=l]",
+                "@[data-tone=blue]",
+                "@[data-tone=red]",
+                "@[data-tone=green]",
+                "@[data-tone=white]",
+                "@[data-tone=black]",
+            ]
+            .map(|s| (s, String::new())),
+        );
+        let bits = local_variants(&fields, 0).unwrap();
+        assert_eq!(bits.len(), 2 * 4 * 6);
+        assert!(bits.contains(&0));
+        assert!(bits.contains(&(1 | 8 | 256)));
+        assert!(
+            bits.iter()
+                .all(|bits| (bits & 14).count_ones() <= 1 && (bits & 496).count_ones() <= 1)
+        );
+        assert!(local_variants(&fields, 1 << 21).is_err());
+        assert!(local_variants(&vec![("flag", String::new()); 9], 0).is_err());
+    }
+
+    #[test]
+    fn packed_attribute_codes_preserve_independent_classes_and_all_combinations() {
+        let names: Vec<_> = (0..3)
+            .flat_map(|k| (0..7).map(move |i| format!("@[data-k{k}=v{i}]")))
+            .collect();
+        let mut fields = vec![("a", "a".to_owned()), ("b", "b".to_owned())];
+        fields.extend(
+            names
+                .iter()
+                .enumerate()
+                .map(|(i, n)| (n.as_str(), format!("f{i}"))),
+        );
+        let (paths, codes) = pack_choices(&fields, 2);
+        assert_eq!(paths.len(), 11);
+        assert_eq!(codes[..2], [1, 2]);
+        let mut seen = std::collections::BTreeSet::new();
+        for bits in local_variants(&fields, 0).unwrap() {
+            let mut packed = 0;
+            for (i, path) in paths.iter().enumerate() {
+                if path.split('|').any(|p| {
+                    fields
+                        .iter()
+                        .enumerate()
+                        .any(|(j, (_, k))| k == p && bits & (1 << j) != 0)
+                }) {
+                    packed |= 1 << i;
+                }
+            }
+            assert_eq!(
+                packed,
+                codes
+                    .iter()
+                    .enumerate()
+                    .filter(|(i, _)| bits & (1 << i) != 0)
+                    .fold(0, |a, (_, v)| a | v)
+            );
+            assert!(seen.insert(packed));
+        }
+        assert_eq!(seen.len(), 4 * 8 * 8 * 8);
+    }
 
     #[test]
     fn atomic_lines_partition_style_owners_without_changing_selector_parents() {

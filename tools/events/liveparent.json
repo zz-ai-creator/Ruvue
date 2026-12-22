@@ -1,0 +1,1 @@
+[{"key":"Tab"},{"type":"A"},{"type":"X"},{"type":"B"},{"assertVisible":"Log input:field:A input:field:AB"},{"assertVisible":"Observed AB|end"}]

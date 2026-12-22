@@ -1,0 +1,5 @@
+<template><ForwardLeaf :checked="checked"/></template>
+<script lang="rust">
+use crate::views::ForwardLeaf;
+struct Props { checked:Option<bool> }
+</script>

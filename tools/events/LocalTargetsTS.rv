@@ -1,0 +1,64 @@
+<template>
+  <window width="320px" height="200px">
+    <button @click="install">Listen</button>
+    <button @click="inspect">Inspect</button>
+    <text>{{ result }}</text>
+  </window>
+</template>
+<script setup lang="ts">
+import { document } from "ruvue/host"
+const result = ref("Initial")
+const view = document.defaultView
+let resize = null
+let change = null
+let log = ""
+function install() {
+  const query = view.matchMedia("(min-width: 400px)")
+  const proposal = new view.CustomEvent("proposal",{detail:"T",bubbles:true,cancelable:true})
+  let trace = ""
+  view.addEventListener("proposal",e=>{
+    if(e===proposal && e.target===document && e.currentTarget===view &&
+       e.composedPath()[1]===view && e.eventPhase===1 && !e.isTrusted) trace+="W"
+    e.preventDefault()
+  },{capture:true,once:true,passive:true})
+  document.addEventListener("proposal",e=>{
+    if(!e.defaultPrevented && e.eventPhase===2) trace+=e.detail
+    e.preventDefault()
+  },{once:true})
+  view.addEventListener("proposal",e=>{
+    if(e.defaultPrevented && e.eventPhase===3) trace+="B"
+  },{once:true})
+  if(document.dispatchEvent(proposal) || trace!=="WTB" || !clean(proposal) ||
+     query.dispatchEvent(proposal) || proposal.target!==query ||
+     !view.dispatchEvent(new view.Event("proposal")) || trace!=="WTB") log+="failed"
+  const controller = new view.AbortController()
+  for (const target of [document,view,query,controller.signal]) {
+    if (new view.FocusEvent("focus",{relatedTarget:target}).relatedTarget!==target ||
+        new view.MouseEvent("mouseout",{relatedTarget:target}).relatedTarget!==target) log+="failed"
+  }
+  const blocked = () => { log += "X" }
+  view.addEventListener("resize", blocked, {signal:controller.signal})
+  controller.abort()
+  view.addEventListener("resize", e => {
+    if (e===resize && e.eventPhase===2 && e.currentTarget===view) log+="B"
+    e.stopImmediatePropagation()
+  }, {once:true})
+  view.addEventListener("resize", e => {
+    if (e.constructor===view.Event && !e.bubbles && e.isTrusted &&
+        e.composedPath()[0]===view && e.target===view) log+="C"
+    resize=e
+  }, {capture:true,once:true})
+  view.addEventListener("resize", blocked, {once:true})
+  query.addEventListener("change", {handleEvent(e) {
+    if (e instanceof view.MediaQueryListEvent && e.matches && e.media===query.media &&
+        e.target===query && e.currentTarget===query && e.eventPhase===2) change=e
+  }}, {once:true})
+  result.value="Listening"
+}
+function clean(event) {
+  return event && event.eventPhase===0 && event.currentTarget===null && event.composedPath().length===0
+}
+function inspect() {
+  result.value="Log "+log+(clean(resize)?"R":"-")+(clean(change)?"M":"-")+"!"
+}
+</script>

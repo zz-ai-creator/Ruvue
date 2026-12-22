@@ -15,15 +15,20 @@ class Observer {
     }
     observe(target,options){
         if(!nodes.has(target))throw TypeError("Expected a local element");
-        if(options!==undefined)throw TypeError("Observer options unsupported");
+        const box=options?.box??"content-box";
+        const resize={"content-box":"resize","border-box":"borderBox","device-pixel-content-box":"devicePixelContentBox"}[box];
+        if(typeof resize!=="string")throw TypeError("Invalid observed box");
         target=reference(tokenOf(target));
         const state=observation.get(this);
-        if(state.targets.has(tokenOf(target)))return;
-        const id=web(tokenOf(target),{observe:[state.kind==="resize"?"resize":{intersection:{thresholds:this.thresholds,margin:state.margin}},route()]});
+        if(state.targets.has(tokenOf(target))){
+            if(state.kind!=="resize" || layouts.get(state.targets.get(tokenOf(target))).box===box)return;
+            state.remove(target)
+        }
+        const id=web(tokenOf(target),{observe:[state.kind==="resize"?resize:{intersection:{root:this.root?tokenOf(this.root):null,thresholds:this.thresholds,margin:state.margin}},route()]});
         if(!id)throw Error("Observation unavailable");
         state.targets.set(tokenOf(target),id);
         observers.set(this,state.disconnect);
-        layouts.set(id,{target,observer:this});
+        layouts.set(id,{target,observer:this,box});
 
     }
     unobserve(target){observation.get(this).remove(target)}
@@ -44,7 +49,7 @@ class IntersectionObserver extends Observer{
     }
     constructor(fn,options){
     super("intersection",fn);
-    if(options&&Object.keys(options).some(k=>!["root","threshold","rootMargin"].includes(k))||options?.root!=null)throw TypeError("Only the viewport root is supported");
+    if(options&&Object.keys(options).some(k=>!["root","threshold","rootMargin"].includes(k))||options?.root!=null&&!nodes.has(options.root))throw TypeError("Expected a local root element");
     const parts=String(options?.rootMargin??"0px").trim().split(/\s+/);
     if(parts.length>4)throw SyntaxError("Expected up to four margins");
     const [top,right=top,bottom=top,left=right]=parts;
@@ -53,10 +58,10 @@ class IntersectionObserver extends Observer{
         const match=/^(-?(?:\d+|\d*\.\d+))(px|%)$/.exec(part);
         if(!match)throw SyntaxError("Expected px or %");
         const n=Number(match[1]);
-        if(n>0||n< -1e6)throw RangeError("Only inward viewport margins up to 1000000 are supported");
+        if(Math.abs(n)>1e6)throw RangeError("Root margin exceeds 1000000");
         return match[2]==="px"?{px:n}:{percent:n}
     });
-    Object.defineProperties(this,{root:{value:null},rootMargin:{value:expanded.join(" ")}});
+    Object.defineProperties(this,{root:{value:options?.root??null},rootMargin:{value:expanded.join(" ")}});
     const values=[].concat(options?.threshold??0);
     if(values.length>128||values.some(v=>!Number.isFinite(v)||v<0||v>1))throw RangeError("Invalid threshold");
     Object.defineProperty(this,"thresholds",{value:Object.freeze((values.length?values:[0]).sort((a,b)=>a-b))})

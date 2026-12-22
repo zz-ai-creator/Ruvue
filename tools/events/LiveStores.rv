@@ -1,0 +1,37 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { value:String, log:String }
+impl State {
+    fn copy(&mut self,e:ClipboardEvent){
+        e.set_text("custom");
+        e.prevent_default();
+    }
+    fn paste(&mut self,e:ClipboardEvent){
+        self.log.push_str(&format!(" {}", e.get_data("Text").unwrap()));
+        e.prevent_default();
+    }
+    fn write(&mut self,e:FormDataEvent){
+        let f=e.form_data();
+        f.append("field","extra");
+        f.set("field","first");
+        f.append("field","second");
+        f.append("temp","remove");
+        f.delete("temp");
+    }
+    fn read(&mut self,e:FormDataEvent){
+        for (name,value) in e.form_data().entries(){
+            self.log.push_str(&format!(" {name}={value}"));
+        }
+    }
+}
+</script>
+<template>
+  <window width="640px" height="280px" @formdata="read">
+    <form aria-label="Details" @formdata="write">
+      <input aria-label="Name" name="field" v-model="value" @copy="copy" @paste="paste"/>
+      <button type="submit">Send</button>
+    </form>
+    <text>Log{{ log }}</text>
+    <text>Value {{ value }}</text>
+  </window>
+</template>

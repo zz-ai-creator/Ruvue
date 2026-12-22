@@ -88,6 +88,7 @@ fn channel(key: &str) -> bool {
                 | "box-shadow"
                 | "width"
                 | "height"
+                | "max-height"
                 | "left"
                 | "top"
                 | "right"

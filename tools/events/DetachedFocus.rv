@@ -1,0 +1,33 @@
+<script lang="rust">
+#[derive(Default)]
+struct State {
+    shown:bool,
+    log:String,
+    saved:Option<ruvue_runtime::app::WebElement>,
+}
+impl State {
+    fn toggle(&mut self, tasks:&mut Tasks<Self>){
+        if self.shown {
+            self.saved=tasks.host().document().get_element_by_id("entry");
+        }
+        self.shown=!self.shown;
+    }
+    fn probe(&mut self,tasks:&mut Tasks<Self>){
+        let doc=tasks.host().document();
+        let Some(saved)=&self.saved else {self.log.push('?');return};
+        saved.focus();
+        let kept=doc.active_element().is_some_and(|el|el.id()=="check");
+        self.log.push(if !saved.is_connected() && kept {'K'} else {'X'});
+        if let Some(current)=doc.get_element_by_id("entry"){current.focus();}
+    }
+}
+</script>
+<template>
+  <window width="320px" height="240px">
+    <button id="controller" @click="toggle()">Toggle</button>
+    <button id="entry" v-if="shown">Entry</button>
+    <button id="check" @click="probe()">Check</button>
+    <text>Log{{ log }}!</text>
+  </window>
+</template>
+<style>button{width:120px;height:32px}</style>

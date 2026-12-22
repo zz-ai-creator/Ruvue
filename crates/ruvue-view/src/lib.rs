@@ -1,8 +1,8 @@
 //! Typed view expressions. Only data crosses the compiler/host boundary.
 pub mod binary;
 pub mod event_binding;
-pub mod events;
 pub mod pool;
+pub mod svg;
 pub mod web;
 use serde::{Deserialize, Serialize};
 
@@ -14,6 +14,8 @@ pub enum Type {
     Int,
     String,
     Rows,
+    Strings,
+    StringPairs,
 }
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub enum Scalar {
@@ -24,6 +26,11 @@ pub enum Scalar {
     Bool(bool),
     Int(i32),
     String(String),
+    // Component values stay in the worker, including empty typed collections.
+    #[serde(skip)]
+    Strings(Vec<String>),
+    #[serde(skip)]
+    StringPairs(Vec<(String, String)>),
     // Row data lives in the worker. Repeated .length and indexed reads
     // share the cached projection instead of cloning the entire vector.
     #[serde(skip)]
@@ -47,6 +54,8 @@ impl Scalar {
             Self::F64(_) => Type::F64,
             Self::String(_) => Type::String,
             Self::Rows(_) => Type::Rows,
+            Self::Strings(_) => Type::Strings,
+            Self::StringPairs(_) => Type::StringPairs,
         }
     }
     pub fn text(self) -> String {
@@ -57,7 +66,9 @@ impl Scalar {
             Self::F32(x) => x.to_string(),
             Self::F64(x) => x.to_string(),
             Self::String(s) => s,
-            Self::Rows(_) => unreachable!("list is not scalar text"),
+            Self::Rows(_) | Self::Strings(_) | Self::StringPairs(_) => {
+                unreachable!("list is not scalar text")
+            }
         }
     }
 }
@@ -108,7 +119,10 @@ where
 impl Op {
     pub fn result(self, a: Type, b: Type) -> Option<Type> {
         use Op::*;
-        if a == Type::Rows || b == Type::Rows {
+        if [a, b]
+            .iter()
+            .any(|ty| matches!(ty, Type::Rows | Type::Strings | Type::StringPairs))
+        {
             return None;
         }
         if matches!(self, Add) && (a == Type::String || b == Type::String) {
@@ -148,6 +162,7 @@ pub enum SelectAction {
     Pick(usize),
     Reset(Option<usize>),
     Apply(bool),
+    Restore,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub enum Expr {
@@ -156,6 +171,7 @@ pub enum Expr {
         field: usize,
         slot: usize,
         read: Selection,
+        initial: Option<String>,
     },
     Read(usize),
     Local(usize, Type),
@@ -228,7 +244,11 @@ impl Expr {
                 )
             }
             Self::Local(_, ty) => Ok(*ty),
-            Self::Length(source) if matches!(source.ty(fields)?, Rows | String) => Ok(Int),
+            Self::Length(source)
+                if matches!(source.ty(fields)?, Rows | String | Strings | StringPairs) =>
+            {
+                Ok(Int)
+            }
             Self::Index(source, key, _, ty)
                 if source.ty(fields)? == Rows && key.ty(fields)? == Int =>
             {
@@ -239,7 +259,7 @@ impl Expr {
             Self::Const(v) => Ok(v.ty()),
             Self::Text(parts) => {
                 for x in parts {
-                    if x.ty(fields)? == Rows {
+                    if matches!(x.ty(fields)?, Rows | Strings | StringPairs) {
                         return Err("Select an item or .length before interpolation");
                     }
                 }
@@ -278,12 +298,18 @@ impl Expr {
                 field,
                 slot,
                 read: projection,
+                initial,
             } => {
                 let pending = || SELECT.checked_add(*slot).ok_or("Invalid select slot");
+                let mut current = || match read(*field)? {
+                    String(v) => Ok(Some(v)),
+                    Absent(Type::String) => Ok(initial.clone()),
+                    _ => Err("Expected select string"),
+                };
                 match projection {
                     Selection::Label(options) => {
-                        let String(current) = read(*field)? else {
-                            return Err("Expected select string");
+                        let Some(current) = current()? else {
+                            return Ok(String(Default::default()));
                         };
                         Ok(String(
                             options
@@ -294,8 +320,8 @@ impl Expr {
                         ))
                     }
                     Selection::Entry(values) => {
-                        let String(current) = read(*field)? else {
-                            return Err("Expected select string");
+                        let Some(current) = current()? else {
+                            return Ok(String(Default::default()));
                         };
                         Ok(String(if values.contains(&current) {
                             format!("+{current}")
@@ -304,8 +330,8 @@ impl Expr {
                         }))
                     }
                     Selection::Validity(values) => {
-                        let String(current) = read(*field)? else {
-                            return Err("Expected select string");
+                        let Some(current) = current()? else {
+                            return Ok(String(Default::default()));
                         };
                         Ok(String(if values.contains(&current) {
                             "1".into()
@@ -327,6 +353,12 @@ impl Expr {
             Self::Length(source) => match source.evaluate(read)? {
                 String(s) => Ok(Int(
                     i32::try_from(s.encode_utf16().count()).map_err(|_| "String too long")?
+                )),
+                Strings(values) => Ok(Int(
+                    i32::try_from(values.len()).map_err(|_| "Too many strings")?
+                )),
+                StringPairs(values) => Ok(Int(
+                    i32::try_from(values.len()).map_err(|_| "Too many pairs")?
                 )),
                 Rows(rows) => Ok(Int(i32::try_from(rows.len()).map_err(|_| "Too many rows")?)),
                 _ => Err("Expected a list"),
@@ -480,6 +512,11 @@ pub struct Plan {
     pub events: std::collections::BTreeMap<String, Event>,
     pub sites: Vec<Site>,
 }
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub enum ContextSource {
+    Provider(usize, usize),
+    Absent(Type),
+}
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Site {
     pub module: usize,
@@ -490,7 +527,7 @@ pub struct Site {
     pub props: Vec<Expr>,
     /// Render ancestor site and registered getter for each injected input.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub context: Vec<(usize, usize)>,
+    pub context: Vec<ContextSource>,
     /// Keys for the native inputs inserted between two script contexts.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub script_context: Vec<String>,
@@ -564,6 +601,8 @@ pub struct Each {
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Event {
+    pub prevent_default: bool,
+    pub stop_propagation: bool,
     pub site: usize,
     pub list: Option<usize>,
     pub name: String,
@@ -604,7 +643,15 @@ impl Plan {
                     return Err("Invalid script listener payload");
                 }
             }
-            for &(host, index) in &s.context {
+            for &source in &s.context {
+                let ContextSource::Provider(host, index) = source else {
+                    if matches!(source, ContextSource::Absent(Type::Rows))
+                        || !s.script_context.is_empty()
+                    {
+                        return Err("Invalid absent injection");
+                    }
+                    continue;
+                };
                 if host >= i || self.sites[host].depth > s.depth || index >= field(host)?.len() {
                     return Err("Invalid native context source");
                 }
@@ -648,6 +695,24 @@ impl Plan {
             }
         }
         for event in self.events.values() {
+            if event.assign.is_none() {
+                let mut current = event;
+                let mut remaining = 15;
+                while let Some(key) = &current.next {
+                    let Some(next) = self.events.get(key) else {
+                        return Err("Unknown listener continuation");
+                    };
+                    if remaining == 0
+                        || next.site != event.site
+                        || next.list != event.list
+                        || next.assign.is_some()
+                    {
+                        return Err("Invalid listener continuation");
+                    }
+                    remaining -= 1;
+                    current = next;
+                }
+            }
             if let Some(Target::ToggleDisclosure(id)) = event.assign
                 && (!matches!(self.slots.get(id),Some(Slot {site,expr:Expr::Disclosure(slot,_),..}) if *slot==id && *site==event.site)
                     || event.list.is_some()
@@ -673,12 +738,12 @@ impl Plan {
                 if *slot != id
                     || *site != event.site
                     || matches!(action,SelectAction::Pick(i)|SelectAction::Reset(Some(i)) if i>=options.len())
-                    || matches!(action, SelectAction::Reset(_) | SelectAction::Apply(_))
+                    || matches!(action, SelectAction::Reset(_) | SelectAction::Apply(_) | SelectAction::Restore)
                         && event.next.is_some()
                     || event.list.is_some()
                     || !event.args.is_empty()
                     || event.next.as_ref().is_some_and(|key| {
-                        self.events.get(key).is_none_or(|e| e.site != event.site || !matches!(e.assign,Some(Target::Select(other,SelectAction::Apply(true))) if other==id))
+                        self.events.get(key).is_none_or(|e| e.site != event.site || !matches!(e.assign,Some(Target::Select(other,SelectAction::Apply(true)|SelectAction::Restore)) if other==id))
                     })
                 {
                     return Err("Invalid selection event");
@@ -698,6 +763,7 @@ impl Plan {
                     field,
                     slot: id,
                     read,
+                    initial,
                 } = &slot.expr
                 {
                     let Some(Slot {
@@ -706,6 +772,7 @@ impl Plan {
                             Expr::Select {
                                 slot: base,
                                 field: source,
+                                initial: default,
                                 read: Selection::Label(options),
                             },
                         ..
@@ -714,6 +781,7 @@ impl Plan {
                         return Err("Invalid selection source");
                     };
                     if *site != slot.site
+                        || initial != default
                         || source != field
                         || id != base
                         || *id > i

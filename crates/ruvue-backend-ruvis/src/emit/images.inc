@@ -68,6 +68,8 @@ impl ImageWorker {
     }
 }
 struct ImageSlot {
+    text_style: Option<(f32,u16,ui::TextStyle)>,
+    ink: ui::Ink,
     spec: &'static ImageSpec,
     src: String,
     handle: Handle,
@@ -78,6 +80,16 @@ struct ImageSlot {
     failure: Option<String>,
     done: bool,
     image: Option<ui::Image>,
+}
+impl ImageSlot {
+    fn alternative(&self, scene: &mut Scene) -> Result<Visual,String> {
+        let Some(alt) = self.alt.as_ref().filter(|s| !s.trim().is_empty()) else {
+            return Ok(Visual::Empty);
+        };
+        let Some((size, weight, style)) = self.text_style.clone() else { return Ok(Visual::Empty) };
+        scene.set_text_style(self.handle, style).map_err(|e| format!("Image text: {e:?}"))?;
+        Ok(Visual::Text(alt.clone(),size,weight,self.ink))
+    }
 }
 #[derive(Default)]
 struct Images {
@@ -117,7 +129,9 @@ impl Images {
             if self.slots.get(key).is_some_and(|s| s.src != src) {
                 self.slots.remove(key);
             }
+            let ink = specs[key.0].editor_ink(m.variant, &m.inline);
             let slot = self.slots.entry(key.clone()).or_insert_with(|| ImageSlot {
+                text_style: None, ink,
                 spec,
                 src: src.to_owned(),
                 handle: h,
@@ -132,10 +146,13 @@ impl Images {
             // A new key, generation or URL can reuse a handle that still shows
             // the previous picture. Clear it even if the new request fails.
             if slot.variant == usize::MAX
-                && matches!(scene.properties(h).map_err(err)?.0, Visual::Picture(_))
+                && matches!(scene.properties(h).map_err(err)?.0, Visual::Picture(_) | Visual::Text(..))
             {
                 scene.apply(vec![Change::Visual(h,Visual::Empty)]).map_err(err)?;
             }
+            let refresh = slot.variant != m.variant || slot.alt != m.label || slot.ink != ink;
+            slot.ink = ink;
+            if refresh { slot.text_style = m.label.as_ref().filter(|s| !s.trim().is_empty()).map(|_| (specs[key.0].editor_style)(m.variant)); }
             if slot.variant == usize::MAX || slot.alt != m.label {
                 scene.set_image_alt(h, m.label.clone()).map_err(err)?;
                 slot.alt = m.label.clone();
@@ -152,6 +169,10 @@ impl Images {
                 }
                 .map_err(err)?;
                 slot.variant = m.variant;
+            }
+            if slot.failure.is_some() && (refresh || (slot.text_style.is_some() && !matches!(scene.properties(h).map_err(err)?.0,Visual::Text(..)))) {
+                let visual = slot.alternative(scene)?;
+                scene.apply(vec![Change::Visual(h,visual)]).map_err(err)?;
             }
             if let Some(image) = &slot.image
                 && !matches!(scene.properties(h).map_err(err)?.0, Visual::Picture(_))
@@ -239,6 +260,9 @@ impl Images {
                 slot.image = image.as_ref().ok().cloned();
                 if let Ok(bitmap) = &image {
                     changes.push(Change::Visual(slot.handle, Visual::Picture(bitmap.clone())));
+                }
+                if image.is_err() && slot.alt.is_some() {
+                    changes.push(Change::Visual(slot.handle,slot.alternative(scene)?));
                 }
                 events.push((slot.handle,image.is_ok()));
             }

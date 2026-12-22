@@ -20,7 +20,7 @@ class WebElement {
         }
         return contexts.get(this)
     }
-    constructor(key,token){if(key!==nodes)throw TypeError("Illegal constructor");nodes.set(this,token)}
+    constructor(key,token){if(key!==nodes)throw TypeError("Illegal constructor");nodes.set(this,token);__rvEventCore.brand(this,"Element")}
     animate(frames,duration){
         if(!Array.isArray(frames)||frames.length<2||frames.length>128||frames.some(k=>!k||Object.keys(k).length!==1||!Number.isFinite(k.opacity)||k.opacity<0||k.opacity>1)||
             !Number.isInteger(duration)||duration<0||duration>4294967295)throw TypeError("Expected 2–128 opacity keyframes and unsigned duration in ms");
@@ -43,8 +43,9 @@ class WebElement {
     }
     querySelector(first){return reference(web(tokenOf(this),{first})?.[0])}
     querySelectorAll(all){return nodeList(web(tokenOf(this),{all}))}
-    addEventListener(type,fn,options){return listener(this,type,fn,options,false)}
-    removeEventListener(type,fn,options){return listener(this,type,fn,options,true)}
+    dispatchEvent(event){return dispatchScriptEvent(this,event)}
+    addEventListener(type,fn){listener(this,arguments,false)}
+    removeEventListener(type,fn){listener(this,arguments,true)}
     get isConnected(){return !!web(tokenOf(this),"connected")}
     get parentElement(){return reference(web(tokenOf(this),"parent")?.[0])}
     get children(){return this.#view("children")}
@@ -66,19 +67,29 @@ class WebElement {
     isSameNode(node){return nodes.has(node)&&tokenOf(node)===tokenOf(this)}
     contains(node){return this.isSameNode(node) || (nodes.has(node) && !!web(tokenOf(this),{contains:tokenOf(node)}))}
     get nodeType(){return 1}
+    get textContent(){return web(tokenOf(this),"textContent") ?? ""}
     get localName(){return web(tokenOf(this),"localName")}
     get tagName(){return this.localName?.replace(/[a-z]/g,c=>c.toUpperCase()) ?? null}
     get nodeName(){return this.tagName}
     getAttribute(name){return web(tokenOf(this),{attribute:String(name)})}
     hasAttribute(name){return this.getAttribute(name)!==null}
-    get id(){return this.getAttribute("id")??""}
+    get id(){return this.#eventField("id",()=>this.getAttribute("id")??"")}
+    #eventField(key,read){
+        const fields=typeof __rvEventNodes==="undefined"?null:__rvEventNodes.get(this);
+        return fields && Object.hasOwn(fields,key)?fields[key]:read()
+    }
+    get type(){return this.#eventField("type",()=>this.getAttribute("type")??"")}
     get className(){return this.getAttribute("class")??""}
-    get checked(){return web(tokenOf(this),"checked")}
-    get indeterminate(){return web(tokenOf(this),"indeterminate")}
+    #choice(key,bit){
+        const state=web(tokenOf(this),"choiceState");
+        return typeof state==="number" ? !!(state&bit) : this.#eventField(key,()=>web(tokenOf(this),key))
+    }
+    get checked(){return this.#choice("checked",1)}
+    get indeterminate(){return this.#choice("indeterminate",2)}
     get required(){return !!web(tokenOf(this),"required")}
     get disabled(){return !!web(tokenOf(this),"disabled")}
     get placeholder(){return web(tokenOf(this),"placeholder")}
-    get value(){return web(tokenOf(this),"value")}
+    get value(){return this.#eventField("value",()=>web(tokenOf(this),"value"))}
     get textLength(){return web(tokenOf(this),"textLength")}
     get selectionDirection(){return web(tokenOf(this),"direction")}
     get readOnly(){return !!web(tokenOf(this),"readOnly")}
@@ -89,8 +100,8 @@ class WebElement {
     set scrollLeft(value){this.scrollTo({left:value})}
     get offsetWidth(){return web(tokenOf(this),"offsetWidth")}
     get offsetHeight(){return web(tokenOf(this),"offsetHeight")}
-    get scrollTop(){return web(tokenOf(this),"scrollTop")}
-    get scrollLeft(){return web(tokenOf(this),"scrollLeft")}
+    get scrollTop(){return this.#eventField("scrollTop",()=>web(tokenOf(this),"scrollTop"))}
+    get scrollLeft(){return this.#eventField("scrollLeft",()=>web(tokenOf(this),"scrollLeft"))}
     get selectionStart(){return web(tokenOf(this),"selection")?.[0] ?? null}
     get selectionEnd(){return web(tokenOf(this),"selection")?.[1] ?? null}
     get selectedText(){return web(tokenOf(this),"selectedText")}

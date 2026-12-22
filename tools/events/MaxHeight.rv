@@ -1,0 +1,24 @@
+<template>
+  <window width="400px" height="260px">
+    <div style="display:flex;flex-direction:column;width:300px"><button style="height:40px" @click="flip()">Flip</button>
+    <div class="panel" :style="{ maxHeight: limit }" @transitionend="end($event.propertyName)">
+      <div style="height:80px"/>
+    </div>
+    <button style="height:30px" @click="flip()">Marker</button></div>
+    <button @click="release()">Limit</button>
+    <text>Log{{ log }}!</text>
+  </window>
+</template>
+<script lang="rust">
+#[derive(Default)]
+struct State { open:bool,unlimited:bool,log:String }
+impl State {
+ fn limit(&self)->String{if self.unlimited{"none"}else if self.open{"80px"}else{"0px"}.into()}
+ fn release(&mut self){self.unlimited=!self.unlimited}
+ fn flip(&mut self){self.open=!self.open}
+ fn end(&mut self,name:String){self.log+=&name}
+}
+</script>
+<style>
+.panel {display:block;overflow:hidden;max-height:0px;transition:max-height 200ms linear}
+</style>

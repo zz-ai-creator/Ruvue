@@ -1,0 +1,20 @@
+<script lang="rust">
+struct Props { label:String }
+#[derive(Default)]
+struct State { ticks:i32 }
+enum Emit { Tick(String) }
+impl State {
+    fn start(&mut self, tasks:&mut Tasks<Self>){
+        self.ticks=0;
+        tasks.after_action("spin",100,"repeat").unwrap();
+        assert!(tasks.after_action("spin",10,"missing").is_err());
+    }
+    fn stop(&mut self, tasks:&mut Tasks<Self>){ tasks.cancel("spin"); }
+    fn repeat(&mut self, props:&Props, tasks:&mut Tasks<Self>)->Vec<Emit>{
+        self.ticks+=1;
+        if self.ticks<2 { tasks.after_action("spin",100,"repeat").unwrap(); }
+        vec![Emit::Tick(props.label.clone())]
+    }
+}
+</script>
+<template><div><button @click="start()">Start</button><button @click="stop()">Stop</button></div></template>

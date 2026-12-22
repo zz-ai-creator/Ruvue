@@ -1,0 +1,16 @@
+<script lang="rust">
+use crate::views::Relay;
+#[derive(Default)]
+struct State {log:String}
+impl State {
+    fn record(&mut self,e:Event){
+        self.log.push_str(&format!(" {}-{}",e.event_type(),e.current_target().unwrap().id));
+    }
+}
+</script>
+<template>
+  <window width="400px" height="200px">
+    <Relay @forward="record"/>
+    <text>Log{{ log }}</text>
+  </window>
+</template>

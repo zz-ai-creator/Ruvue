@@ -1,0 +1,11 @@
+[
+  {"assertVisible":"Alpha"},
+  {"assertVisible":"Blank"},
+  {"focus":"Format"},
+  {"key":"ArrowDown"},
+  {"assertVisible":"Log Ib Cb"},
+  {"assertVisible":"Alpha"},
+  {"key":"ArrowDown"},
+  {"assertVisible":"Log Ib Cb Ib Cb"},
+  {"assertVisible":"Alpha"}
+]

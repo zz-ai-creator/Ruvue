@@ -1,0 +1,25 @@
+<template>
+  <window width="400px" height="280px">
+    <div role="radiogroup" aria-label="Group" @change="changed">
+      <input type="radio" :name="group" value="A" aria-label="One" :checked="first"/>
+      <input type="radio" :name="group" :value="second_value" aria-label="Two" :checked="second"/>
+    </div>
+    <text>{{ message }}</text>
+  </window>
+</template>
+<script lang="rust">
+#[derive(Default)]
+struct State { second:bool, log:String }
+impl State {
+ fn first(&self)->bool { !self.second }
+ fn group(&self)->String { "options:g".into() }
+ fn second_value(&self)->String { if self.log.is_empty() {"B".into()} else {"C".into()} }
+ fn changed(&mut self,e:Event){
+   if e.target().r#type!=Some("radio"){return;}
+   let v=e.target().value.clone().unwrap();
+   self.second=v=="C";
+   self.log.push_str(&v);
+ }
+ fn message(&self)->String {format!("Log {}!",self.log)}
+}
+</script>

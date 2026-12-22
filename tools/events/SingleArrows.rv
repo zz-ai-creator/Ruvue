@@ -1,0 +1,10 @@
+<script lang="rust">
+struct State { draft:String }
+fn init()->State {State{draft:"ABCD".into()}}
+</script>
+<template>
+ <window width="320px" height="200px">
+  <input aria-label="Locked" readonly v-model="draft"/>
+  <input aria-label="Editable" v-model="draft"/>
+ </window>
+</template>

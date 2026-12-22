@@ -20,14 +20,23 @@ function observe(event) {
 }
 function bind() {
   const node = document.querySelector("button.row")
-  if (node.addEventListener("not-a-real-event", observe)) return
-  if (takeWebError() !== "unsupportedEvent" || takeWebError() !== null) return
-  if (node.addEventListener("click", observe)) status.value = "Bound"
+  // Arbitrary names are valid for script dispatch. They install no native input hook.
+  const name = "not-a-real-event"
+  let seen = 0
+  function custom(e) { if (e.currentTarget === node && !e.isTrusted) seen++ }
+  node.addEventListener(name, custom)
+  if (!node.dispatchEvent(new document.defaultView.Event(name)) || seen !== 1) return
+  node.removeEventListener(name, custom)
+  if (!node.dispatchEvent(new document.defaultView.Event(name)) || seen !== 1) return
+  if (takeWebError() !== null) return
+  node.addEventListener("click", observe)
+  if (takeWebError() === null) status.value = "Bound"
 }
 function reverse() { rows.value = [{key:"Beta"},{key:"Alpha"}] }
 function detach() {
   const node = document.querySelectorAll("button.row")[1]
-  if (node.removeEventListener("click", observe)) status.value = "Detached"
+  node.removeEventListener("click", observe)
+  if (takeWebError() === null) status.value = "Detached"
 }
 function remove() { rows.value = [] }
 function restore() { rows.value = [{key:"Alpha"},{key:"Beta"}] }

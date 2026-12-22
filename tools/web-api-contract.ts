@@ -1,7 +1,8 @@
 /// <reference path="../types/ruvue.d.ts" />
 /// <reference path="./web-api-members.ts" />
+/// <reference path="../types/dispatch.d.ts" />
 // Positive and negative API probes for editors and code generation.
-import { document, takeWebError, takeResult, type EventListener } from "ruvue/host"
+import { document, takeResult, type EventListener } from "ruvue/host"
 // @ts-expect-error Removed aliases.
 import { once, delay } from "ruvue/timers"
 import { setTimeout, clearTimeout } from "ruvue/timers"
@@ -81,7 +82,27 @@ if (editor) {
   new view.IntersectionObserver(()=>{}).takeRecords()
   new view.IntersectionObserver(records=>records[0].intersectionRatio,{threshold:[0,0.5]})
   const media = view.matchMedia("(orientation: landscape)")
-  media?.addEventListener("change",e=>e.matches)
+  media?.addEventListener("change",{handleEvent(e){
+    const matches:boolean = e.matches
+    e.currentTarget?.matches
+    e.composedPath()[0].media
+    e.stopImmediatePropagation()
+    // @ts-expect-error A notification retained after dispatch has no current target.
+    e.currentTarget.media
+  }},{capture:true,once:true})
+  view.addEventListener("resize",e=>{e.currentTarget?.performance.now();e.stopPropagation()})
+  document.addEventListener("visibilitychange",e=>e.target.visibilityState)
+  const token=new view.AbortController().signal
+  token.addEventListener("notice",e=>{const kind:"notice"=e.type;e.currentTarget?.throwIfAborted()})
+  token.dispatchEvent(new view.Event("notice"))
+  new view.FocusEvent("focus",{relatedTarget:token})
+  new view.MouseEvent("mouseout",{relatedTarget:document})
+  new view.MouseEvent("mouseover",{relatedTarget:view.matchMedia("(min-width: 1px)")})
+  const permitted:boolean=document.dispatchEvent(new view.Event("proposal",{cancelable:true}))
+  view.addEventListener("proposal",e=>{if (e.target===document) e.preventDefault()})
+  view.dispatchEvent(new view.Event("proposal"))
+  const mediaChange = new view.MediaQueryListEvent("change",{matches:true,media:"(min-width:1px)"})
+  const matches:boolean = mediaChange.matches
   const id = view.requestAnimationFrame(time=>view.performance.now()-time)
   if (id!=null) view.cancelAnimationFrame(id)
   const observer = new view.ResizeObserver(entries=>entries[0].borderBoxSize)
@@ -102,12 +123,17 @@ if (editor) {
   const applied:boolean = editor.setSelectionRange(1,3)
   editor.native.motion("pause")
   const listener:EventListener = event => {
-    if (event.currentTarget.isSameNode(parent) && width && applied) stop()
-    // @ts-expect-error Passive worker notification.
+    if (event.currentTarget?.isSameNode(parent) && width && applied) stop()
     event.preventDefault()
+    // @ts-expect-error Read the target element directly.
+    event.targetId
   }
-  const registered:boolean | undefined = parent?.addEventListener("click",listener,{capture:true})
-  if (!registered) takeWebError()
+  const registered:void = parent?.addEventListener("click",listener,{capture:true})
+  const removed:void = parent?.removeEventListener("click",listener,true)
+  parent?.addEventListener("click",{handleEvent(event){event.preventDefault()}})
+  parent?.removeEventListener("click",null)
+  // @ts-expect-error Listener registration returns no success flag.
+  const success:boolean = registered
   const ticket = editor.native.pick([5, 7])
   if (ticket) {
     const result = takeResult(ticket)
@@ -115,7 +141,6 @@ if (editor) {
       const shape:string | null = result.value.shape
     }
   }
-  parent?.removeEventListener("click",listener,true)
   const handle = setTimeout(stop, 100)
   clearTimeout(handle)
   stop()
@@ -128,3 +153,49 @@ if (editor) {
 }
 // @ts-expect-error Query results require a null check.
 document.getElementById("missing").focus()
+
+import { Event as HostEvent, CustomEvent as HostCustomEvent } from "ruvue/host"
+const local = document.getElementById("local")!
+const saved = new HostCustomEvent("Save", { detail: { id: 1 }, cancelable: true })
+local.addEventListener("Save", (event: typeof saved) => {
+    const id: number = event.detail.id
+    if (id) event.preventDefault()
+}, { passive: false })
+const allowed: boolean = local.dispatchEvent(saved)
+local.dispatchEvent(new HostEvent("Ping"))
+const pointer = new document.defaultView.PointerEvent("click", {pointerId:42, clientX:12})
+const mouse: InstanceType<typeof document.defaultView.MouseEvent> = pointer
+local.dispatchEvent(mouse)
+const focusEvent = new document.defaultView.FocusEvent("focus", {
+    relatedTarget: local, view: document.defaultView
+})
+const windowRef: typeof document.defaultView | null = focusEvent.view
+// @ts-expect-error Plain objects cannot act as a local event target.
+new document.defaultView.MouseEvent("click", {relatedTarget:{}})
+local.addEventListener("input", event => {
+    if (event instanceof document.defaultView.InputEvent) {
+        const text: string | null = event.data
+        const trusted: boolean = event.isTrusted
+        if (trusted && text) event.stopPropagation()
+    }
+})
+// @ts-expect-error Projected pointer fields are immutable.
+pointer.pointerId = 2
+// @ts-expect-error A FormDataEvent requires its data.
+new document.defaultView.FormDataEvent("formdata")
+// @ts-expect-error Plain records do not implement Event.
+local.dispatchEvent({ type: "Save" })
+
+local.addEventListener("beforeinput", event => {
+    if (event.inputType === "insertText" && event.data === "x") {
+        event.preventDefault()
+        event.stopImmediatePropagation()
+    }
+    const origin: typeof local = event.target
+    if (event.currentTarget === origin) event.composedPath()
+}, { passive: false })
+local.addEventListener("click", event => {
+    if (event.pointerType === "mouse") event.stopPropagation()
+    // @ts-expect-error Pointer events have no editing input type.
+    event.inputType
+})

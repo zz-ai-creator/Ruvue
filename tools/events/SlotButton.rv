@@ -1,0 +1,11 @@
+<script lang="rust">
+#[derive(Default)] struct State {}
+</script>
+<template>
+  <button :class="{withIcon: !!$slots.icon, iconOnly: !!$slots.icon && !$slots.default}">
+    <div v-if="!!$slots.icon">Icon</div>
+    <div><slot name="icon">Missing</slot></div>
+    <div v-if="!!$slots.default">Body</div>
+    <div><slot>Empty</slot></div>
+  </button>
+</template>

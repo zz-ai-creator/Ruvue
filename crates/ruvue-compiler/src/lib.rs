@@ -1,5 +1,6 @@
 //! Backend-independent component frontend. Offsets are UTF-8 bytes in the source file.
-pub use ruvue_view::{events, web};
+pub use ruvue_view::web;
+pub use ruvue_web::events;
 pub mod event_binding;
 pub const HOST_EXPORTS: &[&str] = &[
     "platform",
@@ -19,11 +20,21 @@ pub const HOST_EXPORTS: &[&str] = &[
     "viewport",
     "document",
     "getComputedStyle",
+    "Event",
+    "CustomEvent",
     "navigator",
     "takeWebError",
     "takeResult",
 ];
-pub const SETUP_RUNTIME: &str = concat!(include_str!("setup.js"), "\n", include_str!("bridge.js"));
+pub const SETUP_RUNTIME: &str = concat!(
+    include_str!("setup.js"),
+    "\n",
+    include_str!("bridge.js"),
+    "\n",
+    include_str!("event.js"),
+    "\n",
+    include_str!("listener.js")
+);
 /// Public element vocabulary for native templates and tooling.
 pub mod elements;
 mod flow;
@@ -56,6 +67,8 @@ use std::{
 };
 #[doc(hidden)]
 pub use template::slot_condition;
+#[doc(hidden)]
+pub use template::web_event_adapter;
 pub use template::{lower_bindings, lower_component_bindings};
 
 #[derive(Debug)]
@@ -213,7 +226,29 @@ impl Attribute {
     /// Name to look up in a component declaration. Keep the original name
     /// for native lowering and for independent regular and once listeners.
     pub fn emit_name(&self) -> &str {
-        self.name.strip_suffix(".once").unwrap_or(&self.name)
+        self.name.split('.').next().unwrap_or_default()
+    }
+    /// Parse only after matching a declared emit. Native event options are
+    /// handled by the DOM listener compiler.
+    pub fn emit_modifiers(
+        &self,
+        live: bool,
+    ) -> std::result::Result<event_binding::EmitModifiers, &'static str> {
+        let mut modifiers = event_binding::EmitModifiers::default();
+        for modifier in self.name.split('.').skip(1) {
+            match modifier {
+                "once" => modifiers.once = true,
+                "prevent" if live => modifiers.prevent = true,
+                "stop" if live => modifiers.stop = true,
+                "prevent" | "stop" => {
+                    return Err(
+                        ".prevent and .stop require a forwarded DOM event as the first argument",
+                    );
+                }
+                _ => return Err("Unsupported component event modifier"),
+            }
+        }
+        Ok(modifiers)
     }
     pub fn value(&self) -> &str {
         &self.value
@@ -424,6 +459,12 @@ pub struct ComponentApi {
 /// Port types keyed by public name. Optionality lives on PublicProperty.
 #[derive(Debug, Clone, Serialize)]
 pub struct RustComponentAbi {
+    /// (Argument index, DOM interface) for synchronous forwarded events.
+    #[serde(rename = "eventObjects", skip_serializing_if = "BTreeMap::is_empty")]
+    pub event_objects: BTreeMap<String, (usize, String)>,
+    /// Named scalar fields following the original DOM event, in ABI order.
+    #[serde(rename = "eventRecords", skip_serializing_if = "BTreeMap::is_empty")]
+    pub event_records: BTreeMap<String, Vec<String>>,
     pub version: u32,
     pub inputs: BTreeMap<String, ruvue_view::Type>,
     pub events: BTreeMap<String, Vec<ruvue_view::Type>>,

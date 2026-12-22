@@ -4,7 +4,11 @@ use super::*;
 #[serde(rename_all = "camelCase")]
 pub enum ObservationKind {
     Resize,
+    BorderBox,
+    DevicePixelContentBox,
     Intersection {
+        #[serde(default)]
+        root: Option<ObservationRoot>,
         thresholds: Vec<f64>,
         margin: [RootMargin; 4],
     },
@@ -15,6 +19,9 @@ pub enum RootMargin {
     Px(f64),
     Percent(f64),
 }
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(transparent)]
+pub struct ObservationRoot(#[serde(deserialize_with = "super::transport::instance_id")] u64);
 impl RootMargin {
     pub fn pixels(self, width: f64) -> f64 {
         match self {
@@ -26,19 +33,22 @@ impl RootMargin {
 impl ObservationKind {
     pub fn intersection(thresholds: Vec<f64>) -> Self {
         Self::Intersection {
+            root: None,
             thresholds,
             margin: [RootMargin::Px(0.); 4],
         }
     }
     pub fn valid(&self) -> bool {
         match self {
-            Self::Resize => true,
-            Self::Intersection { thresholds, margin } => {
+            Self::Resize | Self::BorderBox | Self::DevicePixelContentBox => true,
+            Self::Intersection {
+                thresholds, margin, ..
+            } => {
                 thresholds.len() <= 128
                     && thresholds.iter().all(|v| (0.0..=1.).contains(v))
                     && margin.iter().all(|v| {
                         let n = v.pixels(100.);
-                        n.is_finite() && (-1e6..=0.).contains(&n)
+                        n.is_finite() && (-1e6..=1e6).contains(&n)
                     })
             }
         }
@@ -61,9 +71,17 @@ impl LayoutSubscription {
         }
     }
     #[doc(hidden)]
+    pub fn root_instance(&self) -> Option<u64> {
+        match &self.kind {
+            ObservationKind::Intersection { root, .. } => root.map(|r| r.0),
+            _ => None,
+        }
+    }
     pub fn intersection_margin(&self, width: f32) -> Option<[f32; 4]> {
         match &self.kind {
-            ObservationKind::Resize => None,
+            ObservationKind::Resize
+            | ObservationKind::BorderBox
+            | ObservationKind::DevicePixelContentBox => None,
             ObservationKind::Intersection { margin, .. } => {
                 Some(margin.map(|m| m.pixels(width.into()) as f32))
             }
@@ -72,7 +90,9 @@ impl LayoutSubscription {
     pub fn root_bounds(&self, [w, h]: [f32; 2]) -> DomRect {
         let (w, h) = (f64::from(w), f64::from(h));
         let [top, right, bottom, left] = match &self.kind {
-            ObservationKind::Resize => [0.; 4],
+            ObservationKind::Resize
+            | ObservationKind::BorderBox
+            | ObservationKind::DevicePixelContentBox => [0.; 4],
             ObservationKind::Intersection { margin, .. } => margin.map(|m| m.pixels(w)),
         };
         DomRect::new(
@@ -87,12 +107,16 @@ impl LayoutSubscription {
             ObservationKind::Intersection { .. } => self.sample(LayoutObservation {
                 time,
                 root_bounds,
+                content_rect: None,
+                device_content_size: None,
                 rect: None,
                 intersection_rect: DomRect::new(0., 0., 0., 0.),
                 intersection_ratio: 0.,
                 is_intersecting: false,
             }),
-            ObservationKind::Resize => {
+            ObservationKind::Resize
+            | ObservationKind::BorderBox
+            | ObservationKind::DevicePixelContentBox => {
                 // No initial notification for a box that has never existed.
                 // Losing a previously observed box changes its size to zero.
                 if self.last.is_some() {
@@ -100,6 +124,8 @@ impl LayoutSubscription {
                     self.sample(LayoutObservation {
                         time,
                         root_bounds,
+                        content_rect: Some(zero),
+                        device_content_size: Some([0; 2]),
                         rect: Some(zero),
                         intersection_rect: zero,
                         intersection_ratio: 0.,
@@ -112,6 +138,14 @@ impl LayoutSubscription {
     pub fn sample(&mut self, next: LayoutObservation) {
         let changed = self.last.is_none_or(|prev| match &self.kind {
             ObservationKind::Resize => {
+                let size =
+                    |r: LayoutObservation| r.content_rect.or(r.rect).map(|b| (b.width, b.height));
+                size(prev) != size(next)
+            }
+            ObservationKind::DevicePixelContentBox => {
+                prev.device_content_size != next.device_content_size
+            }
+            ObservationKind::BorderBox => {
                 prev.rect.map(|r| (r.width, r.height)) != next.rect.map(|r| (r.width, r.height))
             }
             ObservationKind::Intersection { thresholds, .. } => {
@@ -134,7 +168,7 @@ pub struct LayoutObserver {
 impl LayoutObserver {
     pub fn take_record(&self) -> Option<LayoutObservation> {
         if let WebValue::Layout(v) = self.target.call(WebOp::ReadObservation(self.id)) {
-            Some(v)
+            Some(*v)
         } else {
             None
         }
@@ -196,6 +230,21 @@ impl WebAnimation {
     }
 }
 impl WebElement {
+    pub fn observe_intersection(
+        &self,
+        root: Option<&Self>,
+        thresholds: Vec<f64>,
+        margin: [RootMargin; 4],
+    ) -> Option<LayoutObserver> {
+        if root.is_some_and(|r| !Arc::ptr_eq(&r.host.0, &self.host.0)) {
+            return None;
+        }
+        self.observe(ObservationKind::Intersection {
+            root: root.map(|r| ObservationRoot(r.instance)),
+            thresholds,
+            margin,
+        })
+    }
     pub fn observe(&self, kind: ObservationKind) -> Option<LayoutObserver> {
         if let WebValue::Number(n) = self.call(WebOp::Observe(kind, 0)) {
             Some(LayoutObserver {

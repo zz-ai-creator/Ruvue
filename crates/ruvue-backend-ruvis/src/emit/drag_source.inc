@@ -1,6 +1,6 @@
 // Only use the authored reference. Never serialize resolved host paths or cached bytes.
-let link=spec.href.is_some();
-let uri=spec.href.or_else(||drag_image_uri(spec,m));
+let link=m.semantics.href.is_some();
+let uri=m.semantics.href.as_deref().or_else(||drag_image_uri(spec,m));
 if m.semantics.draggable.unwrap_or(uri.is_some_and(|url|!url.is_empty())) {
     let url=uri.unwrap_or("");
     if let std::collections::hash_map::Entry::Vacant(slot)=state.sources.entry(h){

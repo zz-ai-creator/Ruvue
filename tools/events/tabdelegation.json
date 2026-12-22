@@ -1,0 +1,6 @@
+[
+ {"inspect":"Tabs"},{"inspect":"One"},{"inspect":"Two"},{"inspect":"Three"},
+ {"key":"Tab"},{"assertFocused":"One"},{"key":"Enter"},{"assertVisible":"Log FoneCone!"},
+ {"key":"Tab"},{"assertFocused":"Two"},{"key":"Space"},{"assertVisible":"Log FoneConeFtwoCtwo!"},
+ {"inspect":"One"},{"inspect":"Two"},{"inspect":"Three"}
+]

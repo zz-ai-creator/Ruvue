@@ -1,0 +1,17 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { ready:bool }
+enum Emit { Click(PointerEvent) }
+impl State {
+    fn forward(&mut self, event:PointerEvent)->Vec<Emit>{
+        if !self.ready {
+            self.ready=true;
+            return vec![];
+        }
+        vec![Emit::Click(event)]
+    }
+}
+</script>
+<template>
+    <div><button @click="forward">Activate</button></div>
+</template>

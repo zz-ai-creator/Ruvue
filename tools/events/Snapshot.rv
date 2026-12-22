@@ -3,15 +3,15 @@
 struct State { log:String, name:String, stamp:f64 }
 impl State {
  fn start(&mut self){self.name="click".into();}
- fn record(&mut self,e:EventSnapshot){
+ fn record(&mut self,e:Event){
     let phase=e.event_phase();
-    if phase==1 {self.stamp=e.time_stamp;}
-    if e.event_type()=="click" && e.target_id()=="child" && e.time_stamp>=0.0 && e.time_stamp==self.stamp && e.bubbles && e.cancelable && e.composed && !e.is_trusted && e.composed_path().ids()[1]=="outer" {
-        self.log.push_str(&format!(" {}{phase}{}",e.current_target_id(),if e.default_prevented {"!"} else {""}));
+    if phase==1 {self.stamp=e.time_stamp();}
+    if e.event_type()=="click" && e.target().id=="child" && e.time_stamp()>=0.0 && e.time_stamp()==self.stamp && e.bubbles() && e.cancelable() && e.composed() && !e.is_trusted() && e.composed_path()[1].id=="outer" {
+        self.log.push_str(&format!(" {}{phase}{}",e.current_target().unwrap().id,if e.default_prevented() {"!"} else {""}));
     }
  }
- fn check(&mut self,id:String,e:EventSnapshot,button:f64){
-    if id==e.target_id() && button==0.0 {self.record(e);}
+ fn check(&mut self,id:String,e:Event,button:f64){
+    if id==e.target().id && button==0.0 {self.record(e);}
  }
 }
 </script>

@@ -3,6 +3,9 @@ use serde::Serialize;
 mod css;
 pub mod font_variants;
 pub mod perceptual;
+pub mod relative;
+#[doc(hidden)]
+pub const RELATIVE_GRADIENT_SOURCE: &str = include_str!("relative.rs");
 pub use css::{
     CacheStats, Recovery, bind_frames, cache_stats, layer_name, marker, parse, parse_alignment,
     parse_flex_flow, sheet,
@@ -220,6 +223,9 @@ pub struct StyleRule {
     #[serde(skip)]
     pub declaration_base: usize,
     pub scope: Option<usize>,
+    /// Owner of an embedded style block, independent of selector scoping and external CSS imports.
+    #[serde(skip)]
+    pub component_source: Option<std::sync::Arc<std::path::PathBuf>>,
     pub origin: Option<std::path::PathBuf>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub media: Option<(bool, f32)>,

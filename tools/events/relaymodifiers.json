@@ -1,0 +1,6 @@
+[
+ {"click":"Local"},{"assertVisible":"Calls 1 bubbles 0!"},
+ {"assertSemantics":{"label":"Local","ariaPressed":true}},
+ {"click":"Local"},{"assertVisible":"Calls 1 bubbles 1!"},
+ {"assertSemantics":{"label":"Local","ariaPressed":false}}
+]

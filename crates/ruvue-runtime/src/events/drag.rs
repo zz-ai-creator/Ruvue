@@ -112,7 +112,7 @@ impl DataTransfer {
         lookup(&self.entries, name)
     }
 }
-fn lookup(entries: &[(String, String)], name: &str) -> String {
+pub(super) fn lookup(entries: &[(String, String)], name: &str) -> String {
     let ty = normalize(name);
     let Some((_, s)) = entries.iter().find(|(k, _)| *k == ty) else {
         return String::new();
@@ -208,6 +208,80 @@ impl ScopedTransfer<'_> {
         };
         self.access.effect.set(effect);
         true
+    }
+}
+/// A listener-local transfer store. Only the dispatching thread owns native
+/// file handles. Protected phases copy format names without their contents.
+pub(super) struct DragFrame {
+    session: DragSession,
+    kind: Kind,
+}
+pub(super) struct DragChanges {
+    strings: Option<Vec<(String, String)>>,
+    allowed: Allowed,
+    effect: Effect,
+}
+impl ScopedTransfer<'_> {
+    pub(super) fn frame(&self) -> DragFrame {
+        let source = self.access.session;
+        let data = source.data.borrow();
+        let strings = if matches!(self.kind, Kind::Dragstart | Kind::Drop) {
+            data.strings.clone()
+        } else {
+            data.strings
+                .iter()
+                .map(|(name, _)| (name.clone(), String::new()))
+                .collect()
+        };
+        DragFrame {
+            kind: self.kind,
+            session: DragSession {
+                data: RefCell::new(Transfer {
+                    strings,
+                    ..Transfer::default()
+                }),
+                files_present: source.files_present || !data.files.is_empty(),
+                allowed: source.allowed.clone(),
+                operation: self.access.effect.clone(),
+                ..Default::default()
+            },
+        }
+    }
+    pub(super) fn apply(&self, changes: &DragChanges) {
+        if self.kind == Kind::Dragstart {
+            let session = self.access.session;
+            if let Some(strings) = &changes.strings {
+                session.data.borrow_mut().strings.clone_from(strings);
+                session.dirty.set(true);
+            }
+            session.allowed.set(changes.allowed);
+        }
+        self.access.effect.set(changes.effect);
+    }
+}
+impl DragFrame {
+    pub(super) fn with<T>(&self, f: impl FnOnce(ScopedTransfer<'_>) -> T) -> T {
+        let access = DragAccess {
+            session: &self.session,
+            effect: self.session.operation.clone(),
+        };
+        let result = f(ScopedTransfer {
+            access: &access,
+            kind: self.kind,
+        });
+        self.session.operation.set(access.effect.get());
+        result
+    }
+    pub(super) fn finish(&self) -> DragChanges {
+        DragChanges {
+            strings: self
+                .session
+                .dirty
+                .get()
+                .then(|| std::mem::take(&mut self.session.data.borrow_mut().strings)),
+            allowed: self.session.allowed.get(),
+            effect: self.session.operation.get(),
+        }
     }
 }
 impl Context<'_> {

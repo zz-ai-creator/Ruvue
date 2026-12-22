@@ -1,0 +1,19 @@
+<template>
+  <window width="400px" height="300px">
+    <div style="display:flex;flex-direction:column;width:300px">
+      <button style="height:40px" @click="toggle()">Toggle</button>
+      <div :inert="locked"><button style="height:40px;width:200px" @click="hit()">Inside</button></div>
+      <div inert><button style="height:40px" @click="hit()">Static</button></div>
+      <button style="height:40px">After</button>
+      <text>Hits{{ count }}!</text>
+    </div>
+  </window>
+</template>
+<script lang="rust">
+#[derive(Default)]
+struct State {locked:bool,count:i32}
+impl State {
+    fn toggle(&mut self){self.locked=!self.locked}
+    fn hit(&mut self){self.count+=1}
+}
+</script>

@@ -1,0 +1,35 @@
+<template>
+  <window width="320px" height="180px">
+    <div id="source"/>
+    <button id="target" @click="place">
+      <span>Move</span>
+      <span class="bar" :class="{ running: running }" :style="{ transform: placement }" aria-hidden="true"/>
+    </button>
+    <text>Frame {{ status }}</text>
+  </window>
+</template>
+<script lang="rust">
+#[derive(Default)]
+struct State { origin: String, running: bool, status: String }
+impl State {
+    fn placement(&self) -> String {
+        if self.running || self.origin.is_empty() { "translateX(0px) scaleX(1)".into() }
+        else { self.origin.clone() }
+    }
+    fn place(&mut self, _event: PointerEvent, tasks: &mut Tasks<Self>) {
+        let doc = tasks.host().document();
+        let rect = |id: &str| doc.get_element_by_id(id)?.get_bounding_client_rect();
+        let (Some(a), Some(b)) = (rect("source"), rect("target")) else { return };
+        self.origin = format!("translateX({}px) scaleX({})", a.x - b.x, a.width / b.width);
+        self.running = false;
+        tasks.after_frame("move", |s| { s.running = true; s.status = s.origin.clone(); }).unwrap();
+    }
+}
+</script>
+<style scoped>
+#source { position: absolute; left: 12px; top: 4px; width: 60px; height: 10px; transform: translateX(8px); }
+#target { display: flex; position: absolute; left: 140px; top: 40px; width: 100px; height: 40px; padding: 0; border: none; appearance: none; }
+.bar { position: absolute; bottom: 0; height: 4px; left: 0; width: 100px; background: #123abc; transform-origin: 0% 50%; }
+.running { transition: transform 300ms cubic-bezier(0.1,0.9,0.2,1); }
+@media (prefers-reduced-motion: reduce) { .running { transition: none; } }
+</style>

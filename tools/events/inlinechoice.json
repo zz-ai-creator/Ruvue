@@ -1,0 +1,17 @@
+[
+  {"assertHidden": "Accepted"},
+  {"key": "Tab"},
+  {"assertFocused": "Accept"},
+  {"keyDown": "a"},
+  {"keyUp": "a"},
+  {"assertHidden": "Accepted"},
+  {"assertVisible": "Log true/false blocked"},
+  {"keyDown": "a"},
+  {"keyUp": "a"},
+  {"assertVisible": "Accepted"},
+  {"assertVisible": "Log true/false blocked true/false Itrue/false Ctrue/true"},
+  {"keyDown": "a"},
+  {"keyUp": "a"},
+  {"assertHidden": "Accepted"},
+  {"assertVisible": "Log true/false blocked true/false Itrue/false Ctrue/true false/false Ifalse/true Cfalse/false"}
+]

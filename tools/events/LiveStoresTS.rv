@@ -1,0 +1,33 @@
+<script setup lang="ts">
+const value=ref("")
+const log=ref("")
+function copy(e:ClipboardEvent){
+    if(e.clipboardData)e.clipboardData.setData("text/plain","custom")
+    e.preventDefault()
+}
+function paste(e:ClipboardEvent){
+    if(e.clipboardData)log.value+=" "+e.clipboardData.getData("Text")
+    e.preventDefault()
+}
+function write(e:FormDataEvent){
+    const f=e.formData
+    f.append("field","extra")
+    f.set("field","first")
+    f.append("field","second")
+    f.append("temp","remove")
+    f.delete("temp")
+}
+function read(e:FormDataEvent){
+    for(const [name,v] of e.formData.entries())log.value+=" "+name+"="+v
+}
+</script>
+<template>
+  <window width="640px" height="280px" @formdata="read">
+    <form aria-label="Details" @formdata="write">
+      <input aria-label="Name" name="field" v-model="value" @copy="copy" @paste="paste"/>
+      <button type="submit">Send</button>
+    </form>
+    <text>Log{{ log }}</text>
+    <text>Value {{ value }}</text>
+  </window>
+</template>

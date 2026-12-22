@@ -200,6 +200,35 @@ scenario="test.json"
         assert Path(error["file"]).name == entry.name and error["line"] == 8, failed
         assert entry.read_bytes()[error["byte"]:].startswith(b"#missing"), failed
         print("cross-package composition", len(result["steps"]), flush=True)
+        events = ROOT / "tools/events"
+        with (kit / "Cargo.toml").open("a", encoding="utf-8") as out:
+            out.write('LiveField="src/LiveField.rv"\n')
+        write(kit / "src/LiveField.rv", (events / "LiveField.rv").read_text())
+        with (kit / "Cargo.toml").open("a", encoding="utf-8") as out:
+            out.write('ControlledField="src/ControlledField.rv"\n')
+        write(kit / "src/ControlledField.rv", (events / "ControlledField.rv").read_text())
+        run(kit, "prepare")
+        write(entry, (events / "LiveParent.rv").read_text().replace("crate::views::LiveField", "kit::views::LiveField"))
+        api = {item["name"]: item for item in run(app, "exports", "kit")["exports"]}
+        assert api["LiveField"]["api"]["rustAbi"]["eventObjects"]["change"] == [0, "InputEvent"]
+        write(app / "test.json", (events / "liveparent.json").read_text())
+        for flags in ([], ["--release"]):
+            result = run(app, "test", *flags)
+            assert result["engine"] == "native" and not result["requiresVm"]
+            assert len(result["steps"]) == 6 and all(step["ok"] for step in result["steps"])
+            print("cross-package live events", result["execution"], len(result["steps"]), flush=True)
+        write(entry, (events / "ControlledParent.rv").read_text().replace(
+            "crate::views::ControlledField", "kit::views::ControlledField"))
+        assert api["ControlledField"]["api"]["rustAbi"]["eventRecords"]["change"] == ["edited", "value"]
+        steps = json.loads((events / "controlledparent.json").read_text())
+        steps.insert(steps.index({"type": "B"}), {"type": "X"})
+        write(app / "test.json", json.dumps(steps))
+        for flags, execution in (([], "rust-view"), (["--release"], "static-rust")):
+            result = run(app, "test", *flags)
+            assert result["engine"] == "native" and not result["requiresVm"]
+            assert result["execution"] == execution
+            assert len(result["steps"]) == len(steps) == 10 and all(step["ok"] for step in result["steps"])
+            print("cross-package model events", execution, len(result["steps"]), flush=True)
         raise SystemExit(0)
     if args.mixed or args.parity:
         mixed = fixtures / "mixed"

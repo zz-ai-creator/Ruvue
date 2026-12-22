@@ -1,0 +1,31 @@
+<script lang="rust">
+use crate::views::FallthroughField;
+
+#[derive(Default)]
+struct State { value:String, log:String }
+impl State {
+    fn guard(&mut self,e:InputEvent){
+        assert_eq!(e.target().id,"name");
+        assert_eq!(e.current_target().unwrap().id,"shell");
+        if e.data()==Some("X"){e.prevent_default();}
+    }
+    fn observe(&mut self,e:InputEvent){
+        assert_eq!(e.current_target().unwrap().id,"shell");
+        assert_eq!(e.target().value.as_deref(),Some(self.value.as_str()));
+        self.log.push_str(&format!(" input:{}/{}",self.value,e.target().value.as_deref().unwrap()));
+    }
+    fn commit(&mut self,e:Event){
+        self.log.push_str(&format!(" {}:{}",e.event_type(),e.target().value.as_deref().unwrap()));
+    }
+}
+</script>
+<template>
+    <window width="640px" height="180px">
+        <div @change="commit">
+            <FallthroughField v-model="value" @beforeinput="guard" @input="observe"/>
+        </div>
+        <button>Next</button>
+        <text>Model {{ value }}</text>
+        <text>Log{{ log }}</text>
+    </window>
+</template>

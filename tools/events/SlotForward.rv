@@ -1,0 +1,15 @@
+<script lang="rust">
+use crate::views::{AlwaysSlots,ConditionalSlots};
+#[derive(Default)] struct State { count:i32 }
+impl State { fn record(&mut self,_e:PointerEvent){self.count+=1;} }
+</script>
+<template>
+  <window width="480px" height="600px">
+    <ConditionalSlots @click="record"/>
+    <ConditionalSlots @click="record"><template #icon>Add</template></ConditionalSlots>
+    <ConditionalSlots @click="record">Save</ConditionalSlots>
+    <ConditionalSlots @click="record"><template #icon>Star</template>Mark</ConditionalSlots>
+    <AlwaysSlots @click="record"/>
+    <text>Count {{ count }}</text>
+  </window>
+</template>

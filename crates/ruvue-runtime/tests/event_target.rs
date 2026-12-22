@@ -88,3 +88,265 @@ fn removal_and_nested_dispatch() {
         .unwrap();
     router.dispatch_event(el, &click()).unwrap();
 }
+
+#[test]
+fn signal_removes_pending_listeners_and_preserves_first_registration() {
+    let router = Router::default();
+    let root = router.mount(None).unwrap();
+    let el = router.mount(Some(root)).unwrap();
+    let a = Rc::new(AbortController::new());
+    let b = AbortController::new();
+    let signal = a.signal();
+    let abort = a.clone();
+    router
+        .listen(el, Kind::Click, Options::default(), move |_, _| {
+            abort.abort()
+        })
+        .unwrap();
+    let late = EventListener::new(|_, _| panic!("removed during dispatch"));
+    let token = router
+        .add_event_listener_with_signal(el, Kind::Click, &late, Options::default(), &signal)
+        .unwrap();
+    assert_eq!(
+        router
+            .add_event_listener_with_signal(el, Kind::Click, &late, Options::default(), &b.signal())
+            .unwrap(),
+        token
+    );
+    b.abort();
+    assert_eq!(
+        router
+            .add_event_listener_with_signal(el, Kind::Click, &late, Options::default(), &signal)
+            .unwrap(),
+        token
+    );
+    router
+        .add_event_listener_with_signal(root, Kind::Click, &late, Options::default(), &signal)
+        .unwrap();
+    router.dispatch_event(el, &click()).unwrap();
+    assert!(signal.aborted());
+    assert!(!router.remove(el, token.unwrap()));
+    assert_eq!(
+        router
+            .add_event_listener_with_signal(el, Kind::Click, &late, Options::default(), &signal)
+            .unwrap(),
+        None
+    );
+    a.abort();
+}
+
+#[test]
+fn signal_does_not_retain_unmounted_callbacks() {
+    let controller = AbortController::new();
+    let router = Router::default();
+    let el = router.mount(None).unwrap();
+    let value = Rc::new(());
+    let copy = value.clone();
+    let listener = EventListener::new(move |_, _| {
+        let _ = &copy;
+    });
+    router
+        .add_event_listener_with_signal(
+            el,
+            Kind::Click,
+            &listener,
+            Options::default(),
+            &controller.signal(),
+        )
+        .unwrap();
+    drop(listener);
+    router.unmount(el);
+    assert_eq!(Rc::strong_count(&value), 1);
+    controller.abort();
+}
+
+#[test]
+fn custom_event_preserves_detail_and_case_without_native_defaults() {
+    let router = Router::default();
+    let parent = router.mount(None).unwrap();
+    let child = router.mount(Some(parent)).unwrap();
+    let seen = Rc::new(Cell::new(0));
+    let count = seen.clone();
+    let listener = EventListener::new(move |_, c| {
+        assert_eq!(c.event.event_type(), "row:Pick");
+        assert_eq!(c.event.detail::<u64>(), Some(&42));
+        assert!(!c.event.is_trusted());
+        count.set(count.get() + 1);
+        c.prevent_default();
+    });
+    for node in [parent, child] {
+        router
+            .add_event_listener(node, "row:Pick", &listener, Options::default())
+            .unwrap();
+    }
+    let event = Event::custom("row:Pick", 42_u64, EventInit::default());
+    assert!(!event.composed());
+    assert!(router.dispatch_event(child, &event).unwrap());
+    assert_eq!(seen.get(), 1);
+    let other = Event::custom("row:pick", (), EventInit::default());
+    assert!(router.dispatch_event(child, &other).unwrap());
+    assert_eq!(seen.get(), 1);
+    let event = Event::custom(
+        "row:Pick",
+        42_u64,
+        EventInit {
+            bubbles: true,
+            cancelable: true,
+            composed: true,
+        },
+    );
+    assert!(!router.dispatch_event(child, &event).unwrap());
+    assert_eq!(seen.get(), 3);
+    assert!(!router.remove_event_listener(child, "row:pick", &listener, false));
+    assert!(router.remove_event_listener(child, "row:Pick", &listener, false));
+}
+
+#[test]
+fn synchronous_listener_round_trip() {
+    use ruvue_runtime::{Behavior, Patch, Value, Worker};
+    use std::time::{Duration, Instant};
+    struct Listener;
+    impl Behavior for Listener {
+        fn action(&mut self, _: &str, _: &[Value]) -> ruvue_runtime::Result<()> {
+            let e = dom::PointerEvent::current()?;
+            assert_eq!(e.event_type(), "click");
+            e.prevent_default();
+            Ok(())
+        }
+        fn settle(&mut self) -> ruvue_runtime::Result<Patch> {
+            Ok(Patch::default())
+        }
+    }
+    let mut worker =
+        Worker::mount(|_| Ok((Listener, Patch::default())), &[], vec![], || {}).unwrap();
+    worker.checkpoint(Duration::from_secs(5)).unwrap();
+    for (depth, live) in [(1, false), (32, false), (1, true), (32, true)] {
+        let tree = Router::default();
+        let mut el = tree.mount(None).unwrap();
+        for _ in 1..depth {
+            el = tree.mount(Some(el)).unwrap();
+        }
+        if live {
+            let port = worker.listener_port();
+            tree.listen(el, Kind::Click, Options::default(), move |r, c| {
+                port.invoke(r.listener_frame(c), "click", vec![])
+                    .unwrap()
+                    .apply(c)
+            })
+            .unwrap();
+        }
+        let mut times = Vec::new();
+        for _ in 0..if cfg!(debug_assertions) { 1 } else { 101 } {
+            let start = Instant::now();
+            for _ in 0..100 {
+                assert_eq!(tree.dispatch_event(el, &click()).unwrap(), !live);
+            }
+            times.push(start.elapsed().as_nanos() / 100);
+        }
+        times.sort_unstable();
+        println!(
+            "depth={depth} listener={live} batch=100 median_ns={} p95_ns={}",
+            times[times.len() / 2],
+            times[times.len() * 95 / 100]
+        );
+    }
+    worker.shutdown(Duration::from_secs(5)).unwrap();
+}
+
+#[test]
+#[ignore = "release-only measurement, no machine-dependent threshold"]
+fn measure_listener_document() {
+    use ruvue_runtime::app::{ListenerDocument, WebOp, WebValue};
+    use std::{hint::black_box, time::Instant};
+
+    fn measure(n: usize, operation: &str, batch: u128, mut f: impl FnMut()) {
+        let mut samples = Vec::new();
+        for _ in 0..101 {
+            let start = Instant::now();
+            for _ in 0..batch {
+                f();
+            }
+            samples.push(start.elapsed().as_nanos() / batch);
+        }
+        samples.sort_unstable();
+        println!(
+            "nodes={n} {operation} ns/op P50={} P95={} batch={batch}",
+            samples[50], samples[95]
+        );
+    }
+    for n in [32, 1024, 10000] {
+        let names: Vec<_> = (0..n).map(|i| format!("id-{i}")).collect();
+        let mut doc = ListenerDocument::default();
+        let mut update = |reverse: bool| {
+            doc.begin();
+            for k in 0..n {
+                let i = if reverse { n - 1 - k } else { k };
+                doc.push(
+                    i as u64 + 1,
+                    None,
+                    "button",
+                    Some(&names[i]),
+                    None,
+                    ["row"].into_iter(),
+                );
+            }
+            doc.finish();
+        };
+        update(false);
+        measure(n, "refresh", 1, || update(false));
+        let mut reverse = false;
+        measure(n, "reorder", 1, || {
+            reverse = !reverse;
+            update(reverse)
+        });
+        update(false);
+        let last = &names[n - 1];
+        assert!(
+            matches!(doc.query(0,WebOp::ById(last.clone())),WebValue::Nodes(ids) if ids==[n as u64])
+        );
+        measure(n, "by_id", 1000, || {
+            black_box(doc.query(0, WebOp::ById(last.clone())));
+        });
+        let selector = format!("button.row#{last}");
+        assert!(
+            matches!(doc.query(0,WebOp::First(selector.clone())),WebValue::Nodes(ids) if ids==[n as u64])
+        );
+        measure(n, "selector_last", 5, || {
+            black_box(doc.query(0, WebOp::First(selector.clone())));
+        });
+    }
+}
+
+#[test]
+fn once_removal_does_not_turn_a_shared_dispatch_into_a_terminal_notification() {
+    let router = Router::default();
+    let el = router.mount(None).unwrap();
+    let seen = Rc::new(std::cell::RefCell::new(Vec::new()));
+    for once in [true, false] {
+        let seen = seen.clone();
+        let listener = EventListener::new(move |r, ctx| {
+            seen.borrow_mut()
+                .push((r.only_listener(ctx), ctx.event.default_prevented()));
+            if once {
+                ctx.prevent_default();
+            }
+        });
+        router
+            .add_event_listener(
+                el,
+                Kind::Click,
+                &listener,
+                Options {
+                    once,
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+    }
+    assert!(!router.dispatch_event(el, &click()).unwrap());
+    assert!(router.dispatch_event(el, &click()).unwrap());
+    assert_eq!(
+        *seen.borrow(),
+        [(false, false), (false, true), (true, false)]
+    );
+}

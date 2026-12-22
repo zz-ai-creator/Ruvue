@@ -1,0 +1,19 @@
+<script lang="rust">
+use crate::views::ToggleField;
+#[derive(Default)]
+struct State { count:i32 }
+impl State {
+    fn consume(&mut self,e:PointerEvent){
+        self.count+=1;
+        if self.count==1 {e.prevent_default();}
+    }
+}
+</script>
+<template>
+  <window width="400px" height="320px">
+    <ToggleField label="Missing" @click="consume"/>
+    <ToggleField label="Off" :checked="false" @click="consume"/>
+    <ToggleField label="On" :checked="true" @click="consume"/>
+    <text>Calls {{ count }}</text>
+  </window>
+</template>

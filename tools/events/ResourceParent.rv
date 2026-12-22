@@ -1,0 +1,20 @@
+<script lang="rust">
+use crate::views::ImageField;
+struct State { source:String, message:String }
+fn init()->State { State {source:"./shape.svg".into(), message:"Log ".into()} }
+impl State {
+    fn record(&mut self, s:String){self.message.push_str(&s)}
+    fn bad(&mut self){self.message.push('X')}
+    fn swap(&mut self){ self.source=if self.source=="./shape.svg" {"./missing.png"}else{"./shape.svg"}.into(); }
+}
+</script>
+<template>
+  <window width="320px" height="180px">
+    <div @load.capture="record($event.target.id)" @load="bad()" @error.capture="record($event.target.id)" @error="bad()">
+      <ImageField id="photo" :src="source" alt="Preview"
+           @load.once="record('L')" @error="record('E')" @abort="bad()"/>
+    </div>
+    <button @click="swap()">Switch</button>
+    <text>{{ message }}</text>
+  </window>
+</template>

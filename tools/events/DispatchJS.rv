@@ -1,0 +1,116 @@
+<template>
+  <window width="320px" height="200px">
+    <div id="outer"><button id="leaf" @click="run">Dispatch</button></div>
+    <text>{{ result }}</text>
+  </window>
+</template>
+<script setup lang="js">
+import { document } from "ruvue/host"
+const result = ref("Ready")
+function run() {
+  const leaf = document.getElementById("leaf")
+  const outer = document.getElementById("outer")
+  const view = document.defaultView
+  const detail = { count: 1 }
+  const event = new view.CustomEvent("Save", {detail, bubbles:true, cancelable:true})
+  let trace = ""
+  const aborter = new view.AbortController()
+  const opts = {signal:aborter.signal}
+  const bad = () => { trace += "X" }
+  const manual = new view.AbortController()
+  const token = manual.signal
+  let signals = ""
+  const notice = e => { signals+=e.isTrusted?"T":"S";e.preventDefault() }
+  token.addEventListener("abort",notice)
+  token.addEventListener("test",notice)
+  token.removeEventListener("test",notice)
+  token.addEventListener("test",()=>{ signals+="P" },{once:true})
+  if(token.dispatchEvent(new view.Event("abort",{cancelable:true})) || token.aborted) bad()
+  manual.abort()
+  token.dispatchEvent(new view.Event("abort"))
+  token.dispatchEvent(new view.Event("test"))
+  token.dispatchEvent(new view.Event("test"))
+  if(signals!=="STSP" || !token.aborted) bad()
+  const controller = new view.AbortController()
+  const signal = controller.signal
+  let saved = null
+  let phases = ""
+  const signalListener = {handleEvent(e) {
+    if (!(e instanceof view.Event) || e.target!==signal || e.currentTarget!==signal ||
+        e.eventPhase!==2 || e.composedPath()[0]!==signal || !e.isTrusted || e.cancelable) bad()
+    if (!saved) { saved=e; phases+="C" }
+    else if (saved===e) phases+="B"
+  }}
+  signal.addEventListener("abort",signalListener)
+  signal.addEventListener("abort",signalListener,true)
+  signal.addEventListener("abort",signalListener,{capture:true,once:true})
+  signal.onabort = e => { phases+="A"; e.stopImmediatePropagation() }
+  signal.addEventListener("abort",bad)
+  controller.abort()
+  if (phases!=="CBA" || !saved || saved.eventPhase!==0 || saved.currentTarget!==null ||
+      saved.composedPath().length!==0 || saved.target!==signal) bad()
+  let received = 0
+  const objectListener = {handleEvent(){if(this===objectListener)received++}}
+  const added = leaf.addEventListener("object",objectListener)
+  leaf.dispatchEvent(new view.Event("object"))
+  const removed = leaf.removeEventListener("object",objectListener)
+  leaf.dispatchEvent(new view.Event("object"))
+  if (received!==1 || added!==undefined || removed!==undefined) bad()
+  const pen = new view.PointerEvent("ink", {pointerId:7, clientX:12, bubbles:true, cancelable:true})
+  let pathTrace = ""
+  view.addEventListener("ink",e=>{
+    const path=e.composedPath()
+    if(e===pen && path[path.length-1]===view && path[path.length-2]===document &&
+        e.target===leaf && e.eventPhase===1) pathTrace+="W"
+  },{capture:true,once:true})
+  document.addEventListener("ink",e=>{
+    if(e.currentTarget===document && e.eventPhase===1) pathTrace+="D"
+  },{capture:true,once:true})
+  document.addEventListener("ink",e=>{
+    if(e.defaultPrevented && e.eventPhase===3) pathTrace+="d"
+  },{once:true})
+  view.addEventListener("ink",e=>{
+    if(e.currentTarget===view && e.eventPhase===3) pathTrace+="w"
+  },{once:true})
+  let observed = false
+  outer.addEventListener("ink", e => {
+    observed = e===pen && e instanceof view.MouseEvent && e instanceof view.UIEvent &&
+      e.pointerId===7 && e.clientX===12 && e.width===1 && !e.isTrusted && e.currentTarget===outer
+    e.preventDefault()
+  }, {once:true})
+  if (leaf.dispatchEvent(pen) || !observed || pen.currentTarget!==null || pen.eventPhase!==0) bad()
+  if(pathTrace!=="WDdw") bad()
+  view.addEventListener("load",bad,{capture:true,once:true})
+  document.addEventListener("load",e=>{
+    if(e.composedPath()[e.composedPath().length-1]===document) pathTrace+="L"
+  },{capture:true,once:true})
+  leaf.dispatchEvent(new view.Event("load"))
+  view.removeEventListener("load",bad,true)
+  if(pathTrace!=="WDdwL") bad()
+  leaf.addEventListener("save", bad, opts)
+  outer.addEventListener("Save", e => {
+    if (e.eventPhase === 1 && e.currentTarget === outer && e.target === leaf &&
+        e.detail === detail && e.composedPath()[0] === leaf) trace += "C"
+    e.preventDefault()
+    if (e.defaultPrevented) bad()
+    leaf.removeEventListener("Save", bad)
+    outer.addEventListener("Save", b => {
+      if (b.eventPhase === 3 && b.defaultPrevented) trace += "B"
+    }, opts)
+  }, {capture:true,passive:true,once:true,signal:aborter.signal})
+  leaf.addEventListener("Save", bad, opts)
+  leaf.addEventListener("Save", e => {
+    if (e !== event || e.isTrusted || e.eventPhase !== 2) bad()
+    try { leaf.dispatchEvent(e) } catch (err) {
+      if (err.name === "InvalidStateError") trace += "R"
+    }
+    e.preventDefault()
+    if (leaf.dispatchEvent(new view.Event("Save"))) trace += "T"
+  }, {once:true,signal:aborter.signal})
+  if (leaf.dispatchEvent(event) || event.currentTarget || event.eventPhase ||
+      event.composedPath().length || event.target !== leaf) bad()
+  aborter.abort()
+  if (!leaf.dispatchEvent(new view.Event("Save",{bubbles:true}))) bad()
+  result.value = "Order " + trace
+}
+</script>

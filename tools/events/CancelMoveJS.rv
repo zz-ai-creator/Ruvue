@@ -1,0 +1,15 @@
+<script setup lang="js">
+const log=ref("")
+function allow(){}
+function stop(e){log.value+="D";e.preventDefault()}
+function drop_item(){log.value+="!"}
+function end(effect){log.value+=effect}
+</script>
+<template>
+  <window width="480px" height="210px">
+    <div class="region" draggable="true" @drag="stop" @dragend="end($event.dataTransfer.dropEffect)" @click="drop_item()">Source</div>
+    <div class="region" @dragover.prevent="allow()" @drop.prevent="drop_item()">Target</div>
+    <text>Trace {{ log }}|end</text>
+  </window>
+</template>
+<style>.region {width:180px;height:60px;background:#aaaaaa;}</style>

@@ -1,0 +1,15 @@
+<script lang="rust">
+struct State { name:String }
+impl Default for State {fn default()->Self {Self{name:"click".into()}}}
+impl State {
+    fn swap(&mut self){ self.name="pointerdown".into(); }
+    fn forward(&mut self,e:Event)->Emit{Emit::Forward(e)}
+}
+enum Emit { Forward(Event) }
+</script>
+<template>
+  <div>
+    <button style="height:40px;width:120px" id="target" @[name]="forward">Target</button>
+    <button @click="swap()">Swap</button>
+  </div>
+</template>

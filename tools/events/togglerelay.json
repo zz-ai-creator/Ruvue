@@ -1,0 +1,6 @@
+[
+ {"click":"Missing"},{"assertVisible":"Missing=TX|end"},
+ {"click":"Missing"},{"assertVisible":"Missing=TXTN|end"},
+ {"click":"Off"},{"assertVisible":"Off=TF|end"},
+ {"click":"On"},{"assertVisible":"On=TT|end"},{"assertVisible":"Calls 4"}
+]

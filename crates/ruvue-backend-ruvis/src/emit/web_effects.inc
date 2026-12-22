@@ -44,11 +44,11 @@ impl WebEffects {
         });
         ready
     }
-    fn apply(&mut self,instance:u64,h:Handle,scene:&mut Scene,op:ruvue_runtime::app::WebOp)->ruvue_runtime::app::WebValue{
+    fn observation(&mut self,instance:u64,op:ruvue_runtime::app::WebOp)->ruvue_runtime::app::WebValue{
         use ruvue_runtime::app::{WebOp as W,WebValue as V,WebError,LayoutSubscription};
-        if matches!(op,W::Observe(..)|W::Animate(..)){
+        if matches!(op,W::Observe(..)){
             // Keep layout subscriptions bounded while allowing a full worker queue plus overflow.
-            let limit=if matches!(op,W::Observe(..)){2048}else{512};
+            let limit=2048;
             if self.observations.len()+self.animations.len()>=limit||self.serial==u32::MAX{return V::Failure(WebError::ResourceLimit)}
             self.serial+=1;
         }
@@ -59,7 +59,18 @@ impl WebEffects {
                 V::Number(self.serial.into())
             }
             W::ReadObservation(id)=>self.observations.get_mut(&id).map(|(_,s)|s).filter(|s|s.instance==instance)
-                .and_then(|s|s.pending.take()).map(V::Layout).unwrap_or(V::Missing),
+                .and_then(|s|s.pending.take()).map(Box::new).map(V::Layout).unwrap_or(V::Missing),
+            _=>V::Missing,
+        }
+    }
+    fn apply(&mut self,instance:u64,h:Handle,scene:&mut Scene,op:ruvue_runtime::app::WebOp)->ruvue_runtime::app::WebValue{
+        use ruvue_runtime::app::{WebOp as W,WebValue as V,WebError};
+        if matches!(op,W::Animate(..)){
+            if self.observations.len()+self.animations.len()>=512||self.serial==u32::MAX{return V::Failure(WebError::ResourceLimit)}
+            self.serial+=1;
+        }
+        match op{
+            W::Observe(..)|W::ReadObservation(_)=>self.observation(instance,op),
             W::Animate(frames,duration,scope)=>{
                 if !(2..=128).contains(&frames.len()){return V::Missing}
                 let segments=(frames.len()-1) as f64;

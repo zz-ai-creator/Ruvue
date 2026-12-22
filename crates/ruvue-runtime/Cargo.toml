@@ -13,6 +13,7 @@ texture = []
 network-images = ["dep:reqwest", "dep:tokio"]
 
 [dependencies]
+scoped-tls = "1.0.1"
 ruvue-web = { version = "=0.2.0", path = "../ruvue-web" }
 base64 = "0.22.1"
 ruvue-view = { version = "=0.2.0", path = "../ruvue-view" }

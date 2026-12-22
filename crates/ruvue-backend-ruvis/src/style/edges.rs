@@ -1,5 +1,5 @@
 //! Cascade individual edges before resolving currentColor and used widths.
-use super::{Style, ink, logical_pair, px};
+use super::{Style, edge_color, logical_pair, px};
 
 const SIDES: [&str; 4] = ["top", "right", "bottom", "left"];
 #[derive(Default)]
@@ -34,15 +34,7 @@ struct Edge {
     solid: Option<bool>,
     color: Option<Option<String>>,
 }
-fn color(v: &str) -> Option<Option<String>> {
-    if v.eq_ignore_ascii_case("currentcolor") {
-        Some(None)
-    } else {
-        Some(Some(ink(v)?))
-    }
-}
-
-fn parse(prop: &str, v: &str) -> Option<Edge> {
+fn parse(prop: &str, v: &str, dark: bool) -> Option<Edge> {
     let mut edge = Edge::default();
     let v = match (prop, v) {
         ("width", "initial" | "unset") => "medium",
@@ -52,7 +44,7 @@ fn parse(prop: &str, v: &str) -> Option<Edge> {
     };
     match prop {
         "width" => edge.width = Some(width(v)?),
-        "color" => edge.color = Some(color(v)?),
+        "color" => edge.color = Some(edge_color(v, dark)?),
         "style" => edge.solid = Some(kind(v)?),
         "" if !v.trim().is_empty() => {
             let mut parser = cssparser::Parser::new(v);
@@ -73,7 +65,10 @@ fn parse(prop: &str, v: &str) -> Option<Edge> {
                 } else if let Some(k) = kind(part) {
                     edge.solid.replace(k).is_none().then_some(())?;
                 } else {
-                    edge.color.replace(color(part)?).is_none().then_some(())?;
+                    edge.color
+                        .replace(edge_color(part, dark)?)
+                        .is_none()
+                        .then_some(())?;
                 }
             }
             edge.width.get_or_insert(3.);
@@ -201,8 +196,8 @@ impl Edges {
         }
     }
 
-    pub fn shorthand(&mut self, style: &mut Style, v: &str) -> Option<bool> {
-        let edge = parse("", v)?;
+    pub fn shorthand(&mut self, style: &mut Style, v: &str, dark: bool) -> Option<bool> {
+        let edge = parse("", v, dark)?;
         let width = edge.width?;
         let color = edge.color?;
         self.solid.fill(edge.solid);
@@ -231,7 +226,7 @@ impl Edges {
         Some(())
     }
 
-    pub fn apply(&mut self, style: &mut Style, key: &str, v: &str) -> Option<bool> {
+    pub fn apply(&mut self, style: &mut Style, key: &str, v: &str, dark: bool) -> Option<bool> {
         let rtl = style
             .layout
             .get("direction")
@@ -242,8 +237,12 @@ impl Edges {
             } else {
                 (v, v)
             };
-            let first = parse(prop, a)?;
-            let second = if i != j { Some(parse(prop, b)?) } else { None };
+            let first = parse(prop, a, dark)?;
+            let second = if i != j {
+                Some(parse(prop, b, dark)?)
+            } else {
+                None
+            };
             style.themed_button = false;
             for (k, e) in std::iter::once((i, first)).chain(second.map(|e| (j, e))) {
                 if let Some(w) = e.width {
@@ -312,7 +311,7 @@ mod tests {
         ] {
             let mut s = Style::default();
             if ua {
-                s.border = ink("black");
+                s.border = crate::style::ink("black");
             }
             let mut edges = Edges::from_defaults(&s);
             s.layout.insert("border.left".into(), "length(3.0)".into());

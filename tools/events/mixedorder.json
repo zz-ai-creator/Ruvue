@@ -1,0 +1,8 @@
+[
+  {"click":"Fire"},{"assertVisible":"LogTP-"},
+  {"click":"Switch"},{"click":"Fire"},{"assertVisible":"LogTP-PT-"},
+  {"click":"Switch"},{"click":"Fire"},{"assertVisible":"LogTP-PT-PT-"},
+  {"pointerDown":[20,15]},{"pointerUp":[20,15]},{"assertVisible":"LogTP-PT-PT-PPT"},
+  {"click":"Switch"},{"pointerDown":[20,15]},{"pointerUp":[20,15]},{"assertVisible":"LogTP-PT-PT-PPTPTP"},
+  {"click":"Switch"},{"pointerDown":[20,15]},{"pointerUp":[20,15]},{"assertVisible":"LogTP-PT-PT-PPTPTPPPT"}
+]

@@ -84,6 +84,8 @@ Read the last committed snapshot through `&Refs`. Initial evaluation sees `None`
 
 In the [example](../apps/cli/tests/fixtures/rust/context/App.rv), an ancestor defines `fn provide_tone(&self) -> i32` and a descendant declares `struct Inject { tone: i32 }`. Bind `tone` in the template or accept `&Inject` in getters, actions and hooks. A free provider function may take `&Props`. The application root cannot require injection.
 
+[Optional injection](../tools/events/OptionalInject.rv) uses `struct Inject { field_required: Option<bool> }`. The nearest rendering ancestor providing `provide_field_required` wins, including a provider around a slot. No provider yields `None`. A type mismatch remains an error. Use `props.required.or(ctx.field_required).unwrap_or(false)` to preserve an explicit `false` override.
+
 The compiler resolves each scalar by Rust field name against the nearest rendering ancestor, including slot hosts. Missing providers and incompatible types are errors at the component use site. Slot expressions retain their lexical owner. Updates participate in incremental evaluation. Service objects and commands are outside this contract.
 
 ## Rust lifecycle
@@ -142,7 +144,7 @@ The [binding fixture](../apps/cli/tests/fixtures/rust/bindings/App.rv) uses Rust
 
 - Expressions on the component use the caller's scope, including the current row. Declared inputs, models and events go to `Props`, `Models` and `Emit` first. Remaining supported attributes reach the single root element. Check `rustView.componentRoot` in `ruvue capabilities --json` for the allowlist. Each attribute or listener must still be valid on the underlying element.
 - Classes and styles combine with the root's own styles. The caller can override ordinary attributes and add inline styles. When both sides have `v-show`, both conditions must hold. Hiding keeps the instance and its local state. Use `v-if` to unmount it.
-- If the root already handles the same native event, declare an explicit `Emit` event and subscribe to it on the parent. Duplicate native handlers, unknown attributes, wrong types and unsupported `@update:*` listeners produce diagnostics during view compilation.
+- A native listener on the root runs before a fallthrough listener in the same phase. Calling stopImmediatePropagation() skips later listeners. Declaring the name in Emit consumes it at the component boundary. Unknown attributes, wrong types and unsupported `@update:*` listeners produce diagnostics during view compilation.
 - Radios group by model owner. A loop can create the options for one model. In nested lists each outer row can own its own `group.picked`. Keyboard navigation and writes stay within that group even when several groups use the same values. A selection writes the model before calling `@change` with the typed value.
 
 ## Nested loops and template limits
@@ -308,11 +310,13 @@ methods belong to the state implementation with a `width: f64` field.
 
 ```rust
 fn start(&mut self, tasks: &mut Tasks<Self>) {
-    let Some(panel) = tasks.host().reference("panel") else { return };
-    let observer = tasks.resize_observer("panel-size", |state, entries, _| {
-        state.width = entries[0].boxes.content_rect[2] as f64;
-    }).expect("layout-boxes 1");
-    observer.observe(&panel, app::ResizeBox::ContentBox);
+    let Some(panel) = tasks.host().document().get_element_by_id("panel") else { return };
+    let Some(observer) = panel.observe(app::ObservationKind::Resize) else { return };
+    tasks.on_web_ready("panel-size", &[ruvue_runtime::tasks::WebSource::Layout], move |state| {
+        if let Some(rect) = observer.take_record().and_then(|entry| entry.content_rect) {
+            state.width = rect.width;
+        }
+    }).unwrap();
 }
 fn stop(&mut self, tasks: &mut Tasks<Self>) {
     tasks.cancel("panel-size");
@@ -320,21 +324,21 @@ fn stop(&mut self, tasks: &mut Tasks<Self>) {
 ```
 
 ```ts
-import { elements, ResizeObserver } from "ruvue/host"
+import { document } from "ruvue/host"
 const width = ref(0)
-const observer = new ResizeObserver(([entry]) => {
+const observer = new document.defaultView.ResizeObserver(([entry]) => {
   width.value = entry.contentRect.width
 })
 function start() {
-  const panel = elements("panel")[0]
+  const panel = document.getElementById("panel")
   if (panel) observer.observe(panel, { box: "content-box" })
 }
 function stop() { observer.disconnect() }
 ```
 
-This requires Ruvis `layout-boxes 1` (tested with local d59f243, unavailable
-in registry 0.2.3). Rust registration returns `TaskError::Unavailable` when
-the hook is absent. Script observation throws. A reference identifies one
+Content and device pixel sizes require Ruvis `layout-boxes 1` and
+`intersection-geometry 1`. Hosts with only layout bounds omit these values.
+A reference identifies one
 mount. Reordering retains the subscription. A replacement needs a fresh
 reference and observation.
 

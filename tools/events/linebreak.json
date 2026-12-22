@@ -1,0 +1,7 @@
+[
+  {"focus":"Memo"},{"type":"A"},{"key":"Enter"},
+  {"assertSelection":{"label":"Memo","display":"A","caret":1}},
+  {"key":"Enter"},{"type":"B"},
+  {"assertSelection":{"label":"Memo","display":"A\nB","caret":3}},
+  {"assertVisible":"Trace insertText-A before before insertLineBreak-null insertText-B|end"}
+]

@@ -1,0 +1,29 @@
+<template>
+  <window width="400px" height="320px">
+    <CollectionLeaf/>
+    <CollectionScope :values="pairs"><CollectionLeaf @change="record"/></CollectionScope>
+    <button @click="advance()">Advance</button>
+    <CollectionSummary :items="names" :pairs="chosen"/>
+    <text>Log{{ log }}!</text>
+  </window>
+</template>
+<script lang="rust">
+use crate::views::{CollectionSummary,CollectionScope,CollectionLeaf};
+#[derive(Default)]
+struct State { index:i32, log:String, names:Vec<String>, chosen:Option<Vec<(String,String)>> }
+impl State {
+    fn pairs(&self)->Option<Vec<(String,String)>> {
+        match self.index {
+            0=>None,
+            1=>Some(vec![]),
+            _=>Some(vec![("one".into(),"a,b".into()),("two".into(),"c".into()),("one".into(),"é".into())]),
+        }
+    }
+    fn advance(&mut self){ self.index=(self.index+1)%3; }
+    fn record(&mut self, group:String, values:Vec<String>){
+        self.chosen=Some(values.iter().map(|v|(group.clone(),v.clone())).collect());
+        self.names=values.clone();
+        self.log=format!("{}={}",group,values.join("|"));
+    }
+}
+</script>

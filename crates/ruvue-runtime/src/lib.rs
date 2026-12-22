@@ -1,5 +1,8 @@
 //! Owned scalar ABI. Each engine instance belongs to its creating thread.
 pub mod events;
+pub use ruvue_web::range;
+#[doc(hidden)]
+pub use scoped_tls::scoped_thread_local;
 #[derive(Debug, Clone, PartialEq)]
 pub enum Value {
     Undefined,
@@ -35,8 +38,8 @@ pub mod tasks;
 pub mod teardown;
 mod worker;
 pub use worker::{
-    Behavior, Inputs, InstanceId, Interrupt, MAX_BYTES, MAX_EVENTS, Policy, ScriptCancellation,
-    Worker, WorkerProfile,
+    Behavior, Inputs, InstanceId, Interrupt, ListenerPort, MAX_BYTES, MAX_EVENTS, Policy,
+    ScriptCancellation, Worker, WorkerProfile,
 };
 pub trait ScriptEngine {
     /// Share an engine's execution budget across all calls in one synchronous

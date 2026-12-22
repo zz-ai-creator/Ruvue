@@ -8,6 +8,7 @@ struct Compound<'a> {
     ids: Vec<&'a str>,
     classes: Vec<&'a str>,
     has_id: bool,
+    directions: u8,
 }
 /// Borrowed traversal. Implementations read the live template and mount in place.
 #[doc(hidden)]
@@ -15,12 +16,18 @@ pub trait Tree {
     type Key;
     fn parent<'a>(&'a self, key: &Self::Key) -> Option<&'a Self::Key>;
     fn id(&self, key: &Self::Key) -> Option<&str>;
+    fn html_rtl(&self, _key: &Self::Key) -> bool {
+        false
+    }
     fn tag(&self, key: &Self::Key) -> &str;
     fn has_class(&self, key: &Self::Key, name: &str) -> bool;
 }
 
 impl Compound<'_> {
     fn matches<T: Tree>(&self, tree: &T, key: &T::Key) -> bool {
+        if self.directions != 0 && self.directions != if tree.html_rtl(key) { 2 } else { 1 } {
+            return false;
+        }
         self.tag
             .is_none_or(|t| t.eq_ignore_ascii_case(tree.tag(key)))
             && (!self.has_id || tree.id(key).is_some())
@@ -64,7 +71,7 @@ fn parse(mut rest: &str) -> Result<Vec<Vec<Step<'_>>>, UnsupportedSelector> {
             let mut test = Compound::default();
             if let Some(tail) = rest.strip_prefix('*') {
                 rest = tail
-            } else if !rest.starts_with(['.', '#', '[']) {
+            } else if !rest.starts_with(['.', '#', '[', ':']) {
                 test.tag = Some(ident(&mut rest)?)
             }
             loop {
@@ -74,6 +81,20 @@ fn parse(mut rest: &str) -> Result<Vec<Vec<Step<'_>>>, UnsupportedSelector> {
                 } else if let Some(tail) = rest.strip_prefix('.') {
                     rest = tail;
                     test.classes.push(ident(&mut rest)?)
+                } else if rest
+                    .get(..5)
+                    .is_some_and(|s| s.eq_ignore_ascii_case(":dir("))
+                {
+                    let (arg, tail) = rest[5..].split_once(')').ok_or(UnsupportedSelector)?;
+                    let value = arg.trim_matches(SPACE);
+                    test.directions |= if value.eq_ignore_ascii_case("ltr") {
+                        1
+                    } else if value.eq_ignore_ascii_case("rtl") {
+                        2
+                    } else {
+                        return Err(UnsupportedSelector);
+                    };
+                    rest = tail;
                 } else if let Some(tail) = rest.strip_prefix("[id]") {
                     rest = tail;
                     test.has_id = true

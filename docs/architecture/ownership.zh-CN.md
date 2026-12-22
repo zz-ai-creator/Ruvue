@@ -12,9 +12,9 @@
 |---|---|---|---|
 | `ruvue` | runtime、Ruvis，可选 quickjs / v8 | 应用入口负责人。`lib.rs` 统一导出类型，管理 feature、应用入口与原生扩展可见性 | 不放解析、标准算法或同义包装 |
 | `ruvue-parser` | 无 | 源文件负责人。`lib.rs::parse` 识别 SFC 外层块、原始属性、借用范围与字节位置 | 不解析指令、CSS 级联和组件类型 |
-| `ruvue-compiler` | parser、view | 编译负责人。`resolver.rs`、`template.rs`、`setup/`、`rust/` 负责作用域、导入、编译期类型、模板表达式、组件接口及诊断位置 | 不拥有活动节点、焦点、渲染资源或 VM 会话 |
-| `ruvue-view` | serde、crc32fast | 视图协议负责人。`lib.rs`、`binary*`、`pool.rs` 负责表达式和传输结构。`events.rs`、`event_binding.rs`、`web.rs` 承载共享事件词汇、监听计划、变更位及额度 | 不依赖 compiler、runtime 或后端。共享数据类型不获得资源生命周期 |
-| `ruvue-web`（W） | serde | Web 规则负责人。`geometry.rs` 和 `selectors.rs` 持有几何值、矩阵、借用式匹配及错误。runtime 直接重导出同一类型 | 不拥有 Document、宿主通道、第二棵树、VM、场景或时钟 |
+| `ruvue-compiler` | parser、view、web、css | 编译负责人。`resolver.rs`、`template.rs`、`setup/`、`rust/` 负责作用域、导入、编译期类型、模板表达式、组件接口及诊断位置 | 不拥有活动节点、焦点、渲染资源或 VM 会话 |
+| `ruvue-view` | serde、crc32fast、ruvue-web、svgtypes | `svg.rs` 校验静态和绑定的 SVG 几何数据，不持有图片或原生句柄。 视图协议负责人。`lib.rs`、`binary*`、`pool.rs` 负责表达式和传输结构。`event_binding.rs`、`web.rs` 消费 Web 事件定义并承载监听计划、变更位及额度 | 不依赖 compiler、runtime 或后端。共享数据类型不获得资源生命周期 |
+| `ruvue-web`（W） | serde | Web 规则负责人。`events.rs` 统一维护原生事件名、接口、目标、传播、取消、字段和单位。`geometry.rs` 和 `selectors.rs` 持有几何值、矩阵、借用式匹配及错误。runtime 直接重导出同一类型 | 不拥有 Document、宿主通道、第二棵树、VM、场景或时钟 |
 | `ruvue-runtime` | view，W 另依赖 web | 运行时负责人。`native_view.rs`、`worker.rs`、`session.rs`、`app/` 管理实例与代次、提交回滚、引用、订阅、调度及释放。`events/` 管理真实派发 | 不反向依赖构建器或引擎实现，不以脚本运行规则作为 Rust 前提 |
 | `ruvue-backend-ruvis` | compiler、view | 宿主负责人。`emit.rs`、`emit/`、`style.rs`、`validate.rs` 将计划降低为 Ruvis 可执行代码。生成的宿主持有映射、场景和实际资源 | 生成器本身不需要因生成代码而新增 runtime 或 Ruvis 依赖，不重写标准语法 |
 | `ruvue-build` | backend-ruvis、compiler | 构建负责人。`project.rs`、`registry.rs`、`bindings.rs`、`host_features.rs` 和 `lib.rs` 管项目图、生成输入、依赖、能力探测和宿主装配边界 | 不决定元素默认行为或 Web 支持范围。避免各能力各写一套字符串补丁 |
@@ -54,7 +54,7 @@ Web 负责人决定查询、返回值、错误、单位、快照与回调可观�
 
 事件负责人维护 `view/src/events.rs::Spec`、事件字段和传播规则。runtime 的 `events.rs::Router`、`events/event_target.rs::propagation` 负责派发。宿主将原生输入映射到逻辑目标。HTML 负责人按具体元素决定默认动作的时序、是否可取消与回滚。不能假设所有默认行为都在冒泡结束后发生。
 
-`app/references/listeners.rs::EventNotice` 与 `emit/web/events.js::deliver` 为已派发事件的通知。`apps/cli/src/web_api.rs` 记录动态监听同步登记、Worker 被动接收。模板同步取消、Rust 派发时的控制与 Worker 延迟通知必须区分。不能承诺后者能追溯取消已经发生的默认行为。解绑、once、捕获标志、重复登记、重入和卸载须用相同输入序列核对。
+脚本的 `WebElement.addEventListener` 和模板监听由 Rust Router 同步调度，取消、停止传播及被动监听均在当前事件内生效。`emit/web/events.js` 的异步清理只回收已卸载的订阅。Rust 主动拉取的 `Subscription::drain` 返回 `EventNotice`，只供事后观察。解绑、once、捕获标志、重复登记、重入和卸载须用相同输入序列核对。
 
 ### Rust、JS、TS 与原生实现
 

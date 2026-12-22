@@ -1,0 +1,6 @@
+[
+ {"click":"Flip"},{"advanceMs":100},{"screenshot":"target/event-matrix/border-mid.png"},
+ {"advanceMs":100},{"assertVisible":"border-color"},{"screenshot":"target/event-matrix/border-end.png"},
+ {"click":"Flip"},{"advanceMs":100},{"screenshot":"target/event-matrix/border-back.png"},
+ {"advanceMs":100},{"assertVisible":"border-colorborder-color"},{"screenshot":"target/event-matrix/border-start.png"}
+]

@@ -1,0 +1,16 @@
+[
+  {"assertSemantics": {"label": "Local", "ariaPressed": true}},
+  {"assertSemantics": {"label": "Controlled", "ariaPressed": false}},
+  {"click": "Local"},
+  {"assertSemantics": {"label": "Local", "ariaPressed": true}},
+  {"click": "Local"},
+  {"assertSemantics": {"label": "Local", "ariaPressed": false}},
+  {"click": "Controlled"},
+  {"assertSemantics": {"label": "Controlled", "ariaPressed": true}},
+  {"assertVisible": "Selected"},
+  {"assertVisible": "Calls 3"},
+  {"assertSemantics": {"label": "Bare", "ariaPressed": false}},
+  {"click": "Bare"},
+  {"assertSemantics": {"label": "Bare", "ariaPressed": false}},
+  {"assertVisible": "Observed"}
+]

@@ -1,0 +1,7 @@
+[
+  {"click":"Toggle"},{"assertVisible":"Entry"},
+  {"click":"Toggle"},{"assertHidden":"Entry"},
+  {"focus":"Check"},{"key":"Enter"},{"assertFocused":"Check"},{"assertVisible":"LogK!"},
+  {"click":"Toggle"},{"assertVisible":"Entry"},
+  {"focus":"Check"},{"key":"Enter"},{"assertFocused":"Entry"},{"assertVisible":"LogKK!"}
+]

@@ -60,7 +60,6 @@ pub struct InputTree {
     raw_observer: RefCell<Option<RawObserver>>,
     pub router: Router,
     changes: RefCell<HashMap<Element, TextChanges>>,
-    pub choice_values: RefCell<HashMap<Element, String>>,
     selections: RefCell<Selections>,
     selection_observed: std::cell::Cell<bool>,
     activations: Activations,
@@ -74,7 +73,14 @@ pub struct InputTree {
     elements: RefCell<HashMap<Handle, (Element, Element)>>,
     reverse: RefCell<HashMap<Element, Handle>>,
 }
+// The listener port services queries on the UI thread before this borrow ends.
+super::events::scoped_thread_local!(static INPUT_SCENE: ui::Scene);
 impl InputTree {
+    pub fn client_rect(&self, el: Element) -> Option<[f32;4]> {
+        let h = *self.reverse.borrow().get(&el)?;
+        if !INPUT_SCENE.is_set() {return None}
+        INPUT_SCENE.with(|scene| super::client_bounds(scene, h))
+    }
     pub fn drag_defaults_remove(&self, h: Handle) {
         self.drag_defaults.borrow_mut().remove(&h);
     }
@@ -83,28 +89,28 @@ impl InputTree {
             return Ok(prev);
         }
         let el = self.router.mount(parent)?;
-        self.elements.borrow_mut().insert(h, (el,el));
+        self.elements.borrow_mut().insert(h, (el, el));
         self.reverse.borrow_mut().insert(el, h);
         Ok(el)
     }
     pub fn element(&self, h: Handle) -> Option<Element> {
         self.elements.borrow().get(&h).map(|v| v.0)
     }
-    pub fn input_target(&self, h:Handle) -> Option<Element> {
-        self.elements.borrow().get(&h).map(|v|v.1)
+    pub fn input_target(&self, h: Handle) -> Option<Element> {
+        self.elements.borrow().get(&h).map(|v| v.1)
     }
-    pub fn retarget_input(&self, h:Handle, owner:Element) {
-        if let Some(row)=self.elements.borrow_mut().get_mut(&h) {row.1=owner;}
+    pub fn retarget_input(&self, h: Handle, owner: Element) {
+        if let Some(row) = self.elements.borrow_mut().get_mut(&h) {
+            row.1 = owner;
+        }
     }
     pub fn remove(&self, h: Handle) {
-        let Some((at,_)) = self.elements.borrow_mut().remove(&h) else {
+        let Some((at, _)) = self.elements.borrow_mut().remove(&h) else {
             return;
         };
         self.reverse.borrow_mut().remove(&at);
         self.router.unmount(at);
-        self.choice_values
-            .borrow_mut()
-            .retain(|e, _| self.router.mounted(*e));
+
         self.changes
             .borrow_mut()
             .retain(|e, _| self.router.mounted(*e));
@@ -116,7 +122,7 @@ impl InputTree {
         selections.prune(&self.router);
         self.elements
             .borrow_mut()
-            .retain(|_, (e,_)| self.router.mounted(*e));
+            .retain(|_, (e, _)| self.router.mounted(*e));
         self.reverse
             .borrow_mut()
             .retain(|e, _| self.router.mounted(*e));
@@ -171,32 +177,111 @@ impl InputTree {
         };
         self.fire(el, Kind::Change, Data::TextCommit(text.to_string()), false);
     }
-    pub fn sync_focus(&self, scene: &ui::Scene) {
+    pub fn active_element(&self) -> Option<Element> {
+        self.focus.get().filter(|el| self.router.mounted(*el))
+    }
+    fn focus_steps(
+        &self,
+        scene: &ui::Scene,
+    ) -> impl DoubleEndedIterator<Item = (Element, Option<Element>, Kind)> {
         let next = scene.focused().and_then(|h| self.element(h));
-        let prior = self.focus.replace(next).filter(|e| self.router.mounted(*e));
-        if prior == next {
+        let prior = self.active_element();
+        if prior != next {
+            // During departure the incoming element isn't active yet.
+            self.focus.set(None);
+            if let Some(el) = prior {
+                self.commit_text(scene, el, false);
+            }
+        }
+        [
+            (prior, next, Kind::Blur),
+            (prior, next, Kind::Focusout),
+            (next, prior, Kind::Focus),
+            (next, prior, Kind::Focusin),
+        ]
+        .into_iter()
+        .filter_map(move |(at, other, kind)| {
+            at.filter(|_| prior != next).map(|el| (el, other, kind))
+        })
+    }
+
+    fn fire_focus(&self, at: Element, related_target: Option<Element>, kind: Kind) {
+        if kind == Kind::Focus {
+            self.focus.set(Some(at));
+        }
+        let bubbles = matches!(kind, Kind::Focusout | Kind::Focusin);
+        let ev = Event::new(kind, Data::Focus { related_target }, bubbles, false).unwrap();
+        let _ = self.router.dispatch(at, &ev);
+    }
+
+    pub fn sync_focus(&self, scene: &ui::Scene) {
+        for (at, other, kind) in self.focus_steps(scene) {
+            self.fire_focus(at, other, kind);
+        }
+    }
+
+    pub fn apply_focus_requests(
+        &self,
+        scene: &mut ui::Scene,
+        pending: &RefCell<Vec<(u64, Element)>>,
+        resolve: impl Fn(u64) -> Option<Handle>,
+    ) {
+        enum Step {
+            Request(u64, Element),
+            Notify(usize, Element, Option<Element>, Kind),
+        }
+        if pending.borrow().is_empty() {
             return;
         }
-        if let Some(el) = prior {
-            self.commit_text(scene, el, false);
-        }
-        for (el, other, kind, bubbles) in [
-            (prior, next, Kind::Blur, false),
-            (prior, next, Kind::Focusout, true),
-            (next, prior, Kind::Focus, false),
-            (next, prior, Kind::Focusin, true),
-        ] {
-            if let Some(at) = el {
-                let ev = Event::new(
-                    kind,
-                    Data::Focus {
-                        related_target: other,
-                    },
-                    bubbles,
-                    false,
-                )
-                .unwrap();
-                let _ = self.router.dispatch(at, &ev);
+        let mut stack = Vec::new();
+        let mut generation = 0;
+        // Limit only requests generated by callbacks during this transfer.
+        // Cyclic redirects must not starve the UI thread.
+        let mut remaining = pending.borrow().len().saturating_add(1024);
+        let mut reported = false;
+        loop {
+            // A listener can redirect focus. Finish its requests in order before
+            // continuing the interrupted transfer, without reborrowing the worker.
+            {
+                let mut requests = pending.borrow_mut();
+                if requests.len() > remaining {
+                    if !reported {
+                        eprintln!("Focus redirect limit exceeded during event dispatch");
+                        reported = true;
+                    }
+                    requests.truncate(remaining);
+                }
+                remaining -= requests.len();
+                stack.extend(
+                    requests
+                        .drain(..)
+                        .rev()
+                        .map(|(id, el)| Step::Request(id, el)),
+                );
+            }
+            let Some(step) = stack.pop() else { break };
+            match step {
+                Step::Request(id, el) => {
+                    let Some(h) = resolve(id) else { continue };
+                    if self.element(h) != Some(el) || scene.focus_preserving_modality(h).is_err() {
+                        continue;
+                    }
+                    let mut steps = self.focus_steps(scene).rev().peekable();
+                    if steps.peek().is_some() {
+                        generation += 1;
+                        stack
+                            .extend(steps.map(|(at, other, kind)| {
+                                Step::Notify(generation, at, other, kind)
+                            }));
+                    }
+                }
+                Step::Notify(seq, at, other, kind) => {
+                    if seq == generation {
+                        self.fire_focus(at, other, kind);
+                    } else if matches!(kind, Kind::Blur | Kind::Focusout) {
+                        self.fire_focus(at, None, kind);
+                    }
+                }
             }
         }
     }
@@ -268,7 +353,7 @@ impl InputTree {
         let mut suppress = std::collections::HashSet::new();
         let mut auxiliary = HashMap::new();
         let activation = self.clone();
-        scene.on_activation_preview(move |s, h, edge, mods| {
+        scene.on_activation_preview(move |s, h, edge, mods| INPUT_SCENE.set(s, || {
             activation.sync_focus(s);
             let Some(at) = activation.element(h) else {
                 return false;
@@ -293,7 +378,7 @@ impl InputTree {
             p.client_x = p.client_x.floor();
             p.client_y = p.client_y.floor();
             activation.fire(at, Kind::Click, Data::Pointer(p), true)
-        });
+        }));
         let observer = self.clone();
         let mut route = move |scene: &ui::Scene, raw: &RawInput| {
             tree.sync_focus(scene);
@@ -450,7 +535,9 @@ impl InputTree {
                     // Difference of integer CSS positions, not a rounded per-edge delta.
                     let xy = [p.client_x.floor(), p.client_y.floor()];
                     let previous = positions.insert(id, xy);
-                    if kind == Kind::Pointermove && let Some([x,y]) = previous {
+                    if kind == Kind::Pointermove
+                        && let Some([x, y]) = previous
+                    {
                         p.movement_x = xy[0] - x;
                         p.movement_y = xy[1] - y;
                     }
@@ -603,7 +690,7 @@ impl InputTree {
             reply
         };
         scene.on_raw_input(move |scene, raw| {
-            let mut reply = route(scene, raw);
+            let mut reply = INPUT_SCENE.set(scene, || route(scene, raw));
             let callback = observer.raw_observer.borrow().clone();
             if let Some(callback) = callback {
                 let mut observed = RawReply {
@@ -612,6 +699,7 @@ impl InputTree {
                 };
                 callback(scene, raw, &mut observed);
                 reply.prevent_default |= observed.prevent_default;
+                reply.capture = observed.capture;
             }
             reply
         });
@@ -642,6 +730,8 @@ impl InputTree {
         let event = Event::new(kind, data, true, cancelable).expect("input event contract");
         let result = if kind == Kind::Click {
             self.router.click(el, &event)
+        } else if kind == Kind::Dblclick {
+            self.router.double_click(el, &event)
         } else {
             self.router.dispatch(el, &event)
         };
@@ -652,6 +742,7 @@ impl InputTree {
         let tree = self.clone();
         let pending = Rc::new(RefCell::new(None));
         let before = pending.clone();
+        // @composition_start_hook
         scene.on_edit_preview(move |s, h, cmd| {
             *before.borrow_mut() = None;
             let (Some(el), Some(editor)) = (tree.element(h), s.editor(h)) else {
@@ -667,7 +758,10 @@ impl InputTree {
             }
             let (input_type, data) = match cmd {
                 Preedit(text, _) => {
-                    if !composing {
+                    if !composing && text.is_empty() {
+                        return false;
+                    }
+                    if !composing && !(/* @can_cancel_composition */false) {
                         tree.fire(
                             el,
                             Kind::Compositionstart,
@@ -684,6 +778,7 @@ impl InputTree {
                     return false;
                 }
                 Cancel => return false,
+                Type(s) if s == "\n" && editor.is_multiline() => ("insertLineBreak", None),
                 Type(s) => ("insertText", Some(safe(s))),
                 Commit(s) if composing => ("insertCompositionText", Some(safe(s))),
                 Commit(s) => ("insertText", Some(safe(s))),
@@ -827,7 +922,7 @@ impl MotionQueue {
             .elements
             .borrow()
             .iter()
-            .filter_map(|(&h, &(el,_))| scene.properties(h).is_err().then_some(el))
+            .filter_map(|(&h, &(el, _))| scene.properties(h).is_err().then_some(el))
             .collect();
         let mut terminal = vec![];
         self.samples.borrow_mut().retain(|e| {

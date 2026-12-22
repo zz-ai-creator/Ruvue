@@ -38,6 +38,7 @@ pub struct EventNotice {
     #[serde(rename = "type")]
     pub kind: &'static str,
 }
+type ActiveCallback = dyn Fn(&crate::events::Router, &crate::events::Context<'_>);
 /// Owned by the logical mount. Router tokens can change across handle rebuilds.
 #[doc(hidden)]
 pub struct Registration {
@@ -46,9 +47,18 @@ pub struct Registration {
     pub instance: u64,
     pub kind: Kind,
     options: Options,
+    script: Option<std::rc::Rc<ActiveCallback>>,
     binding: Option<(crate::events::Element, crate::events::Token)>,
 }
 impl Registration {
+    /// DOM registration order, kept as decimal text across the VM boundary.
+    /// Custom names have no matching native template token.
+    #[doc(hidden)]
+    pub fn script_order(&self) -> String {
+        self.binding
+            .map_or(0, |(_, token)| token.sequence())
+            .to_string()
+    }
     pub fn active(&self) -> bool {
         self.host
             .0
@@ -57,12 +67,25 @@ impl Registration {
             .active_subscriptions
             .contains(&self.id)
     }
+    pub fn script_listener(
+        &mut self,
+        passive: bool,
+        callback: impl Fn(&crate::events::Router, &crate::events::Context<'_>) + 'static,
+    ) {
+        self.options.passive = passive;
+        self.script = Some(std::rc::Rc::new(callback));
+    }
     pub fn bind(
         &mut self,
         router: &crate::events::Router,
         target: Option<crate::events::Element>,
     ) -> bool {
         let target = target.filter(|_| self.active());
+        // Script-defined names have no platform producer. Keep the component
+        // lifetime registration so removal still retires worker listeners.
+        if self.kind == Kind::Custom {
+            return target.is_some_and(|el| router.mounted(el));
+        }
         if let Some((el, token)) = self.binding {
             if Some(el) == target && router.mounted(el) {
                 return true;
@@ -73,7 +96,18 @@ impl Registration {
         let Some(el) = target else { return false };
         let host = self.host.clone();
         let (id, instance, kind, once) = (self.id, self.instance, self.kind, self.options.once);
+        let script = self.script.clone();
         let Ok(token) = router.listen(el, kind, self.options, move |router, ctx| {
+            if let Some(callback) = &script {
+                if !host.subscribed(id) {
+                    return;
+                }
+                if once {
+                    host.unsubscribe(id);
+                }
+                callback(router, ctx);
+                return;
+            }
             host.notify_event(
                 id,
                 instance,
@@ -118,6 +152,7 @@ impl Host {
                 once,
                 passive: true,
             },
+            script: None,
             binding: None,
         }
     }
@@ -196,6 +231,13 @@ impl Host {
                 Phase::Bubble => 3,
             },
         });
+    }
+    pub(crate) fn retired_subscriptions(&self, ids: &[u64]) -> Vec<u64> {
+        let state = self.0.lock().unwrap();
+        ids.iter()
+            .copied()
+            .filter(|id| !state.active_subscriptions.contains(id))
+            .collect()
     }
     pub(crate) fn take_events(&self, ids: &[u64]) -> (Vec<EventNotice>, Vec<u64>) {
         let mut state = self.0.lock().unwrap();

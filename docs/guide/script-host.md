@@ -107,7 +107,7 @@ Use host.read_text() or host.write_text(text) and consume host.take_text_result(
 
 ## Elements and events
 
-Use `tasks.host().document()` or import `document` from `ruvue/host`. Queries and edits run on the UI thread. Geometry uses the latest layout in logical pixels without forcing reflow. Event callbacks are passive notifications after Router dispatch. See [ScopedScript.rv](../../examples/host-api/ScopedScript.rv) for capture and removal.
+Use `tasks.host().document()` or import `document` from `ruvue/host`. Queries and edits run on the UI thread. Geometry uses the latest layout in logical pixels without forcing reflow. Script `WebElement.addEventListener` callbacks run during dispatch. A non-passive listener can prevent a cancelable default action. Rust `Subscription::drain` reads notifications after dispatch. See [ScopedScript.rv](../../examples/host-api/ScopedScript.rv) for capture and removal.
 
 ## Input, graphics and motion
 

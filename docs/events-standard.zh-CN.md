@@ -2,6 +2,8 @@
 
 **状态为设计规范，尚未实施。** 基线为 Ruvue 5c5b6fc。本文规定新接口及验收条件。当前可运行范围查 [CLI 能力清单](reference/capabilities.json)。以下示例是目标语法。
 
+后续事件升级以 [E5–E12 统一事件标准](events-e5-e12.zh-CN.md) 为准。
+
 ## 规范优先级
 
 1. HTML 决定元素语义、属性适用范围、默认行为与激活算法。事件路径、接口、输入设备及样式分别遵循 DOM、UI Events、Pointer Events、Input Events 和 CSS。存在标准能力时，采用原名称、值域、时序及错误行为。

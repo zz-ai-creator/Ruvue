@@ -1,0 +1,22 @@
+<template>
+  <window width="320px" height="260px">
+    <div @change="bubble">
+      <input type="checkbox" role="switch" aria-label="Check" :checked="selected" @click.prevent.once="cancel()" @change="changed"/>
+    </div>
+    <input type="checkbox" role="switch" aria-label="Independent" :checked="selected" :required="selected" @change="changed" style="opacity:0"/>
+    <text>{{ status }}</text>
+  </window>
+</template>
+<script setup lang="js">
+const selected=ref(false)
+const status=ref("")
+function cancel(){ status.value+="X" }
+function changed(e){
+  if (!e.target || !("checked" in e.target) || !("indeterminate" in e.target) || e.target.indeterminate) return
+  if(e.target.type!=="checkbox")return
+  const checked=!!e.target.checked
+  status.value+=checked?"T":"F"
+  if(status.value.length>3) selected.value=checked
+}
+function bubble(e){ if(e.bubbles)status.value+="B" }
+</script>

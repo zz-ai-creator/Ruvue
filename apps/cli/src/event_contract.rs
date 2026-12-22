@@ -17,7 +17,13 @@ pub(crate) fn contract() -> Value {
                 entry["fieldOverrides"] = json!(overrides);
             }
             let projection = ruvue_compiler::event_binding::native_fields(name);
-            entry["candidateBinding"] = json!(spec.candidate_binding());
+            entry["candidateBinding"] =
+                json!(ruvue_compiler::event_binding::candidate_binding(spec));
+            match name {
+                "drag" => entry["cancelDefaultRequires"] = json!("drag-move-preview=1"),
+                "compositionstart" => entry["cancelDefaultRequires"] = json!("composition-start=1"),
+                _ => {}
+            }
             if matches!(name, "input" | "click" | "change") {
                 entry["choiceFields"] = json!(
                     ruvue_compiler::event_binding::CHOICE_FIELDS
@@ -53,13 +59,8 @@ pub(crate) fn contract() -> Value {
                         .collect::<Vec<_>>()
                 )
             };
-            entry["requires"] = json!(match spec.stage {
-                "E1" => "native-input",
-                "E2" => "editing-form",
-                "E3" => "activation",
-                "E4" => "render-resource",
-                _ => unreachable!(),
-            });
+            let kind = ruvue_compiler::events::Kind::parse(name).expect("registered event");
+            entry["requires"] = json!(ruvue_compiler::event_binding::required_host(kind));
             entry["coordinates"] = json!("CSS px where applicable");
             entry["corePayloads"] = json!(spec.core_payloads());
             entry
@@ -75,11 +76,17 @@ pub(crate) fn contract() -> Value {
     }
     json!({
         "fieldContracts":field_contracts,
-        "standardListenerSnapshot": {
+        "standardListener": {
             "fields":ruvue_compiler::event_binding::COMMON.iter().map(|(name,_)|name).collect::<Vec<_>>(),
             "isTrusted":false,
-            "dispatch":"queued",
-            "rust":{"parameter":"EventSnapshot","methodReference":true,"explicitArgument":"$event","cancellation":false},
+            "dispatch":"synchronous",
+            "rust":{"interfaces":ruvue_compiler::events::DOM_EVENT_TYPES,"parameter":"Event","methodReference":true,"explicitArgument":"$event","cancellation":true,"dispatch":"synchronous"},
+            "componentForwarding":{"synchronous":true,"originalEvent":true,"bubbles":false,"rustAbiField":"eventObjects"},
+            "listenerData":{
+                "formData":{"entries":"ordered-strings","write":["append","set","delete"]},
+                "clipboardData":{"formats":["text/plain"],"read":["paste"],"write":["copy","cut"],"writeRequiresPreventDefault":true},
+                "dataTransfer":{"read":["dragstart","drop"],"write":["dragstart"],"filePaths":false}
+            },
             "synchronousTemplateControls":["preventDefault","stopPropagation","stopImmediatePropagation"]
         },
         "version": 1, "status": "partial",

@@ -2,7 +2,7 @@
 #[derive(Default)]
 struct State { title:String, log:String, checked:bool, choice:String }
 impl State {
- fn record(&mut self,e:EventSnapshot,v:String,ty:String){
+ fn record(&mut self,e:Event,v:String,ty:String){
     self.log.push_str(&format!(" {}{v}/{}/{ty}",e.event_phase(),self.title));
  }
  fn commit(&mut self,v:String){self.log.push_str(&format!(" C{v}"));}

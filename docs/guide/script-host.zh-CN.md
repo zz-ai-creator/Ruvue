@@ -107,7 +107,7 @@ Rust 使用 host.read_text() 或 host.write_text(text)，凭请求编号调用 h
 
 ## 元素与事件
 
-通过 `tasks.host().document()` 或从 `ruvue/host` 导入的 `document` 查询当前挂载实例。布局使用最近一次布局计算的逻辑像素。工作线程等待 UI 线程直接执行查询和编辑。滚动与编辑不会强制重排。事件回调为被动通知。详见[接口与限制](../script-api.zh-CN.md)。
+通过 `tasks.host().document()` 或从 `ruvue/host` 导入的 `document` 查询当前挂载实例。布局使用最近一次布局计算的逻辑像素。工作线程等待 UI 线程直接执行查询和编辑。滚动与编辑不会强制重排。脚本的 `WebElement.addEventListener` 同步参与派发，非被动监听器可以取消可取消事件。Rust 的 `Subscription::drain` 只读取事后通知。详见[接口与限制](../script-api.zh-CN.md)。
 
 ## 输入、图形与动画
 

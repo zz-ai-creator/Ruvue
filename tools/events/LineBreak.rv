@@ -1,0 +1,21 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { value:String, log:String, blocked:bool }
+impl State {
+    fn before(&mut self,e:InputEvent){
+        if e.input_type()=="insertLineBreak" && e.data().is_none() && e.cancelable(){
+            self.log.push_str(" before");
+            if !self.blocked {self.blocked=true; e.prevent_default();}
+        }
+    }
+    fn after(&mut self,e:InputEvent){
+        self.log.push_str(&format!(" {}-{}",e.input_type(),e.data().unwrap_or("null")));
+    }
+}
+</script>
+<template>
+  <window width="640px" height="180px">
+    <textarea aria-label="Memo" v-model="value" @beforeinput="before" @input="after"/>
+    <text>Trace{{ log }}|end</text>
+  </window>
+</template>

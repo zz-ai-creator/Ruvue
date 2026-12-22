@@ -1,0 +1,6 @@
+[
+  {"key":"Tab"},{"assertFocused":"One"},{"keyDown":"Space"},{"assertVisible":"Visits 0!"},
+  {"keyUp":"Space"},{"assertVisible":"Visits 1!"},{"key":"Tab"},{"assertFocused":"Two"},
+  {"keyDown":"Space"},{"keyUp":"Space"},{"assertVisible":"Visits 2!"},
+  {"key":"Tab"},{"assertFocused":"Three"},{"keyDown":"Space"},{"keyUp":"Space"},{"assertVisible":"Visits 2!"}
+]

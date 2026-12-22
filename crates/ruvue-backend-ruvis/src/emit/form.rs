@@ -5,9 +5,27 @@ use ruvue_compiler::{Attribute, Setup};
 // Preserve literal successful-control metadata before choices and editors
 // consume name/value to build their model bindings.
 pub(super) fn entries(n: &mut UiNode) {
-    let choice = n.tag == "input" && matches!(n.attribute("type"), Some("checkbox" | "radio"));
-    if !n.imported
-        && matches!(n.tag.as_str(), "input" | "button" | "select" | "textarea")
+    let choice =
+        n.source_tag == "input" && matches!(n.attribute("type"), Some("checkbox" | "radio"));
+    if !n.imported && n.source_tag == "button" {
+        for (attr, key) in [("name", "$entryName"), ("value", "$entryValue")] {
+            if let Some(value) = n
+                .attributes
+                .iter()
+                .find(|a| a.name == attr && a.role == Role::Literal)
+                .map(|a| a.value.clone())
+            {
+                n.attributes.push(Attribute {
+                    role: Role::DefaultAction,
+                    name: key.into(),
+                    spelling: key.into(),
+                    value,
+                    byte: n.byte,
+                });
+            }
+        }
+    } else if !n.imported
+        && (choice || matches!(n.tag.as_str(), "input" | "button" | "select" | "textarea"))
         && let Some(name) = n
             .attribute("name")
             .filter(|s| !s.is_empty())

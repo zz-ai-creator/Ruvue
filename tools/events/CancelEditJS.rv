@@ -1,0 +1,13 @@
+<script setup lang="js">
+const value=ref("")
+const log=ref("")
+function start(e){log.value+="S";e.preventDefault()}
+function update(){log.value+="U"}
+function input(){log.value+="I"}
+</script>
+<template>
+  <window width="400px" height="180px">
+    <input aria-label="Memo" v-model="value" @compositionstart="start" @compositionupdate="update()" @input="input()"/>
+    <text>Trace {{ log }}|end</text>
+  </window>
+</template>

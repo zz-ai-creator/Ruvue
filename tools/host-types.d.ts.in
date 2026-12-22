@@ -1,3 +1,4 @@
+/// <reference path="./dispatch.d.ts" />
 /** Built-in modules for .rv setup scripts. No JavaScript package is needed. */
 declare module "ruvue/host" {
   export const platform: string, arch: string, family: string, debug: boolean
@@ -125,56 +126,27 @@ declare module "ruvue/host" {
     querySelector(selector:string): WebElement | null
     querySelectorAll(selector:string): NodeList
   }
-  export interface EventNotice {
-    readonly type:string
-    readonly currentTarget:WebElement
-    readonly targetId:string | null
-    readonly bubbles:boolean
-    readonly cancelable:boolean
-    readonly isTrusted:boolean
-    readonly timeStamp:number
-    readonly pointerId?:number
-    readonly pressure?:number
-    readonly width?:number
-    readonly height?:number
-    readonly screenX?:number
-    readonly screenY?:number
-    readonly pageX?:number
-    readonly pageY?:number
-    readonly offsetX?:number
-    readonly offsetY?:number
-    readonly movementX?:number
-    readonly movementY?:number
-    readonly detail?:number
-    readonly clientX?:number
-    readonly clientY?:number
-    readonly button?:number
-    readonly buttons?:number
-    readonly deltaX?:number
-    readonly deltaY?:number
-    readonly deltaZ?:number
-    readonly deltaMode?:number
-    readonly isPrimary?:boolean
-    readonly repeat?:boolean
-    readonly isComposing?:boolean
-    readonly altKey?:boolean
-    readonly shiftKey?:boolean
-    readonly ctrlKey?:boolean
-    readonly metaKey?:boolean
-    readonly pointerType?:string
-    readonly key?:string
-    readonly code?:string
-    readonly eventPhase:1 | 2 | 3
-  }
-  export interface AbortEvent {readonly type:"abort";readonly target:AbortSignal;readonly currentTarget:AbortSignal}
+  type TargetEvent<T,K extends string,D = {}> = Omit<Event,"type"|"target"|"currentTarget"|"composedPath"> & {
+    readonly type:K
+    readonly target:T
+    readonly currentTarget:T|null
+    composedPath():T extends Document ? EventTarget[] : T[]
+  } & Readonly<D>
+  type TargetListener<T,E> = ((this:T,event:E)=>void)|{handleEvent(event:E):void}|null
+  type ListenerOptions = boolean|{capture?:boolean,once?:boolean,passive?:boolean,signal?:AbortSignal}
+  type RemovalOptions = boolean|{capture?:boolean}
+  export type AbortEvent = TargetEvent<AbortSignal,"abort">
   export interface AbortSignal {
     readonly aborted:boolean; readonly reason:unknown; throwIfAborted():void
+    dispatchEvent(event:Event):boolean
     onabort:((event:AbortEvent)=>void)|null
-    addEventListener(type:"abort",fn:(event:AbortEvent)=>void,options?:{once?:boolean,signal?:AbortSignal}):boolean
-    removeEventListener(type:"abort",fn:(event:AbortEvent)=>void):boolean
+    addEventListener(type:"abort",fn:TargetListener<AbortSignal,AbortEvent>,options?:ListenerOptions):void
+    removeEventListener(type:"abort",fn:TargetListener<AbortSignal,AbortEvent>,options?:RemovalOptions):void
+    addEventListener<N extends string>(type:N,fn:TargetListener<this,TargetEvent<this,N>>,options?:ListenerOptions):void
+    removeEventListener<N extends string>(type:N,fn:TargetListener<this,TargetEvent<this,N>>,options?:RemovalOptions):void
   }
   export interface AbortController { readonly signal:AbortSignal, abort(reason?:unknown):void }
-  export type EventListener = (this:WebElement, event:EventNotice)=>void
+  export type EventListener = (this:WebElement, event:PlatformEvent<keyof import("./events").NativeEventMap>)=>void
   export interface LiveCollection<T> extends Iterable<T> {
     readonly length:number
     readonly [index:number]:T | undefined
@@ -293,8 +265,6 @@ declare module "ruvue/host" {
     toBlob(callback:(blob:CanvasBlob|null)=>void,type?:string,quality?:number):void
     getContext(type:"2d"):CanvasRenderingContext2D|null
     /** Passive delivery after UI dispatch. */
-    addEventListener(type:string,fn:EventListener,options?:boolean | {capture?:boolean,once?:boolean,signal?:AbortSignal}):boolean
-    removeEventListener(type:string,fn:EventListener,options?:boolean | {capture?:boolean}):boolean
     animate(frames:readonly {opacity:number}[],duration:number):{readonly currentTime:number|null,readonly playState:"running"|"paused"|null,pause():boolean,play():boolean,cancel():boolean}|null
     readonly native: NativeElement
     readonly isConnected:boolean
@@ -310,6 +280,7 @@ declare module "ruvue/host" {
     isSameNode(node:WebElement|null):boolean
     contains(node:WebElement|null):boolean
     readonly nodeType:1
+    readonly textContent:string
     readonly localName:string|null
     readonly tagName:string|null
     readonly nodeName:string|null
@@ -371,16 +342,24 @@ declare module "ruvue/host" {
     getEntriesByName(name:string,type?:string):PerformanceEntry[]
     getEntriesByType(type:string):PerformanceEntry[]
   }
+  type EnvironmentEvent<T> = Omit<Event,"target"|"currentTarget"|"composedPath"> & {
+    readonly target:EventTarget
+    readonly currentTarget:T|null
+    composedPath():EventTarget[]
+  }
   interface EnvironmentEvents<K extends string,D = {}>{
-    addEventListener(type:K,fn:(event:{type:K,target:object,currentTarget:object}&D)=>void,options?:{once?:boolean,signal?:AbortSignal}):boolean
-    removeEventListener(type:K,fn:(event:{type:K,target:object,currentTarget:object}&D)=>void):boolean
+    dispatchEvent(event:Event):boolean
+    addEventListener<N extends K>(type:N,fn:TargetListener<this,TargetEvent<this,N,D>>,options?:ListenerOptions):void
+    removeEventListener<N extends K>(type:N,fn:TargetListener<this,TargetEvent<this,N,D>>,options?:RemovalOptions):void
+    addEventListener(type:string,fn:TargetListener<this,EnvironmentEvent<this>>,options?:ListenerOptions):void
+    removeEventListener(type:string,fn:TargetListener<this,EnvironmentEvent<this>>,options?:RemovalOptions):void
   }
   export interface MediaQueryList extends EnvironmentEvents<"change",{matches:boolean,media:string}>{
     readonly media:string
     readonly matches:boolean|null
   }
   export interface Document extends Queries,EnvironmentEvents<"visibilitychange"> {
-    readonly defaultView:EnvironmentEvents<"resize"|"focus"|"blur"> & {
+    readonly defaultView:EventConstructors & EnvironmentEvents<"resize"|"focus"|"blur"> & {
       Path2D:new()=>Path2D
       DOMRectReadOnly:{new(x?:number,y?:number,width?:number,height?:number):DOMRectReadOnly;fromRect(rect?:Partial<Pick<DOMRect,"x"|"y"|"width"|"height">>):DOMRectReadOnly}
       DOMPointReadOnly:{new(x?:number,y?:number,z?:number,w?:number):DOMPointReadOnly;fromPoint(point?:Partial<PointValues>):DOMPointReadOnly}

@@ -76,7 +76,7 @@ fn publish_provider(scene:&mut Scene,live:&mut Live,history:&mut ProviderHistory
             for inline in &m.inline {
                 let name=match inline {
                     Inline::Measure(key,..)|Inline::Paint(key,..)=>*key,
-                    Inline::AutoHeight=>"height",
+                    Inline::AutoSize(k)=>*k,
                     Inline::Hidden=>"display",
                 };
                 styles.push(report!({"origin":"inline","property":name}));

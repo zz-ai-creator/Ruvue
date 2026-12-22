@@ -332,9 +332,11 @@ fn desktop_parts(
     if frame_trace.is_some(){bridge.session.worker.set_profiling(true);bridge.binding_ns=Some(0);}
     if let Some(reg)=&registration {reg.bind(&bridge.app);}
     // @startup_state
+    let mut live = Live::new();
+    bridge.connect_listeners(&mut live);
     let state = Rc::new(RefCell::new(WindowState {
         bridge,
-        live: Live::new(),
+        live,
         // @provider_init
         frame_trace,
         // @watch_init

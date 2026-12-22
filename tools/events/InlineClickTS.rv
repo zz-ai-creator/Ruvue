@@ -1,0 +1,15 @@
+<template>
+  <window width="380px" height="240px">
+    <a href="#one" @keyup.space.prevent="$event.currentTarget.click()" @click.prevent="visit()">One</a>
+    <a href="#two" @keyup.space="!$event.defaultPrevented && $event.currentTarget.click()" @click.prevent="visit()">Two</a>
+    <div @keyup.capture.prevent="block()">
+      <a href="#three" @keyup.space="!$event.defaultPrevented && $event.currentTarget.click()" @click.prevent="visit()">Three</a>
+    </div>
+    <text>Visits {{ clicks }}!</text>
+  </window>
+</template>
+<script setup lang="ts">
+const clicks=ref(0)
+function visit(){clicks.value++}
+function block(){}
+</script>

@@ -309,6 +309,7 @@ impl Notifier {
 
 type Apply<S> = Box<dyn FnOnce(&mut S, bool)>;
 enum Callback<S> {
+    Action(&'static str),
     Notify(Box<dyn FnMut(&mut S)>),
     Scheduled {
         repeat: bool,
@@ -330,6 +331,7 @@ struct Entry<S> {
 pub struct Tasks<S> {
     port: TaskPort,
     owner: Arc<Key>,
+    actions: &'static [&'static str],
     entries: BTreeMap<usize, Entry<S>>,
 }
 
@@ -394,6 +396,7 @@ impl<S> Tasks<S> {
         Self {
             port: port.clone(),
             owner: Arc::new(owner.clone()),
+            actions: &[],
             entries: BTreeMap::new(),
         }
     }
@@ -505,18 +508,58 @@ impl<S> Tasks<S> {
         tick: impl FnMut(&mut S) + 'static,
     ) -> Outcome<()> {
         let repeat = !matches!(schedule, Schedule::Deadline(_, false));
+        self.register_schedule(
+            key,
+            schedule,
+            Callback::Scheduled {
+                repeat,
+                tick: Box::new(tick),
+            },
+        )
+    }
+
+    #[doc(hidden)]
+    pub fn with_actions(mut self, actions: &'static [&'static str]) -> Self {
+        self.actions = actions;
+        self
+    }
+
+    /// Schedule a zero-argument component action with its props at delivery time.
+    pub fn after_action(
+        &mut self,
+        key: &'static str,
+        ms: u64,
+        action: &'static str,
+    ) -> Outcome<()> {
+        if !self.actions.contains(&action) {
+            return Err(TaskError::Unavailable);
+        }
+        self.register_schedule(
+            key,
+            Schedule::Deadline(delay(ms)?, false),
+            Callback::Action(action),
+        )
+    }
+
+    #[doc(hidden)]
+    pub fn take_action(&mut self, id: usize) -> Option<&'static str> {
+        let Callback::Action(name) = self.entries.get(&id)?.callback else {
+            return None;
+        };
+        self.port.remove(id);
+        self.entries.remove(&id);
+        Some(name)
+    }
+
+    fn register_schedule(
+        &mut self,
+        key: &'static str,
+        schedule: Schedule,
+        callback: Callback<S>,
+    ) -> Outcome<()> {
         self.cancel(key);
         let id = self.port.register(&self.owner, Some(schedule), false)?;
-        self.entries.insert(
-            id,
-            Entry {
-                key,
-                callback: Callback::Scheduled {
-                    repeat,
-                    tick: Box::new(tick),
-                },
-            },
-        );
+        self.entries.insert(id, Entry { key, callback });
         Ok(())
     }
 
@@ -614,6 +657,7 @@ impl<S> Tasks<S> {
         };
         let key = entry.key;
         match &mut entry.callback {
+            Callback::Action(_) => return false,
             Callback::Notify(callback) => {
                 if scheduled {
                     return false;

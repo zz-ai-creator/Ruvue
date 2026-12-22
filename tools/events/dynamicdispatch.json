@@ -1,0 +1,6 @@
+[
+  {"click":"Target"},{"click":"Fire"},{"assertVisible":"Log click+"},
+  {"click":"Switch"},{"click":"Fire"},{"assertVisible":"Log click+ pointerdown-"},
+  {"click":"Fire"},{"assertVisible":"Log click+ pointerdown-+"},
+  {"click":"Switch"},{"click":"Fire"},{"assertVisible":"Log click+ pointerdown-+ click-"}
+]

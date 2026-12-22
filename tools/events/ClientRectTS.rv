@@ -1,0 +1,26 @@
+<template>
+  <window width="400px" height="260px">
+    <div class="panel"><div id="surface"/></div>
+    <button @click="read">Measure</button>
+    <text>Log {{ status }}!</text>
+  </window>
+</template>
+<style>
+.panel { width: 200px; height: 80px; overflow: auto; display: flex; flex-direction: column; }
+#surface { width: 400px; height: 280px; flex-shrink: 0; transform: translateX(20px); }
+</style>
+<script setup lang="ts">
+import { document } from "ruvue/host"
+import { setTimeout } from "ruvue/timers"
+const status = ref("")
+function read(event: PointerEvent) {
+  const node = document.getElementById("surface")
+  if (!node) return
+  const sample = () => {
+    const r = node.getBoundingClientRect()
+    return r ? [r.x, r.y, r.width, r.height].join("/") : ""
+  }
+  status.value = sample()
+  setTimeout(() => { status.value += " " + sample() }, 10)
+}
+</script>

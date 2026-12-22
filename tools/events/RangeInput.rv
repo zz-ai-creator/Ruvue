@@ -1,0 +1,26 @@
+<template>
+  <window width="280px" height="160px">
+    <input type="range" aria-label="Volume" :min="low" :max="high" :step="increment" :value="volume"
+        @input="slide" @change="commit"/>
+    <text>Current {{ volume }} Final {{ saved }}</text>
+    <input type="range" aria-label="Rejected" :value="locked" @input="proposal" @change="commit"/>
+    <text>Requests{{ requests }}!</text>
+  </window>
+</template>
+<script lang="rust">
+struct State { low:f64, high:f64, increment:f64, volume:f64, saved:f64, locked:f64, requests:String }
+impl Default for State {
+    fn default()->Self { Self { low:0.0, high:10.0, increment:0.5, volume:3.5, saved:3.5, locked:30.0, requests:String::new() } }
+}
+impl State {
+    fn proposal(&mut self, event: Event) {
+        self.requests.push_str(event.target().value.as_deref().unwrap());
+    }
+    fn slide(&mut self, event: Event) {
+        self.volume=event.target().value.as_deref().unwrap().parse().unwrap();
+    }
+    fn commit(&mut self, event: Event) {
+        self.saved=event.target().value.as_deref().unwrap().parse().unwrap();
+    }
+}
+</script>

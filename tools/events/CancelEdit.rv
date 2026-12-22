@@ -1,0 +1,15 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { value:String, log:String }
+impl State {
+    fn start(&mut self,e:CompositionEvent){self.log.push('S');e.prevent_default();}
+    fn update(&mut self){self.log.push('U');}
+    fn input(&mut self){self.log.push('I');}
+}
+</script>
+<template>
+  <window width="400px" height="180px">
+    <input aria-label="Memo" v-model="value" @compositionstart="start" @compositionupdate="update()" @input="input()"/>
+    <text>Trace {{ log }}|end</text>
+  </window>
+</template>

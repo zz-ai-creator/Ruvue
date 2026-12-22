@@ -102,7 +102,73 @@ pub(super) fn method_controls(
     };
     control_program(&body.statements, id.name.as_str())
 }
+// Keep a complete currentTarget.click() expression on the dispatch thread.
+// No component state is borrowed when the nested click calls a Rust handler.
+fn current_click(src: &str) -> Option<&'static str> {
+    if !src.contains("currentTarget") || !src.contains("click") {
+        return None;
+    }
+    let arena = Allocator::default();
+    let parsed = oxc_parser::Parser::new(&arena, src, SourceType::mjs()).parse();
+    if !parsed.diagnostics.is_empty() || !parsed.program.directives.is_empty() {
+        return None;
+    }
+    let [Statement::ExpressionStatement(statement)] = parsed.program.body.as_slice() else {
+        return None;
+    };
+    let mut expr = &statement.expression;
+    let guarded = if let Expression::LogicalExpression(and) = expr {
+        if and.operator.as_str() != "&&" {
+            return None;
+        }
+        let Expression::UnaryExpression(not) = &and.left else {
+            return None;
+        };
+        let Expression::StaticMemberExpression(test) = &not.argument else {
+            return None;
+        };
+        if not.operator.as_str() != "!"
+            || test.optional
+            || test.property.name != "defaultPrevented"
+            || !matches!(&test.object,Expression::Identifier(id) if id.name=="$event")
+        {
+            return None;
+        }
+        expr = &and.right;
+        true
+    } else {
+        false
+    };
+    let Expression::CallExpression(call) = expr else {
+        return None;
+    };
+    let Expression::StaticMemberExpression(method) = &call.callee else {
+        return None;
+    };
+    let Expression::StaticMemberExpression(target) = &method.object else {
+        return None;
+    };
+    if call.optional
+        || !call.arguments.is_empty()
+        || call.type_arguments.is_some()
+        || method.optional
+        || target.optional
+        || method.property.name != "click"
+        || target.property.name != "currentTarget"
+        || !matches!(&target.object,Expression::Identifier(id) if id.name=="$event")
+    {
+        return None;
+    }
+    Some(if guarded {
+        "@clickUnlessCanceled"
+    } else {
+        "@clickCurrent"
+    })
+}
 fn control_action(src: &str, at: usize) -> Result<Option<String>> {
+    if let Some(action) = current_click(src) {
+        return Ok(Some(action.into()));
+    }
     if !src.contains("$event")
         || ![
             "preventDefault",
@@ -371,7 +437,7 @@ fn listener_properties(kind: &str, interface: &str, fields: &[(&str, ruvue_view:
         .enumerate()
         .map(|(i, (field, _))| {
             if interface == "DragEvent" && *field == "dataTransfer" {
-                r#"dataTransfer:(([effectAllowed,dropEffect,pairs])=>({effectAllowed,dropEffect,types:Object.freeze(pairs.map(p=>p[0])),getData:name=>{const key=String(name).toLowerCase(),ty=key==='text'?'text/plain':key==='url'?'text/uri-list':key;const value=pairs.find(p=>p[0]===ty)?.[1]??'';return key==='url'?value.split(/\r?\n/).find(s=>s&&!s.startsWith('#'))??'':value}}))(JSON.parse(args[$slot]))"#.replace("$slot",&i.to_string())
+                "dataTransfer:true".into()
             } else if interface == "DragEvent" && field.starts_with("dataTransfer.") {
                 String::new()
             } else if matches!(*field, "relatedTarget.id" | "source.id") {
@@ -390,7 +456,7 @@ fn listener_properties(kind: &str, interface: &str, fields: &[(&str, ruvue_view:
     } else if matches!(kind, "scroll" | "scrollend") {
         properties="target:{scrollLeft:args[0],scrollTop:args[1],id:args[2]},currentTarget:{scrollLeft:args[3],scrollTop:args[4],id:args[5]}".into();
     } else if kind == "formdata" {
-        properties="formData:((pairs)=>({get:k=>pairs.find(p=>p[0]===String(k))?.[1]??null,getAll:k=>pairs.filter(p=>p[0]===String(k)).map(p=>p[1]),has:k=>pairs.some(p=>p[0]===String(k)),entries:()=>pairs[Symbol.iterator](),[Symbol.iterator]:()=>pairs[Symbol.iterator]()}))(JSON.parse(args[0]))".into();
+        properties = "formData:JSON.parse(args[0])".into();
     } else if kind == "submit" {
         properties = "submitter:args[0]==null?null:{id:args[0]}".into();
     } else if fields
@@ -410,12 +476,34 @@ fn listener_properties(kind: &str, interface: &str, fields: &[(&str, ruvue_view:
 
 // Generate once per component. Decode by the actual dispatched type so a
 // rebind cannot reinterpret an already queued event using the new name.
+/// Programmatic listeners decode the same projected fields as v-on.
+pub fn web_event_adapter() -> String {
+    let mut setup = Setup::default();
+    dynamic_event_helper(&mut setup);
+    listener_code(
+        &mut setup,
+        "__rvCallPlatform",
+        "__rvNotifyPlatform",
+        "...__rvDynamicFields(type,args)",
+        "",
+    );
+    setup.code
+}
 fn dynamic_event_helper(setup: &mut Setup) {
     if std::mem::replace(&mut setup.dynamic_event_helper, true) {
         return;
     }
     let mut groups = std::collections::BTreeMap::<String, Vec<&str>>::new();
-    for spec in ruvue_view::events::ALL {
+    setup
+        .code
+        .push_str("\n;const __rvDynamicInterfaces={__proto__:null,");
+    for spec in ruvue_web::events::ALL {
+        if spec.interface != "Event" && spec.name != "input" {
+            write!(setup.code, "{:?}:{:?},", spec.name, spec.interface).unwrap();
+        }
+    }
+    setup.code.push_str("};");
+    for spec in ruvue_web::events::ALL {
         let Some(fields) = ruvue_view::event_binding::native_fields(spec.name) else {
             continue;
         };
@@ -423,10 +511,11 @@ fn dynamic_event_helper(setup: &mut Setup) {
         if spec.name == "click" {
             write!(
                 props,
-                ",target:{{checked:args[{}],indeterminate:args[{}],value:args[{}]}}",
+                ",target:{{checked:args[{}],indeterminate:args[{}],value:args[{}],type:args[{}]}}",
                 fields.len(),
                 fields.len() + 1,
-                fields.len() + 2
+                fields.len() + 2,
+                fields.len() + 3
             )
             .unwrap();
         }
@@ -446,36 +535,33 @@ fn dynamic_event_helper(setup: &mut Setup) {
     setup.code.push_str(
         r#"
         case 'input':case 'change':
-          if(type==='input' && args.length===4)return {target:{value:args[0]},inputType:args[1],isComposing:args[2],data:args[3]};
-          if(typeof args[0]==='boolean')return {target:{checked:args[0],indeterminate:args[1],value:args[2]}};
+          if(type==='input' && args.length===4 && typeof args[0]!=='boolean')return {target:{value:args[0]},inputType:args[1],isComposing:args[2],data:args[3]};
+          if(typeof args[0]==='boolean')return {target:{checked:args[0],indeterminate:args[1],value:args[2],type:args[3]}};
           if(typeof args[1]==='boolean')return {inputType:args[0],isComposing:args[1],data:args[2]};
           if(typeof args[0]==='string')return {target:{value:args[0]}};
     }return {}}
 "#,
     );
 }
-// Queued handlers get an owned snapshot. Never expose a Scene handle to JS.
-fn listener_code(setup: &mut Setup, symbol: &str, method: &str, properties: &str) {
+// Control methods expire before returning to the component scheduler.
+fn listener_code(setup: &mut Setup, symbol: &str, method: &str, properties: &str, interface: &str) {
     let count = ruvue_view::event_binding::COMMON.len();
+    let interface = if interface.is_empty() {
+        "(__rvDynamicInterfaces[type] || 'Event')".to_owned()
+    } else {
+        format!("{interface:?}")
+    };
     writeln!(setup.code,r#"
 ;function {symbol}(id,...args){{
+ if(args.length===1 && typeof args[0]==="object") return {method}.__rvRow ? {method}.__rvRow(id,args[0]) : {method}(args[0]);
  let [type,targetId,currentId,eventPhase,timeStamp,bubbles,cancelable,defaultPrevented,isTrusted,composed,pathJSON]=args.splice(-{count});
- const e={{type,eventPhase,timeStamp,bubbles,cancelable,defaultPrevented,isTrusted,composed,{properties}}};
- e.target={{...e.target,id:targetId}};
- e.currentTarget=eventPhase===2?e.target:{{...e.currentTarget,id:currentId}};
- let path;
- e.composedPath=()=>{{
-   if(pathJSON===null)return [];
-   if(!path){{
-     const [current,ids]=JSON.parse(pathJSON);
-     path=ids.map((id,i)=>i===0?e.target:i===current?e.currentTarget:{{id}});
-   }}
-   return path.slice();
- }};
- try{{return {method}.__rvRow?{method}.__rvRow(id,e):{method}(e)}}
- finally{{e.currentTarget=null;e.eventPhase=0;path=null;pathJSON=null}}
+ return __rvInvokeListener({method},id,{{type,eventPhase,timeStamp,bubbles,cancelable,defaultPrevented,isTrusted,composed,{properties}}},targetId,currentId,pathJSON,{interface});
 }}"#).unwrap();
     setup.functions.insert(symbol.into(), vec![]);
+}
+struct SuppliedSlot {
+    children: Vec<UiNode>,
+    used: bool,
 }
 struct Pass<'s> {
     rust: Option<&'s mut rust::Module>,
@@ -484,7 +570,7 @@ struct Pass<'s> {
     lookup: &'s mut dyn FnMut(&str, &str) -> Option<ValueType>,
     serial: usize,
     ancestor_input: bool,
-    outlets: Vec<BTreeMap<String, Vec<UiNode>>>,
+    outlets: Vec<BTreeMap<String, SuppliedSlot>>,
     styles: &'s mut Vec<StyleRule>,
 }
 impl Pass<'_> {
@@ -678,6 +764,12 @@ fn literal_options(expr: &Expression<'_>, src: &str, guard: &str) -> Option<Vec<
         _ => None,
     }
 }
+// CSS lowering leaves terminal state and combinator markers on the compound.
+// Neither belongs to the final class or attribute equality operand.
+fn selector_subject(compound: &str) -> &str {
+    let subject = compound.trim_end_matches('>');
+    subject.split_once(':').map_or(subject, |(name, _)| name)
+}
 fn class_atoms<'a>(styles: &'a [StyleRule], scopes: Option<&[usize]>) -> BTreeSet<&'a str> {
     styles
         .iter()
@@ -686,13 +778,7 @@ fn class_atoms<'a>(styles: &'a [StyleRule], scopes: Option<&[usize]>) -> BTreeSe
                 && scopes.is_none_or(|scope| r.scope.is_none_or(|id| scope.contains(&id)))
         })
         .flat_map(|r| r.class.split_whitespace())
-        .flat_map(|v| {
-            v.trim_end_matches('>')
-                .split(':')
-                .next()
-                .unwrap()
-                .split('.')
-        })
+        .flat_map(|v| selector_subject(v).split('.'))
         .filter(|s| !s.starts_with(['!', '@']))
         .collect::<BTreeSet<_>>()
 }
@@ -833,6 +919,19 @@ struct NativeClasses<'a> {
 }
 
 impl NativeClasses<'_> {
+    // Slot availability is constant at a Rust component site. Resolve only
+    // boolean constants, without evaluating dynamic fields or getters.
+    fn static_test(test: &ruvue_view::Expr) -> Option<bool> {
+        use ruvue_view::{Expr, Op, Scalar};
+        match test {
+            Expr::Const(Scalar::Bool(b)) => Some(*b),
+            Expr::Not(x) => Some(!Self::static_test(x)?),
+            Expr::Binary(Op::And, l, r) => Some(Self::static_test(l)? && Self::static_test(r)?),
+            Expr::Binary(Op::Or, l, r) => Some(Self::static_test(l)? || Self::static_test(r)?),
+            _ => None,
+        }
+    }
+
     fn collect(
         &mut self,
         expr: &Expression<'_>,
@@ -1182,23 +1281,58 @@ impl Pass<'_> {
             {
                 continue;
             }
-            if node.tag == "template" && matches!(node.flow, Flow::Always) {
-                if node.attributes.len() != 1 || !node.attributes[0].value.is_empty() {
+            let named_slot = node
+                .attributes
+                .iter()
+                .any(|attr| attr.spelling.starts_with('#') || attr.spelling.starts_with("v-slot:"));
+            if node.tag == "template" && named_slot {
+                // Slot presence belongs to the forwarding component, before
+                // the child's slot table is constructed. It is static per site.
+                if let Flow::If(test) = &node.flow {
+                    let test = test.trim();
+                    let bare = test
+                        .strip_prefix("!!")
+                        .or_else(|| test.strip_prefix('!'))
+                        .unwrap_or(test);
+                    let slot = bare
+                        .trim()
+                        .strip_prefix("$slots.")
+                        .filter(|name| ident(name))
+                        .ok_or_else(|| {
+                            Error::new(
+                                node.byte,
+                                "Expected a slot presence condition on a named slot",
+                            )
+                        })?;
+                    let present = m
+                        .supplied
+                        .get(&parent)
+                        .is_some_and(|slots| slots.contains(slot));
+                    if present == (test.starts_with('!') && !test.starts_with("!!")) {
+                        continue;
+                    }
+                } else if !matches!(node.flow, Flow::Always) {
                     return Err(Error::new(
                         node.byte,
-                        "Use a static slot name without slot props",
+                        "Expected a static slot name without iteration",
                     ));
                 }
-                let name = node
+                let mut attrs = node
                     .attributes
                     .iter()
-                    .find_map(|a| {
-                        a.spelling
-                            .strip_prefix('#')
-                            .or_else(|| a.spelling.strip_prefix("v-slot:"))
-                    })
+                    .filter(|attr| attr.role != Role::Condition);
+                let attr = attrs
+                    .next()
+                    .filter(|a| a.value.is_empty() && attrs.next().is_none())
+                    .ok_or_else(|| {
+                        Error::new(node.byte, "Use a static slot name without slot props")
+                    })?;
+                let name = attr
+                    .spelling
+                    .strip_prefix('#')
+                    .or_else(|| attr.spelling.strip_prefix("v-slot:"))
                     .ok_or_else(|| Error::new(node.byte, "Expected #name on slot template"))?;
-                let byte = node.attributes[0].byte;
+                let byte = attr.byte;
                 locations.push((name.to_owned(), byte));
                 if slots.insert(name.into(), node.children).is_some() {
                     return Err(Error::new(byte, "Duplicate named slot"));
@@ -1211,7 +1345,20 @@ impl Pass<'_> {
             }
         }
         m.supplied.insert(site, slots.keys().cloned().collect());
-        self.outlets.push(slots);
+        self.outlets.push(
+            slots
+                .into_iter()
+                .map(|(name, children)| {
+                    (
+                        name,
+                        SuppliedSlot {
+                            children,
+                            used: false,
+                        },
+                    )
+                })
+                .collect(),
+        );
         m.scope.site = site;
         m.scope.hosts.push(site);
         let child = &m.modules[module - 1];
@@ -1221,14 +1368,23 @@ impl Pass<'_> {
             return Err(Error::new(n.byte, "Expected an element at component root"));
         }
         root.scopes.extend(n.scopes.iter().copied());
+        // Fallthrough listeners are lowered in caller scope after visiting the
+        // child. Its editors must already route model writes at the target.
+        let inherited = self.ancestor_input;
+        self.ancestor_input |= forward.iter().any(|a| {
+            a.role == Role::Event
+                && (a.name.starts_with('[')
+                    || ruvue_view::event_binding::editor_input_listener(&a.name))
+        });
         self.visit(&mut root, None).map_err(|mut e| {
             if e.file.is_none() {
                 e.file = Some(file)
             }
             e
         })?;
+        self.ancestor_input = inherited;
         for (name, byte) in locations {
-            if self.outlets[site].contains_key(&name) {
+            if self.outlets[site].get(&name).is_some_and(|slot| !slot.used) {
                 return Err(Error::new(byte, format!("Unknown slot {name}")));
             }
         }
@@ -1269,8 +1425,16 @@ impl Pass<'_> {
                     rule.class.clone_from(&a.value);
                     self.styles.push(rule);
                 } else if matches!(a.role, Role::Event | Role::NativeListener) {
+                    // DOM listeners are ordered registrations. The component's
+                    // own listener precedes fallthrough in the same phase.
+                    let native = |attr: &Attribute| {
+                        attr.role == Role::NativeListener
+                            || (attr.name != "click"
+                                && ruvue_view::event_binding::native_fields(&attr.name).is_some())
+                    };
                     if root.attributes.iter().any(|inner| {
                         matches!(inner.role, Role::Event | Role::NativeListener)
+                            && !(native(&a) && native(inner))
                             && inner.name == a.name
                     }) {
                         return Err(Error::new(
@@ -1312,17 +1476,25 @@ impl Pass<'_> {
                     ));
                 }
                 let key = child.attribute("name").unwrap_or("default");
-                let mut content = if let Some(supplied) = self.outlets[site].remove(key) {
+                let mut fallback = Vec::new();
+                if let Some(supplied) = self.outlets[site].get_mut(key) {
+                    // Each outlet projects a fresh subtree, including mutually exclusive branches.
+                    supplied.used = true;
                     m.scope.site = m.plan.sites[site].parent;
-                    supplied
-                } else {
-                    child.children
-                };
-                for slot in &mut content {
-                    self.visit(slot, row)?;
+                    fallback = std::mem::replace(&mut child.children, supplied.children.clone());
                 }
+                // Forwarded outlets are themselves children of the caller.
+                // Expand them in that scope without inserting a layout wrapper.
+                let expanded = self.children(&mut child, row);
                 self.rust.as_deref_mut().unwrap().scope.site = site;
-                children.extend(content);
+                expanded?;
+                // A declared forwarding slot exists even if it yields no
+                // children. Only then evaluate the outlet fallback in its owner.
+                if !fallback.is_empty() && child.children.is_empty() {
+                    child.children = fallback;
+                    self.children(&mut child, row)?;
+                }
+                children.extend(child.children);
             } else {
                 self.visit(&mut child, row)?;
                 children.push(child);
@@ -1425,6 +1597,10 @@ impl Pass<'_> {
             && n.attributes
                 .iter()
                 .any(|a| a.name == "role" && a.value == "spinbutton");
+        let numeric_role = spin
+            || n.attributes
+                .iter()
+                .any(|a| a.name == "role" && a.value == "progressbar");
         let controlled_editor = n.attributes.iter().any(|a| {
             a.role == Role::Event && ruvue_view::event_binding::editor_input_listener(&a.name)
         });
@@ -1441,6 +1617,7 @@ impl Pass<'_> {
         // Keep component emits separate from listeners on the concrete root.
         let lazy_editor = n.attribute_node("v-model.lazy").is_some();
         let mut model_listener = None;
+        let range_input = n.source_tag == "input" && n.attribute("type") == Some("range");
         let choice_input =
             n.source_tag == "input" && matches!(n.attribute("type"), Some("checkbox" | "radio"));
         let text_control = Self::is_text_control(n);
@@ -1451,19 +1628,24 @@ impl Pass<'_> {
                     a.role == Role::Event
                         && (a.name.starts_with('[') || a.name.split('.').next() == Some("input"))
                 }));
-        let editor_path = !text_control
+        // Delegation is independent of the current subtree. Component roots,
+        // slots and conditional children can introduce controls after parsing.
+        let editor_path = !n.imported
+            && !text_control
             && !choice_input
-            && n.source_tag != "select"
-            && n.attributes.iter().any(|a| {
-                a.role == Role::Event && ruvue_view::event_binding::choice_notification(&a.name)
-            })
-            && n.descendants().iter().any(|d| {
-                Self::is_text_control(d)
-                    || d.source_tag == "select"
-                    || d.source_tag == "input"
-                        && matches!(d.attribute("type"), Some("checkbox" | "radio"))
-            });
-        let select_path = n.source_tag == "select";
+            && !range_input
+            && !matches!(n.source_tag.as_str(), "select" | "switch");
+        if n.tag == "img"
+            && let Some(module) = self.rust.as_deref()
+            && let Some(src) = n
+                .attributes
+                .iter()
+                .find(|a| a.role == Role::Binding && a.name == "src")
+            && let Some(origin) = module.image_origin(src.value.trim())
+        {
+            n.origin = Some(origin);
+        }
+        let select_path = n.source_tag == "select" || range_input;
         let imported = n.imported;
         let dom_click = !imported && n.source_tag != "switch";
         let api = if imported
@@ -1523,6 +1705,9 @@ impl Pass<'_> {
                         .iter()
                         .filter(|r| r.scope.is_none_or(|id| n.scopes.contains(&id)))
                         .flat_map(|r| r.class.split_whitespace())
+                        .flat_map(|compound| {
+                            selector_subject(compound).split(['.', ',', '(', ')', '&'])
+                        })
                         .filter(|atom| atom.starts_with(&prefix) && atom.ends_with(']'))
                         .map(str::to_owned)
                         .collect();
@@ -1535,6 +1720,14 @@ impl Pass<'_> {
                     let mut fields = vec![];
                     for atom in candidates {
                         let value = &atom[prefix.len()..atom.len() - 1];
+                        if self
+                            .rust
+                            .as_deref()
+                            .and_then(|m| m.string_prop_literal(a.value.trim()))
+                            .is_some_and(|v| v != value)
+                        {
+                            continue;
+                        }
                         let field =
                             self.condition(&format!("({}) === {value:?}", a.value), a.byte)?;
                         fields.push(format!("{atom}:{field}"));
@@ -1560,10 +1753,10 @@ impl Pass<'_> {
                         let mut explicit = Vec::new();
                         let mut inferred = Vec::new();
                         for (atom, (test, implicit)) in classes.entries {
-                            if matches!(
-                                test,
-                                ruvue_view::Expr::Const(ruvue_view::Scalar::Bool(true))
-                            ) {
+                            if let Some(enabled) = NativeClasses::static_test(&test) {
+                                if !enabled {
+                                    continue;
+                                }
                                 let mut literal = a.clone();
                                 literal.role = Role::Literal;
                                 literal.value = atom;
@@ -1765,6 +1958,7 @@ impl Pass<'_> {
                                 &symbol,
                                 &method,
                                 "...__rvDynamicFields(type,args)",
+                                "",
                             );
                             a.value = symbol;
                         }
@@ -1851,7 +2045,17 @@ impl Pass<'_> {
                                 notification || choice_input && plan.kind.spec().name == "click";
                             m.scope.common_event = true;
                             m.scope.native_fields = Some(fields);
+                            m.scope.event_interface = Some(
+                                if notification
+                                    || select_path && plan.kind == ruvue_web::events::Kind::Input
+                                {
+                                    "Event"
+                                } else {
+                                    plan.kind.spec().interface
+                                },
+                            );
                             let registered = m.handler(self.setup, &a.value, &[], a.byte);
+                            m.scope.event_interface = None;
                             m.scope.checkbox_event = false;
                             m.scope.common_event = false;
                             m.scope.native_fields = None;
@@ -1903,13 +2107,23 @@ impl Pass<'_> {
                                 }
                                 write!(
                                     properties,
-                                    "target:{{checked:args[{}],indeterminate:args[{}],value:args[{}]}}",
+                                    "target:{{checked:args[{}],indeterminate:args[{}],value:args[{}],type:args[{}]}}",
                                     fields.len(),
-                                    fields.len() + 1,fields.len()+2
+                                    fields.len() + 1,fields.len()+2,fields.len()+3
                                 )
                                 .unwrap();
                             }
-                            listener_code(self.setup, &symbol, &method, &properties);
+                            listener_code(
+                                self.setup,
+                                &symbol,
+                                &method,
+                                &properties,
+                                if notification || select_path && spec.name == "input" {
+                                    "Event"
+                                } else {
+                                    spec.interface
+                                },
+                            );
                             a.value = symbol;
                         }
                         continue;
@@ -2040,6 +2254,8 @@ impl Pass<'_> {
                             | "aria-orientation"
                             | "aria-current"
                             | "aria-pressed"
+                            | "aria-busy"
+                            | "inert"
                             | "aria-modal"
                             | "aria-expanded"
                             | "aria-disabled"
@@ -2060,12 +2276,71 @@ impl Pass<'_> {
                         a.spelling = a.name.clone();
                         continue;
                     }
+                    if matches!(a.name.as_str(), "href" | "tabindex" | "aria-checked")
+                        && !imported
+                        && let Some(module) = self.rust.as_deref_mut()
+                        && module.current().optional.contains(a.value.trim())
+                        && module.current().getters.contains(a.value.trim())
+                    {
+                        use ruvue_view::{Expr, Op, Scalar, Type};
+                        let expr = module.parse_expr(&a.value, a.byte)?;
+                        if a.name != "href" {
+                            module.check(
+                                &expr,
+                                if a.name == "tabindex" {
+                                    Type::Int
+                                } else {
+                                    Type::Bool
+                                },
+                                a.byte,
+                            )?;
+                            a.value = module.project(
+                                self.setup,
+                                Expr::Text(vec![expr]),
+                                ValueType::String,
+                                a.byte,
+                            )?;
+                        } else {
+                            let mut present = a.clone();
+                            present.name = "$href-present".into();
+                            present.value = module.project(
+                                self.setup,
+                                Expr::Binary(
+                                    Op::Ne,
+                                    Box::new(expr.clone()),
+                                    Box::new(Expr::Const(Scalar::Absent(Type::String))),
+                                ),
+                                ValueType::Bool,
+                                a.byte,
+                            )?;
+                            extra.push(present);
+                            a.value =
+                                module.project(self.setup, expr, ValueType::String, a.byte)?;
+                        }
+                        continue;
+                    }
+                    if numeric_role
+                        && matches!(
+                            a.name.as_str(),
+                            "aria-valuemin" | "aria-valuemax" | "aria-valuenow"
+                        )
+                        && let Some(module) = self.rust.as_deref_mut()
+                        && let Some(expr) = module.aria_number(a.value.trim())
+                    {
+                        a.value = module.project(self.setup, expr, ValueType::String, a.byte)?;
+                        continue;
+                    }
                     let ty = match a.name.as_str() {
+                        "min" | "max" | "step" | "value" if range_input => Some(ValueType::Float),
+                        "placement" if n.tag == "dialog" => Some(ValueType::String),
                         "anchor-x" | "anchor-y" if n.tag == "dialog" => Some(ValueType::Float),
                         "value" | "max" if !imported && n.tag == "progress" => {
                             Some(ValueType::Float)
                         }
-                        "src" if self.rust.is_some() => Some(ValueType::String),
+                        "viewBox" if n.tag == "svg" => Some(ValueType::String),
+                        "d" if n.tag == "path" => Some(ValueType::String),
+                        "href" | "src" if self.rust.is_some() => Some(ValueType::String),
+                        "alt" if n.tag == "img" && self.rust.is_some() => Some(ValueType::String),
                         "text" | "accessible-label" | "aria-valuetext" | "placeholder" => {
                             Some(ValueType::String)
                         }
@@ -2077,7 +2352,17 @@ impl Pass<'_> {
                         // A missing numeric prop otherwise becomes zero in the native slot.
                         // Project it before transport, retaining an explicit zero.
                         "aria-valuemin" | "aria-valuemax" | "aria-valuenow"
-                            if spin
+                            if numeric_role
+                                && self
+                                    .rust
+                                    .as_deref()
+                                    .and_then(|m| m.current().reads.get(a.value.trim()))
+                                    .is_some_and(|(ty, _)| *ty == ruvue_view::Type::String) =>
+                        {
+                            Some(ValueType::String)
+                        }
+                        "aria-valuemin" | "aria-valuemax" | "aria-valuenow"
+                            if numeric_role
                                 && self
                                     .setup
                                     .interface
@@ -2092,6 +2377,7 @@ impl Pass<'_> {
                             a.value = format!("({})", a.value);
                             Some(ValueType::String)
                         }
+                        "role" if n.tag == "button" => Some(ValueType::String),
                         "draggable" => Some(ValueType::String),
                         "aria-valuemin" | "aria-valuemax" | "aria-valuenow" => {
                             Some(ValueType::Float)
@@ -2099,11 +2385,20 @@ impl Pass<'_> {
                         // A boolean coercion would silently convert "mixed" to true.
                         "aria-selected" if tab => Some(ValueType::String),
                         "aria-checked" if checkbox => Some(ValueType::String),
-                        "disabled" | "aria-disabled" | "aria-pressed" | "aria-modal"
-                        | "aria-expanded" | "aria-selected" | "aria-checked" | "aria-invalid"
-                        | "readonly" | "aria-hidden" | "hidden" | "indeterminate"
-                        | "aria-required" => Some(ValueType::Bool),
-                        "required" if matches!(n.tag.as_str(), "input" | "textarea") => {
+                        "value" if select_path => Some(ValueType::String),
+                        "name" | "value" if choice_input || n.tag == "button" => {
+                            Some(ValueType::String)
+                        }
+                        "checked" if choice_input => Some(ValueType::Bool),
+                        "disabled" | "aria-disabled" | "aria-pressed" | "aria-busy" | "inert"
+                        | "aria-modal" | "aria-expanded" | "aria-selected" | "aria-checked"
+                        | "aria-invalid" | "readonly" | "aria-hidden" | "hidden"
+                        | "indeterminate" | "aria-required" => Some(ValueType::Bool),
+                        "required"
+                            if select_path
+                                || choice_input
+                                || matches!(n.tag.as_str(), "input" | "textarea") =>
+                        {
                             Some(ValueType::Bool)
                         }
                         _ if !ident(a.value.trim())

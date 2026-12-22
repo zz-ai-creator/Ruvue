@@ -1,0 +1,22 @@
+<script setup lang="js">
+const second=ref(false)
+const group=ref("options:g")
+const second_value=ref("B")
+const message=ref("Log !")
+function changed(e){
+  if(e.target.type!=="radio")return
+  const v=e.target.value
+  second.value=v==="C"
+  second_value.value="C"
+  message.value=message.value.slice(0,-1)+v+"!"
+}
+</script>
+<template>
+  <window width="400px" height="280px">
+    <div role="radiogroup" aria-label="Group" @change="changed">
+      <input type="radio" :name="group" value="A" aria-label="One" :checked="!second"/>
+      <input type="radio" :name="group" :value="second_value" aria-label="Two" :checked="second"/>
+    </div>
+    <text>{{ message }}</text>
+  </window>
+</template>

@@ -1,0 +1,10 @@
+<script lang="rust">
+use crate::views::SlotButton;
+#[derive(Default)] struct State {}
+</script>
+<template>
+  <SlotButton>
+    <template #icon v-if="!!$slots.icon"><slot name="icon"/></template>
+    <template v-if="!!$slots.default" #default><slot/></template>
+  </SlotButton>
+</template>

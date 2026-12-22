@@ -104,7 +104,11 @@ pub struct DragMode(pub Option<(bool, String)>);
 pub struct Bindings {
     pub runs: Vec<(u8, String)>,
     pub href: Option<String>,
+    #[serde(default)]
+    pub href_field: Option<(String, Option<String>)>,
     pub vector: Option<String>,
+    #[serde(default)]
+    pub vector_fields: Option<[(bool, String); 2]>,
     pub image: Option<Image>,
     pub surface: Option<[String; 3]>,
     pub graphics: Option<(bool, String)>,
@@ -138,9 +142,14 @@ pub struct Bindings {
     pub editor_input: Option<String>,
     pub keys: Vec<KeyBinding>,
     pub role: Option<String>,
+    #[serde(default)]
+    pub authored_role: Option<String>,
+    pub role_field: Option<String>,
     pub element_id: Option<(bool, String)>,
     pub label_for: Option<(bool, String)>,
     pub aria_current: Option<(bool, String)>,
+    pub inert: Option<(bool, String)>,
+    pub aria_busy: Option<(bool, String)>,
     pub aria_pressed: Option<(bool, String)>,
     pub aria_modal: Option<(bool, String)>,
     pub dismiss_clear: bool,
@@ -165,6 +174,7 @@ pub struct Bindings {
     pub value_text: Option<(bool, String)>,
     pub tab_index: Option<(bool, String)>,
     pub orientation: Option<(bool, String)>,
+    pub range_step: Option<(bool, String)>,
     pub value_min: Option<(bool, String)>,
     pub value_max: Option<(bool, String)>,
     pub value_now: Option<(bool, String)>,
@@ -189,6 +199,10 @@ pub struct Bindings {
     pub reset_action: Option<String>,
     #[serde(default)]
     pub selection: Option<[String; 3]>,
+    #[serde(default)]
+    pub choice_name: Option<String>,
+    #[serde(default)]
+    pub choice_value: Option<String>,
     #[serde(default)]
     pub entry_name: Option<String>,
     #[serde(default)]
@@ -344,7 +358,9 @@ impl LayerFill {
         geometry
             && (2..=256).contains(&self.stops.len())
             && self.stops.iter().all(|(pos, _)| (0.0..=1.).contains(pos))
-            && self.stops.windows(2).all(|w| w[0].0 < w[1].0)
+            && self.stops.windows(2).all(|w| {
+                w[0].0 < w[1].0 || (matches!(self.field, LayerField::Conic(..)) && w[0].0 == w[1].0)
+            })
     }
 }
 
@@ -417,6 +433,18 @@ pub struct Paint {
     pub hide_scrollbars: bool,
     #[serde(default)]
     pub pointer_excluded: bool,
+    #[serde(default)]
+    pub range_vertical: bool,
+    #[serde(default)]
+    pub compositing_hint: bool,
+    #[serde(default)]
+    pub html_rtl: bool,
+    #[serde(default)]
+    pub scheme: Option<String>,
+    #[serde(default)]
+    pub relative_background: Option<String>,
+    #[serde(default)]
+    pub underline_style: Option<(bool, Option<u32>)>,
     pub plain_control: bool,
     pub transition: u64,
     pub hide_outline: bool,
@@ -537,19 +565,22 @@ impl View {
         for (i, node) in self.nodes.iter().enumerate() {
             // Query metadata is independent of style pooling. A conditional
             // class refers to exactly one global switch or local field.
-            if node.query_classes.iter().any(|(name, global, local)| {
-                name.is_empty()
-                    || name.bytes().any(|c| c.is_ascii_whitespace())
-                    || (*global != 0
-                        && (*local != 0
-                            || !global.is_power_of_two()
-                            || *global >= 1 << self.switches))
-                    || (*local != 0
-                        && (!local.is_power_of_two()
-                            || *local < 1 << 13
-                            || *local >= 1 << 21
-                            || local.trailing_zeros() as usize - 13 >= node.classes.len()))
-            }) {
+            if node.classes.len() > 19
+                || node.query_classes.iter().any(|(name, global, local)| {
+                    name.is_empty()
+                        || name.bytes().any(|c| c.is_ascii_whitespace())
+                        || (*global != 0
+                            && (*local != 0
+                                || !global.is_power_of_two()
+                                || *global >= 1 << self.switches))
+                        || (*local != 0
+                            && (!local.is_power_of_two()
+                                || *local < 1 << 13
+                                || *local > u32::MAX as usize
+                                || *local & node.mask != 0
+                                || local.trailing_zeros() as usize - 13 >= node.classes.len()))
+                })
+            {
                 return Err(error("invalid query class binding"));
             }
             if let Some([mode, target, action]) = &node.bindings.popover

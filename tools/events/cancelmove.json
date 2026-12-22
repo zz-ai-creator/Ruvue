@@ -1,0 +1,4 @@
+[
+ {"pointerDown":[20,20]},{"pointerMove":[40,90]},{"pointerMove":[41,91]},
+ {"pointerUp":[41,91]},{"assertVisible":"Trace Dnone|end"}
+]

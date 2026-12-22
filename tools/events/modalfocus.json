@@ -1,0 +1,47 @@
+[
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "Open"
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "assertFocused": "More"
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "assertFocused": "Inside"
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "assertFocused": "Inside"
+  },
+  {
+    "key": "Escape"
+  },
+  {
+    "assertFocused": "Inside"
+  },
+  {
+    "key": "Escape"
+  },
+  {
+    "assertFocused": "More"
+  },
+  {
+    "key": "Escape"
+  },
+  {
+    "assertFocused": "Open"
+  },
+  {
+    "assertVisible": "LogIIABRARCAO"
+  }
+]

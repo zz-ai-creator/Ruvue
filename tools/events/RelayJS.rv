@@ -1,0 +1,12 @@
+<script setup lang="js">
+const emit=defineEmits(["forward"])
+const name=ref("click")
+function forward(e){emit("forward",e)}
+function swap(){name.value="pointerdown"}
+</script>
+<template>
+  <div>
+    <button style="height:40px;width:120px" id="target" @[name]="forward">Target</button>
+    <button @click="swap()">Swap</button>
+  </div>
+</template>

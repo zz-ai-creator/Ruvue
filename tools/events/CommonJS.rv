@@ -5,7 +5,10 @@ let stamp=0
 let previous=null
 function start(){name.value="click"}
 function record(e){
-    if(previous && (previous.currentTarget!==null || previous.eventPhase!==0)) log.value+="stale"
+    if(e.eventPhase===1){
+        if(previous && (previous===e || previous.currentTarget!==null ||
+            previous.eventPhase!==0 || previous.composedPath().length!==0)) log.value+="stale"
+    }else if(previous!==e) log.value+="different"
     previous=e
     if(e.eventPhase===1) stamp=e.timeStamp
     if(e.type==="click" && e.target.id==="child" && e.timeStamp>=0 && e.timeStamp===stamp && e.bubbles && e.cancelable && !e.isTrusted){

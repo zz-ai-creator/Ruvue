@@ -30,11 +30,24 @@ impl EventListener {
         Self(Rc::new(callback))
     }
 }
+/// Capture and callback identity are keyed by the exact DOM type string.
+#[derive(Clone, Copy)]
+pub struct EventName<'a>(Kind, Option<&'a str>);
+impl From<Kind> for EventName<'_> {
+    fn from(kind: Kind) -> Self {
+        Self(kind, None)
+    }
+}
+impl<'a> From<&'a str> for EventName<'a> {
+    fn from(name: &'a str) -> Self {
+        Kind::parse(name).map_or(Self(Kind::Custom, Some(name)), Self::from)
+    }
+}
 impl Router {
     fn listener_token(
         &self,
         at: Element,
-        kind: Kind,
+        name: EventName<'_>,
         listener: &EventListener,
         capture: bool,
     ) -> Option<Token> {
@@ -44,37 +57,127 @@ impl Router {
             .listeners
             .iter()
             .find(|l| {
-                l.kind == kind
+                l.kind == name.0
+                    && l.custom_name.as_deref() == name.1
                     && l.options.capture == capture
                     && Rc::ptr_eq(&l.callback, &listener.0)
             })
             .map(|l| l.id)
     }
     /// Existing registrations keep their original once/passive flags.
-    pub fn add_event_listener(
+    pub fn add_event_listener<'a>(
         &self,
         at: Element,
-        kind: Kind,
+        name: impl Into<EventName<'a>>,
         listener: &EventListener,
         options: Options,
     ) -> Result<Token, Error> {
-        if let Some(token) = self.listener_token(at, kind, listener, options.capture) {
+        let name = name.into();
+        if let Some(token) = self.listener_token(at, name, listener, options.capture) {
             return Ok(token);
         }
-        self.insert_listener(at, kind, options, listener.0.clone())
+        self.insert_listener(
+            at,
+            name.0,
+            options,
+            listener.0.clone(),
+            None,
+            name.1.map(Into::into),
+        )
     }
-    pub fn remove_event_listener(
+    pub fn remove_event_listener<'a>(
         &self,
         at: Element,
-        kind: Kind,
+        name: impl Into<EventName<'a>>,
         listener: &EventListener,
         capture: bool,
     ) -> bool {
-        self.listener_token(at, kind, listener, capture)
+        self.listener_token(at, name.into(), listener, capture)
             .is_some_and(|token| self.remove(at, token))
     }
     /// False means the cancelable event was prevented.
     pub fn dispatch_event(&self, at: Element, event: &Event) -> Result<bool, Error> {
         Ok(!self.dispatch(at, event)?.default_prevented)
+    }
+}
+
+type WeakNodes = std::rc::Weak<RefCell<HashMap<Element, Node>>>;
+
+#[derive(Default)]
+pub(super) struct AbortState {
+    aborted: Cell<bool>,
+    listeners: RefCell<HashMap<u64, (WeakNodes, Element)>>,
+}
+
+/// A UI-thread cancellation signal. A listener must never retain its owning tree.
+#[derive(Clone)]
+pub struct AbortSignal(pub(super) Rc<AbortState>);
+impl AbortSignal {
+    pub fn aborted(&self) -> bool {
+        self.0.aborted.get()
+    }
+}
+
+#[derive(Default)]
+pub struct AbortController(Rc<AbortState>);
+impl AbortController {
+    pub fn new() -> Self {
+        Self::default()
+    }
+    pub fn signal(&self) -> AbortSignal {
+        AbortSignal(self.0.clone())
+    }
+    pub fn abort(&self) {
+        if self.0.aborted.replace(true) {
+            return;
+        }
+        let pending = self.0.listeners.take();
+        for (id, (tree, at)) in pending {
+            if let Some(nodes) = tree.upgrade() {
+                Router::remove_from(&nodes, at, Token(id));
+            }
+        }
+    }
+}
+
+impl Drop for Listener {
+    fn drop(&mut self) {
+        if let Some(s) = self.signal.as_ref().and_then(std::rc::Weak::upgrade) {
+            s.listeners.borrow_mut().remove(&self.id.0);
+        }
+    }
+}
+
+impl Router {
+    /// An already aborted signal installs nothing. A duplicate keeps its first signal.
+    pub fn add_event_listener_with_signal<'a>(
+        &self,
+        at: Element,
+        name: impl Into<EventName<'a>>,
+        listener: &EventListener,
+        options: Options,
+        signal: &AbortSignal,
+    ) -> Result<Option<Token>, Error> {
+        if signal.aborted() {
+            return Ok(None);
+        }
+        let name = name.into();
+        if let Some(id) = self.listener_token(at, name, listener, options.capture) {
+            return Ok(Some(id));
+        }
+        let id = self.insert_listener(
+            at,
+            name.0,
+            options,
+            listener.0.clone(),
+            Some(signal),
+            name.1.map(Into::into),
+        )?;
+        signal
+            .0
+            .listeners
+            .borrow_mut()
+            .insert(id.0, (Rc::downgrade(&self.nodes), at));
+        Ok(Some(id))
     }
 }

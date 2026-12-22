@@ -1,0 +1,4 @@
+[
+ {"pointerDown":[20,20]},{"pointerUp":[20,20]},{"assertVisible":"Log click-target"},
+ {"click":"Swap"},{"pointerDown":[20,20]},{"pointerUp":[20,20]},{"assertVisible":"Log click-target pointerdown-target"}
+]

@@ -1,0 +1,24 @@
+<template>
+ <window width="480px" height="250px">
+  <button id="target" @[kind].once="record">Target</button>
+  <button @click="fire">Fire</button>
+  <button @click="toggle">Switch</button>
+  <text>Log{{ log }}</text>
+ </window>
+</template>
+<script setup lang="ts">
+import {document} from "ruvue/host"
+const kind=ref("click")
+const log=ref("")
+function toggle(){kind.value=kind.value==="click"?"pointerdown":"click"}
+function record(e:Event){
+    log.value+=(e.type===kind.value?" "+e.type:"bad")
+    e.preventDefault()
+}
+function fire(){
+    const target=document.getElementById("target")
+    const event=new document.defaultView.CustomEvent(kind.value,{cancelable:true,detail:target})
+    const ok=target.dispatchEvent(event)
+    log.value+=ok?"+":"-"
+}
+</script>

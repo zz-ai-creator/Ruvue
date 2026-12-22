@@ -19,24 +19,14 @@ pub fn valid_marker(name: &str) -> bool {
 }
 pub(crate) use composition::value_type;
 use syn::Type as SynType;
-/// Trailing native snapshot fields. The authored parameter slot carries
-/// the same path as EventPath, including target and current target IDs.
-pub const SNAPSHOT_FIELDS: &[(&str, &str, Type)] = &[
-    ("$event.type", "event_type", Type::String),
-    ("$event.eventPhase", "event_phase", Type::F64),
-    ("$event.timeStamp", "event_time", Type::F64),
-    ("$event.bubbles", "event_bubbles", Type::Bool),
-    ("$event.cancelable", "event_cancelable", Type::Bool),
-    ("$event.defaultPrevented", "event_prevented", Type::Bool),
-    ("$event.isTrusted", "event_trusted", Type::Bool),
-    ("$event.composed", "event_composed", Type::Bool),
-];
 #[derive(Clone, Debug)]
 pub struct Action {
     pub form_data: Option<usize>,
     pub drag_data: Option<usize>,
     pub event_path: Option<usize>,
-    pub event_snapshot: Option<usize>,
+    pub event_index: Option<usize>,
+    pub event_record: Option<Vec<String>>,
+    pub live_event: Option<String>,
     pub tasks: bool,
     pub args: Vec<Type>,
     pub code: String,
@@ -88,11 +78,20 @@ pub(crate) struct Scope {
     pub payload: Option<Type>,
     pub checkbox_event: bool,
     pub common_event: bool,
+    pub event_interface: Option<&'static str>,
+    pub forwarded: Option<(usize, String)>,
     pub native_fields: Option<&'static [(&'static str, Type)]>,
 }
 
 use std::path::PathBuf;
 use syn::{FnArg, Item, ReturnType, Signature};
+fn dom_type(ty: &SynType) -> Option<String> {
+    let SynType::Path(path) = ty else { return None };
+    let name = path.path.get_ident()?.to_string();
+    crate::events::DOM_EVENT_TYPES
+        .contains(&name.as_str())
+        .then_some(name)
+}
 
 #[derive(Clone, Debug, Default)]
 pub struct Module {
@@ -127,6 +126,9 @@ pub struct Module {
     pub inject: BTreeMap<String, Type>,
     pub optional: BTreeSet<String>,
     pub models: BTreeSet<String>,
+    records: BTreeMap<String, BTreeMap<String, Type>>,
+    pub event_records: BTreeMap<String, Vec<String>>,
+    pub forwarded: BTreeMap<String, (usize, String)>,
     pub emits: BTreeMap<String, (String, Vec<Type>)>,
     pub init_props: bool,
     pub has_state: bool,
@@ -306,6 +308,18 @@ impl Module {
                 _ => None,
             })
             .collect();
+        for (name, record) in &records {
+            if record.generics.params.is_empty()
+                && !record.fields.is_empty()
+                && let Some(fields) = record
+                    .fields
+                    .iter()
+                    .map(|f| Some((f.ident.as_ref()?.to_string(), owned(&f.ty)?)))
+                    .collect::<Option<BTreeMap<_, _>>>()
+            {
+                m.records.insert(name.clone(), fields);
+            }
+        }
         for tag in ["Exposed", "Refs"] {
             if let Some(s) = records.get(tag) {
                 if s.fields.is_empty() {
@@ -361,9 +375,17 @@ impl Module {
                 }
                 Item::Struct(s) if s.ident == "Inject" && !conditional(&s.attrs) => {
                     for f in &s.fields {
-                        let Some((id, ty)) = f.ident.as_ref().zip(owned(&f.ty)) else {
+                        let optional = optional_input(&f.ty);
+                        let Some((id, ty)) = f
+                            .ident
+                            .as_ref()
+                            .zip(optional.or_else(|| component_type(&f.ty)))
+                        else {
                             return Err(err("Expected named scalar Inject fields"));
                         };
+                        if optional.is_some() {
+                            m.optional.insert(id.to_string());
+                        }
                         m.inject.insert(id.to_string(), ty);
                         m.read(id.to_string(), ty, format!("self.1.inject.{id}"))?;
                     }
@@ -374,8 +396,10 @@ impl Module {
                     let model = s.ident == "Models";
                     for f in &s.fields {
                         let optional = optional_input(&f.ty);
-                        let Some((id, ty)) =
-                            f.ident.as_ref().zip(optional.or_else(|| owned(&f.ty)))
+                        let Some((id, ty)) = f
+                            .ident
+                            .as_ref()
+                            .zip(optional.or_else(|| component_type(&f.ty)))
                         else {
                             return Err(err("Expected named scalar props and models"));
                         };
@@ -389,6 +413,18 @@ impl Module {
                             m.writes.insert(key.clone());
                         }
                         let owner = if model { "models" } else { "props" };
+                        if optional.is_some() && matches!(ty, Type::F32 | Type::F64 | Type::Int) {
+                            m.optional_number(&key, &format!("self.1.{owner}.{id}"))?;
+                        }
+                        if optional.is_some() && !matches!(ty, Type::Strings | Type::StringPairs) {
+                            // Preserve absence across component boundaries without
+                            // changing scalar coercion for ordinary HTML bindings.
+                            m.read(
+                                format!("$optional.{key}"),
+                                ty,
+                                format!("self.1.{owner}.{id}"),
+                            )?;
+                        }
                         m.read(key, ty, format!("self.1.{owner}.{id}"))?;
                     }
                 }
@@ -397,14 +433,37 @@ impl Module {
                         if matches!(variant.fields, syn::Fields::Named(_)) {
                             return Err(err("Use unit or tuple Emit variants"));
                         }
-                        let args = variant
-                            .fields
-                            .iter()
-                            .map(|f| owned(&f.ty))
-                            .collect::<Option<Vec<_>>>()
-                            .ok_or_else(|| err("Expected scalar event parameters"))?;
+                        let mut live = None;
                         let name = variant.ident.to_string();
                         let public = kebab(&name);
+                        let mut args = Vec::new();
+                        for (i, f) in variant.fields.iter().enumerate() {
+                            if let Some(ty) = dom_type(&f.ty) {
+                                if live.replace((i, ty)).is_some() {
+                                    return Err(err("Expected one DOM event"));
+                                }
+                                args.push(Type::String);
+                            } else if let Some(ty) = component_type(&f.ty) {
+                                args.push(ty);
+                            } else if i == 1
+                                && variant.fields.len() == 2
+                                && live.is_some()
+                                && let SynType::Path(t) = &f.ty
+                                && let Some(id) = t.path.get_ident()
+                                && let Some(fields) = m.records.get(&id.to_string())
+                            {
+                                m.event_records
+                                    .insert(public.clone(), fields.keys().cloned().collect());
+                                args.extend(fields.values().copied());
+                            } else {
+                                return Err(err(
+                                    "Expected scalar event parameters or a named scalar record after a DOM event",
+                                ));
+                            }
+                        }
+                        if let Some(live) = live {
+                            m.forwarded.insert(public.clone(), live);
+                        }
                         if m.emits.insert(public, (name, args)).is_some() {
                             return Err(err("Duplicate Emit name"));
                         }
@@ -444,6 +503,22 @@ impl Module {
         }
         Ok(m)
     }
+    // ARIA IDL strings distinguish omitted numbers from explicit zero.
+    fn optional_number(&mut self, name: &str, code: &str) -> Result<()> {
+        self.read(
+            format!("$number.{name}"),
+            Type::String,
+            format!("{code}.map(|v|v.to_string()).unwrap_or_default()"),
+        )
+    }
+    pub(crate) fn aria_number(&self, name: &str) -> Option<Expr> {
+        if self.local(name).is_some() {
+            return None;
+        }
+        self.field(&format!("$number.{name}"), 0)
+            .ok()
+            .map(|(index, _)| Expr::Read(index))
+    }
     fn read(&mut self, name: String, ty: Type, code: String) -> Result<()> {
         if self.reads.insert(name.clone(), (ty, code)).is_some() {
             return Err(Error::new(
@@ -481,6 +556,17 @@ impl Module {
             {
                 // An opaque key is only projectable through the matching source binding.
                 self.read(format!("@{tag}.{path}"), Type::String, code)?;
+            } else if matches!(
+                optional_input(&field.ty),
+                Some(Type::F32 | Type::F64 | Type::Int)
+            ) {
+                self.optional_number(&path, &code)?;
+            } else if let Some(ty @ (Type::Strings | Type::StringPairs)) = optional_input(&field.ty)
+            {
+                self.optional.insert(path.clone());
+                self.read(path, ty, code)?;
+            } else if string_collection(&field.ty) == Some(Type::StringPairs) {
+                self.read(path, Type::StringPairs, code)?;
             } else if let Some(ty) = owned(&field.ty) {
                 self.writes.insert(path.clone());
                 self.read(path, ty, code)?;
@@ -490,6 +576,11 @@ impl Module {
                 {
                     self.collect(inner, &format!("{path}."), &code, records, depth + 1)?;
                 } else {
+                    // A Vec<String> also supports indexed row projection. Read the
+                    // owned collection only when a matching component prop needs it.
+                    if string_collection(&field.ty) == Some(Type::Strings) {
+                        self.read(format!("$strings.{path}"), Type::Strings, code.clone())?;
+                    }
                     let item = projection::item_name(&field.ty);
                     let fields = item
                         .as_ref()
@@ -549,7 +640,9 @@ impl Module {
         let mut form_data = None;
         let mut drag_data = None;
         let mut event_path = None;
-        let mut event_snapshot = None;
+        let mut event_index = None;
+        let mut live_event = None;
+        let mut event_record = None;
         let mut args = vec![];
         let mut params = vec![];
         let mut mutable = false;
@@ -609,16 +702,15 @@ impl Module {
                             }
                         }
                     }
-                    if let SynType::Path(path) = &*p.ty
-                        && path.path.is_ident("EventSnapshot")
-                    {
-                        if event_snapshot.replace(args.len()).is_some() {
+                    if let Some(ident) = dom_type(&p.ty) {
+                        if event_index.replace(args.len()).is_some() {
                             return Err(Error::new(
                                 self.offset,
-                                "Expected one EventSnapshot parameter",
+                                "Expected one DOM Event parameter",
                             ));
                         }
-                        params.push(format!("super::EventSnapshot::from_projection(event_type,*event_phase,*event_time,[*event_bubbles,*event_cancelable,*event_prevented,*event_trusted,*event_composed],&arg{})?",args.len()));
+                        params.push(format!("super::{ident}::current()?"));
+                        live_event = Some(ident);
                         args.push(Type::String);
                         continue;
                     }
@@ -667,7 +759,24 @@ impl Module {
                         args.push(Type::String);
                         continue;
                     }
-                    let Some(ty) = owned(&p.ty) else {
+                    if event_index == Some(0)
+                        && args.len() == 1
+                        && let SynType::Path(t) = &*p.ty
+                        && let Some(id) = t.path.get_ident()
+                        && let Some(fields) = self.records.get(&id.to_string())
+                    {
+                        let values = fields
+                            .keys()
+                            .enumerate()
+                            .map(|(i, key)| format!("{key}:arg{}", i + 1))
+                            .collect::<Vec<_>>()
+                            .join(",");
+                        params.push(format!("super::{id}{{{values}}}"));
+                        event_record = Some(fields.keys().cloned().collect());
+                        args.extend(fields.values().copied());
+                        continue;
+                    }
+                    let Some(ty) = component_type(&p.ty) else {
                         return Ok(());
                     };
                     params.push(format!("arg{}", args.len()));
@@ -694,10 +803,36 @@ impl Module {
         }
         match &s.output {
             ReturnType::Type(_, ty)
-                if args.is_empty() && !mutable && !tasks && scalar(ty).is_some() =>
+                if args.is_empty()
+                    && !mutable
+                    && !tasks
+                    && matches!(
+                        optional_input(ty),
+                        Some(
+                            Type::String
+                                | Type::Int
+                                | Type::Bool
+                                | Type::Strings
+                                | Type::StringPairs
+                        )
+                    ) =>
             {
                 self.getters.insert(name.clone());
-                self.read(name, scalar(ty).unwrap(), code)?;
+                self.optional.insert(name.clone());
+                self.read(name, optional_input(ty).unwrap(), code)?;
+            }
+            ReturnType::Type(_, ty)
+                if args.is_empty()
+                    && !mutable
+                    && !tasks
+                    && scalar(ty).or_else(|| string_collection(ty)).is_some() =>
+            {
+                self.getters.insert(name.clone());
+                self.read(
+                    name,
+                    scalar(ty).or_else(|| string_collection(ty)).unwrap(),
+                    code,
+                )?;
             }
             out => {
                 let emits = match out {
@@ -718,7 +853,9 @@ impl Module {
                             form_data,
                             drag_data,
                             event_path,
-                            event_snapshot,
+                            event_index,
+                            live_event,
+                            event_record,
                             args,
                             code,
                             emits,
@@ -789,6 +926,16 @@ impl Module {
         }
         let mut names = RustNames::default();
         let mut abi = RustComponentAbi {
+            event_records: self
+                .event_records
+                .iter()
+                .map(|(k, v)| (camel(k), v.clone()))
+                .collect(),
+            event_objects: self
+                .forwarded
+                .iter()
+                .map(|(key, v)| (camel(key), v.clone()))
+                .collect(),
             version: 1,
             inputs: BTreeMap::new(),
             events: BTreeMap::new(),
@@ -828,7 +975,7 @@ impl Module {
             let event = format!("update-{}", kebab(raw));
             let update = format!("update:{public}");
             if let Some((variant, args)) = self.emits.get(&event) {
-                if args.as_slice() != [self.props[raw]] {
+                if self.forwarded.contains_key(&event) || args.as_slice() != [self.props[raw]] {
                     return Err(Error::new(
                         self.offset,
                         format!("{event} must carry one matching model value"),
@@ -906,8 +1053,37 @@ fn list_columns(
             .collect()
     }
 }
+fn string_collection(t: &SynType) -> Option<Type> {
+    let SynType::Path(path) = t else { return None };
+    let segment = path.path.segments.last()?;
+    if segment.ident != "Vec" {
+        return None;
+    }
+    let syn::PathArguments::AngleBracketed(args) = &segment.arguments else {
+        return None;
+    };
+    let syn::GenericArgument::Type(item) = args.args.first()? else {
+        return None;
+    };
+    if args.args.len() != 1 {
+        return None;
+    }
+    if owned(item) == Some(Type::String) {
+        return Some(Type::Strings);
+    }
+    let SynType::Tuple(pair) = item else {
+        return None;
+    };
+    (pair.elems.len() == 2 && pair.elems.iter().all(|t| owned(t) == Some(Type::String)))
+        .then_some(Type::StringPairs)
+}
+
+fn component_type(t: &SynType) -> Option<Type> {
+    owned(t).or_else(|| string_collection(t))
+}
+
 fn optional_input(t: &SynType) -> Option<Type> {
-    owned(option_inner(t)?)
+    component_type(option_inner(t)?)
 }
 fn option_inner(t: &SynType) -> Option<&SynType> {
     let SynType::Path(p) = t else { return None };
@@ -954,6 +1130,56 @@ impl Module {
         let i = self.plan.sites[self.scope.site].module;
         if i == 0 { self } else { &self.modules[i - 1] }
     }
+    // A relative image URL passed as a prop belongs to its caller. Follow
+    // direct forwarding through wrappers, stopping at the producing expression.
+    pub(crate) fn image_origin(&self, name: &str) -> Option<PathBuf> {
+        if self.local(name).is_some() {
+            return None;
+        }
+        let mut site = self.scope.site;
+        let mut field = name;
+        let mut origin = None;
+        while site != 0 {
+            let instance = &self.plan.sites[site];
+            let child = &self.modules[instance.module - 1];
+            let Some(pos) = child.props.keys().position(|k| k == field) else {
+                break;
+            };
+            let Some(expr) = instance.props.get(pos) else {
+                break;
+            };
+            if matches!(expr, Expr::Const(Scalar::Absent(_))) {
+                break;
+            }
+            site = instance.parent;
+            let parent = self.declarations().nth(self.plan.sites[site].module)?;
+            origin = Some(parent.path.clone());
+            let Expr::Read(index) = expr else { break };
+            field = parent.reads.keys().nth(*index)?;
+            field = field.strip_prefix("$optional.").unwrap_or(field);
+        }
+        origin
+    }
+
+    // Only an immutable literal prop at this call site can exclude selector
+    // values. Models, computed getters and row-local bindings stay dynamic.
+    pub(crate) fn string_prop_literal(&self, name: &str) -> Option<&str> {
+        let child = self.current();
+        if self.scope.site == 0
+            || child.adapter.is_some()
+            || child.models.contains(name)
+            || self.local(name).is_some()
+        {
+            return None;
+        }
+        let pos = child.props.keys().position(|key| key == name)?;
+        match self.plan.sites[self.scope.site].props.get(pos)? {
+            Expr::Const(Scalar::String(value)) => Some(value),
+            Expr::Const(Scalar::Absent(Type::String)) => Some(""),
+            _ => None,
+        }
+    }
+
     fn field(&self, name: &str, at: usize) -> Result<(usize, Type)> {
         self.current()
             .reads
@@ -1436,7 +1662,7 @@ impl Module {
                     m.lists,
                     m.writes,
                     (&m.props, &m.inject, &m.exposed, &m.refs),
-                    m.emits,
+                    (&m.emits, &m.forwarded),
                     m.optional,
                     identity = if m.adapter.is_some() {
                         "adapter"

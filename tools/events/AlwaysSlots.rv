@@ -1,0 +1,10 @@
+<script lang="rust">
+use crate::views::SlotButton;
+#[derive(Default)] struct State {}
+</script>
+<template>
+  <SlotButton>
+    <template #icon><slot name="icon"/></template>
+    <template #default><slot/></template>
+  </SlotButton>
+</template>

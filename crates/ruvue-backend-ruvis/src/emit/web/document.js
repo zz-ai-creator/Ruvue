@@ -29,3 +29,4 @@ const document={
         getElementById: byId => reference(web("0",{byId})?.[0]),
         get activeElement(){return reference(web("0","active")?.[0])}
 };
+__rvEventCore.brand(document,"EventTarget");

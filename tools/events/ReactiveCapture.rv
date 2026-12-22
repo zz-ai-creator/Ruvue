@@ -2,8 +2,8 @@
 #[derive(Default)]
 struct State { title:String, log:String }
 impl State {
- fn see(&mut self,e:EventSnapshot,value:String,ty:String,data:String,composing:bool){
-    if e.event_type()=="input" && !e.cancelable && !composing {
+ fn see(&mut self,e:Event,value:String,ty:String,data:String,composing:bool){
+    if e.event_type()=="input" && !e.cancelable() && !composing {
       self.log.push_str(&format!(" {ty}:{data}:{value}/{}",self.title));
     }
  }

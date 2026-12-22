@@ -1,0 +1,5 @@
+[
+  {"click":"Activate"},{"assertVisible":"Log B!"},
+  {"click":"Activate"},{"assertVisible":"Log BCP!"},
+  {"click":"Activate"},{"assertVisible":"Log BCPB!"}
+]

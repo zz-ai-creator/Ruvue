@@ -1162,11 +1162,16 @@ fn emit_factory(code: &mut String, name: &str, m: &ruvue_compiler::rust::Module)
     } else {
         form_import.to_owned()
     };
-    let form_import = if m.actions.values().any(|a| a.event_snapshot.is_some()) {
-        format!("{form_import} use super::ruvue_runtime::events::EventSnapshot;")
-    } else {
-        form_import
-    };
+    let mut form_import = form_import;
+    for ty in m
+        .actions
+        .values()
+        .filter_map(|a| a.live_event.as_deref())
+        .chain(m.forwarded.values().map(|(_, ty)| ty.as_str()))
+        .collect::<std::collections::BTreeSet<_>>()
+    {
+        write!(form_import, " use super::ruvue_runtime::events::dom::{ty};").unwrap();
+    }
     let form_import = if m.actions.values().any(|a| a.drag_data.is_some()) {
         format!("{form_import} use super::ruvue_runtime::events::DataTransfer;")
     } else {
@@ -1311,6 +1316,7 @@ fn component_binding(m: &ruvue_compiler::rust::Module) -> String {
                 )
             }
             "String" => format!("({code}).to_string()"),
+            "Strings" | "StringPairs" if !m.getters.contains(name) => format!("({code}).clone()"),
             "Rows" => row_bindings(&m.lists[name], i, code, code, "", 0, &mut rows),
             _ => code.to_owned(),
         };
@@ -1346,7 +1352,17 @@ fn component_binding(m: &ruvue_compiler::rust::Module) -> String {
                 }},"#).unwrap();
             }
         }
-        writeln!(read, "{i}=>Ok(Scalar::{ty}({value})),").unwrap();
+        if name.starts_with("$optional.")
+            || (matches!(ty.as_str(), "Strings" | "StringPairs")
+                && m.optional.contains(name)
+                && !m.getters.contains(name))
+        {
+            writeln!(read,"{i}=>Ok({code}.clone().map_or(Scalar::Absent(super::super::ruvue_runtime::view::Type::{ty}),Scalar::{ty})),").unwrap();
+        } else if m.getters.contains(name) && m.optional.contains(name) {
+            writeln!(read,"{i}=>Ok({code}.map_or(Scalar::Absent(super::super::ruvue_runtime::view::Type::{ty}),Scalar::{ty})),").unwrap();
+        } else {
+            writeln!(read, "{i}=>Ok(Scalar::{ty}({value})),").unwrap();
+        }
         if m.writes.contains(name) {
             let rhs = if m.optional.contains(name) {
                 "Some(v)"
@@ -1360,6 +1376,10 @@ fn component_binding(m: &ruvue_compiler::rust::Module) -> String {
         let mut init = String::new();
         for (j, (name, ty)) in m.inject.iter().enumerate() {
             let i = m.props.len() + j;
+            if m.optional.contains(name) {
+                writeln!(init,"{name}:match _values.get({i}){{Some(Scalar::{ty:?}(v))=>Some(v.clone()),Some(Scalar::Absent(super::super::ruvue_runtime::view::Type::{ty:?}))=>None,_=>return Err(invalid())}},").unwrap();
+                continue;
+            }
             writeln!(init,"{name}:match _values.get({i}){{Some(Scalar::{ty:?}(v))=>v.clone(),_=>return Err(invalid())}},").unwrap();
         }
         writeln!(fields, "inject:super::Inject,").unwrap();
@@ -1386,16 +1406,17 @@ fn component_binding(m: &ruvue_compiler::rust::Module) -> String {
             .args
             .iter()
             .enumerate()
-            .map(|(i, t)| format!("Scalar::{t:?}(arg{i})"))
-            .chain(
-                ruvue_compiler::rust::SNAPSHOT_FIELDS
-                    .iter()
-                    .filter(|_| a.event_snapshot.is_some())
-                    .map(|(_, key, t)| format!("Scalar::{t:?}({key})")),
-            )
+            .map(|(i, t)| {
+                if a.event_index == Some(i) {
+                    format!("Scalar::{t:?}(_)")
+                } else {
+                    format!("Scalar::{t:?}(arg{i})")
+                }
+            })
             .collect::<Vec<_>>()
             .join(",");
         let locals = (0..a.args.len())
+            .filter(|i| Some(*i) != a.event_index)
             .map(|i| format!("let arg{i}=arg{i}.clone();"))
             .collect::<String>();
         let call = &a.code;
@@ -1404,7 +1425,11 @@ fn component_binding(m: &ruvue_compiler::rust::Module) -> String {
             for (event, (variant, types)) in &m.emits {
                 let mut pat = String::new();
                 if !types.is_empty() {
-                    let args = (0..types.len())
+                    let args = (0..if m.event_records.contains_key(event) {
+                        2
+                    } else {
+                        types.len()
+                    })
                         .map(|i| format!("x{i}"))
                         .collect::<Vec<_>>()
                         .join(",");
@@ -1413,7 +1438,17 @@ fn component_binding(m: &ruvue_compiler::rust::Module) -> String {
                 let values = types
                     .iter()
                     .enumerate()
-                    .map(|(i, t)| format!("Scalar::{t:?}(x{i})"))
+                    .map(|(i, t)| {
+                        if m.forwarded.get(event).is_some_and(|(n, _)| *n == i) {
+                            format!("Scalar::String(x{i}.forward()?)")
+                        } else {
+                            if let Some(fields) = m.event_records.get(event) {
+                                format!("Scalar::{t:?}(x1.{})", fields[i - 1])
+                            } else {
+                                format!("Scalar::{t:?}(x{i})")
+                            }
+                        }
+                    })
                     .collect::<Vec<_>>()
                     .join(",");
                 writeln!(
@@ -1425,7 +1460,9 @@ fn component_binding(m: &ruvue_compiler::rust::Module) -> String {
             let result = match emission {
                 ruvue_compiler::rust::Emission::One => format!("vec![match {call}{{{arms}}}]"),
                 ruvue_compiler::rust::Emission::Many => {
-                    format!("({call}).into_iter().map(|event|match event{{{arms}}}).collect()")
+                    format!(
+                        "({call}).into_iter().map(|event|Ok(match event{{{arms}}})).collect::<Result<Emissions>>()?"
+                    )
                 }
             };
             writeln!(
@@ -1483,6 +1520,20 @@ fn component_binding(m: &ruvue_compiler::rust::Module) -> String {
             .unwrap();
         }
     }
+    let timer_actions = m
+        .actions
+        .iter()
+        .filter(|(_, a)| {
+            a.args.is_empty()
+                && a.live_event.is_none()
+                && a.event_index.is_none()
+                && a.event_path.is_none()
+                && a.event_record.is_none()
+                && a.drag_data.is_none()
+                && a.form_data.is_none()
+        })
+        .map(|(name, _)| name)
+        .collect::<Vec<_>>();
     include_str!("rust_behavior.inc")
         .replace("// @lifecycle",&lifecycle)
         .replace("// @preserve_refs",if m.refs.is_empty(){""}else{"let mut next=next;std::mem::swap(&mut next.refs,&mut self.1.refs);"})
@@ -1490,12 +1541,14 @@ fn component_binding(m: &ruvue_compiler::rust::Module) -> String {
         .replace("/* @task_init */", if tasks {",None"} else {""})
         .replace("// @task_impl", if tasks {r#"
     fn attach_tasks(&mut self, port:&super::super::ruvue_runtime::tasks::TaskPort, owner:&(String,String)) {
-        self.2=Some(super::super::ruvue_runtime::tasks::Tasks::attach(port,owner));
+        self.2=Some(super::super::ruvue_runtime::tasks::Tasks::attach(port,owner).with_actions(&/* @action_names */));
     }
     fn detach_tasks(&mut self){self.2.take();}
+    fn take_task_action(&mut self,id:usize)->Option<&'static str>{self.2.as_mut()?.take_action(id)}
     fn deliver_task(&mut self,id:usize,clock:bool)->bool {
         self.2.as_mut().is_some_and(|tasks| tasks.deliver(&mut self.0,id,clock))
     }"#} else {""})
+        .replace("/* @action_names */",&format!("{timer_actions:?}"))
         .replace("/* @getters */", &getters)
         .replace("// @read", &read)
         .replace("// @window_rows",&windows)

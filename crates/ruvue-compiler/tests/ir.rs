@@ -159,3 +159,36 @@ fn built_in_aliases_do_not_rewrite_component_props_or_case_sensitive_values() {
     assert_eq!(child("figure").source_tag, "figure");
     assert_eq!(elements::layout_tag(&child("figure").source_tag), "div");
 }
+
+#[test]
+fn bound_data_state_selectors_keep_each_equality_operand() {
+    let mut ui = compile(
+        r#"<template><div class="item" :data-tone="tone"/></template>
+        <script setup lang="ts">const tone = ref("cool")</script>
+        <style>
+        .item[data-tone="warm"] { color: red }
+        .item[data-tone="cool"]:hover { color: blue }
+        .item[data-tone="cool"]:active { color: green }
+        .item[data-tone="quiet"]:focus { color: gray }
+        </style>"#,
+        Path::new("."),
+    )
+    .unwrap();
+    lower_bindings(&mut ui, |_, _| None).unwrap();
+    let condition = ui
+        .root
+        .descendants()
+        .iter()
+        .flat_map(|node| &node.attributes)
+        .find(|a| a.value.contains("@[data-tone="))
+        .unwrap()
+        .value
+        .clone();
+    for value in ["warm", "cool", "quiet"] {
+        assert_eq!(
+            condition.matches(&format!("@[data-tone={value}]")).count(),
+            1,
+            "{condition}"
+        );
+    }
+}

@@ -1,0 +1,56 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { log:String, tracking:bool }
+impl State {
+    fn depart(&mut self,tasks:&mut Tasks<Self>){
+        if self.tracking {
+            let occupied=tasks.host().document().active_element().is_some_and(|el|!el.id().is_empty());
+            self.log.push(if occupied {'?'} else {'B'});
+        }
+    }
+    fn arrive(&mut self,tasks:&mut Tasks<Self>){
+        if self.tracking {
+            let ok=tasks.host().document().active_element().is_some_and(|el|el.id()=="delete");
+            self.log.push(if ok {'F'} else {'?'});
+        }
+    }
+    fn follow(&mut self, tasks:&mut Tasks<Self>){
+        self.tracking=true;
+        let doc=tasks.host().document();
+        for id in ["delete","copy","delete","delete"] {
+            if let Some(item)=doc.get_element_by_id(id){item.focus();}
+            if !doc.active_element().is_some_and(|el|el.id()==id){self.log.push('?');}
+        }
+        for id in ["disabled","hidden"] {
+            if let Some(item)=doc.get_element_by_id(id){item.focus();} else {self.log.push('?');}
+            if !doc.active_element().is_some_and(|el|el.id()=="delete"){self.log.push('!');}
+        }
+    }
+    fn choose(&mut self) {self.log.push('C');}
+    fn record(&mut self, tasks: &mut Tasks<Self>) {
+        let doc = tasks.host().document();
+        let item = doc.get_element_by_id("copy").and_then(|n| n.get_attribute("ROLE"));
+        let content = doc.get_element_by_id("menu").map(|node|node.text_content());
+        let group = doc.get_element_by_id("menu").and_then(|n| n.get_attribute("role"));
+        let implicit = doc.get_element_by_id("before").and_then(|n| n.get_attribute("role"));
+        self.log.push(if content.as_deref()==Some("CopyPasteDelete") && item.as_deref()==Some("menuitem") && group.as_deref()==Some("menu") && implicit.is_none() { 'M' } else { '?' });
+    }
+}
+</script>
+<template>
+  <window width="320px" height="240px">
+    <button id="before">Before</button>
+    <div id="menu" role="menu" aria-label="Actions" @click="record()">
+      <button id="copy" @blur="depart()" @focusout="depart()" role="menuitem" tabindex="-1" @click="choose()">Copy</button>
+      <button id="disabled" role="menuitem" tabindex="-1" disabled>Paste</button>
+      <button id="delete" @focus="arrive()" @focusin="arrive()" @mousemove="follow()" role="menuitem" tabindex="-1">Delete</button>
+    </div>
+    <button>After</button>
+    <button id="hidden" style="display:none">Invisible</button>
+    <text>Log{{ log }}!</text>
+  </window>
+</template>
+<style>
+div {display:flex;flex-direction:column}
+button {width:120px;height:32px}
+</style>

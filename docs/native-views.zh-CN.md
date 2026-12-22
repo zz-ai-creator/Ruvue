@@ -84,6 +84,8 @@ ruvue run examples/rust-tasks/App.rv --watch
 
 [可运行示例](../apps/cli/tests/fixtures/rust/context/App.rv)中，祖先声明 `fn provide_tone(&self) -> i32`，后代声明 `struct Inject { tone: i32 }`。后代模板可直接读取 `tone`，派生值、事件和生命周期方法可接收 `&Inject`。提供者也可以是读取 `&Props` 的自由函数。键按 Rust 字段名匹配，类型限已有标量，值变化参与增量更新。应用根不能要求注入。
 
+[可选注入](../tools/events/OptionalInject.rv) 使用 `struct Inject { field_required: Option<bool> }`。按渲染祖先就近查找 `provide_field_required`，包含包裹插槽的提供者。没有提供者时传入 `None`。提供者类型错误仍报错。显式属性优先可用 `props.required.or(ctx.field_required).unwrap_or(false)`，显式传入的 `false` 会保留。
+
 编译器沿渲染祖先选择最近的同名提供者，包括承接插槽的组件。缺少提供者或最近提供者的类型不匹配都会在组件使用处报错。插槽表达式仍由声明方求值。当前仅传只读值，不传服务对象或命令。
 
 ## Rust 生命周期
@@ -142,7 +144,7 @@ fn edit(value: String) -> Vec<Emit> {
 
 - 调用方的表达式读取父组件和当前行。声明过的普通属性、双向绑定和事件由 `Props`、`Models` 和 `Emit` 接收。其余支持的属性传给单一根元素。可用的 `id`、`aria-*`、`disabled`、焦点与键盘事件等仍须符合该元素的约束。用 `ruvue capabilities --json` 中的 `rustView.componentRoot` 查名单。
 - 根节点的类和样式保留，调用方可追加类及行内样式，覆盖同名普通属性。父子两侧的 `v-show` 都为真才显示。隐藏保留实例及本地状态。需要卸载时用 `v-if`。
-- 子组件已经处理同一原生事件时，重复监听会报错。可以在子组件中显式返回 `Emit` 事件，由父组件订阅。未知属性、错误的值类型和未支持的 `@update:*` 会在编译视图时报告。
+- 同一阶段中，根元素自身的原生监听先于父组件透传的监听执行。stopImmediatePropagation() 阻止后续监听。显式声明在 `Emit` 中的同名事件由组件接收。未知属性、错误的值类型和未支持的 `@update:*` 会在编译视图时报告。
 - 单选项按模型归属分组。同一模型的选项可由循环生成。不同组各自绑定 `group.picked` 时，内层选项值即使相同，方向键和写回仍按组隔离。选中后先写入模型，再向 `@change` 传递同型新值。
 
 ## 嵌套循环与模板边界
@@ -310,11 +312,13 @@ fn convert(state: &mut State, tasks: &mut Tasks<State>) {
 
 ```rust
 fn start(&mut self, tasks: &mut Tasks<Self>) {
-    let Some(panel) = tasks.host().reference("panel") else { return };
-    let observer = tasks.resize_observer("panel-size", |state, entries, _| {
-        state.width = entries[0].boxes.content_rect[2] as f64;
-    }).expect("layout-boxes 1");
-    observer.observe(&panel, app::ResizeBox::ContentBox);
+    let Some(panel) = tasks.host().document().get_element_by_id("panel") else { return };
+    let Some(observer) = panel.observe(app::ObservationKind::Resize) else { return };
+    tasks.on_web_ready("panel-size", &[ruvue_runtime::tasks::WebSource::Layout], move |state| {
+        if let Some(rect) = observer.take_record().and_then(|entry| entry.content_rect) {
+            state.width = rect.width;
+        }
+    }).unwrap();
 }
 fn stop(&mut self, tasks: &mut Tasks<Self>) {
     tasks.cancel("panel-size");
@@ -322,20 +326,19 @@ fn stop(&mut self, tasks: &mut Tasks<Self>) {
 ```
 
 ```ts
-import { elements, ResizeObserver } from "ruvue/host"
+import { document } from "ruvue/host"
 const width = ref(0)
-const observer = new ResizeObserver(([entry]) => {
+const observer = new document.defaultView.ResizeObserver(([entry]) => {
   width.value = entry.contentRect.width
 })
 function start() {
-  const panel = elements("panel")[0]
+  const panel = document.getElementById("panel")
   if (panel) observer.observe(panel, { box: "content-box" })
 }
 function stop() { observer.disconnect() }
 ```
 
-需要 Ruvis `layout-boxes 1`，已用本地 d59f243 联验。注册表 0.2.3 尚无该能力。
-接口不可用时，Rust 注册返回 `TaskError::Unavailable`，脚本调用 observe 会抛错。
+上述内容盒与设备像素尺寸使用 Ruvis `layout-boxes 1` 和 `intersection-geometry 1`。只提供布局边界的宿主不能推断这两个值。
 引用绑定到一次挂载。重排保留订阅，替换元素后需要重新获取引用并订阅。
 
 布局完成后，观察器按订阅顺序交付尺寸发生变化的目标。内容盒与边框盒使用变换和裁剪前的逻辑尺寸。

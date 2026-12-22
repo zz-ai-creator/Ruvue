@@ -67,6 +67,14 @@ fn contract_matches_cli_and_generated_reference() {
         serde_json::from_str(include_str!("../../../docs/reference/capabilities.json")).unwrap();
     let contract = &cli["eventContract"];
     assert_eq!(contract, &reference["eventContract"]);
+    let live = &contract["standardListener"];
+    assert_eq!(live["dispatch"], "synchronous");
+    assert_eq!(live["componentForwarding"]["bubbles"], false);
+    assert_eq!(live["listenerData"]["dataTransfer"]["filePaths"], false);
+    assert_eq!(
+        live["listenerData"]["clipboardData"]["writeRequiresPreventDefault"],
+        true
+    );
     assert_eq!(contract["status"], "partial");
     assert_eq!(contract["candidateRequires"]["activation-preview"], 1);
     assert_eq!(contract["templateReady"], false);
@@ -74,7 +82,10 @@ fn contract_matches_cli_and_generated_reference() {
     for item in contract["events"].as_array().unwrap() {
         let name = item["name"].as_str().unwrap();
         let spec = Kind::parse(name).unwrap().spec();
-        assert_eq!(item["candidateBinding"], spec.candidate_binding());
+        assert_eq!(
+            item["candidateBinding"],
+            ruvue_compiler::event_binding::candidate_binding(spec)
+        );
         for field in spec.fields() {
             let details = item["fieldOverrides"]
                 .get(field)
@@ -92,7 +103,11 @@ fn contract_matches_cli_and_generated_reference() {
             ),
             _ => {}
         }
-        if spec.stage == "E4" {
+        assert!(item.get("stage").is_none() && item.get("test").is_none());
+        if matches!(name, "load" | "error" | "abort" | "resize")
+            || matches!(spec.interface, "TransitionEvent" | "AnimationEvent")
+        {
+            assert_eq!(item["requires"], "render-resource");
             assert_eq!(
                 item["candidateBinding"],
                 match name {

@@ -1,0 +1,4 @@
+[
+ {"inspect":"Article"},{"inspect":"Next"},{"click":"Article"},{"assertVisible":"Y"},
+ {"inspect":"Article"},{"click":"Article"},{"assertVisible":"YY"}
+]

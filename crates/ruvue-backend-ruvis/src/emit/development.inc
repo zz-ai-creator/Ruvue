@@ -186,7 +186,8 @@ fn templates() -> ViewTable<Template> {
                  (*spacing,table(features.iter().copied()),table(axes.iter().copied())),(r.8.0.bind(),r.8.1))
             })))) ,
             resize: table(data.iter().copied().map(|v| v.resize)),
-                    language: data[0].language.bind(),
+        html_rtl: data[0].html_rtl,
+        language: data[0].language.bind(),
         mask,
         motion_sensitive: lookup.last().is_some_and(|((g,_,_),_)| {
             *g >= ((document().breakpoints.len() * 2 + 1)*(document().extra_axes[0].len()*2+1)*(document().extra_axes[1].len()*2+1)*(document().extra_axes[2].len()*2+1) << (document().switches + usize::from(document().orientation_media))) * 2
@@ -203,7 +204,7 @@ fn templates() -> ViewTable<Template> {
         inset_outlines:table(variants.clone().map(|v|v.inset_outline.as_ref().map(|(w,c)|(*w,ink(Some(c)).unwrap())))),
         outer_outlines:table(variants.clone().map(|v|v.outer_outline.as_ref().map(|(w,c)|(*w,ink(Some(c)).unwrap())))),
         outline_offsets:table(variants.clone().map(|v|v.outline_offset.unwrap_or_default())),
-        interaction:table(variants.clone().map(|v|(v.cursor.bind(),v.selectable,v.overscroll,v.plain_control,v.hide_scrollbars,v.pointer_excluded,v.visibility))),
+        interaction:table(variants.clone().map(|v|(v.cursor.bind(),v.selectable,v.overscroll,v.plain_control,v.hide_scrollbars,v.pointer_excluded,v.visibility,(v.layout.contains_key("position"),v.compositing_hint),v.range_vertical,v.relative_background.bind(),v.scheme.as_deref()==Some("dark"),v.underline_style))),
         typography:table(variants.clone().map(|v|{
             let t=&v.typography;
             (t.spacing,table(t.features.iter().copied()),table(t.variations.iter().copied()))
@@ -265,6 +266,8 @@ fn template(node:&rvui::Node,block:std::rc::Rc<TemplateBlock>)->Template{
         block,
         contents: node.tag == "contents",
         source_tag: node.source_tag.bind(),
+        authored_role: b.authored_role.bind(),
+        role_field: b.role_field.bind(),
         image,
         role,
         choice_model: b.choice_model.bind(),
@@ -278,7 +281,7 @@ fn template(node:&rvui::Node,block:std::rc::Rc<TemplateBlock>)->Template{
         text_case:table(node.text_case.iter().copied()),
         relations: table(node.relations.iter().copied()),
         runs: table(b.runs.iter().map(Bind::bind)),
-        href: b.href.bind(),
+        href: b.href.bind(),href_field:b.href_field.bind(),
         query_classes: table(node.query_classes.iter().map(|(name,g,l)|(name.bind(),*g,*l))),
         class_fields: table(node.classes.iter().map(Bind::bind)),
         inline: table(b.inline.iter().map(Bind::bind)),
@@ -293,6 +296,8 @@ fn template(node:&rvui::Node,block:std::rc::Rc<TemplateBlock>)->Template{
         aria_modal: b.aria_modal.bind(),
         viewport_modal: b.viewport_modal.bind(),
         dismiss_clear: b.dismiss_clear.bind(),
+        inert: b.inert.bind(),
+        aria_busy: b.aria_busy.bind(),
         aria_pressed: b.aria_pressed.bind(),
         expanded: b.expanded.bind(),
         controls: b.controls.bind(),
@@ -306,6 +311,7 @@ fn template(node:&rvui::Node,block:std::rc::Rc<TemplateBlock>)->Template{
         popup_placement: b.popup_placement.bind(),
         tab_index: b.tab_index.bind(),
         orientation: b.orientation.bind(),
+        range_step: b.range_step.bind(),
         value_min: b.value_min.bind(),
         value_max: b.value_max.bind(),
         value_now: b.value_now.bind(),
@@ -324,7 +330,7 @@ fn template(node:&rvui::Node,block:std::rc::Rc<TemplateBlock>)->Template{
         described_by: b.described_by.bind(),
         placeholder: b.placeholder.bind(),
         generation: b.generation.bind(),
-        vector: b.vector.bind(),
+        vector: b.vector.bind(),vector_fields:b.vector_fields.bind(),
         label_field: b.label_field.bind(),
         disabled: b.disabled.bind(),
         label: b.label.bind(),
@@ -335,6 +341,7 @@ fn template(node:&rvui::Node,block:std::rc::Rc<TemplateBlock>)->Template{
         default_value:b.default_value.bind(),
         reset_action:b.reset_action.bind(),
         selection:b.selection.bind(),
+        choice_name:b.choice_name.bind(),choice_value:b.choice_value.bind(),
         entry_name:b.entry_name.bind(),
         entry_value:b.entry_value.bind(),
         form_id:b.form_id.bind(),

@@ -1,0 +1,21 @@
+<script setup lang="js">
+const locked=ref(30)
+const requests=ref("")
+function proposal(value){requests.value+=value}
+const low=ref(0)
+const high=ref(10)
+const increment=ref(0.5)
+const volume=ref(3.5)
+const saved=ref(3.5)
+function slide(value){volume.value=Number(value)}
+function commit(value){saved.value=Number(value)}
+</script>
+<template>
+  <window width="280px" height="160px">
+    <input type="range" aria-label="Volume" :min="low" :max="high" :step="increment" :value="volume"
+        @input="slide($event.target.value)" @change="commit($event.target.value)"/>
+    <text>Current {{ volume }} Final {{ saved }}</text>
+    <input type="range" aria-label="Rejected" :value="locked" @input="proposal($event.target.value)" @change="commit($event.target.value)"/>
+    <text>Requests{{ requests }}!</text>
+  </window>
+</template>

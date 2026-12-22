@@ -1,0 +1,6 @@
+<script lang="rust">
+struct Props { label: String, value: Option<f64>, min:Option<f64>, max:Option<f64> }
+</script>
+<template>
+  <div role="progressbar" :aria-label="label" :aria-valuenow="value" :aria-valuemin="min" :aria-valuemax="max" style="height:12px"/>
+</template>

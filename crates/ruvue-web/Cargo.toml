@@ -1,6 +1,6 @@
 [package]
 name = "ruvue-web"
-description = "Ruvue Web geometry values and borrowed selector matching"
+description = "Ruvue DOM event definitions, Web geometry values and borrowed selector matching"
 version.workspace = true
 edition.workspace = true
 license-file.workspace = true

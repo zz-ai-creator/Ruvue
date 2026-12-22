@@ -1,0 +1,11 @@
+[
+  {"click":"Measure"},
+  {"assertVisible":"Log 20/0/400/280!"},
+  {"advanceMs":20},
+  {"assertVisible":"Log 20/0/400/280 20/0/400/280!"},
+  {"wheel":{"at":[20,30],"deltaX":40,"deltaY":60}},
+  {"click":"Measure"},
+  {"assertVisible":"Log -20/-60/400/280!"},
+  {"advanceMs":20},
+  {"assertVisible":"Log -20/-60/400/280 -20/-60/400/280!"}
+]

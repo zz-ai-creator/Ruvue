@@ -1,0 +1,14 @@
+[
+  {"assertSemantics":{"label":"Actions","role":"Menu"}},
+  {"assertSemantics":{"label":"Copy","role":"MenuItem"}},
+  {"assertSemantics":{"label":"Paste","role":"MenuItem","disabled":true}},
+  {"assertSemantics":{"label":"Delete","role":"MenuItem"}},
+  {"key":"Tab"},{"assertFocused":"Before"},
+  {"key":"Tab"},{"assertFocused":"After"},
+  {"click":"Copy"},{"assertVisible":"LogCM!"},
+  {"pointerDown":[20,80]},{"pointerUp":[20,80]},{"assertVisible":"LogCM!"},
+  {"click":"Delete"},{"assertVisible":"LogCMM!"},
+  {"focus":"Copy"},{"key":"Enter"},{"assertVisible":"LogCMMCM!"},
+  {"key":"Space"},{"assertVisible":"LogCMMCMCM!"},
+  {"pointerMove":[20,110]},{"assertFocused":"Delete"},{"assertVisible":"LogCMMCMCMBBFFBBFF!"}
+]

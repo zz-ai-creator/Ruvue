@@ -1,0 +1,16 @@
+<template><button @click="send()">{{ caption }}</button></template>
+<script lang="rust">
+struct Inject { groups:Option<Vec<(String,String)>> }
+enum Emit { Change(String,Vec<String>) }
+#[derive(Default)]
+struct State {}
+impl State {
+    fn caption(&self, ctx:&Inject)->String {
+        ctx.groups.as_ref().map_or_else(||"Missing".into(),|v|format!("Items {}",v.len()))
+    }
+    fn send(&mut self, ctx:&Inject)->Emit {
+        let values=ctx.groups.iter().flatten().filter(|(key,_)|key=="one").map(|(_,v)|v.clone()).collect();
+        Emit::Change("one".into(),values)
+    }
+}
+</script>

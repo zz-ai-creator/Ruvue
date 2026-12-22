@@ -112,9 +112,14 @@ with tempfile.TemporaryDirectory() as folder:
 cap = run("capabilities")
 assert cap["scriptHost"]["window"]["returns"] == "queued"
 types = (example.parents[1] / "types/ruvue.d.ts").read_text(encoding="utf-8")
+dispatch = (example.parents[1] / "types/dispatch.d.ts").read_text(encoding="utf-8")
+assert cap["scriptHost"]["scriptDispatch"]["constructors"] == ["Event","CustomEvent"]
 for mod in ("ruvue/host", "ruvue/timers"):
     for name in cap["modules"][mod]:
-        assert name in types, name
+        if mod == "ruvue/host" and name in ("Event", "CustomEvent"):
+            assert f"export class {name}" in dispatch, name
+        else:
+            assert name in types, name
 exercise(example / "App.rv", "native", example / "smoke.json")
 exercise(example / "Drawing.rv", "native", example / "drawing.json")
 exercise(example / "Scoped.rv", "native", example / "scoped.json")

@@ -2,7 +2,7 @@
 
 Start with [current guides](README.md). Historical milestones describe the revision tested then. Some records only exist in Chinese. The installed CLI and the current reference take precedence.
 
-## Documentation (100)
+## Documentation (101)
 
 - [Ruvue documentation](README.md) · `README.md`
 - [Ruvue 文档](README.zh-CN.md) · `README.zh-CN.md`
@@ -40,6 +40,7 @@ Start with [current guides](README.md). Historical milestones describe the revis
 - [M30 文档体系复审](development/m30.zh-CN.md) · `development/m30.zh-CN.md`
 - [Drawing 视口接入计划](drawing-surface-plan.zh-CN.md) · `drawing-surface-plan.zh-CN.md`
 - [E0 标准事件架构与性能复审](e0-review.zh-CN.md) · `e0-review.zh-CN.md`
+- [Ruvue DOM 事件与 Vue 组件通信标准 · E5–E12](events-e5-e12.zh-CN.md) · `events-e5-e12.zh-CN.md`
 - [标准事件与 Web 封版集成复审](events-seal-review.zh-CN.md) · `events-seal-review.zh-CN.md`
 - [Ruvue 元素与事件标准](events-standard.zh-CN.md) · `events-standard.zh-CN.md`
 - [Components, events and lifetime](guide/components.md) · `guide/components.md`
@@ -84,8 +85,8 @@ Start with [current guides](README.md). Historical milestones describe the revis
 - [CSS 支持参考](reference/css.zh-CN.md) · `reference/css.zh-CN.md`
 - [Element reference](reference/elements.md) · `reference/elements.md`
 - [标签参考](reference/elements.zh-CN.md) · `reference/elements.zh-CN.md`
-- [E0 event contract](reference/events.md) · `reference/events.md`
-- [E0 事件契约](reference/events.zh-CN.md) · `reference/events.zh-CN.md`
+- [DOM events and component communication](reference/events.md) · `reference/events.md`
+- [DOM 事件与组件通信](reference/events.zh-CN.md) · `reference/events.zh-CN.md`
 - [Parser API](reference/parser.md) · `reference/parser.md`
 - [解析器 API](reference/parser.zh-CN.md) · `reference/parser.zh-CN.md`
 - [Rust and TypeScript syntax](reference/syntax.md) · `reference/syntax.md`

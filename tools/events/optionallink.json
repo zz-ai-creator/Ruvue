@@ -1,0 +1,8 @@
+[
+  {"key":"Tab"},{"assertFocused":"Change"},{"key":"Tab"},{"assertFocused":"Next"},
+  {"click":"Change"},{"assertSemantics":{"label":"Jump","role":"Link","href":""}},
+  {"key":"Tab"},{"assertFocused":"Jump"},{"key":"Enter"},{"assertVisible":"Clicks 1!"},
+  {"click":"Change"},{"assertSemantics":{"label":"Jump","role":"Link","href":"#target"}},
+  {"key":"Tab"},{"assertFocused":"Next"},{"click":"Jump"},{"assertFocused":"Jump"},
+  {"assertVisible":"Clicks 2!"},{"click":"Change"},{"key":"Tab"},{"assertFocused":"Next"}
+]

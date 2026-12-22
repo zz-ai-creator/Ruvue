@@ -158,6 +158,7 @@ impl Preview {
         let (visual, _) = self.scene.properties(h).map_err(|e| format!("{e:?}"))?;
         let color = |ink:&ui::Ink| self.inspect_color(ink);
         let mut style=self.visual_style(visual);
+        let mut glyph = h;
         style["width"]=json!(width);
         style["height"]=json!(height);
         // Keep the container's geometry and role, but inspect the actual glyph
@@ -181,6 +182,7 @@ impl Preview {
                 && leaves.next().is_none()
                 && let Ok((Visual::Text(_, size, weight, ink), _)) = self.scene.properties(leaf)
             {
+                glyph = leaf;
                 style["color"] = json!(color(ink));
                 style["fontSize"] = json!(size);
                 style["fontWeight"] = json!(weight);
@@ -188,6 +190,11 @@ impl Preview {
         }
         let control = self.scene.control_state(h).map_err(|e| format!("{e:?}"))?;
         let editor = self.scene.editor(h);
+        if let Some((k, m)) = self.live.mounted.iter().find(|(_, m)| m.handle == glyph)
+            && let Extras::Text(text, ..) = (self.live.specs[k.0].style)(m.variant, self.scene.logical_size()).2
+        {
+            style["lineHeight"] = json!(text.line_height);
+        }
         let mounted = self.live.mounted.iter().find(|(_, m)| m.handle == h);
         if editor.is_some()
             && let Some((k, m)) = mounted
@@ -213,7 +220,7 @@ impl Preview {
             "placeholder": editor.and_then(ui::Editor::placeholder),
             "value": self.scene.accessible_value(h)
         });
-        if let Some(href) = mounted.and_then(|(k, _)| self.live.specs[k.0].href) {
+        if let Some(href) = mounted.and_then(|(_,m)|m.semantics.href.as_deref()) {
             semantics["href"] = json!(href);
         }
         semantics["accessibilityHidden"] = json!(self.scene.accessibility_hidden(h));
@@ -228,9 +235,10 @@ impl Preview {
         }
         semantics["current"] = json!(preview_current(self.scene.aria_current(h)));
         semantics["ariaModal"] = json!(self.scene.aria_modal(h));
+        semantics["busy"] = json!(/* @aria_busy_read */ None::<bool>);
         semantics["ariaPressed"] = json!(self.scene.aria_pressed(h));
         semantics["expanded"] = json!(self.scene.expanded(h));
-        if let Some(vertical) = self.scene.orientation_vertical(h) {
+        if let Some(vertical) = self.scene.orientation_vertical(h).or_else(||self.live.mounted.values().find(|m|m.handle==h).and_then(|m|m.semantics.slider.map(|_|m.semantics.vertical))) {
             semantics["orientation"] = json!(if vertical { "vertical" } else { "horizontal" });
         }
         semantics["hasPopup"] = json!(self.scene.has_popup(h));

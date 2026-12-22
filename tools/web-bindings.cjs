@@ -4,7 +4,73 @@ const fs = require("node:fs")
 const vm = require("node:vm")
 const constants = [...fs.readFileSync(require.resolve("../crates/ruvue-view/src/web.rs"),"utf8").matchAll(/(\w+):\s*\w+\s*=\s*(\d+),/g)].map(([,k,v])=>"const "+k+"="+v+";").join("")
 const fragment=name=>fs.readFileSync(require.resolve("../crates/ruvue-backend-ruvis/src/emit/web/"+name+".js"),"utf8")
-const source=fragment("scheduler").replace(/\/\*WEB:(\w+)\*\//g,(_,name)=>fragment(name)).replace("/*WEB_CONSTANTS*/",constants)
+const core=fs.readFileSync(require.resolve("../crates/ruvue-compiler/src/event.js"),"utf8")
+// Platform and constructed events use the same prototype. Keep a reference
+// across listener failures to check that no active host control leaks out.
+const listenerScript = fs.readFileSync(require.resolve("../crates/ruvue-compiler/src/listener.js"),"utf8")
+for (const WeakRef of [globalThis.WeakRef, undefined]) {
+  const calls=[]
+  let identity="first"
+  const {Event,CustomEvent,invoke,interfaces,brand}=vm.runInNewContext(core+listenerScript+
+    "\n;({...__rvEventCore,invoke:__rvInvokeListener})",{
+    WeakRef, __rvHost:()=>"10", __rvEventControl(key){
+      if(key==="identity")return identity
+      calls.push(key)
+      return key==="preventDefault"
+    }
+  })
+  const run=fn=>invoke(fn,0,{type:"click",eventPhase:2,bubbles:true,cancelable:true,
+    composed:true,timeStamp:12,isTrusted:true,defaultPrevented:false,clientX:24},
+    "x","x",'[0,["x"],["18446744073709551615"]]','PointerEvent')
+  const dispatch = require("../docs/reference/capabilities.json").scriptHost.scriptDispatch
+  assert.deepEqual(Object.keys(interfaces).sort(),dispatch.defaultViewConstructors)
+  for(const [name,Ctor] of Object.entries(interfaces)){
+    const e=new Ctor("probe",{formData:brand({},"FormData"),clientX:5,data:"x",bubbles:true})
+    assert(e instanceof Event && e instanceof Ctor && e.bubbles && !e.isTrusted)
+    assert.equal(e.constructor.name,name)
+    if(e instanceof interfaces.MouseEvent)assert.equal(e.clientX,5)
+    if(e instanceof interfaces.InputEvent)assert.equal(e.data,"x")
+  }
+  let retained
+  assert.throws(()=>run(event=>{
+    retained=event
+    assert(event instanceof interfaces.PointerEvent && event instanceof interfaces.MouseEvent)
+    assert.equal(event.clientX,24)
+    assert(event instanceof Event)
+    assert(!(event instanceof CustomEvent))
+    assert.equal(event.currentTarget,event.target)
+    assert.equal(event.AT_TARGET,event.eventPhase)
+    assert.equal(event.composedPath()[0],event.target)
+    for (const key of ["type","target","clientX","isTrusted","defaultPrevented"])
+      assert.equal(Reflect.set(event,key,null),false)
+    event.stopPropagation()
+    event.preventDefault()
+    assert.equal(event.defaultPrevented,true)
+    throw Error("listener failed")
+  }),/listener failed/)
+  assert.equal(retained.currentTarget,null)
+  assert.equal(retained.eventPhase,Event.NONE)
+  assert.equal(retained.composedPath().length,0)
+  retained.stopImmediatePropagation()
+  identity="second"
+  run(event=>{
+    assert.notEqual(retained,event)
+    retained.preventDefault()
+    assert.equal(event.defaultPrevented,false)
+  })
+  assert.deepEqual(calls,["stopPropagation","preventDefault"])
+  for (const text of [false,true]) {
+    identity="input-"+text
+    invoke(e=>{
+      assert.equal(e instanceof interfaces.InputEvent,text)
+      assert.equal(e instanceof interfaces.UIEvent,text)
+      assert.equal("inputType" in e,text)
+      assert.equal(e.constructor,text?interfaces.InputEvent:Event)
+    },0,{type:"input",eventPhase:2,...(text?{inputType:"insertText",data:"x"}:{target:{checked:true}})},
+      "x","x",null,"InputEvent|Event")
+  }
+}
+const source=core+fragment("scheduler").replace(/\/\*WEB:(\w+)\*\//g,(_,name)=>fragment(name)).replace("/*WEB_CONSTANTS*/",constants)
 {
   let error=null
   const clock=vm.runInNewContext(source+"\n__newTimers()",{
@@ -55,9 +121,9 @@ for (const WeakRef of [globalThis.WeakRef, undefined]) {
     if(op==="classes")return ["editor"]
     if (op.byId) return [op.byId]
     if (op.disconnected) return op.disconnected.filter(id => id !== "1")
-    if (op.subscribe) {
+    if (op.subscribeScript) {
       if (fail) return null
-      active.add(op.subscribe[3])
+      active.add(op.subscribeScript[3])
       return true
     }
     throw Error("Unexpected host operation " + raw)
@@ -85,8 +151,25 @@ for (const WeakRef of [globalThis.WeakRef, undefined]) {
   assert(a.contains(other)&&other.isSameNode(a))
   for (const key of ["element","elements","mountedDocument","revision"]) assert(!(key in scope))
   for (const key of ["request","act","syntheticEvents","queueFocus"]) assert(!(key in a))
-  assert(a.addEventListener("click", fn))
-  assert(find(1).addEventListener("click", fn))
+  assert.equal(a.addEventListener("click", fn),undefined)
+  assert.equal(find(1).addEventListener("click", fn),undefined)
+  const order=[]
+  const options={
+    get signal(){order.push("signal");return undefined},
+    get passive(){order.push("passive");return true},
+    get once(){order.push("once");return true},
+    get capture(){order.push("capture");return false}
+  }
+  const invalid=error=>error.name==="TypeError"
+  assert.throws(()=>a.addEventListener("click"),invalid)
+  assert.throws(()=>a.removeEventListener("click"),invalid)
+  assert.throws(()=>a.addEventListener(Symbol(),fn),invalid)
+  assert.throws(()=>a.addEventListener("click",false,options),invalid)
+  assert.throws(()=>a.addEventListener("click",fn,{signal:null}),invalid)
+  assert.equal(a.addEventListener("click",fn,options),undefined)
+  assert.equal(a.removeEventListener("click",null,options),undefined)
+  assert.deepEqual(order,["capture","once","passive","signal","capture"])
+  assert.equal(active.size,1)
   const internal=clock.entries()[1]
   scope.clearTimeout(internal)
   scope.clearInterval(internal)
@@ -101,15 +184,16 @@ for (const WeakRef of [globalThis.WeakRef, undefined]) {
   assert(Object.keys(children).includes("0"))
   assert.equal(a.children,children)
   fail = true
-  assert(find(1).removeEventListener("click", fn))
+  assert.equal(find(1).removeEventListener("click", fn),undefined)
   assert.equal(active.size, 0)
-  assert.equal(a.addEventListener("click", fn), false)
+  assert.equal(a.addEventListener("click", fn), undefined)
+  assert.equal(active.size,0)
   fail = false
-  assert(a.addEventListener("click", fn))
-  assert(a.removeEventListener("click",fn))
-  assert(a.addEventListener("click",fn,{once:true}))
+  assert.equal(a.addEventListener("click", fn),undefined)
+  assert.equal(a.removeEventListener("click",fn),undefined)
+  assert.equal(a.addEventListener("click",fn,{once:true}),undefined)
   active.clear() // UI consumed once before the next worker tick
-  assert(a.addEventListener("click",fn,{once:true}))
+  assert.equal(a.addEventListener("click",fn,{once:true}),undefined)
   assert.equal(active.size,1)
   disposed()
   assert.equal(active.size, 0)
@@ -173,15 +257,18 @@ function failedMount(){
 }
 failedMount()
 function batch(){
+  let choiceState=null
   let n=0,records=0,drains=0,delivered=0,dispose,media=false,visible=true
   const calls=[]
   const host=(name,token,raw)=>{
     if(name==="subscription")return 4
+    if(name==="now")return 17
     if(name==="environment")return {hidden:!visible,focused:true}
     const op=JSON.parse(raw)
     if(op.byId)return [op.byId]
     if(op.media)return media
     if(op.scrollBy){assert.deepEqual(op.scrollBy,{top:10,behavior:"smooth"});return true}
+    if(op==="choiceState")return choiceState
     if(op==="checked")return false
     if(op==="indeterminate")return true
     if(op.context===null)return true
@@ -204,6 +291,11 @@ function batch(){
   assert(canvas.getContext("2d"))
   assert.equal(canvas.checked,false)
   assert.equal(canvas.indeterminate,true)
+  for(choiceState of [0,1,2,3]){
+    assert.equal(canvas.checked,Boolean(choiceState&1))
+    assert.equal(canvas.indeterminate,Boolean(choiceState&2))
+  }
+  choiceState=null
   assert(canvas.scrollBy({top:10,behavior:"smooth"}))
   assert.equal(canvas.scrollBy({top:Infinity}),false)
   const io=new w.IntersectionObserver(()=>{},{threshold:[1,0.5,0]})
@@ -222,12 +314,52 @@ function batch(){
   }
   const mq=w.matchMedia("(min-width: 10px)")
   let changes=0
-  mq.addEventListener("change",e=>{assert.equal(e.matches,true);changes++})
-  doc.addEventListener("visibilitychange",()=>changes++)
+  const phases=[]
+  const custom=new w.CustomEvent("Custom",{bubbles:true,cancelable:true,detail:15})
+  const capture=e=>{
+    assert.equal(e,custom)
+    assert.equal(e.currentTarget,w)
+    assert.equal(e.target,doc)
+    assert.equal(e.isTrusted,false)
+    assert.equal(e.composedPath()[1],w)
+    assert.throws(()=>mq.dispatchEvent(e),{name:"InvalidStateError"})
+    e.preventDefault()
+    phases.push(e.eventPhase)
+  }
+  w.addEventListener("Custom",capture,{capture:true,once:true,passive:true})
+  doc.addEventListener("Custom",e=>{
+    phases.push(e.eventPhase,e.defaultPrevented)
+    doc.addEventListener("Custom",e=>{phases.push(e.detail);e.preventDefault()},{once:true})
+  },{once:true,capture:true})
+  w.addEventListener("Custom",e=>phases.push(e.eventPhase),{once:true})
+  assert.equal(doc.dispatchEvent(custom),false)
+  assert.deepEqual(phases,[1,2,false,15,3])
+  assert.equal(custom.currentTarget,null)
+  assert.equal(custom.composedPath().length,0)
+  assert.equal(mq.dispatchEvent(custom),false)
+  assert.equal(custom.target,mq)
+  assert.equal(w.dispatchEvent(new w.Event("Custom")),true)
+  assert.deepEqual(phases,[1,2,false,15,3])
+  let mediaEvent,visibilityEvent
+  mq.addEventListener("change",e=>{mediaEvent=e;changes++})
+  w.addEventListener("visibilitychange",e=>{
+    assert.equal(e.currentTarget,w)
+    assert.equal(e.eventPhase,3)
+    visibilityEvent=e;changes++
+  },{once:true})
   visible=false;media=true
   assert.notEqual(clock.entries()[1],0)
   clock.flush(127)
   assert.equal(changes,2)
+  assert(mediaEvent instanceof w.MediaQueryListEvent)
+  assert.equal(mediaEvent.matches,true)
+  assert.equal(mediaEvent.media,mq.media)
+  assert.equal(mediaEvent.target,mq)
+  assert.equal(mediaEvent.currentTarget,null)
+  assert(visibilityEvent instanceof w.Event)
+  assert.equal(visibilityEvent.bubbles,true)
+  assert.equal(visibilityEvent.target,doc)
+  assert.equal(visibilityEvent.eventPhase,0)
   assert.equal(drains,1)
   assert.equal(delivered,512)
   assert.equal(calls.length,255)
@@ -306,6 +438,7 @@ function readiness(){
   const clock=vm.runInNewContext(source+"\n__newTimers()",{
     __rvHost:(name,_,raw)=>{
       if(name==="viewport"){reads++;return JSON.stringify({logical:[width,20]})}
+      if(name==="now")return "17"
       if(name==="environment")return '{"focused":true}'
       if(name==="subscription")return "12"
       const op=JSON.parse(raw)
@@ -324,6 +457,17 @@ function readiness(){
     w.addEventListener("resize",again)
   }
   w.addEventListener("resize",again)
+  const phases=[]
+  let retained
+  const observer={handleEvent(e){
+    phases.push(e.eventPhase)
+    if(!retained)retained=e
+    else phases.push(retained===e)
+  }}
+  w.addEventListener("resize",observer)
+  w.addEventListener("resize",observer,{once:true,capture:true})
+  w.addEventListener("resize",observer,true)
+  w.addEventListener("resize",()=>phases.push("middle"),{capture:true,once:true})
   const before=reads
   for(let i=0;i<1000;i++){
     assert.notEqual(clock.entries()[1],0)
@@ -333,6 +477,13 @@ function readiness(){
   width++
   clock.flush(127)
   assert.equal(seen,1)
+  assert.deepEqual(phases,[2,"middle",2,true])
+  assert.equal(retained.constructor,w.Event)
+  assert.equal(retained.target,w)
+  assert.equal(retained.isTrusted,true)
+  assert.equal(retained.currentTarget,null)
+  assert.equal(retained.composedPath().length,0)
+  w.removeEventListener("resize",observer)
   const c=new w.AbortController()
   w.addEventListener("resize",()=>seen+=100,{signal:c.signal})
   c.abort("cancelled")
@@ -394,6 +545,7 @@ function webReadyContract(){
     if(name==="subscription")return ++sequence
     if(name==="unsubscribe")return active.delete(+token)
     if(name==="viewport")return {logical:[width,20]}
+    if(name==="now")return 17
     if(name==="environment")return {focused:true}
     if(name==="performance"){
       const [op]=JSON.parse(token)
@@ -403,7 +555,7 @@ function webReadyContract(){
     }
     const op=JSON.parse(raw)
     if(op.byId)return ["1"]
-    if(op.subscribe){active.add(op.subscribe[3]);return true}
+    if(op.subscribeScript){active.add(op.subscribeScript[3]);return true}
     if(op.media){media++;return true}
     if(op.requestFrame)return 42
     if(op.drain)return [[[42,1]],[]]
@@ -420,7 +572,7 @@ function webReadyContract(){
       get signal(){reads++;return c.signal},
       get once(){c.abort();return false}
     })
-    assert(!added)
+    assert.equal(added,undefined)
   }
   assert.equal(reads,2)
   assert.equal(active.size,0)
@@ -467,6 +619,7 @@ async function lifecycleContract(){
   const clock=vm.runInNewContext(source+"\n__newTimers()",{__rvHost(name,arg,op){
     if(name==="reportException"){reports.push(arg);return "null"}
     if(name==="viewport")return JSON.stringify({logical:[width,10]})
+    if(name==="now")return 17
     if(name==="environment")return "{}"
     if(name==="performance"){
       switch(JSON.parse(arg)[0]){
@@ -513,6 +666,20 @@ async function lifecycleContract(){
   let gets=0
   second.AbortSignal.any({get [Symbol.iterator](){gets++;return function*(){}}})
   assert.equal(gets,1)
+  const lifetime=clock.scope(fn=>disposed=fn).document.defaultView
+  const controller=new lifetime.AbortController()
+  const events=[]
+  controller.signal.onabort=e=>events.push(e.isTrusted)
+  controller.signal.addEventListener("extra",e=>events.push(e.type))
+  controller.signal.dispatchEvent(new lifetime.Event("abort"))
+  assert.equal(controller.signal.aborted,false)
+  controller.abort()
+  controller.signal.dispatchEvent(new lifetime.Event("abort"))
+  controller.signal.dispatchEvent(new lifetime.Event("extra"))
+  disposed()
+  assert.equal(controller.signal.onabort,null)
+  controller.signal.dispatchEvent(new lifetime.Event("extra"))
+  assert.deepEqual(events,[false,true,false,"extra"])
   const late=clock.scope(fn=>disposed=fn).document.defaultView
   const deadline=late.AbortSignal.timeout(20)
   let release
@@ -624,6 +791,7 @@ signalRetention().catch(e=>{console.error(e);process.exitCode=1})
 {
   let fill,stroke
   const clock=vm.runInNewContext(source+"\n__newTimers()",{__rvHost(name,token,raw){
+    if(name==="now")return "17"
     const op=JSON.parse(raw)
     if(op.byId)return '["42"]'
     if(op.createGradient)return "0"

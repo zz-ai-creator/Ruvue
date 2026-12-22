@@ -1,0 +1,32 @@
+<template>
+  <window width="600px" height="200px">
+    <input type="radio" name="pick" value="A" aria-label="Pick A" id="first" v-model="picked"/>
+    <input type="radio" name="pick" value="B" aria-label="Pick B" id="second" v-model="picked"
+      @click="observe" @click.prevent.once="cancel()" @input="input" @change="changed"/>
+    <button @click="run()">Run</button>
+    <text>Trace{{ trace }}!</text>
+    <text>Model{{ picked }}!</text>
+  </window>
+</template>
+<script setup lang="ts">
+import { document } from "ruvue/host"
+const picked=ref("A")
+const trace=ref("")
+function observe(e:Event){
+ const first=document.getElementById("first")
+ trace.value+=e.target.checked && !first.checked?"B":"X"
+}
+function cancel(){trace.value+="P"}
+function input(){trace.value+="I"+picked.value}
+function changed(){trace.value+="C"+picked.value}
+function run(){
+ const first=document.getElementById("first")
+ const second=document.getElementById("second")
+ const view=document.defaultView
+ const allowed=second.dispatchEvent(new view.MouseEvent("click",{cancelable:true,bubbles:true}))
+ trace.value+=!allowed && first.checked && !second.checked?"R":"X"
+ second.dispatchEvent(new view.PointerEvent("click"))
+ second.dispatchEvent(new view.MouseEvent("click"))
+ trace.value+=second.checked && !first.checked?"T":"X"
+}
+</script>

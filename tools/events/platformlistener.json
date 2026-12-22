@@ -1,0 +1,9 @@
+[
+ {"click":"Install"},{"click":"Leaf"},{"assertVisible":"LogCTLB!"},
+ {"click":"Leaf"},{"assertVisible":"LogCTLBtlb!"},
+ {"focus":"Title"},{"type":"x"},{"assertValue":{"label":"Title","value":""}},
+ {"assertVisible":"LogCTLBtlbX!"},
+ {"type":"y"},{"assertValue":{"label":"Title","value":"y"}},
+ {"assertVisible":"LogCTLBtlbXNy!"},
+ {"click":"Replay"},{"assertVisible":"LogCTLBtlbXNyRD!"}
+]

@@ -1,0 +1,6 @@
+<script lang="rust">
+struct Props { src: String, alt: String }
+</script>
+<template>
+  <img :src="src" :alt="alt" width="48px" height="48px"/>
+</template>

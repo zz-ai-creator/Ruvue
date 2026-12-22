@@ -1,0 +1,24 @@
+<script setup lang="js">
+import {document} from "ruvue/host"
+const shown=ref(false)
+const log=ref("")
+let saved=null
+function toggle(){
+  if(shown.value)saved=document.getElementById("entry")
+  shown.value=!shown.value
+}
+function probe(){
+  saved.focus()
+  log.value+=!saved.isConnected && document.activeElement?.id==="check"?"K":"X"
+  document.getElementById("entry")?.focus()
+}
+</script>
+<template>
+  <window width="320px" height="240px">
+    <button id="controller" @click="toggle()">Toggle</button>
+    <button id="entry" v-if="shown">Entry</button>
+    <button id="check" @click="probe()">Check</button>
+    <text>Log{{ log }}!</text>
+  </window>
+</template>
+<style>button{width:120px;height:32px}</style>

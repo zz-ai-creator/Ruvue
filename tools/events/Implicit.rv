@@ -2,8 +2,8 @@
 #[derive(Default)]
 struct State { log:String, name:String }
 impl State {
- fn record(&mut self,e:EventSnapshot,id:String){
-    if e.event_type()=="submit" && e.default_prevented && id.is_empty(){self.log.push_str("Submitted");}
+ fn record(&mut self,e:Event,id:String){
+    if e.event_type()=="submit" && e.default_prevented() && id.is_empty(){self.log.push_str("Submitted");}
  }
 }
 </script>

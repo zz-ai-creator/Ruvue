@@ -11,6 +11,11 @@ pub struct StyleSnapshot {
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LayoutObservation {
+    /// Untransformed content relative to the padding edge of the observed box.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub content_rect: Option<DomRect>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub device_content_size: Option<[u32; 2]>,
     pub time: f64,
     pub root_bounds: DomRect,
     pub rect: Option<DomRect>,
@@ -107,6 +112,8 @@ impl LayoutObservation {
         Self {
             time,
             root_bounds,
+            content_rect: None,
+            device_content_size: None,
             rect: Some(rect),
             intersection_rect,
             intersection_ratio,

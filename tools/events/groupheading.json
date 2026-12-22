@@ -1,0 +1,8 @@
+[
+  {"assertVisible":"Copy"},{"assertHidden":"Commands"},
+  {"click":"Toggle"},
+  {"assertSemantics":{"label":"Commands","role":"Group","labelledBy":"title"}},
+  {"click":"Toggle"},{"assertHidden":"Commands"},{"assertVisible":"Copy"},
+  {"click":"Toggle"},
+  {"assertSemantics":{"label":"Commands","role":"Group","labelledBy":"title"}}
+]

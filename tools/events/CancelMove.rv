@@ -1,0 +1,18 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { log:String }
+impl State {
+    fn allow(&mut self){}
+    fn stop(&mut self,e:DragEvent){self.log.push('D');e.prevent_default();}
+    fn drop_item(&mut self){self.log.push('!');}
+    fn end(&mut self,effect:String){self.log.push_str(&effect);}
+}
+</script>
+<template>
+  <window width="480px" height="210px">
+    <div class="region" draggable="true" @drag="stop" @dragend="end($event.dataTransfer.dropEffect)" @click="drop_item()">Source</div>
+    <div class="region" @dragover.prevent="allow()" @drop.prevent="drop_item()">Target</div>
+    <text>Trace {{ log }}|end</text>
+  </window>
+</template>
+<style>.region {width:180px;height:60px;background:#aaaaaa;}</style>

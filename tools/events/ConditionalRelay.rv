@@ -1,0 +1,19 @@
+<script lang="rust">
+use crate::views::ConditionalButton;
+#[derive(Default)]
+struct State { log:String }
+impl State {
+    fn record(&mut self, index:i32){assert_eq!(index,5);self.log.push('C');}
+    fn observe(&mut self, event:PointerEvent){
+        self.log.push(if event.default_prevented(){'P'}else{'B'});
+    }
+}
+</script>
+<template>
+    <window width="320px" height="180px">
+        <div @click="observe">
+            <ConditionalButton @click.prevent.once="record(5)"/>
+        </div>
+        <text>Log {{ log }}!</text>
+    </window>
+</template>

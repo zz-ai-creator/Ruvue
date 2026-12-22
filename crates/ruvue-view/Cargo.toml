@@ -9,7 +9,9 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
+ruvue-web = { version = "=0.2.0", path = "../ruvue-web" }
 crc32fast = "1"
+svgtypes = "0.16"
 serde = {version="1", features=["derive"]}
 
 [lints]

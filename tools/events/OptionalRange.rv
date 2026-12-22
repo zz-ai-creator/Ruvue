@@ -1,0 +1,20 @@
+<script lang="rust">
+use crate::views::RangeField;
+#[derive(Default)]
+struct State { now: Option<f64>, min: Option<f64>, max: Option<f64> }
+impl State {
+    fn change(&mut self) {
+        self.now = match self.now { None => Some(0.), Some(0.)=>Some(0.5), _=>None };
+        self.min=self.now.map(|_|0.);
+        self.max=self.now.map(|_|1.);
+    }
+}
+</script>
+<template>
+  <window width="400px" height="280px">
+    <div role="progressbar" aria-label="State" :aria-valuenow="now" :aria-valuemin="min" :aria-valuemax="max" style="height:12px"/>
+    <RangeField label="Omitted"/>
+    <RangeField label="Zero" :value="0" :min="0" :max="1"/>
+    <button @click="change()">Change</button>
+  </window>
+</template>
