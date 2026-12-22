@@ -134,17 +134,23 @@ class VisualReceipts(unittest.TestCase):
 
     def test_each_engine_is_independent(self):
         def run():
-            return {"inputs": {"example": {"behavior": "script", "pixels": {"frame.png": "original"}}}}
+            return {"inputs": {"example": {"behavior": "script", "results": [{"action": "screenshot"}],
+                                           "pixels": {"frame.png": "a" * 64}}}}
         batch = dict(**run(), generated=run(), quickjs=run())
         paired_pixels(batch)
         for engine in (batch, batch["generated"], batch["quickjs"]):
             row = engine["inputs"]["example"]
             original = row["pixels"]
-            for altered in ({"frame.png": "changed"}, {}):
+            for altered in ({"frame.png": "b" * 64}, {}):
                 row["pixels"] = altered
                 with self.assertRaises(ValueError):
                     paired_pixels(batch)
             row["pixels"] = original
+        for altered in ({}, {"frame.png": "invalid"}):
+            for engine in (batch, batch["generated"], batch["quickjs"]):
+                engine["inputs"]["example"]["pixels"] = altered
+            with self.assertRaisesRegex(ValueError, "screenshot evidence"):
+                paired_pixels(batch)
 
 
 if __name__ == "__main__":
