@@ -1,0 +1,30 @@
+<script setup>
+import Ticket from "./components/Ticket.rv"
+</script>
+
+<template>
+  <window class="page" title="山海列车" width="400px" height="480px">
+    <div class="header">
+      <text class="brand">山海列车</text>
+      <text class="edition">RAIL  /  01</text>
+    </div>
+    <Ticket>
+      <template #heading><text class="date">10 月 18 日　星期日</text></template>
+      <div class="seat">
+        <text>03 车　12 A</text>
+        <text>二等座 · 靠窗</text>
+      </div>
+    </Ticket>
+    <text class="note">设计预览示例 · 非乘车凭证</text>
+  </window>
+</template>
+
+<style scoped>
+.page { display: flex; flex-direction: column; gap: 22px; padding: 28px; background: #edece5; color: #163e38; }
+.header { display: flex; justify-content: space-between; align-items: center; }
+.brand { font-size: 24px; font-weight: 700; }
+.edition { font-size: 12px; font-weight: 600; }
+.date { font-size: 15px; font-weight: 600; }
+.seat { display: flex; justify-content: space-between; font-size: 15px; font-weight: 600; }
+.note { color: #60746c; font-size: 12px; align-self: center; }
+</style>

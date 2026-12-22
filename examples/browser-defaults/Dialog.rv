@@ -1,0 +1,13 @@
+<script setup>
+const opened = ref(false)
+function show() { opened.value = true }
+function close() { opened.value = false }
+</script>
+<template>
+  <window width="400px" height="240px">
+    <button @click="show">Open</button>
+    <dialog v-model="opened" width="260px" height="120px">
+      <div><button @click="close">Close</button></div>
+    </dialog>
+  </window>
+</template>

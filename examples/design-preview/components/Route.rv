@@ -1,0 +1,19 @@
+<script setup>
+import Track from "./Track.rv"
+</script>
+
+<template>
+  <div class="route">
+    <div class="row"><text>杭州东</text><text>宁波</text></div>
+    <div class="times"><text>08:16</text><text>09:10</text></div>
+    <Track />
+    <text class="duration">全程 54 分钟</text>
+  </div>
+</template>
+
+<style scoped>
+.route { display: flex; flex-direction: column; gap: 10px; padding: 24px 20px; }
+.row { display: flex; justify-content: space-between; font-size: 17px; }
+.times { display: flex; justify-content: space-between; font-size: 32px; font-weight: 700; }
+.duration { align-self: center; color: #60746c; font-size: 13px; }
+</style>

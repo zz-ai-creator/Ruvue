@@ -1,0 +1,21 @@
+<script setup>
+import Route from "./Route.rv"
+</script>
+
+<template>
+  <div class="ticket">
+    <div class="band">
+      <slot name="heading" />
+      <text class="train">G 0816</text>
+    </div>
+    <Route />
+    <div class="stub"><slot /></div>
+  </div>
+</template>
+
+<style scoped>
+.ticket { display: flex; flex-direction: column; background: #fffefa; border-radius: 18px; overflow: hidden; }
+.band { display: flex; justify-content: space-between; align-items: center; background: #164940; color: #ffffff; padding: 20px; }
+.train { color: #e4f29d; font-weight: 700; }
+.stub { padding: 24px 20px; background: #dce9df; }
+</style>

@@ -1,0 +1,710 @@
+{
+  "1": {
+    "Arial 12": {
+      "chrome": "d9c17c78b2e69d5313a1a4eeb55cd6ccb6087c73d3c19fdcdabbfcd2a91a6795",
+      "native": [
+        0,
+        0,
+        0
+      ],
+      "plugin": [
+        0,
+        0,
+        0
+      ],
+      "webview": [
+        0,
+        0,
+        0
+      ]
+    },
+    "Times New Roman 24": {
+      "chrome": "d59011906f1e55474e4c0feab4217440c6064b1afadd8a3a6d9740e21dcaadf7",
+      "native": [
+        0,
+        0,
+        0
+      ],
+      "plugin": [
+        0,
+        0,
+        0
+      ],
+      "webview": [
+        0,
+        0,
+        0
+      ]
+    },
+    "微软雅黑 18": {
+      "chrome": "de36f0821b5c93d3d25c8e91084f051a5a1efe45e07c2bddb1ba061e855db917",
+      "native": [
+        0,
+        0,
+        0
+      ],
+      "plugin": [
+        0,
+        0,
+        0
+      ],
+      "webview": [
+        0,
+        0,
+        0
+      ]
+    },
+    "Consolas 16": {
+      "chrome": "e6f8b87e6a58b47e021552d690d2e9337302359f4f4f6b5777c73a7f267f412c",
+      "native": [
+        0,
+        0,
+        0
+      ],
+      "plugin": [
+        0,
+        0,
+        0
+      ],
+      "webview": [
+        0,
+        0,
+        0
+      ]
+    },
+    "104 × 32": {
+      "chrome": "d2e9f7a0c392912f45741081f7f3fd2b2b869247202c6e6bace333c243dc5dfe",
+      "native": [
+        0,
+        0,
+        0
+      ],
+      "plugin": [
+        0,
+        0,
+        0
+      ],
+      "webview": [
+        0,
+        0,
+        0
+      ]
+    },
+    "288 × 64": {
+      "chrome": "881eb5b5f8ffdb11ed212c79e9147c056d0d359ef71b9754af1f981980b1e671",
+      "native": [
+        0,
+        0,
+        0
+      ],
+      "plugin": [
+        0,
+        0,
+        0
+      ],
+      "webview": [
+        0,
+        0,
+        0
+      ]
+    },
+    "Grid / Flex": {
+      "chrome": "02020166e5cb4a94619ec866af2c3b6d9c8f895194b1642fa8a227ddb7747545",
+      "native": [
+        0,
+        0,
+        0
+      ],
+      "plugin": [
+        0,
+        0,
+        0
+      ],
+      "webview": [
+        0,
+        0,
+        0
+      ]
+    },
+    "初始": {
+      "chrome": "e9c53d5715bda82b8a15b1e136fb171078f4f75d8466643779f1fbb333caf8f8",
+      "native": [
+        0,
+        0,
+        0
+      ],
+      "plugin": [
+        0,
+        0,
+        0
+      ],
+      "webview": [
+        0,
+        0,
+        0
+      ]
+    },
+    "选中 A": {
+      "chrome": "4f04892a3857893dccaa06af6ff63e7969a2b9a9f5d0244eb3a86624022dd982",
+      "native": [
+        0,
+        0,
+        0
+      ],
+      "plugin": [
+        0,
+        0,
+        0
+      ],
+      "webview": [
+        0,
+        0,
+        0
+      ]
+    },
+    "同时选中": {
+      "chrome": "fffcf5367044ca658a1375e4e956111314a94b59db0a05ef1b321916a7b609ab",
+      "native": [
+        0,
+        0,
+        0
+      ],
+      "plugin": [
+        0,
+        0,
+        0
+      ],
+      "webview": [
+        0,
+        0,
+        0
+      ]
+    },
+    "取消 A": {
+      "chrome": "0d7383b32a6503beb9a7dfd3f04baba8172e1b64d17979a04ed5ee9a5e6cba9c",
+      "native": [
+        0,
+        0,
+        0
+      ],
+      "plugin": [
+        0,
+        0,
+        0
+      ],
+      "webview": [
+        0,
+        0,
+        0
+      ]
+    },
+    "空格键恢复 A": {
+      "chrome": "41b4b207434eb3d55ab404b655df39f7ecf1fb5a8444b11f4f2c748366c9cd2e",
+      "native": [
+        0,
+        0,
+        0
+      ],
+      "plugin": [
+        0,
+        0,
+        0
+      ],
+      "webview": [
+        0,
+        0,
+        0
+      ]
+    },
+    "点击禁用项": {
+      "chrome": "fffcf5367044ca658a1375e4e956111314a94b59db0a05ef1b321916a7b609ab",
+      "native": [
+        0,
+        0,
+        0
+      ],
+      "plugin": [
+        0,
+        0,
+        0
+      ],
+      "webview": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "1.5": {
+    "Arial 12": {
+      "chrome": "e82dac9543781a757a2c94a7d328a7171ba88732ee2ba98795c7cc19ba5b5066",
+      "native": [
+        0,
+        0,
+        0
+      ],
+      "plugin": [
+        0,
+        0,
+        0
+      ],
+      "webview": [
+        0,
+        0,
+        0
+      ]
+    },
+    "Times New Roman 24": {
+      "chrome": "273cc7d0b9ac7bee12ecdd7a187afeb9cfe6303c513c1cfb2568dc8dc45939b7",
+      "native": [
+        0,
+        0,
+        0
+      ],
+      "plugin": [
+        0,
+        0,
+        0
+      ],
+      "webview": [
+        0,
+        0,
+        0
+      ]
+    },
+    "微软雅黑 18": {
+      "chrome": "f730be87d0c29d627d4564ee8950d325149069e4bbfb9ef25d567b60dbf5fd8f",
+      "native": [
+        0,
+        0,
+        0
+      ],
+      "plugin": [
+        0,
+        0,
+        0
+      ],
+      "webview": [
+        0,
+        0,
+        0
+      ]
+    },
+    "Consolas 16": {
+      "chrome": "33e1bc2f6c6d2414275d698ca358b75e1b1f80d245776ac4c9fc0405315f5925",
+      "native": [
+        0,
+        0,
+        0
+      ],
+      "plugin": [
+        0,
+        0,
+        0
+      ],
+      "webview": [
+        0,
+        0,
+        0
+      ]
+    },
+    "104 × 32": {
+      "chrome": "eb00ef885697155772121f868a5192d11db1864b6808faf7dc684a803c36c4c1",
+      "native": [
+        0,
+        0,
+        0
+      ],
+      "plugin": [
+        0,
+        0,
+        0
+      ],
+      "webview": [
+        0,
+        0,
+        0
+      ]
+    },
+    "288 × 64": {
+      "chrome": "5c809d1b60fcab552d53767249450303636a2d358e0135e30d2f21cef3560d26",
+      "native": [
+        0,
+        0,
+        0
+      ],
+      "plugin": [
+        0,
+        0,
+        0
+      ],
+      "webview": [
+        0,
+        0,
+        0
+      ]
+    },
+    "Grid / Flex": {
+      "chrome": "1dea86c814270c593febd5667c1378c6b722c4464f08b099e77acf22897e34b6",
+      "native": [
+        0,
+        0,
+        0
+      ],
+      "plugin": [
+        0,
+        0,
+        0
+      ],
+      "webview": [
+        0,
+        0,
+        0
+      ]
+    },
+    "初始": {
+      "chrome": "7712a20da92c783c950cb32c6f94588f9db073b7ae9ceb0829eee99e3ef24bb7",
+      "native": [
+        0,
+        0,
+        0
+      ],
+      "plugin": [
+        0,
+        0,
+        0
+      ],
+      "webview": [
+        0,
+        0,
+        0
+      ]
+    },
+    "选中 A": {
+      "chrome": "89c88a98dffeed48edbe5e8b1f848862498893828b152949776027d595712d99",
+      "native": [
+        0,
+        0,
+        0
+      ],
+      "plugin": [
+        0,
+        0,
+        0
+      ],
+      "webview": [
+        0,
+        0,
+        0
+      ]
+    },
+    "同时选中": {
+      "chrome": "e86f23322ccd3dace65c5f39846f9c191047b1d365fbd369bef13f5cb0d21678",
+      "native": [
+        0,
+        0,
+        0
+      ],
+      "plugin": [
+        0,
+        0,
+        0
+      ],
+      "webview": [
+        0,
+        0,
+        0
+      ]
+    },
+    "取消 A": {
+      "chrome": "bf86d4d6083558570575d8fb5d8fda6493e0ec05c2f86612f70de0299d759807",
+      "native": [
+        0,
+        0,
+        0
+      ],
+      "plugin": [
+        0,
+        0,
+        0
+      ],
+      "webview": [
+        0,
+        0,
+        0
+      ]
+    },
+    "空格键恢复 A": {
+      "chrome": "4d266d672b854e44980891d5dbfc4e673f799584a3b60887ea922ebbd40eff8c",
+      "native": [
+        0,
+        0,
+        0
+      ],
+      "plugin": [
+        0,
+        0,
+        0
+      ],
+      "webview": [
+        0,
+        0,
+        0
+      ]
+    },
+    "点击禁用项": {
+      "chrome": "e86f23322ccd3dace65c5f39846f9c191047b1d365fbd369bef13f5cb0d21678",
+      "native": [
+        0,
+        0,
+        0
+      ],
+      "plugin": [
+        0,
+        0,
+        0
+      ],
+      "webview": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "2": {
+    "Arial 12": {
+      "chrome": "965b5a98f3572fd37c91ef5bfb811a98119254fc8cf43bb18493bca1ead12e4b",
+      "native": [
+        0,
+        0,
+        0
+      ],
+      "plugin": [
+        0,
+        0,
+        0
+      ],
+      "webview": [
+        0,
+        0,
+        0
+      ]
+    },
+    "Times New Roman 24": {
+      "chrome": "339444ce6265617c2dc1531c0209dd35d42cd0ec046217cbffcbfb636bc35166",
+      "native": [
+        0,
+        0,
+        0
+      ],
+      "plugin": [
+        0,
+        0,
+        0
+      ],
+      "webview": [
+        0,
+        0,
+        0
+      ]
+    },
+    "微软雅黑 18": {
+      "chrome": "fdd4448b9c3dd938818e0a27c1dd6e12e482e6a49e66582040fb5212881f2a03",
+      "native": [
+        0,
+        0,
+        0
+      ],
+      "plugin": [
+        0,
+        0,
+        0
+      ],
+      "webview": [
+        0,
+        0,
+        0
+      ]
+    },
+    "Consolas 16": {
+      "chrome": "6e5d0d339e4843233a5122a44178285999f3e3ee9400cd378089ebb188bfa598",
+      "native": [
+        0,
+        0,
+        0
+      ],
+      "plugin": [
+        0,
+        0,
+        0
+      ],
+      "webview": [
+        0,
+        0,
+        0
+      ]
+    },
+    "104 × 32": {
+      "chrome": "305c34d055a9912ec01f088c2be27d40e0b9ed215a884c10b3808dce55248a43",
+      "native": [
+        0,
+        0,
+        0
+      ],
+      "plugin": [
+        0,
+        0,
+        0
+      ],
+      "webview": [
+        0,
+        0,
+        0
+      ]
+    },
+    "288 × 64": {
+      "chrome": "b7e9e9e535bb6c3c5b73fa57430157ac08f2c2254cdd0efa7a45d7b3f224ffa5",
+      "native": [
+        0,
+        0,
+        0
+      ],
+      "plugin": [
+        0,
+        0,
+        0
+      ],
+      "webview": [
+        0,
+        0,
+        0
+      ]
+    },
+    "Grid / Flex": {
+      "chrome": "1887f91b54dadac86d5d02cf2768e1a125715e5baf171718a2632dc6cb1b3bb5",
+      "native": [
+        0,
+        0,
+        0
+      ],
+      "plugin": [
+        0,
+        0,
+        0
+      ],
+      "webview": [
+        0,
+        0,
+        0
+      ]
+    },
+    "初始": {
+      "chrome": "75008444bf1cada0083e42a56ea7f1625c86061a228cb05d469b2b201acfdf1c",
+      "native": [
+        0,
+        0,
+        0
+      ],
+      "plugin": [
+        0,
+        0,
+        0
+      ],
+      "webview": [
+        0,
+        0,
+        0
+      ]
+    },
+    "选中 A": {
+      "chrome": "242980009043606c621d7d147e6677391ccc54667b3df918cd1eecd7f6af81a9",
+      "native": [
+        0,
+        0,
+        0
+      ],
+      "plugin": [
+        0,
+        0,
+        0
+      ],
+      "webview": [
+        0,
+        0,
+        0
+      ]
+    },
+    "同时选中": {
+      "chrome": "795a07e3c6ad18db4561768c4afb3fd20cbdfceb83f5c20a9f13003b7ed5211f",
+      "native": [
+        0,
+        0,
+        0
+      ],
+      "plugin": [
+        0,
+        0,
+        0
+      ],
+      "webview": [
+        0,
+        0,
+        0
+      ]
+    },
+    "取消 A": {
+      "chrome": "64c26faca62f8a4c8b60c8f969979ffae4d4d52b8487289caf1bc82fe0df25f0",
+      "native": [
+        0,
+        0,
+        0
+      ],
+      "plugin": [
+        0,
+        0,
+        0
+      ],
+      "webview": [
+        0,
+        0,
+        0
+      ]
+    },
+    "空格键恢复 A": {
+      "chrome": "ebf75d8d2a5c34120d1792fd16e1b3544207f92ae2fd4a4f269f217fe29a168d",
+      "native": [
+        0,
+        0,
+        0
+      ],
+      "plugin": [
+        0,
+        0,
+        0
+      ],
+      "webview": [
+        0,
+        0,
+        0
+      ]
+    },
+    "点击禁用项": {
+      "chrome": "795a07e3c6ad18db4561768c4afb3fd20cbdfceb83f5c20a9f13003b7ed5211f",
+      "native": [
+        0,
+        0,
+        0
+      ],
+      "plugin": [
+        0,
+        0,
+        0
+      ],
+      "webview": [
+        0,
+        0,
+        0
+      ]
+    }
+  }
+}

@@ -1,0 +1,137 @@
+<script setup>
+const name = ref("")
+const notes = ref("")
+const checked = ref(false)
+const radio = ref("")
+const choice = ref("a")
+const enabled = ref(false)
+const secret = ref("")
+</script>
+<template>
+  <window class="gallery" width="1040px" height="1072px">
+    <div class="cell">
+      <text class="legend">h1</text>
+      <div class="sample"><h1 id="h1">Heading 1</h1></div>
+    </div>
+    <div class="cell">
+      <text class="legend">h2</text>
+      <div class="sample"><h2 id="h2">Heading 2</h2></div>
+    </div>
+    <div class="cell">
+      <text class="legend">h3</text>
+      <div class="sample"><h3 id="h3">Heading 3</h3></div>
+    </div>
+    <div class="cell">
+      <text class="legend">h4</text>
+      <div class="sample"><h4 id="h4">Heading 4</h4></div>
+    </div>
+    <div class="cell">
+      <text class="legend">h5</text>
+      <div class="sample"><h5 id="h5">Heading 5</h5></div>
+    </div>
+    <div class="cell">
+      <text class="legend">h6</text>
+      <div class="sample"><h6 id="h6">Heading 6</h6></div>
+    </div>
+    <div class="cell">
+      <text class="legend">p · span · br</text>
+      <div class="sample"><p id="paragraph">One <span>two</span><br/>Three</p></div>
+    </div>
+    <div class="cell">
+      <text class="legend">hr</text>
+      <div class="sample"><hr id="rule" /></div>
+    </div>
+    <div class="cell">
+      <text class="legend">a</text>
+      <div class="sample"><a id="link" href="#target">Open details</a></div>
+    </div>
+    <div class="cell">
+      <text class="legend">div</text>
+      <div class="sample"><div id="target">Block</div></div>
+    </div>
+    <div class="cell">
+      <text class="legend">text</text>
+      <div class="sample"><text id="copy">Sample 文字</text></div>
+    </div>
+    <div class="cell">
+      <text class="legend">button</text>
+      <div class="sample"><button id="action">Continue</button></div>
+    </div>
+    <div class="cell">
+      <text class="legend">label</text>
+      <div class="sample"><label id="caption" for="name">Name</label></div>
+    </div>
+    <div class="cell">
+      <text class="legend">input</text>
+      <div class="sample"><input id="name" aria-label="name" v-model="name" placeholder="Name" /></div>
+    </div>
+    <div class="cell">
+      <text class="legend">textarea</text>
+      <div class="sample"><textarea id="notes" aria-label="notes" v-model="notes" placeholder="Notes" /></div>
+    </div>
+    <div class="cell">
+      <text class="legend">checkbox</text>
+      <div class="sample"><input id="check" aria-label="check" type="checkbox" v-model="checked" /></div>
+    </div>
+    <div class="cell">
+      <text class="legend">radio</text>
+      <div class="sample"><input id="radio" aria-label="radio" type="radio" name="choice" value="a" v-model="radio" /></div>
+    </div>
+    <div class="cell">
+      <text class="legend">select · option</text>
+      <div class="sample"><select id="choice" aria-label="choice" v-model="choice"><option value="a">One</option><option value="b">Two</option></select></div>
+    </div>
+    <div class="cell">
+      <text class="legend">progress</text>
+      <div class="sample"><progress id="bar" aria-label="bar" value="40" max="100" /></div>
+    </div>
+    <div class="cell">
+      <text class="legend">form</text>
+      <div class="sample"><form id="form" aria-label="form"><button type="submit">Save</button></form></div>
+    </div>
+    <div class="cell">
+      <text class="legend">img</text>
+      <div class="sample"><img id="image" src="./mark.png" alt="Sample" /></div>
+    </div>
+    <div class="cell">
+      <text class="legend">svg</text>
+      <div class="sample"><svg id="vector" class="icon" viewBox="0 0 40 20"><path fill="currentColor" d="M0 0H40V20H0Z"/></svg></div>
+    </div>
+    <div class="cell">
+      <text class="legend">switch</text>
+      <div class="sample"><switch id="toggle" aria-label="toggle" v-model="enabled"><text>Mode</text></switch></div>
+    </div>
+    <div class="cell">
+      <text class="legend">disabled</text>
+      <div class="sample"><button id="disabled" disabled>Unavailable</button></div>
+    </div>
+    <div class="cell">
+      <text class="legend">box-sizing</text>
+      <div class="sample"><div id="sizing" class="sizing"></div></div>
+    </div>
+    <div class="cell">
+      <text class="legend">overflow</text>
+      <div class="sample"><div id="clip" class="clip"><div class="wide"></div></div></div>
+    </div>
+    <div class="cell">
+      <text class="legend">font · inherit</text>
+      <div class="sample"><div class="large"><button id="inherit">Sample</button></div></div>
+    </div>
+    <div class="cell">
+      <text class="legend">input · password</text>
+      <div class="sample"><input id="secret" aria-label="secret" type="password" v-model="secret" placeholder="Password" /></div>
+    </div>
+  </window>
+</template>
+<style scoped>
+.gallery { display: grid; grid-template-columns: repeat(4, 244px); grid-auto-rows: 140px; gap: 12px; padding: 14px; background: #e8eeef; }
+.cell { display: flex; flex-direction: column; gap: 6px; padding: 12px; background: #ffffff; border-radius: 8px; }
+.legend { color: #22665b; font-size: 13px; line-height: 18px; font-weight: 700; }
+.sample { display: flex; align-items: flex-start; width: 220px; height: 92px; }
+.icon { color: #266b61; width: 40px; height: 20px; }
+.sizing { width: 80px; height: 32px; padding: 6px; border: 2px solid #266b61; }
+.clip { width: 60px; height: 32px; background: #beddd5; }
+.wide { width: 110px; height: 12px; background: #266b61; }
+.large { font-size: 24px; }
+</style>
+

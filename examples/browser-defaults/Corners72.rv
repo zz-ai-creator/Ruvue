@@ -1,0 +1,211 @@
+<template>
+  <window class="canvas" width="736px" height="736px">
+    <div class="corners" id="grid72">
+      <div class="patch a0" id="arc0"></div>
+      <div class="patch a1" id="arc1"></div>
+      <div class="patch a2" id="arc2"></div>
+      <div class="patch a3" id="arc3"></div>
+      <div class="patch a4" id="arc4"></div>
+      <div class="patch a5" id="arc5"></div>
+      <div class="patch a6" id="arc6"></div>
+      <div class="patch a7" id="arc7"></div>
+      <div class="patch a8" id="arc8"></div>
+      <div class="patch a9" id="arc9"></div>
+      <div class="patch a10" id="arc10"></div>
+      <div class="patch a11" id="arc11"></div>
+      <div class="patch a12" id="arc12"></div>
+      <div class="patch a13" id="arc13"></div>
+      <div class="patch a14" id="arc14"></div>
+      <div class="patch a15" id="arc15"></div>
+      <div class="patch a16" id="arc16"></div>
+      <div class="patch a17" id="arc17"></div>
+      <div class="patch a18" id="arc18"></div>
+      <div class="patch a19" id="arc19"></div>
+      <div class="patch a20" id="arc20"></div>
+      <div class="patch a21" id="arc21"></div>
+      <div class="patch a22" id="arc22"></div>
+      <div class="patch a23" id="arc23"></div>
+      <div class="patch a24" id="arc24"></div>
+      <div class="patch a25" id="arc25"></div>
+      <div class="patch a26" id="arc26"></div>
+      <div class="patch a27" id="arc27"></div>
+      <div class="patch a28" id="arc28"></div>
+      <div class="patch a29" id="arc29"></div>
+      <div class="patch a30" id="arc30"></div>
+      <div class="patch a31" id="arc31"></div>
+      <div class="patch a32" id="arc32"></div>
+      <div class="patch a33" id="arc33"></div>
+      <div class="patch a34" id="arc34"></div>
+      <div class="patch a35" id="arc35"></div>
+      <div class="patch a36" id="arc36"></div>
+      <div class="patch a37" id="arc37"></div>
+      <div class="patch a38" id="arc38"></div>
+      <div class="patch a39" id="arc39"></div>
+      <div class="patch a40" id="arc40"></div>
+      <div class="patch a41" id="arc41"></div>
+      <div class="patch a42" id="arc42"></div>
+      <div class="patch a43" id="arc43"></div>
+      <div class="patch a44" id="arc44"></div>
+      <div class="patch a45" id="arc45"></div>
+      <div class="patch a46" id="arc46"></div>
+      <div class="patch a47" id="arc47"></div>
+      <div class="patch a48" id="arc48"></div>
+      <div class="patch a49" id="arc49"></div>
+      <div class="patch a50" id="arc50"></div>
+      <div class="patch a51" id="arc51"></div>
+      <div class="patch a52" id="arc52"></div>
+      <div class="patch a53" id="arc53"></div>
+      <div class="patch a54" id="arc54"></div>
+      <div class="patch a55" id="arc55"></div>
+      <div class="patch a56" id="arc56"></div>
+      <div class="patch a57" id="arc57"></div>
+      <div class="patch a58" id="arc58"></div>
+      <div class="patch a59" id="arc59"></div>
+      <div class="patch a60" id="arc60"></div>
+      <div class="patch a61" id="arc61"></div>
+      <div class="patch a62" id="arc62"></div>
+      <div class="patch a63" id="arc63"></div>
+      <div class="patch a64" id="arc64"></div>
+      <div class="patch a65" id="arc65"></div>
+      <div class="patch a66" id="arc66"></div>
+      <div class="patch a67" id="arc67"></div>
+      <div class="patch a68" id="arc68"></div>
+      <div class="patch a69" id="arc69"></div>
+      <div class="patch a70" id="arc70"></div>
+      <div class="patch a71" id="arc71"></div>
+      <div class="patch a72" id="arc72"></div>
+      <div class="patch a73" id="arc73"></div>
+      <div class="patch a74" id="arc74"></div>
+      <div class="patch a75" id="arc75"></div>
+      <div class="patch a76" id="arc76"></div>
+      <div class="patch a77" id="arc77"></div>
+      <div class="patch a78" id="arc78"></div>
+      <div class="patch a79" id="arc79"></div>
+      <div class="patch a80" id="arc80"></div>
+      <div class="patch a81" id="arc81"></div>
+      <div class="patch a82" id="arc82"></div>
+      <div class="patch a83" id="arc83"></div>
+      <div class="patch a84" id="arc84"></div>
+      <div class="patch a85" id="arc85"></div>
+      <div class="patch a86" id="arc86"></div>
+      <div class="patch a87" id="arc87"></div>
+      <div class="patch a88" id="arc88"></div>
+      <div class="patch a89" id="arc89"></div>
+      <div class="patch a90" id="arc90"></div>
+      <div class="patch a91" id="arc91"></div>
+      <div class="patch a92" id="arc92"></div>
+      <div class="patch a93" id="arc93"></div>
+      <div class="patch a94" id="arc94"></div>
+      <div class="patch a95" id="arc95"></div>
+      <div class="patch a96" id="arc96"></div>
+      <div class="patch a97" id="arc97"></div>
+      <div class="patch a98" id="arc98"></div>
+      <div class="patch a99" id="arc99"></div>
+    </div>
+  </window>
+</template>
+<style scoped>
+.canvas { box-sizing: border-box; padding: 8px; background: #fff; }
+.corners { display: grid; width: 720px; height: 720px; grid-template-columns: repeat(10, 72px); grid-template-rows: repeat(10, 72px); }
+.patch { width: 72px; height: 72px; }
+.a0 { background: #b7aafd; border-radius: 34px 16px 3px 13px; }
+.a1 { background: #469afa; border-radius: 13px 33px 35px 7px; }
+.a2 { background: #f3494a; border-radius: 9px 28px 29px 3px; }
+.a3 { background: #d2f8bf; border-radius: 14px 28px 25px 32px; }
+.a4 { background: #4a556f; border-radius: 16px 24px 22px 15px; }
+.a5 { background: #0009f8; border-radius: 5px 10px 17px 6px; }
+.a6 { background: #266c81; border-radius: 17px 6px 15px 12px; }
+.a7 { background: #439643; border-radius: 14px 3px 18px 23px; }
+.a8 { background: #19139a; border-radius: 19px 11px 13px 20px; }
+.a9 { background: #7b2b55; border-radius: 30px 16px 15px 31px; }
+.a10 { background: #2d2fda; border-radius: 25px 19px 31px 8px; }
+.a11 { background: #551720; border-radius: 31px 28px 12px 4px; }
+.a12 { background: #3ebd2e; border-radius: 23px 8px 26px 15px; }
+.a13 { background: #d9254c; border-radius: 22px 3px 4px 19px; }
+.a14 { background: #e3b944; border-radius: 27px 30px 31px 19px; }
+.a15 { background: #9c81ed; border-radius: 30px 4px 35px 14px; }
+.a16 { background: #e45470; border-radius: 33px 28px 20px 19px; }
+.a17 { background: #aa9d3d; border-radius: 19px 29px 7px 4px; }
+.a18 { background: #cdafcd; border-radius: 12px 30px 33px 28px; }
+.a19 { background: #2014d3; border-radius: 4px 34px 33px 23px; }
+.a20 { background: #c9782e; border-radius: 35px 26px 4px 16px; }
+.a21 { background: #6e8bd5; border-radius: 4px 22px 9px 5px; }
+.a22 { background: #08c693; border-radius: 4px 34px 13px 24px; }
+.a23 { background: #75a13a; border-radius: 30px 21px 9px 15px; }
+.a24 { background: #b61fa9; border-radius: 31px 19px 21px 4px; }
+.a25 { background: #68d31f; border-radius: 25px 29px 27px 35px; }
+.a26 { background: #dcef01; border-radius: 30px 6px 35px 29px; }
+.a27 { background: #6837bb; border-radius: 29px 35px 34px 13px; }
+.a28 { background: #74c488; border-radius: 20px 7px 27px 19px; }
+.a29 { background: #30ac68; border-radius: 15px 13px 22px 14px; }
+.a30 { background: #c03348; border-radius: 7px 17px 5px 10px; }
+.a31 { background: #a9586a; border-radius: 22px 8px 31px 33px; }
+.a32 { background: #665477; border-radius: 9px 25px 23px 8px; }
+.a33 { background: #17e047; border-radius: 12px 7px 35px 3px; }
+.a34 { background: #0c4797; border-radius: 22px 23px 9px 26px; }
+.a35 { background: #60efc2; border-radius: 15px 19px 7px 23px; }
+.a36 { background: #eed38d; border-radius: 22px 29px 5px 11px; }
+.a37 { background: #ddbed3; border-radius: 30px 29px 14px 4px; }
+.a38 { background: #374e48; border-radius: 32px 6px 4px 34px; }
+.a39 { background: #60e15b; border-radius: 25px 28px 30px 6px; }
+.a40 { background: #34f2d5; border-radius: 19px 7px 32px 6px; }
+.a41 { background: #6513b7; border-radius: 23px 16px 17px 35px; }
+.a42 { background: #6bd010; border-radius: 14px 17px 9px 26px; }
+.a43 { background: #401667; border-radius: 29px 27px 12px 25px; }
+.a44 { background: #1d35e7; border-radius: 35px 22px 30px 15px; }
+.a45 { background: #c54570; border-radius: 10px 5px 8px 31px; }
+.a46 { background: #621a57; border-radius: 30px 12px 17px 9px; }
+.a47 { background: #f1fe85; border-radius: 17px 30px 12px 22px; }
+.a48 { background: #868b8a; border-radius: 21px 8px 20px 18px; }
+.a49 { background: #5fb13a; border-radius: 20px 34px 26px 19px; }
+.a50 { background: #d1995d; border-radius: 3px 31px 10px 15px; }
+.a51 { background: #f37d21; border-radius: 6px 8px 33px 7px; }
+.a52 { background: #8b63e4; border-radius: 12px 3px 34px 5px; }
+.a53 { background: #7e552b; border-radius: 17px 6px 9px 32px; }
+.a54 { background: #da4a30; border-radius: 16px 28px 7px 8px; }
+.a55 { background: #23b6dc; border-radius: 7px 18px 28px 19px; }
+.a56 { background: #1cb822; border-radius: 30px 27px 33px 28px; }
+.a57 { background: #ec6546; border-radius: 21px 22px 14px 16px; }
+.a58 { background: #1a4081; border-radius: 21px 5px 11px 28px; }
+.a59 { background: #5337ba; border-radius: 15px 16px 4px 21px; }
+.a60 { background: #235117; border-radius: 20px 17px 4px 29px; }
+.a61 { background: #a37303; border-radius: 18px 11px 8px 21px; }
+.a62 { background: #21172e; border-radius: 17px 21px 24px 32px; }
+.a63 { background: #943248; border-radius: 13px 26px 28px 12px; }
+.a64 { background: #bed02c; border-radius: 28px 7px 10px 3px; }
+.a65 { background: #76850c; border-radius: 31px 12px 6px 14px; }
+.a66 { background: #b649a8; border-radius: 21px 3px 14px 30px; }
+.a67 { background: #73f215; border-radius: 33px 11px 27px 7px; }
+.a68 { background: #05d894; border-radius: 12px 15px 27px 10px; }
+.a69 { background: #f2b6c8; border-radius: 25px 29px 17px 28px; }
+.a70 { background: #dfa5e2; border-radius: 25px 23px 18px 8px; }
+.a71 { background: #586014; border-radius: 12px 23px 24px 30px; }
+.a72 { background: #92dd5c; border-radius: 14px 7px 27px 22px; }
+.a73 { background: #5dd07c; border-radius: 29px 12px 3px 31px; }
+.a74 { background: #65a1bf; border-radius: 16px 30px 6px 10px; }
+.a75 { background: #99c18d; border-radius: 24px 28px 9px 11px; }
+.a76 { background: #baebdb; border-radius: 22px 23px 28px 24px; }
+.a77 { background: #b44433; border-radius: 7px 29px 34px 33px; }
+.a78 { background: #cb3f78; border-radius: 31px 12px 20px 27px; }
+.a79 { background: #a191c4; border-radius: 12px 35px 18px 17px; }
+.a80 { background: #6b25ee; border-radius: 30px 10px 24px 33px; }
+.a81 { background: #05b440; border-radius: 17px 5px 26px 12px; }
+.a82 { background: #87e9b0; border-radius: 29px 16px 6px 11px; }
+.a83 { background: #63d5c5; border-radius: 10px 3px 28px 31px; }
+.a84 { background: #00154d; border-radius: 27px 20px 12px 22px; }
+.a85 { background: #a11395; border-radius: 14px 19px 3px 25px; }
+.a86 { background: #e2dd6a; border-radius: 14px 7px 24px 10px; }
+.a87 { background: #dc54e3; border-radius: 23px 26px 32px 33px; }
+.a88 { background: #056505; border-radius: 22px 29px 30px 17px; }
+.a89 { background: #14ca74; border-radius: 23px 19px 9px 35px; }
+.a90 { background: #40adf4; border-radius: 20px 15px 13px 33px; }
+.a91 { background: #d7457e; border-radius: 26px 13px 8px 22px; }
+.a92 { background: #6b1b2f; border-radius: 12px 26px 8px 31px; }
+.a93 { background: #20c260; border-radius: 5px 31px 14px 7px; }
+.a94 { background: #3d906a; border-radius: 20px 15px 29px 21px; }
+.a95 { background: #291337; border-radius: 30px 3px 9px 35px; }
+.a96 { background: #3f748a; border-radius: 30px 16px 20px 17px; }
+.a97 { background: #4d5598; border-radius: 5px 31px 25px 12px; }
+.a98 { background: #0a59c6; border-radius: 16px 17px 8px 18px; }
+.a99 { background: #0ca8d2; border-radius: 30px 26px 21px 11px; }
+</style>
