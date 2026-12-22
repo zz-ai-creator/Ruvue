@@ -43,6 +43,8 @@ python tools/test_css_parity.py
 4. 将目标为 main 的候选 PR 标记为 ready，触发合并结果的 L3。候选包含的提交、基点或合并树改变时，更新候选重新验证。失败先看报告，必要时按原审阅顺序拆批。合入只用普通合并提交，保留各来源历史。合入后核实原 PR 已包含在主线，再清理临时分支。
 5. 仓库所有者在 Settings → Rules → Rulesets 导入 [主线规则](../.github/ruvue-main.ruleset.json)。启用严格最新基点、禁止直推、删除和强推，要求 GitHub Actions 的 `Ruvue Gate` 和 `reference`。前者汇总范围规划、Windows 桌面和两种便携平台，后者验证双语文档、Web、CSS 和编辑器。认证状态以 GitHub 的实际规则与当前候选检查为准。无可用 Runner、跳过必需作业或缺少证据时禁止合入。信任有写权限的维护者。检查名称与应用绑定不会阻止改写工作流本身，工作流、基线及测试变更须单独审阅。
 
+跨平台任务在 Ubuntu 和 macOS 15 ARM64 上运行 Web、CSS、解析器和视图四库测试。每日、发布分支和版本标签额外运行 `macos-latest`。两次默认 macOS 排队因容量不足取消后，[固定镜像复验](https://github.com/zz-ai-creator/Ruvue/actions/runs/50993663424)在合并提交 `e41d9c1` 通过 82 项，零忽略。独立复验不能代替 PR 门禁。
+
 ### 证据与运行环境
 
 [工作流](../.github/workflows/verification.yml)在一次性托管 Windows 虚拟机取干净的固定 Ruvis 提交。使用已安装的 Chrome 并保留每次连续五帧稳定性及实时差异报告。托管 Windows 使用软件光栅化。Groups 的 18 组八点 RGB 和 Edges 的 8 组整图 RGB 使用[两份独立 Chrome 基准](../tools/ci-chrome.json)。原生输出逐字节对应原桌面封版的 Chrome 数据，托管 Chrome 对应 Windows 运行器的独立采集。两边均按 SHA-256 精确检查。两者同时漂移至相同值仍失败。其他场景的判断方式见下文。报告的 `comparison=dual` 表示双基线验收，`liveEqual` 单列实时相等性。不得将双基线通过报告为跨环境零差异。任何基准更新必须独立检查 Chrome 原始证据、夹具、浏览器及渲染路径，禁止从原生结果反推参考。记录镜像、浏览器、Rust、依赖版本和阶段耗时。不能将不同镜像和字体环境下的绝对时间当成同工况提速。真实 GPU、原生输入和系统 IME 需要专机另验，发布负责人在发布前核对，禁止把公开 PR 调度到持久化私有机器。

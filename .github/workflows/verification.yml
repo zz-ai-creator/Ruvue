@@ -92,12 +92,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        # Keep a reproducible ARM64 image for PRs and track the moving image
+        # on nightly and release runs without delaying every merge queue.
+        os: ${{ fromJSON((github.event_name == 'schedule' || startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/heads/release/')) && '["ubuntu-latest","macos-15","macos-latest"]' || '["ubuntu-latest","macos-15"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - if: matrix.os == 'macos-15'
+        run: test "$(uname -m)" = arm64
       - run: cargo test --locked -p ruvue-web -p ruvue-css -p ruvue-parser -p ruvue-view
 
   desktop:
