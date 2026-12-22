@@ -60,6 +60,11 @@ def verify_imports(imports):
     detail = json.loads((imports / "warning-detail.json").read_bytes())
     if set(detail) != cases:
         raise ValueError("Missing warning trace")
+    verify_diagnostics(detail, expected_diagnostics())
+    return dict(imports=len(rows), effects=11, warnings=sum(len(case["events"]) for case in detail.values()))
+
+
+def expected_diagnostics():
     baseline = json.loads((HERE / "warning-baseline.json").read_bytes())
     # Both the registry 0.2.6 and the local candidate advertise pointer-events.
     # Replay the reviewed removals precisely; all other diagnostics must match.
@@ -75,8 +80,21 @@ def verify_imports(imports):
             "style/text-box", "backend", offset,
             "Text backgrounds require a rectangular, clipped text box",
         ])
-    verify_diagnostics(detail, baseline)
-    return dict(imports=len(rows), effects=11, warnings=sum(len(case["events"]) for case in detail.values()))
+    # Both profiles now implement paragraph wrapping and spacing. Remove
+    # one exact occurrence per reviewed source location, never a whole class.
+    for case, offset, name, value in (
+        ("2", 27418, "overflow-wrap", "break-word"),
+        ("4", 87292, "word-wrap", "break-word"),
+        ("8", 29860, "overflow-wrap", "break-word"),
+        ("10", 103763, "word-wrap", "break-word"),
+        ("21-matched", 761, "word-spacing", "normal"),
+        ("30", 24920, "overflow-wrap", "break-word"),
+    ):
+        baseline[case]["events"].remove([
+            f"style/{name}", "backend", offset,
+            f"Unsupported Ruvis CSS declaration on div: {name}: {value}",
+        ])
+    return baseline
 
 
 def coverage(imports):

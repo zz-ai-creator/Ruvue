@@ -17,7 +17,7 @@ from link_inventory import audit
 from gate_metrics import counts, run_gate
 from measure_static import evidence
 from native_hosts import host_environment, expected_host, rust_fixture, verify_steps
-from verify import HERE, manifest, verify_diagnostics, seal_batch
+from verify import HERE, expected_diagnostics, manifest, verify_diagnostics, seal_batch
 
 
 class StaticGates(unittest.TestCase):
@@ -250,6 +250,14 @@ class DiagnosticEvidence(unittest.TestCase):
 
     def setUp(self):
         self.actual = copy.deepcopy(self.baseline)
+
+    def test_return_of_a_supported_paragraph_warning_fails(self):
+        current = expected_diagnostics()
+        actual = copy.deepcopy(current)
+        event, = (v for v in self.baseline["2"]["events"] if v[:3] == ["style/overflow-wrap", "backend", 27418])
+        actual["2"]["events"].append(event)
+        with self.assertRaisesRegex(ValueError, "2 added 1"):
+            verify_diagnostics(actual, current)
 
     def test_order_is_irrelevant(self):
         for row in self.actual.values():
