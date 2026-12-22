@@ -15,10 +15,10 @@ version="0.0.0"
 edition="2024"
 [dependencies]
 ruvue-runtime={path="../../crates/ruvue-runtime"}
-ruvis={path=%s,default-features=false,features=["ui"]}
+ruvis={%s,default-features=false,features=["ui"]}
 [dev-dependencies]
 ruvue-compiler={path="../../crates/ruvue-compiler"}
-""" % json.dumps(renderer.as_posix(), ensure_ascii=False), encoding="utf-8")
+""" % ('version="=0.2.6"' if sys.argv[1] == "crates.io" else "path=" + json.dumps(renderer.as_posix(), ensure_ascii=False)), encoding="utf-8")
 sources = ['include!("../../../crates/ruvue-backend-ruvis/src/emit/raw_input.rs");']
 sources.append('include!("../../../crates/ruvue-backend-ruvis/src/emit/toggle.rs");')
 tests = ["joint", "toggle", "resources"]

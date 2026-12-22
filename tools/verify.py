@@ -15,6 +15,23 @@ PURE = {"ruvue-css", "ruvue-web", "ruvue-parser", "ruvue-view"}
 VISUAL = {"ruvue-css", "ruvue-compiler", "ruvue-backend-ruvis"}
 
 
+def registry_revision():
+    import tomllib
+    if os.getenv("RUVIS_PATH"):
+        raise RuntimeError("Choose either RUVIS_PATH or RUVUE_VERIFY_REGISTRY=1")
+    [item] = [p for p in tomllib.loads((ROOT/"Cargo.lock").read_text())["package"] if p["name"]=="ruvis"]
+    metadata = json.loads(output("cargo","metadata","--format-version","1","--locked"))
+    [pkg] = [p for p in metadata["packages"] if p["name"] == "ruvis"]
+    if (pkg["source"] != "registry+https://github.com/rust-lang/crates.io-index"
+            or pkg["version"] != item["version"] or pkg["source"] != item["source"]):
+        raise RuntimeError("Expected locked crates.io renderer")
+    src = Path(pkg["manifest_path"]).parent
+    archive = src.parents[2]/"cache"/src.parent.name/(src.name+".crate")
+    if hashlib.sha256(archive.read_bytes()).hexdigest() != item["checksum"]:
+        raise RuntimeError("Ruvis registry archive checksum mismatch")
+    return "crates.io:" + item["version"] + ":" + item["checksum"]
+
+
 def output(*args):
     return sp.check_output(args, cwd=ROOT, text=True, encoding="utf8").rstrip("\r\n")
 
@@ -127,7 +144,7 @@ def plan(args, metadata):
               "--test", "standard_events", "--test", "native_transactions", "--", "--ignored", "--test-threads=1")
         for suffix, args_ in (("default", []), ("full", ["--drag", "--effects", "--empty",
                                                        "--source-modifiers", "--selection", "--clipboard"])):
-            add("joint-" + suffix, *PY, "tools/events/joint.py", os.getenv("RUVIS_PATH", "../Ruvis"), *args_)
+            add("joint-" + suffix, *PY, "tools/events/joint.py", "crates.io" if os.getenv("RUVUE_VERIFY_REGISTRY") == "1" else os.getenv("RUVIS_PATH", "../Ruvis"), *args_)
         flags = ["--tsc-js", os.environ["RUVUE_TSC_JS"]] if os.getenv("RUVUE_TSC_JS") else []
         add("desktop", *PY, "tools/css-seal.py", "--browser", browser, *flags)
         add("warm-view", *PY, "tools/check-rust-view.py", cli, "--cargo")
@@ -294,14 +311,16 @@ def main():
         tmp.replace(args.report)
     save()
     if level in ("L3", "L4"):
-        if not os.getenv("RUVIS_PATH") or not Path(os.environ["RUVIS_PATH"]).is_dir():
+        registry = os.getenv("RUVUE_VERIFY_REGISTRY") == "1"
+        if not registry and (not os.getenv("RUVIS_PATH") or not Path(os.environ["RUVIS_PATH"]).is_dir()):
             raise SystemExit("Full validation requires a pinned RUVIS_PATH. See docs/verification.zh-CN.md")
-        renderer = Path(os.environ["RUVIS_PATH"]).resolve()
-        report["renderer"] = output("git", "-C", str(renderer), "rev-parse", "HEAD")
+        renderer = None if registry else Path(os.environ["RUVIS_PATH"]).resolve()
+        report["renderer"] = registry_revision() if registry else output("git", "-C", str(renderer), "rev-parse", "HEAD")
         report["revision_verified"] = False
         save()
         verify_revision(ROOT, report["revision"])
-        verify_revision(renderer, report["renderer"])
+        if not registry:
+            verify_revision(renderer, report["renderer"])
     failures = []
     workspace = standalone = {}
     for row in report["stages"]:
@@ -344,7 +363,11 @@ def main():
 
     if level in ("L3", "L4"):
         verify_revision(ROOT, report["revision"])
-        verify_revision(renderer, report["renderer"])
+        if registry:
+            if registry_revision() != report["renderer"]:
+                raise RuntimeError("Registry renderer changed")
+        else:
+            verify_revision(renderer, report["renderer"])
         report["revision_verified"] = True
         save()
         if failures:

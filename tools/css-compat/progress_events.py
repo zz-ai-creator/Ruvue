@@ -23,7 +23,7 @@ for x,trace in [(40,"Log S"),(120,"Log S S")]:
 (out/"steps.json").write_text(json.dumps(steps),encoding="utf8")
 hosts=NativeHosts()
 for mode in ("required","off"):
-    result=hosts.run(cli,out,mode,"--ruvis-path",str(ruvis))
+    result=hosts.run(cli,out,mode,*([] if sys.argv[2] == "crates.io" else ["--ruvis-path",str(ruvis)]))
     if result.returncode:
         raise RuntimeError((result.stdout+result.stderr)[:1600])
     print(mode,"progress fill and track targets passed")

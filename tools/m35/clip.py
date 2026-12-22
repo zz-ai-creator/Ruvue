@@ -33,7 +33,7 @@ with tempfile.TemporaryDirectory(dir="target") as tmp:
             path.write_text(json.dumps(data))
             cmd = [sys.argv[1], "test", folder / f"Clip{suffix}.rv", "--engine", engine,
                    "--scenario", path, "--scale", str(scale), "--json"]
-            if len(sys.argv) > 2:
+            if len(sys.argv) > 2 and sys.argv[2] != "crates.io":
                 cmd.extend(["--ruvis-path", sys.argv[2]])
             result = subprocess.run(cmd, stdout=subprocess.PIPE)
             report = json.loads(result.stdout)

@@ -57,7 +57,7 @@ def main():
                 env["RUVUE_DEV_HOST"] = "required" if mode == "shared" else "off"
             path = out / f"{case}-{entry}-{engine}-{mode}.json"
             cmd = [args.cli.resolve(), "test", folder / f"{entry}.rv", "--scenario",
-                   scenario, "--scale", args.scale, "--ruvis-path", args.ruvis.resolve(), "--json", *flags]
+                   scenario, "--scale", args.scale, *([] if str(args.ruvis) == "crates.io" else ["--ruvis-path", args.ruvis.resolve()]), "--json", *flags]
             if fixture == "AnimationJump":
                 cmd.extend(["--motion", "no-preference"])
             with path.open("wb") as stream:

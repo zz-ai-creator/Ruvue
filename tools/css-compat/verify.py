@@ -275,7 +275,7 @@ def main():
     trace = os.getenv("RUVUE_CSS_TRACE_RUST") == "1"
     env = rust_trace(out)[0] if trace else os.environ.copy()
     candidate = None
-    gates = inventory(cli, browser, out, bool(os.getenv("RUVIS_PATH")))
+    gates = inventory(cli, browser, out, bool(os.getenv("RUVIS_PATH")) or os.getenv("RUVUE_VERIFY_REGISTRY") == "1")
     snapshot = out / "contracts.json"
     snapshot.write_bytes((HERE / "cases.json").read_bytes())
     contracts = read_unique(snapshot)

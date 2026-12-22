@@ -72,7 +72,7 @@ run("cargo", "test", "--locked", "-p", "ruvue-cli", "--test", "cli", "mounted_ap
 if args.core:
     print("Core checks passed. Desktop acceptance not run.")
     sys.exit(0)
-if not os.getenv("RUVIS_PATH"):
+if not os.getenv("RUVIS_PATH") and os.getenv("RUVUE_VERIFY_REGISTRY") != "1":
     raise SystemExit("Set RUVIS_PATH to the raw-input checkout for desktop tests")
 # Exercise the generated preview's one-shot worker-start notification.
 for engine in ("quickjs", "v8"):

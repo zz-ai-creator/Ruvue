@@ -87,12 +87,18 @@ def main():
     check_inputs()
     run(*PYTHON, SUITE / "test_verify.py")
     if not args.core:
-        if not args.browser or not os.getenv("RUVIS_PATH"):
+        registry = os.getenv("RUVUE_VERIFY_REGISTRY") == "1"
+        if not args.browser or not (registry or os.getenv("RUVIS_PATH")):
             parser.error("Full acceptance requires --browser and RUVIS_PATH")
         browser = args.browser.resolve(strict=True)
-        renderer = Path(os.environ["RUVIS_PATH"]).resolve(strict=True)
-        os.environ["RUVIS_PATH"] = str(renderer)
-        evidence["renderer"] = revision(renderer)
+        if registry:
+            from verify import registry_revision
+            renderer = "crates.io"
+            evidence["renderer"] = registry_revision()
+        else:
+            renderer = Path(os.environ["RUVIS_PATH"]).resolve(strict=True)
+            os.environ["RUVIS_PATH"] = str(renderer)
+            evidence["renderer"] = revision(renderer)
     run("cargo", "test", "--locked", "-p", "ruvue-css", "-p", "ruvue-compiler", "-p", "ruvue-view",
         "-p", "ruvue-backend-ruvis")
     run("cargo", "test", "--locked", "-p", "ruvue-cli", "--test", "tag_contracts",
@@ -136,13 +142,13 @@ def main():
         for mode in ("auto", "manual", "hint"):
             for extra in ([], ["--rust"]):
                 probe(SUITE / "popover.py", "--browser", browser,
-                    "--ruvis-path", renderer, "--mode", mode, "--autofocus", "--blur", *extra)
+                    *([] if registry else ["--ruvis-path", renderer]), "--mode", mode, "--autofocus", "--blur", *extra)
     if hashlib.sha256(cli.read_bytes()).hexdigest() != digest:
         raise SystemExit("CLI changed during acceptance")
     if revision(ROOT) != head:
         raise SystemExit("Source changed during acceptance")
     if not args.core:
-        if revision(renderer) != evidence["renderer"]:
+        if (registry_revision() if registry else revision(renderer)) != evidence["renderer"]:
             raise SystemExit("Renderer changed during acceptance")
         summary = json.loads((ROOT / "target/css-gates/summary.json").read_bytes())
         if summary["cli_sha256"] != digest or not summary["candidate"]:
