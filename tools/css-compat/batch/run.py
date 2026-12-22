@@ -184,6 +184,10 @@ def check_output(name, work, paints, report, mode):
     frames = [Path(step["screenshot"]) for step in steps if "screenshot" in step]
     require(len(set(frames)) == len(frames), (name, "repeated frame destination"))
     report["inputs"][name]["pixels"] = {p.name: digest(p.read_bytes()) for p in frames}
+    if browser_case.hosted() and report.get("mode") == "seal":
+        # Save frames before case-specific checks move or overwrite them.
+        for frame in frames:
+            (frame.parent / f"raw-{mode}-{frame.name}").write_bytes(frame.read_bytes())
     if name.startswith(("orientation/", "media-logic/")):
         orientation.compare(work / name / "actual.png", work / name / "chrome-frame.png")
     if name.startswith("text_case/") and not report.get("literalComparison") and all(

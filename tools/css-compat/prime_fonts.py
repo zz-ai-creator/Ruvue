@@ -21,10 +21,13 @@ def prime_editor_font(cli, work):
     source = folder / "Alphabet.rv"
     styles = ("font-family:Arial;font-size:36px;font-weight:700",
               "font-family:Consolas;font-size:16px", "font-family:Consolas;font-size:18px",
-              "font-size:18px")
-    buttons = "".join(f'<button style="{style}">ABCDEFGHIJKLMNOPQRSTUVWXYZ</button>' for style in styles)
-    source.write_text('<template><window width="800px" height="240px"><div>' + buttons +
-                      '</div></window></template><style>button { display:block; width:780px; height:56px; }</style>',
+              "font-size:18px", "font-family:Arial;font-size:16px",
+              "font-family:Arial;font-size:22px", "font-family:Arial;font-size:24px",
+              "font-family:Arial;font-size:24px;font-style:italic;font-weight:700")
+    alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789"
+    buttons = "".join(f'<button style="{style}">{alphabet}</button>' for style in styles)
+    source.write_text('<template><window width="1600px" height="480px"><div>' + buttons +
+                      '</div></window></template><style>button { display:block; width:1580px; height:56px; }</style>',
                       encoding="utf8")
     shot = folder / "alphabet.png"
     scenario = folder / "steps.json"
@@ -35,7 +38,7 @@ def prime_editor_font(cli, work):
     require(not child.returncode, child.stdout[:2000])
     verify_actions(json.loads(child.stdout), steps)
     with Image.open(shot) as image:
-        require(image.size == (800, 240) and len(image.convert("RGB").getcolors(image.width * image.height)) > 10,
+        require(image.size == (1600, 480) and len(image.convert("RGB").getcolors(image.width * image.height)) > 10,
                 "Missing editor font rasterization")
     return digest(shot.read_bytes())
 

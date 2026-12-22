@@ -99,15 +99,17 @@ def visual_receipts(batch, goldens):
 
 
 def paired_pixels(batch):
+    mismatches = []
     for name, record in batch["inputs"].items():
         expected = batch["generated"]["inputs"][name]["pixels"]
         frames = sum(step["action"] == "screenshot" for step in record["results"])
         require(len(expected) == frames and all(re.fullmatch(r"[0-9a-f]{64}", sha) for sha in expected.values()),
                 f"Missing or invalid screenshot evidence in {name}")
-        require(record["pixels"] == expected, f"IR/generated screenshot mismatch in {name}")
-        if record["behavior"] == "script":
-            require(batch["quickjs"]["inputs"][name]["pixels"] == expected,
-                    f"QuickJS/generated screenshot mismatch in {name}")
+        if record["pixels"] != expected:
+            mismatches.append(f"IR/generated screenshot mismatch in {name}")
+        if record["behavior"] == "script" and batch["quickjs"]["inputs"][name]["pixels"] != expected:
+            mismatches.append(f"QuickJS/generated screenshot mismatch in {name}")
+    require(not mismatches, "\n".join(mismatches))
 
 
 if __name__ == "__main__":
