@@ -58,6 +58,21 @@ class VisualTests(unittest.TestCase):
             with self.assertRaises(AssertionError):
                 self.check(actual, "glyph")
 
+    def test_border_is_outside_text(self):
+        actual = self.image.copy()
+        actual.putpixel((5, 3), (254, 255, 255))
+        with policy.replay(self.record, self.record.copy()):
+            with self.assertRaisesRegex(AssertionError, "outside reviewed regions"):
+                policy.compare(self.image, actual, [("glyph", 4, 4, 16, 18, 16, (4, 4, 32, 32))])
+
+    def test_inverted_ink(self):
+        self.image = Image.new("RGB", (40, 40), "#808080")
+        actual = self.image.copy()
+        for im, color in [(self.image, "#202020"), (actual, "#e0e0e0")]:
+            ImageDraw.Draw(im).rectangle((5, 5, 12, 17), fill=color)
+        with self.assertRaisesRegex(AssertionError, "ink color"):
+            self.check(actual, "glyph")
+
     def test_shadow(self):
         actual = self.image.copy()
         actual.putpixel((14, 9), (253, 253, 253))

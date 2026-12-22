@@ -86,7 +86,8 @@ def check(report, desktop, batch, baseline, revision, level):
 
 def visual_receipts(batch, goldens):
     require(goldens["profile"] == batch["visualProfile"] == "windows-warp-v1"
-            and batch["renderer"] == goldens["renderer"], "Wrong visual environment")
+            and batch["renderer"] == goldens["renderer"]
+            and batch["chrome"] == goldens["chromeVersion"], "Wrong visual environment")
     require(len(goldens["cases"]) >= 5, "Missing visual references")
     for name, expected in goldens["cases"].items():
         for run in [batch, batch["generated"]] + ([batch["quickjs"]] if name in batch["quickjs"]["inputs"] else []):
@@ -94,10 +95,16 @@ def visual_receipts(batch, goldens):
             for key in ("files", "scenario", "pixels", "chrome"):
                 require(record[key] and record[key] == expected[key], f"Visual drift in {name} {key}")
             require(len(record["visual"]) == expected["comparisons"] > 0, f"Incomplete regions in {name}")
+    paired_pixels(batch)
+
+
+def paired_pixels(batch):
     for name, record in batch["inputs"].items():
-        paired = batch["quickjs"]["inputs"].get(name, record)
-        require(paired["pixels"] == batch["generated"]["inputs"][name]["pixels"],
-                f"IR/generated screenshot mismatch in {name}")
+        expected = batch["generated"]["inputs"][name]["pixels"]
+        require(record["pixels"] == expected, f"IR/generated screenshot mismatch in {name}")
+        if record["behavior"] == "script":
+            require(batch["quickjs"]["inputs"][name]["pixels"] == expected,
+                    f"QuickJS/generated screenshot mismatch in {name}")
 
 
 if __name__ == "__main__":

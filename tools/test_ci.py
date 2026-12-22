@@ -4,7 +4,7 @@ import tempfile
 import unittest
 
 from ci_batch import git, prepare
-from ci_evidence import check, inventory
+from ci_evidence import check, inventory, paired_pixels, visual_receipts
 
 
 class Integration(unittest.TestCase):
@@ -94,6 +94,28 @@ class Evidence(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     self.validate()
                 obj[key] = old
+
+
+class VisualReceipts(unittest.TestCase):
+    def test_chrome_drift(self):
+        batch = dict(visualProfile="windows-warp-v1", renderer="pin", chrome="updated")
+        baseline = dict(profile="windows-warp-v1", renderer="pin", chromeVersion="pinned")
+        with self.assertRaisesRegex(ValueError, "visual environment"):
+            visual_receipts(batch, baseline)
+
+    def test_each_engine_is_independent(self):
+        def run():
+            return {"inputs": {"example": {"behavior": "script", "pixels": {"frame.png": "original"}}}}
+        batch = dict(**run(), generated=run(), quickjs=run())
+        paired_pixels(batch)
+        for engine in (batch, batch["generated"], batch["quickjs"]):
+            row = engine["inputs"]["example"]
+            original = row["pixels"]
+            for altered in ({"frame.png": "changed"}, {}):
+                row["pixels"] = altered
+                with self.assertRaises(ValueError):
+                    paired_pixels(batch)
+            row["pixels"] = original
 
 
 if __name__ == "__main__":

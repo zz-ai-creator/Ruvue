@@ -53,8 +53,20 @@ def regions(page):
             if (style.visibility !== 'visible') continue;
             const range = document.createRange();
             range.selectNodeContents(text);
-            for (const rect of range.getClientRects())
-                add("glyph",rect,parseFloat(style.fontSize));
+            let clip = [0, 0, innerWidth, innerHeight];
+            for (let node=text.parentElement; node; node=node.parentElement) {
+                const s=getComputedStyle(node), r=node.getBoundingClientRect();
+                const widths=["Left","Top","Right","Bottom"].map(side=>parseFloat(s["border"+side+"Width"]));
+                if (!widths.some(Boolean)) continue;
+                clip=[Math.max(clip[0],Math.ceil(r.left+widths[0])),
+                      Math.max(clip[1],Math.ceil(r.top+widths[1])),
+                      Math.min(clip[2],Math.floor(r.right-widths[2])),
+                      Math.min(clip[3],Math.floor(r.bottom-widths[3]))];
+            }
+            for (const rect of range.getClientRects()) {
+                if (rect.width && rect.height)
+                    regions.push(["glyph",rect.left,rect.top,rect.right,rect.bottom,parseFloat(style.fontSize),clip]);
+            }
         }
         for (const input of document.querySelectorAll("input[type=checkbox]:checked")) {
             const style = getComputedStyle(input);
@@ -88,8 +100,9 @@ def glyph(a, b, em):
     bounds = [ink.point(lambda v: 255 if v >= 48 else 0).getbbox() for ink in inks]
     require(all(bounds), ("missing glyphs", bounds))
     # Compare ink hue independent of subpixel text coverage.
-    vectors = [ImageStat.Stat(ImageChops.difference(im, paper)).sum for im in (a, b)]
-    hues = [[v / max(rgb) for v in rgb] for rgb in vectors]
+    vectors = [[v-bg for v,bg in zip(ImageStat.Stat(im).mean, backgrounds[0])] for im in (a, b)]
+    require(all(any(rgb) for rgb in vectors), "no net contrast")
+    hues = [[v / max(map(abs, rgb)) for v in rgb] for rgb in vectors]
     require(max(abs(x-y) for x,y in zip(*hues)) <= .12, ("ink color", hues))
     limit = max(1, math.ceil(em / 4))
     require(max(abs(x-y) for x,y in zip(*bounds)) <= limit, ("ink bounds", bounds))
@@ -141,10 +154,11 @@ def compare(a, b, zones, clip=None):
     stats.update(clip=clip, regions=[])
     evidence.append(stats)
     remaining = ImageChops.difference(a,b)
-    for kind,x,y,r,d,em in zones:
+    for kind,x,y,r,d,em,*limits in zones:
+        inner = limits[0] if limits else clip
         pad = math.ceil(em/4) if kind == "glyph" else 0
-        rect = (max(left,math.floor(x)-pad),max(top,math.floor(y)-pad),
-                min(right,math.ceil(r)+pad),min(bottom,math.ceil(d)+pad))
+        rect = (max(left,inner[0],math.floor(x)-pad),max(top,inner[1],math.floor(y)-pad),
+                min(right,inner[2],math.ceil(r)+pad),min(bottom,inner[3],math.ceil(d)+pad))
         if rect[2] <= rect[0] or rect[3] <= rect[1]:
             continue
         source, target = a.crop(rect), b.crop(rect)
