@@ -390,6 +390,34 @@ impl Preview {
             TAGS[index]
         }
     }
+    // Optional detail for paired native-window traces. Keep it out of timed
+    // actions and the public tree. Match visible rows by key, never by index.
+    fn window_trace(&self) -> Json {
+        let id = |node| self.live.mounted.values()
+            .find(|m| Some(m.handle) == node).map(|m| m.instance);
+        let mut scroll = Vec::new();
+        let mut nodes = Vec::new();
+        for d in self.scene.display_list() {
+            let h = d.node;
+            let Some((k, m)) = self.live.mounted.iter().find(|(_, m)| m.handle == h) else {continue};
+            if let Some((offset, max)) = self.scene.scroll_range(h) {
+                scroll.push(json!({"id":m.instance, "offset":offset, "max":max}));
+            }
+            let state = self.scene.control_state(h).ok();
+            let selection = self.scene.editor(h).filter(|e| !e.is_password()).map(|e|
+                json!({"selected":e.selected(), "caret":e.text()[..e.position()].chars().count(),
+                       "composing":e.composing(), "display":e.display_text()}));
+            let epoch = None::<u64> /* @probe_epoch */;
+            nodes.push(json!({"id":m.instance,"site":k.0,"path":k.1,"epoch":epoch,
+                "generation":m.generation,"clip":d.clip.edges(),"selection":selection,
+                "focusVisible":state.as_ref().map(|s|s.focus_visible),
+                "pressed":state.as_ref().map(|s|s.pressed)}));
+        }
+        json!({"focused":id(self.scene.focused()), "captured":id(self.scene.captured()),
+            "hovered":id(self.scene.hovered()), "pressed":id(self.scene.pressed_node()),
+            "modality":self.scene.last_input_modality().map(|v|format!("{v:?}")),
+            "scroll":scroll, "nodes":nodes})
+    }
     fn elements(&self) -> Vec<Json> {
         let snapshot = self.scene.snapshot().expect("rendered scene");
         snapshot.views.into_iter().map(|v|{
@@ -698,6 +726,9 @@ fn execute_options(opts: Json, closing: &mut Option<std::time::Instant>) -> Chec
                     sample["frame"] = json!(hash.finish());
                     sample["elements"] = json!(app.elements());
                     sample["events"] = json!(app.events);
+                    if opts["windowProbe"] == true {
+                        sample["window"] = app.window_trace();
+                    }
                 }
                 samples.push(sample);
             }

@@ -154,6 +154,10 @@ fn measure_native(dir: &Path, steps: Value) -> Vec<Value> {
 }
 
 fn measure_collection(dir: &Path, steps: Value, prune: bool) -> Vec<Value> {
+    measure_options(dir, steps, prune, false)
+}
+
+fn measure_options(dir: &Path, steps: Value, prune: bool, window_probe: bool) -> Vec<Value> {
     use std::{io::Write, process::Stdio};
     fs::write(dir.join("initial.json"), r#"[{"advanceMs":1}]"#).unwrap();
     let host = invoke(dir, &["test", "App.rv", "--scenario", "initial.json"], true);
@@ -161,8 +165,12 @@ fn measure_collection(dir: &Path, steps: Value, prune: bool) -> Vec<Value> {
     assert_eq!(host["behavior"], "rust");
     let mut view = invoke(dir, &["emit", "App.rv"], true)["view"].take();
     view["mode"] = "inspect".into();
+    let command = serde_json::json!({
+        "command": "measure", "theme": "light", "scale": 1,
+        "verifyFrames": true, "windowProbe": window_probe
+    });
     let mut process = Command::new(host["executable"].as_str().unwrap())
-        .arg(r#"{"command":"measure","theme":"light","scale":1,"verifyFrames":true}"#)
+        .arg(command.to_string())
         .env("RUVUE_NATIVE_PAINT_ONLY", "1")
         .env("RUVUE_NATIVE_PRUNE", if prune { "1" } else { "0" })
         .env("RUVUE_TRACE", "1")
@@ -1057,6 +1065,46 @@ fn init()->State{ State{items:vec!["x".into(),"x".into()]} }
             .unwrap()
             .contains("duplicate key")
     );
+}
+
+#[test]
+#[ignore = "builds a native Rust viewport with interactive child components"]
+fn native_window_reference() {
+    let fixture = Fixture::new();
+    let source = root().join("apps/cli/tests/fixtures/rust/viewport");
+    for (src, dest) in [
+        ("Interaction.rv", "App.rv"),
+        ("InteractionRow.rv", "InteractionRow.rv"),
+    ] {
+        fs::copy(source.join(src), fixture.0.join(dest)).unwrap();
+    }
+    let steps: Value =
+        serde_json::from_slice(&fs::read(source.join("interaction.json")).unwrap()).unwrap();
+    let frames = measure_options(&fixture.0, steps.clone(), true, true);
+    let all = measure_options(&fixture.0, steps, false, true);
+    assert_eq!(frames.len(), all.len());
+    for (a, b) in frames.iter().zip(all.iter()) {
+        for field in ["frame", "elements", "events", "window"] {
+            assert_eq!(a[field], b[field], "{field}");
+        }
+    }
+    assert!(frames.iter().any(|f| f["window"]["captured"].is_number()));
+    assert!(
+        frames
+            .iter()
+            .any(|f| f["window"]["scroll"][0]["offset"] == 24.0)
+    );
+    let first = |i: usize| {
+        frames[i]["elements"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|e| e["role"] == "Button" && e["label"] == "Row 1")
+            .unwrap()["id"]
+            .clone()
+    };
+    assert_eq!(first(0), first(4));
+    assert_ne!(first(0), first(frames.len() - 1));
 }
 
 #[test]

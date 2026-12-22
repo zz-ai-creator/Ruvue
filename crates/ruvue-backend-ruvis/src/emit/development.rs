@@ -560,6 +560,7 @@ impl Program {
                 }"#);
             code.push_str(
                 &tail
+                    .replace("None::<u64> /* @probe_epoch */", "Some(k.2)")
                     .replace("Bridge::start(SCRIPT, ", "Bridge::start(")
                     .replace(
                         "// @await_tasks",

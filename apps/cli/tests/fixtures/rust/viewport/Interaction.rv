@@ -1,0 +1,44 @@
+<template>
+  <window title="Rust interaction reference" width="360px" height="320px">
+    <div class="stack">
+      <button class="edge" @click="remove_later()">Before</button>
+      <div class="viewport">
+        <InteractionRow v-for="item in items" :key="item.id" :label="item.label" :disabled="item.disabled"/>
+      </div>
+      <button class="edge" @click="restore()">After</button>
+    </div>
+  </window>
+</template>
+
+<script lang="rust">
+use crate::views::InteractionRow;
+
+struct Item { id: i32, label: String, disabled: bool }
+struct State { items: Vec<Item> }
+
+fn item(id: i32) -> Item {
+    Item { id, label: format!("Row {id}"), disabled: id == 2 }
+}
+
+fn init() -> State {
+    State { items: (1..=1000).map(item).collect() }
+}
+
+impl State {
+    fn remove_later(&mut self, tasks: &mut Tasks<Self>) {
+        tasks.after("remove", 30, |s| s.items.retain(|item| item.id != 1)).unwrap();
+    }
+
+    fn restore(&mut self) {
+        if self.items[0].id != 1 {
+            self.items.insert(0, item(1));
+        }
+    }
+}
+</script>
+
+<style scoped>
+.stack { display: flex; flex-direction: column; }
+.edge { height: 40px; flex-shrink: 0; }
+.viewport { display: flex; flex-direction: column; overflow-y: auto; height: 240px; flex-shrink: 0; }
+</style>

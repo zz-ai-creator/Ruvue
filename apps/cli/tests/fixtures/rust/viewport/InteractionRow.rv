@@ -1,0 +1,25 @@
+<template>
+  <div class="row">
+    <button :disabled="disabled" @click="schedule()">{{ label }}</button>
+    <text>{{ label }} clicks {{ clicks }} ticks {{ ticks }}</text>
+  </div>
+</template>
+
+<script lang="rust">
+struct Props { label: String, disabled: bool }
+#[derive(Default)]
+struct State { clicks: i32, ticks: i32 }
+
+impl State {
+    fn schedule(&mut self, tasks: &mut Tasks<Self>) {
+        self.clicks += 1;
+        tasks.after("tick", 100, |s| s.ticks += 1).unwrap();
+    }
+}
+</script>
+
+<style scoped>
+.row { display: flex; flex-direction: row; align-items: center; height: 24px; flex-shrink: 0; overflow: hidden; }
+button { height: 24px; width: 100px; }
+text { font-size: 14px; line-height: 20px; }
+</style>
