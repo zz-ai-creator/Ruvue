@@ -49,6 +49,9 @@ if __name__ == "__main__":
             samples=out/f"{n}-{mode}.txt"
             prior = samples.stat().st_size if samples.exists() else 0
             os.environ["EDITOR_STEP_LOG"]=str(samples.resolve())
+            frames = ("tail", "head", "return")
+            for key in frames:
+                (out / f"{key}.png").unlink(missing_ok=True)
             result = hosts.run(cli.resolve(),out,mode)
             if result.returncode:
                 raise RuntimeError((result.stdout+result.stderr)[:500])
@@ -59,8 +62,9 @@ if __name__ == "__main__":
                 steps = samples.read_bytes()[prior:].decode().splitlines()
                 assert [int(s.split()[0]) for s in steps] == list(range(len(actions)))
                 print("us", [int(s.split()[1]) for s in steps])
-            for key in ("tail","head","return"):
+            for key in frames:
                 pic=Image.open(out/f"{key}.png").convert("RGB")
+                assert pic.size == (400, 200), (mode, key, pic.size)
                 pic.save(out/f"{n}-{mode}-{key}.png")
                 if mode=="off":
                     assert ImageChops.difference(pic,Image.open(out/f"{n}-required-{key}.png")).getbbox() is None

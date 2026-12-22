@@ -337,6 +337,7 @@
     "native_list_static_rows": ["hosts"],
     "native_list_trace_partitions_work": ["hosts"],
     "native_list_viewport": ["hosts"],
+    "native_window_reference": ["hosts"],
     "native_measurement_reads_one_document_without_a_reload_receiver": ["desktop", "features", "workspace"],
     "native_public_api_preserves_names_and_presence": ["desktop", "features", "workspace"],
     "native_rejection_includes_the_import_chain": ["cli", "workspace"],

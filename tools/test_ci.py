@@ -4,7 +4,36 @@ import tempfile
 import unittest
 
 from ci_batch import git, prepare
+from verify_ci import inspector_host
 from ci_evidence import check, inventory, paired_pixels, visual_receipts
+
+
+class InspectorEvidence(unittest.TestCase):
+    def test_rejects_plain_host_wrong_engine_and_missing_view(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            exe = root / "app.exe"
+            exe.touch()
+            view = exe.with_suffix(".rvui")
+            manifest = root / "Cargo.toml"
+            main = root / "main.rs"
+            manifest.write_text('[dependencies]\nruvis={features=["inspector-live"]}')
+            main.write_text('scene.start_inspector()')
+            report = dict(ok=True, executable=str(exe), engine="quickjs")
+            with self.assertRaisesRegex(ValueError, "Uninstrumented"):
+                inspector_host(report, "quickjs")
+            main.write_text('scene.start_inspector(); scene.set_inspector_provider("ruvue",Some(data))')
+            inspector_host(report, "quickjs")
+            with self.assertRaisesRegex(ValueError, "native"):
+                inspector_host(report, "native")
+            report.update(engine="native", execution="rust-view", view=str(view))
+            with self.assertRaisesRegex(ValueError, "view"):
+                inspector_host(report, "native")
+            view.write_bytes(b"view")
+            inspector_host(report, "native")
+            manifest.write_text('[dependencies]\nruvis={features=[]}')
+            with self.assertRaisesRegex(ValueError, "Uninstrumented"):
+                inspector_host(report, "native")
 
 
 class Integration(unittest.TestCase):

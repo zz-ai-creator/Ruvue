@@ -154,7 +154,7 @@ def measure(cli, app, out, executable=None, webview=None):
             page.close()
         browser.close()
     result['properties'] = sorted(set(re.findall(r'([a-z-]+)\s*:', source.split('<style scoped>')[1])))
-    result['tags'] = sorted(set(re.findall(r'<([a-z0-9]+)\b', source.split('<template>')[1].split('</template>')[0])))
+    result['tags'] = sample_tags(source)
     if len(result['rows']) != 28 or set(result['rows']) != set(native):
         raise ValueError("Gallery IDs or sample count changed. Check the two render trees.")
     images = {k: Image.open(out / (k + '.png')).convert('RGB') for k in ['chrome','plugin','native']}
@@ -233,6 +233,25 @@ def check_pixels(folder, result, limits):
     return errors
 
 
+def sample_tags(source):
+    template = source.split('<template>')[1].split('</template>')[0]
+    return sorted(set(re.findall(r'<([a-z0-9]+)\b', template)))
+
+
+def check_inventory(folder, elements, tags):
+    current = json.loads((ROOT / 'docs/reference/capabilities.json').read_bytes())['elements']
+    frozen = set(LOCK['elements'])
+    errors = []
+    if sorted(elements) != sorted(current) or not frozen.issubset(current):
+        errors.append(folder + ' component inventory changed')
+    # path is an SVG child, not a standalone Ruvue component.
+    expected = {'window', 'div', 'text', 'img', 'textarea'} if folder == 'Css' else (
+        (frozen - {'dialog', 'surface'}) | {'path'})
+    if sorted(tags) != sorted(expected):
+        errors.append(folder + ' sample inventory changed')
+    return errors
+
+
 def report(strict, check=False, matrix=None, corners=None):
     limits = LOCK
     regressions = []
@@ -244,8 +263,7 @@ def report(strict, check=False, matrix=None, corners=None):
         result = json.loads((root / 'report.json').read_text(encoding='utf8'))
         if check:
             expected = limits[folder]
-            if sorted(result['elements']) != limits['elements']:
-                regressions.append("component inventory changed")
+            regressions.extend(check_inventory(folder, result['elements'], result['tags']))
             if result['properties'] != expected['properties'] or sorted(result['rows']) != expected['samples']:
                 regressions.append(folder + " coverage changed")
             regressions.extend(check_pixels(folder, result, limits))

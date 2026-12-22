@@ -2,7 +2,7 @@
 
 在 VS Code 中打开 App.rv 或 Css.rv，使用 Ruvue 0.3.3 的侧边预览。App.rv 中的 ref 只供原生运行时初始化表单。插件不执行组件代码。
 
-- App.rv 包含当前 CLI 列出的 27 个标签中的 25 个。28 个区域覆盖默认控件、变体、盒模型和溢出。window 对应固定尺寸的 main，text 对应 span，switch 只对照静态文字，option 和 br 等按所属控件比较。
+- App.rv 覆盖封版清单中 27 个标签里的 25 个。当前 CLI 元素清单另与能力参考逐项核对。28 个区域覆盖默认控件、变体、盒模型和溢出。window 对应固定尺寸的 main，text 对应 span，switch 只对照静态文字，option 和 br 等按所属控件比较。
 - Dialog.rv 单独测试打开及关闭。surface 使用 ../bitmap/App.rv 的原生帧。二者均不计入像素一致率。
 - Css.rv 组合使用 105 种属性和一个自定义变量。覆盖声明不代表穷举属性值、优先级、组合、动画过程或交互状态。transition 和 animation 仅检查静态状态。
 - Chrome 参考页只为画布和样例容器设置基本几何约束。插件列使用 Chrome 加载插件输出的 HTML，图片由同一个本地测试资源提供。真实 Webview 列由 VS Code 开发宿主打开相同文件并调用 ruvue.openPreview，包含主题注入。

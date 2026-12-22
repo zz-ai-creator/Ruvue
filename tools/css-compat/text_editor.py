@@ -72,13 +72,17 @@ SELECTION
     (out/"steps.json").write_text(json.dumps(actions))
     hosts=NativeHosts()
     from PIL import Image,ImageChops
+    frames = ("first", "selected")
     for mode in ["required","off"]:
+        for key in frames:
+            (out / f"{key}.png").unlink(missing_ok=True)
         result=hosts.run(cli.resolve(),out,mode)
         if result.returncode:
             print(result.stdout.decode(errors="replace")[:1400])
             raise RuntimeError(result.stderr[:400])
-        for key in ["first","selected"]:
+        for key in frames:
             pic=Image.open(out/(key+".png")).convert("RGB")
+            assert pic.size == (360, 320), (mode, key, pic.size)
             pic.save(out/(key+"-"+mode+".png"))
             if mode=="off":
                 assert not ImageChops.difference(pic,Image.open(out/(key+"-required.png"))).getbbox()

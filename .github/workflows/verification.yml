@@ -44,8 +44,9 @@ jobs:
         run: python tools/verify_ci.py scope
       - run: python tools/test_verify.py
       - run: python tools/test_ci.py
-      - run: python -m pip install pillow
+      - run: python -m pip install pillow playwright
       - run: python tools/css-compat/test_visual_policy.py
+      - run: python tools/test_browser_defaults.py
       - run: cargo fmt --all --check
 
   affected:
@@ -179,7 +180,7 @@ jobs:
     needs: scope
     if: needs.scope.outputs.full == 'true' || startsWith(github.head_ref, 'codex/ci-pilot-')
     runs-on: windows-2025
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
         with:
@@ -197,8 +198,9 @@ jobs:
       - run: |
           $renderer = (Resolve-Path target/renderer).Path
           "RUVIS_PATH=$renderer" >> $env:GITHUB_ENV
-          python -m pip install pillow psutil
-      - run: cargo build --locked -p ruvue-cli
+          python -m pip install pillow playwright psutil
+      - id: cli
+        run: cargo build --locked -p ruvue-cli
       - name: Confirm P10/P11 projection, eviction and million-row state
         run: |
           Get-CimInstance Win32_Processor | Select-Object Name
@@ -207,6 +209,36 @@ jobs:
           foreach ($file in 'projection', 'public-fixed', 'million', 'memory') {
             if (!(Test-Path "target/m38-window/$file.json")) { throw "Missing $file report" }
           }
+      - name: Check editor declaration support and diagnostics
+        if: ${{ !cancelled() && steps.cli.outcome == 'success' }}
+        run: python tools/css-compat/text_editor.py target/debug/ruvue.exe target/editor/probes --modern
+      - name: Compare editor selection and typography on both Rust hosts
+        if: ${{ !cancelled() && steps.cli.outcome == 'success' }}
+        run: python tools/css-compat/text_editor.py target/debug/ruvue.exe target/editor/text --exercise --modern
+      - name: Exercise multiline navigation on both Rust hosts
+        if: ${{ !cancelled() && steps.cli.outcome == 'success' }}
+        run: python tools/css-compat/editor_long.py target/debug/ruvue.exe target/editor/long 1000
+      - name: Compare inline bidi against Chrome
+        if: ${{ !cancelled() && steps.cli.outcome == 'success' }}
+        run: python tools/css-compat/inline_bidi.py target/debug/ruvue.exe --browser "$env:ProgramFiles/Google/Chrome/Application/chrome.exe"
+      - name: Compare paragraph wrapping against Chrome
+        if: ${{ !cancelled() && steps.cli.outcome == 'success' }}
+        run: python tools/css-compat/run_paragraphs.py target/debug/ruvue.exe --browser "$env:ProgramFiles/Google/Chrome/Application/chrome.exe"
+      - name: Build instrumented Rust and QuickJS Inspector hosts
+        if: ${{ !cancelled() && steps.cli.outcome == 'success' }}
+        env:
+          RUVUE_INSPECTOR_BUILD: '1'
+        run: |
+          $env:RUVUE_CACHE_DIR = "$PWD/target/live/cache"
+          New-Item -ItemType Directory -Force target/live | Out-Null
+          Copy-Item -LiteralPath tools/m38/CounterRow.rv -Destination target/live/
+          (Get-Content -LiteralPath tools/m38/Window.rv -Raw).Replace('id="results"', 'id="results" windowing="fixed"') |
+            Set-Content target/live/Window.rv -Encoding utf8NoBOM
+          target/debug/ruvue.exe build target/live/Window.rv --engine native --json >target/live/build.json
+          if ($LASTEXITCODE) { throw 'Inspector Rust build failed' }
+          target/debug/ruvue.exe build examples/counter/Counter.rv --engine quickjs --json >target/live/ts.json
+          if ($LASTEXITCODE) { throw 'Inspector QuickJS build failed' }
+          python tools/verify_ci.py inspector target/live
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -216,6 +248,11 @@ jobs:
             target/verification/windows-fonts.json
             target/m38-window/*.json
             target/m38-window/*.png
+            target/editor/**/*.png
+            target/editor/**/*.json
+            target/css-inline-bidi-separated/*.png
+            target/css-run-paragraphs/*.png
+            target/live/*.json
 
   gate:
     name: ${{ github.event.pull_request.draft && 'Draft feedback' || 'Ruvue Gate' }}

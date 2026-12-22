@@ -1,10 +1,25 @@
 """Exercise the gate without launching Chrome or changing a reference."""
+import json
 from pathlib import Path
 import runpy
 import tempfile
 import unittest
 
 gate = runpy.run_path(str(Path(__file__).with_name('browser-defaults.py')))
+
+
+class InventoryGate(unittest.TestCase):
+    def test_live_contract_and_frozen_gallery(self):
+        elements = json.loads((gate['ROOT'] / 'docs/reference/capabilities.json').read_bytes())['elements']
+        check = gate['check_inventory']
+        for folder in ('App', 'Css'):
+            with self.subTest(folder=folder):
+                tags = gate['sample_tags']((gate['EXAMPLES'] / (folder + '.rv')).read_text('utf8'))
+                self.assertEqual(check(folder, elements, tags), [])
+                self.assertTrue(check(folder, elements[:-1], tags))
+                self.assertTrue(check(folder, elements + ['unknown'], tags))
+                self.assertTrue(check(folder, elements, tags[:-1]))
+                self.assertTrue(check(folder, elements, tags + ['unknown']))
 
 
 class CornerGate(unittest.TestCase):
