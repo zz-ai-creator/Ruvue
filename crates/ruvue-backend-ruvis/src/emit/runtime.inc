@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 const _: () = assert!(ui::CONTRACT_VERSION == 1);
 type Row = BTreeMap<String, String>;
+type ListRows = Vec<Row>;
 #[derive(Default)]
 struct Model {
     revisions: BTreeMap<String,u64>,
@@ -11,17 +12,18 @@ struct Model {
     // @native_drafts
     // @surface_model
     fields: Row,
-    lists: BTreeMap<String, Vec<Row>>,
-    nested_lists: BTreeMap<String, BTreeMap<String, Vec<Row>>>,
+    lists: BTreeMap<String, ListRows>,
+    empty_rows: ListRows,
+    nested_lists: BTreeMap<String, BTreeMap<String, ListRows>>,
     switches: usize,
 }
 impl Model {
-    fn rows(&self, name: &str, parent: Option<&Row>) -> Result<&[Row], String> {
+    fn rows(&self, name: &str, parent: Option<&Row>) -> Result<&ListRows, String> {
         if let Some(groups) = self.nested_lists.get(name) {
             let key = parent.and_then(|p| p.get("rvKey")).ok_or("Missing list parent")?;
-            Ok(groups.get(key).map(Vec::as_slice).unwrap_or_default())
+            Ok(groups.get(key).unwrap_or(&self.empty_rows))
         } else {
-            self.lists.get(name).map(Vec::as_slice).ok_or_else(|| format!("Missing list {name}"))
+            self.lists.get(name).ok_or_else(|| format!("Missing list {name}"))
         }
     }
 }

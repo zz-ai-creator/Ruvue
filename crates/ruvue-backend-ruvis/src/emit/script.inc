@@ -158,7 +158,7 @@ impl Bridge {
                     list.push(item);
                 }
                 // @nested_lists
-                model.lists.insert(name.into(), list);
+                model.lists.insert(name.into(), list.into());
             } else {
                 model.fields.insert(name.into(), raw);
             }
@@ -537,6 +537,10 @@ impl Bridge {
             self.session.worker.push("__rvNativeDeliver",vec![Value::String(message)],Policy::Ordered)?;
             Ok(true)
         }else{Ok(false)}
+    }
+    fn request_rows(&mut self,live:&Live,scene:&Scene)->Result<bool,String>{
+        // @request_rows
+        Ok(false)
     }
     fn frame(&mut self) -> ScriptResult<bool> {
         if self.session.worker.queued()==0{self.native_message(None)?;}
