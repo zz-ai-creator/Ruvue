@@ -69,6 +69,16 @@ def check_pages(cap, errors):
     for required in ("README.md", "README.zh-CN.md"):
         if not (ROOT / required).is_file():
             errors.append(f"Missing {required}")
+    for asset in (DOC / "media").rglob("*"):
+        if not asset.is_file():
+            continue
+        if asset.stat().st_size == 0:
+            errors.append(f"Empty documentation asset: {asset.relative_to(ROOT)}")
+        elif asset.suffix.lower() == ".json":
+            try:
+                json.loads(asset.read_bytes())
+            except (ValueError, UnicodeError) as error:
+                errors.append(f"Invalid documentation JSON: {asset.relative_to(ROOT)}: {error}")
     contracts = cap["elementContracts"]
     counter = (ROOT / "examples/rust-counter/Counter.rv").read_text(encoding="utf8").strip()
     # Resolve local paths relative to each document, skipping code samples.

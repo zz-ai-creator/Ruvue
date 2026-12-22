@@ -9,6 +9,9 @@ import sys
 from verify import affected, output
 
 JOBS = ("markdown", "generated", "contracts", "editor", "affected", "portable", "projection", "desktop")
+# docs/media is reserved for published illustrations and data, never test inputs.
+MEDIA_SUFFIXES = {".svg", ".png", ".jpg", ".jpeg", ".webp", ".gif", ".avif",
+                  ".webm", ".mp4", ".json", ".csv"}
 EXAMPLES = {
     "dashboard": ("App", "test"),
     "rust-tasks": ("App", "test"),
@@ -38,14 +41,12 @@ def select(files, metadata=None):
     for path in sorted(files):
         if path.startswith("docs/reference/") or path in {"docs/guide/templates.md", "docs/guide/templates.zh-CN.md"} or path in {"tools/docs.py", "tools/doc_query.py"}:
             jobs.add("generated")
+        elif path.startswith("docs/media/") and Path(path).suffix.lower() in MEDIA_SUFFIXES:
+            jobs.add("markdown")
         elif path.startswith("editors/vscode/"):
-            jobs.add("editor")
-            if path.endswith(".md"):
-                jobs.add("markdown")
+            jobs.add("markdown" if path.endswith(".md") else "editor")
         elif path in {"README.md", "README.zh-CN.md", "AGENTS.md"} or (
                 path.startswith(("docs/", "examples/", "tools/")) and path.endswith(".md")):
-            jobs.add("markdown")
-        elif path.startswith("docs/media/") and path.endswith((".svg", ".png", ".jpg", ".webp")):
             jobs.add("markdown")
         elif path.startswith("types/") and path.endswith(".d.ts"):
             domains.add("web")
@@ -93,7 +94,7 @@ def select(files, metadata=None):
         jobs.discard("markdown")
     reasons = []
     if "markdown" in jobs:
-        reasons.append("Static pages and media links.")
+        reasons.append("Static pages, links and documentation assets.")
     if "generated" in jobs:
         reasons.append("Generated reference or example source.")
     if "editor" in jobs:

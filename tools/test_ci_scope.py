@@ -16,6 +16,21 @@ class ScopeTests(unittest.TestCase):
         for path in ("tools/docs.py", "docs/reference/elements.md", "docs/guide/templates.md"):
             self.assertEqual(ci.select(docs + [path])["jobs"], ["generated"])
 
+    def test_published_assets_are_not_test_inputs(self):
+        docs = ["README.md", "README.zh-CN.md", "docs/compatibility/libraries.md",
+                "docs/media/css-gallery.json", "docs/media/css-gallery.png",
+                "examples/css-gallery/README.md", "tools/css-compat/DIFFERENCES.md",
+                "editors/vscode/README.md"]
+        for asset in ("docs/media/css-gallery.json", "docs/media/screens/demo.JPEG",
+                      "docs/media/chart.csv", "docs/media/demo.webm"):
+            self.assertEqual(ci.select([asset])["jobs"], ["markdown"])
+        self.assertEqual(ci.select(docs)["jobs"], ["markdown"])
+        self.assertEqual(ci.select(docs + ["docs/reference/css-probes.json"])["jobs"], ["generated"])
+        self.assertIn("affected", ci.select(docs + ["examples/counter/smoke.json"])["jobs"])
+        for path in ("tools/ci-baseline.json", "tools/css-compat/visual-cases.json",
+                     "examples/css-gallery/smoke.json", "docs/media/generate.py", "docs/other.json"):
+            self.assertIn("desktop", ci.select(docs + [path])["jobs"], path)
+
     def test_fail_closed(self):
         for path in ("Cargo.lock", "crates/ruvue-css/Cargo.toml", "crates/ruvue-parser/README.md",
                      "apps/cli/src/starter-agents.md", "crates/ruvue-view/src/lib.rs",
