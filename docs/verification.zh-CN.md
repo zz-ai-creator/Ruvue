@@ -6,8 +6,8 @@
 | --- | --- | --- |
 | 开发 | `./tools/verify.ps1 -Level L0` | 格式和工作区静态检查 |
 | 开发 | `./tools/verify.ps1 -Level L1 -Base main` | Git 直接改动的包 |
-| GitHub 草稿 PR | `./tools/verify.ps1 -Level L2 -Base main` | 反向依赖闭包、严格检查、适用的视觉验证 |
-| GitHub 集成 | `./tools/verify.ps1 -Level L3` | Core、默认特性 Clippy、所有 CLI 忽略项、Chrome、独立 V8、网络图片、运行时探针、事件联编、CSS 与 Web 封版、Rust 热构建 |
+| GitHub 开发分支推送 | `./tools/verify.ps1 -Level L2 -Base origin/main` | 反向依赖闭包、严格检查、适用的视觉验证 |
+| GitHub 主线推送 | `./tools/verify.ps1 -Level L3` | Core、默认特性 Clippy、所有 CLI 忽略项、Chrome、独立 V8、网络图片、运行时探针、事件联编、CSS 与 Web 封版、Rust 热构建 |
 | GitHub 发布 | `./tools/verify.ps1 -Level L4` | L3、离线打包演练、release 工作区测试。另附跨平台与真机证据 |
 
 `-Base` 应指定任务起始提交。计算合并基点到工作树的差异，包括暂存、删除、移动两端和未跟踪文件。省略基点只看本地未提交差异。本地 L1 遇到未知影响、空集合、清单和共享边界时停止并要求显式选择包或用例。L2 独立命令遇到这些情况会升级 L3，只在完整环境执行。独立 V8 工程依赖 runtime 与 QuickJS，L2 闭包触及任一即升级。`-Package` 和单独指定的 `-Case` 用于定向复现，交付时由 CI 按基点重选。
@@ -37,13 +37,13 @@ python tools/test_css_parity.py
 
 ### 开发和合入
 
-1. 日常开发提交后附 SHA、CI 链接和待验项即可返回。合入、发布或明确要求验收时等待结果。CI 失败不触发本地全量。开发时运行 L0 或明确范围的 L1。用户要求只跑云端时，连定向测试也交由 Actions。在 PR 描述中提供仍需验证的行为。
-2. 草稿 PR 的 affected 作业在 GitHub 合并提交上按基点运行 L2，包括反向依赖、严格 lint 和适用的浏览器对照。未知影响跑 Core、浏览器稳定性和像素对照、独立 V8，必须在合入前通过 L3。草稿只提供反馈，不能作为准入凭据。
-3. 审阅后可将多项改动合为一个候选。使用 `python tools/ci_batch.py --base BASE_SHA 12@HEAD_SHA_12 15@HEAD_SHA_15`，将示例编号和所有 SHA 替换为已审阅的 40 位实际值。预览只写 Git 对象。加 `--publish` 再次确认远端引用并推送新候选分支。脚本从 origin 读取 main 和 PR 的 head，按给定顺序构造双亲提交，遇到冲突、重复或旧引用停止，不切换工作树。单项可直接用原 PR。
-4. 将目标为 main 的候选 PR 标记为 ready，触发合并结果的 L3。候选包含的提交、基点或合并树改变时，更新候选重新验证。失败先看报告，必要时按原审阅顺序拆批。合入只用普通合并提交，保留各来源历史。合入后核实原 PR 已包含在主线，再清理临时分支。
-5. 仓库所有者在 Settings → Rules → Rulesets 导入 [主线规则](../.github/ruvue-main.ruleset.json)。启用严格最新基点、禁止直推、删除和强推，要求 GitHub Actions 的 `Ruvue Gate` 和 `reference`。前者汇总范围规划、Windows 桌面和两种便携平台，后者验证双语文档、Web、CSS 和编辑器。认证状态以 GitHub 的实际规则与当前候选检查为准。无可用 Runner、跳过必需作业或缺少证据时禁止合入。信任有写权限的维护者。检查名称与应用绑定不会阻止改写工作流本身，工作流、基线及测试变更须单独审阅。
+1. 日常开发按需运行 L0 或 L1。要求仅云端验收时跳过本地测试。推送后报告 SHA、CI 链接和待验项即可返回。失败时通知并向前修复，不自动转本地全量。
+2. 开发分支推送按 origin/main 与当前提交的合并基点执行 L2，覆盖反向依赖、严格检查和适用的视觉对照。未知影响跑 Core、浏览器对照和独立 V8。
+3. 可在本地整合多项改动，核对远端 main 后普通快进推送。无需 PR。远端已前进时先整合新提交，禁止强推。
+4. main 和 release/** 推送、每日任务及可选 PR 执行完整 L3。草稿转正式评审不重复触发。版本标签 v* 执行 L4。发布前必须核对同一提交的完整 Ruvue Gate、reference、标签 L4 和专机结果，缺失或失败时禁止发布。
+5. [主线规则](../.github/ruvue-main.ruleset.json)保留禁止删除及禁止强推。主线允许先推送后验收，已推送不代表已通过。
 
-跨平台任务在 Ubuntu 和 macOS 15 ARM64 上运行 Web、CSS、解析器和视图四库测试。每日、发布分支和版本标签额外运行 `macos-latest`。两次默认 macOS 排队因容量不足取消后，[固定镜像复验](https://github.com/zz-ai-creator/Ruvue/actions/runs/50993663424)在合并提交 `e41d9c1` 通过 82 项，零忽略。独立复验不能代替 PR 门禁。
+跨平台任务在 Ubuntu 和 macOS 15 ARM64 上运行 Web、CSS、解析器和视图四库测试。每日、发布分支和版本标签额外运行 `macos-latest`。两次默认 macOS 排队因容量不足取消后，[固定镜像复验](https://github.com/zz-ai-creator/Ruvue/actions/runs/50993663424)在合并提交 `e41d9c1` 通过 82 项，零忽略。独立复验不能代替 完整验收。
 
 ### 证据与运行环境
 
@@ -80,7 +80,7 @@ python tools/test_css_parity.py
 
 ## 视觉验收
 
-普通草稿按影响范围运行。用于验证 CI 的 `codex/ci-pilot-*` 草稿另跑完整 L3 和跨平台任务，结果仅为草稿反馈。转为正式 PR 后对合并提交重新执行强制门禁。所有回归交给 GitHub 时，本地只编辑及读取证据。
+开发分支的 Branch feedback 仅表示局部反馈。完整验收以对应提交的 Ruvue Gate 和 reference 为准。
 
 - Windows 桌面使用 `windows-warp-v1`。批量绘制与 Gallery 使用 Chrome D3D11 WARP，检查实际设备和光栅化状态。布局场景及独立组件颜色取样保留软件路径，避免同色文字在底色上产生合成噪声。通用字体使用系统 Calibri，明确声明的字体保持原样。保留系统字体哈希、Chrome 版本和原始画面。
 - 计算值、布局、交互和状态断言继续独立执行。响应式六个宽度使用[两套 Chrome 记录](../tools/css-compat/responsive-colors.json)精确检查填充与边界。原生对应桌面 Chrome，托管 Chrome 对应托管参考。1024 宽度的 OKLCH 绿色通道分别为 73 和 74，记录实时相等性。Gallery 仍检查 12 帧及 6 个稳定帧，平均绝对误差上限为 1.5。

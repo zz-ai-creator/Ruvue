@@ -1,11 +1,10 @@
 name: Verification
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
   merge_group:
     types: [checks_requested]
   push:
-    branches: [main, 'release/**']
+    branches: ['**']
     tags: ['v*']
   schedule:
     - cron: '27 2 * * *'
@@ -14,7 +13,7 @@ permissions:
   contents: read
 concurrency:
   group: verify-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref_type == 'branch' && github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/heads/release/')) }}
 env:
   RUVUE_CI_CHROME: hosted
   PYTHONUTF8: '1'
@@ -25,6 +24,7 @@ env:
 
 jobs:
   scope:
+    if: github.event.deleted != true
     runs-on: windows-2025
     outputs:
       full: ${{ steps.plan.outputs.full }}
@@ -39,8 +39,8 @@ jobs:
           python-version: '3.12'
       - id: plan
         env:
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
-          FULL: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft || startsWith(github.head_ref, 'codex/ci-pilot-') }}
+          PR_BASE: ${{ github.event.pull_request.base.sha || 'origin/main' }}
+          FULL: ${{ github.event_name != 'push' || github.ref_type == 'tag' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/') }}
         run: python tools/verify_ci.py scope
       - run: python tools/test_verify.py
       - run: python tools/test_ci.py
@@ -52,7 +52,7 @@ jobs:
 
   affected:
     needs: scope
-    if: github.event_name == 'pull_request' && (needs.scope.outputs.full == 'false' || startsWith(github.head_ref, 'codex/ci-pilot-'))
+    if: needs.scope.outputs.full == 'false'
     runs-on: windows-2025
     timeout-minutes: 120
     steps:
@@ -64,15 +64,12 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install pillow playwright psutil
-      - name: Measure focused feedback on the candidate
-        if: startsWith(github.head_ref, 'codex/ci-pilot-')
-        run: ./tools/verify.ps1 -Level L1 -Package ruvue-css -Report target/verification/focused.json
       - name: Test affected packages, reverse dependencies and visual contracts
         if: needs.scope.outputs.broad == 'false'
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
+          BASE: ${{ github.event.pull_request.base.sha || 'origin/main' }}
         run: ./tools/verify.ps1 -Level L2 -Base $env:BASE
-      - name: Broad PR checks for unknown or shared changes
+      - name: Broad branch checks for unknown or shared changes
         if: needs.scope.outputs.broad == 'true'
         run: python tools/verify.py --level Core --browser-only
       - if: needs.scope.outputs.broad == 'true'
@@ -183,7 +180,7 @@ jobs:
 
   projection:
     needs: scope
-    if: needs.scope.outputs.full == 'true' || startsWith(github.head_ref, 'codex/ci-pilot-')
+    if: needs.scope.outputs.full == 'true'
     runs-on: windows-2025
     timeout-minutes: 75
     steps:
@@ -264,9 +261,9 @@ jobs:
             target/live/*.json
 
   gate:
-    name: ${{ github.event.pull_request.draft && 'Draft feedback' || 'Ruvue Gate' }}
+    name: ${{ needs.scope.outputs.full == 'false' && 'Branch feedback' || 'Ruvue Gate' }}
     needs: [scope, affected, portable, desktop, projection]
-    if: always()
+    if: always() && github.event.deleted != true
     runs-on: ubuntu-latest
     steps:
       - name: Require a complete integration candidate
@@ -274,7 +271,6 @@ jobs:
           SCOPE: ${{ needs.scope.result }}
           FULL: ${{ needs.scope.outputs.full }}
           AFFECTED: ${{ needs.affected.result }}
-          PROBES: ${{ github.event_name == 'pull_request' && startsWith(github.head_ref, 'codex/ci-pilot-') }}
           PROJECTION: ${{ needs.projection.result }}
           DESKTOP: ${{ needs.desktop.result }}
           PORTABLE: ${{ needs.portable.result }}
@@ -282,12 +278,9 @@ jobs:
           test "$SCOPE" = success
           if [ "$FULL" = false ]; then
             test "$AFFECTED" = success
-            if [ "$PROBES" = true ]; then test "$PROJECTION" = success; fi
-            echo "Draft PR provides feedback only. Mark the combined candidate ready for the required Ruvue Gate."
             exit 0
           fi
           test "$FULL" = true
-          if [ "$PROBES" = true ]; then test "$AFFECTED" = success; fi
           test "$DESKTOP" = success
           test "$PROJECTION" = success
           test "$PORTABLE" = success
