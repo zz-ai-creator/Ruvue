@@ -61,7 +61,7 @@ def verify_imports(imports):
     if set(detail) != cases:
         raise ValueError("Missing warning trace")
     baseline = json.loads((HERE / "warning-baseline.json").read_bytes())
-    # Both the registry 0.2.5 and the local candidate advertise pointer-events.
+    # Both the registry 0.2.6 and the local candidate advertise pointer-events.
     # Replay the reviewed removals precisely; all other diagnostics must match.
     delta = json.loads((HERE / "pointer-events-delta.json").read_bytes())
     for case, events in delta.items():
@@ -69,7 +69,7 @@ def verify_imports(imports):
             if event[0] != "style/pointer-events":
                 raise ValueError("Unexpected renderer change")
             baseline[case]["events"].remove(event)
-    # Ruvis 0.2.5 ships text-background in both profiles.
+    # Ruvis 0.2.6 ships text-background in both profiles.
     for case, offset in (("3", 242031), ("6", 901810), ("9", 267150), ("31", 242002)):
         baseline[case]["events"].remove([
             "style/text-box", "backend", offset,

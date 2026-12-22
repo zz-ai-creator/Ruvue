@@ -1,8 +1,9 @@
 # Pinned crates.io package metadata for offline host generation.
 [package]
 name="ruvis"
-version="0.2.5"
+version="0.2.6"
 [package.metadata.ruvis.capabilities]
+inspector-provider = 1
 motion-tracks = 1
 listener-lifecycle = 1
 list-navigation = 1
@@ -39,7 +40,14 @@ top-layer = 1
 display-contents = 1
 size-containment = 1
 paragraph-style = 1
+text-language = 1
 run-styles = 1
+run-typography = 1
+inline-direction = 1
+inline-bidi = 1
+run-paragraphs = 1
+editor-window = 1
+editor-selectable = 1
 editor-typography = 1
 text-background = 1
 event-coordinates = 1
