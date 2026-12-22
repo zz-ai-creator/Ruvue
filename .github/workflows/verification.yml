@@ -213,6 +213,9 @@ jobs:
           foreach ($file in 'projection', 'public-fixed', 'million', 'memory') {
             if (!(Test-Path "target/m38-window/$file.json")) { throw "Missing $file report" }
           }
+      - name: Prime editor fonts in a separate native process
+        if: ${{ !cancelled() && steps.cli.outcome == 'success' }}
+        run: python tools/css-compat/prime_fonts.py target/debug/ruvue.exe
       - name: Check editor declaration support and diagnostics
         if: ${{ !cancelled() && steps.cli.outcome == 'success' }}
         run: python tools/css-compat/text_editor.py target/debug/ruvue.exe target/editor/probes --modern
@@ -252,6 +255,7 @@ jobs:
             target/verification/windows-fonts.json
             target/m38-window/*.json
             target/m38-window/*.png
+            target/font-prime/alphabet.png
             target/editor/**/*.png
             target/editor/**/*.json
             target/css-inline-bidi-separated/*.png

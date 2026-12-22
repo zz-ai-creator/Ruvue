@@ -55,6 +55,8 @@ python tools/test_css_parity.py
 
 主线、发布分支、每日 UTC 02:27 和手工触发保留完整桌面和 Linux/macOS 纯库回归。每日只复用上次成功运行的阶段耗时做趋势对照。版本标签附加 L4 打包和 release 测试。尚未进入默认分支的配置不会接管每日任务。
 
+[独立预热实验](https://github.com/zz-ai-creator/Ruvue/actions/runs/50992965445)使用无关的字母表在单独进程中绘制 Arial、Consolas 和默认字体。随后两个 Rust 宿主的编辑器两帧及段落三帧逐像素相同。投影作业保留预热图并只对实际样例执行一次验收，任何差异仍会阻断合入。
+
 投影作业复用同一份 CLI，另行验证编辑器声明和诊断、选区、千行导航、行内双向排版及段落换行，并构建 Rust 和 QuickJS 两个 Inspector 调试宿主。检查独立报告失败，截图与构建记录归入 `verify-projection`。真实 Inspector 连接、原生输入、IME 和 GPU 仍需专用环境。浏览器默认样例在范围检查中核对当前元素契约、封版样例及像素判定逻辑。锁定字体、语言和 VS Code 的 815 项实际画面比较另在专用 Windows 环境运行。
 
 ## Windows 本地实测
