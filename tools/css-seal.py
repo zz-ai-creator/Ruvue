@@ -121,6 +121,9 @@ def main():
             run(*PYTHON, SUITE / "pointer_events.py", cli, "--browser", browser, *extra)
             run(*PYTHON, SUITE / "pointer_events.py", cli, "--browser", browser, *extra,
                 "--invalid-variable")
+        run(*PYTHON, SUITE / "plain_click.py", cli)
+        for probe in ("details_events.py", "progress_events.py"):
+            run(*PYTHON, SUITE / probe, cli, renderer)
         run(*PYTHON, SUITE / "popover_events.py", cli, renderer)
         for mode in ([], ["--negative"], ["--focus"], ["--focus", "--manual-parent"]):
             run(*PYTHON, SUITE / "popover_stack.py", cli, renderer, browser, *mode)
