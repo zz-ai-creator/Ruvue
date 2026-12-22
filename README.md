@@ -6,11 +6,20 @@
 
 <sub>Implemented by OpenAI Codex.</sub>
 
+> [!TIP]
+> **Building a Fluent-style desktop app? Start with [Rufluent](https://github.com/zz-ai-creator/Rufluent/tree/typescript).**
+>
+> Explore buttons, inputs and themes in the [Rufluent component gallery](https://github.com/zz-ai-creator/Rufluent/blob/typescript/docs/gallery.md). The components take their design cues from Fluent UI React v9. The public gallery lives on the `typescript` branch.
+>
+> **Prefer plain CSS?** Try [daisyUI](examples/css-gallery/Daisy.rv) or [Tailwind CSS](examples/css-gallery/Tailwind.rv). In [Pulse](examples/dashboard/App.rv), Rust handles the interactions and local daisyUI stylesheets provide themes, buttons and badges. No JavaScript engine is needed to run it.
+>
+> [Choose components and styles →](#components-and-styles)
+
 Ruvue is a Rust-first UI framework. Describe a view in an `.rv` file, change application state in Rust and let Ruvue update the bindings. [Ruvis](https://github.com/zz-ai-creator/Ruvis) renders the window directly, without a WebView.
 
 **Pure Rust needs no JavaScript engine.** You can also write components in TypeScript or JavaScript and mix them with Rust in the same project.
 
-[简体中文](README.zh-CN.md) · [Quick start](#quick-start) · [Examples](examples/README.md) · [VS Code](#vs-code) · [Architecture](#architecture) · [Docs](docs/README.md)
+[简体中文](README.zh-CN.md) · [Quick start](#quick-start) · [Examples](examples/README.md) · [VS Code](#vs-code) · [Architecture](#architecture) · [Docs](docs/README.md) · [Components and styles](#components-and-styles)
 
 [![Pulse in dark mode with listening trends, daily streams and device shares](docs/media/dashboard-dark.png)](examples/dashboard/App.rv)
 
@@ -26,6 +35,7 @@ Ruvue is a Rust-first UI framework. Describe a view in an `.rv` file, change app
 |---|---|
 | Reusable components | Use Rust structs and methods with [typed props, models, slots and events](docs/guide/components.md). Share components across Cargo packages. |
 | Native interaction | Build [editable forms](docs/guide/testing.md) with selection, keyboard focus, accessible labels and modal dialogs. |
+| Events and Web APIs | Handle [capture, bubbling and cancellation](docs/reference/events.md). Use the [host API](docs/guide/script-host.md) to query elements, move focus and read layout. |
 | Custom graphics | Use [`canvas`, `drawing` and `surface`](docs/guide/graphics.md) for immediate drawing, retained objects with hit testing, or frames from an external renderer. |
 | Styling | Combine scoped CSS, shared stylesheets and [CSS libraries](docs/compatibility/libraries.md). |
 | Automation and AI tools | Query [CLI capabilities](docs/guide/tooling.md), read JSON diagnostics and replay interactions with assertions on focus, values and screenshots. |
@@ -55,11 +65,17 @@ ruvue run --watch
 
 An `.rv` file combines a template, script and styles. Start with `<script lang="rust">` or choose `<script setup lang="ts">` or JavaScript. [Compare Rust and TypeScript](examples/README.md#component-syntax) · [Templates and reactivity](docs/guide/templates.md)
 
+**Event handlers.** A method reference such as `@click="save"` receives the event. Write `@click="save()"` to call a zero-argument action. A declared component event delivers its arguments to the direct parent.
+
 **Mixed mode.** A [TypeScript parent](apps/cli/tests/fixtures/rust/mixed/App.rv) passes a label to a [Rust editor](apps/cli/tests/fixtures/rust/mixed/ClearField.rv). When the user clicks Clear, the editor emits the previous value and the parent displays it. [Supported script features](docs/guide/scripts.md)
 
 ## CSS libraries
 
-Try [Tailwind CSS](https://tailwindcss.com/) for layout and spacing and [daisyUI](https://daisyui.com/) for themes and component styles. Load local CSS with `<style src="./app.css"></style>`. Ruvue supports a subset of HTML and CSS. See the [six-library comparison and known differences](docs/compatibility/libraries.md).
+**[daisyUI](https://daisyui.com/)** gives a button its appearance with `class="btn btn-primary"`. [Pulse](examples/dashboard/App.rv) imports the light and dark themes plus the button and badge styles. Change the theme while the app runs and the selected week and day stay in place.
+
+**[Tailwind CSS](https://tailwindcss.com/)** lets you style a button with utilities such as `px-4 py-2 rounded-lg bg-blue-600 text-white`. Run the Tailwind CLI to generate CSS from the classes in your templates. Rebuild the stylesheet when you add new utilities.
+
+Load the resulting local file with `<style src="./app.css"></style>`. Ruvue renders the supported CSS subset natively. [Prepare the CSS gallery](examples/css-gallery/README.md) · [Compare six libraries with Chrome](docs/compatibility/libraries.md)
 
 ## VS Code
 
@@ -115,7 +131,14 @@ Changing the engine or component registry also requires a restart. [Reload and e
 
 Published desktop measurements cover **Windows**, including software rendering and GLES tests. See [platform evidence and performance](docs/guide/platforms.md) for the test conditions. We do not claim verified macOS or Linux desktop support here.
 
-[Elements](docs/reference/elements.md) · [Events and component communication](docs/reference/events.md) · [Script host API](docs/guide/script-host.md) · [CSS declarations](docs/reference/css.md)
+## Components and styles
+
+| What you want to build | Where to start |
+|---|---|
+| A Fluent-style form | Explore [Rufluent](https://github.com/zz-ai-creator/Rufluent/tree/typescript) components such as [RButton](https://github.com/zz-ai-creator/Rufluent/blob/typescript/crates/rufluent/components/RButton.ruvue) and [RInput](https://github.com/zz-ai-creator/Rufluent/blob/typescript/crates/rufluent/components/RInput.ruvue). |
+| A dashboard with light and dark themes | Start with [daisyUI buttons and badges](examples/css-gallery/Daisy.rv), then see how [Pulse](examples/dashboard/App.rv) switches themes. |
+| A custom layout with utility classes | Compare spacing, colors and disabled states in the [Tailwind CSS example](examples/css-gallery/Tailwind.rv). |
+| Your own component library | Combine [typed components](docs/guide/components.md), [shared styles](docs/stylesheets.md) and [Cargo packages](docs/source-packages.md). |
 
 ## Ecosystem and license
 

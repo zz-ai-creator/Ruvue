@@ -6,11 +6,20 @@
 
 <sub>由 OpenAI Codex 实现。</sub>
 
+> [!TIP]
+> **开发 Fluent 风格的桌面应用？推荐从 [Rufluent](https://github.com/zz-ai-creator/Rufluent/tree/typescript) 组件库开始。**
+>
+> 在 [Rufluent 组件图库](https://github.com/zz-ai-creator/Rufluent/blob/typescript/docs/gallery.zh-CN.md)里查看按钮、输入框和主题的用法。组件设计参考 Fluent UI React v9，公开图库位于 `typescript` 分支。
+>
+> **更喜欢纯 CSS？** 试试 [daisyUI](examples/css-gallery/Daisy.rv) 和 [Tailwind CSS](examples/css-gallery/Tailwind.rv)。下方的 [Pulse 看板](examples/dashboard/App.rv)用 Rust 处理交互，用本地 daisyUI 样式表提供主题、按钮和徽章，运行时无需 JavaScript 引擎。
+>
+> [选择组件与样式 →](#组件与样式)
+
 Ruvue 是以 Rust 为核心的声明式 UI 框架。在 `.rv` 文件中描述界面，用 Rust 改变应用状态，Ruvue 自动更新绑定的内容。[Ruvis](https://github.com/zz-ai-creator/Ruvis) 直接渲染原生窗口，无需 WebView。
 
 **纯 Rust 应用无需 JavaScript 引擎。** 也可以用 TypeScript 或 JavaScript 编写组件，在同一工程中与 Rust 组件混用。
 
-[English](README.md) · [快速开始](#快速开始) · [示例](examples/README.zh-CN.md) · [VS Code](#vs-code) · [架构](#架构) · [文档](docs/README.zh-CN.md)
+[English](README.md) · [快速开始](#快速开始) · [示例](examples/README.zh-CN.md) · [VS Code](#vs-code) · [架构](#架构) · [文档](docs/README.zh-CN.md) · [组件与样式](#组件与样式)
 
 [![Pulse 深色音乐看板，展示播放量、收听时长、收藏趋势与设备占比](docs/media/dashboard-dark.png)](examples/dashboard/App.rv)
 
@@ -18,7 +27,7 @@ Ruvue 是以 Rust 为核心的声明式 UI 框架。在 `.rv` 文件中描述界
 
 ## 为什么选择 Ruvue
 
-**[用状态驱动界面](docs/guide/templates.zh-CN.md)。** 在 Pulse 中点击某个星期，Rust 方法 `choose` 更新 `selected`。柱状图随之高亮当天的数据，`{{ detail }}` 同时显示当天的播放量、时长与收藏数。
+**[用状态驱动界面](docs/guide/templates.zh-CN.md)。** 在 Pulse 中点击柱状图下的某一天，Rust 方法 `choose` 更新 `selected`。柱状图随之高亮当天的数据，`{{ detail }}` 同时显示当天的播放量、时长与收藏数。
 
 **在运行中调整界面。** 开启 `--watch` 后，兼容的模板和 CSS 修改可保留组件状态，无需重新编译 Rust、链接或重启进程。即使一次更新被拒绝，修正错误前仍可操作原界面。
 
@@ -26,6 +35,7 @@ Ruvue 是以 Rust 为核心的声明式 UI 框架。在 `.rv` 文件中描述界
 |---|---|
 | 组件复用 | 用 Rust 结构体和方法定义行为，通过[类型化属性、模型、插槽与事件](docs/guide/components.zh-CN.md)组合组件，跨 Cargo 包复用。 |
 | 原生交互 | [表单与对话框](docs/guide/testing.zh-CN.md)支持文本编辑、选区、键盘焦点、无障碍名称和模态交互。 |
+| 事件与 Web API | 处理[捕获、冒泡与取消](docs/reference/events.zh-CN.md)，通过[宿主 API](docs/guide/script-host.zh-CN.md)查询元素、移动焦点和读取布局。 |
 | 自定义图形 | 用 [`canvas`、`drawing` 和 `surface`](docs/guide/graphics.zh-CN.md)分别承载即时绘图、可命中测试的保留式图形对象和外部渲染帧。 |
 | 样式设计 | 组合使用作用域 CSS、共享样式表和[第三方 CSS 库](docs/compatibility/libraries.zh-CN.md)。 |
 | 自动化与 AI 编程 | [通过 CLI](docs/guide/tooling.zh-CN.md)查询能力、读取 JSON 诊断、重放交互、断言焦点和值，并采集截图。 |
@@ -55,11 +65,17 @@ ruvue run --watch
 
 `.rv` 将模板、脚本与样式放在同一个文件中。默认使用 `<script lang="rust">`，也可以选择 `<script setup lang="ts">` 或 JavaScript。[查看 Rust 与 TypeScript 对照](examples/README.zh-CN.md#组件写法) · [模板与响应式数据](docs/guide/templates.zh-CN.md)
 
+**事件处理。** `@click="save"` 将事件传给方法。调用无参方法时写 `@click="save()"`。组件声明的自定义事件将参数传给直接父组件。
+
 **混合模式。** [TypeScript 父组件](apps/cli/tests/fixtures/rust/mixed/App.rv)向 [Rust 编辑器](apps/cli/tests/fixtures/rust/mixed/ClearField.rv)传入标签。用户点击 Clear 后，编辑器通过事件传回清空前的值，由父组件显示。[脚本支持范围](docs/guide/scripts.zh-CN.md)
 
 ## CSS 生态
 
-推荐用 [Tailwind CSS](https://tailwindcss.com/) 管理布局与间距，用 [daisyUI](https://daisyui.com/) 搭配主题与组件样式。通过 `<style src="./app.css"></style>` 引入本地 CSS。Ruvue 支持部分 HTML 和 CSS，详见[六库对照与已知差异](docs/compatibility/libraries.zh-CN.md)。
+**[daisyUI](https://daisyui.com/)** 用 `class="btn btn-primary"` 就能设置主按钮样式。[Pulse](examples/dashboard/App.rv) 只引入浅色主题、深色主题、按钮和徽章的 CSS。切换主题时，Rust 仍保留选中的周和日期。
+
+**[Tailwind CSS](https://tailwindcss.com/)** 用工具类组合样式。例如，`px-4 py-2 rounded-lg bg-blue-600 text-white` 为按钮设置内边距、圆角、蓝色背景和白色文字。先用 Tailwind CLI 扫描模板生成 CSS，新增工具类后重新生成样式表。
+
+在 `.rv` 中用 `<style src="./app.css"></style>` 加载本地文件。Ruvue 将支持的 CSS 子集渲染为原生界面。[准备 CSS 图库](examples/css-gallery/README.md) · [六库与 Chrome 的对照及已知差异](docs/compatibility/libraries.zh-CN.md)
 
 ## VS Code
 
@@ -115,7 +131,14 @@ flowchart TD
 
 当前公开的桌面实测覆盖 **Windows**，包含软件渲染和 GLES 测试。详见[平台验证与性能数据](docs/guide/platforms.zh-CN.md)。macOS 和 Linux 桌面端尚未在此验证。
 
-[元素契约](docs/reference/elements.zh-CN.md) · [事件与组件通信](docs/reference/events.zh-CN.md) · [脚本宿主 API](docs/guide/script-host.zh-CN.md) · [CSS 声明](docs/reference/css.zh-CN.md)
+## 组件与样式
+
+| 开发需求 | 推荐入口 |
+|---|---|
+| Fluent 风格的表单 | 从 [Rufluent](https://github.com/zz-ai-creator/Rufluent/tree/typescript) 的 [RButton](https://github.com/zz-ai-creator/Rufluent/blob/typescript/crates/rufluent/components/RButton.ruvue) 和 [RInput](https://github.com/zz-ai-creator/Rufluent/blob/typescript/crates/rufluent/components/RInput.ruvue) 了解按钮和输入框的封装。 |
+| 支持深浅主题的看板 | 先看 [daisyUI 按钮与徽章](examples/css-gallery/Daisy.rv)，再看 [Pulse](examples/dashboard/App.rv) 如何切换主题。 |
+| 自定义布局和视觉细节 | 用 [Tailwind CSS 示例](examples/css-gallery/Tailwind.rv)对照不同间距、配色和禁用状态。 |
+| 自建组件库 | 将[类型化组件](docs/guide/components.zh-CN.md)与[共享样式](docs/stylesheets.zh-CN.md)组合，通过 [Cargo 源码包](docs/source-packages.zh-CN.md)复用。 |
 
 ## 生态与许可
 
