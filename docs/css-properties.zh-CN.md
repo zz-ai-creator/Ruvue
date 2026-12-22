@@ -1,5 +1,7 @@
 # CSS 属性审计与软件图层边界
 
+本文记录特定版本的测量。当前声明和限制见[生成参考](reference/css.zh-CN.md)和[样式范围](css-scope.zh-CN.md)。
+
 基于 Ruvue b2a7fac 和注册表 Ruvis 0.2.3。原始 MDN 清单的 89 条已有样例、88 条源码线索和 319 条待核查记录采用不同证据口径。复测使用[同一组 496 个标签与取值](../tools/css-compat/properties.csv)，每个标签先验证不带声明的空白对照。
 
 | CLI context 结果 | 基线 | 本轮 |

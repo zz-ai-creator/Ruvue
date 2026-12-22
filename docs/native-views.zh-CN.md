@@ -1,6 +1,6 @@
 # 原生 Rust 视图
 
-[English](native-views.md) · [计数器和 Cargo 工程](m21.zh-CN.md) · [脚本架构](rust-first.zh-CN.md) · [模板复评](rust-template-review.zh-CN.md)
+[English](native-views.md) · [计数器和 Cargo 工程](cargo-apps.zh-CN.md) · [脚本架构](rust-first.zh-CN.md)
 
 新组件统一使用 `.rv`。同一份模板解析器也接受 `.vue`，旧项目仍可以显式引用 `.ruvue`。同一目录自动查找入口或 Rust 同目录组件时，依次尝试 `.rv`、`.vue`、`.ruvue`。显式入口和导入以实际路径为准。迁移时同步修改路径、清单和导出表。保留 `[package.metadata.ruvue]`、`ruvue.json`、`ruvue` 命令及生成的 `.rvui` 视图文档名称。
 
@@ -30,9 +30,7 @@ Cargo 应用可在生效的参数列表中追加 `-Ctarget-feature=+crt-static`�
 cargo build --release --target x86_64-pc-windows-msvc --config 'target.x86_64-pc-windows-msvc.rustflags=["-Ctarget-feature=+crt-static"]'
 ```
 
-参见 [M1 的 CRT 链接、体积及启动对比](static-crt-m1.md)。
-
-将 `RUVUE_STARTUP_TRACE` 设为可写文件路径即可记录一次桌面启动。记录以生成入口为起点的纳秒时间戳、首次回调和已挂载应用状态的首次提交。布局计算为耗时。动态视图另记录文档读取、解析和解码。外部计时和独立的字体探针见 [M1 实测](native-release-m1.md)。
+将 `RUVUE_STARTUP_TRACE` 设为可写文件路径即可记录一次桌面启动。记录以生成入口为起点的纳秒时间戳、首次回调和已挂载应用状态的首次提交。布局计算为耗时。动态视图另记录文档读取、解析和解码。
 
 ## 运行示例
 
@@ -66,7 +64,7 @@ ruvue run examples/rust-tasks/App.rv --watch
 - 在父模块中写 `use crate::views::Entry;`，支持显式别名。子组件用 `struct Props` 声明只读输入，`struct Models { model_value: String }` 接收默认双向绑定。返回 `Emit::Submit(title)` 的动作触发父组件的 `@submit`。默认和具名插槽中的绑定在调用者作用域求值。相同组件的多个实例各自持有状态。卸载后再次挂载会重新初始化。
 - `ruvue new` 默认创建 Rust 工程。纯 Rust 组件树无需 VM，支持同目录组件和已准备的跨包 Rust 组件库。可用 `--lang ts` 或 `--lang js` 显式创建脚本工程。
 - Rust 父组件可用 `use crate::views::Counter;` 引入同目录的 TS/JS 组件。脚本父组件可用 `import { ClearField } from "kit"` 引入已准备的 Rust 库组件。混合树选择 `--engine quickjs` 或 `--engine v8`，用 `check --json` 检查 `behavior` 和 `requiresVm`。`--engine native` 拒绝依赖脚本的组件树。
-- 混合路径支持标量属性、模型、事件和只读组件快照。完整 Vue 运行时和集合引用尚未开放。用 `ruvue capabilities --json` 查看 `rustView.scriptAdapter`，同步回调限制和复测命令见[混合组件记录](m24-mixed.zh-CN.md)。
+- 混合路径支持标量属性、模型、事件和只读组件快照。完整 Vue 运行时和集合引用尚未开放。用 `ruvue capabilities --json` 查看 `rustView.scriptAdapter`。
 
 ## Rust 组件包
 
@@ -184,7 +182,7 @@ fn edit(value: String) -> Vec<Emit> {
 
 模板和 CSS 编辑复用兼容的组件状态。脚本逻辑变化会重建受影响的闭包和依赖上下文，修改根脚本可重置整个根状态。候选初始化失败时旧视图仍可用，脚本对外部 I/O 和全局变量的写入无法回滚。新模式支持 Rust 视图适配器的脚本子集。更换引擎、原生能力、Cargo 依赖图或已注册的组件表需要重新启动。发布和 prepared 宿主均不带更新接收器。
 
-单份文档仍限 128 MiB，已取消会话 256 次及累计 128 MiB 的限制。旧文档可释放，符号池有独立的容量限制。详见[长会话与交付复审](m27-delivery-review.zh-CN.md)。
+单份文档仍限 128 MiB，已取消会话 256 次及累计 128 MiB 的限制。旧文档可释放，符号池有独立的容量限制。
 
 ## 原生增量更新
 
@@ -256,7 +254,7 @@ fn convert(state: &mut State, tasks: &mut Tasks<State>) {
 
 ## 原生绘图
 
-协议 27 支持 [canvas 与 drawing](drawing-surface-plan.zh-CN.md)。现有 surface 仍用于外部表面。
+[canvas 与 drawing](guide/graphics.zh-CN.md) 支持原生绘图。现有 surface 仍用于外部表面。
 
 ## 复验
 

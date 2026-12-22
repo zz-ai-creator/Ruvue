@@ -20,7 +20,7 @@ ruvue test examples/languages/Rust.rv --scenario examples/languages/test.json --
 2. 编写样式前查 `cssLite` 与 `dynamicStyles`。文档工具额外生成 `cssProbes`。核对元素与取值，再以工程文件实际诊断为准。
 3. 用 `context` 获取入口和组件契约，`check` 检查，`test` 执行操作。警告与错误分开记录。除文字外还要检查焦点和实际提交的值。
 
-[CLI 手册](../cli.zh-CN.md) · [AI 工程规则](../../AGENTS.md) · [参考维护](../development/m30.zh-CN.md)
+[CLI 手册](../cli.zh-CN.md) · [AI 工程规则](../../AGENTS.md) · [参考维护](../development/reference.zh-CN.md)
 
 ## 按引擎选择契约
 
@@ -49,4 +49,4 @@ ruvue check tools/m35/Viewport.rv --scenario tools/m35/viewport.json --engine na
 
 * `toolchain.cli` 表示 CLI 包版本。`applicationLock` 列出工作区锁中的相关包，可能包含未使用的成员。版本不一致值得核查，仅凭锁文件不能断定实际链接了哪个运行时。
 * `toolchain.host` 来自生成宿主的 Cargo 构建产物，包含命中缓存的依赖。空值表示本次操作未检查这些产物。核对 Ruvue 各包和 CLI 的版本，必要时安装匹配的 CLI。宿主源码身份使用 `check --ui --expect-host` 核对。
-* `host.complexScripts.available` 检查 Ruvis 清单，`enabled` 检查 Parley 引擎的实际构建特性。证据不足或含多个版本时返回空值。这些字段涉及中日文等语言的分词和换行，无法证明字体、输入法或双击选词行为。默认不主动启用可选词典。渲染器支持时可在构建或挂载检查中添加 `--complex-scripts`。Cargo 应用可启用匹配的 Ruvis 依赖的 `complex-scripts` 特性。注册表 Ruvis 0.2.3 支持此特性。通过 `--ruvis-path` 指定的源码也须提供此特性。宿主缓存区分是否显式请求该特性。
+* `host.complexScripts.available` 检查 Ruvis 清单，`enabled` 检查 Parley 引擎的实际构建特性。证据不足或含多个版本时返回空值。这些字段涉及中日文等语言的分词和换行，无法证明字体、输入法或双击选词行为。默认不主动启用可选词典。渲染器支持时可在构建或挂载检查中添加 `--complex-scripts`。Cargo 应用可启用匹配的 Ruvis 依赖的 `complex-scripts` 特性。注册表 Ruvis 0.2.6 支持此特性。通过 `--ruvis-path` 指定的源码也须提供此特性。宿主缓存区分是否显式请求该特性。

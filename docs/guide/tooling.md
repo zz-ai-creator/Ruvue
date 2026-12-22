@@ -20,7 +20,7 @@ Use `check --strict --json` to return a nonzero exit status on reported layout (
 2. Check `cssLite` and `dynamicStyles` before writing a style. `cssProbes` is added by the documentation tool. Match the tag and value, then inspect diagnostics on your actual file.
 3. Use `context` to read the entry and component contracts. Use `check` for validation and `test` to exercise a change. Treat warnings separately from errors. Verify focus and committed values as well as visible labels.
 
-[CLI manual](../cli.md) · [Agent instructions](../../AGENTS.md) · [Reference maintenance](../development/m30.md)
+[CLI manual](../cli.md) · [Agent instructions](../../AGENTS.md) · [Reference maintenance](../development/reference.md)
 
 ## Choose the contract by engine
 
@@ -49,4 +49,4 @@ A dynamic accessible label can be empty even when its type is correct. Mount the
 
 * `toolchain.cli` gives the CLI package version. `applicationLock` lists matching workspace packages, including unused members. A differing version deserves investigation. It alone does not establish which runtime was linked.
 * `toolchain.host` reports Cargo artifacts for the generated host, including fresh cache hits. A null report means this operation did not inspect those artifacts. Compare the Ruvue package versions with the CLI, then align the installed CLI with the application dependencies if needed. Use `check --ui --expect-host` for source identity.
-* `host.complexScripts.available` checks the Ruvis manifest. `enabled` checks the Parley engine build. Ambiguous or missing evidence yields null. These flags concern word and line segmentation, including Chinese and Japanese. They do not verify fonts, IME, or word selection. The default build leaves optional dictionaries off. With a supported renderer, add `--complex-scripts` to the build or mounted check. For Cargo consumers enable the matching Ruvis dependency's `complex-scripts` feature. Registry Ruvis 0.2.3 provides this feature. Local overrides must also expose it. Host caching distinguishes the explicit request.
+* `host.complexScripts.available` checks the Ruvis manifest. `enabled` checks the Parley engine build. Ambiguous or missing evidence yields null. These flags concern word and line segmentation, including Chinese and Japanese. They do not verify fonts, IME, or word selection. The default build leaves optional dictionaries off. With a supported renderer, add `--complex-scripts` to the build or mounted check. For Cargo consumers enable the matching Ruvis dependency's `complex-scripts` feature. Registry Ruvis 0.2.6 provides this feature. Local overrides must also expose it. Host caching distinguishes the explicit request.

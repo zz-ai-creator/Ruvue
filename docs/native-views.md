@@ -1,6 +1,6 @@
 # Native Rust views
 
-[简体中文](native-views.zh-CN.md) · [Counter and Cargo applications](m21.md) · [Architecture](rust-first.md)
+[简体中文](native-views.zh-CN.md) · [Counter and Cargo applications](cargo-apps.md) · [Architecture](rust-first.md)
 
 Use `.rv` for new components. The same parser reads `.vue` and existing `.ruvue` files. Within a directory, automatic entry and sibling Rust component lookup tries `.rv`, `.vue`, then `.ruvue`. Explicit paths must match the actual file. Update paths in imports, manifests and export tables when renaming. Keep `[package.metadata.ruvue]`, `ruvue.json`, the `ruvue` command and generated `.rvui` view documents.
 
@@ -30,9 +30,7 @@ In a Cargo application append `-Ctarget-feature=+crt-static` to the active flags
 cargo build --release --target x86_64-pc-windows-msvc --config 'target.x86_64-pc-windows-msvc.rustflags=["-Ctarget-feature=+crt-static"]'
 ```
 
-See the [M1 comparison of CRT linkage, file sizes and startup times](static-crt-m1.md).
-
-Set `RUVUE_STARTUP_TRACE` to a writable file path for one desktop launch. The trace records nanoseconds from generated main, the first callback and the first presented frame with mounted state. Layout computation is a duration. Dynamic views also record document read, parse and decode milestones. See [M1 measurements](native-release-m1.md) for external timing and the isolated font probe.
+Set `RUVUE_STARTUP_TRACE` to a writable file path for one desktop launch. The trace records nanoseconds from generated main, the first callback and the first presented frame with mounted state. Layout computation is a duration. Dynamic views also record document read, parse and decode times.
 
 ## Run the example
 
@@ -66,7 +64,7 @@ Add two tasks. Change `First` to `Top` in [App.rv](../examples/rust-tasks/App.rv
 - Import siblings with `use crate::views::Entry;`. Explicit aliases work. Declare read-only inputs in `struct Props` and the default writable binding in `struct Models { model_value: String }`. An action returning `Emit::Submit(title)` notifies the parent's `@submit` listener. Default and named slot bindings run in the caller's scope. Instances have independent state. Unmounting and mounting again initializes a new instance.
 - `ruvue new` defaults to Rust. A pure Rust tree runs without a VM and can use local components and prepared Rust libraries. Choose `--lang ts` or `--lang js` to create a script project.
 - Rust parents can import a TS/JS sibling with `use crate::views::Counter;`. Script parents can import a prepared Rust library component with `import { ClearField } from "kit"`. Select `--engine quickjs` or `--engine v8` for a mixed tree. Check `behavior` and `requiresVm` in the output of `check --json`. The native engine rejects trees with script dependencies.
-- Mixed trees support scalar props, models, events and read-only component snapshots. The full Vue runtime and ref collections remain unsupported. See `rustView.scriptAdapter` in `ruvue capabilities --json` and the [mixed component notes](m24-mixed.zh-CN.md) for synchronous callback limits and test commands.
+- Mixed trees support scalar props, models, events and read-only component snapshots. The full Vue runtime and ref collections remain unsupported. See `rustView.scriptAdapter` in `ruvue capabilities --json`.
 
 ## Rust component packages
 
@@ -186,7 +184,7 @@ Syntax, setup and trial projection failures retain the previous view for correct
 
 Re-run the command after changing Rust implementations, signatures or imports. Cargo rebuilds affected compilation units and may relink the application. For projects using `ruvue::prepared!()`, run `ruvue prepare` after each edit before running Cargo. Cargo alone uses the previous preparation.
 
-Each document is limited to 128 MiB. The previous session limits of 256 updates and 128 MiB cumulative input have been removed. Old documents can be released. Interned symbols have a separate budget. See the [long-session review](m27-delivery-review.zh-CN.md).
+Each document is limited to 128 MiB. The previous session limits of 256 updates and 128 MiB cumulative input have been removed. Old documents can be released. Interned symbols have a separate budget.
 
 ## Native incremental updates
 

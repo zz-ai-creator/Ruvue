@@ -2,9 +2,9 @@
 
 Use `.rv` for new components. Existing `.vue` and `.ruvue` files remain supported. See [Native Rust views, components and live updates](native-views.md) or run `ruvue run examples/rust-tasks/App.rv --watch`.
 
-English · [简体中文](language.zh-CN.md) · [Element semantics](m15.md)
+English · [简体中文](language.zh-CN.md) · [Element semantics](reference/elements.md)
 
-[M20 Behavior API](m20.md) · [M21 Rust scripts and Vue templates](m21.md) · [Architecture review](m21-review.md)
+[Event interfaces](reference/events.md) · [Rust views](native-views.md) · [Host API](guide/script-host.md)
 
 ## Component syntax
 
@@ -50,7 +50,7 @@ function add(): void {
 
 ## TypeScript component interface in detail
 
-Import .rv or .vue components using the [shared resolver for libraries, components, scripts and styles](m16.md#resource-resolution). Templates and CSS Lite compile ahead of time. QuickJS or V8 runs TS/JS scripts. This example defines an editor for a parent to import.
+Import .rv or .vue components using the [shared resolver for libraries, components, scripts and styles](stylesheets.md#resource-resolution). Templates and CSS Lite compile ahead of time. QuickJS or V8 runs TS/JS scripts. This example defines an editor for a parent to import.
 
 ```vue
 <script setup lang="ts">
@@ -275,4 +275,4 @@ A labelled `progressbar` supports finite `aria-valuemin` and `aria-valuemax` (de
 
 A combobox accepts boolean aria-expanded and string aria-valuetext. Options accept boolean aria-selected. Colon bindings update these properties. When an expanded single selector explicitly handles Tab, the first Tab or Shift+Tab runs the close handler and preserves focus. After collapse, traversal resumes. The component commits the highlighted value and updates state. See the [key fixture](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Choice.rv). CSS color applies to editor text and caret without discarding history when the color changes.
 
-[M13 Images](m13.md)
+[Images](images.md)

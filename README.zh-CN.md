@@ -10,7 +10,7 @@ Ruvue 是以 Rust 为核心的声明式 UI 框架。在 `.rv` 文件中描述界
 
 **纯 Rust 应用无需 JavaScript 引擎。** 也可以用 TypeScript 或 JavaScript 编写组件，在同一工程中与 Rust 组件混用。
 
-[English](README.md) · [快速开始](#快速开始) · [示例](examples/README.zh-CN.md) · [VS Code](#vs-code) · [架构](#架构) · [文档](docs/README.zh-CN.md) · [路线图](#路线图)
+[English](README.md) · [快速开始](#快速开始) · [示例](examples/README.zh-CN.md) · [VS Code](#vs-code) · [架构](#架构) · [文档](docs/README.zh-CN.md)
 
 [![Pulse 深色音乐看板，展示播放量、收听时长、收藏趋势与设备占比](docs/media/dashboard-dark.png)](examples/dashboard/App.rv)
 
@@ -115,19 +115,10 @@ flowchart TD
 
 当前公开的桌面实测覆盖 **Windows**，包含软件渲染和 GLES 测试。详见[平台验证与性能数据](docs/guide/platforms.zh-CN.md)。macOS 和 Linux 桌面端尚未在此验证。
 
-## 路线图
-
-上文介绍的是已实现的能力，具体范围以参考手册为准。以下是后续计划与试验方向。
-
-| 状态 | 方向 |
-|---|---|
-| 下一步 | [分离控件行为与外观](docs/m29-declarative.zh-CN.md)，补齐[CSS 布局与继承缺口](docs/css-compat-issues.zh-CN.md)。 |
-| 已规划 | [可选国际化模块](docs/i18n-plan.zh-CN.md)，支持语言切换与回退。 |
-| 已有原型，暂缓推进 | [大列表窗口化](docs/m22-windowing.zh-CN.md)的键盘交互、正式运行时接入与 GPU 实窗性能验证。 |
-| 暂缓 | [长会话稳定性优化](docs/m28-runtime-stability.zh-CN.md)，包括 V8 内存增长和热更新延迟长尾。 |
+[元素契约](docs/reference/elements.zh-CN.md) · [事件与组件通信](docs/reference/events.zh-CN.md) · [脚本宿主 API](docs/guide/script-host.zh-CN.md) · [CSS 声明](docs/reference/css.zh-CN.md)
 
 ## 生态与许可
 
 [Ruvis](https://github.com/zz-ai-creator/Ruvis) 提供原生渲染引擎。
 
-[贡献指南](AGENTS.md) · [历史文档](docs/archive.zh-CN.md) · [MITNC-1.0 许可](LICENSE) · [分发说明](docs/licensing.zh-CN.md)
+[贡献指南](AGENTS.md) · [文档索引](docs/archive.zh-CN.md) · [MITNC-1.0 许可](LICENSE) · [分发说明](docs/licensing.zh-CN.md)

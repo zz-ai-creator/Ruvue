@@ -4,7 +4,7 @@
 
 [English](css-scope.md) · 简体中文
 
-Ruvue 的 Ruvis 后端已实现下列 P0 至 P2 子集。
+Ruvue 的 Ruvis 后端已实现下列 CSS 子集。
 
 ## 基础语法
 
@@ -22,7 +22,7 @@ Paint / 绘制 | `background`, `background-color`, `border-radius` | 支持十�
 Text / 文本 | `color`, `font-size`, `font-weight` | 继承 RGB、像素字号和 1–1000 整数字重。
 Motion / 动效 | `transition: background-color 160ms` | 支持逗号分隔的过渡列表，时长用 ms 或 s。
 
-## P0 · 布局与绑定
+## 布局与绑定
 
 [样式示例](../crates/ruvue-backend-ruvis/examples/Styles.rv) 需要 Ruvis 的 `native-style` 第 1 版。CSS 在启动前完成编译。运行时根据父节点样式、动态类开关、控件状态和系统外观选择预编译结果。
 
@@ -41,13 +41,13 @@ Motion / 动效 | `transition: background-color 160ms` | 支持逗号分隔的�
 
 ### 动态类与内联样式
 
-- `:class="['meter', { active }]"` 支持字符串字面量、对象简写、数组和两个分支的类名均可静态确定的条件表达式。参见[作用域、权重和声明顺序](m16.zh-CN.md)。
+- `:class="['meter', { active }]"` 支持字符串字面量、对象简写、数组和两个分支的类名均可静态确定的条件表达式。参见[作用域、权重和声明顺序](stylesheets.zh-CN.md)。
 - `:style="[{ width: '80px', flexGrow: 0 }, { width: n + 'px', backgroundColor: tint }]"` 接受静态键对象、简写和数组。后一个对象覆盖同名键。单个对象内重复键报错。可用 `flexGrow` 或带引号的 `'flex-grow'`。样式表仍写连字符名。空字符串或表达式结果为 null 时恢复样式表值。
 - 在 `div`、`button` 和独立文字框上使用 `:style="{ borderRadius: radius }"` 绑定单个非负逻辑像素数值或 px 字符串。不支持百分比。空字符串恢复样式表圆角，物理角与逻辑角的 `!important` 声明优先。普通文字框可绘制实线圆角边框，仍不支持背景填充。
 - 支持宽高及其最小最大值、四向偏移、统一 padding、margin、gap、flex 三个分量，以及面板背景和可继承的文字颜色。颜色使用 #RGB、#RRGGBB、#RRGGBBAA 或 transparent。
 - 长度优先用显式 px 或百分数字符串。已有动态数值仍按逻辑像素处理，迁移时先把长度改为带单位的表达式。flex-grow 和 flex-shrink 保持无单位数值。静态样式表非零长度必须有单位。
 
-## P1 · 绘制、文本与交互
+## 绘制、文本与交互
 
 - `outline: auto` 保留原生键盘焦点环。提供可见的 `:focus-visible` 替代样式后可用 `outline: none`。已获键盘焦点的控件在同目标按压时保留焦点样式。
 - 兼容伪类 `:-moz-focusring` 复用 `:focus-visible` 的输入方式判定和焦点状态。`::-moz-focus-inner`、`::-moz-focus-outer` 两种绘制盒仍未支持。
@@ -71,7 +71,7 @@ ruvue preview crates/ruvue-backend-ruvis/examples/Styles.rv --backend ruvis
 ruvue test crates/ruvue-backend-ruvis/examples/Styles.rv --backend ruvis --scenario crates/ruvue-backend-ruvis/examples/styles.json --json
 ```
 
-## P2 · 合成与响应式布局
+## 合成与响应式布局
 
 [响应式示例](../crates/ruvue-backend-ruvis/examples/Responsive.rv) 使用编译期的 [cssparser](https://docs.rs/cssparser/) 读取样式表、规则和声明，[cssparser-color](https://docs.rs/cssparser-color/) 处理颜色。Ruvue 校验支持范围并生成 Ruvis 参数。运行时选择预编译样式，计算尺寸，动态 `:style` 仍限于上文列出的值。
 
@@ -115,10 +115,10 @@ ruvue test crates/ruvue-backend-ruvis/examples/Styles.rv --backend ruvis --scena
 
 以下适用于样式表声明，动态绑定的键和值仍受单独的动态样式契约限制。详见[生成的能力清单](reference/css.zh-CN.md)。
 
-- **S0 解析**。普通属性名忽略 ASCII 大小写，自定义属性保留原名。grid-gap、grid-row-gap、grid-column-gap 归一为对应 gap 属性。支持已映射的 WebKit Flex、变换、盒模型、appearance 和 user-select 等别名。别名仍经过标准属性校验。固定长度按每英寸 96 个 CSS px 换算 in、cm、mm、q、pt、pc。角度支持 deg、rad、grad、turn。命名颜色沿用现有颜色解析器。outline 单独的零宽度关闭轮廓，Flex 与 Grid 的 normal 间隔为零。
-- **S1 样式计算**。变量替换后按级联顺序处理 flex-flow、place-items、place-content、place-self。单值 place 简写限两轴均合法的值。静态 calc、min、max、clamp 支持数值和可直接比较的长度，比较时相对项须相同。百分比与固定长度需要布局后才能决定大小关系的表达式尚未实现。二维独立属性按 translate、rotate、scale、transform 的顺序合成。位移支持固定长度，缩放支持数值和百分比，旋转限平面内。普通 transform 列表沿用有序子集。
-- **S2 原生映射**。cursor 支持原生光标集合，auto 恢复平台选择。user-select 的 text、none、auto 作用于普通场景文字，未声明时保留原生默认策略。检测到 `editor-selectable` 修订 1 后，编辑器也支持这些值。禁选仍可移动插入点和输入，旧渲染器对显式编辑器规则保留诊断。overscroll-behavior 支持两个轴相同的滚轮传播策略，auto 采用 Edge，contain 和 none 采用 Contain。appearance 控制按钮主题、单选和复选控件、进度条原生绘制及单选下拉指示器。控件语义、可访问性和作者绘制仍保留。
-- **S3 底层缺口**。原生居中变换只表达正交列矩阵。非均匀缩放叠加任意角度可能产生剪切。另有以左上角为原点的 set_matrix，若用于 CSS 居中变换还需取得布局后的尺寸并处理后续尺寸变化，此项留在映射层跟进。滚动链不能分别选择水平、垂直策略，也不区分边缘回弹效果。原生光标枚举未覆盖等待、帮助等全部平台光标。上述缺口保留诊断或明确的范围限制。动画时间轴另行规划。
+- **解析**。普通属性名忽略 ASCII 大小写，自定义属性保留原名。grid-gap、grid-row-gap、grid-column-gap 归一为对应 gap 属性。支持已映射的 WebKit Flex、变换、盒模型、appearance 和 user-select 等别名。别名仍经过标准属性校验。固定长度按每英寸 96 个 CSS px 换算 in、cm、mm、q、pt、pc。角度支持 deg、rad、grad、turn。命名颜色沿用现有颜色解析器。outline 单独的零宽度关闭轮廓，Flex 与 Grid 的 normal 间隔为零。
+- **样式计算**。变量替换后按级联顺序处理 flex-flow、place-items、place-content、place-self。单值 place 简写限两轴均合法的值。静态 calc、min、max、clamp 支持数值和可直接比较的长度，比较时相对项须相同。百分比与固定长度需要布局后才能决定大小关系的表达式尚未实现。二维独立属性按 translate、rotate、scale、transform 的顺序合成。位移支持固定长度，缩放支持数值和百分比，旋转限平面内。普通 transform 列表沿用有序子集。
+- **原生映射**。cursor 支持原生光标集合，auto 恢复平台选择。user-select 的 text、none、auto 作用于普通场景文字，未声明时保留原生默认策略。检测到 `editor-selectable` 修订 1 后，编辑器也支持这些值。禁选仍可移动插入点和输入，旧渲染器对显式编辑器规则保留诊断。overscroll-behavior 支持两个轴相同的滚轮传播策略，auto 采用 Edge，contain 和 none 采用 Contain。appearance 控制按钮主题、单选和复选控件、进度条原生绘制及单选下拉指示器。控件语义、可访问性和作者绘制仍保留。
+- **底层缺口**。原生居中变换只表达正交列矩阵。非均匀缩放叠加任意角度可能产生剪切。另有以左上角为原点的 set_matrix，若用于 CSS 居中变换还需取得布局后的尺寸并处理后续尺寸变化，此项留在映射层跟进。滚动链不能分别选择水平、垂直策略，也不区分边缘回弹效果。原生光标枚举未覆盖等待、帮助等全部平台光标。上述缺口保留诊断或明确的范围限制。动画时间轴另行规划。
 
 [独立用例](../tools/css-compat/README.md)同时覆盖生成代码的运行时行为与浏览器画面对照。解析成功不会自动计入行为验收。
 
@@ -221,7 +221,7 @@ disclosure.py 核对两个独立折叠区的键盘和鼠标操作、焦点顺序
 
 ## 指针命中
 
-渲染器声明 `pointer-events=1` 时，HTML 盒继承 `pointer-events`。父级设为 `none` 时，子级可用 `auto` 恢复命中。该属性保持键盘聚焦和布局不变。支持全局关键字 `inherit`、`initial`、`unset`。暂不支持 SVG 命中区域。注册表版 Ruvis 0.2.3 继续报告不支持的声明。
+渲染器声明 `pointer-events=1` 时，HTML 盒继承 `pointer-events`。父级设为 `none` 时，子级可用 `auto` 恢复命中。该属性保持键盘聚焦和布局不变。支持全局关键字 `inherit`、`initial`、`unset`。暂不支持 SVG 命中区域。
 
 [命中测试](../tools/css-compat/pointer_events.py) 在复选框切换级联前后，以 Chrome 为基准检查坐标点击和 Tab 导航。通过 `RUVIS_PATH` 指定具备该能力的渲染器，分别运行默认 Rust 模型和 `--script` 脚本模型。
 

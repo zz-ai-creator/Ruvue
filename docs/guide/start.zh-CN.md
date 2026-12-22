@@ -25,4 +25,4 @@ ruvue run --watch
 ```
 
 由 `Cargo.toml` 管理依赖和入口。工作区内用 `-p NAME` 选择包。直接使用 `ruvue::prepared!()` 时，修改源码后先运行 `ruvue prepare`，再运行 Cargo。参见 [Rust 工程](../../examples/rust-app)和 [CLI](../cli.zh-CN.md)。
-默认从 crates.io 解析 Ruvis 0.2，最低版本为 0.2.3。本地联调按优先级读取 `--ruvis-path`、清单相对路径 `ruvis-path`、`RUVIS_PATH`。指定错误路径会直接失败。相邻仓库不参与自动查找。
+默认从 crates.io 解析 Ruvis 0.2.6。本地联调按优先级读取 `--ruvis-path`、清单相对路径 `ruvis-path`、`RUVIS_PATH`。指定错误路径会直接失败。相邻仓库不参与自动查找。

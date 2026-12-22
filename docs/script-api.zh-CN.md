@@ -21,7 +21,7 @@
 
 工作线程只传实例编号和参数。UI 线程借用 Live 与模板，直接访问 Scene。首次呈现前无可查询节点。队列容量 256，等待 UI 接收的上限为一秒。接收前到期的操作不会执行。接收后等待执行结果，执行时间可能超过一秒。请求失败时两端均返回空结果或 false。通过 Host::take_web_error 或 takeWebError 读取并清除窗口最近一次故障，包括 queueFull、expired、disconnected、unsupportedEvent 和 listenerLimit。调用完成不保证下一帧已经绘制。
 
-## 第九版脚本能力
+## 脚本能力
 
 CLI 使用同一份能力清单解析名称。查询单个接口可见 owner、requiresVm、timing 和已知限制。示例命令为 ruvue api scrollTo --json 和 ruvue api performance.timeOrigin --json。任务仅保留 Rust 的 after、every 和脚本的 setTimeout、setInterval，允许 1 至 2147483647 毫秒。debounce、throttle 和按键取消属于任务扩展。
 
@@ -73,7 +73,7 @@ Rust 模板回调可在派发期间同步取消。通过 `Kind` 和 `Options` �
 
 ## 验证
 
-[场景](../tools/host-api.py)覆盖原生、QuickJS、V8。[浏览器对照](../tools/web-contract.py)验证选择器、几何与 Rust Router。[类型检查](../tools/web-api-contract.ts)覆盖正反例。详见[架构与测量](web-api-migration.zh-CN.md)。
+[场景](../tools/host-api.py)覆盖原生、QuickJS、V8。[浏览器对照](../tools/web-contract.py)验证选择器、几何与 Rust Router。[类型检查](../tools/web-api-contract.ts)覆盖正反例。详见[接口规范](web-api-standard.zh-CN.md)。
 
 ## 二维绘图与导出
 

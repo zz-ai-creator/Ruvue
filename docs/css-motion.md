@@ -35,7 +35,7 @@ function toggle() { active.value = !active.value }
 
 ## Requirements
 
-The default renderer is Ruvis 0.2.2 or later in the 0.2 series with `motion-tracks = 1`. The CLI and Cargo build helper both enable tracks by default. Use `--ruvis-path` only to test an explicit local renderer.
+The default renderer is Ruvis 0.2.6 with `motion-tracks = 1`. The CLI and Cargo build helper both enable tracks by default. Use `--ruvis-path` only to test an explicit local renderer.
 
 ```powershell
 ruvue run examples/motion/App.rv --watch
@@ -47,7 +47,7 @@ ruvue render examples/motion/Tracks.rv --advance-ms 500 --output tracks.png
 - [App.rv](../examples/motion/App.rv) demonstrates rotation, a segmented fade and a reversible transition. Use from, to, percentages and comma lists in `@keyframes`. Each property gets its own track with missing endpoints taken from the underlying style. Easing includes linear, standard ease curves and cubic-bezier.
 - Use animation and transition shorthands or longhands. Timelines support delay, finite or infinite iterations, direction, fill, pause and multiple layers. Later animations win on overlapping properties. Interrupted transitions start at the current sample. Matching animations keep elapsed time across edits. Hidden or removed nodes release tracks and remounting restarts them.
 - [Tracks.rv](../examples/motion/Tracks.rv) and [tracks.css](../examples/motion/tracks.css) cover colors, per-edge border colors, outer shadows, three-stop gradients, dimensions, spacing, travel and morphing. Use explicit lengths or percentages for layout. Morphs require matching contour counts, closure and cubic segment counts. Use one motion contour with `offset-anchor: 0 0` and percentage distance. Tangent rotation is optional.
-- Transforms are 2D. Lists preserve order and require compatible corresponding functions for interpolation. Complex subtrees can fall back to software. CSS background images switch at the eased midpoint between keyframes. Ordinary transitions skip discrete image changes. Animated opacity uses compositor quantization. Set `RUVUE_ANIMATED_OPACITY=native` before launching to compare the renderer’s native rounding. Static opacity stays unchanged. See [validation notes](css-motion-plan.zh-CN.md).
+- Transforms are 2D. Lists preserve order and require compatible corresponding functions for interpolation. Complex subtrees can fall back to software. CSS background images switch at the eased midpoint between keyframes. Ordinary transitions skip discrete image changes. Animated opacity uses compositor quantization. Set `RUVUE_ANIMATED_OPACITY=native` before launching to compare the renderer’s native rounding. Static opacity stays unchanged. See [validation notes](../tools/motion/README.md).
 
 ## Explicit animation inheritance
 

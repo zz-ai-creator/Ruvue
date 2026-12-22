@@ -2,9 +2,9 @@
 
 新组件使用 `.rv`，兼容 `.vue` 与旧版 `.ruvue`。参阅[原生 Rust 视图、组件与热更新](native-views.zh-CN.md)，或运行 `ruvue run examples/rust-tasks/App.rv --watch`。
 
-[English](language.md) · 简体中文 · [元素语义](m15.zh-CN.md)
+[English](language.md) · 简体中文 · [元素语义](reference/elements.zh-CN.md)
 
-[M20 行为接口](m20.zh-CN.md) · [M21 Rust 脚本和 Vue 模板](m21.zh-CN.md) · [架构复审](m21-review.zh-CN.md)
+[事件接口](reference/events.zh-CN.md) · [Rust 视图](native-views.zh-CN.md) · [宿主 API](guide/script-host.zh-CN.md)
 
 ## 组件语法
 
@@ -50,7 +50,7 @@ function add(): void {
 
 ## TypeScript 组件接口详解
 
-组件使用 .rv 或 .vue 文件。库、组件、脚本和样式共用[统一资源解析](m16.zh-CN.md#统一资源解析)。模板和 CSS Lite 静态编译。TS/JS 脚本由 QuickJS 或 V8 执行。以下是供父组件导入的编辑器。
+组件使用 .rv 或 .vue 文件。库、组件、脚本和样式共用[统一资源解析](stylesheets.zh-CN.md#统一资源解析)。模板和 CSS Lite 静态编译。TS/JS 脚本由 QuickJS 或 V8 执行。以下是供父组件导入的编辑器。
 
 ```vue
 <script setup lang="ts">
@@ -275,4 +275,4 @@ CSS Lite 支持渲染元素上的 `:first-child`、`:last-child`、`:first-of-ty
 
 combobox 使用布尔 aria-expanded 及字符串 aria-valuetext，option 使用布尔 aria-selected。可用冒号绑定。展开的单选控件显式监听 Tab 时，第一次 Tab 或 Shift+Tab 由关闭处理器接管，闭合后再按才移焦。组件负责提交高亮值并更新状态。见[按键用例](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Choice.rv)。编辑器根据 CSS color 绘制文字和插入光标，修改颜色时保留编辑历史。
 
-[M13 图片与资源加载](m13.zh-CN.md)
+[图片与资源加载](images.zh-CN.md)

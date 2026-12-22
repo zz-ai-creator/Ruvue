@@ -53,4 +53,4 @@ ruvue test examples/languages/Rust.rv --scenario examples/languages/test.json
 ruvue test examples/languages/TypeScript.rv --scenario examples/languages/test.json --engine quickjs
 ```
 
-QuickJS and V8 run script behavior on a worker. Pure Rust creates neither VM. In mixed projects use typed component boundaries and check `rustView.scriptAdapter` for supported operations. Keep platform work in Rust. [Native bridge](../m18.md) · [Reload boundaries](reload.md)
+QuickJS and V8 run script behavior on a worker. Pure Rust creates neither VM. In mixed projects use typed component boundaries and check `rustView.scriptAdapter` for supported operations. Keep platform work in Rust. [Native bridge](../native-bridge.md) · [Reload boundaries](reload.md)

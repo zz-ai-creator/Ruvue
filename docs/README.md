@@ -4,11 +4,12 @@
 
 New here? Run the counter, change its CSS, then follow the task list from editor to event handler. Prefer the Rust example first. The syntax guide keeps a TypeScript equivalent next to each Rust script.
 
-**Use this checkout.** Start with the [task walkthrough](guide/workflow.md). For generated code, check the installed CLI, then the matching JSON and runtime scenarios. Archived plans describe past revisions.
+**Use this checkout.** Start with the [task walkthrough](guide/workflow.md). For generated code, check the installed CLI, then the matching JSON and runtime scenarios.
 
 ## Get started
 
-- [Install and run](guide/start.md)
+- [Install the CLI or integrate with Cargo](guide/install.md)
+- [Run a repository example](guide/start.md)
 - [VS Code design preview](guide/vscode.md)
 - [Choose Rust, TS or JS](guide/scripts.md)
 - [Rust and TS side by side](reference/syntax.md)
@@ -26,7 +27,8 @@ New here? Run the counter, change its CSS, then follow the task list from editor
 
 ## Look up a feature
 
-- [38 element contracts](reference/elements.md)
+- [DOM events, default actions and component communication](reference/events.md)
+- [Element contracts](reference/elements.md)
 - [CSS declaration matrix](reference/css.md)
 - [Six libraries compared with Chrome](compatibility/libraries.md)
 - [Rust component API](native-views.md)
@@ -35,11 +37,14 @@ New here? Run the counter, change its CSS, then follow the task list from editor
 - [CLI manual](cli.md)
 - [Test protocol](automation.md)
 
-## Engineering
+## Packages and native integration
 
-- [Workspace](workspace.md)
-- [Distribution](licensing.md)
-- [Maintenance and audit](development/m30.md)
-- [Inventory and milestones](archive.md)
+- [Cargo applications](cargo-apps.md) · [Source packages](source-packages.md) · [Public modules](modules.md)
+- [Shared styles and cascade](stylesheets.md) · [Images](images.md)
+- [Native bridge](native-bridge.md) · [External frames](surface.md) · [GPU textures](texture.md)
 
-Use the reference for this checkout. Older milestones, including early parser-only descriptions and script defaults, remain available for context. Some engineering evidence is in Chinese.
+## Maintaining Ruvue
+
+- [Runtime architecture](rust-first.md) · [Workspace](workspace.md) · [Build cache](build-cache.md)
+- [Verification and CI (Chinese)](verification.zh-CN.md) · [Reference maintenance](development/reference.md)
+- [Distribution](licensing.md) · [Document index](archive.md)

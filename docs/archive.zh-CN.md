@@ -1,234 +1,100 @@
-# 文档清单
+# 文档索引
 
-先读[当前指南](README.zh-CN.md)。历史里程碑反映当时的版本，部分记录仅有中文。以当前 CLI 与参考手册为准。
+首次使用请从[开发指南](README.zh-CN.md)开始。查询接口时使用与参考页相同版本的 CLI。
 
-## 使用与工程文档 (101)
+## 兼容性 (1)
 
-- [Ruvue documentation](README.md) · `README.md`
-- [Ruvue 文档](README.zh-CN.md) · `README.zh-CN.md`
-- [Ruvue 架构审计与功能冻结 · AG0–AG3](architecture/ag0-ag3.zh-CN.md) · `architecture/ag0-ag3.zh-CN.md`
-- [AG4–AG8 集成契约与迁移](architecture/ag4-ag8.zh-CN.md) · `architecture/ag4-ag8.zh-CN.md`
-- [并行开发与合入方案](architecture/integration.zh-CN.md) · `architecture/integration.zh-CN.md`
-- [离线宿主验证](architecture/offline-shell.zh-CN.md) · `architecture/offline-shell.zh-CN.md`
-- [AG2–AG3 · 模块、状态与标准所有权](architecture/ownership.zh-CN.md) · `architecture/ownership.zh-CN.md`
-- [SH2–SH9 · 测试宿主实施与验收计划](architecture/sh2-sh9-plan.zh-CN.md) · `architecture/sh2-sh9-plan.zh-CN.md`
-- [Ruvis scenario protocol v1](automation.md) · `automation.md`
-- [Ruvis 场景协议 v1](automation.zh-CN.md) · `automation.zh-CN.md`
-- [CLI workflow](cli.md) · `cli.md`
-- [命令行工作流](cli.zh-CN.md) · `cli.zh-CN.md`
-- [CSS libraries in native views](compatibility/libraries.md) · `compatibility/libraries.md`
 - [原生界面中的 CSS 库](compatibility/libraries.zh-CN.md) · `compatibility/libraries.zh-CN.md`
-- [CSS 通用能力问题记录](css-compat-issues.zh-CN.md) · `css-compat-issues.zh-CN.md`
-- [CSS contract](css-contract.md) · `css-contract.md`
-- [CSS 契约](css-contract.zh-CN.md) · `css-contract.zh-CN.md`
-- [文件输入和范围滑块的接入契约](css-controls-contract.zh-CN.md) · `css-controls-contract.zh-CN.md`
-- [CSS Lite](css-lite.md) · `css-lite.md`
-- [CSS Lite](css-lite.zh-CN.md) · `css-lite.zh-CN.md`
-- [CSS 动画与过渡实施计划](css-motion-plan.zh-CN.md) · `css-motion-plan.zh-CN.md`
-- [CSS animation and transitions](css-motion.md) · `css-motion.md`
-- [CSS 动画与过渡](css-motion.zh-CN.md) · `css-motion.zh-CN.md`
-- [CSS Lite box comparison](css-parity.md) · `css-parity.md`
-- [CSS Lite 盒模型对照](css-parity.zh-CN.md) · `css-parity.zh-CN.md`
-- [CSS 属性审计与软件图层边界](css-properties.zh-CN.md) · `css-properties.zh-CN.md`
-- [CSS Lite scope for Ruvis](css-scope.md) · `css-scope.md`
-- [面向 Ruvis 的 CSS Lite 范围](css-scope.zh-CN.md) · `css-scope.zh-CN.md`
-- [CSS 封版记录](css-seal.zh-CN.md) · `css-seal.zh-CN.md`
-- [Ruvue design principles](design.md) · `design.md`
-- [Ruvue 设计原则](design.zh-CN.md) · `design.zh-CN.md`
-- [Desktop distribution inventory](desktop-distribution.md) · `desktop-distribution.md`
-- [M30 documentation review](development/m30.md) · `development/m30.md`
-- [M30 文档体系复审](development/m30.zh-CN.md) · `development/m30.zh-CN.md`
-- [Drawing 视口接入计划](drawing-surface-plan.zh-CN.md) · `drawing-surface-plan.zh-CN.md`
-- [E0 标准事件架构与性能复审](e0-review.zh-CN.md) · `e0-review.zh-CN.md`
-- [Ruvue DOM 事件与 Vue 组件通信标准 · E5–E12](events-e5-e12.zh-CN.md) · `events-e5-e12.zh-CN.md`
-- [标准事件与 Web 封版集成复审](events-seal-review.zh-CN.md) · `events-seal-review.zh-CN.md`
-- [Ruvue 元素与事件标准](events-standard.zh-CN.md) · `events-standard.zh-CN.md`
-- [Components, events and lifetime](guide/components.md) · `guide/components.md`
-- [组件、事件与生命周期](guide/components.zh-CN.md) · `guide/components.zh-CN.md`
-- [Native graphics](guide/graphics.md) · `guide/graphics.md`
-- [原生绘图](guide/graphics.zh-CN.md) · `guide/graphics.zh-CN.md`
-- [Install and run Ruvue 0.2](guide/install.md) · `guide/install.md`
-- [安装并运行 Ruvue 0.2](guide/install.zh-CN.md) · `guide/install.zh-CN.md`
-- [Platforms and measurements](guide/platforms.md) · `guide/platforms.md`
-- [平台与实测](guide/platforms.zh-CN.md) · `guide/platforms.zh-CN.md`
-- [Live updates and recovery](guide/reload.md) · `guide/reload.md`
-- [热更新与恢复](guide/reload.zh-CN.md) · `guide/reload.zh-CN.md`
-- [Script host API](guide/script-host.md) · `guide/script-host.md`
-- [脚本宿主 API](guide/script-host.zh-CN.md) · `guide/script-host.zh-CN.md`
-- [Choosing Rust, TS or JS](guide/scripts.md) · `guide/scripts.md`
-- [选择 Rust、TS 或 JS](guide/scripts.zh-CN.md) · `guide/scripts.zh-CN.md`
-- [Run your first component](guide/start.md) · `guide/start.md`
-- [运行第一个组件](guide/start.zh-CN.md) · `guide/start.zh-CN.md`
-- [Templates and reactive values](guide/templates.md) · `guide/templates.md`
-- [模板与响应式数据](guide/templates.zh-CN.md) · `guide/templates.zh-CN.md`
-- [Input and accessibility](guide/testing.md) · `guide/testing.md`
-- [输入与无障碍](guide/testing.zh-CN.md) · `guide/testing.zh-CN.md`
-- [CLI and AI workflows](guide/tooling.md) · `guide/tooling.md`
-- [CLI 与 AI 开发](guide/tooling.zh-CN.md) · `guide/tooling.zh-CN.md`
-- [Preview .rv in VS Code](guide/vscode.md) · `guide/vscode.md`
-- [在 VS Code 预览 .rv](guide/vscode.zh-CN.md) · `guide/vscode.zh-CN.md`
-- [Build and test a task list](guide/workflow.md) · `guide/workflow.md`
-- [构建并验证任务列表](guide/workflow.zh-CN.md) · `guide/workflow.zh-CN.md`
-- [可选宿主功能与体积实测](host-features-plan.zh-CN.md) · `host-features-plan.zh-CN.md`
-- [Ruvue 可选国际化模块计划](i18n-plan.zh-CN.md) · `i18n-plan.zh-CN.md`
-- [Ruvue language and components](language.md) · `language.md`
-- [Ruvue 语言与组件](language.zh-CN.md) · `language.zh-CN.md`
+
+## 原生集成 (5)
+
+- [图片与资源加载](images.zh-CN.md) · `images.zh-CN.md`
 - [Layout observations](layout-events.md) · `layout-events.md`
-- [Licensing and distribution](licensing.md) · `licensing.md`
+- [原生桥接](native-bridge.zh-CN.md) · `native-bridge.zh-CN.md`
+- [原生渲染区域与布局](surface.zh-CN.md) · `surface.zh-CN.md`
+- [可选 GPU 纹理呈现](texture.zh-CN.md) · `texture.zh-CN.md`
+
+## 工具与分发 (10)
+
+- [Ruvis 场景协议 v1](automation.zh-CN.md) · `automation.zh-CN.md`
+- [构建缓存与开发宿主](build-cache.zh-CN.md) · `build-cache.zh-CN.md`
+- [Cargo 原生应用](cargo-apps.zh-CN.md) · `cargo-apps.zh-CN.md`
+- [命令行工作流](cli.zh-CN.md) · `cli.zh-CN.md`
+- [Desktop distribution inventory](desktop-distribution.md) · `desktop-distribution.md`
 - [许可与分发](licensing.zh-CN.md) · `licensing.zh-CN.md`
-- [RV Explorer M1 发布与启动回归](native-release-m1.md) · `native-release-m1.md`
-- [Native Rust views](native-views.md) · `native-views.md`
-- [原生 Rust 视图](native-views.zh-CN.md) · `native-views.zh-CN.md`
-- [M10-8 performance baseline](performance.md) · `performance.md`
-- [M10-8 性能基准](performance.zh-CN.md) · `performance.zh-CN.md`
-- [CSS reference](reference/css.md) · `reference/css.md`
-- [CSS 支持参考](reference/css.zh-CN.md) · `reference/css.zh-CN.md`
-- [Element reference](reference/elements.md) · `reference/elements.md`
-- [标签参考](reference/elements.zh-CN.md) · `reference/elements.zh-CN.md`
-- [DOM events and component communication](reference/events.md) · `reference/events.md`
-- [DOM 事件与组件通信](reference/events.zh-CN.md) · `reference/events.zh-CN.md`
-- [Parser API](reference/parser.md) · `reference/parser.md`
-- [解析器 API](reference/parser.zh-CN.md) · `reference/parser.zh-CN.md`
-- [Rust and TypeScript syntax](reference/syntax.md) · `reference/syntax.md`
-- [Rust 与 TypeScript 语法对照](reference/syntax.zh-CN.md) · `reference/syntax.zh-CN.md`
-- [Rust-first 阶段验收台账](rust-first-acceptance.zh-CN.md) · `rust-first-acceptance.zh-CN.md`
-- [Rust-first Ruvue architecture and milestones](rust-first.md) · `rust-first.md`
-- [Ruvue Rust-first 架构改造方案与里程碑](rust-first.zh-CN.md) · `rust-first.zh-CN.md`
-- [Rust 组件迁移与回退](rust-migration.zh-CN.md) · `rust-migration.zh-CN.md`
-- [RVUI Binary v1 验收](rvui-binary.md) · `rvui-binary.md`
-- [RVUI Native Binary v2](rvui-native-v2.md) · `rvui-native-v2.md`
-- [Web API 与原生扩展](script-api.zh-CN.md) · `script-api.zh-CN.md`
-- [Windows 静态 CRT 与 RV-Explorer M1](static-crt-m1.md) · `static-crt-m1.md`
-- [组件与样式池化对照](template-pool.zh-CN.md) · `template-pool.zh-CN.md`
+- [统一模块与公开接口](modules.zh-CN.md) · `modules.zh-CN.md`
+- [Cargo 源码包](source-packages.zh-CN.md) · `source-packages.zh-CN.md`
 - [Ruvue 验证分级与复验](verification.zh-CN.md) · `verification.zh-CN.md`
-- [Web API 单一数据源与验收](web-api-migration.zh-CN.md) · `web-api-migration.zh-CN.md`
-- [Ruvue Web API 标准化规范](web-api-standard.zh-CN.md) · `web-api-standard.zh-CN.md`
-- [Workspace layout and builds](workspace.md) · `workspace.md`
 - [工程目录与构建](workspace.zh-CN.md) · `workspace.zh-CN.md`
 
-## 历史记录和计划 (101)
+## 应用开发 (13)
 
-- [SH0–SH1 · Ruvue 测试宿主与应用隔离架构审计](architecture/sh0-sh1-audit.zh-CN.md) · `architecture/sh0-sh1-audit.zh-CN.md`
-- [INC0–INC1 · 应用与框架增量审计](incremental-audit.zh-CN.md) · `incremental-audit.zh-CN.md`
-- [M10-8B · Performance optimization](m10-8b.md) · `m10-8b.md`
-- [M10-8B · 性能优化](m10-8b.zh-CN.md) · `m10-8b.zh-CN.md`
-- [M10-8C · Desktop window and GPU acceptance](m10-8c.md) · `m10-8c.md`
-- [M10-8C · 桌面窗口与 GPU 验收](m10-8c.zh-CN.md) · `m10-8c.zh-CN.md`
-- [M10-6 · Joint acceptance record](m10-acceptance.md) · `m10-acceptance.md`
-- [M10-6 · 三方验收记录](m10-acceptance.zh-CN.md) · `m10-acceptance.zh-CN.md`
-- [M10 · Component architecture and backend adoption](m10.md) · `m10.md`
-- [M10 · 组件架构与后端采用决策](m10.zh-CN.md) · `m10.zh-CN.md`
-- [M11 · Cargo source packages](m11.md) · `m11.md`
-- [M11 · Cargo 源码包](m11.zh-CN.md) · `m11.zh-CN.md`
-- [M12 · Cargo-native applications](m12.md) · `m12.md`
-- [M12 · Cargo 原生应用](m12.zh-CN.md) · `m12.zh-CN.md`
-- [M13 · Images and resource loading](m13.md) · `m13.md`
-- [M13 图片与资源加载](m13.zh-CN.md) · `m13.zh-CN.md`
-- [M14 · Build cache and development hosts](m14.md) · `m14.md`
-- [M14 构建缓存与开发宿主](m14.zh-CN.md) · `m14.zh-CN.md`
-- [M15 · Element semantics](m15.md) · `m15.md`
-- [M15 基础元素语义](m15.zh-CN.md) · `m15.zh-CN.md`
-- [M16 · CSS sharing, cascade and component reuse](m16.md) · `m16.md`
-- [M16 样式共享、层叠与组件复用](m16.zh-CN.md) · `m16.zh-CN.md`
-- [M17 · Unified modules and public interfaces](m17.md) · `m17.md`
-- [M17 · 统一模块与公开接口](m17.zh-CN.md) · `m17.zh-CN.md`
-- [M18 · Native Bridge](m18.md) · `m18.md`
-- [M18 · 原生桥接](m18.zh-CN.md) · `m18.zh-CN.md`
-- [M19 P2 · Optional GPU texture presentation](m19-texture.md) · `m19-texture.md`
-- [M19 P2 · 可选 GPU 纹理呈现](m19-texture.zh-CN.md) · `m19-texture.zh-CN.md`
-- [M19 · Native presentation and layout](m19.md) · `m19.md`
-- [M19 · 原生渲染区域与布局](m19.zh-CN.md) · `m19.zh-CN.md`
-- [M20 · Independent behaviors and the view protocol](m20.md) · `m20.md`
-- [M20 · 独立行为与视图协议](m20.zh-CN.md) · `m20.zh-CN.md`
-- [M20–M21 architecture review](m21-review.md) · `m21-review.md`
-- [M20–M21 架构复审](m21-review.zh-CN.md) · `m21-review.zh-CN.md`
-- [M21 · Native Rust components with Vue template syntax](m21.md) · `m21.md`
-- [M21 · 用 Vue 模板写原生 Rust 组件](m21.zh-CN.md) · `m21.zh-CN.md`
-- [RV-Explorer M2.2 编译器开发体验核查](m22-compiler-review.zh-CN.md) · `m22-compiler-review.zh-CN.md`
-- [RV-Explorer M2.2 的脚本与运行时复核](m22-explorer-runtime.zh-CN.md) · `m22-explorer-runtime.zh-CN.md`
-- [M22.5～M22.6 · 原生 Rust 组件架构与性能复审](m22-final-review.zh-CN.md) · `m22-final-review.zh-CN.md`
-- [M22.3～M22.4 · 原生 Rust 组件架构与性能复审](m22-incremental-review.zh-CN.md) · `m22-incremental-review.zh-CN.md`
-- [M22 · Reliable updates and incremental execution for Rust components](m22-plan.md) · `m22-plan.md`
-- [Ruvue M22 实施方案复评](m22-plan.zh-CN.md) · `m22-plan.zh-CN.md`
-- [M22.8 复审 · Rust 组件列表的原位重排](m22-reorder-review.zh-CN.md) · `m22-reorder-review.zh-CN.md`
-- [M22.0～M22.2 架构复审](m22-review.zh-CN.md) · `m22-review.zh-CN.md`
-- [M22.12 复审 · Rust 组件的万行滚动、内存与窗口化](m22-scaling-review.zh-CN.md) · `m22-scaling-review.zh-CN.md`
-- [M22.7–M22.12 · Scaling native Rust lists](m22-scaling.md) · `m22-scaling.md`
-- [M22.7～M22.12 · Rust 组件长列表优化方案](m22-scaling.zh-CN.md) · `m22-scaling.zh-CN.md`
-- [M22.10 复审 · Rust 组件的布局失效和场景收集](m22-viewport-review.zh-CN.md) · `m22-viewport-review.zh-CN.md`
-- [M22.13–M22.18 · Windowing native Rust components](m22-windowing.md) · `m22-windowing.md`
-- [M22.13～M22.18 · Rust 组件窗口化、GPU 实窗与运行时接入方案](m22-windowing.zh-CN.md) · `m22-windowing.zh-CN.md`
-- [M23.1 原生组件接口阶段复审](m23-contract-review.zh-CN.md) · `m23-contract-review.zh-CN.md`
-- [M23.3 Rust 组件库阶段复审](m23-library-review.zh-CN.md) · `m23-library-review.zh-CN.md`
-- [M23.2 Rust 生命周期阶段复审](m23-lifecycle-review.zh-CN.md) · `m23-lifecycle-review.zh-CN.md`
-- [M23.2 只读上下文与引用复审](m23-reference-review.zh-CN.md) · `m23-reference-review.zh-CN.md`
-- [M23.0 新建 Rust 应用复审](m23-starter-review.zh-CN.md) · `m23-starter-review.zh-CN.md`
-- [M24 混合组件验证记录](m24-mixed.zh-CN.md) · `m24-mixed.zh-CN.md`
-- [M25.1～M25.2 工作台验证](m25-workbench.zh-CN.md) · `m25-workbench.zh-CN.md`
-- [M26 工作台读屏验证](m26-reader.zh-CN.md) · `m26-reader.zh-CN.md`
-- [M26 Rust 组件修复试验](m26-repair-trial.zh-CN.md) · `m26-repair-trial.zh-CN.md`
-- [M27.5～M27.6 架构与性能复审](m27-delivery-review.zh-CN.md) · `m27-delivery-review.zh-CN.md`
-- [M27 开发态热更新方案与里程碑](m27-hot-update.zh-CN.md) · `m27-hot-update.zh-CN.md`
-- [M27.3～4 混合组件架构与性能复审](m27-mixed-review.zh-CN.md) · `m27-mixed-review.zh-CN.md`
-- [M27 Rust 组件开发态复审](m27-review.zh-CN.md) · `m27-review.zh-CN.md`
-- [M28 Rust-first 长会话内存与热更新延迟治理](m28-runtime-stability.zh-CN.md) · `m28-runtime-stability.zh-CN.md`
-- [M29.0 Rust-first 能力基线](m29-coverage.zh-CN.md) · `m29-coverage.zh-CN.md`
-- [M29 Ruvis 能力覆盖与声明式扩展](m29-declarative.zh-CN.md) · `m29-declarative.zh-CN.md`
-- [M29.0～M29.2 Rust-first 架构复审](m29-review.zh-CN.md) · `m29-review.zh-CN.md`
-- [Ruvis UI declaration index d0f28da5bc7b10fe8174342415968c5700be4d2b](m29-ruvis-ui.md) · `m29-ruvis-ui.md`
-- [M31 文档工程复审](m31-review.zh-CN.md) · `m31-review.zh-CN.md`
-- [M31 面向开发者和 AI 的文档工程](m31.zh-CN.md) · `m31.zh-CN.md`
-- [M32 · Ruvue 0.2 独立分发](m32.zh-CN.md) · `m32.zh-CN.md`
-- [M33 · 优先修改界面](m33.zh-CN.md) · `m33.zh-CN.md`
-- [M34.10–.12 架构、性能和兼容复审](m34-10-12-review.zh-CN.md) · `m34-10-12-review.zh-CN.md`
-- [M34.5–7 Rust-first 架构和性能复审](m34-5-7-review.zh-CN.md) · `m34-5-7-review.zh-CN.md`
-- [M34.8–.9 桌面窗口架构与性能复审](m34-8-9-review.zh-CN.md) · `m34-8-9-review.zh-CN.md`
-- [M34.0–4 Rust-first 架构与性能复审](m34-review.zh-CN.md) · `m34-review.zh-CN.md`
-- [M34 原生脚本 API 实施计划](m34.zh-CN.md) · `m34.zh-CN.md`
-- [M35–M40 Rust-first review](m35-m40-review.md) · `m35-m40-review.md`
-- [M35～M40 Rust-first 架构与性能复审](m35-m40-review.zh-CN.md) · `m35-m40-review.zh-CN.md`
-- [M35～M40 · Rust-first 实施路线](m35-m40.zh-CN.md) · `m35-m40.zh-CN.md`
-- [M38 窗口化接入核查](m38-windowing.zh-CN.md) · `m38-windowing.zh-CN.md`
-- [Script adapters](m4.md) · `m4.md`
-- [脚本适配器](m4.zh-CN.md) · `m4.zh-CN.md`
-- [M40 运行时与性能复审记录](m40-review.zh-CN.md) · `m40-review.zh-CN.md`
-- [M6 · Asynchronous script runtime](m6.md) · `m6.md`
-- [M6 · 异步脚本运行时](m6.zh-CN.md) · `m6.zh-CN.md`
-- [Script execution](m7.md) · `m7.md`
-- [脚本执行](m7.zh-CN.md) · `m7.zh-CN.md`
-- [Compiler and native host](m8.md) · `m8.md`
-- [编译器与原生宿主](m8.zh-CN.md) · `m8.zh-CN.md`
-- [M9-9 · Ruvis application acceptance](m9-acceptance.md) · `m9-acceptance.md`
-- [M9-9 · Ruvis 应用验收](m9-acceptance.zh-CN.md) · `m9-acceptance.zh-CN.md`
-- [M9 · Ruvue integration with Ruvis](m9.md) · `m9.md`
-- [M9 · Ruvue 接入 Ruvis](m9.zh-CN.md) · `m9.zh-CN.md`
-- [Rust 组件架构与性能复审 · M23～M26](rust-first-architecture-review.zh-CN.md) · `rust-first-architecture-review.zh-CN.md`
-- [Ruvue 原生 Rust 组件模板复评](rust-template-review.zh-CN.md) · `rust-template-review.zh-CN.md`
-- [Rust 组件长列表优化实施计划 · M22.7～M22.12](superpowers/plans/2026-12-19-rust-list-scaling.md) · `superpowers/plans/2026-12-19-rust-list-scaling.md`
-- [Rust 组件窗口化实施计划 · M22.13～M22.18](superpowers/plans/2026-12-19-rust-windowing.md) · `superpowers/plans/2026-12-19-rust-windowing.md`
-- [Vue 3 and CSS syntax audit](syntax-audit.md) · `syntax-audit.md`
-- [Vue 3 与 CSS 语法审查](syntax-audit.zh-CN.md) · `syntax-audit.zh-CN.md`
-- [L0–L1 · ruvue-web 架构决策](web-crate-audit.zh-CN.md) · `web-crate-audit.zh-CN.md`
+- [组件、事件与生命周期](guide/components.zh-CN.md) · `guide/components.zh-CN.md`
+- [原生绘图](guide/graphics.zh-CN.md) · `guide/graphics.zh-CN.md`
+- [安装并运行 Ruvue 0.2](guide/install.zh-CN.md) · `guide/install.zh-CN.md`
+- [平台与实测](guide/platforms.zh-CN.md) · `guide/platforms.zh-CN.md`
+- [热更新与恢复](guide/reload.zh-CN.md) · `guide/reload.zh-CN.md`
+- [脚本宿主 API](guide/script-host.zh-CN.md) · `guide/script-host.zh-CN.md`
+- [选择 Rust、TS 或 JS](guide/scripts.zh-CN.md) · `guide/scripts.zh-CN.md`
+- [运行第一个组件](guide/start.zh-CN.md) · `guide/start.zh-CN.md`
+- [模板与响应式数据](guide/templates.zh-CN.md) · `guide/templates.zh-CN.md`
+- [输入与无障碍](guide/testing.zh-CN.md) · `guide/testing.zh-CN.md`
+- [CLI 与 AI 开发](guide/tooling.zh-CN.md) · `guide/tooling.zh-CN.md`
+- [在 VS Code 预览 .rv](guide/vscode.zh-CN.md) · `guide/vscode.zh-CN.md`
+- [构建并验证任务列表](guide/workflow.zh-CN.md) · `guide/workflow.zh-CN.md`
 
-## 数据和证据 (20)
+## 接口与语法 (5)
 
-- [ag0-snapshot.json](architecture/ag0-snapshot.json) · `architecture/ag0-snapshot.json`
-- [sh0-sh1-evidence.json](architecture/sh0-sh1-evidence.json) · `architecture/sh0-sh1-evidence.json`
-- [m25-counter-paths.json](m25-counter-paths.json) · `m25-counter-paths.json`
-- [m25-counter-stages.json](m25-counter-stages.json) · `m25-counter-stages.json`
-- [m25-counter-window-dev.json](m25-counter-window-dev.json) · `m25-counter-window-dev.json`
-- [m25-counter-window-release.json](m25-counter-window-release.json) · `m25-counter-window-release.json`
-- [m25-timeline-samples.json](m25-timeline-samples.json) · `m25-timeline-samples.json`
-- [m26-reader-results.json](m26-reader-results.json) · `m26-reader-results.json`
-- [m26-repair-pair.json](m26-repair-pair.json) · `m26-repair-pair.json`
-- [m27-delivery-samples.csv](m27-delivery-samples.csv) · `m27-delivery-samples.csv`
-- [m27-delivery-samples.json](m27-delivery-samples.json) · `m27-delivery-samples.json`
-- [m27-mixed-samples.csv](m27-mixed-samples.csv) · `m27-mixed-samples.csv`
+- [CSS 支持参考](reference/css.zh-CN.md) · `reference/css.zh-CN.md`
+- [标签参考](reference/elements.zh-CN.md) · `reference/elements.zh-CN.md`
+- [DOM 事件与组件通信](reference/events.zh-CN.md) · `reference/events.zh-CN.md`
+- [解析器 API](reference/parser.zh-CN.md) · `reference/parser.zh-CN.md`
+- [Rust 与 TypeScript 语法对照](reference/syntax.zh-CN.md) · `reference/syntax.zh-CN.md`
+
+## 数据与结构定义 (4)
+
 - [css-gallery.json](media/css-gallery.json) · `media/css-gallery.json`
-- [native-release-m1.csv](native-release-m1.csv) · `native-release-m1.csv`
 - [capabilities.json](reference/capabilities.json) · `reference/capabilities.json`
 - [css-probes.json](reference/css-probes.json) · `reference/css-probes.json`
 - [ruvue.schema.json](ruvue.schema.json) · `ruvue.schema.json`
-- [rvui-binary.csv](rvui-binary.csv) · `rvui-binary.csv`
-- [rvui-native-v2.csv](rvui-native-v2.csv) · `rvui-native-v2.csv`
-- [static-crt-m1.csv](static-crt-m1.csv) · `static-crt-m1.csv`
+
+## 架构 (3)
+
+- [并行开发与合入](architecture/integration.zh-CN.md) · `architecture/integration.zh-CN.md`
+- [离线宿主验证](architecture/offline-shell.zh-CN.md) · `architecture/offline-shell.zh-CN.md`
+- [模块、状态与标准所有权](architecture/ownership.zh-CN.md) · `architecture/ownership.zh-CN.md`
+
+## 样式与布局 (9)
+
+- [CSS 兼容性案例与复现条件](css-compat-issues.zh-CN.md) · `css-compat-issues.zh-CN.md`
+- [CSS 契约](css-contract.zh-CN.md) · `css-contract.zh-CN.md`
+- [文件输入和范围滑块的接入契约](css-controls-contract.zh-CN.md) · `css-controls-contract.zh-CN.md`
+- [CSS Lite](css-lite.zh-CN.md) · `css-lite.zh-CN.md`
+- [CSS 动画与过渡](css-motion.zh-CN.md) · `css-motion.zh-CN.md`
+- [CSS Lite 盒模型对照](css-parity.zh-CN.md) · `css-parity.zh-CN.md`
+- [CSS 属性审计与软件图层边界](css-properties.zh-CN.md) · `css-properties.zh-CN.md`
+- [面向 Ruvis 的 CSS Lite 范围](css-scope.zh-CN.md) · `css-scope.zh-CN.md`
+- [样式共享、层叠与组件复用](stylesheets.zh-CN.md) · `stylesheets.zh-CN.md`
+
+## 测量与边界 (3)
+
+- [应用与框架增量审计](incremental-audit.zh-CN.md) · `incremental-audit.zh-CN.md`
+- [性能基准](performance.zh-CN.md) · `performance.zh-CN.md`
+- [组件与样式池化对照](template-pool.zh-CN.md) · `template-pool.zh-CN.md`
+
+## 组件与运行时 (10)
+
+- [Ruvue 文档](README.zh-CN.md) · `README.zh-CN.md`
+- [Ruvue 设计原则](design.zh-CN.md) · `design.zh-CN.md`
+- [DOM 事件与 Vue 组件通信](event-dispatch.zh-CN.md) · `event-dispatch.zh-CN.md`
+- [Ruvue 元素与事件标准](events-standard.zh-CN.md) · `events-standard.zh-CN.md`
+- [Ruvue 语言与组件](language.zh-CN.md) · `language.zh-CN.md`
+- [原生 Rust 视图](native-views.zh-CN.md) · `native-views.zh-CN.md`
+- [Rust 组件与脚本宿主](rust-first.zh-CN.md) · `rust-first.zh-CN.md`
+- [Rust 组件迁移与回退](rust-migration.zh-CN.md) · `rust-migration.zh-CN.md`
+- [Web API 与原生扩展](script-api.zh-CN.md) · `script-api.zh-CN.md`
+- [Ruvue Web API 标准化规范](web-api-standard.zh-CN.md) · `web-api-standard.zh-CN.md`
+
+## 维护 (1)
+
+- [维护参考手册](development/reference.zh-CN.md) · `development/reference.zh-CN.md`

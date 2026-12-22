@@ -10,7 +10,7 @@ Ruvue is a Rust-first UI framework. Describe a view in an `.rv` file, change app
 
 **Pure Rust needs no JavaScript engine.** You can also write components in TypeScript or JavaScript and mix them with Rust in the same project.
 
-[简体中文](README.zh-CN.md) · [Quick start](#quick-start) · [Examples](examples/README.md) · [VS Code](#vs-code) · [Architecture](#architecture) · [Docs](docs/README.md) · [Roadmap](#roadmap)
+[简体中文](README.zh-CN.md) · [Quick start](#quick-start) · [Examples](examples/README.md) · [VS Code](#vs-code) · [Architecture](#architecture) · [Docs](docs/README.md)
 
 [![Pulse in dark mode with listening trends, daily streams and device shares](docs/media/dashboard-dark.png)](examples/dashboard/App.rv)
 
@@ -115,19 +115,10 @@ Changing the engine or component registry also requires a restart. [Reload and e
 
 Published desktop measurements cover **Windows**, including software rendering and GLES tests. See [platform evidence and performance](docs/guide/platforms.md) for the test conditions. We do not claim verified macOS or Linux desktop support here.
 
-## Roadmap
-
-The features above are available today within the documented limits. The following work is planned or experimental.
-
-| Status | Direction |
-|---|---|
-| Next | [Separate control behavior from appearance](docs/m29-declarative.zh-CN.md) and close [CSS layout gaps](docs/css-compat-issues.zh-CN.md). |
-| Planned | [Optional internationalization](docs/i18n-plan.zh-CN.md) with locale switching and fallback. |
-| Prototype · paused | [Large-list windowing](docs/m22-windowing.md), keyboard interaction, runtime integration and GPU performance in real windows. |
-| Deferred | [Long-session stability](docs/m28-runtime-stability.zh-CN.md), including V8 memory growth and occasional slow updates. |
+[Elements](docs/reference/elements.md) · [Events and component communication](docs/reference/events.md) · [Script host API](docs/guide/script-host.md) · [CSS declarations](docs/reference/css.md)
 
 ## Ecosystem and license
 
 [Ruvis](https://github.com/zz-ai-creator/Ruvis) powers native rendering.
 
-[Contributing](AGENTS.md) · [Documentation archive](docs/archive.md) · [MITNC-1.0 license](LICENSE) · [Distribution](docs/licensing.md)
+[Contributing](AGENTS.md) · [Document index](docs/archive.md) · [MITNC-1.0 license](LICENSE) · [Distribution](docs/licensing.md)

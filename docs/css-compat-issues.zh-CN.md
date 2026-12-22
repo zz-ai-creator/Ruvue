@@ -1,6 +1,8 @@
-# CSS 通用能力问题记录
+# CSS 兼容性案例与复现条件
 
-以下条目来自六库对照工作树的 Daisy-light/native.log、tools/css-compat/Daisy.rv 与 Chrome 交互记录。在本分支登记为开放问题，未在本轮 M27 复现。不在此排期。
+以下记录按各自的提交和运行环境解释。当前支持范围见[声明矩阵](reference/css.zh-CN.md)及[样式限制](css-scope.zh-CN.md)。
+
+以下条目来自六库对照工作树的 Daisy-light/native.log、tools/css-compat/Daisy.rv 与 Chrome 交互记录。在本分支登记为开放问题，未在本次对照 复现。不在此排期。
 
 | 编号 | 现象及责任层 | 通用验收 |
 |---|---|---|
@@ -39,18 +41,18 @@ CSS 并行工作树后续报告，配套新版 Ruvis 后 40/40 浏览器帧、10
 
 该工作树报告已修复逻辑间距过早按 LTR 展开、声明段去重（CSS-09）和混色端点限制，并新增通用单测。合并后仍需按原标准复核。
 
-## M29 并行证据与排期
+## 并行对照记录
 
 以下为 CSS UI 工作树报告，未在 Rust-first 分支合并验收。新缓存 40+4 帧通过，六库 101 个 check/emit 和 11 项样式断言通过。较早一轮 90 例仍有告警。补 body 宿主级联后 Gallery 12/12 达标，Bulma 默认和焦点 MAE 0.149/0.150，Daisy 0.631/0.623，Tailwind 0.150/0.394。保留 CSS-19 局部失败与历史失败。
 
-CSS-20 更新。CSS UI 报告新增 6 帧 Chrome 对照 MAE 均为 0，专项 50/50、Gallery 12/12、六库 101/101 和 11 项样式检查通过。独立盒、边距及背景传播仍未实现，CSS-19 两处局部差异保留。本轮无需新增 Ruvis 接口。Ruvue 在 M29.6 集成前复验根字号、rem、继承覆盖和源码次序，再单列独立盒几何、边距与背景传播。保留原始 CSS、模板和严格阈值。无需先指定容器实现。Ruvis 继续负责通用布局和绘制，只有独立复现证明原生能力缺失时再提出接口需求。
+CSS-20 更新。CSS UI 报告新增 6 帧 Chrome 对照 MAE 均为 0，专项 50/50、Gallery 12/12、六库 101/101 和 11 项样式检查通过。独立盒、边距及背景传播仍未实现，CSS-19 两处局部差异保留。本轮无需新增 Ruvis 接口。Ruvue 在对应版本中集成前复验根字号、rem、继承覆盖和源码次序，再单列独立盒几何、边距与背景传播。保留原始 CSS、模板和严格阈值。无需先指定容器实现。Ruvis 继续负责通用布局和绘制，只有独立复现证明原生能力缺失时再提出接口需求。
 
 ## 动画合并复测
 
 - CSS-21 旧渲染器独立变换复位。cfeb0bd 的 64 帧均达原门限，但旧样式比较遗漏独立变换，离开 active 后矩阵残留。按与新样式相同的方法折算前一状态，保留热更新前的样式来源。`tools/motion/release.py` 在注册表 0.2.1 和本地候选的开发、编译宿主中都得到上沿 12→16→12→12。重新执行 64 帧，Daisy light/dark release MAE 恢复 0.497/0.314，Theme live dark/restored 恢复 0.348/0.461。原断言、CSS 和截图门限不变。
 - CSS-22 外部样式中空自定义属性值，以及变量替换后才可确定时长或名称的动画简写仍需独立诊断。CSS UI 的 daisyui.css 报告包含 4629 处 `--page-has-scroll:` 和 4380 处 `var(--page-scroll-lock) set-page-has-scroll forwards`。保留告警，待最小复现核查解析与求值阶段。
 
-## S0～S5 联验记录
+## 联验记录
 
 - 基线为 83f8b4e，使用注册表 Ruvis 0.2.2。六库原始样式 101 个导入和 11 个效果断言通过。带警告用例 88 → 85，类别 54 → 47，展开事件 13,182 → 9,755。新增可达分支暴露了更多伪元素和强制颜色诊断。见[详细统计](../tools/css-compat/WARNINGS.md)。
 - CSS-22 已支持空自定义属性、变量替换后的动画名称和时间计算。原始 daisyUI 中缺少滚动锁定变量时仍保留诊断。未覆盖滚动时间线。
@@ -72,7 +74,7 @@ CSS-20 更新。CSS UI 报告新增 6 帧 Chrome 对照 MAE 均为 0，专项 50
 - 计算值回归用例对比原程序和新程序。勾选前按钮为 82×34，勾选后缺失的字号继承 20px，6em 宽度为 120px，循环变量使最大宽度解除，显式回退将高度设为 42px。取消勾选后恢复 82×34。正文颜色和字号随之恢复，check 和 emit 各保留四条诊断。普通元素的透明度仍执行严格范围检查。
 - 按完整媒体查询复核，24 条 print 分类实际均为包含 forced-colors 的列表。强制颜色共涉及 528 条，悬停与指针能力共涉及 52 条，二者合计 580 条。保留原首分支分类以便和主线对照。
 
-### S0～S5 验收边界
+### 验收边界
 
 统一入口为 [verify.py](../tools/css-compat/verify.py)，运行方法见[六库回归说明](../tools/css-compat/README.md)。工作树的原始输入、诊断分类和绘制结果分别验收。
 
@@ -185,7 +187,7 @@ Ruvis CSS-35 / Ruvue CSS-32 普通容器焦点。嵌套的 :focus 和 :focus-wit
 - 两宿主将文字框的实际四角半径传入 Decoration。样式表、动态半径和逻辑角的优先级使用同一物理角映射。普通文字没有独立背景填充路径，保留原诊断。
 - `text_corners.py` 对照 120×48 文字框和面板，实线边框 4px。两宿主整帧一致，文字框与面板的角区域一致。样式表三帧与 Chrome 相差 276、92、276 像素，`--bound` 三帧相差 276、0、276 像素。非对称圆角保留 `--strict` 失败复现，已通知双方。
 
-### 本轮 S0～S5 复核（0a84365）
+### 本轮 复核（0a84365）
 
 以 b6dbcfc 为基线。按 warning_capabilities.py 的 capability 首段汇总。后两列只统计主样本，六库列包含变体。40 个诊断类别和 60 个排查组采用不同分组维度，不能相减。
 
@@ -289,7 +291,7 @@ CSS 分支复测入口为 `python tools/css-compat/siblings.py <cli> --browser <
 
 ### CSS-30 补充：标签内独立控件与文本混排
 
-独立 Rust 布尔模型下，`<label class="tab"><input type="checkbox" aria-label="Toggle" v-model="state"/>Toggle</label>` 无需第三方 CSS 即可复现。codex/m35-m40 在 826950c 上执行 check --fast，emit/live.rs 报 RV9001 Mixed inline content with independent controls。仅换成显式 span 的无样式对照也在该分支失败，诊断为 Mixed inline content requires text, span or br。
+独立 Rust 布尔模型下，`<label class="tab"><input type="checkbox" aria-label="Toggle" v-model="state"/>Toggle</label>` 无需第三方 CSS 即可复现。对应开发分支 在 826950c 上执行 check --fast，emit/live.rs 报 RV9001 Mixed inline content with independent controls。仅换成显式 span 的无样式对照也在该分支失败，诊断为 Mixed inline content requires text, span or br。
 
 CSS UI 独立分支报告原版 daisyUI tab.css 配显式 span 时三帧与 Chrome 在两个宿主均 RGB 一致，直接文本版本仍在两条原生路径报 RV9001。两组测试的源码版本和样式条件不同。归入行内格式化阶段，优先核对匿名文本行盒、基线、换行和控件命中，保留标签关联、焦点、可访问名称和单次激活。合入时同步 RVUI v3 kind 30 的兄弟关系投影与宿主逻辑，用 tools/css-compat/tabs.py 默认场景和 --mixed 分别复测，不改原始标签。
 
@@ -343,19 +345,3 @@ Ruvis v0.2.2 的 ui/contract.rs 声明 disclosure 1，ui/forms.rs 的 set_select
 - P1 无边框文字背景。Ruvis v0.2.2 的 ui/style.rs 中 Decoration 仅含 radii、border 和 shadow，尚未确认普通 Visual::Text 可独立填充纯色背景。保留诊断，单独验证无边框文字的背景、圆角裁剪、动态换色与清除，核查原生接口后再接入，禁止用边框或阴影补偿。
 
 合并时保留 CSS 分支 runtime.inc 的 Extras::Text、development_style.inc、live.rs 与 style.rs 的半径传递，沿用现有 RVUI 格式。
-## CSS S0～S3 联验（独立分支，基线 b6dbcfc）
-
-- S0 单独移植主线 CSS-23，保留主题媒体条件、外部错误恢复和有效动画轨道。wide.py 在 0、500、1000 ms 对两种 Rust 宿主的六帧进行 Chrome RGB 对照。三行左沿依次为 [0,0,0]、[50,40,60]、[100,80,120]。原始导入警告由 3002 降至 2978。
-- S1 注册数字、百分比、角度，按依赖顺序验证计算类型。显式作用域根、终止边界、嵌套父引用及接近度已接入。computed.py 对照三态，注册变量控制的尺寸为 150×32 → 90×44 → 150×32。作用域内按钮宽 96，终止边界内为 64 → 80 → 64。此阶段导入警告 2970 条。选择框 :open 另用 open_state.py 验证。
-- S2 disclosure.py 对照两个独立折叠区，Rust 和无脚本模板各跑开发与编译宿主。折叠时标题 120×32，展开后 160×40，核对展开语义、焦点和 Tab 顺序。constraints.py 比较五步共 30 个边界，含单个邮箱格式、复选框、只读和禁用、独立 ARIA、祖先关系。此阶段 101 例通过，61 例有警告，共 2724 条。浏览器的 :user-valid 和 :user-invalid 仍保留诊断。
-- S3 layers.py 分别比较圆锥背景、椭圆径向背景、子树径向遮罩。两种 Rust 宿主整帧一致。初始和恢复时，各区相对 Chrome 有 4549、1105、8 个像素不同，MAE 约 0.1646、0.1199、0.0007，单通道峰值均为 1。移除图层时三块区域逐像素一致。--strict 仍报告量化差异。保留上游 CSS-39 的非正方形极角、重复渐变、硬色标及 GPU 缺口。未将此结果外推为 daisyUI 的完整渐变动画还原。
-
-协议变更仅在使用新功能时出现。折叠计划新增 Expr 11 和 Target 3，约束关系使用状态列第 21～29 位，保留第 20 位。Effects 的渐变标记 0/1 保持原编码，2 为图层扩展。旧客户端需重建后才能读取新功能。
-
-## CSS 封版复核台账
-
-- 已修复。间距、边框与圆角简写在长属性 revert 或 revert-layer 后错误保留旧值。使用计算方向和分量级回滚。回归见后端 rollback_applies_to_each_spacing_longhand 及 tools/css-compat/rollback.py。
-- 已修复已审类型。变量替换为不合语法的尺寸及间距时不再恢复先前声明。仍不把无法计算的合法单位归为非法值。
-- 已修复。负 tabindex 触发器保留弹层的顺序锚点，跳过锚点本身。回归见 popover_stack.py --negative。
-- 已修复。视图更新独立重映射布局父节点与逻辑父节点，避免未换父编辑器重建。回归见 tools/check-watch-transaction.py。
-- P2 待测。弹层打开时 commit_popovers 在同步中重建顺序表与轻触关闭归属。大树深层级的耗时尚未量化。需对比静止、密集局部更新及多层弹层，分别记录遍历节点数与帧耗时。目前未发现静止轮询。

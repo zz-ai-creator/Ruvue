@@ -1,12 +1,10 @@
-# M10-8 性能基准
+# 性能基准
 
-[桌面窗口与 GPU 验收报告](m10-8c.zh-CN.md)
-
-[English](performance.md) · [后端采用条件](m10.zh-CN.md)
+[English](performance.md)
 
 ## 运行
 
-使用[基础样例](../tools/performance/App.rv)，组件库入口由 `COMPONENT_ENTRY` 指定。安装 Python 3.10 以上版本与 psutil，按[验收说明](m10-acceptance.zh-CN.md)配置 Ruvis 源码。先用 `tree --release` 预编译两套应用。保持构建、电源策略、缩放和后台负载一致，逐个运行。
+使用[基础样例](../tools/performance/App.rv)，组件库入口由 `COMPONENT_ENTRY` 指定。安装 Python 3.10 以上版本与 psutil。先用 `tree --release` 预编译两套应用。保持构建、电源策略、缩放和后台负载一致，逐个运行。
 
 ```sh
 cargo build --locked -p ruvue-cli
@@ -29,8 +27,6 @@ CLI 生成优化后的软件预览程序。每轮启动独立进程。构建命�
 纯 Rust 使用 Ruvis 的 `baseline` Release 示例，整批更新直接修改绘制内容，主线程休眠模拟阻塞。组件库提供 Fluent UI React 生产模式页面，浏览器数据包括驱动往返和动画回调。三种路径分别报告。预览编辑和批量更新包括场景派发、同步等待和软件渲染。桌面输入到呈现延迟、GPU 重绘、实际帧间隔和冷磁盘启动需另行测量后才能决定默认后端。
 
 ## 配对验收
-
-[优化计划](m10-8b.zh-CN.md)
 
 每次 Release tree 构建后单独保存其返回的可执行文件。两版保持相同的工况、主题、缩放、功能开关和引擎。BEFORE 和 AFTER 指向两份副本，CLI 指向当前命令行工具，COMPONENT_ENTRY 指向组件库入口。分别复测 V8 和基础工况，各自使用独立输出文件。配对测试交替启动，前后校验哈希，关闭计时插桩和主动阻塞探针。
 

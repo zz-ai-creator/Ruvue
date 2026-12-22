@@ -1,6 +1,6 @@
 # CSS Lite 盒模型对照
 
-[English](css-parity.md) · 简体中文 · [M10](m10.zh-CN.md)
+[English](css-parity.md) · 简体中文
 
 在仓库根目录运行，使用 Python 3.12、已安装的 Chrome、Ruvis 开发版源码及当前版本的 CLI。建议在虚拟环境中安装 Python 依赖。Ruvis 不在相邻目录时设置 `RUVIS_PATH`。必要时将 `ruvue` 换为 CLI 可执行文件路径。
 

@@ -57,7 +57,7 @@ The sealed API exposes border box sizes and viewport-root intersections.
 Content boxes, device pixel boxes and custom intersection roots remain
 outside the public contract. Accurate offscreen measurements require
 Ruvis capabilities `layout-boxes` and `intersection-geometry` revision 1.
-The registry release 0.2.3 does not provide them.
+The pinned Ruvis 0.2.6 manifest declares both capabilities.
 
 Run [the lifecycle scenario](../crates/ruvue-backend-ruvis/tests/fixtures/layout-events/layout.json)
 from its directory with

@@ -1,6 +1,6 @@
 # CSS Lite box comparison
 
-English · [简体中文](css-parity.zh-CN.md) · [M10](m10.md)
+English · [简体中文](css-parity.zh-CN.md)
 
 Run from the repository root with Python 3.12, installed Chrome, a Ruvis development checkout and the CLI built from this revision. Use a virtual environment for the Python packages. Set `RUVIS_PATH` if Ruvis is outside the standard sibling directory. Pass the CLI executable path in place of `ruvue` if necessary.
 

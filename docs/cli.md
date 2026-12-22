@@ -6,11 +6,11 @@ Use `.rv` for new components. Existing `.vue` and `.ruvue` files remain supporte
 
 English · [Chinese (Simplified)](cli.zh-CN.md)
 
-[M20 Behavior API](m20.md) · [M21 Rust scripts and Vue templates](m21.md) · [Architecture review](m21-review.md)
+[Event interfaces](reference/events.md) · [Rust views](native-views.md) · [Host API](guide/script-host.md)
 
 `ruvue new desk` creates a Rust counter without a script engine. Use `ruvue new desk --lang ts` or `--lang js` for QuickJS, adding `--engine v8` to select V8. Use `--git URL` to source the Ruvue dependencies from Git. Commit Cargo.lock to pin the revision. For direct Cargo builds of the Rust starter, run `ruvue prepare` before `cargo run` and after source edits. Existing projects keep their script language.
 
-Configure a [Cargo source package](m11.md). Inspect the program with `ruvue ir FILE --json`.
+Configure a [Cargo source package](source-packages.md). Inspect the program with `ruvue ir FILE --json`.
 
 [Interaction and automation protocol](automation.md)
 

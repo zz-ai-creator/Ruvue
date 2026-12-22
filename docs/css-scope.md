@@ -4,7 +4,7 @@
 
 English · [Chinese (Simplified)](css-scope.zh-CN.md)
 
-Ruvue implements the following P0 through P2 subsets for Ruvis.
+Ruvue implements the following CSS features for Ruvis.
 
 Text fields, textareas, buttons and selects have their own browser-style font, padding, border and background before author rules. Normal controls use Arial at 13⅓px and textareas prefer NSimSun with a monospace fallback. Intrinsic editor widths and inline button baselines approximate Windows Chrome. Specify form typography and dimensions for predictable cross-platform sizing.
 
@@ -24,7 +24,7 @@ Paint | `background`, `background-color`, `border-radius` | Hex, named colors, r
 Text | `color`, `font-size`, `font-weight` | Inherited RGB, pixel size and integer weight 1–1000.
 Motion | `transition: background-color 160ms` | Comma-separated transitions with durations in ms or s.
 
-## P0 · Layout and bindings
+## Layout and bindings
 
 The [gallery](../crates/ruvue-backend-ruvis/examples/Styles.rv) uses Ruvis `native-style` revision 1. CSS is compiled before startup. The runtime selects precompiled variants by parent style, class switches, control state and appearance.
 
@@ -43,13 +43,13 @@ The [gallery](../crates/ruvue-backend-ruvis/examples/Styles.rv) uses Ruvis `nati
 
 ### Dynamic classes and inline style
 
-- `:class="['meter', { active }]"` supports literal names, object shorthand, arrays and conditional expressions with statically known class names in both branches. See [scope, specificity and source order](m16.md).
+- `:class="['meter', { active }]"` supports literal names, object shorthand, arrays and conditional expressions with statically known class names in both branches. See [scope, specificity and source order](stylesheets.md).
 - `:style="[{ width: '80px', flexGrow: 0 }, { width: n + 'px', backgroundColor: tint }]"` accepts objects with static keys, shorthand and arrays. Later objects override the same key. Duplicate keys in one object are errors. Use `flexGrow` or quoted `'flex-grow'`. Keep hyphenated names in CSS. An empty string or null expression restores the stylesheet value.
 - On `div`, `button` and standalone text boxes, bind `:style="{ borderRadius: radius }"` to one nonnegative logical pixel value or px string. Percentages are unsupported. An empty string restores stylesheet radii. Important physical and logical corners take precedence. Text radii round solid borders. Background fill on ordinary text remains unsupported.
 - Supported properties cover dimensions and their limits, physical offsets, uniform padding, margin, gap, flex grow/shrink/basis, panel background and inherited text color. Use #RGB, #RRGGBB, #RRGGBBAA or transparent.
 - Prefer explicit px or percentage strings. Existing numeric length bindings still use logical pixels. Migrate length expressions to include units first. Keep flex-grow and flex-shrink unitless. Nonzero lengths in static CSS require units.
 
-## P1 · Paint, text and interaction
+## Paint, text and interaction
 
 - `outline: auto` retains the native keyboard focus ring. Supply a visible `:focus-visible` alternative when using `outline: none`. Pressing the same keyboard-focused target preserves focus styling.
 - The legacy pseudo-class `:-moz-focusring` uses the same input modality and focus state as `:focus-visible`. This does not implement the `::-moz-focus-inner` or `::-moz-focus-outer` boxes.
@@ -73,7 +73,7 @@ ruvue preview crates/ruvue-backend-ruvis/examples/Styles.rv --backend ruvis
 ruvue test crates/ruvue-backend-ruvis/examples/Styles.rv --backend ruvis --scenario crates/ruvue-backend-ruvis/examples/styles.json --json
 ```
 
-## P2 · Composition and responsive layout
+## Composition and responsive layout
 
 The [responsive example](../crates/ruvue-backend-ruvis/examples/Responsive.rv) uses [cssparser](https://docs.rs/cssparser/) for stylesheets, rules and declarations and [cssparser-color](https://docs.rs/cssparser-color/) for colors at compile time. Ruvue checks supported values and emits Ruvis parameters. The runtime selects compiled variants and evaluates dimensions. Dynamic `:style` bindings retain the narrower value set above.
 
@@ -119,10 +119,10 @@ Logical padding and margin pairs use the computed direction after variable subst
 
 The [generated inventory](reference/css.md) lists accepted probes and diagnostics. Dynamic style bindings have a narrower, separate contract.
 
-- **S0.** Property names are ASCII case insensitive except custom properties. The three grid gap aliases and selected vendor spellings use canonical property validation. Absolute lengths use 96 CSS pixels per inch, including cm, mm, q, pt and pc. Angles include deg, grad, rad and turn. A zero outline clears the ring. Flex and Grid resolve normal gaps to zero.
-- **S1.** The cascade expands flex-flow and one or two keyword place-items, place-self and place-content values after variable substitution. Both axes must accept their values. Static calc, min, max and clamp support numbers and lengths whose relative terms agree for comparisons. Comparing percentages with absolute pixels at layout time remains unsupported. Individual 2D translate, rotate and scale precede the ordered transform list. Scale accepts percentages. Translation requires resolved lengths.
-- **S2.** Cursor keywords map to native cursors. Explicit user-select text, none and auto apply to ordinary scene text. With `editor-selectable` revision 1 these values also control editor range selection. Turning selection off still allows typing and caret movement. Other builds diagnose explicit editor rules. Equal-axis overscroll-behavior controls wheel chaining on scroll containers. Auto uses Edge. Contain and none use Contain. Appearance maps to button themes, native checkbox, radio and progress paint, and the single-select indicator. Author paint and accessible semantics are retained.
-- **S3 gaps.** The center-based transform cannot represent arbitrary shear. The separate top-left set_matrix API requires post-layout size and origin handling in Ruvue. Axis-specific wheel chaining, separate edge effects and additional platform cursors such as wait and help are outside this native API. Animation timelines are tracked separately.
+- **Parsing** Property names are ASCII case insensitive except custom properties. The three grid gap aliases and selected vendor spellings use canonical property validation. Absolute lengths use 96 CSS pixels per inch, including cm, mm, q, pt and pc. Angles include deg, grad, rad and turn. A zero outline clears the ring. Flex and Grid resolve normal gaps to zero.
+- **Cascade** The cascade expands flex-flow and one or two keyword place-items, place-self and place-content values after variable substitution. Both axes must accept their values. Static calc, min, max and clamp support numbers and lengths whose relative terms agree for comparisons. Comparing percentages with absolute pixels at layout time remains unsupported. Individual 2D translate, rotate and scale precede the ordered transform list. Scale accepts percentages. Translation requires resolved lengths.
+- **Native mapping** Cursor keywords map to native cursors. Explicit user-select text, none and auto apply to ordinary scene text. With `editor-selectable` revision 1 these values also control editor range selection. Turning selection off still allows typing and caret movement. Other builds diagnose explicit editor rules. Equal-axis overscroll-behavior controls wheel chaining on scroll containers. Auto uses Edge. Contain and none use Contain. Appearance maps to button themes, native checkbox, radio and progress paint, and the single-select indicator. Author paint and accessible semantics are retained.
+- **Transform limits** The center-based transform cannot represent arbitrary shear. The separate top-left set_matrix API requires post-layout size and origin handling in Ruvue. Axis-specific wheel chaining, separate edge effects and additional platform cursors such as wait and help are outside this native API. Animation timelines are tracked separately.
 
 ## Structural state and generated content
 
@@ -224,7 +224,7 @@ External declarations whose winning value contains a missing or cyclic variable 
 
 ## Pointer hit testing
 
-With a renderer advertising `pointer-events=1`, HTML boxes inherit `pointer-events`. A child can explicitly restore `auto` under `none`. The property leaves keyboard focus and layout unchanged. The supported CSS-wide keywords are `inherit`, `initial` and `unset`. SVG hit regions are outside this subset. Registry Ruvis 0.2.3 retains the unsupported-declaration diagnostic.
+With a renderer advertising `pointer-events=1`, HTML boxes inherit `pointer-events`. A child can explicitly restore `auto` under `none`. The property leaves keyboard focus and layout unchanged. The supported CSS-wide keywords are `inherit`, `initial` and `unset`. SVG hit regions are outside this subset.
 
 [The hit test](../tools/css-compat/pointer_events.py) compares coordinate clicks and Tab navigation against Chrome before and after a checkbox changes the cascade. Run with a capable renderer via `RUVIS_PATH`, once with the Rust model and again with `--script`.
 

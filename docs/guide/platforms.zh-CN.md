@@ -15,4 +15,4 @@
 
 前两行预热后修改模板文字和间距，包含监听与 UI 自动化轮询。后两行修改脚本并执行新动作，测量终点不同。V8 TS 宿主首百到末百样本的私有内存中位数由 17.38 增至 28.67 MiB，延迟长尾及内存增长仍待解决。
 
-[M29](../m29-review.zh-CN.md) · [M27](../m27-delivery-review.zh-CN.md) · [Performance / 性能](../performance.zh-CN.md)
+[Performance / 性能](../performance.zh-CN.md)

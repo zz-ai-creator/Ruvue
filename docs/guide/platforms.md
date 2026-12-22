@@ -15,4 +15,4 @@ Windows desktop is the tested environment for this report. Check `desktopRendere
 
 The first two rows change text and spacing after warm-up, including watcher and UI Automation polling. The last two change scripts and invoke the new action. These workloads have different endpoints. V8 TS host private memory medians rose from 17.38 to 28.67 MiB between the first and last hundred samples. Tail latency and memory growth remain open.
 
-[M29](../m29-review.zh-CN.md) · [M27](../m27-delivery-review.zh-CN.md) · [Performance / 性能](../performance.md)
+[Performance / 性能](../performance.md)

@@ -1,12 +1,10 @@
-# M10-8 performance baseline
+# Performance measurement
 
-[Desktop window and GPU acceptance report](m10-8c.md)
-
-[简体中文](performance.zh-CN.md) · [Adoption criteria](m10.md)
+[简体中文](performance.zh-CN.md)
 
 ## Scope
 
-Use the [reference workload](../tools/performance/App.rv) or supply an equivalent component library entry. Install Python 3.10+ and psutil. Build the CLI with the Ruvis source available as documented in the [acceptance guide](m10-acceptance.md). Prebuild both entries with `tree --release` before a quiet measurement run. Run one host at a time. Keep builds, power policy, display scale and background load fixed.
+Use the [reference workload](../tools/performance/App.rv) or supply an equivalent component library entry. Install Python 3.10+ and psutil. Build the matching CLI. Prebuild both entries with `tree --release` before a quiet measurement run. Run one host at a time. Keep builds, power policy, display scale and background load fixed.
 
 ```sh
 cargo build --locked -p ruvue-cli
@@ -29,8 +27,6 @@ Keep individual timings, repaint area in physical pixels, per-phase working set 
 Run the Ruvis `baseline` Release example for the direct Rust path. Its batch directly changes visuals and its deliberate stall sleeps on the main thread. The component library supplies the corresponding Fluent UI React production page. Browser automation includes driver and animation callbacks. Keep all three measurement paths separate. Preview edits and batch timings include synchronous settlement, scenario dispatch and software render. They cannot establish desktop input-to-present latency, GPU damage, real frame pacing or cold disk startup. Capture those independently before changing backend defaults.
 
 ## Paired validation
-
-[Optimization plan](m10-8b.md)
 
 Save the executable reported by each Release tree command before rebuilding. Use the same workload, theme, scale, features and engine for both revisions. Set BEFORE and AFTER to those copies, CLI to the current executable and COMPONENT_ENTRY to the library fixture. Repeat with V8 and with the base workload. Use separate output files. Paired runs alternate launch order, verify hashes before and after, and exclude tracing and deliberate worker observation.
 

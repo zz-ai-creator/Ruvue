@@ -11,7 +11,7 @@ Use [the graphics fixture](../../apps/cli/tests/fixtures/rust/graphics/App.rv) t
 
 - `canvas` accepts a Rust `CanvasSource` for recorded immediate commands. Redraw when the source changes.
 - `drawing` uses `DrawingSource` for retained geometry. Keep the camera and hit testing in the same coordinate system. Use the Rust API to create shapes.
-- `surface` presents externally produced frames. See the [producer example](../../examples/surface) and [texture requirements](../m19-texture.md). A texture tree verifies geometry only. Check actual pixels on the intended GPU host.
+- `surface` presents externally produced frames. See the [producer example](../../examples/surface) and [texture requirements](../texture.md). A texture tree verifies geometry only. Check actual pixels on the intended GPU host.
 
 ## Create and hit-test a shape
 

@@ -1,14 +1,14 @@
 # Ruvue guide for coding agents
 
-## AG0–AG3 · Feature freeze
+## Feature freeze
 
-Keep the feature scope frozen at the [registered baselines and ownership rules](docs/architecture/ag0-ag3.zh-CN.md). AG0–AG3 is complete. The approved AG4–AG8 integration may consolidate shared contracts, invalidate incompatible RVUI and host artifacts, integrate the registered candidates and extract pure CSS rules in isolation. Keep existing public behavior frozen. Limit changes to the Ruvue repository. Finishing integration does not lift the freeze. Resume expansion only on an explicit project decision.
+Follow the [module ownership rules](docs/architecture/ownership.zh-CN.md). Keep existing public behavior frozen. Limit changes to the Ruvue repository. Finishing integration does not lift the freeze. Resume expansion only on an explicit project decision.
 
 For subsequent integration, pin the actual revisions, name the owner of any shared contract, and verify the combined candidate before treating it as accepted. This review does not change the release-line policy.
 
-## DOM event architecture · E5–E12
+## DOM event architecture
 
-The approved [E5–E12 contract](docs/events-e5-e12.zh-CN.md) opens only this event migration under the feature freeze. Keep native event names, interfaces, field types, units and propagation flags in `ruvue-web::events`. Keep Vue syntax and renderer availability outside that registry. Use one Rust-first DOM dispatch core, HTML default actions and Vue 3 template and component semantics. Keep behavior independent of consumer libraries and retire conflicting legacy contracts.
+The approved [DOM event contract](docs/event-dispatch.zh-CN.md) opens only this event migration under the feature freeze. Keep native event names, interfaces, field types, units and propagation flags in `ruvue-web::events`. Keep Vue syntax and renderer availability outside that registry. Use one Rust-first DOM dispatch core, HTML default actions and Vue 3 template and component semantics. Keep behavior independent of consumer libraries and retire conflicting legacy contracts.
 
 Internal representation, borrowing, caching and scheduling are Rust implementation choices. Observable behavior must honor the Web contract. Verify ordering, cancellation, model visibility, focus and teardown across hosts before adopting an optimization.
 
@@ -33,7 +33,7 @@ Build the UI in `.rv` with CSS Lite. Preserve the project’s script language. F
 ## Start with the current project
 
 1. Locate the owning `Cargo.toml`, its `[package.metadata.ruvue]`, entry and direct dependencies. Keep existing aliases, engine, renderer, styles and component conventions. Use `--manifest-path path/to/Cargo.toml` or `-p NAME` when selection is ambiguous.
-2. Query the **matching CLI** before guessing a tag, prop, event, import or CSS feature. Run only the queries relevant to the change. Treat older milestone documents as historical where they conflict with the current compiler.
+2. Query the **matching CLI** before guessing a tag, prop, event, import or CSS feature. Run only the queries relevant to the change.
 3. Build one working slice with a visible result and one interaction. Check it before duplicating a pattern across components. Keep the scenario as a regression test.
 
 | Need | Command |
@@ -88,7 +88,7 @@ Save as `App.rv`. Run `ruvue test App.rv --engine native --scenario smoke.json -
 - Use `v-if` for mounting and `v-show` for visibility where supported. Give lists stable keys. Rust views support nested keyed loops, including `<template v-for>` with multiple element children. In JS/TS views, extract a child component for nested repetition. Dispose subscriptions and long-lived resources on unmount.
 - A built-in button uses `@click`. Verify a library button independently. Respect the UI library selected by the application.
 - A div defaults to block layout. Set `display: flex` before using flex container properties, or `display: grid` for grid. Fix RV9101 at the owning declaration. Use explicit dimensions with units. Prefer tokens and shared rules to cloned components.
-- Use `import "./theme.css"` for global rules, `<style scoped>` for local rules and `@import` before ordinary CSS rules. Check the computed effect in both themes when overriding shared styles. Use a terminal `:deep()` for child internals or a whole `:global()` selector in scoped CSS. Declare named layers before importing them. See [M16](docs/m16.md) and the [typography example](examples/typography/App.rv) for reusable presets.
+- Use `import "./theme.css"` for global rules, `<style scoped>` for local rules and `@import` before ordinary CSS rules. Check the computed effect in both themes when overriding shared styles. Use a terminal `:deep()` for child internals or a whole `:global()` selector in scoped CSS. Declare named layers before importing them. See [Shared styles](docs/stylesheets.md) and the [typography example](examples/typography/App.rv) for reusable presets.
 
 ## Imports and package boundaries
 
@@ -155,13 +155,13 @@ GitHub desktop uses the [visual acceptance policy](docs/verification.zh-CN.md#�
 
 ## Native presentation
 
-Use [surface](docs/m19.md) only for completed frames. Keep editing and decoding in the producer. Prefer bitmap for CPU content and snapshots. Use [texture](docs/m19-texture.md) only for a matching Windows GPU host with explicit opt-in. An offline tree verifies layout, never GPU pixels.
+Use [surface](docs/surface.md) only for completed frames. Keep editing and decoding in the producer. Prefer bitmap for CPU content and snapshots. Use [texture](docs/texture.md) only for a matching Windows GPU host with explicit opt-in. An offline tree verifies layout, never GPU pixels.
 
 ## Reference map
 
-- [Language](docs/language.md) · [Elements](docs/m15.md) · [CSS](docs/m16.md) · [Images](docs/m13.md)
-- [CLI](docs/cli.md) · [Scenarios](docs/automation.md) · [Caching](docs/m14.md)
-- [Cargo](docs/m12.md) · [Public modules](docs/m17.md) · [Native Bridge](docs/m18.md)
+- [Language](docs/language.md) · [Elements](docs/reference/elements.md) · [CSS](docs/stylesheets.md) · [Images](docs/images.md)
+- [CLI](docs/cli.md) · [Scenarios](docs/automation.md) · [Caching](docs/build-cache.md)
+- [Cargo](docs/cargo-apps.md) · [Public modules](docs/modules.md) · [Native Bridge](docs/native-bridge.md)
 - [Component library and consumer](examples/source-packages) · [Native example](examples/native-bridge) · [Workspace](docs/workspace.md)
 
 For a versioned capability lookup run `python tools/doc_query.py native input` from the repository root. Replace the engine and tag for other entries. Follow [the verification workflow](docs/guide/tooling.md) and check actual interactions before reporting support.

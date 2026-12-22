@@ -6,11 +6,11 @@
 
 [English](cli.md) · 简体中文
 
-[M20 行为接口](m20.zh-CN.md) · [M21 Rust 脚本和 Vue 模板](m21.zh-CN.md) · [架构复审](m21-review.zh-CN.md)
+[事件接口](reference/events.zh-CN.md) · [Rust 视图](native-views.zh-CN.md) · [宿主 API](guide/script-host.zh-CN.md)
 
 `ruvue new desk` 默认创建不带脚本引擎的 Rust 计数器。使用 `ruvue new desk --lang ts` 或 `--lang js` 选择 QuickJS，追加 `--engine v8` 可选择 V8。用 `--git URL` 从 Git 获取 Ruvue 依赖，提交 Cargo.lock 锁定版本。直接用 Cargo 构建 Rust 示例时，首次运行 `cargo run` 前和每次修改源码后先执行 `ruvue prepare`。已有项目保留原脚本语言。
 
-使用 [Cargo 源码包](m11.zh-CN.md) 配置项目。使用 `ruvue ir FILE --json` 查看编译结果。
+使用 [Cargo 源码包](source-packages.zh-CN.md) 配置项目。使用 `ruvue ir FILE --json` 查看编译结果。
 
 [交互与自动化测试协议](automation.zh-CN.md)
 

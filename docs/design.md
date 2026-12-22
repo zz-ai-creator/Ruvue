@@ -6,7 +6,7 @@ Ruvue defines native UI semantics for components, layout, properties, interactio
 
 Application requirements determine scope, priorities and acceptance criteria. Specify observable behavior first, prefer standard CSS and Vue semantics, then choose a Ruvis implementation. Document missing engine capabilities and diagnose unsupported inputs while preserving the intended semantics.
 
-[M8 compiler boundary](m8.md) · [M9 Ruvis integration](m9.md) · [M10 component architecture and adoption](m10.md)
+[Runtime](rust-first.md) · [Workspace](workspace.md)
 
 [Interaction and automation protocol](automation.md)
 
@@ -18,7 +18,7 @@ Application requirements determine scope, priorities and acceptance criteria. Sp
 4. Keep native architecture independent. Ruvue compiles UI and coordinates bindings. Ruvis owns rendering and native interaction. The selected JS worker runs user logic. Expose host services through explicit modules. Vue syntax implies no dependency on Vue, a browser or a DOM.
 5. Favor predictable code for authors and coding tools. Give each feature one recommended spelling, a runnable example, CLI capability information and an actionable diagnostic. Justify new syntax with a use case that existing forms cannot cover.
 
-See the [Vue 3 and CSS audit](syntax-audit.md) for proposed changes and the [language guide](language.md) for current behavior.
+Use the [language guide](language.md) for template, component and script syntax and the [CSS reference](reference/css.md) for declarations.
 
 ### Web alignment
 
@@ -75,7 +75,7 @@ QuickJS or V8 runs user logic on a worker. Script-free applications run natively
 
 ## CLI and project discovery
 
-[Implementation and acceptance for M3-1 through M3-9](cli.md)
+[CLI workflow](cli.md)
 
 Optimize for correct first edits by AI coding tools. Measure first-pass correctness, elapsed time, context size and rework. Default to .rv and accept .vue with the same grammar and diagnostics. Expose entry points, component contracts, themes, language limits and verification commands through a compact CLI with versioned JSON. Keep details available on demand. Verify layouts, screenshots and interactions without opening desktop windows. No platform skills, editor plugins or model-specific adapters are required.
 
@@ -109,4 +109,4 @@ For a synchronous module call, validate the arguments, invoke the Rust function,
 3. Run the [regression suite](workspace.md) and the [interaction checklist](automation.md). Confirm the native build has no JS engine dependency. Independent engine availability is not a prerequisite.
 4. Resolve or document all outstanding items. Publish versions, coverage, limitations and evidence before freezing. Continue bug fixes, tools, diagnostics and optimization afterward. Review new semantics for compatibility and scope before adding them.
 
-[M13 Images](m13.md)
+[Images](images.md)

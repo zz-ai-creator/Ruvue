@@ -53,4 +53,4 @@ ruvue test examples/languages/Rust.rv --scenario examples/languages/test.json
 ruvue test examples/languages/TypeScript.rv --scenario examples/languages/test.json --engine quickjs
 ```
 
-QuickJS 和 V8 在工作线程执行脚本。纯 Rust 路径不创建这两种 VM。混合工程通过类型化组件接口通信，支持范围查看 `rustView.scriptAdapter`。平台操作保留在 Rust。[原生桥接](../m18.zh-CN.md) · [热更新边界](reload.zh-CN.md)
+QuickJS 和 V8 在工作线程执行脚本。纯 Rust 路径不创建这两种 VM。混合工程通过类型化组件接口通信，支持范围查看 `rustView.scriptAdapter`。平台操作保留在 Rust。[原生桥接](../native-bridge.zh-CN.md) · [热更新边界](reload.zh-CN.md)

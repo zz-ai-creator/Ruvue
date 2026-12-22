@@ -85,13 +85,13 @@ function schedule() {
 </script>
 ```
 
-## S0 · Environment and timers
+## Environment and timers
 
 - Rust exposes `app::{PLATFORM, ARCH, FAMILY, DEBUG}`. Import `platform, arch, family, debug` from `ruvue/host` in JS/TS. Debug reports Rust debug assertions.
 - Rust uses after and every. JS and TS use setTimeout and setInterval. Delays range from 1 to 2147483647 ms.
 - `debounce` replaces the pending callback. `throttle` schedules the first callback at the trailing edge and returns false for subsequent requests before that deadline. Rust takes `(key, ms, callback)`, JS/TS takes `(key, callback, ms)` from `ruvue/timers`. Use positive integer milliseconds up to 2147483647 across languages. Use distinct keys per operation. Timers belong to their component and are cancelled on unmount.
 
-## S1 · Desktop commands
+## Desktop commands
 
 `host.window(app::Window::Title("Notes".into()))` and `currentWindow({title:"Notes"})` return whether the event loop accepted the request. Only the window manager knows the resulting state. Call after first presentation. Preview/test hosts decline desktop requests. See the declaration file for the wire format.
 
@@ -152,7 +152,7 @@ function paint() {
 See [Rust](../../examples/host-api/Studio.rv), [TypeScript](../../examples/host-api/StudioScript.rv) and [input events](../../examples/host-api/Input.rv). The TS example also works as JavaScript.
 
 - **Input**. `element.listen(app::Listener::Events)` and `el.native.listen("events")` drain the latest 128 events in order per mount. Register scoped shortcuts, raw contacts, touch or mouse gestures and text drag and drop. Physical shortcuts require physical codes. Contact and drop positions are physical. A script gesture cannot replace template drag handlers.
-- **Removal**. With CLI renderer capability `listener-lifecycle` 1, pass the registration ticket as a string to `Listener::Unlisten` or `el.native.listen({unlisten:ticket})` on the same element. Stale and repeated removals return `unchanged`. Registry Ruvis 0.2.3 supports removal. Removing the node clears registrations.
+- **Removal**. With CLI renderer capability `listener-lifecycle` 1, pass the registration ticket as a string to `Listener::Unlisten` or `el.native.listen({unlisten:ticket})` on the same element. Stale and repeated removals return `unchanged`. Registry Ruvis 0.2.6 supports removal. Removing the node clears registrations.
 - **Graphics**. `paint` replaces the complete Canvas frame. `draw` updates Drawing objects by ID. Use empty leaves with `id` for script batches. Rust `:source` retains ownership of its own graphics. Each batch accepts up to 4096 commands. Canvas uses logical pixels. Drawing `hit` takes world coordinates. Convert viewport points with `unproject`. Place `export` last for PNG output up to 512×512. A backend failure may leave earlier edits applied. Path or bitmap submission does not confirm GPU presentation.
 - **Motion**. `el.motion(Motion::Play(animation))` or `el.native.motion({play:animation})` uses milliseconds, logical pixels and radians. Include offsets 0 and 1 on each track. `update` retains the timeline. `play` replaces the script animation. Pause, resume, freeze or cancel to restore. `sample` reads the clock and `presented` reads the last applied values. Reduced motion removes delay and duration and runs once at submission. `next_frame()` or `el.native.nextFrame()` resolves at the next host snapshot without promising a display refresh.
 
@@ -190,7 +190,7 @@ Ordinary desktop builds connect the command port at first presentation. Each ope
 
 An ID confirms submission only. Drain events with `take_window_events()` / `takeWindowEvents()`. First presentation sends `ChildReady` / `childReady` to the opener. Direct children and openers exchange text via `post_window` / `postWindow`. True means queued. Launch data and each message are limited to 65536 UTF-8 bytes. Each queue holds 128 events and rejects messages at 127. Consecutive Changed events coalesce. Older notifications can expire at capacity. Drain promptly. IDs expire on close.
 
-Registry Ruvis 0.2.3 supports multiple windows and desktop events. Local overrides need `desktop-events = 1` for the following operations. Check `windowInfo()?.desktopEvents`. Without support, state is absent and queries and guards return false. `query_window()` / `queryWindow()` requests an asynchronous Snapshot. `window_state()` / `windowState()` reads the last observation. Position and client size use physical pixels. Minimized sizes may be zero. Monitor indices are local to a snapshot. Unknown platform values are absent.
+Registry Ruvis 0.2.6 supports multiple windows and desktop events. Local overrides need `desktop-events = 1` for the following operations. Check `windowInfo()?.desktopEvents`. Without support, state is absent and queries and guards return false. `query_window()` / `queryWindow()` requests an asynchronous Snapshot. `window_state()` / `windowState()` reads the last observation. Position and client size use physical pixels. Minimized sizes may be zero. Monitor indices are local to a snapshot. Unknown platform values are absent.
 
 Enable `guard_close(true)` / `guardClose(true)` to defer OS close requests and `request_close()` / `requestClose()`. Read pending_close / pendingClose from WindowInfo and pass it to `resolve_close(id, allow)` / `resolveClose(id, allow)`. In the example click Guard, Request and either Keep or Approve. Keep a way to resolve pending requests even when a hidden window cannot redraw. Direct Close and cascading owner shutdown bypass guards.
 

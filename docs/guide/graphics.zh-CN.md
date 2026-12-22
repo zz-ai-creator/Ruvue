@@ -11,7 +11,7 @@
 
 - `canvas` 使用 Rust 的 `CanvasSource` 记录即时绘图命令，来源变化时更新绘制。
 - `drawing` 用 `DrawingSource` 保存几何对象，相机和命中测试共用坐标系统。形状由 Rust API 创建。
-- `surface` 显示外部生产的帧。参见[生产者示例](../../examples/surface)和[纹理条件](../m19-texture.zh-CN.md)。离线纹理树只能验证几何，实际像素需在目标 GPU 宿主验证。
+- `surface` 显示外部生产的帧。参见[生产者示例](../../examples/surface)和[纹理条件](../texture.zh-CN.md)。离线纹理树只能验证几何，实际像素需在目标 GPU 宿主验证。
 
 ## 创建图形并测试命中
 

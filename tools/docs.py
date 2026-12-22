@@ -391,6 +391,58 @@ def tr(en, cn):
     return cn if zh else en
 
 
+def document_index(suffix):
+    entries_by_topic = {}
+    chinese = suffix == ".zh-CN"
+    sections = {
+        "guide": tr("Application guides", "应用开发"),
+        "reference": tr("API and syntax", "接口与语法"),
+        "compatibility": tr("Compatibility", "兼容性"),
+        "architecture": tr("Architecture", "架构"),
+        "development": tr("Maintenance", "维护"),
+    }
+    index = [tr("# Document index", "# 文档索引"), tr(
+        "Start with the [guides](README.md). Use the CLI from the same checkout as the reference.",
+        "首次使用请从[开发指南](README.zh-CN.md)开始。查询接口时使用与参考页相同版本的 CLI。")]
+    for path in sorted(DOC.rglob("*"), key=lambda p: p.as_posix()):
+        if not path.is_file() or path.suffix not in (".md", ".csv", ".json"):
+            continue
+        rel = path.relative_to(DOC).as_posix()
+        if rel in ("archive.md", "archive.zh-CN.md"):
+            continue
+        if path.suffix != ".md":
+            category = tr("Data and schemas", "数据与结构定义")
+        elif (not chinese and rel.endswith(".zh-CN.md")
+              and path.with_name(path.name.removesuffix(".zh-CN.md") + ".md").exists()):
+            continue
+        elif chinese and path.with_suffix(".zh-CN.md").exists():
+            continue
+        else:
+            topic = path.name.split(".")[0]
+            if "/" in rel:
+                category = sections.get(rel.split("/")[0], tr("Framework", "框架"))
+            elif topic.startswith("css-") or topic == "stylesheets":
+                category = tr("Styles and layout", "样式与布局")
+            elif topic in {"images", "surface", "texture", "native-bridge", "layout-events"}:
+                category = tr("Native integration", "原生集成")
+            elif topic in {"cargo-apps", "source-packages", "modules", "workspace", "build-cache",
+                           "licensing", "desktop-distribution", "cli", "automation", "verification"}:
+                category = tr("Tooling and distribution", "工具与分发")
+            elif topic in {"performance", "incremental-audit", "template-pool"}:
+                category = tr("Measurements and scope", "测量与边界")
+            else:
+                category = tr("Components and runtime", "组件与运行时")
+        title = path.name
+        if path.suffix == ".md":
+            heading = re.search(r"^# (.+)$", path.read_text(encoding="utf8"), re.M)
+            if heading:
+                title = heading[1].replace("[", "").replace("]", "")
+        entries_by_topic.setdefault(category, []).append(f"- [{title}]({rel}) · `{rel}`")
+    for section, entries in sorted(entries_by_topic.items()):
+        index.append(f"## {section} ({len(entries)})\n\n" + "\n".join(entries))
+    output(DOC / f"archive{suffix}.md", "\n\n".join(index))
+
+
 for zh in (False, True):
     suffix = ".zh-CN" if zh else ""
     guide = DOC / "guide" / f"templates{suffix}.md"
@@ -488,30 +540,7 @@ for zh in (False, True):
             syntax.append(f"**[{lang}](../../examples/{rel}.rv)**\n\n```vue\n{script_block}\n```")
     output(REF / f"syntax{suffix}.md", "\n\n".join(syntax))
 
-    archive = [tr("# Document inventory", "# 文档清单"), tr(
-        "Start with [current guides](README.md). Historical milestones describe the revision tested then. "
-        "Some records only exist in Chinese. The installed CLI and the current reference take precedence.",
-        "先读[当前指南](README.zh-CN.md)。历史里程碑反映当时的版本，部分记录仅有中文。以当前 CLI 与参考手册为准。")]
-    files = {}
-    for path in sorted(DOC.rglob("*"), key=lambda p: p.as_posix()):
-        if not path.is_file() or path.suffix not in (".md", ".csv", ".json"):
-            continue
-        rel = path.relative_to(DOC).as_posix()
-        if rel in ("archive.md", "archive.zh-CN.md"):
-            continue
-        category = (tr("Evidence and data", "数据和证据") if path.suffix != ".md"
-                    else tr("Historical records and plans", "历史记录和计划")
-                    if re.match(r"m\d|superpowers/|rust-.*review|.*audit", rel)
-                    else tr("Documentation", "使用与工程文档"))
-        title = path.name
-        if path.suffix == ".md":
-            heading = re.search(r"^# (.+)$", path.read_text(encoding="utf8"), re.M)
-            if heading:
-                title = heading[1].replace("[", "").replace("]", "")
-        files.setdefault(category, []).append(f"- [{title}]({rel}) · `{rel}`")
-    for section, entries in sorted(files.items()):
-        archive.append(f"## {section} ({len(entries)})\n\n" + "\n".join(entries))
-    output(DOC / f"archive{suffix}.md", "\n\n".join(archive))
+    document_index(suffix)
 
 # Resolve local paths relative to each document, skipping code samples.
 docs = [*ROOT.glob("README*.md"), *(ROOT / "examples").glob("README*.md"), *DOC.rglob("*.md")]

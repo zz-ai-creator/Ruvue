@@ -1,4 +1,4 @@
-//! Standalone cross-repository protocol check. See docs/m19-texture.md.
+//! Standalone cross-repository protocol check. See docs/texture.md.
 use ruvis::texture as c;
 use ruvue_runtime::surface::texture as p;
 use std::sync::mpsc::TryRecvError;

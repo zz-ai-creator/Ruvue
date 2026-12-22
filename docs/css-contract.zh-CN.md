@@ -1,6 +1,6 @@
 # CSS 契约
 
-冻结范围包括 CSS 绘制分支 `94c97af`、预览分支 `e329e78` 已验证的 HTML Popover 行为和主线 `02c7a93` 的 Web API。本地主线 `a4bf19a` 已通过冻结范围的[封版验收](css-seal.zh-CN.md)。参见[当前 CSS 范围](css-scope.zh-CN.md)和[生成的能力参考](reference/css.zh-CN.md)。
+先查[声明矩阵](reference/css.zh-CN.md)确认可用输入，再查[CSS 范围](css-scope.zh-CN.md)了解层叠、布局和绘制限制。第三方样式表的实测差异见[兼容性对照](compatibility/libraries.zh-CN.md)。
 
 ## 能力状态
 
