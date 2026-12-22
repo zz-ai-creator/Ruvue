@@ -262,6 +262,56 @@ impl Backend for Target<'_, '_> {
     }
 }
 
+/// Opt-in instrumentation for a reactive desktop host only.
+pub fn inspector_host(
+    source: &str,
+    program: Option<&Program>,
+    entry: &std::path::Path,
+) -> Option<String> {
+    if !["code", "state", "sync", "init"]
+        .iter()
+        .all(|marker| source.contains(&format!("// @provider_{marker}")))
+    {
+        return None;
+    }
+    Some(
+        source
+            .replace("// @provider_buffer","provider_changes:Option<BTreeMap<Key,Vec<&'static str>>>,")
+            .replace("// @provider_default","provider_changes:None,")
+            .replace("// @provider_diff",include_str!("emit/provider_diff.inc"))
+            .replace("// @provider_state", "provider:bool,provider_history:ProviderHistory,")
+            .replace("// @provider_init", "provider:start_provider(&mut scene),provider_history:Default::default(),")
+            .replace(
+                "// @provider_sync",
+                "if self.provider {if result.is_ok(){publish_provider(scene,&mut self.live,&mut self.provider_history);}else{self.live.provider_changes=Some(Default::default());}}",
+            )
+            .replace(
+                "// @provider_code",
+                &include_str!("emit/provider.inc").replace(
+                    "/* @schema */",
+                    &format!(
+                        "{:?}",
+                        program
+                            .map_or(serde_json::Value::Null, |p| p.inspector_schema(entry))
+                            .to_string()
+                    ),
+                ),
+            ),
+    )
+}
+
+#[test]
+fn inspector_is_opt_in_for_reactive_hosts() {
+    let ordinary = desktop_host(true);
+    assert!(!ordinary.contains("scene.start_inspector()"));
+    assert!(!ordinary.contains("set_inspector_provider("));
+    let enabled = inspector_host(ordinary, None, "App.rv".as_ref()).unwrap();
+    assert_eq!(enabled.matches("scene.start_inspector()").count(), 1);
+    assert!(enabled.contains("RUVUE_INSPECTOR_PIPE"));
+    assert!(!enabled.contains("// @provider_"));
+    assert!(inspector_host(desktop_host(false), None, "App.rv".as_ref()).is_none());
+}
+
 /// Rust desktop host for a generated program.
 pub fn desktop_host(script: bool) -> &'static str {
     if script {

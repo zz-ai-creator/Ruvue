@@ -1291,6 +1291,7 @@ impl Pass<'_> {
                 root.attributes.push(a);
             }
         }
+        root.component_sites.insert(0, site);
         *n = root;
         Ok(())
     }

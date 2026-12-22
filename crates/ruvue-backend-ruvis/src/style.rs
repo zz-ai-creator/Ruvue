@@ -19,6 +19,8 @@ pub(crate) struct Style {
     pub(crate) contents: bool,
     pub(crate) layout: BTreeMap<String, String>,
     #[serde(skip)]
+    pub(crate) origins: Option<Arc<Vec<(String, usize)>>>,
+    #[serde(skip)]
     pub(crate) flex_declaration: Option<usize>,
     #[serde(skip)]
     computed_lengths: BTreeMap<String, String>,
@@ -1389,6 +1391,7 @@ impl Style {
                 imported: false,
                 source_tag: "html".into(),
                 tag: "div".into(),
+                component_sites: vec![],
                 scopes: node.scopes.clone(),
                 flow: ruvue_compiler::Flow::Always,
                 byte: node.byte,
@@ -1905,6 +1908,8 @@ impl Style {
         let mut hide_indicator = false;
         let mut generated = false;
         let mut masks = None;
+        let track_sources = std::env::var("RUVUE_INSPECTOR_BUILD").as_deref() == Ok("1")
+            && std::env::var_os("RUVUE_INSPECTOR_SOURCE_ROOT").is_some();
         for &(priority, d, hint, origin) in cascade
             .iter()
             // Direction is a computed input to logical properties regardless of source order.
@@ -2801,6 +2806,19 @@ impl Style {
                 }
                 Ok(())
             })();
+            if result.is_ok()
+                && origin.is_none()
+                && !d.name.starts_with("--")
+                && track_sources
+                && rules.iter().any(|rule| {
+                    rule.origin.is_none()
+                        && rule.scope.unwrap_or(0) == node.scopes.first().copied().unwrap_or(0)
+                        && rule.values.iter().any(|decl| std::ptr::eq(decl, d))
+                })
+            {
+                Arc::make_mut(style.origins.get_or_insert_with(Default::default))
+                    .push((d.name.clone(), d.byte));
+            }
             if let Err((at, message)) = result {
                 if let (Some((file, warnings, base)), Some(before)) = (origin, previous) {
                     style = before;

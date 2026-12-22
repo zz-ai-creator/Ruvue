@@ -231,6 +231,9 @@ pub enum Content {
 pub struct UiNode {
     #[serde(skip)]
     pub scopes: Vec<usize>,
+    /// Component sites sharing this concrete root, outermost first.
+    #[serde(skip)]
+    pub component_sites: Vec<usize>,
     /// Original tag before lowering native controls into layout primitives.
     #[serde(skip)]
     pub source_tag: String,
@@ -357,6 +360,7 @@ impl UiNode {
             }
         });
         Ok(Self {
+            component_sites: vec![],
             scopes: vec![0],
             source_tag: tag.clone(),
             imported: false,

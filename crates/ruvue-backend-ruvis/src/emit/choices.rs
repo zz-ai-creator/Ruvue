@@ -48,6 +48,7 @@ fn element(tag: &str, at: usize) -> UiNode {
     UiNode {
         inline_children: vec![],
         tag: tag.into(),
+        component_sites: vec![],
         scopes: vec![0],
         imported: false,
         source_tag: tag.into(),

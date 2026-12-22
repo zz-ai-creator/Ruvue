@@ -38,6 +38,10 @@ pub struct StaticNode {
     pub parent: Option<usize>,
     #[serde(skip)]
     source_tag: String,
+    #[serde(skip)]
+    component_sites: Vec<usize>,
+    #[serde(skip)]
+    source_module: Option<usize>,
     pub primitive: String,
     styles: Arc<[crate::style::Style]>,
     #[serde(skip)]
@@ -183,6 +187,7 @@ fn document_boxes(c: &mut Component) {
         imported: false,
         source_tag: "$viewport".into(),
         tag: "window".into(),
+        component_sites: vec![],
         scopes: root.scopes.clone(),
         flow: ruvue_compiler::Flow::Always,
         byte: root.byte,
@@ -1088,6 +1093,8 @@ impl StaticUi {
             class_fields: local.into_iter().map(|(_, k)| k).collect(),
             id,
             parent: parents.map(|(source, _)| source),
+            component_sites: node.component_sites.clone(),
+            source_module: node.scopes.first().copied(),
             source_tag: node.source_tag.clone(),
             primitive: match node.source_tag.as_str() {
                 _ if contents => "contents".into(),
@@ -1314,6 +1321,102 @@ impl StaticNode {
             Some(StaticProperty::Resource(i)) => Some(*i),
             _ => None,
         }
+    }
+}
+
+impl Program {
+    // Keep this private to the instrumented binary. No field names, raw keys,
+    // property values, file paths or expression literals cross the boundary.
+    pub(crate) fn inspector_schema(&self, entry: &std::path::Path) -> serde_json::Value {
+        use serde_json::json;
+        let mut files = provider_sources::Files::new();
+        let mut paths = Vec::new();
+        let mut modules = Vec::new();
+        let mut sites = Vec::new();
+        if let Some(root) = &self.behavior {
+            for (id, m) in root.declarations().enumerate() {
+                paths.push(if id == 0 { entry } else { m.path.as_path() });
+                let fields = m
+                    .reads
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, (k, _))| !m.getters.contains(*k) && !m.inject.contains_key(*k))
+                    .map(|(i, (k, (ty, _)))| {
+                        (
+                            format!("field{i}"),
+                            json!(format!("{ty:?}")),
+                            m.props.contains_key(k),
+                        )
+                    });
+                let mut props = serde_json::Map::new();
+                let mut state = serde_json::Map::new();
+                for (k, v, prop) in fields {
+                    if prop {
+                        props.insert(k, v);
+                    } else {
+                        state.insert(k, v);
+                    }
+                }
+                modules.push(json!({"name":format!("Module{id}"),"props":props,"state":state}));
+            }
+            for (i, site) in root.plan.sites.iter().enumerate() {
+                let mut data = modules[site.module].clone();
+                data["dependencies"] = provider_sources::dependencies(
+                    &root.plan.slots,
+                    i,
+                    root.declarations().nth(site.module).unwrap().reads.len(),
+                );
+                data["site"] = json!(i);
+                data["parentSite"] = json!(site.parent);
+                sites.push(data);
+            }
+        }
+        let nodes = self
+            .ui
+            .nodes
+            .iter()
+            .map(|n| {
+                let styles = n
+                    .live_styles
+                    .iter()
+                    .map(|s| s.layout.keys().collect::<Vec<_>>())
+                    .collect::<Vec<_>>();
+                let mut meta =
+                    json!({"tag":n.source_tag,"roots":n.component_sites,"styles":styles});
+                if let Some(path) = n.source_module.and_then(|id| paths.get(id))
+                    && let Some(file) = files.load(path)
+                    && let Some(src) = file.position(n.byte, &n.source_tag, true)
+                {
+                    meta["source"] = src.clone();
+                    for &id in &n.component_sites {
+                        if self
+                            .behavior
+                            .as_ref()
+                            .and_then(|b| b.plan.sites.get(id))
+                            .map(|s| s.module)
+                            == n.source_module
+                        {
+                            sites[id]["source"] = src.clone();
+                        }
+                    }
+                    if n.source_module == Some(0)
+                        && !sites.is_empty()
+                        && sites[0].get("source").is_none()
+                    {
+                        sites[0]["source"] = src;
+                    }
+                    let rules=n.live_styles.iter().map(|s|{
+                        s.origins.iter().flat_map(|v|v.iter()).filter_map(|(name,byte)|{
+                            let loc=file.position(*byte,name,false)?;
+                            Some(json!({"origin":"matched-declaration","property":name,"source":loc}))
+                        }).collect::<Vec<_>>()
+                    }).collect::<Vec<_>>();
+                    meta["rules"]=json!(rules);
+                }
+                meta
+            })
+            .collect::<Vec<_>>();
+        json!({"nodes":nodes,"sites":sites})
     }
 }
 
@@ -1577,3 +1680,5 @@ mod reuse_tests {
         }
     }
 }
+
+mod provider_sources;

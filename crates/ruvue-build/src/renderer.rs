@@ -20,6 +20,7 @@ pub struct Renderer {
     pub root: Option<PathBuf>,
     pub features: RendererFeatures,
     pub cargo_features: BTreeSet<String>,
+    pub inspector_provider: bool,
 }
 
 impl Renderer {
@@ -56,6 +57,10 @@ impl Renderer {
             root: Some(dir),
             features,
             cargo_features,
+            inspector_provider: doc["package"]["metadata"]["ruvis"]["capabilities"]
+                .get("inspector-provider")
+                .and_then(toml::Value::as_integer)
+                == Some(1),
         })
     }
 }
@@ -164,6 +169,11 @@ layout-boxes=1
 "#
         .parse::<toml::Table>()
         .unwrap();
+        let mut next = doc.clone();
+        next["package"]["version"] = "0.2.5".into();
+        assert!(parse(&next).is_err());
+        next["package"]["version"] = "0.2.7".into();
+        assert!(parse(&next).is_err());
         let partial = parse(&doc).unwrap();
         assert!(!partial.standard_input && !partial.observer_geometry);
         let stage = "// @slider_role\n/* @media_scale */ None";

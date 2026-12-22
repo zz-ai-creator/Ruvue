@@ -712,6 +712,7 @@ struct Live {
     appearance: ui::Appearance,
     watched: Vec<Key>,
     specs: ViewTable<Template>,
+    // @provider_buffer
     order: Vec<Key>,
     // @size_index
         // @ix_size_index
@@ -869,6 +870,7 @@ impl Live {
             media_scale: None,
             appearance: ui::Appearance::Light,
             watched: vec![],
+            // @provider_default
             order: vec![],
             // @size_init
         // @ix_size_init
@@ -2171,6 +2173,7 @@ impl Live {
             {
                 d.inline.push(color.clone());
             }
+            // @provider_diff
             let ancestor_hidden = d.parent.as_ref().and_then(|p| self.mounted.get(p)).is_some_and(|p| p.hidden);
             if !resized
                 && keep.contains(&d.key)
