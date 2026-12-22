@@ -78,6 +78,18 @@ python tools/test_css_parity.py
 
 - Windows 桌面使用 `windows-warp-v1`。批量绘制与 Gallery 使用 Chrome D3D11 WARP，检查实际设备和光栅化状态。布局场景及独立组件颜色取样保留软件路径，避免同色文字在底色上产生合成噪声。通用字体使用系统 Calibri，明确声明的字体保持原样。保留系统字体哈希、Chrome 版本和原始画面。
 - 计算值、布局、交互和状态断言继续独立执行。响应式六个宽度使用[两套 Chrome 记录](../tools/css-compat/responsive-colors.json)精确检查填充与边界。原生对应桌面 Chrome，托管 Chrome 对应托管参考。1024 宽度的 OKLCH 绿色通道分别为 73 和 74，记录实时相等性。Gallery 仍检查 12 帧及 6 个稳定帧，平均绝对误差上限为 1.5。
-- [16 对参考帧](../tools/css-compat/native-goldens.json)取自 [原生采集](https://github.com/zz-ai-creator/Ruvue/actions/runs/50962895543)与[独立浏览器采集](https://github.com/zz-ai-creator/Ruvue/actions/runs/50971178182)。采集作业提供原始数据，不作为封版成功凭证。每次实时渲染，并分别核对源文件、场景、原生 PNG 和 Chrome PNG 的 SHA-256。任何一方变化均阻断。无基准时保留原有逐像素断言。
+- [16 对参考帧](../tools/css-compat/native-goldens.json)取自[同版本现场采集](https://github.com/zz-ai-creator/Ruvue/actions/runs/50972006221)。采集作业提供原始数据，不作为封版成功凭证。每次实时渲染，并分别核对源文件、场景、原生 PNG 和 Chrome PNG 的 SHA-256。Chrome 版本与采集记录不符或任一侧摘要变化均阻断。无基准时保留原有逐像素断言。
 - 同时检查文字范围、墨迹位置与颜色、控件共同边缘和阴影衰减，保留每帧差异范围、像素数与误差。文字以实际 DOM Range 为准，允许四分之一字号的位置差，其他区域严格比较。控件边缘通道峰值上限 64、平均上限 8。中性阴影峰值上限 4、平均上限 0.5，彩色前景保持相同。通过这些检查不代表 Chrome 与原生逐像素相等。
 - 核对所有批量场景的 IR 与生成宿主截图。脚本分别检查 V8 和 QuickJS 的每张截图与生成宿主一致。改动基准须核对原始图片、依赖及独立采集记录，单独评审。环境漂移须明确失败，禁止自动写回。
+
+### 参考帧的首次复核
+
+[同一批次的 Chrome 和原生采集](https://github.com/zz-ai-creator/Ruvue/actions/runs/50972006221)使用 Ruvis 0.2.5，原图和逐帧描述保存在 [live-review](https://github.com/zz-ai-creator/Ruvue/actions/runs/50972006221/artifacts/17510983958)。采集使用的验证代码为 `a1c3dbf`，临时作业提交为 `63fe618`。下表统计各检查区域的变化像素数，不能推断整幅图相同。原生与浏览器各自的整帧摘要均需保持不变。
+
+| 场景 | 按操作顺序的变化像素 | 独立判断依据 |
+| --- | --- | --- |
+| validator-hint | 0、123、0 | 校验提示的计算色和原生样式，100 × 32 色块精确，提示文字随状态出现和消失 |
+| tabs | 238、238、238 | 差异在 Toggle 文字内。选中后面板标记呈现 1120 个目标色像素，重置后消失 |
+| bound-corners | 99、133、99 | Hi 文字与勾选线条有差异，边框始终在文字区外，四角和相邻面板单独核对 |
+| siblings-flex | 0、34、68、34 | 变化局限于勾选边缘，单通道峰值 32，颜色计数和状态序列另验 |
+| drop_shadow_blur | 672、0、672 | 首个 96 × 96 区域的中性阴影峰值 2，关掉阴影后逐像素相等，其他区块、前景、衰减顺序各自核对 |
