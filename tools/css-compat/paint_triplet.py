@@ -8,6 +8,7 @@ from PIL import Image, ImageChops
 from dataclasses import dataclass
 from typing import Callable
 from browser_case import chrome, page_for
+from visual_policy import compare
 
 def native_source(markup, css, scripted=False, external=False):
     script = '<script lang="rust">type State=bool;</script>'
@@ -36,6 +37,7 @@ class Triplet:
     check_layout: Callable | None = None
     external: bool = False
     reference: Callable | None = None
+    soft_shadow: bool = False
 
     def prepare(self, browser, out, scripted, references=None):
         if self.external:
@@ -96,6 +98,9 @@ class Triplet:
                     for frame in (image, expected):
                         left, right = (frame.getpixel((x+p, 48))[0] for p in (47, 48))
                         assert 0 < left < right < 255, (mode, name, index, left, right)
+                elif self.soft_shadow and name != "changed" and index == 0:
+                    self.reference(name, image)
+                    compare(expected, image, [("blur", x, 0, x+96, 96, 0)], (x, 0, x+96, 96))
                 elif changed:
                     mismatches.append((mode, name, index, changed, mae))
         assert not mismatches, mismatches

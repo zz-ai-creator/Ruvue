@@ -84,6 +84,22 @@ def check(report, desktop, batch, baseline, revision, level):
     return actual
 
 
+def visual_receipts(batch, goldens):
+    require(goldens["profile"] == batch["visualProfile"] == "windows-warp-v1"
+            and batch["renderer"] == goldens["renderer"], "Wrong visual environment")
+    require(len(goldens["cases"]) >= 5, "Missing visual references")
+    for name, expected in goldens["cases"].items():
+        for run in [batch, batch["generated"]] + ([batch["quickjs"]] if name in batch["quickjs"]["inputs"] else []):
+            record = run["inputs"][name]
+            for key in ("files", "scenario", "pixels", "chrome"):
+                require(record[key] and record[key] == expected[key], f"Visual drift in {name} {key}")
+            require(len(record["visual"]) == expected["comparisons"] > 0, f"Incomplete regions in {name}")
+    for name, record in batch["inputs"].items():
+        paired = batch["quickjs"]["inputs"].get(name, record)
+        require(paired["pixels"] == batch["generated"]["inputs"][name]["pixels"],
+                f"IR/generated screenshot mismatch in {name}")
+
+
 if __name__ == "__main__":
     out = ROOT / "target"
     report = read(out / "verification/report.json")
@@ -94,7 +110,9 @@ if __name__ == "__main__":
     require(path.resolve().parent.parent == (out / "css-batch").resolve(), "Invalid batch directory")
     data = path.read_bytes()
     require(hashlib.sha256(data).hexdigest() == suite["batch"]["report_sha256"], "Stale batch")
-    actual = check(report, desktop, json.loads(data), read(BASE), os.environ["GITHUB_SHA"], sys.argv[1])
+    batch = json.loads(data)
+    visual_receipts(batch, read(ROOT / "tools/css-compat/native-goldens.json"))
+    actual = check(report, desktop, batch, read(BASE), os.environ["GITHUB_SHA"], sys.argv[1])
     (out / "verification/inventory.json").write_text(json.dumps(actual, indent=2), encoding="utf8")
     (out / "verification/batch.json").write_bytes(data)
     print(f"Verified {len(actual['stages'])} stages, {len(actual['css'])} CSS groups, "

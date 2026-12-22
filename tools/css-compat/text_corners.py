@@ -7,6 +7,7 @@ from pathlib import Path
 from native_hosts import NativeHosts
 from PIL import Image, ImageChops
 from browser_case import chrome, page_for
+from visual_policy import compare, regions, reviewing
 
 
 def prepare(browser, out, options):
@@ -37,6 +38,7 @@ impl Default for State {fn default()->Self{Self{active:false,radius:16.}}}"""
         css + '</style>', encoding="utf8")
     steps = []
     frames = ["base", "changed", "reset"]
+    zones = {}
     with page_for(browser, 200, 180) as page:
         page.set_content("<!doctype html><style>" + css + "</style>" + markup)
         for name in frames:
@@ -47,6 +49,7 @@ impl Default for State {fn default()->Self{Self{active:false,radius:16.}}}"""
                 page.keyboard.press("Space")
                 steps.append({"key": "Space"})
             page.screenshot(path=out / ("chrome-" + name + ".png"))
+            zones[name] = regions(page)
             steps.append({"screenshot": str(out / (name + ".png"))})
 
     def verify(mode):
@@ -70,8 +73,8 @@ impl Default for State {fn default()->Self{Self{active:false,radius:16.}}}"""
             diff = ImageChops.difference(chrome,shared)
             changed_pixels = sum(n for n, rgb in diff.getcolors(diff.width*diff.height) if rgb != (0,0,0))
             print(name, "RGB differences", changed_pixels, diff.getbbox())
-            if ("--bound" in options) and name == "changed":
-                assert diff.getbbox() is None
+            if "--bound" in options and (name == "changed" or reviewing()):
+                compare(chrome, shared, zones[name])
             if ("--strict" in options):
                 assert diff.getbbox() is None
 

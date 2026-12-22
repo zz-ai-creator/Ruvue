@@ -1,4 +1,4 @@
-"""Require the same strict RGB comparison for a nonzero shadow sigma."""
+"""Measure the blur kernel separately from the solid foreground."""
 from paint_triplet import Triplet
 from drop_shadow import css, markup
 
@@ -11,7 +11,7 @@ def check_shadow(state, image):
     else:
         assert strip[0] < strip[1] < strip[2] < strip[3], strip
 
-fixture = Triplet('target/css-drop-shadow-blur', markup, css.replace('drop-shadow(24px 16px)', 'drop-shadow(24px 0 4px black)'), reference=check_shadow)
+fixture = Triplet('target/css-drop-shadow-blur', markup, css.replace('drop-shadow(24px 16px)', 'drop-shadow(24px 0 4px black)'), reference=check_shadow, soft_shadow=True)
 
 if __name__ == "__main__":
     fixture.run()

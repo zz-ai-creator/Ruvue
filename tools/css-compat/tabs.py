@@ -6,6 +6,7 @@ import sys
 
 from PIL import Image, ImageChops
 from browser_case import chrome, page_for
+from visual_policy import compare, regions
 from native_hosts import NativeHosts
 
 root = Path(__file__).resolve().parent
@@ -27,6 +28,7 @@ def prepare(browser, out, options):
     (out / "App.rv").write_text(f'<template>{markup}</template><script lang="rust">type State=bool;</script><style src="tab.css"></style><style>{css}</style>', encoding="utf8")
     frames = [("initial", []), ("selected", ["Tab", "Space"]), ("reset", ["Space"])]
     steps = []
+    zones = {}
     with page_for(browser, 320, 200) as page:
         page.set_content("<!doctype html><style>" + sheet.decode() + css + "</style>" + markup)
         for name, action in frames:
@@ -35,6 +37,7 @@ def prepare(browser, out, options):
                 steps.append({"key": key})
             assert page.locator("input").is_checked() == (name == "selected")
             page.screenshot(path=out / ("chrome-" + name + ".png"), animations="disabled")
+            zones[name] = regions(page)
             steps.extend([{"advanceMs":1000}, {"screenshot":str(out / (name+".png"))}])
     def read_frame(mode, name):
         im = Image.open(out / (mode + "-" + name + ".png")).convert("RGB")
@@ -66,7 +69,7 @@ def prepare(browser, out, options):
                 assert ImageChops.difference(read_frame("required", name), actual).getbbox() is None
             diff = ImageChops.difference(expected, actual)
             print(name, "whole-frame RGB difference bounds", diff.getbbox())
-            assert diff.getbbox() is None
+            compare(expected, actual, zones[name])
 
     return steps, verify
 

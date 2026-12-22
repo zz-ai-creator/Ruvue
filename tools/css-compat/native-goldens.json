@@ -1,0 +1,101 @@
+{
+  "artifact": 17508035928,
+  "cases": {
+    "bound-corners": {
+      "chrome": {
+        "chrome-base.png": "de1e474fb9003e2d9e897dbc69c6f595991f60a82b58d286e8cca92f745c8e25",
+        "chrome-changed.png": "80f27b118feb6f95f5e4d9000a3290160a94f2ae0d8a5a2f0db928f322a87ec9",
+        "chrome-reset.png": "1074277434d56c530d5015555090fdbbb113619399027c09ad79c79c9366665a"
+      },
+      "comparisons": 3,
+      "files": {
+        "App.rv": "4ca668d7e972081f9d222c76c1348d1f71976f8a2c2072f828d13aed75557f63"
+      },
+      "pixels": {
+        "base.png": "403752a064e7106d3d9650f9eea8088e4e1995fe44e8c7b741e83a1333f743fc",
+        "changed.png": "2aaf052e32160e11d1a69d6bb01af3725653d7bf89cc77c5289da9d6b3f1c246",
+        "reset.png": "57c79fdd996729462fe9c09802f489f6c38c5f3ed6b8b58f983867380b65fdb6"
+      },
+      "scenario": "632e11e9492daf9d4a348c97229c96d44ef1d297acffbaf4c8aea3be989fce4a"
+    },
+    "drop_shadow_blur": {
+      "chrome": {
+        "chrome-base.png": "d064d9480a025d2d7ed8454ac8be64e8c0d09a8a2a2d20c5e707e6ab5872d6ce",
+        "chrome-changed.png": "9ca954efe89e6478eae07aea62c7d13da77eaea582b977b5ed1f77c483502e08",
+        "chrome-reset.png": "316d924473e6157b29e12b4d41ae9b0fcb1d5bde4d146e28b2f01db851cc3b85"
+      },
+      "comparisons": 2,
+      "files": {
+        "App.rv": "65d2ee8d222a7840ff253b1af6cfcc3ac3b4811fed982cd043b2febb8c6cec77"
+      },
+      "pixels": {
+        "base.png": "b08d4fb8570cc08646fe3b742382dcd913a016cfe8eebf6713cdffda93f2772e",
+        "changed.png": "2649cb6cebb76db0a8560cdad7e622c8102cdd9a7c6ea69162aa52620c59cd76",
+        "reset.png": "ed5022e855cb84937d20e1e826067f7bfadd4c0749cd07dac40c6e97a5e559b6"
+      },
+      "scenario": "632e11e9492daf9d4a348c97229c96d44ef1d297acffbaf4c8aea3be989fce4a"
+    },
+    "siblings-flex": {
+      "chrome": {
+        "chrome-initial.png": "c02570ee918d1ed24f04329715eb4bd03a57b0d488705c40015e80965a24d4c1",
+        "chrome-other.png": "5d4a04e4baf70a7bb50f266c8360adc31ca6232833ac52c88166ea177d03a9af",
+        "chrome-reset.png": "e6da36b179b072fa141576f7a0def2e60a0c84e0226355bb3e66f3a94eabef89",
+        "chrome-selected.png": "f7646bd88ca393f9a01c0df8d7e8044ffaedeec3fa06e10cad662f7a099c5359"
+      },
+      "comparisons": 4,
+      "files": {
+        "App.rv": "82bf47d568afd7285b0a9ff3cd83c9b30ceedeca2376cdb365752e48dca40fd7",
+        "library.css": "7ad1b5f00731fc12a2f4300d776db1a966e7c1eaac47d7e1b5612ead5b2ba93d"
+      },
+      "pixels": {
+        "initial.png": "043694541693423281aeea3a9978402d11978215b5e010a569b267e6222ee4a1",
+        "other.png": "c720626e4e940ed2c2e4c972fe97ef3c796f6d20afe0de82a981bc9c2de2b6c0",
+        "reset.png": "8238c0e0bb65f97d2790a6a8d0aba27739bf3a44d3bfa4257b2c5db7d874eef5",
+        "selected.png": "a54aa3058984b2ca75079321fac9e59e5782df66964eb409f0ff88beb51a47a9"
+      },
+      "scenario": "82c77492407538804c289c1f09521393c6d04c4f9a04cb5794931360e9f291b6"
+    },
+    "tabs": {
+      "chrome": {
+        "chrome-initial.png": "3c5d41815d88ee6c5a86508f2c96f24d8210b9424aaa70065cbbb8c4df5f4c0b",
+        "chrome-reset.png": "3c5d41815d88ee6c5a86508f2c96f24d8210b9424aaa70065cbbb8c4df5f4c0b",
+        "chrome-selected.png": "9084dd98f6340bbda40afd9e992c451631b5fae38b78513d1a285631b7ad4a0c"
+      },
+      "comparisons": 3,
+      "files": {
+        "App.rv": "14446f44b91adebddbf0ce1f760f4fdae1134c9bd5507ce28f670a81737aa9fe",
+        "tab.css": "5118f9549a2ba19bd5331468de15c4fffb2c3e5727d32bd2c975c2ebdb6eba30"
+      },
+      "pixels": {
+        "initial.png": "128244a3a1b11ad76f28df786448710956f849e79d72d39d1d336d22b3a8a26e",
+        "reset.png": "128244a3a1b11ad76f28df786448710956f849e79d72d39d1d336d22b3a8a26e",
+        "selected.png": "94e387bf2d6995aabadb7bff2277083ac5ef799822eac6aca70e0734aba4fbc3"
+      },
+      "scenario": "3d5375bf67a16aed5ae6978615ce106d6d1e5dc1b0c666f4bbb74336f1b0bc02"
+    },
+    "validator-hint": {
+      "chrome": {
+        "chrome-0.png": "2ffe4073ce23dcc5468fd89317bcdc068e4f10484721ae347bdce3c4ee9faad7",
+        "chrome-1.png": "12dace50b60ceaaf701480d0ff4e2a9b9d045af54a0932e17b8d5ffbba948727",
+        "chrome-2.png": "a4d31dad3ae20f8fcb85ef7f2b0e9e8564b0d4732448c0929ad2b9ddb373b1e4"
+      },
+      "comparisons": 3,
+      "files": {
+        "App.rv": "3fba81b8f263c6107e9404c28e2a728d4c78cbe9d5758c9e73623c04c6d9bce3",
+        "validator.css": "843265dd6992cd3a2abd06319d7a28dd00509b06322c9edc79a06f99efa24e42"
+      },
+      "pixels": {
+        "0.png": "d97958fa1f0358fc186042953db9f682ffa66f6ed4ef8df87a242ae152f94246",
+        "1.png": "02ca6bc1b146f1d34ecbf0c9ce94eb3b7a0d5772b7a7b7126ee3a35abe43d3ac",
+        "2.png": "d97958fa1f0358fc186042953db9f682ffa66f6ed4ef8df87a242ae152f94246"
+      },
+      "scenario": "b1db860cc60099694e98c27a68427bcc61530df4a6e601bb905f098abf0eb860"
+    }
+  },
+  "chromeRun": 50971178182,
+  "chromeVersion": "159.0.8154.59",
+  "profile": "windows-warp-v1",
+  "renderer": "ba032ecf143abca12459cae38510c52974174f34",
+  "run": 50962895543,
+  "source": "2a46f1d95d12c9e1c22db72add4d5aff82cec4e7"
+}

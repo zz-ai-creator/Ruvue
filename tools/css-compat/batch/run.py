@@ -12,11 +12,13 @@ import time
 
 HERE = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(HERE), str(HERE.parent)]
+import browser_case
+import visual_policy
 from browser_case import chrome
 from native_hosts import verify_actions, verify_steps
 from offline_batch import batch, digest, encode, require
 from verify import ROOT, inventory, manifest
-from functools import partial
+from functools import cache, partial
 import computed
 import relations
 import orientation
@@ -70,7 +72,7 @@ def plan(selected):
     return chosen, [name for name, mode in entries.items() if mode == "isolated"]
 
 
-def prepare_inputs(browser, cases, work, report):
+def prepare_inputs(browser, cases, work, report, layout_browser=None):
     fixtures = {}
     if any(s["runner"] == "relations" for s in cases.values()):
         for name, *data in relations.fixtures():
@@ -133,7 +135,8 @@ def prepare_inputs(browser, cases, work, report):
                 reference.replace(out / "chrome-frame.png")
             steps = [{"screenshot": str(out / "actual.png")}]
         elif spec["runner"] in ("scenario", "pixels"):
-            prepared = importlib.import_module(spec["module"]).prepare(browser, out, spec["options"])
+            reference = layout_browser if layout_browser and spec["runner"] == "scenario" else browser
+            prepared = importlib.import_module(spec["module"]).prepare(reference, out, spec["options"])
             if spec["runner"] == "pixels":
                 steps, paints[name] = prepared
             else:
@@ -164,6 +167,15 @@ def prepare_inputs(browser, cases, work, report):
     return inputs, paints
 
 
+@cache
+def goldens():
+    if not browser_case.hosted():
+        return {}
+    data = json.loads((HERE / "native-goldens.json").read_bytes())
+    require(data["profile"] == browser_case.PROFILE, "unknown baseline")
+    return data["cases"]
+
+
 def check_output(name, work, paints, report, mode):
     # Some oracles move screenshots to mode-specific filenames. Record just
     # this replay's raw frames before any such move or crop.
@@ -182,7 +194,8 @@ def check_output(name, work, paints, report, mode):
         from details_content import verify_inheritance
         verify_inheritance(work / name, mode)
     if name in paints:
-        paints[name](mode)
+        with visual_policy.replay(report["inputs"][name], goldens().get(name)):
+            paints[name](mode)
     if name.startswith("placeholder/") and not report.get("aliasComparison") and all(
             (work / "placeholder" / key / f"{mode}-blur.png").is_file()
             for key in ("standard", *placeholder.SPELLINGS)):
@@ -350,7 +363,7 @@ def seal(cli, release, inputs, cases, out, work, paints, report):
             check_diagnostics(release, work / name)
     replay(cli, inputs, cases, "v8", out / "slot", work, paints, report)
     def pending(name):
-        return {k: v for k, v in report["inputs"][name].items() if k not in ("results", "pixels")}
+        return {k: v for k, v in report["inputs"][name].items() if k not in ("results", "pixels", "visual")}
 
     shared = {k: Path(host["executable"]).resolve() for host in report["hosts"] for k in host["cases"]}
     if scripts:
@@ -428,9 +441,19 @@ def main():
     print(work, flush=True)
     try:
         browser_path = args.browser.resolve(strict=True) if any(v["browser"] for v in cases.values()) else None
-        with chrome(browser_path) as browser:
+        with chrome(browser_path, raster=True) as browser:
+            report["visualProfile"] = browser_case.PROFILE if browser_case.hosted() else None
             report["chrome"] = browser.version if browser else None
-            inputs, paints = prepare_inputs(browser, cases, work, report)
+            # Use the same software path as standalone layout scenarios.
+            # Composited text can dither currentColor on its own background.
+            layout = None
+            if browser and browser_case.hosted() and any(v["runner"] == "scenario" for v in cases.values()):
+                layout = browser.browser_type.launch(executable_path=browser_path)
+            try:
+                inputs, paints = prepare_inputs(browser, cases, work, report, layout)
+            finally:
+                if layout:
+                    layout.close()
         report["referenceSeconds"] = time.monotonic() - start
         if args.seal:
             seal(cli, args.seal.resolve(strict=True), inputs, cases, out, work, paints, report)

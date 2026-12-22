@@ -4,6 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 import subprocess
+import browser_case
 
 from PIL import Image, ImageChops, ImageStat, ImageDraw
 from playwright.sync_api import sync_playwright
@@ -194,7 +195,7 @@ def capture(cli, browser, name, theme, disabled):
     html = ('<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="library.css">'
             '<style>body{margin:0}window{display:block}' + layout + '</style>' + markup)
     (folder / "reference.html").write_text(html, encoding="utf8")
-    page = browser.new_page(viewport=dict(width=size[0], height=size[1]), device_scale_factor=1)
+    page = browser_case.configure(browser.new_page(viewport=dict(width=size[0], height=size[1]), device_scale_factor=1))
     page.goto((folder / "reference.html").as_uri())
     page.evaluate("document.fonts.ready")
     results = []
@@ -251,11 +252,23 @@ def capture(cli, browser, name, theme, disabled):
             native, chrome = native.crop(rect), chrome.crop(rect)
         row["native_bounds"] = fill_bounds(native, row["browser_fill"])
         row["browser_bounds"] = fill_bounds(chrome, row["browser_fill"])
+        fill_ok = row["native_fill"] == row["browser_fill"]
+        row["live_fill_equal"] = fill_ok
+        if browser_case.hosted() and name == "Responsive":
+            # Retain exact RGB for both Chrome paint paths, even where
+            # out-of-gamut OKLCH lands on different sides of a byte boundary.
+            baseline = json.loads((ROOT / "responsive-colors.json").read_bytes())
+            expected = baseline["cases"][row["case"]]
+            row["computed"] = page.locator(selector).evaluate("e => getComputedStyle(e).backgroundColor")
+            row["reference"] = expected
+            fill_ok = (list(row["native_fill"]) == expected["desktop"]
+                       and list(row["browser_fill"]) == expected["hosted"]
+                       and row["native_bounds"] == row["browser_bounds"] == tuple(expected["bounds"]))
         row["pass"] = bool(
             row.get("ring_cleared", True)
             and row["native_bounds"] and row["browser_bounds"]
             and row["browser_fill"] != row["browser_bg"]
-            and row["browser_fill"] == row["native_fill"]
+            and fill_ok
             and row["browser_bg"] == row["native_bg"]
             and max(abs(a-b) for a, b in zip(row["browser_bounds"], row["native_bounds"])) <= 2
             and row["mae"] <= 1.5

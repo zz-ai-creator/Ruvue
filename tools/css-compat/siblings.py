@@ -6,6 +6,7 @@ from pathlib import Path
 
 from PIL import Image, ImageChops
 from browser_case import chrome, page_for
+from visual_policy import compare, regions
 
 from native_hosts import NativeHosts
 
@@ -32,6 +33,7 @@ def prepare(browser, out, options):
         ("reset", ["Space"], False),
     ]
     steps = []
+    zones = {}
     with page_for(browser, 320, 200) as page:
         page.set_content("<!doctype html><style>" + sheet.decode() + css + "</style>" + markup)
         # The last two inputs share the native model.
@@ -45,6 +47,7 @@ def prepare(browser, out, options):
                 steps.append({"key": key})
             steps.extend([{"advanceMs": 1000}, {"screenshot": str(out / (name + ".png"))}])
             page.screenshot(path=out / ("chrome-" + name + ".png"), animations="disabled")
+            zones[name] = regions(page)
 
     def verify(tag):
         for step in steps:
@@ -71,9 +74,9 @@ def prepare(browser, out, options):
             pixels = sum(n for n, rgb in delta.getcolors(64000) if any(rgb))
             report[name] = dict(changed=pixels, bbox=delta.getbbox())
             print(name, report[name])
+            if "--strict" in options:
+                compare(images["chrome"], images[tag], zones[name])
         (out / "comparison.json").write_text(json.dumps(report, indent=2), encoding="utf8")
-        if ("--strict" in options):
-            assert all(frame["changed"] == 0 for frame in report.values()), report
 
     return steps, verify
 

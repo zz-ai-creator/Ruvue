@@ -8,6 +8,10 @@ import subprocess
 
 ROOT = Path(__file__).resolve().parent
 SUITE = ROOT.parents[1] / "tools/css-compat"
+import sys
+sys.path.insert(0, str(SUITE))
+import browser_case
+
 OUT = ROOT / "results"
 PAGES = {"Tailwind": 5, "Daisy": 6, "Bulma": 3, "Bootstrap": 4, "Pico": 2, "Pure": 1}
 TAILWIND = "671590e9f54e1c1b0812ce8c40b455a55e794a06dd9c3c607e1e778d7ecd1ca3"
@@ -49,7 +53,7 @@ def compare(cli, browser, name):
     (folder / "native.json").write_bytes(result.stdout)
     if result.returncode or not json.loads(result.stdout)["ok"]:
         raise RuntimeError(name + " failed, inspect " + str(folder / "native.json"))
-    page = browser.new_page(viewport={"width": 840, "height": 480}, device_scale_factor=1)
+    page = browser_case.configure(browser.new_page(viewport={"width": 840, "height": 480}, device_scale_factor=1))
     page.goto(reference.as_uri())
     page.evaluate("document.fonts.ready")
     if page.locator("link").evaluate_all("xs => xs.filter(x => x.sheet).length") != len(styles):
@@ -111,7 +115,7 @@ def main():
     for i, title in enumerate(("Chrome", "Ruvue / Ruvis", "Absolute difference")):
         draw.text((14 + i * 520, 13), title, fill="#152337", font_size=20)
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(executable_path=args.browser)
+        browser = browser_case.launch(pw, args.browser)
         for name in PAGES:
             for row, frames in compare(args.cli.resolve(), browser, name):
                 print(row, flush=True)

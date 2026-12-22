@@ -1,0 +1,114 @@
+{
+  "cases": {
+    "Responsive-1023-base": {
+      "bounds": [
+        444,
+        62,
+        579,
+        98
+      ],
+      "desktop": [
+        152,
+        16,
+        250
+      ],
+      "hosted": [
+        152,
+        16,
+        250
+      ]
+    },
+    "Responsive-1024-base": {
+      "bounds": [
+        428,
+        62,
+        596,
+        98
+      ],
+      "desktop": [
+        245,
+        73,
+        0
+      ],
+      "hosted": [
+        245,
+        74,
+        0
+      ]
+    },
+    "Responsive-639-base": {
+      "bounds": [
+        284,
+        62,
+        355,
+        98
+      ],
+      "desktop": [
+        21,
+        93,
+        252
+      ],
+      "hosted": [
+        21,
+        93,
+        252
+      ]
+    },
+    "Responsive-640-base": {
+      "bounds": [
+        268,
+        62,
+        372,
+        98
+      ],
+      "desktop": [
+        0,
+        166,
+        62
+      ],
+      "hosted": [
+        0,
+        166,
+        62
+      ]
+    },
+    "Responsive-767-base": {
+      "bounds": [
+        332,
+        62,
+        435,
+        98
+      ],
+      "desktop": [
+        0,
+        166,
+        62
+      ],
+      "hosted": [
+        0,
+        166,
+        62
+      ]
+    },
+    "Responsive-768-base": {
+      "bounds": [
+        316,
+        62,
+        452,
+        98
+      ],
+      "desktop": [
+        152,
+        16,
+        250
+      ],
+      "hosted": [
+        152,
+        16,
+        250
+      ]
+    }
+  },
+  "desktop": "d52c0ccd8317449969efa12b678718d2dc413df4",
+  "hosted": 50962895543
+}

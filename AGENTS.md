@@ -143,6 +143,8 @@ Use third-party CSS libraries to find general gaps and run integration regressio
 
 During development, review and acceptance, prohibit exceptions keyed on libraries, classes, components, specific parameters or combinations. Never tune offsets, scales or colors to screenshots, substitute unrelated effects, rewrite or trim third-party CSS, change template tags to dodge a gap or relax acceptance criteria. Keep unresolved differences with their reproducer and results. Verify fixes with general tests and retain all six library and browser comparisons. Report importability, applied styles and visual parity separately.
 
+GitHub desktop uses the [visual acceptance policy](docs/verification.zh-CN.md#视觉验收). Check the original CSS, layout, solid colors and unchanged host pairs independently. Report exact equality separately from a successful comparison against two fixed reference images. Archive raw deltas. Never refresh a baseline from a failing candidate, silently retry until a pass, or send a failed CI run back to a local machine.
+
 ## Native presentation
 
 Use [surface](docs/m19.md) only for completed frames. Keep editing and decoding in the producer. Prefer bitmap for CPU content and snapshots. Use [texture](docs/m19-texture.md) only for a matching Windows GPU host with explicit opt-in. An offline tree verifies layout, never GPU pixels.

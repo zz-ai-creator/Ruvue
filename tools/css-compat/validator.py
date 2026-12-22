@@ -6,6 +6,7 @@ import sys
 
 from PIL import Image, ImageChops
 from browser_case import chrome, page_for
+from visual_policy import compare, regions
 from native_hosts import NativeHosts
 
 root = Path(__file__).resolve().parent
@@ -33,6 +34,7 @@ input {margin:0;width:100px;height:32px;box-sizing:border-box;}
         f'<template>{markup}</template><script lang="rust">#[derive(Default)] struct State {{invalid:bool,text:String}}</script>'
         f'<style src="validator.css"></style><style>{css}</style>', encoding="utf8")
     steps = []
+    zones = {}
     with page_for(browser, 320, 200) as page:
         page.set_content("<!doctype html><style>" + sheet.decode() + css + "</style>" + markup)
         page.evaluate("""() => {
@@ -50,6 +52,7 @@ input {margin:0;width:100px;height:32px;box-sizing:border-box;}
                 assert color == ("rgb(190, 35, 83)" if index == 1 else "rgb(0, 0, 0)"), color
                 steps.append({"assertStyle": {"label":"Hint","color":"#be2353" if index == 1 else "#000000"}})
             page.screenshot(path=out / f"chrome-{index}.png", animations="disabled")
+            zones[index] = regions(page)
             steps.extend([{"advanceMs":1000},{"screenshot":str(out / f"{index}.png")}])
 
     def verify(tag):
@@ -68,7 +71,8 @@ input {margin:0;width:100px;height:32px;box-sizing:border-box;}
                 assert ImageChops.difference(shared, other).getbbox() is None
             expected = (190,35,83) if index == 1 else (25,106,196)
             assert chrome.crop((0,64,100,96)).getcolors() == [(3200,expected)]
-            assert diff.crop((0,32,320,200)).getbbox() is None
+            assert shared.crop((0,64,100,96)).getcolors() == [(3200,expected)]
+            compare(chrome, shared, zones[index], (0,32,320,200))
             if "--strict" in options:
                 assert diff.getbbox() is None
 
