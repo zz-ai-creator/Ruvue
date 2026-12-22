@@ -76,7 +76,10 @@ jobs:
         if: always()
         with:
           name: verify-affected
-          path: target/verification/*.json
+          path: |
+            target/verification/*.json
+            target/css-parity/report.json
+            target/css-parity/*.png
           if-no-files-found: error
 
   portable:
@@ -139,6 +142,7 @@ jobs:
       - run: ./tools/verify.ps1 -Level $env:LEVEL
       - run: python tools/ci_evidence.py $env:LEVEL
       - name: Confirm P10/P11 projection, eviction and million-row state
+        if: ${{ !cancelled() }}
         run: |
           python tools/m38/window.py target/debug/ruvue.exe --memory
           if ($LASTEXITCODE) { throw 'List projection failed' }
@@ -163,6 +167,8 @@ jobs:
           path: |
             target/verification/*.json
             target/css-seal/desktop.json
+            target/css-parity/report.json
+            target/css-parity/*.png
             target/css-gates/summary.json
             target/css-gates/*.log
             target/css-gates/*.jsonl

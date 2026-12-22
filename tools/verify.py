@@ -302,6 +302,7 @@ def main():
         save()
         verify_revision(ROOT, report["revision"])
         verify_revision(renderer, report["renderer"])
+    failures = []
     workspace = standalone = {}
     for row in report["stages"]:
         name, cmd = row["name"], row["command"]
@@ -330,6 +331,12 @@ def main():
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(key)
             row["status"] = "passed"
+        except RuntimeError as error:
+            if not os.getenv("GITHUB_ACTIONS") or level not in ("L3", "L4"):
+                raise
+            row["error"] = str(error)
+            failures.append(name)
+            print(f"::error::{name} failed. Collecting the remaining evidence.", flush=True)
         finally:
             row["seconds"] = round(time.perf_counter()-before, 3)
             save()
@@ -340,6 +347,8 @@ def main():
         verify_revision(renderer, report["renderer"])
         report["revision_verified"] = True
         save()
+        if failures:
+            raise SystemExit("Failed stages: " + ", ".join(failures))
 
 
 if __name__ == "__main__":
