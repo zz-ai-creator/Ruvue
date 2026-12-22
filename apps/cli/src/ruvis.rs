@@ -1234,7 +1234,7 @@ fn build(
         {
             return Err("Inspector requires a debug desktop build and Ruvis inspector-live with inspector-provider revision 1".into());
         }
-        instrumented = ruvue_backend_ruvis::inspector_host(source, program)
+        instrumented = ruvue_backend_ruvis::inspector_host(source, program, &o.entry)
             .ok_or("Inspector requires a reactive desktop host")?;
         api.push("inspector-live".into());
         &instrumented

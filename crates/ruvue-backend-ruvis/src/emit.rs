@@ -38,6 +38,8 @@ pub struct StaticNode {
     source_tag: String,
     #[serde(skip)]
     component_sites: Vec<usize>,
+    #[serde(skip)]
+    source_module: Option<usize>,
     pub primitive: String,
     styles: Vec<crate::style::Style>,
     #[serde(skip)]
@@ -962,6 +964,7 @@ impl StaticUi {
             id,
             parent: parents.map(|(source, _)| source),
             component_sites: node.component_sites.clone(),
+            source_module: node.scopes.first().copied(),
             source_tag: node.source_tag.clone(),
             primitive: match node.source_tag.as_str() {
                 _ if contents => "contents".into(),
@@ -1191,12 +1194,15 @@ impl StaticNode {
 impl Program {
     // Keep this private to the instrumented binary. No field names, raw keys,
     // property values, file paths or expression literals cross the boundary.
-    pub(crate) fn inspector_schema(&self) -> serde_json::Value {
+    pub(crate) fn inspector_schema(&self, entry: &std::path::Path) -> serde_json::Value {
         use serde_json::json;
+        let mut files = provider_sources::Files::new();
+        let mut paths = Vec::new();
         let mut modules = Vec::new();
         let mut sites = Vec::new();
         if let Some(root) = &self.behavior {
             for (id, m) in root.declarations().enumerate() {
+                paths.push(if id == 0 { entry } else { m.path.as_path() });
                 let fields = m
                     .reads
                     .iter()
@@ -1222,26 +1228,11 @@ impl Program {
             }
             for (i, site) in root.plan.sites.iter().enumerate() {
                 let mut data = modules[site.module].clone();
-                let mut deps = Vec::new();
-                for (slot, binding) in root
-                    .plan
-                    .slots
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, s)| s.site == i)
-                {
-                    if let ruvue_view::Expr::Read(field) = binding.expr {
-                        deps.push(json!({"slot":slot,"directRead":field}));
-                    }
-                    if let Some(ruvue_view::Each {
-                        source: ruvue_view::ListSource::Field(field),
-                        ..
-                    }) = &binding.each
-                    {
-                        deps.push(json!({"slot":slot,"listRead":field}));
-                    }
-                }
-                data["dependencies"] = json!(deps);
+                data["dependencies"] = provider_sources::dependencies(
+                    &root.plan.slots,
+                    i,
+                    root.declarations().nth(site.module).unwrap().reads.len(),
+                );
                 data["site"] = json!(i);
                 data["parentSite"] = json!(site.parent);
                 sites.push(data);
@@ -1257,7 +1248,39 @@ impl Program {
                     .iter()
                     .map(|s| s.layout.keys().collect::<Vec<_>>())
                     .collect::<Vec<_>>();
-                json!({"tag":n.source_tag,"roots":n.component_sites,"styles":styles})
+                let mut meta =
+                    json!({"tag":n.source_tag,"roots":n.component_sites,"styles":styles});
+                if let Some(path) = n.source_module.and_then(|id| paths.get(id))
+                    && let Some(file) = files.load(path)
+                    && let Some(src) = file.position(n.byte, &n.source_tag, true)
+                {
+                    meta["source"] = src.clone();
+                    for &id in &n.component_sites {
+                        if self
+                            .behavior
+                            .as_ref()
+                            .and_then(|b| b.plan.sites.get(id))
+                            .map(|s| s.module)
+                            == n.source_module
+                        {
+                            sites[id]["source"] = src.clone();
+                        }
+                    }
+                    if n.source_module == Some(0)
+                        && !sites.is_empty()
+                        && sites[0].get("source").is_none()
+                    {
+                        sites[0]["source"] = src;
+                    }
+                    let rules=n.live_styles.iter().map(|s|{
+                        s.origins.iter().flat_map(|v|v.iter()).filter_map(|(name,byte)|{
+                            let loc=file.position(*byte,name,false)?;
+                            Some(json!({"origin":"matched-declaration","property":name,"source":loc}))
+                        }).collect::<Vec<_>>()
+                    }).collect::<Vec<_>>();
+                    meta["rules"]=json!(rules);
+                }
+                meta
             })
             .collect::<Vec<_>>();
         json!({"nodes":nodes,"sites":sites})
@@ -1524,3 +1547,5 @@ mod reuse_tests {
         }
     }
 }
+
+mod provider_sources;

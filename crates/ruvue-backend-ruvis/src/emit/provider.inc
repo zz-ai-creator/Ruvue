@@ -13,13 +13,20 @@ fn start_provider(scene:&mut Scene)->bool {
     false
 }
 
-fn publish_provider(scene:&mut Scene,live:&Live) {
+#[derive(Default)]
+struct ProviderHistory {
+    sequence:u64,
+    latest:std::collections::BTreeMap<String,serde_json::Value>,
+}
+fn publish_provider(scene:&mut Scene,live:&mut Live,history:&mut ProviderHistory) {
     use serde_json::{Value as Json,json as report};
     static SCHEMA:std::sync::OnceLock<Json>=std::sync::OnceLock::new();
     let schema=SCHEMA.get_or_init(||serde_json::from_str(/* @schema */).unwrap());
     let nodes=schema["nodes"].as_array().filter(|v|v.len()==live.specs.len()
         && v.iter().zip(live.specs.iter()).all(|(n,t)|n["tag"]==t.source_tag));
     let sites=schema["sites"].as_array().filter(|_|nodes.is_some());
+    let changes=live.provider_changes.replace(Default::default()).unwrap_or_default();
+    let mut updates=std::collections::BTreeMap::<usize,std::collections::BTreeSet<&str>>::new();
     let mut components=Vec::new();
     if let Some(root)=sites.and_then(|v|v.first()){
         let mut c=root.clone();
@@ -47,6 +54,7 @@ fn publish_provider(scene:&mut Scene,live:&Live) {
             let mut component=owner.and_then(|i|owners[i]).or_else(||(!components.is_empty()).then_some(0));
             let mut styles=Vec::new();
             if let Some(meta)=nodes.and_then(|ns|ns.get(key.0)){
+                if let Some(rules)=meta["rules"].get(m.variant).and_then(Json::as_array){styles.extend(rules.iter().cloned());}
                 for root in meta["roots"].as_array().into_iter().flatten(){
                     let Some(mut c)=sites.and_then(|a|a.get(root.as_u64()? as usize)).cloned() else{continue};
                     let Some(parent)=component.filter(|&i|components[i]["site"]==c["parentSite"]) else{component=None;break};
@@ -88,10 +96,30 @@ fn publish_provider(scene:&mut Scene,live:&Live) {
                 "component":component.map(|i|&components[i]["id"]),
                 "attributes":{"disabled":m.disabled,"readonly":m.readonly},
                 "styles":styles,"computed":computed,"inherited":inherited}));
+            if let Some(src)=nodes.and_then(|ns|ns.get(key.0)).and_then(|n|n.get("source")){
+                rows.last_mut().unwrap()["source"]=src.clone();
+            }
         }else if let (Some(i),Some(n))=(owner,native){
             rows[i]["nativeNodes"].as_array_mut().unwrap().push(n.into());
         }
+        if let Some(fields)=changes.get(key)
+            && let Some(i)=index.get(key).copied().or(owner).and_then(|o|owners[o]){
+            updates.entry(i).or_default().extend(fields.iter().copied());
+        }
     }
+    let mut latest=std::collections::BTreeMap::new();
+    if !updates.is_empty(){history.sequence+=1;}
+    for (i,c) in components.iter_mut().enumerate(){
+        let id=c["id"].as_str().unwrap().to_owned();
+        let change=if let Some(fields)=updates.remove(&i){
+            Some(report!([{"reason":"projection","fields":fields,"sequence":history.sequence}]))
+        }else{history.latest.remove(&id)};
+        if let Some(change)=change{
+            c["updates"]=change.clone();
+            latest.insert(id,change);
+        }
+    }
+    history.latest=latest;
     let mut caps=vec!["elements","computed"];
     if rows.iter().any(|e|e["styles"].as_array().is_some_and(|a|!a.is_empty())){caps.push("styles")}
     if !components.is_empty(){caps.push("components")}

@@ -56,8 +56,28 @@ trace selector origins, animation samples or final composited pixels.
 
 For Rust binding plans, component roots retain their expansion sites.
 Module and field ordinals replace user names. Props and state describe
-field types only. Dependencies cover direct reads and list sources.
-Slots with an ambiguous owner, arbitrary expressions and worker-local values
-are outside this projection. A script host without a component plan exposes
-only its available element and style data. No source paths, row keys, model
-values, text or script expressions are exported by the provider.
+field types only. Dependencies list possible expression reads, including
+conditional branches and nested list columns. They do not identify which
+branch ran. Script hosts without a matching plan omit this metadata.
+
+Each mounted component retains its latest observed projection update.
+The sequence advances for a changed batch. Fields describe differences in
+host text, label, state, validation, read-only status, style or new mounts.
+They do not identify internal script assignments. The initial snapshot has
+no history. Idle syncs retain the record and unmounted instances drop it.
+No row keys, model values, text or script expressions are exported.
+
+## Optional source locations
+
+Set RUVUE_INSPECTOR_SOURCE_ROOT to an explicit absolute project directory
+when building the debug inspector host. For the example above, set it to
+(Resolve-Path target/live).Path before building and add --depth to the
+Window test. The client must separately authorize a source root before
+opening files. The provider never launches an editor.
+
+Only verified .rv locations within the canonical root are emitted. Line
+and Unicode character column start at one. A component points to its
+definition root. Matched declarations identify successful same-module
+lowering inputs, including overridden declarations. External sheets and
+unverified locations are omitted. File names become visible to the client
+and in saved reports. Unset the variable and rebuild to omit locations.

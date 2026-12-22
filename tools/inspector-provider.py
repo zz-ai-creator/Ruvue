@@ -8,8 +8,8 @@ import subprocess
 import sys
 import time
 
-if sys.argv[2:] not in ([], ["--counter"]) or len(sys.argv) < 2:
-    raise SystemExit("Usage: inspector-provider.py build.json [--counter]")
+if sys.argv[2:] not in ([], ["--counter"], ["--depth"]) or len(sys.argv) < 2:
+    raise SystemExit("Usage: inspector-provider.py build.json [--counter|--depth]")
 from concurrent.futures import ThreadPoolExecutor
 
 sys.dont_write_bytecode = True
@@ -69,7 +69,18 @@ def check():
         return data["revision"], []
     assert len(buttons) in [10, 11]
     blob = json.dumps(report)
-    assert "Row 0 value" not in blob and "Window.rv" not in blob
+    assert "Row 0 value" not in blob
+    if "--depth" in sys.argv:
+        for b in buttons:
+            assert b["source"] == dict(file="CounterRow.rv", line=2,column=20)
+            assert any(s.get("source")==dict(file="CounterRow.rv",line=12,column=23)
+                       and s["property"]=="width" for s in b["styles"])
+        assert report["components"][0]["source"]==dict(file="Window.rv",line=2,column=3)
+        for comp in report["components"][1:]:
+            assert any(d["columns"] and d["fields"]==["field0","field1"] for d in comp["dependencies"])
+        assert json.dumps(str(Path.cwd()))[1:-1] not in blob and "increment" not in blob
+    else:
+        assert "Window.rv" not in blob and "CounterRow.rv" not in blob
     if sys.argv[2:] != ["--counter"]:
         comps = report["components"]
         assert len(comps) == len(buttons) + 1
@@ -127,6 +138,38 @@ try:
         print("native and stream reports identical")
     time.sleep(.2)
     assert check()[0]==before
+    if "--depth" in sys.argv:
+        hit = (c.c_long*2)(80,15)
+        assert user.ClientToScreen(hwnd,hit) and user.SetCursorPos(*hit)
+        time.sleep(.1)
+        for number in range(2):
+            def focused():
+                if user.GetForegroundWindow()!=hwnd:
+                    user.SetForegroundWindow(hwnd)
+                return user.GetForegroundWindow()==hwnd
+            wait(focused)
+            assert user.SetCursorPos(hit[0]-6,hit[1])
+            time.sleep(.08)
+            assert user.SetCursorPos(*hit)
+            time.sleep(.12)
+            cursor = (c.c_long*2)()
+            assert user.GetCursorPos(cursor) and list(cursor)==list(hit)
+            assert user.GetForegroundWindow()==hwnd
+            prior=ask("providers")["providers"]["ruvue"]["components"]
+            for msg in [0x200,0x201,0x202]:
+                assert user.PostMessageW(hwnd,msg,int(msg==0x201),80|(15<<16))
+            def changed():
+                comps=ask("providers")["providers"]["ruvue"]["components"]
+                return any(x.get("updates")!=y.get("updates") and
+                           "text" in x["updates"][0]["fields"] for x,y in zip(comps,prior))
+                time.sleep(.06)
+            wait(changed)
+            time.sleep(.2)
+            comps=ask("providers")["providers"]["ruvue"]["components"]
+            assert [x["id"] for x,y in zip(comps,prior) if x.get("updates")!=y.get("updates")]==[buttons[0]["component"]]
+            assert comps[1]["updates"][0]["reason"]=="projection"
+            before,_=check()
+            print("row projection",comps[1]["updates"])
     point = (c.c_long*2)(80,80)
     assert user.ClientToScreen(hwnd,point)
     for delta in ((-120,120) if buttons else ()):
