@@ -3,13 +3,7 @@ use ruvis::ui::{self, Change, Handle, Role, Scene, Visual, taffy::prelude::*};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 const _: () = assert!(ui::CONTRACT_VERSION == 1);
-// Client rectangles include transforms and scrolling, independent of clipping.
-// Read only the last committed layout, including during listener dispatch.
-#[allow(dead_code)]
-fn client_bounds(scene:&Scene, h:Handle)->Option<[f32;4]> {
-    // @client_geometry
-    scene.layout_bounds(h).ok().flatten()
-}
+// @client_bounds
 type Row = BTreeMap<String, String>;
 type ListRows = Vec<Row>;
 #[derive(Default)]

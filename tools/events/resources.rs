@@ -15,6 +15,12 @@ type Key = (usize, String);
 type ImageEvent = (Handle, bool);
 struct Template {
     image: Option<ImageSpec>,
+    editor_style: fn(usize) -> (f32, u16, ui::TextStyle),
+}
+impl Template {
+    fn editor_ink(&self, _: usize, _: &[()]) -> ui::Ink {
+        ui::Ink::Rgb(0)
+    }
 }
 struct Mounted {
     handle: Handle,
@@ -22,11 +28,13 @@ struct Mounted {
     text: Option<String>,
     label: Option<String>,
     variant: usize,
+    inline: Vec<()>,
 }
 
 include!("../../crates/ruvue-backend-ruvis/src/emit/images.inc");
 
 static SPECS: [Template; 1] = [Template {
+    editor_style: |_| (16., 400, ui::TextStyle::default()),
     image: Some(ImageSpec {
         src: None,
         lookup: |_| None,
@@ -84,6 +92,7 @@ fn only_current_subscribers_receive_completions() {
         text: Some("demo://shared".into()),
         label: None,
         variant: 0,
+        inline: vec![],
     };
     let ka = (0, "a".into());
     let kb = (0, "b".into());

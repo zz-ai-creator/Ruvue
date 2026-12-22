@@ -78,6 +78,8 @@ fn publish_provider(scene:&mut Scene,live:&mut Live,history:&mut ProviderHistory
                     Inline::Measure(key,..)|Inline::Paint(key,..)=>*key,
                     Inline::AutoSize(k)=>*k,
                     Inline::Hidden=>"display",
+                    Inline::Transform(_)=>"transform",
+                    Inline::BackgroundImage(_)=>"background-image",
                 };
                 styles.push(report!({"origin":"inline","property":name}));
                 computed.as_object_mut().unwrap().remove(name);
