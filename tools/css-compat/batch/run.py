@@ -240,15 +240,25 @@ def individual(cli, inputs, cases, engine, work, paints, report):
         check_output(name, work, paints, report, "individual")
 
 
-def replay(cli, inputs, cases, engine, slot, work, paints, report, prefix=""):
-    report["active"] = "prepare"
-    start = time.monotonic()
-    env = dict(os.environ, RUVUE_PREPARE_OFFLINE=engine, RUVUE_DEV_HOST="required")
+def offline_env(work, engine, mode):
+    env = dict(os.environ, RUVUE_PREPARE_OFFLINE=engine, RUVUE_DEV_HOST=mode)
     pool = work.parent.parent / "fp-pool"
     if env.get("RUVUE_FP") == "1" and pool.is_dir():
         env["RUVUE_VERIFIED_POOL"] = str(pool)
+    return env
+
+
+def preserve(report, hosts):
+    if os.getenv("RUVUE_FP") == "1" and report.get("mode") == "seal":
+        from ci_fingerprint import stage_hosts
+        stage_hosts(hosts)
+
+
+def replay(cli, inputs, cases, engine, slot, work, paints, report, prefix=""):
+    report["active"] = "prepare"
+    start = time.monotonic()
     run = subprocess.run([cli, "--json"], input=encode(dict(slot=str(slot), cases=inputs)),
-        env=env,
+        env=offline_env(work, engine, "required"),
         capture_output=True, timeout=1800)
     report["prepareSeconds"] = time.monotonic() - start
     (work / (prefix + "compiler.log")).write_bytes(run.stderr)
@@ -272,15 +282,7 @@ def replay(cli, inputs, cases, engine, slot, work, paints, report, prefix=""):
     hosts = {h["host"]: h for h in pack["hosts"]}
     require(len(hosts) == len(pack["hosts"]) and set(hosts) == set(groups), "Wrong host inventory")
     report["hosts"] = pack["hosts"]
-    if env.get("RUVUE_FP") == "1" and report.get("mode") == "seal":
-        # Preserve hosts while the batch owns them, before unrelated probes can evict them.
-        from ci_fingerprint import OUT, add_pool
-        files = {}
-        add_pool(files, dict(report, quickjs={"hosts": []}))
-        stage = OUT / "fp-built"
-        stage.mkdir(exist_ok=True)
-        for name, data in files.items():
-            (stage / name).write_bytes(data)
+    preserve(report, pack["hosts"])
     start = time.monotonic()
     with (work / (prefix + "trace.jsonl")).open("wb") as trace:
         for host, names in groups.items():
@@ -314,7 +316,7 @@ def generated_hosts(cli, inputs, slot, work, paints, report, target):
         report["active"] = [item["id"] for item in chunk]
         request = dict(slot=str(slot), cases=chunk, target=target)
         run = subprocess.run([cli, "--json"], input=encode(request), capture_output=True,
-                             env=dict(os.environ, RUVUE_PREPARE_OFFLINE="quickjs" if target == "script" else "v8", RUVUE_DEV_HOST="off"),
+                             env=offline_env(work, "quickjs" if target == "script" else "v8", "off"),
                              timeout=1800)
         (work / f"{target}-{offset}.log").write_bytes(run.stderr)
         require(not run.returncode, (run.stdout[:700], run.stderr[-500:]))
@@ -322,6 +324,7 @@ def generated_hosts(cli, inputs, slot, work, paints, report, target):
         require(pack["ok"] and set(pack["cases"]) == set(report["active"]), "Generated inventory mismatch")
         host, = pack["hosts"]
         require(host["cache"]["profile"] == profile and host["cache"]["engine"] == engine, host)
+        preserve(report, [host])
         report["hosts"].append(dict(host, cases=report["active"], target=target))
         for index, item in enumerate(reversed(chunk)):
             name = item["id"]

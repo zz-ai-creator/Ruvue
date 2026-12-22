@@ -191,7 +191,14 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'push' && env.LEVEL == 'L3' && hashFiles('target/fp-out/manifest.json') != ''
         with:
-          name: desktop-fp-v1
+          name: offline-hosts-v2
+          path: target/fp-built/
+          retention-days: 3
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' && env.LEVEL == 'L3' && hashFiles('target/fp-out/manifest.json') != ''
+        with:
+          name: desktop-fp-v2
           path: target/fp-out/
           retention-days: 3
           if-no-files-found: error

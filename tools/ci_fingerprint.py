@@ -22,7 +22,8 @@ PACK = OUT / "fp-out"
 REF = OUT / "css-parity/reference-cache"
 CLI = OUT / "release/ruvue.exe"
 STATE = LOG / "fingerprints.json"
-ARTIFACT = "desktop-fp-v1"
+ARTIFACT = "desktop-fp-v2"
+BUILT = OUT / "fp-built"
 WORKFLOW = ".github/workflows/verification.yml"
 POOL = OUT / "fp-pool"
 LIMIT = 512 * 1024 * 1024
@@ -63,7 +64,7 @@ def fingerprints():
                            "RUVUE_CI_CHROME", "RUVUE_VERIFY_REGISTRY", "RUVIS_PATH")})
     # Include all tracked build inputs, even emit templates and build scripts.
     tree = command("git", "ls-files", "-s", "-z", "--", ".", ":(exclude)docs/media",
-                   ":(exclude)tools/css-compat/visual-cases.json")
+                   ":(exclude)tools/css-compat")
     require(tree and env["RUVUE_PIN"] == fonts["renderer"], "Incomplete source identity")
     return dict(chrome=key(visual), shell=key([tree, tools]), desktop=key([env["GITHUB_SHA"], tools]))
 
@@ -90,16 +91,16 @@ def api(path):
         return json.load(response)
 
 
-def unpack(content, expected):
+def unpack(content, expected, limit=LIMIT):
     require(expected == "sha256:" + digest(content), "Wrong Actions archive digest")
     with zipfile.ZipFile(io.BytesIO(content)) as archive:
         names = archive.namelist()
-        require(len(names) == len(set(names)) and sum(x.file_size for x in archive.infolist()) <= LIMIT,
+        require(len(names) == len(set(names)) and sum(x.file_size for x in archive.infolist()) <= limit,
                 "Duplicate or oversized receipt")
         return {name: archive.read(name) for name in names}
 
 
-def download(artifact):
+def download(artifact, limit=LIMIT):
     url = "/actions/artifacts/" + str(artifact["id"]) + "/zip"
     try:
         urllib.request.build_opener(NoRedirect).open(request(url), timeout=15).close()
@@ -108,7 +109,8 @@ def download(artifact):
             raise
         # The signed storage URL receives no repository credentials.
         with urllib.request.urlopen(redirect.headers["Location"], timeout=60) as response:
-            return unpack(response.read(LIMIT + 1), artifact["digest"])
+            require(artifact["size_in_bytes"] <= limit, "Oversized archive")
+            return unpack(response.read(limit + 1), artifact["digest"], limit)
     raise ValueError("Expected signed artifact URL")
 
 
@@ -162,10 +164,9 @@ def restore(state, source, files):
     if "shell" in matches:
         CLI.parent.mkdir(parents=True, exist_ok=True)
         CLI.write_bytes(files["cli.bin"])
-        for name, data in files.items():
-            if re.fullmatch(r"[0-9a-f]{32}\.(exe|json)", name):
-                POOL.mkdir(parents=True, exist_ok=True)
-                (POOL / name).write_bytes(data)
+        if "desktop" not in matches:
+            archive, = api(f"/actions/runs/{source['id']}/artifacts?name=offline-hosts-v2")["artifacts"]
+            restore_pool(download(archive, 2 * 1024**3), json.loads(files["manifest.json"])["hosts"])
     if "desktop" in matches:
         desktop = json.loads(files["desktop.json"])
         directory = Path(desktop["suite"]["batch"]["directory"])
@@ -192,7 +193,6 @@ def prepare():
         if env["GITHUB_EVENT_NAME"] in ("push", "schedule"):
             env["GH_TOKEN"] = token
             found = candidate()
-            del env["GH_TOKEN"]
             if found and env["GITHUB_EVENT_NAME"] == "push":
                 restore(state, *found)
             elif found and "desktop" in validate(found[1], state, found[0]):
@@ -206,6 +206,7 @@ def prepare():
             path.unlink()
         for path in REF.glob("*.json"):
             path.unlink()
+    env.pop("GH_TOKEN", None)
     state["lookupSeconds"] = round(time.monotonic() - start, 3)
     save(STATE, state)
     print(json.dumps(state))
@@ -218,13 +219,24 @@ def snapshot(files):
                        for name, data in batch["inputs"].items()})
 
 
+def restore_pool(files, expected):
+    require(expected and set(files) == set(expected), "Missing offline hosts")
+    for name, data in files.items():
+        require(re.fullmatch(r"[0-9a-f]{32}\.(exe|json)", name)
+                and digest(data) == expected[name], "Wrong offline host")
+    POOL.mkdir(exist_ok=True)
+    for name, data in files.items():
+        (POOL / name).write_bytes(data)
+
+
 def pooled(batch):
-    for run in (batch, batch["quickjs"]):
+    for run in (batch, batch["quickjs"], batch["generated"]):
         yield from run["hosts"]
 
 
-def add_pool(files, batch):
-    for host in pooled(batch):
+def stage_hosts(hosts):
+    BUILT.mkdir(exist_ok=True)
+    for host in hosts:
         binary = Path(host["executable"])
         ident = host["cache"]["key"]
         require(re.fullmatch("[0-9a-f]{32}", ident), "Invalid pooled host")
@@ -235,8 +247,8 @@ def add_pool(files, batch):
                      for n in ("main.rs", "Cargo.toml", "Cargo.lock")}
         data = binary.read_bytes()
         index["exe"] = digest(data)
-        files[ident + ".exe"] = data
-        files[ident + ".json"] = json.dumps(index).encode()
+        (BUILT / (ident + ".exe")).write_bytes(data)
+        save(BUILT / (ident + ".json"), index)
 
 
 def seal():
@@ -247,7 +259,11 @@ def seal():
     hits = sum(bool(x.get("reused")) for x in parity.get("references", {}).values())
     stats = dict(lookup=state["lookupSeconds"], matches=state["matches"], chromeHits=hits,
                  source=state.get("source"), seconds=report["seconds"], cases=len(batch["inputs"]),
-                 hosts=sum(len(r.get("hosts", [])) for r in (batch, batch["generated"], batch["quickjs"])),
+                 hosts=sum(1 for _ in pooled(batch)),
+                 buildSeconds={name: sum(h["buildUs"] for h in run["hosts"]) / 1e6
+                               for name, run in (("preview", batch), ("quickjs", batch["quickjs"]),
+                                                 ("generated", batch["generated"]))},
+                 rebuilt=sum(len(h["rebuilt"]) for h in pooled(batch)),
                  referenceSeconds=batch["referenceSeconds"], batchSeconds=batch["seconds"])
     stats["poolHits"] = sum(bool(h["cache"].get("verifiedPool")) for h in pooled(batch))
     if "receipt" in report:
@@ -256,7 +272,8 @@ def seal():
     with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf8") as out:
         print("Desktop fingerprint metrics", json.dumps(stats), file=out)
     if os.environ["GITHUB_EVENT_NAME"] == "schedule":
-        require(not state["matches"] and not hits and "receipt" not in report, "Daily run must be cold")
+        require(not state["matches"] and not hits and not stats["poolHits"] and "receipt" not in report,
+                "Daily run must be cold")
     if report["level"] != "L3" or "receipt" in report or "keys" not in state:
         return
     desktop = read(OUT / "css-seal/desktop.json")
@@ -267,11 +284,10 @@ def seal():
     files.update({"cli.bin": CLI.read_bytes(), "prime.png": prime.read_bytes()})
     if (LOG / "expected.json").exists():
         require(snapshot(files) == read(LOG / "expected.json"), "Cold inventory or pixel drift")
-    for host in pooled(batch):
-        for suffix in (".exe", ".json"):
-            name = host["cache"]["key"] + suffix
-            files[name] = (OUT / "fp-built" / name).read_bytes()
+    hosts = {h["cache"]["key"] + ext for h in pooled(batch) for ext in (".exe", ".json")}
+    require(hosts == {p.name for p in BUILT.iterdir()}, "Incomplete offline host archive")
     save(PACK / "manifest.json", dict(revision=state["revision"], keys=state["keys"], expires=state["expires"],
+         hosts={name: digest((BUILT / name).read_bytes()) for name in sorted(hosts)},
          run=os.environ["GITHUB_RUN_ID"], attempt=os.environ["GITHUB_RUN_ATTEMPT"],
          files={name: digest(data) for name, data in files.items()}))
     for name, data in files.items():
@@ -296,17 +312,27 @@ def probe():
         hits = sum(bool(r.get("reused")) for r in refs.values())
         require(len(refs) == 16 and hits == {"cold": 0, "warm": 16, "invalid": 15}[mode],
                 f"Unexpected Chrome hits {mode} {hits}")
-        receipt = LOG / (mode + "-pool.json")
+        measurements = {}
+        hosts = []
         start = time.monotonic()
-        subprocess.run([sys.executable, "tools/css-compat/batch/run.py", cli, "--browser", browser,
-                        "--case", "orientation", "--receipt", receipt], check=True, env=env)
+        for kind, flags in (("preview", []), ("generated", ["--static-rust"])):
+            receipt = LOG / (mode + "-" + kind + ".json")
+            before = time.monotonic()
+            subprocess.run([sys.executable, "tools/css-compat/batch/run.py", cli, "--browser", browser,
+                            "--case", "orientation", "--receipt", receipt, *flags], check=True, env=env)
+            measurements[kind] = time.monotonic() - before
+            batch = read(Path(read(receipt)["directory"]) / "report.json")
+            hosts.extend(batch["hosts"])
+            frames = {k: [v["scenario"], v["pixels"], v["chrome"]] for k, v in batch["inputs"].items()}
+            if kind == "preview":
+                preview = frames
+            else:
+                require(preview == frames, "Preview and generated output drift")
         elapsed = time.monotonic() - start
-        batch = read(Path(read(receipt)["directory"]) / "report.json")
-        hosts = batch["hosts"]
         reused = sum(bool(h["cache"].get("verifiedPool")) for h in hosts)
         require(hosts and reused == {"cold": 0, "warm": len(hosts), "invalid": len(hosts)-1}[mode],
                 f"Unexpected pooled hits {mode} {reused}")
-        results[mode] = dict(boxesSeconds=parity_time, batchSeconds=elapsed, chromeHits=hits,
+        results[mode] = dict(parts=measurements, boxesSeconds=parity_time, batchSeconds=elapsed, chromeHits=hits,
                              poolHits=reused, hosts=len(hosts), scenarios=len(batch["inputs"]),
                              rebuilt=sum(len(h["rebuilt"]) for h in hosts))
         save(LOG / "component-probe.json", results)
@@ -314,16 +340,14 @@ def probe():
                   {k: [v["scenario"], v["pixels"], v["chrome"]] for k, v in batch["inputs"].items()}]
         if mode == "cold":
             expected = sample
-            files = {}
-            add_pool(files, dict(batch, quickjs={"hosts": []}))
-            POOL.mkdir()
-            for name, data in files.items():
-                (POOL / name).write_bytes(data)
+            stage_hosts(hosts)
+            files = {p.name: p.read_bytes() for p in BUILT.iterdir()}
+            restore_pool(files, {name: digest(data) for name, data in files.items()})
         else:
             require(sample == expected, "Warm browser or host output drift")
         if mode == "warm":
             next(REF.glob("*.json")).write_bytes(b"{}")
-            next(POOL.glob("*.json")).write_bytes(b"{}")
+            (POOL / (hosts[-1]["cache"]["key"] + ".json")).write_bytes(b"{}")
     with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf8") as out:
         print("Component replay and corruption probe", json.dumps(results), file=out)
 

@@ -1558,13 +1558,12 @@ ruvis={{{},{defaults}features={feature_list}}}
         None
     };
     let source_changed = builder::update_changed(&host.join("main.rs"), &unit)?;
-    if kind == HostSource::Pooled
-        && fingerprint.is_some()
+    if (kind == HostSource::AssembledModules || kind == HostSource::Pooled && fingerprint.is_some())
         && assets.is_empty()
         && let Some(binary) = prepare::restored(&host, &hash)
     {
         let cache_info = json!({"key":hash,"mode":mode,"engine":engine,"renderer":o.renderer,
-            "profile":"dev","verifiedPool":true});
+            "profile":if o.release {"release"}else{"dev"},"verifiedPool":true});
         return Ok((
             Some(Built {
                 fingerprint,

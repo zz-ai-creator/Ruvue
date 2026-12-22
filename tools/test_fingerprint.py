@@ -53,6 +53,14 @@ class Fingerprints(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.validate()
 
+    def test_reject_unbound_host_files(self):
+        name = "1" * 32 + ".exe"
+        for files in ({}, {name: b"modified"}, {"../escape.exe": b"cli"}):
+            with self.assertRaises(ValueError):
+                fp.restore_pool(files, {name: fp.digest(b"cli")})
+        with self.assertRaises(ValueError):
+            fp.restore_pool({"../x": b"cli"}, {"../x": fp.digest(b"cli")})
+
     def test_archive(self):
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w") as z:
