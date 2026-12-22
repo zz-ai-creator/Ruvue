@@ -7,9 +7,9 @@
 <sub>Implemented by OpenAI Codex.</sub>
 
 > [!TIP]
-> **Building a Fluent-style desktop app? Start with [Rufluent](https://github.com/zz-ai-creator/Rufluent/tree/typescript).**
+> **Build desktop apps with native Rust or TypeScript scripts, or mix both kinds of components in one project.**
 >
-> Explore buttons, inputs and themes in the [Rufluent component gallery](https://github.com/zz-ai-creator/Rufluent/blob/typescript/docs/gallery.md). The components take their design cues from Fluent UI React v9. The public gallery lives on the `typescript` branch.
+> **Rufluent** is a Ruvue component library that aims to reproduce the look and behavior of **Fluent UI React v9** in native windows. For buttons and text inputs, that means comparing typography, spacing, corner radii and theme colors as well as hover, pressed, keyboard focus and disabled states.
 >
 > **Prefer plain CSS?** Try [daisyUI](examples/css-gallery/Daisy.rv) or [Tailwind CSS](examples/css-gallery/Tailwind.rv). In [Pulse](examples/dashboard/App.rv), Rust handles the interactions and local daisyUI stylesheets provide themes, buttons and badges. No JavaScript engine is needed to run it.
 >
@@ -17,7 +17,7 @@
 
 Ruvue is a Rust-first UI framework. Describe a view in an `.rv` file, change application state in Rust and let Ruvue update the bindings. [Ruvis](https://github.com/zz-ai-creator/Ruvis) renders the window directly, without a WebView.
 
-**Pure Rust needs no JavaScript engine.** You can also write components in TypeScript or JavaScript and mix them with Rust in the same project.
+**Native Rust** components compile to machine code. A pure Rust app needs no JavaScript engine. **TypeScript** components use erasable type syntax and run on QuickJS or V8. Both paths share Vue-style templates, CSS and native rendering. JavaScript is also supported.
 
 [简体中文](README.zh-CN.md) · [Quick start](#quick-start) · [Examples](examples/README.md) · [VS Code](#vs-code) · [Architecture](#architecture) · [Docs](docs/README.md) · [Components and styles](#components-and-styles)
 
@@ -135,7 +135,7 @@ Published desktop measurements cover **Windows**, including software rendering a
 
 | What you want to build | Where to start |
 |---|---|
-| A Fluent-style form | Explore [Rufluent](https://github.com/zz-ai-creator/Rufluent/tree/typescript) components such as [RButton](https://github.com/zz-ai-creator/Rufluent/blob/typescript/crates/rufluent/components/RButton.ruvue) and [RInput](https://github.com/zz-ai-creator/Rufluent/blob/typescript/crates/rufluent/components/RInput.ruvue). |
+| A Fluent-style form | Combine Rufluent components such as `RButton` and `RInput` for consistent styling and interaction feedback modeled on Fluent UI React v9. |
 | A dashboard with light and dark themes | Start with [daisyUI buttons and badges](examples/css-gallery/Daisy.rv), then see how [Pulse](examples/dashboard/App.rv) switches themes. |
 | A custom layout with utility classes | Compare spacing, colors and disabled states in the [Tailwind CSS example](examples/css-gallery/Tailwind.rv). |
 | Your own component library | Combine [typed components](docs/guide/components.md), [shared styles](docs/stylesheets.md) and [Cargo packages](docs/source-packages.md). |

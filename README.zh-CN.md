@@ -7,9 +7,9 @@
 <sub>由 OpenAI Codex 实现。</sub>
 
 > [!TIP]
-> **开发 Fluent 风格的桌面应用？推荐从 [Rufluent](https://github.com/zz-ai-creator/Rufluent/tree/typescript) 组件库开始。**
+> **用原生 Rust 或 TypeScript 脚本开发桌面应用，也可以在同一项目中混用两种组件。**
 >
-> 在 [Rufluent 组件图库](https://github.com/zz-ai-creator/Rufluent/blob/typescript/docs/gallery.zh-CN.md)里查看按钮、输入框和主题的用法。组件设计参考 Fluent UI React v9，公开图库位于 `typescript` 分支。
+> **Rufluent** 是面向 Ruvue 的组件库，致力于在原生界面中还原 **Fluent UI React v9** 的视觉与交互。以按钮和输入框为例，除了字号、间距、圆角和主题配色，还会逐项对照悬停、按下、键盘聚焦和禁用时的表现。
 >
 > **更喜欢纯 CSS？** 试试 [daisyUI](examples/css-gallery/Daisy.rv) 和 [Tailwind CSS](examples/css-gallery/Tailwind.rv)。下方的 [Pulse 看板](examples/dashboard/App.rv)用 Rust 处理交互，用本地 daisyUI 样式表提供主题、按钮和徽章，运行时无需 JavaScript 引擎。
 >
@@ -17,7 +17,7 @@
 
 Ruvue 是以 Rust 为核心的声明式 UI 框架。在 `.rv` 文件中描述界面，用 Rust 改变应用状态，Ruvue 自动更新绑定的内容。[Ruvis](https://github.com/zz-ai-creator/Ruvis) 直接渲染原生窗口，无需 WebView。
 
-**纯 Rust 应用无需 JavaScript 引擎。** 也可以用 TypeScript 或 JavaScript 编写组件，在同一工程中与 Rust 组件混用。
+**原生 Rust** 将组件逻辑编译为本机代码，纯 Rust 应用无需 JavaScript 引擎。**TypeScript 脚本**通过 QuickJS 或 V8 执行，支持可擦除的类型语法。两种方式共用 Vue 风格模板、CSS 和原生渲染，也支持 JavaScript。
 
 [English](README.md) · [快速开始](#快速开始) · [示例](examples/README.zh-CN.md) · [VS Code](#vs-code) · [架构](#架构) · [文档](docs/README.zh-CN.md) · [组件与样式](#组件与样式)
 
@@ -135,7 +135,7 @@ flowchart TD
 
 | 开发需求 | 推荐入口 |
 |---|---|
-| Fluent 风格的表单 | 从 [Rufluent](https://github.com/zz-ai-creator/Rufluent/tree/typescript) 的 [RButton](https://github.com/zz-ai-creator/Rufluent/blob/typescript/crates/rufluent/components/RButton.ruvue) 和 [RInput](https://github.com/zz-ai-creator/Rufluent/blob/typescript/crates/rufluent/components/RInput.ruvue) 了解按钮和输入框的封装。 |
+| Fluent 风格的表单 | Rufluent 以 Fluent UI React v9 为对照，用 `RButton`、`RInput` 等组件组合按钮和输入框，统一表单的外观与交互反馈。 |
 | 支持深浅主题的看板 | 先看 [daisyUI 按钮与徽章](examples/css-gallery/Daisy.rv)，再看 [Pulse](examples/dashboard/App.rv) 如何切换主题。 |
 | 自定义布局和视觉细节 | 用 [Tailwind CSS 示例](examples/css-gallery/Tailwind.rv)对照不同间距、配色和禁用状态。 |
 | 自建组件库 | 将[类型化组件](docs/guide/components.zh-CN.md)与[共享样式](docs/stylesheets.zh-CN.md)组合，通过 [Cargo 源码包](docs/source-packages.zh-CN.md)复用。 |
