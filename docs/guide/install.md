@@ -2,10 +2,10 @@
 
 [简体中文](install.zh-CN.md) · [Getting started](start.md)
 
-Install stable Rust 1.98 or newer and a native linker. On Windows use MSVC with the C++ build tools and Windows SDK. The initial build downloads dependencies. The following commands target version 0.2.1. For source builds follow [the checkout instructions](start.md).
+Install stable Rust 1.98 or newer and a native linker. On Windows use MSVC with the C++ build tools and Windows SDK. The initial build downloads dependencies. The following commands target version 0.2.2. For source builds follow [the checkout instructions](start.md).
 
 ```sh
-cargo install ruvue-cli --version "=0.2.1" --locked
+cargo install ruvue-cli --version "=0.2.2" --locked
 ruvue new desk
 cd desk
 ruvue check --json

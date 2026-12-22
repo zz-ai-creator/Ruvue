@@ -15,7 +15,7 @@ path = "src/main.rs"
 [dependencies]
 notify = "9"
 shared_child = { version = "1.1.2", default-features = false }
-ruvue-build = { version = "=0.2.1", path = "../../crates/ruvue-build" }
+ruvue-build = { version = "=0.2.2", path = "../../crates/ruvue-build" }
 ruvue-backend-ruvis.workspace = true
 ruvue-parser.workspace = true
 serde_json.workspace = true

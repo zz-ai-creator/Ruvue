@@ -17,7 +17,7 @@ ruvue-css.workspace = true
 svgtypes = "0.16"
 cssparser = { version = "0.38", default-features = false }
 cssparser-color = { version = "0.6", default-features = false }
-ruvue-view = { version = "=0.2.1", path = "../ruvue-view" }
+ruvue-view = { version = "=0.2.2", path = "../ruvue-view" }
 ruvue-compiler.workspace = true
 serde = { version = "1", features = ["derive","rc"] }
 serde_json = { workspace = true, features = ["raw_value"] }
