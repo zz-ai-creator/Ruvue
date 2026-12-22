@@ -168,7 +168,21 @@ pub(super) fn emit_runs(out: &mut String, node: &StaticNode, link: &Link) {
     out.push_str("run_styles:&[");
     if !link.runs.is_empty() || node.live_styles.iter().any(|s| !s.runs.is_empty()) {
         for style in node.live_styles.iter() {
-            write!(out, "&{:?},", style.runs).unwrap();
+            out.push_str("&[");
+            for (
+                size,
+                weight,
+                color,
+                alpha,
+                italic,
+                underline,
+                (families, background, strike, overline),
+                (spacing, features, axes),
+            ) in &style.runs
+            {
+                write!(out,"({size:?},{weight},{color},{alpha},{italic},{underline},(&{families:?},{background:?},{strike},{overline}),({spacing:?},&{features:?},&{axes:?})),").unwrap();
+            }
+            out.push_str("],");
         }
     }
     out.push_str("],");

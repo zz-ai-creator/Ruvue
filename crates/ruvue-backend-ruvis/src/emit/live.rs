@@ -2943,7 +2943,7 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         writeln!(out, "options:&OPTIONS_{id},").unwrap();
         let resize: Vec<_> = node.live_styles.iter().map(|s| s.resize).collect();
         write!(out, "resize:&{resize:?},").unwrap();
-        if link.editor.is_some() {
+        if link.editor.is_some() || node.live_styles.iter().any(|s| s.inline_rtl) {
             out.push_str("editor_style:|id|match id{");
             for (id, s) in node.live_styles.iter().enumerate() {
                 writeln!(out, "{id}=>{},", s.editor_style()).unwrap();
@@ -3012,6 +3012,15 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
                 style.visibility
             )
             .unwrap();
+        }
+        let rtl = node
+            .live_styles
+            .iter()
+            .map(|s| s.inline_rtl)
+            .collect::<Vec<_>>();
+        write!(out, "],inline_rtl:&{rtl:?},paragraph:&[").unwrap();
+        for style in node.live_styles.iter() {
+            write!(out, "{:?},", style.paragraph).unwrap();
         }
         out.push_str("],typography:&[");
         for style in node.live_styles.iter() {

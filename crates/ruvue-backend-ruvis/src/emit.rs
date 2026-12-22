@@ -399,7 +399,7 @@ fn lower_with_features(
     if let Some(session) = revision {
         session.finish(rules);
     }
-    ui.inline_lines();
+    ui.inline_lines(features.inline_direction);
     let root = &ui.nodes[0];
     if root.px("width", 480.) * root.px("height", 240.) > 32_000_000. {
         return Err(error(
@@ -449,7 +449,7 @@ fn template_classes(root: &UiNode) -> std::collections::BTreeSet<&str> {
 }
 
 impl StaticUi {
-    fn inline_lines(&mut self) {
+    fn inline_lines(&mut self, native_direction: bool) {
         let mut groups = vec![(false, true); self.nodes.len()];
         for child in &self.nodes {
             let Some(parent) = child.parent else { continue };
@@ -493,6 +493,14 @@ impl StaticUi {
                         s.inline_item();
                     }
                     if line {
+                        if native_direction
+                            && s.block_container()
+                            && s.layout
+                                .get("direction")
+                                .is_some_and(|d| d.ends_with("::Rtl"))
+                        {
+                            s.inline_rtl = true;
+                        }
                         s.inline_line();
                     }
                 }

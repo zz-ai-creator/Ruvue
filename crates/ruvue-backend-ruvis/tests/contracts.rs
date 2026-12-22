@@ -2143,7 +2143,16 @@ a:any-link[href] { color: #135790; }
     let paint = &ir["styles"][text["styles"][0].as_u64().unwrap() as usize]["runs"];
     assert_eq!(
         paint[1],
-        serde_json::json!([16.0, 700, 0x123456, false, true, false])
+        serde_json::json!([
+            16.0,
+            700,
+            0x123456,
+            false,
+            true,
+            false,
+            [[], null, false, false],
+            [0.0, [], []]
+        ])
     );
     assert_eq!(nodes[5]["bindings"]["role"], "separator");
     assert_eq!(nodes[6]["bindings"]["role"], "link");

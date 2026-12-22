@@ -252,7 +252,7 @@ justify-self,div,center,accepted,
 left,div,0,accepted,
 letter-spacing,text,1px,accepted,
 lighting-color,div,red,rejected,RV9001
-line-break,div,strict,rejected,RV9001
+line-break,div,strict,accepted,
 line-clamp,div,2,rejected,RV9001
 line-height,text,20px,accepted,
 list-style,div,square,rejected,RV9001
@@ -323,7 +323,7 @@ overflow-anchor,div,none,rejected,RV9001
 overflow-block,div,auto,accepted,
 overflow-clip-margin,div,10px,rejected,RV9001
 overflow-inline,div,hidden,accepted,
-overflow-wrap,text,anywhere,rejected,RV9001
+overflow-wrap,text,anywhere,accepted,
 overflow-x,div,scroll,accepted,
 overflow-y,div,auto,accepted,
 overscroll-behavior,div,contain,accepted,
@@ -487,9 +487,9 @@ widows,div,2,rejected,RV9001
 width,div,2em,accepted,
 will-change,div,opacity,rejected,RV9001
 window-drag,div,none,rejected,RV9001
-word-break,text,break-all,rejected,RV9001
-word-spacing,text,3px,rejected,RV9001
-word-wrap,text,break-word,rejected,RV9001
+word-break,text,break-all,accepted,
+word-spacing,text,3px,accepted,
+word-wrap,text,break-word,accepted,
 writing-mode,div,vertical-rl,rejected,RV9001
 x,div,10px,rejected,RV9001
 y,div,10px,rejected,RV9001

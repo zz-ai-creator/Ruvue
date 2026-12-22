@@ -123,6 +123,88 @@ impl Style {
                 .or_insert_with(|| format!("length({margin:?})"));
         }
     }
+    pub(super) fn run_paint(&self, span: bool) -> RunPaint {
+        let t = &self.typography;
+        (
+            self.size.unwrap_or(16.),
+            self.weight.unwrap_or(400),
+            self.text_alpha.or(self.color).unwrap_or(0),
+            self.text_alpha.is_some(),
+            self.italic,
+            self.underline,
+            (
+                self.families.clone(),
+                if span { self.text_background() } else { None },
+                self.strike,
+                self.overline,
+            ),
+            (t.spacing, t.features.clone(), t.variations.clone()),
+        )
+    }
+    pub(super) fn apply_decoration(&mut self, v: &str) -> Option<()> {
+        let mut flags = 0;
+        if v != "none" {
+            for part in v.split_ascii_whitespace() {
+                let bit = match part {
+                    "underline" => 1,
+                    "line-through" => 2,
+                    "overline" => 4,
+                    _ => return None,
+                };
+                if flags & bit != 0 {
+                    return None;
+                }
+                flags |= bit;
+            }
+            if flags == 0 {
+                return None;
+            }
+        }
+        self.underline = flags & 1 != 0;
+        self.strike = flags & 2 != 0;
+        self.overline = flags & 4 != 0;
+        Some(())
+    }
+    pub(super) fn apply_paragraph(&mut self, name: &str, v: &str) -> Option<()> {
+        let mut p = self.paragraph.unwrap_or_default();
+        match name {
+            "word-spacing" => {
+                p.0 = if v == "normal" {
+                    0.
+                } else {
+                    px(v).filter(|x| x.is_finite())?
+                }
+            }
+            "word-break" => {
+                p.1 = match v {
+                    "normal" => 0,
+                    "break-all" => 1,
+                    "keep-all" => 2,
+                    _ => return None,
+                }
+            }
+            "overflow-wrap" | "word-wrap" => {
+                p.2 = match v {
+                    "normal" => 0,
+                    "anywhere" => 1,
+                    "break-word" => 2,
+                    _ => return None,
+                }
+            }
+            "line-break" => {
+                p.3 = match v {
+                    "normal" | "auto" => 0,
+                    "loose" => 1,
+                    "strict" => 2,
+                    "anywhere" => 3,
+                    _ => return None,
+                }
+            }
+            _ => return None,
+        }
+        self.paragraph = Some(p);
+        Some(())
+    }
     pub(super) fn run_paints(
         &self,
         nodes: &[UiNode],
@@ -130,20 +212,14 @@ impl Style {
         state: usize,
         viewport: super::Viewport,
         paints: &mut Vec<RunPaint>,
+        in_span: bool,
     ) -> Result<(), Error> {
         for n in nodes {
             if n.tag == "span" {
                 let span = Self::lower(n, rules, Some(self), &[], state, viewport)?;
-                span.run_paints(&n.children, rules, state, viewport, paints)?;
+                span.run_paints(&n.children, rules, state, viewport, paints, true)?;
             } else {
-                paints.push((
-                    self.size.unwrap_or(16.),
-                    self.weight.unwrap_or(400),
-                    self.text_alpha.or(self.color).unwrap_or(0x000000),
-                    self.text_alpha.is_some(),
-                    self.italic,
-                    self.underline,
-                ));
+                paints.push(self.run_paint(in_span));
             }
         }
         Ok(())

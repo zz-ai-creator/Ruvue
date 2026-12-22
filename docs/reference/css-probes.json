@@ -4804,8 +4804,7 @@
       "value": "red"
     },
     {
-      "diagnostic": "RV9001",
-      "outcome": "rejected",
+      "outcome": "accepted",
       "property": "line-break",
       "stageGates": {
         "cascade": null,
@@ -4815,9 +4814,16 @@
         "parse": "tools/css-compat/properties.py",
         "visual": null
       },
-      "state": "unsupported",
+      "state": "partial",
       "tag": "div",
-      "value": "strict"
+      "value": "strict",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
     },
     {
       "diagnostic": "RV9001",
@@ -6134,8 +6140,7 @@
       ]
     },
     {
-      "diagnostic": "RV9001",
-      "outcome": "rejected",
+      "outcome": "accepted",
       "property": "overflow-wrap",
       "stageGates": {
         "cascade": null,
@@ -6145,9 +6150,16 @@
         "parse": "tools/css-compat/properties.py",
         "visual": null
       },
-      "state": "unsupported",
+      "state": "partial",
       "tag": "text",
-      "value": "anywhere"
+      "value": "anywhere",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
     },
     {
       "outcome": "accepted",
@@ -8989,8 +9001,7 @@
       "value": "none"
     },
     {
-      "diagnostic": "RV9001",
-      "outcome": "rejected",
+      "outcome": "accepted",
       "property": "word-break",
       "stageGates": {
         "cascade": null,
@@ -9000,13 +9011,19 @@
         "parse": "tools/css-compat/properties.py",
         "visual": null
       },
-      "state": "unsupported",
+      "state": "partial",
       "tag": "text",
-      "value": "break-all"
+      "value": "break-all",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
     },
     {
-      "diagnostic": "RV9001",
-      "outcome": "rejected",
+      "outcome": "accepted",
       "property": "word-spacing",
       "stageGates": {
         "cascade": null,
@@ -9016,13 +9033,19 @@
         "parse": "tools/css-compat/properties.py",
         "visual": null
       },
-      "state": "unsupported",
+      "state": "partial",
       "tag": "text",
-      "value": "3px"
+      "value": "3px",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
     },
     {
-      "diagnostic": "RV9001",
-      "outcome": "rejected",
+      "outcome": "accepted",
       "property": "word-wrap",
       "stageGates": {
         "cascade": null,
@@ -9032,9 +9055,16 @@
         "parse": "tools/css-compat/properties.py",
         "visual": null
       },
-      "state": "unsupported",
+      "state": "partial",
       "tag": "text",
-      "value": "break-word"
+      "value": "break-word",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
     },
     {
       "diagnostic": "RV9001",

@@ -4,6 +4,13 @@ use std::borrow::Cow;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
 pub struct RendererFeatures {
+    pub run_styles: bool,
+    pub paragraph_style: bool,
+    pub run_typography: bool,
+    pub editor_selectable: bool,
+    pub editor_typography: bool,
+    pub inline_direction: bool,
+    pub text_language: bool,
     pub visibility: bool,
     pub text_background: bool,
     pub scroll_axes: bool,
@@ -27,6 +34,36 @@ pub struct RendererFeatures {
 impl RendererFeatures {
     pub fn assemble(self, source: &str) -> Cow<'_, str> {
         let mut source = Cow::Borrowed(source);
+        if self.run_styles {
+            source =
+                Cow::Owned(source.replace("// @run_styles", include_str!("emit/run_styles.inc")));
+        }
+        if self.run_typography {
+            source = Cow::Owned(source.replace(
+                "// @run_typography",
+                include_str!("emit/run_typography.inc"),
+            ));
+        }
+        if self.paragraph_style {
+            source =
+                Cow::Owned(source.replace("// @paragraph", include_str!("emit/paragraph.inc")));
+        }
+        if self.editor_typography {
+            source=Cow::Owned(source.replace("// @editor_typography",r#"let (spacing,features,axes)=&t.typography[variant];
+                scene.set_typography(h,ui::Typography{letter_spacing:*spacing,features:features.to_vec(),variations:axes.to_vec()}).map_err(|e|format!("Editor typography: {e:?}"))?;"#));
+        }
+        if self.editor_selectable {
+            source=Cow::Owned(source.replace("// @editor_selection_style",r#"scene.set_editor_selectable(h, t.interaction[variant].1.unwrap_or(true)).map_err(|e|format!("Editor selection: {e:?}"))?;"#));
+        }
+        if self.inline_direction {
+            source = Cow::Owned(source.replace(
+                "// @inline_direction",
+                include_str!("emit/inline_direction.inc"),
+            ));
+        }
+        if self.text_language {
+            source=Cow::Owned(source.replace("// @text_language",r#"if is_text_visual || t.editor.is_some(){scene.set_text_language(h,t.language.filter(|s|!s.is_empty())).map_err(|e|format!("Text language: {e:?}"))?;}"#));
+        }
         if self.visibility {
             source = Cow::Owned(source.replace(
                 "// @apply_visibility",

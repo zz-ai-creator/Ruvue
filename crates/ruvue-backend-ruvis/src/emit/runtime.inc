@@ -301,7 +301,7 @@ impl Navigation {
     }
 }
 type ImageEvent = (Handle, bool);
-type RunPaint = (f32, u16, u32, bool, bool, bool);
+type RunPaint<S> = (f32,u16,u32,bool,bool,bool,(ViewTable<S>,Option<u32>,bool,bool),TypographySpec);
 // Collapse HTML whitespace across run boundaries without splitting Unicode.
 // Hard breaks are explicit fragments and do not inherit surrounding spaces.
 fn shape_content(
@@ -394,8 +394,10 @@ impl std::ops::Deref for Template {
 struct TemplateBlock {
     outline_offsets: ViewTable<f32>,
     interaction: ViewTable<(Option<&'static str>, Option<bool>, [u8;2], bool, bool, bool, Option<bool>)>,
+    inline_rtl:ViewTable<bool>,
+    paragraph:ViewTable<Option<(f32,u8,u8,u8)>>,
     typography: ViewTable<TypographySpec>,
-    run_styles: ViewTable<ViewTable<RunPaint>>,
+    run_styles: ViewTable<ViewTable<RunPaint<&'static str>>>,
     placeholder_inks: ViewTable<ui::Ink>,
     effects: fn(usize) -> Effects,
     language: Option<&'static str>,
@@ -2568,6 +2570,9 @@ impl Live {
             if fx.plan.is_some() || self.css_clocks.contains_key(&h) {
                 css_updates.push((h,fx.plan.clone(),hidden,entering,paint_targets[0]));
             }
+            // @inline_direction
+            // @text_language
+            // @paragraph
             let implicit_submit = t.editor.is_some() && !t.multiline && (t.form_id.is_some() || self.form_owner_for_parent(d.parent.as_ref()).is_some());
             if implicit_submit || !t.keys.is_empty()
                 || matches!(
@@ -2669,6 +2674,8 @@ impl Live {
                     scene.control(h, name, Role::SpinButton).map_err(|e| format!("Spin button: {e:?}"))?;
                     scene.set_spin_value(h,min,max,now,d.value_text.clone()).map_err(|e| format!("Spin value: {e:?}"))?;
                 }
+                // @editor_typography
+                // @editor_selection_style
                 // @password
                 // @resize
                 if t.readonly.is_some() {
