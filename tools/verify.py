@@ -71,6 +71,7 @@ def affected(metadata, files, explicit, transitive):
 
 def plan(args, metadata):
     level = args.level
+    domains = set(getattr(args, "ci_domain", []))
     selected = []
     css_cases = getattr(args, "css_case", None)
     if level in ("L1", "L2"):
@@ -108,18 +109,20 @@ def plan(args, metadata):
     else:
         packages = [item for name in selected for item in ("-p", name)]
         cargo("modules", "test", *packages)
-        if "ruvue-backend-ruvis" in selected:
+        if domains and "ruvue-compiler" in selected:
+            cargo("features", "test", "-p", "ruvue-compiler", "-p", "ruvue-backend-ruvis", "--all-features")
+        elif "ruvue-backend-ruvis" in selected:
             cargo("backend-json", "test", "-p", "ruvue-backend-ruvis", "--all-features")
         if level == "L2":
             cargo("module-lint", "clippy", *packages, "--all-targets", "--all-features", "--", "-D", "warnings")
-    if full:
+    if full or domains & {"web", "runtime", "template"}:
         cargo("hosts", "test", "-p", "ruvue-cli", "--", "--ignored", "--test-threads=1")
     elif args.native or args.web_parity:
         bins = ["ruvis", "ruvis_visual"] + (["native_examples"] if args.native else [])
         cargo("hosts", "test", "-p", "ruvue-cli", *[i for b in bins for i in ("--test", b)],
               "--", "--include-ignored" if selected and "ruvue-cli" not in selected else "--ignored",
               "--test-threads=1")
-    visual = (full or args.web_parity or args.case or getattr(args, "browser_only", False)
+    visual = (full or bool(domains) or args.web_parity or args.case or getattr(args, "browser_only", False)
               or (level == "L2" and VISUAL.intersection(selected)))
     if visual or css_cases:
         cli = Path(metadata["target_directory"]) / "debug" / ("ruvue.exe" if os.name == "nt" else "ruvue")
@@ -133,30 +136,39 @@ def plan(args, metadata):
             if args.reuse and selected:
                 opts += ["--reuse-references"]
             add("parity", *PY, "tools/css-parity.py", "--cli", cli, *opts)
-    if full or css_cases:
+    if full or css_cases or "css" in domains:
         default_browser = Path(os.getenv("ProgramFiles", "C:/Program Files")) / "Google/Chrome/Application/chrome.exe"
         browser = os.getenv("RUVUE_BROWSER", default_browser)
-    if full:
+    if full or "web" in domains:
         cargo("v8", "test", "--manifest-path", "crates/ruvue-v8/Cargo.toml",
               "--target-dir", metadata["target_directory"])
-        add("network-images", *PY, "tools/network-images.py")
+        if full or "runtime" in domains:
+            add("network-images", *PY, "tools/network-images.py")
         cargo("runtime-probes", "test", "--release", "-p", "ruvue-runtime", "--lib",
               "--test", "standard_events", "--test", "native_transactions", "--", "--ignored", "--test-threads=1")
         for suffix, args_ in (("default", []), ("full", ["--drag", "--effects", "--empty",
                                                        "--source-modifiers", "--selection", "--clipboard"])):
             add("joint-" + suffix, *PY, "tools/events/joint.py", "crates.io" if os.getenv("RUVUE_VERIFY_REGISTRY") == "1" else os.getenv("RUVIS_PATH", "../Ruvis"), *args_)
         flags = ["--tsc-js", os.environ["RUVUE_TSC_JS"]] if os.getenv("RUVUE_TSC_JS") else []
-        add("desktop", *PY, "tools/css-seal.py", "--browser", browser, *flags)
+        if full:
+            add("desktop", *PY, "tools/css-seal.py", "--browser", browser, *flags)
+        else:
+            add("web-hosts", *PY, "tools/web-seal.py", "--cli", cli, *flags)
+    if full or domains & {"runtime", "template"}:
         add("warm-view", *PY, "tools/check-rust-view.py", cli, "--cargo")
         if level == "L4":
             import tempfile
             add("packaging", *PY, "tools/rehearse.py", Path(tempfile.gettempdir()) / f"ruvue-{time.time_ns()}")
             cargo("release", "test", "--workspace", "--release")
-    if full or css_cases:
+    if full or css_cases or "css" in domains:
         script = "tools/css-compat/batch/run.py"
-        selection = [] if full or css_cases == ["all"] else [x for case in css_cases for x in ("--case", case)]
-        add("css-batch-contract", *PY, "tools/css-compat/batch/test_batch.py", *(["--cli", cli] if full else []))
-        if not full:
+        selection = [] if full or "css" in domains or css_cases == ["all"] else [x for case in css_cases for x in ("--case", case)]
+        add("css-batch-contract", *PY, "tools/css-compat/batch/test_batch.py", *(["--cli", cli] if full or "css" in domains else []))
+        if not full and "css" in domains:
+            cargo("release-cli", "build", "-p", "ruvue-cli", "--release")
+            add("css-batch", *PY, script, cli, "--browser", browser, "--seal",
+                cli.parent.parent / "release" / cli.name)
+        elif not full:
             add("css-batch", *PY, script, cli, "--browser", browser, *selection)
     return level, steps
 
@@ -259,6 +271,7 @@ def verify_revision(root, revision):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--level", choices=["Core", "L0", "L1", "L2", "L3", "L4"], default=None)
+    parser.add_argument("--ci-domain", action="append", default=[], choices=["template", "css", "web", "runtime"])
     parser.add_argument("--package", action="append", default=[])
     parser.add_argument("--base")
     parser.add_argument("--css-case", action="append")
@@ -269,6 +282,9 @@ def main():
     args = parser.parse_args()
     if args.level is None:
         args.level = "Core" if args.native or args.web_parity else "L1"
+    if args.ci_domain and not (args.level == "Core" and args.browser_only
+                               or args.level == "L2" and args.package):
+        parser.error("CI domains require explicit L2 packages or Core browser coverage")
     if args.browser_only and args.level != "Core":
         parser.error("--browser-only is for Core PR browser checks")
     if args.css_case:
@@ -295,7 +311,7 @@ def main():
     report["dirty"] = bool(output("git", "status", "--porcelain"))
     report["base"] = args.base
     report["skipped"] = sorted({name for name, _ in plan(
-        argparse.Namespace(**{**vars(args), "level": "L4"}), meta)[1]} - {name for name, _ in steps})
+        argparse.Namespace(**{**vars(args), "level": "L4", "ci_domain": []}), meta)[1]} - {name for name, _ in steps})
     if level != "L4":
         report["deferred"].append("L4 release")
     if level not in ("L3", "L4"):

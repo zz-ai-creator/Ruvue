@@ -3,9 +3,8 @@ import json
 import os
 from pathlib import Path
 import sys
-import subprocess
 
-from verify import affected, changed, output
+from verify import affected, output
 
 GROUPS = {
     "syntax": {"ruvue-parser", "ruvue-compiler", "ruvue-css"},
@@ -97,19 +96,7 @@ def summary(path, previous):
 
 
 if __name__ == "__main__":
-    if sys.argv[1] == "scope":
-        graph = json.loads(output("cargo", "metadata", "--format-version", "1", "--no-deps", "--locked"))
-        base = os.environ.get("PR_BASE")
-        try:
-            files = changed(base) if base else None
-        except subprocess.CalledProcessError:
-            files = None
-        broad = not files or not affected(graph, files, [], True)
-        print(json.dumps(matrix(graph, files)))
-        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf8") as stream:
-            print("broad=" + str(broad).lower(), file=stream)
-            print("full=" + os.environ["FULL"].lower(), file=stream)
-    elif sys.argv[1] == "renderer":
+    if sys.argv[1] == "renderer":
         renderer(sys.argv[2])
     elif sys.argv[1] == "inspector":
         for file, engine in (("build.json", "native"), ("ts.json", "quickjs")):
@@ -117,4 +104,4 @@ if __name__ == "__main__":
     elif sys.argv[1] == "summary":
         summary(*sys.argv[2:])
     else:
-        raise SystemExit("Expected scope, renderer, inspector or summary")
+        raise SystemExit("Expected renderer, inspector or summary")

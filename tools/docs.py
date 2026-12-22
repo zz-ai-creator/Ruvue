@@ -9,12 +9,12 @@ import re
 import subprocess
 import sys
 import tempfile
-from urllib.parse import unquote
+
+from doc_pages import check_pages, document_index
 
 ROOT = Path(__file__).resolve().parents[1]
 DOC = ROOT / "docs"
 REF = DOC / "reference"
-counter = (ROOT / "examples/rust-counter/Counter.rv").read_text(encoding="utf8").strip()
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("cli", type=Path)
 parser.add_argument("--check", action="store_true")
@@ -391,58 +391,6 @@ def tr(en, cn):
     return cn if zh else en
 
 
-def document_index(suffix):
-    entries_by_topic = {}
-    chinese = suffix == ".zh-CN"
-    sections = {
-        "guide": tr("Application guides", "应用开发"),
-        "reference": tr("API and syntax", "接口与语法"),
-        "compatibility": tr("Compatibility", "兼容性"),
-        "architecture": tr("Architecture", "架构"),
-        "development": tr("Maintenance", "维护"),
-    }
-    index = [tr("# Document index", "# 文档索引"), tr(
-        "Start with the [guides](README.md). Use the CLI from the same checkout as the reference.",
-        "首次使用请从[开发指南](README.zh-CN.md)开始。查询接口时使用与参考页相同版本的 CLI。")]
-    for path in sorted(DOC.rglob("*"), key=lambda p: p.as_posix()):
-        if not path.is_file() or path.suffix not in (".md", ".csv", ".json"):
-            continue
-        rel = path.relative_to(DOC).as_posix()
-        if rel in ("archive.md", "archive.zh-CN.md"):
-            continue
-        if path.suffix != ".md":
-            category = tr("Data and schemas", "数据与结构定义")
-        elif (not chinese and rel.endswith(".zh-CN.md")
-              and path.with_name(path.name.removesuffix(".zh-CN.md") + ".md").exists()):
-            continue
-        elif chinese and path.with_suffix(".zh-CN.md").exists():
-            continue
-        else:
-            topic = path.name.split(".")[0]
-            if "/" in rel:
-                category = sections.get(rel.split("/")[0], tr("Framework", "框架"))
-            elif topic.startswith("css-") or topic == "stylesheets":
-                category = tr("Styles and layout", "样式与布局")
-            elif topic in {"images", "surface", "texture", "native-bridge", "layout-events"}:
-                category = tr("Native integration", "原生集成")
-            elif topic in {"cargo-apps", "source-packages", "modules", "workspace", "build-cache",
-                           "licensing", "desktop-distribution", "cli", "automation", "verification"}:
-                category = tr("Tooling and distribution", "工具与分发")
-            elif topic in {"performance", "incremental-audit", "template-pool"}:
-                category = tr("Measurements and scope", "测量与边界")
-            else:
-                category = tr("Components and runtime", "组件与运行时")
-        title = path.name
-        if path.suffix == ".md":
-            heading = re.search(r"^# (.+)$", path.read_text(encoding="utf8"), re.M)
-            if heading:
-                title = heading[1].replace("[", "").replace("]", "")
-        entries_by_topic.setdefault(category, []).append(f"- [{title}]({rel}) · `{rel}`")
-    for section, entries in sorted(entries_by_topic.items()):
-        index.append(f"## {section} ({len(entries)})\n\n" + "\n".join(entries))
-    output(DOC / f"archive{suffix}.md", "\n\n".join(index))
-
-
 for zh in (False, True):
     suffix = ".zh-CN" if zh else ""
     guide = DOC / "guide" / f"templates{suffix}.md"
@@ -540,39 +488,8 @@ for zh in (False, True):
             syntax.append(f"**[{lang}](../../examples/{rel}.rv)**\n\n```vue\n{script_block}\n```")
     output(REF / f"syntax{suffix}.md", "\n\n".join(syntax))
 
-    document_index(suffix)
+    document_index(suffix, output)
 
-# Resolve local paths relative to each document, skipping code samples.
-docs = [*ROOT.glob("README*.md"), *(ROOT / "examples").glob("README*.md"), *DOC.rglob("*.md")]
-# Include tracked package, example and editor guides without walking build trees.
-tracked = subprocess.check_output(["git", "ls-files", "-z", "*.md"], cwd=ROOT).decode().split("\0")
-docs = sorted(set(docs) | {ROOT / name for name in tracked if name})
-for name in ("install", "workflow", "components", "graphics", "tooling", "templates", "reload"):
-    pair = [DOC / "guide" / f"{name}{suffix}.md" for suffix in ("", ".zh-CN")]
-    blocks = [re.findall(r"```.*?```", p.read_text(encoding="utf8"), re.S) for p in pair]
-    if blocks[0] != blocks[1]:
-        errors.append(f"Translated code drift: {name}")
-    text = pair[0].read_text(encoding="utf8")
-    if name == "templates":
-        for directive in cap["rustView"]["directives"]:
-            if f"`{directive}`" not in text:
-                errors.append(f"Missing Rust directive: {directive}")
-    if name == "workflow":
-        steps = json.loads(re.search(r"```json\n(.*?)```", text, re.S)[1])
-        if steps != json.loads((ROOT / "examples/rust-tasks/test.json").read_text())[:6]:
-            errors.append("Task walkthrough drift")
-    if name in ("components", "graphics"):
-        file = ("examples/rust-tasks/Entry.rv" if name == "components" else
-                "apps/cli/tests/fixtures/rust/graphics/App.rv")
-        source = (ROOT / file).read_text(encoding="utf8")
-        snippet = source.split("<style")[0].strip() if name == "components" else source[source.index("<script"):source.index("</script>")+9]
-        if snippet not in text:
-            errors.append(f"Source drift: {file}")
-for suffix in ("", ".zh-CN"):
-    parser_guide = (REF / f"parser{suffix}.md").read_text(encoding="utf8")
-    doctests = (ROOT / "crates/ruvue-parser/README.md").read_text(encoding="utf8")
-    if re.findall(r"```rust.*?```", parser_guide, re.S) != re.findall(r"```rust.*?```", doctests, re.S):
-        errors.append("Parser guide differs from crate doctests")
 for engine, tag in (("native", "input"), ("quickjs", "button"), ("v8", "select")):
     query = json.loads(subprocess.check_output([
         sys.executable, ROOT / "tools/doc_query.py", engine, tag, "--property", "display"
@@ -587,42 +504,7 @@ for engine, tag in (("native", "input"), ("quickjs", "button"), ("v8", "select")
         errors.append("Rust contract drift")
     if engine != "native" and query["mixedBoundary"] != cap["rustView"]["scriptAdapter"]:
         errors.append("Mixed contract drift")
-for path in docs:
-    text = path.read_text(encoding="utf8")
-    if path.parent == ROOT / "examples" and "```vue\n" + counter + "\n```" not in text:
-        errors.append(f"Counter example out of sync: {path}")
-    if path.parent == ROOT and path.name.startswith("README"):
-        targets = re.findall(r"docs/reference/elements(?:\.zh-CN)?\.md#([a-z0-9]+)", text)
-        if sorted(targets) != sorted(contracts):
-            errors.append(f"Element navigation out of sync: {path}")
-    if path.parent == DOC / "guide" and path.name.startswith("templates."):
-        for file in ("Rust.rv", "Counter.rv"):
-            example = (ROOT / "examples/counter" / file).read_text(encoding="utf8")
-            for section in ("script", "template"):
-                snippet = re.search(fr"<{section}\b.*?</{section}>", example, re.S)
-                if not snippet or snippet[0] not in text:
-                    errors.append(f"{file} {section} out of sync: {path}")
-    if path.parent == ROOT / "examples" or (path.parent == DOC / "guide" and path.name.startswith("scripts.")) or (
-            path.parent == DOC and path.name.startswith("language.")):
-        for lang in ("Rust", "TypeScript"):
-            if (ROOT / f"examples/languages/{lang}.rv").read_text(encoding="utf8").strip() not in text:
-                errors.append(f"{lang} example out of sync: {path}")
-    clean = re.sub(r"```.*?```", "", text, flags=re.S)
-    clean = re.sub(r"`[^`\n]*`", "inline", clean)
-    links = re.findall(r"\]\(([^)\s]+)\)", clean) + re.findall(r'<img [^>]*src="([^"]+)"', clean)
-    for url in links:
-        if re.match(r"^[a-z]+:", url):
-            continue
-        loc, _, anchor = unquote(url).partition("#")
-        target = (path.parent / loc).resolve() if loc else path
-        if not target.exists():
-            errors.append(f"{path.relative_to(ROOT)} -> {url}")
-        elif anchor and target.suffix == ".md":
-            headings = re.findall(r"^#+ (.+)$",target.read_text(encoding="utf8"),re.M)
-            ids = [re.sub(r"[^\w -]", "", h.lower()).strip().replace(" ", "-") for h in headings]
-            if anchor not in ids:
-                errors.append(f"{path.relative_to(ROOT)} -> {url} (anchor)")
-print(len(docs), "documents checked")
+check_pages(cap, errors)
 if errors:
     raise SystemExit("\n".join(errors))
 

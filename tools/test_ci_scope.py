@@ -1,0 +1,74 @@
+"""Planning invariants. No Cargo, browser or renderer needed."""
+import argparse
+import json
+import unittest
+from unittest.mock import patch
+
+import ci_scope as ci
+import verify
+
+
+class ScopeTests(unittest.TestCase):
+    def test_reference_union(self):
+        docs = ["README.md", "README.zh-CN.md", "docs/guide/install.md", "docs/media/demo.png"]
+        self.assertEqual(ci.select(docs)["jobs"], ["markdown"])
+        self.assertEqual(ci.select(docs + ["editors/vscode/src/index.ts"])["jobs"], ["editor", "markdown"])
+        for path in ("tools/docs.py", "docs/reference/elements.md", "docs/guide/templates.md"):
+            self.assertEqual(ci.select(docs + [path])["jobs"], ["generated"])
+
+    def test_fail_closed(self):
+        for path in ("Cargo.lock", "crates/ruvue-css/Cargo.toml", "crates/ruvue-parser/README.md",
+                     "apps/cli/src/starter-agents.md", "crates/ruvue-view/src/lib.rs",
+                     ".github/workflows/verification.yml", "examples/unknown/App.rv", "other"):
+            self.assertIn("desktop", ci.select(["README.md", path])["jobs"], path)
+        self.assertEqual(ci.select([])["level"], "L3")
+        for event in ("schedule", "workflow_dispatch", "merge_group", "pull_request", "push"):
+            self.assertEqual(ci.plan(event, "refs/heads/main", "0"*40, "a"*40)["level"], "L3")
+        self.assertEqual(ci.plan("push", "refs/heads/release/x", "", "")["level"], "L3")
+        self.assertEqual(ci.plan("push", "refs/tags/v1", "", "")["level"], "L4")
+
+    def test_push_range_and_branch_union(self):
+        before, head, base = "a"*40, "b"*40, "c"*40
+
+        def output(*args):
+            if args[1] == "rev-parse":
+                return head
+            if args[1] == "merge-base":
+                return base
+            self.assertEqual(args[:5], ("git", "diff", "--no-renames", "--name-only", "-z"))
+            self.assertEqual(args[-2:], (head, "--"))
+            return {before: "README.md\0docs/old.md\0", base: "Cargo.lock\0"}[args[-3]]
+
+        with patch.object(ci, "output", output):
+            self.assertEqual(ci.plan("push", "refs/heads/main", before, head)["jobs"], ["markdown"])
+            self.assertIn("desktop", ci.plan("push", "refs/heads/dev", before, head)["jobs"])
+        with patch.object(ci, "output", side_effect=OSError):
+            self.assertIn("desktop", ci.plan("push", "refs/heads/main", before, head)["jobs"])
+
+    def test_dependencies_and_scenarios(self):
+        names = ["ruvue-css", "ruvue-compiler", "ruvue-cli"]
+        meta = {"packages": [dict(name=name, manifest_path=str(verify.ROOT / "crates" / name / "Cargo.toml"),
+                                  dependencies=[{"name": names[i-1]}] if i else [])
+                             for i, name in enumerate(names)]}
+        files = ["crates/ruvue-css/src/lib.rs", "examples/counter/Counter.rv", "examples/counter/smoke.json"]
+        result = ci.select(files, meta)
+        self.assertEqual(result["packages"], sorted(names))
+        self.assertEqual(result["examples"], ["counter"])
+        self.assertIn("affected", result["jobs"])
+        result = ci.select(files + ["crates/ruvue-runtime/src/lib.rs"], meta)
+        self.assertEqual(result["domains"], ["css", "runtime", "web"])
+        self.assertEqual(result["packages"], [])
+
+    def test_full_coverage(self):
+        baseline = json.loads((verify.ROOT / "tools/ci-baseline.json").read_bytes())
+        for level in ("L3", "L4"):
+            args = argparse.Namespace(level=level, case=None, reuse=False, native=False, web_parity=False)
+            _, steps = verify.plan(args, {"target_directory": str(verify.ROOT / "target")})
+            names = [name for name, _ in steps]
+            self.assertTrue(set(baseline["stages"]) <= set(names))
+            if level == "L4":
+                self.assertTrue({"release", "packaging"} <= set(names))
+
+
+if __name__ == "__main__":
+    unittest.main()

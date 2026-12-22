@@ -1,39 +1,56 @@
 name: Documentation
 on:
-  pull_request:
-  merge_group:
-  push:
-    branches: [main, 'release/**']
-    tags: ['v*']
+  workflow_call:
+    inputs:
+      plan:
+        required: true
+        type: string
   workflow_dispatch:
-  schedule:
-    - cron: '27 2 * * *'
-concurrency:
-  group: docs-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
 jobs:
   reference:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
+    env:
+      PYTHONUTF8: '1'
+      PLAN: ${{ inputs.plan || '{"jobs":["contracts","editor"]}' }}
     steps:
+      - name: Reject empty or incomplete reference plans
+        shell: bash
+        run: |
+          set -e
+          node -e 'const jobs = JSON.parse(process.env.PLAN).jobs; if (!jobs.some(j => ["contracts", "editor", "generated", "markdown"].includes(j)) || (jobs.includes("desktop") && !(jobs.includes("contracts") && jobs.includes("editor")))) process.exit(1)'
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Check Markdown, indexes, links and example snippets without building Rust
+        if: contains(fromJSON(env.PLAN).jobs, 'markdown')
+        run: python tools/doc_pages.py
+      - name: Regenerate and compare CLI reference data
+        if: contains(fromJSON(env.PLAN).jobs, 'generated')
+        run: |
+          cargo build --locked -p ruvue-cli
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python tools/docs.py target/debug/ruvue.exe --check
       - uses: actions/setup-node@v4
+        if: contains(fromJSON(env.PLAN).jobs, 'contracts') || contains(fromJSON(env.PLAN).jobs, 'editor')
         with:
           node-version: '22'
       - name: Install contract compiler
+        if: contains(fromJSON(env.PLAN).jobs, 'contracts')
         run: npm install --prefix "$env:RUNNER_TEMP/contract" --no-audit --no-fund --ignore-scripts typescript@5.9.3
       - name: Check frozen Web API, bilingual references and local links
+        if: contains(fromJSON(env.PLAN).jobs, 'contracts')
         run: python tools/web-seal.py --core --tsc-js "$env:RUNNER_TEMP/contract/node_modules/typescript/lib/tsc.js"
       - name: Check frozen CSS inputs and Rust contracts
+        if: contains(fromJSON(env.PLAN).jobs, 'contracts')
         run: python tools/css-seal.py --core
       - name: Check editor CSS references
+        if: contains(fromJSON(env.PLAN).jobs, 'editor')
         working-directory: editors/vscode
         run: |
           npm ci --no-audit --no-fund

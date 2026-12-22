@@ -1,0 +1,205 @@
+"""Select GitHub jobs from the exact push range. Unknown changes keep full coverage."""
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+from verify import affected, output
+
+JOBS = ("markdown", "generated", "contracts", "editor", "affected", "portable", "projection", "desktop")
+EXAMPLES = {
+    "dashboard": ("App", "test"),
+    "rust-tasks": ("App", "test"),
+    "counter": ("Counter", "smoke"),
+    "bindings": ("Bindings", "smoke"),
+    "hello-world": ("App", "smoke"),
+    "events": ("Events", "smoke"),
+    "layouts": ("LayoutDemo", "smoke"),
+    "people": ("People", "smoke"),
+    "registry": ("RegistryDemo", "smoke"),
+}
+MODULES = {
+    "ruvue-css": "css", "ruvue-parser": "template", "ruvue-compiler": "template",
+    "ruvue-runtime": "runtime", "ruvue-web": "web",
+}
+
+
+def full(reason, level="L3"):
+    return dict(level=level, reasons=[reason], domains=[], packages=[], examples=[],
+                jobs=["contracts", "editor", "portable", "projection", "desktop"])
+
+
+def select(files, metadata=None):
+    if not files:
+        return full("No trustworthy changed paths")
+    jobs, domains, examples, sources = set(), set(), set(), set()
+    for path in sorted(files):
+        if path.startswith("docs/reference/") or path in {"docs/guide/templates.md", "docs/guide/templates.zh-CN.md"} or path in {"tools/docs.py", "tools/doc_query.py"}:
+            jobs.add("generated")
+        elif path.startswith("editors/vscode/"):
+            jobs.add("editor")
+            if path.endswith(".md"):
+                jobs.add("markdown")
+        elif path in {"README.md", "README.zh-CN.md", "AGENTS.md"} or (
+                path.startswith(("docs/", "examples/", "tools/")) and path.endswith(".md")):
+            jobs.add("markdown")
+        elif path.startswith("docs/media/") and path.endswith((".svg", ".png", ".jpg", ".webp")):
+            jobs.add("markdown")
+        elif path.startswith("types/") and path.endswith(".d.ts"):
+            domains.add("web")
+        elif match := re.fullmatch(r"crates/([^/]+)/(src|tests)/.+\.(rs|js|inc)", path):
+            domain = MODULES.get(match[1])
+            if not domain:
+                return full("Shared protocol, host or unclassified Rust package")
+            domains.add(domain)
+            sources.add(path)
+            if match[1] == "ruvue-compiler" and "/src/" in path:
+                # Compiler output is shared by templates, CSS and event bindings.
+                domains.update(("css", "web"))
+        elif match := re.fullmatch(r"examples/([^/]+)/(.+)", path):
+            name, item = match.groups()
+            if name not in EXAMPLES:
+                return full("Unmapped example or standalone Cargo application")
+            stem, scenario = EXAMPLES[name]
+            allowed = {stem + ".rv", scenario + ".json"}
+            if name == "rust-tasks":
+                allowed.add("Entry.rv")
+            elif name != "dashboard":
+                allowed.add("Rust.rv")
+            if item not in allowed:
+                return full("Unmapped fixture or example dependency")
+            examples.add(name)
+        else:
+            return full("Shared, build, CI or unclassified input")
+    packages = []
+    if domains:
+        jobs.update(("contracts", "editor", "affected", "portable", "projection"))
+        if domains & {"runtime", "web"}:
+            # Shared runtime includes the standalone V8 project outside Cargo's workspace.
+            domains.add("web")
+        else:
+            if metadata is None:
+                metadata = json.loads(output("cargo", "metadata", "--format-version", "1", "--no-deps", "--locked"))
+            packages = affected(metadata, sources, [], True)
+            if not packages:
+                return full("No safe reverse dependency closure")
+    if examples:
+        jobs.update(("affected", "generated"))
+    if "contracts" in jobs:
+        jobs.discard("generated")
+    if jobs & {"generated", "contracts"}:
+        jobs.discard("markdown")
+    reasons = []
+    if "markdown" in jobs:
+        reasons.append("Static pages and media links.")
+    if "generated" in jobs:
+        reasons.append("Generated reference or example source.")
+    if "editor" in jobs:
+        reasons.append("Editor inputs or framework contracts.")
+    if domains:
+        reasons.append("Rust and host coverage for " + ", ".join(sorted(domains)) + ".")
+    if examples:
+        reasons.append("Changed scenario or entry point.")
+    return dict(level="L2" if "affected" in jobs else "focused",
+                reasons=reasons, jobs=sorted(jobs),
+                domains=sorted(domains), packages=packages, examples=sorted(examples))
+
+
+def push_files(before, head, ref):
+    if not all(re.fullmatch("[0-9a-f]{40}", sha) and sha != "0"*40 for sha in (before, head)):
+        raise ValueError("Missing push boundary")
+    if head != output("git", "rev-parse", "HEAD"):
+        raise ValueError("Unexpected checkout")
+    output("git", "merge-base", "--is-ancestor", before, head)
+    bases = {before}
+    if ref != "refs/heads/main":
+        bases.add(output("git", "merge-base", "origin/main", head))
+    files = set()
+    for base in bases:
+        # NUL framing retains unusual names. Both paths of every move must be classified.
+        raw = output("git", "diff", "--no-renames", "--name-only", "-z", base, head, "--")
+        files.update(filter(None, raw.split("\0")))
+    return files
+
+
+def plan(event, ref, before, head):
+    if ref.startswith("refs/tags/v"):
+        return full("Version tag", "L4")
+    if event != "push" or not ref.startswith("refs/heads/") or ref.startswith("refs/heads/release/"):
+        return full("Scheduled, manual, integration or release branch verification")
+    try:
+        return select(push_files(before, head, ref))
+    except (OSError, ValueError, subprocess.CalledProcessError):
+        return full("Unavailable diff, non-fast-forward push or missing dependency graph")
+
+
+def publish():
+    env = os.environ
+    before, head = env.get("BEFORE", ""), env["GITHUB_SHA"]
+    result = plan(env["GITHUB_EVENT_NAME"], env["GITHUB_REF"], before, head)
+    result.update(before=before, head=head)
+    jobs = set(result["jobs"])
+    if not jobs or jobs - set(JOBS):
+        raise ValueError("Invalid verification plan")
+    print(json.dumps(result, indent=2))
+    with open(env["GITHUB_OUTPUT"], "a", encoding="utf8") as out:
+        print("plan=" + json.dumps(result, separators=(",", ":")), file=out)
+    with open(env["GITHUB_STEP_SUMMARY"], "a", encoding="utf8") as out:
+        print(f"## {result['level']} · {head[:12]}\n", file=out)
+        print(*result["reasons"], file=out)
+        print("\nPush base:", before or "n/a", file=out)
+        for key in ("domains", "packages", "examples"):
+            if result[key]:
+                print(f"\n{key}: " + ", ".join(result[key]), file=out)
+        print("\nSelected: " + ", ".join(sorted(jobs)), file=out)
+        print("\nSkipped (outside this scope or covered by a broader job): "
+              + ", ".join(sorted(set(JOBS) - jobs)), file=out)
+        print("\nContracts include generation and Markdown. Full desktop includes module tests.", file=out)
+
+
+def run_affected(result):
+    if result["head"] != output("git", "rev-parse", "HEAD") or result["level"] != "L2":
+        raise ValueError("Wrong revision or scope")
+    domains = result["domains"]
+    if domains:
+        args = [sys.executable, "tools/verify.py"]
+        if result["packages"]:
+            args += ["--level", "L2"]
+            for package in result["packages"]:
+                args.extend(["--package", package])
+        else:
+            args += ["--level", "Core", "--browser-only"]
+        for domain in domains:
+            args.extend(["--ci-domain", domain])
+        subprocess.run(args, check=True)
+    else:
+        subprocess.run(["cargo", "build", "--locked", "-p", "ruvue-cli"], check=True)
+    cli = Path("target/debug/ruvue.exe").resolve()
+    for name in result["examples"]:
+        stem, scenario = EXAMPLES[name]
+        folder = Path("examples") / name
+        native = name in {"dashboard", "rust-tasks"}
+        for engine in (["native"] if native else ["native", "quickjs", "v8"]):
+            entry = stem if native or engine != "native" else "Rust"
+            steps = folder / (scenario + ".json")
+            cmd = [cli, "test", folder / (entry + ".rv"), "--scenario", steps, "--engine", engine, "--json"]
+            report = json.loads(subprocess.check_output(cmd))
+            if (not report["ok"] or report["engine"] != engine or not report["steps"]
+                    or report["requiresVm"] != (engine != "native")
+                    or len(report["steps"]) != len(json.loads(steps.read_bytes()))
+                    or not all(step["ok"] for step in report["steps"])):
+                raise ValueError(f"Failed scenario: {name}/{engine}")
+            receipt = Path("target/verification") / f"{name}-{engine}.json"
+            receipt.parent.mkdir(exist_ok=True, parents=True)
+            receipt.write_text(json.dumps(report), encoding="utf8")
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["affected"]:
+        run_affected(json.loads(os.environ["PLAN"]))
+    elif not sys.argv[1:]:
+        publish()
+    else:
+        raise SystemExit("Unexpected scope command")

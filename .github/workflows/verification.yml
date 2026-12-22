@@ -12,8 +12,9 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: verify-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref_type == 'branch' && github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/heads/release/')) }}
+  # Never let a later narrow diff evict another push's pending checks.
+  group: verify-${{ github.run_id }}
+  cancel-in-progress: false
 env:
   RUVUE_CI_CHROME: hosted
   PYTHONUTF8: '1'
@@ -27,8 +28,7 @@ jobs:
     if: github.event.deleted != true
     runs-on: windows-2025
     outputs:
-      full: ${{ steps.plan.outputs.full }}
-      broad: ${{ steps.plan.outputs.broad }}
+      plan: ${{ steps.plan.outputs.plan }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -39,41 +39,67 @@ jobs:
           python-version: '3.12'
       - id: plan
         env:
-          PR_BASE: ${{ github.event.pull_request.base.sha || 'origin/main' }}
-          FULL: ${{ github.event_name != 'push' || github.ref_type == 'tag' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/') }}
-        run: python tools/verify_ci.py scope
-      - run: python tools/test_verify.py
-      - run: python tools/test_ci.py
-      - run: python -m pip install pillow playwright psutil
-      - run: python tools/css-compat/batch/run.py --list --case placeholder
-      - run: python tools/css-compat/test_visual_policy.py
-      - run: python tools/test_browser_defaults.py
-      - run: cargo fmt --all --check
+          BEFORE: ${{ github.event.before }}
+        run: python tools/ci_scope.py
+      - run: python tools/test_ci_scope.py
+      - name: Check verification tooling and workspace formatting
+        if: contains(fromJSON(steps.plan.outputs.plan).jobs, 'desktop') || contains(fromJSON(steps.plan.outputs.plan).jobs, 'affected')
+        shell: bash
+        run: |
+          set -e
+          python tools/test_verify.py
+          python tools/test_ci.py
+          python -m pip install pillow playwright psutil
+          python tools/css-compat/batch/run.py --list --case placeholder
+          python tools/css-compat/test_visual_policy.py
+          python tools/test_browser_defaults.py
+          cargo fmt --all --check
+
+  reference:
+    needs: scope
+    uses: ./.github/workflows/documentation.yml
+    with:
+      plan: ${{ needs.scope.outputs.plan }}
 
   affected:
     needs: scope
-    if: needs.scope.outputs.full == 'false'
+    if: contains(fromJSON(needs.scope.outputs.plan).jobs, 'affected')
     runs-on: windows-2025
-    timeout-minutes: 120
+    timeout-minutes: 300
+    env:
+      PLAN: ${{ needs.scope.outputs.plan }}
+      RUVUE_VISUAL_PROFILE: windows-warp-v1
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: zz-ai-creator/Ruvis
+          ref: ${{ env.RUVUE_PIN }}
+          path: target/renderer
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install pillow playwright psutil
-      - name: Test affected packages, reverse dependencies and visual contracts
-        if: needs.scope.outputs.broad == 'false'
-        env:
-          BASE: ${{ github.event.pull_request.base.sha || 'origin/main' }}
-        run: ./tools/verify.ps1 -Level L2 -Base $env:BASE
-      - name: Broad branch checks for unknown or shared changes
-        if: needs.scope.outputs.broad == 'true'
-        run: python tools/verify.py --level Core --browser-only
-      - if: needs.scope.outputs.broad == 'true'
-        run: cargo test --locked --manifest-path crates/ruvue-v8/Cargo.toml --target-dir target
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python tools/verify_ci.py renderer target/renderer
+      - name: Prepare affected hosts
+        run: |
+          "RUVIS_PATH=$((Resolve-Path target/renderer).Path)" >> $env:GITHUB_ENV
+          "RUVUE_DEV_ROOT=$PWD" >> $env:GITHUB_ENV
+          python -m pip install pillow playwright psutil
+      - if: contains(fromJSON(env.PLAN).domains, 'web')
+        run: |
+          "RUVUE_TSC_JS=$env:RUNNER_TEMP/contract/node_modules/typescript/lib/tsc.js" >> $env:GITHUB_ENV
+          npm install --prefix "$env:RUNNER_TEMP/contract" --no-audit --no-fund --ignore-scripts typescript@5.9.3
+      - if: contains(fromJSON(env.PLAN).domains, 'css')
+        working-directory: tools/css-compat
+        run: npm ci --no-audit --no-fund
+      - name: Run selected packages, host contracts and example scenarios
+        run: python tools/ci_scope.py affected
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -82,11 +108,13 @@ jobs:
             target/verification/*.json
             target/css-parity/report.json
             target/css-parity/*.png
+            target/css-batch/run-*/report.json
+            target/css-batch/run-*/**/*.png
           if-no-files-found: error
 
   portable:
     needs: scope
-    if: needs.scope.outputs.full == 'true'
+    if: contains(fromJSON(needs.scope.outputs.plan).jobs, 'portable')
     strategy:
       fail-fast: false
       matrix:
@@ -104,7 +132,7 @@ jobs:
 
   desktop:
     needs: scope
-    if: needs.scope.outputs.full == 'true'
+    if: contains(fromJSON(needs.scope.outputs.plan).jobs, 'desktop')
     runs-on: windows-2025
     timeout-minutes: 330
     env:
@@ -180,7 +208,7 @@ jobs:
 
   projection:
     needs: scope
-    if: needs.scope.outputs.full == 'true'
+    if: contains(fromJSON(needs.scope.outputs.plan).jobs, 'projection')
     runs-on: windows-2025
     timeout-minutes: 75
     steps:
@@ -261,26 +289,34 @@ jobs:
             target/live/*.json
 
   gate:
-    name: ${{ needs.scope.outputs.full == 'false' && 'Branch feedback' || 'Ruvue Gate' }}
-    needs: [scope, affected, portable, desktop, projection]
+    name: ${{ contains(fromJSON(needs.scope.outputs.plan || '{}').jobs, 'desktop') && 'Ruvue Gate' || 'Scoped feedback' }}
+    needs: [scope, reference, affected, portable, desktop, projection]
     if: always() && github.event.deleted != true
     runs-on: ubuntu-latest
     steps:
-      - name: Require a complete integration candidate
+      - name: Fail on any missing, cancelled or failed selected job
         env:
-          SCOPE: ${{ needs.scope.result }}
-          FULL: ${{ needs.scope.outputs.full }}
-          AFFECTED: ${{ needs.affected.result }}
-          PROJECTION: ${{ needs.projection.result }}
-          DESKTOP: ${{ needs.desktop.result }}
-          PORTABLE: ${{ needs.portable.result }}
+          NEEDS: ${{ toJSON(needs) }}
         run: |
-          test "$SCOPE" = success
-          if [ "$FULL" = false ]; then
-            test "$AFFECTED" = success
-            exit 0
-          fi
-          test "$FULL" = true
-          test "$DESKTOP" = success
-          test "$PROJECTION" = success
-          test "$PORTABLE" = success
+          python - <<'PY'
+          import json, os
+          needs = json.loads(os.environ["NEEDS"])
+          if needs["scope"]["result"] != "success":
+              raise SystemExit("Planning failed")
+          plan = json.loads(needs["scope"]["outputs"]["plan"])
+          ref = os.environ["GITHUB_REF"]
+          if ref.startswith("refs/tags/v") and plan["level"] != "L4":
+              raise SystemExit("Release requires L4")
+          if os.environ["GITHUB_EVENT_NAME"] != "push" or ref.startswith("refs/heads/release/"):
+              if plan["level"] not in ("L3", "L4"):
+                  raise SystemExit("Full verification required")
+          required = {"scope", "reference"} | (set(plan["jobs"]) - {"markdown", "generated", "editor", "contracts"})
+          if plan["level"] in ("L3", "L4"):
+              if not {"contracts", "editor"} <= set(plan["jobs"]):
+                  raise SystemExit("Incomplete reference checks")
+              required.update(("desktop", "portable", "projection"))
+          for job in sorted(required):
+              print(job, needs[job]["result"])
+              if needs[job]["result"] != "success":
+                  raise SystemExit(f"Required job did not succeed: {job}")
+          PY

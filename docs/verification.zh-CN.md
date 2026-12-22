@@ -6,8 +6,9 @@
 | --- | --- | --- |
 | 开发 | `./tools/verify.ps1 -Level L0` | 格式和工作区静态检查 |
 | 开发 | `./tools/verify.ps1 -Level L1 -Base main` | Git 直接改动的包 |
-| GitHub 开发分支推送 | `./tools/verify.ps1 -Level L2 -Base origin/main` | 反向依赖闭包、严格检查、适用的视觉验证 |
-| GitHub 主线推送 | `./tools/verify.ps1 -Level L3` | Core、默认特性 Clippy、所有 CLI 忽略项、Chrome、独立 V8、网络图片、运行时探针、事件联编、CSS 与 Web 封版、Rust 热构建 |
+| 独立模块复验 | `./tools/verify.ps1 -Level L2 -Base origin/main` | 反向依赖闭包、严格检查、适用的视觉验证 |
+| 主线和开发分支推送 | `tools/ci_scope.py` | 按变更合并选测，查看 Actions 摘要中的任务与跳过项 |
+| 每日及强制完整回归 | `./tools/verify.ps1 -Level L3` | Core、默认特性 Clippy、所有 CLI 忽略项、Chrome、独立 V8、网络图片、运行时探针、事件联编、CSS 与 Web 封版、Rust 热构建 |
 | GitHub 发布 | `./tools/verify.ps1 -Level L4` | L3、离线打包演练、release 工作区测试。另附跨平台与真机证据 |
 
 `-Base` 应指定任务起始提交。计算合并基点到工作树的差异，包括暂存、删除、移动两端和未跟踪文件。省略基点只看本地未提交差异。本地 L1 遇到未知影响、空集合、清单和共享边界时停止并要求显式选择包或用例。L2 独立命令遇到这些情况会升级 L3，只在完整环境执行。独立 V8 工程依赖 runtime 与 QuickJS，L2 闭包触及任一即升级。`-Package` 和单独指定的 `-Case` 用于定向复现，交付时由 CI 按基点重选。
@@ -38,9 +39,9 @@ python tools/test_css_parity.py
 ### 开发和合入
 
 1. 日常开发按需运行 L0 或 L1。要求仅云端验收时跳过本地测试。推送后报告 SHA、CI 链接和待验项即可返回。失败时通知并向前修复，不自动转本地全量。
-2. 开发分支推送按 origin/main 与当前提交的合并基点执行 L2，覆盖反向依赖、严格检查和适用的视觉对照。未知影响跑 Core、浏览器对照和独立 V8。
+2. 主线比较推送前后的完整差异，删除和移动两端都参与分类。开发分支还合并相对 origin/main 合并基点的差异。普通 Markdown 和文档图片只检查页面、链接、索引及示例，生成参考重建 CLI 核对。编辑器运行测试与构建，已映射示例运行场景。Rust 模块按反向依赖及领域追加 CSS 批量对照、模板宿主或 Web 跨语言检查。混合改动取并集。
 3. 可在本地整合多项改动，核对远端 main 后普通快进推送。无需 PR。远端已前进时先整合新提交，禁止强推。
-4. main 和 release/** 推送、每日任务及可选 PR 执行完整 L3。草稿转正式评审不重复触发。版本标签 v* 执行 L4。发布前必须核对同一提交的完整 Ruvue Gate、reference、标签 L4 和专机结果，缺失或失败时禁止发布。
+4. 共享契约、依赖、CI、未知影响、缺失推送基准、release/** 推送、每日任务、手动 Verification、合并队列及可选 PR 执行完整 L3。草稿转正式评审不重复触发。版本标签 v* 执行 L4。发布前必须核对同一提交的完整 Ruvue Gate、reference、标签 L4 和专机结果，缺失或失败时禁止发布。
 5. [主线规则](../.github/ruvue-main.ruleset.json)保留禁止删除及禁止强推。主线允许先推送后验收，已推送不代表已通过。
 
 跨平台任务在 Ubuntu 和 macOS 15 ARM64 上运行 Web、CSS、解析器和视图四库测试。每日、发布分支和版本标签额外运行 `macos-latest`。两次默认 macOS 排队因容量不足取消后，[固定镜像复验](https://github.com/zz-ai-creator/Ruvue/actions/runs/50993663424)在合并提交 `e41d9c1` 通过 82 项，零忽略。独立复验不能代替 完整验收。
@@ -76,7 +77,7 @@ python tools/test_css_parity.py
 
 ## 视觉验收
 
-开发分支的 Branch feedback 仅表示局部反馈。完整验收以对应提交的 Ruvue Gate 和 reference 为准。
+主线和开发分支的 Scoped feedback 仅表示局部反馈。完整验收以对应提交的 Ruvue Gate 和 reference 为准。
 
 - Windows 桌面使用 `windows-warp-v1`。批量绘制与 Gallery 使用 Chrome D3D11 WARP，检查实际设备和光栅化状态。布局场景及独立组件颜色取样保留软件路径，避免同色文字在底色上产生合成噪声。通用字体使用系统 Calibri，明确声明的字体保持原样。保留系统字体哈希、Chrome 版本和原始画面。
 - 计算值、布局、交互和状态断言继续独立执行。响应式六个宽度使用[两套 Chrome 记录](../tools/css-compat/responsive-colors.json)精确检查填充与边界。原生对应桌面 Chrome，托管 Chrome 对应托管参考。1024 宽度的 OKLCH 绿色通道分别为 73 和 74，记录实时相等性。Gallery 仍检查 12 帧及 6 个稳定帧，平均绝对误差上限为 1.5。
