@@ -1,6 +1,7 @@
 {
   "source": "d52c0ccd8317449969efa12b678718d2dc413df4",
-  "renderer": "70b9703af1ec490d441c1bbc689b34bb336a166e",
+  "sourceRenderer": "70b9703af1ec490d441c1bbc689b34bb336a166e",
+  "renderer": "ba032ecf143abca12459cae38510c52974174f34",
   "seconds": 1497.179,
   "stages": [
     "format",

@@ -6242,29 +6242,8 @@
       "value": "contain"
     },
     {
-      "diagnostic": "RV9001",
-      "outcome": "rejected",
+      "outcome": "accepted",
       "property": "overscroll-behavior-x",
-      "renderer": {
-        "outcome": "accepted",
-        "requires": "scroll-chain-axes=1",
-        "stageGates": {
-          "cascade": null,
-          "interaction": null,
-          "layout": null,
-          "paint": null,
-          "parse": "tools/css-compat/properties.py",
-          "visual": null
-        },
-        "state": "partial",
-        "wideAccepted": [
-          "initial",
-          "inherit",
-          "unset",
-          "revert",
-          "revert-layer"
-        ]
-      },
       "stageGates": {
         "cascade": null,
         "interaction": null,
@@ -6273,34 +6252,20 @@
         "parse": "tools/css-compat/properties.py",
         "visual": null
       },
-      "state": "unsupported",
+      "state": "partial",
       "tag": "div",
-      "value": "contain"
+      "value": "contain",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
     },
     {
-      "diagnostic": "RV9001",
-      "outcome": "rejected",
+      "outcome": "accepted",
       "property": "overscroll-behavior-y",
-      "renderer": {
-        "outcome": "accepted",
-        "requires": "scroll-chain-axes=1",
-        "stageGates": {
-          "cascade": null,
-          "interaction": null,
-          "layout": null,
-          "paint": null,
-          "parse": "tools/css-compat/properties.py",
-          "visual": null
-        },
-        "state": "partial",
-        "wideAccepted": [
-          "initial",
-          "inherit",
-          "unset",
-          "revert",
-          "revert-layer"
-        ]
-      },
       "stageGates": {
         "cascade": null,
         "interaction": null,
@@ -6309,9 +6274,16 @@
         "parse": "tools/css-compat/properties.py",
         "visual": null
       },
-      "state": "unsupported",
+      "state": "partial",
       "tag": "div",
-      "value": "contain"
+      "value": "contain",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
     },
     {
       "outcome": "accepted",
@@ -8890,29 +8862,8 @@
       "value": "initial"
     },
     {
-      "diagnostic": "RV9001",
-      "outcome": "rejected",
+      "outcome": "accepted",
       "property": "visibility",
-      "renderer": {
-        "outcome": "accepted",
-        "requires": "visibility=1",
-        "stageGates": {
-          "cascade": null,
-          "interaction": null,
-          "layout": null,
-          "paint": null,
-          "parse": "tools/css-compat/properties.py",
-          "visual": null
-        },
-        "state": "partial",
-        "wideAccepted": [
-          "initial",
-          "inherit",
-          "unset",
-          "revert",
-          "revert-layer"
-        ]
-      },
       "stageGates": {
         "cascade": null,
         "interaction": null,
@@ -8921,9 +8872,16 @@
         "parse": "tools/css-compat/properties.py",
         "visual": null
       },
-      "state": "unsupported",
+      "state": "partial",
       "tag": "div",
-      "value": "hidden"
+      "value": "hidden",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
     },
     {
       "outcome": "accepted",

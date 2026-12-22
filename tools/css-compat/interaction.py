@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 # Compile the emitted code against the same renderer that the CLI inspected.
-renderer = 'version = "=0.2.4"'
+renderer = 'version = "=0.2.5"'
 if os.getenv("RUVIS_PATH"):
     crate = Path(os.environ["RUVIS_PATH"]).resolve(strict=True)
     if (crate / "crates/ruvis/Cargo.toml").is_file():

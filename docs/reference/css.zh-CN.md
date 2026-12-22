@@ -204,7 +204,7 @@
 | div | `overflow-x` | `scroll` | 接受  |
 | div | `overflow-y` | `auto` | 接受  |
 | div | `overscroll-behavior` | `contain` | 接受  |
-| div | `overscroll-behavior` | `auto contain` | 拒绝 RV9001 |
+| div | `overscroll-behavior` | `auto contain` | 接受  |
 | div | `padding` | `4px 8px` | 接受  |
 | div | `padding` | `clamp(2px,1cm,3in)` | 接受  |
 | div | `padding-bottom` | `2px` | 接受  |
@@ -235,7 +235,7 @@
 | div | `translate` | `0 0.5px` | 接受  |
 | text | `user-select` | `text` | 接受  |
 | text | `user-select` | `all` | 拒绝 RV9001 |
-| div | `visibility` | `hidden` | 拒绝 RV9001 |
+| div | `visibility` | `hidden` | 接受  |
 | text | `white-space` | `nowrap` | 接受  |
 | div | `width` | `50%` | 接受  |
 | div | `width` | `calc(100% - 4px)` | 接受  |

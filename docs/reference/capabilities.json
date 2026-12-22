@@ -1104,11 +1104,9 @@
       "value": "auto"
     },
     {
-      "codes": [
-        "RV9001"
-      ],
+      "codes": [],
       "property": "visibility",
-      "status": "rejected",
+      "status": "accepted",
       "tag": "div",
       "value": "hidden"
     },
@@ -1631,11 +1629,9 @@
       "value": "contain"
     },
     {
-      "codes": [
-        "RV9001"
-      ],
+      "codes": [],
       "property": "overscroll-behavior",
-      "status": "rejected",
+      "status": "accepted",
       "tag": "div",
       "value": "auto contain"
     },
@@ -13277,7 +13273,7 @@
       "profile": "boolean",
       "report": null
     },
-    "rendererVersion": "0.2.4",
+    "rendererVersion": "0.2.5",
     "results": [
       "pick",
       "data",

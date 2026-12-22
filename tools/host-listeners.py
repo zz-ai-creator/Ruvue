@@ -1,4 +1,4 @@
-"""Test registry and optional local Ruvis 0.2.4 listeners."""
+"""Test registry and optional local Ruvis 0.2.5 listeners."""
 import json
 import os
 from pathlib import Path

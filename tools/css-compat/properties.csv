@@ -329,8 +329,8 @@ overflow-y,div,auto,accepted,
 overscroll-behavior,div,contain,accepted,
 overscroll-behavior-block,div,contain,rejected,RV9001
 overscroll-behavior-inline,div,contain,rejected,RV9001
-overscroll-behavior-x,div,contain,rejected,RV9001
-overscroll-behavior-y,div,contain,rejected,RV9001
+overscroll-behavior-x,div,contain,accepted,
+overscroll-behavior-y,div,contain,accepted,
 padding,div,"clamp(2px,1cm,3in)",accepted,
 padding-block,div,4px,accepted,
 padding-block-end,div,4px,accepted,
@@ -480,7 +480,7 @@ view-transition-class,div,sample,rejected,RV9001
 view-transition-group,div,nearest,rejected,RV9001
 view-transition-name,div,sample,rejected,RV9001
 view-transition-scope,div,initial,reset-rejected,RV9001
-visibility,div,hidden,rejected,RV9001
+visibility,div,hidden,accepted,
 white-space,text,nowrap,accepted,
 white-space-collapse,div,preserve,rejected,RV9001
 widows,div,2,rejected,RV9001

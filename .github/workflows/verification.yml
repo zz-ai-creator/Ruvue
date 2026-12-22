@@ -21,7 +21,7 @@ env:
   CARGO_TERM_COLOR: never
   CARGO_INCREMENTAL: '0'
   CARGO_PROFILE_DEV_DEBUG: '0'
-  RUVUE_PIN: 70b9703af1ec490d441c1bbc689b34bb336a166e
+  RUVUE_PIN: ba032ecf143abca12459cae38510c52974174f34
 
 jobs:
   scope:
@@ -120,23 +120,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Record Windows font inputs before launching either renderer
-        run: |
-          New-Item -ItemType Directory -Force target/verification | Out-Null
-          $fonts = Get-ChildItem "$env:WINDIR/Fonts" -File |
-            Where-Object { $_.Extension -in '.ttf', '.otf', '.ttc' } |
-            Sort-Object Name | Get-FileHash -Algorithm SHA256 |
-            Select-Object @{n='file';e={Split-Path $_.Path -Leaf}}, Hash
-          @{
-            uiLanguage = (Get-UICulture).Name
-            locale = (Get-Culture).Name
-            image = $env:ImageVersion
-            fonts = @($fonts)
-          } | ConvertTo-Json -Depth 4 | Set-Content target/verification/windows-fonts.json -Encoding utf8
+      - run: python tools/verify_ci.py renderer target/renderer
       - name: Prepare disposable desktop
         run: |
           $renderer = (Resolve-Path target/renderer).Path
-          if ((git -C $renderer rev-parse HEAD) -ne $env:RUVUE_PIN) { throw 'Renderer mismatch' }
           "RUVIS_PATH=$renderer" >> $env:GITHUB_ENV
           "RUVUE_TSC_JS=$env:RUNNER_TEMP/contract/node_modules/typescript/lib/tsc.js" >> $env:GITHUB_ENV
           (Get-Item "$env:ProgramFiles/Google/Chrome/Application/chrome.exe").VersionInfo.ProductVersion
@@ -193,15 +180,15 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: zz-ai-creator/Ruvis
-          ref: 58cead8ff6c86033dbea2bea342bee1b1a9dd9b0
+          ref: ${{ env.RUVUE_PIN }}
           path: target/renderer
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - run: python tools/verify_ci.py renderer target/renderer
       - run: |
           $renderer = (Resolve-Path target/renderer).Path
-          if ((git -C $renderer rev-parse HEAD) -ne '58cead8ff6c86033dbea2bea342bee1b1a9dd9b0') { throw 'Invalid P11 renderer' }
           "RUVIS_PATH=$renderer" >> $env:GITHUB_ENV
           python -m pip install pillow psutil
       - run: cargo build --locked -p ruvue-cli
@@ -218,6 +205,7 @@ jobs:
           name: verify-projection
           if-no-files-found: error
           path: |
+            target/verification/windows-fonts.json
             target/m38-window/*.json
             target/m38-window/*.png
 

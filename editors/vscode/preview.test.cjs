@@ -149,7 +149,11 @@ test('CSS reference is scoped to a declaration and preserves renderer conditions
   assert.equal(at('pointer-events').renderer, undefined)
   assert.match(describe(at('pointer-events')), /accepted · partial/)
   assert.equal(require('../../docs/reference/capabilities.json').cssLite.pointerEvents.requires, 'pointer-events=1')
-  assert.equal(at('overscroll-behavior-x').outcome, 'rejected')
-  assert.match(describe(at('overscroll-behavior-x')), /scroll-chain-axes=1 → accepted/)
+  assert.equal(at('overscroll-behavior-x').outcome, 'accepted')
+  assert.match(describe(at('overscroll-behavior-x')), /accepted · partial/)
+  const css = require('../../docs/reference/capabilities.json').cssLite
+  assert.equal(css.interaction.overscrollBehavior.independentAxesRequires, 'scroll-chain-axes=1')
+  assert.equal(css.visibility.requires, 'visibility=1')
+  assert.match(describe({ ...at('overscroll-behavior-x'), renderer: { requires: 'axis=1', outcome: 'accepted' } }), /axis=1 → accepted/)
   assert.equal(cssProbeAt('<style src="x.css">a{width:0}</style>', 23), undefined)
 })

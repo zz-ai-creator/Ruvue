@@ -75,9 +75,9 @@ pub(crate) fn cargo_inputs() -> Result<RendererFeatures> {
 fn parse(doc: &toml::Table) -> Result<RendererFeatures> {
     let package = doc.get("package").ok_or("Missing Ruvis package")?;
     if package.get("name").and_then(|v| v.as_str()) != Some("ruvis")
-        || package.get("version").and_then(|v| v.as_str()) != Some("0.2.4")
+        || package.get("version").and_then(|v| v.as_str()) != Some("0.2.5")
     {
-        return Err("Expected Ruvis 0.2.4".into());
+        return Err("Expected Ruvis 0.2.5".into());
     }
     let caps = package
         .get("metadata")
@@ -101,7 +101,7 @@ fn parse(doc: &toml::Table) -> Result<RendererFeatures> {
         "motion-tracks",
     ] {
         if !supports(cap) {
-            return Err(format!("Ruvis 0.2.4 requires {cap} revision 1").into());
+            return Err(format!("Ruvis 0.2.5 requires {cap} revision 1").into());
         }
     }
     Ok(RendererFeatures {
@@ -134,7 +134,7 @@ mod tests {
     fn manifest_and_assembly_agree() {
         let mut doc = r#"[package]
 name="ruvis"
-version="0.2.4"
+version="0.2.5"
 [package.metadata.ruvis.capabilities]
 physical-key-listener=1
 activation-modifiers=1

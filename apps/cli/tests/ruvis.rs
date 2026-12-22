@@ -975,7 +975,7 @@ fn emit_uses_the_selected_renderer_contract() {
             String::from_utf8_lossy(&legacy.stdout),
             String::from_utf8_lossy(&legacy.stderr)
         );
-        assert!(diagnostic.contains("Expected Ruvis 0.2.4"), "{diagnostic}");
+        assert!(diagnostic.contains("Expected Ruvis 0.2.5"), "{diagnostic}");
     }
     fs::remove_dir_all(old).unwrap();
 }

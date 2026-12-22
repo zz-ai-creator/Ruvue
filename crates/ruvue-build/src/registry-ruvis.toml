@@ -1,11 +1,15 @@
 # Pinned crates.io package metadata for offline host generation.
 [package]
 name="ruvis"
-version="0.2.4"
+version="0.2.5"
 [package.metadata.ruvis.capabilities]
 motion-tracks = 1
 listener-lifecycle = 1
 list-navigation = 1
+keyed-patches = 1
+resource-budgets = 1
+row-transactions = 1
+lazy-rows = 1
 raw-input = 1
 activation-preview = 1
 clipboard-preview = 1
@@ -25,6 +29,19 @@ clip-bounds = 1
 layout-boxes = 1
 intersection-geometry = 1
 element-blur = 1
+scroll-chain-axes = 1
+visibility = 1
+inline-context = 1
+gpu-effects = 1
+gpu-startup = 1
+layer-effects = 1
+top-layer = 1
+display-contents = 1
+size-containment = 1
+paragraph-style = 1
+run-styles = 1
+editor-typography = 1
+text-background = 1
 event-coordinates = 1
 drag-source-modifiers = 1
 file-picker = 1

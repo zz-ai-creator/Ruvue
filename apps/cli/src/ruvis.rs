@@ -1350,7 +1350,7 @@ fn build(
         renderer.features,
     ))?);
     if ruvis.is_none() {
-        digest.update(b"ruvis-registry-0.2.4");
+        digest.update(b"ruvis-registry-0.2.5");
     }
     if explicit {
         digest.update(b"host-features-v1");
@@ -1429,7 +1429,7 @@ ruvis={{{},{defaults}features={feature_list}}}
 "#,
         match &ruvis {
             Some(path) => format!("path={}", toml_path(path)?),
-            None => "version=\"=0.2.4\"".to_string(),
+            None => "version=\"=0.2.5\"".to_string(),
         }
     );
 

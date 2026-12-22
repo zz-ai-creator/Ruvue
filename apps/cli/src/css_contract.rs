@@ -6,7 +6,6 @@ use serde_json::{Value, json};
 enum ResultKind {
     Accepted(&'static [&'static str]),
     Rejected,
-    Needs(&'static str),
 }
 
 use ResultKind::*;
@@ -348,8 +347,8 @@ const PROBES: &[(&str, &str, &str, ResultKind)] = &[
     ("overscroll-behavior", "div", "contain", Accepted(WIDE)),
     ("overscroll-behavior-block", "div", "contain", Rejected),
     ("overscroll-behavior-inline", "div", "contain", Rejected),
-    ("overscroll-behavior-x", "div", "contain", Needs("scroll-chain-axes=1")),
-    ("overscroll-behavior-y", "div", "contain", Needs("scroll-chain-axes=1")),
+    ("overscroll-behavior-x", "div", "contain", Accepted(WIDE)),
+    ("overscroll-behavior-y", "div", "contain", Accepted(WIDE)),
     ("padding", "div", "clamp(2px,1cm,3in)", Accepted(WIDE)),
     ("padding-block", "div", "4px", Accepted(WIDE)),
     ("padding-block-end", "div", "4px", Accepted(WIDE)),
@@ -499,7 +498,7 @@ const PROBES: &[(&str, &str, &str, ResultKind)] = &[
     ("view-transition-group", "div", "nearest", Rejected),
     ("view-transition-name", "div", "sample", Rejected),
     ("view-transition-scope", "div", "initial", Rejected),
-    ("visibility", "div", "hidden", Needs("visibility=1")),
+    ("visibility", "div", "hidden", Accepted(WIDE)),
     ("white-space", "text", "nowrap", Accepted(ROLLBACK)),
     ("white-space-collapse", "div", "preserve", Rejected),
     ("widows", "div", "2", Rejected),
@@ -574,12 +573,9 @@ pub(crate) fn contract() -> Value {
                 probe["outcome"]=json!("accepted");
                 probe["wideAccepted"]=json!(words);
             }
-            Rejected|Needs(_)=>{
+            Rejected=>{
                 probe["outcome"]=json!(if matches!(value,"initial"|"unset") {"reset-rejected"} else {"rejected"});
                 probe["diagnostic"]=json!("RV9001");
-                if let Needs(capability)=kind{
-                    probe["renderer"]=json!({"requires":capability,"outcome":"accepted","wideAccepted":WIDE,"state":"partial","stageGates":stages(property,true)});
-                }
             }
         }
         probe

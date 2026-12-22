@@ -3334,9 +3334,9 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
 name = "ruvis"
-version = "0.2.4"
+version = "0.2.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "33f7cc207dbd89ed1adb0ffa4690e8d505802daf91ac0ee237b4acbac49125eb"
+checksum = "14edb2de7ac189bf26e7c1ecd03c94493541ebd80fd004c60f3077f35c81e6d7"
 dependencies = [
  "accesskit",
  "accesskit_winit",
@@ -3384,9 +3384,9 @@ dependencies = [
 
 [[package]]
 name = "ruvis-gles"
-version = "0.2.1"
+version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a0195a94802ee83cc21e829f50b54105a183525ff2f043459230359f9fb36c8a"
+checksum = "1c3d479e67727f6077b7ea34907b3001b1af44c79fa057849516801b7680db99"
 dependencies = [
  "glow",
  "libloading",

@@ -47,7 +47,7 @@ def verify_diagnostics(detail, baseline):
         raise ValueError("Review diagnostic changes\n" + "\n".join(differences))
 
 
-def verify_imports(imports, candidate=False):
+def verify_imports(imports):
     rows = json.loads((imports / "summary.json").read_bytes())
     cases = {row["case"] for row in rows}
     expected = {str(i) for i in range(1, 96)}
@@ -61,7 +61,7 @@ def verify_imports(imports, candidate=False):
     if set(detail) != cases:
         raise ValueError("Missing warning trace")
     baseline = json.loads((HERE / "warning-baseline.json").read_bytes())
-    # Both the registry 0.2.4 and the local candidate advertise pointer-events.
+    # Both the registry 0.2.5 and the local candidate advertise pointer-events.
     # Replay the reviewed removals precisely; all other diagnostics must match.
     delta = json.loads((HERE / "pointer-events-delta.json").read_bytes())
     for case, events in delta.items():
@@ -69,12 +69,12 @@ def verify_imports(imports, candidate=False):
             if event[0] != "style/pointer-events":
                 raise ValueError("Unexpected renderer change")
             baseline[case]["events"].remove(event)
-    if candidate:
-        for case, offset in (("3", 242031), ("6", 901810), ("9", 267150), ("31", 242002)):
-            baseline[case]["events"].remove([
-                "style/text-box", "backend", offset,
-                "Text backgrounds require a rectangular, clipped text box",
-            ])
+    # Ruvis 0.2.5 ships text-background in both profiles.
+    for case, offset in (("3", 242031), ("6", 901810), ("9", 267150), ("31", 242002)):
+        baseline[case]["events"].remove([
+            "style/text-box", "backend", offset,
+            "Text backgrounds require a rectangular, clipped text box",
+        ])
     verify_diagnostics(detail, baseline)
     return dict(imports=len(rows), effects=11, warnings=sum(len(case["events"]) for case in detail.values()))
 
@@ -292,7 +292,7 @@ def main():
         if label == "imports":
             verify_imports(out / "imports")
         if label == "candidate-imports":
-            candidate = verify_imports(out / "candidate-imports", candidate=True)
+            candidate = verify_imports(out / "candidate-imports")
     if digest(cli) != fingerprint:
         raise SystemExit("CLI changed during the run")
     if sorted(checked) != sorted(label for label, _, _ in gates):

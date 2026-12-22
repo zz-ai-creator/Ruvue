@@ -204,7 +204,7 @@ For example, flex-direction alone warns on a block. Set display:flex on the cont
 | div | `overflow-x` | `scroll` | accepted  |
 | div | `overflow-y` | `auto` | accepted  |
 | div | `overscroll-behavior` | `contain` | accepted  |
-| div | `overscroll-behavior` | `auto contain` | rejected RV9001 |
+| div | `overscroll-behavior` | `auto contain` | accepted  |
 | div | `padding` | `4px 8px` | accepted  |
 | div | `padding` | `clamp(2px,1cm,3in)` | accepted  |
 | div | `padding-bottom` | `2px` | accepted  |
@@ -235,7 +235,7 @@ For example, flex-direction alone warns on a block. Set display:flex on the cont
 | div | `translate` | `0 0.5px` | accepted  |
 | text | `user-select` | `text` | accepted  |
 | text | `user-select` | `all` | rejected RV9001 |
-| div | `visibility` | `hidden` | rejected RV9001 |
+| div | `visibility` | `hidden` | accepted  |
 | text | `white-space` | `nowrap` | accepted  |
 | div | `width` | `50%` | accepted  |
 | div | `width` | `calc(100% - 4px)` | accepted  |
