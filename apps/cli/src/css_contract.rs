@@ -563,23 +563,36 @@ fn stages(property: &str, accepted: bool) -> Value {
 
 pub(crate) fn contract() -> Value {
     let mut contract = index();
-    contract["probes"]=Value::Array(PROBES.iter().map(|&(property,tag,value,kind)|{
-        let accepted=matches!(kind,Accepted(_));
-        let mut probe=json!({"property":property,"tag":tag,"value":value,
-            "state":if accepted {"partial"}else{"unsupported"},
-            "stageGates":stages(property,accepted)});
-        match kind {
-            Accepted(words)=>{
-                probe["outcome"]=json!("accepted");
-                probe["wideAccepted"]=json!(words);
-            }
-            Rejected=>{
-                probe["outcome"]=json!(if matches!(value,"initial"|"unset") {"reset-rejected"} else {"rejected"});
-                probe["diagnostic"]=json!("RV9001");
-            }
-        }
-        probe
-    }).collect());
+    contract["probes"] = Value::Array(
+        PROBES
+            .iter()
+            .map(|&(property, tag, value, kind)| {
+                let accepted = matches!(kind, Accepted(_));
+                let mut probe = json!({
+                    "property": property,
+                    "tag": tag,
+                    "value": value,
+                    "state": if accepted { "partial" } else { "unsupported" },
+                    "stageGates": stages(property, accepted)
+                });
+                match kind {
+                    Accepted(words) => {
+                        probe["outcome"] = json!("accepted");
+                        probe["wideAccepted"] = json!(words);
+                    }
+                    Rejected => {
+                        probe["outcome"] = json!(if matches!(value, "initial" | "unset") {
+                            "reset-rejected"
+                        } else {
+                            "rejected"
+                        });
+                        probe["diagnostic"] = json!("RV9001");
+                    }
+                }
+                probe
+            })
+            .collect(),
+    );
     contract
 }
 
