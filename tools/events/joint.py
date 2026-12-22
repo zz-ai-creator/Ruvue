@@ -49,7 +49,12 @@ if "--drag" in sys.argv:
     elif effects:
         sources.append('include!("../../../crates/ruvue-backend-ruvis/src/emit/drag_end_effect.rs");')
     callbacks = "drag_native" if native else "drag_callbacks"
-    sources.append(f'include!("../../../crates/ruvue-backend-ruvis/src/emit/{callbacks}.rs");')
+    emit = root / "crates/ruvue-backend-ruvis/src/emit"
+    source = (emit / (callbacks + ".rs")).read_text(encoding="utf8")
+    if native:
+        assert source.count("// @drag_move_hook") == 1
+        source = source.replace("// @drag_move_hook", (emit / "drag_move.inc").read_text(encoding="utf8"))
+    sources.append(source)
     tests.append("drag")
 if "--clipboard" in sys.argv:
     sys.argv.remove("--clipboard")

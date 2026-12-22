@@ -3,6 +3,7 @@
   {"pointerDown":[32,24]},
   {"pointerUp":[32,24]},
   {"assertFocused":"Copy"},
+  {"assertSemantics":{"label":"Divider","role":"Separator"}},
   {"assertSemantics":{"label":"Copy","focusVisible":false}},
   {"assertSemantics":{"label":"Actions","expanded":true,"controls":"commands"}},
   {"assertSemantics":{"label":"Commands","role":"Menu"}},

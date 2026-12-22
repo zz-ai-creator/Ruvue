@@ -320,7 +320,7 @@ fn standard_input_host(source: &str, features: RendererFeatures) -> String {
         if features.drag_move_preview {
             "scene.on_drag_move_preview(move |h, xy, m| tree.move_drag(h, xy, m));"
         } else {
-            "scene.on_drag_move_with_modifiers(move |h, xy, m| { tree.move_drag(h, xy, m); });"
+            include_str!("emit/drag_move.inc").trim()
         },
     );
     source.replace("// @dom_route_module",&format!("mod standard_input {{ {} {} {} {} }}\n{}",concat!(include_str!("emit/raw_input.rs"),"\n",include_str!("emit/toggle.rs")),clipboard_source,selection_source,format_args!("{transport}\n{drag_module}\n{callbacks}"),standard))

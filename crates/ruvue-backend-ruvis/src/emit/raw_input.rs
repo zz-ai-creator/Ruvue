@@ -699,7 +699,8 @@ impl InputTree {
                 };
                 callback(scene, raw, &mut observed);
                 reply.prevent_default |= observed.prevent_default;
-                reply.capture = observed.capture;
+                // A raw observer can supply a default, not undo an authored capture.
+                reply.capture = reply.capture.or(observed.capture);
             }
             reply
         });
