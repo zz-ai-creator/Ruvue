@@ -347,6 +347,7 @@ fn read_source(
                 }
                 n.children.push(UiNode {
                     imported: false,
+                    component_sites: vec![],
                     scopes: vec![0],
                     source_tag: String::new(),
                     inline_children: Vec::new(),

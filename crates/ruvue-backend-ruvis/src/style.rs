@@ -1367,6 +1367,7 @@ impl Style {
                 imported: false,
                 source_tag: "html".into(),
                 tag: "div".into(),
+                component_sites: vec![],
                 scopes: node.scopes.clone(),
                 flow: ruvue_compiler::Flow::Always,
                 byte: node.byte,

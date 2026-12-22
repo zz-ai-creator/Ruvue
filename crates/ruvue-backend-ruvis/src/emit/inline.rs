@@ -6,6 +6,7 @@ const HEADINGS: [&str; 6] = ["h1", "h2", "h3", "h4", "h5", "h6"];
 fn anonymous(at: usize, conditional: bool, children: Vec<UiNode>) -> UiNode {
     UiNode {
         imported: false,
+        component_sites: vec![],
         scopes: vec![0],
         source_tag: String::new(),
         tag: "text".into(),

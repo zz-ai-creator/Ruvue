@@ -262,6 +262,49 @@ impl Backend for Target<'_, '_> {
     }
 }
 
+/// Opt-in instrumentation for a reactive desktop host only.
+pub fn inspector_host(source: &str, program: Option<&Program>) -> Option<String> {
+    if !["code", "state", "sync", "init"]
+        .iter()
+        .all(|marker| source.contains(&format!("// @provider_{marker}")))
+    {
+        return None;
+    }
+    Some(
+        source
+            .replace("// @provider_state", "provider:bool,")
+            .replace("// @provider_init", "provider:start_provider(&mut scene),")
+            .replace(
+                "// @provider_sync",
+                "if result.is_ok() && self.provider {publish_provider(scene,&self.live);}",
+            )
+            .replace(
+                "// @provider_code",
+                &include_str!("emit/provider.inc").replace(
+                    "/* @schema */",
+                    &format!(
+                        "{:?}",
+                        program
+                            .map_or(serde_json::Value::Null, Program::inspector_schema)
+                            .to_string()
+                    ),
+                ),
+            ),
+    )
+}
+
+#[test]
+fn inspector_is_opt_in_for_reactive_hosts() {
+    let ordinary = desktop_host(true);
+    assert!(!ordinary.contains("scene.start_inspector()"));
+    assert!(!ordinary.contains("set_inspector_provider("));
+    let enabled = inspector_host(ordinary, None).unwrap();
+    assert_eq!(enabled.matches("scene.start_inspector()").count(), 1);
+    assert!(enabled.contains("RUVUE_INSPECTOR_PIPE"));
+    assert!(!enabled.contains("// @provider_"));
+    assert!(inspector_host(desktop_host(false), None).is_none());
+}
+
 /// Rust desktop host for a generated program.
 pub fn desktop_host(script: bool) -> &'static str {
     if script {

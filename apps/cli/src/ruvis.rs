@@ -1222,6 +1222,25 @@ fn build(
     } else {
         source
     };
+    let inspector = o.command == "build"
+        && !offline
+        && !probe
+        && env::var("RUVUE_INSPECTOR_BUILD").as_deref() == Ok("1");
+    let instrumented;
+    let source = if inspector {
+        if o.release
+            || !renderer.inspector_provider
+            || !renderer.cargo_features.contains("inspector-live")
+        {
+            return Err("Inspector requires a debug desktop build and Ruvis inspector-live with inspector-provider revision 1".into());
+        }
+        instrumented = ruvue_backend_ruvis::inspector_host(source, program)
+            .ok_or("Inspector requires a reactive desktop host")?;
+        api.push("inspector-live".into());
+        &instrumented
+    } else {
+        source
+    };
     let mut target = policy.target(engine);
     if o.static_crt {
         target.push("static-crt");
@@ -1252,6 +1271,10 @@ fn build(
         binary::IR_VERSION,
         renderer.features,
     ))?);
+    if inspector {
+        digest.update(b"inspector-provider-v1");
+        digest.update(source.as_bytes());
+    }
     if ruvis.is_none() {
         digest.update(b"ruvis-registry-0.2.4");
     }

@@ -58,7 +58,9 @@ impl FrameTrace {
         self.sync_ns=0;
     }
 }
+// @provider_code
 struct WindowState {
+    // @provider_state
     frame_trace:Option<FrameTrace>,
     // @watch_state
     bridge: Bridge,
@@ -83,6 +85,7 @@ impl WindowState {
             Ok(false)=>{}
         }
         let result=self.live.sync(scene,&self.bridge.model);
+        // @provider_sync
         if let (Some(start),Some(trace))=(start,self.frame_trace.as_mut()){
             trace.syncs+=1;
             trace.transaction+=1;
@@ -332,6 +335,7 @@ fn desktop_parts(
     let state = Rc::new(RefCell::new(WindowState {
         bridge,
         live: Live::new(),
+        // @provider_init
         frame_trace,
         // @watch_init
         clipboard: None,

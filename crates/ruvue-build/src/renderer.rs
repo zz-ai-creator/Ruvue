@@ -20,6 +20,7 @@ pub struct Renderer {
     pub root: Option<PathBuf>,
     pub features: RendererFeatures,
     pub cargo_features: BTreeSet<String>,
+    pub inspector_provider: bool,
 }
 
 impl Renderer {
@@ -56,6 +57,10 @@ impl Renderer {
             root: Some(dir),
             features,
             cargo_features,
+            inspector_provider: doc["package"]["metadata"]["ruvis"]["capabilities"]
+                .get("inspector-provider")
+                .and_then(toml::Value::as_integer)
+                == Some(1),
         })
     }
 }
@@ -75,9 +80,12 @@ pub(crate) fn cargo_inputs() -> Result<RendererFeatures> {
 fn parse(doc: &toml::Table) -> Result<RendererFeatures> {
     let package = doc.get("package").ok_or("Missing Ruvis package")?;
     if package.get("name").and_then(|v| v.as_str()) != Some("ruvis")
-        || package.get("version").and_then(|v| v.as_str()) != Some("0.2.4")
+        || !matches!(
+            package.get("version").and_then(|v| v.as_str()),
+            Some("0.2.4" | "0.2.5")
+        )
     {
-        return Err("Expected Ruvis 0.2.4".into());
+        return Err("Expected Ruvis 0.2.4 or 0.2.5".into());
     }
     let caps = package
         .get("metadata")
@@ -153,6 +161,11 @@ layout-boxes=1
 "#
         .parse::<toml::Table>()
         .unwrap();
+        let mut next = doc.clone();
+        next["package"]["version"] = "0.2.5".into();
+        assert!(parse(&next).is_ok());
+        next["package"]["version"] = "0.2.6".into();
+        assert!(parse(&next).is_err());
         let partial = parse(&doc).unwrap();
         assert!(!partial.standard_input && !partial.observer_geometry);
         let stage = "// @slider_role\n/* @media_scale */ None";

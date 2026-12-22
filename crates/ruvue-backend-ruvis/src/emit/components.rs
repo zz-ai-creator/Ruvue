@@ -731,6 +731,7 @@ impl Graph {
                         }
                         children.push(UiNode {
                             imported: false,
+                            component_sites: vec![],
                             scopes: vec![0],
                             source_tag: "text".into(),
                             inline_children: Vec::new(),
