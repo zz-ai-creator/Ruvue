@@ -272,6 +272,15 @@ def replay(cli, inputs, cases, engine, slot, work, paints, report, prefix=""):
     hosts = {h["host"]: h for h in pack["hosts"]}
     require(len(hosts) == len(pack["hosts"]) and set(hosts) == set(groups), "Wrong host inventory")
     report["hosts"] = pack["hosts"]
+    if env.get("RUVUE_FP") == "1" and report.get("mode") == "seal":
+        # Preserve hosts while the batch owns them, before unrelated probes can evict them.
+        from ci_fingerprint import OUT, add_pool
+        files = {}
+        add_pool(files, dict(report, quickjs={"hosts": []}))
+        stage = OUT / "fp-built"
+        stage.mkdir(exist_ok=True)
+        for name, data in files.items():
+            (stage / name).write_bytes(data)
     start = time.monotonic()
     with (work / (prefix + "trace.jsonl")).open("wb") as trace:
         for host, names in groups.items():

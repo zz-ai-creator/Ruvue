@@ -186,9 +186,9 @@ def prepare():
     env = os.environ
     state = dict(matches=[], revision=env["GITHUB_SHA"], renderer=env["RUVUE_PIN"])
     token = env.pop("GH_TOKEN")
-    state["keys"] = fingerprints()
-    state["expires"] = int(time.time()) + 3 * 86400
     try:
+        state["keys"] = fingerprints()
+        state["expires"] = int(time.time()) + 3 * 86400
         if env["GITHUB_EVENT_NAME"] in ("push", "schedule"):
             env["GH_TOKEN"] = token
             found = candidate()
@@ -267,12 +267,65 @@ def seal():
     files.update({"cli.bin": CLI.read_bytes(), "prime.png": prime.read_bytes()})
     if (LOG / "expected.json").exists():
         require(snapshot(files) == read(LOG / "expected.json"), "Cold inventory or pixel drift")
-    add_pool(files, batch)
+    for host in pooled(batch):
+        for suffix in (".exe", ".json"):
+            name = host["cache"]["key"] + suffix
+            files[name] = (OUT / "fp-built" / name).read_bytes()
     save(PACK / "manifest.json", dict(revision=state["revision"], keys=state["keys"], expires=state["expires"],
          run=os.environ["GITHUB_RUN_ID"], attempt=os.environ["GITHUB_RUN_ATTEMPT"],
          files={name: digest(data) for name, data in files.items()}))
     for name, data in files.items():
         (PACK / name).write_bytes(data)
+
+
+def probe():
+    """Independent, disposable post-check. No production receipt is read or issued."""
+    cli = OUT / "debug/ruvue.exe"
+    browser = Path(os.environ["ProgramFiles"]) / "Google/Chrome/Application/chrome.exe"
+    results = {}
+    env = dict(os.environ, RUVUE_FP="1", RUVUE_VISUAL_PROFILE="windows-warp-v1")
+    require(not POOL.exists() and not REF.exists(), "Probe requires a cold runner")
+    for mode in ("cold", "warm", "invalid"):
+        start = time.monotonic()
+        subprocess.run([sys.executable, "tools/css-parity.py", "--cli", cli, "--case", "boxes"],
+                       check=True, env=env)
+        parity_time = time.monotonic() - start
+        runs = sorted((REF.parent / "runs").glob("*/report.json"))
+        parity = read(runs[-1])
+        refs = parity["references"]
+        hits = sum(bool(r.get("reused")) for r in refs.values())
+        require(len(refs) == 16 and hits == {"cold": 0, "warm": 16, "invalid": 15}[mode],
+                f"Unexpected Chrome hits {mode} {hits}")
+        receipt = LOG / (mode + "-pool.json")
+        start = time.monotonic()
+        subprocess.run([sys.executable, "tools/css-compat/batch/run.py", cli, "--browser", browser,
+                        "--case", "orientation", "--receipt", receipt], check=True, env=env)
+        elapsed = time.monotonic() - start
+        batch = read(Path(read(receipt)["directory"]) / "report.json")
+        hosts = batch["hosts"]
+        reused = sum(bool(h["cache"].get("verifiedPool")) for h in hosts)
+        require(hosts and reused == {"cold": 0, "warm": len(hosts), "invalid": len(hosts)-1}[mode],
+                f"Unexpected pooled hits {mode} {reused}")
+        results[mode] = dict(boxesSeconds=parity_time, batchSeconds=elapsed, chromeHits=hits,
+                             poolHits=reused, hosts=len(hosts), scenarios=len(batch["inputs"]),
+                             rebuilt=sum(len(h["rebuilt"]) for h in hosts))
+        save(LOG / "component-probe.json", results)
+        sample = [parity["cases"], {n: r["frames"] for n, r in refs.items()},
+                  {k: [v["scenario"], v["pixels"], v["chrome"]] for k, v in batch["inputs"].items()}]
+        if mode == "cold":
+            expected = sample
+            files = {}
+            add_pool(files, dict(batch, quickjs={"hosts": []}))
+            POOL.mkdir()
+            for name, data in files.items():
+                (POOL / name).write_bytes(data)
+        else:
+            require(sample == expected, "Warm browser or host output drift")
+        if mode == "warm":
+            next(REF.glob("*.json")).write_bytes(b"{}")
+            next(POOL.glob("*.json")).write_bytes(b"{}")
+    with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf8") as out:
+        print("Component replay and corruption probe", json.dumps(results), file=out)
 
 
 def benchmark():
@@ -308,4 +361,4 @@ def benchmark():
 
 
 if __name__ == "__main__":
-    {"prepare": prepare, "seal": seal, "benchmark": benchmark}[sys.argv[1]]()
+    {"prepare": prepare, "seal": seal, "benchmark": benchmark, "probe": probe}[sys.argv[1]]()

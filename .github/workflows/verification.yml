@@ -196,7 +196,7 @@ jobs:
           retention-days: 3
           if-no-files-found: error
       - name: Measure same-run L3 replay after full validation
-        if: github.ref == 'refs/heads/codex/fp-verification' && github.event_name == 'push'
+        if: github.ref == 'refs/heads/codex/fp-verification' && github.event_name == 'push' && hashFiles('target/fp-out/manifest.json') != ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: python tools/ci_fingerprint.py benchmark
@@ -297,6 +297,9 @@ jobs:
           target/debug/ruvue.exe build examples/counter/Counter.rv --engine quickjs --json >target/live/ts.json
           if ($LASTEXITCODE) { throw 'Inspector QuickJS build failed' }
           python tools/verify_ci.py inspector target/live
+      - name: Exercise Chrome and host reuse and corruption fallback
+        if: github.ref == 'refs/heads/codex/fp-verification' || github.event_name == 'schedule'
+        run: python tools/ci_fingerprint.py probe
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -304,6 +307,7 @@ jobs:
           if-no-files-found: error
           path: |
             target/verification/windows-fonts.json
+            target/verification/component-probe.json
             target/m38-window/*.json
             target/m38-window/*.png
             target/font-prime/alphabet.png
