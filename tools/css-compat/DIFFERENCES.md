@@ -8,7 +8,7 @@ Windows, Chrome, native Ruvis at scale 1. The six distributions and their varian
 
 The original 38 frames now pass with native signed offsets and nonmodal Tab exit. The separate ordinary text probes use a 2px solid border and inherited normal or 3px letter spacing. Both probes had zero full-frame RGB error and identical border bounds. The measured glyph width grew from 41px to 53px. The Arial fixture cannot establish the effect of a variable font axis.
 
-The 64-frame suite also covers system-ui at 400 and 600, an explicit Arial override and a UI sans-serif fallback. The Windows joint run reproduced all four Chrome glyph bounds at zero full-frame MAE. The 12 [Gallery frames](../../examples/css-gallery/README.md) remain a separate check. Inspect their row errors for layout defects hidden by the shared background.
+The [69-case suite](visual-cases.json) also covers system-ui at 400 and 600, an explicit Arial override and a UI sans-serif fallback. The Windows joint run reproduced all four Chrome glyph bounds at zero full-frame MAE. The [Gallery](../../examples/css-gallery/README.md) separately compares 12 immediate and six settled frames. Inspect their row errors for layout defects hidden by the shared background.
 
 ### Previous failures, now resolved
 
@@ -30,7 +30,7 @@ The 64-frame suite also covers system-ui at 400 and 600, an explicit Arial overr
 
 ## Independent layout and transform probes
 
-[Primitives.rv](Primitives.rv) covers a flex-flow reset, gap aliases and priority, fixed lengths, static math, grid alignment and individual transforms. All three frames must match every RGB pixel. The [native interaction test](interaction_test.rs) separately checks the cursor, selectable text, scroll chaining and progress paint across state changes. Bootstrap, Pico and Pure focus frames improved after zero-width outlines and aliases were mapped. Pure button grouping and Pico first Tab remain partial.
+[Primitives.rv](Primitives.rv) covers a flex-flow reset, gap aliases and priority, fixed lengths, static math, grid alignment and individual transforms. All three frames must match every RGB pixel. The [native interaction test](interaction_test.rs) separately checks the cursor, selectable text, scroll chaining and progress paint across state changes. Bootstrap, Pico and Pure focus frames improved after zero-width outlines and aliases were mapped. The [saved comparison](../../docs/compatibility/libraries.md) shows Pure buttons on one row and measures Pico focus both immediately and after settling.
 
 ## Document cascade and layout
 
@@ -52,7 +52,7 @@ The root box establishes a separate formatting context. With a 10px root margin,
 
 Remaining checks include document scrolling, background images and live viewport resizing. The two breakpoint captures use separate launches.
 
-Run standalone probes first, then retain the original six-library sheets, template tags and strict visual assertions. Preserve the [Gallery row findings](../../examples/css-gallery/README.md) for Pure button group layout and Pico first Tab even when all 12 full frames meet the threshold. If a failure persists with correct computed styles and layout inputs, send Ruvis a minimal library-independent scene with expected and actual geometry or pixels.
+Run standalone probes first, then retain the original six-library sheets, template tags and strict visual assertions. Preserve the [Gallery row findings](../../examples/css-gallery/README.md) for Pure button group layout and Pico first Tab even when all 18 full-frame comparisons meet the threshold. If a failure persists with correct computed styles and layout inputs, send Ruvis a minimal library-independent scene with expected and actual geometry or pixels.
 
 ## Standards fixes covered by regression tests
 

@@ -2,12 +2,12 @@
   {
     "library": "Tailwind",
     "state": "base",
-    "mae": 0.15,
+    "mae": 0.151,
     "within_mae": true,
     "row_mae": {
       "Actions": 0.043,
       "Variants": 0.002,
-      "Status": 0.001
+      "Status": 0.003
     }
   },
   {
@@ -18,117 +18,129 @@
     "row_mae": {
       "Actions": 1.333,
       "Variants": 0.002,
-      "Status": 0.001
-    }
+      "Status": 0.003
+    },
+    "settled_mae": 0.394,
+    "settled_pass": true
   },
   {
     "library": "Daisy",
     "state": "base",
-    "mae": 0.307,
+    "mae": 0.298,
     "within_mae": true,
     "row_mae": {
-      "Actions": 0.416,
-      "Variants": 0.445,
+      "Actions": 0.383,
+      "Variants": 0.427,
       "Status": 0.018
     }
   },
   {
     "library": "Daisy",
     "state": "focus",
-    "mae": 0.299,
+    "mae": 0.291,
     "within_mae": true,
     "row_mae": {
-      "Actions": 0.373,
-      "Variants": 0.445,
+      "Actions": 0.344,
+      "Variants": 0.427,
       "Status": 0.018
-    }
+    },
+    "settled_mae": 0.291,
+    "settled_pass": true
   },
   {
     "library": "Bulma",
     "state": "base",
-    "mae": 0.149,
-    "within_mae": true,
-    "row_mae": {
-      "Actions": 0.036,
-      "Variants": 0.001,
-      "Status": 0.001
-    }
-  },
-  {
-    "library": "Bulma",
-    "state": "focus",
     "mae": 0.15,
     "within_mae": true,
     "row_mae": {
-      "Actions": 0.041,
-      "Variants": 0.001,
-      "Status": 0.001
+      "Actions": 0.037,
+      "Variants": 0.004,
+      "Status": 0.002
     }
+  },
+  {
+    "library": "Bulma",
+    "state": "focus",
+    "mae": 0.296,
+    "within_mae": true,
+    "row_mae": {
+      "Actions": 0.812,
+      "Variants": 0.004,
+      "Status": 0.002
+    },
+    "settled_mae": 0.151,
+    "settled_pass": true
   },
   {
     "library": "Bootstrap",
     "state": "base",
-    "mae": 0.162,
+    "mae": 0.159,
     "within_mae": true,
     "row_mae": {
-      "Actions": 0.081,
-      "Variants": 0.01,
-      "Status": 0.015
+      "Actions": 0.077,
+      "Variants": 0.012,
+      "Status": 0.002
     }
   },
   {
     "library": "Bootstrap",
     "state": "focus",
-    "mae": 0.24,
+    "mae": 0.515,
     "within_mae": true,
     "row_mae": {
-      "Actions": 0.498,
-      "Variants": 0.01,
-      "Status": 0.015
-    }
+      "Actions": 1.966,
+      "Variants": 0.012,
+      "Status": 0.002
+    },
+    "settled_mae": 0.16,
+    "settled_pass": true
   },
   {
     "library": "Pico",
     "state": "base",
-    "mae": 0.62,
+    "mae": 0.677,
     "within_mae": true,
     "row_mae": {
-      "Actions": 0.753,
-      "Outline": 1.096,
-      "Contrast": 0.688
+      "Actions": 0.454,
+      "Outline": 2.138,
+      "Contrast": 0.247
     }
   },
   {
     "library": "Pico",
     "state": "focus",
-    "mae": 0.879,
+    "mae": 1.027,
+    "within_mae": true,
+    "row_mae": {
+      "Actions": 2.305,
+      "Outline": 2.138,
+      "Contrast": 0.247
+    },
+    "settled_mae": 0.679,
+    "settled_pass": true
+  },
+  {
+    "library": "Pure",
+    "state": "base",
+    "mae": 0.818,
+    "within_mae": true,
+    "row_mae": {
+      "Actions": 2.037,
+      "States": 0.574,
+      "Button group": 0.9
+    }
+  },
+  {
+    "library": "Pure",
+    "state": "focus",
+    "mae": 0.834,
     "within_mae": true,
     "row_mae": {
       "Actions": 2.123,
-      "Outline": 1.096,
-      "Contrast": 0.688
-    }
-  },
-  {
-    "library": "Pure",
-    "state": "base",
-    "mae": 1.281,
-    "within_mae": true,
-    "row_mae": {
-      "Actions": 0.05,
-      "States": 0.306,
-      "Button group": 5.38
-    }
-  },
-  {
-    "library": "Pure",
-    "state": "focus",
-    "mae": 1.434,
-    "within_mae": true,
-    "row_mae": {
-      "Actions": 0.847,
-      "States": 0.306,
-      "Button group": 5.38
-    }
+      "States": 0.574,
+      "Button group": 0.9
+    },
+    "settled_mae": 0.834,
+    "settled_pass": true
   }
 ]

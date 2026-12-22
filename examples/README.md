@@ -71,7 +71,7 @@ We recommend [Tailwind CSS](https://tailwindcss.com/) for layout, spacing and ty
 
 </details>
 
-Ruvue supports a subset of HTML and CSS. The [gallery](css-gallery/README.md) tests specific examples. Local differences remain in Pure.css button groups and Pico CSS keyboard focus. [Comparison and limitations](../docs/compatibility/libraries.md)
+Ruvue supports a subset of HTML and CSS. The [gallery](css-gallery/README.md) tests specific examples. The Pure.css buttons now share one row in this capture. For Pico CSS, compare the immediate and settled focus measurements. [Comparison and limitations](../docs/compatibility/libraries.md)
 
 ## Component syntax
 

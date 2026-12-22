@@ -71,7 +71,7 @@ ruvue run examples/focus/App.rv --watch
 
 </details>
 
-Ruvue 支持部分 HTML 和 CSS。[六库展示](css-gallery/README.md)验证的是具体示例，Pure.css 按钮组布局和 Pico CSS 键盘焦点仍有局部差异。[对照结果与限制](../docs/compatibility/libraries.zh-CN.md)
+Ruvue 支持部分 HTML 和 CSS。[六库展示](css-gallery/README.md)验证的是具体示例，在图示样本中，Pure.css 按钮组已横向排列。Pico CSS 的焦点过渡在按下 Tab 时和稳定后有不同的对照结果。[对照结果与限制](../docs/compatibility/libraries.zh-CN.md)
 
 ## 组件写法
 

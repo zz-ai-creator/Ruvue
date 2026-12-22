@@ -9,7 +9,7 @@
 > [!TIP]
 > **用原生 Rust 或 TypeScript 脚本开发桌面应用，也可以在同一项目中混用两种组件。**
 >
-> **Rufluent** 是面向 Ruvue 的组件库，致力于在原生界面中还原 **Fluent UI React v9** 的视觉与交互。以按钮和输入框为例，除了字号、间距、圆角和主题配色，还会逐项对照悬停、按下、键盘聚焦和禁用时的表现。
+> **Rufluent** 是用 **Rust** 实现的 Ruvue 原生组件库，致力于在原生界面中还原 **Fluent UI React v9** 的视觉与交互。以按钮和输入框为例，除了字号、间距、圆角和主题配色，还会逐项对照悬停、按下、键盘聚焦和禁用时的表现。
 >
 > **更喜欢纯 CSS？** 试试 [daisyUI](examples/css-gallery/Daisy.rv) 和 [Tailwind CSS](examples/css-gallery/Tailwind.rv)。下方的 [Pulse 看板](examples/dashboard/App.rv)用 Rust 处理交互，用本地 daisyUI 样式表提供主题、按钮和徽章，运行时无需 JavaScript 引擎。
 >

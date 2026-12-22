@@ -9,7 +9,7 @@
 > [!TIP]
 > **Build desktop apps with native Rust or TypeScript scripts, or mix both kinds of components in one project.**
 >
-> **Rufluent** is a Ruvue component library that aims to reproduce the look and behavior of **Fluent UI React v9** in native windows. For buttons and text inputs, that means comparing typography, spacing, corner radii and theme colors as well as hover, pressed, keyboard focus and disabled states.
+> **Rufluent** is a native Ruvue component library written in **Rust** that aims to reproduce the look and behavior of **Fluent UI React v9** in native windows. For buttons and text inputs, that means comparing typography, spacing, corner radii and theme colors as well as hover, pressed, keyboard focus and disabled states.
 >
 > **Prefer plain CSS?** Try [daisyUI](examples/css-gallery/Daisy.rv) or [Tailwind CSS](examples/css-gallery/Tailwind.rv). In [Pulse](examples/dashboard/App.rv), Rust handles the interactions and local daisyUI stylesheets provide themes, buttons and badges. No JavaScript engine is needed to run it.
 >

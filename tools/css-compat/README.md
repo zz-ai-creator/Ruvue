@@ -22,7 +22,7 @@ Full runs record per-command wall time and exit status in target/css-gates/timin
 
 ## Full regression
 
-[CSS Gallery](../../examples/css-gallery/README.md) adds six independent showcase pages and twelve comparison frames outside the focused regression suite.
+[CSS Gallery](../../examples/css-gallery/README.md) adds six independent showcase pages and twelve immediate and six settled comparisons outside the focused regression suite.
 
 Run from the repository root with Cargo, Python 3, Node.js and npm. Use the executable Cargo just built. Adjust its suffix and target directory for your platform.
 
@@ -110,13 +110,13 @@ Pass `--browser` with the path to an installed Chrome executable to skip the Chr
 
 The browser reads the same unchanged template nodes as the native scenario. Only the document wrapper, zero body margin and block display for the window host are supplied by the browser harness. The CSS link points at the same hash-checked bytes as the style src. The small inline layout rules center the controls. The daisyUI button and badge fixtures fix widths for repeatability. The Tailwind fixture measures intrinsic width. The official Tailwind CLI scans the original App.rv, which includes all utilities used in Tailwind.rv.
 
-The 64 frames use scale 1 and a height of 160 pixels. Each test captures native and browser frames from a shared event sequence. Inspect results/visual/comparison.png, summary.json, raw frames, native.json and native.log when a check fails.
+The [69 visual cases](visual-cases.json) use scale 1. Each test captures native and browser frames from a shared event sequence. Inspect results/visual/comparison.png, summary.json, raw frames, native.json and native.log when a check fails.
 
 | Fixture | Frames | Checks |
 | --- | ---: | --- |
 | Primitives | 3 | Flex and Grid shorthands, relative priorities, fixed units, static math and 2D transform order. Require exact full-frame RGB equality. |
 | Canvas | 11 | Independent document boxes, margin collapse, borders, percentage sizes, background propagation and media widths. Require identical bounds and zero differing pixels. |
-| Document | 6 | Root and body source order, inherit, window override, initial, unset and inherited custom properties. Require exact box sizes, expected ink, glyph bounds and full-frame comparison. |
+| Document | 11 | Conditions, compound selectors, live relations and cascade layers. Root and body source order, inherit, window override, initial, unset and inherited custom properties. Require exact box sizes, expected ink, glyph bounds and full-frame comparison. |
 | Font | 4 | System UI at weights 400 and 600, explicit Arial before system-ui, and ui-sans-serif fallback. Check glyph bounds alongside whole-frame error. |
 | Typography | 2 | Text border bounds, inherited spacing and glyph bounds. Arial does not establish variable-axis support. |
 | Tailwind | 1 | Typography, padding and background |
