@@ -54,3 +54,16 @@ ruvue test examples/languages/TypeScript.rv --scenario examples/languages/test.j
 ```
 
 QuickJS and V8 run script behavior on a worker. Pure Rust creates neither VM. In mixed projects use typed component boundaries and check `rustView.scriptAdapter` for supported operations. Keep platform work in Rust. [Native bridge](../native-bridge.md) · [Reload boundaries](reload.md)
+
+## The same interaction in two languages
+
+| Need | Rust | JS / TS |
+|---|---|---|
+| Store and derive state | `State` fields and read-only getters | `ref` and `computed` with `.value` in scripts |
+| Inputs and writable models | `Props` and `Models` | `defineProps` and `defineModel` |
+| Notify the parent | Return an `Emit` variant | Declare with `defineEmits` and emit |
+| Component references | Read committed snapshots through `&Refs` | Publish members explicitly with `defineExpose` |
+| Cleanup | `unmounted` and subscription ownership | `onUnmounted` and listener removal |
+| Delayed and background work | Instance-owned `Tasks` | `ruvue/timers` for delays and `await` for native async functions |
+
+The [component example](components.md) connects a model and a submit event. Check `rustView.scriptAdapter` before crossing languages. Matching responsibilities do not imply shared VM objects or live event handles.

@@ -65,7 +65,31 @@ def document_index(suffix, output):
     output(DOC / f"archive{suffix}.md", "\n\n".join(index))
 
 
+def check_handler_examples(errors):
+    # Compare only the documented fragment. Bare method references are valid
+    # for event-taking handlers and must not be rewritten across all snippets.
+    samples = (
+        ("guide/components", "examples/rust-tasks/App.rv", r"<Entry\s.*?</Entry>"),
+        ("native-views", "apps/cli/tests/fixtures/rust/bindings/App.rv", r"<Action\s.*?/>"),
+        ("native-views", "apps/cli/tests/fixtures/rust/bindings/App.rv", r'<input v-for="item in options".*?/>'),
+        ("native-views", "examples/rust-jobs/App.rv", r'@click="[^"]+"(?=>Convert</button>)'),
+    )
+    for page, file, pattern in samples:
+        match = re.search(pattern, (ROOT / file).read_text(encoding="utf8"), re.S)
+        if not match:
+            errors.append(f"Missing source fragment for {page}: {file}")
+            continue
+        snippet = " ".join(match[0].split())
+        for suffix in ("", ".zh-CN"):
+            doc = DOC / f"{page}{suffix}.md"
+            body = doc.read_text(encoding="utf8")
+            fragments = re.findall(r"```vue\n(.*?)```", body, re.S) if snippet.startswith("<") else [body]
+            if not any(snippet in " ".join(fragment.split()) for fragment in fragments):
+                errors.append(f"Handler example drift: {doc.relative_to(ROOT)} vs {file}")
+
+
 def check_pages(cap, errors):
+    check_handler_examples(errors)
     for required in ("README.md", "README.zh-CN.md"):
         if not (ROOT / required).is_file():
             errors.append(f"Missing {required}")
@@ -86,7 +110,7 @@ def check_pages(cap, errors):
     # Include tracked package, example and editor guides without walking build trees.
     tracked = subprocess.check_output(["git", "ls-files", "-z", "*.md"], cwd=ROOT).decode().split("\0")
     docs = sorted(set(docs) | {ROOT / name for name in tracked if name})
-    for name in ("install", "workflow", "components", "graphics", "tooling", "templates", "reload"):
+    for name in ("install", "workflow", "components", "graphics", "tooling", "templates", "reload", "scripts"):
         pair = [DOC / "guide" / f"{name}{suffix}.md" for suffix in ("", ".zh-CN")]
         blocks = [re.findall(r"```.*?```", p.read_text(encoding="utf8"), re.S) for p in pair]
         if blocks[0] != blocks[1]:

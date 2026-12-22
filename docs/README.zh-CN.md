@@ -27,6 +27,9 @@
 
 ## 查询能力
 
+- [Web API 与原生扩展](script-api.zh-CN.md) · [宿主操作示例](guide/script-host.zh-CN.md)
+- [兼容性与常见问题](guide/tooling.zh-CN.md#兼容性与常见问题) · [改动与重载](guide/reload.zh-CN.md#保存后会发生什么)
+
 - [DOM 事件、默认行为与组件通信](reference/events.zh-CN.md)
 - [元素契约](reference/elements.zh-CN.md)
 - [CSS 声明矩阵](reference/css.zh-CN.md)

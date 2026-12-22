@@ -135,9 +135,9 @@ The [binding fixture](../apps/cli/tests/fixtures/rust/bindings/App.rv) uses Rust
 <Panel :hidden="locked" v-show="visible" class="outer" :class="{ large: wide }"
        :style="{ color: wide ? '#316293' : '#26384a' }" />
 <Action :aria-label="status + ' button'" :disabled="locked" id="trigger"
-        style="height: 36px" :style="{ width: width + 'px' }" @click="resize" />
+        style="height: 36px" :style="{ width: width + 'px' }" @click="resize()" />
 <input v-for="item in options" :key="item.id" type="radio" :aria-label="item.name"
-       v-model="selected" :value="item.id" :disabled="item.locked" @change="record" />
+       v-model="selected" :value="item.id" :disabled="item.locked" @change="record(item.id)"/>
 ```
 
 - Expressions on the component use the caller's scope, including the current row. Declared inputs, models and events go to `Props`, `Models` and `Emit` first. Remaining supported attributes reach the single root element. Check `rustView.componentRoot` in `ruvue capabilities --json` for the allowlist. Each attribute or listener must still be valid on the underlying element.
@@ -170,7 +170,9 @@ Place the fragment below inside a layout container. The [working fixture](../app
 | `:class="[tone, { bold: wide }]"` | Strings, boolean objects, arrays and conditionals can be combined. A string field selects whitespace-separated tokens among applicable classes in scope. Explicit classes still undergo style validation. Use explicit objects to stay within eight local class conditions per node. |
 | `<template #hint>`, `<template v-slot:hint>`, `$slots.hint` | Static slot presence at the call site, with named and default content. Dynamic slot names and slot props are unsupported. |
 
-Remaining gaps include unkeyed loops, object iteration, destructuring, dynamic directive arguments, model modifiers, general click modifiers, `v-once`, `v-pre`, `v-memo`, element refs, dynamic components and built-in transition components. The native renderer has no HTML target for `v-html`. Expressions exclude optional chaining, nullish coalescing, arbitrary method calls and inline assignment. Use Rust getters, named actions, or `:value` with `@input` for application logic.
+Remaining gaps include unkeyed loops, object iteration, destructuring, dynamic directive arguments, model modifiers, `v-once`, `v-pre`, `v-memo`, element refs, dynamic components and built-in transition components. The native renderer has no HTML target for `v-html`. Expressions exclude optional chaining, nullish coalescing, arbitrary method calls and inline assignment. Use Rust getters, named actions, or `:value` with `@input` for application logic.
+
+Rust `@click="record"` passes the active event to a method that accepts it. Write `@click="resize()"` for an action with no template arguments and `@change="record(item.id)"` to pass row data. Declared component events use their own payloads. `.stop`, `.prevent` and `.self` run in source order. `.capture` selects capture. Do not combine `.passive` with `.prevent`. See the [event contract](reference/events.md) and [activation example](../tools/events/Activation.rv).
 
 ## What happens on save
 
@@ -194,7 +196,7 @@ Lists use stable keys to compare publications. The UI receives the final changes
 
 ## Instance tasks and timers
 
-Run `ruvue run examples/rust-jobs/App.rv`. Declare `&mut Tasks<State>` in an action, or `&mut Tasks<Self>` in a method. The host supplies this parameter and brings `Tasks`, `TaskError` and `Cancellation` into scope. Use the action name as usual in the template.
+Run `ruvue run examples/rust-jobs/App.rv`. Declare `&mut Tasks<State>` in an action, or `&mut Tasks<Self>` in a method. The host supplies this parameter and brings `Tasks`, `TaskError` and `Cancellation` into scope. Call `@click="convert()"` without passing the injected arguments.
 
 ```rust
 fn convert(state: &mut State, tasks: &mut Tasks<State>) {
@@ -321,11 +323,13 @@ fn stop(&mut self, tasks: &mut Tasks<Self>) {
 }
 ```
 
-```ts
+This JavaScript example uses runtime content-box options. For the narrower TypeScript surface see [layout observations](layout-events.md).
+
+```js
 import { document } from "ruvue/host"
 const width = ref(0)
 const observer = new document.defaultView.ResizeObserver(([entry]) => {
-  width.value = entry.contentRect.width
+  if (entry.contentRect) width.value = entry.contentRect.width
 })
 function start() {
   const panel = document.getElementById("panel")

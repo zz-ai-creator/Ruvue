@@ -27,6 +27,9 @@ New here? Run the counter, change its CSS, then follow the task list from editor
 
 ## Look up a feature
 
+- [Web APIs and native extensions](script-api.md) · [Host examples](guide/script-host.md)
+- [Compatibility and troubleshooting](guide/tooling.md#compatibility-and-troubleshooting) · [What changes on save](guide/reload.md#what-changes-on-save)
+
 - [DOM events, default actions and component communication](reference/events.md)
 - [Element contracts](reference/elements.md)
 - [CSS declaration matrix](reference/css.md)

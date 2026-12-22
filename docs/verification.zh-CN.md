@@ -44,7 +44,7 @@ python tools/test_css_parity.py
 4. 共享契约、依赖、CI、未知影响、缺失推送基准、release/** 推送、每日任务、手动 Verification、合并队列及可选 PR 执行完整 L3。草稿转正式评审不重复触发。版本标签 v* 执行 L4。发布前必须核对同一提交的完整 Ruvue Gate、reference、标签 L4 和专机结果，缺失或失败时禁止发布。
 5. [主线规则](../.github/ruvue-main.ruleset.json)保留禁止删除及禁止强推。主线允许先推送后验收，已推送不代表已通过。
 
-跨平台任务在 Ubuntu 和 macOS 15 ARM64 上运行 Web、CSS、解析器和视图四库测试。每日、发布分支和版本标签额外运行 `macos-latest`。两次默认 macOS 排队因容量不足取消后，[固定镜像复验](https://github.com/zz-ai-creator/Ruvue/actions/runs/50993663424)在合并提交 `e41d9c1` 通过 82 项，零忽略。独立复验不能代替 完整验收。
+跨平台任务在 Ubuntu 和 macOS 15 ARM64 上运行 Web、CSS、解析器和视图四库测试。每日、发布分支和版本标签额外运行 `macos-latest`。两次默认 macOS 排队因容量不足取消后，[固定镜像复验](https://github.com/zz-ai-creator/Ruvue/actions/runs/50993663424)在合并提交 `e41d9c1` 通过 82 项，零忽略。独立复验不能代替完整验收。
 
 ### 证据与运行环境
 
@@ -52,7 +52,7 @@ python tools/test_css_parity.py
 
 [覆盖率基线](../tools/ci-baseline.json)记录完整验收的阶段、Rust 测试、CSS 组、批量场景和 QuickJS 子集。[证据检查](../tools/ci_evidence.py)核对本次提交、渲染器、CLI 和测试结果。新增用例可直接加入，删除或改名须审阅并同步基线。失败时先下载对应运行的 verify-desktop 及 verify-projection 产物。windows-fonts.json 记录系统字体摘要、界面语言和区域，无法证明某段文字实际使用的字形。
 
-主线、发布分支、每日 UTC 02:27 和手工触发执行完整桌面和 Linux/macOS 纯库回归。趋势图只复用上次成功运行的阶段耗时。版本标签附加 L4 打包和 release 测试。桌面批量验收和投影作业均在独立进程中预热系统字体。保留预热图片，实际场景只执行一次验收。列表投影分别以默认字体和 Calibri 在 1×、1.25×、2× 比例下比较全量与虚拟列表，90 对画面要求逐像素相等。独立重采样只用于诊断。
+主线和开发分支由选测计划决定是否执行桌面及跨平台任务。每日 UTC 02:27、发布分支和手动 Verification 均执行完整回归。趋势图只复用上次成功运行的阶段耗时。版本标签附加 L4 打包和 release 测试。桌面批量验收和投影作业均在独立进程中预热系统字体。保留预热图片，实际场景只执行一次验收。列表投影分别以默认字体和 Calibri 在 1×、1.25×、2× 比例下比较全量与虚拟列表，90 对画面要求逐像素相等。独立重采样只用于诊断。
 
 投影作业复用同一份 CLI，另行验证编辑器声明和诊断、选区、千行导航、行内双向排版及段落换行，并构建 Rust 和 QuickJS 两个 Inspector 调试宿主。检查独立报告失败，截图与构建记录归入 `verify-projection`。真实 Inspector 连接、原生输入、IME 和 GPU 仍需专用环境。浏览器默认样例在范围检查中核对当前元素契约、封版样例及像素判定逻辑。锁定字体、语言和 VS Code 的 815 项实际画面比较另在专用 Windows 环境运行。
 

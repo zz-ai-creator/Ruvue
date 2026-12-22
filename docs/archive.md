@@ -46,7 +46,7 @@ Start with the [guides](README.md). Use the CLI from the same checkout as the re
 - [Native Rust views](native-views.md) · `native-views.md`
 - [Rust components and script hosts](rust-first.md) · `rust-first.md`
 - [Rust 组件迁移与回退](rust-migration.zh-CN.md) · `rust-migration.zh-CN.md`
-- [Web API 与原生扩展](script-api.zh-CN.md) · `script-api.zh-CN.md`
+- [Web APIs and native extensions](script-api.md) · `script-api.md`
 - [Ruvue Web API 标准化规范](web-api-standard.zh-CN.md) · `web-api-standard.zh-CN.md`
 
 ## Data and schemas (4)

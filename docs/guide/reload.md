@@ -14,9 +14,18 @@ ruvue run examples/rust-counter/Tags.rv --watch
 ruvue preview examples/languages/TypeScript.rv --engine quickjs --watch
 ```
 
-Run one command at a time. Wait for the first interactive frame. Change a label or a scoped CSS rule, then save. A compatible host applies a new view document without Rust compilation, linking or replacement. A stable component identity and key retain state. Removing an instance or changing its identity can reset it.
+Run one command at a time. Wait for the first interactive frame. Change a label or a scoped CSS rule, then save.
 
-Changing a supported script setup remounts affected instances. A root setup edit resets root state. A rejected update leaves the old view usable. Fix the diagnostic and save again. External I/O and shared VM globals cannot be rolled back. A Rust edit, a new native dependency, registry changes or an engine change require an explicit restart. Ordinary Cargo execution has no watcher.
+## What changes on save
+
+| Edit | Behavior with a compatible development host |
+|---|---|
+| CSS | The first load sends a full view. Equivalent structure, bindings and resource references can allow a paint delta. Reordered shared slots, structural changes or a rejected delta require a full view. |
+| Template | Update the view. Stable identities and keys help preserve state. Removing an instance or changing its key can reset state. |
+| JS / TS | Reloadable setup edits remount affected instances. Editing root setup resets root state. |
+| Rust, Cargo dependencies, host registry or engine | Restart explicitly. Cargo compiles and links as needed. For `ruvue::prepared!()` run `ruvue prepare` again first. |
+
+After a rejected update, fix the diagnostic and save again. The old view remains usable, but external I/O and shared VM writes cannot be rolled back. Ordinary Cargo execution has no watcher. Set `RUVUE_WATCH_AUDIT=1` to inspect `snapshot` for full candidate construction and `bytes` for payload size. Sending a full view and recompiling Rust are independent operations.
 
 [Method and measured latency](platforms.md) · [Supported native views](../native-views.md)
 

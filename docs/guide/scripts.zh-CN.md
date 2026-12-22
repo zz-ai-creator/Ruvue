@@ -54,3 +54,16 @@ ruvue test examples/languages/TypeScript.rv --scenario examples/languages/test.j
 ```
 
 QuickJS 和 V8 在工作线程执行脚本。纯 Rust 路径不创建这两种 VM。混合工程通过类型化组件接口通信，支持范围查看 `rustView.scriptAdapter`。平台操作保留在 Rust。[原生桥接](../native-bridge.zh-CN.md) · [热更新边界](reload.zh-CN.md)
+
+## 同一交互的两种写法
+
+| 需求 | Rust | JS / TS |
+|---|---|---|
+| 保存与派生状态 | `State` 字段和只读 getter | `ref` 和 `computed`，脚本中用 `.value` |
+| 输入与双向绑定 | `Props`、`Models` | `defineProps`、`defineModel` |
+| 通知父组件 | 返回 `Emit` 变体 | `defineEmits` 声明后调用 |
+| 组件引用 | `&Refs` 读取已提交快照 | 通过 `defineExpose` 显式公开成员 |
+| 清理资源 | `unmounted`、释放订阅句柄 | `onUnmounted`、解绑监听器 |
+| 延迟与后台任务 | `Tasks` 管理实例任务 | `ruvue/timers` 定时，异步原生函数使用 `await` |
+
+[组件示例](components.zh-CN.md)展示模型与提交事件。跨语言组合先核对 `rustView.scriptAdapter`，只传支持的值。表中的职责对应不意味着可以共享 VM 对象或活动事件。

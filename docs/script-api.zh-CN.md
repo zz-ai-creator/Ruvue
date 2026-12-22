@@ -1,6 +1,8 @@
 # Web API 与原生扩展
 
-使用 `ruvue api --json` 或 `ruvue api querySelector --json` 查看能力级别。绑定声明由 [CLI 清单](reference/capabilities.json) 生成到 [ruvue.d.ts](../types/ruvue.d.ts)。纯 Rust 无需 VM。JS 和 TS 从 `ruvue/host` 显式导入 document 和 getComputedStyle。
+[English](script-api.md) · [文档](README.zh-CN.md) · [宿主操作示例](guide/script-host.zh-CN.md)
+
+使用 `ruvue api --json` 或 `ruvue api querySelector --json` 查看能力级别。对照 [CLI 清单](reference/capabilities.json) 和 [TypeScript 声明](../types/ruvue.d.ts) 核对可用成员。纯 Rust 无需 VM。JS 和 TS 从 `ruvue/host` 显式导入 document 和 getComputedStyle。
 
 | Rust | JS / TS | 结果与边界 |
 |---|---|---|
@@ -15,13 +17,13 @@
 | set_selection_range、selection、select | setSelectionRange、selectionStart / End、select | UTF-16，脚本设置的方向保留至选区端点发生可观察变化，密码输入限制读取 |
 | selected_text、insert_text、undo | selectedText、insertText、undo | 编辑器扩展 |
 | class_list、computed_style | classList、getComputedStyle | 只读列表与 opacity、zIndex 子集 |
-| add_event_listener、remove_event_listener | addEventListener、removeEventListener | Router 真实事件，被动通知 |
+| add_event_listener、remove_event_listener | addEventListener、removeEventListener | Rust 订阅读取事后通知，脚本监听器同步参与派发，见[事件](#事件) |
 
 选择器支持 ASCII 标签、星号、#id、.class、[id]、空格、子代与逗号，最多 4096 UTF-8 字节。超出子集时 Rust 返回 UnsupportedSelector，JS 抛出 RangeError，诊断 RUVUE-DOM-0012。
 
 工作线程只传实例编号和参数。UI 线程借用 Live 与模板，直接访问 Scene。首次呈现前无可查询节点。队列容量 256，等待 UI 接收的上限为一秒。接收前到期的操作不会执行。接收后等待执行结果，执行时间可能超过一秒。请求失败时两端均返回空结果或 false。通过 Host::take_web_error 或 takeWebError 读取并清除窗口最近一次故障，包括 queueFull、expired、disconnected、unsupportedEvent 和 listenerLimit。调用完成不保证下一帧已经绘制。
 
-## 脚本能力
+## 回调、取消与观察记录
 
 CLI 使用同一份能力清单解析名称。查询单个接口可见 owner、requiresVm、timing 和已知限制。示例命令为 ruvue api scrollTo --json 和 ruvue api performance.timeOrigin --json。任务仅保留 Rust 的 after、every 和脚本的 setTimeout、setInterval，允许 1 至 2147483647 毫秒。debounce、throttle 和按键取消属于任务扩展。
 
@@ -31,29 +33,39 @@ CLI 使用同一份能力清单解析名称。查询单个接口可见 owner、r
 
 IntersectionObserver.takeRecords() 消费当前待交付记录，每个目标只保留最新值。PerformanceObserver 支持 observe({entryTypes:["mark","measure"]})、takeRecords() 和 disconnect()。Rust 使用 WebWindow::observe_performance 及返回句柄的 take_records。每窗口最多 256 个性能观察者，每个最多 512 条待交付记录。清除历史时间线不会移除已经入队的记录。
 
-Canvas 2D 新增 reset、resetTransform、setTransform、transform、setLineDash、arcTo、ellipse 和 roundRect。setTransform 接受六个数值或二维矩阵，Rust 使用 DomMatrix，圆角接受一至四个数字，Rust 使用四角数组。虚线最多 1024 个数字，用 lineDashOffset 读写偏移。沿用绘图方法的布尔接受结果。
+### 画布状态与像素
+
+Canvas 2D 支持 reset、resetTransform、setTransform、transform、setLineDash、arcTo、ellipse 和 roundRect。setTransform 接受六个数值或二维矩阵，Rust 使用 DomMatrix，圆角接受一至四个数字，Rust 使用四角数组。虚线最多 1024 个数字，用 lineDashOffset 读写偏移。沿用绘图方法的布尔接受结果。
 
 Canvas 的 getTransform() 返回二维 DOMMatrix，Rust 对应 DomMatrix，getLineDash() 返回当前虚线。支持 isPointInPath、isPointInStroke、measureText、createImageData、getImageData、putImageData。像素为直通 RGBA8，每次最多 262144 个像素，脚本使用 Uint8ClampedArray。drawImage 的源限于已初始化 2D 上下文的挂载画布，支持目标位置、缩放及裁剪重载。命中、测量、位图和绘制使用 Ruvis 实际画布。
 
 Canvas 状态直接读写 Ruvis。lineCap 接受 butt、round 和 square，lineJoin 接受 miter、round 和 bevel，miterLimit 为有限正数。imageSmoothingEnabled 接受布尔值。globalCompositeOperation 仅支持 source-over、multiply、screen、darken、lighten、difference、exclusion。shadowColor 使用 #rrggbb 或 #rrggbbaa，shadowBlur 使用 Ruvis 的位图像素半径，范围 0 至 4096，shadowOffsetX/Y 的绝对值上限为 1 亿。渲染效果受底层滤镜实现影响。fill 和 clip 接受 nonzero 或 evenodd，Rust 带规则的方法为 fill_with_rule、clip_with_rule。状态随 save 和 restore 一同保存恢复。
 
-DOMRect 和 DOMRectReadOnly 提供 fromRect 与 toJSON。DOMPoint、DOMPointReadOnly 支持 fromPoint、matrixTransform 和 toJSON。DOMMatrix 与 DOMMatrixReadOnly 限二维，构造函数接受六个系数，fromMatrix 接受 a 到 f，忽略无关应用字段，拒绝 m11 至 m44 矩阵字段和显式 is2D=false，transformPoint 保留点的 z 和 w，平移按 w 加权。Rust 对应 DomPoint 和 DomMatrix。Rust DomRect 是读取时的数值快照，变更几何时请用 DomRect::new 重新计算四条边。矩阵支持 multiply、translate、scale、rotate、flipX、flipY、skewX、skewY、inverse、isIdentity、is2D、toFloat32Array 和 toFloat64Array。scale(x,y,1,ox,oy,0) 对应 Rust scale_at(x,y,ox,oy)。可写矩阵还提供 multiplySelf、preMultiplySelf、translateSelf、rotateSelf、scaleSelf、skewXSelf、skewYSelf、invertSelf。只读对象运算返回新的可写矩阵。运算按右乘返回新矩阵，旋转使用角度，类型化数组按列主序展开为 16 个元素。矩阵奇异、行列式或求逆结果非有限时，Rust 返回 None，脚本抛出 RangeError，原地操作保留原值。未提供 CSS 变换字符串解析、三维矩阵或完整 DOMMatrix 方法集。querySelectorAll 的静态集合提供 item、keys、values、entries、forEach 和迭代器，children.namedItem 仅按 id 匹配。PerformanceObserver.supportedEntryTypes 列出 mark 和 measure。performance.mark 的 detail 限可序列化的 JSON，按序列化后的 UTF-8 计算，超过 64 KiB 返回 null 或 None。回调异常进入宿主诊断，后续回调继续执行。
+### 几何与矩阵
+
+DOMRect 和 DOMRectReadOnly 提供 fromRect 与 toJSON。DOMPoint、DOMPointReadOnly 支持 fromPoint、matrixTransform 和 toJSON。DOMMatrix 与 DOMMatrixReadOnly 限二维，构造函数接受六个系数，fromMatrix 接受 a 到 f，忽略无关应用字段，拒绝 m11 至 m44 矩阵字段和显式 is2D=false，transformPoint 保留点的 z 和 w，平移按 w 加权。Rust 对应 DomPoint 和 DomMatrix。Rust DomRect 是读取时的数值快照，变更几何时请用 DomRect::new 重新计算四条边。矩阵支持 multiply、translate、scale、rotate、flipX、flipY、skewX、skewY、inverse、isIdentity、is2D、toFloat32Array 和 toFloat64Array。scale(x,y,1,ox,oy,0) 对应 Rust scale_at(x,y,ox,oy)。可写矩阵还提供 multiplySelf、preMultiplySelf、translateSelf、rotateSelf、scaleSelf、skewXSelf、skewYSelf、invertSelf。只读对象运算返回新的可写矩阵。运算按右乘返回新矩阵，旋转使用角度，类型化数组按列主序展开为 16 个元素。矩阵奇异、行列式或求逆结果非有限时，Rust 返回 None，脚本抛出 RangeError，原地操作保留原值。未提供 CSS 变换字符串解析、三维矩阵或完整 DOMMatrix 方法集。
+
+### 集合与性能记录
+
+querySelectorAll 的静态集合提供 item、keys、values、entries、forEach 和迭代器，children.namedItem 仅按 id 匹配。PerformanceObserver.supportedEntryTypes 列出 mark 和 measure。performance.mark 的 detail 限可序列化的 JSON，按序列化后的 UTF-8 计算，超过 64 KiB 返回 null 或 None。回调异常进入宿主诊断，后续回调继续执行。
+
+## 各接口的支持范围
 
 以下接口均为部分实现。只使用当前 RVUI。查询建议先运行 ruvue api 方法名 --json，再查看类型声明。所有脚本接口从 ruvue/host 导入 document 或 navigator。窗口对象取 document.defaultView，Rust 使用 host.document().default_view()。
 
 | 范围 | 可用接口和限制 |
 |---|---|
-| W1 实例与树 | children、classList 是只读实时视图，Rust 对应 children()、class_list()。每次开始迭代取当前成员。children 只含挂载元素，包含隐藏元素。支持首尾子元素、前后兄弟、contains、isSameNode、ownerDocument、nodeType、nodeName、tagName、localName。只读 textContent 对应 Rust text_content()，按挂载顺序拼接后代文本，不插入分隔符，不读取 aria-label 或编辑器当前值。同一脚本调度器内按窗口和实例号判断身份。跨组件使用 isSameNode，同一组件内重复查询可直接使用 ===。classList 支持 value、keys、values、entries、forEach。 |
-| W2 属性 | getAttribute、hasAttribute 仅查询 id、class、placeholder。class 来自当前生效的模板类。空 class 与缺失不可区分。模板未保留原始属性全集，因此不提供 dataset、getAttributeNames 或修改方法。 |
-| W3 编辑 | value、textLength 读取非密码编辑器。setSelectionRange 接受 UTF-16 偏移与可选方向。Rust 显式传 app::SelectionDirection。通过 setSelectionRange 指定的方向跟随当前挂载和端点保留。端点改变后按实际锚点判定。字素内部端点可能失败。disabled 表示挂载状态。required 读取表单约束，不把 aria-required 当作必填。checked 读取复选、单选及开关状态，indeterminate 只读复选框的混合状态，其他节点返回空。 |
-| W4 环境 | innerWidth、innerHeight 为逻辑视口。devicePixelRatio、hasFocus()、hidden、visibilityState 依赖桌面窗口快照，缺失返回空。可用 addEventListener 监听窗口 resize、focus、blur 和文档 visibilitychange。Rust 可用 Tasks::on_web_ready 读取 WebWindow::environment() 和 Host::viewport()。变化合并到最新快照，最小化或遮挡导致渲染暂停时，中间状态可能不交付。桌面状态缺失时不推断焦点与可见性。 |
-| W5 输入 | setPointerCapture、hasPointerCapture、releasePointerCapture 直接使用活动 Router。被动回调到达时指针可能已释放。事件含 bubbles、cancelable、isTrusted、timeStamp，以及来源提供的键盘、指针和滚轮字段。 |
-| W6 帧 | requestAnimationFrame 向 Scene 注册一次布局前回调。脚本 setup 在首个视口发布前登记的请求由首次视口通知投递，卸载时清除。Rust 持有 AnimationFrameId，在来源窗口凭引用 take_animation_frame 或 cancel_animation_frame，脚本收到就绪通知后批量取结果。时间戳和 performance.now() 共享窗口单调时钟。实际脚本执行可以晚于绘制。离线预览须通过正数 advanceMs 推进合成时间，同一时间的重复布局不会消费新请求。最多 256 个未取走请求。未使用的编号应 cancelAnimationFrame。Performance 提供 timeOrigin、mark、measure、clearMarks、clearMeasures、getEntries、getEntriesByType 和 getEntriesByName。每窗口保留最近 512 条记录，measure 按名称查找最近标记，缺失返回空。 |
-| W7 滚动 | offsetWidth、offsetHeight 是变换前取整的可见布局盒尺寸，无盒时为空。scrollLeft、scrollTop 可写。Rust 使用 set_scroll_left、set_scroll_top。保留另一轴。scrollTo、scrollBy 支持双数值及含 left、top、behavior 的对象。Rust 使用 app::ScrollOptions。auto 和 instant 直接提交，smooth 使用 Ruvis 的 250 毫秒时间线，减弱动态时立即滚动。新请求中止旧滚动，布尔结果表示请求是否被接受。布局信息来自上次可见布局，无法从滚动范围精确恢复 clientWidth 等尺寸。 |
-| W8 媒体 | matchMedia 返回实时读取 matches 的对象，支持单项 width、height 及 min/max 前缀的 px 值、orientation、prefers-color-scheme 和 prefers-reduced-motion。基于最近呈现的视口，支持 change 监听。不支持的查询返回空并记录 unsupportedMedia。 |
-| W9 观察 | Rust 调用 element.observe(app::ObservationKind::Resize) 或传入 app::ObservationKind::intersection(vec![0.5])，用 take_record 取样，释放句柄结束。脚本使用窗口上的 ResizeObserver 或 IntersectionObserver。只提供水平书写的 borderBoxSize。交叉计算支持矩形裁剪和至多 128 个 threshold，默认 0。具备 layout-boxes 和 intersection-geometry 时，完全裁剪仍保留目标 boundingClientRect，无交集时 intersectionRect 为空。缺少该几何能力的宿主无法区分完全裁剪和无布局盒，此时目标矩形为空。提供 time 和 rootBounds。rootMargin 接受一至四个非正 px 或百分比值。正边距可能需要视口外已丢弃的几何，显式拒绝。无自定义根和逐像素遮罩。 |
-| W10 桌面与画布 | navigator.clipboard.readText / writeText 返回 Promise，仅桌面，写入限 1 MiB。Rust 使用 read_text / write_text 与 take_text_result。canvas.getContext("2d") 仅用于未被原生绘图占用的画布，按首次逻辑尺寸创建位图，与批量绘图互斥。fillStyle 与 strokeStyle 支持 #rrggbb，Rust 用 set_fill_style([r,g,b])。支持 lineWidth、globalAlpha、arc、quadraticCurveTo、bezierCurveTo、fillText、strokeText 及矩形、路径和变换子集，详见类型声明。 |
-| W11 动画 | element.animate([{opacity:0},{opacity:1}],200) 支持 2 至 128 个等距关键帧，opacity 范围为 0 至 1，线性插值，时长为无符号整数毫秒。Rust 使用 OpacityKeyframe 数组或 Vec。运行期支持 currentTime、playState、pause、play、cancel。暂停和运行分别读回 paused 和 running，句柄结束后状态为空。Rust 需持有动画句柄，释放后取消。脚本作用域卸载时取消。结束恢复基础值，无 finished Promise。观察与动画合计最多 512 个资源。 |
+| 实例与树 | children、classList 是只读实时视图，Rust 对应 children()、class_list()。每次开始迭代取当前成员。children 只含挂载元素，包含隐藏元素。支持首尾子元素、前后兄弟、contains、isSameNode、ownerDocument、nodeType、nodeName、tagName、localName。只读 textContent 对应 Rust text_content()，按挂载顺序拼接后代文本，不插入分隔符，不读取 aria-label 或编辑器当前值。同一脚本调度器内按窗口和实例号判断身份。跨组件使用 isSameNode，同一组件内重复查询可直接使用 ===。classList 支持 value、keys、values、entries、forEach。 |
+| 属性 | getAttribute、hasAttribute 仅查询 id、class、placeholder。class 来自当前生效的模板类。空 class 与缺失不可区分。模板未保留原始属性全集，因此不提供 dataset、getAttributeNames 或修改方法。 |
+| 编辑 | value、textLength 读取非密码编辑器。setSelectionRange 接受 UTF-16 偏移与可选方向。Rust 显式传 app::SelectionDirection。通过 setSelectionRange 指定的方向跟随当前挂载和端点保留。端点改变后按实际锚点判定。字素内部端点可能失败。disabled 表示挂载状态。required 读取表单约束，不把 aria-required 当作必填。checked 读取复选、单选及开关状态，indeterminate 只读复选框的混合状态，其他节点返回空。 |
+| 环境 | innerWidth、innerHeight 为逻辑视口。devicePixelRatio、hasFocus()、hidden、visibilityState 依赖桌面窗口快照，缺失返回空。可用 addEventListener 监听窗口 resize、focus、blur 和文档 visibilitychange。Rust 可用 Tasks::on_web_ready 读取 WebWindow::environment() 和 Host::viewport()。变化合并到最新快照，最小化或遮挡导致渲染暂停时，中间状态可能不交付。桌面状态缺失时不推断焦点与可见性。 |
+| 输入 | setPointerCapture、hasPointerCapture、releasePointerCapture 直接使用活动 Router。读取事后通知时指针可能已释放。事件含 bubbles、cancelable、isTrusted、timeStamp，以及来源提供的键盘、指针和滚轮字段。 |
+| 帧 | requestAnimationFrame 向 Scene 注册一次布局前回调。脚本 setup 在首个视口发布前登记的请求由首次视口通知投递，卸载时清除。Rust 持有 AnimationFrameId，在来源窗口凭引用 take_animation_frame 或 cancel_animation_frame，脚本收到就绪通知后批量取结果。时间戳和 performance.now() 共享窗口单调时钟。实际脚本执行可以晚于绘制。离线预览须通过正数 advanceMs 推进合成时间，同一时间的重复布局不会消费新请求。最多 256 个未取走请求。未使用的编号应 cancelAnimationFrame。Performance 提供 timeOrigin、mark、measure、clearMarks、clearMeasures、getEntries、getEntriesByType 和 getEntriesByName。每窗口保留最近 512 条记录，measure 按名称查找最近标记，缺失返回空。 |
+| 滚动 | offsetWidth、offsetHeight 是变换前取整的可见布局盒尺寸，无盒时为空。scrollLeft、scrollTop 可写。Rust 使用 set_scroll_left、set_scroll_top。保留另一轴。scrollTo、scrollBy 支持双数值及含 left、top、behavior 的对象。Rust 使用 app::ScrollOptions。auto 和 instant 直接提交，smooth 使用 Ruvis 的 250 毫秒时间线，减弱动态时立即滚动。新请求中止旧滚动，布尔结果表示请求是否被接受。布局信息来自上次可见布局，无法从滚动范围精确恢复 clientWidth 等尺寸。 |
+| 媒体 | matchMedia 返回实时读取 matches 的对象，支持单项 width、height 及 min/max 前缀的 px 值、orientation、prefers-color-scheme 和 prefers-reduced-motion。基于最近呈现的视口，支持 change 监听。不支持的查询返回空并记录 unsupportedMedia。 |
+| 观察 | Rust 用 `element.observe` 注册，`take_record` 读取，释放句柄结束。`Resize` 优先比较内容尺寸，缺失时使用边框尺寸。还可选 `BorderBox`、`DevicePixelContentBox`。JS 默认观察内容盒，可改用边框盒或设备像素内容盒。额外字段取决于宿主几何数据。交叉采用矩形裁剪，根为视口或本地元素，`rootMargin` 接受一至四个正、负或零的 px 或 % 值。阈值至多 128 个，默认 0。当前 [TS 声明](../types/ruvue.d.ts)仅提供单参数 `observe(target)`、尺寸记录的 `borderBoxSize` 和 `null` 根。见[观察器示例与限制](layout-events.md)。 |
+| 桌面与画布 | navigator.clipboard.readText / writeText 返回 Promise，仅桌面，写入限 1 MiB。Rust 使用 read_text / write_text 与 take_text_result。canvas.getContext("2d") 仅用于未被原生绘图占用的画布，按首次逻辑尺寸创建位图，与批量绘图互斥。fillStyle 与 strokeStyle 支持 #rrggbb，Rust 用 set_fill_style([r,g,b])。支持 lineWidth、globalAlpha、arc、quadraticCurveTo、bezierCurveTo、fillText、strokeText 及矩形、路径和变换子集，详见类型声明。 |
+| 动画 | element.animate([{opacity:0},{opacity:1}],200) 支持 2 至 128 个等距关键帧，opacity 范围为 0 至 1，线性插值，时长为无符号整数毫秒。Rust 使用 OpacityKeyframe 数组或 Vec。运行期支持 currentTime、playState、pause、play、cancel。暂停和运行分别读回 paused 和 running，句柄结束后状态为空。Rust 需持有动画句柄，释放后取消。脚本作用域卸载时取消。结束恢复基础值，无 finished Promise。观察与动画合计最多 512 个资源。 |
 
 资源超限报告 frameLimit 或 resourceLimit。涉及渲染前同步执行、任意 DOM 增删和属性写回的行为均未承诺。实际例子见 [Rust](../examples/host-api/Scoped.rv)、[脚本](../examples/host-api/ScopedScript.rv) 和 [帧与画布](../apps/cli/tests/fixtures/WebFrame.rv)。
 

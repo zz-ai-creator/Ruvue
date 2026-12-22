@@ -135,9 +135,9 @@ fn edit(value: String) -> Vec<Emit> {
 <Panel :hidden="locked" v-show="visible" class="outer" :class="{ large: wide }"
        :style="{ color: wide ? '#316293' : '#26384a' }" />
 <Action :aria-label="status + ' button'" :disabled="locked" id="trigger"
-        style="height: 36px" :style="{ width: width + 'px' }" @click="resize" />
+        style="height: 36px" :style="{ width: width + 'px' }" @click="resize()" />
 <input v-for="item in options" :key="item.id" type="radio" :aria-label="item.name"
-       v-model="selected" :value="item.id" :disabled="item.locked" @change="record" />
+       v-model="selected" :value="item.id" :disabled="item.locked" @change="record(item.id)"/>
 ```
 
 - 调用方的表达式读取父组件和当前行。声明过的普通属性、双向绑定和事件由 `Props`、`Models` 和 `Emit` 接收。其余支持的属性传给单一根元素。可用的 `id`、`aria-*`、`disabled`、焦点与键盘事件等仍须符合该元素的约束。用 `ruvue capabilities --json` 中的 `rustView.componentRoot` 查名单。
@@ -170,7 +170,9 @@ fn edit(value: String) -> Vec<Emit> {
 | `:class="[tone, { bold: wide }]"` | 支持字符串、布尔条件对象、数组与三元组合。字符串字段按空白分词，在当前样式作用域中筛选适用的类。显式类仍校验样式。每个节点最多 8 个局部类条件，类很多时优先用显式对象。 |
 | `<template #hint>`、`<template v-slot:hint>`、`$slots.hint` | 在调用点判断是否传入静态插槽，支持默认和具名内容。暂不支持动态插槽名、插槽参数。 |
 
-目前不支持无键循环、对象枚举和解构、动态指令参数、`v-model` 修饰符、通用点击修饰符、`v-once`、`v-pre`、`v-memo`、元素引用、动态组件和内置过渡组件。`v-html` 没有原生 HTML 渲染目标。表达式仍是类型检查过的子集，暂无可选链、空值合并、任意方法调用和内联赋值。可用 Rust getter、具名动作或 `:value` 搭配 `@input` 表达业务逻辑。
+目前不支持无键循环、对象枚举和解构、动态指令参数、`v-model` 修饰符、`v-once`、`v-pre`、`v-memo`、元素引用、动态组件和内置过渡组件。`v-html` 没有原生 HTML 渲染目标。表达式仍是类型检查过的子集，暂无可选链、空值合并、任意方法调用和内联赋值。可用 Rust getter、具名动作或 `:value` 搭配 `@input` 表达业务逻辑。
+
+Rust 的 `@click="record"` 会传入事件，适用于接收活动事件的方法。没有模板参数的动作写成 `@click="resize()"`，传行数据时写 `@change="record(item.id)"`。组件声明的事件按其载荷调用。`.stop`、`.prevent`、`.self` 按书写顺序处理，`.capture` 选择捕获阶段。不能把 `.passive` 与 `.prevent` 组合。参见[事件契约](reference/events.zh-CN.md)和[激活示例](../tools/events/Activation.rv)。
 
 ## 保存后的行为
 
@@ -192,7 +194,7 @@ Rust 动作仍然使用普通的 `&mut State`。执行动作后，运行时重�
 
 ## 实例任务和定时器
 
-运行 `ruvue run examples/rust-jobs/App.rv`。在 Rust 动作参数里声明 `&mut Tasks<State>`，方法也可写成 `&mut Tasks<Self>`。宿主自动提供这个参数，模板照常写 `@click="convert"`。声明此参数的脚本可直接使用 `Tasks`、`Cancellation` 和 `TaskError`。
+运行 `ruvue run examples/rust-jobs/App.rv`。在 Rust 动作参数里声明 `&mut Tasks<State>`，方法也可写成 `&mut Tasks<Self>`。宿主自动提供这个参数，模板照常写 `@click="convert()"`。声明此参数的脚本可直接使用 `Tasks`、`Cancellation` 和 `TaskError`。
 
 ```rust
 fn convert(state: &mut State, tasks: &mut Tasks<State>) {
@@ -323,11 +325,13 @@ fn stop(&mut self, tasks: &mut Tasks<Self>) {
 }
 ```
 
-```ts
+以下 JS 示例使用运行时的内容盒选项。当前 TypeScript 声明范围较窄，见[可通过类型检查的用法](layout-events.md)。
+
+```js
 import { document } from "ruvue/host"
 const width = ref(0)
 const observer = new document.defaultView.ResizeObserver(([entry]) => {
-  width.value = entry.contentRect.width
+  if (entry.contentRect) width.value = entry.contentRect.width
 })
 function start() {
   const panel = document.getElementById("panel")

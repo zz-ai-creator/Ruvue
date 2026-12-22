@@ -6,7 +6,7 @@ Start with [Entry.rv](../../examples/rust-tasks/Entry.rv) and its [parent](../..
 
 ```vue
 <Entry v-model="draft" :label="form.label" @submit="add">
-  <template #heading><text>{{ form.label }}</text></template>
+  <template #heading><text class="title">{{ form.label }} ({{ tasks.length }})</text></template>
   <text v-if="draft !== ''">Draft {{ draft }}</text>
 </Entry>
 ```

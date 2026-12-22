@@ -50,3 +50,16 @@ ruvue check tools/m35/Viewport.rv --scenario tools/m35/viewport.json --engine na
 * `toolchain.cli` 表示 CLI 包版本。`applicationLock` 列出工作区锁中的相关包，可能包含未使用的成员。版本不一致值得核查，仅凭锁文件不能断定实际链接了哪个运行时。
 * `toolchain.host` 来自生成宿主的 Cargo 构建产物，包含命中缓存的依赖。空值表示本次操作未检查这些产物。核对 Ruvue 各包和 CLI 的版本，必要时安装匹配的 CLI。宿主源码身份使用 `check --ui --expect-host` 核对。
 * `host.complexScripts.available` 检查 Ruvis 清单，`enabled` 检查 Parley 引擎的实际构建特性。证据不足或含多个版本时返回空值。这些字段涉及中日文等语言的分词和换行，无法证明字体、输入法或双击选词行为。默认不主动启用可选词典。渲染器支持时可在构建或挂载检查中添加 `--complex-scripts`。Cargo 应用可启用匹配的 Ruvis 依赖的 `complex-scripts` 特性。注册表 Ruvis 0.2.6 支持此特性。通过 `--ruvis-path` 指定的源码也须提供此特性。宿主缓存区分是否显式请求该特性。
+
+## 兼容性与常见问题
+
+先用与项目一致的 CLI 查询 `ruvue capabilities --json`，再按问题找对应契约。浏览器对照只能说明被测场景的差异。
+
+| 现象 | 排查顺序 |
+|---|---|
+| 构建或组件导入失败 | 用 `ruvue metadata --json` 找到入口和直接依赖，再用 `ruvue exports kit --json` 核对公开名。将 kit 换成项目别名。见[模块规则](../modules.zh-CN.md)。 |
+| HTML 属性或 Vue 指令被拒绝 | 先查[元素](../reference/elements.zh-CN.md)，再按语言核对[模板](templates.zh-CN.md)和 `rustView`。组件还需检查属性声明与根节点透传。 |
+| CSS 已加载但外观不符 | 先查[声明矩阵](../reference/css.zh-CN.md)，再查[取值限制](../css-scope.zh-CN.md)、选择器、层叠、继承和布局。区分导入成功与像素一致。 |
+| 点击无效或无法取消 | 查[事件接口](../reference/events.zh-CN.md)、处理器签名、禁用状态和传播阶段。事后通知不能撤销已执行的默认行为。 |
+| 脚本查不到元素或尺寸 | 区分未挂载、无匹配与布局尚未交付。按 [Web API](../script-api.zh-CN.md) 核对时序和引擎。 |
+| 保存后没有变化 | 确认处于 `--watch` 会话，检查[热更新](reload.zh-CN.md)诊断和宿主指纹，再决定是否重启。 |

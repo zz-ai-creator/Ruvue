@@ -50,3 +50,16 @@ A dynamic accessible label can be empty even when its type is correct. Mount the
 * `toolchain.cli` gives the CLI package version. `applicationLock` lists matching workspace packages, including unused members. A differing version deserves investigation. It alone does not establish which runtime was linked.
 * `toolchain.host` reports Cargo artifacts for the generated host, including fresh cache hits. A null report means this operation did not inspect those artifacts. Compare the Ruvue package versions with the CLI, then align the installed CLI with the application dependencies if needed. Use `check --ui --expect-host` for source identity.
 * `host.complexScripts.available` checks the Ruvis manifest. `enabled` checks the Parley engine build. Ambiguous or missing evidence yields null. These flags concern word and line segmentation, including Chinese and Japanese. They do not verify fonts, IME, or word selection. The default build leaves optional dictionaries off. With a supported renderer, add `--complex-scripts` to the build or mounted check. For Cargo consumers enable the matching Ruvis dependency's `complex-scripts` feature. Registry Ruvis 0.2.6 provides this feature. Local overrides must also expose it. Host caching distinguishes the explicit request.
+
+## Compatibility and troubleshooting
+
+Start with `ruvue capabilities --json` from the matching CLI. A browser comparison establishes behavior only for the tested scenario.
+
+| Symptom | Check in order |
+|---|---|
+| Build or component import fails | Locate the entry and direct dependencies with `ruvue metadata --json`. Check public names with `ruvue exports kit --json`, replacing kit with the project's alias. See [modules](../modules.md). |
+| HTML attribute or Vue directive rejected | Check the [element](../reference/elements.md), then the [template rules](templates.md) and `rustView` for the language. Check declared props and root fallthrough on components. |
+| CSS loads but looks wrong | Check the [declaration matrix](../reference/css.md), [value limits](../css-scope.md), selector, cascade, inheritance and layout. Successful import alone cannot establish visual parity. |
+| Click ignored or cancellation ineffective | Check the [event interface](../reference/events.md), handler signature, disabled state and propagation phase. A notification received after dispatch cannot undo the action. |
+| Element or geometry missing | Distinguish an unmounted node, an empty query and layout that has not arrived. Check [Web API timing](../script-api.md) and engine support. |
+| Saving has no visible effect | Confirm `--watch`, then check [reload diagnostics](reload.md) and the host fingerprint before restarting. |
