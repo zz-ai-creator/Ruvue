@@ -1383,11 +1383,9 @@
       "value": "1px"
     },
     {
-      "codes": [
-        "RV9001"
-      ],
+      "codes": [],
       "property": "word-spacing",
-      "status": "rejected",
+      "status": "accepted",
       "tag": "text",
       "value": "1px"
     },
@@ -1429,11 +1427,9 @@
       "value": "0 1px 2px black"
     },
     {
-      "codes": [
-        "RV9001"
-      ],
+      "codes": [],
       "property": "overflow-wrap",
-      "status": "rejected",
+      "status": "accepted",
       "tag": "text",
       "value": "anywhere"
     },

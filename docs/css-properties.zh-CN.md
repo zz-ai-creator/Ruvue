@@ -32,7 +32,7 @@
 |---|---|
 | visibility、pointer-events（注册表 0.2.3，候选版已接入 [pointer-events](css-scope.zh-CN.md#指针命中)） | ui/input.rs 的 set_pointer_click 只启用已注册 Group 的主键点击。透明度、禁用和隐藏无障碍节点各自无法提供保留布局、子节点覆盖与命中穿透的组合。 |
 | order | Taffy Style 没有 CSS order 字段。仅修改 z-index 不能改变布局。需要在宿主独立维护布局顺序，同时保留源顺序、焦点和选择器语义。 |
-| word-spacing、overflow-wrap、word-break、text-indent、vertical-align | ui/style.rs 的 Typography 只有字距、特性和字形轴，TextStyle.wrap 是布尔值。整段布局无法用字距替代词距、首行缩进、基线或断行规则。 |
+| text-indent、vertical-align | 首行缩进和基线仍需独立验证。word-spacing、overflow-wrap、word-break 和 line-break 已接入 paragraph-style，范围见 [CSS 支持说明](css-scope.zh-CN.md)。 |
 | text-shadow、text-decoration-color/style、text-underline-offset、caret-color、accent-color | ui/runs.rs 的 TextRun 使用布尔下划线。盒阴影不是字形阴影，编辑器前景色不是插入符颜色，按钮主题无法覆盖所有强调色控件。 |
 | background-size/position/repeat、background-clip/origin、background-blend-mode | ui/layers.rs 的 Field 以边框盒归一化，LayerStyle.blend 合成整个组。图像控件的 fit 和 position 不会建立 CSS 背景定位区、分层裁剪或平铺。 |
 | scroll-behavior、scrollbar-color、touch-action、scroll-snap-type | ui/scroll.rs 的轴、滚动链、位置与可见性缺少独立配色、平滑时序、手势仲裁和吸附目标。 |

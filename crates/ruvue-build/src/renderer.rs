@@ -105,6 +105,17 @@ fn parse(doc: &toml::Table) -> Result<RendererFeatures> {
         }
     }
     Ok(RendererFeatures {
+        run_styles: supports("run-styles"),
+        paragraph_style: supports("paragraph-style"),
+        run_typography: supports("run-typography"),
+        editor_typography: supports("editor-typography"),
+        editor_selectable: supports("editor-selectable"),
+        inline_bidi: supports("inline-bidi")
+            && supports("inline-direction")
+            && supports("inline-context"),
+        run_paragraphs: supports("run-paragraphs") && supports("paragraph-style"),
+        inline_direction: supports("inline-direction") && supports("inline-context"),
+        text_language: supports("text-language"),
         visibility: supports("visibility"),
         text_background: supports("text-background"),
         scroll_axes: supports("scroll-chain-axes"),
@@ -163,10 +174,43 @@ layout-boxes=1
         let caps = doc["package"]["metadata"]["ruvis"]["capabilities"]
             .as_table_mut()
             .unwrap();
+        let markers = "// @run_styles\n// @run_typography\n// @editor_selection_style\n// @paragraph\n// @inline_direction\n// @inline_bidi\n// @run_paragraphs\n// @text_language";
+        assert_eq!(partial.assemble(markers), markers);
+        for name in [
+            "run-styles",
+            "run-typography",
+            "editor-selectable",
+            "paragraph-style",
+            "inline-direction",
+            "inline-bidi",
+            "run-paragraphs",
+            "text-language",
+        ] {
+            caps.insert(name.into(), 1.into());
+        }
         caps.insert("motion-events".into(), 1.into());
         caps.insert("intersection-geometry".into(), 1.into());
         let full = parse(&doc).unwrap();
         assert!(full.standard_input && full.observer_geometry);
+        assert!(!full.inline_direction && !full.inline_bidi && full.run_paragraphs);
+        doc["package"]["metadata"]["ruvis"]["capabilities"]
+            .as_table_mut()
+            .unwrap()
+            .insert("inline-context".into(), 1.into());
+        let text = parse(&doc).unwrap();
+        let code = text.assemble(markers);
+        for method in [
+            "set_run_styles",
+            "set_run_typography",
+            "set_editor_selectable",
+            "set_paragraph_style",
+            "set_inline_direction",
+            "set_inline_bidi",
+            "set_run_paragraphs",
+            "set_text_language",
+        ] {
+            assert!(code.contains(method), "{method}");
+        }
         doc["package"]["metadata"]["ruvis"]["capabilities"]["clip-bounds"] = 0.into();
         assert!(parse(&doc).is_err());
     }

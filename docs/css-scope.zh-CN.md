@@ -117,7 +117,7 @@ ruvue test crates/ruvue-backend-ruvis/examples/Styles.rv --backend ruvis --scena
 
 - **S0 解析**。普通属性名忽略 ASCII 大小写，自定义属性保留原名。grid-gap、grid-row-gap、grid-column-gap 归一为对应 gap 属性。支持已映射的 WebKit Flex、变换、盒模型、appearance 和 user-select 等别名。别名仍经过标准属性校验。固定长度按每英寸 96 个 CSS px 换算 in、cm、mm、q、pt、pc。角度支持 deg、rad、grad、turn。命名颜色沿用现有颜色解析器。outline 单独的零宽度关闭轮廓，Flex 与 Grid 的 normal 间隔为零。
 - **S1 样式计算**。变量替换后按级联顺序处理 flex-flow、place-items、place-content、place-self。单值 place 简写限两轴均合法的值。静态 calc、min、max、clamp 支持数值和可直接比较的长度，比较时相对项须相同。百分比与固定长度需要布局后才能决定大小关系的表达式尚未实现。二维独立属性按 translate、rotate、scale、transform 的顺序合成。位移支持固定长度，缩放支持数值和百分比，旋转限平面内。普通 transform 列表沿用有序子集。
-- **S2 原生映射**。cursor 支持原生光标集合，auto 恢复平台选择。user-select 的 text、none、auto 作用于普通场景文字，未声明时保留原生默认策略。暂不控制编辑器选区。overscroll-behavior 支持两个轴相同的滚轮传播策略，auto 采用 Edge，contain 和 none 采用 Contain。appearance 控制按钮主题、单选和复选控件、进度条原生绘制及单选下拉指示器。控件语义、可访问性和作者绘制仍保留。
+- **S2 原生映射**。cursor 支持原生光标集合，auto 恢复平台选择。user-select 的 text、none、auto 作用于普通场景文字，未声明时保留原生默认策略。检测到 `editor-selectable` 修订 1 后，编辑器也支持这些值。禁选仍可移动插入点和输入，旧渲染器对显式编辑器规则保留诊断。overscroll-behavior 支持两个轴相同的滚轮传播策略，auto 采用 Edge，contain 和 none 采用 Contain。appearance 控制按钮主题、单选和复选控件、进度条原生绘制及单选下拉指示器。控件语义、可访问性和作者绘制仍保留。
 - **S3 底层缺口**。原生居中变换只表达正交列矩阵。非均匀缩放叠加任意角度可能产生剪切。另有以左上角为原点的 set_matrix，若用于 CSS 居中变换还需取得布局后的尺寸并处理后续尺寸变化，此项留在映射层跟进。滚动链不能分别选择水平、垂直策略，也不区分边缘回弹效果。原生光标枚举未覆盖等待、帮助等全部平台光标。上述缺口保留诊断或明确的范围限制。动画时间轴另行规划。
 
 [独立用例](../tools/css-compat/README.md)同时覆盖生成代码的运行时行为与浏览器画面对照。解析成功不会自动计入行为验收。
@@ -224,3 +224,14 @@ disclosure.py 核对两个独立折叠区的键盘和鼠标操作、焦点顺序
 渲染器声明 `pointer-events=1` 时，HTML 盒继承 `pointer-events`。父级设为 `none` 时，子级可用 `auto` 恢复命中。该属性保持键盘聚焦和布局不变。支持全局关键字 `inherit`、`initial`、`unset`。暂不支持 SVG 命中区域。注册表版 Ruvis 0.2.3 继续报告不支持的声明。
 
 [命中测试](../tools/css-compat/pointer_events.py) 在复选框切换级联前后，以 Chrome 为基准检查坐标点击和 Tab 导航。通过 `RUVIS_PATH` 指定具备该能力的渲染器，分别运行默认 Rust 模型和 `--script` 脚本模型。
+
+## 分段文字与段落
+
+检测到 `run-styles` 后，嵌套 span 支持字体栈、纯色背景、下划线、上划线和删除线。`run-typography` 进一步支持逐段字距、OpenType 特性和可变轴。空绑定在样式表中保留对应位置，字形和可用轴取决于实际字体。
+
+`paragraph-style` 支持 word-spacing 长度、word-break（normal、break-all、keep-all）、overflow-wrap 和 word-wrap（normal、anywhere、break-word）、line-break（auto、normal、loose、strict、anywhere）。white-space 仍决定是否允许软换行。auto 使用 normal 的断行强度。
+`text-language` 将继承的语言传给文字整形。`inline-direction` 与 `inline-context` 同时存在时，由原子行内盒组成的块容器可按 RTL 排序。具备 `inline-bidi` 时，原子子项可结合 LTR 或 RTL 使用 isolate、bidi-override 和 isolate-override。排序只作用于盒之间，不反转单个文字叶内部的字形，也不覆盖文字与独立控件混排。具备 `run-paragraphs` 和 `paragraph-style` 时，嵌套 span 可指定词距及断行规则。逐段 lang 还需要 `text-language`。无法映射的写法保留诊断。
+
+运行 `tools/css-compat/inline_bidi.py` 和 `tools/css-compat/run_paragraphs.py`，传入 CLI 路径和 `--browser PATH`，即可将两种 Rust 宿主与 Chrome 对照。前者验证 RGB，后者验证实际占用行数。前者加 `--adjacent` 可复测相邻复选框焦点框的影响。
+
+IR 35 需要重新生成视图并重建宿主。执行 `python tools/css-compat/text_editor.py target/debug/ruvue.exe target/text --exercise` 验证两种 Rust 宿主。测试扩展能力时设置 RUVIS_PATH 并追加 `--modern`。

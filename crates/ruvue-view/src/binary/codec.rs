@@ -236,6 +236,7 @@ tuple!(A:0,B:1);
 tuple!(A:0,B:1,C:2);
 tuple!(A:0,B:1,C:2,D:3);
 tuple!(A:0,B:1,C:2,D:3,E:4,F:5);
+tuple!(A:0,B:1,C:2,D:3,E:4,F:5,G:6,H:7,I:8);
 macro_rules! record{($name:ident{$($field:ident),*$(,)?} $(skip $extra:ident)?)=>{
  impl Wire for $name{
  fn put(&self,w:&mut Writer){$(self.$field.put(w);)*}
@@ -1032,6 +1033,12 @@ impl<'a> Archive<'a> {
             wrap: r.get()?,
             italic: r.get()?,
             underline: r.get()?,
+            inline_direction: r.get()?,
+            inline_bidi: match r.get()? {
+                code @ 0..=6 => code,
+                _ => return Err(BAD),
+            },
+            paragraph: r.get()?,
             runs: r.get()?,
             white_space: r.get()?,
             ellipsis: r.get()?,
@@ -1241,6 +1248,9 @@ pub fn encode(mut view: View) -> Result<Vec<u8>, String> {
         v.wrap.put(&mut w);
         v.italic.put(&mut w);
         v.underline.put(&mut w);
+        v.inline_direction.put(&mut w);
+        v.inline_bidi.put(&mut w);
+        v.paragraph.put(&mut w);
         v.runs.put(&mut w);
         v.white_space.put(&mut w);
         v.ellipsis.put(&mut w);

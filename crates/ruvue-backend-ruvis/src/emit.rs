@@ -399,7 +399,8 @@ fn lower_with_features(
     if let Some(session) = revision {
         session.finish(rules);
     }
-    ui.inline_lines();
+    ui.inline_lines(features.inline_direction)
+        .map_err(|(at, msg)| error(at, msg.into()))?;
     let root = &ui.nodes[0];
     if root.px("width", 480.) * root.px("height", 240.) > 32_000_000. {
         return Err(error(
@@ -449,7 +450,8 @@ fn template_classes(root: &UiNode) -> std::collections::BTreeSet<&str> {
 }
 
 impl StaticUi {
-    fn inline_lines(&mut self) {
+    fn inline_lines(&mut self, native_direction: bool) -> Result<(), (usize, &'static str)> {
+        let mut bidi = vec![false; self.nodes.len()];
         let mut groups = vec![(false, true); self.nodes.len()];
         for child in &self.nodes {
             let Some(parent) = child.parent else { continue };
@@ -480,10 +482,28 @@ impl StaticUi {
                         .any(crate::style::Style::block_container)
             })
             .collect::<Vec<_>>();
+        for child in &self.nodes {
+            if child
+                .live_styles
+                .iter()
+                .chain(child.styles.iter())
+                .any(|s| s.inline_bidi != 0)
+            {
+                let Some(parent) = child.parent.filter(|&i| lines[i]) else {
+                    return Err((
+                        child.byte,
+                        "unicode-bidi requires atomic inline children of a block container",
+                    ));
+                };
+                bidi[parent] = true;
+            }
+        }
         let mut owners = BTreeMap::new();
         for (n, &line) in self.nodes.iter_mut().zip(&lines) {
             let item = n.parent.is_some_and(|id| lines[id]);
-            n.style_owner = *owners.entry((n.style_owner, line, item)).or_insert(n.id);
+            n.style_owner = *owners
+                .entry((n.style_owner, line, item, bidi[n.id]))
+                .or_insert(n.id);
             if line || item {
                 for s in Arc::make_mut(&mut n.styles)
                     .iter_mut()
@@ -493,11 +513,19 @@ impl StaticUi {
                         s.inline_item();
                     }
                     if line {
+                        let rtl = s
+                            .layout
+                            .get("direction")
+                            .is_some_and(|v| v.ends_with("::Rtl"));
+                        if native_direction && s.block_container() && (rtl || bidi[n.id]) {
+                            s.inline_direction = Some(rtl);
+                        }
                         s.inline_line();
                     }
                 }
             }
         }
+        Ok(())
     }
 
     fn tab_boundary(&self) -> &'static str {

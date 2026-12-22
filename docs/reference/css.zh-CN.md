@@ -200,7 +200,7 @@
 | div | `overflow` | `hidden` | 接受  |
 | div | `overflow-block` | `auto` | 接受  |
 | div | `overflow-inline` | `hidden` | 接受  |
-| text | `overflow-wrap` | `anywhere` | 拒绝 RV9001 |
+| text | `overflow-wrap` | `anywhere` | 接受  |
 | div | `overflow-x` | `scroll` | 接受  |
 | div | `overflow-y` | `auto` | 接受  |
 | div | `overscroll-behavior` | `contain` | 接受  |
@@ -240,5 +240,5 @@
 | div | `width` | `50%` | 接受  |
 | div | `width` | `calc(100% - 4px)` | 接受  |
 | div | `width` | `2em` | 接受  |
-| text | `word-spacing` | `1px` | 拒绝 RV9001 |
+| text | `word-spacing` | `1px` | 接受  |
 | div | `z-index` | `2` | 接受  |

@@ -109,7 +109,7 @@ pub(super) fn prepare(
             if !phrasing(c)
                 || c.attributes.iter().any(|a| {
                     c.tag != "span"
-                        || (a.name != "class"
+                        || (!matches!(a.name.as_str(), "class" | "lang")
                             && !ruvue_compiler::elements::metadata_attribute(
                                 &c.source_tag,
                                 &a.name,
@@ -119,7 +119,7 @@ pub(super) fn prepare(
             {
                 return Err(error(
                     c.byte,
-                    "Inline runs support text, br and nested spans with static classes".into(),
+                    "Inline runs support text, br and nested spans with static classes and language tags".into(),
                 ));
             }
             match &c.content {
@@ -168,7 +168,22 @@ pub(super) fn emit_runs(out: &mut String, node: &StaticNode, link: &Link) {
     out.push_str("run_styles:&[");
     if !link.runs.is_empty() || node.live_styles.iter().any(|s| !s.runs.is_empty()) {
         for style in node.live_styles.iter() {
-            write!(out, "&{:?},", style.runs).unwrap();
+            out.push_str("&[");
+            for (
+                size,
+                weight,
+                color,
+                alpha,
+                italic,
+                underline,
+                (families, background, strike, overline),
+                (spacing, features, axes),
+                (language, paragraph),
+            ) in &style.runs
+            {
+                write!(out,"({size:?},{weight},{color},{alpha},{italic},{underline},(&{families:?},{background:?},{strike},{overline}),({spacing:?},&{features:?},&{axes:?}),({language:?},{paragraph:?})),").unwrap();
+            }
+            out.push_str("],");
         }
     }
     out.push_str("],");

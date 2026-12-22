@@ -73,6 +73,12 @@ pub(crate) struct Style {
     wrap: bool,
     italic: bool,
     underline: bool,
+    strike: bool,
+    overline: bool,
+    pub(crate) inline_direction: Option<bool>,
+    // 0 normal, then LTR/RTL pairs for isolate, override and isolate-override.
+    pub(crate) inline_bidi: u8,
+    pub(crate) paragraph: Option<ruvue_view::binary::Paragraph>,
     pub(crate) runs: Vec<RunPaint>,
     white_space: Option<bool>,
     #[serde(skip)]
@@ -690,8 +696,11 @@ fn corner_radius(key: &str) -> bool {
 
 fn has_computed_reset(key: &str, node: &UiNode, features: crate::RendererFeatures) -> bool {
     match key {
+        "word-spacing" | "word-break" | "overflow-wrap" | "word-wrap" | "line-break" => {
+            features.paragraph_style
+        }
         "cursor" => true,
-        "user-select" => !crate::elements::is_editor(node),
+        "user-select" => features.editor_selectable || !crate::elements::is_editor(node),
         "pointer-events" => features.pointer_events,
         "visibility" => features.visibility,
         "overscroll-behavior" | "overscroll-behavior-x" | "overscroll-behavior-y" => {
@@ -747,7 +756,7 @@ use ruvue_css::perceptual;
 mod typography;
 // Quantize the 40/3 px UA control font to the 1/64 px layout grid.
 const CONTROL_SIZE: f32 = 853. / 64.;
-type RunPaint = (f32, u16, u32, bool, bool, bool);
+use ruvue_view::binary::RunPaint;
 mod values;
 use values::Length;
 pub use values::STATIC_MATH_FUNCTIONS;
@@ -862,6 +871,16 @@ fn candidate_property(tag: &str, name: &str) -> bool {
                 | "font-style"
                 | "text-decoration"
                 | "text-decoration-line"
+                | "font-family"
+                | "background-color"
+                | "letter-spacing"
+                | "font-feature-settings"
+                | "font-variation-settings"
+                | "word-spacing"
+                | "word-break"
+                | "overflow-wrap"
+                | "word-wrap"
+                | "line-break"
         ),
         "text" => {
             !matches!(
@@ -1231,6 +1250,9 @@ impl Style {
             style.wrap = p.wrap;
             style.italic = p.italic;
             style.underline = p.underline;
+            style.strike = p.strike;
+            style.overline = p.overline;
+            style.paragraph = p.paragraph;
             style.white_space = p.white_space;
             style.scheme.clone_from(&p.scheme);
             style.weight = p.weight;
@@ -1527,6 +1549,12 @@ impl Style {
                             || !part.bytes().all(|c| c.is_ascii_alphanumeric())
                     }) {
                         return Err((attr.byte, "Expected a language tag".into()));
+                    }
+                    if node.tag == "span" && !viewport.features.run_paragraphs {
+                        return Err((
+                            attr.byte,
+                            "Inline lang requires Ruvis run-paragraphs".into(),
+                        ));
                     }
                     style.language = Some(attr.value.clone());
                 }
@@ -1975,6 +2003,22 @@ impl Style {
                             | "text-decoration"
                             | "text-decoration-line"
                     )
+                    && !(viewport.features.run_paragraphs
+                        && matches!(
+                            d.name.as_str(),
+                            "word-spacing"
+                                | "line-break"
+                                | "word-break"
+                                | "overflow-wrap"
+                                | "word-wrap"
+                        ))
+                    && !(viewport.features.run_styles
+                        && matches!(d.name.as_str(), "font-family" | "background-color"))
+                    && !(viewport.features.run_typography
+                        && matches!(
+                            d.name.as_str(),
+                            "font-variation-settings" | "font-feature-settings" | "letter-spacing"
+                        ))
                     && !d.name.starts_with("--")
                 {
                     return Err((d.byte, format!("Inline span does not support {}", d.name)));
@@ -2139,6 +2183,20 @@ impl Style {
                         parent.unwrap_or(&initial)
                     };
                     match d.name.as_str() {
+                        "word-spacing" | "word-break" | "overflow-wrap" | "word-wrap"
+                        | "line-break"
+                            if viewport.features.paragraph_style =>
+                        {
+                            let p = style.paragraph.get_or_insert_with(Default::default);
+                            let from = src.paragraph.unwrap_or_default();
+                            match d.name.as_str() {
+                                "word-spacing" => p.0 = from.0,
+                                "word-break" => p.1 = from.1,
+                                "line-break" => p.3 = from.3,
+                                _ => p.2 = from.2,
+                            }
+                            return Ok(());
+                        }
                         "color" => {
                             style.color = src.color;
                             style.text_alpha = src.text_alpha;
@@ -2267,8 +2325,34 @@ impl Style {
                     };
                     return Ok(());
                 }
+                if d.name == "unicode-bidi" && viewport.features.inline_bidi {
+                    let rtl = u8::from(
+                        style
+                            .layout
+                            .get("direction")
+                            .is_some_and(|s| s.ends_with("::Rtl")),
+                    );
+                    style.inline_bidi = match v {
+                        "normal" | "unset" | "initial" => 0,
+                        "isolate" => 1 + rtl,
+                        "bidi-override" => 3 + rtl,
+                        "isolate-override" => 5 + rtl,
+                        _ => return Err((d.byte, format!("Unsupported unicode-bidi: {v}"))),
+                    };
+                    return Ok(());
+                }
+                if viewport.features.paragraph_style && style.apply_paragraph(&d.name, v).is_some()
+                {
+                    return Ok(());
+                }
+                if viewport.features.run_styles
+                    && matches!(d.name.as_str(), "text-decoration" | "text-decoration-line")
+                    && style.apply_decoration(v).is_some()
+                {
+                    return Ok(());
+                }
                 if d.name == "user-select"
-                    && !crate::elements::is_editor(node)
+                    && (viewport.features.editor_selectable || !crate::elements::is_editor(node))
                     && matches!(
                         v,
                         "text" | "none" | "auto" | "inherit" | "initial" | "unset"
@@ -3048,22 +3132,25 @@ impl Style {
         }
         if !node.inline_children.is_empty() {
             let mut paints = Vec::new();
-            style.run_paints(&node.inline_children, rules, state, viewport, &mut paints)?;
+            style.run_paints(
+                &node.inline_children,
+                rules,
+                state,
+                viewport,
+                &mut paints,
+                false,
+            )?;
             style.runs = paints;
-        } else if node.tag == "text" && (style.italic || style.underline) {
-            style.runs.push((
-                style.size.unwrap_or(16.),
-                style.weight.unwrap_or(400),
-                style.text_alpha.or(style.color).unwrap_or(0),
-                style.text_alpha.is_some(),
-                style.italic,
-                style.underline,
-            ));
+        } else if node.tag == "text"
+            && (style.italic || style.underline || style.strike || style.overline)
+        {
+            style.runs.push(style.run_paint(false));
         }
         // A software fill covers the draw clip in Ruvis 0.2.3 (CSS-43).
         // Never change overflow to make it match a background rectangle.
         if matches!(node.tag.as_str(), "text" | "span")
             && !(viewport.features.text_background && node.tag == "text")
+            && !(viewport.features.run_styles && node.tag == "span")
             && style.text_background().is_some()
             && (node.tag == "span"
                 || style.visible_overflow.contains(&true)

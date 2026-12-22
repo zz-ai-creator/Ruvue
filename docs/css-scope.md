@@ -121,7 +121,7 @@ The [generated inventory](reference/css.md) lists accepted probes and diagnostic
 
 - **S0.** Property names are ASCII case insensitive except custom properties. The three grid gap aliases and selected vendor spellings use canonical property validation. Absolute lengths use 96 CSS pixels per inch, including cm, mm, q, pt and pc. Angles include deg, grad, rad and turn. A zero outline clears the ring. Flex and Grid resolve normal gaps to zero.
 - **S1.** The cascade expands flex-flow and one or two keyword place-items, place-self and place-content values after variable substitution. Both axes must accept their values. Static calc, min, max and clamp support numbers and lengths whose relative terms agree for comparisons. Comparing percentages with absolute pixels at layout time remains unsupported. Individual 2D translate, rotate and scale precede the ordered transform list. Scale accepts percentages. Translation requires resolved lengths.
-- **S2.** Cursor keywords map to native cursors. Explicit user-select text, none and auto apply to ordinary scene text. Editors retain their own selection policy. Equal-axis overscroll-behavior controls wheel chaining on scroll containers. Auto uses Edge. Contain and none use Contain. Appearance maps to button themes, native checkbox, radio and progress paint, and the single-select indicator. Author paint and accessible semantics are retained.
+- **S2.** Cursor keywords map to native cursors. Explicit user-select text, none and auto apply to ordinary scene text. With `editor-selectable` revision 1 these values also control editor range selection. Turning selection off still allows typing and caret movement. Other builds diagnose explicit editor rules. Equal-axis overscroll-behavior controls wheel chaining on scroll containers. Auto uses Edge. Contain and none use Contain. Appearance maps to button themes, native checkbox, radio and progress paint, and the single-select indicator. Author paint and accessible semantics are retained.
 - **S3 gaps.** The center-based transform cannot represent arbitrary shear. The separate top-left set_matrix API requires post-layout size and origin handling in Ruvue. Axis-specific wheel chaining, separate edge effects and additional platform cursors such as wait and help are outside this native API. Animation timelines are tracked separately.
 
 ## Structural state and generated content
@@ -227,3 +227,32 @@ External declarations whose winning value contains a missing or cyclic variable 
 With a renderer advertising `pointer-events=1`, HTML boxes inherit `pointer-events`. A child can explicitly restore `auto` under `none`. The property leaves keyboard focus and layout unchanged. The supported CSS-wide keywords are `inherit`, `initial` and `unset`. SVG hit regions are outside this subset. Registry Ruvis 0.2.3 retains the unsupported-declaration diagnostic.
 
 [The hit test](../tools/css-compat/pointer_events.py) compares coordinate clicks and Tab navigation against Chrome before and after a checkbox changes the cascade. Run with a capable renderer via `RUVIS_PATH`, once with the Rust model and again with `--script`.
+
+## Text runs and paragraphs
+
+With `run-styles`, nested spans support font stacks, solid background colors,
+underline, overline and line-through. With `run-typography` they also carry
+letter spacing, OpenType features and variable axes. An empty binding keeps
+its position in the run tables. Available axes and glyphs depend on the font.
+
+`paragraph-style` enables word-spacing lengths, word-break (normal, break-all,
+keep-all), overflow-wrap and word-wrap (normal, anywhere, break-word), and
+line-break (auto, normal, loose, strict, anywhere). White-space still controls
+soft wrapping. The renderer uses normal strictness for auto.
+`text-language` passes the inherited language to shaping.
+`inline-direction` with `inline-context` enables explicit RTL ordering for
+block lines made of atomic inline boxes. With `inline-bidi`, atomic children
+support isolate, bidi-override and isolate-override with LTR or RTL direction.
+This orders boxes only. It does not reorder glyphs within a single text leaf
+or enable mixed controls and text. With `run-paragraphs` and `paragraph-style`,
+nested spans can specify word spacing and line breaking. Span lang also
+requires `text-language`. Unsupported mappings retain diagnostics.
+
+Compare both Rust hosts against Chrome with `tools/css-compat/inline_bidi.py`
+and `tools/css-compat/run_paragraphs.py` using the CLI path and `--browser PATH`.
+The former checks RGB, the latter counts occupied lines. The optional
+`--adjacent` bidi probe includes the neighboring checkbox focus ring.
+
+Regenerate the view and rebuild the host together for IR 35.
+Run `python tools/css-compat/text_editor.py target/debug/ruvue.exe target/text --exercise`.
+Set RUVIS_PATH and add `--modern` for the extended renderer fixture.
