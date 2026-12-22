@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 ROOT = Path(__file__).resolve().parents[1]
 SUITE = ROOT / "tools/css-compat"
@@ -18,7 +19,12 @@ PYTHON = [sys.executable, "-X", "utf8", "-u"]
 
 def run(*args, cwd=ROOT):
     print("Running", *args, flush=True)
-    subprocess.run(args, cwd=cwd, check=True)
+    start = time.monotonic()
+    try:
+        subprocess.run(args, cwd=cwd, check=True)
+    finally:
+        with (OUT / "timings.jsonl").open("a", encoding="utf8") as log:
+            print(json.dumps(dict(command=list(map(str, args)), seconds=time.monotonic()-start)), file=log)
 
 
 def check_inputs():
@@ -84,6 +90,7 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     report = OUT / ("core.json" if args.core else "desktop.json")
     report.unlink(missing_ok=True)
+    (OUT / "timings.jsonl").unlink(missing_ok=True)
     check_inputs()
     run(*PYTHON, SUITE / "test_verify.py")
     if not args.core:
@@ -105,8 +112,15 @@ def main():
         "contracts_are_available_without_a_project_and_during_repairs")
     profile = "debug" if args.core else "release"
     flags = [] if args.core else ["--release"]
-    run("cargo", "build", "--locked", "-p", "ruvue-cli", "--target-dir", ROOT / "target", *flags)
     cli = ROOT / "target" / profile / ("ruvue.exe" if os.name == "nt" else "ruvue")
+    if os.getenv("RUVUE_FP") == "1" and not args.core:
+        from ci_fingerprint import STATE, read
+        state = read(STATE)
+        if ("shell" in state["matches"] and cli.is_file()
+                and hashlib.sha256(cli.read_bytes()).hexdigest() == state["cli"]):
+            evidence["shellSource"] = state["source"]
+    if "shellSource" not in evidence:
+        run("cargo", "build", "--locked", "-p", "ruvue-cli", "--target-dir", ROOT / "target", *flags)
     digest = hashlib.sha256(cli.read_bytes()).hexdigest()
     # Published references describe the Cargo.lock renderer. Desktop probes
     # separately exercise the additional capabilities in the specified tree.

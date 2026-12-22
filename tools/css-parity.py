@@ -603,7 +603,7 @@ def main():
     options = parser.parse_args()
     if options.case and options.inline_widths:
         parser.error("Select either a case or intrinsic widths")
-    if options.reuse_references:
+    if options.reuse_references or os.getenv("RUVUE_FP") == "1":
         REFERENCE_CACHE = (OUTPUT / "reference-cache", options.channel)
     if options.case or options.reuse_references:
         OUTPUT = OUTPUT / "runs" / f"{time.time_ns()}-{os.getpid()}"

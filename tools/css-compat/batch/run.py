@@ -243,8 +243,12 @@ def individual(cli, inputs, cases, engine, work, paints, report):
 def replay(cli, inputs, cases, engine, slot, work, paints, report, prefix=""):
     report["active"] = "prepare"
     start = time.monotonic()
+    env = dict(os.environ, RUVUE_PREPARE_OFFLINE=engine, RUVUE_DEV_HOST="required")
+    pool = work.parent.parent / "fp-pool"
+    if env.get("RUVUE_FP") == "1" and pool.is_dir():
+        env["RUVUE_VERIFIED_POOL"] = str(pool)
     run = subprocess.run([cli, "--json"], input=encode(dict(slot=str(slot), cases=inputs)),
-        env=dict(os.environ, RUVUE_PREPARE_OFFLINE=engine, RUVUE_DEV_HOST="required"),
+        env=env,
         capture_output=True, timeout=1800)
     report["prepareSeconds"] = time.monotonic() - start
     (work / (prefix + "compiler.log")).write_bytes(run.stderr)

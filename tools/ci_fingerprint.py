@@ -1,0 +1,311 @@
+"""Windows Verification receipts. Only Actions authenticates the source run and ZIP."""
+import ctypes
+import datetime as dt
+import hashlib
+import io
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import time
+import urllib.request
+import urllib.error
+import zipfile
+
+from ci_evidence import BASE, ROOT, check, read, require, visual_receipts
+
+OUT = ROOT / "target"
+LOG = OUT / "verification"
+PACK = OUT / "fp-out"
+REF = OUT / "css-parity/reference-cache"
+CLI = OUT / "release/ruvue.exe"
+STATE = LOG / "fingerprints.json"
+ARTIFACT = "desktop-fp-v1"
+WORKFLOW = ".github/workflows/verification.yml"
+POOL = OUT / "fp-pool"
+LIMIT = 512 * 1024 * 1024
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def key(value):
+    return digest(json.dumps(value, sort_keys=True).encode())
+
+
+def save(path, value):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(value, indent=2), encoding="utf8")
+
+
+def fingerprints():
+    def command(*args):
+        return subprocess.check_output(args, cwd=ROOT).decode().strip()
+
+    env = os.environ
+    fonts = read(LOG / "windows-fonts.json")
+    chrome = Path(env["ProgramFiles"]) / "Google/Chrome/Application/chrome.exe"
+    visual = dict(image=env["ImageVersion"], profile=env["RUVUE_VISUAL_PROFILE"],
+                  browser=digest(chrome.read_bytes()), version=env["CHROME_VERSION"],
+                  dpi=ctypes.windll.user32.GetDpiForSystem(), zone=time.tzname,
+                  fonts=fonts, python=sys.version, packages=command(sys.executable, "-m", "pip", "freeze"),
+                  parity=digest((ROOT / "tools/css-parity.py").read_bytes()))
+    require(visual["dpi"] and visual["image"] and visual["version"] and fonts["fonts"], "Unknown desktop")
+    tools = dict(visual=visual, toolchain=command("rustc", "-vV"), cargo=command("cargo", "-Vv"),
+                 node=command("node", "-v"), npm=command("npm.cmd", "-v"),
+                 typescript=digest(Path(env["RUVUE_TSC_JS"]).read_bytes()),
+                 root=str(ROOT), arch=env["RUNNER_ARCH"], renderer=env["RUVUE_PIN"],
+                 settings={k: env.get(k) for k in ("CARGO_INCREMENTAL", "CARGO_PROFILE_DEV_DEBUG",
+                           "RUSTFLAGS", "RUSTC_WRAPPER", "CARGO_BUILD_TARGET", "CARGO_ENCODED_RUSTFLAGS",
+                           "RUVUE_CI_CHROME", "RUVUE_VERIFY_REGISTRY", "RUVIS_PATH")})
+    # Include all tracked build inputs, even emit templates and build scripts.
+    tree = command("git", "ls-files", "-s", "-z", "--", ".", ":(exclude)docs/media",
+                   ":(exclude)tools/css-compat/visual-cases.json")
+    require(tree and env["RUVUE_PIN"] == fonts["renderer"], "Incomplete source identity")
+    return dict(chrome=key(visual), shell=key([tree, tools]), desktop=key([env["GITHUB_SHA"], tools]))
+
+
+def trusted(run, repo, now):
+    return (run["event"] == "push" and run["status"] == "completed" and run["conclusion"] == "success"
+            and run["path"] == WORKFLOW and run["head_repository"]["full_name"] == repo
+            and re.fullmatch(r"main|release/[0-9]+\.[0-9]+", run["head_branch"]) is not None
+            and 0 <= (now - dt.datetime.fromisoformat(run["created_at"].replace("Z", "+00:00"))).total_seconds() < 86400 * 3)
+
+
+def request(path):
+    return urllib.request.Request("https://api.github.com/repos/" + os.environ["GITHUB_REPOSITORY"] + path,
+                                  headers={"Authorization": "Bearer " + os.environ["GH_TOKEN"]})
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        return None
+
+
+def api(path):
+    with urllib.request.build_opener(NoRedirect).open(request(path), timeout=15) as response:
+        return json.load(response)
+
+
+def unpack(content, expected):
+    require(expected == "sha256:" + digest(content), "Wrong Actions archive digest")
+    with zipfile.ZipFile(io.BytesIO(content)) as archive:
+        names = archive.namelist()
+        require(len(names) == len(set(names)) and sum(x.file_size for x in archive.infolist()) <= LIMIT,
+                "Duplicate or oversized receipt")
+        return {name: archive.read(name) for name in names}
+
+
+def download(artifact):
+    url = "/actions/artifacts/" + str(artifact["id"]) + "/zip"
+    try:
+        urllib.request.build_opener(NoRedirect).open(request(url), timeout=15).close()
+    except urllib.error.HTTPError as redirect:
+        if redirect.code != 302 or not redirect.headers["Location"].startswith("https://"):
+            raise
+        # The signed storage URL receives no repository credentials.
+        with urllib.request.urlopen(redirect.headers["Location"], timeout=60) as response:
+            return unpack(response.read(LIMIT + 1), artifact["digest"])
+    raise ValueError("Expected signed artifact URL")
+
+
+def candidate():
+    repo = os.environ["GITHUB_REPOSITORY"]
+    runs = api("/actions/workflows/verification.yml/runs?event=push&status=success&per_page=30")
+    now = dt.datetime.now(dt.timezone.utc)
+    eligible = [r for r in runs["workflow_runs"] if trusted(r, repo, now)]
+    eligible.sort(key=lambda r: r["head_sha"] != os.environ["GITHUB_SHA"])
+    for run in eligible[:5]:
+        url = "/actions/runs/" + str(run["id"])
+        items = api(url + "/artifacts?name=" + ARTIFACT)["artifacts"]
+        if not items or items[0]["expired"]:
+            continue
+        jobs = api(url + "/jobs?per_page=100")["jobs"]
+        passed = {job["name"] for job in jobs if job["conclusion"] == "success"}
+        if {"Ruvue Gate", "desktop", "reference / reference"} <= passed:
+            return run, download(items[0])
+    return None
+
+
+def validate(files, state, source):
+    meta = json.loads(files["manifest.json"])
+    require(meta["revision"] == source["head_sha"] and meta["run"] == str(source["id"])
+            and meta["attempt"] == str(source["run_attempt"]), "Wrong run")
+    require(meta["files"] == {n: digest(b) for n, b in files.items() if n != "manifest.json"}, "Bad receipt")
+    require(time.time() < meta["expires"] <= time.time() + 3 * 86400, "Expired evidence")
+    matches = {k for k in ("desktop", "shell", "chrome") if meta["keys"][k] == state["keys"][k]}
+    if "shell" in matches:
+        require(digest(files["cli.bin"]) == json.loads(files["desktop.json"])["cli_sha256"], "Wrong CLI")
+    if "desktop" in matches:
+        require(source["head_sha"] == state["revision"] and matches == {"desktop", "shell", "chrome"},
+                "Incomplete desktop key")
+        report, desktop, batch = [json.loads(files[n + ".json"]) for n in ("report", "desktop", "batch")]
+        require("receipt" not in report and report["renderer"] == state["renderer"], "Chained or wrong renderer")
+        require(digest(files["batch.json"]) == desktop["suite"]["batch"]["report_sha256"]
+                and digest(files["prime.png"]) == batch["fontPrime"], "Wrong batch artifacts")
+        visual_receipts(batch, read(ROOT / "tools/css-compat/native-goldens.json"))
+        inventory = check(report, desktop, batch, read(BASE), state["revision"], "L3")
+        require(inventory == json.loads(files["inventory.json"]), "Changed coverage")
+    return matches
+
+
+def restore(state, source, files):
+    matches = validate(files, state, source)
+    if "chrome" in matches:
+        REF.mkdir(parents=True, exist_ok=True)
+        for name, data in files.items():
+            if re.fullmatch(r"[0-9a-f]{64}\.json", name):
+                (REF / name).write_bytes(data)
+    if "shell" in matches:
+        CLI.parent.mkdir(parents=True, exist_ok=True)
+        CLI.write_bytes(files["cli.bin"])
+        for name, data in files.items():
+            if re.fullmatch(r"[0-9a-f]{32}\.(exe|json)", name):
+                POOL.mkdir(parents=True, exist_ok=True)
+                (POOL / name).write_bytes(data)
+    if "desktop" in matches:
+        desktop = json.loads(files["desktop.json"])
+        directory = Path(desktop["suite"]["batch"]["directory"])
+        require(directory.resolve().parent == (OUT / "css-batch").resolve(), "Different workspace")
+        (directory / "font-prime").mkdir(parents=True, exist_ok=True)
+        (directory / "font-prime/alphabet.png").write_bytes(files["prime.png"])
+        (directory / "report.json").write_bytes(files["batch.json"])
+        save(OUT / "css-seal/desktop.json", desktop)
+        save(OUT / "css-gates/summary.json", desktop["suite"])
+        (LOG / "source-l3.json").write_bytes(files["report.json"])
+    if matches:
+        state["expires"] = json.loads(files["manifest.json"])["expires"]
+    state.update(matches=sorted(matches), source=source["html_url"], cli=digest(files["cli.bin"]))
+
+
+def prepare():
+    start = time.monotonic()
+    env = os.environ
+    state = dict(matches=[], revision=env["GITHUB_SHA"], renderer=env["RUVUE_PIN"])
+    token = env.pop("GH_TOKEN")
+    state["keys"] = fingerprints()
+    state["expires"] = int(time.time()) + 3 * 86400
+    try:
+        if env["GITHUB_EVENT_NAME"] in ("push", "schedule"):
+            env["GH_TOKEN"] = token
+            found = candidate()
+            del env["GH_TOKEN"]
+            if found and env["GITHUB_EVENT_NAME"] == "push":
+                restore(state, *found)
+            elif found and "desktop" in validate(found[1], state, found[0]):
+                save(LOG / "expected.json", snapshot(found[1]))
+    except Exception as error:
+        # Never log signed URLs. A cache miss cannot authorize reuse.
+        state.update(matches=[], miss=type(error).__name__)
+        print("::warning::Desktop receipt unavailable", state["miss"])
+        CLI.unlink(missing_ok=True)
+        for path in POOL.glob("*"):
+            path.unlink()
+        for path in REF.glob("*.json"):
+            path.unlink()
+    state["lookupSeconds"] = round(time.monotonic() - start, 3)
+    save(STATE, state)
+    print(json.dumps(state))
+
+
+def snapshot(files):
+    batch = json.loads(files["batch.json"])
+    return dict(inventory=json.loads(files["inventory.json"]),
+                cases={name: {k: data.get(k) for k in ("files", "pixels", "chrome", "scenario")}
+                       for name, data in batch["inputs"].items()})
+
+
+def pooled(batch):
+    for run in (batch, batch["quickjs"]):
+        yield from run["hosts"]
+
+
+def add_pool(files, batch):
+    for host in pooled(batch):
+        binary = Path(host["executable"])
+        ident = host["cache"]["key"]
+        require(re.fullmatch("[0-9a-f]{32}", ident), "Invalid pooled host")
+        if host["cache"].get("verifiedPool"):
+            index = read(POOL / (ident + ".json"))
+        else:
+            index = {n: digest((binary.parent / n).read_bytes())
+                     for n in ("main.rs", "Cargo.toml", "Cargo.lock")}
+        data = binary.read_bytes()
+        index["exe"] = digest(data)
+        files[ident + ".exe"] = data
+        files[ident + ".json"] = json.dumps(index).encode()
+
+
+def seal():
+    state = read(STATE)
+    report = read(LOG / "report.json")
+    batch = read(LOG / "batch.json")
+    parity = read(OUT / "css-parity/report.json") if "receipt" not in report else {}
+    hits = sum(bool(x.get("reused")) for x in parity.get("references", {}).values())
+    stats = dict(lookup=state["lookupSeconds"], matches=state["matches"], chromeHits=hits,
+                 source=state.get("source"), seconds=report["seconds"], cases=len(batch["inputs"]),
+                 hosts=sum(len(r.get("hosts", [])) for r in (batch, batch["generated"], batch["quickjs"])),
+                 referenceSeconds=batch["referenceSeconds"], batchSeconds=batch["seconds"])
+    stats["poolHits"] = sum(bool(h["cache"].get("verifiedPool")) for h in pooled(batch))
+    if "receipt" in report:
+        stats["originalL3Seconds"] = read(LOG / "source-l3.json")["seconds"]
+    save(LOG / "fp-metrics.json", stats)
+    with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf8") as out:
+        print("Desktop fingerprint metrics", json.dumps(stats), file=out)
+    if os.environ["GITHUB_EVENT_NAME"] == "schedule":
+        require(not state["matches"] and not hits and "receipt" not in report, "Daily run must be cold")
+    if report["level"] != "L3" or "receipt" in report or "keys" not in state:
+        return
+    desktop = read(OUT / "css-seal/desktop.json")
+    prime = Path(desktop["suite"]["batch"]["directory"]) / "font-prime/alphabet.png"
+    paths = [LOG / (n + ".json") for n in ("report", "inventory", "batch")]
+    paths += [OUT / "css-seal/desktop.json", *REF.glob("*.json")]
+    files = {p.name: p.read_bytes() for p in paths}
+    files.update({"cli.bin": CLI.read_bytes(), "prime.png": prime.read_bytes()})
+    if (LOG / "expected.json").exists():
+        require(snapshot(files) == read(LOG / "expected.json"), "Cold inventory or pixel drift")
+    add_pool(files, batch)
+    save(PACK / "manifest.json", dict(revision=state["revision"], keys=state["keys"], expires=state["expires"],
+         run=os.environ["GITHUB_RUN_ID"], attempt=os.environ["GITHUB_RUN_ATTEMPT"],
+         files={name: digest(data) for name, data in files.items()}))
+    for name, data in files.items():
+        (PACK / name).write_bytes(data)
+
+
+def benchmark():
+    """Same-run experiment, after the real gate. Never export the warm report as a receipt."""
+    start = time.monotonic()
+    env = os.environ
+    ident = env["GITHUB_RUN_ID"]
+    artifacts = api("/actions/runs/" + ident + "/artifacts?name=" + ARTIFACT)["artifacts"]
+    files = download(artifacts[0])
+    del env["GH_TOKEN"]
+    source = dict(id=ident, head_sha=env["GITHUB_SHA"], run_attempt=env["GITHUB_RUN_ATTEMPT"],
+                  html_url=env["GITHUB_SERVER_URL"] + "/" + env["GITHUB_REPOSITORY"] + "/actions/runs/" + ident)
+    original = read(STATE)
+    state = dict(original, keys=fingerprints())
+    restore(state, source, files)
+    require("desktop" in state["matches"], "Warm benchmark missed")
+    warm = LOG / "warm.json"
+    save(STATE, state)
+    try:
+        subprocess.run([sys.executable, "tools/verify.py", "--level", "L3", "--report", warm], check=True)
+    finally:
+        save(STATE, original)
+    report = read(warm)
+    actual = check(report, read(OUT / "css-seal/desktop.json"), read(LOG / "batch.json"),
+                   read(BASE), state["revision"], "L3")
+    require(actual == read(LOG / "inventory.json") and report.get("receipt") == source["html_url"],
+            "Warm inventory drift")
+    timing = dict(cold=read(LOG / "report.json")["seconds"], warm=round(time.monotonic()-start, 3),
+                  stages=len(actual["stages"]), tests=len(actual["tests"]), cases=len(actual["cases"]))
+    save(LOG / "comparison.json", timing)
+    with open(env["GITHUB_STEP_SUMMARY"], "a", encoding="utf8") as summary:
+        print("Same-run desktop L3 including warm download", json.dumps(timing), file=summary)
+
+
+if __name__ == "__main__":
+    {"prepare": prepare, "seal": seal, "benchmark": benchmark}[sys.argv[1]]()

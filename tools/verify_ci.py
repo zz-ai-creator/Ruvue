@@ -88,7 +88,8 @@ def summary(path, previous):
     for s in report["stages"]:
         name = s["name"]
         timings[name] = s.get("seconds")
-        rows.append(f"| {name} | {s['status']} | {timings[name]} | {old.get(name, '-')} | "
+        status = "L3 receipt" if s.get("receipt") else s["status"]
+        rows.append(f"| {name} | {status} | {timings[name]} | {old.get(name, '-')} | "
                     f"{s.get('compiled','-')} | {s.get('fresh','-')} | {s.get('link_targets','-')} |")
     print("\n".join(rows))
     Path(previous).parent.mkdir(exist_ok=True, parents=True)

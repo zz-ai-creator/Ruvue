@@ -49,6 +49,7 @@ jobs:
           set -e
           python tools/test_verify.py
           python tools/test_ci.py
+          python tools/test_fingerprint.py
           python -m pip install pillow playwright psutil
           python tools/css-compat/batch/run.py --list --case placeholder
           python tools/css-compat/test_visual_policy.py
@@ -131,12 +132,16 @@ jobs:
       - run: cargo test --locked -p ruvue-web -p ruvue-css -p ruvue-parser -p ruvue-view
 
   desktop:
+    permissions:
+      contents: read
+      actions: read
     needs: scope
     if: contains(fromJSON(needs.scope.outputs.plan).jobs, 'desktop')
     runs-on: windows-2025
     timeout-minutes: 330
     env:
       RUVUE_VISUAL_PROFILE: windows-warp-v1
+      RUVUE_FP: '1'
       LEVEL: ${{ startsWith(github.ref, 'refs/tags/v') && 'L4' || 'L3' }}
     steps:
       - uses: actions/checkout@v4
@@ -160,7 +165,9 @@ jobs:
           $renderer = (Resolve-Path target/renderer).Path
           "RUVIS_PATH=$renderer" >> $env:GITHUB_ENV
           "RUVUE_TSC_JS=$env:RUNNER_TEMP/contract/node_modules/typescript/lib/tsc.js" >> $env:GITHUB_ENV
-          (Get-Item "$env:ProgramFiles/Google/Chrome/Application/chrome.exe").VersionInfo.ProductVersion
+          $chrome = (Get-Item "$env:ProgramFiles/Google/Chrome/Application/chrome.exe").VersionInfo.ProductVersion
+          "CHROME_VERSION=$chrome" >> $env:GITHUB_ENV
+          $chrome
           Get-PSDrive -PSProvider FileSystem
           rustc -Vv
           openssl version
@@ -174,8 +181,25 @@ jobs:
           path: target/trend
           key: timings-desktop-${{ github.run_id }}
           restore-keys: timings-desktop-
+      - name: Authenticate desktop inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python tools/ci_fingerprint.py prepare
       - run: ./tools/verify.ps1 -Level $env:LEVEL
       - run: python tools/ci_evidence.py $env:LEVEL
+      - run: python tools/ci_fingerprint.py seal
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' && env.LEVEL == 'L3' && hashFiles('target/fp-out/manifest.json') != ''
+        with:
+          name: desktop-fp-v1
+          path: target/fp-out/
+          retention-days: 3
+          if-no-files-found: error
+      - name: Measure same-run L3 replay after full validation
+        if: github.ref == 'refs/heads/codex/fp-verification' && github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python tools/ci_fingerprint.py benchmark
       - name: Stage times and pending device checks
         if: always()
         run: |
@@ -194,6 +218,7 @@ jobs:
           path: |
             target/verification/*.json
             target/css-seal/desktop.json
+            target/css-seal/timings.jsonl
             target/css-parity/report.json
             target/css-parity/*.png
             target/css-gates/summary.json

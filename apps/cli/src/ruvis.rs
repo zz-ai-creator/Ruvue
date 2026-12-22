@@ -1558,6 +1558,26 @@ ruvis={{{},{defaults}features={feature_list}}}
         None
     };
     let source_changed = builder::update_changed(&host.join("main.rs"), &unit)?;
+    if kind == HostSource::Pooled
+        && fingerprint.is_some()
+        && assets.is_empty()
+        && let Some(binary) = prepare::restored(&host, &hash)
+    {
+        let cache_info = json!({"key":hash,"mode":mode,"engine":engine,"renderer":o.renderer,
+            "profile":"dev","verifiedPool":true});
+        return Ok((
+            Some(Built {
+                fingerprint,
+                binary,
+                cached: true,
+                cache_info,
+                rebuilt: Vec::new(),
+                _lease: lease,
+                _lock: None,
+            }),
+            Value::Null,
+        ));
+    }
     let mut cmd = Command::new("cargo");
     cmd.args([if checking { "check" } else { "rustc" }, "--manifest-path"])
         .arg(path)

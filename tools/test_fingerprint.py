@@ -1,0 +1,67 @@
+"""Trust boundaries for Verification receipts, exercised on Actions."""
+import datetime as dt
+import io
+import json
+import time
+import unittest
+import zipfile
+import ci_fingerprint as fp
+
+
+class Fingerprints(unittest.TestCase):
+    def setUp(self):
+        self.now = dt.datetime.now(dt.timezone.utc)
+        self.run = dict(id=12, run_attempt=1, head_sha="sha", head_branch="release/0.2",
+                        path=fp.WORKFLOW, status="completed", conclusion="success", event="push",
+                        head_repository=dict(full_name="owner/project"), created_at=self.now.isoformat())
+        self.state = dict(revision="sha", keys=dict(chrome="browser", desktop="sha", shell="compiler"))
+        self.files = {"cli.bin": b"cli", "desktop.json": json.dumps({"cli_sha256": fp.digest(b"cli")}).encode()}
+        self.meta = dict(run="12", attempt="1", revision="sha", expires=time.time()+1800,
+                         keys=dict(self.state["keys"], desktop="other"),
+                         files={k: fp.digest(v) for k, v in self.files.items()})
+
+    def validate(self):
+        self.files["manifest.json"] = json.dumps(self.meta).encode()
+        return fp.validate(self.files, self.state, self.run)
+
+    def test_trust(self):
+        self.assertTrue(fp.trusted(self.run, "owner/project", self.now))
+        for change in (dict(event="pull_request"), dict(head_branch="dev"), dict(path="other"),
+                       dict(conclusion="cancelled"), dict(status="queued"), dict(conclusion="failure"),
+                       dict(head_repository=dict(full_name="fork/project")),
+                       dict(created_at=(self.now-dt.timedelta(days=4)).isoformat())):
+            self.assertFalse(fp.trusted(dict(self.run, **change), "owner/project", self.now))
+
+    def test_invalidation(self):
+        self.assertEqual(self.validate(), {"chrome", "shell"})
+        self.state["keys"]["shell"] = "changed"
+        self.assertEqual(self.validate(), {"chrome"})
+        self.state["keys"]["chrome"] = "new fonts"
+        self.assertEqual(self.validate(), set())
+        self.meta["keys"]["desktop"] = "sha"
+        with self.assertRaises(ValueError):
+            self.validate()
+
+    def test_mismatches(self):
+        for name, value in dict(run="13", attempt="2", revision="wrong", expires=0).items():
+            original = self.meta[name]
+            self.meta[name] = value
+            with self.assertRaises(ValueError):
+                self.validate()
+            self.meta[name] = original
+        self.files["cli.bin"] = b"tampered"
+        with self.assertRaises(ValueError):
+            self.validate()
+
+    def test_archive(self):
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as z:
+            z.writestr("test", b"abc")
+        data = buf.getvalue()
+        self.assertEqual(fp.unpack(data, "sha256:" + fp.digest(data)), {"test": b"abc"})
+        with self.assertRaises(ValueError):
+            fp.unpack(data, "wrong")
+
+
+if __name__ == "__main__":
+    unittest.main()

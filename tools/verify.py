@@ -337,10 +337,32 @@ def main():
         verify_revision(ROOT, report["revision"])
         if not registry:
             verify_revision(renderer, report["renderer"])
+    prior = {}
+    if level in ("L3", "L4") and os.getenv("RUVUE_FP") == "1":
+        from ci_fingerprint import LOG, STATE, read
+        state = read(STATE)
+        if "desktop" in state["matches"]:
+            original = read(LOG / "source-l3.json")
+            prior = {s["name"]: s for s in original["stages"]}
+            expected = [s["name"] for s in report["stages"] if s["name"] not in ("release", "packaging")]
+            if (list(prior) != expected or original["revision"] != report["revision"]
+                    or original["renderer"] != report["renderer"]):
+                raise RuntimeError("L3 stage or revision mismatch")
+            report["receipt"] = state["source"]
+            if level == "L4":
+                # The packaging rehearsal mirrors the local sparse registry offline.
+                for manifest in ("Cargo.toml", "crates/ruvue-v8/Cargo.toml"):
+                    sp.run(["cargo", "fetch", "--locked", "--manifest-path", manifest], cwd=ROOT, check=True)
     failures = []
     workspace = standalone = {}
     for row in report["stages"]:
         name, cmd = row["name"], row["command"]
+        if name in prior:
+            source = prior[name]
+            row.update(source, seconds=0, originalSeconds=source["seconds"], receipt=report["receipt"],
+                       compiled=0, fresh=0, link_targets=0)
+            print(name, "verified L3 receipt", report["receipt"], flush=True)
+            continue
         print("+", *cmd, flush=True)
         before = time.perf_counter()
         row["status"] = "failed"

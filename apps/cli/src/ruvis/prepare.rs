@@ -3,6 +3,36 @@
 use super::*;
 use std::{collections::BTreeMap, time::Instant};
 
+// Verification restores only attested pooled executables. Recompute the final
+// source and resolve dependencies on this runner before accepting any of them.
+pub(super) fn restored(host: &Path, hash: &str) -> Option<PathBuf> {
+    let root = PathBuf::from(env::var_os("RUVUE_VERIFIED_POOL")?);
+    let index = fs::read(root.join(format!("{hash}.json"))).ok()?;
+    let expected: BTreeMap<String, String> = serde_json::from_slice(&index).ok()?;
+    let matches = |name: &str, file: PathBuf| {
+        let data = fs::read(file).ok()?;
+        (expected.get(name)? == &format!("{:x}", Sha256::digest(data))).then_some(())
+    };
+    for name in ["main.rs", "Cargo.toml"] {
+        matches(name, host.join(name))?;
+    }
+    let binary = root.join(format!("{hash}.exe"));
+    matches("exe", binary.clone())?;
+    let lock = host.join("Cargo.lock");
+    if !lock.exists() {
+        let status = Command::new("cargo")
+            .args(["generate-lockfile", "--manifest-path"])
+            .arg(host.join("Cargo.toml"))
+            .status()
+            .ok()?;
+        if !status.success() {
+            return None;
+        }
+    }
+    matches("Cargo.lock", lock)?;
+    Some(binary)
+}
+
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Fixture {
