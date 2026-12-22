@@ -37,6 +37,6 @@ cargo package --locked -p ruvue-parser
 pwsh -File tools/verify.ps1
 ```
 
-[回归脚本](../tools/verify.ps1)默认执行格式检查、Clippy 和工作区测试。加 `-Native` 验证预览、桌面构建和 QuickJS 与 V8 的 [M7 交互场景](m7.zh-CN.md)。相对路径以仓库根目录为准。分项命令见[回归验证](workspace.zh-CN.md)。
+[回归脚本](../tools/verify.ps1)默认执行 L1 定向验证。使用 `-Level Core` 执行格式检查、Clippy 和工作区测试。加 `-Native` 验证预览、桌面构建和 QuickJS 与 V8 的 [M7 交互场景](m7.zh-CN.md)。相对路径以仓库根目录为准。分项命令见[回归验证](workspace.zh-CN.md)。
 
 可选 [V8 适配器](m4.zh-CN.md#可选-v8-适配器)使用独立工作区，通过 `--engine v8` 启用。

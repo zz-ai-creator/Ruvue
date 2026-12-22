@@ -44,18 +44,19 @@ def summary(path, previous):
 
 
 if __name__ == "__main__":
-    if sys.argv[1] == "matrix":
+    if sys.argv[1] == "scope":
         graph = json.loads(output("cargo", "metadata", "--format-version", "1", "--no-deps", "--locked"))
         base = os.environ.get("PR_BASE")
         try:
             files = changed(base) if base else None
         except subprocess.CalledProcessError:
             files = None
-        full = not files or not affected(graph, files, [], True)
+        broad = not files or not affected(graph, files, [], True)
+        print(json.dumps(matrix(graph, files)))
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf8") as stream:
-            print("matrix=" + json.dumps(matrix(graph, files)), file=stream)
-            print("full=" + str(full).lower(), file=stream)
+            print("broad=" + str(broad).lower(), file=stream)
+            print("full=" + os.environ["FULL"].lower(), file=stream)
     elif sys.argv[1] == "summary":
         summary(*sys.argv[2:])
     else:
-        raise SystemExit("Expected matrix or summary")
+        raise SystemExit("Expected scope or summary")

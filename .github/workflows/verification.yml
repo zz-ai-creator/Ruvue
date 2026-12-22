@@ -1,6 +1,9 @@
 name: Verification
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
+  merge_group:
+    types: [checks_requested]
   push:
     branches: [main, 'release/**']
     tags: ['v*']
@@ -12,12 +15,19 @@ permissions:
 concurrency:
   group: verify-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+env:
+  PYTHONUTF8: '1'
+  CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: '0'
+  CARGO_PROFILE_DEV_DEBUG: '0'
+  RUVUE_PIN: 70b9703af1ec490d441c1bbc689b34bb336a166e
+
 jobs:
   scope:
-    runs-on: windows-latest
+    runs-on: windows-2025
     outputs:
-      matrix: ${{ steps.scope.outputs.matrix }}
-      full: ${{ steps.scope.outputs.full }}
+      full: ${{ steps.plan.outputs.full }}
+      broad: ${{ steps.plan.outputs.broad }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -26,94 +36,51 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - id: scope
+      - id: plan
         env:
           PR_BASE: ${{ github.event.pull_request.base.sha }}
-        run: python tools/verify_ci.py matrix
+          FULL: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft || startsWith(github.head_ref, 'codex/ci-pilot-') }}
+        run: python tools/verify_ci.py scope
       - run: python tools/test_verify.py
       - run: cargo fmt --all --check
-  modules:
+
+  affected:
     needs: scope
-    if: needs.scope.outputs.full == 'false'
-    runs-on: windows-latest
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJSON(needs.scope.outputs.matrix) }}
-    name: Module ${{ matrix.module }}
+    if: github.event_name == 'pull_request' && (needs.scope.outputs.full == 'false' || startsWith(github.head_ref, 'codex/ci-pilot-'))
+    runs-on: windows-2025
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cargo/registry/index
-            ~/.cargo/registry/cache
-            ~/.cargo/git/db
-          key: cargo-${{ runner.os }}-${{ matrix.module }}-${{ hashFiles('**/Cargo.lock') }}
-      - name: Test selected packages
+      - run: python -m pip install pillow playwright psutil
+      - name: Measure focused feedback on the candidate
+        if: startsWith(github.head_ref, 'codex/ci-pilot-')
+        run: ./tools/verify.ps1 -Level L1 -Package ruvue-css -Report target/verification/focused.json
+      - name: Test affected packages, reverse dependencies and visual contracts
+        if: needs.scope.outputs.broad == 'false'
         env:
-          PACKAGES: ${{ toJSON(matrix.packages) }}
-        run: ./tools/verify.ps1 -Level L1 -Package ($env:PACKAGES | ConvertFrom-Json)
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: ./tools/verify.ps1 -Level L2 -Base $env:BASE
+      - name: Broad PR checks for unknown or shared changes
+        if: needs.scope.outputs.broad == 'true'
+        run: ./tools/verify.ps1 -Level Core -WebParity
+      - if: needs.scope.outputs.broad == 'true'
+        run: cargo test --locked --manifest-path crates/ruvue-v8/Cargo.toml --target-dir target
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: verify-${{ matrix.module }}
-          path: target/verification/report.json
-  regression:
+          name: verify-affected
+          path: target/verification/*.json
+          if-no-files-found: error
+
+  portable:
     needs: scope
     if: needs.scope.outputs.full == 'true'
-    runs-on: windows-latest
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - uses: actions/cache/restore@v4
-        if: github.event_name == 'schedule'
-        with:
-          path: target/trend
-          key: timings-${{ runner.os }}-${{ github.run_id }}
-          restore-keys: timings-${{ runner.os }}-
-      - run: ./tools/verify.ps1
-      - run: cargo test --locked --manifest-path crates/ruvue-v8/Cargo.toml --target-dir target
-      - name: Report stage times
-        if: always()
-        run: python tools/verify_ci.py summary target/verification/report.json target/trend/core.json >> $env:GITHUB_STEP_SUMMARY
-      - uses: actions/cache/save@v4
-        if: success() && github.event_name == 'schedule'
-        with:
-          path: target/trend
-          key: timings-${{ runner.os }}-${{ github.run_id }}
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: verify-core
-          path: target/verification/report.json
-      - name: Record pending device coverage
-        if: vars.RUVUE_DESKTOP_RUNNER != 'enabled'
-        run: '"Pending L3/L4 desktop, GPU and IME verification. No provisioned runner." >> $env:GITHUB_STEP_SUMMARY'
-  browser:
-    needs: scope
-    if: needs.scope.outputs.full == 'true' || contains(needs.scope.outputs.matrix, 'renderer')
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - run: python -m pip install pillow playwright
-      - run: python tools/test_css_parity.py
-  portable:
-    if: github.event_name != 'pull_request'
     strategy:
       fail-fast: false
       matrix:
@@ -124,32 +91,93 @@ jobs:
         with:
           persist-credentials: false
       - run: cargo test --locked -p ruvue-web -p ruvue-css -p ruvue-parser -p ruvue-view
+
   desktop:
-    # Run only trusted refs on a provisioned, isolated Windows machine.
-    if: >-
-      vars.RUVUE_DESKTOP_RUNNER == 'enabled' &&
-      github.event_name != 'pull_request' &&
-      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/heads/release/'))
-    runs-on: [self-hosted, Windows, ruvue-desktop]
-    timeout-minutes: 240
+    needs: scope
+    if: needs.scope.outputs.full == 'true'
+    runs-on: windows-2025
+    timeout-minutes: 330
+    env:
+      LEVEL: ${{ startsWith(github.ref, 'refs/tags/v') && 'L4' || 'L3' }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Check pinned renderer
-        shell: pwsh
-        env:
-          PIN: ${{ vars.RUVUE_RENDERER_SHA }}
+      - uses: actions/checkout@v4
+        with:
+          repository: zz-ai-creator/Ruvis
+          ref: ${{ env.RUVUE_PIN }}
+          path: target/renderer
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Prepare disposable desktop
         run: |
-          if (!$env:RUVIS_PATH -or !$env:PIN -or (git -C $env:RUVIS_PATH rev-parse HEAD) -ne $env:PIN) { throw 'Unexpected renderer' }
-          if (git -C $env:RUVIS_PATH status --porcelain) { throw 'Dirty renderer' }
-      - shell: pwsh
-        run: ./tools/verify.ps1 -Level ${{ startsWith(github.ref, 'refs/tags/v') && 'L4' || 'L3' }}
+          $renderer = (Resolve-Path target/renderer).Path
+          if ((git -C $renderer rev-parse HEAD) -ne $env:RUVUE_PIN) { throw 'Renderer mismatch' }
+          "RUVIS_PATH=$renderer" >> $env:GITHUB_ENV
+          "RUVUE_TSC_JS=$env:RUNNER_TEMP/contract/node_modules/typescript/lib/tsc.js" >> $env:GITHUB_ENV
+          (Get-Item "$env:ProgramFiles/Google/Chrome/Application/chrome.exe").VersionInfo.ProductVersion
+          Get-PSDrive -PSProvider FileSystem
+          rustc -Vv
+          openssl version
+          if ($LASTEXITCODE) { throw 'OpenSSL missing' }
+          npm install --prefix "$env:RUNNER_TEMP/contract" --no-audit --no-fund --ignore-scripts typescript@5.9.3
+          if ($LASTEXITCODE) { throw 'TypeScript missing' }
+          python -m pip install pillow playwright psutil
+      - uses: actions/cache/restore@v4
+        if: github.event_name == 'schedule'
+        with:
+          path: target/trend
+          key: timings-desktop-${{ github.run_id }}
+          restore-keys: timings-desktop-
+      - run: ./tools/verify.ps1 -Level $env:LEVEL
+      - run: python tools/ci_evidence.py $env:LEVEL
+      - name: Stage times and pending device checks
+        if: always()
+        run: |
+          'Dedicated hardware GPU, system IME and native input still require device acceptance.' >> $env:GITHUB_STEP_SUMMARY
+          python tools/verify_ci.py summary target/verification/report.json target/trend/desktop.json >> $env:GITHUB_STEP_SUMMARY
+      - uses: actions/cache/save@v4
+        if: success() && github.event_name == 'schedule'
+        with:
+          path: target/trend
+          key: timings-desktop-${{ github.run_id }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: verify-desktop
+          if-no-files-found: error
           path: |
-            target/verification/report.json
+            target/verification/*.json
             target/css-seal/desktop.json
             target/css-gates/summary.json
+            target/css-gates/*.log
+
+  gate:
+    name: Ruvue Gate
+    needs: [scope, affected, portable, desktop]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require a complete integration candidate
+        env:
+          SCOPE: ${{ needs.scope.result }}
+          FULL: ${{ needs.scope.outputs.full }}
+          AFFECTED: ${{ needs.affected.result }}
+          PROBES: ${{ github.event_name == 'pull_request' && startsWith(github.head_ref, 'codex/ci-pilot-') }}
+          DESKTOP: ${{ needs.desktop.result }}
+          PORTABLE: ${{ needs.portable.result }}
+        run: |
+          test "$SCOPE" = success
+          if [ "$FULL" != true ]; then
+            echo "::error::Draft PR has L2 only. Mark the combined candidate ready to run L3."
+            exit 1
+          fi
+          if [ "$PROBES" = true ]; then test "$AFFECTED" = success; fi
+          test "$DESKTOP" = success
+          test "$PORTABLE" = success

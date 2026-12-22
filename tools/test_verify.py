@@ -46,7 +46,9 @@ class Planner(unittest.TestCase):
         for paths in [[], ["Cargo.lock"], ["apps/cli/Cargo.toml"], ["tools/verify.py"],
                       ["crates/ruvue-view/src/web.rs"], ["crates/ruvue-v8/src/lib.rs"]]:
             with patch.object(v, "changed", return_value=paths):
-                level, steps = self.plan("L1", case="boxes")
+                with self.assertRaises(ValueError):
+                    self.plan("L1", case="boxes")
+                level, steps = self.plan("L2", case="boxes")
                 self.assertEqual(level, "L3")
                 self.assertNotIn("--case", dict(steps)["parity"])
                 self.assertIn("desktop", dict(steps))

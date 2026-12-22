@@ -63,6 +63,8 @@ def plan(args, metadata):
             files = set()
         selected = affected(metadata, files, args.package, level == "L2")
         if not selected:
+            if level == "L1":
+                raise ValueError("No safe local scope. Specify --package or --css-case. Submit to CI for full coverage.")
             level = "L3"
     steps = []
     def add(name, *cmd):
@@ -238,7 +240,7 @@ def verify_revision(root, revision):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--level", choices=["Core", "L0", "L1", "L2", "L3", "L4"], default="Core")
+    parser.add_argument("--level", choices=["Core", "L0", "L1", "L2", "L3", "L4"], default=None)
     parser.add_argument("--package", action="append", default=[])
     parser.add_argument("--base")
     parser.add_argument("--css-case", action="append")
@@ -247,6 +249,8 @@ def main():
     for flag in ("native", "web-parity", "plan", "reuse"):
         parser.add_argument("--" + flag, action="store_true")
     args = parser.parse_args()
+    if args.level is None:
+        args.level = "Core" if args.native or args.web_parity else "L1"
     if args.css_case:
         if args.level not in ("L1", "L2") or args.case:
             parser.error("--css-case requires L1/L2 and cannot be combined with --case")

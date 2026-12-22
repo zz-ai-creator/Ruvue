@@ -1,10 +1,11 @@
-# PowerShell 7 entry point. Keep the original default, -Native and -WebParity suites.
+# PowerShell 7. Local edits use L1 unless a broader suite is requested.
 param(
-    [ValidateSet('Core','L0','L1','L2','L3','L4')][string]$Level = 'Core',
+    [ValidateSet('Core','L0','L1','L2','L3','L4')][string]$Level,
     [string]$Base, [string[]]$Package, [string]$Case, [string[]]$CssCase, [string]$Report,
     [switch]$Native, [switch]$WebParity, [switch]$Plan, [switch]$Reuse
 )
 $ErrorActionPreference = 'Stop'
+if (!$Level) { $Level = if ($Native -or $WebParity) { 'Core' } else { 'L1' } }
 $arguments = @((Join-Path $PSScriptRoot 'verify.py'), '--level', $Level)
 if ($Native) { $arguments += '--native' }
 if ($WebParity) { $arguments += '--web-parity' }

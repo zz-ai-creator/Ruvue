@@ -37,6 +37,6 @@ cargo package --locked -p ruvue-parser
 pwsh -File tools/verify.ps1
 ```
 
-The [verification script](../tools/verify.ps1) runs formatting, Clippy and workspace tests. Add `-Native` for previews and the [M7 scenarios](m7.md) with both QuickJS and V8. Paths are relative to the repository root. See [verification](workspace.md) for individual gates.
+The [verification script](../tools/verify.ps1) defaults to focused L1. Use `-Level Core` for formatting, Clippy and workspace tests. Add `-Native` for previews and the [M7 scenarios](m7.md) with both QuickJS and V8. Paths are relative to the repository root. See [verification](workspace.md) for individual gates.
 
 The optional [V8 adapter](m4.md#optional-v8-adapter) has its own workspace. Enable it with `--engine v8`.
