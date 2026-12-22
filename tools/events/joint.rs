@@ -274,8 +274,13 @@ fn scroll_and_focus() {
     let ids = t.observe_scroll(&mut s, h).unwrap();
     for (ms, y) in [(0, 100.), (90, 150.)] {
         s.tick(now + Duration::from_millis(ms));
-        s.scroll_to(h, y).unwrap();
+        let before = log.borrow().len();
+        assert!(s.scroll_to(h, y).unwrap());
         s.render().unwrap();
+        assert_eq!(log.borrow().len(), before + 1);
+        assert!(!s.scroll_to(h, y).unwrap());
+        s.render().unwrap();
+        assert_eq!(log.borrow().len(), before + 1);
         assert_eq!(t.router.scroll_offset(el), Some([0., y]));
         assert_eq!(t.router.scroll_offset(root), Some([0., 0.]));
     }
