@@ -47,7 +47,7 @@ mod inline;
 use ruvue_compiler::Flow;
 use ruvue_compiler::Resolver;
 
-#[derive(Default, Serialize)]
+#[derive(Default, Serialize, PartialEq)]
 struct Link {
     runs: Vec<(u8, String)>,
     href: Option<String>,
@@ -134,7 +134,7 @@ struct Link {
     popup: Option<(String, u32, u32, bool)>,
 }
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Serialize, PartialEq)]
 struct KeyBinding {
     key: String,
     pressed: bool,
@@ -3393,8 +3393,11 @@ fn handler(name:&str)->&'static str{{match name{{{events}_=>unreachable!()}}}}
     ))
 }
 
+#[path = "delta.rs"]
+mod delta;
 #[path = "development.rs"]
 mod development;
+pub use delta::{WatchFrame, WatchState};
 
 fn web_binding() -> String {
     let source = include_str!("web/scheduler.js");

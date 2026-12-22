@@ -3,7 +3,7 @@
 use super::*;
 
 use ruvue_compiler::ResourceKind;
-#[derive(Serialize)]
+#[derive(Serialize, PartialEq)]
 pub(super) struct Source {
     pub(super) literal: Option<String>,
     #[serde(skip)]

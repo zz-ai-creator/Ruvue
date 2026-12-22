@@ -191,6 +191,31 @@ enum HostKind {
     Prepared,
     Cargo,
 }
+type LookupRow<'a> = (&'a (usize, usize, usize), &'a usize);
+// One borrowed projection for both complete RVUI and watch equivalence.
+// Bindings are retained by move and compared directly by the watch session.
+#[derive(Serialize)]
+pub(super) struct NodeFields<'a> {
+    source_tag: &'a str,
+    tag: &'a str,
+    parent: Option<usize>,
+    literal: Option<usize>,
+    classes: &'a [String],
+    query_classes: &'a [(String, usize, usize)],
+    mask: usize,
+    relations: &'a [[usize; 4]],
+    switch: Option<(usize, &'a String)>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    text_case: Option<Vec<u8>>,
+    #[serde(rename = "styleOwner", skip_serializing_if = "Option::is_none")]
+    style_owner: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    inherited: Option<&'a [usize]>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    lookup: Option<Vec<LookupRow<'a>>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    styles: Option<Vec<usize>>,
+}
 impl Program {
     pub const DEVELOPMENT_IR_VERSION: u32 = VERSION;
 
@@ -218,11 +243,54 @@ impl Program {
         engine: &str,
         renderer: &str,
         mode: &str,
-        mut key_budget: usize,
+        key_budget: usize,
     ) -> Result<Json, String> {
         let ui = &self.ui;
+        let mut nodes = Vec::with_capacity(ui.nodes.len());
+        let pool = self.walk_paints(key_budget, None, |row, link| {
+            let mut record = serde_json::to_value(row).map_err(|e| e.to_string())?;
+            let mut data = serde_json::to_value(link).map_err(|e| e.to_string())?;
+            if let Some(image) = &link.image {
+                data["image"]["paths"] = json!(image.paths);
+            }
+            record["bindings"] = data;
+            nodes.push(record);
+            Ok(())
+        })?;
+        let mut document = self.document_header(engine, renderer, mode);
+        document["styles"] = Json::Array(pool);
+        document["nodes"] = Json::Array(nodes);
+        Ok(document)
+    }
+    pub(super) fn document_header(&self, engine: &str, renderer: &str, mode: &str) -> Json {
+        let ui = &self.ui;
         let root = &ui.nodes[0];
-        let mut nodes = Vec::new();
+        let mut document = json!({
+            "version":VERSION,"contract":1,"engine":engine,"renderer":renderer,"mode":mode,
+            "tabBoundary":ui.tab_boundary(),
+            "title":root.resource("title").map_or("Ruvue",|i|&ui.resources[i]),
+            "size":[root.px("width",480.) as u32,root.px("height",240.) as u32],
+            "strings":ui.resources,"motionMedia":ui.motion_media,"orientationMedia":ui.orientation_media,"extraAxes":&ui.extra_axes[..2],"resolution":ui.extra_axes[2],"breakpoints":ui.breakpoints,"switches":ui.switches.len(),
+            "script":self.script,"bridge":self.script_data
+        });
+        if matches!(mode, "desktop" | "inspect")
+            && let Some(root) = &self.behavior
+            && document["bridge"]["adapter"].is_string()
+        {
+            document["bridge"]["adapter"] = Json::String(registry(root, ""));
+            document["bridge"]["catalog"] = Json::String(root.host_catalog(true));
+            document["bridge"]["plan"]["script_factories"] = development_factories(root);
+        }
+        document
+    }
+
+    pub(super) fn walk_paints(
+        &self,
+        mut key_budget: usize,
+        mut watch: Option<(&mut WatchRevision, &mut Vec<Arc<str>>)>,
+        mut visit: impl FnMut(NodeFields<'_>, &Link) -> Result<(), String>,
+    ) -> Result<Vec<Json>, String> {
+        let ui = &self.ui;
         let mut dictionary = BTreeMap::new();
         // Reuse the dictionary index before constructing another JSON tree.
         // Bound extra keys per document, independently of the wire budget.
@@ -241,17 +309,32 @@ impl Program {
                 && node.primitive != "img"
                 && link.vector == self.links[owner].vector;
             let mut styles = Vec::new();
-            let variants = if shared {
+            let reusable =
+                !shared && node.id != 0 && node.primitive != "img" && link.vector.is_none();
+            let cached = watch
+                .as_mut()
+                .and_then(|(revision, _)| revision.take_encoded(node))
+                .filter(|_| reusable);
+            if let Some(rows) = cached.as_ref()
+                && let Some((revision, paints)) = watch.as_mut()
+            {
+                revision.timings.reused_paints += rows.len();
+                for row in rows.iter() {
+                    let index = *dictionary.entry(row.clone()).or_insert_with(|| {
+                        let index = paints.len();
+                        paints.push(row.clone());
+                        index
+                    });
+                    styles.push(index);
+                }
+            }
+            let variants = if shared || cached.is_some() {
                 &[][..]
             } else {
                 &node.live_styles[..]
             };
             for s in variants {
-                let key = if node.id != 0
-                    && node.primitive != "img"
-                    && link.vector.is_none()
-                    && key_budget > 0
-                {
+                let key = if reusable && key_budget > 0 {
                     let key = s.development_key().map_err(|e| e.to_string())?;
                     if let Some(&index) = encoded.get(&key) {
                         styles.push(index);
@@ -299,11 +382,19 @@ impl Program {
                 if let Some(svg) = &link.vector {
                     style["svg"] = json!(svg.replace("currentColor", &s.svg_color()));
                 }
-                let bytes = serde_json::to_vec(&style).map_err(|e| e.to_string())?;
-                let index = *dictionary.entry(bytes).or_insert_with(|| {
-                    let index = pool.len();
-                    pool.push(style);
-                    index
+                let bytes: Arc<str> = serde_json::to_string(&style)
+                    .map_err(|e| e.to_string())?
+                    .into();
+                let index = *dictionary.entry(bytes.clone()).or_insert_with(|| {
+                    if let Some((_, paints)) = watch.as_mut() {
+                        let index = paints.len();
+                        paints.push(bytes);
+                        index
+                    } else {
+                        let index = pool.len();
+                        pool.push(style);
+                        index
+                    }
                 });
                 if let Some(key) = key {
                     key_budget = key_budget.saturating_sub(key.capacity());
@@ -313,27 +404,13 @@ impl Program {
                 }
                 styles.push(index);
             }
+            if reusable && let Some((revision, paints)) = watch.as_mut() {
+                revision.remember(node, cached, &styles, paints);
+            }
             let switch = ui
                 .controls
                 .iter()
                 .find_map(|(&index, &id)| (node.id == id).then(|| (index, &ui.switches[index])));
-            let mut data = serde_json::to_value(link).unwrap();
-            if let Some(image) = &link.image {
-                data["image"]["paths"] = json!(image.paths);
-            }
-            let mut record = json!({
-                "source_tag":node.source_tag,"tag":node.primitive,"parent":node.parent,"literal":node.resource("text"),
-                "classes":node.class_fields,"query_classes":node.query_classes,"mask":node.state_mask,"relations":node.relations,"switch":switch,
-                "bindings":data
-            });
-            if node.live_styles.iter().any(|s| s.text_case != 0) {
-                record["text_case"] = json!(
-                    node.live_styles
-                        .iter()
-                        .map(|s| s.text_case)
-                        .collect::<Vec<_>>()
-                );
-            }
             let canonical = if shared {
                 owners[owner]
             } else {
@@ -342,38 +419,50 @@ impl Program {
                     .or_insert(node.id)
             };
             owners.push(canonical);
-            if canonical != node.id {
-                record["styleOwner"] = json!(canonical);
-            } else {
-                record["inherited"] = json!(node.inherited_ids);
-                record["lookup"] = json!(node.lookup.iter().collect::<Vec<_>>());
-                record["styles"] = json!(styles);
-            }
-            nodes.push(record);
+            let own = canonical == node.id;
+            visit(
+                NodeFields {
+                    source_tag: &node.source_tag,
+                    tag: &node.primitive,
+                    parent: node.parent,
+                    literal: node.resource("text"),
+                    classes: &node.class_fields,
+                    query_classes: &node.query_classes,
+                    mask: node.state_mask,
+                    relations: &node.relations,
+                    switch,
+                    text_case: node
+                        .live_styles
+                        .iter()
+                        .any(|s| s.text_case != 0)
+                        .then(|| node.live_styles.iter().map(|s| s.text_case).collect()),
+                    style_owner: (!own).then_some(canonical),
+                    inherited: own.then_some(&node.inherited_ids),
+                    lookup: own.then(|| node.lookup.iter().collect()),
+                    styles: own.then_some(styles),
+                },
+                link,
+            )?;
         }
-        drop(dictionary);
-        let mut document = json!({
-            "version":VERSION,"contract":1,"engine":engine,"renderer":renderer,"mode":mode,
-            "tabBoundary":ui.tab_boundary(),
-            "title":root.resource("title").map_or("Ruvue",|i|&ui.resources[i]),
-            "size":[root.px("width",480.) as u32,root.px("height",240.) as u32],
-            "strings":ui.resources,"motionMedia":ui.motion_media,"orientationMedia":ui.orientation_media,"extraAxes":&ui.extra_axes[..2],"resolution":ui.extra_axes[2],"breakpoints":ui.breakpoints,"switches":ui.switches.len(),
-            "script":self.script,"bridge":self.script_data
-        });
-        if matches!(mode, "desktop" | "inspect")
-            && let Some(root) = &self.behavior
-            && document["bridge"]["adapter"].is_string()
-        {
-            document["bridge"]["adapter"] = Json::String(registry(root, ""));
-            document["bridge"]["catalog"] = Json::String(root.host_catalog(true));
-            document["bridge"]["plan"]["script_factories"] = development_factories(root);
-        }
-        // Move the two largest tables instead of serializing their JSON trees again.
-        document["styles"] = Json::Array(pool);
-        document["nodes"] = Json::Array(nodes);
-        Ok(document)
+        Ok(pool)
     }
-
+    /// For a shared desktop host only the marker and behavior depend on the
+    /// application. Native bindings and surface arms require the complete check.
+    pub fn watch_behavior(&self, engine: &str) -> Option<(String, String)> {
+        let module = self.behavior.as_ref()?;
+        if !self.native.is_empty() || self.links.iter().any(|l| l.surface.is_some()) {
+            return None;
+        }
+        let mut behavior = String::new();
+        append_behavior(
+            &mut behavior,
+            module,
+            engine,
+            HostKind::Development,
+            "desktop",
+        );
+        Some((module.marker(self.sources.first()?), behavior))
+    }
     pub fn development_host(&self, engine: &str, renderer: &str, mode: &str, tail: &str) -> String {
         self.view_host(engine, renderer, mode, tail, HostKind::Development)
     }

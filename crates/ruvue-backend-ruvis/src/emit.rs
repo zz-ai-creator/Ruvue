@@ -2,8 +2,8 @@ use super::*;
 mod live;
 mod revision;
 pub use live::{
-    Program, compile_development, compile_for_renderer, compile_live, compile_program,
-    compile_project, compile_test_program, compile_watch,
+    Program, WatchFrame, WatchState, compile_development, compile_for_renderer, compile_live,
+    compile_program, compile_project, compile_test_program, compile_watch,
 };
 pub use revision::{WatchRevision, WatchTimings};
 use ruvue_compiler::{Content, Property, Role, UiNode};
@@ -343,6 +343,20 @@ fn lower_with_features(
     if let Some(session) = revision.as_deref_mut() {
         session.begin(&ui, &rules, system);
     }
+    // A single simple class is a necessary local condition. Keep all
+    // complex selectors on the existing matching path, including escaped names.
+    let simple: Vec<_> = rules
+        .iter()
+        .map(|r| {
+            let (name, _) = crate::style::selector(&r.class);
+            (!name.is_empty()
+                && !r.class.contains(char::is_whitespace)
+                && name
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-')))
+            .then_some(name)
+        })
+        .collect();
     ui.push(
         &component.root,
         None,
@@ -351,6 +365,7 @@ fn lower_with_features(
         &mut BTreeMap::new(),
         &relations,
         &template_classes(&component.root),
+        &simple,
         system,
         &mut revision,
     )
@@ -515,6 +530,7 @@ impl StaticUi {
         cache: &mut BTreeMap<StyleInputs<'a>, usize>,
         relations: &[relations::Query],
         possible: &std::collections::BTreeSet<&str>,
+        simple: &[Option<&str>],
         system: bool,
         revision: &mut Option<&mut revision::Pass<'_>>,
     ) -> Result<(), (usize, String)> {
@@ -698,7 +714,12 @@ impl StaticUi {
         let applicable: Vec<_> = rules
             .iter()
             .enumerate()
-            .filter(|(_, rule)| {
+            .filter(|(index, rule)| {
+                if node.inline_children.is_empty()
+                    && simple[*index].is_some_and(|name| !classes.contains(name))
+                {
+                    return false;
+                }
                 if matches!(
                     node.source_tag.as_str(),
                     "$before"
@@ -1070,6 +1091,7 @@ impl StaticUi {
                 cache,
                 relations,
                 possible,
+                simple,
                 system,
                 revision,
             )?;

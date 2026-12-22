@@ -17,6 +17,7 @@ pub struct WatchTimings {
     pub styles_us: u128,
     pub finish_us: u128,
     pub reused: usize,
+    pub reused_paints: usize,
     pub computed: usize,
     pub budget_exceeded: bool,
 }
@@ -90,6 +91,54 @@ struct Row {
     inputs: Vec<u8>,
     rules: Vec<usize>,
     tables: Tables,
+    encoded: Option<Arc<[Arc<str>]>>,
+}
+
+impl WatchRevision {
+    #[cfg(test)]
+    pub(super) fn assert_canonical_paints(&self, paints: &[Arc<str>]) {
+        for row in self.rows.values().filter_map(|r| r.encoded.as_deref()) {
+            for bytes in row {
+                assert!(
+                    paints.iter().any(|current| Arc::ptr_eq(current, bytes)),
+                    "stale duplicate paint"
+                );
+            }
+        }
+    }
+
+    pub(super) fn take_encoded(&mut self, node: &StaticNode) -> Option<Arc<[Arc<str>]>> {
+        let row = self.rows.get_mut(&node.id)?;
+        let encoded = row.encoded.take();
+        // The post-pass can detach live_styles to resolve an inline line.
+        if !Arc::ptr_eq(&row.tables.live, &node.live_styles) {
+            return None;
+        }
+        encoded
+    }
+    pub(super) fn remember(
+        &mut self,
+        node: &StaticNode,
+        old: Option<Arc<[Arc<str>]>>,
+        slots: &[usize],
+        paints: &[Arc<str>],
+    ) {
+        if let Some(row) = self.rows.get_mut(&node.id)
+            && Arc::ptr_eq(&row.tables.live, &node.live_styles)
+        {
+            // Every retained reference must point into this revision's
+            // canonical dictionary, even when two owners converged.
+            row.encoded = old
+                .filter(|rows| {
+                    rows.len() == slots.len()
+                        && rows
+                            .iter()
+                            .zip(slots)
+                            .all(|(a, &i)| Arc::ptr_eq(a, &paints[i]))
+                })
+                .or_else(|| Some(slots.iter().map(|&i| paints[i].clone()).collect()));
+        }
+    }
 }
 
 pub(super) struct Pass<'a> {
@@ -183,7 +232,13 @@ impl<'a> Pass<'a> {
         if inputs.is_empty() || !self.enabled() {
             return;
         }
-        let cost = inputs.capacity() + rules.capacity() * size_of::<usize>() + size_of::<Row>();
+        // Include the worst-case array of encoded variant references. The
+        // payloads themselves are shared with the size-limited wire pool.
+        let cost = inputs.capacity()
+            + rules.capacity() * size_of::<usize>()
+            + size_of::<Row>()
+            + 2 * size_of::<usize>()
+            + tables.live.len() * size_of::<Arc<str>>();
         let Some(left) = self.remaining.checked_sub(cost) else {
             self.disable();
             return;
@@ -198,6 +253,11 @@ impl<'a> Pass<'a> {
                 inputs,
                 rules,
                 tables,
+                encoded: if hit {
+                    self.previous.rows.get(&id).and_then(|r| r.encoded.clone())
+                } else {
+                    None
+                },
             },
         );
     }

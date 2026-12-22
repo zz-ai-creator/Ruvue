@@ -51,7 +51,6 @@ fn reject_vm(o: &Options, chain: Vec<PathBuf>, mixed: bool) -> Result<Value> {
     }]}))
 }
 
-mod delta;
 mod inputs;
 mod prepare;
 use prepare::OfflinePool;
@@ -670,7 +669,7 @@ fn execute_one(o: &Options, pool: Option<&mut OfflinePool>) -> Result<Value> {
                         watch(
                             o,
                             &mut child,
-                            &program,
+                            program,
                             &code,
                             engine,
                             document.as_ref().unwrap(),
@@ -728,7 +727,7 @@ fn source(
 fn watch(
     o: &Options,
     cmd: &mut Command,
-    program: &Program,
+    program: Program,
     code: &str,
     engine: &str,
     initial: &[u8],
@@ -745,7 +744,11 @@ fn watch(
         .unwrap_or_default();
     let mut project = o.project.clone();
     let mut tracked = inputs::Inputs::new(&program.sources, &indexes);
-    let mut accepted = initial.to_vec();
+    let features = program.ui.features;
+    let behavior = program.watch_behavior(engine);
+    let mut accepted = program
+        .watch_frame(engine, &o.renderer, &mut styles)?
+        .accept(initial.len());
     let session = format!(
         "{}-{:x}-{:x}",
         std::process::id(),
@@ -877,42 +880,44 @@ fn watch(
             let scanned = start.elapsed();
             let empty = WatchRevision::default();
             let prior = if changes.reset { &empty } else { &styles };
-            let (p, next) = match prior.compile(
-                &o.entry,
-                project.as_ref().map(|p| p.resolver()),
-                program.ui.features,
-            ) {
-                Ok(result) => result,
-                Err(e) => {
-                    // A missing import may be created without another edit to its importer.
-                    if invalid != e.to_string() {
-                        invalid = e.to_string();
-                        eprintln!("{e}");
+            let (p, mut next) =
+                match prior.compile(&o.entry, project.as_ref().map(|p| p.resolver()), features) {
+                    Ok(result) => result,
+                    Err(e) => {
+                        // A missing import may be created without another edit to its importer.
+                        if invalid != e.to_string() {
+                            invalid = e.to_string();
+                            eprintln!("{e}");
+                        }
+                        failed("compile");
+                        continue;
                     }
-                    failed("compile");
-                    continue;
-                }
-            };
+                };
             invalid.clear();
             let compiled = start.elapsed();
-            let mut candidate = source(&p, false, false, &o.renderer, engine, false, false);
-            if let Err(e) =
-                ruvue_build::bindings::install(o.project.as_ref(), &p.native, &mut candidate, true)
-            {
-                eprintln!("{e}");
-                failed("bindings");
-                continue;
-            }
-            if p.behavior.is_none() || candidate != code {
-                eprintln!(
-                    "Rust declarations or implementation changed. Restart to rebuild the application."
-                );
-                failed("restart");
-                continue;
+            if behavior.is_none() || behavior != p.watch_behavior(engine) {
+                let mut candidate = source(&p, false, false, &o.renderer, engine, false, false);
+                if let Err(e) = ruvue_build::bindings::install(
+                    o.project.as_ref(),
+                    &p.native,
+                    &mut candidate,
+                    true,
+                ) {
+                    eprintln!("{e}");
+                    failed("bindings");
+                    continue;
+                }
+                if p.behavior.is_none() || candidate != code {
+                    eprintln!(
+                        "Rust declarations or implementation changed. Restart to rebuild the application."
+                    );
+                    failed("restart");
+                    continue;
+                }
             }
             let prepared = start.elapsed();
-            let view = match p.development_ir(engine, &o.renderer, "desktop") {
-                Ok(view) => view,
+            let frame_data = match p.watch_frame(engine, &o.renderer, &mut next) {
+                Ok(v) => v,
                 Err(e) => {
                     eprintln!("{e}");
                     failed("view");
@@ -920,31 +925,39 @@ fn watch(
                 }
             };
             let built = start.elapsed();
-            let data = serde_json::to_vec(&view)?;
-            drop(view);
-            let encoded = start.elapsed();
-            if data.len() > 128 << 20 {
+            let direct = frame_data.changes(&accepted);
+            let compared = start.elapsed();
+            let mut snapshot = None;
+            let size;
+            let mut patch;
+            let encode = || -> std::result::Result<Vec<u8>, String> {
+                let view = frame_data
+                    .program()
+                    .development_ir(engine, &o.renderer, "desktop")?;
+                serde_json::to_vec(&view).map_err(|e| e.to_string())
+            };
+            if let Some((payload, full_size)) = direct {
+                patch = Some(payload);
+                size = full_size;
+            } else {
+                let data = encode()?;
+                size = data.len();
+                snapshot = Some(data);
+                patch = None;
+            }
+            if size > 128 << 20 {
                 eprintln!("Rust view exceeds 128 MiB");
                 failed("limit");
                 continue;
             }
-            let changed_view = data != accepted;
-            let mut patch = (changed_view
-                && !changes.reset
-                && changes.causes.len() == 1
-                && changes
-                    .causes
-                    .iter()
-                    .all(|c| matches!(*c, "style" | "component")))
-            .then(|| delta::patch(&accepted, &data))
-            .flatten();
+            let changed_view = patch.as_ref().is_none_or(|v| !v.is_empty());
+            let encoded = start.elapsed();
             let mut bytes = 0;
             let mut local = false;
-            let compared = start.elapsed();
             let mut success = true;
             if changed_view {
                 'send: loop {
-                    let payload = patch.as_deref().unwrap_or(&data);
+                    let payload = patch.as_deref().or(snapshot.as_deref()).unwrap();
                     let frame = ruvue_backend_ruvis::watch_wire::header(
                         &session,
                         revision,
@@ -969,12 +982,16 @@ fn watch(
                             Ok(Some(reply)) if reply == format!("{frame} ok") => {
                                 revision += 1;
                                 local = patch.is_some();
-                                accepted = data;
                                 break 'send;
                             }
                             Ok(Some(reply))
                                 if patch.is_some() && reply == format!("{frame} snapshot") =>
                             {
+                                let data = encode()?;
+                                if data.len() != size {
+                                    return Err("Watch document length mismatch".into());
+                                }
+                                snapshot = Some(data);
                                 patch = None;
                                 continue 'send;
                             }
@@ -999,10 +1016,10 @@ fn watch(
                 eprintln!(
                     "ruvue-compile {}",
                     json!({"changes":changes,"revision":revision,"accepted":success,"sent":changed_view,
-                    "bytes":bytes,"local":local,"scan_us":scanned.as_micros(),"compile_us":(compiled-scanned).as_micros(),
+                    "bytes":bytes,"local":local,"snapshot":snapshot.is_some(),"full_bytes":size,"scan_us":scanned.as_micros(),"compile_us":(compiled-scanned).as_micros(),
                     "lower":next.timings,"host_us":(prepared-compiled).as_micros(),"view_us":(built-prepared).as_micros(),
-                    "encode_us":(encoded-built).as_micros(),"compare_us":(compared-encoded).as_micros(),
-                    "ack_us":if changed_view{(start.elapsed()-compared).as_micros()}else{0}})
+                    "encode_us":(encoded-compared).as_micros(),"compare_us":(compared-built).as_micros(),
+                    "ack_us":if changed_view{(start.elapsed()-encoded).as_micros()}else{0}})
                 );
             }
             if success {
@@ -1011,7 +1028,8 @@ fn watch(
                 // followed by a revert can have the same digest as the scan
                 // while the candidate was built from the intermediate text.
                 invalidated = changed.try_recv().is_ok();
-                tracked.accept(&p.sources, invalidated);
+                tracked.accept(&frame_data.program().sources, invalidated);
+                accepted = frame_data.accept(size);
             }
         }
     })();

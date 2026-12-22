@@ -20,7 +20,7 @@ cssparser-color = { version = "0.6", default-features = false }
 ruvue-view = { version = "=0.2.0", path = "../ruvue-view" }
 ruvue-compiler.workspace = true
 serde = { version = "1", features = ["derive","rc"] }
-serde_json.workspace = true
+serde_json = { workspace = true, features = ["raw_value"] }
 
 [[bin]]
 name = "ruvue-ruvis-check"
