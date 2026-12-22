@@ -40,7 +40,7 @@ jobs:
       - id: plan
         env:
           PR_BASE: ${{ github.event.pull_request.base.sha }}
-          FULL: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft || startsWith(github.head_ref, 'codex/ci-pilot-') }}
+          FULL: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
         run: python tools/verify_ci.py scope
       - run: python tools/test_verify.py
       - run: python tools/test_ci.py
@@ -120,6 +120,19 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Record Windows font inputs before launching either renderer
+        run: |
+          New-Item -ItemType Directory -Force target/verification | Out-Null
+          $fonts = Get-ChildItem "$env:WINDIR/Fonts" -File |
+            Where-Object { $_.Extension -in '.ttf', '.otf', '.ttc' } |
+            Sort-Object Name | Get-FileHash -Algorithm SHA256 |
+            Select-Object @{n='file';e={Split-Path $_.Path -Leaf}}, Hash
+          @{
+            uiLanguage = (Get-UICulture).Name
+            locale = (Get-Culture).Name
+            image = $env:ImageVersion
+            fonts = @($fonts)
+          } | ConvertTo-Json -Depth 4 | Set-Content target/verification/windows-fonts.json -Encoding utf8
       - name: Prepare disposable desktop
         run: |
           $renderer = (Resolve-Path target/renderer).Path
@@ -142,14 +155,6 @@ jobs:
           restore-keys: timings-desktop-
       - run: ./tools/verify.ps1 -Level $env:LEVEL
       - run: python tools/ci_evidence.py $env:LEVEL
-      - name: Confirm P10/P11 projection, eviction and million-row state
-        if: ${{ !cancelled() }}
-        run: |
-          python tools/m38/window.py target/debug/ruvue.exe --memory
-          if ($LASTEXITCODE) { throw 'List projection failed' }
-          foreach ($file in 'public-fixed', 'million', 'memory') {
-            if (!(Test-Path "target/m38-window/$file.json")) { throw "Missing $file report" }
-          }
       - name: Stage times and pending device checks
         if: always()
         run: |
@@ -173,13 +178,52 @@ jobs:
             target/css-gates/summary.json
             target/css-gates/*.log
             target/css-gates/*.jsonl
-            target/m38-window/public-fixed.json
-            target/m38-window/million.json
-            target/m38-window/memory.json
+            target/css-batch/run-*/report.json
+            target/css-batch/run-*/**/*.png
+
+  projection:
+    needs: scope
+    if: needs.scope.outputs.full == 'true' || startsWith(github.head_ref, 'codex/ci-pilot-')
+    runs-on: windows-2025
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: zz-ai-creator/Ruvis
+          ref: 58cead8ff6c86033dbea2bea342bee1b1a9dd9b0
+          path: target/renderer
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          $renderer = (Resolve-Path target/renderer).Path
+          if ((git -C $renderer rev-parse HEAD) -ne '58cead8ff6c86033dbea2bea342bee1b1a9dd9b0') { throw 'Invalid P11 renderer' }
+          "RUVIS_PATH=$renderer" >> $env:GITHUB_ENV
+          python -m pip install pillow psutil
+      - run: cargo build --locked -p ruvue-cli
+      - name: Confirm P10/P11 projection, eviction and million-row state
+        run: |
+          python tools/m38/window.py target/debug/ruvue.exe --memory
+          if ($LASTEXITCODE) { throw 'List projection failed' }
+          foreach ($file in 'public-fixed', 'million', 'memory') {
+            if (!(Test-Path "target/m38-window/$file.json")) { throw "Missing $file report" }
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: verify-projection
+          if-no-files-found: error
+          path: |
+            target/m38-window/*.json
+            target/m38-window/*.png
 
   gate:
     name: ${{ needs.scope.outputs.full == 'false' && 'L2 feedback' || 'Ruvue Gate' }}
-    needs: [scope, affected, portable, desktop]
+    needs: [scope, affected, portable, desktop, projection]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -189,16 +233,19 @@ jobs:
           FULL: ${{ needs.scope.outputs.full }}
           AFFECTED: ${{ needs.affected.result }}
           PROBES: ${{ github.event_name == 'pull_request' && startsWith(github.head_ref, 'codex/ci-pilot-') }}
+          PROJECTION: ${{ needs.projection.result }}
           DESKTOP: ${{ needs.desktop.result }}
           PORTABLE: ${{ needs.portable.result }}
         run: |
           test "$SCOPE" = success
           if [ "$FULL" = false ]; then
             test "$AFFECTED" = success
-            echo "Draft PR has L2 only. Mark the combined candidate ready for the required Ruvue Gate."
+            if [ "$PROBES" = true ]; then test "$PROJECTION" = success; fi
+            echo "Draft PR provides feedback only. Mark the combined candidate ready for the required Ruvue Gate."
             exit 0
           fi
           test "$FULL" = true
           if [ "$PROBES" = true ]; then test "$AFFECTED" = success; fi
           test "$DESKTOP" = success
+          test "$PROJECTION" = success
           test "$PORTABLE" = success
