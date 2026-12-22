@@ -1,4 +1,5 @@
 """Compare one Rust component host with/without the internal scene interval."""
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -6,6 +7,9 @@ import subprocess
 import sys
 
 from PIL import Image, ImageChops
+
+if not __debug__:
+    raise RuntimeError("Projection assertions must be enabled")
 
 cli = Path(sys.argv[1]).resolve()
 here = Path(__file__).resolve().parent
@@ -17,17 +21,23 @@ for dy in [25.5, 24, -24, 1000000, -1000000]:
 wire = json.loads(subprocess.check_output([cli,"emit",here/"Window.rv","--json"]))["view"]
 wire["mode"] = "inspect"
 
-def measure(host, env, scale, steps):
+def measure(host, env, scale, steps, *, view=None):
     command = json.dumps({"command":"measure","theme":"light","scale":scale})
     result = subprocess.run([host,command],env=dict(env,RUVUE_TRACE="1",RUVUE_VIEW_WATCH="1"),
-                            input=json.dumps(wire)+"\n"+json.dumps(steps)+"\n",
+                            input=json.dumps(wire if view is None else view)+"\n"+json.dumps(steps)+"\n",
                             capture_output=True,encoding="utf8",timeout=180)
     assert not result.returncode, result.stderr[-900:]
     samples = json.loads(result.stdout.splitlines()[1])
     assert len(samples)==len(steps)
     return samples
 
-for scale in (1, 1.25, 2):
+def read_frame(prefix, index, scale):
+    with Image.open(f"{prefix}-{index}.png") as image:
+        assert image.size == (round(360*scale), round(280*scale)), (prefix, image.size)
+        return image.convert("RGB")
+
+
+def sweep(app, view, label, scale):
     hosts = set()
     for mode in ("full", "window"):
         env = os.environ.copy()
@@ -35,9 +45,9 @@ for scale in (1, 1.25, 2):
         env["RUVUE_TEST_ROWS"] = "100"
         if mode == "window":
             env["RUVUE_EXPERIMENTAL_WINDOW"] = "results"
-        prefix = out / f"{mode}-{scale}"
+        prefix = out / f"{label}{mode}-{scale}"
         def run(cmd, *args):
-            proc = subprocess.run([cli,cmd,here/"Window.rv","--engine","native","--scale",str(scale),
+            proc = subprocess.run([cli,cmd,app,"--engine","native","--scale",str(scale),
                                    "--json",*args],env=env,capture_output=True)
             data = json.loads(proc.stdout)
             assert proc.returncode == 0 and data["ok"], (mode, data.get("diagnostics"), data.get("steps"))
@@ -51,22 +61,81 @@ for scale in (1, 1.25, 2):
             if step:
                 steps.append(step)
             steps.append({"screenshot":f"{prefix}-{n}.png"})
+        for step in steps:
+            if "screenshot" in step:
+                Path(step["screenshot"]).unlink(missing_ok=True)
         scenario = Path(f"{prefix}.json")
         scenario.write_text(json.dumps(steps))
         data = run("test","--scenario",scenario)
         assert len(data["steps"]) == len(steps)
-        samples = measure(data["executable"],env,scale,inputs)
+        samples = measure(data["executable"], env, scale, inputs, view=view)
         Path(f"{prefix}-trace.json").write_text(json.dumps(samples))
         roots = [s["trace"]["sceneRowRoots"] for s in samples]
         print(mode,scale,roots,flush=True)
         assert roots == ([100]*14 if mode=="full" else [10]*9+[11]*3+[10]*2), roots
-    diffs = []
+    assert len(hosts) == 1, hosts
+    full, window = [out / f"{label}{mode}-{scale}" for mode in ("full", "window")]
+    pairs = []
     for i in range(len(inputs)+1):
-        with Image.open(out/f"full-{scale}-{i}.png") as a, Image.open(out/f"window-{scale}-{i}.png") as b:
-            diff = ImageChops.difference(a.convert("RGB"), b.convert("RGB"))
-            diffs.append(diff.getbbox())
-    print(scale, len(hosts), diffs, flush=True)
-    assert len(hosts)==1 and not any(diffs)
+        a, b = read_frame(full, i, scale), read_frame(window, i, scale)
+        diff = ImageChops.difference(a, b)
+        pairs.append(dict(frame=i, bounds=diff.getbbox(), full=hashlib.sha256(a.tobytes()).hexdigest(),
+                          window=hashlib.sha256(b.tobytes()).hexdigest()))
+    print(label or "default", scale, [r["bounds"] for r in pairs], flush=True)
+    return data, env, pairs
+
+
+def diagnose(app, label, scale):
+    # A fresh process for each mode. Never replace the original evidence.
+    for mode in ("full", "window"):
+        source = out / f"{label}{mode}-{scale}"
+        prefix = out / f"repeat-{label}{mode}-{scale}"
+        steps = json.loads(Path(f"{source}.json").read_bytes())
+        for step in steps:
+            if "screenshot" in step:
+                step["screenshot"] = step["screenshot"].replace(str(source), str(prefix))
+        scenario = Path(f"{prefix}.json")
+        scenario.write_text(json.dumps(steps))
+        options = dict(os.environ, RUVUE_TEST_ROWS="100")
+        options.pop("RUVUE_EXPERIMENTAL_WINDOW", None)
+        if mode == "window":
+            options["RUVUE_EXPERIMENTAL_WINDOW"] = "results"
+        subprocess.run([cli, "test", app, "--engine", "native", "--scale", str(scale),
+                        "--json", "--scenario", scenario], env=options, capture_output=True, check=True, timeout=180)
+        print("repeat", mode, scale, [ImageChops.difference(read_frame(source, i, scale),
+              read_frame(prefix, i, scale)).getbbox() for i in range(len(inputs)+1)], flush=True)
+
+
+profiles = {"": (here / "Window.rv", wire)}
+if "--font-matrix" in sys.argv:
+    assert (Path(os.environ["WINDIR"]) / "Fonts/calibri.ttf").is_file()
+    folder = out / "font"
+    folder.mkdir(exist_ok=True)
+    app = folder / "Window.rv"
+    app.write_bytes((here / "Window.rv").read_bytes())
+    row = (here / "CounterRow.rv").read_text(encoding="utf8")
+    assert row.count("button {") == 1
+    (folder / "CounterRow.rv").write_text(row.replace("button {", 'button { font-family:"Calibri";'), encoding="utf8")
+    view = json.loads(subprocess.check_output([cli, "emit", app, "--json"]))["view"]
+    view["mode"] = "inspect"
+    profiles["calibri-"] = (app, view)
+
+results, failed = {}, []
+assert len(inputs) == 14
+for label, (app, view) in profiles.items():
+    for scale in (1, 1.25, 2):
+        host_data, options, pairs = sweep(app, view, label, scale)
+        if not label:
+            data, env = host_data, options
+        results[f"{label}{scale}"] = pairs
+        if any(r["bounds"] for r in pairs):
+            failed.append((label, scale))
+(out / "projection.json").write_text(json.dumps(results, indent=2))
+for label, scale in failed:
+    try:
+        diagnose(profiles[label][0], label, scale)
+    except Exception as exc:
+        print("Could not collect repeat frames", exc, flush=True)
 
 for n in [1000,10000,100000]:
     steps = [{"wheel":{"at":[30,80],"deltaY":10000000}},
@@ -181,3 +250,8 @@ if "--memory" in sys.argv:
         assert stats["instanceVisits"] == stats["rows"] == stats["listDeltas"] == 1
         assert stats["listSnapshots"] == stats["vmCalls"] == 0
     (out / "million.json").write_text(json.dumps(frames))
+
+if "--font-matrix" in sys.argv:
+    for scale in (1, 1.25, 2):
+        assert results[str(scale)][0]["full"] != results[f"calibri-{scale}"][0]["full"], "Font profile ineffective"
+assert not failed, ("Projection RGB differences", failed)

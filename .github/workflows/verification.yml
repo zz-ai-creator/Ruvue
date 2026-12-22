@@ -201,9 +201,10 @@ jobs:
       - run: cargo build --locked -p ruvue-cli
       - name: Confirm P10/P11 projection, eviction and million-row state
         run: |
-          python tools/m38/window.py target/debug/ruvue.exe --memory
+          Get-CimInstance Win32_Processor | Select-Object Name
+          python tools/m38/window.py target/debug/ruvue.exe --memory --font-matrix
           if ($LASTEXITCODE) { throw 'List projection failed' }
-          foreach ($file in 'public-fixed', 'million', 'memory') {
+          foreach ($file in 'projection', 'public-fixed', 'million', 'memory') {
             if (!(Test-Path "target/m38-window/$file.json")) { throw "Missing $file report" }
           }
       - uses: actions/upload-artifact@v4
