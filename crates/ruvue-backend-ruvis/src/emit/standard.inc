@@ -106,10 +106,7 @@ fn project_native_fields(
     true
 }
 fn dispatch_model(router:&ruvue_runtime::events::Router,ctx:&ruvue_runtime::events::Context<'_>,queue:&std::cell::RefCell<Vec<RoutedCall>>,port:&ruvue_runtime::ListenerPort,event:&str,row:&str,version:Option<&str>){
-    use ruvue_runtime::Value as V;
-    let args=if let Some(g)=version {vec![V::String(row.into()),V::String(g.into())]}
-        else if !row.is_empty() && event.starts_with("__rvRowExpr"){vec![V::String(row.into())]}
-        else {vec![]};
+    let args=model_args(event,row,version);
     let result=port.invoke(router.listener_frame(ctx),handler(event),args);
     queue.borrow_mut().push(RoutedCall::Listener(result.map(|_|())));
 }

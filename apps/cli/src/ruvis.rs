@@ -1261,9 +1261,6 @@ fn build(
     let rust = program.and_then(|p| p.behavior.as_ref());
     let shared = program.is_none() || rust.is_some();
     let imports = program.map(|p| &p.native);
-    let runtime = rust.is_some()
-        || engine != "native"
-        || program.is_none_or(|p| p.ui.nodes().iter().any(|n| n.primitive == "img"));
     let policy = cache::Cache::load()?;
     let stem = o.entry.file_stem().and_then(|s| s.to_str()).ok_or(USAGE)?;
     let mode = if offline {
@@ -1422,7 +1419,7 @@ fn build(
             features.push("texture-tree");
         }
     }
-    if o.network_images && runtime {
+    if o.network_images {
         features.push("network-images");
     }
     if o.complex_scripts {
@@ -1472,7 +1469,8 @@ ruvis={{{},{defaults}features={feature_list}}}
     if shared || offline || engine != "native" {
         manifest.push_str("serde_json=\"1\"\n")
     }
-    if engine == "native" && runtime {
+    // Even script-free native hosts use the shared range and SVG implementations.
+    if engine == "native" {
         let (key, value) = dynamic::dependency("ruvue-runtime")?;
         writeln!(
             manifest,
@@ -1515,7 +1513,7 @@ ruvis={{{},{defaults}features={feature_list}}}
     } else {
         writeln!(manifest, "texture-d3d11=[]\ntexture-tree=[]")?;
     }
-    if o.network_images && runtime {
+    if o.network_images {
         writeln!(
             manifest,
             "network-images=[\"ruvue-runtime/network-images\"]"
