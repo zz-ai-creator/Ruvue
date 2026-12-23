@@ -1,0 +1,13 @@
+[
+  {"assertVisible":"Files: 0"},
+  {"click":"Next"},
+  {"assertVisible":"Files: 1"},
+  {"click":"EN / FR"},
+  {"assertVisible":"Fichiers: 1"},
+  {"assertHidden":"Files: 1"},
+  {"click":"Next"},
+  {"assertVisible":"Fichiers: 2"},
+  {"click":"EN / FR"},
+  {"assertVisible":"Files: 2"},
+  {"assertHidden":"Fichiers: 2"}
+]

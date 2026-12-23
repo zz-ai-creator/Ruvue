@@ -1,0 +1,34 @@
+<script lang="rust">
+#[derive(Default)]
+struct State {
+    french: bool,
+    completed: i32,
+}
+
+impl State {
+    fn switch_language(&mut self) {
+        self.french = !self.french;
+    }
+
+    fn advance(&mut self) {
+        self.completed += 1;
+    }
+
+    fn progress(&self) -> String {
+        let label = if self.french { "Fichiers" } else { "Files" };
+        format!("{label}: {}", self.completed)
+    }
+}
+</script>
+<template>
+  <window title="Language and progress" width="360px" height="220px">
+    <div class="panel">
+      <text>{{ progress }}</text>
+      <button @click="advance()">Next</button>
+      <button @click="switch_language()">EN / FR</button>
+    </div>
+  </window>
+</template>
+<style>
+.panel { display: flex; flex-direction: column; padding: 16px; gap: 8px; }
+</style>

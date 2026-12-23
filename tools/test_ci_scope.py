@@ -4,12 +4,35 @@ import json
 import unittest
 from unittest.mock import patch
 
+import application_cases as cases
 import ci_scope as ci
 import verify
 from verify_ci import build_identity
 
 
 class ScopeTests(unittest.TestCase):
+    def test_application_inventory(self):
+        inventory = []
+        for name, source, fixture, count, engines in cases.CASES:
+            entry = cases.ROOT / source
+            self.assertTrue(entry.resolve(strict=True).is_relative_to(cases.ROOT))
+            path = entry.with_name(fixture).resolve(strict=True)
+            self.assertTrue(path.is_relative_to(cases.ROOT))
+            self.assertEqual(len(json.loads(path.read_bytes())), count)
+            inventory.extend(f"application:{name}:{engine}" for engine in engines)
+        baseline = json.loads((cases.ROOT / "tools/ci-baseline.json").read_bytes())
+        self.assertEqual(inventory, [s for s in baseline["lifecycle"] if s.startswith("application:")])
+        self.assertEqual(len(inventory), len(set(inventory)))
+        self.assertEqual(ci.select(["examples/locale-switch/test.json"])["examples"], ["locale-switch"])
+
+    def test_application_evidence(self):
+        good = dict(ok=True, engine="native", requiresVm=False, steps=[dict(ok=True)])
+        cases.check_report(good, "native", [{}])
+        for change in (dict(ok=False), dict(engine="v8"), dict(requiresVm=True),
+                       dict(steps=[]), dict(steps=[dict(ok=False)])):
+            with self.assertRaises(ValueError):
+                cases.check_report(good | change, "native", [{}])
+
     def test_build_identity(self):
         args = ("0123456789abcdef", "x86_64-pc-windows-msvc")
         build, name = build_identity("0.2.2", 123, 2, *args)

@@ -51,6 +51,8 @@ Use the [application guide](docs/guide/start.md), [Rust views](docs/native-views
 
 ## Verification and evidence
 
+Framework acceptance must be self-contained. Use checked-in Ruvue examples, synthetic data and fixtures. Never require an external business application, its checkout, assets, credentials or build outputs. Preserve the pinned renderer and declared toolchain dependencies. See the [application scenarios](docs/application-acceptance.zh-CN.md).
+
 Follow the [verification guide](docs/verification.zh-CN.md). Honor cloud-only requests throughout this workflow. Never start a local full regression automatically or retry cloud failures locally.
 
 | Context | Required scope |

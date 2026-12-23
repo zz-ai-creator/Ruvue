@@ -6,6 +6,7 @@ import re
 import subprocess
 import sys
 
+from application_cases import run_case
 from verify import affected, output
 
 JOBS = ("markdown", "generated", "contracts", "editor", "affected", "portable", "projection", "desktop")
@@ -21,8 +22,10 @@ EXAMPLES = {
     "events": ("Events", "smoke"),
     "layouts": ("LayoutDemo", "smoke"),
     "people": ("People", "smoke"),
+    "locale-switch": ("App", "test"),
     "registry": ("RegistryDemo", "smoke"),
 }
+NATIVE_ONLY = {"dashboard", "rust-tasks", "locale-switch"}
 MODULES = {
     "ruvue-css": "css", "ruvue-parser": "template", "ruvue-compiler": "template",
     "ruvue-runtime": "runtime", "ruvue-web": "web",
@@ -67,7 +70,7 @@ def select(files, metadata=None):
             allowed = {stem + ".rv", scenario + ".json"}
             if name == "rust-tasks":
                 allowed.add("Entry.rv")
-            elif name != "dashboard":
+            elif name not in NATIVE_ONLY:
                 allowed.add("Rust.rv")
             if item not in allowed:
                 return full("Unmapped fixture or example dependency")
@@ -181,17 +184,11 @@ def run_affected(result):
     for name in result["examples"]:
         stem, scenario = EXAMPLES[name]
         folder = Path("examples") / name
-        native = name in {"dashboard", "rust-tasks"}
+        native = name in NATIVE_ONLY
         for engine in (["native"] if native else ["native", "quickjs", "v8"]):
             entry = stem if native or engine != "native" else "Rust"
             steps = folder / (scenario + ".json")
-            cmd = [cli, "test", folder / (entry + ".rv"), "--scenario", steps, "--engine", engine, "--json"]
-            report = json.loads(subprocess.check_output(cmd))
-            if (not report["ok"] or report["engine"] != engine or not report["steps"]
-                    or report["requiresVm"] != (engine != "native")
-                    or len(report["steps"]) != len(json.loads(steps.read_bytes()))
-                    or not all(step["ok"] for step in report["steps"])):
-                raise ValueError(f"Failed scenario: {name}/{engine}")
+            report = run_case(cli, folder / (entry + ".rv"), steps, engine)
             receipt = Path("target/verification") / f"{name}-{engine}.json"
             receipt.parent.mkdir(exist_ok=True, parents=True)
             receipt.write_text(json.dumps(report), encoding="utf8")

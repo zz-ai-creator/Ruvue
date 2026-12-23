@@ -138,9 +138,10 @@ def main():
     if not part or part == "css-core":
         run(*PYTHON, ROOT / "tools/docs.py", cli, "--check")
     if not args.core and part in (None, "web"):
+        from application_cases import acceptance
         lifecycle(cli, args)
         evidence["lifecycle"] = ["web-seal", "web-idle", "host-studio", "rust-tasks:ordinary",
-                                 "rust-tasks:contents", "rust-tasks:reparent"]
+                                 "rust-tasks:contents", "rust-tasks:reparent", *acceptance(cli)]
     if not args.core and part == "batch":
         fixtures()
         run(*PYTHON, SUITE / "verify.py", cli, "--browser", browser)

@@ -1095,7 +1095,13 @@
     "host-studio",
     "rust-tasks:ordinary",
     "rust-tasks:contents",
-    "rust-tasks:reparent"
+    "rust-tasks:reparent",
+    "application:slot-order:native",
+    "application:cancel-input:native",
+    "application:people:native",
+    "application:people:quickjs",
+    "application:people:v8",
+    "application:locale-switch:native"
   ],
   "probes": [
     ["rollback.py", "--browser"],
