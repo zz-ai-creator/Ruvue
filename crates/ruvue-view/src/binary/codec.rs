@@ -400,8 +400,11 @@ macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($head:ident),* ; $($fie
  $(self.$head.put(w);)*
  // Reserved bytes. Retired edge listeners are not a valid source of events.
  let bound=self.choice_name.is_some() || self.choice_value.is_some();
- if self.inert.is_some() || self.aria_busy.is_some() || self.role_field.is_some() || self.authored_role.is_some() || self.vector_fields.is_some() || self.href_field.is_some() || bound || self.form_id.is_some() || self.no_validate || self.entry_name.is_some() || self.entry_value.is_some() {
-    [2u8+u8::from(bound)+2*u8::from(self.href_field.is_some())+4*u8::from(self.vector_fields.is_some())+8*u8::from(self.authored_role.is_some())+16*u8::from(self.role_field.is_some())+32*u8::from(self.aria_busy.is_some())+64*u8::from(self.inert.is_some()),self.no_validate as u8,self.form_id.is_some() as u8,if self.entry_name.is_some(){1}else if self.entry_value.is_some(){2}else{0}].put(w);
+ if self.aria_autocomplete.is_some() || self.active_descendant.is_some() || self.aria_multiselectable.is_some() || self.inert.is_some() || self.aria_busy.is_some() || self.role_field.is_some() || self.authored_role.is_some() || self.vector_fields.is_some() || self.href_field.is_some() || bound || self.form_id.is_some() || self.no_validate || self.entry_name.is_some() || self.entry_value.is_some() {
+    [2u8+u8::from(bound)+2*u8::from(self.href_field.is_some())+4*u8::from(self.vector_fields.is_some())+8*u8::from(self.authored_role.is_some())+16*u8::from(self.role_field.is_some())+32*u8::from(self.aria_busy.is_some())+64*u8::from(self.inert.is_some()),self.no_validate as u8 + 2*u8::from(self.aria_multiselectable.is_some()) + 4*u8::from(self.active_descendant.is_some()) + 8*u8::from(self.aria_autocomplete.is_some()),self.form_id.is_some() as u8,if self.entry_name.is_some(){1}else if self.entry_value.is_some(){2}else{0}].put(w);
+    if let Some(field)=&self.aria_autocomplete{field.put(w);}
+    if let Some(field)=&self.active_descendant{field.put(w);}
+    if let Some(field)=&self.aria_multiselectable{field.put(w);}
     if let Some(field)=&self.inert{field.put(w);}
     if let Some(field)=&self.aria_busy{field.put(w);}
     if let Some(field)=&self.role_field{field.put(w);}
@@ -448,11 +451,14 @@ macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($head:ident),* ; $($fie
  }){return Err(BAD)}
  let (popup_x,popup_y)=if flags&4!=0{match (r.get()?,r.get()?){(Some(x),Some(y))=>(Some(x),Some(y)),_=>return Err(BAD)}}else{(None,None)};
  let (scrollbars,windowed)=(flags&1!=0,flags&2!=0);
- let mut inert=None;let mut aria_busy=None;let mut role_field:Option<String>=None;let mut authored_role=None;let mut vector_fields=None;let mut href_field:Option<(String,Option<String>)>=None;let mut choice_name=None;let mut choice_value=None;let mut entry_name=None;let mut entry_value=None;let mut form_id=None; let mut no_validate=false;
+ let mut aria_autocomplete=None;let mut active_descendant=None;let mut aria_multiselectable=None;let mut inert=None;let mut aria_busy=None;let mut role_field:Option<String>=None;let mut authored_role=None;let mut vector_fields=None;let mut href_field:Option<(String,Option<String>)>=None;let mut choice_name=None;let mut choice_value=None;let mut entry_name=None;let mut entry_value=None;let mut form_id=None; let mut no_validate=false;
  let popover=if flags&16!=0{Some(r.get()?)}else{None};
  let result=Self{aria_sort,skip_restore,render_root,dismiss_within,overlay_pixel_snap,manual_overlay,overlay_tab_anchor,overlay_trap_focus,popup_cross_offset,popup_gap_field,popover,selection,reset_action,lazy_editor:flags&32!=0,standard,gestures,scrollbars,windowed,popup_x,popup_y,$($opt:if mask&(1<<$bit)!=0{Some(r.get()?)}else{None},)* $($head:r.get()?,)* keys: { match r.get::<[u8;4]>()? {
     [0,0,0,0]=>{},
-    [tag @ 2..=129,skip @ 0..=1,owner @ 0..=1,entry @ 0..=2] if tag>=3 || skip|owner|entry!=0=>{
+    [tag @ 2..=129,skip @ 0..=15,owner @ 0..=1,entry @ 0..=2] if tag>=3 || skip|owner|entry!=0=>{
+        if skip&8!=0{aria_autocomplete=Some(r.get()?);}
+        if skip&4!=0{active_descendant=Some(r.get()?);}
+        if skip&2!=0{aria_multiselectable=Some(r.get()?);}
         if (tag-2)&64!=0 {inert=Some(r.get()?);}
         if (tag-2)&32!=0 {aria_busy=Some(r.get()?);}
         if (tag-2)&16!=0 {role_field=Some(r.get()?);}
@@ -460,12 +466,12 @@ macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($head:ident),* ; $($fie
         if (tag-2)&4!=0 {vector_fields=Some(r.get()?);}
         if (tag-2)&2!=0 {let field:(String,Option<String>)=r.get()?;if field.0.is_empty()||field.1.as_deref()==Some(""){return Err(BAD);}href_field=Some(field);}
         if tag&1!=0 {choice_name=r.get()?;choice_value=r.get()?;if choice_name.is_none() && choice_value.is_none(){return Err(BAD);}}
-        no_validate=skip!=0;
+        no_validate=skip&1!=0;
         if owner!=0{form_id=Some(r.get()?);}
         if entry==1{entry_name=Some(r.get()?);entry_value=r.get()?;}else if entry==2{entry_value=Some(r.get()?);}
     }
     _=>return Err(BAD),
- } r.get()? },inert,aria_busy,role_field,authored_role,vector_fields,href_field,choice_name,choice_value,entry_name,entry_value,form_id,no_validate, $($field:r.get()?,)*default_value:match r.get::<u8>()?{
+ } r.get()? },inert,aria_autocomplete,active_descendant,aria_multiselectable,aria_busy,role_field,authored_role,vector_fields,href_field,choice_name,choice_value,entry_name,entry_value,form_id,no_validate, $($field:r.get()?,)*default_value:match r.get::<u8>()?{
     0 if r.get::<[u8;2]>()?==[0;2]=>None,
     2=>Some(r.get()?),
     _=>return Err(BAD)
@@ -1071,6 +1077,11 @@ impl<'a> Archive<'a> {
             styles: r.get()?,
         };
         r.end()?;
+        if let Some(mode) = &v.bindings.aria_autocomplete
+            && !matches!(mode.as_str(), "none" | "inline" | "list" | "both")
+        {
+            return Err(BAD);
+        }
         if let Some((bound, token)) = &v.bindings.aria_sort
             && (v.source_tag != "th"
                 || !matches!(

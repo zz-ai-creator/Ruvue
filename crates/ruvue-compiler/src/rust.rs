@@ -786,7 +786,13 @@ impl Module {
                 _ => return Ok(()),
             }
         }
-        let prefix = if method { "self.0." } else { "super::" };
+        let prefix = if !method {
+            "super::"
+        } else if s.receiver().is_some() {
+            "self.0."
+        } else {
+            "super::State::"
+        };
         let code = format!("{prefix}{name}({})", params.join(","));
         if name == "expose" && !self.exposed.is_empty() {
             if !args.is_empty()
@@ -1695,4 +1701,34 @@ pub struct SelectBindings {
     pub events: Vec<(&'static str, String)>,
     pub options: Vec<(String, String)>,
     pub close: String,
+}
+#[cfg(test)]
+mod receiver_tests {
+    use super::*;
+
+    #[test]
+    fn component_calls_follow_the_declared_receiver() {
+        let module = Module::parse(
+            r#"lang="rust""#,
+            r#"
+                struct Props { label: String }
+                struct State { value: String }
+                impl State {
+                    fn open_label(props: &Props) -> String { props.label.clone() }
+                    fn current(&self) -> String { self.value.clone() }
+                }
+                fn empty() -> bool { false }
+            "#,
+            0,
+            Path::new("."),
+            &Resolver::default(),
+        )
+        .unwrap();
+        assert_eq!(
+            module.reads["open_label"].1,
+            "super::State::open_label(&self.1.props)"
+        );
+        assert_eq!(module.reads["current"].1, "self.0.current()");
+        assert_eq!(module.reads["empty"].1, "super::empty()");
+    }
 }

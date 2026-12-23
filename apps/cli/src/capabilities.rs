@@ -172,7 +172,7 @@ pub(crate) fn capabilities() -> Value {
         "modules":{"ruvue/bridge":["on"]},
         "components":["defineProps","withDefaults","defineModel","defineEmits","defineExpose","slot","$slots","onUnmounted","useTemplateRef","useId","provide","inject"],
         "directives":["v-bind","v-on","v-model","v-if","v-for","v-show"],
-        "accessibility":["aria-label","accessible-label","role","aria-modal","aria-sort","aria-busy","aria-pressed","aria-expanded","aria-selected","aria-checked","aria-controls","aria-haspopup","aria-disabled","aria-valuetext","aria-invalid","id","for","required","aria-required","aria-labelledby","aria-describedby","aria-orientation","aria-valuemin","aria-valuemax","aria-valuenow","tabindex"],
+        "accessibility":["aria-label","accessible-label","role","aria-modal","aria-sort","aria-busy","aria-pressed","aria-expanded","aria-selected","aria-multiselectable","aria-activedescendant","aria-checked","aria-controls","aria-haspopup","aria-disabled","aria-valuetext","aria-invalid","id","for","required","aria-required","aria-labelledby","aria-describedby","aria-orientation","aria-valuemin","aria-valuemax","aria-valuenow","tabindex"],
         "keyboard":{"events":["keydown","keyup"],
             "modifiers":["prevent"],
             "keys":["arrow-down","arrow-up","arrow-left","arrow-right","escape","home","end","page-down","page-up","enter","space","tab","backspace","delete"]},

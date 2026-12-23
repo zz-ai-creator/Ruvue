@@ -1,0 +1,36 @@
+<template>
+  <window width="360px" height="240px">
+    <button @click="toggle()">Toggle</button>
+    <div :role="owner" aria-label="Colors" tabindex="0" :aria-activedescendant="active" @keydown="read">
+      <div role="group" aria-labelledby="heading">
+        <span id="heading">Palette</span>
+        <div class="option" id="blue" :role="item" :aria-selected="selected" :aria-checked="checked">Blue</div>
+      </div>
+    </div>
+    <button>After</button>
+    <text>Log {{ log }}!</text>
+  </window>
+</template>
+<script lang="rust">
+#[derive(Default)]
+struct State { menu:bool, log:String }
+impl State {
+    fn toggle(&mut self){self.menu=!self.menu;}
+    fn owner(&self)->String{if self.menu {"menu"}else{"listbox"}.into()}
+    fn item(&self)->String{if self.menu {"menuitemcheckbox"}else{"option"}.into()}
+    fn active(&self)->Option<String>{Some("blue".into())}
+    fn selected(&self)->Option<bool>{(!self.menu).then_some(true)}
+    fn checked(&self)->Option<bool>{self.menu.then_some(false)}
+    fn read(&mut self,event:KeyboardEvent){
+        if event.keyboard().key!="Enter"{return}
+        let parent=event.current_target().unwrap().as_element().unwrap();
+        let item=parent.query_selector(".option").unwrap().unwrap();
+        if parent.get_attribute("aria-activedescendant")!=Some(item.id()){return}
+        match (item.get_attribute("aria-selected").as_deref(),item.get_attribute("aria-checked").as_deref()){
+            (Some("true"),None)=>self.log.push('S'),
+            (None,Some("false"))=>self.log.push('C'),
+            _=>self.log.push('X')
+        }
+    }
+}
+</script>

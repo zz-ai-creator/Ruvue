@@ -298,11 +298,13 @@ struct Semantics {
     aria_sort: Option<String>,
     aria_current: Option<String>,
     inert: bool,
+    aria_multiselectable: Option<bool>,
     aria_busy: Option<bool>,
     accessible_disabled: Option<bool>,
     aria_pressed: Option<bool>,
     aria_modal: Option<bool>,
     expanded: Option<bool>,
+    active_descendant: Option<String>,
     controls: Option<String>,
     focusable_disabled: bool,
     mixed: bool,
@@ -491,6 +493,7 @@ struct TemplateBlock {
     aria_sort: Option<(bool, &'static str)>,
     aria_current: Option<(bool, &'static str)>,
     inert: Option<(bool, &'static str)>,
+    aria_multiselectable: Option<(bool, &'static str)>,
     aria_busy: Option<(bool, &'static str)>,
     aria_pressed: Option<(bool, &'static str)>,
     aria_modal: Option<(bool, &'static str)>,
@@ -499,8 +502,11 @@ struct TemplateBlock {
     dismiss_clear: bool,
     dismiss_within: bool,
     expanded: Option<(bool, &'static str)>,
+    active_descendant: Option<(bool, &'static str)>,
+    checked_field: Option<(bool, &'static str)>,
     controls: Option<(bool, &'static str)>,
     aria_disabled: Option<(bool, &'static str)>,
+    aria_autocomplete: Option<&'static str>,
     has_popup: bool,
     popup_gap: Option<u32>,
     popup_auto_width: bool,
@@ -891,12 +897,17 @@ impl Live {
     fn resolve_references(
         &self,
         desired: &mut [Desired],
+        focused: Option<Handle>,
         ids: &BTreeMap<String, Key>,
     ) -> Result<(), String> {
+        let content_label=|d:&Desired|{
+            let t=&self.specs[d.key.0];
+            names_from_content(t.role) || t.source_tag=="button" && t.role==Some("combobox") || t.source_tag=="div" && t.role==Some("option") || t.source_tag=="li" && (d.semantics.bound_role.or(t.role)==Some("option") || self.mounted.get(&d.key).is_some_and(|m|Some(m.handle)==focused))
+        };
         if !desired.iter().any(|d| {
             self.specs[d.key.0].role == Some("img") || d.semantics.labelled_by.is_some() || d.semantics.described_by.is_some()
                 || self.specs[d.key.0].label_for.is_some()
-                || (self.specs[d.key.0].editor.is_some() || self.specs[d.key.0].native_choice || names_from_content(self.specs[d.key.0].role)) && d.label.is_none()
+                || (self.specs[d.key.0].editor.is_some() || self.specs[d.key.0].native_choice || content_label(d)) && d.label.is_none()
         }) {
             return Ok(());
         }
@@ -910,7 +921,7 @@ impl Live {
         }
         for target in desired.iter().filter(|d| {
             d.semantics.element_id.is_some() || self.specs[d.key.0].label_for.is_some()
-                || names_from_content(self.specs[d.key.0].role) && d.label.is_none()
+                || content_label(d) && d.label.is_none()
         }) {
             let mut parts = Vec::new();
             let mut stack = vec![target];
@@ -933,6 +944,21 @@ impl Live {
                 labels.entry(id.clone()).or_default().push(text.clone());
             }
             names.insert(target.key.clone(), text);
+        }
+        let mut embedded_checks=std::collections::BTreeSet::new();
+        for item in desired.iter().filter(|d| {
+            let t=&self.specs[d.key.0];
+            t.source_tag=="li" && d.semantics.bound_role.or(t.role)==Some("option")
+        }) {
+            let mut pending=vec![item];
+            while let Some(parent)=pending.pop() {
+                for child in children.get(&parent.key).into_iter().flatten() {
+                    let spec=&self.specs[child.key.0];
+                    if spec.native_choice && spec.role==Some("checkbox") && child.semantics.index==Some(-1) {
+                        embedded_checks.insert(child.key.clone());
+                    } else if !matches!(spec.source_tag,"ul"|"li") { pending.push(*child); }
+                }
+            }
         }
         let mut run_names=BTreeMap::new();
         for d in desired.iter() {
@@ -976,7 +1002,7 @@ impl Live {
             d.label = resolve(&mut d.semantics.labelled_by)
                 .or_else(|| d.label.take())
                 .or_else(|| {
-                    if t.label_for.is_some() || names_from_content(t.role) {
+                    if t.label_for.is_some() || content_label(d) {
                         names.get(&d.key).filter(|s| !s.is_empty()).cloned()
                     } else {
                         if t.role == Some("radiogroup") { return None; }
@@ -984,7 +1010,7 @@ impl Live {
                     }
                 });
             // An empty live region may receive its first message on a later update.
-            if t.role == Some("alert") && d.label.is_none() {
+            if (t.role == Some("alert") || !has_name_ref && embedded_checks.contains(&d.key)) && d.label.is_none() {
                 d.label = Some(String::new());
             }
             if t.role == Some("img") && d.semantics.aria_hidden {
@@ -1216,8 +1242,18 @@ impl Live {
                     };
                     let bound_role = match t.role_field.map(read).transpose()?.as_deref() {
                         None=>None,
-                        Some("dialog") if t.source_tag=="div"=>Some("dialog"),
-                        Some("alertdialog") if t.source_tag=="div"=>Some("alertdialog"),
+                        Some("list") if t.source_tag=="ul"=>Some("list"),
+                        Some("listbox") if t.source_tag=="ul"=>Some("listbox"),
+                        Some("listitem") if t.source_tag=="li"=>Some("listitem"),
+                        Some("option") if t.source_tag=="li"=>Some("option"),
+                        Some("") if matches!(t.source_tag,"ul"|"li")=>None,
+                        Some(other) if matches!(t.source_tag,"ul"|"li")=>return Err(format!("Invalid list role: {other}")),
+                        Some("listbox") if t.source_tag=="div" && t.role==Some("listbox")=>Some("listbox"),
+                        Some("menu") if t.source_tag=="div" && t.role==Some("listbox")=>Some("menu"),
+                        Some("option") if t.source_tag=="div" && t.role==Some("option")=>Some("option"),
+                        Some("menuitemcheckbox") if t.source_tag=="div" && t.role==Some("option")=>Some("menuitemcheckbox"),
+                        Some("dialog") if t.source_tag=="div" && t.role==Some("dialog")=>Some("dialog"),
+                        Some("alertdialog") if t.source_tag=="div" && t.role==Some("dialog")=>Some("alertdialog"),
                         Some(other) if t.source_tag=="div"=>return Err(format!("Unsupported bound role on div: {other}")),
                         Some("menuitem")=>Some("menuitem"),
                         Some("menuitemcheckbox")=>Some("menuitemcheckbox"),
@@ -1232,7 +1268,9 @@ impl Live {
                             _ => Err("Expected boolean semantic state".into()),
                         }
                     };
-                    let tab_unspecified = t.role == Some("tab")
+                    let effective_role=bound_role.or(t.role);
+                    let tab_unspecified = t.role == Some("tab") || (matches!(t.source_tag,"li"|"div") && effective_role==Some("option"));
+                    let tab_unspecified = tab_unspecified
                         && t.state.map(resolve).transpose()?.is_none_or(|s| s.is_empty());
                     let mixed = t.role == Some("checkbox")
                         && (boolean(t.indeterminate)? || t.state.map(resolve).transpose()?.as_deref() == Some("mixed"));
@@ -1274,8 +1312,14 @@ impl Live {
                     } else {
                         None
                     };
-                    let accessible_disabled = t.aria_disabled.map(|v| boolean(Some(v))).transpose()?;
-                    let container = t.source_tag == "div" && matches!(t.role,None|Some("toolbar"|"group"));
+                    let optional_bool=|source:Option<(bool,&str)>| -> Result<Option<bool>,String> {
+                        match source.map(resolve).transpose()?.as_deref() {
+                            None|Some("")=>Ok(None),Some("true")=>Ok(Some(true)),Some("false")=>Ok(Some(false)),
+                            _=>Err("Expected optional boolean state".into())
+                        }
+                    };
+                    let accessible_disabled = optional_bool(t.aria_disabled)?;
+                    let container = matches!(t.source_tag,"ul"|"li") || t.source_tag == "div" && matches!(t.role,None|Some("toolbar"|"group"|"listbox"|"menu"|"option"|"menuitemcheckbox"));
                     let focusable_disabled = !disabled && !container && accessible_disabled==Some(true);
                     let disabled = disabled || focusable_disabled;
                     let controls = t
@@ -1359,6 +1403,7 @@ impl Live {
                             aria_current: t.aria_current.map(resolve).transpose()?.filter(|v| !v.is_empty()),
                             aria_modal: t.aria_modal.map(|v| boolean(Some(v))).transpose()?,
                             inert: boolean(t.inert)?,
+                            aria_multiselectable: if effective_role==Some("listbox"){optional_bool(t.aria_multiselectable)?}else{None},
                             aria_busy: match t.aria_busy.map(resolve).transpose()?.as_deref() {
                                 Some("true")=>Some(true),Some("false")=>Some(false),None|Some("")=>None,
                                 _=>return Err("Expected boolean aria-busy".into()),
@@ -1368,6 +1413,7 @@ impl Live {
                                 _=>return Err("Expected boolean aria-pressed".into()),
                             },
                             expanded: t.expanded.map(|v| boolean(Some(v))).transpose()?,
+                            active_descendant:t.active_descendant.map(resolve).transpose()?.filter(|id|!id.is_empty()),
                             controls,
                             accessible_disabled,
                             focusable_disabled,
@@ -1389,6 +1435,9 @@ impl Live {
                         },
                         state: {
                             let value=match bound_role {
+                                Some("list"|"listitem"|"listbox"|"menu")=>false,
+                                Some("menuitemcheckbox") if t.source_tag=="div"=>optional_bool(t.checked_field)?.ok_or("Missing aria-checked")?,
+                                Some("option")=>!tab_unspecified && boolean(t.state)?,
                                 Some("button"|"menuitem"|"dialog"|"alertdialog")=>false,
                                 Some(_) if t.state.map(resolve).transpose()?.is_none_or(|v|v.is_empty())=>return Err("Checkable menu items require aria-checked".into()),
                                 _=>!mixed && !tab_unspecified && boolean(t.state)?,
@@ -2028,7 +2077,7 @@ impl Live {
                 || !t.relations.is_empty()
                 || t.mask & 0xf80 != 0
                 || t.element_id.is_some()
-                || t.controls.is_some()
+                || t.active_descendant.is_some() || t.controls.is_some()
                 || t.labelled_by.is_some()
                 || t.described_by.is_some()
                 || t.label_for.is_some()
@@ -2208,7 +2257,7 @@ impl Live {
         if table_tree {
             table_positions(&self.specs,&mut desired)?;
         }
-        self.resolve_references(&mut desired, &ids)?;
+        self.resolve_references(&mut desired, scene.focused(), &ids)?;
         let mut associations = Vec::new();
         for d in &desired {
             if let Some(id) = &d.semantics.label_for {
@@ -2918,7 +2967,7 @@ impl Live {
                 let disabled = d.disabled;
                 // A bound Tab closes an expanded, single-select popup before
                 // the next Tab traverses focus. The JS close action is queued.
-                let expanded_select = t.role == Some("combobox") && d.state;
+                let expanded_select = t.editor.is_none() && t.source_tag!="button" && t.role == Some("combobox") && d.state;
                 scene
                     .on_physical_key(h, move |_, event, code| {
                         if disabled {
@@ -3015,6 +3064,7 @@ impl Live {
                     scene.control(h, name, Role::SpinButton).map_err(|e| format!("Spin button: {e:?}"))?;
                     scene.set_spin_value(h,min,max,now,d.value_text.clone()).map_err(|e| format!("Spin value: {e:?}"))?;
                 }
+                // @editable_combo_role
                 // @search_box_role
                 // @editor_typography
                 // @editor_selection_style
@@ -3065,6 +3115,7 @@ impl Live {
             } else if t.role == Some("img") {
                 scene.set_image_alt(h, d.label.clone()).map_err(|e| format!("Image name: {e:?}"))?;
             } else if let Some(event) = t.event.or(t.role) {
+                // @list_box_reset
                 if t.source_tag=="table"{
                     let columns=d.semantics.table_position.as_deref().ok_or("Missing table dimensions")?[1];
                     // @fixed_table_layout
@@ -3075,12 +3126,13 @@ impl Live {
                         h,
                         d.label
                             .clone()
-                            .unwrap_or_else(|| if d.semantics.table_position.is_some() || matches!(t.role,Some("navigation"|"list"|"listitem"|"group"|"note"|"dialog"|"alertdialog"|"separator")) {
+                            .unwrap_or_else(|| if d.semantics.table_position.is_some() || matches!(t.role,Some("navigation"|"menu"|"list"|"listbox"|"option"|"listitem"|"group"|"note"|"dialog"|"alertdialog"|"separator")) {
                                 String::new()
                             } else { format!("{} {}", event, d.key.1) }),
                         match d.semantics.bound_role.or(t.role) {
                             // @form_role
                             Some("combobox") => Role::Select(d.state),
+                            // @list_box_role
                             Some("option") => Role::Option(d.state),
                             Some("menu") => Role::Menu,
                             Some("menuitem") => Role::MenuItem,
@@ -3127,13 +3179,14 @@ impl Live {
                     } else {format!("Control: {e:?}")})?;
                 // ARIA describes the accessible role; it does not give a div
                 // implicit focusability or a native keyboard default action.
-                if t.source_tag=="a" && t.href_field.is_some() || t.source_tag=="div" && (d.semantics.index.is_some() ||
+                // @list_box_setup
+                if matches!(t.source_tag,"li"|"ul") && (t.tab_index.is_some() || t.role_field.is_some() || t.role==Some("option")) || t.source_tag=="a" && t.href_field.is_some() || t.source_tag=="div" && (d.semantics.index.is_some() ||
                     matches!(t.role, Some("button"|"combobox"|"option"|"menuitem"|"menuitemcheckbox"|"menuitemradio"|"tab"|"checkbox"|"switch"|"radio"))) {
                     // @behavior_begin
                     return Err("Requires Ruvis element-behavior 1".into());
                     // @behavior_end
                 }
-                if t.source_tag == "button" && t.role == Some("radio") {
+                if t.source_tag == "button" && matches!(t.role,Some("radio"|"combobox")) {
                     // @button_activation
                 }
                 if t.role == Some("group") && t.has_activation() {
@@ -3347,6 +3400,11 @@ impl Live {
                             .set_controls(owner.handle, target)
                             .map_err(|e| format!("Controls: {e:?}"))?;
                     }
+                }
+                if self.specs[key.0].active_descendant.is_some() {
+                    let owner=&self.mounted[key];
+                    let target=owner.semantics.active_descendant.as_ref().and_then(|id|ids.get(id)).map(|k|self.mounted[k].handle);
+                    // @apply_active_descendant
                 }
             }
         }

@@ -1,0 +1,23 @@
+<template>
+  <window width="360px" height="220px">
+    <button @click="cycle()">Cycle</button>
+    <ul :role="container" :aria-multiselectable="multi" aria-label="Colors">
+      <li :role="row" :tabindex="tab" :aria-selected="selected" :aria-disabled="locked" @click="pick()">Blue</li>
+    </ul>
+    <button>After</button>
+  </window>
+</template>
+<script lang="rust">
+#[derive(Default)]
+struct State { phase:i32 }
+impl State {
+    fn cycle(&mut self){ self.phase=(self.phase+1)%4; }
+    fn container(&self)->String { if self.phase==0 {"list"} else {"listbox"}.into() }
+    fn row(&self)->String { if self.phase==0 {"listitem"} else {"option"}.into() }
+    fn tab(&self)->Option<i32> { (self.phase>0).then_some(0) }
+    fn multi(&self)->Option<bool> { (self.phase>1).then_some(self.phase==3) }
+    fn selected(&self)->Option<bool> { self.multi() }
+    fn locked(&self)->Option<bool> { (self.phase==2).then_some(true) }
+    fn pick(&mut self){ self.phase=3; }
+}
+</script>

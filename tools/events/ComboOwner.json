@@ -1,0 +1,59 @@
+[
+  {
+    "tree": true
+  },
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "Colors"
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "tree": true
+  },
+  {
+    "assertFocused": "Colors"
+  },
+  {
+    "pointerMove": [
+      45,
+      52
+    ]
+  },
+  {
+    "pointerDown": [
+      45,
+      52
+    ]
+  },
+  {
+    "assertFocused": "Colors"
+  },
+  {
+    "pointerUp": [
+      45,
+      52
+    ]
+  },
+  {
+    "tree": true
+  },
+  {
+    "assertFocused": "Colors"
+  },
+  {
+    "key": "Space"
+  },
+  {
+    "tree": true
+  },
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "After"
+  }
+]

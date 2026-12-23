@@ -1716,6 +1716,24 @@ impl Pass<'_> {
         let controlled_editor = n.attributes.iter().any(|a| {
             a.role == Role::Event && ruvue_view::event_binding::editor_input_listener(&a.name)
         });
+        // An optional ARIA state on a list may be absent. Other components
+        // retain their normal boolean binding, including toolbar.disabled.
+        let composite_list = n.tag == "div"
+            && n.attributes.iter().any(|a| {
+                a.name == "role"
+                    && matches!(
+                        a.value.as_str(),
+                        "listbox" | "option" | "menu" | "menuitemcheckbox"
+                    )
+                    || matches!(
+                        a.name.as_str(),
+                        "aria-activedescendant" | "aria-selected" | "aria-multiselectable"
+                    )
+                    || a.name == "aria-checked"
+                        && n.attributes
+                            .iter()
+                            .any(|r| r.name == "role" && r.role == Role::Binding)
+            });
         let tab = n
             .attributes
             .iter()
@@ -2395,12 +2413,14 @@ impl Pass<'_> {
                             | "aria-current"
                             | "aria-sort"
                             | "aria-pressed"
+                            | "aria-multiselectable"
                             | "aria-busy"
                             | "inert"
                             | "aria-modal"
                             | "aria-expanded"
                             | "aria-disabled"
                             | "aria-controls"
+                            | "aria-activedescendant"
                             | "aria-hidden"
                             | "aria-required"
                             | "aria-invalid"
@@ -2417,7 +2437,24 @@ impl Pass<'_> {
                         a.spelling = a.name.clone();
                         continue;
                     }
-                    if a.name == "aria-pressed"
+                    if (a.name == "aria-pressed"
+                        || matches!(a.name.as_str(), "aria-activedescendant" | "aria-controls")
+                        || composite_list
+                            && matches!(
+                                a.name.as_str(),
+                                "aria-checked"
+                                    | "aria-selected"
+                                    | "aria-multiselectable"
+                                    | "aria-disabled"
+                            )
+                        || matches!(n.tag.as_str(), "ul" | "li")
+                            && matches!(
+                                a.name.as_str(),
+                                "aria-selected"
+                                    | "aria-disabled"
+                                    | "aria-multiselectable"
+                                    | "tabindex"
+                            ))
                         && !imported
                         && let Some(module) = self.rust.as_deref_mut()
                         && module.current().optional.contains(a.value.trim())
@@ -2432,7 +2469,20 @@ impl Pass<'_> {
                                 None
                             };
                         if let Some(expr) = expr {
-                            module.check(&expr, Type::Bool, a.byte)?;
+                            module.check(
+                                &expr,
+                                if matches!(
+                                    a.name.as_str(),
+                                    "aria-activedescendant" | "aria-controls"
+                                ) {
+                                    Type::String
+                                } else if a.name == "tabindex" {
+                                    Type::Int
+                                } else {
+                                    Type::Bool
+                                },
+                                a.byte,
+                            )?;
                             a.value = module.project(
                                 self.setup,
                                 Expr::Text(vec![expr]),
@@ -2512,8 +2562,15 @@ impl Pass<'_> {
                         "text" | "accessible-label" | "aria-valuetext" | "placeholder" => {
                             Some(ValueType::String)
                         }
-                        "aria-current" | "aria-sort" | "id" | "for" | "aria-orientation"
-                        | "aria-controls" | "aria-labelledby" | "aria-describedby"
+                        "aria-current"
+                        | "aria-sort"
+                        | "id"
+                        | "for"
+                        | "aria-orientation"
+                        | "aria-controls"
+                        | "aria-activedescendant"
+                        | "aria-labelledby"
+                        | "aria-describedby"
                         | "aria-description" => Some(ValueType::String),
                         "tabindex" => Some(ValueType::Int),
                         // A missing numeric prop otherwise becomes zero in the native slot.
@@ -2544,7 +2601,7 @@ impl Pass<'_> {
                             a.value = format!("({})", a.value);
                             Some(ValueType::String)
                         }
-                        "role" if matches!(n.tag.as_str(), "button" | "div") => {
+                        "role" if matches!(n.tag.as_str(), "button" | "div" | "ul" | "li") => {
                             Some(ValueType::String)
                         }
                         "draggable" => Some(ValueType::String),
@@ -2559,10 +2616,22 @@ impl Pass<'_> {
                             Some(ValueType::String)
                         }
                         "checked" if choice_input => Some(ValueType::Bool),
-                        "disabled" | "aria-disabled" | "aria-pressed" | "aria-busy" | "inert"
-                        | "aria-modal" | "aria-expanded" | "aria-selected" | "aria-checked"
-                        | "aria-invalid" | "readonly" | "aria-hidden" | "hidden"
-                        | "indeterminate" | "aria-required" => Some(ValueType::Bool),
+                        "disabled"
+                        | "aria-disabled"
+                        | "aria-pressed"
+                        | "aria-multiselectable"
+                        | "aria-busy"
+                        | "inert"
+                        | "aria-modal"
+                        | "aria-expanded"
+                        | "aria-selected"
+                        | "aria-checked"
+                        | "aria-invalid"
+                        | "readonly"
+                        | "aria-hidden"
+                        | "hidden"
+                        | "indeterminate"
+                        | "aria-required" => Some(ValueType::Bool),
                         "required"
                             if select_path
                                 || choice_input

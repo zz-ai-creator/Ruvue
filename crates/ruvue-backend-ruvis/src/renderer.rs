@@ -22,8 +22,11 @@ pub struct RendererFeatures {
     pub overlay_cross_offset: bool,
     pub overlay_manual: bool,
     pub alert_dialog: bool,
+    pub active_descendant: bool,
+    pub list_box: bool,
     pub toolbar: bool,
     pub note: bool,
+    pub editable_combobox: bool,
     pub search_box: bool,
     pub search_clear: bool,
     pub accessible_disabled: bool,
@@ -206,6 +209,24 @@ impl RendererFeatures {
                 },
             ));
         }
+        if self.editable_combobox {
+            source=Cow::Owned(source.replace("// @inspect_editable_combo",r#"Role::EditableComboBox => ("EditableComboBox",None),"#)
+            .replace("// @editable_combo_role",r#"if t.role==Some("combobox"){
+                if !matches!(scene.semantics(h),Some((_,Role::EditableComboBox))){
+                    scene.control(h,name,Role::EditableComboBox).map_err(|e|format!("Editable combo: {e:?}"))?;
+                }
+                let completion=t.aria_autocomplete.map(|v| match v {
+                    "inline"=>ui::AriaAutoComplete::Inline,"list"=>ui::AriaAutoComplete::List,
+                    "both"=>ui::AriaAutoComplete::Both,_=>ui::AriaAutoComplete::None,
+                });
+                if scene.aria_autocomplete(h)!=completion {
+                    scene.set_aria_autocomplete(h,completion).map_err(|e|format!("Autocomplete: {e:?}"))?;
+                }
+            }"#).replace("/* @completion_read */ None::<&str>",r#"self.scene.aria_autocomplete(h).map(|v| match v {
+                ui::AriaAutoComplete::Inline=>"inline",ui::AriaAutoComplete::List=>"list",
+                ui::AriaAutoComplete::Both=>"both",ui::AriaAutoComplete::None=>"none"
+            })"#));
+        }
         if self.search_box {
             source = Cow::Owned(source.replace("// @inspect_search_box", r#"Role::SearchBox => ("SearchBox", None),"#)
                 .replace("// @search_box_role", r#"if t.role == Some("searchbox") && !matches!(scene.semantics(h), Some((_,Role::SearchBox))) {
@@ -225,6 +246,31 @@ impl RendererFeatures {
                     r#"Some("note") => return Err("note requires note=1".into()),"#
                 },
             ));
+        }
+        if source.contains("@apply_active_descendant") || source.contains("@read_active_descendant")
+        {
+            source=Cow::Owned(source.replace("// @apply_active_descendant",if self.active_descendant{r#"if scene.active_descendant(owner.handle)!=target {
+                scene.set_active_descendant(owner.handle,target).map_err(|e|format!("Active descendant: {e:?}"))?;
+            }"#}else{r#"let _=target;return Err("Requires active-descendant=1".into());"#})
+            .replace("/* @read_active_descendant */ None::<Handle>",if self.active_descendant{"self.scene.active_descendant(h)"}else{"None::<Handle>"}));
+        }
+        if source.contains("@list_box")
+            || source.contains("@inspect_list_box")
+            || source.contains("@list_multi_read")
+        {
+            source=Cow::Owned(source.replace("// @list_box_role",if self.list_box {r#"Some("listbox")=>Role::ListBox,Some("option") if d.semantics.tab_unspecified=>Role::OptionUnspecified,"#}else{r#"Some("listbox")=>return Err("Requires list-box=1".into()),"#})
+            .replace("// @list_box_reset",if self.list_box {r#"if matches!(t.source_tag,"ul"|"div") && d.semantics.bound_role.or(t.role)!=Some("listbox")
+                && prev.as_ref().is_some_and(|p|p.handle==h && p.semantics.aria_multiselectable.is_some()) {
+                scene.set_aria_multiselectable(h,None).map_err(|e|format!("Clear ListBox state: {e:?}"))?;
+            }"#}else{""})
+            .replace("// @list_box_setup",if self.list_box {r#"if d.semantics.bound_role.or(t.role)==Some("listbox") {
+                scene.set_aria_multiselectable(h,d.semantics.aria_multiselectable).map_err(|e|format!("ListBox: {e:?}"))?;
+            }
+            if t.source_tag=="li" && d.semantics.bound_role.or(t.role)==Some("listitem") && t.has_activation(){
+                scene.set_pointer_click(h,!d.disabled).map_err(|e|format!("List item: {e:?}"))?;
+            }"#}else{""})
+            .replace("// @inspect_list_box",if self.list_box {r#"Role::ListBox=>("ListBox",None),Role::OptionUnspecified=>("Option",None),"#}else{""})
+            .replace("/* @list_multi_read */ None::<bool>",if self.list_box {"self.scene.aria_multiselectable(h)"}else{"None::<bool>"}));
         }
         if self.toolbar && source.contains("// @inspect_toolbar") {
             source = Cow::Owned(source.replace(

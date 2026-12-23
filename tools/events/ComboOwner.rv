@@ -1,0 +1,25 @@
+<template>
+  <window width="360px" height="280px">
+    <div class="field">
+      <button type="button" role="combobox" tabindex="0" aria-label="Colors" :aria-expanded="open" :aria-controls="controls" :aria-activedescendant="active" :aria-valuetext="value" @click="toggle()">{{ value }}</button>
+    </div>
+    <dialog popover="manual" placement="below-start" gap="2px" width="180px" height="80px" v-model="open">
+      <div role="listbox" id="palette">
+        <div id="blue" role="option" aria-selected="false" @click="pick()">Blue</div>
+      </div>
+    </dialog>
+    <button>After</button>
+  </window>
+</template>
+<script lang="rust">
+#[derive(Default)]
+struct State { open:bool, chosen:bool }
+impl State {
+    fn active(&self)->Option<String>{self.open.then(||"blue".into())}
+    fn controls(&self)->Option<String>{self.open.then(||"palette".into())}
+    fn value(&self)->String{if self.chosen{"Blue"}else{"Choose a color"}.into()}
+    fn toggle(&mut self){self.open=!self.open;}
+    fn pick(&mut self){self.open=false;self.chosen=true;}
+}
+</script>
+<style scoped>.field{width:180px;height:36px;}button{width:180px;height:36px;}[role="option"]{height:32px;}</style>

@@ -95,6 +95,7 @@ struct Link {
     aria_sort: Option<(bool, String)>,
     aria_current: Option<(bool, String)>,
     inert: Option<(bool, String)>,
+    aria_multiselectable: Option<(bool, String)>,
     aria_busy: Option<(bool, String)>,
     aria_pressed: Option<(bool, String)>,
     aria_modal: Option<(bool, String)>,
@@ -103,8 +104,10 @@ struct Link {
     skip_restore: bool,
     viewport_modal: bool,
     expanded: Option<(bool, String)>,
+    active_descendant: Option<(bool, String)>,
     controls: Option<(bool, String)>,
     aria_disabled: Option<(bool, String)>,
+    aria_autocomplete: Option<String>,
     has_popup: bool,
     popup_gap: Option<u32>,
     popup_auto_width: bool,
@@ -645,6 +648,9 @@ impl Pass<'_> {
             n.tag = "div".into();
         }
         let button = n.tag == "button";
+        let editable_combo = n.tag == "input"
+            && matches!(n.attribute("type"), None | Some("text"))
+            && n.attribute("role") == Some("combobox");
         let search = n.tag == "input" && n.attribute("type") == Some("search");
         link.password = n.tag == "input" && n.attribute("type") == Some("password");
         let field = matches!(n.tag.as_str(), "input" | "textarea");
@@ -1105,6 +1111,16 @@ impl Pass<'_> {
                 && matches!(n.attribute("type"), Some("checkbox" | "radio" | "range"));
         let mut heading_level = None;
         let range_input = n.source_tag == "input" && n.attribute("type") == Some("range");
+        let composite_owner = n.attributes.iter().any(|a| {
+            matches!(
+                a.name.as_str(),
+                "aria-activedescendant" | "aria-multiselectable"
+            )
+        });
+        let composite_option = n
+            .attributes
+            .iter()
+            .any(|a| matches!(a.name.as_str(), "aria-selected" | "aria-checked"));
         let choice_checkbox = n.source_tag == "input" && n.attribute("role") == Some("checkbox");
         if n.attributes.iter().any(|a| a.name == "hidden")
             && n.attributes.iter().any(|a| a.name == "v-show")
@@ -1325,6 +1341,7 @@ impl Pass<'_> {
                     if matches!(
                         a.name.as_str(),
                         "id" | "aria-controls"
+                            | "aria-activedescendant"
                             | "aria-labelledby"
                             | "aria-describedby"
                             | "slot-aria-label"
@@ -1345,6 +1362,7 @@ impl Pass<'_> {
                     let target = match a.name.as_str() {
                         "id" => &mut link.element_id,
                         "aria-controls" => &mut link.controls,
+                        "aria-activedescendant" => &mut link.active_descendant,
                         "aria-labelledby" => &mut link.labelled_by,
                         "aria-describedby" => &mut link.described_by,
                         "slot-aria-label" => &mut link.slot_label,
@@ -1485,9 +1503,23 @@ impl Pass<'_> {
                         return Err(error(a.byte, "Duplicate aria-description".into()));
                     }
                 }
+                Role::Binding
+                    if a.name == "role" && matches!(n.source_tag.as_str(), "ul" | "li") =>
+                {
+                    link.role_field = Some(binding(&a.value, a.byte)?);
+                }
                 Role::Binding if a.name == "role" && n.source_tag == "div" => {
                     link.role_field = Some(binding(&a.value, a.byte)?);
-                    link.role = Some("dialog".into());
+                    link.role = Some(
+                        if composite_owner {
+                            "listbox"
+                        } else if composite_option {
+                            "option"
+                        } else {
+                            "dialog"
+                        }
+                        .into(),
+                    );
                 }
                 Role::Binding if a.name == "role" && n.source_tag == "button" => {
                     link.role_field = Some(binding(&a.value, a.byte)?);
@@ -1518,6 +1550,7 @@ impl Pass<'_> {
                                 | "group"
                                 | "navigation"
                                 | "list"
+                                | "listbox"
                                 | "listitem"
                                 | "img"
                                 | "alert"
@@ -1552,6 +1585,17 @@ impl Pass<'_> {
                     "clear-within-modal" => link.dismiss_within = true,
                     _ => return Err(error(a.byte, "Expected clear or clear-within-modal".into())),
                 },
+                Role::Literal if a.name == "aria-autocomplete" => {
+                    if !editable_combo
+                        || !matches!(a.value.as_str(), "none" | "inline" | "list" | "both")
+                    {
+                        return Err(error(
+                            a.byte,
+                            "Expected none, inline, list or both on an editable combobox".into(),
+                        ));
+                    }
+                    link.aria_autocomplete = Some(a.value);
+                }
                 Role::Literal | Role::Binding if a.name == "aria-haspopup" => {
                     if a.role != Role::Literal || a.value != "menu" {
                         return Err(error(a.byte, "Expected aria-haspopup=\"menu\"".into()));
@@ -1566,6 +1610,7 @@ impl Pass<'_> {
                             | "aria-current"
                             | "aria-sort"
                             | "aria-pressed"
+                            | "aria-multiselectable"
                             | "aria-busy"
                             | "inert"
                             | "aria-modal"
@@ -1682,6 +1727,7 @@ impl Pass<'_> {
                         && matches!(
                             a.name.as_str(),
                             "aria-invalid"
+                                | "aria-multiselectable"
                                 | "aria-busy"
                                 | "inert"
                                 | "readonly"
@@ -1705,6 +1751,7 @@ impl Pass<'_> {
                         "aria-sort" => &mut link.aria_sort,
                         "aria-current" => &mut link.aria_current,
                         "inert" => &mut link.inert,
+                        "aria-multiselectable" => &mut link.aria_multiselectable,
                         "aria-busy" => &mut link.aria_busy,
                         "aria-pressed" => &mut link.aria_pressed,
                         "aria-modal" => &mut link.aria_modal,
@@ -1908,7 +1955,13 @@ impl Pass<'_> {
             if link.role.as_deref().is_some_and(|r| {
                 !matches!(
                     r,
-                    "button" | "tab" | "radio" | "menuitem" | "menuitemcheckbox" | "menuitemradio"
+                    "button"
+                        | "combobox"
+                        | "tab"
+                        | "radio"
+                        | "menuitem"
+                        | "menuitemcheckbox"
+                        | "menuitemradio"
                 )
             }) {
                 return Err(error(n.byte, "Conflicting role on button".into()));
@@ -2036,9 +2089,15 @@ impl Pass<'_> {
                     "An image needs aria-label, aria-labelledby or aria-hidden".into(),
                 ));
             }
+        } else if n.source_tag == "div"
+            && matches!(role, Some("listbox" | "option" | "menuitemcheckbox"))
+        {
+            // Composite widgets keep DOM focus on the owner.
+        } else if matches!(n.source_tag.as_str(), "ul" | "li") && document_role {
+            // Native list semantics never synthesize button activation.
         } else if matches!(
             role,
-            Some("navigation" | "list" | "listitem" | "dialog" | "alertdialog")
+            Some("navigation" | "list" | "listbox" | "listitem" | "dialog" | "alertdialog")
         ) {
             if ruvue_compiler::elements::layout_tag(&n.source_tag) != "div"
                 || activation
@@ -2082,6 +2141,7 @@ impl Pass<'_> {
                 ));
             }
         } else if role.is_some()
+            && !editable_combo
             && !document_role
             && !button
             && ((!activation && !(choice && matches!(role, Some("checkbox" | "radio" | "switch"))))
@@ -2112,10 +2172,39 @@ impl Pass<'_> {
                 "Only a checkbox accepts aria-checked=mixed".into(),
             ));
         }
+        if link.active_descendant.is_some()
+            && !matches!(role, Some("listbox" | "menu" | "combobox"))
+        {
+            return Err(error(
+                n.byte,
+                "aria-activedescendant requires listbox, menu or combobox".into(),
+            ));
+        }
+        if (link.aria_multiselectable.is_some()
+            && !(role == Some("listbox") || n.source_tag == "ul" && link.role_field.is_some()))
+            || (role == Some("listbox") && !matches!(n.source_tag.as_str(), "ul" | "div"))
+        {
+            return Err(error(
+                n.byte,
+                "Use aria-multiselectable on role=listbox".into(),
+            ));
+        }
         if link.tab_index.is_some()
+            && !choice_checkbox
+            && !matches!(n.source_tag.as_str(), "ul" | "li")
             && !matches!(
                 role,
-                Some("link" | "group" | "note" | "dialog" | "alertdialog")
+                Some(
+                    "link"
+                        | "group"
+                        | "note"
+                        | "dialog"
+                        | "alertdialog"
+                        | "listbox"
+                        | "menu"
+                        | "option"
+                        | "menuitemcheckbox"
+                )
             )
             && !field
             && !button
@@ -2200,6 +2289,7 @@ impl Pass<'_> {
             return Err(error(n.byte, "aria-pressed requires a button".into()));
         }
         if (link.expanded.is_some() || link.has_popup)
+            && !editable_combo
             && !button
             && !(activation
                 && matches!(
@@ -2215,9 +2305,16 @@ impl Pass<'_> {
             ));
         }
         if link.aria_disabled.is_some()
+            && !matches!(n.source_tag.as_str(), "ul" | "li")
             && !activation
             && !button
-            && !(n.source_tag == "div" && matches!(role, None | Some("toolbar" | "group")))
+            && !(n.source_tag == "div"
+                && matches!(
+                    role,
+                    None | Some(
+                        "toolbar" | "group" | "listbox" | "menu" | "option" | "menuitemcheckbox"
+                    )
+                ))
         {
             return Err(error(
                 n.byte,
@@ -2235,7 +2332,9 @@ impl Pass<'_> {
                 role,
                 Some("combobox" | "progressbar" | "spinbutton" | "slider")
             )
-            || link.selected.is_some() && !matches!(role, Some("option" | "tab"))
+            || link.selected.is_some()
+                && !(n.source_tag == "li" && link.role_field.is_some())
+                && !matches!(role, Some("option" | "tab"))
         {
             return Err(error(
                 n.byte,
@@ -2653,11 +2752,21 @@ fn compile_inner(
             ("aria-sort", &link.aria_sort, ValueType::String),
             ("aria-current", &link.aria_current, ValueType::String),
             ("inert", &link.inert, ValueType::Bool),
+            (
+                "aria-multiselectable",
+                &link.aria_multiselectable,
+                ValueType::Bool,
+            ),
             ("aria-busy", &link.aria_busy, ValueType::Bool),
             ("aria-pressed", &link.aria_pressed, ValueType::Bool),
             ("aria-modal", &link.aria_modal, ValueType::Bool),
             ("aria-expanded", &link.expanded, ValueType::Bool),
             ("aria-controls", &link.controls, ValueType::String),
+            (
+                "aria-activedescendant",
+                &link.active_descendant,
+                ValueType::String,
+            ),
             ("aria-disabled", &link.aria_disabled, ValueType::Bool),
             ("aria-selected", &link.selected, ValueType::Bool),
             ("aria-checked", &link.checked, ValueType::Bool),
@@ -2707,6 +2816,21 @@ fn compile_inner(
                         || attr == "tabindex"
                             && (p.ty == ValueType::Float
                                 || p.access == Access::Computed && p.ty == ValueType::String)
+                        || matches!(
+                            link.role.as_deref(),
+                            Some(
+                                "list"
+                                    | "listitem"
+                                    | "listbox"
+                                    | "option"
+                                    | "menuitemcheckbox"
+                                    | "menu"
+                            )
+                        ) && matches!(
+                            attr,
+                            "aria-disabled" | "aria-selected" | "aria-multiselectable"
+                        ) && p.access == Access::Computed
+                            && p.ty == ValueType::String
                         || attr == "aria-pressed"
                             && p.access == Access::Computed
                             && p.ty == ValueType::String
@@ -3142,7 +3266,7 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         let mut attrs = String::new();
         writeln!(
             attrs,
-            "role_field:{:?},keys:&{:?},role:{:?},authored_role:{:?},state:{:?},value_text:{:?},",
+            "role_field:{:?},keys:&{:?},role:{:?},authored_role:{:?},state:{:?},checked_field:{:?},active_descendant:{:?},value_text:{:?},",
             link.role_field,
             link.keys,
             link.role,
@@ -3152,14 +3276,15 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
                 .filter(|_| link.role.as_deref() == Some("combobox"))
                 .or(link.selected.as_ref())
                 .or(link.checked.as_ref()),
+            link.checked,link.active_descendant,
             link.value_text
         )
         .unwrap();
         writeln!(
             attrs,
-            "choice_model:{:?},radio_group:{:?},native_choice:{},aria_sort:{:?},aria_current:{:?},inert:{:?},aria_busy:{:?},aria_pressed:{:?},aria_modal:{:?},dismiss_clear:{},dismiss_within:{},skip_restore:{},viewport_modal:{},expanded:{:?},controls:{:?},aria_disabled:{:?},has_popup:{:?},popup_gap:{:?},popup_x:{:?},popup_y:{:?},popup_height:{:?},popup_auto_width:{},popup_autofocus:{},popup_placement:{:?},",
+            "choice_model:{:?},radio_group:{:?},native_choice:{},aria_sort:{:?},aria_current:{:?},inert:{:?},aria_multiselectable:{:?},aria_busy:{:?},aria_pressed:{:?},aria_modal:{:?},dismiss_clear:{},dismiss_within:{},skip_restore:{},viewport_modal:{},expanded:{:?},controls:{:?},aria_disabled:{:?},has_popup:{:?},aria_autocomplete:{:?},popup_gap:{:?},popup_x:{:?},popup_y:{:?},popup_height:{:?},popup_auto_width:{},popup_autofocus:{},popup_placement:{:?},",
             link.choice_model,link.radio_group,matches!(node.primitive.as_str(),"input"|"progress"|"select") && link.editor.is_none(),
-            link.aria_sort,link.aria_current, link.inert, link.aria_busy, link.aria_pressed, link.aria_modal,link.dismiss_clear,link.dismiss_within,link.skip_restore,link.viewport_modal, link.expanded, link.controls, link.aria_disabled, link.has_popup, link.popup_gap, link.popup_x,link.popup_y,link.popup_height,link.popup_auto_width,link.popup_autofocus,link.popup_placement
+            link.aria_sort,link.aria_current, link.inert, link.aria_multiselectable, link.aria_busy, link.aria_pressed, link.aria_modal,link.dismiss_clear,link.dismiss_within,link.skip_restore,link.viewport_modal, link.expanded, link.controls, link.aria_disabled, link.has_popup,link.aria_autocomplete, link.popup_gap, link.popup_x,link.popup_y,link.popup_height,link.popup_auto_width,link.popup_autofocus,link.popup_placement
         )
         .unwrap();
         writeln!(

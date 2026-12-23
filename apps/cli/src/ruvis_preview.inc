@@ -429,7 +429,7 @@ impl Preview {
             let logical=|n:i32|n as f32/self.scale;
             let (label,role,checked,expanded,selected)=match &v.control{
                 Some((label,role))=>{
-                    let (name,state)=preview_role(role);
+                    let (name,state)=preview_role(role,key.map(|(k,_)|self.live.specs[k.0].source_tag));
                     (Some(label.as_str()),Some(name),state,if let Role::Select(x)=role{Some(*x)}else{None},if let Role::Option(x)|Role::Tab(x)=role{Some(*x)}else{None})
                 },
                 None=>(self.text(h),None,None,None,None)
@@ -450,6 +450,12 @@ impl Preview {
                 "describedBy":key.and_then(|(_,m)|m.semantics.described_by.as_deref()),
                 "invalid":v.invalid,"multiline":self.scene.editor(h).map(ui::Editor::is_multiline),"readOnly":v.read_only,"placeholder":v.placeholder,
                 "focused":snapshot.focus==Some(h),"bounds":{"x":logical(x),"y":logical(y),"width":logical(r-x),"height":logical(b-y)}});
+            result["ariaMultiselectable"]=json!(/* @list_multi_read */ None::<bool>);
+            if let Some(e)=self.scene.editor(h) {
+                result["selection"]=json!({"text":if e.is_password(){""}else{e.selected()},"caret":e.text()[..e.position()].chars().count(),"composing":e.composing(),"display":e.display_text()});
+                result["ariaAutoComplete"]=json!(/* @completion_read */ None::<&str>);
+            }
+            result["activeDescendant"]=json!(self.active_descendant_id(h));
             result["ariaSort"] = json!(/* @sort_read */ None::<&str>);
             result["busy"] = json!(/* @aria_busy_read */ None::<bool>);
             result["ariaModal"] = json!(self.scene.aria_modal(h));

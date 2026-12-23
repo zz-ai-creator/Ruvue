@@ -109,7 +109,10 @@ fn project_native_fields(
     true
 }
 fn dispatch_model(router:&ruvue_runtime::events::Router,ctx:&ruvue_runtime::events::Context<'_>,queue:&std::cell::RefCell<Vec<RoutedCall>>,port:&ruvue_runtime::ListenerPort,event:&str,row:&str,version:Option<&str>){
-    let args=model_args(event,row,version);
+    use ruvue_runtime::Value as V;
+    let args=if let Some(g)=version {vec![V::String(row.into()),V::String(g.into())]}
+        else if !row.is_empty() && event.starts_with("__rvRowExpr"){vec![V::String(row.into())]}
+        else {vec![]};
     let result=port.invoke(router.listener_frame(ctx),handler(event),args);
     queue.borrow_mut().push(RoutedCall::Listener(result.map(|_|())));
 }
@@ -496,6 +499,12 @@ impl Live {
                         ((g==0 || switches & g != 0) && (l==0 || m.classes & l != 0)).then_some(name)));
                 document.set_html_rtl(m.instance,spec.html_rtl[m.variant]);
                 document.control_attributes(m.instance,m.html_disabled(spec.source_tag),m.semantics.index);
+                let selected=matches!(m.semantics.bound_role.or(spec.role),Some("option"|"tab")) && spec.state.is_some() && !m.semantics.tab_unspecified;
+                if spec.active_descendant.is_some() || spec.checked_field.is_some(){
+                    let checked=m.semantics.bound_role.or(spec.role)==Some("menuitemcheckbox") && spec.checked_field.is_some();
+                    document.composite_attributes(m.instance,m.semantics.active_descendant.as_deref(),checked.then_some(m.state));
+                }
+                document.aria_states(m.instance,m.semantics.accessible_disabled,selected.then_some(m.state),m.semantics.aria_multiselectable);
                 if let Some(text)=m.placeholder.as_deref(){document.placeholder(m.instance,text);}
                 if let Some(attrs)=m.semantics.button_attrs.as_ref(){document.button_attributes(m.instance,attrs);}
                 append_content(&mut document,m.instance);

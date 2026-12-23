@@ -9,6 +9,9 @@ struct Entry {
     focus_blocked: bool,
     disabled: bool,
     tab_index: Option<i8>,
+    aria_states: [Option<bool>; 3],
+    active_descendant: Option<Box<str>>,
+    aria_checked: Option<bool>,
     html_rtl: bool,
     key: u64,
     parent: Option<u64>,
@@ -121,6 +124,29 @@ impl ListenerDocument {
             entry.placeholder = Some(value.into());
         }
     }
+    pub fn aria_states(
+        &mut self,
+        key: u64,
+        disabled: Option<bool>,
+        selected: Option<bool>,
+        multi: Option<bool>,
+    ) {
+        if let Some(entry) = self.order[..self.cursor]
+            .last_mut()
+            .filter(|e| e.key == key)
+        {
+            entry.aria_states = [disabled, selected, multi];
+        }
+    }
+    pub fn composite_attributes(&mut self, key: u64, active: Option<&str>, checked: Option<bool>) {
+        if let Some(entry) = self.order[..self.cursor]
+            .last_mut()
+            .filter(|e| e.key == key)
+        {
+            entry.active_descendant = active.map(Into::into);
+            entry.aria_checked = checked;
+        }
+    }
     pub fn button_attributes(&mut self, key: u64, attrs: &[Option<String>; 2]) {
         if let Some(entry) = self.order[..self.cursor]
             .last_mut()
@@ -156,6 +182,9 @@ impl ListenerDocument {
         entry.html_rtl = false;
         entry.disabled = false;
         entry.tab_index = None;
+        entry.aria_states = [None; 3];
+        entry.active_descendant = None;
+        entry.aria_checked = None;
         entry.button_attrs = None;
         entry.placeholder = None;
         if entry.authored_role.as_deref() != authored_role {
@@ -349,6 +378,31 @@ impl ListenerDocument {
                 .tab_index
                 .map(|i| V::Text(i.to_string()))
                 .unwrap_or(V::Missing),
+            W::Attribute(s)
+                if s.eq_ignore_ascii_case("aria-disabled")
+                    || s.eq_ignore_ascii_case("aria-selected")
+                    || s.eq_ignore_ascii_case("aria-multiselectable") =>
+            {
+                let i = if s.eq_ignore_ascii_case("aria-disabled") {
+                    0
+                } else if s.eq_ignore_ascii_case("aria-selected") {
+                    1
+                } else {
+                    2
+                };
+                node.aria_states[i]
+                    .map(|v| V::Text(v.to_string()))
+                    .unwrap_or(V::Missing)
+            }
+            W::Attribute(s) if s.eq_ignore_ascii_case("aria-activedescendant") => node
+                .active_descendant
+                .as_deref()
+                .map(|s| V::Text(s.to_owned()))
+                .unwrap_or(V::Missing),
+            W::Attribute(s) if s.eq_ignore_ascii_case("aria-checked") => node
+                .aria_checked
+                .map(|v| V::Text(v.to_string()))
+                .unwrap_or(V::Missing),
             W::LocalName => V::Text(node.tag.to_ascii_lowercase()),
             W::Attribute(s)
                 if s.eq_ignore_ascii_case("name") || s.eq_ignore_ascii_case("value") =>
@@ -414,6 +468,36 @@ mod tests {
                 doc.query(1, W::Attribute("class".into())),
                 V::Missing
             ));
+        }
+    }
+
+    #[test]
+    fn aria_attributes_preserve_false_and_reset_on_reprojection() {
+        let mut doc = ListenerDocument::default();
+        for value in [Some(false), Some(true), None] {
+            doc.begin();
+            doc.push(1, None, "ul", None, Some("listbox"), [].into_iter());
+            if value.is_some() {
+                doc.aria_states(1, None, None, value);
+            }
+            doc.push(2, Some(1), "li", None, Some("option"), [].into_iter());
+            if value.is_some() {
+                doc.aria_states(2, value.map(|v| !v), value, None);
+            }
+            doc.finish();
+            for (key, name, state) in [
+                (1, "aria-MULTISELECTABLE", value),
+                (2, "aria-selected", value),
+                (2, "ARIA-Disabled", value.map(|v| !v)),
+                (1, "aria-disabled", None),
+            ] {
+                match (doc.query(key, W::Attribute(name.into())), state) {
+                    (V::Text(text), Some(expected)) => assert_eq!(text, expected.to_string()),
+                    (V::Missing, None) => (),
+                    _ => panic!("wrong {name} projection"),
+                }
+            }
+            assert!(matches!(doc.query(2, W::Disabled), V::Bool(false)));
         }
     }
 

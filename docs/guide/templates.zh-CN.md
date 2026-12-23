@@ -44,6 +44,7 @@ Vue 官方参考包括[模板语法](https://cn.vuejs.org/guide/essentials/templ
 
 - em、i、cite、var、dfn 默认斜体，u、ins 使用下划线，small 缩小字号。code、samp、kbd、mark 保留类型选择器，暂不支持逐段字体族或背景。time 的 datetime 与 data 的 value 是元数据。
 - 块布局别名保留原标签用于 CSS 匹配。列表有 list 和 listitem 角色，暂不生成项目符号或编号。fieldset 使用 group，需用 aria-label 或 aria-labelledby 指定名称。legend 仍是块，禁用需逐控件设置。output 只显示绑定值，不自动计算或播报。
+- 列表可以让各项分别获得焦点，也可以让焦点留在容器。前者在 `li` 上绑定 `tabindex`，Rust getter 返回 `Option<i32>` 时可以省略该属性。后者在 listbox 或 menu 容器上设置 `tabindex="0"` 和 `:aria-activedescendant`，为选项提供唯一 ID。键盘处理器更新活动 ID，选中值单独管理。使用 `aria-disabled` 时，由处理器阻止禁用项被选中。
 - search、email、url、tel 复用单行编辑器，不做专用校验。size、rows、cols 接受 1～65535 的整数，基于既有编辑器度量计算后备尺寸，显式 CSS 尺寸优先。复选框维持布尔模型，由 indeterminate 或 :indeterminate 控制混合状态。
 - 支持一个静态控件在挂载时请求 autofocus。hidden 移除布局盒，:hidden 接受布尔值，不与 v-show 混用。aria-hidden 保留画面并隐藏无障碍子树。aria-current 需要语义目标。aria-describedby 未解析到文本时使用 aria-description。非交互 div 的 role=heading 默认为 2 级。该角色与 h1～h6 支持字面量 aria-level 1～6，不改变标签的字形样式。
 - focus 与 blur 需要可聚焦目标，pointerenter 和 pointerleave 报告指针进出，编辑器 @input 支持受控文本。[事件宿主](../reference/events.zh-CN.md) 的 @wheel 在滚动前派发，可用 @wheel.prevent 阻止默认滚动。@scroll 在偏移实际变化后通知，祖先监听用 @scroll.capture。

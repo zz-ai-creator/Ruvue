@@ -348,7 +348,7 @@ impl Preview {
     fn move_pointer(&mut self, x: i32, y: i32) {
         // @drag_modifiers
         self.scene.pointer_move(x, y);
-        if self.scene.captured().is_some() && self.current_editor().is_ok() {
+        if self.scene.captured().is_some() && self.scene.captured()==self.scene.focused() && self.current_editor().is_ok() {
             self.scene.place_caret_at(x, y, true);
         }
     }

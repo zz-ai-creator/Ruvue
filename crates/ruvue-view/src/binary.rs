@@ -160,6 +160,8 @@ pub struct Bindings {
     pub aria_sort: Option<(bool, String)>,
     pub aria_current: Option<(bool, String)>,
     pub inert: Option<(bool, String)>,
+    #[serde(default)]
+    pub aria_multiselectable: Option<(bool, String)>,
     pub aria_busy: Option<(bool, String)>,
     pub aria_pressed: Option<(bool, String)>,
     pub aria_modal: Option<(bool, String)>,
@@ -171,7 +173,10 @@ pub struct Bindings {
     pub viewport_modal: bool,
     pub expanded: Option<(bool, String)>,
     pub controls: Option<(bool, String)>,
+    #[serde(default)]
+    pub active_descendant: Option<(bool, String)>,
     pub aria_disabled: Option<(bool, String)>,
+    pub aria_autocomplete: Option<String>,
     pub has_popup: bool,
     pub popup_gap: Option<u32>,
     pub popup_auto_width: bool,

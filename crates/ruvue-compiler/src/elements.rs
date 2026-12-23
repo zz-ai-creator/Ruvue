@@ -187,6 +187,7 @@ pub(crate) fn normalize_builtins(n: &mut UiNode, imported: &impl Fn(&str) -> boo
                         | "aria-current"
                         | "aria-sort"
                         | "aria-pressed"
+                        | "aria-multiselectable"
                         | "aria-busy"
                         | "inert"
                         | "aria-selected"
@@ -196,6 +197,7 @@ pub(crate) fn normalize_builtins(n: &mut UiNode, imported: &impl Fn(&str) -> boo
                         | "aria-required"
                         | "aria-modal"
                         | "aria-orientation"
+                        | "aria-autocomplete"
                         | "aria-haspopup"
                         | "tab-boundary"
                 ) || matches!(

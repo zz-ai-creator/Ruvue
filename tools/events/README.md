@@ -1509,3 +1509,19 @@ To measure pointer press and release target resolution, run
 `cargo run --locked --release -p ruvue-runtime --example event_cost -- --common-target`.
 Each row reports nanoseconds per query for the same node, siblings, or
 release on the root. Depth counts the shared parent from the root at 1.
+
+### List focus and active descendants
+
+Run `python -B tools/events/matrix.py CLI RUVIS_CRATE --case ListRoles --case ActiveOption`
+with a renderer exposing `list-box=1`, `accessible-disabled=1` and `active-descendant=1`.
+Both cases run in rust-view and static Rust without a VM.
+
+* ListRoles keeps one ul and li mounted. Tab skips the plain item, reaches
+  the indexed option even while aria-disabled is true, and skips it again
+  after reset. Five tree reads must report null, null, false, true, null for
+  both ariaMultiselectable on the list and selected on the item.
+* ActiveOption resolves an ID across a labelled group before the owner
+  takes focus. Enter reads the owner and item through the live event.
+  Changing ListBox to Menu and back yields selected, checked, selected.
+  Only the applicable attribute is present at each step. The owner remains
+  the sole Tab stop inside the composite.

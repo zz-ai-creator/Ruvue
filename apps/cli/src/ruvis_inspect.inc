@@ -5,7 +5,7 @@ fn preview_current(value: Option<ui::AriaCurrent>) -> Option<&'static str> {
         Date => "date", Time => "time", True => "true", False => "false",
     })
 }
-fn preview_role(role: &Role) -> (&'static str, Option<bool>) {
+fn preview_role(role: &Role, source_tag:Option<&str>) -> (&'static str, Option<bool>) {
     match role {
         Role::Grid(_) => ("Grid", None),
         Role::Row(_) => ("Row", None),
@@ -23,6 +23,7 @@ fn preview_role(role: &Role) -> (&'static str, Option<bool>) {
         Role::Tooltip => ("Tooltip", None),
         // @inspect_alert_dialog
         // @inspect_note
+        // @inspect_list_box
         // @inspect_toolbar
         Role::Dialog => ("Dialog", None),
         Role::Separator => ("Separator", None),
@@ -33,6 +34,7 @@ fn preview_role(role: &Role) -> (&'static str, Option<bool>) {
         // @slider_role
         Role::ProgressBar=>("ProgressBar",None),
         Role::SpinButton => ("SpinButton", None),
+        // @inspect_editable_combo
         // @inspect_search_box
         Role::TextInput => ("TextInput", None),
         Role::Button => ("Button", None),
@@ -51,6 +53,7 @@ fn preview_role(role: &Role) -> (&'static str, Option<bool>) {
         Role::Switch(x) => ("Switch", Some(*x)),
         Role::Checkbox(x) => ("Checkbox", Some(*x)),
         Role::Radio(x) => ("Radio", Some(*x)),
+        Role::Select(_) if source_tag==Some("button") => ("ComboBox", None),
         Role::Select(_) => ("Select", None),
         Role::Option(_) => ("Option", None),
         Role::Image => ("Image", None),
@@ -58,6 +61,10 @@ fn preview_role(role: &Role) -> (&'static str, Option<bool>) {
 }
 
 impl Preview {
+    fn active_descendant_id(&self,h:Handle)->Option<&str>{
+        let target=(/* @read_active_descendant */ None::<Handle>)?;
+        self.live.mounted.values().find(|m|m.handle==target)?.semantics.element_id.as_deref()
+    }
     fn controlled_id(&self, h: Handle) -> Option<&str> {
         self.scene.controls(h)?;
         self.live.mounted.values().find(|m|m.handle==h)?.semantics.controls.as_deref()
@@ -80,7 +87,7 @@ impl Preview {
             || offscreen && self.scene./* @inspect_layout */layout_bounds(h).ok().flatten().is_some();
         // A labelled container often contains text with the same spelling.
         // Prefer explicit labels over a match on displayed content.
-        let mut candidates = self.live.mounted.values().filter_map(|m| {
+        let mut candidates = self.live.mounted.iter().filter_map(|(key,m)| {
             let h = m.handle;
             let labelled = m.label.as_deref() == Some(label)
                 || self
@@ -90,7 +97,7 @@ impl Preview {
             if !labelled || offscreen && m.hidden || self.scene.accessibility_hidden(h) != hidden { return None; }
             if let Some(expected) = role {
                 let (_, actual) = self.scene.semantics(h)?;
-                return (preview_role(&actual).0 == expected && available(h)).then_some(h);
+                return (preview_role(&actual,Some(self.live.specs[key.0].source_tag)).0 == expected && available(h)).then_some(h);
             }
             // A caption nested in its own named control is not a second target.
             if m.semantics.label_for.is_none()
@@ -256,6 +263,7 @@ impl Preview {
         semantics["current"] = json!(preview_current(self.scene.aria_current(h)));
         semantics["ariaModal"] = json!(self.scene.aria_modal(h));
         semantics["ariaSort"] = json!(/* @sort_read */ None::<&str>);
+        semantics["ariaMultiselectable"] = json!(/* @list_multi_read */ None::<bool>);
         semantics["busy"] = json!(/* @aria_busy_read */ None::<bool>);
         semantics["ariaPressed"] = json!(self.scene.aria_pressed(h));
         semantics["expanded"] = json!(self.scene.expanded(h));
@@ -263,6 +271,8 @@ impl Preview {
             semantics["orientation"] = json!(if vertical { "vertical" } else { "horizontal" });
         }
         semantics["hasPopup"] = json!(self.scene.has_popup(h));
+        semantics["ariaAutoComplete"]=json!(/* @completion_read */ None::<&str>);
+        semantics["activeDescendant"]=json!(self.active_descendant_id(h));
         semantics["controls"] = json!(self.controlled_id(h));
         if let Some(spin) = self.scene.spin_value(h) {
             semantics["valueMin"]=json!(spin.min);
@@ -276,7 +286,7 @@ impl Preview {
             semantics["valueNow"]=json!(now);
         }
         if let Some((name, role)) = self.scene.semantics(h) {
-            let (kind, checked) = preview_role(role);
+            let (kind, checked) = preview_role(role,mounted.map(|(key,_)|self.live.specs[key.0].source_tag));
             semantics["name"] = json!(name);
             semantics["role"] = json!(kind);
             if let Role::Heading(level) = role { semantics["level"] = json!(level); }

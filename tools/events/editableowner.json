@@ -1,0 +1,99 @@
+[
+  {
+    "tree": true
+  },
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "Colors"
+  },
+  {
+    "type": "a"
+  },
+  {
+    "tree": true
+  },
+  {
+    "key": "ArrowDown"
+  },
+  {
+    "tree": true
+  },
+  {
+    "assertFocused": "Colors"
+  },
+  {
+    "pointerMove": [
+      45,
+      52
+    ]
+  },
+  {
+    "pointerDown": [
+      45,
+      52
+    ]
+  },
+  {
+    "assertFocused": "Colors"
+  },
+  {
+    "pointerUp": [
+      45,
+      52
+    ]
+  },
+  {
+    "tree": true
+  },
+  {
+    "assertFocused": "Colors"
+  },
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "After"
+  },
+  {
+    "key": "Shift+Tab"
+  },
+  {
+    "assertFocused": "Colors"
+  },
+  {
+    "tree": true
+  },
+  {
+    "type": "b"
+  },
+  {
+    "tree": true
+  },
+  {
+    "ime": {
+      "preedit": "ni"
+    }
+  },
+  {
+    "tree": true
+  },
+  {
+    "ime": {
+      "commit": "你"
+    }
+  },
+  {
+    "tree": true
+  },
+  {
+    "key": "ArrowDown"
+  },
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "After"
+  }
+]

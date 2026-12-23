@@ -1,0 +1,71 @@
+[
+  {
+    "tree": true
+  },
+  {
+    "key": "Tab"
+  },
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "Colors"
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "assertVisible": "Log S!"
+  },
+  {
+    "tree": true
+  },
+  {
+    "key": "Shift+Tab"
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "Colors"
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "assertVisible": "Log SC!"
+  },
+  {
+    "tree": true
+  },
+  {
+    "key": "Shift+Tab"
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "Colors"
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "assertVisible": "Log SCS!"
+  },
+  {
+    "tree": true
+  },
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "After"
+  }
+]
