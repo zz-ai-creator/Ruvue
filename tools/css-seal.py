@@ -92,7 +92,7 @@ def main():
     report.unlink(missing_ok=True)
     (OUT / "timings.jsonl").unlink(missing_ok=True)
     part = os.getenv("RUVUE_PART")
-    if not part or part == "css":
+    if not part or part == "css-core":
         check_inputs()
         run(*PYTHON, SUITE / "test_verify.py")
     if not args.core:
@@ -108,7 +108,7 @@ def main():
             renderer = Path(os.environ["RUVIS_PATH"]).resolve(strict=True)
             os.environ["RUVIS_PATH"] = str(renderer)
             evidence["renderer"] = revision(renderer)
-    if not part or part == "css":
+    if not part or part == "css-core":
         run("cargo", "test", "--locked", "-p", "ruvue-css", "-p", "ruvue-compiler", "-p", "ruvue-view", "-p", "ruvue-web",
             "-p", "ruvue-backend-ruvis")
         run("cargo", "test", "--locked", "-p", "ruvue-cli", "--test", "tag_contracts",
@@ -130,7 +130,7 @@ def main():
     digest = hashlib.sha256(cli.read_bytes()).hexdigest()
     # Published references describe the Cargo.lock renderer. Desktop probes
     # separately exercise the additional capabilities in the specified tree.
-    if not part or part == "css":
+    if not part or part == "css-core":
         run(*PYTHON, ROOT / "tools/docs.py", cli, "--check")
     if not args.core and part in (None, "web"):
         lifecycle(cli, args)
@@ -139,21 +139,26 @@ def main():
     if not args.core and part == "batch":
         fixtures()
         run(*PYTHON, SUITE / "verify.py", cli, "--browser", browser)
-    if not args.core and part in (None, "css"):
+    if not args.core and part in (None, "geometry", "css", "interaction"):
         probes = evidence["probes"] = []
 
         def probe(script, *options):
             run(*PYTHON, script, cli, *options)
             probes.append([script.name, *[arg for arg in options if isinstance(arg, str)]])
 
+    if not args.core and part in (None, "geometry"):
         probe(SUITE / "rollback.py", "--browser", browser)
         # Geometry and movement must agree across scale changes and both VMs.
         probe(ROOT / "tools/m35/clip.py", renderer)
         for scale in ("1", "1.25", "2"):
             probe(ROOT / "tools/events/matrix.py", renderer,
                 "--case", "Movement", "--scale", scale)
+    if not args.core and part in (None, "css"):
         fixtures()
         probe(SUITE / "verify.py", "--browser", browser)
+    if not args.core and part in (None, "interaction"):
+        if part:
+            fixtures()
         for extra in ([], ["--script"]):
             probe(SUITE / "pointer_events.py", "--browser", browser, *extra)
             probe(SUITE / "pointer_events.py", "--browser", browser, *extra,
@@ -175,7 +180,7 @@ def main():
     if not args.core:
         if (registry_revision() if registry else revision(renderer)) != evidence["renderer"]:
             raise SystemExit("Renderer changed during acceptance")
-    if not args.core and part != "web":
+    if not args.core and part in (None, "batch", "css"):
         summary = json.loads((ROOT / "target/css-gates/summary.json").read_bytes())
         if summary["cli_sha256"] != digest or (part != "batch" and not summary["candidate"]):
             raise SystemExit("Missing matching desktop evidence")

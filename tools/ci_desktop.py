@@ -15,9 +15,13 @@ SHARDS = {
              "workspace", "cli-artifacts", "cli", "packaging", "release"},
     "hosts": {"hosts", "joint-default", "joint-full"},
     "web": {"v8", "network-images", "runtime-probes", "desktop", "warm-view"},
-    "css": {"stability", "inline", "parity", "desktop"},
+    "css": {"desktop"},
+    "geometry": {"desktop"},
+    "interaction": {"desktop"},
+    "css-core": {"stability", "inline", "parity", "desktop"},
     "batch": {"desktop", "css-batch-contract"},
 }
+EARLY = {"rust", "hosts"}
 SHARED = OUT / "shared"
 INDEX = LOG / "inputs.json"
 PART = OUT / "part"
@@ -35,11 +39,11 @@ def copy(src, dest):
     shutil.copyfile(src, dest)
 
 
-def identity():
+def identity(early=False):
     return dict(run=os.environ["GITHUB_RUN_ID"], revision=os.environ["GITHUB_SHA"],
                 renderer=os.environ["RUVUE_PIN"], level=os.environ["LEVEL"],
                 cli={profile: digest((SHARED / profile / "ruvue.exe").read_bytes())
-                     for profile in ("debug", "release")})
+                     for profile in (("debug",) if early else ("debug", "release"))})
 
 
 def execute(name, path):
@@ -74,18 +78,28 @@ def build():
     with subprocess.Popen([sys.executable, "tools/css-compat/batch/pool.py", "snapshot"]) as seed:
         execute("build", LOG / "build.json")
         require(seed.wait() == 0, "CSS compilation inputs failed")
+    copy(OUT / "debug/ruvue.exe", SHARED / "debug/ruvue.exe")
+    save(INDEX, dict(identity=identity(True), started=start, seconds=time.time()-start))
+
+
+def release():
+    early = check_inputs(True)
+    start = time.time()
+    state = current_state()
     if "shell" not in state["matches"]:
         subprocess.run(["cargo", "build", "--locked", "-p", "ruvue-cli", "--release"], check=True)
     else:
         require(digest(CLI.read_bytes()) == state["cli"], "Restored CLI changed")
-    for profile in ("debug", "release"):
-        copy(OUT / profile / "ruvue.exe", SHARED / profile / "ruvue.exe")
-    save(INDEX, dict(identity=identity(), started=start, seconds=time.time()-start))
+    copy(CLI, SHARED / "release/ruvue.exe")
+    require(early == identity(True), "Changed debug CLI during release build")
+    save(LOG / "release.json", dict(identity=identity(), seconds=time.time()-start))
 
 
-def check_inputs():
-    expected = read(INDEX)["identity"]
-    require(identity() == expected, "Wrong run, checkout or shared CLI")
+def check_inputs(early=False):
+    debug = read(INDEX)["identity"]
+    require(identity(True) == debug, "Wrong run, checkout or debug CLI")
+    expected = debug if early else read(LOG / "release.json")["identity"]
+    require(identity(early) == expected, "Wrong run, checkout or shared CLI")
     keys = current_state().get("keys")
     if keys:
         require(fingerprints() == keys, "Different runner environment or build inputs")
@@ -94,13 +108,13 @@ def check_inputs():
 
 def worker(name):
     require(name in SHARDS and name != "build", "Unknown desktop partition")
-    identity_before = check_inputs()
+    identity_before = check_inputs(name in EARLY)
     PART.mkdir(exist_ok=True)
     execute(name, PART / "report.json")
-    require(identity_before == identity(), "Shared CLI changed")
+    require(identity_before == identity(name in EARLY), "Shared CLI changed")
     if "desktop" in SHARDS[name]:
         copy(OUT / "css-seal/desktop.json", PART / "desktop.json")
-    if name == "css":
+    if name == "css-core":
         copy(REF.parent / "report.json", PART / "parity.json")
         if REF.exists():
             shutil.copytree(REF, PART / "references")
@@ -150,7 +164,7 @@ def combine(reports, expected, stages):
             else:
                 require(label not in rows, "Duplicate stage " + label)
                 rows[label] = row
-    require(set(rows["desktop"]["parts"]) == {"web", "css", "batch"}, "Missing desktop substage")
+    require(set(rows["desktop"]["parts"]) == {k for k, v in SHARDS.items() if "desktop" in v}, "Missing desktop substage")
     return [rows[s] for s in stages]
 
 
@@ -160,7 +174,7 @@ def join():
     reports = {"build": read(LOG / "build.json")}
     desktop = {}
     for name, path in parts.items():
-        require(read(path / "identity.json") == expected, "Different shard inputs")
+        require(read(path / "identity.json") == (identity(True) if name in EARLY else expected), "Different shard inputs")
         reports[name] = read(path / "report.json")
         if "desktop" in SHARDS[name]:
             data = read(path / "desktop.json")
@@ -174,6 +188,8 @@ def join():
     rows = combine(reports, expected, stages)
     final = desktop["css"]
     final.pop("part")
+    final["probes"] = [probe for name in ("geometry", "css", "interaction")
+                       for probe in desktop[name]["probes"]]
     final["lifecycle"] = desktop["web"]["lifecycle"]
     suite = final["suite"]
     seal = desktop["batch"]["suite"]
@@ -194,9 +210,9 @@ def join():
     copy(parts["batch"] / "prime.png", folder / "font-prime/alphabet.png")
     copy(parts["batch"] / "hosts.json", LOG / "hosts.json")
     copy(parts["batch"] / "cross-runner.json", LOG / "cross-runner.json")
-    copy(parts["css"] / "parity.json", REF.parent / "report.json")
-    if (parts["css"] / "references").exists():
-        shutil.copytree(parts["css"] / "references", REF, dirs_exist_ok=True)
+    copy(parts["css-core"] / "parity.json", REF.parent / "report.json")
+    if (parts["css-core"] / "references").exists():
+        shutil.copytree(parts["css-core"] / "references", REF, dirs_exist_ok=True)
     copy(SHARED / "release/ruvue.exe", CLI)
     report = reports["build"].copy()
     report.pop("shard")
@@ -204,6 +220,7 @@ def join():
                   seconds=round(time.time()-read(INDEX)["started"], 3),
                   partitions={n: r["seconds"] for n, r in reports.items()})
     report["partitions"]["build"] = read(INDEX)["seconds"]
+    report["partitions"]["release-cli"] = read(LOG / "release.json")["seconds"]
     save(LOG / "report.json", report)
 
 
@@ -211,6 +228,8 @@ if __name__ == "__main__":
     task = sys.argv[1]
     if task == "build":
         build()
+    elif task == "release":
+        release()
     elif task == "reuse":
         state = current_state()
         require("desktop" in state["matches"] and fingerprints() == state["keys"]

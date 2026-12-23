@@ -11,7 +11,7 @@ from ci_fingerprint import BUILT, OUT, POOL, digest, read, require, restore_pool
 
 SEED = OUT / "css-seed"
 WORK = OUT / "css-batch" / "prepare"
-BINS = ("preview", "scripts", *(f"rust-{n}" for n in range(5)))
+BINS = ("preview", "scripts", *(f"rust-{n}" for n in range(7)))
 
 
 def assignments(inputs, cases):
@@ -21,7 +21,7 @@ def assignments(inputs, cases):
         if target == "script":
             jobs["preview"].append(("quickjs", None, selected))
         for index, (_, chunk) in enumerate(chunks(selected)):
-            name = f"rust-{index % 5}" if target == "rust" else "scripts"
+            name = f"rust-{index % 7}" if target == "rust" else "scripts"
             jobs[name].append(("quickjs" if target == "script" else "v8", target, chunk))
     return jobs
 
@@ -47,7 +47,7 @@ def compile_part(name):
     require(os.environ["GITHUB_JOB"] == "css-compile", "Unexpected compiler job")
     marker().touch()
     start = time.monotonic()
-    identity = check_inputs()
+    identity = check_inputs(True)
     cases, _ = plan([])
     inputs = read(SEED / "inputs.json")
     require([i["id"] for i in inputs] == list(cases), "Unexpected seed inventory")
@@ -72,7 +72,7 @@ def collect():
     # Hosted Windows images can share a computer name. Require independent jobs
     # and a clean runner workspace, then verify Worker IDs in the Actions logs.
     require(os.environ["GITHUB_JOB"] == "desktop-batch" and not marker().exists(), "Shared producer workspace")
-    identity = check_inputs()
+    identity = check_inputs(True)
     seen = set()
     keys_expected = current_state().get("keys")
     if not keys_expected:

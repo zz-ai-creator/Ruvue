@@ -188,13 +188,9 @@ jobs:
           path: target/fp-pool/
           if-no-files-found: error
 
-  desktop-group:
+  desktop-release:
     needs: desktop-build
     if: needs.desktop-build.outputs.hit == 'false'
-    strategy:
-      fail-fast: false
-      matrix:
-        group: [rust, hosts, web, css]
     runs-on: windows-2025
     timeout-minutes: 240
     env:
@@ -209,6 +205,79 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: desktop-inputs
+          path: target
+      - run: python tools/ci_desktop.py release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-release
+          overwrite: true
+          if-no-files-found: error
+          path: |
+            target/shared/release/ruvue.exe
+            target/verification/release.json
+
+  desktop-early:
+    needs: desktop-build
+    if: needs.desktop-build.outputs.hit == 'false'
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [rust, hosts]
+    runs-on: windows-2025
+    timeout-minutes: 240
+    env:
+      RUVUE_VISUAL_PROFILE: windows-warp-v1
+      RUVUE_FP: '1'
+      LEVEL: ${{ startsWith(github.ref, 'refs/tags/v') && 'L4' || 'L3' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/desktop
+      - uses: actions/download-artifact@v4
+        with:
+          name: desktop-inputs
+          path: target
+      - run: python tools/ci_desktop.py ${{ matrix.group }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-group-${{ matrix.group }}
+          path: target/part/
+          overwrite: true
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: verify-${{ matrix.group }}
+          overwrite: true
+          if-no-files-found: warn
+          path: target/part/report.json
+
+  desktop-group:
+    needs: [desktop-build, desktop-release]
+    if: needs.desktop-build.outputs.hit == 'false'
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [web, css-core, geometry, css, interaction]
+    runs-on: windows-2025
+    timeout-minutes: 240
+    env:
+      RUVUE_VISUAL_PROFILE: windows-warp-v1
+      RUVUE_FP: '1'
+      LEVEL: ${{ startsWith(github.ref, 'refs/tags/v') && 'L4' || 'L3' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/desktop
+      - uses: actions/download-artifact@v4
+        with:
+          name: desktop-inputs
+          path: target
+      - uses: actions/download-artifact@v4
+        with:
+          name: desktop-release
           path: target
       - run: python tools/ci_desktop.py ${{ matrix.group }}
       - uses: actions/upload-artifact@v4
@@ -243,7 +312,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        unit: [preview, scripts, rust-0, rust-1, rust-2, rust-3, rust-4]
+        unit: [preview, scripts, rust-0, rust-1, rust-2, rust-3, rust-4, rust-5, rust-6]
     runs-on: windows-2025
     timeout-minutes: 240
     env:
@@ -282,7 +351,7 @@ jobs:
           retention-days: 3
 
   desktop-batch:
-    needs: [desktop-build, css-compile]
+    needs: [desktop-build, desktop-release, css-compile]
     if: needs.desktop-build.outputs.hit == 'false'
     runs-on: windows-2025
     timeout-minutes: 240
@@ -303,6 +372,10 @@ jobs:
         with:
           pattern: css-pack-*
           path: target/incoming
+      - uses: actions/download-artifact@v4
+        with:
+          name: desktop-release
+          path: target
       - run: python tools/css-compat/batch/pool.py collect
       - run: python tools/ci_desktop.py batch
       - uses: actions/upload-artifact@v4
@@ -338,12 +411,14 @@ jobs:
             target/css-batch/run-*/**/*.png
 
   desktop:
-    needs: [desktop-build, desktop-group, css-compile, desktop-batch]
+    needs: [desktop-build, desktop-early, desktop-release, desktop-group, css-compile, desktop-batch]
     if: >-
       always() && needs.desktop-build.result == 'success' &&
       ((needs.desktop-build.outputs.hit == 'true' && needs.desktop-group.result == 'skipped' &&
+        needs.desktop-early.result == 'skipped' && needs.desktop-release.result == 'skipped' &&
         needs.css-compile.result == 'skipped' && needs.desktop-batch.result == 'skipped') ||
        (needs.desktop-build.outputs.hit == 'false' && needs.desktop-group.result == 'success' &&
+        needs.desktop-early.result == 'success' && needs.desktop-release.result == 'success' &&
         needs.css-compile.result == 'success' && needs.desktop-batch.result == 'success'))
     runs-on: windows-2025
     timeout-minutes: 150
@@ -374,7 +449,12 @@ jobs:
         with:
           pattern: desktop-group-*
           path: target/parts
-      - name: Join five verified groups
+      - uses: actions/download-artifact@v4
+        if: needs.desktop-build.outputs.hit == 'false'
+        with:
+          name: desktop-release
+          path: target
+      - name: Join verified groups
         if: needs.desktop-build.outputs.hit == 'false'
         run: python tools/ci_desktop.py join
       - name: Verify matching L3 and execute remaining release stages
