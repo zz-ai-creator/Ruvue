@@ -82,9 +82,10 @@
 - [性能基准](performance.zh-CN.md) · `performance.zh-CN.md`
 - [组件与样式池化对照](template-pool.zh-CN.md) · `template-pool.zh-CN.md`
 
-## 组件与运行时 (10)
+## 组件与运行时 (11)
 
 - [Ruvue 文档](README.zh-CN.md) · `README.zh-CN.md`
+- [仓库内应用场景验收](application-acceptance.zh-CN.md) · `application-acceptance.zh-CN.md`
 - [Ruvue 设计原则](design.zh-CN.md) · `design.zh-CN.md`
 - [DOM 事件与 Vue 组件通信](event-dispatch.zh-CN.md) · `event-dispatch.zh-CN.md`
 - [Ruvue 元素与事件标准](events-standard.zh-CN.md) · `events-standard.zh-CN.md`
