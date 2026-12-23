@@ -1,0 +1,17 @@
+<script lang="rust">
+struct Person { id: String, name: String }
+struct State { people: Vec<Person> }
+fn init() -> State {
+    State { people: vec![
+        Person { id: "a".into(), name: "Ada".into() },
+        Person { id: "b".into(), name: "Lin".into() },
+    ] }
+}
+</script>
+<template>
+  <div>
+    <div v-for="person in people" :key="person.id">
+      <slot name="cell" :row="person" column="Name"/>
+    </div>
+  </div>
+</template>

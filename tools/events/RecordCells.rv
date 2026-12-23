@@ -1,0 +1,15 @@
+<script lang="rust">
+use crate::views::Records;
+struct State { mark:String }
+fn init()->State { State { mark:"!".into() } }
+</script>
+<template>
+  <window width="480px" height="260px">
+    <Records>
+      <template #cell="{ row, column: label }">
+        <text>{{ label }} {{ row.name }}{{ mark }}</text>
+      </template>
+    </Records>
+    <text>Outer{{ mark }}</text>
+  </window>
+</template>

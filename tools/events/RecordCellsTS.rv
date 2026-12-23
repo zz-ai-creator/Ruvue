@@ -1,0 +1,14 @@
+<script setup lang="ts">
+import Records from "./Records.rv"
+const mark=ref("!")
+</script>
+<template>
+  <window width="480px" height="260px">
+    <Records>
+      <template #cell="{ row, column: label }">
+        <text>{{ label }} {{ row.name }}{{ mark }}</text>
+      </template>
+    </Records>
+    <text>Outer{{ mark }}</text>
+  </window>
+</template>

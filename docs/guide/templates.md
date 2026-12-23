@@ -16,7 +16,7 @@ See Vue’s [template syntax](https://vuejs.org/guide/essentials/template-syntax
 | `v-if` and `v-for` on one node | Separate nodes required | Move one directive onto a surrounding `<template>`. |
 | Unkeyed lists or object iteration | Keyed rows required | Prepare a vector of records with stable IDs in the script. |
 | `v-model.trim`, `v-model.number` | These two modifiers are unsupported | Validate and convert in `@input` before committing. |
-| `<slot :item="row"/>` | Static default and named content only | Pass data through component inputs or read state in the caller. |
+| `<slot :item="row"/>` | Read-only data on static default and named slots | Read row fields using `<template #default="{ item }">`. |
 | `<component :is="kind">` | No dynamic component types | Import candidates statically and choose a branch. |
 | `v-html` | No browser DOM | Display text or compose supported inline tags. |
 
@@ -91,7 +91,7 @@ For a logical path, use `@click="record($event.composedPath())"` with `fn record
 | Classes and styles | `:class="[tone, { active: selected }]"`, `:style="{ width: width, color: ink }"`. Numeric lengths use logical pixels. See [dynamic style properties](../reference/capabilities.json). |
 | List identity | In `v-for="(n, i) of count" :key="n"`, `n` starts at 1 and `i` at 0. Each range declaration allows 65,536 rows per update across all parents. Negative counts, object iteration, destructuring and index keys are unsupported. |
 | Components | `ref="panel"` references a component and reads committed snapshots. Use `Props` for inputs, `Models` for writes and `Emit` for events. See [components and slots](components.md). |
-| Unsupported | `v-html`, `v-pre`, `v-once`, `v-memo`, `v-cloak`, custom directives, dynamic arguments other than supported event listeners, model modifiers other than text `.lazy`, dynamic slot names, slot parameter destructuring, DOM element references and `<component :is="…">`. |
+| Unsupported | `v-html`, `v-pre`, `v-once`, `v-memo`, `v-cloak`, custom directives, dynamic arguments other than supported event listeners, model modifiers other than text `.lazy`, dynamic slot names, nested destructuring and slot parameter defaults, DOM element references and `<component :is="…">`. |
 | Alternatives | Keep optional chaining, nullish coalescing, arbitrary calls and assignments in scripts. Derive display values with a Rust getter or TS `computed`. Convert input through `:value` and `@input`. Select statically imported components with branches. |
 
 ### Choosing a script

@@ -1347,7 +1347,10 @@ impl Pass<'_> {
                 let attr = attrs
                     .next()
                     .filter(|a| {
-                        (a.value.is_empty() || ident(a.value.trim())) && attrs.next().is_none()
+                        (a.value.is_empty()
+                            || ident(a.value.trim())
+                            || a.value.trim().starts_with('{'))
+                            && attrs.next().is_none()
                     })
                     .ok_or_else(|| {
                         Error::new(
@@ -1440,6 +1443,7 @@ impl Pass<'_> {
             // Lower only the caller's attributes, in its lexical and row scope.
             self.rust.as_deref_mut().unwrap().scope.site = parent;
             n.tag.clone_from(&root.tag);
+            n.source_tag.clone_from(&root.source_tag);
             n.imported = false;
             n.flow = Flow::Always;
             n.attributes = forward;
@@ -1514,6 +1518,7 @@ impl Pass<'_> {
                 }) {
                     return Err(Error::new(a.byte, "Expected a static slot property name"));
                 }
+                let mut data = false;
                 let mut spread = false;
                 let mut following_events = Vec::new();
                 let key = child.attribute("name").unwrap_or("default");
@@ -1523,7 +1528,16 @@ impl Pass<'_> {
                     supplied.used = true;
                     m.scope.site = m.plan.sites[site].parent;
                     fallback = std::mem::replace(&mut child.children, supplied.children.clone());
-                    if let Some(parameter) = &supplied.parameter {
+                    if let Some(parameter) = supplied.parameter.as_deref()
+                        && parameter.starts_with('{')
+                    {
+                        let caller = m.scope.site;
+                        m.scope.site = site;
+                        let values = m.slot_bindings(parameter, &props, child.byte);
+                        m.scope.site = caller;
+                        m.scope.slot_data.push((caller, values?));
+                        data = true;
+                    } else if let Some(parameter) = &supplied.parameter {
                         child
                             .children
                             .retain(|n| !n.raw_text.as_ref().is_some_and(|s| s.trim().is_empty()));
@@ -1561,7 +1575,11 @@ impl Pass<'_> {
                 } else {
                     self.children(&mut child, row)
                 };
-                self.rust.as_deref_mut().unwrap().scope.site = site;
+                let scope = &mut self.rust.as_deref_mut().unwrap().scope;
+                scope.site = site;
+                if data {
+                    scope.slot_data.pop();
+                }
                 expanded?;
                 if spread && !props.is_empty() {
                     let [target] = child.children.as_mut_slice() else {
@@ -1760,8 +1778,7 @@ impl Pass<'_> {
                 }));
         // Delegation is independent of the current subtree. Component roots,
         // slots and conditional children can introduce controls after parsing.
-        let editor_path = !n.imported
-            && !text_control
+        let editor_path = !text_control
             && !choice_input
             && !range_input
             && !matches!(n.source_tag.as_str(), "select" | "switch");
@@ -1808,6 +1825,7 @@ impl Pass<'_> {
                 n.attributes.remove(i);
             }
         }
+        let mut keyboard = BTreeSet::new();
         for a in &mut n.attributes {
             // The backend can keep the original CSS literal beside its
             // lowered host property. It is not a second template binding.
@@ -1857,7 +1875,12 @@ impl Pass<'_> {
                     a.name = "class".into();
                     a.value = format!("{{{}}}", fields.join(","));
                 }
-                Role::Binding if a.name.starts_with("data-") => {
+                Role::Binding
+                    if a.name.starts_with("data-")
+                        && !api.as_ref().is_some_and(|api| {
+                            api.props.contains_key(&a.name) || api.models.contains_key(&a.name)
+                        }) =>
+                {
                     // Project only equality selectors that occur in this component.
                     // Reuse the existing live boolean variants and their inherited tokens.
                     let prefix = format!("@[{}=", a.name);
@@ -2134,6 +2157,12 @@ impl Pass<'_> {
                         a.value = self.scoped_expression(&a.value, a.byte, None, row, false)?;
                         continue;
                     }
+                    if let Some((key, pressed, _)) =
+                        ruvue_view::event_binding::keyboard_filter(&a.name)
+                        && !keyboard.insert((key, pressed))
+                    {
+                        return Err(Error::new(a.byte, "Duplicate normalized keyboard listener"));
+                    }
                     if a.name.split('.').next() == Some("viewport") {
                         return Err(Error::new(
                             a.byte,
@@ -2166,7 +2195,7 @@ impl Pass<'_> {
                                 commit.then_some(&[("target.value", ruvue_view::Type::String)][..])
                             })
                     {
-                        if authored_click || notification || commit {
+                        if imported || authored_click || notification || commit {
                             a.role = Role::NativeListener;
                         }
                         use ruvue_view::event_binding::{Handler, lower};

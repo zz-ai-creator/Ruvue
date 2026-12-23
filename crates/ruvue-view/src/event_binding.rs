@@ -35,6 +35,43 @@ pub struct Native {
     pub kind: Kind,
     pub binding: Binding,
 }
+/// Normalize a simple keyboard filter before composing component roots.
+pub fn keyboard_filter(event: &str) -> Option<(&'static str, bool, bool)> {
+    let (phase, rest) = event.split_once('.').unwrap_or((event, ""));
+    let pressed = match phase {
+        "keydown" => true,
+        "keyup" => false,
+        _ => return None,
+    };
+    let prevent = rest == "prevent" || rest.ends_with(".prevent");
+    let key = match rest.strip_suffix(".prevent").unwrap_or(rest) {
+        "" | "prevent"
+            if matches!(
+                event,
+                "keydown" | "keyup" | "keydown.prevent" | "keyup.prevent"
+            ) =>
+        {
+            "*"
+        }
+        "arrow-down" | "down" => "ArrowDown",
+        "arrow-up" | "up" => "ArrowUp",
+        "arrow-left" | "left" => "ArrowLeft",
+        "arrow-right" | "right" => "ArrowRight",
+        "escape" | "esc" => "Escape",
+        "home" => "Home",
+        "end" => "End",
+        "enter" => "Enter",
+        "space" => "Space",
+        "page-down" => "PageDown",
+        "page-up" => "PageUp",
+        "tab" => "Tab",
+        "backspace" => "Backspace",
+        "delete" => "Delete",
+        _ => return None,
+    };
+    Some((key, pressed, prevent))
+}
+
 /// Ordered suffix on choice click, input and change, before the common fields.
 pub const CHOICE_FIELDS: &[(&str, crate::Type)] = &[
     ("target.checked", crate::Type::Bool),

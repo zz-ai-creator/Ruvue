@@ -167,38 +167,7 @@ struct KeyBinding {
 }
 impl KeyBinding {
     fn parse(event: &str, handler: String) -> Option<Self> {
-        let (phase, rest) = event.split_once('.').unwrap_or((event, ""));
-        let pressed = match phase {
-            "keydown" => true,
-            "keyup" => false,
-            _ => return None,
-        };
-        let prevent = rest == "prevent" || rest.ends_with(".prevent");
-        let key = match rest.strip_suffix(".prevent").unwrap_or(rest) {
-            "" | "prevent"
-                if matches!(
-                    event,
-                    "keydown" | "keyup" | "keydown.prevent" | "keyup.prevent"
-                ) =>
-            {
-                "*"
-            }
-            "arrow-down" | "down" => "ArrowDown",
-            "arrow-up" | "up" => "ArrowUp",
-            "arrow-left" | "left" => "ArrowLeft",
-            "arrow-right" | "right" => "ArrowRight",
-            "escape" | "esc" => "Escape",
-            "home" => "Home",
-            "end" => "End",
-            "enter" => "Enter",
-            "space" => "Space",
-            "page-down" => "PageDown",
-            "page-up" => "PageUp",
-            "tab" => "Tab",
-            "backspace" => "Backspace",
-            "delete" => "Delete",
-            _ => return None,
-        };
+        let (key, pressed, prevent) = ruvue_view::event_binding::keyboard_filter(event)?;
         Some(Self {
             key: key.into(),
             pressed,
@@ -1294,18 +1263,6 @@ impl Pass<'_> {
                 {
                     if !name(&a.value) && !ruvue_view::event_binding::host_action(&a.value) {
                         return Err(error(a.byte, "Expected a native event handler".into()));
-                    }
-                    if let Some(key) = KeyBinding::parse(&a.name, a.value.clone())
-                        && link.standard.iter().any(|(name, handler, _)| {
-                            KeyBinding::parse(name, handler.clone()).is_some_and(|other| {
-                                other.key == key.key && other.pressed == key.pressed
-                            })
-                        })
-                    {
-                        return Err(error(
-                            a.byte,
-                            "Duplicate normalized keyboard listener".into(),
-                        ));
                     }
                     if a.name.split('.').next() == Some("resize") && n.source_tag != "window" {
                         return Err(error(

@@ -6,6 +6,12 @@ import subprocess
 ROOT = Path(__file__).resolve().parents[1]
 # Keep independent action counts so shortening a fixture cannot silently pass.
 CASES = (
+    ("record-cells", "tools/events/RecordCells.rv", "recordcells.json", 3, ("native",)),
+    ("cancel-root", "tools/events/CancelRoot.rv", "cancelroot.json", 6, ("native",)),
+    ("record-cells-ts", "tools/events/RecordCellsTS.rv", "recordcells.json", 3, ("quickjs", "v8")),
+    ("cancel-root-ts", "tools/events/CancelRootTS.rv", "cancelroot.json", 6, ("quickjs", "v8")),
+    ("record-cells-js", "tools/events/RecordCellsJS.rv", "recordcells.json", 3, ("quickjs", "v8")),
+    ("cancel-root-js", "tools/events/CancelRootJS.rv", "cancelroot.json", 6, ("quickjs", "v8")),
     ("slot-order", "tools/events/ScopedOrder.rv", "scopedorder.json", 7, ("native",)),
     ("cancel-input", "tools/events/LiveParent.rv", "liveparent.json", 6, ("native",)),
     ("people", "examples/people/Rust.rv", "smoke.json", 5, ("native",)),

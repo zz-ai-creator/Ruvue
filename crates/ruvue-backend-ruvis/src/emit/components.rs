@@ -675,6 +675,7 @@ impl Graph {
                         }
                         a.value = serde_json::to_string(&selection).expect("select binding");
                     }
+                    Role::NativeListener if a.value.starts_with('@') => {}
                     Role::Event if a.spelling.is_empty() => {}
                     Role::Event | Role::NativeListener | Role::DefaultAction => {
                         if a.role == Role::NativeListener
@@ -1010,6 +1011,15 @@ impl Graph {
                     attrs.push(a);
                 }
                 Role::Binding if a.name == "key" => attrs.push(a),
+                Role::NativeListener => {
+                    let mut a = a;
+                    if parent.id > 0 && !a.value.starts_with('@') {
+                        let target = format!("{}{}", parent.prefix, a.value);
+                        self.handlers.insert(target.clone(), (parent.id, a.value));
+                        a.value = target;
+                    }
+                    attrs.push(a);
+                }
                 Role::Event => {
                     let declared = a.emit_name();
                     let update = declared
@@ -1066,22 +1076,7 @@ impl Graph {
                     }
                 }
                 Role::Literal | Role::Binding
-                    if (matches!(
-                        a.name.as_str(),
-                        "class"
-                            | "accessible-label"
-                            | "lang"
-                            | "dir"
-                            | "v-show"
-                            | "id"
-                            | "for"
-                            | "tabindex"
-                            | "role"
-                            | "required"
-                            | "disabled"
-                            | "readonly"
-                            | "placeholder"
-                    ) || a.name.starts_with("aria-"))
+                    if ruvue_compiler::elements::root_attribute(&a.name)
                         && contract
                             .properties
                             .get(&a.name)

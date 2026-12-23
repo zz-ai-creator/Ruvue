@@ -3532,6 +3532,92 @@ impl State { fn observe(&mut self) {} }
 }
 
 #[test]
+fn slot_data_is_read_only_and_cannot_escape_its_outlet() {
+    let p = Project::new("slot-data");
+    p.write(
+        "Provider.rv",
+        r#"<template><div><slot label="Inside"/></div></template>
+<script lang="rust">#[derive(Default)] struct State {}</script>"#,
+    );
+    let entry = p.0.join("App.rv");
+    let app = r#"<template><window><Provider><template #default="{ label }">
+        <text>{{ label }}</text>
+    </template></Provider><input v-model="label"/></window></template>
+<script lang="rust">use crate::views::Provider;
+#[derive(Default)] struct State { label:String }</script>"#;
+    p.write("App.rv", app);
+    ruvue_backend_ruvis::compile_program(&entry).unwrap();
+    for (bad, reason) in [
+        (
+            app.replace("<text>{{ label }}</text>", r#"<input v-model="label"/>"#),
+            "read-only",
+        ),
+        (
+            app.replace("{ label }", "{ missing }"),
+            "Missing scoped slot property",
+        ),
+        (
+            app.replace("{ label }", "{ label, label }"),
+            "in scoped slot",
+        ),
+    ] {
+        p.write("App.rv", &bad);
+        let error = ruvue_backend_ruvis::compile_program(&entry).err().unwrap();
+        assert!(error.message.contains(reason), "{error:?}");
+    }
+}
+
+#[test]
+fn script_slot_data_in_a_nested_caller_uses_the_same_lowering() {
+    let p = Project::new("nested-slot-data");
+    p.write(
+        "App.rv",
+        r#"<script setup>import Wrapper from "./Wrapper.rv"</script>
+<template><window><Wrapper/></window></template>"#,
+    );
+    p.write(
+        "Wrapper.rv",
+        r#"<script setup lang="ts">import Provider from "./Provider.rv"</script>
+<template><div><Provider><template #default="{ label: name }">
+    <text>{{ name }}</text>
+</template></Provider></div></template>"#,
+    );
+    p.write(
+        "Provider.rv",
+        r#"<script setup>const value=ref("ok")</script>
+<template><div><slot label="Inside"/></div></template>"#,
+    );
+    ruvue_backend_ruvis::compile_program(&p.0.join("App.rv")).unwrap();
+}
+
+#[test]
+fn keyboard_filters_are_unique_per_source_before_fallthrough() {
+    let p = Project::new("component-key-filter");
+    p.write(
+        "Field.rv",
+        r#"<script setup>function inner(){}</script>
+<template><button @keydown.enter="inner">Run</button></template>"#,
+    );
+    let app = r#"<script setup>
+import Field from "./Field.rv"
+function outer(){}
+</script>
+<template><window><Field @keydown.enter="outer"/></window></template>"#;
+    let entry = p.0.join("App.rv");
+    p.write("App.rv", app);
+    ruvue_backend_ruvis::compile_program(&entry).unwrap();
+    p.write(
+        "App.rv",
+        &app.replace("Field @", r#"Field @keydown.enter.prevent="outer" @"#),
+    );
+    let error = ruvue_backend_ruvis::compile_program(&entry).err().unwrap();
+    assert!(
+        error.message.contains("Duplicate normalized keyboard"),
+        "{error:?}"
+    );
+}
+
+#[test]
 fn rust_forwards_default_slot_without_a_wrapper() {
     let p = Project::new("rust-forwarded-slot");
     p.write(

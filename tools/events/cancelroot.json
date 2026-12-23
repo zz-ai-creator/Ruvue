@@ -1,0 +1,4 @@
+[
+  {"focus":"Title"},{"type":"x"},{"assertValue":{"label":"Title","value":""}},
+  {"type":"a"},{"assertValue":{"label":"Title","value":"a"}},{"assertVisible":"Log!a"}
+]
