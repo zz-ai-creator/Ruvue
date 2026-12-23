@@ -222,7 +222,7 @@ def seal_batch(out, cli, browser, env, trace, selected):
         trace_file.write_bytes(b"")
         build_env["TRACE_FILE"] = str(trace_file)
     start = time.monotonic()
-    debug = batch_cli(build_env)
+    debug = ROOT / "target/shared/debug/ruvue.exe" if env.get("RUVUE_PART") == "batch" else batch_cli(build_env)
     cli_build = dict(seconds=time.monotonic() - start, rustc=counts(trace_file) if trace else None)
     fingerprint = digest(debug)
     folder = ROOT / "target/css-batch"
@@ -298,6 +298,14 @@ def main():
     snapshot.write_bytes((HERE / "cases.json").read_bytes())
     contracts = read_unique(snapshot)
     selected = {name: contracts[name] for name, _, _ in gates if contracts[name] != "isolated"}
+    part = os.getenv("RUVUE_PART")
+    if part == "batch":
+        batch = seal_batch(out, cli, browser, env, trace, selected)
+        summary.write_text(json.dumps(dict(batch=batch, cli_sha256=fingerprint,
+                                           contracts_sha256=digest(snapshot))), encoding="utf8")
+        return
+    if part == "css":
+        gates = [gate for gate in gates if gate[0] not in selected]
     batch = None
     for label, command, registry in gates:
         if label in selected:

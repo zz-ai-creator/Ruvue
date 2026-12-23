@@ -1,0 +1,192 @@
+"""Partition the existing L3/L4 stage plan. Only the joined report can pass ci_evidence."""
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import time
+
+from ci_fingerprint import (BASE, BUILT, CLI, LOG, OUT, REF, ROOT, STATE, digest,
+                            fingerprints, read, require, save)
+
+SHARDS = {
+    "build": {"cli-build"},
+    "rust": {"format", "workspace-tree", "runtime-tree", "features", "lint", "default-lint",
+             "workspace", "cli-artifacts", "cli", "packaging", "release"},
+    "hosts": {"hosts", "joint-default", "joint-full"},
+    "web": {"v8", "network-images", "runtime-probes", "desktop", "warm-view"},
+    "css": {"stability", "inline", "parity", "desktop"},
+    "batch": {"desktop", "css-batch-contract"},
+}
+SHARED = OUT / "shared"
+INDEX = LOG / "inputs.json"
+PART = OUT / "part"
+
+
+def selected(steps, shard, level):
+    expected = SHARDS[shard] - ({"packaging", "release"} if level == "L3" else set())
+    result = [(n, c) for n, c in steps if n in expected]
+    require(len(result) == len(expected) and {n for n, _ in result} == expected, "Wrong shard plan")
+    return result
+
+
+def copy(src, dest):
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(src, dest)
+
+
+def identity():
+    return dict(run=os.environ["GITHUB_RUN_ID"], revision=os.environ["GITHUB_SHA"],
+                renderer=os.environ["RUVUE_PIN"], level=os.environ["LEVEL"],
+                cli={profile: digest((SHARED / profile / "ruvue.exe").read_bytes())
+                     for profile in ("debug", "release")})
+
+
+def execute(name, path):
+    subprocess.run([sys.executable, "tools/verify.py", "--level", os.environ["LEVEL"],
+                    "--ci-shard", name, "--report", path], check=True,
+                   env=dict(os.environ, RUVUE_PART=name))
+
+
+def build():
+    state = read(STATE)
+    hit = "desktop" in state["matches"]
+    with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf8") as out:
+        print("hit=" + str(hit).lower(), file=out)
+        print("pool=" + str((OUT / "fp-pool").is_dir()).lower(), file=out)
+    if hit:
+        return
+    start = time.time()
+    execute("build", LOG / "build.json")
+    if "shell" not in state["matches"]:
+        subprocess.run(["cargo", "build", "--locked", "-p", "ruvue-cli", "--release"], check=True)
+    else:
+        require(digest(CLI.read_bytes()) == state["cli"], "Restored CLI changed")
+    for profile in ("debug", "release"):
+        copy(OUT / profile / "ruvue.exe", SHARED / profile / "ruvue.exe")
+    save(INDEX, dict(identity=identity(), started=start, seconds=time.time()-start))
+
+
+def check_inputs():
+    expected = read(INDEX)["identity"]
+    require(identity() == expected, "Wrong run, checkout or shared CLI")
+    keys = read(STATE).get("keys")
+    if keys:
+        require(fingerprints() == keys, "Different runner environment or build inputs")
+    return expected
+
+
+def worker(name):
+    require(name in SHARDS and name != "build", "Unknown desktop partition")
+    identity_before = check_inputs()
+    PART.mkdir(exist_ok=True)
+    execute(name, PART / "report.json")
+    require(identity_before == identity(), "Shared CLI changed")
+    if "desktop" in SHARDS[name]:
+        copy(OUT / "css-seal/desktop.json", PART / "desktop.json")
+    if name == "css":
+        copy(REF.parent / "report.json", PART / "parity.json")
+        if REF.exists():
+            shutil.copytree(REF, PART / "references")
+    if name == "batch":
+        batch = read(PART / "desktop.json")["suite"]["batch"]
+        folder = Path(batch["directory"]).resolve()
+        require(folder.parent == OUT / "css-batch", "Unexpected batch path")
+        copy(folder / "report.json", PART / "batch.json")
+        copy(folder / "font-prime/alphabet.png", PART / "prime.png")
+        save(PART / "hosts.json", {p.name: digest(p.read_bytes()) for p in BUILT.iterdir()})
+    save(PART / "identity.json", identity_before)
+
+
+def combine(reports, expected, stages):
+    require(set(reports) == set(SHARDS), "Incomplete partition set")
+    rows = {}
+    for name, report in reports.items():
+        require(report["shard"] == name and report["revision_verified"] and not report["dirty"]
+                and all(report[k] == expected[k] for k in ("revision", "renderer", "level")),
+                "Unverified shard " + name)
+        actual = [s["name"] for s in report["stages"]]
+        require(actual == [s for s in stages if s in SHARDS[name]], "Wrong stages in " + name)
+        for row in report["stages"]:
+            label = row["name"]
+            require(row["status"] == "passed" or label == "cli" and row["status"] == "reused",
+                    "Failed stage " + label)
+            if label == "desktop":
+                joint = rows.setdefault(label, dict(name=label, status="passed", parts={}, tests=[],
+                                                     seconds=0, command=[]))
+                joint["parts"][name] = row["seconds"]
+                joint["seconds"] += row["seconds"]
+                joint["tests"].extend(row["tests"])
+                joint["command"].append(row["command"])
+            else:
+                require(label not in rows, "Duplicate stage " + label)
+                rows[label] = row
+    require(set(rows["desktop"]["parts"]) == {"web", "css", "batch"}, "Missing desktop substage")
+    return [rows[s] for s in stages]
+
+
+def join():
+    expected = check_inputs()
+    parts = {n: OUT / "parts" / ("desktop-group-" + n) for n in SHARDS if n != "build"}
+    reports = {"build": read(LOG / "build.json")}
+    desktop = {}
+    for name, path in parts.items():
+        require(read(path / "identity.json") == expected, "Different shard inputs")
+        reports[name] = read(path / "report.json")
+        if "desktop" in SHARDS[name]:
+            data = read(path / "desktop.json")
+            require(data["part"] == name and data["revision"] == expected["revision"]
+                    and data["renderer"] == expected["renderer"] and not data["core"]
+                    and data["cli_sha256"] == expected["cli"]["release"], "Different desktop CLI")
+            desktop[name] = data
+    stages = read(BASE)["stages"]
+    if expected["level"] == "L4":
+        stages[-1:-1] = ["packaging", "release"]
+    rows = combine(reports, expected, stages)
+    final = desktop["css"]
+    final.pop("part")
+    final["lifecycle"] = desktop["web"]["lifecycle"]
+    suite = final["suite"]
+    seal = desktop["batch"]["suite"]
+    batch = seal["batch"]
+    contracts = ROOT / "tools/css-compat/cases.json"
+    groups = read(contracts)
+    passed = suite["passed"] + batch["groups"]
+    require(len(passed) == len(set(passed)) and set(passed) == set(groups)
+            and set(batch["groups"]) == {k for k, v in groups.items() if v != "isolated"}
+            and seal["contracts_sha256"] == suite["contracts_sha256"] == digest(contracts.read_bytes())
+            and batch["cli"] == expected["cli"]["debug"], "Incomplete or overlapping CSS groups")
+    suite.update(batch=batch, passed=list(groups))
+    save(OUT / "css-seal/desktop.json", final)
+    save(OUT / "css-gates/summary.json", suite)
+    folder = Path(batch["directory"]).resolve()
+    require(folder.parent == OUT / "css-batch", "Unexpected receipt directory")
+    copy(parts["batch"] / "batch.json", folder / "report.json")
+    copy(parts["batch"] / "prime.png", folder / "font-prime/alphabet.png")
+    copy(parts["batch"] / "hosts.json", LOG / "hosts.json")
+    copy(parts["css"] / "parity.json", REF.parent / "report.json")
+    if (parts["css"] / "references").exists():
+        shutil.copytree(parts["css"] / "references", REF, dirs_exist_ok=True)
+    copy(SHARED / "release/ruvue.exe", CLI)
+    report = reports["build"].copy()
+    report.pop("shard")
+    report.update(stages=rows, skipped=[s for s in ("packaging", "release") if s not in stages],
+                  seconds=round(time.time()-read(INDEX)["started"], 3),
+                  partitions={n: r["seconds"] for n, r in reports.items()})
+    report["partitions"]["build"] = read(INDEX)["seconds"]
+    save(LOG / "report.json", report)
+
+
+if __name__ == "__main__":
+    task = sys.argv[1]
+    if task == "build":
+        build()
+    elif task == "reuse":
+        state = read(STATE)
+        require("desktop" in state["matches"] and fingerprints() == state["keys"]
+                and digest(CLI.read_bytes()) == state["cli"], "Stale desktop receipt")
+        subprocess.run([sys.executable, "tools/verify.py", "--level", os.environ["LEVEL"]], check=True)
+    elif task == "join":
+        join()
+    else:
+        worker(task)

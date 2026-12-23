@@ -61,6 +61,29 @@ class Fingerprints(unittest.TestCase):
         with self.assertRaises(ValueError):
             fp.restore_pool({"../x": b"cli"}, {"../x": fp.digest(b"cli")})
 
+    def test_desktop_partition(self):
+        import argparse
+        import copy
+        import ci_desktop as ci
+        import verify
+        for level in ("L3", "L4"):
+            args = argparse.Namespace(level=level, case=None, reuse=False, native=False, web_parity=False)
+            _, steps = verify.plan(args, {"target_directory": str(fp.OUT)})
+            expected = dict(level=level, revision="test", renderer="pin")
+            reports = {part: dict(**expected, shard=part, revision_verified=True, dirty=False,
+                       stages=[dict(name=n, command=c, status="passed", seconds=1, tests=[])
+                               for n, c in ci.selected(steps, part, level)]) for part in ci.SHARDS}
+            stages = [n for n, _ in steps]
+            self.assertEqual([r["name"] for r in ci.combine(reports, expected, stages)], stages)
+            for mutate in (lambda r: r.pop("hosts"), lambda r: r["css"].update(revision="other"),
+                           lambda r: r["web"]["stages"].pop(),
+                           lambda r: r["batch"]["stages"].extend(r["batch"]["stages"]),
+                           lambda r: r["rust"]["stages"][0].update(status="failed")):
+                invalid = copy.deepcopy(reports)
+                mutate(invalid)
+                with self.assertRaises(ValueError):
+                    ci.combine(invalid, expected, stages)
+
     def test_archive(self):
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w") as z:

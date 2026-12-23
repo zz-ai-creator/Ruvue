@@ -126,6 +126,8 @@ def plan(args, metadata):
               or (level == "L2" and VISUAL.intersection(selected)))
     if visual or css_cases:
         cli = Path(metadata["target_directory"]) / "debug" / ("ruvue.exe" if os.name == "nt" else "ruvue")
+        if getattr(args, "ci_shard", None) not in (None, "build"):
+            cli = ROOT / "target/shared/debug/ruvue.exe"
         cargo("cli-build", "build", "-p", "ruvue-cli")
     if visual:
         add("stability", *PY, "tools/test_css_parity.py")
@@ -271,6 +273,7 @@ def verify_revision(root, revision):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--level", choices=["Core", "L0", "L1", "L2", "L3", "L4"], default=None)
+    parser.add_argument("--ci-shard")
     parser.add_argument("--ci-domain", action="append", default=[], choices=["template", "css", "web", "runtime"])
     parser.add_argument("--package", action="append", default=[])
     parser.add_argument("--base")
@@ -304,10 +307,18 @@ def main():
         parser.error("Verification requires Python assertions")
     start = time.perf_counter()
     meta = json.loads(output("cargo", "metadata", "--locked", "--no-deps", "--format-version", "1"))
+    if args.ci_shard:
+        from ci_desktop import SHARDS, selected
+        if args.level not in ("L3", "L4") or args.ci_shard not in SHARDS or not os.getenv("GITHUB_ACTIONS"):
+            parser.error("Desktop shards require full GitHub verification")
     level, steps = plan(args, meta)
+    if args.ci_shard:
+        steps = selected(steps, args.ci_shard, level)
     report = dict(requested=args.level, level=level, revision=output("git", "rev-parse", "HEAD"),
                   stages=[dict(name=n, command=c, status="pending") for n,c in steps],
                   deferred=["Cross-platform matrix", "Hardware GPU and system IME"])
+    if args.ci_shard:
+        report["shard"] = args.ci_shard
     report["dirty"] = bool(output("git", "status", "--porcelain"))
     report["base"] = args.base
     report["skipped"] = sorted({name for name, _ in plan(
@@ -341,7 +352,10 @@ def main():
     if level in ("L3", "L4") and os.getenv("RUVUE_FP") == "1":
         from ci_fingerprint import LOG, STATE, read
         state = read(STATE)
-        if "desktop" in state["matches"]:
+        if level == "L4" and (args.ci_shard == "rust" or "desktop" in state["matches"]):
+            for manifest in ("Cargo.toml", "crates/ruvue-v8/Cargo.toml"):
+                sp.run(["cargo", "fetch", "--locked", "--manifest-path", manifest], cwd=ROOT, check=True)
+        if "desktop" in state["matches"] and not args.ci_shard:
             original = read(LOG / "source-l3.json")
             prior = {s["name"]: s for s in original["stages"]}
             expected = [s["name"] for s in report["stages"] if s["name"] not in ("release", "packaging")]
@@ -349,10 +363,6 @@ def main():
                     or original["renderer"] != report["renderer"]):
                 raise RuntimeError("L3 stage or revision mismatch")
             report["receipt"] = state["source"]
-            if level == "L4":
-                # The packaging rehearsal mirrors the local sparse registry offline.
-                for manifest in ("Cargo.toml", "crates/ruvue-v8/Cargo.toml"):
-                    sp.run(["cargo", "fetch", "--locked", "--manifest-path", manifest], cwd=ROOT, check=True)
     failures = []
     workspace = standalone = {}
     for row in report["stages"]:

@@ -91,8 +91,10 @@ def main():
     report = OUT / ("core.json" if args.core else "desktop.json")
     report.unlink(missing_ok=True)
     (OUT / "timings.jsonl").unlink(missing_ok=True)
-    check_inputs()
-    run(*PYTHON, SUITE / "test_verify.py")
+    part = os.getenv("RUVUE_PART")
+    if not part or part == "css":
+        check_inputs()
+        run(*PYTHON, SUITE / "test_verify.py")
     if not args.core:
         registry = os.getenv("RUVUE_VERIFY_REGISTRY") == "1"
         if not args.browser or not (registry or os.getenv("RUVIS_PATH")):
@@ -106,29 +108,38 @@ def main():
             renderer = Path(os.environ["RUVIS_PATH"]).resolve(strict=True)
             os.environ["RUVIS_PATH"] = str(renderer)
             evidence["renderer"] = revision(renderer)
-    run("cargo", "test", "--locked", "-p", "ruvue-css", "-p", "ruvue-compiler", "-p", "ruvue-view",
-        "-p", "ruvue-backend-ruvis")
-    run("cargo", "test", "--locked", "-p", "ruvue-cli", "--test", "tag_contracts",
-        "contracts_are_available_without_a_project_and_during_repairs")
+    if not part or part == "css":
+        run("cargo", "test", "--locked", "-p", "ruvue-css", "-p", "ruvue-compiler", "-p", "ruvue-view",
+            "-p", "ruvue-backend-ruvis")
+        run("cargo", "test", "--locked", "-p", "ruvue-cli", "--test", "tag_contracts",
+            "contracts_are_available_without_a_project_and_during_repairs")
     profile = "debug" if args.core else "release"
     flags = [] if args.core else ["--release"]
     cli = ROOT / "target" / profile / ("ruvue.exe" if os.name == "nt" else "ruvue")
-    if os.getenv("RUVUE_FP") == "1" and not args.core:
+    if part:
+        cli = ROOT / "target/shared/release/ruvue.exe"
+        evidence["part"] = part
+    elif os.getenv("RUVUE_FP") == "1" and not args.core:
         from ci_fingerprint import STATE, read
         state = read(STATE)
         if ("shell" in state["matches"] and cli.is_file()
                 and hashlib.sha256(cli.read_bytes()).hexdigest() == state["cli"]):
             evidence["shellSource"] = state["source"]
-    if "shellSource" not in evidence:
+    if not part and "shellSource" not in evidence:
         run("cargo", "build", "--locked", "-p", "ruvue-cli", "--target-dir", ROOT / "target", *flags)
     digest = hashlib.sha256(cli.read_bytes()).hexdigest()
     # Published references describe the Cargo.lock renderer. Desktop probes
     # separately exercise the additional capabilities in the specified tree.
-    run(*PYTHON, ROOT / "tools/docs.py", cli, "--check")
-    if not args.core:
+    if not part or part == "css":
+        run(*PYTHON, ROOT / "tools/docs.py", cli, "--check")
+    if not args.core and part in (None, "web"):
         lifecycle(cli, args)
         evidence["lifecycle"] = ["web-seal", "web-idle", "host-studio", "rust-tasks:ordinary",
                                  "rust-tasks:contents", "rust-tasks:reparent"]
+    if not args.core and part == "batch":
+        fixtures()
+        run(*PYTHON, SUITE / "verify.py", cli, "--browser", browser)
+    if not args.core and part in (None, "css"):
         probes = evidence["probes"] = []
 
         def probe(script, *options):
@@ -164,8 +175,9 @@ def main():
     if not args.core:
         if (registry_revision() if registry else revision(renderer)) != evidence["renderer"]:
             raise SystemExit("Renderer changed during acceptance")
+    if not args.core and part != "web":
         summary = json.loads((ROOT / "target/css-gates/summary.json").read_bytes())
-        if summary["cli_sha256"] != digest or not summary["candidate"]:
+        if summary["cli_sha256"] != digest or (part != "batch" and not summary["candidate"]):
             raise SystemExit("Missing matching desktop evidence")
         evidence["suite"] = summary
     evidence["cli_sha256"] = digest

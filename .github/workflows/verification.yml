@@ -131,14 +131,17 @@ jobs:
         run: test "$(uname -m)" = arm64
       - run: cargo test --locked -p ruvue-web -p ruvue-css -p ruvue-parser -p ruvue-view
 
-  desktop:
-    permissions:
-      contents: read
-      actions: read
+  desktop-build:
     needs: scope
     if: contains(fromJSON(needs.scope.outputs.plan).jobs, 'desktop')
     runs-on: windows-2025
-    timeout-minutes: 330
+    timeout-minutes: 75
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      hit: ${{ steps.build.outputs.hit }}
+      pool: ${{ steps.build.outputs.pool }}
     env:
       RUVUE_VISUAL_PROFILE: windows-warp-v1
       RUVUE_FP: '1'
@@ -147,58 +150,152 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - uses: ./.github/actions/desktop
+      - name: Authenticate desktop inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python tools/ci_fingerprint.py prepare
+      - id: build
+        run: python tools/ci_desktop.py build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-inputs
+          overwrite: true
+          if-no-files-found: error
+          path: |
+            target/shared/
+            target/verification/fingerprints.json
+            target/verification/expected.json
+            target/verification/inputs.json
+            target/verification/build.json
+            target/verification/source-l3.json
+            target/css-parity/reference-cache/
+            target/css-seal/desktop.json
+            target/css-gates/summary.json
+            target/css-batch/run-*/report.json
+            target/css-batch/run-*/font-prime/alphabet.png
+            target/release/ruvue.exe
+      - uses: actions/upload-artifact@v4
+        if: steps.build.outputs.pool == 'true'
+        with:
+          name: desktop-pool
+          overwrite: true
+          retention-days: 1
+          path: target/fp-pool/
+          if-no-files-found: error
+
+  desktop-group:
+    needs: desktop-build
+    if: needs.desktop-build.outputs.hit == 'false'
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [rust, hosts, web, css, batch]
+    runs-on: windows-2025
+    timeout-minutes: 240
+    env:
+      RUVUE_VISUAL_PROFILE: windows-warp-v1
+      RUVUE_FP: '1'
+      LEVEL: ${{ startsWith(github.ref, 'refs/tags/v') && 'L4' || 'L3' }}
+    steps:
       - uses: actions/checkout@v4
         with:
-          repository: zz-ai-creator/Ruvis
-          ref: ${{ env.RUVUE_PIN }}
-          path: target/renderer
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: ./.github/actions/desktop
+      - uses: actions/download-artifact@v4
         with:
-          python-version: '3.12'
-      - uses: actions/setup-node@v4
+          name: desktop-inputs
+          path: target
+      - uses: actions/download-artifact@v4
+        if: matrix.group == 'batch' && needs.desktop-build.outputs.pool == 'true'
         with:
-          node-version: '22'
-      - run: python tools/verify_ci.py renderer target/renderer
-      - name: Prepare disposable desktop
-        run: |
-          $renderer = (Resolve-Path target/renderer).Path
-          "RUVIS_PATH=$renderer" >> $env:GITHUB_ENV
-          "RUVUE_TSC_JS=$env:RUNNER_TEMP/contract/node_modules/typescript/lib/tsc.js" >> $env:GITHUB_ENV
-          $chrome = (Get-Item "$env:ProgramFiles/Google/Chrome/Application/chrome.exe").VersionInfo.ProductVersion
-          "CHROME_VERSION=$chrome" >> $env:GITHUB_ENV
-          $chrome
-          Get-PSDrive -PSProvider FileSystem
-          rustc -Vv
-          openssl version
-          if ($LASTEXITCODE) { throw 'OpenSSL missing' }
-          npm install --prefix "$env:RUNNER_TEMP/contract" --no-audit --no-fund --ignore-scripts typescript@5.9.3
-          if ($LASTEXITCODE) { throw 'TypeScript missing' }
-          python -m pip install pillow playwright psutil
+          name: desktop-pool
+          path: target/fp-pool
+      - run: python tools/ci_desktop.py ${{ matrix.group }}
+      - uses: actions/upload-artifact@v4
+        if: matrix.group == 'batch' && github.event_name == 'push' && env.LEVEL == 'L3'
+        with:
+          name: offline-hosts-v2
+          overwrite: true
+          retention-days: 3
+          path: target/fp-built/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-group-${{ matrix.group }}
+          path: target/part/
+          overwrite: true
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: verify-${{ matrix.group }}
+          overwrite: true
+          if-no-files-found: warn
+          path: |
+            target/part/report.json
+            target/css-seal/desktop.json
+            target/css-seal/timings.jsonl
+            target/css-parity/report.json
+            target/css-parity/*.png
+            target/css-gates/summary.json
+            target/css-gates/*.log
+            target/css-gates/*.jsonl
+            target/css-batch/run-*/report.json
+            target/css-batch/run-*/**/*.png
+            tools/css-compat/results/visual/**/*.png
+            tools/css-compat/results/visual/summary.json
+            examples/css-gallery/results/**/*.png
+            examples/css-gallery/results/summary.json
+
+  desktop:
+    needs: [desktop-build, desktop-group]
+    if: >-
+      always() && needs.desktop-build.result == 'success' &&
+      ((needs.desktop-build.outputs.hit == 'true' && needs.desktop-group.result == 'skipped') ||
+       (needs.desktop-build.outputs.hit == 'false' && needs.desktop-group.result == 'success'))
+    runs-on: windows-2025
+    timeout-minutes: 150
+    permissions:
+      contents: read
+      actions: read
+    env:
+      RUVUE_VISUAL_PROFILE: windows-warp-v1
+      RUVUE_FP: '1'
+      LEVEL: ${{ startsWith(github.ref, 'refs/tags/v') && 'L4' || 'L3' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/desktop
       - uses: actions/cache/restore@v4
         if: github.event_name == 'schedule'
         with:
           path: target/trend
           key: timings-desktop-${{ github.run_id }}
           restore-keys: timings-desktop-
-      - name: Authenticate desktop inputs
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: python tools/ci_fingerprint.py prepare
-      - run: ./tools/verify.ps1 -Level $env:LEVEL
+      - uses: actions/download-artifact@v4
+        with:
+          name: desktop-inputs
+          path: target
+      - uses: actions/download-artifact@v4
+        if: needs.desktop-build.outputs.hit == 'false'
+        with:
+          pattern: desktop-group-*
+          path: target/parts
+      - name: Join five verified groups
+        if: needs.desktop-build.outputs.hit == 'false'
+        run: python tools/ci_desktop.py join
+      - name: Verify matching L3 and execute remaining release stages
+        if: needs.desktop-build.outputs.hit == 'true'
+        run: python tools/ci_desktop.py reuse
       - run: python tools/ci_evidence.py $env:LEVEL
       - run: python tools/ci_fingerprint.py seal
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'push' && env.LEVEL == 'L3' && hashFiles('target/fp-out/manifest.json') != ''
         with:
-          name: offline-hosts-v2
-          path: target/fp-built/
-          retention-days: 3
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        if: github.event_name == 'push' && env.LEVEL == 'L3' && hashFiles('target/fp-out/manifest.json') != ''
-        with:
           name: desktop-fp-v2
+          overwrite: true
           path: target/fp-out/
           retention-days: 3
           if-no-files-found: error
@@ -221,22 +318,13 @@ jobs:
         if: always()
         with:
           name: verify-desktop
+          overwrite: true
           if-no-files-found: error
           path: |
             target/verification/*.json
             target/css-seal/desktop.json
-            target/css-seal/timings.jsonl
-            target/css-parity/report.json
-            target/css-parity/*.png
             target/css-gates/summary.json
-            target/css-gates/*.log
-            target/css-gates/*.jsonl
-            target/css-batch/run-*/report.json
-            target/css-batch/run-*/**/*.png
-            tools/css-compat/results/visual/**/*.png
-            tools/css-compat/results/visual/summary.json
-            examples/css-gallery/results/**/*.png
-            examples/css-gallery/results/summary.json
+            target/css-parity/report.json
 
   projection:
     needs: scope

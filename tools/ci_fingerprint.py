@@ -285,9 +285,10 @@ def seal():
     if (LOG / "expected.json").exists():
         require(snapshot(files) == read(LOG / "expected.json"), "Cold inventory or pixel drift")
     hosts = {h["cache"]["key"] + ext for h in pooled(batch) for ext in (".exe", ".json")}
-    require(hosts == {p.name for p in BUILT.iterdir()}, "Incomplete offline host archive")
+    host_hashes = read(LOG / "hosts.json")
+    require(hosts == set(host_hashes), "Incomplete offline host archive")
     save(PACK / "manifest.json", dict(revision=state["revision"], keys=state["keys"], expires=state["expires"],
-         hosts={name: digest((BUILT / name).read_bytes()) for name in sorted(hosts)},
+         hosts=host_hashes,
          run=os.environ["GITHUB_RUN_ID"], attempt=os.environ["GITHUB_RUN_ATTEMPT"],
          files={name: digest(data) for name, data in files.items()}))
     for name, data in files.items():

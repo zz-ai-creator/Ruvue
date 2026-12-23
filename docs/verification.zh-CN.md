@@ -43,7 +43,8 @@ python tools/test_css_parity.py
 - 桌面 L3 仅在提交、工具链、渲染器、运行器镜像、字体、浏览器、DPI、测试计划及证据一致时沿用。报告逐阶段标出原运行和耗时。L4 仍预取锁定依赖、离线打包并执行 release 测试。其他平台、投影、文档和专机验收独立判断。
 - 部分命中时，静态 Boxes 可复用五帧一致的 Chrome 参考。离线批量宿主还要逐项匹配生成源码、清单、实际锁文件和可执行文件摘要。每个场景照常生成新文档、执行和比对，生成式 Rust 和预览宿主分别校验并独立执行。
 - 每日、手动和 PR 完整验收不读复用结果来跳过测试。每日另核对可用的同提交历史清单和像素。独立探针在隔离作业中对照冷、热和损坏回退，不签发发布凭证。
-- 查看 verify-desktop 内的 fingerprints.json、fp-metrics.json、阶段报告及两份 timings.jsonl。组件探针结果在 verify-projection 的 component-probe.json。热回放对照只统计桌面 L3，不含队列和其他平台。
+- desktop-build 准备共享的调试版和发布版 CLI。五组任务各自上传报告，rust 负责基础检查，hosts 负责真实宿主及事件，web 负责脚本和热更新，css 负责独立对照，batch 负责批量场景。失败时可单独重跑失败作业及其下游。desktop 检查运行编号、版本、CLI 摘要、阶段归属和 CSS 分组并集后，再核对原始基线。
+- 查看 verify-desktop 内的 fingerprints.json、fp-metrics.json 和阶段报告。各组日志在对应的 verify-组名 产物中，CSS 耗时见 verify-css 和 verify-batch 内的 timings.jsonl。组件探针结果在 verify-projection 的 component-probe.json。热回放对照只统计桌面 L3，不含队列和其他平台。
 
 ### 开发和合入
 
