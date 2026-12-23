@@ -69,6 +69,9 @@ class Fingerprints(unittest.TestCase):
         for level in ("L3", "L4"):
             args = argparse.Namespace(level=level, case=None, reuse=False, native=False, web_parity=False)
             _, steps = verify.plan(args, {"target_directory": str(fp.OUT)})
+            if level == "L4":
+                command = dict(steps)["release"]
+                self.assertEqual(command[command.index("--target-dir") + 1], str(fp.OUT / "l4-tests"))
             expected = dict(level=level, revision="test", renderer="pin")
             reports = {part: dict(**expected, shard=part, revision_verified=True, dirty=False,
                        stages=[dict(name=n, command=c, status="passed", seconds=1, tests=[])

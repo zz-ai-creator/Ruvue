@@ -161,7 +161,9 @@ def plan(args, metadata):
         if level == "L4":
             import tempfile
             add("packaging", *PY, "tools/rehearse.py", Path(tempfile.gettempdir()) / f"ruvue-{time.time_ns()}")
-            cargo("release", "test", "--workspace", "--release")
+            # Integration tests can relink ruvue.exe. Keep the attested CLI untouched.
+            cargo("release", "test", "--workspace", "--release",
+                  "--target-dir", str(ROOT / "target/l4-tests"))
     if full or css_cases or "css" in domains:
         script = "tools/css-compat/batch/run.py"
         selection = [] if full or "css" in domains or css_cases == ["all"] else [x for case in css_cases for x in ("--case", case)]

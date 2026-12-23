@@ -235,7 +235,8 @@ if __name__ == "__main__":
         require("desktop" in state["matches"] and fingerprints() == state["keys"]
                 and digest(CLI.read_bytes()) == state["cli"], "Stale desktop receipt")
         subprocess.run([sys.executable, "tools/verify.py", "--level", os.environ["LEVEL"]], check=True)
-        current_state()
+        require(current_state() == state and digest(CLI.read_bytes()) == state["cli"],
+                "Restored CLI or receipt changed during verification")
     elif task == "join":
         join()
     else:
