@@ -43,7 +43,7 @@ python tools/test_css_parity.py
 - 桌面 L3 仅在提交、工具链、渲染器、运行器镜像、字体、浏览器、DPI、测试计划及证据一致时沿用。报告逐阶段标出原运行和耗时。L4 仍预取锁定依赖、离线打包并执行 release 测试。其他平台、投影、文档和专机验收独立判断。
 - 部分命中时，静态 Boxes 可复用五帧一致的 Chrome 参考。离线批量宿主还要逐项匹配生成源码、清单、实际锁文件和可执行文件摘要。每个场景照常生成新文档、执行和比对，生成式 Rust 和预览宿主分别校验并独立执行。
 - 每日、手动和 PR 完整验收不读复用结果来跳过测试。每日另核对可用的同提交历史清单和像素。独立探针在隔离作业中对照冷、热和损坏回退，不签发发布凭证。
-- desktop-build 准备共享调试版 CLI。desktop-release 构建或复用发布版 CLI，同时启动 rust、hosts 和离线宿主编译。各组任务独立上传报告，rust 负责基础检查，hosts 负责真实宿主及事件，web 负责脚本和热更新，css-core 负责核心检查和像素对照，geometry 负责裁剪与移动，css 执行独立场景，interaction 检查指针与弹出层，batch 负责批量场景。失败时可单独重跑失败作业及其下游。desktop 检查运行编号、版本、CLI 摘要、阶段归属和 CSS 分组并集后，再核对原始基线。
+- desktop-build 准备共享调试版 CLI。desktop-release 构建或复用发布版 CLI，同时启动 rust、hosts、runtime 和离线宿主编译。各组任务独立上传报告，rust 负责基础检查，hosts 负责真实宿主，runtime 负责引擎、网络图片、运行时探针、事件联编和视图检查，web 使用发布版执行 Web 生命周期和热更新检查，css-core 负责核心检查和像素对照，geometry 负责裁剪与移动，css 执行独立场景，interaction 检查指针与弹出层，batch 负责批量场景。失败时可单独重跑失败作业及其下游。desktop 检查运行编号、版本、CLI 摘要、阶段归属和 CSS 分组并集后，再核对原始基线。
 - CSS 批量验收由 css-compile 并行准备宿主。7 个 Rust 任务按原有分组分配构建，另两个任务准备预览宿主和静态及脚本宿主。desktop-batch 在另一台 Runner 上重新生成 Chrome 对照和宿主源码，核对环境、源码、依赖锁文件及可执行文件后再运行全部用例。环境指纹缺失时在验收机重新编译。构建成功不能替代用例通过。
 - 冷跑时查看 verify-batch 中的 cross-runner.json。producers 记录各组构建用时和来源，hits 和 total 记录实际复用数及宿主总数，rebuilt 记录消费端重编单元数。并行任务耗时不能直接相加作为实际等待时间。
 - 查看 verify-desktop 内的 fingerprints.json、fp-metrics.json 和阶段报告。各组日志在对应的 verify-组名 产物中，CSS 耗时见 verify-css-core、verify-geometry、verify-css、verify-interaction 和 verify-batch 内的 timings.jsonl。组件探针结果在 verify-projection 的 component-probe.json。热回放对照只统计桌面 L3，不含队列和其他平台。

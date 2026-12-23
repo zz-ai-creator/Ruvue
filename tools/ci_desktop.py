@@ -13,15 +13,16 @@ SHARDS = {
     "build": {"cli-build"},
     "rust": {"format", "workspace-tree", "runtime-tree", "features", "lint", "default-lint",
              "workspace", "cli-artifacts", "cli", "packaging", "release"},
-    "hosts": {"hosts", "joint-default", "joint-full"},
-    "web": {"v8", "network-images", "runtime-probes", "desktop", "warm-view"},
+    "hosts": {"hosts"},
+    "runtime": {"v8", "network-images", "runtime-probes", "joint-default", "joint-full", "warm-view"},
+    "web": {"desktop"},
     "css": {"desktop"},
     "geometry": {"desktop"},
     "interaction": {"desktop"},
     "css-core": {"stability", "inline", "parity", "desktop"},
     "batch": {"desktop", "css-batch-contract"},
 }
-EARLY = {"rust", "hosts"}
+EARLY = {"rust", "hosts", "runtime"}
 SHARED = OUT / "shared"
 INDEX = LOG / "inputs.json"
 PART = OUT / "part"

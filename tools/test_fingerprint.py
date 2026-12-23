@@ -79,7 +79,7 @@ class Fingerprints(unittest.TestCase):
             stages = [n for n, _ in steps]
             self.assertEqual([r["name"] for r in ci.combine(reports, expected, stages)], stages)
             for mutate in (lambda r: r.pop("geometry"), lambda r: r.pop("interaction"),
-                           lambda r: r.pop("css-core"), lambda r: r.pop("hosts"), lambda r: r["css"].update(revision="other"),
+                           lambda r: r.pop("runtime"), lambda r: r.pop("css-core"), lambda r: r.pop("hosts"), lambda r: r["css"].update(revision="other"),
                            lambda r: r["web"]["stages"].pop(),
                            lambda r: r["batch"]["stages"].extend(r["batch"]["stages"]),
                            lambda r: r["rust"]["stages"][0].update(status="failed")):

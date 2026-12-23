@@ -222,7 +222,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [rust, hosts]
+        group: [rust, hosts, runtime]
     runs-on: windows-2025
     timeout-minutes: 240
     env:
