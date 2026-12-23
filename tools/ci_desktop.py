@@ -139,6 +139,11 @@ def worker(name):
     require(name in SHARDS and name != "build", "Unknown desktop partition")
     identity_before = check_inputs(name in EARLY)
     PART.mkdir(exist_ok=True)
+    if name == "warm":
+        # The isolated view test patches Ruvis in an offline copy of this example.
+        # Populate its locked registry inputs explicitly on a clean Windows runner.
+        subprocess.run(["cargo", "fetch", "--locked", "--manifest-path", "examples/rust-app/Cargo.toml",
+                        "--target", "x86_64-pc-windows-msvc"], cwd=ROOT, check=True)
     if name == "batch" and current_state().get("keys"):
         os.environ["RUVUE_BATCH_REFERENCES"] = read(INDEX)["references"]
     execute(name, PART / "report.json")
