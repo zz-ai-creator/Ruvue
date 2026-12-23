@@ -118,6 +118,9 @@ def worker(name):
                      rebuilt=sum(len(h["rebuilt"]) for h in hosts))
         save(PART / "cross-runner.json", cross)
         print(f"Cross-runner hosts: {len(used)}/{len(hosts)}, rebuilt units: {cross['rebuilt']}", flush=True)
+        if os.getenv("GITHUB_REF") == "refs/heads/codex/fp-verification" and os.getenv("GITHUB_EVENT_NAME") == "push":
+            require(expected and set(used) == expected and len(used) == len(hosts) and not cross["rebuilt"],
+                    "Performance experiment requires every transferred host to be reused")
         copy(folder / "report.json", PART / "batch.json")
         copy(folder / "font-prime/alphabet.png", PART / "prime.png")
         save(PART / "hosts.json", {p.name: digest(p.read_bytes()) for p in BUILT.iterdir()})

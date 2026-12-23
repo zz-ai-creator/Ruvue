@@ -6,7 +6,7 @@ import sys
 import time
 
 from run import HERE, browser_inputs, chunks, cohorts, plan, prepare_pack
-from ci_desktop import SHARED, check_inputs
+from ci_desktop import SHARED, check_inputs, current_state
 from ci_fingerprint import BUILT, OUT, POOL, digest, read, require, restore_pool, save, stage_hosts
 
 SEED = OUT / "css-seed"
@@ -58,26 +58,32 @@ def compile_part(name):
                           prior=bool(h["cache"].get("verifiedPool")), rebuilt=len(h["rebuilt"]))
                      for h in hosts)
     save(BUILT / "receipt.json", dict(identity=identity, part=name, machine=os.environ["COMPUTERNAME"],
+         keys=current_state().get("keys"),
          units=units, seconds=time.monotonic()-start, files={p.name: digest(p.read_bytes()) for p in BUILT.iterdir()}))
 
 
 def collect():
     identity = check_inputs()
     seen = set()
+    keys_expected = current_state().get("keys")
+    if not keys_expected:
+        require(not POOL.exists(), "Unidentified host pool")
+        print("::warning::Missing environment fingerprint, recompiling all hosts on the replay runner")
     receipts = {}
     for name in BINS:
         directory = OUT / "incoming" / ("css-pack-" + name)
         receipt = read(directory / "receipt.json")
         require(receipt["identity"] == identity and receipt["part"] == name
-                and receipt["machine"] != os.environ["COMPUTERNAME"], "Wrong host producer")
+                and receipt["keys"] == keys_expected and receipt["machine"] != os.environ["COMPUTERNAME"], "Wrong host producer")
         keys = [u["key"] for u in receipt["units"]]
         require(keys and len(set(keys)) == len(keys) and not seen.intersection(keys), "Overlapping host packs")
         expected = receipt.pop("files")
         require(set(expected) == {k + suffix for k in keys for suffix in (".exe", ".json")}, "Incomplete pack")
-        restore_pool({p.name: p.read_bytes() for p in directory.iterdir() if p.name != "receipt.json"}, expected)
+        if keys_expected:
+            restore_pool({p.name: p.read_bytes() for p in directory.iterdir() if p.name != "receipt.json"}, expected)
         seen.update(keys)
         receipts[name] = receipt
-    require(POOL.is_dir(), "Missing host pool")
+    require(POOL.is_dir() == bool(keys_expected), "Unexpected host pool state")
     save(OUT / "cross-runner.json", dict(consumer=os.environ["COMPUTERNAME"], producers=receipts))
 
 
