@@ -5,6 +5,7 @@ import json
 import sys
 import subprocess
 
+from visual_policy import reference_rgb
 from PIL import Image, ImageChops
 from browser_case import chrome, page_for
 from native_hosts import NativeHosts
@@ -50,7 +51,7 @@ body {margin:0}
     def verify(tag):
         image = Image.open(out / "native.png").convert("RGB")
         image.save(out / (tag + ".png"))
-        chrome = Image.open(out / "chrome.png").convert("RGB")
+        chrome = reference_rgb(out / "chrome.png")
         if tag == "off":
             assert ImageChops.difference(Image.open(out / "required.png").convert("RGB"), image).getbbox() is None
         assert (out / "progress.css").read_bytes() == sheet

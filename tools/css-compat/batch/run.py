@@ -510,6 +510,7 @@ def main():
         report["error"] = str(error)[:1200]
         raise
     finally:
+        report["referencePixels"] = visual_policy.reference_rgb.stats
         report["seconds"] = time.monotonic() - start
         (work / "report.json").write_text(json.dumps(report, indent=2), encoding="utf8")
         total_hosts = sum(len(part.get("hosts", [])) for part in

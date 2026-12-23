@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 from native_hosts import NativeHosts
+from visual_policy import reference_rgb
 from PIL import Image, ImageChops
 from browser_case import chrome, page_for
 
@@ -41,7 +42,7 @@ body {margin:0}
         for name in frames:
             actual = Image.open(out / (name + ".png")).convert("RGB")
             actual.save(out / (mode + "-" + name + ".png"))
-            expected = Image.open(out / ("chrome-" + name + ".png")).convert("RGB")
+            expected = reference_rgb(out / ("chrome-" + name + ".png"))
             color = (211, 65, 37) if name == "changed" else (25, 93, 177)
             assert expected.getpixel((14, 32)) == color
             assert expected.getpixel((17, 32)) == ((255, 255, 255) if name == "changed" else color)

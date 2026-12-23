@@ -22,6 +22,32 @@ class VisualTests(unittest.TestCase):
         self.assertEqual(len(self.record["visual"]), 1)
         self.assertFalse(policy.reviewing())
 
+    def test_content_cache_and_eviction(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as work:
+            path = Path(work) / "frame.png"
+            pixels = policy.ReferencePixels(3)
+            Image.new("RGBA", (1, 1), (1, 2, 3, 4)).save(path)
+            pixels(path).putpixel((0, 0), (8, 8, 8))
+            self.assertEqual(pixels(path).getpixel((0, 0)), (1, 2, 3))
+            Image.new("RGB", (1, 1), "red").save(path)
+            self.assertEqual(pixels(path).getpixel((0, 0)), (255, 0, 0))
+            self.assertEqual((pixels.stats["hits"], pixels.stats["decoded"], pixels.stats["bytes"]), (1, 2, 3))
+            path.write_bytes(b"invalid")
+            with self.assertRaises(OSError):
+                pixels(path)
+
+    def test_mae_bands_never_relax_strict_checks(self):
+        base = Image.new("RGB", (2, 1))
+        for value, band in ((0, "exact"), (1, "low"), (3, "medium"), (4, "high")):
+            other = base.copy()
+            other.putpixel((0, 0), (value,) * 3)
+            self.assertEqual(policy.measure(base, other)["maeBand"], band)
+            if value:
+                with self.assertRaises(AssertionError):
+                    policy.compare(base, other, [])
+
     def test_strict_without_profile(self):
         altered = self.image.copy()
         altered.putpixel((5, 6), (1, 1, 1))

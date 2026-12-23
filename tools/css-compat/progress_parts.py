@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 from native_hosts import NativeHosts
+from visual_policy import reference_rgb
 from PIL import Image, ImageChops
 from browser_case import chrome, page_for
 
@@ -71,11 +72,11 @@ function resize(){limit.value=4}
             if i==4:
                 assert not any(color==(35,89,188) for _,color in image.getcolors(160*64))
                 bottom=(0,48,160,64)
-                chrome=Image.open(out/f"chrome-{i}.png").convert("RGB").crop(bottom)
+                chrome=reference_rgb(out/f"chrome-{i}.png").crop(bottom)
                 assert ImageChops.difference(chrome,image.crop(bottom)).getbbox() is None
                 assert sum(n for n,c in chrome.getcolors(2560) if c==(128,34,72))==32*16
                 continue
-            expected=Image.open(out/f"chrome-{i}.png").convert("RGB").crop(rect)
+            expected=reference_rgb(out/f"chrome-{i}.png").crop(rect)
             delta=ImageChops.difference(expected,image)
             print(mode,i,delta.getbbox())
             assert delta.getbbox() is None

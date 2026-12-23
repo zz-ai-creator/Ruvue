@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 from native_hosts import NativeHosts
+from visual_policy import reference_rgb
 from PIL import Image, ImageChops
 from browser_case import chrome, page_for
 from visual_policy import compare, regions, reviewing
@@ -54,7 +55,7 @@ impl Default for State {fn default()->Self{Self{active:false,radius:16.}}}"""
 
     def verify(mode):
         for name in frames:
-            chrome = Image.open(out / ("chrome-" + name + ".png")).convert("RGB")
+            chrome = reference_rgb(out / ("chrome-" + name + ".png"))
             shared = Image.open(out / (name + ".png")).convert("RGB")
             shared.save(out / (mode + "-" + name + ".png"))
             if mode == "off":

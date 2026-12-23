@@ -182,6 +182,23 @@ def native(cli, path, width, scale, theme, expected, image):
             for s in steps]
 
 
+def compare_boxes(baseline, observed):
+    errors = []
+    max_delta = 0
+    for a, b in zip(baseline, observed, strict=True):
+        label = a["label"]
+        if b["label"] != label:
+            errors.append([label, "identity", b["label"]])
+        for prop, n in a["bounds"].items():
+            delta = abs(b["bounds"][prop] - n)
+            max_delta = max(delta, max_delta)
+            if delta > 1:
+                errors.append([label, prop, n, b["bounds"][prop]])
+        if a["background"] != b["background"]:
+            errors.append([label, "background", a["background"], b["background"]])
+    return errors, max_delta
+
+
 def run(browser, cli, source, width, scale, theme, direction):
     case = f"{width}-{scale}-{theme}-{direction}"
     sample = source.replace("direction: ltr", f"direction: {direction}")
@@ -190,23 +207,15 @@ def run(browser, cli, source, width, scale, theme, direction):
     ref, actual = (OUTPUT / f"{case}-{kind}.png" for kind in ("web", "native"))
     baseline = web(browser, sample, width, scale, theme, ref)
     observed = native(cli, path, width, scale, theme, baseline, actual)
-    errors = []
-    max_delta = 0
+    errors, max_delta = compare_boxes(baseline, observed)
     left = Image.open(ref).convert("RGB")
     right = Image.open(actual).convert("RGB")
     if left.size != right.size:
         raise ValueError(f"Unexpected dimensions {left.size} / {right.size}")
     diff = ImageChops.difference(left, right)
     diff.save(OUTPUT / f"{case}-diff.png")
-    for a, b in zip(baseline, observed, strict=True):
+    for a in baseline:
         label = a["label"]
-        for prop, n in a["bounds"].items():
-            delta = abs(b["bounds"][prop] - n)
-            max_delta = max(delta, max_delta)
-            if delta > 1:
-                errors.append([label, prop, n, b["bounds"][prop]])
-        if a["background"] != b["background"]:
-            errors.append([label, "background", a["background"], b["background"]])
         r = a["bounds"]
         # Sample the unobstructed interior of each solid leaf, away from edges.
         if label not in ("Field", "Row", "Grid"):

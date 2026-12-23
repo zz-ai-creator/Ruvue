@@ -5,6 +5,18 @@ import tempfile
 import unittest
 
 
+class LogicalBoxes(unittest.TestCase):
+    def test_layout_without_png(self):
+        compare = runpy.run_path(str(Path(__file__).with_name("css-parity.py")))["compare_boxes"]
+        item = dict(label="Field", bounds={"x": 10}, background="white")
+        self.assertEqual(compare([item], [item]), ([], 0))
+        errors, delta = compare([item], [dict(label="Row", bounds={"x": 12}, background="red")])
+        self.assertEqual([row[1] for row in errors], ["identity", "x", "background"])
+        self.assertEqual(delta, 2)
+        with self.assertRaises(ValueError):
+            compare([item], [])
+
+
 class InlineWidths(unittest.TestCase):
     def test_intrinsic_bounds_are_not_pixel_bounds(self):
         compare = runpy.run_path(str(Path(__file__).with_name("css-parity.py")))["inline_deltas"]

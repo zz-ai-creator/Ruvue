@@ -1,5 +1,6 @@
 """Common CSS viewport screenshots and the separate CLI error contract."""
 import json
+from visual_policy import reference_rgb
 from PIL import Image, ImageChops
 from native_hosts import NativeHosts
 
@@ -20,7 +21,7 @@ def live(browser, folder, html, sizes):
     def verify(mode):
         for i, viewport in enumerate(sizes):
             actual = Image.open(folder / f"resize-{i}.png").convert("RGB")
-            expected = Image.open(folder / f"chrome-{i}.png").convert("RGB")
+            expected = reference_rgb(folder / f"chrome-{i}.png")
             assert actual.size == expected.size, (mode, viewport, actual.size)
             delta = ImageChops.difference(actual, expected).getbbox()
             assert delta is None, (mode, viewport, delta)

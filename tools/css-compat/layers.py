@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 from native_hosts import NativeHosts
+from visual_policy import reference_rgb
 from PIL import Image, ImageChops
 from browser_case import chrome, page_for
 
@@ -55,7 +56,7 @@ body {margin:0}
             if mode == "off":
                 other = Image.open(out / f"required-{name}.png").convert("RGB")
                 assert ImageChops.difference(image, other).getbbox() is None
-            expected = Image.open(out / f"chrome-{name}.png").convert("RGB")
+            expected = reference_rgb(out / f"chrome-{name}.png")
             # The two gutters and trailing space must stay clear even when the
             # panel allows children to overflow. Compare outside the sampled boxes.
             for x, right in ((96, 104), (200, 208), (304, 320)):

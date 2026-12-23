@@ -228,6 +228,7 @@ def execute(name, cmd, row):
     artifacts = {}
     cargo = cmd[0] == "cargo" and cmd[1] in ("build", "test", "check", "clippy")
     if cargo:
+        row["cargoProfile"] = "release" if "--release" in cmd else "test" if cmd[1] == "test" else "dev"
         cmd = cmd[:2] + ["--message-format=json-render-diagnostics"] + cmd[2:]
         # Keep debug assertions. Omit symbol generation only for verification.
         if "--release" not in cmd and name != "check":
