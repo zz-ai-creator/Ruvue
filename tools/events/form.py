@@ -4,6 +4,78 @@ import json
 from boundary import OUT, VUE, sync_playwright
 
 
+def activation(browser, vue):
+    page = browser.new_page()
+    page.set_content("""<main id="app"><form>
+      <input id="first" required><input id="last" required>
+      <button id="send" type="submit">Send</button>
+      <button id="stop" type="submit">Stop</button>
+      <button id="resetter" type="reset">Reset</button>
+    </form></main>""")
+    if vue:
+        page.add_script_tag(path=str(VUE))
+    page.evaluate("""vue=>{
+        const form = document.querySelector("form");
+        window.trace = [];
+        const methods = {
+            clicked(){trace.push("C")},
+            submit(e){trace.push("S"+e.submitter.id)},
+            reset(){trace.push("R")}
+        };
+
+        if(vue){
+            methods.invalid=e=>trace.push("I"+e.target.id);
+            form.setAttribute("v-on:invalid.capture","invalid");
+            form.querySelector("#first").setAttribute("v-on:invalid.prevent","clicked");
+        }else{
+            form.addEventListener("invalid",e=>trace.push("I"+e.target.id),true);
+            form.querySelector("#first").oninvalid=e=>{e.preventDefault();methods.clicked()};
+        }
+        for(const button of form.querySelectorAll("button")){
+            const cancel = button.id==="stop";
+            if(vue){
+                button.setAttribute("v-on:keyup.a","$event.currentTarget.click()");
+                button.setAttribute(cancel?"v-on:click.prevent":"v-on:click","clicked");
+            }else{
+                button.onkeyup=e=>{if(e.key==="a")e.currentTarget.click()};
+                button.onclick=e=>{if(cancel)e.preventDefault();methods.clicked()};
+            }
+        }
+        for(const kind of ["submit","reset"]){
+            if(vue)form.setAttribute("v-on:"+kind+".prevent",kind);
+            else form.addEventListener(kind,e=>{e.preventDefault();methods[kind](e)});
+        }
+        if(vue)Vue.createApp({methods}).mount("#app");
+        document.querySelector("form").addEventListener("keyup",()=>trace.push("K"));
+    }""", vue)
+    page.locator("#send").press("a")
+    assert page.evaluate("document.activeElement.id") == "last"
+    page.fill("#last","B")
+    page.fill("#first","A")
+    for name in ("send", "stop", "resetter"):
+        page.locator("#"+name).press("a")
+    result = page.evaluate("trace")
+    direct = page.evaluate("""()=>{
+        window.trace=[];
+        const first=document.querySelector("#first"),last=document.querySelector("#last");
+        first.value=last.value="";
+        document.querySelector("#send").click();
+        trace.push("K");
+        if(document.activeElement!==last)throw Error("Expected first uncanceled invalid control");
+        first.value="A";last.value="B";
+        for (const id of ["send","stop","resetter"]) {
+            const button=document.getElementById(id);
+            if(id==="resetter")button.dispatchEvent(new MouseEvent("click",{bubbles:true,cancelable:true}));
+            else button.click();
+            trace.push("K");
+        }
+        return trace;
+    }""")
+    assert direct == result, (direct, result)
+    page.close()
+    return result
+
+
 def record(browser, vue):
     page = browser.new_page()
     page.set_content("""<main id="app"><form>
@@ -85,6 +157,42 @@ def owner(browser, vue):
     return result
 
 
+def mutate_entries(browser, vue):
+    from pathlib import Path
+    source = Path(__file__).with_name("FormMutateJS.rv").read_text()
+    edit = source[source.index("function edit("):source.index("function read(")]
+    page = browser.new_page()
+    page.set_content("""<iframe name="sink"></iframe><main id="app">
+      <div @formdata="read"><form action="about:blank" target="sink" @formdata="edit">
+      <input name="item" value="A">
+      <button name="action" value="save">Save</button>
+      </form></div></main>""")
+    if vue:
+        page.add_script_tag(path=str(VUE))
+    page.evaluate("""vue=>{
+        window.trace=[]
+        """ + edit + """
+        let previous=null
+        const log={value:""}
+        const read=e=>{
+            if(previous!==e.formData) log.value+=" identity"
+            trace.push(Array.from(e.formData))
+            if(log.value)trace.push(log.value)
+        }
+        if(vue){
+            Vue.createApp({methods:{read,edit}}).mount("#app")
+        }else{
+            document.querySelector("form").addEventListener("formdata",edit)
+            document.querySelector("#app").addEventListener("formdata",read)
+        }
+    }""", vue)
+    for _ in range(2):
+        page.get_by_text("Save").click()
+    result = page.evaluate("trace")
+    page.close()
+    return result
+
+
 def entries(browser, vue):
     from pathlib import Path
     page = browser.new_page()
@@ -130,6 +238,10 @@ if __name__ == "__main__":
     OUT.mkdir(exist_ok=True, parents=True)
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=args.browser)
+        clicks = [activation(browser, vue) for vue in (False, True)]
+        assert clicks[0] == clicks[1] == ["C","Ifirst","C","Ilast","K","C", "Ssend", "K", "C", "K", "C", "R", "K"], clicks
+        (OUT/"activation-form.json").write_text(json.dumps(clicks))
+        print("activation", clicks)
         traces = [record(browser, vue) for vue in (False, True)]
         (OUT/"form.json").write_text(json.dumps(traces))
         assert traces[0] == traces[1] == ["C","Ifirst","C","Ilast","C","Ssend","Salt","R"], traces
@@ -138,6 +250,9 @@ if __name__ == "__main__":
         (OUT/"form-owner.json").write_text(json.dumps(owners))
         print(owners)
         assert owners[0] == owners[1] == ["Ifirst","Sdraft","Sother-send","Ssave","Ifirst"]
+        mutations = [mutate_entries(browser, vue) for vue in (False, True)]
+        (OUT/"form-mutations.json").write_text(json.dumps(mutations))
+        assert mutations[0] == mutations[1] == [[["item","C"],["action","save"],["item","D"]]] * 2, mutations
         data = [entries(browser, vue) for vue in (False, True)]
         (OUT/"form-data.json").write_text(json.dumps(data))
         print(data)

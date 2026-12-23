@@ -13,11 +13,15 @@ import subprocess
 
 def measure(executable, event, mode):
     cmd = [executable, f"--kind={event}"]
-    if mode != "plain":
+    if mode == "detached":
+        cmd.extend(["--script-path", "--detached"])
+    elif mode != "plain":
         cmd.append("--" + mode)
     result = subprocess.run(cmd, capture_output=True, text=True, check=True)
-    if f"script_path={str(mode == 'script-path').lower()} nested={str(mode == 'nested').lower()}" not in result.stderr:
+    if f"script_path={str(mode in ('script-path', 'detached')).lower()} nested={str(mode == 'nested').lower()}" not in result.stderr:
         raise ValueError(f"Unexpected benchmark options: {result.stderr}")
+    if mode == "detached" and "detached=true" not in result.stderr:
+        raise ValueError("Benchmark executable lacks detached paths")
     if mode == "checkbox" and "checkbox=true" not in result.stderr:
         raise ValueError("Benchmark executable lacks checkbox activation")
     rows = [dict((key, int(value)) for key, value in row.items())
@@ -80,7 +84,7 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path)
     parser.add_argument("--runs", type=int, default=3)
     parser.add_argument("--cpu", type=int)
-    parser.add_argument("--mode", action="append", choices=("plain", "nested", "script-path", "checkbox"))
+    parser.add_argument("--mode", action="append", choices=("plain", "nested", "script-path", "checkbox", "detached"))
     args = parser.parse_args()
     if args.runs < 1 or (args.cpu is not None and args.cpu < 0):
         parser.error("runs must be positive and cpu must be nonnegative")

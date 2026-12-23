@@ -90,6 +90,10 @@ pub(crate) struct Style {
     pub(crate) runs: Vec<RunPaint>,
     white_space: Option<bool>,
     #[serde(skip)]
+    fixed_table: bool,
+    #[serde(skip)]
+    collapsed_table: bool,
+    #[serde(skip)]
     pub(crate) atomic_inline: bool,
     ellipsis: bool,
     pub(crate) scheme: Option<String>,
@@ -998,22 +1002,12 @@ pub(super) fn inherited_ids(
             }
         }
     }
-    // Explicit inheritance can read otherwise non-inherited layout fields.
-    // Include custom property fallbacks, which can resolve to inherit as well.
-    let reads_layout = rules.iter().any(|rule| {
-        rule.values.iter().any(|d| {
-            (d.source.eq_ignore_ascii_case("inherit") || d.source.contains('('))
-                && (spacing_property(&d.name)
-                    || dimension_property(&d.name)
-                    || d.name.starts_with("inset")
-                    || matches!(d.name.as_str(), "top" | "bottom" | "left" | "right")
-                    || !layout_defaults(&d.name).1.is_empty())
-        }) && rule
-            .class
+    let matches_node = |rule: &StyleRule| {
+        rule.class
             .split_whitespace()
             .next_back()
             .is_none_or(|last| {
-                // Layout inheritance reads the immediate parent only. A rule on
+                // Explicit inheritance reads the immediate parent only. A rule on
                 // a descendant cannot read through an intervening layout box.
                 let scope = rule.scope.filter(|_| {
                     rule.local_prefix
@@ -1025,6 +1019,26 @@ pub(super) fn inherited_ids(
                         .iter()
                         .any(|child| can_continue(child, last, scope))
             })
+    };
+    // Explicit inheritance can read otherwise non-inherited layout fields.
+    // Include custom property fallbacks, which can resolve to inherit as well.
+    let reads_layout = rules.iter().any(|rule| {
+        rule.values.iter().any(|d| {
+            (d.source.eq_ignore_ascii_case("inherit") || d.source.contains('('))
+                && (spacing_property(&d.name)
+                    || dimension_property(&d.name)
+                    || d.name.starts_with("inset")
+                    || matches!(d.name.as_str(), "top" | "bottom" | "left" | "right")
+                    || !layout_defaults(&d.name).1.is_empty())
+        }) && matches_node(rule)
+    });
+    // Background is not inherited by default. Distinguish parent paints
+    // only for selectors that can explicitly request the computed color.
+    let reads_background = rules.iter().any(|rule| {
+        rule.values.iter().any(|d| {
+            d.name == "background-color"
+                && (d.source.eq_ignore_ascii_case("inherit") || d.source.contains("var("))
+        }) && matches_node(rule)
     });
     let mut buckets = BTreeMap::new();
     parents
@@ -1044,6 +1058,7 @@ pub(super) fn inherited_ids(
                 line_context,
                 editor_context,
                 style.layout.get("box_sizing"),
+                reads_background.then_some((style.background, style.alpha)),
                 reads_layout.then_some((
                     &style.layout,
                     &style.computed_lengths,
@@ -1348,6 +1363,19 @@ impl Style {
                 .layout
                 .insert("display".into(), "Display::None".into());
         }
+        if node.source_tag == "table"
+            && !(style.fixed_table
+                && style.collapsed_table
+                && style
+                    .layout
+                    .get("size.width")
+                    .is_some_and(|w| w != "auto()"))
+        {
+            return Err((
+                node.byte,
+                "Tables require a width, table-layout: fixed and border-collapse: collapse".into(),
+            ));
+        }
         // Paint propagated backgrounds exactly once, even for translucent fills.
         if node.source_tag == "html" {
             style.propagate_body = style.transparent_background();
@@ -1602,6 +1630,14 @@ impl Style {
                     );
                 }
                 _ => {}
+            }
+        }
+        for (token, value) in [("@[dir=ltr]", "ltr"), ("@[dir=rtl]", "rtl")] {
+            if active.contains(&token) {
+                style.html_rtl = value == "rtl";
+                style
+                    .layout
+                    .insert("direction".into(), direction(value).unwrap());
             }
         }
         let mut classes = active.to_vec();
@@ -2207,6 +2243,11 @@ impl Style {
                 {
                     v = "none";
                 }
+                if !hint && d.name == "background-color" && v.eq_ignore_ascii_case("inherit") {
+                    style.background = parent.and_then(|p| p.background);
+                    style.alpha = parent.and_then(|p| p.alpha);
+                    return Ok(());
+                }
                 if !hint && d.name == "box-sizing" && v.eq_ignore_ascii_case("inherit") {
                     let sizing = parent.map_or("BoxSizing::ContentBox", |p| {
                         p.layout
@@ -2622,6 +2663,13 @@ impl Style {
                         return Err((d.byte, "Expected two literal colors".into()));
                     }
                     v = if use_dark { dark.trim() } else { light.trim() };
+                }
+                if d.name == "clip-path" && viewport.features.clip_polygon {
+                    style.effects.clip_polygon = layers::polygon(v).ok_or((
+                        d.byte,
+                        "Expected a convex polygon with percentage coordinates".to_owned(),
+                    ))?;
+                    return Ok(());
                 }
                 if d.name == "will-change" && viewport.features.compositing_hint {
                     if matches!(v, "auto" | "initial" | "unset") {
@@ -3880,6 +3928,31 @@ impl Style {
                 });
                 return Some(());
             }
+            "table-layout" if node.source_tag == "table" && v == "fixed" => {
+                self.fixed_table = true;
+                return Some(());
+            }
+            "border-collapse" if node.source_tag == "table" && v == "collapse" => {
+                self.collapsed_table = true;
+                return Some(());
+            }
+            "vertical-align"
+                if matches!(node.source_tag.as_str(), "table" | "td" | "th") && v == "middle" =>
+            {
+                return Some(());
+            }
+            "display"
+                if matches!(
+                    (node.source_tag.as_str(), v),
+                    ("table", "table")
+                        | ("thead", "table-header-group" | "table-row-group")
+                        | ("tbody", "table-row-group")
+                        | ("tr", "table-row")
+                        | ("td" | "th", "table-cell")
+                ) =>
+            {
+                "Display::Block".into()
+            }
             "display" if v == "none" && !node.root => "Display::None".into(),
             "display" => match v {
                 "contents"
@@ -4806,7 +4879,7 @@ fn matches_simple(
             node.attributes.iter().any(|a| {
                 matches!(a.role, Role::Literal | Role::Selector)
                     && attribute_matches(attr, &a.name, &a.value)
-            }) || (attr.starts_with("data-") && has(atom))
+            }) || ((attr.starts_with("data-") || attr.starts_with("dir=")) && has(atom))
         }
         Some(exclude) if exclude.starts_with('!') => !exclude[1..].split(',').any(|part| {
             let Some(attr) = part.strip_prefix('[').and_then(|v| v.strip_suffix(']')) else {
@@ -4969,6 +5042,37 @@ mod selector_list_tests {
         ] {
             assert!(css_box(&format!("outline:{value}")).is_err(), "{value}");
         }
+    }
+
+    #[test]
+    fn inherited_background_tracks_only_the_parent_color() {
+        let c = ruvue_compiler::compile(
+            r#"<template><div><div class="actions"/><div class="plain"/></div></template>
+            <style>.actions{background-color:red;background-color:inherit}</style>"#,
+            std::path::Path::new("."),
+        )
+        .unwrap();
+        let refs = c.styles.iter().collect::<Vec<_>>();
+        let plain = Style::lower(&c.root, &refs, None, &[], 0, 640.).unwrap();
+        let mut parents = vec![plain; 3];
+        parents[1].background = Some(0x123456);
+        parents[2].alpha = Some(0x65432180);
+        for parent in &parents {
+            let child =
+                Style::lower(&c.root.children[0], &refs, Some(parent), &[], 0, 640.).unwrap();
+            assert_eq!(
+                (child.background, child.alpha),
+                (parent.background, parent.alpha)
+            );
+        }
+        assert_eq!(
+            super::inherited_ids(&c.root.children[0], &c.styles, &parents, None),
+            [0, 1, 2]
+        );
+        assert_eq!(
+            super::inherited_ids(&c.root.children[1], &c.styles, &parents, None),
+            [0, 0, 0]
+        );
     }
 
     #[test]

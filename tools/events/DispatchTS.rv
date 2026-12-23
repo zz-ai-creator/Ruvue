@@ -49,6 +49,14 @@ function run() {
   controller.abort()
   if (phases!=="CBA" || !saved || saved.eventPhase!==0 || saved.currentTarget!==null ||
       saved.composedPath().length!==0 || saved.target!==signal) bad()
+  let invoked = 0
+  const callback = () => { invoked++ }
+  Object.defineProperty(callback,"call",{get(){bad();return bad}})
+  leaf.addEventListener("receiver",callback,{once:true})
+  signal.addEventListener("receiver",callback,{once:true})
+  leaf.dispatchEvent(new view.Event("receiver"))
+  signal.dispatchEvent(new view.Event("receiver"))
+  if(invoked!==2) bad()
   let received = 0
   const objectListener = {handleEvent(){if(this===objectListener)received++}}
   const added = leaf.addEventListener("object",objectListener)

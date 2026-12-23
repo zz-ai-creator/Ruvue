@@ -329,3 +329,51 @@ fn receipt_includes_destruction_of_the_last_wake_callback() {
         assert!(result.unwrap_err().contains("draining"));
     });
 }
+
+#[test]
+fn document_listeners_follow_the_component_task_scope() {
+    let port = TaskPort::default();
+    let host = port.host();
+    let attach = |row: &str| {
+        Tasks::<()>::attach(&port, &("field".into(), row.into()))
+            .with_listener_actions(&[("press", "MouseEvent"), ("activate", "PointerEvent")])
+    };
+    let mut first = attach("a");
+    let mut second = attach("b");
+    first
+        .listen_document("base", "click", true, "press")
+        .unwrap();
+    assert!(
+        first
+            .listen_document("base", "mousedown", true, "activate")
+            .is_err()
+    );
+    first.cancel("base");
+    first
+        .listen_document("key", "click", true, "activate")
+        .unwrap();
+    second
+        .listen_document("key", "click", true, "activate")
+        .unwrap();
+    let pair = host.document_listeners();
+    assert_eq!(pair.len(), 2);
+    assert!(host.take_document_listener_change());
+    assert!(!host.take_document_listener_change());
+    assert!(
+        first
+            .listen_document("key", "keydown", true, "press")
+            .is_err()
+    );
+    assert_eq!(host.document_listeners(), pair);
+    first
+        .listen_document("key", "mousedown", false, "press")
+        .unwrap();
+    let replaced = host.document_listeners();
+    assert_eq!(replaced.len(), 2);
+    assert_eq!(replaced[0], pair[1]);
+    assert!(!replaced[1].2);
+    first.cancel("key");
+    assert_eq!(host.document_listeners(), [pair[1]]);
+    drop(second);
+    assert!(host.document_listeners().is_empty());
+}

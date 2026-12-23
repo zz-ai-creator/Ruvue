@@ -1,3 +1,4 @@
+mod test_matrix;
 use super::*;
 use ruvue_backend_ruvis::{Program, binary};
 use sha2::{Digest, Sha256};
@@ -72,7 +73,15 @@ fn execute_one(o: &Options, pool: Option<&mut OfflinePool>) -> Result<Value> {
         return Ok(data);
     }
     let cmd = o.command.as_str();
-    if cmd == "test" && o.preview["scenario"].is_null() {
+    let matrix = if let Some(path) = &o.matrix {
+        if cmd != "test" || o.watch || o.ui || !o.preview["scenario"].is_null() {
+            return Err("--matrix requires test without --scenario, --ui or --watch".into());
+        }
+        Some(test_matrix::read(path, &o.preview)?)
+    } else {
+        None
+    };
+    if cmd == "test" && matrix.is_none() && o.preview["scenario"].is_null() {
         return Err("Pass --scenario FILE.json".into());
     }
     if !COMMANDS.contains(&cmd) {
@@ -622,26 +631,47 @@ fn execute_one(o: &Options, pool: Option<&mut OfflinePool>) -> Result<Value> {
                 result["requestedRenderer"] = json!(o.renderer);
             }
             if offline {
-                let mut command = Command::new(&binary);
-                command.arg(o.preview.to_string());
-                let output = execute_host(&mut command, document.as_deref(), true)?;
-                if !output.status.success() {
-                    return Err(String::from_utf8_lossy(&output.stderr)
-                        .trim()
-                        .to_string()
-                        .into());
+                let run = |preview: &Value, mut result: Value| -> Result<Value> {
+                    let mut command = Command::new(&binary);
+                    command.arg(preview.to_string());
+                    let output = execute_host(&mut command, document.as_deref(), true)?;
+                    if !output.status.success() {
+                        return Err(String::from_utf8_lossy(&output.stderr)
+                            .trim()
+                            .to_string()
+                            .into());
+                    }
+                    // Private verification capture. Keep the normal execution and its result.
+                    if cfg!(debug_assertions)
+                        && env::var("RUVUE_CAPTURE_OFFLINE").as_deref() == Ok("1")
+                        && let (Some(host), Some(view)) =
+                            (fingerprint.as_ref(), document.as_deref())
+                    {
+                        result["offline"] = json!({"host":host,"options":preview,"view":serde_json::from_slice::<Value>(view)?});
+                    }
+                    let data: Value = serde_json::from_slice(&output.stdout)?;
+                    for (key, v) in data.as_object().ok_or("Invalid Ruvis response")? {
+                        result[key] = v.clone()
+                    }
+                    Ok(result)
+                };
+                if let Some(cases) = matrix {
+                    let mut reports = Vec::with_capacity(cases.len());
+                    let mut ok = true;
+                    for (id, preview) in cases {
+                        let mut report=run(&preview,result.clone()).unwrap_or_else(|err|json!({
+                            "ok":false,"diagnostics":[{"severity":"error","code":"RV0001","message":err.to_string()}]
+                        }));
+                        let passed = report["ok"] != false;
+                        report["ok"] = passed.into();
+                        report["schemaVersion"] = 1.into();
+                        ok &= passed;
+                        reports
+                            .push(json!({"id":id,"exitCode":if passed{0}else{1},"result":report}));
+                    }
+                    return Ok(json!({"ok":ok,"cases":reports}));
                 }
-                // Private verification capture. Keep the normal execution and its result.
-                if cfg!(debug_assertions)
-                    && env::var("RUVUE_CAPTURE_OFFLINE").as_deref() == Ok("1")
-                    && let (Some(host), Some(view)) = (fingerprint, document.as_deref())
-                {
-                    result["offline"] = json!({"host":host,"options":o.preview,"view":serde_json::from_slice::<Value>(view)?});
-                }
-                let data: Value = serde_json::from_slice(&output.stdout)?;
-                for (key, v) in data.as_object().ok_or("Invalid Ruvis response")? {
-                    result[key] = v.clone()
-                }
+                result = run(&o.preview, result)?;
                 if cmd == "tree" {
                     result["structure"] = json!(
                         program

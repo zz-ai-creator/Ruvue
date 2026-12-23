@@ -70,7 +70,10 @@ for (const WeakRef of [globalThis.WeakRef, undefined]) {
       "x","x",null,"InputEvent|Event")
   }
 }
-const source=core+fragment("scheduler").replace(/\/\*WEB:(\w+)\*\//g,(_,name)=>fragment(name)).replace("/*WEB_CONSTANTS*/",constants)
+const {localPropagation,documentOnlyEvent} = require("../docs/reference/capabilities.json").eventContract
+assert.equal(documentOnlyEvent,"load")
+assert(Array.isArray(localPropagation))
+const source=core+fragment("scheduler").replace(/\/\*WEB:(\w+)\*\//g,(_,name)=>fragment(name)).replace("/*WEB_CONSTANTS*/",constants).replace("/*WEB_LOCAL_PROPAGATION*/","const localPropagation="+JSON.stringify(localPropagation)+",documentOnlyEvent="+JSON.stringify(documentOnlyEvent)+";")
 {
   let error=null
   const clock=vm.runInNewContext(source+"\n__newTimers()",{
@@ -105,6 +108,45 @@ const source=core+fragment("scheduler").replace(/\/\*WEB:(\w+)\*\//g,(_,name)=>f
   clock.flush(mask)
   assert.equal(calls,1)
   assert.equal(clock.entries()[1],0)
+}
+for (const WeakRef of [globalThis.WeakRef, undefined]) {
+  const errors=[]
+  const clock=vm.runInNewContext(source+"\n__newTimers()",{
+    WeakRef, __rvHost(name, message){
+      if(name==="now")return "17"
+      if(name==="reportException"){errors.push(message);return "null"}
+      throw Error(name)
+    }
+  })
+  let dispose
+  const child=clock.scope(fn=>dispose=fn).document.defaultView
+  const parent=clock.scope().document.defaultView
+  const bus=new child.EventTarget()
+  assert(bus instanceof parent.EventTarget)
+  const receivers=[]
+  function callback(){receivers.push(this)}
+  Object.defineProperty(callback,"call",{get(){throw Error("unexpected .call lookup")}})
+  bus.addEventListener("receiver",callback,{once:true})
+  bus.dispatchEvent(new parent.Event("receiver"))
+  assert.equal(receivers.length,1)
+  assert.equal(receivers[0],bus)
+  const event=new parent.Event("test",{cancelable:true})
+  const signal=new parent.AbortController()
+  const runs=[]
+  bus.addEventListener("test",()=>{
+    runs.push("dispose")
+    dispose()
+    bus.addEventListener("test",e=>{runs.push("new");e.preventDefault()},{once:true})
+  },{capture:true})
+  bus.addEventListener("test",()=>runs.push("stale capture"),{capture:true})
+  bus.addEventListener("test",()=>runs.push("stale bubble"),{signal:signal.signal})
+  assert.equal(bus.dispatchEvent(event),true)
+  assert.deepEqual(runs,["dispose"])
+  signal.abort()
+  assert.equal(bus.dispatchEvent(event),false)
+  assert.equal(bus.dispatchEvent(new parent.Event("test")),true)
+  assert.deepEqual(runs,["dispose","new"])
+  assert.deepEqual(errors,[])
 }
 for (const WeakRef of [globalThis.WeakRef, undefined]) {
   const active = new Set()
@@ -340,6 +382,21 @@ function batch(){
   assert.equal(custom.target,mq)
   assert.equal(w.dispatchEvent(new w.Event("Custom")),true)
   assert.deepEqual(phases,[1,2,false,15,3])
+  // A non-bubbling document event still visits the window during capture.
+  // A listener registered there is eligible at the next target phase.
+  const order=[]
+  w.addEventListener("phaseProbe",e=>{
+    order.push(["window",e.eventPhase])
+    doc.addEventListener("phaseProbe",e=>order.push(["late",e.eventPhase]),{once:true})
+  },{capture:true,once:true})
+  w.addEventListener("phaseProbe",()=>order.push("unexpected bubble"),{once:true})
+  doc.addEventListener("phaseProbe",e=>order.push(["target",e.eventPhase]),{capture:true,once:true})
+  assert.equal(doc.dispatchEvent(new w.Event("phaseProbe")),true)
+  assert.deepEqual(order,[["window",1],["target",2],["late",2]])
+  const local=new w.EventTarget()
+  local.addEventListener("phaseProbe",e=>order.push(["local",e.eventPhase]),{once:true})
+  local.dispatchEvent(new w.Event("phaseProbe",{bubbles:true}))
+  assert.deepEqual(order.slice(3),[["local",2]])
   let mediaEvent,visibilityEvent
   mq.addEventListener("change",e=>{mediaEvent=e;changes++})
   w.addEventListener("visibilitychange",e=>{

@@ -68,6 +68,7 @@ export interface NativeEventMap {
   animationiteration: AnimationEvent;
   animationend: AnimationEvent;
   animationcancel: AnimationEvent;
+  search: Event;
 }
 export type NativeListener<K extends keyof NativeEventMap> = (event: NativeEventMap[K]) => void;
 export interface ProjectedEventKeys {
@@ -139,4 +140,5 @@ export interface ProjectedEventKeys {
   animationiteration: "animationName" | "elapsedTime" | "pseudoElement";
   animationend: "animationName" | "elapsedTime" | "pseudoElement";
   animationcancel: "animationName" | "elapsedTime" | "pseudoElement";
+  search: never;
 }

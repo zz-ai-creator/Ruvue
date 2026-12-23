@@ -3,13 +3,7 @@ use ruvis::ui::{self, Change, Handle, Role, Scene, Visual, taffy::prelude::*};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 const _: () = assert!(ui::CONTRACT_VERSION == 1);
-// Client rectangles include transforms and scrolling, independent of clipping.
-// Read only the last committed layout, including during listener dispatch.
-#[allow(dead_code)]
-fn client_bounds(scene:&Scene, h:Handle)->Option<[f32;4]> {
-    // @client_geometry
-    scene.layout_bounds(h).ok().flatten()
-}
+// @client_bounds
 type Row = BTreeMap<String, String>;
 type ListRows = Vec<Row>;
 #[derive(Default)]
@@ -59,7 +53,7 @@ fn inline_transform(mut s:&str)->Option<Vec<CssOp>> {
             else if let Some(x)=v.strip_suffix('%'){Some([0.,transform_values::finite(x)?/100.])}
             else {(transform_values::finite(v)?==0.).then_some([0.;2])}
         };
-        ops.push(transform_values::parse(&name.to_ascii_lowercase(),&args.split(',').map(str::trim).collect::<Vec<_>>(),length)?);
+        ops.push(transform_values::parse(&name.to_ascii_lowercase(),&args.split(',').map(str::trim).collect::<Vec<_>>(),|v| length(v).map(|[x,y]|[x,y,0.,0.]))?);
         s=rest.trim_start();
     }
     Some(ops)
@@ -236,6 +230,7 @@ fn css_layers(background:Vec<ui::LayerFill>,mask:Option<ui::LayerFill>,filters:V
 }
 #[derive(Clone)]
 struct Effects {
+    clip_polygon:Vec<[f32;2]>,
     text_fill: Option<ui::Ink>,
     layers: Option<ui::LayerStyle>,
     plan: Option<std::sync::Arc<CssPlan>>,
@@ -280,6 +275,7 @@ enum RoutedCall {
 }
 #[derive(Clone, PartialEq, Default)]
 struct Semantics {
+    table_position: Option<Box<[usize;2]>>,
     button_attrs: Option<Box<[Option<String>;2]>>,
     bound_role: Option<&'static str>,
     vector_fields:Option<Box<[String;2]>>,
@@ -289,6 +285,8 @@ struct Semantics {
     proposal:Option<String>,
     popup_point: Option<[f32;2]>,
     popup_height: Option<f32>,
+    popup_gap: Option<f32>,
+    popup_cross_offset: Option<f32>,
     popup_placement: Option<ui::OverlayPlacement>,
     element_id: Option<String>,
     label_for: Option<String>,
@@ -297,9 +295,11 @@ struct Semantics {
     labelled_by: Option<String>,
     described_by: Option<String>,
     description: Option<String>,
+    aria_sort: Option<String>,
     aria_current: Option<String>,
     inert: bool,
     aria_busy: Option<bool>,
+    accessible_disabled: Option<bool>,
     aria_pressed: Option<bool>,
     aria_modal: Option<bool>,
     expanded: Option<bool>,
@@ -317,7 +317,7 @@ struct Semantics {
 enum Route {
     Focus(Handle, bool),
     Dismiss(Handle),
-    Form(Handle),
+    Form(Handle, Option<Handle>),
 }
 #[derive(Default)]
 struct Navigation {
@@ -411,7 +411,7 @@ fn css_case(text:&str,mode:u8,word:&mut bool)->String{
     }
 }
 fn names_from_content(role: Option<&str>) -> bool {
-    matches!(role, Some("alert" | "tooltip" | "button" | "tab" | "menuitem" | "menuitemcheckbox" | "menuitemradio" | "link" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6"))
+    matches!(role, Some("cell" | "columnheader" | "rowheader" | "alert" | "tooltip" | "button" | "radio" | "tab" | "menuitem" | "menuitemcheckbox" | "menuitemradio" | "link" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6"))
 }
 type TypographySpec = (f32, ViewTable<([u8;4],u16)>, ViewTable<([u8;4],f32)>);
 struct Template {
@@ -419,6 +419,7 @@ struct Template {
     relations: ViewTable<[usize; 4]>,
     contents: bool,
     source_tag: &'static str,
+    run_ids: ViewTable<(u32,u32,bool,&'static str,u32,&'static str)>,
     runs: ViewTable<(u8, &'static str)>,
     href: Option<&'static str>,
     href_field: Option<(&'static str,Option<&'static str>)>,
@@ -462,11 +463,12 @@ struct TemplateBlock {
     run_styles: ViewTable<ViewTable<RunPaint<&'static str>>>,
     placeholder_inks: ViewTable<ui::Ink>,
     effects: fn(usize) -> Effects,
-    html_rtl: bool,
+    html_rtl: ViewTable<bool>,
     language: Option<&'static str>,
     mask: usize,
     system: bool,
     motion_sensitive: bool,
+    viewport_sensitive: bool,
     select: fn(usize, usize, usize) -> usize,
     transition: ViewTable<u64>,
     editor_style: fn(usize) -> (f32, u16, ui::TextStyle),
@@ -486,13 +488,16 @@ struct TemplateBlock {
     choice_model: Option<&'static str>,
     radio_group: Option<&'static str>,
     native_choice: bool,
+    aria_sort: Option<(bool, &'static str)>,
     aria_current: Option<(bool, &'static str)>,
     inert: Option<(bool, &'static str)>,
     aria_busy: Option<(bool, &'static str)>,
     aria_pressed: Option<(bool, &'static str)>,
     aria_modal: Option<(bool, &'static str)>,
+    skip_restore: bool,
     viewport_modal: bool,
     dismiss_clear: bool,
+    dismiss_within: bool,
     expanded: Option<(bool, &'static str)>,
     controls: Option<(bool, &'static str)>,
     aria_disabled: Option<(bool, &'static str)>,
@@ -546,6 +551,7 @@ struct TemplateBlock {
     default_value: Option<&'static str>,
     reset_action: Option<&'static str>,
     selection:Option<[&'static str;3]>,
+    render_root:bool,
     popover: Option<[&'static str;3]>,
     popup: Option<(&'static str, u32, u32, bool)>,
     close: Option<&'static str>,
@@ -553,6 +559,12 @@ struct TemplateBlock {
     scrollbars: bool,
     windowed: bool,
     hint: bool,
+    manual_overlay: bool,
+    overlay_pixel_snap:bool,
+    popup_gap_field: Option<(bool,&'static str)>,
+    overlay_tab_anchor: bool,
+    overlay_trap_focus: bool,
+    popup_cross_offset: Option<(bool,&'static str)>,
     slot_label: Option<(bool,&'static str)>,
     slot_description: Option<(bool,&'static str)>,
     editor_input: Option<&'static str>,
@@ -587,6 +599,46 @@ impl Template {
             .unwrap_or(self.editor_inks[variant])
     }
 }
+// Recompute the static table coordinates from the mounted source order.
+// Component expansion and keyed rows may differ from the template order.
+fn table_positions(specs:&[Template], desired:&mut [Desired])->Result<(),String>{
+    let mut tables=BTreeMap::<Key,usize>::new();
+    let mut groups=BTreeMap::<Key,usize>::new();
+    let mut rows=BTreeMap::<Key,(usize,usize,usize)>::new();
+    for i in 0..desired.len() {
+        let d=&desired[i];
+        let parent=d.layout_parent.as_ref();
+        match specs[d.key.0].source_tag {
+            "table" => {
+                tables.insert(d.key.clone(),i);
+                desired[i].semantics.table_position=Some(Box::new([0,0]));
+            }
+            "thead"|"tbody" => {
+                let table=*parent.and_then(|k|tables.get(k)).ok_or("Expected a table parent for row group")?;
+                groups.insert(d.key.clone(),table);
+            }
+            "tr" => {
+                let table=*parent.and_then(|k|groups.get(k)).ok_or("Expected thead or tbody around tr")?;
+                let key=d.key.clone();
+                let dimensions=desired[table].semantics.table_position.as_mut().unwrap();
+                let row=dimensions[0];
+                dimensions[0]+=1;
+                rows.insert(key,(table,row,0));
+                desired[i].semantics.table_position=Some(Box::new([row,0]));
+            }
+            "th"|"td" => {
+                let (table,row,column)=parent.and_then(|k|rows.get_mut(k)).ok_or("Expected a tr parent for cell")?;
+                desired[i].semantics.table_position=Some(Box::new([*row,*column]));
+                *column+=1;
+                let dimensions=desired[*table].semantics.table_position.as_mut().unwrap();
+                dimensions[1]=dimensions[1].max(*column);
+            }
+            _=>{}
+        }
+    }
+    Ok(())
+}
+
 struct Desired {
     graphics: Option<(bool, String)>,
 
@@ -594,6 +646,7 @@ struct Desired {
     parent: Option<Key>,
     layout_parent: Option<Key>,
     text: Option<String>,
+    span_ids: Vec<String>,
     sections: Vec<String>,
     inline: Vec<Inline>,
     disabled: bool,
@@ -610,6 +663,8 @@ struct Desired {
     label: Option<String>,
 }
 struct Mounted {
+    spans: Box<[(u64,String)]>,
+    opened_without_focus: bool,
     constraint_required: bool,
     reset_editor: std::cell::Cell<bool>,
     css_scroll: bool,
@@ -646,7 +701,7 @@ struct Mounted {
 fn media_scale(_scene:&Scene) -> Option<f32> {
     /* @media_scale */ None
 }
-fn style_group(reduce: bool, scene: &Scene, switches: usize, theme: usize) -> usize {
+fn style_group(reduce: bool, viewport_sensitive: bool, scene: &Scene, switches: usize, theme: usize) -> usize {
     let viewport=scene.logical_size();
     let width = viewport[0];
     let band = BREAKPOINTS.partition_point(|&n| n < width)
@@ -677,7 +732,7 @@ fn style_group(reduce: bool, scene: &Scene, switches: usize, theme: usize) -> us
         band+=bands*(resolution.partition_point(|&n|compare(n).is_gt())+resolution.partition_point(|&n|!compare(n).is_lt()));
         bands*=resolution.len()*2+1;
     }
-    let band = band + bands * usize::from(ORIENTATION_MEDIA && width > viewport[1]);
+    let band = if viewport_sensitive { band + bands * usize::from(ORIENTATION_MEDIA && width > viewport[1]) } else { 0 };
     let band = if MOTION_MEDIA && reduce {band + (bands << usize::from(ORIENTATION_MEDIA))} else {band};
     ((band << SWITCH_COUNT) + switches) * 2 + theme
 }
@@ -708,7 +763,7 @@ impl Interaction {
         let focus = scene.focused();
         let state = focus.and_then(|h| scene.control_state(h).ok()).unwrap_or_default();
         Self {
-            focus, hover: scene.hovered_node(), press: scene.pressed_node(),
+            focus, hover: scene./* @style_hover */hovered_node(), press: scene.pressed_node(),
             keyboard_navigation: scene.last_input_modality() == Some(ui::InputModality::Keyboard),
             focus_visible: state.focus_visible, pressed: state.pressed,
         }
@@ -801,6 +856,10 @@ impl Template {
     }
 }
 impl Mounted {
+    fn html_disabled(&self,tag:&str)->bool{
+        self.disabled && !self.semantics.focusable_disabled &&
+            matches!(tag,"button"|"input"|"select"|"textarea"|"option"|"optgroup"|"fieldset")
+    }
     fn with_source_text(&self,t:&Template,append:impl FnOnce(&str)){
         if t.editor.is_some() || t.source_tag.starts_with('$'){return}
         if let Some(text)=self.text.as_deref(){append(text)}
@@ -875,11 +934,28 @@ impl Live {
             }
             names.insert(target.key.clone(), text);
         }
+        let mut run_names=BTreeMap::new();
+        for d in desired.iter() {
+            for (id,&(start,len,..)) in d.span_ids.iter().zip(self.specs[d.key.0].run_ids.iter()){
+                if id.is_empty() {continue}
+                let end=start.checked_add(len).ok_or("Invalid inline span range")?;
+                let sections=d.sections.get(start as usize..end as usize).ok_or("Invalid inline span range")?;
+                let text=sections.concat().split_whitespace().collect::<Vec<_>>().join(" ");
+                if ids.contains_key(id) || id.chars().any(char::is_whitespace) || run_names.insert(id.clone(),text).is_some(){
+                    return Err(format!("Invalid or duplicate id {id}"));
+                }
+            }
+        }
         let resolve = |source: &mut Option<String>| {
             let raw = source.take()?;
             let mut live = Vec::new();
             let mut text = Vec::new();
             for id in raw.split_whitespace() {
+                if let Some(value)=run_names.get(id) && !live.contains(&id){
+                    live.push(id);
+                    if !value.is_empty(){text.push(value.as_str());}
+                    continue;
+                }
                 if let Some(k) = ids.get(id) && !live.contains(&id) {
                     live.push(id);
                     if !names[k].is_empty() {
@@ -913,7 +989,7 @@ impl Live {
             }
             if t.role == Some("img") && d.semantics.aria_hidden {
                 d.label = None;
-            } else if (t.editor.is_some() || t.native_choice || (has_name_ref && t.role != Some("group")) || names_from_content(t.role) || t.role == Some("img")) && d.label.is_none() {
+            } else if (t.editor.is_some() || t.native_choice || (has_name_ref && !matches!(t.role,Some("group"|"toolbar"))) || (names_from_content(t.role) && t.source_tag!="td" && t.source_tag!="th") || t.role == Some("img")) && d.label.is_none() {
                 return Err("Expected a mounted accessible name or an aria-label fallback".into());
             }
             d.semantics.description = resolve(&mut d.semantics.described_by).or_else(||d.semantics.description.take());
@@ -1051,6 +1127,9 @@ impl Live {
                     }
                     let key = Key(i, key /* @native_epoch */);
                     let sections = shape_content(t.runs.as_ref(), read)?;
+                    let span_ids=t.run_ids.iter().map(|&(_,_,bound,name,..)|{
+                        if bound{read(name)}else{Ok(name.to_owned())}
+                    }).collect::<Result<Vec<_>,String>>()?;
                     let text = if sections.is_empty() {
                         t.editor.or(t.text).map(read).transpose()?
                     } else {
@@ -1067,7 +1146,7 @@ impl Live {
                         .filter(|s| t.label_field.is_none() || !s.trim().is_empty()
                             || (t.editor.is_none() && !t.native_choice && t.label_for.is_none()
                                 && t.labelled_by.is_none() && !names_from_content(t.role)
-                                && !matches!(t.role, Some("img" | "button"))));
+                                && !matches!(t.role, Some("img" | "button" | "toolbar" | "note"))));
                     if let Some((dynamic,raw))=t.slot_label {
                         let text=if dynamic {read(raw)?} else {raw.to_owned()};
                         if !text.trim().is_empty(){label=Some(text);}
@@ -1137,6 +1216,9 @@ impl Live {
                     };
                     let bound_role = match t.role_field.map(read).transpose()?.as_deref() {
                         None=>None,
+                        Some("dialog") if t.source_tag=="div"=>Some("dialog"),
+                        Some("alertdialog") if t.source_tag=="div"=>Some("alertdialog"),
+                        Some(other) if t.source_tag=="div"=>return Err(format!("Unsupported bound role on div: {other}")),
                         Some("menuitem")=>Some("menuitem"),
                         Some("menuitemcheckbox")=>Some("menuitemcheckbox"),
                         Some("menuitemradio")=>Some("menuitemradio"),
@@ -1192,7 +1274,9 @@ impl Live {
                     } else {
                         None
                     };
-                    let focusable_disabled = !disabled && boolean(t.aria_disabled)?;
+                    let accessible_disabled = t.aria_disabled.map(|v| boolean(Some(v))).transpose()?;
+                    let container = t.source_tag == "div" && matches!(t.role,None|Some("toolbar"|"group"));
+                    let focusable_disabled = !disabled && !container && accessible_disabled==Some(true);
                     let disabled = disabled || focusable_disabled;
                     let controls = t
                         .controls
@@ -1212,6 +1296,7 @@ impl Live {
                     result.push(Desired {
                         graphics: t.graphics.map(|(drawing, path)| read(path).map(|key| (drawing, key))).transpose()?,
                         semantics: Semantics {
+                            table_position: None,
                             button_attrs:if t.source_tag=="button" && (t.entry_name.is_some() || t.entry_value.is_some() || t.choice_name.is_some() || t.choice_value.is_some()){
                                 Some(Box::new([t.choice_name.map(read).transpose()?.or_else(||t.entry_name.map(str::to_owned)),
                                     t.choice_value.map(read).transpose()?.or_else(||t.entry_value.map(str::to_owned))]))
@@ -1234,8 +1319,9 @@ impl Live {
                                 Some((path,_))=>Some(read(path)?),
                                 None=>t.href.map(str::to_owned),
                             },
-                            proposal:t.selection.map(|s|read(s[0])).transpose()?.filter(|s|!s.is_empty()),
+                            proposal:t.selection.map(|s|read(s[0])).transpose()?.filter(|s|!s.is_empty() && !s.starts_with('~')),
                             popup_placement: match t.popup_placement.map(resolve).transpose()?.as_deref() {
+                                // @top_start_branch
                                 Some("above-center") => Some(ui::OverlayPlacement::TopCenter),
                                 Some("below-start") => Some(ui::OverlayPlacement::BottomStart),
                                 Some("right-start") => Some(ui::OverlayPlacement::RightStart),
@@ -1250,6 +1336,11 @@ impl Live {
                                 (None,None)=>None,
                                 _=>return Err("Incomplete point anchor".into()),
                             },
+                            popup_cross_offset:t.popup_cross_offset.map(resolve).transpose()?.map(|raw|raw.trim().strip_suffix("px").and_then(|v|v.parse::<f32>().ok()).filter(|v|v.is_finite()).ok_or("Expected cross-offset in px")).transpose()?,
+                            popup_gap: t.popup_gap_field.map(resolve).transpose()?.map(|raw| {
+                                raw.trim().strip_suffix("px").and_then(|v|v.parse::<f32>().ok())
+                                    .filter(|v|v.is_finite() && *v>=0.).ok_or("Expected a nonnegative popover gap in px")
+                            }).transpose()?,
                             popup_height: t.popup_height.map(resolve).transpose()?.map(|raw| {
                                 raw.parse::<f32>().ok().filter(|x| x.is_finite() && *x>0.).ok_or("Expected a positive finite popover height")
                             }).transpose()?,
@@ -1264,6 +1355,7 @@ impl Live {
                                 (a,b)=>a.or(b),
                             },
                             description: t.aria_description.map(resolve).transpose()?.filter(|s|!s.is_empty()),
+                            aria_sort: t.aria_sort.map(resolve).transpose()?.filter(|v| !v.is_empty()),
                             aria_current: t.aria_current.map(resolve).transpose()?.filter(|v| !v.is_empty()),
                             aria_modal: t.aria_modal.map(|v| boolean(Some(v))).transpose()?,
                             inert: boolean(t.inert)?,
@@ -1271,9 +1363,13 @@ impl Live {
                                 Some("true")=>Some(true),Some("false")=>Some(false),None|Some("")=>None,
                                 _=>return Err("Expected boolean aria-busy".into()),
                             },
-                            aria_pressed: t.aria_pressed.map(|v| boolean(Some(v))).transpose()?,
+                            aria_pressed: match t.aria_pressed.map(resolve).transpose()?.as_deref() {
+                                Some("true")=>Some(true),Some("false")=>Some(false),None|Some("")=>None,
+                                _=>return Err("Expected boolean aria-pressed".into()),
+                            },
                             expanded: t.expanded.map(|v| boolean(Some(v))).transpose()?,
                             controls,
+                            accessible_disabled,
                             focusable_disabled,
                             mixed,
                             tab_unspecified,
@@ -1293,7 +1389,7 @@ impl Live {
                         },
                         state: {
                             let value=match bound_role {
-                                Some("button"|"menuitem")=>false,
+                                Some("button"|"menuitem"|"dialog"|"alertdialog")=>false,
                                 Some(_) if t.state.map(resolve).transpose()?.is_none_or(|v|v.is_empty())=>return Err("Checkable menu items require aria-checked".into()),
                                 _=>!mixed && !tab_unspecified && boolean(t.state)?,
                             };
@@ -1321,6 +1417,7 @@ impl Live {
                         parent: parent.clone(),
                         layout_parent: None,
                         text,
+                        span_ids,
                         sections,
                         inline,
                         disabled,
@@ -1664,7 +1761,7 @@ impl Live {
     fn style_states(scene: &Scene, mounted: &BTreeMap<Key, Mounted>) -> BTreeMap<Key, usize> {
         let mut states = BTreeMap::new();
         let focus = scene.focused();
-        let hover = scene.hovered_node();
+        let hover = scene./* @style_hover */hovered_node();
         let pressed = scene.pressed_node();
         for (key, m) in mounted {
             let h = Some(m.handle);
@@ -1746,6 +1843,8 @@ impl Live {
         // All pseudo-class inputs used by style_states are unchanged. Model
         // updates, appearance and viewport changes take their own paths.
         if self.interaction == Some(Interaction::read(scene)) {return false;}
+        // @reconcile_stationary
+        // @scroll_navigation_refresh
         if self.has_transient_relations() {return true;}
         if self.watched.is_empty() {
             return false;
@@ -1764,7 +1863,7 @@ impl Live {
             let parent = m.parent.as_ref().map_or(0, |k| self.mounted[k].variant);
             m.variant
                 != (t.select)(
-                    style_group(self.reduce_motion && t.motion_sensitive, scene, model.switches, theme),
+                    style_group(self.reduce_motion && t.motion_sensitive, t.viewport_sensitive, scene, model.switches, theme),
                     parent,
                     (flags & t.mask) | m.classes,
                 )
@@ -1794,6 +1893,8 @@ impl Live {
     }
 
     fn sync_batch(&mut self, scene: &mut Scene, model: &Model) -> Result<(), String> {
+        // @retained_hover_start
+        // @scroll_navigation_start
         self.dismiss_popovers(scene);
         // @blur_closed_popover
         // @dom_route_start
@@ -1816,6 +1917,7 @@ impl Live {
         // @graphics_sync
         // @image_sync
         self.commit_popovers(scene)?;
+        // @scroll_navigation_end
         Ok(())
     }
 
@@ -1883,6 +1985,7 @@ impl Live {
                 if scene.properties(h).is_ok() {
                     scene.remove(h).map_err(|e| format!("Close popup: {e:?}"))?;
                 }
+                // @tab_origin
                 // @anchored_toggle_close
             }
         }
@@ -1898,6 +2001,7 @@ impl Live {
         } else {
             std::mem::take(&mut self.mounted)
         };
+        // @blur_removed_element
         for (k, m) in &old {
             if !keep.contains(k) && m.layout_parent.as_ref().is_some_and(|p| keep.contains(p)) {
                 if scene.properties(m.handle).is_ok() {
@@ -2061,6 +2165,7 @@ impl Live {
             }
         }
         let partial = selection.is_ok() && !branch;
+        // @selection_render
         if let (Some(start), Some(p)) = (timer, &mut self.profile) {
             p.planning += start.elapsed();
             p.planned += desired.len() + extra;
@@ -2089,7 +2194,9 @@ impl Live {
             }
         }
         let mut ids = BTreeMap::new();
+        let mut table_tree = false;
         for d in &desired {
+            table_tree |= matches!(self.specs[d.key.0].source_tag,"table"|"thead"|"tbody"|"tr"|"td"|"th");
             if let Some(id) = &d.semantics.element_id
                 && (id.is_empty()
                     || id.chars().any(char::is_whitespace)
@@ -2097,6 +2204,9 @@ impl Live {
             {
                 return Err(format!("Invalid or duplicate id {id}"));
             }
+        }
+        if table_tree {
+            table_positions(&self.specs,&mut desired)?;
         }
         self.resolve_references(&mut desired, &ids)?;
         let mut associations = Vec::new();
@@ -2262,7 +2372,7 @@ impl Live {
             let parent = d.parent.as_ref().map_or(0, |k| self.mounted[k].variant);
             let timer = self.profile.as_ref().map(|_| std::time::Instant::now());
             let variant = (t.select)(
-                style_group(self.reduce_motion && t.motion_sensitive, scene, model.switches, theme),
+                style_group(self.reduce_motion && t.motion_sensitive, t.viewport_sensitive, scene, model.switches, theme),
                 parent,
                 (flags & t.mask) | d.classes,
             );
@@ -2514,7 +2624,10 @@ impl Live {
             let hidden = ancestor_hidden || if t.contents {
                 d.inline.iter().any(|v|matches!(v,Inline::Hidden))
             } else {layout.display == ui::taffy::Display::None};
-            if t.autofocus && prev.is_none() && !hidden && !d.disabled {autofocus_target=Some(d.key.clone());}
+            if t.autofocus && prev.is_none() && !hidden && !d.disabled
+                && self.popup_ancestor(d.key.0)==opening {
+                autofocus_target=Some(d.key.clone());
+            }
             let tracked=|name:&str|fx.plan.as_ref().is_some_and(|p|
                 p.transitions.iter().any(|t|t.name=="all"||t.name==name)
                 && p.base.iter().any(|(k,_)|k==name));
@@ -2522,10 +2635,28 @@ impl Live {
                 self.serial += 1;
                 self.serial
             });
+            let spans=d.span_ids.into_iter().enumerate().map(|(i,id)| {
+                let token=prev.as_ref().and_then(|m|m.spans.get(i)).map(|v|v.0).unwrap_or_else(||{
+                    self.serial+=1;
+                    self.serial
+                });
+                (token,id)
+            }).collect::<Box<[_]>>();
+            // An initially focused trap has no former focus to restore. Keep its
+            // source position for sequential navigation after it closes.
+            let opened_without_focus = (t.viewport_modal || (t.manual_overlay && t.overlay_trap_focus))
+                && prev.as_ref().map_or_else(
+                || scene.focused().is_none(), |m| m.opened_without_focus);
             let h = if keep.contains(&d.key) || d.parent.is_none() {
                 let h = prev.as_ref().map_or(scene.root(), |p| p.handle);
                 if let Some(placement) = d.semantics.popup_placement {
                     scene.set_overlay_placement(h,placement).map_err(|e|format!("Popover placement: {e:?}"))?;
+                }
+                if let Some(offset)=d.semantics.popup_cross_offset && prev.as_ref().is_some_and(|p|p.semantics.popup_cross_offset!=Some(offset)) {
+                    // @update_cross_offset
+                }
+                if let Some(gap)=d.semantics.popup_gap && prev.as_ref().is_some_and(|p|p.semantics.popup_gap!=Some(gap)) {
+                    // @overlay_gap
                 }
                 if let Some(height) = d.semantics.popup_height {
                     scene.set_anchored_height(h,height).map_err(|e|format!("Popover height: {e:?}"))?;
@@ -2614,22 +2745,24 @@ impl Live {
                             Some(scene.layout_bounds(anchor.handle).map_err(|e|format!("Anchor: {e:?}"))?.ok_or("Invisible hint owner")?[2])
                         } else {Some(w as f32)};
                         scene.anchored_hint(anchor.handle,visual,ui::HintOptions {
-                            width,height:(height>0.).then_some(height),gap:t.popup_gap.unwrap_or(0) as f32,
+                            width,height:(height>0.).then_some(height),gap:d.semantics.popup_gap.unwrap_or(t.popup_gap.unwrap_or(0) as f32),
                             placement:d.semantics.popup_placement.unwrap_or(ui::OverlayPlacement::TopCenter)
                         })
-                    } else if d.semantics.popup_point.is_some() || t.popup_auto_width || height == 0. || t.popup_autofocus || t.popup_placement.is_some() {
+                    } else if t.popup_cross_offset.is_some() || t.overlay_pixel_snap || t.manual_overlay || t.popup_gap_field.is_some() || d.semantics.popup_point.is_some() || t.popup_auto_width || height == 0. || t.popup_autofocus || t.popup_placement.is_some() {
                         let width = if t.popup_auto_width { None } else if w == 0 {
                             Some(scene.layout_bounds(anchor.handle).map_err(|e| format!("Anchor: {e:?}"))?
                                 .ok_or("Popover trigger is not visible")?[2])
                         } else { Some(w as f32) };
                         scene.anchored_overlay_with(anchor.handle, visual, ui::OverlayOptions {
                             width, height: (height > 0.).then_some(height),
-                            gap: t.popup_gap.unwrap_or(4) as f32, modal: false,
+                            gap: d.semantics.popup_gap.unwrap_or(t.popup_gap.unwrap_or(4) as f32), modal: false,
                             placement: d.semantics.popup_placement.unwrap_or(if side {
                                 ui::OverlayPlacement::RightStart
                             } else { ui::OverlayPlacement::BottomStart }),
                             restore_on_outside: true,
                         })
+                        // @overlay_tab
+                        // @overlay_manual
                     } else if w == 0 && t.popup_gap.is_none() && !side {
                         scene.anchored_popup(anchor.handle, height, visual)
                     } else {
@@ -2656,9 +2789,14 @@ impl Live {
                     // focus yet. Its nested owner must already be inside that scope.
                     let owner=scene.focused().or_else(||d.parent.as_ref().map(|k|self.mounted[k].handle)).unwrap_or(scene.root());
                     scene.modal_layer(owner, visual)
+                    // @modal_restore_focus
                 } else {
                     scene.popup(scene.focused().unwrap_or(scene.root()), w as f32, h as f32, visual)
                 }
+                // @anchor_tab_order
+                // @anchor_trap_focus
+                // @init_cross_offset
+                // @overlay_pixel_snap
                 .map_err(|e| format!("Cannot open dialog: {e:?}"))?
             } else {
                 scene
@@ -2680,6 +2818,7 @@ impl Live {
             let reset_text_bg = prev.as_ref().is_some_and(|p|p.handle==h
                 && is_text_visual
                 && p.inline.iter().any(|item| matches!(item, Inline::Paint("background", ..))));
+            // @clip_polygon
             if fx.layers.is_some() || old.is_some_and(|o|o.layers.is_some()) || reset_text_bg {
                 let mut layers=fx.layers.clone();
                 let hard=|f:&ui::LayerFill| f.stops.windows(2).any(|w|w[0].0==w[1].0);
@@ -2803,7 +2942,7 @@ impl Live {
                             }
                         }
                         if implicit_submit && event.pressed && event.key == "Enter" && !event.ctrl && !event.alt && !event.meta {
-                            nav.borrow_mut().pending.push(Route::Form(h));
+                            nav.borrow_mut().pending.push(Route::Form(h,None));
                             return true;
                         }
                         nav.borrow_mut().route(h, event)
@@ -2850,6 +2989,7 @@ impl Live {
             // Native collections own their axes after mounting. An unchanged
             // non-scroll CSS box must not disable an attached keyed list or grid.
             let css_scroll=matches!(&extra,Extras::Panel(_,axes,..) if axes[0]||axes[1]);
+            // @bidi_base_direction
             let sync_axes=css_scroll || prev.as_ref().is_none_or(|p|p.handle!=h || p.css_scroll);
             extras.push((h, sync_axes, extra, d.disabled, clip_children, &t.typography[variant], selectable, overscroll,t.scrollbars && !hide_scrollbars));
             if !d.sections.is_empty() {
@@ -2875,6 +3015,7 @@ impl Live {
                     scene.control(h, name, Role::SpinButton).map_err(|e| format!("Spin button: {e:?}"))?;
                     scene.set_spin_value(h,min,max,now,d.value_text.clone()).map_err(|e| format!("Spin value: {e:?}"))?;
                 }
+                // @search_box_role
                 // @editor_typography
                 // @editor_selection_style
                 // @password
@@ -2924,12 +3065,17 @@ impl Live {
             } else if t.role == Some("img") {
                 scene.set_image_alt(h, d.label.clone()).map_err(|e| format!("Image name: {e:?}"))?;
             } else if let Some(event) = t.event.or(t.role) {
+                if t.source_tag=="table"{
+                    let columns=d.semantics.table_position.as_deref().ok_or("Missing table dimensions")?[1];
+                    // @fixed_table_layout
+                    /* @fixed_table_missing */ { let _=columns; return Err("Renderer requires fixed-table=1".into()); }
+                }
                 scene
                     .control(
                         h,
                         d.label
                             .clone()
-                            .unwrap_or_else(|| if matches!(t.role,Some("navigation"|"list"|"listitem"|"group"|"dialog"|"separator")) {
+                            .unwrap_or_else(|| if d.semantics.table_position.is_some() || matches!(t.role,Some("navigation"|"list"|"listitem"|"group"|"note"|"dialog"|"alertdialog"|"separator")) {
                                 String::new()
                             } else { format!("{} {}", event, d.key.1) }),
                         match d.semantics.bound_role.or(t.role) {
@@ -2943,8 +3089,20 @@ impl Live {
                             Some("navigation") => Role::Navigation,
                             Some("list") => Role::List,
                             Some("listitem") => Role::ListItem,
+                            Some("table") => Role::Table(**d.semantics.table_position.as_ref().unwrap()),
+                            Some("row") => Role::Row(d.semantics.table_position.as_ref().unwrap()[0]),
+                            Some(kind @ ("cell"|"rowheader"|"columnheader"))=>{
+                                let start=**d.semantics.table_position.as_ref().unwrap();
+                                let cell=ui::GridCell{range:ui::GridRange{start,end:[start[0]+1,start[1]+1]},selected:false};
+                                match kind{
+                                    "columnheader"=>Role::ColumnHeader(cell),
+                                    "rowheader"=>Role::RowHeader(cell),
+                                    _=>Role::Cell(cell),
+                                }
+                            }
                             Some("group") => Role::Group,
                             Some("dialog") => Role::Dialog,
+                            // @alert_dialog
                             // @document_roles
                             Some("alert") => Role::Alert,
                             Some("tooltip") => Role::Tooltip,
@@ -2952,6 +3110,8 @@ impl Live {
                             Some("tab") if d.semantics.tab_unspecified => Role::TabUnspecified,
                             Some("tab") => Role::Tab(d.state),
                             Some("tablist") => Role::TabList,
+                            // @note_role
+                            // @toolbar_role
                             Some("radiogroup") => Role::RadioGroup,
                             // @range_role
                             Some("progressbar") => Role::ProgressBar,
@@ -2973,24 +3133,33 @@ impl Live {
                     return Err("Requires Ruvis element-behavior 1".into());
                     // @behavior_end
                 }
+                if t.source_tag == "button" && t.role == Some("radio") {
+                    // @button_activation
+                }
                 if t.role == Some("group") && t.has_activation() {
                     scene.set_pointer_click(h, !d.disabled)
                         .map_err(|e| format!("Group pointer click: {e:?}"))?;
-                    if t.dismiss_clear {
+                    if t.dismiss_within {
+                        // @backdrop_focus
+                    } else if t.dismiss_clear {
                         scene.set_modal_backdrop(h, true)
                             .map_err(|e| format!("Modal backdrop: {e:?}"))?;
                     }
                 }
             }
-            if d.semantics.index.is_some() || t.editor.is_some() || t.switch.is_some() || (t.role.is_some() && t.has_activation() && t.role != Some("group")) || t.source_tag == "button" || matches!(t.role, Some("button" | "link")) {
+            if d.semantics.index.is_some() || t.editor.is_some() || t.switch.is_some() || (t.role.is_some() && t.has_activation() && !matches!(t.role,Some("group"|"toolbar"))) || t.source_tag == "button" || matches!(t.role, Some("button" | "link")) {
                 scene
                     .set_focus_ring(h, t.outlines[variant])
                     .map_err(|e| format!("Focus outline: {e:?}"))?;
             }
-            if t.aria_disabled.is_some() {
+            if t.aria_disabled.is_some() || prev.as_ref().is_some_and(|p|p.handle==h && p.semantics.accessible_disabled.is_some()) {
+                // @accessible_disabled
                 scene
                     .set_focusable_disabled(h, d.semantics.focusable_disabled)
                     .map_err(|e| format!("Focusable disabled: {e:?}"))?;
+            }
+            if t.aria_sort.is_some() {
+                // @sort_write
             }
             if t.aria_current.is_some() {
                 use ui::AriaCurrent as Current;
@@ -3026,7 +3195,7 @@ impl Live {
                     .set_expanded(h, d.semantics.expanded)
                     .map_err(|e| format!("Expanded: {e:?}"))?;
             }
-            if t.orientation.is_some() && d.semantics.slider.is_none() {
+            if (t.orientation.is_some() || t.role == Some("toolbar")) && d.semantics.slider.is_none() {
                 scene.set_orientation_vertical(h, d.semantics.vertical)
                     .map_err(|e| format!("Orientation: {e:?}"))?;
             }
@@ -3083,6 +3252,7 @@ impl Live {
             self.mounted.insert(
                 d.key,
                 Mounted {
+                    opened_without_focus,
                     constraint_required:d.constraint_required,
                     reset_editor: std::cell::Cell::new(reset_editor),
                     css_scroll,
@@ -3096,6 +3266,7 @@ impl Live {
                     variant,
                     text: d.text,
                     sections: d.sections,
+                    spans,
                     inline: d.inline,
                     disabled: d.disabled,
                     classes: d.classes,
@@ -3205,7 +3376,8 @@ impl Live {
             self.configure_navigation(scene, opening)?;
             self.flat = if self.row_window.is_some(){None}else{self.flat_index(model)};
         }
-        if opening.is_none() && let Some(key)=autofocus_target && let Some(control)=self.mounted.get(&key) {
+        let mut focused_explicitly=false;
+        if let Some(key)=autofocus_target && let Some(control)=self.mounted.get(&key) {
             let mut ancestor=control.parent.as_ref();
             let mut visible=!scene.accessibility_hidden(control.handle);
             while let Some(parent)=ancestor.and_then(|k| self.mounted.get(k)) {
@@ -3214,9 +3386,10 @@ impl Live {
             }
             if visible {
                 scene.focus_preserving_modality(control.handle).map_err(|e|format!("Control autofocus: {e:?}"))?;
+                focused_explicitly=true;
             }
         }
-        if let Some(i) = opening.filter(|&i| self.specs[i].popup_autofocus) {
+        if let Some(i) = opening.filter(|&i| !focused_explicitly && self.specs[i].popup_autofocus) {
             if let Some(key) = self.popups.iter().find(|key| key.0 == i) {
                 scene.focus_first_descendant(self.mounted[key].handle)
                     .map_err(|e|format!("Popover autofocus: {e:?}"))?;
@@ -3285,7 +3458,7 @@ impl Live {
             let group = match role {
                 // An authored button retains its native tab order. The list
                 // owns roving tabindex and any arrow-key policy.
-                Some("tab") if self.specs[k.0].source_tag == "button" => continue,
+                Some("tab" | "radio") if self.specs[k.0].source_tag == "button" => continue,
                 Some("tab") => "tablist",
                 Some("radio") => "radiogroup",
                 Some("menuitem" | "menuitemcheckbox" | "menuitemradio") => "menu",
@@ -3306,6 +3479,34 @@ impl Live {
                     break;
                 }
                 parent = p.parent.as_ref();
+            }
+        }
+        // Repeated components can mount one template column at a time. For
+        // radios in different containers, recover logical preorder by keeping
+        // the projected sibling order under each parent. Layout order may
+        // differ for RTL, explicitly ordered flex items and floating roots.
+        if radios.values().any(|items| items.windows(2).any(|pair| pair[0].parent != pair[1].parent)) {
+            let mut children = BTreeMap::<&Key, Vec<&Key>>::new();
+            let mut stack = Vec::new();
+            for key in self.order.iter().rev() {
+                if let Some(parent) = self.mounted[key].parent.as_ref() {
+                    children.entry(parent).or_default().push(key);
+                } else {
+                    stack.push(key);
+                }
+            }
+            let mut rank = std::collections::HashMap::new();
+            while let Some(key) = stack.pop() {
+                let node = &self.mounted[key];
+                if node.semantics.radio_group().is_some() {
+                    rank.insert(node.handle, rank.len());
+                }
+                if let Some(row) = children.remove(key) {
+                    stack.extend(row);
+                }
+            }
+            for items in radios.values_mut() {
+                items.sort_unstable_by_key(|node| rank[&node.handle]);
             }
         }
         for items in radios.values() {
@@ -3382,6 +3583,31 @@ impl Live {
         Ok(())
     }
 
+    fn required_missing(
+        t: &Template,
+        m: &Mounted,
+        scene: &Scene,
+        model: &Model,
+        radio_selected: impl FnOnce() -> bool,
+    ) -> bool {
+        if m.disabled || m.readonly || !m.semantics.required {
+            return false;
+        }
+        if t.editor.is_some() {
+            return scene.editor(m.handle).is_some_and(|e| e.text().is_empty());
+        }
+        if !t.native_choice {
+            return false;
+        }
+        match t.role {
+            Some("checkbox" | "switch") => !m.state,
+            Some("radio") => !radio_selected(),
+            Some("combobox") => t.choice_model
+                .and_then(|field| model.fields.get(field))
+                .is_none_or(String::is_empty),
+            _ => false,
+        }
+    }
     fn form_owner(&self, key: &Key) -> Option<&Key> {
         Self::owner_key(&self.specs,&self.order,&self.mounted,key)
     }

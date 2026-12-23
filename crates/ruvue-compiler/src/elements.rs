@@ -15,6 +15,7 @@ pub fn attribute_aliases(tag: &str) -> impl Iterator<Item = (&'static str, &'sta
         ("ariaLabel", "aria-label"),
         ("ariaDescription", "aria-description"),
         ("ariaHidden", "aria-hidden"),
+        ("ariaSort", "aria-sort"),
         ("ariaCurrent", "aria-current"),
     ]
     .into_iter()
@@ -87,6 +88,12 @@ pub const TAGS: &[&str] = &[
     "ul",
     "ol",
     "li",
+    "table",
+    "thead",
+    "tbody",
+    "tr",
+    "th",
+    "td",
     "fieldset",
     "details",
     "summary",
@@ -108,6 +115,7 @@ pub fn layout_tag(tag: &str) -> &str {
         "figure" | "figcaption" | "blockquote" | "address" | "hgroup" | "dl" | "dt" | "dd"
         | "search" | "ul" | "ol" | "li" | "fieldset" | "legend" | "output" => "div",
         "summary" => "button",
+        "table" | "thead" | "tbody" | "tr" | "th" | "td" => "div",
         "details" => "div",
         "nav" | "section" | "article" | "main" | "aside" | "header" | "footer" => "div",
         _ => tag,
@@ -131,6 +139,7 @@ pub fn metadata_attribute(tag: &str, key: &str) -> bool {
             ("input" | "button", "type")
                 | ("time" | "ins", "datetime")
                 | ("data", "value")
+                | ("th", "scope")
                 | ("blockquote" | "ins", "cite")
         )
 }
@@ -176,6 +185,7 @@ pub(crate) fn normalize_builtins(n: &mut UiNode, imported: &impl Fn(&str) -> boo
                         | "aria-checked"
                         | "aria-hidden"
                         | "aria-current"
+                        | "aria-sort"
                         | "aria-pressed"
                         | "aria-busy"
                         | "inert"

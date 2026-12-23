@@ -1,0 +1,16 @@
+[
+  {"assertSemantics":{"label":"Save document","role":"Button","description":"Save changes"}},
+  {"key":"Tab"},
+  {"assertVisible":"Visits 1"},
+  {"advanceMs":249},
+  {"assertHidden":"Save changes"},
+  {"advanceMs":1},
+  {"inspect":"Save changes"},
+  {"key":"Escape"},
+  {"assertHidden":"Save changes"},
+  {"key":"Tab"},
+  {"advanceMs":300},
+  {"assertHidden":"Save changes"},
+  {"assertVisible":"Visits 1"},
+  {"inspect":"Other"}
+]

@@ -22,7 +22,7 @@ impl ruvue_runtime::app::Tree for WebTree<'_> {
         let (parent,_)=mounts.get(key)?.logical_parent(mounts,&self.live.specs)?;
         self.live.specs[parent.0].source_element().then_some(parent)
     }
-    fn html_rtl(&self,key:&Key)->bool{self.live.specs[key.0].html_rtl}
+    fn html_rtl(&self,key:&Key)->bool{self.live.mounted.get(key).is_some_and(|m|self.live.specs[key.0].html_rtl[m.variant])}
     fn tag(&self,key:&Key)->&str{self.live.specs[key.0].source_tag}
     fn id(&self,key:&Key)->Option<&str>{self.live.mounted.get(key)?.semantics.element_id.as_deref()}
     fn has_class(&self,key:&Key,name:&str)->bool{self.classes(key).any(|c|c==name)}
@@ -56,7 +56,7 @@ impl Bridge {
         self.app.service_web(|instance,op| {
             use ruvue_runtime::app::{WebOp as W,WebValue as V,Tree,Selector,DomRect,StyleSnapshot,byte_offset};
             // @web_listeners
-            if matches!(op,W::Subscribe(..)|W::SubscribeScript(..)|W::SetPointerCapture(_)|W::ReleasePointerCapture(_)|W::HasPointerCapture(_)){return V::Failure(ruvue_runtime::app::WebError::UnsupportedEvent)}
+            if matches!(op,W::Subscribe(..)|W::SubscribeScript(..)|W::SubscribeEnvironment(..)|W::SetPointerCapture(_)|W::ReleasePointerCapture(_)|W::HasPointerCapture(_)){return V::Failure(ruvue_runtime::app::WebError::UnsupportedEvent)}
             if let W::Disconnected(tokens)=op{
                 return V::Nodes(tokens.iter().filter_map(|s|s.parse().ok()).filter(|&id|live.by_instance(id).is_none()).collect())
             }
@@ -144,6 +144,7 @@ impl Bridge {
                 _=>{}
             }
             if matches!(op,W::Width|W::Height){return V::Number(scene.logical_size()[usize::from(matches!(op,W::Height))].trunc() as f64)}
+            // @inline_query
             let tree=WebTree{live,switches:self.model.switches};
             let one=|m:&Mounted|V::Nodes(vec![m.instance]);
             let selector=match &op {
@@ -241,6 +242,8 @@ impl Bridge {
                 }
                 W::LocalName=>return V::Text(tree.tag(key).to_ascii_lowercase()),
                 W::Attribute(name)=>return match name.to_ascii_lowercase().as_str(){
+                    "disabled" if node.html_disabled(live.specs[key.0].source_tag)=>V::Text(String::new()),
+                    "tabindex"=>node.semantics.index.map(|i|V::Text(i.to_string())).unwrap_or(V::Missing),
                     "id"=>tree.id(key).map(|s|V::Text(s.into())).unwrap_or(V::Missing),
                     "class"=>{let value=tree.classes(key).collect::<Vec<_>>().join(" ");if value.is_empty(){V::Missing}else{V::Text(value)}},
                     "name"|"value"=>node.semantics.button_attrs.as_ref().and_then(|attrs|attrs[usize::from(name.eq_ignore_ascii_case("value"))].clone()).map(V::Text).unwrap_or(V::Missing),
@@ -252,7 +255,7 @@ impl Bridge {
                 W::Indeterminate if live.specs[key.0].role==Some("checkbox")=>return V::Bool(node.semantics.mixed),
                 W::Checked|W::Indeterminate=>return V::Missing,
                 W::Required=>return V::Bool(node.constraint_required),
-                W::Disabled=>return V::Bool(node.disabled),
+                W::Disabled=>return V::Bool(node.html_disabled(live.specs[key.0].source_tag)),
                 W::Placeholder=>return if scene.editor(h).is_some(){V::Text(node.placeholder.clone().unwrap_or_default())}else{V::Missing},
                 W::Value|W::TextLength|W::Direction=>{
                     let Some(editor)=scene.editor(h).filter(|e|!e.is_password()) else{return V::Missing};
@@ -273,10 +276,10 @@ impl Bridge {
                 }
                 W::Connected=>return V::Bool(true),
                 W::Matches(_)=>return V::Bool(selector.unwrap().matches(&tree,key)),
-                W::EventPath(bubbles)=>{
+                W::EventPath(bubbles,name)=>{
                     let path=std::iter::successors(Some(key),|at|tree.parent(at))
                         .map_while(|at|live.mounted.get(at).map(|m|m.instance)).collect();
-                    return V::event_path(path,*bubbles)
+                    return V::event_path(path,*bubbles,name)
                 }
                 W::Closest(_)|W::Parent=>{
                     let mut next=if matches!(op,W::Parent){tree.parent(key)}else{Some(key)};
@@ -306,6 +309,7 @@ impl Bridge {
                     let [x,y,w,height]=bounds.map(f64::from);
                     return V::Rect(DomRect::new(x,y,w,height))
                 }
+                W::ScrollWidth=>return css_scroll_width(scene,h).map_or(V::Missing,V::Number),
                 W::ScrollTop=>return V::Number(scene.scroll_range(h).map_or(0.,|r|r.0)),
                 W::ScrollLeft=>return V::Number(scene.horizontal_range(h).map_or(0.,|r|r.0)),
                 W::ReadOnly=>return V::Bool(scene.editor(h).is_some_and(ui::Editor::is_read_only)),

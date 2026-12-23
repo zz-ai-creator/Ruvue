@@ -1,0 +1,36 @@
+<template>
+  <window width="420px" height="240px">
+    <button id="leaf">Leaf</button>
+    <button @click="install">Install</button>
+    <button @click="replay">Replay</button>
+    <text>Log{{ log }}!</text>
+  </window>
+</template>
+<script setup lang="ts">
+import {document,takeWebError} from "ruvue/host"
+const log=ref("")
+const view=document.defaultView
+function fail(){
+  log.value+="F"
+  throw Error("expected listener error")
+}
+function inspect(target:InstanceType<typeof view.EventTarget>){
+  const event=new view.Event("inspect",{bubbles:true,cancelable:true})
+  target.addEventListener("inspect",fail,{once:true,passive:true})
+  target.addEventListener("inspect",e=>{
+    if(e.currentTarget===target && !e.defaultPrevented)log.value+="T"
+    e.preventDefault()
+  },{once:true})
+  if(!target.dispatchEvent(event) && event.currentTarget===null && event.eventPhase===0 &&
+     !event.composedPath().length && event.defaultPrevented)log.value+="C"
+  if(takeWebError()==="callbackException" && takeWebError()===null)log.value+="E"
+  if(target.dispatchEvent(new view.Event("inspect")))log.value+="R"
+}
+function install(){
+  inspect(new view.EventTarget())
+}
+function replay(){
+  const leaf=document.getElementById("leaf")
+  if(leaf)inspect(leaf)
+}
+</script>

@@ -6,6 +6,7 @@
       </a>
       <div dir="ltr"><button id="next" class="crumb">Next</button></div>
       <text>{{ log }}</text>
+      <text>{{ direction }}</text>
     </nav>
   </window>
 </template>
@@ -16,7 +17,17 @@
 </style>
 <script lang="rust">
 #[derive(Default)]
-struct State { changed:bool, log:String }
+struct State { changed:bool, log:String, direction:String }
+fn mounted(state:&mut State,tasks:&mut Tasks<State>) {
+    let doc = tasks.host().document();
+    state.direction = "Pending".into();
+    tasks.after_frame("direction", move |s| {
+        let matches = |id| doc.get_element_by_id(id).and_then(|el| el.matches(":dir(rtl)").ok());
+        if matches("link") == Some(true) && matches("next") == Some(false) {
+            s.direction = "Inherited RTL and explicit LTR".into();
+        }
+    }).unwrap();
+}
 impl State {
     fn page(&self)->Option<String> { (!self.changed).then(||"page".into()) }
     fn check(&mut self,tasks:&mut Tasks<Self>) {

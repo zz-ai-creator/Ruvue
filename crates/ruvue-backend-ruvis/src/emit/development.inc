@@ -173,6 +173,7 @@ fn templates() -> ViewTable<Template> {
         let viewport:Vec<bool>=variants.clone().map(|v|v.layout.values().any(|v|matches!(v,rvui::LayoutValue::Formula(..)|rvui::LayoutValue::Comparison(..)))).collect();
         let inherited=source.inherited.clone();
         let lookup=source.lookup.clone();
+        let motion_stride=((document().breakpoints.len() * 2 + 1)*(document().extra_axes[0].len()*2+1)*(document().extra_axes[1].len()*2+1)*(document().extra_axes[2].len()*2+1) << (document().switches + usize::from(document().orientation_media))) * 2;
         let layout_doc=document();
         let editor_doc=document();
         std::rc::Rc::new(TemplateBlock {
@@ -186,12 +187,11 @@ fn templates() -> ViewTable<Template> {
                  (*spacing,table(features.iter().copied()),table(axes.iter().copied())),(r.8.0.bind(),r.8.1))
             })))) ,
             resize: table(data.iter().copied().map(|v| v.resize)),
-        html_rtl: data[0].html_rtl,
+        html_rtl: table(data.iter().map(|s|s.html_rtl)),
         language: data[0].language.bind(),
         mask,
-        motion_sensitive: lookup.last().is_some_and(|((g,_,_),_)| {
-            *g >= ((document().breakpoints.len() * 2 + 1)*(document().extra_axes[0].len()*2+1)*(document().extra_axes[1].len()*2+1)*(document().extra_axes[2].len()*2+1) << (document().switches + usize::from(document().orientation_media))) * 2
-        }),
+        motion_sensitive: lookup.last().is_some_and(|((g,_,_),_)| *g >= motion_stride),
+        viewport_sensitive: lookup.last().is_some_and(|((g,_,_),_)| *g % motion_stride >= (2 << document().switches)),
         system: lookup.iter().any(|((g, _, _), _)| g % 2 == 1),
         select: Box::new(move |group, parent, flags| {
             let key = (group, inherited[parent], flags);
@@ -280,6 +280,7 @@ fn template(node:&rvui::Node,block:std::rc::Rc<TemplateBlock>)->Template{
         literal_text: literal,
         text_case:table(node.text_case.iter().copied()),
         relations: table(node.relations.iter().copied()),
+        run_ids: table(b.run_ids.iter().map(|(at,len,bound,name,parent,class)|(*at,*len,*bound,name.bind(),*parent,class.bind()))),
         runs: table(b.runs.iter().map(Bind::bind)),
         href: b.href.bind(),href_field:b.href_field.bind(),
         query_classes: table(node.query_classes.iter().map(|(name,g,l)|(name.bind(),*g,*l))),
@@ -292,10 +293,13 @@ fn template(node:&rvui::Node,block:std::rc::Rc<TemplateBlock>)->Template{
             handler: k.handler.bind(),
             generation: k.generation.bind(),
         })),
+        aria_sort: b.aria_sort.bind(),
         aria_current: b.aria_current.bind(),
         aria_modal: b.aria_modal.bind(),
+        skip_restore: b.skip_restore.bind(),
         viewport_modal: b.viewport_modal.bind(),
         dismiss_clear: b.dismiss_clear.bind(),
+        dismiss_within: b.dismiss_within.bind(),
         inert: b.inert.bind(),
         aria_busy: b.aria_busy.bind(),
         aria_pressed: b.aria_pressed.bind(),
@@ -341,6 +345,7 @@ fn template(node:&rvui::Node,block:std::rc::Rc<TemplateBlock>)->Template{
         default_value:b.default_value.bind(),
         reset_action:b.reset_action.bind(),
         selection:b.selection.bind(),
+        render_root:b.render_root,
         choice_name:b.choice_name.bind(),choice_value:b.choice_value.bind(),
         entry_name:b.entry_name.bind(),
         entry_value:b.entry_value.bind(),
@@ -362,6 +367,10 @@ fn template(node:&rvui::Node,block:std::rc::Rc<TemplateBlock>)->Template{
         lazy_editor:b.lazy_editor,
         graphics: b.graphics.bind(),
         hint: b.hint.bind(),
+        manual_overlay: b.manual_overlay.bind(),
+        overlay_trap_focus:b.overlay_trap_focus.bind(),overlay_tab_anchor:b.overlay_tab_anchor.bind(),popup_cross_offset:b.popup_cross_offset.bind(),
+        overlay_pixel_snap:b.overlay_pixel_snap.bind(),
+        popup_gap_field: b.popup_gap_field.bind(),
         slot_label: b.slot_label.bind(),
         slot_description: b.slot_description.bind(),
 

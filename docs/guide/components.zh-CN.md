@@ -55,6 +55,8 @@ fn submit(title: String) -> Emit {
 
 ## 跨包组件的公开契约
 
+在 Rust 的 `Props` 和 `Models` 中，用原始标识符声明与关键字同名的字段。例如，`r#type: Option<String>` 在 Rust 中通过 `props.r#type` 读取，调用方写 `<Choice type="radio"/>`。模板和组件清单中的属性名都是 `type`。
+
 [调用方](../../tools/m37/App.rv)通过 Cargo 依赖导入[库组件](../../tools/m37/Panel.rv)。两边都声明了 `count`。具名插槽和默认插槽读调用方的值，省略标题时，回退内容读库实例自己的值。
 
 - 声明为 `Props` 的 `label` 由组件消费。外部 `class` 与单根节点原有类并存。示例中父级样式设定宽度，子级样式保留纵向排列和间距。父级的内联高度 120px 覆盖子级内联高度 100px，未传入时保留 100px。
@@ -62,6 +64,12 @@ fn submit(title: String) -> Emit {
 - 一次 `Changed` 只更新对应父级一次。`v-if` 卸载后引用变为 `None`，重挂从初始值开始。兄弟实例和父级状态保留。
 
 运行 `python tools/check-rust-library.py target/debug/ruvue.exe --composition` 验证两个 Rust 包和插槽错误位置。
+
+## Rust 作用域插槽监听
+
+[插槽出口](../../tools/events/ScopedTrigger.rv)可以提供具名属性和监听器。[调用方](../../tools/events/ScopedHost.rv)通过 `<template #default="trigger"><TriggerButton v-bind="trigger">Save</TriggerButton></template>` 显式绑定。直接传入未绑定的按钮时，它不会收到出口监听。
+
+使用单根元素和一个参数。声明的属性从提供方的字段或 getter 读取。原生监听和未声明的 DOM 属性传给实际根元素。子内容和本地监听仍由调用方负责。写作 `v-bind="trigger" @focus="enter()"` 时，提供方的焦点监听先执行。调换两者位置也会调换执行顺序。参见[顺序用例](../../tools/events/ScopedOrder.rv)。
 
 ## 在 Rust 行事件中读取点击修饰键
 

@@ -1,6 +1,74 @@
 //! Native event vocabulary. Flags describe UA events, not arbitrary synthetic events.
 use serde::Serialize;
 
+/// A dispatch phase. Outside a dispatch the DOM exposes the number zero.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Phase {
+    Capture,
+    Target,
+    Bubble,
+}
+
+impl Phase {
+    pub const fn number(self) -> u8 {
+        match self {
+            Self::Capture => 1,
+            Self::Target => 2,
+            Self::Bubble => 3,
+        }
+    }
+}
+
+/// DOM Document's get-the-parent algorithm stops at Document for this event.
+pub const DOCUMENT_ONLY_EVENT: &str = "load";
+
+/// A connected element reaches Document, whose parent is Window except for load.
+pub fn environment_len(connected: bool, event_type: &str) -> usize {
+    if connected {
+        1 + usize::from(event_type != DOCUMENT_ONLY_EVENT)
+    } else {
+        0
+    }
+}
+
+/// Target-first path indices, shared with worker-side synthetic dispatch.
+pub fn propagation(len: usize, bubbles: bool) -> impl Iterator<Item = (usize, bool, Phase)> {
+    (0..len)
+        .rev()
+        .map(|i| {
+            (
+                i,
+                true,
+                if i == 0 {
+                    Phase::Target
+                } else {
+                    Phase::Capture
+                },
+            )
+        })
+        .chain(
+            (0..if bubbles { len } else { len.min(1) })
+                .map(|i| (i, false, if i == 0 { Phase::Target } else { Phase::Bubble })),
+        )
+}
+
+/// Script listeners receive indices into a target-first snapshot.
+pub fn script_steps(len: usize, bubbles: bool) -> Vec<(usize, bool, u8)> {
+    propagation(len, bubbles)
+        .map(|(index, capture, phase)| (index, capture, phase.number()))
+        .collect()
+}
+
+/// Precompute the only paths without mounted elements. Neither an isolated
+/// target nor a document with a window parent needs a synchronous host call.
+pub fn local_steps() -> [Vec<(usize, bool, u8)>; 3] {
+    [
+        script_steps(1, false),
+        script_steps(2, false),
+        script_steps(2, true),
+    ]
+}
+
 /// DOM interface names accepted by typed template listeners.
 pub const DOM_EVENT_TYPES: &[&str] = &[
     "Event",
@@ -199,6 +267,9 @@ events! {
         bubbles: Yes, cancelable: No, composed: false },
     Animationcancel => { name: "animationcancel", interface: "AnimationEvent", target: "element",
         bubbles: Yes, cancelable: No, composed: false },
+    // Chromium search control extension. Not an InputEvent.
+    Search => { name: "search", interface: "Event", target: "editing",
+        bubbles: Yes, cancelable: No, composed: false },
 }
 #[test]
 fn units_and_field_scope() {
@@ -248,7 +319,7 @@ fn units_and_field_scope() {
 
 #[test]
 fn registry() {
-    assert_eq!(ALL.len(), 68);
+    assert_eq!(ALL.len(), 69);
     for s in ALL {
         assert!(std::ptr::eq(Kind::parse(s.name).unwrap().spec(), s));
     }
@@ -293,6 +364,26 @@ pub fn field_contract(name: &str) -> Option<FieldContract> {
         _ => return None,
     };
     Some(FieldContract { ty, unit })
+}
+
+/// Whether a listener can receive an event of a known concrete interface.
+/// A union such as input's InputEvent|Event must first be narrowed by its source
+/// before a listener can require a specific subtype.
+pub fn listener_accepts(actual: &str, expected: &str) -> bool {
+    expected == "Event"
+        || actual == expected
+        || expected == "MouseEvent" && matches!(actual, "PointerEvent" | "WheelEvent" | "DragEvent")
+}
+
+#[test]
+fn listeners_accept_base_interfaces_without_narrowing() {
+    for ty in ["PointerEvent", "WheelEvent", "DragEvent"] {
+        assert!(listener_accepts(ty, "MouseEvent"));
+        assert!(!listener_accepts("MouseEvent", ty));
+    }
+    assert!(listener_accepts("InputEvent|Event", "Event"));
+    assert!(!listener_accepts("InputEvent|Event", "InputEvent"));
+    assert!(!listener_accepts("KeyboardEvent", "MouseEvent"));
 }
 
 impl Spec {

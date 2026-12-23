@@ -1,0 +1,4 @@
+[
+  {"click":"Read"},{"assertVisible":"Seen First!"},
+  {"click":"Read"},{"assertVisible":"Seen Next!"}
+]

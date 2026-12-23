@@ -1,0 +1,6 @@
+[
+ {"inspect":"Details"},{"key":"Tab"},{"assertFocused":"Details"},{"key":"Enter"},
+ {"inspect":"Details"},{"tree":true},{"focus":"Hint"},{"assertFocused":"Hint"},
+ {"key":"Tab"},{"assertFocused":"Inside"},{"assertVisible":"LogI!"},{"focus":"After"},
+ {"assertVisible":"LogIO!"},{"assertVisible":"Inside"},{"click":"Details"},{"inspect":"Details"}
+]

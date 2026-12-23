@@ -1,0 +1,23 @@
+[
+  {
+    "focus": "Format"
+  },
+  {
+    "key": "ArrowDown"
+  },
+  {
+    "assertVisible": "Log Ib/c Cc/c!"
+  },
+  {
+    "key": "ArrowDown"
+  },
+  {
+    "assertVisible": "Log Ib/c Cc/c Id/missing C/missing!"
+  },
+  {
+    "key": "ArrowDown"
+  },
+  {
+    "assertVisible": "Log Ib/c Cc/c Id/missing C/missing Ia/a Ca/a!"
+  }
+]

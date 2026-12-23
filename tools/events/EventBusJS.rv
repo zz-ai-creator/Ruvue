@@ -1,0 +1,70 @@
+<template>
+  <window width="500px" height="240px">
+    <button @click="install">Install</button>
+    <button @click="replay">Replay</button>
+    <button @click="phases">Phases</button>
+    <text>Log{{ log }}!</text>
+  </window>
+</template>
+<script setup lang="js">
+import {document} from "ruvue/host"
+const log=ref("")
+const view=document.defaultView
+const bus=new view.EventTarget()
+const other=new view.EventTarget()
+const message=new view.CustomEvent("message",{detail:bus,bubbles:true,cancelable:true})
+function install(){
+  const controller=new view.AbortController()
+  if([bus,document,view,controller.signal].every(t=>t instanceof view.EventTarget)
+      && !( {} instanceof view.EventTarget)
+      && new view.FocusEvent("focus",{relatedTarget:bus}).relatedTarget===bus)log.value+="T"
+  const skipped=()=>{log.value+="X"}
+  bus.addEventListener("message",e=>{
+    if(e===message && e.eventPhase===2 && e.currentTarget===bus && e.target===bus &&
+       e.composedPath().length===1 && e.composedPath()[0]===bus)log.value+="A"
+    e.preventDefault()
+    controller.abort()
+    try{other.dispatchEvent(message)}catch(error){
+      if(error && typeof error==="object" && "name" in error && error.name==="InvalidStateError")log.value+="I"
+    }
+  },{capture:true,once:true,passive:true})
+  bus.addEventListener("message",skipped,{signal:controller.signal})
+  bus.addEventListener("message",skipped)
+  bus.removeEventListener("message",skipped)
+  bus.addEventListener("message",{handleEvent(e){
+    if(!e.defaultPrevented)log.value+="B"
+    bus.addEventListener("message",()=>{log.value+="L"},{once:true})
+    e.preventDefault()
+  }},{once:true})
+  if(!bus.dispatchEvent(message) && message.currentTarget===null && message.eventPhase===0 &&
+     message.composedPath().length===0 && message.target===bus)log.value+="C"
+}
+function replay(){
+  other.addEventListener("message",function(e){
+    if(this===other && e===message && e.defaultPrevented && e.target===other)log.value+="R"
+    e.stopImmediatePropagation()
+  },{once:true})
+  other.addEventListener("message",()=>{log.value+="S"})
+  if(!other.dispatchEvent(message) && other.dispatchEvent(new view.Event("message")))log.value+="D"
+  if(bus.dispatchEvent(new view.Event("message")))log.value+="E"
+}
+function phases(){
+  const local=new view.EventTarget()
+  const event=new view.Event("phase")
+  let order=""
+  local.addEventListener("phase",()=>{order+="B"})
+  local.addEventListener("phase",()=>{
+    order+="A"
+    local.addEventListener("phase",()=>{order+="L"})
+  },{capture:true,once:true})
+  local.dispatchEvent(event)
+  order+="/"
+  local.dispatchEvent(event)
+  const stopped=new view.Event("halt")
+  local.addEventListener("halt",e=>{e.stopImmediatePropagation()},{once:true})
+  local.addEventListener("halt",()=>{order+="S"})
+  local.dispatchEvent(stopped)
+  local.dispatchEvent(stopped)
+  log.value=order
+}
+</script>

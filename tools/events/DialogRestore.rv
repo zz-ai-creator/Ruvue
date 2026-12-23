@@ -1,0 +1,29 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { shown:bool, ordinary:bool, log:String }
+impl State {
+    fn show(&mut self){self.shown=true}
+    fn close(&mut self){self.shown=false}
+    fn open_default(&mut self){self.ordinary=true}
+    fn focused(&mut self){self.log.push('F')}
+}
+</script>
+<template>
+  <window width="420px" height="300px">
+    <div><button @focus="focused()" @click="show()">Open</button></div>
+    <div class="host">
+      <dialog restore-focus="false" v-model="shown" width="100%" height="100%">
+        <div><button @click="close()">Close</button></div>
+      </dialog>
+    </div>
+    <button @click="open_default()">After</button>
+    <dialog v-model="ordinary" width="100%" height="100%">
+      <div><button>Inside</button></div>
+    </dialog>
+    <text>Log{{ log }}!</text>
+  </window>
+</template>
+<style scoped>
+.host {position:absolute;}
+button {height:32px;}
+</style>

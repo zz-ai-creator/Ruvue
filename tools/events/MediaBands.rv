@@ -1,0 +1,23 @@
+<script lang="rust">
+#[derive(Default)]
+struct State {}
+</script>
+<template>
+  <window width="320px" height="240px">
+    <div class="outer">
+      <button class="fixed">Fixed</button>
+      <button class="motion">Motion</button>
+      <button class="size">Size</button>
+    </div>
+  </window>
+</template>
+<style scoped>
+.outer { display: flex; flex-direction: column; align-items: flex-start; }
+button { height: 32px; }
+.fixed { width: 80px; }
+.motion { width: 90px; }
+.size { width: 110px; }
+@media (prefers-reduced-motion: reduce) { .motion { width: 100px; } }
+@media (max-width: 300px) { .size { width: 120px; } }
+@media (max-height: 200px) { .size { height: 40px; } }
+</style>

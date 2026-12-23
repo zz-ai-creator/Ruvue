@@ -17,10 +17,13 @@ ruvue test crates/ruvue-backend-ruvis/examples/Automation.rv --backend ruvis --e
     {"type":"Ada"},
     {"assertValue":{"label":"User name","value":"Ada"}},
     {"assertEvents":[{"name":"update:modelValue","args":["Ada"]}]},
-    {"inspect":"Save"}
+    {"inspect":"Save"},
+    {"tree":true}
   ]
 }
 ```
+
+使用 `{"tree":true}` 读取当前帧，不发送输入，也不推进时钟。该步骤返回 `width`、`height`、`scale` 和与 tree 命令相同的 `elements` 数组。无名元素或重名控件可按类型、ID 和位置筛选。快照来自绘制场景，省略 `display:none` 的盒。
 
 ## 发现与执行
 

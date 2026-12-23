@@ -1,0 +1,17 @@
+<template>
+  <window width="360px" height="220px">
+    <button>Before</button>
+    <div role="toolbar" aria-label="Tags" :aria-disabled="locked">
+      <button id="ada">Ada</button>
+      <button id="remove" aria-label="Remove" aria-labelledby="ada remove" @click="toggle">X</button>
+    </div>
+    <button>After</button>
+  </window>
+</template>
+<script lang="rust">
+#[derive(Default)]
+struct State { locked:bool }
+impl State {
+    fn toggle(&mut self, _event:PointerEvent) { self.locked = !self.locked; }
+}
+</script>

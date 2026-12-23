@@ -1,0 +1,33 @@
+<script setup lang="js">
+import {document} from "ruvue/host"
+const log=ref("")
+function inspect(e){
+  if(e.target!==document.getElementById("leaf"))return
+  const path=e.composedPath()
+  const leaf=document.getElementById("leaf")
+  if(e.target!==leaf || path[0]!==leaf || path[path.length-2]!==document ||
+     path[path.length-1]!==document.defaultView)log.value+="?"
+  if(e.eventPhase===1 && e.currentTarget===document){
+    e.preventDefault()
+    log.value+="D"
+  }else if(e.eventPhase===2 && e.currentTarget===leaf && e.defaultPrevented){
+    log.value+="T"
+  }else if(e.eventPhase===3 && e.currentTarget===document.defaultView){
+    log.value+="W"
+  }else log.value+="?"
+}
+function install(){
+  document.addEventListener("click",inspect,true)
+  const leaf=document.getElementById("leaf")
+  if(!leaf)throw Error("Missing leaf")
+  leaf.addEventListener("click",event=>inspect(event))
+  document.defaultView.addEventListener("click",inspect)
+}
+</script>
+<template>
+  <div>
+    <button @click="install">Install</button>
+    <button id="leaf" @click="inspect">Leaf</button>
+    <text>Child{{ log }}!</text>
+  </div>
+</template>

@@ -21,6 +21,9 @@ fn preview_role(role: &Role) -> (&'static str, Option<bool>) {
         Role::MenuItemRadio(x) => ("MenuItemRadio", Some(*x)),
         Role::Alert => ("Alert", None),
         Role::Tooltip => ("Tooltip", None),
+        // @inspect_alert_dialog
+        // @inspect_note
+        // @inspect_toolbar
         Role::Dialog => ("Dialog", None),
         Role::Separator => ("Separator", None),
         Role::Tab(_)|Role::TabUnspecified=>("Tab",None),
@@ -30,6 +33,7 @@ fn preview_role(role: &Role) -> (&'static str, Option<bool>) {
         // @slider_role
         Role::ProgressBar=>("ProgressBar",None),
         Role::SpinButton => ("SpinButton", None),
+        // @inspect_search_box
         Role::TextInput => ("TextInput", None),
         Role::Button => ("Button", None),
         Role::ScrollArea => ("ScrollArea", None),
@@ -68,6 +72,12 @@ impl Preview {
     }
 
     fn inspect_in(&self, label: &str, role: Option<&str>, hidden: bool) -> Check<Option<Handle>> {
+        self.inspect_candidates(label,role,hidden,false)
+    }
+
+    fn inspect_candidates(&self,label:&str,role:Option<&str>,hidden:bool,offscreen:bool)->Check<Option<Handle>>{
+        let available=|h| self.scene.bounds(h).ok().flatten().is_some()
+            || offscreen && self.scene./* @inspect_layout */layout_bounds(h).ok().flatten().is_some();
         // A labelled container often contains text with the same spelling.
         // Prefer explicit labels over a match on displayed content.
         let mut candidates = self.live.mounted.values().filter_map(|m| {
@@ -77,10 +87,10 @@ impl Preview {
                     .scene
                     .semantics(h)
                     .is_some_and(|(name, _)| name == label);
-            if !labelled || self.scene.accessibility_hidden(h) != hidden { return None; }
+            if !labelled || offscreen && m.hidden || self.scene.accessibility_hidden(h) != hidden { return None; }
             if let Some(expected) = role {
                 let (_, actual) = self.scene.semantics(h)?;
-                return (preview_role(&actual).0 == expected && self.scene.bounds(h).ok().flatten().is_some()).then_some(h);
+                return (preview_role(&actual).0 == expected && available(h)).then_some(h);
             }
             // A caption nested in its own named control is not a second target.
             if m.semantics.label_for.is_none()
@@ -90,7 +100,7 @@ impl Preview {
                     if self.scene.semantics(ancestor.handle).is_some_and(|(name,role)|
                         name == label && !matches!(role, Role::Label | Role::Image | Role::Alert))
                         && self.scene.accessibility_hidden(ancestor.handle) == hidden
-                        && self.scene.bounds(ancestor.handle).ok().flatten().is_some() {
+                        && available(ancestor.handle) {
                         return None;
                     }
                     parent = ancestor.parent.as_ref();
@@ -103,11 +113,11 @@ impl Preview {
                     target.semantics.element_id.as_ref() == Some(id)
                         && self.scene.semantics(target.handle).is_some_and(|(name, _)| name == label)
                         && self.scene.accessibility_hidden(target.handle) == hidden
-                        && self.scene.bounds(target.handle).ok().flatten().is_some()
+                        && available(target.handle)
                 }) {
                 return None;
             }
-            self.scene.bounds(h).ok().flatten().map(|_| h)
+            available(h).then_some(h)
         });
         let target = candidates
             .next()
@@ -143,18 +153,28 @@ impl Preview {
         style
     }
 
-    fn inspect_element(&self, label: &str, role: Option<&str>) -> Check<Json> {
-        let h = self.inspect_target(label, role)?;
-        let [x, y, right, bottom] = self
-            .scene
-            .bounds(h)
-            .ok()
-            .flatten()
-            .ok_or("Expected rendered bounds")?
-            .edges();
+    fn inspect_element(&self, label: &str, role: Option<&str>, offscreen:bool) -> Check<Json> {
+        let h = if offscreen {
+            match self.inspect_candidates(label,role,false,true)? {
+                Some(h)=>h,
+                None=>self.inspect_target(label,role)?,
+            }
+        } else { self.inspect_target(label,role)? };
+        let rendered=self.scene.bounds(h).ok().flatten();
+        let layout=self.scene.layout_bounds(h).ok().flatten()
+            .or_else(||self.scene./* @inspect_layout */layout_bounds(h).ok().flatten());
         let logical = |n: i32| n as f64 / self.scale as f64;
-        let width = logical(right - x);
-        let height = logical(bottom - y);
+        let (width,height) = if let Some(rect)=rendered {
+            let [x,y,right,bottom]=rect.edges();
+            (logical(right-x),logical(bottom-y))
+        } else {
+            let [_,_,w,h]=layout.ok_or("Expected layout bounds")?;
+            (w as f64,h as f64)
+        };
+        let bounds=rendered.map(|rect|{
+            let [x,y,_,_]=rect.edges();
+            json!({"x":logical(x),"y":logical(y),"width":width,"height":height})
+        });
         let (visual, _) = self.scene.properties(h).map_err(|e| format!("{e:?}"))?;
         let color = |ink:&ui::Ink| self.inspect_color(ink);
         let mut style=self.visual_style(visual);
@@ -210,7 +230,7 @@ impl Preview {
             ));
         }
         let mut semantics = json!({
-            "name": null, "role": null, "disabled": control.disabled,
+            "name": null, "role": null, "disabled": /* @accessible_disabled_read */ control.disabled,
             "focused": self.scene.focused() == Some(h), "focusVisible": control.focus_visible,
             "hover": control.hover, "pressed": control.pressed,
             "invalid": self.scene.is_invalid(h),
@@ -235,6 +255,7 @@ impl Preview {
         }
         semantics["current"] = json!(preview_current(self.scene.aria_current(h)));
         semantics["ariaModal"] = json!(self.scene.aria_modal(h));
+        semantics["ariaSort"] = json!(/* @sort_read */ None::<&str>);
         semantics["busy"] = json!(/* @aria_busy_read */ None::<bool>);
         semantics["ariaPressed"] = json!(self.scene.aria_pressed(h));
         semantics["expanded"] = json!(self.scene.expanded(h));
@@ -276,14 +297,13 @@ impl Preview {
                 "composing": e.composing(), "display": e.display_text()
             })
         });
-        let layout = self.scene.layout_bounds(h)
-            .map_err(|e| format!("Layout bounds: {e:?}"))?
+        let layout = layout
             .map(|[x,y,width,height]| json!({"x":x,"y":y,"width":width,"height":height}));
         Ok(json!({
             "layoutBounds": layout,
             "action": "inspect", "ok": true, "label": label, "text": self.inspect_text(h),
             "type": mounted.map(|(k,_)| self.element_type(k.0)),
-            "bounds": {"x": logical(x), "y": logical(y), "width": width, "height": height},
+            "bounds": bounds,
             "style": style, "semantics": semantics, "selection": selection
         }))
     }
@@ -331,7 +351,7 @@ impl Preview {
             if matches.next().is_some(){return Err(format!("Ambiguous styled label {label}"))}
             let (visual,_)=self.scene.properties(m.handle).map_err(|e|format!("{e:?}"))?;
             json!({"style":self.visual_style(visual)})
-        } else {self.inspect_element(label, role)?};
+        } else {self.inspect_element(label, role,matches!(op,"inspect"|"assertFocused"))?};
         let actual = &info[section];
         match op {
             "inspect" => return Ok(Some(info)),

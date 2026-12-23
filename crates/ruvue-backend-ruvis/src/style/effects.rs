@@ -28,6 +28,7 @@ pub(super) struct Effects {
     pub layer_background: Option<ruvue_view::binary::LayerFill>,
     pub underlays: Vec<ruvue_view::binary::LayerFill>,
     pub composite: ruvue_view::binary::Composite,
+    pub clip_polygon: Vec<[f32; 2]>,
     pub layer_mask: Option<ruvue_view::binary::LayerFill>,
     pub transform: Option<Transform>,
     pub opacity_ns: u64,
@@ -63,7 +64,8 @@ impl Effects {
             })
             .join(",");
         format!(
-            "Effects{{text_fill:None,layers:css_layers({},{},{}),plan:{},ink:{ink},border_ns:{},color_ns:{},overlay:{:?},mask:{:?},easing:[{curves}],opacity:{:?},z:{},gradient:{gradient},transform:{transform},opacity_ns:{},transform_ns:{},height_ns:{},width_ns:{}}}",
+            "Effects{{clip_polygon:vec!{:?},text_fill:None,layers:css_layers({},{},{}),plan:{},ink:{ink},border_ns:{},color_ns:{},overlay:{:?},mask:{:?},easing:[{curves}],opacity:{:?},z:{},gradient:{gradient},transform:{transform},opacity_ns:{},transform_ns:{},height_ns:{},width_ns:{}}}",
+            self.clip_polygon,
             super::layers::backgrounds(&self.layer_background, &self.underlays),
             super::layers::emit(&self.layer_mask),
             super::composite::emit(&self.composite),
@@ -252,6 +254,47 @@ pub(super) fn gradient(v: &str) -> Option<Gradient> {
         to,
     })
 }
+fn mask_coordinate(p: &mut Parser<'_>) -> Result<[f32; 2], ParseError<()>> {
+    p.skip_whitespace();
+    let start = p.position();
+    if matches!(p.next()?, Token::Function(_)) {
+        p.parse_nested_block(|inner| -> Result<(), ParseError<()>> {
+            while inner.next().is_ok() {}
+            Ok(())
+        })?;
+    }
+    let length =
+        super::values::measure(p.slice_from(start)).ok_or_else(ParseError::unexpected_token)?;
+    if length.vw != 0. || length.vh != 0. {
+        return Err(ParseError::unexpected_token());
+    }
+    Ok([length.percent, length.px])
+}
+
+#[test]
+fn circle_mask_keeps_relative_center_until_layout() {
+    for (pos, x, dx) in [
+        ("calc(100% - 5px) calc(100% - 5px)", 1., -5.),
+        ("5px calc(100% - 5px)", 0., 5.),
+        ("25% calc(100% - 5px)", 0.25, 0.),
+        ("right 5px bottom 5px", 1., -5.),
+    ] {
+        let css = format!("radial-gradient(circle at {pos}, transparent 5.75px, white 6.25px)");
+        assert_eq!(
+            radial_mask(&css),
+            Some([[x, 1.], [dx, -5.], [5.75, 6.25], [0., 1.]])
+        );
+    }
+    for pos in ["4px", "5vw 5px", "50% 5px 1px", "calc(50% - 2deg) 3px"] {
+        assert!(
+            radial_mask(&format!(
+                "radial-gradient(circle at {pos}, transparent 1px, white 2px)"
+            ))
+            .is_none()
+        );
+    }
+}
+
 pub(super) fn radial_mask(v: &str) -> Option<[[f32; 2]; 4]> {
     let mut parser = Parser::new(v);
     parser.expect_function_matching("radial-gradient").ok()?;
@@ -264,22 +307,28 @@ pub(super) fn radial_mask(v: &str) -> Option<[[f32; 2]; 4]> {
             if p.try_parse(|p| p.expect_ident_matching("at")).is_ok()
                 && p.try_parse(|p| p.expect_ident_matching("center")).is_err()
             {
-                let mut seen = [false; 2];
-                for _ in 0..2 {
-                    let (axis, end) = match p.expect_ident()?.as_ref() {
-                        "left" => (0, false),
-                        "right" => (0, true),
-                        "top" => (1, false),
-                        "bottom" => (1, true),
-                        _ => return Err(invalid()),
-                    };
-                    if seen[axis] {
-                        return Err(invalid());
+                if let Ok([x, dx]) = p.try_parse(mask_coordinate) {
+                    let [y, dy] = mask_coordinate(p)?;
+                    center = [x, y];
+                    offset = [dx, dy];
+                } else {
+                    let mut seen = [false; 2];
+                    for _ in 0..2 {
+                        let (axis, end) = match p.expect_ident()?.as_ref() {
+                            "left" => (0, false),
+                            "right" => (0, true),
+                            "top" => (1, false),
+                            "bottom" => (1, true),
+                            _ => return Err(invalid()),
+                        };
+                        if seen[axis] {
+                            return Err(invalid());
+                        }
+                        seen[axis] = true;
+                        center[axis] = if end { 1. } else { 0. };
+                        let distance = scalar(p, "px")?;
+                        offset[axis] = if end { -distance } else { distance };
                     }
-                    seen[axis] = true;
-                    center[axis] = if end { 1. } else { 0. };
-                    let distance = scalar(p, "px")?;
-                    offset[axis] = if end { -distance } else { distance };
                 }
             }
             let mut radii = [0.; 2];

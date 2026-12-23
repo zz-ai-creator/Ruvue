@@ -27,7 +27,7 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
             }),
         ),
         "div" => (
-            "@click @keydown @keyup disabled :disabled aria-label accessible-label role aria-modal dismiss-focus aria-pressed aria-expanded aria-selected aria-controls aria-haspopup aria-disabled aria-checked aria-orientation aria-valuemin aria-valuemax aria-valuenow aria-valuetext aria-invalid aria-labelledby aria-describedby aria-required tabindex",
+            "@click @keydown @keyup disabled :disabled aria-label accessible-label role aria-modal dismiss-focus aria-pressed aria-expanded aria-selected aria-controls aria-haspopup aria-disabled aria-checked aria-orientation aria-valuemin aria-valuemax aria-valuenow aria-valuetext aria-invalid aria-labelledby aria-describedby aria-required tabindex autofocus",
             true,
             true,
             json!({
@@ -187,13 +187,13 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
             }),
         ),
         "dialog" => (
-            "v-model width height popover gap autofocus placement @close",
+            "v-model width height popover gap autofocus placement tab-order trap-focus cross-offset pixel-snap restore-focus @close",
             false,
             true,
             json!({
                 "defaults":{},
                 "requiredAttributes":["v-model","width","height"],
-                "limitations":["Use a boolean model and pixel dimensions or 100% on both axes for a viewport modal. Anchored overlays also accept auto dimensions and 100% width."]
+                "limitations":["Use a boolean model and pixel dimensions or 100% on both axes for a viewport modal. Anchored overlays also accept auto dimensions and 100% width. The above-start placement and signed cross-offset in px require renderer support. Use tab-order=anchor only with popover=manual. Literal restore-focus=false requires a viewport modal and modal-restore-focus plus tab-origin."]
             }),
         ),
         "svg" => (
@@ -420,6 +420,11 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
         add("scrollbars");
         add("windowing");
     }
+    if tag == "th" {
+        add("scope");
+        add("aria-sort");
+        add(":aria-sort");
+    }
     if tag == "details" {
         add("open");
     }
@@ -433,7 +438,8 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
         let fields = data["attributes"].as_array().unwrap();
         data["attributeAliases"] = elements::attribute_aliases(tag)
             .filter(|(_, key)| {
-                !matches!(*key, "aria-current" | "aria-label") || fields.iter().any(|v| v == key)
+                !matches!(*key, "aria-current" | "aria-sort" | "aria-label")
+                    || fields.iter().any(|v| v == key)
             })
             .map(|(alias, key)| (alias.to_owned(), Value::from(key)))
             .collect::<serde_json::Map<_, _>>()
@@ -479,6 +485,26 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
     }
     if ruvue_compiler::elements::popover_box(layout) {
         data["limitations"].as_array_mut().unwrap().push(json!("Literal popover requires an independent box. Standard input is required for auto, hint and toggle listeners. A button invoker targets one literal ID."));
+    }
+    if matches!(tag, "table" | "thead" | "tbody" | "tr" | "th" | "td") {
+        data["example"] = json!(
+            r#"<table style="width:100%;table-layout:fixed;border-collapse:collapse" aria-label="Files"><thead><tr><th scope="col">Name</th></tr></thead><tbody><tr><td>Notes</td></tr></tbody></table>"#
+        );
+        data["defaults"]["role"] = json!(match tag {
+            "table" => Some("table"),
+            "tr" => Some("row"),
+            "th" => Some("columnheader"),
+            "td" => Some("cell"),
+            _ => None,
+        });
+        data["limitations"] = json!([
+            "Requires fixed-table=1, a non-auto width, table-layout: fixed and border-collapse: collapse.",
+            "Use thead or tbody around rows. Equal columns, middle alignment and solid row bottom separators only.",
+            "Use scope=col or scope=row on th. No automatic column measurement, spanning cells or general border conflict resolution."
+        ]);
+        if !matches!(tag, "th" | "td") {
+            data["content"] = json!({"text":false,"elements":true,"mixed":false});
+        }
     }
     data["cssContract"] = crate::css_contract::tag_ref(tag);
     Some(data)

@@ -6,14 +6,16 @@ use std::collections::HashMap;
 #[derive(Default)]
 struct Entry {
     element: Option<crate::events::Element>,
-    choice: Option<Box<crate::events::ScriptChoice>>,
     focus_blocked: bool,
+    disabled: bool,
+    tab_index: Option<i8>,
     html_rtl: bool,
     key: u64,
     parent: Option<u64>,
     text: std::ops::Range<usize>,
     tag: String,
     authored_role: Option<String>,
+    placeholder: Option<Box<str>>,
     button_attrs: Option<Box<[Option<String>; 2]>>,
     id: String,
     classes: String,
@@ -25,6 +27,8 @@ pub struct ListenerDocument {
     order: Vec<Entry>,
     content: String,
     open: Vec<usize>,
+    // Choices are registered on mount. A projection can move a live instance.
+    choices: HashMap<u64, crate::events::ScriptChoice>,
     scripts: HashMap<u64, Vec<crate::events::ScriptSite>>,
     positions: HashMap<u64, usize>,
     first_id: HashMap<String, u64>,
@@ -100,6 +104,23 @@ impl ListenerDocument {
             self.open.pop();
         }
     }
+    pub fn control_attributes(&mut self, key: u64, disabled: bool, tab_index: Option<i8>) {
+        if let Some(entry) = self.order[..self.cursor]
+            .last_mut()
+            .filter(|e| e.key == key)
+        {
+            entry.disabled = disabled;
+            entry.tab_index = tab_index;
+        }
+    }
+    pub fn placeholder(&mut self, key: u64, value: &str) {
+        if let Some(entry) = self.order[..self.cursor]
+            .last_mut()
+            .filter(|e| e.key == key)
+        {
+            entry.placeholder = Some(value.into());
+        }
+    }
     pub fn button_attributes(&mut self, key: u64, attrs: &[Option<String>; 2]) {
         if let Some(entry) = self.order[..self.cursor]
             .last_mut()
@@ -133,7 +154,10 @@ impl ListenerDocument {
         }
         let entry = &mut self.order[i];
         entry.html_rtl = false;
+        entry.disabled = false;
+        entry.tab_index = None;
         entry.button_attrs = None;
+        entry.placeholder = None;
         if entry.authored_role.as_deref() != authored_role {
             entry.authored_role = authored_role.map(str::to_owned);
         }
@@ -142,7 +166,6 @@ impl ListenerDocument {
             self.reindex = true;
             if entry.key != key {
                 entry.element = None;
-                entry.choice = None;
             }
             entry.key = key;
             id.clone_into(&mut entry.id);
@@ -161,8 +184,8 @@ impl ListenerDocument {
         }
     }
     pub fn register_choice(&mut self, key: u64, choice: crate::events::ScriptChoice) {
-        if let Some(i) = self.positions.get(&key) {
-            self.order[*i].choice = Some(Box::new(choice));
+        if self.positions.contains_key(&key) {
+            self.choices.insert(key, choice);
         }
     }
     pub fn register_script(&mut self, key: u64, site: crate::events::ScriptSite) {
@@ -190,6 +213,8 @@ impl ListenerDocument {
                 self.first_id.entry(node.id.clone()).or_insert(node.key);
             }
         }
+        self.choices
+            .retain(|key, _| self.positions.contains_key(key));
         self.reindex = false;
     }
     fn ancestors(&self, key: u64) -> impl Iterator<Item = u64> + '_ {
@@ -242,20 +267,20 @@ impl ListenerDocument {
             .map(|n| n.key);
         match op {
             W::CanUse | W::Connected => V::Bool(true),
-            W::ChoiceBegin => node
-                .choice
-                .as_ref()
+            W::ChoiceBegin => self
+                .choices
+                .get(&key)
                 .and_then(|c| c.begin())
-                .map_or(V::Missing, |m| V::Classes(m.into())),
+                .map_or(V::Missing, V::Classes),
             W::ChoiceFinish(cancel) => V::Bool(
-                node.choice
-                    .as_ref()
+                self.choices
+                    .get(&key)
                     .and_then(|c| c.finish(cancel))
                     .unwrap_or(false),
             ),
-            W::ChoiceState => node
-                .choice
-                .as_ref()
+            W::ChoiceState => self
+                .choices
+                .get(&key)
                 .and_then(|c| c.state())
                 .map_or(V::Missing, |s| {
                     V::Number((u8::from(s.checked) + 2 * u8::from(s.indeterminate)).into())
@@ -279,16 +304,17 @@ impl ListenerDocument {
                     .get(&key)
                     .into_iter()
                     .flatten()
-                    .find_map(|s| s.claim(id, target, flags, &guards))
-                    .map_or(V::Missing, |(method, row, effects)| {
-                        V::TemplateCall(method, row, effects)
+                    .find_map(|s| {
+                        let (method, row, effects) = s.claim(id, target, flags, &guards)?;
+                        Some(V::TemplateCall(method, row, effects, s.generation.clone()))
                     })
+                    .unwrap_or(V::Missing)
             }
-            W::EventPath(bubbles) => {
+            W::EventPath(bubbles, name) => {
                 let path = std::iter::successors(Some(key), |k| self.parent(k).copied())
                     .take(self.order.len())
                     .collect();
-                V::event_path(path, bubbles)
+                V::event_path(path, bubbles, &name)
             }
             W::Parent => one(node.parent),
             W::Children => V::Nodes(children.collect()),
@@ -311,6 +337,18 @@ impl ListenerDocument {
                 .ancestors(key)
                 .find(|k| selector.as_ref().unwrap().matches(self, k))),
             W::TextContent => V::Text(self.content[node.text.clone()].to_owned()),
+            W::Disabled => V::Bool(node.disabled),
+            W::Attribute(s) if s.eq_ignore_ascii_case("disabled") => {
+                if node.disabled {
+                    V::Text(String::new())
+                } else {
+                    V::Missing
+                }
+            }
+            W::Attribute(s) if s.eq_ignore_ascii_case("tabindex") => node
+                .tab_index
+                .map(|i| V::Text(i.to_string()))
+                .unwrap_or(V::Missing),
             W::LocalName => V::Text(node.tag.to_ascii_lowercase()),
             W::Attribute(s)
                 if s.eq_ignore_ascii_case("name") || s.eq_ignore_ascii_case("value") =>
@@ -333,6 +371,12 @@ impl ListenerDocument {
             W::Attribute(s) if s.eq_ignore_ascii_case("class") && !node.classes.is_empty() => {
                 V::Text(node.classes.clone())
             }
+            W::Attribute(s) if s.eq_ignore_ascii_case("placeholder") => node
+                .placeholder
+                .as_deref()
+                .map(|value| V::Text(value.into()))
+                .unwrap_or(V::Missing),
+            W::Attribute(_) => V::Missing,
             W::Classes => {
                 let mut names = vec![];
                 for c in node.classes.split_ascii_whitespace() {
@@ -350,6 +394,87 @@ impl ListenerDocument {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn placeholder_distinguishes_empty_from_missing_on_reprojection() {
+        let mut doc = ListenerDocument::default();
+        for value in [Some("First"), Some(""), None, Some("Next")] {
+            doc.begin();
+            doc.push(1, None, "input", None, None, [].into_iter());
+            if let Some(text) = value {
+                doc.placeholder(1, text);
+            }
+            doc.finish();
+            match doc.query(1, W::Attribute("PLACEHOLDER".into())) {
+                V::Text(text) => assert_eq!(Some(text.as_str()), value),
+                V::Missing => assert!(value.is_none()),
+                _ => panic!("unexpected placeholder"),
+            }
+            assert!(matches!(
+                doc.query(1, W::Attribute("class".into())),
+                V::Missing
+            ));
+        }
+    }
+
+    #[test]
+    fn control_attributes_reset_on_reprojection_even_when_the_key_survives() {
+        let mut doc = ListenerDocument::default();
+        for (key, disabled, index) in [
+            (1, true, Some(-1)),
+            (1, false, Some(0)),
+            (1, false, None),
+            (2, true, None),
+        ] {
+            doc.begin();
+            doc.push(key, None, "button", None, None, [].into_iter());
+            if disabled || index.is_some() {
+                doc.control_attributes(key, disabled, index);
+            }
+            doc.finish();
+            assert!(matches!(doc.query(key, W::Disabled), V::Bool(b) if b == disabled));
+            match doc.query(key, W::Attribute("DISABLED".into())) {
+                V::Text(s) => assert!(disabled && s.is_empty()),
+                V::Missing => assert!(!disabled),
+                _ => panic!("unexpected disabled attribute"),
+            }
+            match doc.query(key, W::Attribute("tabIndex".into())) {
+                V::Text(s) => assert_eq!(s, index.unwrap().to_string()),
+                V::Missing => assert!(index.is_none()),
+                _ => panic!("unexpected tabindex"),
+            }
+        }
+    }
+
+    #[test]
+    fn choice_routes_follow_instances_across_reordering_and_expire_on_removal() {
+        let mut doc = ListenerDocument::default();
+        let router = crate::events::Router::default();
+        let project = |doc: &mut ListenerDocument, keys: &[u64]| {
+            doc.begin();
+            for &key in keys {
+                doc.push(key, None, "input", None, None, [].into_iter());
+            }
+            doc.finish();
+        };
+        project(&mut doc, &[1, 2]);
+        for key in [1, 2] {
+            let el = router.mount(None).unwrap();
+            router.set_radio(el, "group".into(), key == 1).unwrap();
+            doc.register_choice(key, router.script_choice(el, "select", &key.to_string()));
+        }
+        project(&mut doc, &[2, 1]);
+        assert!(matches!(doc.query(2, W::ChoiceBegin), V::Classes(m) if m == ["select", "2"]));
+        assert!(matches!(doc.query(1, W::ChoiceState), V::Number(0.0)));
+        assert!(matches!(
+            doc.query(2, W::ChoiceFinish(true)),
+            V::Bool(false)
+        ));
+        assert!(matches!(doc.query(1, W::ChoiceState), V::Number(1.0)));
+        project(&mut doc, &[1]);
+        project(&mut doc, &[1, 2]);
+        assert!(matches!(doc.query(2, W::ChoiceBegin), V::Missing));
+    }
 
     #[test]
     fn text_content_includes_anonymous_siblings_in_order_and_resets_on_reuse() {
@@ -398,7 +523,8 @@ mod tests {
             [3]
         );
         assert_eq!(nodes(doc.query(3, W::Previous)), [2]);
-        let V::EventPath(path, steps) = doc.query(3, W::EventPath(true)) else {
+        let V::EventPath(path, steps, true) = doc.query(3, W::EventPath(true, "click".into()))
+        else {
             panic!("missing path")
         };
         assert_eq!(path, ["3", "1"]);
@@ -415,7 +541,21 @@ mod tests {
                 (3, false, 3)
             ]
         );
-        let V::EventPath(_, steps) = doc.query(3, W::EventPath(false)) else {
+        let V::EventPath(_, load, false) = doc.query(3, W::EventPath(true, "load".into())) else {
+            panic!("load should end at Document")
+        };
+        assert_eq!(
+            load,
+            [
+                (2, true, 1),
+                (1, true, 1),
+                (0, true, 2),
+                (0, false, 2),
+                (1, false, 3),
+                (2, false, 3)
+            ]
+        );
+        let V::EventPath(_, steps, true) = doc.query(3, W::EventPath(false, "focus".into())) else {
             panic!("missing target")
         };
         assert_eq!(

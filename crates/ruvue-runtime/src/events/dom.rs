@@ -9,6 +9,7 @@ use std::{
 
 #[derive(Debug, Clone)]
 pub struct Target {
+    instance: Option<std::num::NonZeroU64>,
     pub element: Element,
     pub id: String,
     pub value: Option<String>,
@@ -16,6 +17,32 @@ pub struct Target {
     pub r#type: Option<&'static str>,
     pub checked: Option<bool>,
     pub indeterminate: Option<bool>,
+}
+
+impl Target {
+    /// Resolve a borrowed path or payload target during its synchronous listener.
+    /// Never resolve a retained target against another dispatch's document.
+    pub fn as_element(&self) -> Option<crate::app::WebElement> {
+        let instance = self.instance?;
+        CURRENT.with(|slot| {
+            let current = slot.borrow();
+            let event = current.as_ref()?;
+            let path = event.composed_path();
+            // Only accept references borrowed directly from this dispatch.
+            // A retained clone may have the same instance in a different document.
+            let payload_target = match &event.0.frame.payload {
+                Payload::Focus(t) | Payload::Submit(t) | Payload::Toggle(_, _, t) => t.as_ref(),
+                _ => None,
+            };
+            if path.is_empty()
+                || (!path.as_ptr_range().contains(&(self as *const Self))
+                    && !payload_target.is_some_and(|target| std::ptr::eq(self, target)))
+            {
+                return None;
+            }
+            crate::worker::listener_element(instance.get())
+        })
+    }
 }
 
 enum Payload {
@@ -34,6 +61,7 @@ enum Payload {
 }
 #[doc(hidden)]
 pub struct Frame {
+    pub(crate) render_slots: Option<(std::sync::Arc<[usize]>, usize)>,
     identity: u64,
     payload: Payload,
     path: Vec<Target>,
@@ -54,6 +82,7 @@ pub struct Frame {
 #[derive(Default)]
 #[doc(hidden)]
 pub struct Decision {
+    pub(crate) selection: Option<String>,
     drag: Option<super::drag::DragChanges>,
     form: Option<Vec<(String, String)>>,
     clipboard: Option<String>,
@@ -63,6 +92,11 @@ pub struct Decision {
 }
 impl Decision {
     pub fn apply(&self, c: &Context<'_>) {
+        if let Some(value) = &self.selection
+            && let Some(render) = &c.event.select_render
+        {
+            let _ = render.restored.set(Data::SelectValue(value.clone()));
+        }
         if let (Some(changes), Some(transfer)) = (&self.drag, c.data_transfer()) {
             transfer.apply(changes);
         }
@@ -90,6 +124,7 @@ impl Router {
             let checkbox = self.checkbox(el);
             let radio = self.radio_checked(el);
             Target {
+                instance: self.nodes.borrow().get(&el).and_then(|n| n.instance),
                 element: el,
                 id: self.id(el).unwrap_or_default(),
                 value: self.choice_value(el),
@@ -153,6 +188,11 @@ impl Router {
             _ => Payload::None,
         };
         Frame {
+            render_slots: e
+                .select_render
+                .as_ref()
+                .filter(|r| r.restored.get().is_none() && c.current_target == c.target())
+                .map(|r| (r.slots.clone(), r.selection)),
             identity: *e.identity.get_or_init(super::unique),
             payload,
             path,
@@ -266,7 +306,13 @@ impl Event {
     /// Copy the common standard fields for later inspection, never the control channel.
     pub fn snapshot(&self) -> Option<super::EventSnapshot> {
         let frame = &self.0.frame;
-        if !self.0.active.get() {
+        if !self.0.active.get()
+            || frame.current >= frame.path.len()
+            || (frame.phase == Phase::Target) != (frame.current == 0)
+            || !frame.time.is_finite()
+            || frame.time < 0.
+            || (self.default_prevented() && !frame.cancelable)
+        {
             return None;
         }
         Some(super::EventSnapshot {
@@ -313,11 +359,7 @@ impl Event {
         if !self.0.active.get() {
             return 0;
         }
-        match self.0.frame.phase {
-            Phase::Capture => 1,
-            Phase::Target => 2,
-            Phase::Bubble => 3,
-        }
+        self.0.frame.phase.number()
     }
     pub fn time_stamp(&self) -> f64 {
         self.0.frame.time
@@ -577,6 +619,125 @@ motion!(TransitionEvent, Transition, property_name);
 mod tests {
     use super::*;
     use crate::events::{Event as KernelEvent, Kind, Options};
+    #[test]
+    fn select_patch_changes_the_later_target_read_without_redispatch() {
+        for rendered in [false, true] {
+            let router = Router::default();
+            let parent = router.mount(None).unwrap();
+            let child = router.mount(Some(parent)).unwrap();
+            let seen = Rc::new(RefCell::new(Vec::new()));
+            for (node, capture) in [(parent, true), (child, false), (parent, false)] {
+                let seen = seen.clone();
+                router
+                    .listen(
+                        node,
+                        Kind::Change,
+                        Options {
+                            capture,
+                            ..Default::default()
+                        },
+                        move |r, c| {
+                            let frame = r.listener_frame(c);
+                            assert_eq!(frame.render_slots.is_some(), node == child);
+                            let mut decision = frame
+                                .run(|| {
+                                    let event = Event::current()?;
+                                    seen.borrow_mut().push((
+                                        event.identity(),
+                                        event.snapshot().unwrap().phase,
+                                        event.target().value.clone(),
+                                    ));
+                                    Ok(())
+                                })
+                                .unwrap();
+                            decision.selection = (rendered && node == child).then(|| "a".into());
+                            decision.apply(c);
+                        },
+                    )
+                    .unwrap();
+            }
+            let mut event =
+                KernelEvent::new(Kind::Change, Data::SelectValue("b".into()), true, false).unwrap();
+            event.watch_select_render(vec![4], 3);
+            router.dispatch(child, &event).unwrap();
+            let seen = seen.borrow();
+            let id = seen[0].0;
+            assert_eq!(
+                &*seen,
+                &[
+                    (id, Phase::Capture, Some("b".into())),
+                    (id, Phase::Target, Some("b".into())),
+                    (
+                        id,
+                        Phase::Bubble,
+                        Some(if rendered { "a" } else { "b" }.into())
+                    ),
+                ]
+            );
+        }
+    }
+    #[test]
+    fn snapshots_validate_phase_and_anonymous_path_positions() {
+        let router = Router::default();
+        let root = router.mount(None).unwrap();
+        router.set_id(root, Some("root")).unwrap();
+        let parent = router.mount(Some(root)).unwrap();
+        let child = router.mount(Some(parent)).unwrap();
+        let seen = Rc::new(Cell::new(false));
+        let called = seen.clone();
+        router
+            .listen(parent, Kind::Click, Options::default(), move |r, c| {
+                let mut retained = None;
+                r.listener_frame(c)
+                    .run(|| {
+                        let event = Event::current()?;
+                        let snapshot = event.snapshot().unwrap();
+                        assert_eq!(snapshot.kind, Kind::Click);
+                        assert_eq!(snapshot.phase, Phase::Bubble);
+                        assert_eq!(snapshot.event_phase(), 3);
+                        assert_eq!(snapshot.current_target_id(), "");
+                        assert_eq!(snapshot.composed_path().ids(), &["", "", "root"]);
+                        assert_eq!(snapshot.composed_path().current_index(), 1);
+                        assert!(!snapshot.default_prevented);
+                        event.prevent_default();
+                        assert!(event.snapshot().unwrap().default_prevented);
+                        assert!(!snapshot.default_prevented);
+                        retained = Some(event);
+                        Ok(())
+                    })
+                    .unwrap();
+                // Outside dispatch the phase is NONE and there is no live snapshot.
+                let expired = retained.unwrap();
+                assert_eq!(expired.event_phase(), 0);
+                assert!(expired.snapshot().is_none());
+                for invalidate in [
+                    (|f: &mut Frame| f.phase = Phase::Target) as fn(&mut Frame),
+                    |f| f.time = f64::NAN,
+                    |f| f.time = -1.,
+                    |f| f.name = "bad".into(),
+                    |f| f.current = f.path.len(),
+                    |f| {
+                        f.cancelable = false;
+                        f.initial = true;
+                    },
+                ] {
+                    let mut frame = r.listener_frame(c);
+                    invalidate(&mut frame);
+                    frame
+                        .run(|| {
+                            assert!(Event::current()?.snapshot().is_none());
+                            Ok(())
+                        })
+                        .unwrap();
+                }
+                called.set(true);
+            })
+            .unwrap();
+        let click =
+            KernelEvent::new(Kind::Click, Data::Pointer(Pointer::default()), true, true).unwrap();
+        router.dispatch(child, &click).unwrap();
+        assert!(seen.get());
+    }
     #[test]
     fn controls_are_scoped_and_passive_is_enforced() {
         for passive in [false, true] {

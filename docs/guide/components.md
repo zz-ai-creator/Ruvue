@@ -55,6 +55,8 @@ fn submit(title: String) -> Emit {
 
 ## Cross-package component contract
 
+Use raw identifiers for Rust keywords in `Props` and `Models`. For example, declare `r#type: Option<String>`, read `props.r#type` in Rust, and pass `<Choice type="radio"/>` in the calling template. The template and component manifest both use `type`.
+
 The [caller](../../tools/m37/App.rv) imports a [library component](../../tools/m37/Panel.rv) through Cargo. Both declare `count`. Named and default slot content reads the caller's value. Omitting the title renders fallback content using the library instance's value.
 
 - The child consumes `label` through `Props`. The caller's class joins the existing class on the single root. Here the parent stylesheet sets width while the child keeps its column layout and gap. The caller’s inline height of 120px overrides the child's inline 100px. The second instance keeps 100px.
@@ -62,6 +64,12 @@ The [caller](../../tools/m37/App.rv) imports a [library component](../../tools/m
 - One `Changed` reaches its parent once. Removing the instance with `v-if` clears its reference to `None`. Remounting resets its state while the sibling and parent retain theirs.
 
 Run `python tools/check-rust-library.py target/debug/ruvue.exe --composition` to exercise both Rust packages and check the slot diagnostic location.
+
+## Rust scoped slot listeners
+
+A [slot outlet](../../tools/events/ScopedTrigger.rv) can offer named attributes and event listeners. The [caller](../../tools/events/ScopedHost.rv) opts in with `<template #default="trigger"><TriggerButton v-bind="trigger">Save</TriggerButton></template>`. A plain child without that binding receives none of the outlet listeners.
+
+Use one root and one parameter. An outlet binding to a declared prop reads a field or getter on the provider. Native listeners and undeclared DOM attributes reach the concrete root. The caller still owns its children and local handlers. With `v-bind="trigger" @focus="enter()"`, the provided focus listener runs before the caller's listener. Reversing the attributes reverses their order. See the [order test](../../tools/events/ScopedOrder.rv).
 
 ## Click modifiers in Rust row handlers
 

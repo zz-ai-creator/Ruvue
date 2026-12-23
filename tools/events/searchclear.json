@@ -1,0 +1,6 @@
+[
+ {"click":"Open"},{"focus":"Query"},{"type":"a"},{"assertVisible":"SeenBIa!"},
+ {"key":"Escape"},{"assertFocused":"Query"},{"assertVisible":"Query=!"},{"assertVisible":"SeenBIaISP!"},
+ {"focus":"Locked"},{"type":"b"},{"key":"Escape"},{"assertFocused":"Locked"},{"assertVisible":"Locked=b!"},
+ {"focus":"Query"},{"key":"Escape"},{"assertVisible":"ResultBIaISPKC!"}
+]

@@ -1,0 +1,59 @@
+[
+  {
+    "key": "Tab"
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "assertFocused": "More"
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "assertFocused": "Back"
+  },
+  {
+    "clickAt": [
+      200,
+      220
+    ]
+  },
+  {
+    "assertFocused": null
+  },
+  {
+    "assertVisible": "LogF!"
+  },
+  {
+    "key": "Escape"
+  },
+  {
+    "assertVisible": "LogFN!"
+  },
+  {
+    "assertFocused": null
+  },
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "More"
+  },
+  {
+    "key": "Shift+Tab"
+  },
+  {
+    "assertFocused": "Done"
+  },
+  {
+    "key": "Escape"
+  },
+  {
+    "assertFocused": "Open"
+  },
+  {
+    "assertVisible": "LogFNFC!"
+  }
+]

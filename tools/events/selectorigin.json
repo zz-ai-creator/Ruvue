@@ -1,0 +1,131 @@
+[
+  {
+    "focus": "Middle"
+  },
+  {
+    "key": "ArrowDown"
+  },
+  {
+    "assertVisible": "Log Ie Ce!"
+  },
+  {
+    "key": "ArrowUp"
+  },
+  {
+    "assertVisible": "Log Ie Ce Ib Cb!"
+  },
+  {
+    "key": "Home"
+  },
+  {
+    "assertVisible": "Log Ie Ce Ib Cb Ia Ca!"
+  },
+  {
+    "key": "End"
+  },
+  {
+    "assertVisible": "Log Ie Ce Ib Cb Ia Ca If Cf!"
+  },
+  {
+    "focus": "First"
+  },
+  {
+    "key": "ArrowUp"
+  },
+  {
+    "assertVisible": "Log Ie Ce Ib Cb Ia Ca If Cf!"
+  },
+  {
+    "key": "ArrowDown"
+  },
+  {
+    "assertVisible": "Log Ie Ce Ib Cb Ia Ca If Cf Ia Ca!"
+  },
+  {
+    "focus": "Last"
+  },
+  {
+    "key": "ArrowDown"
+  },
+  {
+    "assertVisible": "Log Ie Ce Ib Cb Ia Ca If Cf Ia Ca!"
+  },
+  {
+    "key": "ArrowUp"
+  },
+  {
+    "assertVisible": "Log Ie Ce Ib Cb Ia Ca If Cf Ia Ca If Cf!"
+  },
+  {
+    "focus": "Missing"
+  },
+  {
+    "key": "ArrowUp"
+  },
+  {
+    "assertVisible": "Log Ie Ce Ib Cb Ia Ca If Cf Ia Ca If Cf!"
+  },
+  {
+    "key": "ArrowDown"
+  },
+  {
+    "assertVisible": "Log Ie Ce Ib Cb Ia Ca If Cf Ia Ca If Cf Ia Ca!"
+  },
+  {
+    "key": "PageUp"
+  },
+  {
+    "assertVisible": "Log Ie Ce Ib Cb Ia Ca If Cf Ia Ca If Cf Ia Ca!"
+  },
+  {
+    "key": "PageDown"
+  },
+  {
+    "assertVisible": "Log Ie Ce Ib Cb Ia Ca If Cf Ia Ca If Cf Ia Ca Ib Cb!"
+  },
+  {
+    "focus": "Middle"
+  },
+  {
+    "key": "PageUp"
+  },
+  {
+    "assertVisible": "Log Ie Ce Ib Cb Ia Ca If Cf Ia Ca If Cf Ia Ca Ib Cb Ia Ca!"
+  },
+  {
+    "key": "PageDown"
+  },
+  {
+    "assertVisible": "Log Ie Ce Ib Cb Ia Ca If Cf Ia Ca If Cf Ia Ca Ib Cb Ia Ca If Cf!"
+  },
+  {
+    "focus": "First"
+  },
+  {
+    "key": "PageUp"
+  },
+  {
+    "assertVisible": "Log Ie Ce Ib Cb Ia Ca If Cf Ia Ca If Cf Ia Ca Ib Cb Ia Ca If Cf!"
+  },
+  {
+    "key": "PageDown"
+  },
+  {
+    "assertVisible": "Log Ie Ce Ib Cb Ia Ca If Cf Ia Ca If Cf Ia Ca Ib Cb Ia Ca If Cf Ie Ce!"
+  },
+  {
+    "focus": "Last"
+  },
+  {
+    "key": "PageUp"
+  },
+  {
+    "assertVisible": "Log Ie Ce Ib Cb Ia Ca If Cf Ia Ca If Cf Ia Ca Ib Cb Ia Ca If Cf Ie Ce Ib Cb!"
+  },
+  {
+    "key": "PageDown"
+  },
+  {
+    "assertVisible": "Log Ie Ce Ib Cb Ia Ca If Cf Ia Ca If Cf Ia Ca Ib Cb Ia Ca If Cf Ie Ce Ib Cb!"
+  }
+]

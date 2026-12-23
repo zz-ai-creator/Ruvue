@@ -1,0 +1,4 @@
+[
+  {"assertVisible":"Log!"},{"advanceMs":50},{"click":"Stop"},
+  {"assertVisible":"Log101!"},{"advanceMs":400},{"assertVisible":"Log101!"}
+]

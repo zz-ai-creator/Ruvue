@@ -1,0 +1,5 @@
+<template><button :aria-label="aria_label"><span><slot/></span></button></template>
+<script lang="rust">
+struct Props { aria_label:Option<String> }
+#[derive(Default)] struct State {}
+</script>

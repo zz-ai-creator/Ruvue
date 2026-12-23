@@ -6,6 +6,7 @@
       </a>
       <div dir="ltr"><button id="next" class="crumb">Next</button></div>
       <text>{{ log }}</text>
+      <text>{{ direction }}</text>
     </nav>
   </window>
 </template>
@@ -18,6 +19,13 @@
 import {document} from "ruvue/host"
 const page=ref("page")
 const log=ref("")
+const direction=ref("Pending")
+document.defaultView.requestAnimationFrame(() => {
+  if(document.getElementById("link").matches(":dir(rtl)") &&
+     document.getElementById("next").matches(":dir(ltr)")) {
+    direction.value="Inherited RTL and explicit LTR"
+  }
+})
 function check() {
   if(document.getElementById("link").matches("a:dir( RTL )") &&
      !document.getElementById("next").matches(":dir(rtl)")) log.value+="Y"

@@ -1,0 +1,7 @@
+<script lang="rust">
+struct Props { r#type: Option<String> }
+struct Models { r#move: Option<String> }
+</script>
+<template>
+  <input :aria-label="type" v-model="move"/>
+</template>

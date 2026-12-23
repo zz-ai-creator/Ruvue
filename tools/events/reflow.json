@@ -1,0 +1,5 @@
+[
+  {"click":"Start"},{"assertVisible":"Size 120/168/true!"},
+  {"click":"Change"},{"assertVisible":"Size 220/168/false!"},
+  {"click":"Change"},{"assertVisible":"Size 120/168/true!"}
+]

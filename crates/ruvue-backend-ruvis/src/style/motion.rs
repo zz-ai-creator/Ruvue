@@ -471,10 +471,13 @@ fn validate(key: &str, keys: &[CssKey], at: usize) -> Result<(), Error> {
     };
     for value in values {
         let compatible = match (first, value) {
-            (CssValue::Transform(a), CssValue::Transform(b)) => a
-                .iter()
-                .zip(b)
-                .all(|(a, b)| std::mem::discriminant(a) == std::mem::discriminant(b)),
+            (CssValue::Transform(a), CssValue::Transform(b)) => a.iter().zip(b).all(|(a, b)| {
+                matches!(
+                    (a, b),
+                    (CssOp::Translate(_), CssOp::ViewportTranslate(_))
+                        | (CssOp::ViewportTranslate(_), CssOp::Translate(_))
+                ) || std::mem::discriminant(a) == std::mem::discriminant(b)
+            }),
             (CssValue::Path(a, _), CssValue::Path(b, _)) => {
                 a.len() == b.len()
                     && a.iter()

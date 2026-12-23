@@ -123,7 +123,20 @@ pub(super) fn prepare(
     }
     // With block siblings, explicit runs can be independent text leaves.
     // Never silently split a raw sentence around a control.
+    // A single span can own the entire shaped leaf, including its line
+    // metrics. Keep mixed sentences together for shaping and wrapping.
+    let lone_span = tag == "div" && explicit_runs && {
+        let mut items = n
+            .children
+            .iter()
+            .filter(|c| !matches!(&c.content, Some(Content::Literal(s)) if s.trim().is_empty()));
+        items
+            .next()
+            .is_some_and(|c| c.tag == "span" && !c.children.is_empty())
+            && items.next().is_none()
+    };
     let separate = flex_items
+        || lone_span
         || (tag == "div" || tag == "label" && explicit_runs)
             && n.children.iter().any(|c| !phrasing(c));
     if separate {
@@ -176,6 +189,12 @@ pub(super) fn prepare(
         for c in n.inline_children.iter().flat_map(UiNode::descendants) {
             if !phrasing(c)
                 || c.attributes.iter().any(|a| {
+                    if c.tag == "span"
+                        && a.name == "id"
+                        && matches!(a.role, Role::Binding | Role::Literal)
+                    {
+                        return false;
+                    }
                     c.tag != "span"
                         || (!matches!(a.name.as_str(), "class" | "lang")
                             && !ruvue_compiler::elements::metadata_attribute(
@@ -202,6 +221,51 @@ pub(super) fn prepare(
                 _ => {}
             }
         }
+        // Span boundaries belong to the logical document, not the shaping
+        // engine. A one-based parent index disambiguates adjacent empty spans.
+        fn spans(
+            n: &UiNode,
+            parent: u32,
+            cursor: &mut u32,
+            link: &mut Link,
+            binding: &impl Fn(&str, usize) -> Result<String, Diagnostic>,
+        ) -> Result<(), Diagnostic> {
+            let slot = if n.tag == "span" {
+                let a = n.attributes.iter().find(|a| a.name == "id");
+                let bound = a.is_some_and(|a| a.role == Role::Binding);
+                let id = match a {
+                    Some(a) if bound => binding(&a.value, a.byte)?,
+                    Some(a) => a.value.clone(),
+                    None => String::new(),
+                };
+                let classes = n
+                    .attributes
+                    .iter()
+                    .filter(|a| a.name == "class")
+                    .map(|a| a.value.as_str())
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                link.run_ids.push((*cursor, 0, bound, id, parent, classes));
+                Some(link.run_ids.len() as u32)
+            } else {
+                None
+            };
+            if n.content.is_some() || n.tag == "br" {
+                *cursor += 1;
+            }
+            for child in &n.children {
+                spans(child, slot.unwrap_or(parent), cursor, link, binding)?;
+            }
+            if let Some(index) = slot {
+                let item = &mut link.run_ids[index as usize - 1];
+                item.1 = *cursor - item.0;
+            }
+            Ok(())
+        }
+        let mut cursor = 0;
+        for child in &n.inline_children {
+            spans(child, 0, &mut cursor, link, binding)?;
+        }
         // The runtime joins interpolation values before measuring the text.
         n.attributes.push(ruvue_compiler::Attribute {
             name: "text".into(),
@@ -214,10 +278,22 @@ pub(super) fn prepare(
     Ok(())
 }
 
-pub(super) fn semantics(n: &UiNode, link: &mut Link) -> Result<bool, String> {
+pub(super) fn semantics(
+    n: &UiNode,
+    link: &mut Link,
+    header_scope: Option<&str>,
+) -> Result<bool, String> {
     let role = match n.source_tag.as_str() {
         "nav" => "navigation",
         "ol" | "ul" => "list",
+        "table" => "table",
+        "tr" => "row",
+        "td" => "cell",
+        "th" => match header_scope {
+            Some("row") => "rowheader",
+            Some("col") | None => "columnheader",
+            _ => return Err("Expected th scope=col or row".into()),
+        },
         "li" => "listitem",
         "fieldset" => "group",
         "hr" => "separator",
@@ -229,7 +305,7 @@ pub(super) fn semantics(n: &UiNode, link: &mut Link) -> Result<bool, String> {
         .role
         .as_deref()
         .is_some_and(|explicit| explicit != role)
-        || (role != "link" && link.click.is_some())
+        || (!matches!(role, "link" | "columnheader" | "rowheader") && link.click.is_some())
     {
         return Err(format!("Unexpected role or activation on {}", n.source_tag));
     }

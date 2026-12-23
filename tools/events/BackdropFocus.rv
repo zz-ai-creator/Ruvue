@@ -1,0 +1,37 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { outer:bool, inner:bool, log:String }
+impl State {
+    fn show(&mut self){self.outer=true}
+    fn more(&mut self){self.inner=true}
+    fn hide(&mut self){self.inner=false}
+    fn focused(&mut self){self.log.push('F')}
+    fn cancel(&mut self,tasks:&mut Tasks<Self>){
+        if tasks.host().document().active_element().is_none(){self.log.push('N')}
+        else {self.log.push('C');self.outer=false}
+    }
+}
+</script>
+<template>
+  <window width="420px" height="300px">
+    <button @click="show()">Open</button>
+    <text>Log{{ log }}!</text>
+    <dialog v-model="outer" width="100%" height="100%" @cancel.prevent="cancel()">
+      <div class="stack">
+        <button @focus="focused()" @click="more()">More</button>
+        <button>Done</button>
+        <dialog v-model="inner" width="100%" height="100%">
+          <div class="stack">
+            <div role="group" class="backdrop" dismiss-focus="clear-within-modal" @click="hide()"/>
+            <button>Back</button>
+          </div>
+        </dialog>
+      </div>
+    </dialog>
+  </window>
+</template>
+<style scoped>
+.stack {display:flex;flex-direction:column;width:100%;height:100%;}
+.backdrop {position:absolute;inset:0;background:#00000066;}
+button {height:32px;}
+</style>

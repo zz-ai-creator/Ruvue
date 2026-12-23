@@ -1,0 +1,35 @@
+[
+  {
+    "focus": "Close"
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "advanceMs": 95
+  },
+  {
+    "assertFocused": "Close"
+  },
+  {
+    "advanceMs": 5
+  },
+  {
+    "assertFocused": null
+  },
+  {
+    "assertHidden": "Close"
+  },
+  {
+    "assertVisible": "Log!"
+  },
+  {
+    "key": "Shift+Tab"
+  },
+  {
+    "assertFocused": "Open"
+  },
+  {
+    "assertVisible": "LogF!"
+  }
+]

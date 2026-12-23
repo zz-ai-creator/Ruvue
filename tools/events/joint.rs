@@ -65,6 +65,7 @@ fn raw_edges() {
             Kind::Keydown,
         ] {
             let count = seen.clone();
+            let input = Rc::downgrade(&tree);
             tree.router
                 .listen(root, k, Options::default(), move |r, c| {
                     count.set(count.get() + 1);
@@ -73,6 +74,10 @@ fn raw_edges() {
                     }
                     match c.event.data() {
                         Data::Pointer(p) if k == Kind::Pointerdown => {
+                            assert_eq!(
+                                input.upgrade().unwrap().client_rect(box_el),
+                                Some([0., 0., 64., 64.])
+                            );
                             assert_eq!(p.client_x, 12.);
                             assert!(p.modifiers.shift_key);
                             r.set_pointer_capture(box_el, p.pointer_id).unwrap();
@@ -122,6 +127,7 @@ fn raw_edges() {
             tilt: None,
         };
         assert!(scene.preview_pointer(edge(12., ui::PointerPhase::Start), 0, mods));
+        assert_eq!(tree.client_rect(box_el), None);
         assert_eq!(scene.pointer_capture(u64::MAX), Some(h));
         assert!(!scene.preview_pointer(edge(120., ui::PointerPhase::Move), -1, mods));
         assert!(!scene.preview_pointer(edge(120., ui::PointerPhase::End), 0, mods));

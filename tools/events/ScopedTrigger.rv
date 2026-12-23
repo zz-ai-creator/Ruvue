@@ -1,0 +1,21 @@
+<template>
+  <div>
+    <span v-show="false" :id="hint_id">Save changes</span>
+    <slot :aria-label="caption" :aria-describedby="hint_id" @focus="enter()" @blur="hide()"/>
+    <dialog popover="hint" width="auto" height="auto" gap="0px" v-model="open">
+      <div role="tooltip">Save changes</div>
+    </dialog>
+  </div>
+</template>
+<script lang="rust">
+#[derive(Default)]
+struct State { open:bool }
+struct Props { hint_id:String }
+fn caption(props:&Props)->Option<String>{(props.hint_id=="help").then(||"Save document".into())}
+impl State {
+    fn enter(&mut self,tasks:&mut Tasks<Self>){
+        tasks.after("delay",250,|s|s.open=true).unwrap();
+    }
+    fn hide(&mut self,tasks:&mut Tasks<Self>){tasks.cancel("delay");self.open=false;}
+}
+</script>

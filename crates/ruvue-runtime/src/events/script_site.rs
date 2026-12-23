@@ -20,6 +20,7 @@ pub struct ScriptSite {
     method: String,
     row: String,
     action: String,
+    pub(crate) generation: Option<String>,
 }
 /// Weak view of the same live properties used for platform activation.
 /// The worker may dispatch recursively between begin and finish.
@@ -30,6 +31,7 @@ pub struct ScriptChoice {
     selected: Weak<RefCell<Selection>>,
     pending: RefCell<Vec<ChoiceUndo>>,
     model: String,
+    generation: Option<String>,
     row: String,
 }
 impl Router {
@@ -41,11 +43,18 @@ impl Router {
             selected: Rc::downgrade(&self.selected),
             pending: Default::default(),
             model: model.into(),
+            generation: None,
             row: row.into(),
         }
     }
 }
 impl ScriptChoice {
+    #[doc(hidden)]
+    pub fn with_generation(mut self, generation: Option<String>) -> Self {
+        self.generation = generation;
+        self
+    }
+
     pub(crate) fn state(&self) -> Option<CheckboxState> {
         let nodes = self.nodes.upgrade()?;
         let nodes = nodes.borrow();
@@ -60,13 +69,15 @@ impl ScriptChoice {
             node.checkbox
         }
     }
-    pub(crate) fn begin(&self) -> Option<[String; 2]> {
+    pub(crate) fn begin(&self) -> Option<Vec<String>> {
         let nodes = self.nodes.upgrade()?;
         let selected = self.selected.upgrade()?;
         let old = ChoiceUndo::snapshot(self.at, &nodes, &selected)?;
         old.apply(self.at, &nodes, &selected);
         self.pending.borrow_mut().push(old);
-        Some([self.model.clone(), self.row.clone()])
+        let mut args = vec![self.model.clone(), self.row.clone()];
+        args.extend(self.generation.clone());
+        Some(args)
     }
     pub(crate) fn finish(&self, cancel: bool) -> Option<bool> {
         let old = self.pending.borrow_mut().pop()?;
@@ -98,10 +109,18 @@ impl Site {
             method: method.into(),
             row: row.into(),
             action: action.into(),
+            generation: None,
         })
     }
 }
 impl ScriptSite {
+    /// Keep the same mount guard for script and platform template calls.
+    #[doc(hidden)]
+    pub fn with_generation(mut self, generation: Option<String>) -> Self {
+        self.generation = generation;
+        self
+    }
+
     pub(crate) fn alive(&self) -> bool {
         self.listener.upgrade().is_some_and(|l| !l.removed.get())
     }
@@ -168,6 +187,7 @@ impl ScriptSite {
             path: &path,
             current_index: usize::from(!same),
             script_path: None,
+            reaches_document: true,
             first_listener: None,
             passive: l.options.passive,
             transfer_output: None,

@@ -1,0 +1,47 @@
+[
+  {
+    "inspect": "Read"
+  },
+  {
+    "click": "Read"
+  },
+  {
+    "assertVisible": "SeenR!"
+  },
+  {
+    "click": "Cycle"
+  },
+  {
+    "inspect": "Read"
+  },
+  {
+    "click": "Read"
+  },
+  {
+    "assertVisible": "SeenRL!"
+  },
+  {
+    "click": "Cycle"
+  },
+  {
+    "inspect": "Read"
+  },
+  {
+    "click": "Read"
+  },
+  {
+    "assertVisible": "SeenRLR!"
+  },
+  {
+    "click": "Cycle"
+  },
+  {
+    "inspect": "Read"
+  },
+  {
+    "click": "Read"
+  },
+  {
+    "assertVisible": "SeenRLRR!"
+  }
+]

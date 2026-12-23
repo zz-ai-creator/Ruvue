@@ -63,3 +63,21 @@ ruvue check tools/m35/Viewport.rv --scenario tools/m35/viewport.json --engine na
 | 点击无效或无法取消 | 查[事件接口](../reference/events.zh-CN.md)、处理器签名、禁用状态和传播阶段。事后通知不能撤销已执行的默认行为。 |
 | 脚本查不到元素或尺寸 | 区分未挂载、无匹配与布局尚未交付。按 [Web API](../script-api.zh-CN.md) 核对时序和引擎。 |
 | 保存后没有变化 | 确认处于 `--watch` 会话，检查[热更新](reload.zh-CN.md)诊断和宿主指纹，再决定是否重启。 |
+
+### 一次编译多个场景
+
+使用 `ruvue test App.rv --matrix cases.json --json` 编译一个入口，每个场景启动独立的宿主进程。
+同一次运行只能选择 `--matrix` 或 `--scenario`。场景路径均相对于工作目录。
+
+```json
+[
+  {"id":"day","scenario":"open.json","theme":"light","scale":1},
+  {"id":"night","scenario":"open.json","theme":"dark","scale":2}
+]
+```
+
+每项都需要唯一的非空 ID 和场景路径。各项可独立覆盖 theme、motion、width、height 和 scale。
+保留各档截图时，请在场景中指定不同输出路径。命令在编译前检查矩阵格式。
+某项失败后仍会运行后续场景。`cases` 内每项包含 `id`、`exitCode` 和原单场景报告 `result`。
+任意一项失败时，整个命令返回失败。
+使用 `--matrix` 时忽略包清单中的默认场景，每项单独指定场景。

@@ -93,6 +93,11 @@ fn main() {
                 });
             }
             let stats = region.change();
+            if radio {
+                // An even number of switches returns to the post-warm-up selection.
+                assert_eq!(tree.radio_checked(at), Some(!cancel));
+                assert_eq!(tree.radio_checked(peer), Some(cancel));
+            }
             let notifications = if matches!(mode, "notify" | "radio-switch") {
                 1000
             } else {

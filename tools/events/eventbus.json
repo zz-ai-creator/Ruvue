@@ -1,0 +1,5 @@
+[
+  {"click":"Install"},{"assertVisible":"LogTAIBC!"},
+  {"click":"Replay"},{"assertVisible":"LogTAIBCRSDLE!"},
+  {"click":"Phases"},{"assertVisible":"LogABL/BLS!"}
+]

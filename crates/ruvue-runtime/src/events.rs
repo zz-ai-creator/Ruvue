@@ -3,8 +3,9 @@
 pub use crate::scoped_thread_local;
 pub mod dom;
 mod event_target;
-pub(crate) use event_target::propagation;
 pub use event_target::{AbortController, AbortSignal, EventListener, EventName};
+pub use ruvue_web::events::Phase;
+use ruvue_web::events::propagation;
 mod clipboard;
 mod drag;
 pub use drag::{DataTransfer, DragSession, ScopedTransfer};
@@ -40,12 +41,6 @@ pub struct Options {
     pub capture: bool,
     pub once: bool,
     pub passive: bool,
-}
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Phase {
-    Capture,
-    Target,
-    Bubble,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Error {
@@ -123,7 +118,7 @@ pub struct Transfer {
 #[derive(Clone, Debug)]
 pub enum Data {
     Base,
-    /// Editor value at user commitment, before any blur handler runs.
+    /// Editor value on a plain Event (commit, search or native search clear).
     TextCommit(String),
     /// Selected option value at dispatch. Both notifications use Event.
     SelectValue(String),
@@ -182,7 +177,13 @@ struct Custom {
     detail: Box<dyn std::any::Any>,
     composed: bool,
 }
+struct SelectRender {
+    slots: std::sync::Arc<[usize]>,
+    selection: usize,
+    restored: std::cell::OnceCell<Data>,
+}
 pub struct Event {
+    select_render: Option<Box<SelectRender>>,
     identity: std::cell::OnceCell<u64>,
     custom: Option<Custom>,
     kind: Kind,
@@ -206,7 +207,9 @@ impl Event {
             Data::Base => "Event",
             Data::SelectValue(_) if matches!(kind, Kind::Input | Kind::Change) => "Event",
             Data::SelectValue(_) => return Err(Error::WrongInterface),
-            Data::TextCommit(_) if kind == Kind::Change => "Event",
+            Data::TextCommit(_) if matches!(kind, Kind::Input | Kind::Change | Kind::Search) => {
+                "Event"
+            }
             Data::TextCommit(_) => return Err(Error::WrongInterface),
             Data::Mouse(_) => "MouseEvent",
             Data::Wheel { .. } => "WheelEvent",
@@ -236,6 +239,7 @@ impl Event {
             cancelable,
             active: Cell::new(false),
             prevented: Cell::new(false),
+            select_render: None,
         })
     }
     /// DOM CustomEvent. The payload stays on the dispatch thread.
@@ -255,6 +259,7 @@ impl Event {
             cancelable: init.cancelable,
             active: Cell::new(false),
             prevented: Cell::new(false),
+            select_render: None,
         }
     }
     pub fn event_type(&self) -> &str {
@@ -268,7 +273,26 @@ impl Event {
     pub fn kind(&self) -> Kind {
         self.kind
     }
+    #[doc(hidden)]
+    pub fn watch_select_render(
+        &mut self,
+        slots: impl Into<std::sync::Arc<[usize]>>,
+        selection: usize,
+    ) {
+        if self.kind == Kind::Change && matches!(&self.data, Data::SelectValue(_)) {
+            self.select_render = Some(Box::new(SelectRender {
+                slots: slots.into(),
+                selection,
+                restored: Default::default(),
+            }));
+        }
+    }
     pub fn data(&self) -> &Data {
+        if let Some(render) = &self.select_render
+            && let Some(value) = render.restored.get()
+        {
+            return value;
+        }
         &self.data
     }
     pub fn default_prevented(&self) -> bool {
@@ -349,50 +373,7 @@ impl EventSnapshot {
         self.kind.spec().name
     }
     pub fn event_phase(&self) -> u8 {
-        match self.phase {
-            Phase::Capture => 1,
-            Phase::Target => 2,
-            Phase::Bubble => 3,
-        }
-    }
-    #[doc(hidden)]
-    pub fn from_projection(
-        name: &str,
-        phase: f64,
-        time_stamp: f64,
-        flags: [bool; 5],
-        path: &str,
-    ) -> crate::Result<Self> {
-        let bad = || crate::Error::Type("Invalid native event snapshot".into());
-        let kind = Kind::parse(name).ok_or_else(bad)?;
-        let phase = match phase {
-            1.0 => Phase::Capture,
-            2.0 => Phase::Target,
-            3.0 => Phase::Bubble,
-            _ => return Err(bad()),
-        };
-        let path = EventPath::from_event_json(path)?;
-        if !time_stamp.is_finite()
-            || time_stamp < 0.
-            || (phase == Phase::Target) != (path.current == 0)
-        {
-            return Err(bad());
-        }
-        let [bubbles, cancelable, default_prevented, is_trusted, composed] = flags;
-        if default_prevented && !cancelable {
-            return Err(bad());
-        }
-        Ok(Self {
-            kind,
-            phase,
-            time_stamp,
-            bubbles,
-            cancelable,
-            default_prevented,
-            is_trusted,
-            composed,
-            path,
-        })
+        self.phase.number()
     }
 }
 /// A listener may retain copied payloads but cannot retain dispatch authority.
@@ -407,6 +388,7 @@ pub struct Context<'a> {
     path: &'a [Element],
     current_index: usize,
     script_path: Option<&'a ScriptPath<'a>>,
+    reaches_document: bool,
     first_listener: Option<Token>,
     passive: bool,
     transfer_output: Option<&'a RefCell<Option<String>>>,
@@ -566,6 +548,7 @@ impl ChoiceUndo {
 struct Node {
     instance: Option<std::num::NonZeroU64>,
     disabled_control: bool,
+    detached: bool,
     scroll: [f64; 2],
     id: Option<String>,
     radio: Option<Rc<str>>,
@@ -593,6 +576,9 @@ enum ClickBoundary {
 
 #[derive(Default)]
 pub struct Router {
+    // Separate listener lists above the element path. They are not layout nodes
+    // and must never affect element queries, hit testing or logical ancestry.
+    environment: Cell<Option<[Element; 2]>>,
     clicking: RefCell<std::collections::HashSet<Element>>,
     path_revision: Cell<u64>,
     origin: std::cell::OnceCell<Instant>,
@@ -607,26 +593,32 @@ pub struct Outcome {
     pub target_alive: bool,
 }
 impl Router {
+    #[doc(hidden)]
+    pub fn environment_target(&self, window: bool) -> Element {
+        let targets = self.environment.get().unwrap_or_else(|| {
+            let targets = [self.mount(None).unwrap(), self.mount(None).unwrap()];
+            self.environment.set(Some(targets));
+            targets
+        });
+        targets[usize::from(window)]
+    }
     /// Nearest common inclusive ancestor of two still-mounted event targets.
     pub fn common_target(&self, a: Element, b: Element) -> Option<Element> {
         let nodes = self.nodes.borrow();
-        if a == b {
-            return nodes.contains_key(&a).then_some(a);
+        // Both cursors walk both parent chains. Switching heads at the
+        // root cancels the depth difference without allocating a path.
+        let (mut left, mut right) = (Some(a), Some(b));
+        while left != right {
+            left = match left {
+                Some(id) => nodes.get(&id)?.parent,
+                None => Some(b),
+            };
+            right = match right {
+                Some(id) => nodes.get(&id)?.parent,
+                None => Some(a),
+            };
         }
-        let mut path = std::collections::HashSet::new();
-        let mut cursor = Some(a);
-        while let Some(id) = cursor {
-            path.insert(id);
-            cursor = nodes.get(&id)?.parent;
-        }
-        cursor = Some(b);
-        while let Some(id) = cursor {
-            if path.contains(&id) {
-                return Some(id);
-            }
-            cursor = nodes.get(&id)?.parent;
-        }
-        None
+        left.filter(|id| nodes.contains_key(id))
     }
     /// A worker may finish an isolated notification only when nobody else
     /// can observe the callback's propagation or cancellation decision.
@@ -640,6 +632,9 @@ impl Router {
         let nodes = self.nodes.borrow();
         ctx.composed_path()
             .iter()
+            .chain(self.environment.get().iter().flatten().take(
+                ruvue_web::events::environment_len(ctx.reaches_document, ctx.event.event_type()),
+            ))
             .filter_map(|key| nodes.get(key))
             .flat_map(|node| node.listeners.iter())
             .all(|l| l.id == current || l.removed.get() || l.kind != ctx.event.kind())
@@ -659,9 +654,25 @@ impl Router {
             {
                 return true;
             }
+            if node.detached {
+                return false;
+            }
             cursor = node.parent;
         }
-        false
+        self.environment
+            .get()
+            .iter()
+            .flatten()
+            .enumerate()
+            .any(|(index, key)| {
+                nodes.get(key).is_some_and(|node| {
+                    node.listeners.iter().any(|l| {
+                        !l.removed.get()
+                            && kinds.contains(&l.kind)
+                            && index < ruvue_web::events::environment_len(true, l.kind.spec().name)
+                    })
+                })
+            })
     }
     /// Sever the edge to the still-mounted parent before terminal events.
     /// Listeners and descendant links remain valid until unmount.
@@ -674,6 +685,7 @@ impl Router {
                 Some(parent) if removed.contains(&parent) => root = parent,
                 _ => {
                     node.parent = None;
+                    node.detached = true;
                     break;
                 }
             }
@@ -715,11 +727,7 @@ impl Router {
         use crate::Value as V;
         let event = ctx.event;
         let origin = *self.origin.get_or_init(Instant::now);
-        let phase = match ctx.phase {
-            Phase::Capture => 1.,
-            Phase::Target => 2.,
-            Phase::Bubble => 3.,
-        };
+        let phase = f64::from(ctx.phase.number());
         let nodes = self.nodes.borrow();
         let id = |key: &Element| {
             nodes
@@ -762,15 +770,23 @@ impl Router {
                         PathValues(ctx.path.iter().map(|key| {
                             nodes.get(key).and_then(|node| node.instance).map(MountKey)
                         }));
-                    let encoded = serde_json::to_string(&(ids, keys)).expect("event path");
+                    // Connectivity belongs to the frozen path, not the live
+                    // tree. A nested dispatch builds a separate path and cache.
+                    let encoded = if ctx.reaches_document {
+                        serde_json::to_string(&(ids, keys))
+                    } else {
+                        serde_json::to_string(&(ids, keys, false))
+                    }
+                    .expect("event path");
                     *entry = Some((revision, encoded));
                 }
-                let (_, pair) = entry.as_ref().unwrap();
-                // The wire format is [currentIndex, ids, keys]. Only the
-                // current index changes when the same path is visited again.
-                let mut encoded = String::with_capacity(pair.len() + 22);
+                let (_, columns) = entry.as_ref().unwrap();
+                // Prepend the current index to [ids, keys, ...]. Copy the
+                // already escaped bytes directly, including the closing ']'.
+                let mut encoded = String::with_capacity(columns.len() + 22);
                 use std::fmt::Write;
-                write!(&mut encoded, "[{},{}", ctx.current_index, &pair[1..]).unwrap();
+                write!(&mut encoded, "[{},", ctx.current_index).unwrap();
+                encoded.push_str(&columns[1..]);
                 out.push(V::String(encoded));
                 return;
             }
@@ -781,7 +797,11 @@ impl Router {
                         .iter()
                         .map(|key| nodes.get(key).and_then(|node| node.instance).map(MountKey)),
                 );
-                serde_json::to_string(&(ctx.current_index, ids, keys))
+                if ctx.reaches_document {
+                    serde_json::to_string(&(ctx.current_index, ids, keys))
+                } else {
+                    serde_json::to_string(&(ctx.current_index, ids, keys, false))
+                }
             } else {
                 serde_json::to_string(&(ctx.current_index, ids))
             }
@@ -801,6 +821,7 @@ impl Router {
             Node {
                 instance: None,
                 disabled_control: false,
+                detached: false,
                 scroll: [0.; 2],
                 parent,
                 id: None,
@@ -934,18 +955,19 @@ impl Router {
         Self::remove_from(&self.nodes, at, id)
     }
     fn remove_from(nodes: &RefCell<HashMap<Element, Node>>, at: Element, id: Token) -> bool {
+        Self::take_listener(nodes, at, id).is_some()
+    }
+    fn take_listener(
+        nodes: &RefCell<HashMap<Element, Node>>,
+        at: Element,
+        id: Token,
+    ) -> Option<Rc<Listener>> {
         let mut nodes = nodes.borrow_mut();
-        let Some(n) = nodes.get_mut(&at) else {
-            return false;
-        };
-        let Some(i) = n.listeners.iter().position(|l| l.id == id) else {
-            return false;
-        };
+        let n = nodes.get_mut(&at)?;
+        let i = n.listeners.iter().position(|l| l.id == id)?;
         let old = n.listeners.remove(i);
         old.removed.set(true);
-        drop(nodes);
-        drop(old);
-        true
+        Some(old)
     }
     pub fn dispatch(&self, target: Element, event: &Event) -> Result<Outcome, Error> {
         self.dispatch_scoped(target, event, None, None)
@@ -979,10 +1001,16 @@ impl Router {
         let mut depth = 0;
         let mut spill = Vec::new();
         let mut next = Some(target);
+        let mut connected = true;
+        let mut has_listeners = false;
+        let mut capture_len = 0;
         {
             let nodes = self.nodes.borrow();
             while let Some(id) = next {
                 let node = nodes.get(&id).ok_or(Error::Unmounted)?;
+                if node.detached {
+                    connected = false;
+                }
                 if node.disabled_control
                     && (boundary == ClickBoundary::Path
                         || (depth == 0 && boundary == ClickBoundary::Target))
@@ -994,6 +1022,17 @@ impl Router {
                         });
                     }
                     break;
+                }
+                // Only the initial empty capture prefix is stable. Once a callback
+                // runs, it may register listeners even on an initially empty node.
+                // Avoid a pre-scan of large listener lists.
+                match node.listeners.as_slice() {
+                    [] => {}
+                    [one] if !one.options.capture => has_listeners = true,
+                    _ => {
+                        has_listeners = true;
+                        capture_len = depth + 1;
+                    }
                 }
                 if depth < local.len() {
                     local[depth] = id;
@@ -1023,6 +1062,14 @@ impl Router {
             }
         }
         let _guard = Reset(&event.active);
+        // No callback can add a listener until the first callback runs.
+        // Still validate the path, disabled boundary and reentrancy above.
+        if !has_listeners && (self.environment.get().is_none() || !connected || next.is_some()) {
+            return Ok(Outcome {
+                default_prevented: event.default_prevented(),
+                target_alive: true,
+            });
+        }
         let stopped = Cell::new(false);
         let immediate = Cell::new(false);
         let script_path = ScriptPath {
@@ -1031,11 +1078,31 @@ impl Router {
         };
         let script_path = (path.len() > 1).then_some(&script_path);
         let mut first_invocation = true;
-        for (i, capture, phase) in propagation(path.len(), event.bubbles) {
+        // A disabled ancestor can truncate a click before the document.
+        let reaches_document = connected && next.is_none();
+        let count = ruvue_web::events::environment_len(reaches_document, event.event_type());
+        let len = path.len() + count;
+        // A global capture listener can add the first element capture listener.
+        // Keep all bubble steps even when the document has no listeners yet.
+        let skip = if count != 0 && self.environment.get().is_some() {
+            0
+        } else {
+            len - capture_len
+        };
+        for (index, capture, phase) in propagation(len, event.bubbles).skip(skip) {
+            // A target listener can install the first Document subscription.
+            // Keep the path fixed but resolve that listener registry lazily.
+            let (at, i) = if index < path.len() {
+                (path[index], index)
+            } else {
+                let Some(targets) = self.environment.get() else {
+                    continue;
+                };
+                (targets[index - path.len()], path.len() - 1)
+            };
             if stopped.get() {
                 break;
             }
-            let at = path[i];
             // Keep the common single listener on the stack. Snapshot the
             // rest before invoking user code so nested dispatch can mutate the tree.
             let (first, rest) = {
@@ -1074,8 +1141,11 @@ impl Router {
                         current_target: at,
                         phase,
                         path,
+                        // The element projection stays target-to-root. Script
+                        // adapters supply their own Document and Window objects.
                         current_index: i,
                         script_path,
+                        reaches_document,
                         first_listener: std::mem::take(&mut first_invocation).then_some(l.id),
                         transfer_output,
                         drag_access,
@@ -1167,11 +1237,16 @@ impl Router {
         self.dispatch_path(at, event, None, None, ClickBoundary::Path)
     }
     /// Resolve a template action without taking a mutable component borrow.
-    pub fn apply_template_action(&self, ctx: &Context<'_>, action: &str) -> bool {
+    pub fn apply_template_action(
+        &self,
+        ctx: &Context<'_>,
+        action: &str,
+        activate: impl FnOnce(),
+    ) -> bool {
         match event_binding::template_click(action, ctx.event.default_prevented()) {
             Some(false) => true,
             Some(true) => {
-                let _ = self.click_current(ctx.current_target);
+                let _ = self.click_then(ctx.current_target, activate);
                 true
             }
             None => ctx.apply_controls(action),
@@ -1180,6 +1255,10 @@ impl Router {
     /// Dispatch the untrusted PointerEvent for a template click() call.
     /// The guard is per element and independent from real pointer sequences.
     pub fn click_current(&self, at: Element) -> Result<(), Error> {
+        self.click_then(at, || {})
+    }
+
+    fn click_then(&self, at: Element, activate: impl FnOnce()) -> Result<(), Error> {
         struct Guard<'a>(&'a Router, Element);
         impl Drop for Guard<'_> {
             fn drop(&mut self) {
@@ -1201,7 +1280,10 @@ impl Router {
             true,
             true,
         )?;
-        self.click_with_boundary(at, &event, ClickBoundary::Target)?;
+        let result = self.click_with_boundary(at, &event, ClickBoundary::Target)?;
+        if result.target_alive && !result.default_prevented {
+            activate();
+        }
         Ok(())
     }
     /// Run HTML pre-activation before the capture phase. The native caller

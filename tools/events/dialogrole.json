@@ -1,0 +1,11 @@
+[
+  {"assertVisible":{"role":"Dialog","label":"Details"}},
+  {"key":"Tab"},
+  {"assertFocused":"Switch"},
+  {"key":"Enter"},
+  {"assertVisible":{"role":"AlertDialog","label":"Details"}},
+  {"assertFocused":"Switch"},
+  {"key":"Enter"},
+  {"assertVisible":{"role":"Dialog","label":"Details"}},
+  {"assertFocused":"Switch"}
+]

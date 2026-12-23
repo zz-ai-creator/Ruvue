@@ -49,6 +49,7 @@ use ruvue_compiler::Resolver;
 
 #[derive(Default, Serialize, PartialEq)]
 struct Link {
+    run_ids: Vec<(u32, u32, bool, String, u32, String)>,
     runs: Vec<(u8, String)>,
     href: Option<String>,
     href_field: Option<(String, Option<String>)>,
@@ -76,6 +77,12 @@ struct Link {
     windowed: bool,
     lazy_editor: bool,
     hint: bool,
+    manual_overlay: bool,
+    overlay_pixel_snap: bool,
+    popup_gap_field: Option<(bool, String)>,
+    overlay_tab_anchor: bool,
+    overlay_trap_focus: bool,
+    popup_cross_offset: Option<(bool, String)>,
     slot_label: Option<(bool, String)>,
     slot_description: Option<(bool, String)>,
     editor_input: Option<String>,
@@ -85,12 +92,15 @@ struct Link {
     role_field: Option<String>,
     element_id: Option<(bool, String)>,
     label_for: Option<(bool, String)>,
+    aria_sort: Option<(bool, String)>,
     aria_current: Option<(bool, String)>,
     inert: Option<(bool, String)>,
     aria_busy: Option<(bool, String)>,
     aria_pressed: Option<(bool, String)>,
     aria_modal: Option<(bool, String)>,
     dismiss_clear: bool,
+    dismiss_within: bool,
+    skip_restore: bool,
     viewport_modal: bool,
     expanded: Option<(bool, String)>,
     controls: Option<(bool, String)>,
@@ -132,6 +142,7 @@ struct Link {
     default_value: Option<String>,
     reset_action: Option<String>,
     selection: Option<[String; 3]>,
+    render_root: bool,
     choice_name: Option<String>,
     choice_value: Option<String>,
     entry_name: Option<String>,
@@ -634,6 +645,7 @@ impl Pass<'_> {
             n.tag = "div".into();
         }
         let button = n.tag == "button";
+        let search = n.tag == "input" && n.attribute("type") == Some("search");
         link.password = n.tag == "input" && n.attribute("type") == Some("password");
         let field = matches!(n.tag.as_str(), "input" | "textarea");
         if field
@@ -734,7 +746,12 @@ impl Pass<'_> {
                 return Err(invalid());
             }
             let anchored = match n.attributes.iter().find(|a| a.name == "popover") {
-                Some(a) if a.role == Role::Literal && a.value == "auto" => true,
+                Some(a)
+                    if a.role == Role::Literal && matches!(a.value.as_str(), "auto" | "manual") =>
+                {
+                    link.manual_overlay = a.value == "manual";
+                    true
+                }
                 Some(a) if a.role == Role::Literal && a.value == "hint" => {
                     if n.children.iter().flat_map(UiNode::descendants).any(|node| {
                         matches!(
@@ -753,23 +770,78 @@ impl Pass<'_> {
                 Some(a) => {
                     return Err(error(
                         a.byte,
-                        "Expected popover=\"auto\" or \"hint\"".into(),
+                        "Expected popover=\"auto\", \"manual\" or \"hint\"".into(),
                     ));
                 }
                 None => false,
             };
-            for a in n
-                .attributes
-                .iter()
-                .filter(|a| matches!(a.name.as_str(), "placement" | "autofocus"))
-            {
+            for a in n.attributes.iter().filter(|a| {
+                matches!(
+                    a.name.as_str(),
+                    "placement"
+                        | "autofocus"
+                        | "trap-focus"
+                        | "tab-order"
+                        | "cross-offset"
+                        | "pixel-snap"
+                )
+            }) {
                 if !anchored {
                     return Err(error(
                         a.byte,
-                        "placement and autofocus require an anchored popover".into(),
+                        "placement, pixel-snap and autofocus require an anchored popover".into(),
                     ));
                 }
-                if a.name == "autofocus" {
+                if a.name == "trap-focus" {
+                    if !link.manual_overlay
+                        || link.overlay_trap_focus
+                        || a.role != Role::Literal
+                        || !matches!(a.value.as_str(), "" | "trap-focus" | "true" | "false")
+                    {
+                        return Err(error(
+                            a.byte,
+                            "Expected literal trap-focus on a manual popover".into(),
+                        ));
+                    }
+                    link.overlay_trap_focus = a.value != "false";
+                } else if a.name == "tab-order" {
+                    if !link.manual_overlay
+                        || link.overlay_tab_anchor
+                        || a.role != Role::Literal
+                        || a.value != "anchor"
+                    {
+                        return Err(error(
+                            a.byte,
+                            "Expected tab-order=anchor on a manual popover".into(),
+                        ));
+                    }
+                    link.overlay_tab_anchor = true;
+                } else if a.name == "cross-offset" {
+                    let dynamic = a.role == Role::Binding;
+                    if link.popup_cross_offset.is_some()
+                        || !(dynamic && name(&a.value)
+                            || a.role == Role::Literal
+                                && a.value
+                                    .trim()
+                                    .strip_suffix("px")
+                                    .and_then(|x| x.parse::<f32>().ok())
+                                    .is_some_and(f32::is_finite))
+                    {
+                        return Err(error(
+                            a.byte,
+                            "Expected one signed cross-offset in px".into(),
+                        ));
+                    }
+                    link.popup_cross_offset = Some((dynamic, a.value.clone()));
+                } else if a.name == "pixel-snap" {
+                    if a.role != Role::Literal
+                        || !matches!(a.value.as_str(), "" | "pixel-snap")
+                        || link.overlay_pixel_snap
+                    {
+                        return Err(error(a.byte, "Use a single literal pixel-snap".into()));
+                    }
+                    link.overlay_pixel_snap = true;
+                } else if a.name == "autofocus" {
                     if link.hint {
                         return Err(error(a.byte, "A hint cannot take focus".into()));
                     }
@@ -787,10 +859,10 @@ impl Pass<'_> {
                             || a.role == Role::Literal
                                 && matches!(
                                     a.value.as_str(),
-                                    "above-center" | "below-start" | "right-start"
+                                    "above-start" | "above-center" | "below-start" | "right-start"
                                 ))
                     {
-                        return Err(error(a.byte, "Expected one popover placement: above-center, below-start or right-start".into()));
+                        return Err(error(a.byte, "Expected one popover placement: above-start, above-center, below-start or right-start".into()));
                     }
                     link.popup_placement = Some((dynamic, a.value.clone()));
                 }
@@ -817,6 +889,21 @@ impl Pass<'_> {
                 return Err(error(n.byte, "Bind both :anchor-x and :anchor-y".into()));
             }
             link.viewport_modal = !anchored && get("width")? == "100%" && get("height")? == "100%";
+            let mut restore = n.attributes.iter().filter(|a| a.name == "restore-focus");
+            if let Some(a) = restore.next() {
+                if !link.viewport_modal
+                    || a.role != Role::Literal
+                    || restore.next().is_some()
+                    || !matches!(a.value.as_str(), "false" | "true")
+                {
+                    return Err(error(
+                        a.byte,
+                        "Use one literal restore-focus=true or false on a viewport modal dialog"
+                            .into(),
+                    ));
+                }
+                link.skip_restore = a.value == "false";
+            }
             link.popup_autofocus |= link.viewport_modal;
             link.popup_auto_width = anchored && get("width")? == "auto";
             let width = if link.viewport_modal
@@ -828,20 +915,24 @@ impl Pass<'_> {
                 px("width")?
             };
             if let Some(gap) = n.attributes.iter().find(|a| a.name == "gap") {
-                if !anchored || gap.role != Role::Literal {
-                    return Err(error(
-                        gap.byte,
-                        "A literal gap requires an anchored popover".into(),
-                    ));
+                if anchored && gap.role == Role::Binding && name(&gap.value) {
+                    link.popup_gap_field = Some((true, gap.value.clone()));
+                } else {
+                    if !anchored || gap.role != Role::Literal {
+                        return Err(error(
+                            gap.byte,
+                            "A literal gap requires an anchored popover".into(),
+                        ));
+                    }
+                    link.popup_gap = Some(
+                        gap.value
+                            .strip_suffix("px")
+                            .and_then(|v| v.parse::<u32>().ok())
+                            .ok_or_else(|| {
+                                error(gap.byte, "Expected a nonnegative popover gap in px".into())
+                            })?,
+                    );
                 }
-                link.popup_gap = Some(
-                    gap.value
-                        .strip_suffix("px")
-                        .and_then(|v| v.parse::<u32>().ok())
-                        .ok_or_else(|| {
-                            error(gap.byte, "Expected a nonnegative popover gap in px".into())
-                        })?,
-                );
             }
             let height = if let Some(a) = n
                 .attributes
@@ -873,8 +964,15 @@ impl Pass<'_> {
                         | ":height"
                         | "popover"
                         | "gap"
+                        | ":gap"
                         | "autofocus"
+                        | "restore-focus"
+                        | "pixel-snap"
+                        | "trap-focus"
+                        | "tab-order"
+                        | "cross-offset"
                         | "placement"
+                        | ":cross-offset"
                         | ":placement"
                         | ":anchor-x"
                         | ":anchor-y"
@@ -1017,6 +1115,12 @@ impl Pass<'_> {
             ));
         }
         let mut attrs = vec![];
+        let has_tabindex = n.attributes.iter().any(|a| a.name == "tabindex");
+        let header_scope = if n.source_tag == "th" {
+            n.attribute("scope").map(str::to_ascii_lowercase)
+        } else {
+            None
+        };
         let mut popover_names = BTreeSet::new();
         for a in std::mem::take(&mut n.attributes) {
             if a.role == Role::Literal
@@ -1324,7 +1428,8 @@ impl Pass<'_> {
                 }
                 Role::Literal
                     if a.name == "autofocus"
-                        && (field
+                        && (has_tabindex
+                            || field
                             || button
                             || matches!(n.source_tag.as_str(), "select" | "input")) =>
                 {
@@ -1380,6 +1485,10 @@ impl Pass<'_> {
                         return Err(error(a.byte, "Duplicate aria-description".into()));
                     }
                 }
+                Role::Binding if a.name == "role" && n.source_tag == "div" => {
+                    link.role_field = Some(binding(&a.value, a.byte)?);
+                    link.role = Some("dialog".into());
+                }
                 Role::Binding if a.name == "role" && n.source_tag == "button" => {
                     link.role_field = Some(binding(&a.value, a.byte)?);
                     link.role = Some("menuitem".into());
@@ -1397,6 +1506,7 @@ impl Pass<'_> {
                                 | "switch"
                                 | "tab"
                                 | "tablist"
+                                | "toolbar"
                                 | "radiogroup"
                                 | "slider"
                                 | "progressbar"
@@ -1411,8 +1521,10 @@ impl Pass<'_> {
                                 | "listitem"
                                 | "img"
                                 | "alert"
+                                | "note"
                                 | "tooltip"
                                 | "dialog"
+                                | "alertdialog"
                                 | "separator"
                         ) =>
                 {
@@ -1435,9 +1547,11 @@ impl Pass<'_> {
                         binding(&a.value, a.byte)?
                     });
                 }
-                Role::Literal if a.name == "dismiss-focus" && a.value == "clear" => {
-                    link.dismiss_clear = true;
-                }
+                Role::Literal if a.name == "dismiss-focus" => match a.value.as_str() {
+                    "clear" => link.dismiss_clear = true,
+                    "clear-within-modal" => link.dismiss_within = true,
+                    _ => return Err(error(a.byte, "Expected clear or clear-within-modal".into())),
+                },
                 Role::Literal | Role::Binding if a.name == "aria-haspopup" => {
                     if a.role != Role::Literal || a.value != "menu" {
                         return Err(error(a.byte, "Expected aria-haspopup=\"menu\"".into()));
@@ -1450,6 +1564,7 @@ impl Pass<'_> {
                         a.name.as_str(),
                         "aria-expanded"
                             | "aria-current"
+                            | "aria-sort"
                             | "aria-pressed"
                             | "aria-busy"
                             | "inert"
@@ -1492,6 +1607,17 @@ impl Pass<'_> {
                     } else {
                         match a.name.as_str() {
                             "$range-step" | "aria-valuetext" | "placeholder" => a.value,
+                            "aria-sort"
+                                if matches!(
+                                    a.value.as_str(),
+                                    "none" | "ascending" | "descending" | "other"
+                                ) =>
+                            {
+                                a.value
+                            }
+                            "aria-sort" => {
+                                return Err(error(a.byte, "Invalid aria-sort token".into()));
+                            }
                             "aria-current"
                                 if matches!(
                                     a.value.as_str(),
@@ -1576,6 +1702,7 @@ impl Pass<'_> {
                         });
                     }
                     let target = match a.name.as_str() {
+                        "aria-sort" => &mut link.aria_sort,
                         "aria-current" => &mut link.aria_current,
                         "inert" => &mut link.inert,
                         "aria-busy" => &mut link.aria_busy,
@@ -1781,7 +1908,7 @@ impl Pass<'_> {
             if link.role.as_deref().is_some_and(|r| {
                 !matches!(
                     r,
-                    "button" | "tab" | "menuitem" | "menuitemcheckbox" | "menuitemradio"
+                    "button" | "tab" | "radio" | "menuitem" | "menuitemcheckbox" | "menuitemradio"
                 )
             }) {
                 return Err(error(n.byte, "Conflicting role on button".into()));
@@ -1810,7 +1937,8 @@ impl Pass<'_> {
                 "popovertargetaction needs popovertarget".into(),
             ));
         }
-        let mut document_role = inline::semantics(n, &mut link).map_err(|m| error(n.byte, m))?;
+        let mut document_role = inline::semantics(n, &mut link, header_scope.as_deref())
+            .map_err(|m| error(n.byte, m))?;
         if link.role.as_deref() == Some("heading") {
             if n.source_tag != "div"
                 || activation
@@ -1908,16 +2036,27 @@ impl Pass<'_> {
                     "An image needs aria-label, aria-labelledby or aria-hidden".into(),
                 ));
             }
-        } else if matches!(role, Some("navigation" | "list" | "listitem" | "dialog")) {
+        } else if matches!(
+            role,
+            Some("navigation" | "list" | "listitem" | "dialog" | "alertdialog")
+        ) {
             if ruvue_compiler::elements::layout_tag(&n.source_tag) != "div"
                 || activation
-                || !link.keys.is_empty()
-                || link.tab_index.is_some()
+                || (!matches!(role, Some("dialog" | "alertdialog"))
+                    && (!link.keys.is_empty() || link.tab_index.is_some()))
             {
                 return Err(error(
                     n.byte,
                     "Use structural roles on a noninteractive div".into(),
                 ));
+            }
+        } else if role == Some("note") {
+            if n.source_tag != "div" {
+                return Err(error(n.byte, "Use note on a div".into()));
+            }
+        } else if role == Some("toolbar") {
+            if n.source_tag != "div" {
+                return Err(error(n.byte, "Use toolbar on a div".into()));
             }
         } else if role == Some("group") {
             if activation && (n.source_tag != "div" || link.aria_disabled.is_some()) {
@@ -1974,7 +2113,10 @@ impl Pass<'_> {
             ));
         }
         if link.tab_index.is_some()
-            && !matches!(role, Some("link" | "group"))
+            && !matches!(
+                role,
+                Some("link" | "group" | "note" | "dialog" | "alertdialog")
+            )
             && !field
             && !button
             && !activation
@@ -1986,11 +2128,14 @@ impl Pass<'_> {
             ));
         }
         if link.orientation.is_some()
-            && !matches!(role, Some("tablist" | "radiogroup" | "separator"))
+            && !matches!(
+                role,
+                Some("toolbar" | "tablist" | "radiogroup" | "separator")
+            )
         {
             return Err(error(
                 n.byte,
-                "aria-orientation requires tablist, radiogroup or separator".into(),
+                "aria-orientation requires toolbar, tablist, radiogroup or separator".into(),
             ));
         }
         if role == Some("progressbar") {
@@ -2030,16 +2175,22 @@ impl Pass<'_> {
         if role == Some("tab") && !button && link.selected.is_none() {
             return Err(error(n.byte, "A tab requires aria-selected".into()));
         }
+        if link.aria_sort.is_some() && n.source_tag != "th" {
+            return Err(error(n.byte, "aria-sort requires th".into()));
+        }
         if link.aria_current.is_some() && role.is_none() && !field && !activation {
             return Err(error(
                 n.byte,
                 "aria-current requires a semantic target".into(),
             ));
         }
-        if link.aria_modal.is_some() && role != Some("dialog") {
-            return Err(error(n.byte, "aria-modal requires role=dialog".into()));
+        if link.aria_modal.is_some() && !matches!(role, Some("dialog" | "alertdialog")) {
+            return Err(error(
+                n.byte,
+                "aria-modal requires role=dialog or alertdialog".into(),
+            ));
         }
-        if link.dismiss_clear && (role != Some("group") || !activation) {
+        if (link.dismiss_clear || link.dismiss_within) && (role != Some("group") || !activation) {
             return Err(error(
                 n.byte,
                 "dismiss-focus requires a pointer-only group".into(),
@@ -2063,10 +2214,14 @@ impl Pass<'_> {
                 "aria-expanded and aria-haspopup require a button, combobox or menu item".into(),
             ));
         }
-        if link.aria_disabled.is_some() && !activation && !button {
+        if link.aria_disabled.is_some()
+            && !activation
+            && !button
+            && !(n.source_tag == "div" && matches!(role, None | Some("toolbar" | "group")))
+        {
             return Err(error(
                 n.byte,
-                "aria-disabled requires a clickable control".into(),
+                "aria-disabled requires a clickable control or supported container".into(),
             ));
         }
         if link.controls.is_some() && !activation && !field && !button {
@@ -2134,6 +2289,10 @@ impl Pass<'_> {
                 link.text = Some(binding(v, child.byte)?);
                 child.content = Some(Content::Literal("_".into()));
             }
+        }
+        // Implicit HTML role. Keep the authored role separate for getAttribute.
+        if search && link.role.is_none() {
+            link.role = Some("searchbox".into());
         }
         self.links.push(link);
         let owned = item.map(str::to_owned);
@@ -2413,19 +2572,9 @@ fn compile_inner(
         resolver,
         inputs: Default::default(),
     };
-    c.root
-        .children
-        .sort_by_key(|n| n.tag == "dialog" && !n.attributes.iter().any(|a| a.name == "popover"));
+    // Floating roots paint separately. Keep their source position for sequential focus.
     super::document_boxes(&mut c);
     pass.visit(&mut c.root, None, &BTreeMap::new(), Link::default())?;
-    if let Some(link) = pass.links.iter().filter(|l| l.autofocus).nth(1) {
-        return Err(Diagnostic::new(
-            path,
-            &src,
-            link.byte,
-            "Only one autofocus control per document".into(),
-        ));
-    }
     for link in &mut pass.links {
         for (_, event, version) in &mut link.standard {
             if let Some((site, _)) = graph.handlers.get(event) {
@@ -2497,8 +2646,11 @@ fn compile_inner(
             ("anchor-x", &link.popup_x, ValueType::Float),
             ("anchor-y", &link.popup_y, ValueType::Float),
             ("height", &link.popup_height, ValueType::Float),
+            ("cross-offset", &link.popup_cross_offset, ValueType::String),
+            ("gap", &link.popup_gap_field, ValueType::String),
             ("placement", &link.popup_placement, ValueType::String),
             ("for", &link.label_for, ValueType::String),
+            ("aria-sort", &link.aria_sort, ValueType::String),
             ("aria-current", &link.aria_current, ValueType::String),
             ("inert", &link.inert, ValueType::Bool),
             ("aria-busy", &link.aria_busy, ValueType::Bool),
@@ -2555,6 +2707,9 @@ fn compile_inner(
                         || attr == "tabindex"
                             && (p.ty == ValueType::Float
                                 || p.access == Access::Computed && p.ty == ValueType::String)
+                        || attr == "aria-pressed"
+                            && p.access == Access::Computed
+                            && p.ty == ValueType::String
                         || attr == "aria-selected"
                             && link.role.as_deref() == Some("tab")
                             && p.access == Access::Computed
@@ -2657,6 +2812,40 @@ fn compile_inner(
     let lowering = std::time::Instant::now();
     let ui = lower_with_features(&c, switches, diagnostic, features, revision.as_deref_mut())?;
     let finish = std::time::Instant::now();
+    // Each dialog owns its descendants' autofocus candidates independently.
+    let mut autofocus_scopes = BTreeSet::new();
+    for (link, node) in pass
+        .links
+        .iter()
+        .zip(&ui.nodes)
+        .filter(|(l, _)| l.autofocus)
+    {
+        let mut scope = node.parent;
+        while let Some(parent) = scope {
+            if pass.links[parent].popup.is_some() {
+                break;
+            }
+            scope = ui.nodes[parent].parent;
+        }
+        if !autofocus_scopes.insert(scope) {
+            return Err(Diagnostic::new(
+                path,
+                &src,
+                link.byte,
+                if scope.is_some() {
+                    "Only one autofocus control per dialog"
+                } else {
+                    "Only one autofocus control per document"
+                }
+                .into(),
+            ));
+        }
+    }
+    if pass.links.iter().any(|l| l.selection.is_some()) {
+        for (link, node) in pass.links.iter_mut().zip(&ui.nodes) {
+            link.render_root = !node.component_sites.is_empty();
+        }
+    }
     for link in &pass.links {
         if let Some(fields) = &link.surface {
             for field in fields {
@@ -2752,6 +2941,7 @@ fn compile_inner(
                 || !l.inline.is_empty()
                 || l.list.is_some()
                 || l.text.is_some()
+                || l.run_ids.iter().any(|r| r.2)
                 || l.runs.iter().any(|(kind, _)| *kind == 1)
                 || l.condition.is_some()
                 || l.close.is_some()
@@ -2967,9 +3157,9 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         .unwrap();
         writeln!(
             attrs,
-            "choice_model:{:?},radio_group:{:?},native_choice:{},aria_current:{:?},inert:{:?},aria_busy:{:?},aria_pressed:{:?},aria_modal:{:?},dismiss_clear:{},viewport_modal:{},expanded:{:?},controls:{:?},aria_disabled:{:?},has_popup:{:?},popup_gap:{:?},popup_x:{:?},popup_y:{:?},popup_height:{:?},popup_auto_width:{},popup_autofocus:{},popup_placement:{:?},",
+            "choice_model:{:?},radio_group:{:?},native_choice:{},aria_sort:{:?},aria_current:{:?},inert:{:?},aria_busy:{:?},aria_pressed:{:?},aria_modal:{:?},dismiss_clear:{},dismiss_within:{},skip_restore:{},viewport_modal:{},expanded:{:?},controls:{:?},aria_disabled:{:?},has_popup:{:?},popup_gap:{:?},popup_x:{:?},popup_y:{:?},popup_height:{:?},popup_auto_width:{},popup_autofocus:{},popup_placement:{:?},",
             link.choice_model,link.radio_group,matches!(node.primitive.as_str(),"input"|"progress"|"select") && link.editor.is_none(),
-            link.aria_current, link.inert, link.aria_busy, link.aria_pressed, link.aria_modal,link.dismiss_clear,link.viewport_modal, link.expanded, link.controls, link.aria_disabled, link.has_popup, link.popup_gap, link.popup_x,link.popup_y,link.popup_height,link.popup_auto_width,link.popup_autofocus,link.popup_placement
+            link.aria_sort,link.aria_current, link.inert, link.aria_busy, link.aria_pressed, link.aria_modal,link.dismiss_clear,link.dismiss_within,link.skip_restore,link.viewport_modal, link.expanded, link.controls, link.aria_disabled, link.has_popup, link.popup_gap, link.popup_x,link.popup_y,link.popup_height,link.popup_auto_width,link.popup_autofocus,link.popup_placement
         )
         .unwrap();
         writeln!(
@@ -2986,12 +3176,12 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         .unwrap();
         writeln!(
             attrs,
-            "graphics:{:?},draggable:{:?},scrollbars:{:?},windowed:{:?},hint:{:?},slot_label:{:?},slot_description:{:?},model_owner:{:?},editor:{:?},label:{:?},popup:{:?},close:{:?},editor_input:{:?},lazy_editor:{},",
+            "graphics:{:?},draggable:{:?},scrollbars:{:?},windowed:{:?},hint:{:?},manual_overlay:{:?},overlay_pixel_snap:{:?},overlay_tab_anchor:{:?},overlay_trap_focus:{:?},popup_cross_offset:{:?},popup_gap_field:{:?},slot_label:{:?},slot_description:{:?},model_owner:{:?},editor:{:?},label:{:?},popup:{:?},close:{:?},editor_input:{:?},lazy_editor:{},",
             link.graphics,
             link.draggable,
             link.scrollbars,
             link.windowed,
-            link.hint,link.slot_label,link.slot_description,link.model_owner, link.editor, link.label, link.popup, link.close,   link.editor_input,link.lazy_editor
+            link.hint,link.manual_overlay,link.overlay_pixel_snap,link.overlay_tab_anchor,link.overlay_trap_focus,link.popup_cross_offset,link.popup_gap_field,link.slot_label,link.slot_description,link.model_owner, link.editor, link.label, link.popup, link.close,   link.editor_input,link.lazy_editor
         )
         .unwrap();
         writeln!(
@@ -3002,8 +3192,8 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         .unwrap();
         write!(
             out,
-            "runs:&{:?},href:{:?},href_field:{:?},",
-            link.runs, link.href, link.href_field
+            "run_ids:&{:?},runs:&{:?},href:{:?},href_field:{:?},",
+            link.run_ids, link.runs, link.href, link.href_field
         )
         .unwrap();
         writeln!(
@@ -3047,8 +3237,12 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         inline::emit_runs(out, node, link);
         writeln!(
             out,
-            "html_rtl:{},language:{:?},",
-            node.styles[0].html_rtl, node.styles[0].language
+            "html_rtl:&{:?},language:{:?},",
+            node.live_styles
+                .iter()
+                .map(|s| s.html_rtl)
+                .collect::<Vec<_>>(),
+            node.styles[0].language
         )
         .unwrap();
         write!(
@@ -3059,8 +3253,8 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         .unwrap();
         write!(
             attrs,
-            "popover:{:?},default_value:{:?},reset_action:{:?},selection:{:?},choice_name:{:?},choice_value:{:?},entry_name:{:?},entry_value:{:?},form_id:{:?},no_validate:{},button_action:{:?},",
-            link.popover,link.default_value, link.reset_action, link.selection,link.choice_name,link.choice_value, link.entry_name,link.entry_value,link.form_id, link.no_validate, link.button_action
+            "popover:{:?},default_value:{:?},reset_action:{:?},selection:{:?},render_root:{},choice_name:{:?},choice_value:{:?},entry_name:{:?},entry_value:{:?},form_id:{:?},no_validate:{},button_action:{:?},",
+            link.popover,link.default_value, link.reset_action, link.selection,link.render_root,link.choice_name,link.choice_value, link.entry_name,link.entry_value,link.form_id, link.no_validate, link.button_action
         )
         .unwrap();
         let next = options.len();
@@ -3217,6 +3411,7 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
             .map(|s| s.transition)
             .collect::<Vec<_>>();
         let motion_sensitive = node.motion_sensitive;
+        let viewport_sensitive = node.viewport_sensitive;
         let system = node.lookup.keys().any(|(g, _, _)| g % 2 == 1);
         let mask = node.state_mask;
         let ids = &node.inherited_ids;
@@ -3224,7 +3419,7 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         // layout temporaries can exhaust the default stack in debug builds.
         writeln!(
             out,
-            "transition:&{times:?},mask:{mask},system:{system},motion_sensitive:{motion_sensitive},"
+            "transition:&{times:?},mask:{mask},system:{system},motion_sensitive:{motion_sensitive},viewport_sensitive:{viewport_sensitive},"
         )
         .unwrap();
         let start = out.len();
@@ -3558,10 +3753,16 @@ pub use delta::{WatchFrame, WatchState};
 
 fn web_binding() -> String {
     let source = include_str!("web/scheduler.js");
+    let local_steps = format!(
+        "const localPropagation={},documentOnlyEvent={};",
+        serde_json::to_string(&ruvue_compiler::events::local_steps()).unwrap(),
+        serde_json::to_string(ruvue_compiler::events::DOCUMENT_ONLY_EVENT).unwrap()
+    );
     let platform = ruvue_compiler::web_event_adapter();
     let mut out = String::with_capacity(source.len());
     for part in source.split_inclusive('\n') {
         out.push_str(match part.trim() {
+            "/*WEB_LOCAL_PROPAGATION*/" => &local_steps,
             "/*WEB_CONSTANTS*/" => ruvue_view::web::SCRIPT,
             "/*WEB:signals*/" => include_str!("web/signals.js"),
             "/*WEB:gradient*/" => include_str!("web/gradient.js"),
@@ -3624,7 +3825,7 @@ fn runtime(ui: &StaticUi, links: &[Link], shared: bool) -> String {
             .join("\n")
             .replace(", serde::Serialize, serde::Deserialize)]", ")]")
     };
-    let mut out = include_str!("runtime.inc").replace("// @transform_values",include_str!("../style/motion/operation.rs")).replace("// @relative_parser",ruvue_css::RELATIVE_GRADIENT_SOURCE).replace("/* @inline_style_keys */", &format!("{INLINE_STYLE_KEYS:?}")).replace("// @native_order_methods",include_str!("native_order.inc")).replace("// @html_popovers",include_str!("popover.inc")).replace("// @css_motion", &format!("{data}\n{}",include_str!("motion.inc"))).replace(
+    let mut out = include_str!("runtime.inc").replace("// @client_bounds",include_str!("client_bounds.inc")).replace("// @transform_values",include_str!("../style/motion/operation.rs")).replace("// @relative_parser",ruvue_css::RELATIVE_GRADIENT_SOURCE).replace("/* @inline_style_keys */", &format!("{INLINE_STYLE_KEYS:?}")).replace("// @native_order_methods",include_str!("native_order.inc")).replace("// @html_popovers",include_str!("popover.inc")).replace("// @css_motion", &format!("{data}\n{}",include_str!("motion.inc"))).replace(
         "// @apply_inset_outline",
         if shared || inset {
             r#"

@@ -145,6 +145,34 @@ def dispatch_radio(browser):
     page.close()
 
 
+def element_click(browser):
+    page = browser.new_page()
+    page.set_content('<button id="locked" disabled>Locked</button><input id="box" type="checkbox">')
+    result = page.evaluate("""() => {
+        const trace = [];
+        const box = document.getElementById('box');
+        const locked = document.getElementById('locked');
+        locked.onclick = () => trace.push('X');
+        box.onclick = e => {
+            trace.push(e instanceof PointerEvent && !e.isTrusted && e.pointerId === -1 &&
+                e.bubbles && e.cancelable && e.composed && e.target.checked ? 'P' : 'X');
+            e.currentTarget.click();
+            if (trace.length === 1) e.preventDefault();
+        };
+        box.oninput = () => trace.push('I');
+        box.onchange = () => trace.push(box.checked ? 'C' : 'X');
+        locked.click();
+        const first = box.click();
+        trace.push(box.checked ? 'X' : 'R');
+        box.click();
+        trace.push(box.checked ? 'T' : 'X');
+        return [trace.join(''), first === undefined, document.activeElement === document.body];
+    }""")
+    assert result == ["PRPICT", True, True], result
+    print("element.click", result)
+    page.close()
+
+
 def disabled_boundary(browser):
     page = browser.new_page()
     page.set_content('<main id="root"><button id="control" disabled>'
@@ -179,6 +207,7 @@ if __name__ == "__main__":
         browser = pw.chromium.launch(executable_path=args.browser)
         dispatch_radio(browser)
         dispatch_interfaces(browser)
+        element_click(browser)
         disabled_boundary(browser)
         traces = [record(browser, vue) for vue in [False, True]]
         (OUT / "choice.json").write_text(json.dumps(traces))

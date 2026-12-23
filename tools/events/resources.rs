@@ -14,9 +14,17 @@ use std::{
 type Key = (usize, String);
 type ImageEvent = (Handle, bool);
 struct Template {
+    editor_style: fn(usize) -> (f32, u16, ui::TextStyle),
     image: Option<ImageSpec>,
 }
+impl Template {
+    fn editor_ink(&self, variant: usize, inline: &[ui::Ink]) -> ui::Ink {
+        assert_eq!(variant, 0);
+        inline.last().copied().unwrap_or(ui::Ink::Rgba(0x000000ff))
+    }
+}
 struct Mounted {
+    inline: Vec<ui::Ink>,
     handle: Handle,
     generation: Option<String>,
     text: Option<String>,
@@ -27,6 +35,7 @@ struct Mounted {
 include!("../../crates/ruvue-backend-ruvis/src/emit/images.inc");
 
 static SPECS: [Template; 1] = [Template {
+    editor_style: |_| (16., 400, Default::default()),
     image: Some(ImageSpec {
         src: None,
         lookup: |_| None,
@@ -83,6 +92,7 @@ fn only_current_subscribers_receive_completions() {
         generation: None,
         text: Some("demo://shared".into()),
         label: None,
+        inline: Vec::new(),
         variant: 0,
     };
     let ka = (0, "a".into());

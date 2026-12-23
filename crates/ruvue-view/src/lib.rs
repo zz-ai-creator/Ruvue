@@ -150,6 +150,7 @@ pub enum Selection {
     Proposal,
     Validity(Vec<String>),
     Entry(Vec<String>),
+    ControlledProposal(Vec<String>),
 }
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub enum SelectAction {
@@ -163,6 +164,8 @@ pub enum SelectAction {
     Reset(Option<usize>),
     Apply(bool),
     Restore,
+    PageUp,
+    PageDown,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub enum Expr {
@@ -234,6 +237,7 @@ impl Expr {
                         read,
                         Selection::Label(_)
                             | Selection::Proposal
+                            | Selection::ControlledProposal(_)
                             | Selection::Validity(_)
                             | Selection::Entry(_)
                     ) {
@@ -338,6 +342,15 @@ impl Expr {
                         } else {
                             Default::default()
                         }))
+                    }
+                    Selection::ControlledProposal(values) => {
+                        let bound = current()?
+                            .filter(|v| values.contains(v))
+                            .unwrap_or_default();
+                        match read(PROPOSAL.checked_add(*slot).ok_or("Invalid select slot")?)? {
+                            String(s) if s.is_empty() => Ok(String(format!("~{bound}"))),
+                            state => Ok(state),
+                        }
                     }
                     Selection::Proposal => {
                         read(PROPOSAL.checked_add(*slot).ok_or("Invalid select slot")?)
@@ -514,6 +527,12 @@ pub struct Plan {
 }
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub enum ContextSource {
+    /// A scoped slot supplies a declared prop from a different lexical owner.
+    SlotProp {
+        port: usize,
+        site: usize,
+        field: usize,
+    },
     Provider(usize, usize),
     Absent(Type),
 }
@@ -644,6 +663,21 @@ impl Plan {
                 }
             }
             for &source in &s.context {
+                if let ContextSource::SlotProp {
+                    port,
+                    site,
+                    field: index,
+                } = source
+                {
+                    if site >= i
+                        || self.sites[site].depth > s.depth
+                        || !s.script_context.is_empty()
+                        || !matches!(s.props.get(port),Some(Expr::Const(Scalar::Absent(ty))) if field(site)?.get(index)==Some(ty))
+                    {
+                        return Err("Invalid scoped slot prop");
+                    }
+                    continue;
+                }
                 let ContextSource::Provider(host, index) = source else {
                     if matches!(source, ContextSource::Absent(Type::Rows))
                         || !s.script_context.is_empty()

@@ -1,0 +1,35 @@
+[
+  {
+    "assertFocused": "Toggle"
+  },
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "Close"
+  },
+  {
+    "key": "Shift+Tab"
+  },
+  {
+    "assertFocused": "Toggle"
+  },
+  {
+    "key": "Escape"
+  },
+  {
+    "assertFocused": null
+  },
+  {
+    "assertVisible": "Log!"
+  },
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "Allow"
+  },
+  {
+    "assertVisible": "Log!"
+  }
+]

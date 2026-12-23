@@ -1,0 +1,10 @@
+<script setup>
+import RawField from "./RawField.rv"
+const draft=ref("")
+</script>
+<template>
+  <window width="360px" height="180px">
+    <RawField type="Title" v-model:move="draft"/>
+    <text>Draft {{ draft }}!</text>
+  </window>
+</template>

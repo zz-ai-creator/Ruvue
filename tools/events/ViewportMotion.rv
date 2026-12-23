@@ -1,0 +1,26 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { n:i32 }
+impl State {
+    fn note(&mut self, seconds:f64){self.n+=(seconds*1000.) as i32;}
+    fn summary(&self)->String{format!("Elapsed {}",self.n)}
+}
+</script>
+<template>
+  <window width="800px" height="400px">
+    <button class="box" @animationend="note($event.elapsedTime)">Move</button>
+    <text>{{ summary }}</text>
+  </window>
+</template>
+<style>
+.box {
+  position: absolute; left: 320px; top: 80px;
+  width: 100px; height: 40px;
+  --distance: 25vw;
+  animation: travel 200ms linear;
+}
+@keyframes travel {
+  from { transform: translateX(calc(0px - var(--distance))) translateY(100%); }
+  to { transform: translateX(25vw) translateY(calc(20vh + 40px)); }
+}
+</style>

@@ -452,7 +452,7 @@ fn listener_properties(kind: &str, interface: &str, fields: &[(&str, ruvue_view:
         .join(",");
     if fields == ruvue_view::event_binding::EDITOR_INPUT {
         properties =
-            "target:{value:args[0]},inputType:args[1],isComposing:args[2],data:args[3]".into();
+            "target:{value:args[0]},...(args.length>1?{inputType:args[1],isComposing:args[2],data:args[3]}:{})".into();
     } else if matches!(kind, "scroll" | "scrollend") {
         properties="target:{scrollLeft:args[0],scrollTop:args[1],id:args[2]},currentTarget:{scrollLeft:args[3],scrollTop:args[4],id:args[5]}".into();
     } else if kind == "formdata" {
@@ -498,9 +498,14 @@ fn dynamic_event_helper(setup: &mut Setup) {
         .code
         .push_str("\n;const __rvDynamicInterfaces={__proto__:null,");
     for spec in ruvue_web::events::ALL {
-        if spec.interface != "Event" && spec.name != "input" {
-            write!(setup.code, "{:?}:{:?},", spec.name, spec.interface).unwrap();
-        }
+        // Keep the complete key set so environment listeners can distinguish
+        // native producers from local, author-defined event names.
+        let interface = if spec.name == "input" {
+            "Event"
+        } else {
+            spec.interface
+        };
+        write!(setup.code, "{:?}:{:?},", spec.name, interface).unwrap();
     }
     setup.code.push_str("};");
     for spec in ruvue_web::events::ALL {
@@ -534,7 +539,7 @@ fn dynamic_event_helper(setup: &mut Setup) {
     }
     setup.code.push_str(
         r#"
-        case 'input':case 'change':
+        case 'search':case 'input':case 'change':
           if(type==='input' && args.length===4 && typeof args[0]!=='boolean')return {target:{value:args[0]},inputType:args[1],isComposing:args[2],data:args[3]};
           if(typeof args[0]==='boolean')return {target:{checked:args[0],indeterminate:args[1],value:args[2],type:args[3]}};
           if(typeof args[1]==='boolean')return {inputType:args[0],isComposing:args[1],data:args[2]};
@@ -553,13 +558,17 @@ fn listener_code(setup: &mut Setup, symbol: &str, method: &str, properties: &str
     };
     writeln!(setup.code,r#"
 ;function {symbol}(id,...args){{
- if(args.length===1 && typeof args[0]==="object") return {method}.__rvRow ? {method}.__rvRow(id,args[0]) : {method}(args[0]);
+ if(args.length===1 && typeof args[0]==="object"){{
+   __rvEventCore.eventState(args[0]).project?.(typeof __rvScopeDocument==="undefined"?undefined:__rvScopeDocument);
+   return {method}.__rvRow ? {method}.__rvRow(id,args[0]) : {method}(args[0]);
+ }}
  let [type,targetId,currentId,eventPhase,timeStamp,bubbles,cancelable,defaultPrevented,isTrusted,composed,pathJSON]=args.splice(-{count});
- return __rvInvokeListener({method},id,{{type,eventPhase,timeStamp,bubbles,cancelable,defaultPrevented,isTrusted,composed,{properties}}},targetId,currentId,pathJSON,{interface});
+ return __rvInvokeListener({method},id,{{type,eventPhase,timeStamp,bubbles,cancelable,defaultPrevented,isTrusted,composed,{properties}}},targetId,currentId,pathJSON,{interface},typeof __rvScopeDocument==="undefined"?undefined:__rvScopeDocument);
 }}"#).unwrap();
     setup.functions.insert(symbol.into(), vec![]);
 }
 struct SuppliedSlot {
+    parameter: Option<String>,
     children: Vec<UiNode>,
     used: bool,
 }
@@ -1215,6 +1224,14 @@ impl Pass<'_> {
                 )
     }
     fn visit(&mut self, n: &mut UiNode, outer: Option<&RowScope>) -> Result<()> {
+        self.visit_projected(n, outer, None)
+    }
+    fn visit_projected(
+        &mut self,
+        n: &mut UiNode,
+        outer: Option<&RowScope>,
+        spread: Option<(usize, &mut Vec<Attribute>)>,
+    ) -> Result<()> {
         if let Some(a) = n.attribute_node("v-model.lazy")
             && !Self::is_text_control(n)
         {
@@ -1245,7 +1262,7 @@ impl Pass<'_> {
                 .module_ids
                 .get(name)
                 .ok_or_else(|| Error::new(n.byte, "Recursive component import"))?;
-            self.component(n, module)?;
+            self.component(n, module, spread)?;
         } else {
             m.choice(n, self.setup)?;
             self.visit_inner(n, outer)?;
@@ -1253,7 +1270,12 @@ impl Pass<'_> {
         self.rust.as_deref_mut().unwrap().scope = before;
         Ok(())
     }
-    fn component(&mut self, n: &mut UiNode, module: usize) -> Result<()> {
+    fn component(
+        &mut self,
+        n: &mut UiNode,
+        module: usize,
+        spread: Option<(usize, &mut Vec<Attribute>)>,
+    ) -> Result<()> {
         let m = self.rust.as_deref_mut().unwrap();
         let parent = m.scope.site;
         let mut ancestor = parent;
@@ -1270,8 +1292,9 @@ impl Pass<'_> {
             m.scope.guard = Some(i);
         }
         let forward = m.modules[module - 1].root_attributes(n);
-        let site = m.site(n, self.setup, module)?;
+        let site = m.site(n, self.setup, module, spread)?;
         let mut slots = BTreeMap::<String, Vec<UiNode>>::new();
+        let mut parameters = BTreeMap::new();
         let mut locations = Vec::new();
         for node in std::mem::take(&mut n.children) {
             if node
@@ -1323,9 +1346,14 @@ impl Pass<'_> {
                     .filter(|attr| attr.role != Role::Condition);
                 let attr = attrs
                     .next()
-                    .filter(|a| a.value.is_empty() && attrs.next().is_none())
+                    .filter(|a| {
+                        (a.value.is_empty() || ident(a.value.trim())) && attrs.next().is_none()
+                    })
                     .ok_or_else(|| {
-                        Error::new(node.byte, "Use a static slot name without slot props")
+                        Error::new(
+                            node.byte,
+                            "Expected a static slot name and optional identifier",
+                        )
                     })?;
                 let name = attr
                     .spelling
@@ -1333,6 +1361,9 @@ impl Pass<'_> {
                     .or_else(|| attr.spelling.strip_prefix("v-slot:"))
                     .ok_or_else(|| Error::new(node.byte, "Expected #name on slot template"))?;
                 let byte = attr.byte;
+                if !attr.value.is_empty() {
+                    parameters.insert(name.to_owned(), attr.value.trim().to_owned());
+                }
                 locations.push((name.to_owned(), byte));
                 if slots.insert(name.into(), node.children).is_some() {
                     return Err(Error::new(byte, "Duplicate named slot"));
@@ -1350,8 +1381,9 @@ impl Pass<'_> {
                 .into_iter()
                 .map(|(name, children)| {
                     (
-                        name,
+                        name.clone(),
                         SuppliedSlot {
+                            parameter: parameters.remove(&name),
                             children,
                             used: false,
                         },
@@ -1469,12 +1501,21 @@ impl Pass<'_> {
                 if site == 0 {
                     return Err(Error::new(child.byte, "No parent to supply slot"));
                 }
-                if child.attributes.iter().any(|a| a.spelling != "name") {
-                    return Err(Error::new(
-                        child.byte,
-                        "Dynamic slots and slot props are not supported",
-                    ));
+                let mut props: Vec<_> = child
+                    .attributes
+                    .iter()
+                    .filter(|a| a.spelling != "name")
+                    .cloned()
+                    .collect();
+                if let Some(a) = props.iter().find(|a| {
+                    !matches!(a.role, Role::Event | Role::Binding | Role::Literal)
+                        || a.name.starts_with('[')
+                        || a.name == "name"
+                }) {
+                    return Err(Error::new(a.byte, "Expected a static slot property name"));
                 }
+                let mut spread = false;
+                let mut following_events = Vec::new();
                 let key = child.attribute("name").unwrap_or("default");
                 let mut fallback = Vec::new();
                 if let Some(supplied) = self.outlets[site].get_mut(key) {
@@ -1482,12 +1523,83 @@ impl Pass<'_> {
                     supplied.used = true;
                     m.scope.site = m.plan.sites[site].parent;
                     fallback = std::mem::replace(&mut child.children, supplied.children.clone());
+                    if let Some(parameter) = &supplied.parameter {
+                        child
+                            .children
+                            .retain(|n| !n.raw_text.as_ref().is_some_and(|s| s.trim().is_empty()));
+                        let [target] = child.children.as_mut_slice() else {
+                            return Err(Error::new(
+                                child.byte,
+                                "Expected one element for a scoped slot binding",
+                            ));
+                        };
+                        if let Some(index) = target
+                            .attributes
+                            .iter()
+                            .position(|a| a.spelling == "v-bind" && a.value.trim() == parameter)
+                        {
+                            following_events.extend(
+                                target.attributes[index + 1..]
+                                    .iter()
+                                    .filter(|a| a.role == Role::Event)
+                                    .map(|a| a.byte),
+                            );
+                            target.attributes.remove(index);
+                            spread = true;
+                        } else {
+                            return Err(Error::new(
+                                child.byte,
+                                "Bind the slot parameter explicitly using v-bind on its root",
+                            ));
+                        }
+                    }
                 }
                 // Forwarded outlets are themselves children of the caller.
                 // Expand them in that scope without inserting a layout wrapper.
-                let expanded = self.children(&mut child, row);
+                let expanded = if spread {
+                    self.visit_projected(&mut child.children[0], row, Some((site, &mut props)))
+                } else {
+                    self.children(&mut child, row)
+                };
                 self.rust.as_deref_mut().unwrap().scope.site = site;
                 expanded?;
+                if spread && !props.is_empty() {
+                    let [target] = child.children.as_mut_slice() else {
+                        return Err(Error::new(
+                            child.byte,
+                            "Expected a single projected element",
+                        ));
+                    };
+                    // Resolve outlet expressions in the provider scope. The projected
+                    // subtree has already been compiled in its caller's scope.
+                    child.attributes = props;
+                    child.tag.clone_from(&target.tag);
+                    let mut projected = std::mem::take(&mut child.children);
+                    self.visit_inner(&mut child, row)?;
+                    let root = &mut projected[0];
+                    // A component's own handlers precede fallthrough. Among caller
+                    // listeners, preserve the lexical position of the spread.
+                    let at = following_events
+                        .iter()
+                        .filter_map(|byte| {
+                            root.attributes.iter().rposition(|a| {
+                                matches!(a.role, Role::NativeListener | Role::Event)
+                                    && a.byte == *byte
+                            })
+                        })
+                        .min()
+                        .unwrap_or(root.attributes.len());
+                    for a in &child.attributes {
+                        if matches!(a.role, Role::Literal | Role::Binding)
+                            && root.attributes.iter().any(|i| i.name == a.name)
+                        {
+                            return Err(Error::new(a.byte, "Conflicting scoped slot binding"));
+                        }
+                    }
+                    root.attributes
+                        .splice(at..at, std::mem::take(&mut child.attributes));
+                    child.children = projected;
+                }
                 // A declared forwarding slot exists even if it yields no
                 // children. Only then evaluate the outlet fallback in its owner.
                 if !fallback.is_empty() && child.children.is_empty() {
@@ -1658,6 +1770,26 @@ impl Pass<'_> {
         } else {
             None
         };
+        // A literal or omitted string prop is fixed at this component site.
+        // Do not propagate unreachable direction variants into descendant styles.
+        if !imported
+            && let Some(module) = self.rust.as_deref()
+            && n.attributes.iter().filter(|a| a.name == "dir").count() == 1
+            && let Some(i) = n
+                .attributes
+                .iter()
+                .position(|a| a.role == Role::Binding && a.name == "dir")
+            && let Some(value) = module.string_prop_literal(n.attributes[i].value.trim())
+        {
+            if value.eq_ignore_ascii_case("rtl") || value.eq_ignore_ascii_case("ltr") {
+                let attr = &mut n.attributes[i];
+                attr.role = Role::Literal;
+                attr.spelling = "dir".into();
+                attr.value = value.into();
+            } else {
+                n.attributes.remove(i);
+            }
+        }
         for a in &mut n.attributes {
             // The backend can keep the original CSS literal beside its
             // lowered host property. It is not a second template binding.
@@ -1696,6 +1828,17 @@ impl Pass<'_> {
                 return Err(Error::new(a.byte, format!("Duplicate attribute {id}")));
             }
             match a.role {
+                Role::Binding if !imported && a.name == "dir" => {
+                    let mut fields = vec![];
+                    for value in ["ltr", "rtl"] {
+                        let field =
+                            self.condition(&format!("({}) === {value:?}", a.value), a.byte)?;
+                        fields.push(format!("@[dir={value}]:{field}"));
+                    }
+                    a.role = Role::Class;
+                    a.name = "class".into();
+                    a.value = format!("{{{}}}", fields.join(","));
+                }
                 Role::Binding if a.name.starts_with("data-") => {
                     // Project only equality selectors that occur in this component.
                     // Reuse the existing live boolean variants and their inherited tokens.
@@ -1994,7 +2137,7 @@ impl Pass<'_> {
                     let commit = input_value
                         || select_path && ruvue_view::event_binding::choice_notification(&a.name)
                         || (editor_path || text_control)
-                            && a.name.split('.').next() == Some("change");
+                            && matches!(a.name.split('.').next(), Some("change" | "search"));
                     if (a.name != "click" || authored_click)
                         && let Some(fields) = ruvue_view::event_binding::native_fields(&a.name)
                             .or_else(|| {
@@ -2070,15 +2213,12 @@ impl Pass<'_> {
                             if signature.len() > 1
                                 || signature.first().is_some_and(|ty| {
                                     ty != "_"
-                                        && ty != "Event"
-                                        && ty != plan.kind.spec().interface
+                                        && !ruvue_web::events::listener_accepts(
+                                            plan.kind.spec().interface,
+                                            ty,
+                                        )
                                         && !(input_value
                                             && matches!(ty.as_str(), "InputEvent" | "UIEvent"))
-                                        && !(ty == "MouseEvent"
-                                            && matches!(
-                                                plan.kind.spec().interface,
-                                                "PointerEvent" | "WheelEvent" | "DragEvent"
-                                            ))
                                 })
                             {
                                 return Err(Error::new(
@@ -2253,6 +2393,7 @@ impl Pass<'_> {
                             | "aria-selected"
                             | "aria-orientation"
                             | "aria-current"
+                            | "aria-sort"
                             | "aria-pressed"
                             | "aria-busy"
                             | "inert"
@@ -2275,6 +2416,31 @@ impl Pass<'_> {
                         a.value = value.to_string();
                         a.spelling = a.name.clone();
                         continue;
+                    }
+                    if a.name == "aria-pressed"
+                        && !imported
+                        && let Some(module) = self.rust.as_deref_mut()
+                        && module.current().optional.contains(a.value.trim())
+                    {
+                        use ruvue_view::{Expr, Type};
+                        let expr =
+                            if let Some(read) = module.optional_prop_read(a.value.trim(), a.byte) {
+                                Some(read)
+                            } else if module.current().getters.contains(a.value.trim()) {
+                                Some(module.parse_expr(&a.value, a.byte)?)
+                            } else {
+                                None
+                            };
+                        if let Some(expr) = expr {
+                            module.check(&expr, Type::Bool, a.byte)?;
+                            a.value = module.project(
+                                self.setup,
+                                Expr::Text(vec![expr]),
+                                ValueType::String,
+                                a.byte,
+                            )?;
+                            continue;
+                        }
                     }
                     if matches!(a.name.as_str(), "href" | "tabindex" | "aria-checked")
                         && !imported
@@ -2332,7 +2498,9 @@ impl Pass<'_> {
                     }
                     let ty = match a.name.as_str() {
                         "min" | "max" | "step" | "value" if range_input => Some(ValueType::Float),
-                        "placement" if n.tag == "dialog" => Some(ValueType::String),
+                        "placement" | "gap" | "cross-offset" if n.tag == "dialog" => {
+                            Some(ValueType::String)
+                        }
                         "anchor-x" | "anchor-y" if n.tag == "dialog" => Some(ValueType::Float),
                         "value" | "max" if !imported && n.tag == "progress" => {
                             Some(ValueType::Float)
@@ -2344,10 +2512,9 @@ impl Pass<'_> {
                         "text" | "accessible-label" | "aria-valuetext" | "placeholder" => {
                             Some(ValueType::String)
                         }
-                        "aria-current" | "id" | "for" | "aria-orientation" | "aria-controls"
-                        | "aria-labelledby" | "aria-describedby" | "aria-description" => {
-                            Some(ValueType::String)
-                        }
+                        "aria-current" | "aria-sort" | "id" | "for" | "aria-orientation"
+                        | "aria-controls" | "aria-labelledby" | "aria-describedby"
+                        | "aria-description" => Some(ValueType::String),
                         "tabindex" => Some(ValueType::Int),
                         // A missing numeric prop otherwise becomes zero in the native slot.
                         // Project it before transport, retaining an explicit zero.
@@ -2377,7 +2544,9 @@ impl Pass<'_> {
                             a.value = format!("({})", a.value);
                             Some(ValueType::String)
                         }
-                        "role" if n.tag == "button" => Some(ValueType::String),
+                        "role" if matches!(n.tag.as_str(), "button" | "div") => {
+                            Some(ValueType::String)
+                        }
                         "draggable" => Some(ValueType::String),
                         "aria-valuemin" | "aria-valuemax" | "aria-valuenow" => {
                             Some(ValueType::Float)

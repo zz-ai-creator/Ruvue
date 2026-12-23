@@ -1,0 +1,5 @@
+[
+  {"key":"Tab"}, {"assertVisible":"LogPA."},
+  {"key":"Tab"}, {"assertVisible":"LogPAAP."},
+  {"key":"Tab"}, {"assertFocused":"Other"}, {"assertVisible":"LogPAAP."}
+]

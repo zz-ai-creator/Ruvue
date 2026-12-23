@@ -1,0 +1,6 @@
+[
+  {"click":"Install"},{"assertVisible":"LogPPPPCC!"},
+  {"click":"Replay"},{"assertVisible":"LogPPPPCCPCPCP!"},
+  {"wheel":{"at":[20,32],"deltaY":28}},{"assertVisible":"LogPPPPCCPCPCPDS28!"},
+  {"wheel":{"at":[20,32],"deltaY":28}},{"assertVisible":"LogPPPPCCPCPCPDS28C!"}
+]

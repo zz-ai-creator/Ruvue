@@ -129,6 +129,8 @@ struct State {
     web_error: Option<WebError>,
     notices: VecDeque<EventNotice>,
     active_subscriptions: std::collections::BTreeSet<u64>,
+    document_actions_dirty: bool,
+    document_actions: BTreeMap<u64, DocumentAction>,
     subscription: u64,
     wake: Option<Arc<dyn Fn() + Send + Sync>>,
     next: u64,
@@ -149,6 +151,46 @@ struct State {
 /// Obtain this port from [crate::tasks::Tasks::host].
 #[derive(Default, Clone)]
 pub struct Host(Arc<Mutex<State>>);
+
+#[derive(Clone)]
+pub(crate) struct DocumentAction {
+    pub owner: Arc<(String, String)>,
+    pub action: &'static str,
+    pub kind: crate::events::Kind,
+    pub capture: bool,
+}
+impl Host {
+    pub(crate) fn register_document_action(&self, entry: DocumentAction) -> u64 {
+        let id = self.next_subscription();
+        let mut s = self.0.lock().unwrap();
+        s.document_actions.insert(id, entry);
+        s.document_actions_dirty = true;
+        id
+    }
+    pub(crate) fn remove_document_action(&self, id: u64) {
+        let mut s = self.0.lock().unwrap();
+        s.document_actions.remove(&id);
+        s.document_actions_dirty = true;
+    }
+    pub(crate) fn document_action(&self, id: u64) -> Option<DocumentAction> {
+        self.0.lock().unwrap().document_actions.get(&id).cloned()
+    }
+    #[doc(hidden)]
+    pub fn take_document_listener_change(&self) -> bool {
+        std::mem::take(&mut self.0.lock().unwrap().document_actions_dirty)
+    }
+    #[doc(hidden)]
+    /// Ordered by registration ID for linear reconciliation in the host.
+    pub fn document_listeners(&self) -> Vec<(u64, crate::events::Kind, bool)> {
+        self.0
+            .lock()
+            .unwrap()
+            .document_actions
+            .iter()
+            .map(|(&id, a)| (id, a.kind, a.capture))
+            .collect()
+    }
+}
 impl Host {
     #[doc(hidden)]
     pub fn connect(&self, send: impl Fn(Window) -> bool + Send + Sync + 'static) {

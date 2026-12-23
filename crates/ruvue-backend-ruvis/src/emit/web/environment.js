@@ -19,7 +19,7 @@ function environmentEvents(types,read,details=()=>({}),sources=WINDOW){
     }
     function cleanup(){
         for(const set of rows.values()){
-            for(const row of set)row.unlink?.();
+            for(const row of set){row.unroute?.();row.release?.();row.unlink?.();}
             set.clear();
         }
         rows.clear();
@@ -44,7 +44,7 @@ function environmentEvents(types,read,details=()=>({}),sources=WINDOW){
     return {
         dispatchEvent(event){return dispatchEnvironment(this,event,false)},
         addEventListener(type,fn){
-            const row=listenerOptions(arguments);
+            const row=listenerOptions(arguments,false,this===document||this===defaultView);
             if(!live||row.signal?.aborted||row.fn==null)return;
             environmentRows.set(this,rows);
             environmentHandlers.add(cleanup);
@@ -54,8 +54,40 @@ function environmentEvents(types,read,details=()=>({}),sources=WINDOW){
             const set=rows.get(row.type);
             if(findLocal(set,row.fn,row.capture))return;
             row.target=this;
+            // Local targets also participate in platform element dispatch.
+            if((this===document || this===defaultView) &&
+               typeof __rvDynamicInterfaces!=="undefined" && Object.hasOwn(__rvDynamicInterfaces,row.type) &&
+               row.type!=="visibilitychange" && row.type!=="resize"){
+                const id=call("subscription");
+                const window=this===defaultView;
+                const order=web("0",{subscribeEnvironment:[row.type,row.capture,row.once,id,row.passive,window]});
+                if(order){
+                    row.document=document;
+                    row.release=()=>{platformRows.delete(String(id));call("unsubscribe",String(id))};
+                    row.receive=event=>{
+                        if(row.once)row.detach();
+                        const state=__rvEventCore.eventState(event);
+                        state.currentTarget=this;
+                        invoke(()=>invokeListener(row.fn,this,event));
+                    };
+                    platformRows.set(String(id),row);
+                }
+            }
+            if(this===document || this===defaultView){
+                const routes=globalRoutes[Number(this===defaultView)];
+                if(!routes.has(row.type))routes.set(row.type,new Set());
+                const group=routes.get(row.type);
+                row.document=document;
+                group.add(row);
+                row.unroute=()=>{
+                    group.delete(row);
+                    if(!group.size)routes.delete(row.type);
+                };
+            }
             row.detach=()=>{
                 if(!set.delete(row))return;
+                row.unroute?.();
+                row.release?.();
                 row.unlink?.();
                 if(!set.size){
                     rows.delete(row.type);

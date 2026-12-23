@@ -1,0 +1,12 @@
+[
+  {"click":"Install"},
+  {"click":"Leaf"},
+  {"assertVisible":"ChildDTTW!"},
+  {"assertVisible":"ParentP!"},
+  {"click":"Leaf"},
+  {"assertVisible":"ChildDTTWDTTW!"},
+  {"assertVisible":"ParentPP!"},
+  {"click":"Nested"},
+  {"assertVisible":"ParentPPPN!"},
+  {"assertVisible":"ChildDTTWDTTWDTTW!"}
+]

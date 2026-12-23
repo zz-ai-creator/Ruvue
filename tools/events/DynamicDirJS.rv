@@ -1,0 +1,28 @@
+<template>
+ <window width="400px" height="280px">
+  <div dir="rtl"><div :dir="direction">
+   <button id="probe" class="sample" @click="read()">Read</button>
+   <div dir="ltr"><button id="fixed">Fixed</button></div>
+  </div></div>
+  <button @click="cycle()">Cycle</button>
+  <text>Seen{{ log }}!</text>
+ </window>
+</template>
+<style scoped>
+.sample { direction:ltr; height:32px }
+.sample:dir(rtl) { width:120px }
+.sample:dir(ltr) { width:80px }
+</style>
+<script setup lang="js">
+import {document} from "ruvue/host"
+const direction=ref("")
+const log=ref("")
+function cycle(){
+  direction.value=direction.value===""?"ltr":direction.value==="ltr"?"rtl":""
+}
+function read(){
+  if(document.getElementById("fixed").matches(":dir(ltr)")){
+    log.value+=document.getElementById("probe").matches(":dir(rtl)")?"R":"L"
+  }
+}
+</script>

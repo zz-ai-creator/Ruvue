@@ -1,0 +1,47 @@
+[
+  {
+    "clickAt": [
+      40,
+      10
+    ]
+  },
+  {
+    "assertVisible": "LogDaI."
+  },
+  {
+    "clickAt": [
+      40,
+      40
+    ]
+  },
+  {
+    "assertVisible": "LogDaIOA."
+  },
+  {
+    "click": "Toggle"
+  },
+  {
+    "assertHidden": "Inside"
+  },
+  {
+    "click": "After"
+  },
+  {
+    "assertVisible": "LogDaIOAOA."
+  },
+  {
+    "click": "Toggle"
+  },
+  {
+    "assertVisible": "Inside"
+  },
+  {
+    "clickAt": [
+      40,
+      10
+    ]
+  },
+  {
+    "assertVisible": "LogDaIOAOADaI."
+  }
+]

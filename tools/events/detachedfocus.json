@@ -3,5 +3,8 @@
   {"click":"Toggle"},{"assertHidden":"Entry"},
   {"focus":"Check"},{"key":"Enter"},{"assertFocused":"Check"},{"assertVisible":"LogK!"},
   {"click":"Toggle"},{"assertVisible":"Entry"},
-  {"focus":"Check"},{"key":"Enter"},{"assertFocused":"Entry"},{"assertVisible":"LogKK!"}
+  {"focus":"Check"},{"key":"Enter"},{"assertFocused":"Entry"},{"assertVisible":"LogKK!"},{"assertVisible":"Visits2!"},
+  {"key":"Enter"},{"assertHidden":"Entry"},{"assertFocused":null},{"assertVisible":"LogKK!"},{"assertVisible":"Visits2!"},
+  {"click":"Toggle"},{"click":"Entry"},{"assertHidden":"Entry"},{"assertFocused":null},
+  {"assertVisible":"LogKK!"},{"assertVisible":"Visits2!"}
 ]

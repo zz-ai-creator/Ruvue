@@ -12,6 +12,7 @@
 | matches、closest、parent_element | matches、closest、parentElement | closest 包含自身，按需上溯 |
 | is_same_node、is_connected | isSameNode、isConnected | 重排保持身份，卸载失效，重新挂载分配新身份。同一组件作用域内按实例复用脚本对象 |
 | get_bounding_client_rect | getBoundingClientRect | 最近布局的视口逻辑像素，变换前，可空，不强制重排 |
+| scroll_width | scrollWidth | 只读，按最近布局返回整数 CSS 像素，包含内边距与横向溢出。已挂载但无布局盒时为 0，渲染器无法提供测量时为 None 或 null。 |
 | focus、active_element | focus、activeElement | UI 线程执行后返回布尔值，焦点从 Scene 读取 |
 | scroll_to、scroll_by、scroll_into_view | scrollTo、scrollBy、scrollIntoView | 逻辑像素，位置用 scrollLeft 和 scrollTop，支持 block、inline、behavior，默认 start、nearest、auto。同帧重复操作按当前偏移校正已呈现的几何。完全裁剪时默认调用回退到逐层显示最近边缘，无法保证 start 对齐，平滑或需要其他精确对齐时可能返回 false |
 | set_selection_range、selection、select | setSelectionRange、selectionStart / End、select | UTF-16，脚本设置的方向保留至选区端点发生可观察变化，密码输入限制读取 |
@@ -29,7 +30,7 @@ CLI 使用同一份能力清单解析名称。查询单个接口可见 owner、r
 
 窗口在帧、观察记录、输入、剪贴板结果或环境变化就绪时合并通知。Rust 通过 Tasks::on_web_ready(key, &[WebSource::Layout], callback) 按源注册组件回调，空切片订阅所有源，使用 Tasks::cancel 取消。监听几何变化使用 ResizeObserver 或 IntersectionObserver。通用的主动采样属于 Tasks::watch_host 与 ruvue/timers 的 watchHost 扩展，调用者显式指定周期。该原生扩展在 Rust 用 PartialEq 比较，在 JS 用 JSON.stringify 比较。跨语言应使用稳定顺序的 JSON 值，避免非有限数、循环引用和自定义相等规则。回调应读取自己持有的订阅，其他组件也可能触发同一窗口的通知。脚本由所属 Worker 分发，每轮按调度器编号批量消费帧和布局，用户设置的定时器独立执行。同批定时任务之间执行脚本微任务，允许前一个回调通过 Promise 取消后一个回调。组件卸载会释放其信号监听器，其他组件订阅的组合信号仍可接收取消。工作线程交付可晚于实际绘制，不能承诺浏览器的绘制前执行顺序。队列持续满载会推迟通知。响应式修改在批末投影，回调修改 v-if 后，尚未实际卸载的组件仍可能收到本批事件。
 
-事件分发按注册记录快照执行，回调内重新注册留到下次。脚本通过 new document.defaultView.AbortController() 创建控制器，向 addEventListener 传入 {signal: controller.signal}，abort() 取消一组监听。支持 aborted、reason 和 throwIfAborted()，也可用窗口上的 AbortSignal.abort(reason)、any(signals) 和 timeout(ms)。支持同一窗口内的组合取消、onabort 和 abort 事件监听与解绑。同一 Worker 内可以跨组件组合信号。消费组件在源组件卸载前调用 any 后，即使延迟注册监听器，仍按原截止时间取消。超时来源按消费作用域保留至到期或作用域释放。跨 Worker 不传递对象身份。信号不提供通用 dispatchEvent。Rust 用 Subscription 的所有权、显式 remove_event_listener 或释放一组句柄管理取消。
+每次进入某个目标的捕获或非捕获阶段时，分别取得监听器快照。移除立即生效，新增的监听器可参与本次派发中尚未开始的阶段。函数监听器的 this 指向当前目标，对象监听器的 handleEvent 以该对象为 this。脚本通过 new document.defaultView.AbortController() 创建控制器，向 addEventListener 传入 {signal: controller.signal}，abort() 取消一组监听。支持 aborted、reason 和 throwIfAborted()，也可用窗口上的 AbortSignal.abort(reason)、any(signals) 和 timeout(ms)。支持同一窗口内的组合取消、onabort 和 abort 事件监听与解绑。同一 Worker 内可以跨组件组合信号。消费组件在源组件卸载前调用 any 后，即使延迟注册监听器，仍按原截止时间取消。超时来源按消费作用域保留至到期或作用域释放。跨 Worker 不传递对象身份。信号支持 dispatchEvent。手动派发 abort 只通知监听器，不改变 aborted，也不会移除关联的监听器。控制器取消后仍可在该信号上派发事件。见[派发与取消用例](../tools/events/DispatchJS.rv)。Rust 用 Subscription 的所有权、显式 remove_event_listener 或释放一组句柄管理取消。
 
 IntersectionObserver.takeRecords() 消费当前待交付记录，每个目标只保留最新值。PerformanceObserver 支持 observe({entryTypes:["mark","measure"]})、takeRecords() 和 disconnect()。Rust 使用 WebWindow::observe_performance 及返回句柄的 take_records。每窗口最多 256 个性能观察者，每个最多 512 条待交付记录。清除历史时间线不会移除已经入队的记录。
 
@@ -56,7 +57,7 @@ querySelectorAll 的静态集合提供 item、keys、values、entries、forEach 
 | 范围 | 可用接口和限制 |
 |---|---|
 | 实例与树 | children、classList 是只读实时视图，Rust 对应 children()、class_list()。每次开始迭代取当前成员。children 只含挂载元素，包含隐藏元素。支持首尾子元素、前后兄弟、contains、isSameNode、ownerDocument、nodeType、nodeName、tagName、localName。只读 textContent 对应 Rust text_content()，按挂载顺序拼接后代文本，不插入分隔符，不读取 aria-label 或编辑器当前值。同一脚本调度器内按窗口和实例号判断身份。跨组件使用 isSameNode，同一组件内重复查询可直接使用 ===。classList 支持 value、keys、values、entries、forEach。 |
-| 属性 | getAttribute、hasAttribute 仅查询 id、class、placeholder。class 来自当前生效的模板类。空 class 与缺失不可区分。模板未保留原始属性全集，因此不提供 dataset、getAttributeNames 或修改方法。 |
+| 属性 | getAttribute、hasAttribute 支持 id、class、placeholder、disabled、tabindex、role 和按钮的 name、value。同步监听器读取最近一次挂载的属性。placeholder 缺省与空字符串分开处理。class 来自当前生效的模板类。空 class 与缺失不可区分。模板未保留原始属性全集，因此不提供 dataset、getAttributeNames 或修改方法。 |
 | 编辑 | value、textLength 读取非密码编辑器。setSelectionRange 接受 UTF-16 偏移与可选方向。Rust 显式传 app::SelectionDirection。通过 setSelectionRange 指定的方向跟随当前挂载和端点保留。端点改变后按实际锚点判定。字素内部端点可能失败。disabled 表示挂载状态。required 读取表单约束，不把 aria-required 当作必填。checked 读取复选、单选及开关状态，indeterminate 只读复选框的混合状态，其他节点返回空。 |
 | 环境 | innerWidth、innerHeight 为逻辑视口。devicePixelRatio、hasFocus()、hidden、visibilityState 依赖桌面窗口快照，缺失返回空。可用 addEventListener 监听窗口 resize、focus、blur 和文档 visibilitychange。Rust 可用 Tasks::on_web_ready 读取 WebWindow::environment() 和 Host::viewport()。变化合并到最新快照，最小化或遮挡导致渲染暂停时，中间状态可能不交付。桌面状态缺失时不推断焦点与可见性。 |
 | 输入 | setPointerCapture、hasPointerCapture、releasePointerCapture 直接使用活动 Router。读取事后通知时指针可能已释放。事件含 bubbles、cancelable、isTrusted、timeStamp，以及来源提供的键盘、指针和滚轮字段。 |

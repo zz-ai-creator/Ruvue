@@ -1,0 +1,55 @@
+<script setup lang="js">
+import Child from "./MountLeafJS.rv"
+import {document} from "ruvue/host"
+const shown=ref(true)
+const log=ref("")
+let old=null
+let retained=null
+function flip(){
+  if(shown.value)old=document.getElementById("leaf")
+  shown.value=!shown.value
+}
+function probe(e){
+  log.value+=e.defaultPrevented?"G":"F"
+}
+function run(){
+  const leaf=document.getElementById("leaf")
+  const view=document.defaultView
+  const check=target=>target.dispatchEvent(new view.Event("check",{cancelable:true}))
+  if(retained){
+    const previous=retained.value
+    if(check(previous))log.value+="R"
+    const controller=new view.AbortController()
+    previous.addEventListener("check",()=>{log.value+="X"},{signal:controller.signal})
+    controller.abort()
+    previous.addEventListener("check",e=>{
+      if(e.target===previous && e.currentTarget===previous)log.value+="N"
+      e.preventDefault()
+    },{once:true})
+    if(check(previous) || !check(previous))log.value+="X"
+  }
+  retained=null
+  leaf?.dispatchEvent(new view.CustomEvent("request",{detail:{receive(value){
+    log.value+=value instanceof view.EventTarget && !check(value)?"A":"X"
+    retained={value}
+  }}}))
+  if(old && !old.isConnected && old!==leaf){
+    const event=new document.defaultView.Event("click",{bubbles:true,cancelable:true})
+    old.click()
+    const ok=old.dispatchEvent(event)
+    log.value+=ok && event.target===old && event.currentTarget===null &&
+      event.eventPhase===0 && event.composedPath().length===0?"D":"?"
+  }
+  document.getElementById("probe")?.click()
+  leaf?.click()
+}
+</script>
+<template>
+  <window width="460px" height="300px">
+    <button @click="flip">Flip</button>
+    <button @click="run">Run</button>
+    <button id="probe" @click="probe">Probe</button>
+    <div v-if="shown"><Child/></div>
+    <text>Parent{{ log }}!</text>
+  </window>
+</template>

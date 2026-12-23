@@ -1,0 +1,15 @@
+<script lang="rust">
+use crate::views::SelectAnchor;
+#[derive(Default)]
+struct State { log:String }
+impl State {
+    fn input(&mut self,e:Event){self.log.push_str(&format!(" I{}",e.target().value.as_deref().unwrap_or_default()))}
+    fn changed(&mut self,e:Event){self.log.push_str(&format!(" C{}",e.target().value.as_deref().unwrap_or_default()))}
+}
+</script>
+<template>
+  <window width="640px" height="320px">
+    <div @input="input" @change.capture="changed"><SelectAnchor/></div>
+    <text>Log{{ log }}</text>
+  </window>
+</template>

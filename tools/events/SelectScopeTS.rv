@@ -1,0 +1,12 @@
+<script setup lang="ts">
+import SelectLeaf from "./SelectLeafTS.rv"
+const log=ref("")
+function input(value:string){log.value+=" I"+value}
+function changed(value:string){log.value+=" C"+value}
+</script>
+<template>
+  <window width="640px" height="320px">
+    <div @input="input($event.target.value)" @change.capture="changed($event.target.value)"><SelectLeaf/></div>
+    <text>Log{{ log }}</text>
+  </window>
+</template>

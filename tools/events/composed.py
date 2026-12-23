@@ -9,7 +9,7 @@ parser.add_argument("--browser", required=True)
 args = parser.parse_args()
 registry = json.loads((ROOT / "docs/reference/capabilities.json").read_text(encoding="utf8"))
 expected = {e["name"]:e["composed"] for e in registry["eventContract"]["events"]}
-assert len(expected)==68 and all(type(x) is bool for x in expected.values())
+assert len(expected)==69 and all(type(x) is bool for x in expected.values())
 OUT.mkdir(exist_ok=True, parents=True)
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=args.browser)
@@ -102,11 +102,20 @@ with sync_playwright() as pw:
         box.style.transition="none"
     }""")
     page.wait_for_function("observed.transitioncancel && observed.animationcancel")
+    page.evaluate("""()=>{
+        const query=document.createElement("input")
+        query.type="search"
+        query.value="query"
+        document.body.append(query)
+        query.focus()
+    }""")
+    page.keyboard.press("Escape")
+    page.wait_for_function("observed.search")
     trace = page.evaluate("observed")
     report = {"browser":browser.version,"observed":trace,"unobserved":sorted(expected.keys()-trace.keys())}
     (OUT/"composed.json").write_text(json.dumps(report,indent=2))
     browser.close()
-required = {"click","pointerdown","pointerenter","focus","blur","input","change","toggle",
+required = {"search","click","pointerdown","pointerenter","focus","blur","input","change","toggle",
             "submit","formdata","invalid","dragstart","drop","close","animationend"}
 assert required<=trace.keys(), required-trace.keys()
 delta = {name:(expected[name],sorted(set(values))) for name,values in trace.items()

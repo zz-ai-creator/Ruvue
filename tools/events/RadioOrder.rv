@@ -1,0 +1,21 @@
+<template>
+ <window width="400px" height="280px">
+  <div role="radiogroup" aria-label="Choices" @change="changed">
+   <RadioPair v-for="n in count" :key="n" :number="n" name="pick" :selected="selected"/>
+  </div>
+  <text>Log{{ log }}!</text>
+ </window>
+</template>
+<script lang="rust">
+use crate::views::RadioPair;
+struct State { selected:String, log:String, count:i32 }
+fn init()->State { State { selected:"2a".into(),log:String::new(),count:3 } }
+impl State {
+ fn changed(&mut self, e:Event){
+  if let Some(value)=e.target().value.as_ref(){
+   self.selected=value.clone();
+   self.log.push_str(value);
+  }
+ }
+}
+</script>

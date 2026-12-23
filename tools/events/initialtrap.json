@@ -1,0 +1,10 @@
+[
+  {"assertFocused":"Overflow"},
+  {"key":"Tab"},{"assertFocused":"Overflow"},
+  {"key":"Shift+Tab"},{"assertFocused":"Overflow"},
+  {"key":"Escape"},{"assertFocused":null},
+  {"key":"Tab"},{"assertFocused":"After"},
+  {"key":"Shift+Tab"},{"assertFocused":"More"},
+  {"key":"Enter"},{"assertFocused":"Overflow"},
+  {"key":"Escape"},{"assertFocused":"More"}
+]

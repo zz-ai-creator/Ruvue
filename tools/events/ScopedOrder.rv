@@ -1,0 +1,20 @@
+<template>
+  <window width="480px" height="300px">
+    <OrderProvider @observed="provider()"><template #default="trigger">
+      <TriggerButton v-bind="trigger" @focus="caller()">First</TriggerButton>
+    </template></OrderProvider>
+    <OrderProvider @observed="provider()"><template #default="trigger">
+      <button @focus="caller()" v-bind="trigger">Second</button>
+    </template></OrderProvider>
+    <OrderProvider @observed="provider()"><button>Other</button></OrderProvider>
+    <text>Log{{ log }}.</text>
+  </window>
+</template>
+<script lang="rust">
+use crate::views::{OrderProvider,TriggerButton};
+#[derive(Default)] struct State { log:String }
+impl State {
+    fn provider(&mut self){self.log.push('P');}
+    fn caller(&mut self){self.log.push('A');}
+}
+</script>

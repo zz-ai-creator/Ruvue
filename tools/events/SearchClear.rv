@@ -1,0 +1,26 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { opened:bool, value:String, blocked:String, log:String }
+impl State {
+    fn show(&mut self){self.opened=true}
+    fn before(&mut self){self.log.push('B')}
+    fn input(&mut self, text:String){self.log.push('I');self.log.push_str(&text)}
+    fn search(&mut self, text:String){self.log.push('S');self.log.push_str(&text)}
+    fn parent(&mut self){self.log.push('P')}
+    fn cancelled(&mut self){self.log.push('C')}
+    fn blocked_key(&mut self){self.log.push('K')}
+}
+</script>
+<template>
+  <window width="420px" height="300px">
+    <button @click="show()">Open</button>
+    <text>Result{{ log }}!</text>
+    <dialog v-model="opened" width="100%" height="100%" @cancel="cancelled()">
+      <div @search="parent()">
+        <input type="search" aria-label="Query" v-model="value" @beforeinput="before()" @input="input($event.target.value)" @search="search($event.target.value)"/>
+        <input type="search" aria-label="Locked" v-model="blocked" @keydown.escape.prevent="blocked_key()"/>
+        <text>Seen{{ log }}!</text><text>Query={{ value }}!</text><text>Locked={{ blocked }}!</text>
+      </div>
+    </dialog>
+  </window>
+</template>

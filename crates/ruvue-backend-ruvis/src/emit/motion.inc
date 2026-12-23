@@ -132,7 +132,7 @@ fn css_path(p: &CssPath) -> ui::MotionPath {
         closed: p.closed,
     }
 }
-fn css_value(v: &CssValue) -> CssNative {
+fn css_native_value(v: &CssValue, [width,height]: [f32;2]) -> CssNative {
     use CssNative::*;
     use ui::MotionTransform as T;
     match v {
@@ -144,6 +144,9 @@ fn css_value(v: &CssValue) -> CssNative {
             ops.iter()
                 .map(|op| match op {
                     CssOp::Translate(p) => T::Translate(p.map(css_length)),
+                    CssOp::ViewportTranslate(p) => T::Translate(p.map(|[px,fraction,vw,vh]| {
+                        css_length([px + width*vw + height*vh, fraction])
+                    })),
                     CssOp::Rotate(a) => T::Rotate(*a),
                     CssOp::Scale(s) => T::Scale(*s),
                     CssOp::Matrix(m) => T::Matrix(*m),
@@ -281,6 +284,8 @@ impl CssClocks {
         if self.previous.is_none() {
             scene.set_compositor_opacity(h, css_compositor_opacity())?;
         }
+        let viewport = scene.logical_size();
+        let css_value = |value:&CssValue| css_native_value(value,viewport);
         let before = self.previous.take();
         let empty = CssPlan::default();
         let old = before.as_ref().unwrap_or(&empty);

@@ -1,0 +1,39 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { status:String, wide:bool, stacked:bool }
+impl State {
+    fn start(&mut self,tasks:&mut Tasks<Self>){
+        let node=tasks.host().document().get_element_by_id("box").unwrap();
+        let observer=node.observe(app::ObservationKind::BorderBox).unwrap();
+        let mut minimum=0;
+        tasks.on_web_ready("sizes",&[ruvue_runtime::tasks::WebSource::Layout],move |s|{
+            let Some(b)=observer.take_record() else {return};
+            let width=b.rect.unwrap().width;
+            if !s.stacked {
+                minimum=node.scroll_width().unwrap();
+                s.stacked=width<f64::from(minimum);
+            } else if width>=f64::from(minimum) {
+                s.stacked=false;
+            }
+            s.status=format!("{width}/{minimum}/{}",s.stacked);
+        }).unwrap();
+    }
+    fn change(&mut self){self.wide=!self.wide;}
+}
+</script>
+<template>
+  <window width="400px" height="300px">
+    <div id="box" class="sample" :class="{ wide:wide, stacked:stacked }">
+      <div class="item"/><div class="item"/>
+    </div>
+    <button @click="start()">Start</button>
+    <button @click="change()">Change</button>
+    <text>Size {{ status }}!</text>
+  </window>
+</template>
+<style>
+.sample {display:flex;flex-direction:row;width:120px;height:64px;box-sizing:border-box;border:2px solid black;padding:0px 12px 0px 8px;}
+.item {width:80px;flex-shrink:0;height:24px;}
+.sample.wide {width:220px;}
+.sample.stacked {flex-direction:column;}
+</style>

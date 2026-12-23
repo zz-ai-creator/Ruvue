@@ -6,7 +6,8 @@ declare module "ruvue/host" {
     cancelable?: boolean
     composed?: boolean
   }
-  export type EventTarget = WebElement | Document | Document["defaultView"] | MediaQueryList | AbortSignal
+  interface LocalEventTarget extends EnvironmentEvents<string> {}
+  export type EventTarget = LocalEventTarget | WebElement | Document | Document["defaultView"] | MediaQueryList | AbortSignal
   export class Event {
     constructor(type: string, init?: EventInit)
     static readonly NONE: 0
@@ -47,6 +48,7 @@ declare module "ruvue/host" {
     new(type:string, init?:EventInit & Partial<F>):Event & Readonly<F>
   }
   interface EventConstructors {
+    readonly EventTarget:{new():LocalEventTarget}
     readonly Event:typeof Event
     readonly CustomEvent:typeof CustomEvent
     readonly MediaQueryListEvent:EventConstructor<{media:string,matches:boolean}>
@@ -75,15 +77,13 @@ declare module "ruvue/host" {
   type ScriptType<K extends string> = K extends keyof import("./events").NativeEventMap ? never : K
   type PlatformMap = import("./events").NativeEventMap
   type ProjectedFields<T, Keys> = T extends unknown ? Pick<T, Extract<Keys, keyof T>> : never
-  export type PlatformEvent<K extends keyof PlatformMap> = {
+  export type PlatformEvent<K extends keyof PlatformMap, Current extends EventTarget = WebElement, Target extends EventTarget = WebElement> = Event & {
     readonly type: K
-    readonly target: WebElement
-    readonly currentTarget: WebElement | null
-    readonly isTrusted: boolean
-  } & Pick<Event, "bubbles" | "cancelable" | "composed" | "defaultPrevented" |
-    "timeStamp" | "eventPhase" | "composedPath" | "preventDefault" |
-    "stopPropagation" | "stopImmediatePropagation"> & ProjectedFields<PlatformMap[K], import("./events").ProjectedEventKeys[K]>
+    readonly target: Target
+    readonly currentTarget: Current | null
+  } & ProjectedFields<PlatformMap[K], import("./events").ProjectedEventKeys[K]>
   export interface WebElement {
+    click(): void
     addEventListener<K extends keyof PlatformMap>(type: K, fn: ((this: WebElement, event: PlatformEvent<K>) => void) | {handleEvent(event: PlatformEvent<K>): void} | null, options?: boolean | {capture?:boolean, passive?:boolean, once?:boolean, signal?:AbortSignal}): void
     removeEventListener<K extends keyof PlatformMap>(type: K, fn: ((this: WebElement, event: PlatformEvent<K>) => void) | {handleEvent(event: PlatformEvent<K>): void} | null, options?: boolean | {capture?:boolean}): void
     dispatchEvent(event: Event): boolean

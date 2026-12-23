@@ -1,0 +1,11 @@
+<template>
+  <window width="360px" height="240px">
+    <input id="field" type="search" aria-label="Query" v-model="value" placeholder="Find"/>
+    <input id="plain" type="text" aria-label="Other" v-model="other"/>
+    <span>Query={{ value }}!</span>
+  </window>
+</template>
+<script lang="rust">
+#[derive(Default)]
+struct State { value: String, other: String }
+</script>

@@ -1,0 +1,44 @@
+[
+  {
+    "click": "More"
+  },
+  {
+    "assertFocused": "Overflow"
+  },
+  {
+    "tree": true
+  },
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "Overflow"
+  },
+  {
+    "key": "Shift+Tab"
+  },
+  {
+    "assertFocused": "Overflow"
+  },
+  {
+    "key": "Escape"
+  },
+  {
+    "assertFocused": "More"
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "assertFocused": "Overflow"
+  },
+  {
+    "click": "Before"
+  },
+  {
+    "assertFocused": "Before"
+  },
+  {
+    "assertVisible": "Hits1"
+  }
+]

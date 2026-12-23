@@ -63,3 +63,23 @@ Start with `ruvue capabilities --json` from the matching CLI. A browser comparis
 | Click ignored or cancellation ineffective | Check the [event interface](../reference/events.md), handler signature, disabled state and propagation phase. A notification received after dispatch cannot undo the action. |
 | Element or geometry missing | Distinguish an unmounted node, an empty query and layout that has not arrived. Check [Web API timing](../script-api.md) and engine support. |
 | Saving has no visible effect | Confirm `--watch`, then check [reload diagnostics](reload.md) and the host fingerprint before restarting. |
+
+### Running multiple scenarios
+
+Use `ruvue test App.rv --matrix cases.json --json` to compile one entry once and
+run each case in a fresh host process. Use this option in place of `--scenario`.
+Paths use the working directory just as they do for a single test.
+
+```json
+[
+  {"id":"day","scenario":"open.json","theme":"light","scale":1},
+  {"id":"night","scenario":"open.json","theme":"dark","scale":2}
+]
+```
+
+Each case needs a unique nonempty ID and a scenario path. It may override
+theme, motion, width, height and scale. Give screenshots separate paths to
+retain each case. The CLI validates the matrix before compiling. A failed
+case leaves later cases runnable. Each item in `cases` contains its `id`,
+`exitCode` and single-test `result`. Any failed case fails the command.
+A package default scenario is ignored when using `--matrix`. Each case supplies its own scenario.

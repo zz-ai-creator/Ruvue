@@ -1,0 +1,16 @@
+<script lang="rust">
+
+struct State { required:bool, committed:String,selected:String }
+impl Default for State {
+    fn default()->Self { Self{required:false,committed:String::new(),selected:"a".into()} }
+}
+impl State {
+
+    fn record(&mut self,value:String){self.committed.push_str(&value);self.selected=if self.committed=="b"{"c".into()}else{"missing".into()}}
+}
+</script>
+<template>
+  <div><select @change="record($event.target.value)" aria-label="Format" :required="required" :value="selected">
+      <option disabled>Locked</option><option value="a">Alpha</option><option value="b">Beta</option>
+    <option value="c">Gamma</option></select><text>Commit{{ committed }}!</text></div>
+</template>

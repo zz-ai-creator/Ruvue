@@ -380,6 +380,8 @@ impl Preview {
         let spec = &self.live.specs[index];
         if spec.editor.is_some() {
             if spec.multiline { "textarea" } else { "input" }
+        } else if matches!(spec.source_tag, "table" | "thead" | "tbody" | "tr" | "th" | "td") {
+            spec.source_tag
         } else if spec.label_for.is_some() {
             "label"
         } else if spec.popup.is_some() {
@@ -439,7 +441,7 @@ impl Preview {
             let spin=self.scene.spin_value(h);
             let layout=self.scene.layout_bounds(h).expect("valid handle").map(|[x,y,width,height]|json!({"x":x,"y":y,"width":width,"height":height}));
             let mut result=json!({"layoutBounds":layout,"valueMin":range.map(|r|r.0),"valueMax":range.map(|r|r.1),"valueNow":range.and_then(|r|r.2),"id":key.map(|(_,m)|m.instance),"template":key.map(|(k,_)|k.0),"key":key.map(|(k,_)|&k.1),
-                "type":key.map(|(k,_)|self.element_type(k.0)),"lang":key.and_then(|(k,_)|self.live.specs[k.0].language),"label":label,"text":self.inspect_text(h),"role":role,"level":level,"password":self.scene.editor(h).map(ui::Editor::is_password),"value":v.value,"checked":checked,"ariaPressed":self.scene.aria_pressed(h),"expanded":expanded,"selected":selected,"orientation":self.scene.orientation_vertical(h).or_else(||key.and_then(|(_,m)|m.semantics.slider.map(|_|m.semantics.vertical))).map(|v| if v { "vertical" } else { "horizontal" }),"hasPopup":self.scene.has_popup(h),"controls":self.controlled_id(h),"disabled":self.scene.control_state(h).is_ok_and(|s|s.disabled),
+                "type":key.map(|(k,_)|self.element_type(k.0)),"lang":key.and_then(|(k,_)|self.live.specs[k.0].language),"label":label,"text":self.inspect_text(h),"role":role,"level":level,"password":self.scene.editor(h).map(ui::Editor::is_password),"value":v.value,"checked":checked,"ariaPressed":self.scene.aria_pressed(h),"expanded":expanded,"selected":selected,"orientation":self.scene.orientation_vertical(h).or_else(||key.and_then(|(_,m)|m.semantics.slider.map(|_|m.semantics.vertical))).map(|v| if v { "vertical" } else { "horizontal" }),"hasPopup":self.scene.has_popup(h),"controls":self.controlled_id(h),"disabled":/* @accessible_disabled_tree */ self.scene.control_state(h).is_ok_and(|s|s.disabled),
                 "accessibilityHidden":self.scene.accessibility_hidden(h),"required":self.scene.required(h),"description":self.scene.accessible_description(h),
                 "elementId":key.and_then(|(_,m)|m.semantics.element_id.as_deref()),
                 "labelFor":key.and_then(|(_,m)|m.semantics.label_for.as_deref()),
@@ -448,6 +450,7 @@ impl Preview {
                 "describedBy":key.and_then(|(_,m)|m.semantics.described_by.as_deref()),
                 "invalid":v.invalid,"multiline":self.scene.editor(h).map(ui::Editor::is_multiline),"readOnly":v.read_only,"placeholder":v.placeholder,
                 "focused":snapshot.focus==Some(h),"bounds":{"x":logical(x),"y":logical(y),"width":logical(r-x),"height":logical(b-y)}});
+            result["ariaSort"] = json!(/* @sort_read */ None::<&str>);
             result["busy"] = json!(/* @aria_busy_read */ None::<bool>);
             result["ariaModal"] = json!(self.scene.aria_modal(h));
             result["current"] = json!(preview_current(self.scene.aria_current(h)));
@@ -514,6 +517,11 @@ impl Preview {
             .filter(|o| o.len() == 1)
             .and_then(|o| o.iter().next())
             .ok_or("Each step needs exactly one action")?;
+        if op == "tree" {
+            if arg.as_bool() != Some(true) { return Err("Expected tree: true".into()); }
+            let [width,height] = self.scene.logical_size();
+            return Ok(json!({"action":op,"ok":true,"width":width,"height":height,"scale":self.scale,"elements":self.elements()}));
+        }
         if let Some(result) = self.inspect_step(op, arg)? {
             return Ok(result);
         }

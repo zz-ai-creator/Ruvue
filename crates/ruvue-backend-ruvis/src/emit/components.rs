@@ -379,7 +379,15 @@ impl Graph {
                 },
             );
         }
-        g.timers |= !c.setup.timers.is_empty();
+        // Inspect the final tree, including standalone views that skip component expansion.
+        // Event paths expose WebElement references without an explicit host import.
+        fn needs_event_nodes(node: &UiNode) -> bool {
+            node.attributes
+                .iter()
+                .any(|a| a.role == Role::NativeListener)
+                || node.children.iter().any(needs_event_nodes)
+        }
+        g.timers |= !c.setup.timers.is_empty() || needs_event_nodes(&c.root);
         if g.timers {
             g.properties.insert(
                 "__rvSchedule".into(),
@@ -459,6 +467,7 @@ impl Graph {
             // Share code, never the cells or context created by a setup call.
             let next_factory = self.factories.len();
             spec["factory"] = json!(*self.factories.entry(setup).or_insert(next_factory));
+            n.component_sites.push(id);
             self.sites.push(spec);
             provider = Some((id, next.list.is_some()));
         }
@@ -640,6 +649,32 @@ impl Graph {
                         a.spelling = "@click".into();
                         a.value = handler;
                     }
+                    // Form serialization stores literals here, including
+                    // the empty name of an unnamed checkbox, not callbacks.
+                    Role::DefaultAction
+                        if matches!(
+                            a.name.as_str(),
+                            "$entryName" | "$entryValue" | "$defaultValue"
+                        ) => {}
+                    Role::DefaultAction if a.name == "$selection" => {
+                        let mut selection: [String; 3] = serde_json::from_str(&a.value)
+                            .map_err(|_| scope.err(a.byte, "Invalid select binding"))?;
+                        selection[0] = scope.resolve(&selection[0], a.byte)?;
+                        for handler in &mut selection[1..] {
+                            if !scope
+                                .setup
+                                .functions
+                                .get(handler)
+                                .is_some_and(Vec::is_empty)
+                            {
+                                return Err(scope.err(a.byte, "Invalid select callback"));
+                            }
+                            let id = format!("{}{}", scope.prefix, handler);
+                            self.handlers
+                                .insert(id.clone(), (scope.id, std::mem::replace(handler, id)));
+                        }
+                        a.value = serde_json::to_string(&selection).expect("select binding");
+                    }
                     Role::Event if a.spelling.is_empty() => {}
                     Role::Event | Role::NativeListener | Role::DefaultAction => {
                         if a.role == Role::NativeListener
@@ -782,7 +817,15 @@ impl Graph {
                         byte: child.byte,
                     });
                 }
+                let popup = if child.source_tag == "select"
+                    && child.children.last().is_some_and(|n| n.tag == "dialog")
+                {
+                    child.children.pop()
+                } else {
+                    None
+                };
                 children.push(child);
+                children.extend(popup);
             }
         }
         n.children = children;
@@ -1249,7 +1292,7 @@ impl Graph {
             self.timers = true;
             writeln!(
                 before,
-                "const {{{}}}=__clock.scope(onUnmounted);",
+                "const {{document:__rvScopeDocument,{}}}=__clock.scope(onUnmounted);",
                 child
                     .setup
                     .timers

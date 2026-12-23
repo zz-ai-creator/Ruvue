@@ -1,0 +1,63 @@
+<template>
+  <window width="540px" height="280px">
+    <div class="panel" @wheel="witness" @scroll="scrolled($event.target.scrollTop)"><div class="content"/></div>
+    <button id="leaf">Leaf</button>
+    <button @click="install">Install</button>
+    <button @click="replay">Replay</button>
+    <text>Log{{ log }}!</text>
+  </window>
+</template>
+<script setup lang="ts">
+import {document} from "ruvue/host"
+const log=ref("")
+function cancel(e:Event){e.preventDefault()}
+function install(){
+  const leaf=document.getElementById("leaf")
+  if(!leaf)throw Error("Missing leaf")
+  const view=document.defaultView
+  for(const type of ["wheel","mousewheel","touchstart","touchmove"]){
+    document.addEventListener(type,cancel,{once:true})
+    view.addEventListener(type,cancel,{once:true,capture:true})
+    log.value+=leaf.dispatchEvent(new view.Event(type,{bubbles:true,cancelable:true}))?"P":"C"
+  }
+  document.addEventListener("wheel",cancel,{once:true,passive:false})
+  log.value+=leaf.dispatchEvent(new view.WheelEvent("wheel",{bubbles:true,cancelable:true}))?"P":"C"
+  leaf.addEventListener("wheel",cancel,{once:true})
+  log.value+=leaf.dispatchEvent(new view.WheelEvent("wheel",{bubbles:true,cancelable:true}))?"P":"C"
+}
+function witness(){}
+function scrolled(y:number){log.value+="S"+y}
+function blocked(e:Event){
+  e.preventDefault()
+  log.value+=e.defaultPrevented?"C":"X"
+}
+function allowed(e:Event){
+  e.preventDefault()
+  log.value+=e.defaultPrevented?"X":"D"
+  document.addEventListener("wheel",blocked,{once:true,passive:false})
+}
+function replay(){
+  const view=document.defaultView
+  view.addEventListener("wheel",cancel,true)
+  log.value+=view.dispatchEvent(new view.WheelEvent("wheel",{cancelable:true}))?"P":"C"
+  view.removeEventListener("wheel",cancel,true)
+  view.addEventListener("wheel",cancel,{once:true,passive:false})
+  log.value+=view.dispatchEvent(new view.WheelEvent("wheel",{cancelable:true}))?"P":"C"
+  const scope=document
+  const send=()=>scope.dispatchEvent(new view.Event("wheel",{cancelable:true}))?"P":"C"
+  scope.addEventListener("wheel",cancel,{passive:undefined})
+  scope.addEventListener("wheel",cancel,{passive:false})
+  log.value+=send()
+  scope.removeEventListener("wheel",cancel,false)
+  scope.addEventListener("wheel",cancel,{passive:false})
+  scope.addEventListener("wheel",cancel)
+  log.value+=send()
+  scope.removeEventListener("wheel",cancel,{capture:false})
+  log.value+=send()
+  document.addEventListener("wheel",allowed,{once:true})
+}
+</script>
+<style>
+.panel { width:200px;height:80px;overflow:auto;display:flex;flex-direction:column; }
+.content { width:400px;height:280px;flex-shrink:0; }
+</style>

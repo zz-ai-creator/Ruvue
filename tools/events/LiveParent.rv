@@ -3,7 +3,17 @@ use crate::views::LiveField;
 #[derive(Default)]
 struct State { log:String, observed:String }
 impl State {
-    fn block(&mut self,e:InputEvent){ if e.data()==Some("X"){e.prevent_default();} }
+    fn block(&mut self,e:InputEvent){
+        let before=e.snapshot().unwrap();
+        assert_eq!(before.event_type(),"beforeinput");
+        assert_eq!(before.target_id(),"field");
+        assert_eq!(before.current_target_id(),"field");
+        assert_eq!(before.event_phase(),2);
+        assert_eq!(before.time_stamp,e.time_stamp());
+        if e.data()==Some("X"){e.prevent_default();}
+        assert!(!before.default_prevented);
+        assert_eq!(e.snapshot().unwrap().default_prevented,e.data()==Some("X"));
+    }
     fn verify_cancel(&mut self,e:InputEvent){
         assert_eq!(e.default_prevented(), e.data()==Some("X"));
     }

@@ -1,0 +1,8 @@
+[
+ {"inspect":"Edit"},{"inspect":"Options"},{"key":"Tab"},{"assertFocused":"One"},
+ {"key":"ArrowRight"},{"assertFocused":"One"},{"assertVisible":"Log a!"},
+ {"key":"Enter"},{"assertVisible":"Log aa!"},{"inspect":"Edit"},
+ {"key":"Tab"},{"assertFocused":"Two"},{"key":"Space"},{"assertVisible":"Log aab!"},{"inspect":"Edit"},
+ {"key":"Tab"},{"assertFocused":"More"},{"key":"Tab"},{"assertFocused":"Done"},
+ {"key":"Shift+Tab"},{"assertFocused":"More"}
+]

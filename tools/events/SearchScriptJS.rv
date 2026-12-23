@@ -1,0 +1,16 @@
+<script setup lang="js">
+const value=ref("")
+const log=ref("")
+function before(e){ log.value+=e.inputType==="insertLineBreak"?"L":"B" }
+function input(e){log.value+="I"+e.target.value;if(e.constructor.name!==(e.target.value===""?"Event":"InputEvent"))log.value+="?"}
+function search(e){log.value+="S"+e.target.value;if(e.constructor.name!=="Event"||e.composed||!e.bubbles||e.cancelable)log.value+="?"}
+function parent(){log.value+="P"}
+</script>
+<template>
+  <window width="420px" height="300px">
+    <div @search="parent">
+      <input type="search" aria-label="Query" v-model="value" @beforeinput="before" @input="input" @search="search"/>
+      <text>Seen{{ log }}!</text><text>Query={{ value }}!</text>
+    </div>
+  </window>
+</template>

@@ -1,0 +1,29 @@
+<template>
+ <window width="400px" height="280px">
+  <div dir="rtl"><div :dir="direction">
+   <button id="probe" class="sample" @click="read()">Read</button>
+   <div dir="ltr"><button id="fixed">Fixed</button></div>
+  </div></div>
+  <button @click="cycle()">Cycle</button>
+  <text>Seen{{ log }}!</text>
+ </window>
+</template>
+<style scoped>
+.sample { direction:ltr; height:32px }
+.sample:dir(rtl) { width:120px }
+.sample:dir(ltr) { width:80px }
+</style>
+<script lang="rust">
+#[derive(Default)]
+struct State { index:i32,log:String }
+impl State {
+ fn direction(&self)->Option<String>{ match self.index {1=>Some("ltr".into()),2=>Some("rtl".into()),_=>None} }
+ fn cycle(&mut self){self.index=(self.index+1)%4;}
+ fn read(&mut self,tasks:&mut Tasks<Self>){
+   let doc=tasks.host().document();
+   if doc.get_element_by_id("fixed").unwrap().matches(":dir(ltr)")==Ok(true){
+     self.log.push(if doc.get_element_by_id("probe").unwrap().matches(":dir(rtl)")==Ok(true){'R'}else{'L'});
+   }
+ }
+}
+</script>

@@ -1,0 +1,15 @@
+[
+  {"inspect": "Tools"},
+  {"inspect": "A"},
+  {"inspect": "B"},
+  {"inspect": "C"},
+  {"inspect": "D"},
+  {"key": "Tab"},
+  {"assertFocused": "A"},
+  {"key": "Enter"},
+  {"assertVisible": "Count 1"},
+  {"key": "Tab"},
+  {"assertFocused": "B"},
+  {"key": "Tab"},
+  {"assertFocused": "D"}
+]

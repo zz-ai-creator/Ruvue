@@ -1,0 +1,20 @@
+[
+  {"inspect": "Tags"},
+  {"inspect": "Ada Remove"},
+  {"key": "Tab"},
+  {"assertFocused": "Before"},
+  {"key": "Tab"},
+  {"assertFocused": "Ada"},
+  {"key": "Tab"},
+  {"assertFocused": "Ada Remove"},
+  {"key": "Enter"},
+  {"inspect": "Tags"},
+  {"inspect": "Ada"},
+  {"inspect": "Ada Remove"},
+  {"key": "Tab"},
+  {"assertFocused": "After"},
+  {"key": "Shift+Tab"},
+  {"assertFocused": "Ada Remove"},
+  {"key": "Space"},
+  {"inspect": "Tags"}
+]

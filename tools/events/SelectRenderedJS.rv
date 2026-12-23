@@ -1,0 +1,26 @@
+<script setup lang="js">
+const middle=ref("c")
+const first=ref("z")
+const last=ref("g")
+const missing=ref("x")
+const log=ref("")
+function input(value){log.value+=" I"+value}
+function changed(value){log.value+=" C"+value}
+</script>
+<template>
+  <window width="860px" height="380px">
+    <select aria-label="Middle" :value="middle" @input="input($event.target.value)" @change="changed($event.target.value)">
+      <option value="z" disabled>Locked first</option><option value="a">Alpha</option><option value="b">Beta</option><option value="c" disabled>Locked middle</option><option value="d" disabled>Locked next</option><option value="e">Echo</option><option value="f">Foxtrot</option><option value="g" disabled>Locked last</option>
+    </select>
+    <select aria-label="First" :value="first" @input="input($event.target.value)" @change="changed($event.target.value)">
+      <option value="z" disabled>Locked first</option><option value="a">Alpha</option><option value="b">Beta</option><option value="c" disabled>Locked middle</option><option value="d" disabled>Locked next</option><option value="e">Echo</option><option value="f">Foxtrot</option><option value="g" disabled>Locked last</option>
+    </select>
+    <select aria-label="Last" :value="last" @input="input($event.target.value)" @change="changed($event.target.value)">
+      <option value="z" disabled>Locked first</option><option value="a">Alpha</option><option value="b">Beta</option><option value="c" disabled>Locked middle</option><option value="d" disabled>Locked next</option><option value="e">Echo</option><option value="f">Foxtrot</option><option value="g" disabled>Locked last</option>
+    </select>
+    <select aria-label="Missing" :value="missing" @input="input($event.target.value)" @change="changed($event.target.value)">
+      <option value="z" disabled>Locked first</option><option value="a">Alpha</option><option value="b">Beta</option><option value="c" disabled>Locked middle</option><option value="d" disabled>Locked next</option><option value="e">Echo</option><option value="f">Foxtrot</option><option value="g" disabled>Locked last</option>
+    </select>
+    <text>Log{{ log }}!</text>
+  </window>
+</template>

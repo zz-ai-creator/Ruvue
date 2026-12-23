@@ -597,7 +597,7 @@ impl Preview {
             s if s.chars().count()==1 => return Ok(()),
             _ => return Err(format!("Unsupported key {key}")),
         };
-        if let Some(h) = self.scene.dispatch(event) {
+        if let Some(h) = /* @key_default */ self.scene.dispatch(event) {
             self.activate(h)?;
         }
         Ok(())

@@ -70,7 +70,7 @@ impl Host {
     pub fn document(&self) -> Document {
         Document(self.clone())
     }
-    pub(super) fn node(&self, instance: u64) -> WebElement {
+    pub(crate) fn node(&self, instance: u64) -> WebElement {
         WebElement {
             host: self.clone(),
             instance,

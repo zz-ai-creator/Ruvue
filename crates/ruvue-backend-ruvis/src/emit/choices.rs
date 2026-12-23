@@ -486,6 +486,7 @@ fn select(n: &mut UiNode, setup: &mut Setup, inherited: bool) -> ResultAt<UiNode
     }
     reset_action(n, reset.clone());
     let proposal = format!("__rvProposed{at}");
+    let published = format!("__rvPublishedChoice{at}");
     let local = format!("__rvLocalValue{at}");
     let mut clear = String::new();
     let stage = if routed {
@@ -497,15 +498,36 @@ fn select(n: &mut UiNode, setup: &mut Setup, inherited: bool) -> ResultAt<UiNode
                 return Err((at, "Reserved select handler".into()));
             }
         }
-        selection_binding(n, [proposal.clone(), accept.clone(), discard.clone()]);
+        selection_binding(
+            n,
+            [
+                if controlled {
+                    published.clone()
+                } else {
+                    proposal.clone()
+                },
+                accept.clone(),
+                discard.clone(),
+            ],
+        );
         clear = format!("{proposal}.value='';");
         if controlled {
-            writeln!(setup.code,"function {accept}(){{{active}.value=false;{clear}}} function {discard}(){{{accept}()}}").unwrap();
+            writeln!(
+                setup.code,
+                "function {accept}(){{{active}.value=false;{clear}}} function {discard}(){{
+                if({proposal}.value.startsWith('>')){{
+                    const bound={m}.value;
+                    {proposal}.value=({baseline}===bound?'?':'=')+({list}.some(o=>o[0]===bound)?bound:'');
+                }}else {accept}();
+            }}"
+            )
+            .unwrap();
         } else {
             writeln!(setup.code,"function {accept}(){{if({proposal}.value){{{active}.value=false;{m}.value={proposal}.value.slice(1);{clear}}}}} function {discard}(){{{clear}}}").unwrap();
         }
+        let stage = if controlled { ">" } else { "+" };
         format!(
-            "{baseline}={m}.value;{local}=__rvValue{at};{active}.value=true;{proposal}.value='+'+__rvValue{at};"
+            "{baseline}={m}.value;{local}=__rvValue{at};{active}.value=true;{proposal}.value='{stage}'+__rvValue{at};"
         )
     } else {
         format!("{active}.value=false;{m}.value=__rvValue{at};")
@@ -527,7 +549,9 @@ function {current}() {{
 }}"#
     )
     .unwrap();
-    writeln!(setup.code,r#"
+    writeln!(
+        setup.code,
+        r#"
 ;const {list}={table};
 function {commit}(__rvValue{at}) {{
     const __rvChanged{at} = {current}() !== __rvValue{at};
@@ -536,12 +560,22 @@ function {commit}(__rvValue{at}) {{
     {open}.value = false;
 }}
 function {step}(delta,edge) {{
-    const values = {list}.filter(o=>!o[2]).map(o=>o[0]);
-    if(!values.length) return;
-    const index=values.indexOf({open}.value ? {pending}.value : {current}());
-    const next=edge ? (delta>0?values.length-1:0) : Math.max(0,Math.min(values.length-1,index+delta));
-    if({open}.value) {pending}.value=values[next]; else {commit}(values[next]);
-}}"#).unwrap();
+    const value = {open}.value ? {pending}.value : {current}();
+    let i = edge ? (delta>0 ? {list}.length : -1) : {list}.findIndex(o=>o[0]===value);
+    const stride = edge ? -delta : Math.sign(delta);
+    let remaining = Math.abs(delta), pick = -1;
+    for(i+=stride; i>=0 && i<{list}.length; i+=stride) {{
+        --remaining;
+        if({list}[i][2])continue;
+        pick=i;
+        if(remaining<=0)break;
+    }}
+    if(pick>=0) {{
+        if({open}.value) {pending}.value={list}[pick][0]; else {commit}({list}[pick][0]);
+    }}
+}}"#
+    )
+    .unwrap();
     role(n, "combobox")?;
     class(n, "rvSelectDefault");
     let toggle = format!(
@@ -553,6 +587,8 @@ function {step}(delta,edge) {{
         ("right", "1,false"),
         ("up", "-1,false"),
         ("left", "-1,false"),
+        ("page-up", "-3,false"),
+        ("page-down", "3,false"),
         ("home", "-1,true"),
         ("end", "1,true"),
     ] {
@@ -612,6 +648,25 @@ function {step}(delta,edge) {{
     }
     setup.derived.insert(validity.clone());
     writeln!(setup.code,";const {validity}=__rv.computed({validity:?},()=>{list}.some(([value],i)=>value==={current}()&&(i!==0||value!==''))?'1':'');").unwrap();
+    if controlled {
+        if setup
+            .interface
+            .properties
+            .insert(
+                published.clone(),
+                Property {
+                    access: Access::Computed,
+                    required: false,
+                    ty: ValueType::String,
+                },
+            )
+            .is_some()
+        {
+            return Err((at, "Reserved select projection".into()));
+        }
+        setup.derived.insert(published.clone());
+        writeln!(setup.code,";const {published}=__rv.computed({published:?},()=>{proposal}.value||'~'+({list}.some(o=>o[0]==={m}.value)?{m}.value:''));").unwrap();
+    }
     if let Some(a) = n.attributes.iter_mut().find(|a| a.name == "$entryValue") {
         let entry = format!("__rvEntry{at}");
         if setup
@@ -723,13 +778,21 @@ pub(super) fn native_styles(c: &mut Component) {
 }
 pub(super) fn normalize(c: &mut Component) -> ResultAt<()> {
     let mut used = false;
-    walk(
-        &mut c.root,
-        &mut c.setup,
-        &mut Groups::default(),
-        &mut used,
-        false,
-    )?;
+    if !c.root.imported && c.root.tag == "select" {
+        // Keep the generated overlay in the declaring component's scope until
+        // expansion can place it next to its anchor without a wrapper element.
+        let popup = select(&mut c.root, &mut c.setup, true)?;
+        c.root.children.push(popup);
+        used = true;
+    } else {
+        walk(
+            &mut c.root,
+            &mut c.setup,
+            &mut Groups::default(),
+            &mut used,
+            false,
+        )?;
+    }
     if used {
         let defaults =
             ruvue_css::parse(include_str!("choices.css"), 0).map_err(|e| (0, e.message))?;
@@ -1016,6 +1079,18 @@ mod tests {
             let (_, default) = option_rows(&mut c.root.children[0]).unwrap();
             assert_eq!(default, expected, "{options}");
         }
+    }
+
+    #[test]
+    fn root_select_keeps_its_options_until_component_expansion() {
+        let mut c = prepared("<select><option>First</option><option>Last</option></select>");
+        c.root = c.root.children.remove(0);
+        normalize(&mut c).unwrap();
+        assert_eq!(c.root.source_tag, "select");
+        let popup = c.root.children.last().unwrap();
+        assert_eq!(popup.tag, "dialog");
+        assert_eq!(popup.children.len(), 2);
+        assert!(popup.children.iter().all(|n| n.source_tag == "option"));
     }
 
     #[test]

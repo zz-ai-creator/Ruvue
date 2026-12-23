@@ -1,0 +1,53 @@
+[
+  {
+    "key": "Tab"
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "assertFocused": "Resize"
+  },
+  {
+    "assertBounds": {
+      "label": "Resize",
+      "x": 0,
+      "y": 32,
+      "width": 100,
+      "height": 32
+    }
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "assertFocused": "Resize"
+  },
+  {
+    "assertBounds": {
+      "label": "Resize",
+      "x": 0,
+      "y": 40,
+      "width": 100,
+      "height": 32
+    }
+  },
+  {
+    "key": "Escape"
+  },
+  {
+    "assertFocused": "Resize"
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "assertBounds": {
+      "label": "Resize",
+      "x": 0,
+      "y": 32,
+      "width": 100,
+      "height": 32
+    }
+  }
+]

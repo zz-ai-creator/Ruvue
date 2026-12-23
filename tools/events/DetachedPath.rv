@@ -1,0 +1,31 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { log:String, stopped:bool }
+impl State {
+    fn unexpected(&mut self){self.log.push('X');}
+    fn stop(&mut self){self.stopped=true;}
+    fn record(&mut self, path:EventPath, seconds:f64){
+        let ids=path.ids();
+        if ids.len()==2 && ids[0]=="leaf" && ids[1]=="panel" && (seconds*1000.).round()==50. {
+            self.log.push_str(&path.current_index().to_string());
+        } else {
+            self.log.push('?');
+        }
+    }
+}
+</script>
+<template>
+  <window width="380px" height="180px">
+    <div @animationcancel="unexpected()">
+      <div id="panel" v-if="!stopped" @animationcancel.capture="record($event.composedPath(),$event.elapsedTime)" @animationcancel="record($event.composedPath(),$event.elapsedTime)">
+        <div id="leaf" class="box" @animationcancel="record($event.composedPath(),$event.elapsedTime)"/>
+      </div>
+    </div>
+    <button @click="stop()">Stop</button>
+    <text>Log{{ log }}!</text>
+  </window>
+</template>
+<style>
+@keyframes fade {from{opacity:0}to{opacity:1}}
+.box{width:48px;height:48px;background-color:red;animation:fade 300ms linear;}
+</style>

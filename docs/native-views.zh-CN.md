@@ -60,7 +60,7 @@ ruvue run examples/rust-tasks/App.rv --watch
 - 在 `<script lang="rust">` 中写普通 Rust 模块，或用 `src="./state.rs"` 指向外部文件。用 `fn init() -> State` 或 `Default` 创建状态。模板读取 `i32`、`bool`、`String`、本地结构体字段和只读 getter。复杂逻辑留在 Rust。
 - 原生模板采用 Vue 表达式的一个子集。支持插值、属性绑定、对象形式的 class 和 style、条件分支、`v-show`、布尔短路、同类型比较、整数运算、字符串相加和三元表达式。条件必须是布尔值，整数除法向零截断。表达式不能执行任意 JS、赋值或调用 Rust 函数。事件处理器允许具名调用、类型匹配的参数和相应事件的 `$event`。
 - `v-for` 可以嵌套，数据源可用 `Vec` 标量列表、记录列表、记录中的列表或整数范围。键在同一父项内必须是唯一的非空字符串或整数，不能使用位置索引。先用 `v-if="tasks.length > 0"` 保护 `tasks[0].title`。列表重排时，子实例和表单写回跟随键。不要通过双向绑定改键。
-- `input` 与 `textarea` 绑定字符串，复选框与 `switch` 绑定布尔值。单选框的静态 `value` 为字符串，动态 `:value` 支持 `String` 或 `i32`，必须与可写模型同型。受控文本输入用 `:value="label" @input="edit($event)"`。事件参数是传入的值。
+- `input` 与 `textarea` 绑定字符串，复选框与 `switch` 绑定布尔值。单选框的静态 `value` 为字符串，动态 `:value` 支持 `String` 或 `i32`，必须与可写模型同型。受控文本输入用 `:value="label" @input="edit($event.target.value)"`。此写法传入字符串。需要事件对象时写 `@input="edit"`，让 Rust 方法接收 `InputEvent`。原生 `change` 在提交时单独派发。
 - 在父模块中写 `use crate::views::Entry;`，支持显式别名。子组件用 `struct Props` 声明只读输入，`struct Models { model_value: String }` 接收默认双向绑定。返回 `Emit::Submit(title)` 的动作触发父组件的 `@submit`。默认和具名插槽中的绑定在调用者作用域求值。相同组件的多个实例各自持有状态。卸载后再次挂载会重新初始化。
 - `ruvue new` 默认创建 Rust 工程。纯 Rust 组件树无需 VM，支持同目录组件和已准备的跨包 Rust 组件库。可用 `--lang ts` 或 `--lang js` 显式创建脚本工程。
 - Rust 父组件可用 `use crate::views::Counter;` 引入同目录的 TS/JS 组件。脚本父组件可用 `import { ClearField } from "kit"` 引入已准备的 Rust 库组件。混合树选择 `--engine quickjs` 或 `--engine v8`，用 `check --json` 检查 `behavior` 和 `requiresVm`。`--engine native` 拒绝依赖脚本的组件树。
@@ -170,7 +170,7 @@ fn edit(value: String) -> Vec<Emit> {
 | `:class="[tone, { bold: wide }]"` | 支持字符串、布尔条件对象、数组与三元组合。字符串字段按空白分词，在当前样式作用域中筛选适用的类。显式类仍校验样式。每个节点最多 8 个局部类条件，类很多时优先用显式对象。 |
 | `<template #hint>`、`<template v-slot:hint>`、`$slots.hint` | 在调用点判断是否传入静态插槽，支持默认和具名内容。暂不支持动态插槽名、插槽参数。 |
 
-目前不支持无键循环、对象枚举和解构、动态指令参数、`v-model` 修饰符、`v-once`、`v-pre`、`v-memo`、元素引用、动态组件和内置过渡组件。`v-html` 没有原生 HTML 渲染目标。表达式仍是类型检查过的子集，暂无可选链、空值合并、任意方法调用和内联赋值。可用 Rust getter、具名动作或 `:value` 搭配 `@input` 表达业务逻辑。
+目前不支持无键循环、对象枚举和解构、除已支持的动态监听外的动态指令参数、文本 `.lazy` 以外的 `v-model` 修饰符、`v-once`、`v-pre`、`v-memo`、元素引用、动态组件和内置过渡组件。`v-html` 没有原生 HTML 渲染目标。表达式仍是类型检查过的子集，暂无可选链、空值合并、任意方法调用和内联赋值。可用 Rust getter、具名动作或 `:value` 搭配 `@input` 表达业务逻辑。
 
 Rust 的 `@click="record"` 会传入事件，适用于接收活动事件的方法。没有模板参数的动作写成 `@click="resize()"`，传行数据时写 `@change="record(item.id)"`。组件声明的事件按其载荷调用。`.stop`、`.prevent`、`.self` 按书写顺序处理，`.capture` 选择捕获阶段。不能把 `.passive` 与 `.prevent` 组合。参见[事件契约](reference/events.zh-CN.md)和[激活示例](../tools/events/Activation.rv)。
 

@@ -1,0 +1,29 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { pending:String, log:String }
+impl State {
+    fn middle(&self)->String { "c".into() }
+    fn first(&self)->String { "z".into() }
+    fn last(&self)->String { "g".into() }
+    fn missing(&self)->String { "x".into() }
+    fn input(&mut self,e:Event){self.pending.push_str(&format!(" I{}",e.target().value.as_deref().unwrap_or_default()))}
+    fn changed(&mut self,e:Event){self.log.push_str(&self.pending);self.pending.clear();self.log.push_str(&format!(" C{}",e.target().value.as_deref().unwrap_or_default()))}
+}
+</script>
+<template>
+  <window width="860px" height="380px">
+    <select aria-label="Middle" :value="middle" @input="input" @change="changed">
+      <option value="z" disabled>Locked first</option><option value="a">Alpha</option><option value="b">Beta</option><option value="c" disabled>Locked middle</option><option value="d" disabled>Locked next</option><option value="e">Echo</option><option value="f">Foxtrot</option><option value="g" disabled>Locked last</option>
+    </select>
+    <select aria-label="First" :value="first" @input="input" @change="changed">
+      <option value="z" disabled>Locked first</option><option value="a">Alpha</option><option value="b">Beta</option><option value="c" disabled>Locked middle</option><option value="d" disabled>Locked next</option><option value="e">Echo</option><option value="f">Foxtrot</option><option value="g" disabled>Locked last</option>
+    </select>
+    <select aria-label="Last" :value="last" @input="input" @change="changed">
+      <option value="z" disabled>Locked first</option><option value="a">Alpha</option><option value="b">Beta</option><option value="c" disabled>Locked middle</option><option value="d" disabled>Locked next</option><option value="e">Echo</option><option value="f">Foxtrot</option><option value="g" disabled>Locked last</option>
+    </select>
+    <select aria-label="Missing" :value="missing" @input="input" @change="changed">
+      <option value="z" disabled>Locked first</option><option value="a">Alpha</option><option value="b">Beta</option><option value="c" disabled>Locked middle</option><option value="d" disabled>Locked next</option><option value="e">Echo</option><option value="f">Foxtrot</option><option value="g" disabled>Locked last</option>
+    </select>
+    <text>Log{{ log }}!</text>
+  </window>
+</template>

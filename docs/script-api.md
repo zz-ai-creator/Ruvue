@@ -15,6 +15,7 @@ Rust starts at `tasks.host().document()` without a VM. Scripts import `document`
 | `matches`, `closest` | `matches`, `closest` | The ancestor search starts with the receiver. |
 | `is_same_node`, `is_connected` | `isSameNode`, `isConnected` | Reordering retains identity. Remounting creates a new instance. |
 | `get_bounding_client_rect` | `getBoundingClientRect` | Latest pre-transform layout in logical viewport pixels. May be absent. Reading does not force layout. |
+| `scroll_width` | `scrollWidth` | Read-only integer CSS pixels from the last layout, including padding and horizontal overflow. A mounted element without a box returns 0. An unavailable renderer measurement returns None or null. |
 | `focus`, `active_element` | `focus`, `activeElement` | Check the operation result and the window's actual focus. |
 | `scroll_to`, `scroll_by`, `scroll_into_view` | `scrollTo`, `scrollBy`, `scrollIntoView` | Logical pixels. Fully clipped targets can limit precise alignment. |
 | `set_selection_range` | `setSelectionRange` | UTF-16 offsets. A boundary inside a grapheme may fail. Password fields restrict reads. |
@@ -24,8 +25,12 @@ For example, try `button.primary` before composing a longer selector. Unsupporte
 
 ## Events and cleanup
 
+During a synchronous listener, `getAttribute` and `hasAttribute` read the latest mounted attributes. Supported names include `id`, `class`, `placeholder`, `disabled`, `tabindex`, `role` and button `name` and `value`. An absent placeholder returns null in scripts and None in Rust. An empty placeholder returns an empty string. See [Placeholder](../tools/events/Placeholder.rv).
+
 - For synchronous Rust cancellation, receive the active event in a [template handler](../tools/events/Snapshot.rv). A Rust `Subscription` from `add_event_listener` delivers notifications through `drain` after dispatch. Remove it with `remove_event_listener` or drop it.
 - Script `addEventListener` runs during dispatch. Remove a listener with the same target, event name, callback identity and capture flag. Only a non-passive listener can prevent a cancelable default action. See [registration and removal](../tools/events/PlatformListenerJS.rv).
+- Each target takes a fresh listener snapshot for each phase. Removal takes effect immediately. A listener added during capture can run in a later phase of the same dispatch. A function receives the current target as `this`. An object's `handleEvent` receives the object as `this`.
+- Call `controller.abort()` to remove listeners registered with its signal. Dispatching a synthetic `abort` event on the signal only notifies listeners. It leaves `aborted` unchanged. The signal remains an event target after cancellation. See [dispatch and cancellation](../tools/events/DispatchJS.rv).
 - `dispatchEvent` reports whether the event escaped cancellation. Synthetic events are untrusted. After dispatch the active path is empty and `currentTarget` is null. Component emissions do not bubble through the DOM. See [component forwarding](../tools/events/ControlledField.rv).
 
 ## Timing and ownership

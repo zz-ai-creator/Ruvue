@@ -1,0 +1,17 @@
+<script setup lang="ts">
+const choice=ref("a")
+const log=ref("")
+function input(value:string){choice.value=value==="b"?"c":value==="d"?"missing":"a";log.value+=" I"+value+"/"+choice.value}
+function changed(value:string){log.value+=" C"+value+"/"+choice.value}
+</script>
+<template>
+  <window width="700px" height="320px">
+    <select aria-label="Format" :value="choice" @input="input($event.target.value)" @change="changed($event.target.value)">
+      <option value="a">Alpha</option>
+      <option value="b">Beta</option>
+      <option value="c" disabled>Locked</option>
+      <option value="d">Delta</option>
+    </select>
+    <text>Log{{ log }}!</text>
+  </window>
+</template>

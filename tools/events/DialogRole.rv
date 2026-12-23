@@ -1,0 +1,16 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { alert:bool }
+impl State {
+    fn kind(&self)->String { if self.alert {"alertdialog"} else {"dialog"}.into() }
+    fn flip(&mut self){self.alert=!self.alert}
+}
+</script>
+<template>
+  <window width="420px" height="300px">
+    <div :role="kind" aria-labelledby="title" aria-modal="true">
+      <span id="title">Details</span>
+      <button @click="flip()">Switch</button>
+    </div>
+  </window>
+</template>

@@ -44,6 +44,35 @@ pub struct Setup {
     pub(crate) style_imports: Vec<(String, usize)>,
 }
 #[test]
+fn host_type_imports_do_not_bind_runtime_values() {
+    let dir = Path::new(".");
+    let resolver = Resolver::standalone(dir);
+    let (setup, _) = Setup::parse(
+        r#"
+        import type {Event as DomEvent} from "ruvue/host"
+        import {type EventTarget, document} from "ruvue/host"
+        function read(e:DomEvent, target:EventTarget) { return e.target===target }
+    "#,
+        0,
+        dir,
+        &resolver,
+    )
+    .unwrap();
+    assert_eq!(setup.timers, BTreeSet::from(["document".to_owned()]));
+    assert!(!setup.code.contains("DomEvent"));
+    assert!(!setup.code.contains("EventTarget"));
+    assert!(
+        Setup::parse(
+            r#"import {Nonexistent} from "ruvue/host""#,
+            0,
+            dir,
+            &resolver
+        )
+        .is_err()
+    );
+}
+
+#[test]
 fn event_controls_only_freeze_whole_stable_methods() {
     let dir = Path::new(".");
     let (setup, _) = Setup::parse(
@@ -283,6 +312,11 @@ impl Setup {
                             let ImportDeclarationSpecifier::ImportSpecifier(spec) = spec else {
                                 return Err(invalid());
                             };
+                            // TypeScript erases type-only bindings. They never request
+                            // a host capability or create a value in the script VM.
+                            if import.import_kind.is_type() || spec.import_kind.is_type() {
+                                continue;
+                            }
                             let key = spec.local.name.as_str();
                             if spec.imported.span().source_text(body) != key
                                 || !(if host {

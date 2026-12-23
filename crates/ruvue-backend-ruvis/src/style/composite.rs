@@ -143,9 +143,9 @@ pub(super) fn apply(
             let op = input
                 .parse_nested_block(|p| -> Result<_, cssparser::ParseError<()>> {
                     let start = p.position();
-                    while !p.is_exhausted() {
-                        p.next()?;
-                    }
+                    // Advance past a trailing nested function before slicing.
+                    // is_exhausted() probes without committing the closing token.
+                    while p.next().is_ok() {}
                     filter(&name, p.slice_from(start).trim(), dark, current)
                         .ok_or_else(cssparser::ParseError::unexpected_token)
                 })
@@ -260,4 +260,29 @@ fn shadows_use_alpha_and_reject_non_filter_syntax_atomically() {
         )
         .is_none()
     );
+}
+
+#[test]
+fn shadows_resolve_theme_at_the_end_of_each_filter() {
+    let css = "drop-shadow(0 0 2px light-dark(#0000001f,#0000003d)) drop-shadow(0 8px 16px light-dark(#00000024,#00000047))";
+    for (dark, a, b) in [(false, 0x1f, 0x24), (true, 0x3d, 0x47)] {
+        let mut fx = Composite::default();
+        assert!(
+            filter(
+                "drop-shadow",
+                "0 0 2px light-dark(#0000001f,#0000003d)",
+                dark,
+                0
+            )
+            .is_some()
+        );
+        apply(&mut fx, "filter", css, dark, 0).unwrap();
+        assert_eq!(
+            fx.filters,
+            [
+                LayerFilter::Shadow([0., 0.], 2., a),
+                LayerFilter::Shadow([0., 8.], 16., b),
+            ]
+        );
+    }
 }

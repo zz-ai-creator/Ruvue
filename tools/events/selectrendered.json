@@ -1,0 +1,131 @@
+[
+  {
+    "focus": "Middle"
+  },
+  {
+    "key": "ArrowDown"
+  },
+  {
+    "assertVisible": "Log Ie Cc!"
+  },
+  {
+    "key": "ArrowUp"
+  },
+  {
+    "assertVisible": "Log Ie Cc Ib Cc!"
+  },
+  {
+    "key": "Home"
+  },
+  {
+    "assertVisible": "Log Ie Cc Ib Cc Ia Cc!"
+  },
+  {
+    "key": "End"
+  },
+  {
+    "assertVisible": "Log Ie Cc Ib Cc Ia Cc If Cc!"
+  },
+  {
+    "focus": "First"
+  },
+  {
+    "key": "ArrowUp"
+  },
+  {
+    "assertVisible": "Log Ie Cc Ib Cc Ia Cc If Cc!"
+  },
+  {
+    "key": "ArrowDown"
+  },
+  {
+    "assertVisible": "Log Ie Cc Ib Cc Ia Cc If Cc Ia Cz!"
+  },
+  {
+    "focus": "Last"
+  },
+  {
+    "key": "ArrowDown"
+  },
+  {
+    "assertVisible": "Log Ie Cc Ib Cc Ia Cc If Cc Ia Cz!"
+  },
+  {
+    "key": "ArrowUp"
+  },
+  {
+    "assertVisible": "Log Ie Cc Ib Cc Ia Cc If Cc Ia Cz If Cg!"
+  },
+  {
+    "focus": "Missing"
+  },
+  {
+    "key": "ArrowUp"
+  },
+  {
+    "assertVisible": "Log Ie Cc Ib Cc Ia Cc If Cc Ia Cz If Cg!"
+  },
+  {
+    "key": "ArrowDown"
+  },
+  {
+    "assertVisible": "Log Ie Cc Ib Cc Ia Cc If Cc Ia Cz If Cg Ia C!"
+  },
+  {
+    "key": "PageUp"
+  },
+  {
+    "assertVisible": "Log Ie Cc Ib Cc Ia Cc If Cc Ia Cz If Cg Ia C!"
+  },
+  {
+    "key": "PageDown"
+  },
+  {
+    "assertVisible": "Log Ie Cc Ib Cc Ia Cc If Cc Ia Cz If Cg Ia C Ib C!"
+  },
+  {
+    "focus": "Middle"
+  },
+  {
+    "key": "PageUp"
+  },
+  {
+    "assertVisible": "Log Ie Cc Ib Cc Ia Cc If Cc Ia Cz If Cg Ia C Ib C Ia Cc!"
+  },
+  {
+    "key": "PageDown"
+  },
+  {
+    "assertVisible": "Log Ie Cc Ib Cc Ia Cc If Cc Ia Cz If Cg Ia C Ib C Ia Cc If Cc!"
+  },
+  {
+    "focus": "First"
+  },
+  {
+    "key": "PageUp"
+  },
+  {
+    "assertVisible": "Log Ie Cc Ib Cc Ia Cc If Cc Ia Cz If Cg Ia C Ib C Ia Cc If Cc!"
+  },
+  {
+    "key": "PageDown"
+  },
+  {
+    "assertVisible": "Log Ie Cc Ib Cc Ia Cc If Cc Ia Cz If Cg Ia C Ib C Ia Cc If Cc Ie Cz!"
+  },
+  {
+    "focus": "Last"
+  },
+  {
+    "key": "PageUp"
+  },
+  {
+    "assertVisible": "Log Ie Cc Ib Cc Ia Cc If Cc Ia Cz If Cg Ia C Ib C Ia Cc If Cc Ie Cz Ib Cg!"
+  },
+  {
+    "key": "PageDown"
+  },
+  {
+    "assertVisible": "Log Ie Cc Ib Cc Ia Cc If Cc Ia Cz If Cg Ia C Ib C Ia Cc If Cc Ie Cz Ib Cg!"
+  }
+]

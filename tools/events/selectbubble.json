@@ -1,0 +1,12 @@
+[
+  {"assertVisible":"Alpha"},
+  {"focus":"Format"},
+  {"key":"ArrowDown"},
+  {"assertVisible":"Log Ib Cb Ca"},
+  {"assertVisible":"Commitb!"},
+  {"assertVisible":"Alpha"},
+  {"key":"ArrowDown"},
+  {"assertVisible":"Log Ib Cb Ca Ib Cb Ca"},
+  {"assertVisible":"Commitbb!"},
+  {"assertVisible":"Alpha"}
+]

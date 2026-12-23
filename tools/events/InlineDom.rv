@@ -1,0 +1,26 @@
+<template>
+  <window width="420px" height="220px">
+    <div role="group" :aria-labelledby="heading" aria-describedby="note">
+      <div id="line"><span class="title" :id="heading"><span>{{ title }}</span>&#32;</span><span id="note">Some more text.</span></div>
+      <button @click="read()">Read</button>
+      <text>Found {{ status }}!</text>
+      <button @click="change()">Change</button>
+    </div>
+  </window>
+</template>
+<script lang="rust">
+#[derive(Default)]
+struct State { changed:bool, status:String }
+impl State {
+    fn heading(&self)->String { if self.changed {"updated"}else{"title"}.into() }
+    fn title(&self)->String { if self.changed {"Ready"}else{"Notice"}.into() }
+    fn read(&mut self,tasks:&mut Tasks<Self>){
+        let doc=tasks.host().document();
+        self.status=if let Some(span)=doc.get_element_by_id(&self.heading()) {
+            let count=doc.get_element_by_id("line").unwrap().child_element_count();
+            format!("{} {} {} {} {}",span.local_name().unwrap_or_default(),span.id(),span.text_content().trim(),count,span.matches(".title").unwrap())
+        }else{"missing".into()};
+    }
+    fn change(&mut self){ self.changed=true; }
+}
+</script>

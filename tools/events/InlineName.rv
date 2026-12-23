@@ -1,0 +1,17 @@
+<template>
+  <window width="420px" height="220px">
+    <div role="group" :aria-labelledby="heading" aria-describedby="note">
+      <div><span :id="heading"><span>{{ title }}</span>&#32;</span><span id="note">Some more text.</span></div>
+      <button @click="change()">Change</button>
+    </div>
+  </window>
+</template>
+<script lang="rust">
+#[derive(Default)]
+struct State { changed:bool }
+impl State {
+    fn heading(&self)->String { if self.changed {"updated"}else{"title"}.into() }
+    fn title(&self)->String { if self.changed {"Ready"}else{"Notice"}.into() }
+    fn change(&mut self){ self.changed=true; }
+}
+</script>

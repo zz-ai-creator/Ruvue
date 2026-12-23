@@ -1,0 +1,15 @@
+<template>
+ <div class="pair">
+  <input type="radio" :name="name" :value="lower" :aria-label="lower" :checked="first"/>
+  <input type="radio" :name="name" :value="upper" :aria-label="upper" :checked="second"/>
+ </div>
+</template>
+<script lang="rust">
+struct Props { number:i32, name:String, selected:String }
+type State=();
+fn lower(props:&Props)->String { format!("{}a",props.number) }
+fn upper(props:&Props)->String { format!("{}b",props.number) }
+fn first(props:&Props)->bool { props.selected==lower(props) }
+fn second(props:&Props)->bool { props.selected==upper(props) }
+</script>
+<style scoped>.pair {display:flex;}</style>

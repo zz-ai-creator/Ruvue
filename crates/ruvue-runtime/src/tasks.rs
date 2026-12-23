@@ -332,6 +332,8 @@ pub struct Tasks<S> {
     port: TaskPort,
     owner: Arc<Key>,
     actions: &'static [&'static str],
+    listener_actions: &'static [(&'static str, &'static str)],
+    document: BTreeMap<&'static str, u64>,
     entries: BTreeMap<usize, Entry<S>>,
 }
 
@@ -397,11 +399,51 @@ impl<S> Tasks<S> {
             port: port.clone(),
             owner: Arc::new(owner.clone()),
             actions: &[],
+            listener_actions: &[],
+            document: BTreeMap::new(),
             entries: BTreeMap::new(),
         }
     }
 
+    #[doc(hidden)]
+    pub fn with_listener_actions(
+        mut self,
+        actions: &'static [(&'static str, &'static str)],
+    ) -> Self {
+        self.listener_actions = actions;
+        self
+    }
+    /// Register a synchronous document listener owned by this component.
+    /// Reusing the task key replaces the registration. Unmount cancels it.
+    pub fn listen_document(
+        &mut self,
+        key: &'static str,
+        event: &str,
+        capture: bool,
+        action: &'static str,
+    ) -> Outcome<()> {
+        let kind = crate::events::Kind::parse(event).ok_or(TaskError::Unavailable)?;
+        if !self.listener_actions.iter().any(|&(name, ty)| {
+            name == action && ruvue_web::events::listener_accepts(kind.spec().interface, ty)
+        }) {
+            return Err(TaskError::Unavailable);
+        }
+        self.cancel(key);
+        let id = self
+            .host()
+            .register_document_action(crate::app::DocumentAction {
+                owner: self.owner.clone(),
+                action,
+                kind,
+                capture,
+            });
+        self.document.insert(key, id);
+        Ok(())
+    }
     pub fn cancel(&mut self, key: &str) {
+        if let Some(id) = self.document.remove(key) {
+            self.host().remove_document_action(id);
+        }
         self.entries.retain(|&id, entry| {
             if entry.key != key {
                 return true;
@@ -728,6 +770,9 @@ fn retire<S>(port: &TaskPort, id: usize, entry: &Entry<S>) {
 }
 impl<S> Drop for Tasks<S> {
     fn drop(&mut self) {
+        for &id in self.document.values() {
+            self.host().remove_document_action(id);
+        }
         for (&id, entry) in &self.entries {
             retire(&self.port, id, entry);
         }

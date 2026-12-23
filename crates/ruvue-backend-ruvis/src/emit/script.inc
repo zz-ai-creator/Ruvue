@@ -252,7 +252,7 @@ impl Bridge {
                         }
                     }
                 }
-                Route::Form(h) => self.form_action(live,scene,h)?,
+                Route::Form(h,accepted) => self.form_action(live,scene,h,accepted)?,
                 Route::Dismiss(h) => {
                     if scene.active_popup() == Some(h) {
                         scene.dismiss();
@@ -268,7 +268,7 @@ impl Bridge {
         // @frame_batch
         Ok(sent)
     }
-    fn form_action(&mut self, live: &Live, scene: &mut Scene, h: Handle) -> ScriptResult<()> {
+    fn form_action(&mut self, live: &Live, scene: &mut Scene, h: Handle, accepted: Option<Handle>) -> ScriptResult<()> {
         let Some(key) = live.order.iter().find(|k|live.mounted[*k].handle==h) else {return Ok(())};
         let Some(owner) = live.form_owner(key) else {return Ok(())};
         let controls: Vec<_> = live.order.iter().filter(|k|live.form_owner(k)==Some(owner)).collect();
@@ -291,23 +291,15 @@ impl Bridge {
         let reset=live.specs[key.0].button_action==Some("reset");
         let skip_validation=live.specs[owner.0].no_validate || submitter.is_some_and(|target|
             controls.iter().any(|k|live.mounted[*k].handle==target && live.specs[k.0].no_validate));
-        if !reset && !skip_validation {
+        if accepted.is_some_and(|form|live.mounted[owner].handle!=form){return Ok(())}
+        if accepted.is_none() && !reset && !skip_validation {
             let mut invalid=false;
             let mut report=None;
             for &k in &controls {
                 let t=&live.specs[k.0];
                 let m=&live.mounted[k];
-                if m.disabled || m.readonly || !m.semantics.required {continue;}
-                let missing=if t.editor.is_some() {
-                    scene.editor(m.handle).is_some_and(|e| e.text().is_empty())
-                } else if t.native_choice {
-                    match t.role {
-                        Some("checkbox"|"switch")=> !m.state,
-                        Some("radio")=> !controls.iter().any(|other| live.mounted[*other].semantics.radio_group()==live.mounted[k].semantics.radio_group() && live.mounted[*other].state),
-                        Some("combobox")=> t.choice_model.and_then(|field|self.model.fields.get(field)).is_none_or(String::is_empty),
-                        _=>false,
-                    }
-                } else {false};
+                let missing=Live::required_missing(t,m,scene,&self.model,||controls.iter().any(|other|
+                    live.mounted[*other].semantics.radio_group()==m.semantics.radio_group() && live.mounted[*other].state));
                 if missing {
                     invalid=true;
                     let prevented=false /* @invalid_event */;
@@ -366,7 +358,7 @@ impl Bridge {
         if live.listeners.get(&h).is_some_and(|k| {
             !live.mounted[k].disabled && matches!(live.specs[k.0].button_action,Some("submit"|"reset")) && live.form_owner(k).is_some()
         }) {
-            live.navigation.borrow_mut().pending.push(Route::Form(h));
+            live.navigation.borrow_mut().pending.push(Route::Form(h,None));
         }
         let mut call = None;
         if !live.dispatch(&mut self.model, h, |_, event, key| {

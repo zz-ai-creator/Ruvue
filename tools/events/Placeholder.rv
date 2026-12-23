@@ -1,0 +1,24 @@
+<template>
+  <window width="320px" height="200px">
+    <input id="field" aria-label="Title" v-model="value" :placeholder="hint"/>
+    <input id="plain" aria-label="Other" v-model="other"/>
+    <button @click="read">Read</button>
+    <span>Seen {{ result }}!</span>
+  </window>
+</template>
+<script lang="rust">
+#[derive(Default)]
+struct State { value: String, other: String, result: String, changed: bool }
+impl State {
+    fn hint(&self) -> String { if self.changed { "Next" } else { "First" }.into() }
+    fn read(&mut self, event: PointerEvent, tasks: &mut Tasks<Self>) {
+        let _ = event;
+        let doc = tasks.host().document();
+        let Some(field) = doc.get_element_by_id("field") else { return };
+        let Some(plain) = doc.get_element_by_id("plain") else { return };
+        if plain.has_attribute("placeholder") { return }
+        self.result = field.get_attribute("PlaceHolder").unwrap_or_default();
+        self.changed = true;
+    }
+}
+</script>

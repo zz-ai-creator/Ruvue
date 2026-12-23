@@ -1,0 +1,15 @@
+<script setup lang="ts">
+import Child from "./ChoiceLeafTS.rv"
+import {document} from "ruvue/host"
+function toggle(){
+  const box=document.getElementById("child-box")
+  if(!box)throw Error("Missing checkbox")
+  box.click()
+}
+</script>
+<template>
+  <window width="420px" height="240px">
+    <button @click="toggle">Toggle</button>
+    <Child/>
+  </window>
+</template>

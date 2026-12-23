@@ -1,0 +1,12 @@
+<script setup lang="js">
+import SelectAnchor from "./SelectAnchorJS.rv"
+const log=ref("")
+function input(value){log.value+=" I"+value}
+function changed(value){log.value+=" C"+value}
+</script>
+<template>
+  <window width="640px" height="320px">
+    <div @input="input($event.target.value)" @change.capture="changed($event.target.value)"><SelectAnchor/></div>
+    <text>Log{{ log }}</text>
+  </window>
+</template>

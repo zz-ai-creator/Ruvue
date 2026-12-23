@@ -72,3 +72,21 @@ enum Emit { ValueChanged(InputEvent,String) }
         (0, "InputEvent".to_owned())
     );
 }
+
+#[test]
+fn raw_identifiers_are_rust_syntax_only() {
+    let src = r#"<template><div :class="type"/></template><script lang="rust">
+struct Props { r#type: Option<String>, r#match: bool }
+struct Models { r#move: Option<bool> }
+</script>"#;
+    let api = compile(src, Path::new(".")).unwrap().public_api();
+    assert!(!api.props["type"].required);
+    assert!(api.props["match"].required);
+    assert!(!api.models["move"].required);
+    assert!(api.emits.contains_key("update:move"));
+    let abi = api.rust_abi.unwrap();
+    assert_eq!(abi.inputs.len(), 3);
+    assert!(abi.inputs.contains_key("type"));
+    assert!(abi.inputs.contains_key("match"));
+    assert!(abi.events.contains_key("update:move"));
+}

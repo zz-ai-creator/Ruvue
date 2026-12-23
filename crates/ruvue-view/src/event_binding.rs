@@ -299,9 +299,7 @@ pub fn lower(name: &str, handler: Handler, byte: usize) -> Result<Native, Diagno
     let kind = listener_kind(name).ok_or(error("Unknown native event"))?;
     let interface = kind.spec().interface;
     if let Handler::Typed(t) = handler
-        && t != "Event"
-        && t != interface
-        && !(t == "MouseEvent" && matches!(interface, "PointerEvent" | "WheelEvent" | "DragEvent"))
+        && !ruvue_web::events::listener_accepts(interface, t)
     {
         return Err(error("Handler does not accept this event interface"));
     }
@@ -419,7 +417,7 @@ pub fn required_host(kind: Kind) -> &'static str {
         | Pointerleave | Dblclick | Mousedown | Mouseup | Mousemove | Mouseover | Mouseout
         | Mouseenter | Mouseleave | Wheel | Keydown | Keyup | Focus | Blur | Focusin | Focusout
         | Scroll | Scrollend => "native-input",
-        Beforeinput | Input | Change | Select | Selectionchange | Compositionstart
+        Beforeinput | Input | Change | Search | Select | Selectionchange | Compositionstart
         | Compositionupdate | Compositionend | Copy | Cut | Paste | Submit | Reset | Invalid
         | Formdata => "editing-form",
         Beforetoggle | Toggle | Cancel | Close | Dragstart | Drag | Dragend | Dragenter
@@ -440,12 +438,13 @@ pub fn candidate_binding(spec: &ruvue_web::events::Spec) -> &'static str {
         }
         "cancel" | "close" => "dialog popup-events=1",
         "dragstart" | "drag" | "dragend" => "drag-events=1",
-        "formdata" => "ordered-string-snapshot",
+        "formdata" => "ordered-mutable-strings",
         "beforetoggle" => "html-popover",
         "toggle" => "details-anchored-popup-and-html-popover",
         "click" => "native-click",
         "input" => "controlled-value",
         "change" => "checkbox-radio-editor-single-select",
+        "search" => "search-box=1; search-clear=1 for Escape",
         "load" | "error" => "img-request",
         "abort" => "router-only",
         "resize" => "window-size",

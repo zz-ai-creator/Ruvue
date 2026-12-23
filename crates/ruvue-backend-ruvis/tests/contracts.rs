@@ -2184,6 +2184,11 @@ a:any-link[href] { color: #135790; }
 #[test]
 fn invalid_phrasing_fails_before_layout() {
     let project = Project::new("bad-phrasing");
+    project.write(
+        "App.rv",
+        "<template><window><p><span id='title'>Title</span> body</p></window></template>",
+    );
+    assert!(ruvue_backend_ruvis::compile_program(&project.0.join("App.rv")).is_ok());
     for (content, why) in [
         ("<p>Text <div>Block</div></p>", "Mixed inline"),
         ("<hr>Invalid</hr>", "hr must be empty"),
@@ -2193,7 +2198,10 @@ fn invalid_phrasing_fails_before_layout() {
             "<button><a href='url'>Nested</a></button>",
             "interactive descendants",
         ),
-        ("<p><span id=\"bad\">Bad</span></p>", "static classes"),
+        (
+            "<p><span id='bad' tabindex='0'>Bad</span></p>",
+            "static classes",
+        ),
     ] {
         project.write(
             "App.rv",
@@ -2410,6 +2418,48 @@ fn surface_contract_and_deferred_host() {
             .expect("invalid surface accepted");
         assert!(err.message.contains(reason), "{err}");
     }
+}
+
+#[test]
+fn reduced_motion_reaches_only_the_scoped_deep_branch() {
+    let p = Project::new("motion-scope");
+    p.write(
+        "Widget.rv",
+        r#"<template><div><div class="surface"/></div></template>"#,
+    );
+    p.write(
+        "App.rv",
+        r#"<script setup>import Widget from './Widget.rv'</script>
+    <template><window><div class="frame"><Widget/></div><Widget/></window></template>
+    <style scoped>
+      :global(.surface) { width: 33px }
+      @media (prefers-reduced-motion: reduce) {
+        .frame :deep(.surface) { width: 42px }
+      }
+    </style>"#,
+    );
+    let ir = ruvue_backend_ruvis::compile_program(&p.0.join("App.rv"))
+        .unwrap()
+        .development_ir("quickjs", "software", "embed")
+        .unwrap();
+    let mut branches = Vec::new();
+    for node in ir["nodes"].as_array().unwrap() {
+        let owner = node["styleOwner"]
+            .as_u64()
+            .map_or(node, |i| &ir["nodes"][i as usize]);
+        let widths = owner["styles"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter_map(|i| {
+                ir["styles"][i.as_u64().unwrap() as usize]["layout"]["size.width"].as_str()
+            })
+            .collect::<std::collections::BTreeSet<_>>();
+        if widths.contains("length(33.0)") {
+            branches.push(widths.contains("length(42.0)"));
+        }
+    }
+    assert_eq!(branches, [true, false]);
 }
 
 #[test]
@@ -3000,6 +3050,62 @@ fn software_text_background_requires_a_bounded_box() {
 }
 
 #[test]
+fn modal_restore_is_explicit_and_round_trips() {
+    let p = Project::new("modal-restore");
+    let path = p.0.join("App.rv");
+    let fixture = include_str!("../../../tools/events/DialogRestore.rv");
+    for value in ["false", "true"] {
+        p.write("App.rv", &fixture.replace("false\"", &format!("{value}\"")));
+        let app = ruvue_backend_ruvis::compile_program(&path).unwrap();
+        let bytes = app.binary_view("native", "software", "desktop").unwrap();
+        let mut view = ruvue_view::binary::decode(&bytes).unwrap();
+        let policies = view
+            .nodes
+            .iter()
+            .filter(|n| n.bindings.viewport_modal)
+            .map(|n| n.bindings.skip_restore)
+            .collect::<Vec<_>>();
+        assert_eq!(policies, vec![value == "false", false]);
+        view.nodes[0].bindings.skip_restore = true;
+        assert!(view.validate_tables().is_err());
+    }
+    for invalid in [
+        fixture.replace("restore-focus=\"false\"", "restore-focus=\"none\""),
+        fixture.replace("restore-focus=\"false\"", ":restore-focus=\"shown\""),
+        fixture.replace("width=\"100%\"", "width=\"200px\""),
+    ] {
+        p.write("App.rv", &invalid);
+        assert!(ruvue_backend_ruvis::compile_program(&path).is_err());
+    }
+}
+
+#[test]
+fn nested_backdrop_focus_is_explicit_and_exclusive() {
+    let p = Project::new("backdrop-focus");
+    let path = p.0.join("App.rv");
+    let fixture = include_str!("../../../tools/events/BackdropFocus.rv");
+    p.write("App.rv", fixture);
+    let app = ruvue_backend_ruvis::compile_program(&path).unwrap();
+    let bytes = app.binary_view("native", "software", "desktop").unwrap();
+    let mut view = ruvue_view::binary::decode(&bytes).unwrap();
+    let backdrop = view
+        .nodes
+        .iter_mut()
+        .find(|n| n.bindings.dismiss_within)
+        .unwrap();
+    assert!(!backdrop.bindings.dismiss_clear);
+    backdrop.bindings.dismiss_clear = true;
+    assert!(view.validate_tables().is_err());
+    for invalid in [
+        fixture.replace("clear-within-modal", "unexpected"),
+        fixture.replace(r#"@click="hide()""#, ""),
+    ] {
+        p.write("App.rv", &invalid);
+        assert!(ruvue_backend_ruvis::compile_program(&path).is_err());
+    }
+}
+
+#[test]
 fn manual_popover_keeps_source_and_invoker_metadata() {
     let p = Project::new("ordinary-popover");
     let path = p.0.join("App.rv");
@@ -3338,6 +3444,30 @@ fn span_keeps_its_nested_editor_and_selector() {
 }
 
 #[test]
+fn sole_span_keeps_its_line_metrics_and_interpolation() {
+    let project = Project::new("sole-span");
+    project.write(
+        "App.rv",
+        r#"<script setup>const title = ref("Saved")</script>
+<template><window><div> <span class="body">{{ title }}</span> </div></window></template>
+<style scoped>div {line-height:18px} .body {line-height:24px; text-align:start; overflow:visible}</style>"#,
+    );
+    let app = ruvue_backend_ruvis::compile_program(&project.0.join("App.rv")).unwrap();
+    let ir = app
+        .development_ir("quickjs", "software", "inspect")
+        .unwrap();
+    let nodes = ir["nodes"].as_array().unwrap();
+    assert_eq!(nodes.len(), 3);
+    let style = |i: usize| &ir["styles"][nodes[i]["styles"][0].as_u64().unwrap() as usize];
+    assert_eq!(style(1)["line"], 18.0);
+    assert_eq!(style(2)["line"], 24.0);
+    assert_eq!(
+        nodes[2]["bindings"]["runs"],
+        serde_json::json!([[1, "title"]])
+    );
+}
+
+#[test]
 fn flex_span_items_keep_independent_line_heights() {
     let project = Project::new("flex-span-items");
     project.write(
@@ -3363,6 +3493,42 @@ fn nested_flex_span_preserves_conditional_text_items() {
     let app = ruvue_backend_ruvis::compile_program(&project.0.join("App.rv")).unwrap();
     let data = serde_json::to_value(&app).unwrap();
     assert_eq!(data["links"].as_array().unwrap().len(), 5);
+}
+
+#[test]
+fn scoped_slot_binding_preserves_lexical_ownership() {
+    let p = Project::new("rust-scoped-slot");
+    p.write(
+        "Provider.rv",
+        r#"<template><div><slot :aria-label="caption" @focus="observe()"/></div></template>
+<script lang="rust">
+#[derive(Default)] struct State { caption:String }
+impl State { fn observe(&mut self) {} }
+</script>"#,
+    );
+    p.write(
+        "Leaf.rv",
+        r#"<template><button :aria-label="aria_label"><slot/></button></template>
+<script lang="rust">struct Props { aria_label:Option<String> }
+#[derive(Default)] struct State {}</script>"#,
+    );
+    let entry = p.0.join("App.rv");
+    let app = r#"<template><window><Provider><template #default="trigger">
+        <Leaf v-bind="trigger">{{ message }}</Leaf>
+    </template></Provider></window></template>
+<script lang="rust">use crate::views::{Leaf,Provider};
+#[derive(Default)] struct State { message:String }</script>"#;
+    p.write("App.rv", app);
+    ruvue_backend_ruvis::compile_program(&entry).unwrap();
+    p.write(
+        "App.rv",
+        &app.replace("v-bind=\"trigger\"", "v-bind=\"missing\""),
+    );
+    let error = ruvue_backend_ruvis::compile_program(&entry).err().unwrap();
+    assert!(
+        error.message.contains("Bind the slot parameter explicitly"),
+        "{error:?}"
+    );
 }
 
 #[test]
@@ -3522,5 +3688,183 @@ impl State {
             .unwrap()
             .iter()
             .any(|link| link["popup_placement"][0] == true)
+    );
+}
+
+#[test]
+fn fixed_table_preserves_header_scope_and_rejects_unimplemented_layouts() {
+    let project = Project::new("fixed-table");
+    let html = r#"<template><window><table aria-label="Inventory">
+        <thead><tr><th scope="col">Name</th><th>Count</th></tr></thead>
+        <tbody><tr><th scope="row">Book</th><td>2</td></tr></tbody>
+    </table></window></template>
+    <style>table { width:100%; table-layout:fixed; border-collapse:collapse; }</style>"#;
+    let path = project.0.join("App.rv");
+    project.write("App.rv", html);
+    let app = ruvue_backend_ruvis::compile_program(&path).unwrap();
+    let bytes = app.binary_view("native", "software", "desktop").unwrap();
+    let view = ruvue_view::binary::decode(&bytes).unwrap();
+    let cells: Vec<_> = view
+        .nodes
+        .iter()
+        .filter(|n| matches!(n.source_tag.as_str(), "td" | "th"))
+        .map(|n| n.bindings.role.as_deref())
+        .collect();
+    assert_eq!(
+        cells,
+        [
+            Some("columnheader"),
+            Some("columnheader"),
+            Some("rowheader"),
+            Some("cell")
+        ]
+    );
+    for token in ["none", "ascending", "descending", "other"] {
+        let sorted = html.replace("<th ", &format!(r#"<th aria-sort="{token}" "#));
+        project.write("App.rv", &sorted);
+        let app = ruvue_backend_ruvis::compile_program(&path).unwrap();
+        let bytes = app.binary_view("native", "software", "desktop").unwrap();
+        let view = ruvue_view::binary::decode(&bytes).unwrap();
+        let sorts: Vec<_> = view
+            .nodes
+            .iter()
+            .filter(|n| n.source_tag == "th")
+            .map(|n| {
+                n.bindings
+                    .aria_sort
+                    .as_ref()
+                    .map(|(bound, s)| (*bound, s.as_str()))
+            })
+            .collect();
+        assert_eq!(sorts, [Some((false, token)), None, Some((false, token))]);
+    }
+    for (from, to, message) in [
+        ("<td>", r#"<td aria-sort="ascending">"#, "aria-sort"),
+        ("<th>", r#"<th aria-sort="asc">"#, "aria-sort"),
+        ("fixed", "auto", "table-layout"),
+        ("100%", "auto", "width"),
+        ("collapse;", "separate;", "border-collapse"),
+        ("<td>", r#"<td colspan="2">"#, "colspan"),
+        (r#"scope="row""#, r#"scope="colgroup""#, "scope"),
+    ] {
+        project.write("App.rv", &html.replace(from, to));
+        let diagnostic = ruvue_backend_ruvis::compile_program(&path)
+            .err()
+            .expect("unsupported table");
+        assert!(diagnostic.message.contains(message), "{diagnostic}");
+    }
+}
+
+#[test]
+fn scoped_autofocus_and_manual_anchor_order_round_trip() {
+    let project = Project::new("scoped-autofocus");
+    let path = project.0.join("App.rv");
+    let src = include_str!("../../../tools/events/NoteAutofocus.rv").replacen(
+        "tab-order=",
+        r#"cross-offset="-2.5px" tab-order="#,
+        1,
+    );
+    project.write("App.rv", &src);
+    let app = ruvue_backend_ruvis::compile_program(&path).unwrap();
+    let bytes = app.binary_view("native", "software", "desktop").unwrap();
+    let view = ruvue_view::binary::decode(&bytes).unwrap();
+    let anchors: Vec<_> = view
+        .nodes
+        .iter()
+        .filter(|n| n.bindings.overlay_tab_anchor)
+        .collect();
+    assert_eq!(anchors.len(), 2);
+    assert_eq!(
+        anchors[0].bindings.popup_cross_offset,
+        Some((false, "-2.5px".into()))
+    );
+    assert_eq!(anchors[1].bindings.popup_cross_offset, None);
+    assert_eq!(
+        view.nodes.iter().filter(|n| n.bindings.autofocus).count(),
+        2
+    );
+    for (bad, reason) in [
+        (
+            src.replace("<button>Inside", "<button autofocus>Inside"),
+            "Only one autofocus control per dialog",
+        ),
+        (
+            src.replace("<button @click", "<button autofocus @click"),
+            "Only one autofocus control per document",
+        ),
+        (src.replace("-2.5px", "NaNpx"), "cross-offset"),
+        (src.replace("manual", "auto"), "tab-order"),
+    ] {
+        project.write("App.rv", &bad);
+        let error = ruvue_backend_ruvis::compile_program(&path)
+            .err()
+            .expect("invalid overlay");
+        assert!(error.message.contains(reason), "{error:?}");
+    }
+}
+
+#[test]
+fn manual_overlay_trap_focus_is_opt_in() {
+    let project = Project::new("overlay-trap-focus");
+    let path = project.0.join("App.rv");
+    let src = include_str!("../../../tools/events/TrapFocus.rv");
+    for (attr, expected) in [
+        ("trap-focus", true),
+        ("trap-focus=\"false\"", false),
+        ("", false),
+    ] {
+        project.write("App.rv", &src.replace("trap-focus", attr));
+        let app = ruvue_backend_ruvis::compile_program(&path).unwrap();
+        let bytes = app.binary_view("native", "software", "desktop").unwrap();
+        let view = ruvue_view::binary::decode(&bytes).unwrap();
+        let overlay = view
+            .nodes
+            .iter()
+            .find(|n| n.bindings.manual_overlay)
+            .unwrap();
+        assert_eq!(overlay.bindings.overlay_trap_focus, expected);
+    }
+    for bad in [
+        src.replace("manual", "auto"),
+        src.replace("trap-focus", "trap-focus=\"maybe\""),
+    ] {
+        project.write("App.rv", &bad);
+        assert!(ruvue_backend_ruvis::compile_program(&path).is_err());
+    }
+}
+
+#[test]
+fn inherited_dir_prunes_only_fixed_component_inputs() {
+    let p = Project::new("direction-prop");
+    p.write(
+        "Part.rv",
+        r#"<template><div :dir="dir"><button>Child</button></div></template>
+<script lang="rust">struct Props {dir:Option<String>}
+#[derive(Default)] struct State {}</script>"#,
+    );
+    p.write("App.rv",r#"<template><window><section dir="rtl"><Part/><Part dir="ltr"/><Part :dir="current"/></section></window></template>
+<script lang="rust">use crate::views::Part;
+#[derive(Default)] struct State {current:String}</script>"#);
+    let program = ruvue_backend_ruvis::compile_program(&p.0.join("App.rv")).unwrap();
+    let bytes = program
+        .binary_view("native", "software", "desktop")
+        .unwrap();
+    let view = ruvue_view::binary::decode(&bytes).unwrap();
+    let dirs: Vec<_> = view
+        .nodes
+        .iter()
+        .filter(|n| n.source_tag == "button")
+        .map(|n| {
+            let owner = n.style_owner.map_or(n, |i| &view.nodes[i]);
+            owner
+                .styles
+                .iter()
+                .map(|&i| view.styles[i].html_rtl)
+                .collect::<std::collections::BTreeSet<_>>()
+        })
+        .collect();
+    assert_eq!(
+        dirs,
+        vec![[true].into(), [false].into(), [false, true].into()]
     );
 }

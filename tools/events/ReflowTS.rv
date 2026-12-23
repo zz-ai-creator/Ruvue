@@ -1,0 +1,32 @@
+<script setup lang="ts">
+import { document } from "ruvue/host"
+const status=ref("")
+const wide=ref(false)
+const stacked=ref(false)
+let minimum=0
+const observer=new document.defaultView.ResizeObserver(([entry])=>{
+    const width=entry.borderBoxSize[0].inlineSize
+    if(!stacked.value) minimum=entry.target.scrollWidth
+    stacked.value=width<minimum
+    status.value=width+"/"+minimum+"/"+stacked.value
+})
+function start(){observer.observe(document.getElementById("box"),{box:"border-box"})}
+function change(){wide.value=!wide.value}
+</script>
+
+<template>
+  <window width="400px" height="300px">
+    <div id="box" class="sample" :class="{ wide:wide, stacked:stacked }">
+      <div class="item"/><div class="item"/>
+    </div>
+    <button @click="start()">Start</button>
+    <button @click="change()">Change</button>
+    <text>Size {{ status }}!</text>
+  </window>
+</template>
+<style>
+.sample {display:flex;flex-direction:row;width:120px;height:64px;box-sizing:border-box;border:2px solid black;padding:0px 12px 0px 8px;}
+.item {width:80px;flex-shrink:0;height:24px;}
+.sample.wide {width:220px;}
+.sample.stacked {flex-direction:column;}
+</style>

@@ -3,6 +3,41 @@ use cssparser::{ParseError, Parser, Token};
 use ruvue_view::binary::{LayerField, LayerFill};
 type Parsed<T> = Result<T, ParseError<()>>;
 
+pub(super) fn polygon(value: &str) -> Option<Vec<[f32; 2]>> {
+    if matches!(value, "none" | "initial" | "unset") {
+        return Some(Vec::new());
+    }
+    let mut parser = Parser::new(value);
+    parser.expect_function_matching("polygon").ok()?;
+    let points = parser
+        .parse_nested_block(|p| -> Parsed<_> {
+            p.parse_comma_separated(|pair| {
+                let mut point = [0.; 2];
+                for v in &mut point {
+                    *v = match pair.next()? {
+                        Token::Percentage { unit_value, .. } => *unit_value,
+                        Token::Number { value: 0., .. } => 0.,
+                        _ => return Err(ParseError::unexpected_token()),
+                    };
+                }
+                Ok(point)
+            })
+        })
+        .ok()?;
+    (parser.is_exhausted() && ruvue_view::binary::valid_clip_polygon(&points)).then_some(points)
+}
+
+#[test]
+fn polygon_requires_convex_relative_coordinates() {
+    assert_eq!(
+        polygon("polygon(0% 0%,100% 100%,0% 100%)").unwrap(),
+        [[0., 0.], [1., 1.], [0., 1.]]
+    );
+    assert_eq!(polygon("none"), Some(vec![]));
+    assert!(polygon("polygon(0 0,100% 100%,0 100%,100% 0)").is_none());
+    assert!(polygon("polygon(0 0,1px 100%,0 100%)").is_none());
+}
+
 fn turns(p: &mut Parser<'_>) -> Parsed<f32> {
     let Token::Dimension { unit, value, .. } = p.next()? else {
         return Err(ParseError::unexpected_token());

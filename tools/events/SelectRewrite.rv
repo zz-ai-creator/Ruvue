@@ -1,0 +1,21 @@
+<script lang="rust">
+struct State { choice:String, log:String }
+impl Default for State {
+    fn default()->Self {Self{choice:"a".into(), log:String::new()}}
+}
+impl State {
+    fn input(&mut self,value:String){self.choice=match value.as_str(){"b"=>"c","d"=>"missing",_=>"a"}.into();self.log.push_str(&format!(" I{value}/{}",self.choice))}
+    fn changed(&mut self,value:String){self.log.push_str(&format!(" C{value}/{}",self.choice))}
+}
+</script>
+<template>
+  <window width="700px" height="320px">
+    <select aria-label="Format" :value="choice" @input="input($event.target.value)" @change="changed($event.target.value)">
+      <option value="a">Alpha</option>
+      <option value="b">Beta</option>
+      <option value="c" disabled>Locked</option>
+      <option value="d">Delta</option>
+    </select>
+    <text>Log{{ log }}!</text>
+  </window>
+</template>

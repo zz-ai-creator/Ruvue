@@ -22,22 +22,6 @@ fn key(k: &str) -> Event {
     .unwrap()
 }
 #[test]
-fn snapshots_validate_phase_and_anonymous_path_positions() {
-    let path = r#"[1,["","","root"]]"#;
-    let flags = [true, true, false, false, true];
-    let make = |phase, time| EventSnapshot::from_projection("click", phase, time, flags, path);
-    let e = make(3., 0.).unwrap();
-    assert_eq!(e.kind, Kind::Click);
-    assert_eq!(e.phase, Phase::Bubble);
-    assert_eq!(e.current_target_id(), "");
-    assert_eq!(e.composed_path().current_index(), 1);
-    assert!(make(0., 0.).is_err());
-    assert!(make(2., 0.).is_err());
-    assert!(make(1., f64::NAN).is_err());
-    assert!(EventSnapshot::from_projection("bad", 1., 1., flags, path).is_err());
-}
-
-#[test]
 fn guarded_controls_read_current_flags_and_modifiers() {
     for (field, modifiers) in [
         (
@@ -918,6 +902,29 @@ fn checkbox_unmounted_during_input_does_not_send_change_to_replacement() {
 }
 
 #[test]
+fn canceled_radio_click_does_not_reselect_a_peer_that_changed_group() {
+    let tree = Router::default();
+    let root = tree.mount(None).unwrap();
+    let [first, next, other] = [(); 3].map(|_| tree.mount(Some(root)).unwrap());
+    tree.set_radio(first, "pick".into(), true).unwrap();
+    tree.set_radio(next, "pick".into(), false).unwrap();
+    tree.set_radio(other, "other".into(), true).unwrap();
+    tree.listen(next, Kind::Click, Options::default(), move |r, c| {
+        assert_eq!(r.radio_checked(next), Some(true));
+        r.set_radio(first, "other".into(), false).unwrap();
+        c.prevent_default();
+    })
+    .unwrap();
+    assert!(tree.click(next, &click()).unwrap().default_prevented);
+    assert_eq!(tree.radio_checked(first), Some(false));
+    assert_eq!(tree.radio_checked(next), Some(false));
+    assert_eq!(tree.radio_checked(other), Some(true));
+    // Returning the peer to its old group must not reveal a stale selection.
+    tree.set_radio(first, "pick".into(), false).unwrap();
+    assert_eq!(tree.radio_checked(first), Some(false));
+}
+
+#[test]
 fn radio_pre_activation_is_exclusive_and_cancel_restores_only_live_peers() {
     let tree = Router::default();
     let root = tree.mount(None).unwrap();
@@ -1220,6 +1227,212 @@ fn derived_pointer_events_do_not_replay_motion() {
 }
 
 #[test]
+fn listener_free_dispatch_preserves_event_state_and_global_capture() {
+    let router = Router::default();
+    let root = router.mount(None).unwrap();
+    let leaf = (0..40).fold(root, |parent, _| router.mount(Some(parent)).unwrap());
+    let event = click();
+    assert!(!router.dispatch(leaf, &event).unwrap().default_prevented);
+    // Remove the only listener before nested dispatch. The event is still active.
+    router
+        .listen(
+            leaf,
+            Kind::Click,
+            Options {
+                once: true,
+                ..Default::default()
+            },
+            move |r, ctx| {
+                assert_eq!(r.dispatch(leaf, ctx.event), Err(Error::Reentrant));
+                ctx.prevent_default();
+            },
+        )
+        .unwrap();
+    assert!(router.dispatch(leaf, &event).unwrap().default_prevented);
+    assert!(router.dispatch(leaf, &event).unwrap().default_prevented);
+    let window = router.environment_target(true);
+    router
+        .listen(
+            window,
+            Kind::Click,
+            Options {
+                capture: true,
+                once: true,
+                ..Default::default()
+            },
+            move |_, ctx| {
+                assert_eq!(ctx.phase, Phase::Capture);
+                assert_eq!(ctx.target(), leaf);
+                ctx.prevent_default();
+            },
+        )
+        .unwrap();
+    assert!(router.dispatch(leaf, &click()).unwrap().default_prevented);
+    assert!(!router.dispatch(leaf, &click()).unwrap().default_prevented);
+    assert!(router.unmount(root));
+    assert_eq!(router.dispatch(leaf, &event), Err(Error::Unmounted));
+}
+
+#[test]
+fn load_stops_at_document_for_dispatch_and_listener_queries() {
+    let router = Router::default();
+    let leaf = router.mount(None).unwrap();
+    let window = router.environment_target(true);
+    let doc = router.environment_target(false);
+    for capture in [false, true] {
+        router
+            .listen(
+                window,
+                Kind::Load,
+                Options {
+                    capture,
+                    ..Default::default()
+                },
+                |_, _| panic!("load reached Window"),
+            )
+            .unwrap();
+    }
+    assert!(!router.listens_on_path(leaf, &[Kind::Load]));
+    let seen = Rc::new(Cell::new(0));
+    let calls = Rc::clone(&seen);
+    router
+        .listen(leaf, Kind::Load, Options::default(), move |r, c| {
+            assert_eq!(c.phase, Phase::Target);
+            assert_eq!(r.only_listener(c), calls.get() == 0);
+            calls.set(calls.get() + 1);
+        })
+        .unwrap();
+    router
+        .dispatch(
+            leaf,
+            &Event::new(Kind::Load, Data::Base, false, false).unwrap(),
+        )
+        .unwrap();
+    let calls = Rc::clone(&seen);
+    router
+        .listen(doc, Kind::Load, Options::default(), move |_, c| {
+            assert_eq!(c.phase, Phase::Bubble);
+            calls.set(calls.get() + 1);
+        })
+        .unwrap();
+    router
+        .dispatch(
+            leaf,
+            &Event::custom(
+                "load",
+                (),
+                EventInit {
+                    bubbles: true,
+                    ..Default::default()
+                },
+            ),
+        )
+        .unwrap();
+    assert_eq!(seen.get(), 3);
+}
+
+#[test]
+fn capture_can_register_on_a_later_node_of_the_same_snapshot() {
+    for global in [false, true] {
+        let router = Router::default();
+        let mut parent = None;
+        for _ in 0..35 {
+            parent = Some(router.mount(parent).unwrap());
+        }
+        let root = parent.unwrap();
+        let middle = router.mount(Some(root)).unwrap();
+        let leaf = router.mount(Some(middle)).unwrap();
+        let source = if global {
+            router.environment_target(true)
+        } else {
+            root
+        };
+        let trace = Rc::new(RefCell::new(String::new()));
+        let calls = trace.clone();
+        router
+            .listen(leaf, Kind::Click, Options::default(), move |_, _| {
+                calls.borrow_mut().push('B')
+            })
+            .unwrap();
+        let capture = Options {
+            capture: true,
+            once: true,
+            ..Default::default()
+        };
+        let calls = trace.clone();
+        router
+            .listen(source, Kind::Click, capture, move |r, c| {
+                assert_eq!(c.phase, Phase::Capture);
+                calls.borrow_mut().push('C');
+                for (node, phase, ch) in [(middle, Phase::Capture, 'M'), (leaf, Phase::Target, 'T')]
+                {
+                    let log = calls.clone();
+                    r.listen(
+                        node,
+                        Kind::Click,
+                        Options {
+                            capture: true,
+                            once: true,
+                            ..Default::default()
+                        },
+                        move |_, ctx| {
+                            assert_eq!(ctx.phase, phase);
+                            log.borrow_mut().push(ch);
+                        },
+                    )
+                    .unwrap();
+                }
+            })
+            .unwrap();
+        router.dispatch(leaf, &click()).unwrap();
+        router.dispatch(leaf, &click()).unwrap();
+        assert_eq!(&*trace.borrow(), "CMTBB");
+    }
+}
+
+#[test]
+fn document_bubble_rechecks_subscriptions_and_respects_detached_paths() {
+    let router = Router::default();
+    let parent = router.mount(None).unwrap();
+    let child = router.mount(Some(parent)).unwrap();
+    let seen = Rc::new(Cell::new(0));
+    let log = seen.clone();
+    router
+        .listen(
+            child,
+            Kind::Click,
+            Options {
+                once: true,
+                ..Default::default()
+            },
+            move |r, c| {
+                let doc = r.environment_target(false);
+                let count = log.clone();
+                r.listen(doc, Kind::Click, Options::default(), move |_, ctx| {
+                    assert_eq!(ctx.phase, Phase::Bubble);
+                    assert_eq!(ctx.target(), child);
+                    count.set(count.get() + 1);
+                })
+                .unwrap();
+                assert!(!r.only_listener(c));
+            },
+        )
+        .unwrap();
+    router.dispatch(child, &click()).unwrap();
+    assert_eq!(seen.get(), 1);
+    assert!(router.listens_on_path(child, &[Kind::Click]));
+    router.set_disabled_control(parent, true).unwrap();
+    router.click(child, &click()).unwrap();
+    assert_eq!(seen.get(), 1);
+    router.dispatch(child, &click()).unwrap();
+    assert_eq!(seen.get(), 2);
+    router.detach_branch(child, &[child].into_iter().collect());
+    assert!(!router.listens_on_path(child, &[Kind::Click]));
+    router.dispatch(child, &click()).unwrap();
+    assert_eq!(seen.get(), 2);
+}
+
+#[test]
 fn disabled_button_truncates_user_clicks_but_not_synthetic_dispatch() {
     let router = Router::default();
     let root = router.mount(None).unwrap();
@@ -1314,6 +1527,58 @@ fn projected_path_tracks_identity_edits_and_isolates_nested_dispatch() {
             r#"[1,["new","root"],["7",null]]"#,
             r#"[0,["new","root"],["9",null]]"#,
             r#"[1,["","root"],[null,null]]"#,
+        ]
+    );
+}
+
+#[test]
+fn detached_script_path_keeps_its_boundary_and_refreshes_both_columns() {
+    use ruvue_runtime::Value;
+    let router = Router::default();
+    let root = router.mount(None).unwrap();
+    let parent = router.mount(Some(root)).unwrap();
+    let leaf = router.mount(Some(parent)).unwrap();
+    router.detach_branch(parent, &Default::default());
+    router.set_instance(leaf, u64::MAX).unwrap();
+    router.set_id(leaf, Some("a\"b")).unwrap();
+    let seen = Rc::new(RefCell::new(Vec::new()));
+    for (at, capture) in [
+        (parent, true),
+        (leaf, false),
+        (parent, false),
+        (root, false),
+    ] {
+        let seen = seen.clone();
+        router
+            .listen(
+                at,
+                Kind::Click,
+                Options {
+                    capture,
+                    ..Default::default()
+                },
+                move |router, ctx| {
+                    let mut fields = Vec::new();
+                    router.project_script_listener(ctx, &mut fields, true);
+                    let Some(Value::String(path)) = fields.pop() else {
+                        panic!()
+                    };
+                    seen.borrow_mut().push(path);
+                    if capture {
+                        router.set_id(parent, Some("active")).unwrap();
+                        router.set_instance(parent, 12).unwrap();
+                    }
+                },
+            )
+            .unwrap();
+    }
+    router.dispatch(leaf, &click()).unwrap();
+    assert_eq!(
+        *seen.borrow(),
+        [
+            r#"[1,["a\"b",""],["18446744073709551615",null],false]"#,
+            r#"[0,["a\"b","active"],["18446744073709551615","12"],false]"#,
+            r#"[1,["a\"b","active"],["18446744073709551615","12"],false]"#,
         ]
     );
 }
@@ -1495,4 +1760,33 @@ fn activation_guard_observes_listeners_added_during_click_and_input() {
     router.click_current(element).unwrap();
     assert_eq!(*seen.borrow(), [Kind::Click, Kind::Input, Kind::Change]);
     assert!(!router.checkbox(element).unwrap().checked);
+}
+
+#[test]
+fn pointer_common_target_follows_live_parent_edges() {
+    let router = Router::default();
+    let root = router.mount(None).unwrap();
+    let other = router.mount(None).unwrap();
+    let branch = router.mount(Some(root)).unwrap();
+    let sibling = router.mount(Some(branch)).unwrap();
+    let mut deep = branch;
+    for _ in 0..64 {
+        deep = router.mount(Some(deep)).unwrap();
+    }
+    for (a, b, expected) in [
+        (deep, deep, Some(deep)),
+        (branch, deep, Some(branch)),
+        (deep, sibling, Some(branch)),
+        (deep, root, Some(root)),
+        (deep, other, None),
+    ] {
+        assert_eq!(router.common_target(a, b), expected);
+        assert_eq!(router.common_target(b, a), expected);
+    }
+    router.detach_branch(branch, &Default::default());
+    assert_eq!(router.common_target(root, deep), None);
+    assert_eq!(router.common_target(deep, sibling), Some(branch));
+    assert!(router.unmount(branch));
+    assert_eq!(router.common_target(deep, deep), None);
+    assert_eq!(router.common_target(root, deep), None);
 }

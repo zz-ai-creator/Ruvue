@@ -403,7 +403,8 @@ impl Module {
                         else {
                             return Err(err("Expected named scalar props and models"));
                         };
-                        let key = id.to_string();
+                        // Raw identifier syntax belongs to Rust, not the template or component ABI.
+                        let key = syn::ext::IdentExt::unraw(id).to_string();
                         if optional.is_some() {
                             m.optional.insert(key.clone());
                         }
@@ -1180,6 +1181,14 @@ impl Module {
         }
     }
 
+    pub(crate) fn optional_prop_read(&self, name: &str, at: usize) -> Option<Expr> {
+        if self.local(name).is_some() {
+            return None;
+        }
+        self.field(&format!("$optional.{name}"), at)
+            .ok()
+            .map(|(index, _)| Expr::Read(index))
+    }
     fn field(&self, name: &str, at: usize) -> Result<(usize, Type)> {
         self.current()
             .reads

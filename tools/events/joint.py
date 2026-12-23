@@ -1,16 +1,17 @@
 """Exercise the real renderer without changing the workspace lock."""
+import hashlib
 import json
+import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[2]
 renderer = Path(sys.argv[1]).resolve() / "crates/ruvis"
-out = root / "target/e1-joint"
-(out / "src").mkdir(parents=True, exist_ok=True)
-(out / "Cargo.toml").write_text("""[workspace]
+manifest = """[workspace]
 [package]
-name="e1-joint"
+name="event-joint-{variant}"
 version="0.0.0"
 edition="2024"
 [dependencies]
@@ -18,7 +19,7 @@ ruvue-runtime={path="../../crates/ruvue-runtime"}
 ruvis={%s,default-features=false,features=["ui"]}
 [dev-dependencies]
 ruvue-compiler={path="../../crates/ruvue-compiler"}
-""" % ('version="=0.2.6"' if sys.argv[1] == "crates.io" else "path=" + json.dumps(renderer.as_posix(), ensure_ascii=False)), encoding="utf-8")
+""" % ('version="=0.2.6"' if sys.argv[1] == "crates.io" else "path=" + json.dumps(renderer.as_posix(), ensure_ascii=False))
 sources = ['include!("../../../crates/ruvue-backend-ruvis/src/emit/raw_input.rs");']
 sources.append('include!("../../../crates/ruvue-backend-ruvis/src/emit/toggle.rs");')
 tests = ["joint", "toggle", "resources"]
@@ -60,8 +61,21 @@ if "--selection" in sys.argv:
     sources.append('include!("../../../crates/ruvue-backend-ruvis/src/emit/selection.rs");')
     tests.append("selection")
 modules = [f'#[cfg(test)] #[path="../../../tools/events/{name}.rs"] mod {name};' for name in tests]
-(out / "src/lib.rs").write_text(
-    "\n".join(["use ruvis::ui;", "use ruvue_runtime::events;",
-               "pub mod input {", *sources, "}", *modules, ""]), encoding="utf-8"
-)
-subprocess.run(["cargo", "test", *sys.argv[2:]], cwd=out, check=True)
+source = "\n".join(["use ruvis::ui::{self, Scene, Handle};",
+               'include!("../../../crates/ruvue-backend-ruvis/src/emit/client_bounds.inc");', "use ruvue_runtime::events;",
+               "pub mod input {", *sources, "}", *modules, ""])
+# A shared target may reuse the last binary for packages of identical
+# name/version even when the generated module lists differ.
+variant = hashlib.sha256((manifest + source).encode()).hexdigest()[:16]
+manifest = manifest.replace("{variant}", variant, 1)
+# Cargo locks build artifacts, but does not protect generated sources.
+target = root / "target"
+target.mkdir(exist_ok=True)
+env = os.environ.copy()
+env.setdefault("CARGO_TARGET_DIR", str(target / "event-joint-cache"))
+with tempfile.TemporaryDirectory(dir=target, prefix="event-joint-") as directory:
+    out = Path(directory)
+    (out / "src").mkdir()
+    (out / "Cargo.toml").write_text(manifest, encoding="utf-8")
+    (out / "src/lib.rs").write_text(source, encoding="utf-8")
+    subprocess.run(["cargo", "test", *sys.argv[2:]], cwd=out, env=env, check=True)

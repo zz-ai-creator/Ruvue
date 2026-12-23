@@ -1,0 +1,59 @@
+[
+  {
+    "focus": "Attempt"
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "assertVisible": "Log C Ifirst C Ilast K!"
+  },
+  {
+    "assertFocused": "Last"
+  },
+  {
+    "type": "B"
+  },
+  {
+    "focus": "First"
+  },
+  {
+    "type": "A"
+  },
+  {
+    "focus": "Run"
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "assertVisible": "Log C Ifirst C Ilast K C Ssend K C K C R K!"
+  },
+  {
+    "focus": "Title"
+  },
+  {
+    "type": "Ada"
+  },
+  {
+    "assertVisible": "Value:Ada!"
+  },
+  {
+    "focus": "Apply"
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "assertVisible": "Log C Ifirst C Ilast K C Ssend K C K C R K R K!"
+  },
+  {
+    "assertValue": {
+      "label": "Title",
+      "value": ""
+    }
+  },
+  {
+    "assertVisible": "Value:Ada!"
+  }
+]

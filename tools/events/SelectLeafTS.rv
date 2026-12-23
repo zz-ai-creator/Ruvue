@@ -1,0 +1,11 @@
+<script setup lang="ts">
+const selected=ref("a")
+const committed=ref("")
+function record(value:string){committed.value+=value}
+const required=ref(false)
+</script>
+<template>
+  <div><select @change="record($event.target.value)" aria-label="Format" :required="required" :value="selected">
+      <option disabled>Locked</option><option value="a">Alpha</option><option value="b">Beta</option>
+    </select><text>Commit{{ committed }}!</text></div>
+</template>

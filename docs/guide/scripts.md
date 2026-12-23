@@ -30,6 +30,10 @@ impl State {
 
 ## TypeScript
 
+For a typed event handler, import the host interfaces with `import type { Event, EventTarget } from "ruvue/host"`. A mixed declaration such as `import { document, type EventTarget } from "ruvue/host"` binds only `document` at runtime. TypeScript checks the names of type-only imports. See [GlobalPhaseTS](../../tools/events/GlobalPhaseTS.rv) for a dispatch example.
+
+When an animated subtree is removed, an animation cancellation can still reach listeners inside that subtree. In [DetachedPathTS](../../tools/events/DetachedPathTS.rv), the path ends at the removed panel. For a connected element, the path includes Document and usually Window. The lower-case event name `load` stops at Document. Custom event names are case-sensitive, so `Load` follows the ordinary route.
+
 ```vue
 <template>
   <window title="Counter" width="320px" height="180px">

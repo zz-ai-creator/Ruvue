@@ -1,0 +1,14 @@
+[
+  {"assertVisible":"Alpha"},
+  {"click":"Format"},
+  {"click":"Beta"},
+  {"assertVisible":"Log Ib Cb"},
+  {"assertVisible":"Beta"},
+  {"click":"Format"},
+  {"click":"Beta"},
+  {"assertVisible":"Log Ib Cb"},
+  {"click":"Format"},
+  {"click":"Alpha"},
+  {"assertVisible":"Log Ib Cb Ia Ca"},
+  {"assertVisible":"Alpha"}
+]

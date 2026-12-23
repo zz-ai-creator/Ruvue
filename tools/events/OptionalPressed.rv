@@ -1,0 +1,15 @@
+<template>
+  <window width="400px" height="280px">
+    <PressedChild :checked="selection"/>
+    <button @click="cycle()">Cycle</button>
+  </window>
+</template>
+<script lang="rust">
+use crate::views::PressedChild;
+#[derive(Default)]
+struct State { index:i32 }
+impl State {
+    fn selection(&self)->Option<bool> { match self.index {0=>None,1=>Some(false),_=>Some(true)} }
+    fn cycle(&mut self){ self.index=(self.index+1)%3; }
+}
+</script>

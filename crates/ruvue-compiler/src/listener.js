@@ -1,8 +1,25 @@
-function __rvListenerFormData(pairs, active) {
-    function update(...args) {
-        if (active()) pairs = JSON.parse(__rvFormControl(...args));
+// Preserve the FormData identity across listener calls for one event.
+// Only the current callback may write to the native submission.
+function __rvListenerFormData(pairs) {
+    const store = {active:false, refresh(entries){pairs=entries}};
+    function update(op,key,value) {
+        if (store.active) {
+            pairs = JSON.parse(op==="delete" ? __rvFormControl(op,key) : __rvFormControl(op,key,value));
+            return;
+        }
+        // Retained FormData remains mutable, independently of later events.
+        if(op==="delete") pairs=pairs.filter(p=>p[0]!==key);
+        else if(op==="append") pairs.push([key,value]);
+        else {
+            const first=pairs.findIndex(p=>p[0]===key);
+            if(first<0) pairs.push([key,value]);
+            else {
+                pairs[first]=[key,value];
+                pairs=pairs.filter((p,i)=>i===first || p[0]!==key);
+            }
+        }
     }
-    return __rvEventCore.brand({
+    store.data = __rvEventCore.brand({
         get(key){return pairs.find(p=>p[0]===String(key))?.[1] ?? null},
         getAll(key){return pairs.filter(p=>p[0]===String(key)).map(p=>p[1])},
         has(key){return pairs.some(p=>p[0]===String(key))},
@@ -15,6 +32,7 @@ function __rvListenerFormData(pairs, active) {
         forEach(fn,self){for(const [key,value] of this) fn.call(self,value,key,this)},
         [Symbol.iterator](){return this.entries()}
     },"FormData");
+    return store;
 }
 function __rvListenerClipboard(active) {
     return __rvEventCore.brand({
@@ -52,12 +70,13 @@ function __rvCheckEvent(type, value, check) {
 
 // A worker runs listeners serially. Retain at most the last identity, weakly
 // where supported. Route objects live only as long as the script event.
-let __rvLastIdentity, __rvLastEvent;
-const __rvEventPaths = new WeakMap();
+let __rvLastIdentity, __rvLastEvent, __rvLastForm;
+const __rvEventScopes = new WeakMap();
 const __rvEventNodes = new WeakMap();
-function __rvInvokeListener(method,id,fields,targetId,currentId,pathJSON,interfaceName) {
+function __rvInvokeListener(method,id,fields,targetId,currentId,pathJSON,interfaceName,scopeDocument) {
     const identity = __rvEventControl("identity");
     const weak = typeof WeakRef === "function";
+    if(identity!==__rvLastIdentity)__rvLastForm=undefined;
     let e = identity === __rvLastIdentity ? (weak ? __rvLastEvent.deref() : __rvLastEvent) : undefined;
     const {type,eventPhase} = fields;
     const name=type==="input" ? (Object.hasOwn(fields,"inputType")?"InputEvent":"Event") : interfaceName;
@@ -66,14 +85,17 @@ function __rvInvokeListener(method,id,fields,targetId,currentId,pathJSON,interfa
         __rvLastIdentity = identity;
         __rvLastEvent = weak ? new WeakRef(e) : e;
     }
-    let path = __rvEventPaths.get(e);
+    const owner=method.__rvDocument?.(id) ?? scopeDocument;
+    const scope=owner ? __rvEventScopes.get(owner) : __rvEventScopes.root;
+    let path = scope?.paths.get(e);
     let index;
     if(pathJSON !== null){
-        const [at,ids,keys] = JSON.parse(pathJSON);
+        const [at,ids,keys,connected=true] = JSON.parse(pathJSON);
         index = at;
         if(!path){
-            path = ids.map((id,i)=>__rvEventNodes.reference?.(keys[i]) ?? {id});
-            __rvEventPaths.set(e,path);
+            path = ids.map((id,i)=>scope?.reference(keys[i]) ?? {id});
+            if(connected && scope){path.push(scope.document);if(scope.reachesWindow(type))path.push(scope.defaultView);}
+            scope?.paths.set(e,path);
         }
     }
     // Native edits can precede reconciliation. Expose the projected values
@@ -91,7 +113,15 @@ function __rvInvokeListener(method,id,fields,targetId,currentId,pathJSON,interfa
     const state=__rvEventCore.eventState(e);
     const currentTarget=eventPhase===2?target:expose(path?.[index],fields.currentTarget,currentId);
     let active = true;
-    if(type==="formdata")fields.formData=__rvListenerFormData(fields.formData,()=>active);
+    if(type==="formdata"){
+        // A listener may retain only formData. The weak event wrapper can
+        // already have been collected when the next listener starts.
+        const store=state.formStore=(weak ? __rvLastForm?.deref() : __rvLastForm)
+            ?? __rvListenerFormData(fields.formData);
+        __rvLastForm=weak ? new WeakRef(store) : store;
+        store.refresh(fields.formData);
+        fields.formData=store.data;
+    }
     if(type==="copy"||type==="cut"||type==="paste")fields.clipboardData=__rvListenerClipboard(()=>active);
     if(fields.dataTransfer===true)fields.dataTransfer=__rvListenerTransfer(()=>active);
     for(const key of Object.keys(fields)){
@@ -104,9 +134,11 @@ function __rvInvokeListener(method,id,fields,targetId,currentId,pathJSON,interfa
         bubbles:fields.bubbles,cancelable:fields.cancelable,composed:fields.composed,
         timeStamp:fields.timeStamp,trusted:fields.isTrusted,canceled:fields.defaultPrevented,
         control:key=>__rvEventControl(key)});
+    if(state.formStore)state.formStore.active=true;
     __rvLiveEvents.set(e,name);
     try{return method.__rvRow ? method.__rvRow(id,e) : method(e)}
     finally{
+        if(state.formStore)state.formStore.active=false;
         __rvLiveEvents.delete(e);active=false;state.currentTarget=state.path=state.control=null;state.phase=0;
         for(const [node,old] of restore.reverse()){
             if(old)__rvEventNodes.set(node,old);

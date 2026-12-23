@@ -64,7 +64,7 @@ function abort(state,reason){
         s.retire()
     }
 }
-function listenerOptions(args,remove=false){
+function listenerOptions(args,remove=false,globalTarget=false){
     if(args.length<2)throw TypeError("Expected event type and callback");
     const type=`${args[0]}`,fn=args[1],options=args[2];
     if(fn!=null && typeof fn!=="function" && typeof fn!=="object")throw TypeError("Expected event callback");
@@ -73,10 +73,19 @@ function listenerOptions(args,remove=false){
     const dict=options!=null && (typeof options==="object" || typeof options==="function");
     const capture=dict?!!options.capture:!!options;
     const once=!remove&&dict&&!!options.once;
-    const passive=!remove&&dict&&!!options.passive;
+    // DOM's default passive value applies only when the member is absent.
+    // Read a dictionary getter exactly once, and never during removal.
+    const explicit=!remove&&dict ? options.passive : undefined;
+    const passive=explicit!==undefined ? !!explicit : !remove&&globalTarget&&
+        (type==="wheel"||type==="mousewheel"||type==="touchstart"||type==="touchmove");
     const source=!remove&&dict?options.signal:undefined;
     const signal=source===undefined?undefined:readSignal(source);
     return {type,fn,capture,once,passive,signal};
+}
+// Invoke the callback itself, without consulting its user-defined .call.
+function invokeListener(fn,target,event){
+    if(typeof fn==="function")Reflect.apply(fn,target,[event]);
+    else fn.handleEvent(event);
 }
 function findLocal(rows,fn,capture,type){
     if(rows && fn!=null)for(const row of rows)if((type===undefined||row.type===type)&&row.fn===fn&&row.capture===capture)return row;
@@ -91,24 +100,23 @@ function localPhase(event,s,target,rows,capture,phase){
         if(s.immediate)break;
         if(row.type!==s.type||row.capture!==capture||!rows.has(row)||row.disposed?.())continue;
         if(row.once)row.detach();
+        s.project?.(row.document);
         s.passive=row.passive;
-        invoke(()=>{
-            const fn=row.fn??target.onabort;
-            if(typeof fn==="function")fn.call(target,event);
-            else fn.handleEvent(event);
-        });
+        invoke(()=>invokeListener(row.fn??target.onabort,s.currentTarget,event));
         s.passive=false;
     }
 }
 function dispatchLocal(target,event,trusted,rows,parent){
     const s=checkDispatch(event);
-    if(s.type==="load")parent=null;
+    if(parent&&!reachesWindow(s.type))parent=null;
     Object.assign(s,{target,path:parent?[target,parent]:[target],trusted});
     try {
-        if(parent)localPhase(event,s,parent,rows(parent,s.type),true,1);
-        localPhase(event,s,target,rows(target,s.type),true,2);
-        localPhase(event,s,target,rows(target,s.type),false,2);
-        if(parent&&s.bubbles)localPhase(event,s,parent,rows(parent,s.type),false,3);
+        const steps=localPropagation[parent?(s.bubbles?2:1):0];
+        for(const [index,capture,phase] of steps){
+            if(s.stopped)break;
+            const node=index===0?target:parent;
+            localPhase(event,s,node,rows(node,s.type),capture,phase);
+        }
         return !s.canceled;
     } finally {
         finishDispatch(s);

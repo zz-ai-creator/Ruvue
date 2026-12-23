@@ -1,0 +1,14 @@
+<script lang="rust">
+use crate::views::DocumentChild;
+#[derive(Default)]
+struct State {log:String,hidden:bool}
+impl State {
+ fn observe(&mut self,t:String){self.log.push_str(&t);}
+ fn toggle(&mut self){self.hidden=!self.hidden;}
+ fn add(&mut self){self.log.push('A');}
+}
+</script>
+<template><window width="500px" height="280px">
+<DocumentChild v-if="!hidden" prefix="O" @changed="observe"/><button id="b" @click="add()">After</button><button @click="toggle()">Toggle</button><text>Log{{ log }}.</text>
+</window></template>
+<style scoped>button{width:120px;height:32px;}</style>

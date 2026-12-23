@@ -1,0 +1,28 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { exiting:bool, gone:bool, log:String }
+impl State {
+    fn start(&mut self){ self.exiting=true; }
+    fn finish(&mut self){ self.gone=true; }
+    fn unexpected(&mut self){ self.log.push('F'); }
+}
+</script>
+<template>
+  <window width="400px" height="240px">
+    <button @focus="unexpected()">Open</button>
+    <div v-if="!gone" class="panel" :class="{ exit: exiting }" @animationend.self="finish()">
+      <button @click="start()">Close</button>
+    </div>
+    <button>After</button>
+    <text>Log{{ log }}!</text>
+  </window>
+</template>
+<style>
+.panel { width:140px; overflow:hidden; }
+button { width:80px; height:32px; }
+.exit { animation: exit 100ms linear forwards; }
+@keyframes exit {
+  from { transform: translateX(0px); }
+  to { transform: translateX(-140px); }
+}
+</style>

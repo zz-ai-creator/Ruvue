@@ -1,0 +1,51 @@
+<script setup lang="js">
+import {document} from "ruvue/host"
+const log=ref("")
+const first=ref("")
+const last=ref("")
+function invalid(id){log.value+=" I"+id}
+const title=ref("")
+function restore(){
+  document.getElementById("restore").click()
+  log.value+=" K"
+}
+function attempt(){
+  document.getElementById("send").click()
+  log.value+=" K"
+}
+function run(){
+  document.getElementById("send").click()
+  log.value+=" K"
+  document.getElementById("stop").click()
+  log.value+=" K"
+  document.getElementById("reset").dispatchEvent(new document.defaultView.MouseEvent("click",{bubbles:true,cancelable:true}))
+  log.value+=" K"
+}
+function submit(id){log.value+=" S"+id}
+function reset(){log.value+=" R"}
+function clicked(){log.value+=" C"}
+</script>
+<template>
+  <window width="660px" height="620px">
+    <form aria-label="Details" @invalid.capture="invalid($event.target.id)" @submit.prevent="submit($event.submitter.id)" @reset.prevent="reset()">
+      <input id="first" aria-label="First" required v-model="first" @invalid.prevent="clicked()"/>
+      <input id="last" aria-label="Last" required v-model="last"/>
+      <button id="send" type="submit" @click="clicked()">Send</button>
+      <button id="stop" type="submit" @click.prevent="clicked()">Stop</button>
+      <button id="reset" type="reset" @click="clicked()">Reset</button>
+    </form>
+    <button @click="attempt">Attempt</button>
+    <button @click="run">Run</button>
+    <form aria-label="Rename" @reset="reset()">
+      <input aria-label="Title" v-model="title"/>
+      <button id="restore" type="reset">Restore</button>
+    </form>
+    <button @click="restore">Apply</button>
+    <text>Value:{{ title }}!</text>
+    <text>Log{{ log }}!</text>
+  </window>
+</template>
+<style scoped>
+form { display:flex; flex-direction:column; gap:6px; }
+button { width:160px; height:34px; }
+</style>

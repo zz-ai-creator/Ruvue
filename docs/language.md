@@ -194,7 +194,13 @@ Import `setInterval`, `clearInterval`, `setTimeout` and `clearTimeout` by name f
 
 Use `<dialog v-model="opened" width="100%" height="100%">` for a full-window modal layer. Center a panel with flex layout inside that layer. Give the panel `role="dialog" aria-modal="true" aria-labelledby="title"` and a heading such as `<h2 id="title">Settings</h2>`. The role describes the panel. The surrounding layer controls keyboard navigation.
 
-Opening moves focus to the first enabled descendant. Tab and Shift+Tab cycle inside the top layer. Escape closes one layer and restores its previous focus. A separate pointer-only backdrop can use `<div role="group" dismiss-focus="clear" @click="hide"/>` to clear focus when its click closes the outermost modal. Closing a nested layer returns focus to the previous layer. Use a role selector for same-name targets, for example `{"assertStyle":{"label":"Settings","role":"Heading","fontSize":20}}`.
+Opening moves focus to the first enabled descendant. Tab and Shift+Tab cycle inside the top layer. Escape closes one layer and restores its previous focus. A separate pointer-only backdrop can use `<div role="group" dismiss-focus="clear" @click="hide"/>` to clear focus when its click closes the outermost modal. With `clear`, closing a nested layer returns focus to the previous layer.
+
+The Ruvue extension `dismiss-focus="clear-within-modal"` requires `backdrop-focus=1`. When a backdrop click closes its layer, it clears focus even if an outer modal remains open. The outer modal still limits pointer interaction and Tab navigation. Escape still requests cancellation. An `@cancel.prevent` handler can check `tasks.host().document().active_element()` before deciding whether to close the dialog.
+
+A modal `dialog` with both dimensions set to `100%` accepts the Ruvue extension `restore-focus="false"`. This requires `modal-restore-focus=1` and `tab-origin=1`. Closing clears focus without first focusing the opener. Tab resumes at the former dialog position in logical tree order. For Open, dialog, After in that order, Tab goes to After and Shift+Tab goes to Open. Any outer modal still constrains focus. Omit this attribute or set it to `"true"` to keep the default restoration policy.
+
+Use a role selector for same-name targets, for example `{"assertStyle":{"label":"Settings","role":"Heading","fontSize":20}}`.
 
 ### Hover hints
 
@@ -250,6 +256,10 @@ Associate `<label for="read"><text>Allow access</text></label>` with a control c
 
 Clickable labelled divs support button, combobox, option, tab, checkbox, radio and switch roles. Bind checkbox, radio and switch state to boolean `aria-checked`. A checkbox also accepts `mixed`. Space activates on release. Enter has no effect on these three roles.
 
+A `div role="toolbar"` can use `aria-label` or `aria-labelledby`. Child button names remain separate. The default orientation is horizontal. Bind `:aria-orientation` to `"horizontal"` or `"vertical"`. The toolbar receives bubbling key and click events. Navigation and any roving `tabindex` belong to the component.
+
+A `button role="radio"` exposes `aria-checked` while retaining button keyboard behavior. Enter activates on keydown and Space on keyup. An ancestor can read the button's `name` and `value` in a delegated click listener. The application supplies the checked state. See [ToolbarRadio](../tools/events/ToolbarRadio.rv).
+
 Label a group with `aria-label` and give it `role="tablist"` or `role="radiogroup"`. Group members share one sequential stop by default. Arrow keys skip disabled items and wrap. In a tablist, Home and End reach the first and last available items. Horizontal movement follows direction. Tabs use left/right by default or up/down with `aria-orientation="vertical"`. Enter or Space activates a focused tab. Bind `aria-selected` and update it on click. Radio navigation activates the destination immediately. Components own the selection model. Use `tabindex="-1"` to omit an item from sequential entry while retaining explicit focus, or `0` for sequential entry. See [Groups](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Groups.rv).
 
 Use zero-argument `@focus` and `@blur` handlers on focusable controls. Moving focus fires blur on the old target before focus on the new one. Clicking the focused target again does not repeat focus. Arrow navigation in a tablist only moves focus by default. To select on focus, update the selection in the focus handler. Tabs require a selection binding. Use `:aria-selected="disabled ? undefined : selected"` to expose an unspecified state as `null` while disabled. Explicit `false` remains distinct. See [TabFocus](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/TabFocus.rv).
@@ -266,8 +276,12 @@ A `<div role="group" @click="activate">` handles primary pointer presses release
 
 For a toggle button, bind `<button :aria-pressed="pinned" @click="toggle">Pin</button>` and update the boolean in the handler. The role remains `Button`. In `tree`, `inspect` and `assertSemantics`, `ariaPressed` is the persistent value or `null` for an ordinary button. The separate `pressed` field in inspection tracks the active input gesture.
 
+Rust `Option<bool>` props and getters preserve all three `aria-pressed` states. `None` removes the attribute, `Some(false)` exposes an unpressed toggle, and `Some(true)` exposes a pressed toggle. See [OptionalPressed](../tools/events/OptionalPressed.rv).
 
-For controlled input and textarea edits, pair `:value="display"` with `@input="edit"`. The handler receives the entire proposed string. Update the state that drives the display to accept the edit. Keeping it unchanged restores the old value. Use this pair separately from `v-model`. Optional numeric spinbutton props preserve an absent bound and distinguish it from zero. For fractional steps use `ref<number>(2)` and `defineModel<number>()`. See the [controlled editor](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/ControlledEditor.rv).
+On a toolbar, `aria-disabled` describes the group to assistive technologies. Descendants inherit the state unless they explicitly set it to false. Native `disabled` still takes precedence. The container attribute alone leaves Tab navigation and button activation intact. The application must guard actions it wants to suppress. See [DisabledScope](../tools/events/DisabledScope.rv) and [TagNames](../tools/events/TagNames.rv).
+
+
+For controlled input and textarea edits, pair `:value="display"` with `@input="edit"`. The method receives the input event. Read the proposed text from `event.target.value` in JS or TS and `event.target().value` in Rust. Use `@input="edit($event.target.value)"` for a method that takes only the string. Update the state that drives the display to accept the edit. Keeping it unchanged restores the old value. Use this pair separately from `v-model`. Optional numeric spinbutton props preserve an absent bound and distinguish it from zero. For fractional steps use `ref<number>(2)` and `defineModel<number>()`. See the [controlled editor](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/ControlledEditor.rv).
 
 A single-line text input can use `role="spinbutton"` with optional finite `aria-valuemin`, `aria-valuemax`, `aria-valuenow` and a formatted `aria-valuetext`. Omitted bounds stay unset. The model holds the editable string. The component handles stepping and validation. Use a zero-argument `@blur` handler on an input or textarea to commit edits when focus moves. Pending model updates precede blur, which precedes the next button click. See the [spin button fixture](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Spin.rv).
 

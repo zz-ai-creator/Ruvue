@@ -1,0 +1,35 @@
+[
+  {
+    "click": "Install"
+  },
+  {
+    "click": "Leaf"
+  },
+  {
+    "assertVisible": "LogWDTBdSw!"
+  },
+  {
+    "click": "Leaf"
+  },
+  {
+    "assertVisible": "LogWDTBdSwWDtBdAw!"
+  },
+  {
+    "click": "Replay"
+  },
+  {
+    "assertVisible": "LogWDTBdSwWDtBdAwWDtBdw!"
+  },
+  {
+    "click": "Leaf"
+  },
+  {
+    "assertVisible": "LogWDTBdSwWDtBdAwWDtBdwWD!"
+  },
+  {
+    "click": "Leaf"
+  },
+  {
+    "assertVisible": "LogWDTBdSwWDtBdAwWDtBdwWDWDtBdw!"
+  }
+]

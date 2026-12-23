@@ -59,6 +59,7 @@ type RawObserver = Rc<dyn Fn(&ui::Scene, &RawInput, &mut RawReply)>;
 pub struct InputTree {
     raw_observer: RefCell<Option<RawObserver>>,
     pub router: Router,
+    search_tasks: RefCell<Vec<Element>>,
     changes: RefCell<HashMap<Element, TextChanges>>,
     selections: RefCell<Selections>,
     selection_observed: std::cell::Cell<bool>,
@@ -68,6 +69,7 @@ pub struct InputTree {
     drag_modifiers: std::cell::Cell<ui::ActivationModifiers>,
     drag_defaults: RefCell<HashMap<Handle, (bool, String)>>,
     last_release: std::cell::Cell<Option<Pointer>>,
+    mouse_hit: std::cell::Cell<Option<(Element, Pointer)>>,
     focus: std::cell::Cell<Option<Element>>,
     // A pseudo-element has its own motion lifecycle but shares its owner's input target.
     elements: RefCell<HashMap<Handle, (Element, Element)>>,
@@ -75,7 +77,16 @@ pub struct InputTree {
 }
 // The listener port services queries on the UI thread before this borrow ends.
 super::events::scoped_thread_local!(static INPUT_SCENE: ui::Scene);
+pub fn editor_empty(h: Handle) -> Option<bool> {
+    if !INPUT_SCENE.is_set() {return None}
+    INPUT_SCENE.with(|scene| scene.editor(h).map(|editor|editor.text().is_empty()))
+}
 impl InputTree {
+    pub fn scroll_width(&self, el: Element) -> Option<f64> {
+        let h = *self.reverse.borrow().get(&el)?;
+        if !INPUT_SCENE.is_set() {return None}
+        INPUT_SCENE.with(|scene| super::css_scroll_width(scene,h))
+    }
     pub fn client_rect(&self, el: Element) -> Option<[f32;4]> {
         let h = *self.reverse.borrow().get(&el)?;
         if !INPUT_SCENE.is_set() {return None}
@@ -176,6 +187,14 @@ impl InputTree {
             text
         };
         self.fire(el, Kind::Change, Data::TextCommit(text.to_string()), false);
+    }
+    pub fn flush_search(&self, scene: &ui::Scene) {
+        let queued = std::mem::take(&mut *self.search_tasks.borrow_mut());
+        for el in queued {
+            let Some(h) = self.reverse.borrow().get(&el).copied() else { continue };
+            let Some(editor) = scene.editor(h) else { continue };
+            self.fire(el, Kind::Search, Data::TextCommit(editor.text().to_owned()), false);
+        }
     }
     pub fn active_element(&self) -> Option<Element> {
         self.focus.get().filter(|el| self.router.mounted(*el))
@@ -344,6 +363,26 @@ impl InputTree {
     pub fn clear_raw_observer(&self) {
         self.raw_observer.take();
     }
+    // A layout change may move the target under a stationary mouse. Share
+    // its last boundary with raw dispatch so a later move cannot enter twice.
+    pub fn reconcile_mouse(&self, scene: &ui::Scene, hit: Option<Handle>) {
+        let Some((old, mut p)) = self.mouse_hit.get() else { return };
+        if p.buttons != 0 || self.router.pending_capture(p.pointer_id).is_some() {
+            return;
+        }
+        let tree = self;
+        let h = hit;
+        let next = (|| {
+            // @node_parent
+            h.and_then(|v| tree.input_target(v))
+        })();
+        let Some(el) = next else { return };
+        if old == el { return }
+        p.button = -1;
+        p.detail = 0;
+        self.mouse_hit.set(Some((el, p)));
+        INPUT_SCENE.set(scene, || self.router.pointer_boundary(Some(old), Some(el), p));
+    }
     pub fn install(self: &Rc<Self>, scene: &mut ui::Scene) {
         let tree = self.clone();
         let mut contacts = HashMap::new();
@@ -438,7 +477,10 @@ impl InputTree {
                         .dispatch(el, &ev)
                         .is_ok_and(|o| o.default_prevented);
                     if !reply.prevent_default && event.pressed && event.key == "Enter" {
-                        tree.commit_text(scene, el, true);
+                        // @search_enter
+                        if !reply.prevent_default {
+                            tree.commit_text(scene, el, true);
+                        }
                     }
                     // The menu key invokes its default on release. Shift+F10 invokes it on press.
                     if !reply.prevent_default
@@ -548,8 +590,12 @@ impl InputTree {
                         tree.last_release.set(Some(p))
                     }
                     let dest = tree.router.pending_capture(id).unwrap_or(el);
-                    tree.router
-                        .pointer_boundary(hovered.insert(id, dest), Some(dest), p);
+                    let previous = if mouse {
+                        tree.mouse_hit.replace(Some((dest, p))).map(|(at, _)| at)
+                    } else {
+                        hovered.insert(id, dest)
+                    };
+                    tree.router.pointer_boundary(previous, Some(dest), p);
                     reply.prevent_default = tree
                         .router
                         .pointer_edge(el, kind, p)
@@ -670,10 +716,15 @@ impl InputTree {
                         suppress.remove(&id);
                         if !mouse || kind == Kind::Pointercancel {
                             positions.remove(&id);
-                            tree.router.pointer_boundary(hovered.remove(&id), None, p);
+                            let old = if mouse {
+                                tree.mouse_hit.take().map(|(at, _)| at)
+                            } else {
+                                hovered.remove(&id)
+                            };
+                            tree.router.pointer_boundary(old, None, p);
                         } else {
-                            tree.router
-                                .pointer_boundary(hovered.insert(id, el), Some(el), p);
+                            let old = tree.mouse_hit.replace(Some((el, p))).map(|(at, _)| at);
+                            tree.router.pointer_boundary(old, Some(el), p);
                         }
                         contacts.remove(&contact.id);
                     } else if *buttons != 0 {
@@ -699,7 +750,9 @@ impl InputTree {
                 };
                 callback(scene, raw, &mut observed);
                 reply.prevent_default |= observed.prevent_default;
-                reply.capture = observed.capture;
+                // A native default (e.g. range dragging) may request capture
+                // only when dispatch did not already request or release it.
+                reply.capture = reply.capture.or(observed.capture);
             }
             reply
         });
@@ -777,6 +830,7 @@ impl InputTree {
                     );
                     return false;
                 }
+                // @search_preview
                 Cancel => return false,
                 Type(s) if s == "\n" && editor.is_multiline() => ("insertLineBreak", None),
                 Type(s) => ("insertText", Some(safe(s))),
@@ -831,6 +885,7 @@ impl InputTree {
                 return;
             }
             let Some(editor) = s.editor(h) else { return };
+            // @search_result
             if matches!(outcome, ui::EditOutcome::Changed)
                 && let Some(mut data) = data
             {

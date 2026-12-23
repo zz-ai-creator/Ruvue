@@ -1,0 +1,18 @@
+<script lang="rust">
+#[derive(Default)]
+struct State {open:bool, wide:bool}
+impl State {
+ fn gap(&self)->String { if self.wide {"8px"}else{"0px"}.to_owned() }
+ fn show(&mut self){self.open=true;}
+ fn change(&mut self){self.wide=!self.wide;}
+}
+</script>
+<template><window width="380px" height="220px">
+<div class="anchor">
+<button @click="show()">Open</button>
+<dialog popover="manual" placement="below-start" width="140px" height="60px" :gap="gap" v-model="open" autofocus>
+<div><button @click="change()">Resize</button></div>
+</dialog>
+</div>
+</window></template>
+<style scoped>.anchor{display:flex;width:160px;height:32px;}button{width:100px;height:32px;}</style>

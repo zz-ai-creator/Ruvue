@@ -1,0 +1,28 @@
+<template>
+  <window width="360px" height="180px">
+    <div @click="choose">
+      <button><span>One</span></button>
+      <button tabindex="-1"><span>Two</span></button>
+      <button class="locked" disabled tabindex="0">Locked</button>
+      <button class="muted" aria-disabled="true">Muted</button>
+    </div>
+    <text>Log {{ log }}!</text>
+  </window>
+</template>
+<script setup lang="js">
+const log=ref("")
+function choose(event){
+  const locked=event.currentTarget.querySelector(".locked")
+  const muted=event.currentTarget.querySelector(".muted")
+  if(!locked.disabled || !locked.hasAttribute("disabled") ||
+     locked.getAttribute("tabindex")!=="0" || muted.disabled ||
+     muted.hasAttribute("disabled") || muted.hasAttribute("tabindex"))return
+  for(const node of event.composedPath()){
+    if(node===event.currentTarget)break
+    if(node.matches("button")){
+      log.value+=(node.getAttribute("tabindex")??"")+node.textContent
+      break
+    }
+  }
+}
+</script>

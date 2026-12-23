@@ -1,0 +1,20 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { value:String, veto:String, log:String }
+impl State {
+    fn before(&mut self, kind:String){if kind=="insertLineBreak"{self.log.push('B')}}
+    fn commit(&mut self){self.log.push('C')}
+    fn submit(&mut self){self.log.push('F')}
+    fn search(&mut self, text:String){self.log.push('S');self.log.push_str(&text)}
+    fn vetoed(&mut self){self.log.push('V')}
+}
+</script>
+<template>
+  <window width="420px" height="300px">
+    <form aria-label="Entry" @submit.prevent="submit()">
+      <input type="search" aria-label="Query" v-model="value" @beforeinput="before($event.inputType)" @change="commit()" @search="search($event.target.value)"/>
+    </form>
+    <input type="search" aria-label="Veto" v-model="veto" @beforeinput.prevent="vetoed()" @search="search($event.target.value)"/>
+    <text>Seen{{ log }}!</text>
+  </window>
+</template>

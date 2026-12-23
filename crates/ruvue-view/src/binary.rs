@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 pub const FORMAT: usize = 6;
-pub const IR_VERSION: u32 = 35;
+pub const IR_VERSION: u32 = 39;
 
 pub fn format_name() -> String {
     format!("rvui-binary-v{FORMAT}")
@@ -102,6 +102,8 @@ pub struct DragMode(pub Option<(bool, String)>);
 
 #[derive(Serialize, Deserialize)]
 pub struct Bindings {
+    #[serde(default)]
+    pub run_ids: Vec<(u32, u32, bool, String, u32, String)>,
     pub runs: Vec<(u8, String)>,
     pub href: Option<String>,
     #[serde(default)]
@@ -137,6 +139,14 @@ pub struct Bindings {
     #[serde(default)]
     pub lazy_editor: bool,
     pub hint: bool,
+    pub manual_overlay: bool,
+    #[serde(default)]
+    pub overlay_pixel_snap: bool,
+    pub popup_gap_field: Option<(bool, String)>,
+    pub overlay_tab_anchor: bool,
+    #[serde(default)]
+    pub overlay_trap_focus: bool,
+    pub popup_cross_offset: Option<(bool, String)>,
     pub slot_label: Option<(bool, String)>,
     pub slot_description: Option<(bool, String)>,
     pub editor_input: Option<String>,
@@ -147,12 +157,17 @@ pub struct Bindings {
     pub role_field: Option<String>,
     pub element_id: Option<(bool, String)>,
     pub label_for: Option<(bool, String)>,
+    pub aria_sort: Option<(bool, String)>,
     pub aria_current: Option<(bool, String)>,
     pub inert: Option<(bool, String)>,
     pub aria_busy: Option<(bool, String)>,
     pub aria_pressed: Option<(bool, String)>,
     pub aria_modal: Option<(bool, String)>,
     pub dismiss_clear: bool,
+    #[serde(default)]
+    pub dismiss_within: bool,
+    #[serde(default)]
+    pub skip_restore: bool,
     pub viewport_modal: bool,
     pub expanded: Option<(bool, String)>,
     pub controls: Option<(bool, String)>,
@@ -199,6 +214,8 @@ pub struct Bindings {
     pub reset_action: Option<String>,
     #[serde(default)]
     pub selection: Option<[String; 3]>,
+    #[serde(default)]
+    pub render_root: bool,
     #[serde(default)]
     pub choice_name: Option<String>,
     #[serde(default)]
@@ -393,8 +410,40 @@ impl Composite {
     }
 }
 
+pub fn valid_clip_polygon(points: &[[f32; 2]]) -> bool {
+    if !(3..=32).contains(&points.len())
+        || !points
+            .iter()
+            .flatten()
+            .all(|x| x.is_finite() && x.abs() <= 4096.)
+    {
+        return false;
+    }
+    let mut sign = 0.;
+    for (i, &[x, y]) in points.iter().enumerate() {
+        let [u, v] = points[(i + 1) % points.len()];
+        if points[..i].contains(&[x, y]) {
+            return false;
+        }
+        for &[a, b] in points {
+            let cross = (u - x) * (b - y) - (v - y) * (a - x);
+            if !cross.is_finite() {
+                return false;
+            }
+            if cross != 0. {
+                if sign != 0. && sign != cross.signum() {
+                    return false;
+                }
+                sign = cross.signum();
+            }
+        }
+    }
+    sign != 0.
+}
 #[derive(Serialize, Deserialize)]
 pub struct Effects {
+    #[serde(default)]
+    pub clip_polygon: Vec<[f32; 2]>,
     pub motion: Option<CssPlan>,
     pub overlay: Option<Stops>,
     pub mask: Option<[[f32; 2]; 4]>,
@@ -547,7 +596,8 @@ impl View {
                 return Err("Invalid scroll policy".into());
             }
             let fx = &paint.effects;
-            if fx.underlays.len() > 14
+            if (!fx.clip_polygon.is_empty() && !valid_clip_polygon(&fx.clip_polygon))
+                || fx.underlays.len() > 14
                 || (!fx.underlays.is_empty() && fx.layer_background.is_none())
                 || !fx.composite.valid()
                 || fx.layer_background.is_some() && (fx.gradient.is_some() || fx.overlay.is_some())
@@ -593,6 +643,55 @@ impl View {
                     || node.parent.is_none())
             {
                 return Err(error("invalid HTML popover binding"));
+            }
+            if let Some((bound, field)) = &node.bindings.popup_gap_field
+                && (!bound
+                    || field.is_empty()
+                    || node.bindings.popup_gap.is_some()
+                    || !matches!(node.bindings.popup, Some((_, _, _, true))))
+            {
+                return Err(error("invalid overlay gap binding"));
+            }
+            if node.bindings.dismiss_within && node.bindings.dismiss_clear {
+                return Err(error("conflicting backdrop focus policies"));
+            }
+            if node.bindings.skip_restore
+                && (!node.bindings.viewport_modal
+                    || !matches!(node.bindings.popup, Some((_, _, _, false))))
+            {
+                return Err(error("restore-focus requires a viewport modal dialog"));
+            }
+            if (node.bindings.overlay_trap_focus || node.bindings.overlay_tab_anchor)
+                && !node.bindings.manual_overlay
+            {
+                return Err(error("anchor tab order requires manual popover"));
+            }
+            if node
+                .bindings
+                .popup_cross_offset
+                .as_ref()
+                .is_some_and(|(bound, value)| {
+                    !matches!(node.bindings.popup, Some((_, _, _, true)))
+                        || value.is_empty()
+                        || !bound
+                            && !value
+                                .trim()
+                                .strip_suffix("px")
+                                .and_then(|s| s.parse::<f32>().ok())
+                                .is_some_and(f32::is_finite)
+                })
+            {
+                return Err(error("invalid overlay cross offset"));
+            }
+            if node.bindings.overlay_pixel_snap
+                && !matches!(node.bindings.popup, Some((_, _, _, true)))
+            {
+                return Err(error("pixel snapping requires an anchored popover"));
+            }
+            if node.bindings.manual_overlay
+                && (node.bindings.hint || !matches!(node.bindings.popup, Some((_, _, _, true))))
+            {
+                return Err(error("invalid manual overlay"));
             }
             // Ten predicate bits. Each filtered rank can carry up to 64 alternatives.
             if node.relations.len() > 10 * 66

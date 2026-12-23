@@ -1,0 +1,32 @@
+[
+  {
+    "focus": "Query"
+  },
+  {
+    "type": "a"
+  },
+  {
+    "assertVisible": "SeenBIa!"
+  },
+  {
+    "key": "Escape"
+  },
+  {
+    "assertFocused": "Query"
+  },
+  {
+    "assertVisible": "Query=!"
+  },
+  {
+    "assertVisible": "SeenBIaISP!"
+  },
+  {
+    "type": "b"
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "assertVisible": "SeenBIaISPBIbLSbP!"
+  }
+]

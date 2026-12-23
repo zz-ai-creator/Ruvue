@@ -1,0 +1,50 @@
+[
+  {
+    "focus": "Send"
+  },
+  {
+    "key": "a"
+  },
+  {
+    "assertVisible": "Log C Ifirst C Ilast K!"
+  },
+  {
+    "assertFocused": "Last"
+  },
+  {
+    "type": "B"
+  },
+  {
+    "focus": "First"
+  },
+  {
+    "type": "A"
+  },
+  {
+    "focus": "Send"
+  },
+  {
+    "key": "a"
+  },
+  {
+    "assertVisible": "Log C Ifirst C Ilast K C Ssend K!"
+  },
+  {
+    "focus": "Stop"
+  },
+  {
+    "key": "a"
+  },
+  {
+    "assertVisible": "Log C Ifirst C Ilast K C Ssend K C K!"
+  },
+  {
+    "focus": "Reset"
+  },
+  {
+    "key": "a"
+  },
+  {
+    "assertVisible": "Log C Ifirst C Ilast K C Ssend K C K C R K!"
+  }
+]

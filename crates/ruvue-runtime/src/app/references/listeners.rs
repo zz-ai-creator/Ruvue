@@ -225,11 +225,7 @@ impl Host {
             kind: event.kind().spec().name,
             current_target: instance.to_string(),
             target_id,
-            event_phase: match phase {
-                Phase::Capture => 1,
-                Phase::Target => 2,
-                Phase::Bubble => 3,
-            },
+            event_phase: phase.number(),
         });
     }
     pub(crate) fn retired_subscriptions(&self, ids: &[u64]) -> Vec<u64> {

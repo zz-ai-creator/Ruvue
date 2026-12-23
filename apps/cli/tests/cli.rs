@@ -472,6 +472,34 @@ fn package(root: &Path, name: &str, metadata: &str, body: &str) {
 }
 
 #[test]
+fn package_default_scenario_does_not_conflict_with_matrix() {
+    let root = fixture("matrix");
+    package(
+        &root,
+        "matrix-fixture",
+        "entry='src/App.rv'\nscenario='default.json'",
+        "<template><window><text>Test</text></window></template>",
+    );
+    let dir = root.join("matrix-fixture");
+    fs::write(dir.join("default.json"), "[]").unwrap();
+    fs::write(dir.join("cases.json"), "[]").unwrap();
+    // An empty matrix reaches case validation without compiling a native host.
+    let args = ["test", "-p", "matrix-fixture", "--matrix", "cases.json"];
+    let report = cli(&dir, &args, false);
+    assert_eq!(report["diagnostics"][0]["message"], "Empty test matrix");
+    let mut explicit = args.to_vec();
+    explicit.extend(["--scenario", "default.json"]);
+    let report = cli(&dir, &explicit, false);
+    assert!(
+        report["diagnostics"][0]["message"]
+            .as_str()
+            .unwrap()
+            .contains("without --scenario")
+    );
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn workspace_resolves_only_public_components_and_tracks_resources() {
     let root = fixture("source");
     fs::write(

@@ -1,0 +1,13 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { required:bool, committed:String }
+impl State {
+    fn selected(&self)->Option<String> { None }
+    fn record(&mut self,value:String){self.committed.push_str(&value)}
+}
+</script>
+<template>
+  <div><select @change="record($event.target.value)" aria-label="Format" :required="required" :value="selected">
+      <option disabled>Locked</option><option value="a">Alpha</option><option value="b">Beta</option>
+    </select><text>Commit{{ committed }}!</text></div>
+</template>

@@ -23,6 +23,8 @@ pub enum CssOp {
     Rotate(f32),
     Scale([f32; 2]),
     Matrix([f32; 6]),
+    /// Per axis: logical pixels, box fraction, viewport width and height fractions.
+    ViewportTranslate([[f32; 4]; 2]),
 }
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum CssValue {

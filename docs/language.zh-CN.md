@@ -194,7 +194,13 @@ const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
 
 使用 `<dialog v-model="opened" width="100%" height="100%">` 覆盖整个窗口，通过内部弹性布局将面板居中。面板使用 `role="dialog" aria-modal="true" aria-labelledby="title"`，标题可写为 `<h2 id="title">设置</h2>`。角色用于描述面板，外围模态层管理键盘导航。
 
-打开后首个可用后代获得焦点。Tab 和 Shift+Tab 在最上层循环，Escape 每次关闭一层并恢复原焦点。独立遮罩可使用 `<div role="group" dismiss-focus="clear" @click="hide"/>`，点击遮罩关闭最外层时清除焦点。关闭内层时焦点回到上一层。测试时可按角色区分同名目标，例如 `{"assertStyle":{"label":"设置","role":"Heading","fontSize":20}}`。
+打开后首个可用后代获得焦点。Tab 和 Shift+Tab 在最上层循环，Escape 每次关闭一层并恢复原焦点。独立遮罩可使用 `<div role="group" dismiss-focus="clear" @click="hide"/>`，点击遮罩关闭最外层时清除焦点。使用 `clear` 时，关闭内层会将焦点恢复到上一层。
+
+Ruvue 扩展 `dismiss-focus="clear-within-modal"` 需要 `backdrop-focus=1`。点击遮罩关闭对应层时，即使还有外层模态框也清除焦点。外层继续限制指针交互和 Tab 导航。按 Escape 仍会发出取消请求。`@cancel.prevent` 处理器可通过 `tasks.host().document().active_element()` 判断当前焦点，再决定是否关闭对话框。
+
+在宽高均为 `100%` 的模态 `dialog` 上可显式设置 Ruvue 扩展 `restore-focus="false"`，需要 `modal-restore-focus=1` 和 `tab-origin=1`。关闭时直接清焦，不先聚焦触发器。下一次 Tab 按逻辑树顺序从原对话框的位置继续，Shift+Tab 反向查找。例如 Open、对话框、After 依次排列，正向到 After，反向到 Open。外层模态仍限制可聚焦范围。省略该属性或写为 `"true"` 保持默认恢复策略。
+
+测试时可按角色区分同名目标，例如 `{"assertStyle":{"label":"设置","role":"Heading","fontSize":20}}`。
 
 ### 悬停提示
 
@@ -250,6 +256,10 @@ const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
 
 可点击且带标签的 div 支持 button、combobox、option、tab、checkbox、radio 和 switch。后三者使用布尔 `aria-checked`，checkbox 也接受 `mixed`。Space 抬起触发，Enter 无效。
 
+`div role="toolbar"` 可使用 `aria-label` 或 `aria-labelledby` 命名。子按钮各自保留名称。工具栏默认水平，`:aria-orientation` 可绑定 `"horizontal"` 或 `"vertical"`。工具栏可以接收冒泡的键盘和点击事件。组件负责方向键导航和管理各项的 `tabindex`。
+
+`button role="radio"` 通过 `aria-checked` 表达选中状态，保留按钮的键盘行为。Enter 按下时激活，空格释放时激活。祖先的点击监听器可以读取按钮的 `name` 和 `value`。选中状态由应用传入。参见 [ToolbarRadio](../tools/events/ToolbarRadio.rv)。
+
 组容器声明 `aria-label` 和 `role="tablist"` 或 `role="radiogroup"`。组内默认共享一个 Tab 停靠点。方向键跳过禁用项，首尾循环，标签页组内 Home 和 End 到达首尾可用项。左右方向跟随文字方向。标签页默认用左右键，设置 `aria-orientation="vertical"` 后用上下键。Enter 或 Space 激活焦点标签页，点击处理器更新 `aria-selected`。单选组移动时立即激活目标，组件维护互斥状态。用 `tabindex="-1"` 排除顺序入口并保留显式聚焦，`0` 允许顺序进入。见[组导航示例](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Groups.rv)。
 
 可聚焦控件支持零参数 `@focus` 和 `@blur`。移焦时先触发原目标的失焦事件，再触发新目标的聚焦事件。重复点击已聚焦目标不会再次触发聚焦事件。标签组内方向键默认只移动焦点。如需跟随焦点选中，请在聚焦处理函数中更新选择。标签需要声明选中状态。可绑定 `:aria-selected="disabled ? undefined : selected"`，使禁用时的未指定状态显示为 `null`，与显式 `false` 区分。参见 [TabFocus](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/TabFocus.rv)。
@@ -266,8 +276,12 @@ CSS Lite 支持渲染元素上的 `:first-child`、`:last-child`、`:first-of-ty
 
 切换按钮可写为 `<button :aria-pressed="pinned" @click="toggle">Pin</button>`，在事件处理器中更新布尔值。角色保持为 `Button`。`tree`、`inspect` 和 `assertSemantics` 的 `ariaPressed` 表示持续的切换状态，普通按钮为 `null`。检查结果中的 `pressed` 仅表示交互期间的按下状态。
 
+Rust 的 `Option<bool>` 属性和 getter 保留 `aria-pressed` 三态。`None` 移除属性，`Some(false)` 表示切换按钮未按下，`Some(true)` 表示已按下。见 [OptionalPressed](../tools/events/OptionalPressed.rv)。
 
-单行和多行编辑器可用 `:value="display"` 配合 `@input="edit"` 实现受控输入。处理函数收到尝试编辑后的完整字符串，更新显示值对应的状态即可接受编辑，保持原值则恢复先前文本。这组绑定与 `v-model` 互斥。数值编辑器的可选数字属性保留缺省边界与显式零的区别。小数步进请使用 `ref<number>(2)` 和 `defineModel<number>()`。参见[受控编辑示例](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/ControlledEditor.rv)。
+工具栏上的 `aria-disabled` 向辅助技术声明禁用状态。后代继承该状态，显式 false 可中断继承，原生 `disabled` 仍然优先。仅在容器声明该属性时，Tab 导航和按钮激活仍可用。需要阻止动作时由应用处理。见 [DisabledScope](../tools/events/DisabledScope.rv) 和 [TagNames](../tools/events/TagNames.rv)。
+
+
+单行和多行编辑器可用 `:value="display"` 配合 `@input="edit"` 实现受控输入。方法收到输入事件。JS 和 TS 从 `event.target.value` 读取提议文本，Rust 从 `event.target().value` 读取。只接收字符串的方法使用 `@input="edit($event.target.value)"`。更新显示值对应的状态即可接受编辑，保持原值则恢复先前文本。这组绑定与 `v-model` 互斥。数值编辑器的可选数字属性保留缺省边界与显式零的区别。小数步进请使用 `ref<number>(2)` 和 `defineModel<number>()`。参见[受控编辑示例](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/ControlledEditor.rv)。
 
 单行文本输入框支持 `role="spinbutton"`，可选填有限数值 `aria-valuemin`、`aria-valuemax`、`aria-valuenow` 和格式化文本 `aria-valuetext`。省略的上下限保持为空。模型保留编辑中的字符串，组件负责步进和校验。输入框或多行编辑器可用零参数 `@blur` 在移焦时提交编辑。模型更新先于失焦回调，失焦回调先于下一按钮的点击回调。参见[数值编辑示例](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Spin.rv)。
 

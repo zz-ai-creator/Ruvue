@@ -316,6 +316,7 @@ declare module "ruvue/host" {
     setPointerCapture(id:number):boolean
     hasPointerCapture(id:number):boolean
     releasePointerCapture(id:number):boolean
+    readonly scrollWidth:number|null
     readonly offsetWidth:number|null
     readonly offsetHeight:number|null
     get scrollTop():number | null
@@ -360,10 +361,12 @@ declare module "ruvue/host" {
     readonly currentTarget:T|null
     composedPath():EventTarget[]
   }
-  interface EnvironmentEvents<K extends string,D = {}>{
+  interface EnvironmentEvents<K extends string,D = {},P extends keyof PlatformMap = never>{
     dispatchEvent(event:Event):boolean
     addEventListener<N extends K>(type:N,fn:TargetListener<this,TargetEvent<this,N,D>>,options?:ListenerOptions):void
     removeEventListener<N extends K>(type:N,fn:TargetListener<this,TargetEvent<this,N,D>>,options?:RemovalOptions):void
+    addEventListener<N extends P>(type:N,fn:TargetListener<this,PlatformEvent<N,this & EventTarget,EventTarget>>,options?:ListenerOptions):void
+    removeEventListener<N extends P>(type:N,fn:TargetListener<this,PlatformEvent<N,this & EventTarget,EventTarget>>,options?:RemovalOptions):void
     addEventListener(type:string,fn:TargetListener<this,EnvironmentEvent<this>>,options?:ListenerOptions):void
     removeEventListener(type:string,fn:TargetListener<this,EnvironmentEvent<this>>,options?:RemovalOptions):void
   }
@@ -371,8 +374,8 @@ declare module "ruvue/host" {
     readonly media:string
     readonly matches:boolean|null
   }
-  export interface Document extends Queries,EnvironmentEvents<"visibilitychange"> {
-    readonly defaultView:EventConstructors & EnvironmentEvents<"resize"|"focus"|"blur"> & {
+  export interface Document extends Queries,EnvironmentEvents<"visibilitychange",{},keyof PlatformMap> {
+    readonly defaultView:EventConstructors & EnvironmentEvents<"resize",{},keyof PlatformMap> & {
       Path2D:new()=>Path2D
       DOMRectReadOnly:{new(x?:number,y?:number,width?:number,height?:number):DOMRectReadOnly;fromRect(rect?:Partial<Pick<DOMRect,"x"|"y"|"width"|"height">>):DOMRectReadOnly}
       DOMPointReadOnly:{new(x?:number,y?:number,z?:number,w?:number):DOMPointReadOnly;fromPoint(point?:Partial<PointValues>):DOMPointReadOnly}

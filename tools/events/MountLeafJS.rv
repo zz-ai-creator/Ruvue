@@ -1,0 +1,23 @@
+<script setup lang="js">
+import {document} from "ruvue/host"
+const trace=ref("")
+function capture(e){
+  if(e.target===document.getElementById("probe"))e.preventDefault()
+}
+function pressed(){trace.value+="T"}
+const bus=new document.defaultView.EventTarget()
+function cancel(event){event.preventDefault()}
+function install(){
+  bus.addEventListener("check",cancel)
+  document.getElementById("leaf")?.addEventListener("request",e=>e.detail.receive(bus),{once:true})
+  document.addEventListener("click",capture,true)
+  document.getElementById("leaf")?.addEventListener("click",()=>{trace.value+="I"})
+}
+</script>
+<template>
+  <div>
+    <button @click="install">Install</button>
+    <button id="leaf" @click="pressed">Leaf</button>
+    <text>Child{{ trace }}!</text>
+  </div>
+</template>

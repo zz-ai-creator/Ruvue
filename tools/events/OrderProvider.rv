@@ -1,0 +1,11 @@
+<template>
+  <div><slot :aria-label="caption" @focus="notify()"/></div>
+</template>
+<script lang="rust">
+#[derive(Default)] struct State {}
+enum Emit { Observed }
+impl State {
+    fn caption(&self)->String{"Save document".into()}
+    fn notify(&mut self)->Vec<Emit>{vec![Emit::Observed]}
+}
+</script>

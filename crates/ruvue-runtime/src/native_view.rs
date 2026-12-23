@@ -256,11 +256,16 @@ fn output(v: Scalar) -> Result<Value> {
     })
 }
 type Key = (String, String);
+enum SelectProposal {
+    Model(String),
+    Input { baseline: String, value: String },
+    Change { bound: String, replaced: bool },
+}
 struct Instance {
     consumed: std::collections::BTreeSet<String>,
     disclosures: BTreeMap<usize, bool>,
     // Pending commits remain separate from both the model and the visible value.
-    proposals: BTreeMap<usize, String>,
+    proposals: BTreeMap<usize, SelectProposal>,
     reset_choices: BTreeMap<usize, (String, Option<String>)>,
     pending_choice: Option<(usize, String)>,
     committed_inputs: Option<Vec<Scalar>>,
@@ -327,7 +332,13 @@ impl Instance {
                 Ok(Scalar::String(
                     self.proposals
                         .get(&(i - crate::view::PROPOSAL))
-                        .map_or_else(String::new, |s| format!("+{s}")),
+                        .map_or_else(String::new, |s| match s {
+                            SelectProposal::Model(v) => format!("+{v}"),
+                            SelectProposal::Input { value, .. } => format!(">{value}"),
+                            SelectProposal::Change { bound, replaced } => {
+                                format!("{}{bound}", if *replaced { "=" } else { "?" })
+                            }
+                        }),
                 ))
             } else if i >= crate::view::DISCLOSURE {
                 Ok(self
@@ -1080,13 +1091,27 @@ impl NativeView {
                 .map(|(_, v)| v.clone());
             use crate::view::SelectAction::*;
             if matches!(action, Restore) {
-                if instance.proposals.remove(&slot).is_some() {
+                if let Some(proposal) = instance.proposals.remove(&slot) {
+                    // A controlled input listener can replace the proposed selection.
+                    // Resolve the new DOM value before publishing change.
+                    if let SelectProposal::Input { baseline, .. } = proposal {
+                        let replaced = current != baseline;
+                        let bound = if options.iter().any(|o| o.0 == current) {
+                            current
+                        } else {
+                            String::new()
+                        };
+                        instance
+                            .proposals
+                            .insert(slot, SelectProposal::Change { bound, replaced });
+                        return self.invalidate(*site, row, None);
+                    }
                     instance.reset_choices.remove(&slot);
                 }
                 return self.invalidate(*site, row, None);
             }
             if let Apply(accept) = action {
-                let Some(value) = instance.proposals.remove(&slot) else {
+                let Some(SelectProposal::Model(value)) = instance.proposals.remove(&slot) else {
                     return Ok(());
                 };
                 if accept {
@@ -1129,26 +1154,48 @@ impl NativeView {
                     };
                     value.clone()
                 }
-                Previous | Next | First | Last => {
-                    let values = options
-                        .iter()
-                        .filter(|o| !o.2)
-                        .map(|o| &o.0)
-                        .collect::<Vec<_>>();
-                    if values.is_empty() {
-                        return Ok(());
-                    }
-                    let pos = values
-                        .iter()
-                        .position(|v| Some(*v) == pending.as_ref().or(live));
-                    let last = values.len() - 1;
-                    let i = match action {
-                        First => 0,
-                        Last => last,
-                        Next => pos.map_or(0, |x| (x + 1).min(last)),
-                        _ => pos.unwrap_or(0).saturating_sub(1),
+                Previous | Next | First | Last | PageUp | PageDown => {
+                    // Disabled options cannot be destinations, but their
+                    // position is still the origin of directional navigation.
+                    let current = pending.as_ref().or(live);
+                    let origin = options.iter().position(|o| Some(&o.0) == current);
+                    let candidate = match action {
+                        First => options.iter().find(|o| !o.2),
+                        Last => options.iter().rfind(|o| !o.2),
+                        _ => {
+                            // A page spans three positions including disabled rows.
+                            // At the boundary keep the last reachable destination.
+                            let forward = matches!(action, Next | PageDown);
+                            let distance = if matches!(action, PageUp | PageDown) {
+                                3
+                            } else {
+                                1
+                            };
+                            let mut cursor = origin;
+                            let mut found = None;
+                            for step in 1.. {
+                                cursor = if forward {
+                                    Some(cursor.map_or(0, |i| i + 1))
+                                } else {
+                                    cursor.and_then(|i| i.checked_sub(1))
+                                };
+                                let Some(option) = cursor.and_then(|i| options.get(i)) else {
+                                    break;
+                                };
+                                if !option.2 {
+                                    found = Some(option);
+                                    if step >= distance {
+                                        break;
+                                    }
+                                }
+                            }
+                            found
+                        }
                     };
-                    let value = values[i].clone();
+                    let Some((value, _, _)) = candidate else {
+                        return Ok(());
+                    };
+                    let value = value.clone();
                     if pending.is_some() {
                         instance.pending_choice = Some((slot, value));
                         return self.invalidate(*site, row, None);
@@ -1159,7 +1206,20 @@ impl NativeView {
             let changed = live != Some(&value);
             instance.pending_choice = None;
             if changed && event.next.is_some() {
-                instance.proposals.insert(slot, value.clone());
+                let controlled = event
+                    .next
+                    .as_ref()
+                    .and_then(|k| plan.events.get(k))
+                    .is_some_and(|e| matches!(e.assign, Some(Target::Select(_, Restore))));
+                let proposal = if controlled {
+                    SelectProposal::Input {
+                        baseline: current.clone(),
+                        value: value.clone(),
+                    }
+                } else {
+                    SelectProposal::Model(value.clone())
+                };
+                instance.proposals.insert(slot, proposal);
                 instance.reset_choices.insert(slot, (current, Some(value)));
                 return self.invalidate(*site, row, None);
             }
@@ -1308,12 +1368,23 @@ impl NativeView {
                     .map(|x| parent.eval(x, locals))
                     .collect::<Result<Vec<_>>>()?;
                 for source in &site.context {
-                    inputs.push(match *source {
-                        ruvue_view::ContextSource::Provider(host, index) => {
-                            self.instance(host, row)?.get(index)?
+                    use ruvue_view::ContextSource;
+                    match *source {
+                        ContextSource::SlotProp {
+                            port,
+                            site: host,
+                            field,
+                        } => {
+                            *inputs
+                                .get_mut(port)
+                                .ok_or_else(|| error("Invalid scoped prop index"))? =
+                                self.instance(host, row)?.get(field)?;
                         }
-                        ruvue_view::ContextSource::Absent(ty) => Scalar::Absent(ty),
-                    });
+                        ContextSource::Provider(host, index) => {
+                            inputs.push(self.instance(host, row)?.get(index)?)
+                        }
+                        ContextSource::Absent(ty) => inputs.push(Scalar::Absent(ty)),
+                    }
                 }
                 self.ensure(child, row, &inputs)?;
                 Scalar::Bool(true)
@@ -1769,6 +1840,35 @@ impl Behavior for NativeView {
     fn action(&mut self, name: &str, args: &[Value]) -> Result<()> {
         // Listener calls, resumptions and settlement all belong to this input.
         self.remaining_events = crate::MAX_EVENTS;
+        if name == "__rvDocumentListener" {
+            let [Value::String(id)] = args else {
+                return Err(Error::Closed);
+            };
+            let Some(reg) = self
+                .tasks
+                .host()
+                .document_action(id.parse().map_err(|_| Error::Closed)?)
+            else {
+                return Ok(());
+            };
+            let key = reg.owner.as_ref();
+            let Some(instance) = self.instances.get_mut(key) else {
+                return Ok(());
+            };
+            let events = instance
+                .component
+                .call(reg.action, &[Scalar::String(String::new())])?;
+            instance.cache.clear();
+            if let Some(site) = self
+                .plan
+                .sites
+                .iter()
+                .position(|spec| spec.identity == key.0)
+            {
+                self.complete_instance(site, key.clone(), events)?;
+            }
+            return Ok(());
+        }
         if name == "__rvWindow" {
             let [Value::Number(first), Value::Number(end)] = args else {
                 return Err(Error::Closed);

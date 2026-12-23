@@ -89,7 +89,7 @@ function edit(value: string) { draft.value = value }
 
 表单按挂载顺序收集有名称的字符串控件。显式 form 关联优先于祖先关系。只读值参与提交，禁用项、未选中的复选框和单选框不参与，多个提交按钮中只收集本次激活的按钮。表单校验失败或 submit 被取消时不会触发 formdata。浏览器对照、命令和样例见 [表单专项](../tools/events/README.md#form-data)。
 
-Rust 路由中的 FormData 按顺序保留重名条目，同步监听器可共享修改。模板使用 [Rust](../tools/events/FormData.rv) 的 `collect($event.formData)` 或 [TS](../tools/events/FormDataTS.rv) 的方法监听。当前工作线程拿到的是派发时的快照，修改不会影响其他模板监听器或默认提交。尚未覆盖动态名称、文件、网络提交及同步脚本回写，不能据此宣称完整支持 HTML 表单提交。
+Rust 路由中的 FormData 按顺序保留重名条目。模板使用 [Rust](../tools/events/FormData.rv) 的 `collect($event.formData)` 或 [TS](../tools/events/FormDataTS.rv) 的方法监听。同步派发期间，[JS](../tools/events/FormMutateJS.rv) 和 [TS](../tools/events/FormMutateTS.rv) 监听器可用 `append`、`set` 和 `delete` 修改字符串条目。同一次派发的后续监听器能读到修改，下一次提交重新收集控件值。回调结束后保留的脚本对象不能继续写回。尚未覆盖动态名称、文件和网络提交。
 
 ## 依据
 

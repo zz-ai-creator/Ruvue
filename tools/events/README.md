@@ -1,5 +1,13 @@
 # Event integration checks
 
+Each `joint.py` invocation writes a temporary Cargo package under `target`.
+The renderer dependency and adapter source list determine the package name.
+This keeps the default and expanded test binaries distinct when parallel
+runs share a Cargo target directory. For a cache regression check, compare
+the individual test names from concurrent runs with the two sequential
+runs below. On Ruvis `3f0f58d` the default run contains 11 tests and the
+expanded run contains 18.
+
 Run from the Ruvue workspace with the candidate Ruvis checkout. Verified with
 `3541092d1b3f2c6be0346c245751bec390e4855f`. The registry release 0.2.3 lacks
 raw-input, activation-preview, edit-preview and motion-events revision 1.
@@ -7,13 +15,22 @@ raw-input, activation-preview, edit-preview and motion-events revision 1.
 ```powershell
 cargo build --locked -p ruvue-cli
 python tools/events/joint.py ../Ruvis --offline
+python tools/events/joint.py ../Ruvis --offline --drag --effects --empty --source-modifiers --selection --clipboard
 python tools/events/matrix.py target/debug/ruvue.exe ../Ruvis
 python tools/events/matrix.py target/debug/ruvue.exe ../Ruvis --case Boundary --scale 1.25
 python tools/events/matrix.py target/debug/ruvue.exe ../Ruvis --case Boundary --scale 2
+python tools/events/matrix.py target/debug/ruvue.exe ../Ruvis --case Direction
 npm install --prefix target/m21/vue --ignore-scripts --no-audit --no-fund vue@3.5.22
 python tools/events/auxiliary.py --browser "C:/Program Files/Google/Chrome/Application/chrome.exe"
 python tools/events/boundary.py --browser "C:/Program Files/Google/Chrome/Application/chrome.exe"
 ```
+
+Direction checks HTML directionality during the first frame callback and again
+in a click listener. The anchor inherits RTL from its navigation container even
+though its CSS direction is LTR. A nearer HTML LTR declaration wins on the
+button. Rust setup can retain the document in `mounted` and look up the element
+inside `tasks.after_frame`. The initial projection may still be unpublished
+during `mounted`. Use CSS `:dir()` for styling that must apply on first paint.
 
 The browser probe requires Python Playwright. It drives mouse movement and Tab in
 plain HTML and a Vue template, checks trusted events, and compares the complete
@@ -327,6 +344,13 @@ a `FormData` argument to the Rust method. Its ordered string entries support
 `event.formData` with `get`, `getAll`, `has` or `entries()`.
 
 The Rust router shares a mutable entry list throughout synchronous dispatch.
+[FormMutateTS.rv](FormMutateTS.rv) and [FormMutateJS.rv](FormMutateJS.rv)
+edit repeated keys at the form and read the result at the ancestor. Run
+`matrix.py` with `--case FormMutate`. The browser test in `form.py` uses the
+same edit function with native HTML and Vue, twice on the same form.
+The ancestor must receive the same FormData object even if the first
+listener kept only that object. On the second submit, mutating the retained
+object changes its own entries and leaves the new submission untouched.
 A Rust FormDataEvent handler edits form_data() synchronously. The worker
 returns the updated entries before the next listener runs. A retained copy
 cannot alter a pending submission after the callback returns. There is no file
@@ -414,6 +438,17 @@ The eager setter runs on input, while the lazy setter waits for change. The gene
 
 Keep the separate strict `component_emit.py --browser <chrome> --reactive-capture` probe. ReactiveCapture writes directly to a rendered log during capture. Chrome 159 with Vue 3.5.22 shows `Title:` and `Log insertText:a:a/ insertText:a:/` on the first insertion where the native scenario expects `Title:a` and `Log insertText:a:a/ insertText:a:a/a`. The browser probe exits nonzero. Do not treat this case as cross-host parity. Ruvue queues worker updates and does not rerender between these two listeners.
 
+Run `python -B tools/events/capture_checkpoints.py --browser <chrome>` to
+trace the same Vue fixture on independent pages. The first run types a real
+key through the browser. The second sets the value and calls dispatchEvent
+in one JavaScript stack. Each trace records the live input and model at
+listener entry, onUpdated and queued microtasks. This diagnostic distinguishes
+a patch between callbacks from ordinary synchronous dispatch. Keep the
+keyboard parity assertion above unchanged.
+
+使用 `capture_checkpoints.py` 分别记录键盘输入和同步派发中的两次监听、
+Vue 更新与微任务。对照原始输入值和模型值，不能用第二组替代键盘断言。
+
 ## Text controls and form reset
 
 Run `reset.py --browser <chrome>` with the same Vue installation as
@@ -441,14 +476,65 @@ python tools/events/matrix.py <cli> <ruvis> --case BoundSelect --case ResetSelec
 ```
 
 BoundSelect covers a single select with a one-way `:value` binding.
-The proposed option is available as `$event.target.value` during both
-`input` and `change`. Neither listener implicitly writes the source.
-If the parent leaves its value unchanged, the next projection restores it.
+The proposed option is available as `$event.target.value` during `input`.
+Neither listener implicitly writes the source. If the input listener
+replaces the bound value, `change` reads the resulting selection, including
+disabled options and the empty string when no option matches.
+If the bound value stays equal, an observed render change within the owning
+component reapplies it before `change`. Otherwise the proposal survives through
+the event and Ruvue restores the binding afterward.
 Repeating the same key must propose the option again. The Rust fixture
 also distinguishes an optional getter returning `None` (the last selected
 option, otherwise the first enabled option) from `Some(String::new())`
 (the option with an empty value). The JS and TS fixtures use string refs.
 These scenarios use static, distinct options and a single selection.
+
+Use `--case SelectRewrite` and `python tools/events/select_rewrite.py --browser <chrome>`
+to compare three explicit parent updates with HTML and Vue. Each key must
+produce one input followed by one change. The same trace checks both the
+event target and the parent value after the update.
+
+Run the same matrix with `--case SelectOrigin` for keyboard navigation from
+disabled and unmatched values. The current option keeps its position even
+when disabled. Arrows skip disabled destinations without wrapping. With no
+match, Down finds the first enabled option and Up leaves the selection empty.
+Home and End find the first and last enabled options.
+For a collapsed list, PageUp and PageDown follow the Chrome 159 behavior
+observed on Windows. Count three positions including disabled rows, then
+continue in the same direction to an enabled option. If the boundary comes
+first, use the last enabled option traversed or stay put if there was none.
+
+`python tools/events/select_origin.py --browser <chrome>` compares 43 steps
+with HTML and Vue 3.5.22. SelectOrigin buffers input records until change.
+SelectRendered renders each record immediately. The keys are identical, but
+the twelve change values differ because Vue repatches the controlled value.
+The probe checks both traces and asserts that the input sequence is identical.
+
+Run `python tools/events/select_scope.py --browser <chrome>` and the matrix
+with `--case SelectScope --case SelectBubble --case SelectRebind --case SelectRoot --case BoundRendered --case BoundSelect --case SelectOrigin --case SelectRendered`.
+BoundSelect and BoundRendered repeat the same arrow key. SelectScope checks
+that a parent log update alone does not patch the child select. The parent
+observes change during capture, then the child updates its own visible text.
+SelectRoot places the select at the component root. ArrowDown and ArrowUp
+must update its string model, skip the disabled option and deliver one input
+and one change to the parent for each move.
+The additional native popup scenario `--case SelectRootPopup` opens the
+option list three times. Choosing the current option must leave the log
+unchanged. The browser probe covers keyboard selection only.
+SelectBubble records parent capture, the child's visible commit and parent
+bubbling for one change. Capture and the child see b. After the child's
+text update patches its controlled select, the outer listener sees a on
+the same event. SelectRebind changes the bound value in the target handler.
+The outer listener reads c for a matching option and the empty string for
+an unmatched binding. The Chrome probe records event identity, phase, live
+target value and trust at all three observation points. Neither scenario
+establishes retention without a render.
+
+The browser probe also runs SelectSilent. Both listeners append to a pending
+log that the template does not read. ArrowDown selects Beta and then Gamma.
+Clicking Show publishes the log and patches the bound value back to Alpha.
+The log must contain exactly `Ib Cb Ic Cc`. This is an open native parity
+case until retention and controlled rejection pass together.
 
 For a single select with a string model, use `@input="input($event.target.value)"`
 and `@change="changed($event.target.value)"`. Both events bubble and neither
@@ -963,14 +1049,17 @@ the focus sequence. The host matrix checks immediate reads and the final
 focus without claiming that nested focus events run in the same order.
 
 Run `python tools/events/matrix.py <cli> <ruvis-path> --case ModalFocus --case DetachedFocus`
-and compare with `modal_focus.py --browser <chrome>` and
-`detached_focus.py --browser <chrome>` in this directory. ModalFocus needs
+and compare with `modal_focus.py --browser <chrome>`,
+`detached_focus.py --browser <chrome>` and `detach_sequence.py --browser <chrome>`
+in this directory. ModalFocus needs
 renderer capability `focus-eligibility=1`. It checks two rejected focus
 requests during one key activation in a nested modal. The first Escape is
 canceled by the host fixture. Subsequent Escapes restore the two openers.
 The browser probe isolates the two accepted closes. DetachedFocus retains
 a reference across removal and replacement under the same id. Only a newly
-queried element can receive focus after remount.
+queried element can receive focus after remount. Enter and a pointer click
+then remove the focused button in separate mounts. Focus must clear both
+times, with no extra focus notification on the following Check button.
 
 Run `redirect_focus.py --browser <chrome>` and
 `python tools/events/matrix.py <cli> <ruvis-path> --case RedirectFocus`.
@@ -999,6 +1088,18 @@ Run `python tools/events/router_cost.py BEFORE AFTER OUTPUT.json`.
 The report includes the executable hashes, three alternating trials, and
 P50/P95/P99 of 256-dispatch batch averages. The script-path case measures
 argument preparation only. It excludes VM execution and host transport.
+
+Use `--mode script-path --mode detached` to compare connected and detached
+element paths with the same listener densities. Both executables must accept
+`--script-path --detached`. Detach the root before warm-up while retaining
+its descendants and listeners. The full path still reaches the local root,
+but excludes Document and Window. This measures projection during dispatch,
+not the cost of removing or mounting a subtree.
+
+用 `--mode script-path --mode detached` 对照连接和断开文档后的脚本路径。
+预热前切断根节点与文档的连接，保留子树与监听器。计时不包含卸载或重挂。
+检查 `detached_script_path_keeps_its_boundary_and_refreshes_both_columns`
+以验证断开标记、标识转义、挂载实例精度和回调中的身份更新。
 
 ### Declared component listeners and cancellation
 
@@ -1074,7 +1175,7 @@ Windows 实窗按顺序执行这三项。连续保存后必须验证实际点击
 修订确认。混合宿主在同一窗口移除并恢复组件监听，最后应为 Send 3、Received 4。
 桌面与离屏宿主都在首次挂载前建立同步监听连接，避免已注册回调持有空连接。
 
-### Checkbox allocation probe / 复选框分配探针
+### Checkbox and radio allocation probe / 复选框和单选框分配探针
 
 Run `python -B tools/events/allocations.py` from the repository root. Add
 `--offline` when the Cargo cache includes stats_alloc 0.1.10. The isolated
@@ -1089,6 +1190,15 @@ No Worker, JavaScript engine, renderer or window participates.
 取消并回滚、正常派发 input 和 change。分配次数和字节均为整批合计，
 仅包含 Rust 事件内核及测试回调，不含脚本、窗口或渲染。
 
+Radio cases use two siblings at depths 32, 33 and 96. The switch case
+alternates targets and expects 1,000 input and 1,000 change callbacks.
+Cancel and repeat expect neither. Both siblings are checked after warm-up
+and after the measured batch.
+
+单选框在同一父节点下使用两个同组目标。radio-switch 交替点击两项，
+radio-cancel 每次取消切换，radio-repeat 重复点击已选项。后三种场景均监听
+click、input、change，只有切换成功时才应触发后两种事件。
+
 ### Disabled controls / 禁用控件
 
 `choice.py` checks a real pointer click on a span inside a disabled button,
@@ -1098,6 +1208,29 @@ the runtime tests. Only the pointer case stops before the disabled ancestor.
 
 禁用按钮自身的 click() 不触发监听。子元素 click() 和直接派发经过完整祖先链，
 指针点击则在禁用按钮前停止。浏览器用例和 Rust 回归都检查捕获与冒泡。
+
+### Nested modal focus / 嵌套模态焦点
+
+Run `python -B tools/events/matrix.py CLI RUVIS_CRATE --case BackdropFocus --case Modal`
+with `backdrop-focus=1`. The Rust fixture checks that the inner backdrop never
+briefly refocuses the outer trigger, the cancel listener can read empty focus,
+and subsequent Tab and Shift+Tab stay inside the outer modal. The original
+script fixture retains its nested focus restoration assertions.
+
+`BackdropFocus` 验证内层遮罩清焦与同步取消，`Modal` 保留原有的内层回焦断言。
+
+### Raw pointer dispatch / 原始指针派发
+
+Run both joint configurations above. At 1×, 1.25× and 2×, `raw_edges` checks
+that a listener reads the committed 64×64 logical box during pointerdown,
+the scoped scene borrow ends when dispatch returns, and a default-action
+observer cannot clear cancellation or override the listener's capture request.
+The joint fixture uses the layout fallback. Run `ClientRect` for transformed
+geometry and `RangeInput` for default drag capture without a listener request.
+
+两组联验都检查三档倍率下的逻辑尺寸和派发后的借用释放。宿主默认行为只能在
+监听器未请求捕获或释放时补充捕获操作。独立夹具覆盖布局回退，变换后的客户区
+坐标由生成宿主的 `ClientRect` 验证，滑块默认拖动由 `RangeInput` 验证。
 
 ### Synchronous geometry and frame updates / 同步几何与帧更新
 
@@ -1122,3 +1255,257 @@ the entire border box, even where the scrollport clips its paint.
 Chrome 对照在 1、1.25、2 倍设备比例分别点击并滚动。宿主矩阵可用
 `--scale` 指定比例。监听器与定时回调都应得到相同的逻辑坐标，滚动后
 允许出现负数。裁剪仅影响可见区域，不缩小返回矩形。
+
+### Anonymous event path / 匿名元素事件路径
+
+Run `python -B tools/events/matrix.py CLI RUVIS_CRATE --case PathElement`.
+The parent receives clicks from two anonymous buttons in reverse order. Rust
+resolves each borrowed path entry with `target.as_element()` during synchronous
+dispatch. A cloned target or a callback outside that dispatch cannot resolve an
+element this way. JavaScript and TypeScript use `event.composedPath()` directly,
+without importing the host module. Each handler stops at the delegation root
+and reads the matched button’s descendant text.
+
+两个按钮都没有 ID，按先 Two 后 One 的顺序点击。父级监听器从事件路径找到
+按钮，读取其后代文字。Rust 在同步派发期间对借用的路径条目调用
+`target.as_element()`。复制的条目或派发结束后的条目不能用来解析其他文档的元素。
+脚本用例不导入宿主模块，以验证事件路径本身提供元素引用。
+
+The same fixture checks that disabled and aria-disabled stay distinct.
+Attribute reads preserve the difference between omitted tabindex, 0 and -1.
+Use `--case ElementClick` to check direct JS and TS calls, including the
+recursive click guard, canceled checkbox activation, return value and focus.
+The Chrome control runs in `choice.py`.
+
+同一夹具检查原生禁用、ARIA 禁用与 tabindex 的三种取值。另用
+`--case ElementClick` 验证脚本主动点击。首轮取消后恢复未选中，第二次
+点击依次通知 input 和 change。重复进入同一元素的 click 不再派发，
+焦点仍在发起操作的按钮。Chrome 对照与脚本宿主均须得到 `PRPICT`。
+
+### Form activation from a key listener / 按键监听器触发表单动作
+
+Run `python -B tools/events/form.py --browser CHROME` and
+`python -B tools/events/matrix.py CLI RUVIS_CRATE --case ActivationForm`.
+The first click validates two empty inputs. The first invalid handler cancels
+the default prompt. Focus moves to the second input. After both are filled,
+the next click submits with submitter id send. The last two clicks check
+canceling click and requesting reset. K marks the outer keyup listener.
+The cumulative trace must be C, Ifirst, C, Ilast, K, C, Ssend, K, C, K, C, R, K.
+
+Run `python -B tools/events/matrix.py CLI RUVIS_CRATE --case ScriptForm`
+for JS and TS on both engines. Direct button clicks and a dispatched mouse
+click reproduce the same sequence. K marks return to the caller. A second
+form checks that an uncanceled reset restores the input without updating
+the bound model or delivering a second reset event.
+
+Run `python -B tools/events/matrix.py CLI RUVIS_CRATE --case DocumentCapture`
+to verify capture on the first press, cancellation by task key, component
+emissions before the target handler, unmount and remount. The outside action
+receives a click as its base MouseEvent interface. The resource_teardown
+test also checks that rejecting a narrower handler preserves the old listener.
+
+### Scoped slot listeners
+
+Run `python -B tools/events/matrix.py CLI RUVIS_CRATE --case ScopedHost --case SlotForward --case ScopedOrder`.
+The first case binds the outlet explicitly to a component with an optional
+accessible label. It exercises both lexical scopes, delayed opening, Escape
+and a second trigger without a spread. The second case checks forwarding
+of named and default slots without parameters. Run both Rust hosts.
+
+Compare ScopedOrder with `python -B tools/events/scoped_slot.py --browser <chrome>`.
+Vue invokes the provided focus callback first when the spread precedes the
+local listener (PA), and last when it follows the listener (AP). An unbound
+third button has neither the outlet's accessible label nor its listener.
+
+Compare platform propagation with
+`python -B tools/events/platform_listener.py --browser <chrome> --global-phase`.
+Run the same assertions using `matrix.py` with `--case GlobalPhase`. The
+scenario checks Window and Document capture and bubbling, the event path,
+cancellation, removal during dispatch, AbortSignal and a listener registered
+during capture for the subsequent bubble phase. It also dispatches a bubbling
+`load` event from the leaf. Document receives capture and bubble callbacks.
+Window receives neither and never appears in the path. The companion
+`target_browser.py` check covers both values of `bubbles`. Run
+`field_types.py <tsc.js>` to check the same TypeScript fixture against
+`ruvue/host`. Type-only imports are erased before host bindings are resolved.
+
+Run `--case DialogOrigin --case DialogReverse --case BackdropFocus` with a
+renderer advertising tab-origin and backdrop-focus. The first two cases
+start with a modal between two controls and no previously focused element.
+Escape leaves focus empty. Tab then reaches the following control and
+Shift+Tab reaches the preceding one. The focus log detects transient focus.
+
+Run `--case ComponentPath` and compare against
+`python -B tools/events/component_path.py --browser <chrome>`. The child
+registers Document capture, an element listener and Window bubbling. Its
+template listener and the parent's bubble listener see the cancellation.
+Each listener compares the event path with its own scope's document,
+window and element references. The final button invokes the child's
+`click()` inside a parent listener. The child must observe capture,
+both target listeners and Window bubbling before the parent resumes.
+Canceling the nested event must leave the outer current target, phase,
+path and cancellation state unchanged. This test covers one Worker.
+
+The same browser command covers `--case ChildChoice`. The parent clicks
+an unnamed child checkbox twice, then the user activates it directly.
+The child reads the new checked state with the old model in `input`.
+By the time the authored `change` listener runs, both must agree.
+The HTML baseline installs the model assignment explicitly. The Vue
+baseline uses the native checkbox `v-model` directive.
+
+`--case RemountPath` retains a child button across unmount and remount.
+Its old wrapper is disconnected. Calling `click()` must not activate
+the replacement, and `dispatchEvent()` must finish with an empty path
+and the old target. A second button tests whether the retired component
+can still cancel clicks on the document. The HTML and Vue probes in
+`component_path.py` explicitly remove the document and standalone target
+listeners at teardown. A child also shares a standalone target through
+`CustomEvent.detail`. The parent observes cancellation while the child
+is mounted (A), successful dispatch after teardown (R), and exactly one
+invocation of a newly attached listener (N). A new listener removed via
+AbortSignal must stay silent.
+The host releases listeners owned by the disposed component scope.
+The test does not require keeping native controls or their listeners
+alive after unmount.
+
+Use `--case DialogRole` with alert-dialog support to switch the role of a
+labelled container twice without moving focus away from its button.
+
+Compare `--case ScrollFocus` against `python -B tools/events/scroll_focus.py
+--browser <chrome>`. This case requires scroll-navigation. Tab centers
+a clipped control, manual scrolling leaves focus alone, and Shift+Tab
+reveals the previous control. Read-only inspection returns logical layout
+coordinates with null rendered bounds outside the scroll viewport.
+
+## Global passive defaults
+
+Run `platform_listener.py --browser <chrome> --passive-defaults` and
+`matrix.py <cli> <renderer> --case PassiveDefaults`. The first four
+synthetic dispatches cover wheel, mousewheel, touchstart and touchmove on
+Document and Window. An ordinary element remains cancelable. Duplicate registration preserves the first passive setting,
+and removal matches the callback and capture flag. The final two wheel inputs exercise the scroll default action. An element listener
+keeps the browser wheel event cancelable. The first input scrolls to 28
+and the explicit non-passive listener blocks the second input.
+
+## Standalone EventTarget
+
+Run `platform_listener.py --browser <chrome> --event-bus` against HTML
+and Vue, then `matrix.py <cli> <renderer> --case EventBus`. The same
+handlers dispatch a cancelable CustomEvent to two independent targets.
+The checks cover identity, phase and path cleanup, abort during dispatch,
+listener objects, late registration, once, passive, nested dispatch of
+the same event, and cancellation retained across dispatches.
+
+Two engine differences need separate attention. With an independent
+EventTarget in Chrome 159, registering a bubble listener before a capture
+listener gave bubble then capture. A listener added during capture first
+ran on the next dispatch. On a detached div Chrome invoked capture first
+and included the new listener during the same bubble phase. Ruvue uses
+the [DOM dispatch algorithm](https://dom.spec.whatwg.org/#concept-event-dispatch)
+with separate phase snapshots for both targets. Also, Chrome skipped the
+next listener after redispatching the very same event stopped with
+stopImmediatePropagation on a standalone target. The first four steps
+use a fresh event for that notification. The last two explicitly test
+both differences. The strict browser check retains both HTML and Vue
+traces and fails on Chrome 159 with `BA/BL` versus `ABL/BLS`.
+Run `cargo test --locked -p ruvue-runtime --test event_target standalone_target`
+to check the same phase order and redispatch on a parentless Rust target.
+
+Run `platform_listener.py --browser <chrome> --listener-errors` and
+`matrix.py <cli> <renderer> --case ListenerErrors` for synchronous
+exceptions on an independent target and an element. In each case a
+passive once listener throws (F), a second listener runs (T) and cancels
+the event (C), the error is read once (E), and a new dispatch succeeds
+(R). The browser harness observes the expected window error and leaves
+unrelated exceptions visible. This check does not cover rejected promises.
+
+### Viewport and reference-box translation
+
+Run `python tools/events/matrix.py <cli> <ruvis-path> --case ViewportMotion`.
+The 800 × 400 fixture samples a 100 × 40 button at 0, 100 and 200 ms.
+It resolves percentages against the element, viewport units against the
+window, and the negative initial distance through a CSS variable in
+`calc()`. The final sample checks restoration of the underlying style
+and a single 200 ms animation end. It does not test resizing during playback.
+
+
+### Opting out of modal focus restoration
+
+Run `--case DialogRestore` with a renderer supporting `modal-restore-focus=1`
+and `tab-origin=1`. The trigger and viewport modal have separate wrappers.
+Both Escape and a close action must leave focus empty. The trigger's focus
+log catches even temporary restoration. Tab resumes at After, Shift+Tab
+returns to Open, and a second modal without the attribute restores After.
+Run DialogOrigin, DialogReverse and BackdropFocus alongside it.
+
+## Focus and hover during CSS translation
+
+Run `python tools/events/matrix.py <cli> <ruvis-path> --case MotionFocus --case MotionReverse --case MotionHover --case MotionHeld --case MotionBoth`
+with a renderer that supports transformed navigation, tab origins and retained hover.
+The browser probes are `motion_focus.py` and `motion_hover.py`.
+
+MotionFocus checks that a focused child keeps focus when translated outside
+the viewport. Removing its subtree clears focus without visiting the preceding
+button. The next Tab continues at the logical gap left by the removed subtree.
+MotionReverse verifies Shift+Tab returns to the preceding button exactly once.
+MotionHover checks hover styling and pointer entry when a translation ends.
+MotionHeld and MotionBoth repeat the same input with forwards and both fill
+modes. A stationary pointer enters the held surface on the next mouse move,
+even when its coordinates have not changed. A static replacement is hit
+immediately.
+
+## Accessibility announcements and resize observations
+
+Run `python tools/events/matrix.py <cli> <ruvis-path> --case Announce` to verify
+the Rust host reads mounted text, accepts one polite announcement and keeps
+the group's name associated with its heading. The observer uses the border
+box and reports 200 then 260 logical pixels. The ticket verifies delivery
+to the renderer. It cannot confirm that a screen reader spoke the message.
+Multiple submissions within a frame may replace one another.
+
+## Inline text, resizing and isolated runs
+
+Run `python tools/events/reflow.py` for the browser reference. Use the native
+event matrix with `--case Reflow --case InlineName --case InlineDom` to check
+border-box observation, overflow, accessible references and document queries.
+InlineDom exercises Rust listener reads while the title ID and text change.
+The title and following text share a paragraph. The inline spans do not
+acquire independent physical layout boxes.
+
+Run `python tools/events/test_matrix.py <cli> <ruvis-path>` from the repo root.
+It compares single runs with a four-case matrix, checks report fields and PNG
+bytes, and verifies that a failed middle case does not prevent the last case
+from running. The matrix command must still fail overall.
+
+
+### Path boundaries during removal and load / 卸载和加载时的路径边界
+
+Run `python -B tools/events/detached_path.py --browser <chrome>` and
+`python -B tools/events/matrix.py CLI RUVIS_CRATE --case DetachedPath`.
+Removing the animated subtree at 50 ms must produce `Log101!`. The digits
+are the path indices for parent capture, target, and parent bubble. Any
+event escaping to the still-mounted outer element fails the scenario.
+The Rust fixture reads EventPath. JS and TS read composedPath() and compare
+the current target by identity. Keep the original AnimationRemove case.
+
+动画运行 50 毫秒时移除整棵子树。父级捕获、目标与父级冒泡各一次，
+路径只包含被移除的两个元素，外层不能收到事件。
+
+Use `target_browser.py`, `platform_listener.py --global-phase` and the
+`GlobalPhase` matrix to compare the lower-case load boundary against Load.
+The CLI exposes the Rust rule as `eventContract.documentOnlyEvent`.
+在 Document 上派发可冒泡的 load 和 Load，只有后者到达 Window。
+
+### Rust keywords in component bindings
+
+Run `python -B tools/events/matrix.py CLI RUVIS_CRATE --case RawParent`.
+The Rust field component declares `r#type` and `r#move`. All parents pass
+`type="Title"` and bind `v-model:move`. Two successive edits must update
+the parent draft. The Rust parent runs in both native modes without a VM.
+The JS and TS parents each use QuickJS and V8 with the same Rust child.
+These mixed hosts report `rust-view` with `requiresVm=true`.
+
+To measure pointer press and release target resolution, run
+`cargo run --locked --release -p ruvue-runtime --example event_cost -- --common-target`.
+Each row reports nanoseconds per query for the same node, siblings, or
+release on the root. Depth counts the shared parent from the root at 1.

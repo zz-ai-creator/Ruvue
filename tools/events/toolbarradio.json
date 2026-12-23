@@ -1,0 +1,8 @@
+[
+ {"inspect":"Tags"},{"key":"Tab"},{"assertFocused":"Tags"},
+ {"key":"ArrowRight"},{"assertFocused":"Tags"},
+ {"keyDown":"Enter"},{"assertVisible":"Selection extras=tags."},{"keyUp":"Enter"},{"inspect":"Tags"},
+ {"keyDown":"Space"},{"assertVisible":"Selection extras=tags."},{"keyUp":"Space"},{"assertVisible":"Selection other=more."},{"inspect":"Tags"},
+ {"key":"Tab"},{"assertFocused":"End"},{"key":"Enter"},{"assertVisible":"Selection other=more."},
+ {"key":"Space"},{"assertVisible":"Selection align=right."},{"inspect":"End"},{"key":"Shift+Tab"},{"assertFocused":"Tags"}
+]

@@ -1,0 +1,11 @@
+[
+  {"click":"Install"},{"click":"Run"},
+  {"assertVisible":"ParentAG!"},{"assertVisible":"ChildTI!"},
+  {"click":"Flip"},{"assertHidden":"Leaf"},
+  {"click":"Probe"},{"assertVisible":"ParentAGF!"},
+  {"click":"Run"},{"assertVisible":"ParentAGFRNDF!"},
+  {"click":"Flip"},{"assertVisible":"Child!"},
+  {"click":"Run"},{"assertVisible":"ParentAGFRNDFDF!"},{"assertVisible":"ChildT!"},
+  {"click":"Install"},{"click":"Run"},
+  {"assertVisible":"ParentAGFRNDFDFADG!"},{"assertVisible":"ChildTTI!"}
+]

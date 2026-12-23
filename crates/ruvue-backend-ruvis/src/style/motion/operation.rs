@@ -25,14 +25,21 @@ pub fn angle(v: &str) -> Option<f32> {
 pub fn parse(
     name: &str,
     parts: &[&str],
-    length: impl Fn(&str) -> Option<[f32; 2]>,
+    length: impl Fn(&str) -> Option<[f32; 4]>,
 ) -> Option<super::CssOp> {
     use super::CssOp;
-    let z = [0.; 2];
+    let z = [0.; 4];
+    let translate = |p: [[f32; 4]; 2]| {
+        if p.iter().any(|v| v[2] != 0. || v[3] != 0.) {
+            CssOp::ViewportTranslate(p)
+        } else {
+            CssOp::Translate(p.map(|[x, y, _, _]| [x, y]))
+        }
+    };
     Some(match (name, parts) {
-        ("translate" | "translatex", [x]) => CssOp::Translate([length(x)?, z]),
-        ("translatey", [y]) => CssOp::Translate([z, length(y)?]),
-        ("translate", [x, y]) => CssOp::Translate([length(x)?, length(y)?]),
+        ("translate" | "translatex", [x]) => translate([length(x)?, z]),
+        ("translatey", [y]) => translate([z, length(y)?]),
+        ("translate", [x, y]) => translate([length(x)?, length(y)?]),
         ("rotate", [a]) => CssOp::Rotate(angle(a)?),
         ("scale", [n]) => CssOp::Scale([ratio(n)?; 2]),
         ("scalex", [x]) => CssOp::Scale([ratio(x)?, 1.]),

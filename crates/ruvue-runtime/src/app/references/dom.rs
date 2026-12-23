@@ -85,6 +85,14 @@ impl WebElement {
     pub fn has_pointer_capture(&self, id: i32) -> bool {
         self.test(WebOp::HasPointerCapture(id))
     }
+    /// CSSOM View scrolling area width in whole CSS pixels.
+    pub fn scroll_width(&self) -> Option<u32> {
+        if let WebValue::Number(n) = self.call(WebOp::ScrollWidth) {
+            Some(n as u32)
+        } else {
+            None
+        }
+    }
     pub fn offset_width(&self) -> Option<u32> {
         if let WebValue::Number(n) = self.call(WebOp::OffsetWidth) {
             Some(n as u32)

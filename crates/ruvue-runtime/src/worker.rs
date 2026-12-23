@@ -475,6 +475,9 @@ impl Drop for ReplyScope {
         REPLY.with(|r| r.take());
     }
 }
+pub(crate) fn listener_element(instance: u64) -> Option<crate::app::WebElement> {
+    REPLY.with(|slot| Some(slot.borrow().as_ref()?.0.node(instance)))
+}
 pub(crate) fn listener_query(
     host: &crate::app::Host,
     target: u64,
@@ -649,11 +652,36 @@ impl Worker {
                         }
                         let batch = match batch {
                             Message::Shutdown => break,
-                            Message::Listener(host, origin, frame, name, args, reply) => {
+                            Message::Listener(host, origin, mut frame, name, args, reply) => {
                                 let _scope = ReplyScope;
                                 REPLY.with(|r| r.replace(host.map(|host| (host, reply.clone()))));
                                 root.0.set_origin(origin);
-                                let result = frame.run(|| root.0.action(&name, &args));
+                                let watch = frame.render_slots.take();
+                                let result = frame.run(|| root.0.action(&name, &args)).and_then(
+                                    |mut decision| {
+                                        if let Some((slots, selection)) = watch {
+                                            // Keep pending mirror writes for the normal publication.
+                                            // Only the listener's live target view changes here.
+                                            let patch = root.0.settle_intermediate()?;
+                                            let refreshed =
+                                                patch.entries.iter().any(|(i, value)| {
+                                                    (*i == selection
+                                                        || slots.binary_search(i).is_ok())
+                                                        && mirror.values.borrow().get(*i)
+                                                            != Some(value)
+                                                });
+                                            mirror.accept(patch, false)?;
+                                            if refreshed
+                                                && let Some(Value::String(state)) =
+                                                    mirror.values.borrow().get(selection)
+                                            {
+                                                decision.selection =
+                                                    state.strip_prefix('~').map(str::to_owned);
+                                            }
+                                        }
+                                        Ok(decision)
+                                    },
+                                );
                                 let _ = reply.send(ListenerReply::Done(result));
                                 continue;
                             }

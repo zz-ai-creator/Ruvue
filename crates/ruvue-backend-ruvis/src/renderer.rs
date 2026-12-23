@@ -14,7 +14,32 @@ pub struct RendererFeatures {
     pub run_paragraphs: bool,
     pub text_language: bool,
     pub positioned_paint: bool,
+    pub keyboard_escape: bool,
+    pub overlay_tab: bool,
+    pub overlay_tab_anchor: bool,
+    pub overlay_trap_focus: bool,
+    pub overlay_top_start: bool,
+    pub overlay_cross_offset: bool,
+    pub overlay_manual: bool,
+    pub alert_dialog: bool,
+    pub toolbar: bool,
+    pub note: bool,
+    pub search_box: bool,
+    pub search_clear: bool,
+    pub accessible_disabled: bool,
+    pub button_activation: bool,
+    pub retained_hover: bool,
+    pub paragraph_direction: bool,
+    pub fixed_table: bool,
+    pub scroll_width: bool,
+    pub scroll_navigation: bool,
+    pub modal_restore_focus: bool,
+    pub tab_origin: bool,
+    pub backdrop_focus: bool,
+    pub overlay_pixel_snap: bool,
+    pub overlay_gap: bool,
     pub focus_eligibility: bool,
+    pub clip_polygon: bool,
     pub compositing_hint: bool,
     pub native_indicator: bool,
     pub border_paint: bool,
@@ -29,6 +54,7 @@ pub struct RendererFeatures {
     pub relative_background: bool,
     pub motion_max_height: bool,
     pub inert: bool,
+    pub aria_sort: bool,
     pub aria_busy: bool,
     pub precise_layers: bool,
     pub underline_style: bool,
@@ -49,6 +75,9 @@ pub struct RendererFeatures {
 impl RendererFeatures {
     pub fn assemble(self, source: &str) -> Cow<'_, str> {
         let mut source = Cow::Borrowed(source);
+        if self.fixed_table && source.contains("// @fixed_table_layout") {
+            source=Cow::Owned(source.replace("// @fixed_table_layout", "scene.set_fixed_table(h,Some(columns)).map_err(|e|format!(\"Table layout failed: {e:?}\"))?;").replace(r#"/* @fixed_table_missing */ { let _=columns; return Err("Renderer requires fixed-table=1".into()); }"#, ""));
+        }
         if self.run_styles {
             source =
                 Cow::Owned(source.replace("// @run_styles", include_str!("emit/run_styles.inc")));
@@ -94,6 +123,11 @@ impl RendererFeatures {
         }
         if self.text_language {
             source=Cow::Owned(source.replace("// @text_language",r#"if is_text_visual || t.editor.is_some(){scene.set_text_language(h,t.language.filter(|s|!s.is_empty())).map_err(|e|format!("Text language: {e:?}"))?;}"#));
+        }
+        if self.clip_polygon {
+            source=Cow::Owned(source.replace("// @clip_polygon",r#"if !fx.clip_polygon.is_empty() || old.is_some_and(|o|!o.clip_polygon.is_empty()) {
+                scene.set_clip_polygon(h,(!fx.clip_polygon.is_empty()).then(||fx.clip_polygon.clone())).map_err(|e|format!("CSS clip polygon: {e:?}"))?;
+            }"#));
         }
         if self.compositing_hint {
             source = Cow::Owned(source.replace("// @compositing_hint", r#"scene.set_compositing_hint(h,_compositing).map_err(|e|format!("Compositing hint: {e:?}"))?;"#));
@@ -146,10 +180,277 @@ impl RendererFeatures {
                     .replace("/* @max_height_supported */ false", "true"),
             );
         }
+        if self.keyboard_escape && source.contains("/* @key_default */") {
+            source = Cow::Owned(source.replace(
+                "/* @key_default */ self.scene.dispatch(event)",
+                "if key == \"Escape\" { self.scene.dispatch_escape() } else { self.scene.dispatch(event) }",
+            ));
+        }
+        if source.contains("// @overlay_gap") {
+            source = Cow::Owned(source.replace(
+                "// @overlay_gap",
+                if self.overlay_gap {
+                    r#"scene.set_overlay_gap(h,gap).map_err(|e|format!("Overlay gap: {e:?}"))?;"#
+                } else {
+                    r#"let _=gap; return Err("Changing a mounted overlay gap requires overlay-gap=1".into());"#
+                },
+            ));
+        }
+        if source.contains("// @button_activation") {
+            source = Cow::Owned(source.replace(
+                "// @button_activation",
+                if self.button_activation {
+                    r#"scene.set_button_activation(h,true).map_err(|e|format!("Button activation: {e:?}"))?;"#
+                } else {
+                    r#"return Err("button role=radio requires button-activation=1".into());"#
+                },
+            ));
+        }
+        if self.search_box {
+            source = Cow::Owned(source.replace("// @inspect_search_box", r#"Role::SearchBox => ("SearchBox", None),"#)
+                .replace("// @search_box_role", r#"if t.role == Some("searchbox") && !matches!(scene.semantics(h), Some((_,Role::SearchBox))) {
+                    scene.control(h, name, Role::SearchBox).map_err(|e| format!("Search box: {e:?}"))?;
+                }"#));
+        }
+        if self.note && source.contains("// @inspect_note") {
+            source =
+                Cow::Owned(source.replace("// @inspect_note", r#"Role::Note => ("Note", None),"#));
+        }
+        if source.contains("// @note_role") {
+            source = Cow::Owned(source.replace(
+                "// @note_role",
+                if self.note {
+                    r#"Some("note") => Role::Note,"#
+                } else {
+                    r#"Some("note") => return Err("note requires note=1".into()),"#
+                },
+            ));
+        }
+        if self.toolbar && source.contains("// @inspect_toolbar") {
+            source = Cow::Owned(source.replace(
+                "// @inspect_toolbar",
+                r#"Role::Toolbar => ("Toolbar", None),"#,
+            ));
+        }
+        if source.contains("// @toolbar_role") {
+            source = Cow::Owned(source.replace(
+                "// @toolbar_role",
+                if self.toolbar {
+                    r#"Some("toolbar") => Role::Toolbar,"#
+                } else {
+                    r#"Some("toolbar") => return Err("toolbar requires toolbar=1".into()),"#
+                },
+            ));
+        }
+        if self.alert_dialog && source.contains("// @inspect_alert_dialog") {
+            source = Cow::Owned(source.replace(
+                "// @inspect_alert_dialog",
+                r#"Role::AlertDialog => ("AlertDialog", None),"#,
+            ));
+        }
+        if source.contains("// @alert_dialog") {
+            source = Cow::Owned(source.replace(
+                "// @alert_dialog",
+                if self.alert_dialog {
+                    r#"Some("alertdialog") => Role::AlertDialog,"#
+                } else {
+                    r#"Some("alertdialog") => return Err("alertdialog requires alert-dialog=1".into()),"#
+                },
+            ));
+        }
+        if self.retained_hover {
+            source = Cow::Owned(
+                source
+                    .replace(
+                        "// @retained_hover_start",
+                        "scene.set_retained_hover(true);",
+                    )
+                    .replace(
+                        "/* @style_hover */hovered_node()",
+                        "retained_hovered_node()",
+                    ),
+            );
+        }
+        if self.scroll_navigation {
+            source = Cow::Owned(source
+                .replace("// @scroll_navigation_start", "let previous_focus=self.interaction.and_then(|i|i.focus); scene.set_scroll_navigation(true);")
+                .replace("// @scroll_navigation_refresh", "if self.interaction.and_then(|i|i.focus)!=scene.focused(){return true;}")
+                .replace("// @scroll_navigation_end", include_str!("emit/focus_scroll.inc"))
+                .replace("/* @inspect_layout */layout_bounds", "scroll_layout_bounds"));
+        }
+        if source.contains("// @modal_restore_focus") {
+            let policy = if self.modal_restore_focus && self.tab_origin {
+                ".and_then(|h| { if t.skip_restore { scene.set_modal_restore_focus(h,false)?; } Ok(h) })"
+            } else {
+                ".and_then(|h| if t.skip_restore { Err(ui::Error::Invalid) } else { Ok(h) })"
+            };
+            source = Cow::Owned(source.replace("// @modal_restore_focus", policy));
+        }
+        if source.contains("// @detach_origin") {
+            source = Cow::Owned(source.replace(
+                "// @detach_origin",
+                if self.tab_origin {
+                    r#"// Resume sequential navigation at the removed subtree's logical gap.
+            let mut parent = m.parent.as_ref();
+            let mut anchor = None;
+            for prev in self.order.iter().rev().skip_while(|prev| *prev != key).skip(1) {
+                let Some(node) = old.get(prev).or_else(|| self.mounted.get(prev)) else { continue };
+                if Some(prev) == parent {
+                    parent = node.parent.as_ref();
+                } else if node.parent.as_ref() == parent && (keep.contains(prev) || !old.contains_key(prev)) {
+                    anchor = Some(node.handle);
+                    break;
+                }
+            }
+            scene.set_tab_origin_after(anchor).map_err(|e|format!("Detach navigation origin: {e:?}"))?;"#
+                } else {
+                    ""
+                },
+            ));
+        }
+        if source.contains("// @tab_origin") {
+            source = Cow::Owned(source.replace(
+                "// @tab_origin",
+                if self.tab_origin {
+                    r#"if (self.mounted[k].opened_without_focus || self.specs[k.0].skip_restore) && scene.focused().is_none() {
+                        // A floating root is painted last. Resume at its logical gap instead.
+                        let mut parent = self.mounted[k].parent.as_ref();
+                        let mut anchor = None;
+                        for key in self.order.iter().rev().skip_while(|key| *key != k).skip(1) {
+                            let node = &self.mounted[key];
+                            if Some(key) == parent {
+                                if !self.specs[k.0].skip_restore { break; }
+                                // A wrapper with no preceding child occupies its parent's gap.
+                                parent = node.parent.as_ref();
+                            } else if keep.contains(key) && node.parent.as_ref() == parent {
+                                anchor = Some(node.handle);
+                                break;
+                            }
+                        }
+                        scene.set_tab_origin_after(anchor).map_err(|e| format!("Dialog navigation origin: {e:?}"))?;
+                    }"#
+                } else {
+                    ""
+                },
+            ));
+        }
+        if source.contains("// @backdrop_focus") {
+            source = Cow::Owned(source.replace(
+                "// @backdrop_focus",
+                if self.backdrop_focus {
+                    r#"scene.set_modal_backdrop_within(h, true).map_err(|e| format!("Modal backdrop: {e:?}"))?;"#
+                } else {
+                    r#"return Err("clear-within-modal requires backdrop-focus=1".into());"#
+                },
+            ));
+        }
+        for (marker, enabled, yes, no) in [
+            (
+                "// @top_start_branch",
+                self.overlay_top_start,
+                r#"Some("above-start") => Some(ui::OverlayPlacement::TopStart),"#,
+                "",
+            ),
+            (
+                "// @anchor_trap_focus",
+                self.overlay_trap_focus,
+                ".and_then(|root| {if t.overlay_trap_focus {scene.set_overlay_trap_focus(root,true)?;} Ok(root)})",
+                ".and_then(|root|if t.overlay_trap_focus {Err(ui::Error::Invalid)}else{Ok(root)})",
+            ),
+            (
+                "// @anchor_tab_order",
+                self.overlay_tab_anchor,
+                ".and_then(|root| {if t.overlay_tab_anchor {scene.set_overlay_tab_anchor(root,true)?;} Ok(root)})",
+                ".and_then(|root|if t.overlay_tab_anchor {Err(ui::Error::Invalid)}else{Ok(root)})",
+            ),
+            (
+                "// @init_cross_offset",
+                self.overlay_cross_offset,
+                ".and_then(|root| {if let Some(offset)=d.semantics.popup_cross_offset {scene.set_overlay_cross_offset(root,offset)?;} Ok(root)})",
+                ".and_then(|root|if t.popup_cross_offset.is_some(){Err(ui::Error::Invalid)}else{Ok(root)})",
+            ),
+            (
+                "// @update_cross_offset",
+                self.overlay_cross_offset,
+                r#"scene.set_overlay_cross_offset(h,offset).map_err(|e|format!("Overlay offset: {e:?}"))?;"#,
+                r#"return Err(format!("Unsupported cross-offset {offset}"));"#,
+            ),
+        ] {
+            if source.contains(marker) {
+                source = Cow::Owned(source.replace(marker, if enabled { yes } else { no }));
+            }
+        }
+        if source.contains("// @overlay_pixel_snap") {
+            source = Cow::Owned(source.replace("// @overlay_pixel_snap",if self.overlay_pixel_snap {
+                ".and_then(|root| { if t.overlay_pixel_snap {scene.set_overlay_pixel_snap(root,true)?;} Ok(root) })"
+            }else{
+                ".and_then(|root| { if t.overlay_pixel_snap {Err(ui::Error::Invalid)} else {Ok(root)} })"
+            }));
+        }
+        if source.contains("// @overlay_manual") {
+            source = Cow::Owned(source.replace(
+                "// @overlay_manual",
+                if self.overlay_manual {
+                    ".and_then(|root| { if t.manual_overlay {scene.set_overlay_manual(root,true)?;} Ok(root) })"
+                } else {
+                    ".and_then(|root| { if t.manual_overlay {Err(ui::Error::Invalid)} else {Ok(root)} })"
+                },
+            ));
+        }
+        if source.contains("// @overlay_tab") {
+            source=Cow::Owned(source.replace("// @overlay_tab",if self.overlay_tab {
+                r#".and_then(|root| {
+                            let menu = self.specs.iter().enumerate().any(|(i, spec)|
+                                matches!(spec.role, Some("menu" | "listbox")) && self.popup_ancestor(i) == Some(d.key.0));
+                            scene.set_overlay_dismiss_on_tab(root, menu)?;
+                            Ok(root)
+                        })"#
+            } else {""}));
+        }
         if source.contains("@html_inert") {
             source=Cow::Owned(source.replace("// @html_inert",if self.inert {
                 r#"scene.set_inert(h,d.semantics.inert).map_err(|e|format!("Inert subtree: {e:?}"))?;"#
             }else{r#"return Err("HTML inert requires inert=1".into());"#}));
+        }
+        if source.contains("@sort_") {
+            source = Cow::Owned(
+                source
+                    .replace(
+                        "// @sort_write",
+                        if self.aria_sort {
+                            r#"let sort = match d.semantics.aria_sort.as_deref() {
+                    None => None,
+                    Some("none") => Some(ui::AriaSort::None),
+                    Some("ascending") => Some(ui::AriaSort::Ascending),
+                    Some("descending") => Some(ui::AriaSort::Descending),
+                    Some("other") => Some(ui::AriaSort::Other),
+                    _ => return Err("Invalid aria-sort token".into()),
+                };
+                scene.set_aria_sort(h,sort).map_err(|e|format!("Sort state: {e:?}"))?;"#
+                        } else {
+                            r#"return Err("aria-sort requires aria-sort=1".into());"#
+                        },
+                    )
+                    .replace(
+                        "/* @sort_read */ None::<&str>",
+                        if self.aria_sort {
+                            r#"self.scene.aria_sort(h).map(|sort| match sort {
+                    ui::AriaSort::None => "none", ui::AriaSort::Ascending => "ascending",
+                    ui::AriaSort::Descending => "descending", ui::AriaSort::Other => "other",
+                })"#
+                        } else {
+                            "None::<&str>"
+                        },
+                    ),
+            );
+        }
+        if source.contains("@accessible_disabled") {
+            source = Cow::Owned(source.replace("// @accessible_disabled", if self.accessible_disabled {
+                r#"scene.set_accessible_disabled(h,d.semantics.accessible_disabled).map_err(|e|format!("Accessible disabled: {e:?}"))?;"#
+            } else {
+                r#"if t.source_tag=="div" && matches!(t.role,None|Some("toolbar"|"group")) {return Err("Container aria-disabled requires accessible-disabled=1".into());}"#
+            }).replace("/* @accessible_disabled_read */ control.disabled", if self.accessible_disabled {"self.scene.accessible_disabled(h)"}else{"control.disabled"})
+            .replace("/* @accessible_disabled_tree */ self.scene.control_state(h).is_ok_and(|s|s.disabled)", if self.accessible_disabled {"self.scene.accessible_disabled(h)"}else{"self.scene.control_state(h).is_ok_and(|s|s.disabled)"}));
         }
         if source.contains("@aria_busy") {
             source=Cow::Owned(source.replace("// @aria_busy",if self.aria_busy {
@@ -188,6 +489,18 @@ impl RendererFeatures {
             source = Cow::Owned(source.replace("// @client_geometry",
                 "if let Ok(Some(g))=scene.intersection_geometry(h,None,[0.;4]) {return Some(g.target_rect)}"));
         }
+        if self.paragraph_direction && source.contains("// @bidi_base_direction") {
+            source = Cow::Owned(source.replace("// @bidi_base_direction", r#"if is_text_visual && prev.as_ref().is_none_or(|old|old.handle!=h || old.rtl!=rtl) {
+                let dir=if rtl {ui::taffy::Direction::Rtl}else{ui::taffy::Direction::Ltr};
+                scene.set_paragraph_direction(h,Some(dir)).map_err(|e|format!("Paragraph direction: {e:?}"))?;
+            }"#));
+        }
+        if self.scroll_width && source.contains("/* @scroll_width */ { let _=(scene,h); None }") {
+            source = Cow::Owned(source.replace(
+                "/* @scroll_width */ { let _=(scene,h); None }",
+                "scene.scroll_width(h).ok().map(|width| width.unwrap_or(0.).round() as f64)",
+            ));
+        }
         if self.standard_input {
             source = Cow::Owned(standard_input_host(&source, self));
         }
@@ -212,7 +525,7 @@ impl RendererFeatures {
                 self.standard_input && source.contains("mod standard_input {"),
                 "// @dom_route_sync",
                 "// @dom_route_sync_end",
-                "self.sync_standard(scene,model.switches)?;",
+                "self.sync_standard(scene,model)?;",
             ),
         ] {
             if enabled && let Some(start) = source.find(begin) {
@@ -316,7 +629,7 @@ fn standard_input_host(source: &str, features: RendererFeatures) -> String {
         standard
     };
     let callbacks = callbacks.replace(
-        "// @drag_move_hook",
+        "scene.on_drag_move_with_modifiers(move |h, xy, m| { tree.move_drag(h, xy, m); });",
         if features.drag_move_preview {
             "scene.on_drag_move_preview(move |h, xy, m| tree.move_drag(h, xy, m));"
         } else {
@@ -324,6 +637,16 @@ fn standard_input_host(source: &str, features: RendererFeatures) -> String {
         },
     );
     source.replace("// @dom_route_module",&format!("mod standard_input {{ {} {} {} {} }}\n{}",concat!(include_str!("emit/raw_input.rs"),"\n",include_str!("emit/toggle.rs")),clipboard_source,selection_source,format_args!("{transport}\n{drag_module}\n{callbacks}"),standard))
+    .replace("// @inline_query",r#"if live.native_events.inline_document &&
+        matches!(op,W::First(_)|W::All(_)|W::ById(_)|W::Matches(_)|W::Closest(_)|W::Parent|W::Children|W::ChildCount|W::ChildAt(_)|W::LastChild|W::NamedItem(_)|W::Next|W::Previous|W::Contains(_)|W::TextContent|W::LocalName|W::Connected|W::Classes|W::Attribute(_)){
+            return live.native_events.document.borrow().query(instance,op)
+        }"#)
+    .replace("// @reconcile_mouse", if features.retained_hover {
+        "tree.reconcile_mouse(scene,scene.retained_hovered_node());"
+    } else { "" })
+    .replace("// @reconcile_stationary", if features.retained_hover {
+        "if self.native_events.ready && self.interaction.and_then(|i|i.hover)!=scene.retained_hovered_node(){return true;}"
+    } else { "" })
     .replace("/* @popover_listener_body */", "$($body)*")
     .replace("// @anchored_toggle_close",r#"if self.native_events.ready && self.specs[k.0].popup.is_some_and(|(..,anchored)|anchored) && self.specs[k.0].close.is_none(){
         self.before_toggle(h,false,None);
@@ -365,7 +688,7 @@ fn standard_input_host(source: &str, features: RendererFeatures) -> String {
             }
         }"#)
     .replace("} else if require_action {","} else if require_action && !self.live.native_events.tree.logical_activation() {")
-    .replace("// @selection_config_changed","self.native_events.selection_configured=false;")
+    .replace("// @selection_config_changed","self.native_events.selection_configured=false;self.native_events.select_fields.clear();")
     .replace("// @install_selection",if selection {r#"
             let observe=self.specs.iter().flat_map(|s|s.standard.iter()).any(|(name,_,_)|
                 matches!(name.split('.').next(),Some("select"|"selectionchange")));
@@ -403,7 +726,7 @@ fn standard_input_host(source: &str, features: RendererFeatures) -> String {
             }
         }"#)
     .replace("// @dom_route_focus","if live.native_events.ready{live.native_events.tree.sync_focus(scene);}")
-    .replace("// @dom_route_flush","if live.native_events.ready{live.native_events.sample_window_size(scene);live.native_events.motions.flush(&live.native_events.tree);live.native_events.toggles.flush(&live.native_events.tree);live.native_events.tree.sync_focus(scene);/* @flush_range *//* @flush_selection */sent|=!live.keys.borrow().is_empty();}")
+    .replace("// @dom_route_flush","if live.native_events.ready{live.native_events.sample_window_size(scene);live.native_events.motions.flush(&live.native_events.tree);live.native_events.toggles.flush(&live.native_events.tree);live.native_events.tree.flush_search(scene);live.native_events.tree.sync_focus(scene);/* @flush_range *//* @flush_selection */sent|=!live.keys.borrow().is_empty();}")
     .replace("/* @flush_range */",if features.slider {"sent|=live.native_events.ranges.flush(scene,&live.native_events.tree);"}else{""})
     .replace("/* @flush_selection */",if selection {"live.native_events.tree.flush_selection();"}else{""})
     .replace("// @dom_choice_model",r#"if self.native_events.ready && spec.source_tag=="input" && matches!(spec.role,Some("checkbox"|"radio"|"switch")){return false;}"#)
@@ -415,16 +738,25 @@ fn standard_input_host(source: &str, features: RendererFeatures) -> String {
     }"#)
     .replace("// @web_listeners",include_str!("emit/web_listeners.inc"))
     .replace("fn needs_standard_input(&self)->bool {","fn needs_standard_input(&self)->bool {self.native_events.dynamic || ")
+    .replace("// @selection_render","self.observe_select_render(&desired,partial);")
     .replace("// @dom_route_state","native_events: NativeEvents,")
     .replace("// @dom_route_init","native_events: Default::default(),")
     .replace("/* @focus_blocked */ false", if features.focus_eligibility {"!scene.focus_eligible(m.handle)"}else{"false"})
     .replace("// @listener_focus",r#"
+        if self.app.take_document_listener_change() && !live.order.is_empty(){
+            if let Err(error)=live.sync_standard(scene,&self.model){
+                live.keys.borrow_mut().push(RoutedCall::Listener(Err(ruvue_runtime::Error::Script(error))));
+            }
+        }
         // Raw input borrows Scene. Commit in order after the callback releases it.
         let state=&live.native_events;
         state.tree.apply_focus_requests(scene,&state.focus_requests,|id|live.by_instance(id).map(|(_,m)|m.handle));
     "#)
     .replace("// @listener_port",r#"let live=_live; if live.native_events.port.is_none() {
         let focus_requests=live.native_events.focus_requests.clone();
+        live.native_events.document_host=Some(self.app.clone());
+        let forms=live.native_events.forms.clone();
+        let form_nav=std::rc::Rc::downgrade(&live.navigation);
         let document=live.native_events.document.clone();
         let subscriptions=live.native_events.subscriptions.clone();
         let bridge=std::rc::Rc::downgrade(&live.native_events.web_port);
@@ -436,18 +768,27 @@ fn standard_input_host(source: &str, features: RendererFeatures) -> String {
         live.native_events.port=Some(self.session.worker.listener_port().with_document(self.app.clone(),move|target,op|{
             use ruvue_runtime::app::{WebOp as W,WebValue as V,WebError};
             match op{
-                W::Subscribe(ref name,capture,once,id)|W::SubscribeScript(ref name,capture,once,id,_)=>{
+                W::FormActivation|W::FormFinish(_)|W::FormReport(_)=>{
+                    let Some(nav)=form_nav.upgrade() else{return V::Missing};
+                    script_form_action(&forms,&nav,target,&op)
+                }
+                W::Subscribe(ref name,capture,once,id)|W::SubscribeScript(ref name,capture,once,id,_)|W::SubscribeEnvironment(ref name,capture,once,id,_,_)=>{
                     let Some(tree)=tree.upgrade() else{return V::Bool(false)};
-                    let Some(el)=document.borrow().element(target) else{return V::Bool(false)};
+                    let el=if let W::SubscribeEnvironment(_,_,_,_,_,window)=op {
+                        tree.router.environment_target(window)
+                    } else {
+                        let Some(el)=document.borrow().element(target) else{return V::Bool(false)};
+                        el
+                    };
                     let Ok(mut entries)=subscriptions.try_borrow_mut() else{return V::Failure(WebError::CallbackException)};
                     if entries.len()>=256 || entries.contains_key(&id){return V::Failure(WebError::ListenerLimit)}
                     let kind=ruvue_runtime::events::Kind::parse(name).unwrap_or(ruvue_runtime::events::Kind::Custom);
                     let mut reg=app.registration(id,target,kind,capture,once);
-                    if let W::SubscribeScript(_,_,_,_,passive)=op{
+                    if let W::SubscribeScript(_,_,_,_,passive)|W::SubscribeEnvironment(_,_,_,_,passive,_)=op{
                         register_script(&mut reg,passive,id,bridge.clone(),calls.clone());
                     }
                     if !reg.bind(&tree.router,Some(el)){return V::Bool(false)}
-                    let result=if matches!(op,W::SubscribeScript(..)){V::Text(reg.script_order())}else{V::Bool(true)};
+                    let result=if matches!(op,W::SubscribeScript(..)|W::SubscribeEnvironment(..)){V::Text(reg.script_order())}else{V::Bool(true)};
                     entries.insert(id,reg);
                     dirty.set(true);
                     result
@@ -459,6 +800,8 @@ fn standard_input_host(source: &str, features: RendererFeatures) -> String {
                     if write && matches!(v,V::Number(_)){dirty.set(true)}
                     v
                 }
+                W::ScrollWidth=>document.borrow().element(target)
+                    .and_then(|el|tree.upgrade()?.scroll_width(el)).map_or(V::Missing,V::Number),
                 W::Rect=>{
                     let Some([x,y,w,h])=document.borrow().element(target)
                         .and_then(|el|tree.upgrade()?.client_rect(el)) else {return V::Missing};
@@ -483,8 +826,48 @@ fn standard_input_host(source: &str, features: RendererFeatures) -> String {
         }));
         *live.native_events.web_port.borrow_mut()=live.native_events.port.clone();
     }"#)
+    .replace("/* @projection_slots */SLOTS",if source.contains("document().slots"){"document().slots"}else{"SLOTS"})
     .replace("/* @projection */project_listener",if source.contains("// @standard_rust"){"project_listener"}else{"project_script_listener"})
     .replace(r#"/* @dom_method */("__rvStandard",vec![V::String(event.into()),V::String(row.into())])"#,if source.contains("// @standard_rust"){r#"("__rvStandard",vec![V::String(event.into()),V::String(row.into())])"#}else{"(handler(event),vec![V::String(row.into())])"})
+    .replace("// @search_enter", if features.search_box {
+        r#"if !event.ctrl && !event.alt && !event.meta
+            && matches!(scene.semantics(*target),Some((_,ui::Role::SearchBox)))
+            && let Some(editor)=scene.editor(*target) && !editor.composing() {
+                if !editor.is_read_only() && tree.router.listens_on_path(el,&[Kind::Beforeinput]) {
+                    reply.prevent_default=tree.fire(el,Kind::Beforeinput,Data::Input{
+                        target_value:Some(editor.text().into()),data:None,
+                        input_type:"insertLineBreak".into(),is_composing:false,
+                    },true);
+                }
+                if !reply.prevent_default {tree.search_tasks.borrow_mut().push(el);}
+            }"#
+    } else { "" })
+    .replace("// @search_escape", if features.search_clear {
+        r#"if let RawInput::Key{target,event,..}=event && event.pressed && event.key=="Escape" && scene.can_clear_search(*target) {return}"#
+    } else { "" })
+    .replace("// @search_preview", if features.search_clear {
+        r#"ClearSearch => {
+            tree.watch_change(el);
+            if let Some(state)=tree.changes.borrow_mut().get_mut(&el) && state.edited.as_deref()!=Some(editor.text()) {
+                state.baseline=editor.text().to_owned();
+                state.edited=None;
+            }
+            return false;
+        },"#
+    } else { "" })
+    .replace("// @search_result", if features.search_clear {
+        r#"if matches!(cmd, ui::Edit::ClearSearch) && matches!(outcome, ui::EditOutcome::Changed) {
+            let text=editor.text();
+            if let Some(state)=tree.changes.borrow_mut().get_mut(&el) {
+                state.edited=Some(text.into());
+                state.unhandled=true;
+            }
+            tree.fire(el,Kind::Input,Data::TextCommit(text.to_owned()),false);
+            if tree.router.mounted(el) {
+                tree.fire(el,Kind::Search,Data::TextCommit(text.to_owned()),false);
+            }
+        }"#
+    } else { "" })
     .replace("// @composition_start_hook", if features.composition_start {
         r#"let owner=self.clone();
         scene.on_composition_start(move |_,h|owner.element(h).is_some_and(|el|
@@ -496,7 +879,7 @@ fn standard_input_host(source: &str, features: RendererFeatures) -> String {
     .replace("false /* @unhandled_edit */",r#"t.editor.is_some() && t.standard.iter().any(|(name,_,_)|name.split('.').next()==Some("input")) && prev.as_ref().is_some_and(|p|self.native_events.tree.unhandled_edit(p.handle))"#)
     .replace("// @skip_unhandled_edit","if live.native_events.tree.unhandled_edit(node.handle){continue;}")
     .replace("// @clear_change_baseline","live.native_events.tree.reset_editor(node.handle);")
-    .replace("// @dispatch_form_event",r#"if live.form_event(form.handle,if reset{ruvue_runtime::events::Kind::Reset}else{ruvue_runtime::events::Kind::Submit},submitter){return Ok(());}
+    .replace("// @dispatch_form_event",r#"if accepted.is_none() && live.form_event(form.handle,if reset{ruvue_runtime::events::Kind::Reset}else{ruvue_runtime::events::Kind::Submit},submitter){return Ok(());}
         if !reset {
             let tree=&live.native_events.tree;
             if let Some(el)=tree.element(form.handle)
@@ -517,13 +900,13 @@ fn standard_input_host(source: &str, features: RendererFeatures) -> String {
             }
         }"#)
     // Rust projects optional target IDs as strings. Script listeners keep the nullable object.
-    .replace("// @static_script_binding",if source.contains("// @standard_rust"){""}else{"let script_binding=plan.binding.clone();"})
-.replace("// @dynamic_script_binding",if source.contains("// @standard_rust"){""}else{r#"let script_binding=event_binding::lower(&format!("@{ty}{mods}"),Handler::Any,byte).map_err(|e|e.reason.to_string())?.binding;"#})
+    .replace("// @static_script_binding",if source.contains("// @standard_rust"){""}else{"let script_index=index;let script_binding=plan.binding.clone();"})
+.replace("// @dynamic_script_binding",if source.contains("// @standard_rust"){""}else{r#"let script_index=i;let script_binding=event_binding::lower(&format!("@{ty}{mods}"),Handler::Any,byte).map_err(|e|e.reason.to_string())?.binding;"#})
 .replace("// @script_site",if source.contains("// @standard_rust"){""}else{r#"
 if !event_binding::host_action(event) || event_binding::control_steps(event).is_some() || event_binding::template_click(event,false).is_some(){
  let method=if event_binding::host_action(event){""}else{&handler(event)};
  if let Some(link)=site.script_site(&tree.router,script_binding,method,&key.1,event){
- state.document.borrow_mut().register_script(m.instance,link);
+ state.document.borrow_mut().register_script(m.instance,link.with_generation(m.versions[spec.keys.len()+script_index].clone()));
  }
 }"#})
 .replace("/* @script_payload */true",if source.contains("// @standard_rust"){"false"}else{"true"})
@@ -555,6 +938,20 @@ fn element_blur_host(source: &str) -> String {
             "self.blur_closed_popover(scene)?;",
         )
         .replace(
+            "// @blur_removed_element",
+            r#"// Close overlays first so their own focus restoration is preserved.
+        // Detached DOM nodes do not transfer focus to a sequential neighbour.
+        if let Some(focus) = scene.focused()
+            && let Some((key, m)) = old.iter().find(|(_,m)| m.handle == focus)
+            && !keep.contains(key)
+            && !desired.iter().any(|d| &d.key == key && d.generation == m.generation)
+            && !self.parked_focus.as_ref().is_some_and(|(k,_)| k == key)
+        {
+            scene.blur_if_focused(focus).map_err(|e|format!("Detach focus: {e:?}"))?;
+            // @detach_origin
+        }"#,
+        )
+        .replace(
             "// @blur_closing_focus",
             r#"scene.blur_if_focused(focus).map_err(|e|format!("Popover blur: {e:?}"))?;"#,
         )
@@ -568,4 +965,22 @@ fn pointer_events_host(source: &str) -> String {
 /// Raw-input revision 1 exposes the exact device scale before layout.
 fn media_scale_host(source: &str) -> String {
     source.replace("/* @media_scale */ None", "Some(_scene.scale_factor())")
+}
+
+#[test]
+fn overlay_and_escape_capabilities_are_independent() {
+    let host = "/* @key_default */ self.scene.dispatch(event)
+// @overlay_tab";
+    for keyboard_escape in [false, true] {
+        for overlay_tab in [false, true] {
+            let features = RendererFeatures {
+                keyboard_escape,
+                overlay_tab,
+                ..Default::default()
+            };
+            let code = features.assemble(host);
+            assert_eq!(code.contains("dispatch_escape()"), keyboard_escape);
+            assert_eq!(code.contains("set_overlay_dismiss_on_tab"), overlay_tab);
+        }
+    }
 }

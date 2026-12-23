@@ -48,11 +48,11 @@ for name, required in {
     if local != required:
         raise SystemExit(f"Unexpected dependencies for {name}: {sorted(local)}")
 
-# E10 includes the event declarations and read-only Element.textContent. Lock the
-# complete transitive declaration surface, normalized for CRLF.
+# Lock the complete transitive declaration surface, including standalone
+# EventTarget and its use in event fields. Normalize CRLF before comparison.
 for name, digest in {
-    "ruvue": "63359332744e602614b342ae7f7feac79352cb6a5f3101236e8c305a433c6c56",
-    "dispatch": "7cd8ca0723e32b80a938152d073fbad014c866494f6aa59983af5a2b9657375e",
+    "ruvue": "74f9000c65593b0a89f3c7f106faaa670333e0c36ffb512ab5473e7b7f27273f",
+    "dispatch": "7ddfc3113bb8621fe6bef3437a30b47250a5787c198ddb3c471ca86d334d91a4",
     "events": "13e033025fc05891d78e5307f1548397285841976c925374ed8abbd8696bbefc",
 }.items():
     surface = Path(f"types/{name}.d.ts").read_text(encoding="utf8").encode()

@@ -40,7 +40,7 @@ pub(crate) fn contract() -> Value {
                         .collect::<Vec<_>>()
                 );
             }
-            entry["projectedFields"] = if matches!(name, "input" | "change") {
+            entry["projectedFields"] = if matches!(name, "input" | "change" | "search") {
                 json!(["target.value"])
             } else {
                 json!(
@@ -90,6 +90,8 @@ pub(crate) fn contract() -> Value {
             "synchronousTemplateControls":["preventDefault","stopPropagation","stopImmediatePropagation"]
         },
         "version": 1, "status": "partial",
+        "localPropagation":ruvue_compiler::events::local_steps(),
+        "documentOnlyEvent":ruvue_compiler::events::DOCUMENT_ONLY_EVENT,
         "candidateRequires":ruvue_build::STANDARD_INPUT.iter().map(|&key|(key,1)).collect::<std::collections::BTreeMap<_,_>>(),
         "engines": {"rust":"partial","quickjs":"partial","v8":"partial"},
         "nativeRouting": false, "templateReady": false, "events": events

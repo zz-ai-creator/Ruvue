@@ -239,7 +239,7 @@ output(REF / "capabilities.json", dump(data))
 contract = data["eventContract"]
 events = contract["events"]
 names = [e["name"] for e in events]
-assert len(names) == len(set(names)) == 68
+assert len(names) == len(set(names)) == 69
 assert all(type(e["composed"]) is bool for e in events)
 snapshot = contract["standardListener"]
 assert next(e for e in events if e["name"]=="input")["editorModelFields"]==["target.value","inputType","isComposing","data"]
@@ -331,6 +331,7 @@ print("Tags", len(contracts), "CSS", len(probes), {s: sum(p["status"] == s for p
 groups = [
     ("Window and layout", "窗口与布局", "window div section article header footer main aside figure figcaption blockquote address hgroup dl dt dd search ul ol li"),
     ("Text and navigation", "文字与导航", "nav a text span strong b em i u ins small mark code kbd samp var cite abbr time data dfn p br hr h1 h2 h3 h4 h5 h6"),
+    ("Tables", "表格", "table thead tbody tr th td"),
     ("Forms and state", "表单与状态", "form label input textarea button switch select option progress fieldset legend output details summary"),
     ("Overlays and graphics", "浮层与图形", "dialog img svg canvas drawing surface"),
 ]
@@ -367,6 +368,14 @@ for tag in "p h1 h2 h3 h4 h5 h6".split():
     notes[tag] = "支持文本、嵌套行内强调与 br。"
 
 
+notes.update(
+    table="需 fixed-table=1、显式宽度、table-layout: fixed 和 border-collapse: collapse。列宽等分，暂不按内容分配列宽。",
+    thead="表头行组，直接容纳 tr。保留布局容器，无独立行组角色。",
+    tbody="数据行组，直接容纳 tr。保留布局容器，无独立行组角色。",
+    tr="按挂载顺序登记行索引。仅支持折叠行底实线，不支持通用边框冲突解析。",
+    th="列头可写 scope=col，行头须写 scope=row。默认取后代文字为名称。使用 aria-sort 或 :aria-sort 标记排序方向，需 aria-sort=1。支持 none、ascending、descending、other。tree 与 inspect 的 ariaSort 保留显式 none，缺省返回 null。内含 button 时可在 th 上监听冒泡 click，排序和数据更新由应用执行。暂不支持跨行或跨列。",
+    td="单元格按行内顺序登记列索引，内容垂直居中。暂不支持跨行或跨列。",
+)
 for tag in "ul ol li".split():
     notes[tag] = "复用列表或列表项角色，暂不生成项目符号和编号。"
 notes.update(details="首个元素须为 summary，内容使用独立元素。支持静态 open，不支持分组或循环行。",summary="折叠触发器，自动管理激活和展开状态，暂无默认标记。")

@@ -34,6 +34,7 @@ pub struct Options {
     pub json: bool,
     pub manifest: Option<PathBuf>,
     pub preview: Value,
+    pub matrix: Option<PathBuf>,
 }
 impl Options {
     pub fn parse() -> Result<Self> {
@@ -155,6 +156,11 @@ impl Options {
                     opts.preview["smoke"] = true.into()
                 }
                 "--mount" if command == "check" => opts.mount = true,
+                "--matrix" if command == "test" => {
+                    if opts.matrix.replace(PathBuf::from(value()?)).is_some() {
+                        return Err("Pass only one --matrix file".into());
+                    }
+                }
                 "--scenario" if matches!(command.as_str(), "test" | "check") => {
                     opts.preview["scenario"] = value()?.into();
                     opts.mount = command == "check";

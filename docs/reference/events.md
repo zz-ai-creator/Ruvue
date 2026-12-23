@@ -72,7 +72,7 @@ Method listeners support ordered form strings, plain-text clipboard operations a
 | submit | SubmitEvent | form | Yes | Yes | False | editing-form | projected | submitter.id |
 | reset | Event | form | Yes | Yes | False | editing-form | projected |  |
 | invalid | Event | control | No | Yes | False | editing-form | projected | target.id |
-| formdata | FormDataEvent | form | Yes | No | False | editing-form | ordered-string-snapshot | formData |
+| formdata | FormDataEvent | form | Yes | No | False | editing-form | ordered-mutable-strings | formData |
 | beforetoggle | ToggleEvent | overlay | No | Conditional | False | activation | html-popover | oldState, newState, source.id |
 | toggle | ToggleEvent | disclosure | No | No | False | activation | details-anchored-popup-and-html-popover | oldState, newState, source.id |
 | cancel | Event | dialog | No | Conditional | False | activation | dialog popup-events=1 |  |
@@ -96,6 +96,7 @@ Method listeners support ordered form strings, plain-text clipboard operations a
 | animationiteration | AnimationEvent | element | Yes | No | False | render-resource | css-motion | animationName, elapsedTime, pseudoElement |
 | animationend | AnimationEvent | element | Yes | No | False | render-resource | css-motion | animationName, elapsedTime, pseudoElement |
 | animationcancel | AnimationEvent | element | Yes | No | False | render-resource | css-motion | animationName, elapsedTime, pseudoElement |
+| search | Event | editing | Yes | No | False | editing-form | search-box=1; search-clear=1 for Escape | target.value |
 
 ## Event field types and units
 

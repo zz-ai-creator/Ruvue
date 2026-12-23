@@ -352,6 +352,7 @@ impl Commands for Project {
             o.entry = view(&p.root, &p.root.join(entry))?
         }
         if o.command == "test"
+            && o.matrix.is_none()
             && o.preview["scenario"].is_null()
             && let Some(file) = &c.scenario
         {

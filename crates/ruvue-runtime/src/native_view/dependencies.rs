@@ -29,7 +29,12 @@ impl Reads {
             self.mounts.insert(child);
             self.fields
                 .extend(binding.context.iter().filter_map(|source| match *source {
-                    ruvue_view::ContextSource::Provider(host, index) => Some((host, index)),
+                    ruvue_view::ContextSource::SlotProp {
+                        site: host,
+                        field: index,
+                        ..
+                    }
+                    | ruvue_view::ContextSource::Provider(host, index) => Some((host, index)),
                     ruvue_view::ContextSource::Absent(_) => None,
                 }));
             for input in &binding.props {

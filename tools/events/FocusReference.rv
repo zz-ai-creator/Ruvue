@@ -1,0 +1,23 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { log: String }
+impl State {
+    fn left(&mut self, event: FocusEvent) {
+        let Some(root) = event.current_target().and_then(|t|t.as_element()) else {self.log.push('X');return};
+        let Some(related) = event.related_target() else {self.log.push('N');return};
+        if !related.id.is_empty() || event.composed_path().iter().any(|t|t.element==related.element) {
+            self.log.push('P');return
+        }
+        let Some(node) = related.as_element() else {self.log.push('M');return};
+        self.log.push(if root.contains(&node) {'I'} else {'O'});
+        self.log.push_str(&node.text_content());
+    }
+}
+</script>
+<template>
+ <window width="380px" height="260px">
+  <div @focusout="left"><button>One</button><button>Two</button></div>
+  <button>Outside</button>
+  <text>Log{{ log }}!</text>
+ </window>
+</template>

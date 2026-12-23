@@ -1,0 +1,32 @@
+<template>
+  <window width="420px" height="260px">
+    <button id="locked" disabled @click="wrong">Locked</button>
+    <input id="box" type="checkbox" aria-label="Box" v-model="picked"
+      @click="activate" @input="input" @change="change"/>
+    <button @click="run">Run</button>
+    <text>Trace{{ trace }}!</text>
+    <text v-if="picked">Selected</text>
+  </window>
+</template>
+<script setup lang="ts">
+import {document} from "ruvue/host"
+const picked=ref(false)
+const trace=ref("")
+function wrong(){trace.value+="X"}
+function activate(e:PointerEvent){
+  trace.value+=!e.isTrusted && e.pointerId===-1 && e.bubbles && e.cancelable && e.composed && e.target.checked?"P":"X"
+  e.currentTarget.click()
+  if(trace.value==="P")e.preventDefault()
+}
+function input(){trace.value+="I"}
+function change(){trace.value+=picked.value?"C":"X"}
+function run(){
+  document.getElementById("locked").click()
+  const box=document.getElementById("box")
+  const before=document.activeElement
+  const result=box.click()
+  trace.value+=box.checked || result!==undefined?"X":"R"
+  box.click()
+  trace.value+=box.checked && before===document.activeElement?"T":"X"
+}
+</script>

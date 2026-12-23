@@ -9,6 +9,7 @@ const __newTimers=(()=>{
     // A component may mount more than once in this Worker. Subscription IDs
     // are allocated by the host, independent of component-local clocks.
     function __rvNotifyPlatform(){}
+    __rvNotifyPlatform.__rvDocument=id=>platformRows.get(id)?.document;
     __rvNotifyPlatform.__rvRow=(id,event)=>platformRows.get(id)?.receive(event);
     globalThis.__rvWebEvent=(id,...payload)=>__rvCallPlatform(id,...payload);
     let abortOrder=0,signalOrder=0;
@@ -30,6 +31,8 @@ const __newTimers=(()=>{
     }
     const layouts=new Map(),deliveries=new Map(),observation=new WeakMap();
     /*WEB_CONSTANTS*/
+    /*WEB_LOCAL_PROPAGATION*/
+    const reachesWindow=type=>type!==documentOnlyEvent;
     let mediaCache;
     function report(error){
         let message="Callback threw an unprintable value";
@@ -138,6 +141,7 @@ const __newTimers=(()=>{
                 }
                 signalOwners.clear();
                 signalRegistrations=new WeakMap();
+                localTargets=new WeakMap();
                 for(const lease of borrowed.values())lease.release();
                 borrowed.clear();
                 for(const id of pathIds)releasePath(id);
@@ -227,7 +231,12 @@ const __newTimers=(()=>{
 /*WEB:canvas*/
 /*WEB:element*/
 /*WEB:document*/
-            if (!dispose && typeof __rvEventNodes !== "undefined") __rvEventNodes.reference=reference;
+            if (typeof __rvEventScopes !== "undefined") {
+                // Wrappers belong to the registering scope and expire with it.
+                const projection={reference,document,defaultView,reachesWindow,paths:new WeakMap()};
+                __rvEventScopes.set(document,projection);
+                if(!dispose)__rvEventScopes.root=projection;
+            }
             return {
                 takeWebError: () => live ? call("takeWebError") : null,
                 document, Event, CustomEvent,

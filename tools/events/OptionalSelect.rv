@@ -1,0 +1,36 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { choice: Option<String>, log: String }
+impl State {
+    fn model(&self) -> String {
+        self.choice.clone().unwrap_or_else(|| "absent".into())
+    }
+    fn clear(&mut self) { self.choice = None; }
+    fn blank(&mut self) { self.choice = Some(String::new()); }
+    fn missing(&mut self) { self.choice = Some("other".into()); }
+    fn input(&mut self, value: String) {
+        self.log.push_str(&format!(" I{value}/{}", self.model()));
+    }
+    fn changed(&mut self, value: String) {
+        self.log.push_str(&format!(" C{value}/{}", self.model()));
+    }
+}
+</script>
+<template>
+  <window width="700px" height="360px">
+    <form>
+      <select aria-label="Format" v-model="choice" @input="input($event.target.value)" @change="changed($event.target.value)">
+        <option disabled>Locked</option>
+        <option value="a">Alpha</option>
+        <option value="b" selected>Beta</option>
+        <option value="">Automatic</option>
+      </select>
+      <button type="reset">Reset</button>
+    </form>
+    <button @click="clear()">Clear</button>
+    <button @click="blank()">Blank</button>
+    <button @click="missing()">Missing</button>
+    <text>Model:{{ model }}|end</text>
+    <text>Log{{ log }}|end</text>
+  </window>
+</template>

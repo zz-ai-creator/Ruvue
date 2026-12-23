@@ -1,0 +1,70 @@
+<template>
+ <window width="480px" height="240px">
+  <div id="outer" @click="bubble"><button id="leaf" @click="target">Leaf</button></div>
+  <button @click="install">Install</button>
+  <input id="edit" aria-label="Title" v-model="title"/>
+  <button @click="replay">Replay</button>
+  <text>Log{{ log }}!</text>
+ </window>
+</template>
+<script setup lang="ts">
+import type {Event, EventTarget} from "ruvue/host"
+import {document} from "ruvue/host"
+let clicks=0
+const title=ref("")
+const log=ref("")
+function target(e:Event){log.value+=e.defaultPrevented?"T":"t"}
+function bubble(){log.value+="B"}
+function replay(){document.getElementById("leaf")?.click()}
+function install(){
+  const view=document.defaultView
+  const leaf=document.getElementById("leaf")
+  if(!leaf)throw new Error("missing leaf")
+  let loaded=""
+  view.addEventListener("load",()=>{loaded+="W"},{capture:true,once:true})
+  document.addEventListener("load",e=>{
+    const path=e.composedPath()
+    loaded+=path[path.length-1]===document && !path.includes(view)?"D":"?"
+  },{capture:true,once:true})
+  document.addEventListener("load",()=>{loaded+="B"},{once:true})
+  leaf.dispatchEvent(new view.Event("load",{bubbles:true}))
+  if(loaded!=="DB")log.value+="?"
+  document.addEventListener("load",e=>{
+    loaded+=e.eventPhase===2 && e.composedPath().length===1?"T":"?"
+  },{once:true})
+  document.dispatchEvent(new view.Event("load",{bubbles:true}))
+  view.addEventListener("Load",e=>{
+    loaded+=e.eventPhase===3 && e.composedPath()[1]===view?"U":"?"
+  },{once:true})
+  document.dispatchEvent(new view.Event("Load",{bubbles:true}))
+  if(loaded!=="DBTU")log.value+="?"
+  function record(e:Event,node:EventTarget,phase:number,label:string){
+    if(e.target!==leaf)return
+    const path=e.composedPath()
+    if(e.currentTarget!==node || e.eventPhase!==phase || path[0]!==leaf ||
+       path[path.length-2]!==document || path[path.length-1]!==view)log.value+="?"
+    log.value+=label
+  }
+  const controller=new view.AbortController()
+  const removed=()=>{log.value+="?"}
+  document.addEventListener("click",e=>{
+    if(e.target!==leaf)return
+    record(e,document,1,"D")
+    clicks++
+    if(clicks===2){
+      controller.abort()
+      view.removeEventListener("click",removed)
+      document.addEventListener("click",ev=>record(ev,document,3,"A"),{once:true})
+    }
+    if(clicks===4)e.stopPropagation()
+  },true)
+  view.addEventListener("click",e=>{
+    record(e,view,1,"W")
+    if(e.target===leaf && clicks===1)view.addEventListener("click",removed)
+  },true)
+  view.addEventListener("click",e=>record(e,view,3,"w"))
+  document.addEventListener("click",e=>record(e,document,3,"d"))
+  document.addEventListener("click",e=>record(e,document,3,"S"),{signal:controller.signal})
+  document.addEventListener("click",e=>{e.preventDefault()},{capture:true,once:true})
+}
+</script>

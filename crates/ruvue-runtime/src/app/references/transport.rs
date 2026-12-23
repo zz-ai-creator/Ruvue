@@ -15,13 +15,17 @@ pub(super) fn instance_id<'de, D: serde::Deserializer<'de>>(d: D) -> Result<u64,
 pub enum WebOp {
     Subscribe(String, bool, bool, u64),
     SubscribeScript(String, bool, bool, u64, bool),
+    SubscribeEnvironment(String, bool, bool, u64, bool, bool),
     Disconnected(Vec<String>),
     ById(String),
     First(String),
     All(String),
     Active,
     Parent,
-    EventPath(bool),
+    EventPath(bool, String),
+    FormActivation,
+    FormFinish(String),
+    FormReport(String),
     ChoiceBegin,
     ChoiceFinish(bool),
     ChoiceState,
@@ -131,6 +135,7 @@ pub enum WebOp {
     ScrollBy(ScrollOptions),
     ScrollIntoView(ScrollIntoViewOptions),
     ScrollTop,
+    ScrollWidth,
     ScrollLeft,
     Selection,
     SetSelectionRange(usize, usize, SelectionDirection),
@@ -148,8 +153,8 @@ type WebBatch = (Vec<(u32, f64)>, Vec<(u32, Option<LayoutObservation>)>);
 pub enum WebValue {
     Batch(WebBatch),
     Nodes(Vec<u64>),
-    EventPath(Vec<String>, Vec<(usize, bool, u8)>),
-    TemplateCall(String, String, [bool; 5]),
+    EventPath(Vec<String>, Vec<(usize, bool, u8)>, bool),
+    TemplateCall(String, String, [bool; 5], Option<String>),
     Bool(bool),
     Classes(Vec<String>),
     Rect(DomRect),
@@ -378,24 +383,15 @@ impl Host {
 
 impl WebValue {
     /// Snapshot the logical path once. Scripts keep the event and detail in their VM.
-    pub fn event_path(path: Vec<u64>, bubbles: bool) -> Self {
-        use crate::events::{Phase, propagation};
-        // The final two indices resolve to Document and Window in the VM.
+    pub fn event_path(path: Vec<u64>, bubbles: bool, event_type: &str) -> Self {
+        let count = ruvue_web::events::environment_len(true, event_type);
         // Keep non-element references out of the decimal instance ID list.
-        let steps = propagation(path.len() + 2, bubbles)
-            .map(|(index, capture, phase)| {
-                (
-                    index,
-                    capture,
-                    match phase {
-                        Phase::Capture => 1,
-                        Phase::Target => 2,
-                        Phase::Bubble => 3,
-                    },
-                )
-            })
-            .collect();
-        Self::EventPath(path.into_iter().map(|k| k.to_string()).collect(), steps)
+        let steps = ruvue_web::events::script_steps(path.len() + count, bubbles);
+        Self::EventPath(
+            path.into_iter().map(|k| k.to_string()).collect(),
+            steps,
+            count == 2,
+        )
     }
 }
 

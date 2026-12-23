@@ -1,0 +1,59 @@
+[
+  {
+    "pointerMove": [
+      60,
+      35
+    ]
+  },
+  {
+    "inspect": "Open"
+  },
+  {
+    "pointerDown": [
+      60,
+      35
+    ]
+  },
+  {
+    "pointerUp": [
+      60,
+      35
+    ]
+  },
+  {
+    "advanceMs": 100
+  },
+  {
+    "inspect": "Moving"
+  },
+  {
+    "assertVisible": "Seen 1!"
+  },
+  {
+    "pointerMove": [
+      60,
+      35
+    ]
+  },
+  {
+    "inspect": "Moving"
+  },
+  {
+    "assertVisible": "Seen 1!"
+  },
+  {
+    "pointerDown": [
+      60,
+      35
+    ]
+  },
+  {
+    "pointerUp": [
+      60,
+      35
+    ]
+  },
+  {
+    "inspect": "Static"
+  }
+]

@@ -1,0 +1,6 @@
+[
+  {"click":"Save"},
+  {"assertVisible":"Log item=C action=save item=D."},
+  {"click":"Save"},
+  {"assertVisible":"Log item=C action=save item=D. item=C action=save item=D."}
+]

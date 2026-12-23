@@ -302,7 +302,8 @@ variants!(Selection {
     2 => Selected(x),
     3 => Proposal,
     4 => Validity(x),
-    5 => Entry(x)
+    5 => Entry(x),
+    6 => ControlledProposal(x)
 });
 variants!(SelectAction {
     0 => Toggle,
@@ -314,7 +315,9 @@ variants!(SelectAction {
     6 => Pick(x),
     7 => Reset(x),
     8 => Apply(x),
-    9 => Restore
+    9 => Restore,
+    10 => PageUp,
+    11 => PageDown
 });
 variants!(Expr {
     0 => Select{field,slot,read,initial},
@@ -357,7 +360,8 @@ variants!(CssOp {
     0 => Translate(x),
     1 => Rotate(x),
     2 => Scale(x),
-    3 => Matrix(x)
+    3 => Matrix(x),
+    4 => ViewportTranslate(x)
 });
 variants!(CssValue {
     0 => Scalar(x),
@@ -387,10 +391,11 @@ macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($head:ident),* ; $($fie
  impl Wire for Bindings{
  fn put(&self,w:&mut Writer){
  let point=self.popup_x.is_some() || self.popup_y.is_some();
- let standard=!self.standard.is_empty(); let extra=self.popover.is_some() || self.selection.is_some() || self.reset_action.is_some() || self.lazy_editor || standard || point || self.windowed || self.scrollbars || self.gestures.is_some();
+ let standard=!self.standard.is_empty(); let ext=self.overlay_tab_anchor as u8 | ((self.overlay_trap_focus as u8)<<2) | ((self.popup_cross_offset.is_some() as u8)<<1); let extra=ext!=0 || self.aria_sort.is_some() || self.skip_restore || self.render_root || self.dismiss_within || self.overlay_pixel_snap || self.popup_gap_field.is_some() || self.manual_overlay || self.popover.is_some() || self.selection.is_some() || self.reset_action.is_some() || self.lazy_editor || standard || point || self.windowed || self.scrollbars || self.gestures.is_some();
  let mask=((extra as u64)<<63) $(| ((self.$opt.is_some() as u64)<<$bit))*;
  mask.put(w);
- if extra { self.gestures.put(w); 0u8.put(w); ((self.scrollbars as u8) | ((self.windowed as u8)<<1) | ((point as u8)<<2) | ((standard as u8)<<3) | ((self.popover.is_some() as u8)<<4) | ((self.lazy_editor as u8)<<5) | ((self.reset_action.is_some() as u8)<<6) | ((self.selection.is_some() as u8)<<7)).put(w); if let Some(s)=&self.selection{s.put(w);} if let Some(reset)=&self.reset_action{reset.put(w);} if standard { self.standard.put(w); } if point {self.popup_x.put(w); self.popup_y.put(w);} if let Some(popover)=&self.popover {popover.put(w);} }
+ if extra { self.gestures.put(w); (((ext!=0) as u8)<<7 | (self.aria_sort.is_some() as u8)<<6 | (self.skip_restore as u8)<<5 | (self.render_root as u8)<<4 | (self.dismiss_within as u8)<<3 | (self.overlay_pixel_snap as u8)<<2 | self.manual_overlay as u8 | (self.popup_gap_field.is_some() as u8)<<1).put(w); if ext!=0 {ext.put(w);if let Some(x)=&self.popup_cross_offset{x.put(w);}}
+ if let Some(sort)=&self.aria_sort {sort.put(w);} if let Some(gap)=&self.popup_gap_field {gap.put(w);} ((self.scrollbars as u8) | ((self.windowed as u8)<<1) | ((point as u8)<<2) | ((standard as u8)<<3) | ((self.popover.is_some() as u8)<<4) | ((self.lazy_editor as u8)<<5) | ((self.reset_action.is_some() as u8)<<6) | ((self.selection.is_some() as u8)<<7)).put(w); if let Some(s)=&self.selection{s.put(w);} if let Some(reset)=&self.reset_action{reset.put(w);} if standard { self.standard.put(w); } if point {self.popup_x.put(w); self.popup_y.put(w);} if let Some(popover)=&self.popover {popover.put(w);} }
  $(if let Some(v)=&self.$opt{v.put(w)})*
  $(self.$head.put(w);)*
  // Reserved bytes. Retired edge listeners are not a valid source of events.
@@ -421,12 +426,14 @@ macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($head:ident),* ; $($fie
  let extra=mask>>63 != 0;
  let mask=mask & !(1u64<<63);
  if mask & !(0u64 $(| (1u64<<$bit))*) !=0{return Err(BAD)}
- let (gestures,flags)=if extra {
+ let (gestures,aria_sort,skip_restore,render_root,dismiss_within,overlay_pixel_snap,manual_overlay,overlay_tab_anchor,overlay_trap_focus,popup_cross_offset,popup_gap_field,flags)=if extra {
  let gestures=r.get()?;
- // Reserved byte for the removed viewport callback.
- if r.get::<u8>()?!=0{return Err(BAD)}
- (gestures,r.get::<u8>()?)
- } else {(None,0)};
+ let overlay=r.get::<u8>()?;
+ let ext=if overlay&128!=0{let x=r.get::<u8>()?;if !(1..=7).contains(&x){return Err(BAD)} x}else{0}; let cross=if ext&2!=0{Some(r.get()?)}else{None};
+ let sort=if overlay&64!=0{Some(r.get()?)}else{None};
+ let gap=if overlay&2!=0{Some(r.get()?)}else{None};
+ (gestures,sort,overlay&32!=0,overlay&16!=0,overlay&8!=0,overlay&4!=0,overlay&1!=0,ext&1!=0,ext&4!=0,cross,gap,r.get::<u8>()?)
+ } else {(None,None,false,false,false,false,false,false,false,None,None,0)};
 
  let selection=if flags&128!=0{Some(r.get::<[String;3]>()?)}else{None};
  let reset_action=if flags&64!=0{Some(r.get::<String>()?)}else{None};
@@ -443,7 +450,7 @@ macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($head:ident),* ; $($fie
  let (scrollbars,windowed)=(flags&1!=0,flags&2!=0);
  let mut inert=None;let mut aria_busy=None;let mut role_field:Option<String>=None;let mut authored_role=None;let mut vector_fields=None;let mut href_field:Option<(String,Option<String>)>=None;let mut choice_name=None;let mut choice_value=None;let mut entry_name=None;let mut entry_value=None;let mut form_id=None; let mut no_validate=false;
  let popover=if flags&16!=0{Some(r.get()?)}else{None};
- let result=Self{popover,selection,reset_action,lazy_editor:flags&32!=0,standard,gestures,scrollbars,windowed,popup_x,popup_y,$($opt:if mask&(1<<$bit)!=0{Some(r.get()?)}else{None},)* $($head:r.get()?,)* keys: { match r.get::<[u8;4]>()? {
+ let result=Self{aria_sort,skip_restore,render_root,dismiss_within,overlay_pixel_snap,manual_overlay,overlay_tab_anchor,overlay_trap_focus,popup_cross_offset,popup_gap_field,popover,selection,reset_action,lazy_editor:flags&32!=0,standard,gestures,scrollbars,windowed,popup_x,popup_y,$($opt:if mask&(1<<$bit)!=0{Some(r.get()?)}else{None},)* $($head:r.get()?,)* keys: { match r.get::<[u8;4]>()? {
     [0,0,0,0]=>{},
     [tag @ 2..=129,skip @ 0..=1,owner @ 0..=1,entry @ 0..=2] if tag>=3 || skip|owner|entry!=0=>{
         if (tag-2)&64!=0 {inert=Some(r.get()?);}
@@ -463,6 +470,14 @@ macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($head:ident),* ; $($fie
     2=>Some(r.get()?),
     _=>return Err(BAD)
  }};
+ for (i,&(start,len,bound,ref name,parent,_)) in result.run_ids.iter().enumerate(){
+     let end=start.checked_add(len).ok_or(BAD)?;
+     if end as usize>result.runs.len() || parent as usize>i || (bound && name.is_empty()){return Err(BAD)}
+     if parent>0{
+         let ancestor=&result.run_ids[parent as usize-1];
+         if ancestor.0>start || ancestor.0+ancestor.1<end{return Err(BAD)}
+     }
+ }
  if let Some(fields)=&result.vector_fields && (result.vector.is_some() || !fields.iter().any(|f|f.0) || fields.iter().any(|f|f.1.is_empty())){return Err(BAD)}
  if result.href_field.is_some() && result.href.is_some(){return Err(BAD)}
  if result.selection.as_ref().is_some_and(|s|s.iter().any(String::is_empty) || result.reset_action.is_none() || s[1]==s[2]){return Err(BAD)}
@@ -542,6 +557,7 @@ bindings!(
     60: button_action,
     61: popup,
     62: range_step;
+    run_ids,
     runs,
     inline,
     byte,
@@ -604,6 +620,10 @@ impl Wire for Effects {
         self.mask.put(w);
         self.opacity.put(w);
         self.z.put(w);
+        if !self.clip_polygon.is_empty() {
+            5u8.put(w);
+            self.clip_polygon.put(w);
+        }
         let composite = self.composite != Composite::default();
         if composite || self.layer_background.is_some() || self.layer_mask.is_some() {
             if !self.underlays.is_empty() {
@@ -643,7 +663,16 @@ impl Wire for Effects {
         let z = r.get()?;
         let mut composite = Composite::default();
         let mut underlays: Vec<LayerFill> = Vec::new();
-        let (gradient, layer_background, layer_mask) = match r.get::<u8>()? {
+        let mut tag = r.get::<u8>()?;
+        let mut clip_polygon: Vec<[f32; 2]> = Vec::new();
+        if tag == 5 {
+            clip_polygon = r.get()?;
+            if !super::valid_clip_polygon(&clip_polygon) {
+                return Err(BAD);
+            }
+            tag = r.get()?;
+        }
+        let (gradient, layer_background, layer_mask) = match tag {
             0 => (None, None, None),
             1 => (Some(r.get()?), None, None),
             tag @ (2..=4) => {
@@ -676,6 +705,7 @@ impl Wire for Effects {
             _ => return Err(BAD),
         };
         let value = Self {
+            clip_polygon,
             motion,
             overlay,
             mask,
@@ -782,6 +812,12 @@ record!(Plan {
 impl Wire for crate::ContextSource {
     fn put(&self, w: &mut Writer) {
         match self {
+            Self::SlotProp { port, site, field } => {
+                ((u32::MAX - 1) as usize).put(w);
+                port.put(w);
+                site.put(w);
+                field.put(w)
+            }
             Self::Provider(site, field) => {
                 site.put(w);
                 field.put(w)
@@ -794,7 +830,13 @@ impl Wire for crate::ContextSource {
     }
     fn read(r: &mut Reader) -> R<Self> {
         let site = r.get::<usize>()?;
-        Ok(if site == u32::MAX as usize {
+        Ok(if site == (u32::MAX - 1) as usize {
+            Self::SlotProp {
+                port: r.get()?,
+                site: r.get()?,
+                field: r.get()?,
+            }
+        } else if site == u32::MAX as usize {
             Self::Absent(r.get()?)
         } else {
             Self::Provider(site, r.get()?)
@@ -1029,6 +1071,21 @@ impl<'a> Archive<'a> {
             styles: r.get()?,
         };
         r.end()?;
+        if let Some((bound, token)) = &v.bindings.aria_sort
+            && (v.source_tag != "th"
+                || !matches!(
+                    v.bindings.role.as_deref(),
+                    Some("columnheader" | "rowheader")
+                )
+                || token.is_empty()
+                || !bound
+                    && !matches!(
+                        token.as_str(),
+                        "none" | "ascending" | "descending" | "other"
+                    ))
+        {
+            return Err(BAD);
+        }
         Ok(v)
     }
     fn style_value(&self, i: usize, budget: &mut usize) -> R<Paint> {

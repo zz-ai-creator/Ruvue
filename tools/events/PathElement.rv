@@ -1,0 +1,37 @@
+<template>
+  <window width="360px" height="180px">
+    <div @click="choose">
+      <button><span>One</span></button>
+      <button tabindex="-1"><span>Two</span></button>
+      <button class="locked" disabled tabindex="0">Locked</button>
+      <button class="muted" aria-disabled="true">Muted</button>
+    </div>
+    <text>Log {{ log }}!</text>
+  </window>
+</template>
+<script lang="rust">
+#[derive(Default)]
+struct State { log:String }
+impl State {
+    fn choose(&mut self, event:PointerEvent) {
+        let root = event.current_target().unwrap().as_element().unwrap();
+        let locked = root.query_selector(".locked").unwrap().unwrap();
+        let muted = root.query_selector(".muted").unwrap().unwrap();
+        if !locked.disabled() || !locked.has_attribute("disabled") ||
+            locked.get_attribute("tabindex").as_deref() != Some("0") ||
+            muted.disabled() || muted.has_attribute("disabled") || muted.has_attribute("tabindex") { return; }
+        for target in event.composed_path() {
+            if Some(target.element) == event.current_target().map(|t|t.element) { break; }
+            if let Some(node) = target.as_element() {
+                if node.matches("button").unwrap_or(false) {
+                    if node.has_attribute("tabindex") {
+                        self.log.push_str(&node.get_attribute("tabindex").unwrap());
+                    }
+                    self.log.push_str(&node.text_content());
+                    break;
+                }
+            }
+        }
+    }
+}
+</script>

@@ -31,7 +31,7 @@ with sync_playwright() as pw:
         const leaf=document.body.appendChild(document.createElement("button"))
         const trace=[]
         for (const [node,key] of [[window,"W"],[document,"D"],[leaf,"T"]]) {
-            for (const type of ["ink","load","proposal"]) {
+            for (const type of ["ink","load","Load","proposal"]) {
                 for(const capture of [true,false])node.addEventListener(type,e=>{
                     if(e.isTrusted)return
                     const path=e.composedPath()
@@ -44,6 +44,9 @@ with sync_playwright() as pw:
         }
         const accepted=leaf.dispatchEvent(new PointerEvent("ink",{bubbles:true,cancelable:true}))
         leaf.dispatchEvent(new Event("load"))
+        leaf.dispatchEvent(new Event("load",{bubbles:true}))
+        document.dispatchEvent(new Event("load",{bubbles:true}))
+        document.dispatchEvent(new Event("Load",{bubbles:true}))
         document.dispatchEvent(new CustomEvent("proposal",{bubbles:true}))
         return {accepted,trace}
     }""")
@@ -53,6 +56,11 @@ with sync_playwright() as pw:
         ["ink","T",2,"W",False], ["ink","t",2,"W",False],
         ["ink","d",3,"W",True], ["ink","w",3,"W",True],
         ["load","D",1,"D",False], ["load","T",2,"D",False], ["load","t",2,"D",False],
+        ["load","D",1,"D",False], ["load","T",2,"D",False], ["load","t",2,"D",False],
+        ["load","d",3,"D",False],
+        ["load","D",2,"D",False], ["load","d",2,"D",False],
+        ["Load","W",1,"W",False], ["Load","D",2,"W",False],
+        ["Load","d",2,"W",False], ["Load","w",3,"W",False],
         ["proposal","W",1,"W",False], ["proposal","D",2,"W",False],
         ["proposal","d",2,"W",False], ["proposal","w",3,"W",False],
     ], propagation

@@ -15,6 +15,9 @@ if (editor) {
   perf.mark("start")
   perf.measure("duration","start")
   const entry:number|undefined=perf.getEntriesByName("duration")[0]?.duration
+  const scrollingArea: number | null = editor.scrollWidth
+  // @ts-expect-error The scrolling area is a read-only layout measurement.
+  editor.scrollWidth = 120
   editor.scrollBy({left:1,behavior:"smooth"})
   const ctx=editor.getContext("2d")
   ctx?.arc(5,5,2,0,Math.PI)
@@ -91,6 +94,25 @@ if (editor) {
     e.currentTarget.media
   }},{capture:true,once:true})
   view.addEventListener("resize",e=>{e.currentTarget?.performance.now();e.stopPropagation()})
+  document.addEventListener("click",function(e){
+    const button:number=e.button
+    const phase:2=e.AT_TARGET
+    e.currentTarget?.getElementById("leaf")
+    // @ts-expect-error Document has no element click method.
+    e.currentTarget?.click()
+  },true)
+  view.addEventListener("focus", e=>{
+    e.currentTarget?.performance.now()
+    e.relatedTarget
+    // @ts-expect-error Captured focus can target an element.
+    e.target.performance.now()
+  },true)
+  view.addEventListener("keydown",e=>{
+    const key:string=e.key
+    e.currentTarget?.performance.now()
+    // @ts-expect-error Keyboard events have no pointer id.
+    e.pointerId
+  })
   document.addEventListener("visibilitychange",e=>e.target.visibilityState)
   const token=new view.AbortController().signal
   token.addEventListener("notice",e=>{const kind:"notice"=e.type;e.currentTarget?.throwIfAborted()})
@@ -155,7 +177,22 @@ if (editor) {
 document.getElementById("missing").focus()
 
 import { Event as HostEvent, CustomEvent as HostCustomEvent } from "ruvue/host"
+const standalone = new document.defaultView.EventTarget()
+standalone.addEventListener("message", function (event) {
+    const current: typeof standalone = this
+    const path: typeof standalone[] = event.composedPath()
+    if (event.target === current && path.length === 1) event.preventDefault()
+}, { once: true, passive: false })
+const dispatched: boolean = standalone.dispatchEvent(new HostCustomEvent("message", { detail: 1 }))
+new document.defaultView.FocusEvent("focus", { relatedTarget: standalone })
+// @ts-expect-error A standalone EventTarget has no element activation behavior.
+standalone.click()
+// @ts-expect-error Only an event can be dispatched.
+standalone.dispatchEvent({ type: "message" })
+// @ts-expect-error A standalone target cannot be the submitter of an HTML form.
+new document.defaultView.SubmitEvent("submit", { submitter: standalone })
 const local = document.getElementById("local")!
+const clickResult: void = local.click()
 const saved = new HostCustomEvent("Save", { detail: { id: 1 }, cancelable: true })
 local.addEventListener("Save", (event: typeof saved) => {
     const id: number = event.detail.id

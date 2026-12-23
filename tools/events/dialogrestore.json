@@ -1,0 +1,71 @@
+[
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "Open"
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "assertFocused": "Close"
+  },
+  {
+    "key": "Escape"
+  },
+  {
+    "assertFocused": null
+  },
+  {
+    "assertVisible": "LogF!"
+  },
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "After"
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "assertFocused": "Inside"
+  },
+  {
+    "key": "Escape"
+  },
+  {
+    "assertFocused": "After"
+  },
+  {
+    "key": "Shift+Tab"
+  },
+  {
+    "assertFocused": "Open"
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "assertFocused": "Close"
+  },
+  {
+    "key": "Space"
+  },
+  {
+    "assertFocused": null
+  },
+  {
+    "assertVisible": "LogFF!"
+  },
+  {
+    "key": "Shift+Tab"
+  },
+  {
+    "assertFocused": "Open"
+  },
+  {
+    "assertVisible": "LogFFF!"
+  }
+]

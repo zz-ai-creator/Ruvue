@@ -1,0 +1,27 @@
+<script setup lang="js">
+import Inside from "./PathLeafJS.rv"
+import {document} from "ruvue/host"
+const log=ref("")
+function parent(e){
+  const path=e.composedPath()
+  if(e.target!==document.getElementById("leaf"))return
+  log.value+=path[path.length-2]===document && path[path.length-1]===document.defaultView &&
+    e.currentTarget===document.getElementById("outer") && e.defaultPrevented?"P":"?"
+}
+function nested(e){
+  const current=e.currentTarget
+  const path=e.composedPath()
+  const leaf=document.getElementById("leaf")
+  if(!leaf)throw Error("Missing leaf")
+  leaf.click()
+  log.value+=e.currentTarget===current && e.eventPhase===2 && !e.defaultPrevented &&
+    e.composedPath().every((node,i)=>node===path[i]) && e.composedPath().length===path.length?"N":"?"
+}
+</script>
+<template>
+  <window width="460px" height="300px">
+    <div id="outer" @click="parent"><Inside/></div>
+    <button @click="nested">Nested</button>
+    <text>Parent{{ log }}!</text>
+  </window>
+</template>

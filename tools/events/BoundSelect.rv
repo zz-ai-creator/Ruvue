@@ -1,11 +1,11 @@
 <script lang="rust">
 #[derive(Default)]
-struct State { log:String, required:bool }
+struct State { pending:String, log:String, required:bool }
 impl State {
     fn selected(&self)->Option<String> { None }
     fn blank(&self)->Option<String> { Some(String::new()) }
-    fn input(&mut self,e:Event){self.log.push_str(&format!(" I{}",e.target().value.as_deref().unwrap_or_default()))}
-    fn changed(&mut self,e:Event){self.log.push_str(&format!(" C{}",e.target().value.as_deref().unwrap_or_default()))}
+    fn input(&mut self,e:Event){self.pending.push_str(&format!(" I{}",e.target().value.as_deref().unwrap_or_default()))}
+    fn changed(&mut self,e:Event){self.log.push_str(&self.pending);self.pending.clear();self.log.push_str(&format!(" C{}",e.target().value.as_deref().unwrap_or_default()))}
 }
 </script>
 <template>

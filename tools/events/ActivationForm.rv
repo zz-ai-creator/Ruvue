@@ -1,0 +1,28 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { first:String, last:String, log:String }
+impl State {
+    fn outer(&mut self){self.log.push_str(" K");}
+    fn invalid(&mut self,id:String){self.log.push_str(&format!(" I{id}"));}
+    fn submit(&mut self,id:String){self.log.push_str(&format!(" S{id}"));}
+    fn reset(&mut self){self.log.push_str(" R");}
+    fn clicked(&mut self){self.log.push_str(" C");}
+    fn unexpected(&mut self){self.log.push_str(" !");}
+}
+</script>
+<template>
+  <window width="660px" height="430px">
+    <form @keyup.a="outer()" aria-label="Details" @invalid.capture="invalid($event.target.id)" @submit.prevent="submit($event.submitter.id)" @reset.prevent="reset()">
+      <input id="first" aria-label="First" required v-model="first" @invalid.prevent="clicked()"/>
+      <input id="last" aria-label="Last" required v-model="last"/>
+      <button id="send" type="submit" @keyup.a="$event.currentTarget.click()" @click="clicked()">Send</button>
+      <button id="stop" type="submit" @keyup.a="$event.currentTarget.click()" @click.prevent="clicked()">Stop</button>
+      <button type="reset" @keyup.a="$event.currentTarget.click()" @click="clicked()">Reset</button>
+    </form>
+    <text>Log{{ log }}!</text>
+  </window>
+</template>
+<style scoped>
+form { display:flex; flex-direction:column; gap:6px; }
+button { width:160px; height:34px; }
+</style>

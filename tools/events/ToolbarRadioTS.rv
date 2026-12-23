@@ -1,0 +1,30 @@
+<template>
+  <window title="Roles" width="300px" height="160px">
+    <div role="toolbar" aria-label="Format" @click="select">
+      <div role="radiogroup" aria-label="Alignment">
+        <button type="button" role="radio" id="tags" :aria-checked="checked" :name="group" :value="item" :tabindex="zero">Tags</button>
+        <button type="button" role="radio" aria-checked="false" disabled>Disabled</button>
+        <button type="button" role="radio" aria-checked="false" tabindex="-1">Skipped</button>
+        <button type="button" role="radio" id="end" aria-checked="false" name="align" value="right" @keydown.enter.prevent="cancel()">End</button>
+      </div>
+    </div>
+    <span>Selection {{ log }}.</span>
+  </window>
+</template>
+<script setup lang="ts">
+import {document} from "ruvue/host"
+const zero=ref(0)
+function cancel(){}
+const log=ref("")
+const checked=ref(false)
+const group=ref("extras")
+const item=ref("tags")
+function select(event:PointerEvent){
+  const node=document.getElementById(event.target.id)
+  if(!node)return
+  log.value=(node.getAttribute("NAME")??"-")+"="+(node.getAttribute("value")??"-")
+  checked.value=!checked.value
+  group.value=checked.value?"other":"extras"
+  item.value=checked.value?"more":"tags"
+}
+</script>

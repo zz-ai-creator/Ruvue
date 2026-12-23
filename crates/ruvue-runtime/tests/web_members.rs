@@ -156,6 +156,7 @@ fn registered_members() {
     let _ = WebElement::scroll_left;
     let _ = WebElement::scroll_to;
     let _ = WebElement::scroll_top;
+    let _ = WebElement::scroll_width;
     let _ = WebElement::select;
     let _ = WebElement::selected_text;
     let _ = WebElement::selection;

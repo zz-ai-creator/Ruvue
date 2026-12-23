@@ -1,0 +1,20 @@
+<script lang="rust">
+struct Props { prefix:Option<String> }
+enum Emit { Changed(String) }
+#[derive(Default)]
+struct State {}
+fn mounted(state:&mut State,props:&Props,tasks:&mut Tasks<State>){
+ let _=(state,props);
+ tasks.listen_document("outside","click",true,"outside").unwrap();
+ tasks.listen_document("down","mousedown",true,"down").unwrap();
+}
+impl State {
+ fn down(&mut self,event:MouseEvent)->Vec<Emit>{vec![Emit::Changed(format!("D{}",event.target().id))]}
+ fn outside(&mut self,event:MouseEvent,props:&Props,tasks:&mut Tasks<Self>)->Vec<Emit>{
+    tasks.cancel("down");
+    vec![Emit::Changed(if event.composed_path().iter().any(|t|t.id=="anchor"){"I".into()}else{props.prefix.clone().unwrap()})]
+ }
+}
+</script>
+<template><div id="anchor"><button id="a">Inside</button></div></template>
+

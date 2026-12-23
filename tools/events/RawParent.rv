@@ -1,0 +1,11 @@
+<script lang="rust">
+use crate::views::RawField;
+#[derive(Default)]
+struct State { draft:String }
+</script>
+<template>
+  <window width="360px" height="180px">
+    <RawField type="Title" v-model:move="draft"/>
+    <text>Draft {{ draft }}!</text>
+  </window>
+</template>

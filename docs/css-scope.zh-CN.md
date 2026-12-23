@@ -139,7 +139,7 @@ ruvue test crates/ruvue-backend-ruvis/examples/Styles.rv --backend ruvis --scena
 - `:placeholder-shown` 匹配带占位符且当前投影值为空的输入框和文本域。空格算作内容。自身、兄弟节点及祖先都可依赖此状态。`::placeholder` 单独控制占位符绘制。关系选择器内的 [disabled] 按候选控件实际禁用状态判断。
 - label 可保留与输入框并列的显式 span 子节点。控件前后的混合句子仍需显式文字节点。横向书写支持 inset-inline、inset-block 及各自的 start/end 长属性。translate 和 transform-origin 的单轴可通过 calc 混合百分比及像素，支持已解析的字体相对单位，尚不支持运动值中的视口相对长度。
 
-`:dir(ltr)` 和 `:dir(rtl)` 按最近的静态 HTML `dir` 匹配，缺省为 LTR。CSS `direction` 单独控制布局。`[dir]` 只检查当前元素。暂不支持根据内容自动推断方向和在关系过滤条件中使用方向谓词。
+`:dir(ltr)` 和 `:dir(rtl)` 按最近的 HTML `dir` 匹配，缺省为 LTR。动态绑定 `:dir` 支持小写字符串 `ltr` 和 `rtl`，缺省或空值恢复继承。更新后 `matches()` 和 CSS 读取相同的方向。CSS `direction` 单独控制布局。`[dir]` 只检查当前元素。暂不支持根据内容自动推断方向和在关系过滤条件中使用方向谓词。
 
 同一元素的连续状态伪类需同时满足，嵌套规则追加的状态也参与判断。指针对照覆盖悬停、按下、释放后保留焦点和移出。`:dir()` 按伪类权重参与级联。
 
@@ -230,6 +230,8 @@ disclosure.py 核对两个独立折叠区的键盘和鼠标操作、焦点顺序
 检测到 `run-styles` 后，嵌套 span 支持字体栈、纯色背景、下划线、上划线和删除线。`run-typography` 进一步支持逐段字距、OpenType 特性和可变轴。空绑定在样式表中保留对应位置，字形和可用轴取决于实际字体。
 
 `paragraph-style` 支持 word-spacing 长度、word-break（normal、break-all、keep-all）、overflow-wrap 和 word-wrap（normal、anywhere、break-word）、line-break（auto、normal、loose、strict、anywhere）。white-space 仍决定是否允许软换行。auto 使用 normal 的断行强度。
+当 `div` 内只有一个非空 `span`，且两侧只有可折叠的空白时，该 `span` 保留自己的文字布局节点，可独立设置 `line-height`。例如父级行高为 18px，唯一的 `span` 可设置为 24px。与其他文本片段混排时仍共享段落，暂不支持在同一行内为各片段分别设置行高。
+
 `text-language` 将继承的语言传给文字整形。`inline-direction` 与 `inline-context` 同时存在时，由原子行内盒组成的块容器可按 RTL 排序。具备 `inline-bidi` 时，原子子项可结合 LTR 或 RTL 使用 isolate、bidi-override 和 isolate-override。排序只作用于盒之间，不反转单个文字叶内部的字形，也不覆盖文字与独立控件混排。具备 `run-paragraphs` 和 `paragraph-style` 时，嵌套 span 可指定词距及断行规则。逐段 lang 还需要 `text-language`。无法映射的写法保留诊断。
 
 运行 `tools/css-compat/inline_bidi.py` 和 `tools/css-compat/run_paragraphs.py`，传入 CLI 路径和 `--browser PATH`，即可将两种 Rust 宿主与 Chrome 对照。前者验证 RGB，后者验证实际占用行数。前者加 `--adjacent` 可复测相邻复选框焦点框的影响。

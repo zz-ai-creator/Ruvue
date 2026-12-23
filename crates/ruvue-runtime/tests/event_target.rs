@@ -63,6 +63,60 @@ fn identity_capture_and_options() {
     );
 }
 #[test]
+fn standalone_target_takes_a_snapshot_per_phase_and_resets_immediate_stop() {
+    let router = Router::default();
+    let target = router.mount(None).unwrap();
+    let log = Rc::new(std::cell::RefCell::new(String::new()));
+    let record = |ch| {
+        let log = log.clone();
+        EventListener::new(move |_, _| log.borrow_mut().push(ch))
+    };
+    let listen = |at, listener: &EventListener, options| {
+        router
+            .add_event_listener(at, Kind::Click, listener, options)
+            .unwrap();
+    };
+    listen(target, &record('B'), Options::default());
+    let late = record('L');
+    let trace = log.clone();
+    let capture = EventListener::new(move |router, _| {
+        trace.borrow_mut().push('A');
+        router
+            .add_event_listener(target, Kind::Click, &late, Options::default())
+            .unwrap();
+    });
+    listen(
+        target,
+        &capture,
+        Options {
+            capture: true,
+            once: true,
+            ..Default::default()
+        },
+    );
+    let event = click();
+    router.dispatch_event(target, &event).unwrap();
+    log.borrow_mut().push('/');
+    router.dispatch_event(target, &event).unwrap();
+    let other = router.mount(None).unwrap();
+    let stop = EventListener::new(|_, ctx| ctx.stop_immediate_propagation());
+    listen(
+        other,
+        &stop,
+        Options {
+            once: true,
+            ..Default::default()
+        },
+    );
+    listen(other, &record('S'), Options::default());
+    let stopped = click();
+    router.dispatch_event(other, &stopped).unwrap();
+    assert_eq!(&*log.borrow(), "ABL/BL");
+    router.dispatch_event(other, &stopped).unwrap();
+    assert_eq!(&*log.borrow(), "ABL/BLS");
+}
+
+#[test]
 fn removal_and_nested_dispatch() {
     let router = Router::default();
     let el = router.mount(None).unwrap();
@@ -133,6 +187,41 @@ fn signal_removes_pending_listeners_and_preserves_first_registration() {
         None
     );
     a.abort();
+}
+
+#[test]
+fn abort_removes_all_listeners_before_callback_destructors_reenter() {
+    struct Redispatch(Rc<Router>, Element);
+    impl Drop for Redispatch {
+        fn drop(&mut self) {
+            self.0.dispatch(self.1, &click()).unwrap();
+        }
+    }
+
+    let controller = AbortController::new();
+    let router = Rc::new(Router::default());
+    let el = router.mount(None).unwrap();
+    let calls = Rc::new(Cell::new(0));
+    for _ in 0..2 {
+        let guard = Redispatch(router.clone(), el);
+        let count = calls.clone();
+        let listener = EventListener::new(move |_, _| {
+            let _ = &guard;
+            count.set(count.get() + 1);
+        });
+        router
+            .add_event_listener_with_signal(
+                el,
+                Kind::Click,
+                &listener,
+                Options::default(),
+                &controller.signal(),
+            )
+            .unwrap();
+    }
+    controller.abort();
+    assert_eq!(calls.get(), 0);
+    assert_eq!(Rc::strong_count(&router), 1);
 }
 
 #[test]

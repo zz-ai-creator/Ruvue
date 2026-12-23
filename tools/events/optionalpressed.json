@@ -1,0 +1,13 @@
+[
+  {"inspect": "Direct"},
+  {"inspect": "Getter"},
+  {"click": "Cycle"},
+  {"inspect": "Direct"},
+  {"inspect": "Getter"},
+  {"click": "Cycle"},
+  {"inspect": "Direct"},
+  {"inspect": "Getter"},
+  {"click": "Cycle"},
+  {"inspect": "Direct"},
+  {"inspect": "Getter"}
+]

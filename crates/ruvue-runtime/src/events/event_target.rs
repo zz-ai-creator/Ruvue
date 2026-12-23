@@ -1,27 +1,6 @@
 //! Synchronous EventTarget operations on a mounted router element.
 use super::*;
 
-/// Target-first path indices, shared with worker-side synthetic dispatch.
-pub(crate) fn propagation(len: usize, bubbles: bool) -> impl Iterator<Item = (usize, bool, Phase)> {
-    (0..len)
-        .rev()
-        .map(|i| {
-            (
-                i,
-                true,
-                if i == 0 {
-                    Phase::Target
-                } else {
-                    Phase::Capture
-                },
-            )
-        })
-        .chain(
-            (0..if bubbles { len } else { len.min(1) })
-                .map(|i| (i, false, if i == 0 { Phase::Target } else { Phase::Bubble })),
-        )
-}
-
 /// Clones refer to the same callback, like repeated references to a JS function.
 #[derive(Clone)]
 pub struct EventListener(Callback);
@@ -127,16 +106,22 @@ impl AbortController {
     pub fn signal(&self) -> AbortSignal {
         AbortSignal(self.0.clone())
     }
+    /// Remove all registrations tied to this signal before releasing callbacks.
+    /// A captured value can dispatch again from its destructor. That dispatch
+    /// cannot reach another listener removed by this abort.
     pub fn abort(&self) {
         if self.0.aborted.replace(true) {
             return;
         }
         let pending = self.0.listeners.take();
-        for (id, (tree, at)) in pending {
-            if let Some(nodes) = tree.upgrade() {
-                Router::remove_from(&nodes, at, Token(id));
-            }
-        }
+        // Captured values can dispatch from Drop. Unlink the whole signal first.
+        let retired: Vec<_> = pending
+            .into_iter()
+            .filter_map(|(id, (tree, at))| {
+                Router::take_listener(tree.upgrade()?.as_ref(), at, Token(id))
+            })
+            .collect();
+        drop(retired);
     }
 }
 

@@ -291,12 +291,9 @@ impl Module {
             .and_then(|a| a.live_event.clone());
         let live = live_type.as_deref();
         if let (Some(provided), Some(requested)) = (self.scope.event_interface, live)
-            && requested != "Event"
-            && !provided.split('|').any(|actual| {
-                actual == requested
-                    || requested == "MouseEvent"
-                        && matches!(actual, "PointerEvent" | "WheelEvent" | "DragEvent")
-            })
+            && !provided
+                .split('|')
+                .any(|actual| ruvue_web::events::listener_accepts(actual, requested))
         {
             return Err(Error::new(
                 at,
@@ -640,7 +637,13 @@ impl Module {
         a.value = format!("{item}.rvKey");
         Ok(())
     }
-    pub(crate) fn site(&mut self, n: &UiNode, setup: &mut Setup, module: usize) -> Result<usize> {
+    pub(crate) fn site(
+        &mut self,
+        n: &UiNode,
+        setup: &mut Setup,
+        module: usize,
+        spread: Option<(usize, &mut Vec<Attribute>)>,
+    ) -> Result<usize> {
         let parent = self.scope.site;
         let child = &self.modules[module - 1];
         let occurrence = self
@@ -767,6 +770,42 @@ impl Module {
             ));
         }
         let mut props = BTreeMap::new();
+        if let Some((owner, attrs)) = spread {
+            self.scope.site = owner;
+            for a in std::mem::take(attrs) {
+                let key = kebab(&a.name).replace('-', "_");
+                let Some((port, (_, &ty))) = child
+                    .props
+                    .iter()
+                    .enumerate()
+                    .find(|(_, (k, _))| **k == key)
+                else {
+                    attrs.push(a);
+                    continue;
+                };
+                if a.role != Role::Binding || child.models.contains(&key) {
+                    attrs.push(a);
+                    continue;
+                }
+                let name = a.value.trim();
+                let (field, actual) = if child.optional.contains(&key) {
+                    self.field(&format!("$optional.{name}"), a.byte)
+                        .or_else(|_| self.field(name, a.byte))?
+                } else {
+                    self.field(name, a.byte)?
+                };
+                if ty != actual {
+                    return Err(Error::new(a.byte, "Scoped slot prop type mismatch"));
+                }
+                site.context.push(ruvue_view::ContextSource::SlotProp {
+                    port,
+                    site: owner,
+                    field,
+                });
+                props.insert(key, Expr::Const(Scalar::Absent(ty)));
+            }
+            self.scope.site = parent;
+        }
         let mut handlers = vec![];
         let mut explicit_models = Vec::new();
         let explicit_update = |key: &str| {
@@ -1385,7 +1424,14 @@ impl Module {
             )
         });
         let open = bind(Selection::Open, Type::Bool);
-        let proposal = routed.then(|| bind(Selection::Proposal, Type::String));
+        let proposal = routed.then(|| {
+            let selection = if controlled {
+                Selection::ControlledProposal(data.iter().map(|v| v.0.clone()).collect())
+            } else {
+                Selection::Proposal
+            };
+            bind(selection, Type::String)
+        });
         let selected = data
             .into_iter()
             .map(|(v, _, _)| bind(Selection::Selected(v), Type::Bool))
@@ -1429,6 +1475,8 @@ impl Module {
             ("keydown.right.prevent", Next),
             ("keydown.up.prevent", Previous),
             ("keydown.left.prevent", Previous),
+            ("keydown.page-up.prevent", PageUp),
+            ("keydown.page-down.prevent", PageDown),
             ("keydown.home.prevent", First),
             ("keydown.end.prevent", Last),
             ("keydown.tab", Close),

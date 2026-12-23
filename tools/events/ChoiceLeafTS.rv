@@ -1,0 +1,18 @@
+<script setup lang="ts">
+import {document} from "ruvue/host"
+const picked=ref(false)
+const log=ref("")
+function input(e:Event){
+  log.value+=e.target===document.getElementById("child-box") && e.target.checked!==picked.value?"I":"?"
+}
+function changed(e:Event){
+  log.value+=e.currentTarget===document.getElementById("child-box") && e.target.checked===picked.value?"C":"?"
+}
+</script>
+<template>
+  <div>
+    <input id="child-box" aria-label="Pick" type="checkbox" v-model="picked" @input="input" @change="changed"/>
+    <text>Trace{{ log }}!</text>
+    <text v-if="picked">Selected</text>
+  </div>
+</template>

@@ -39,6 +39,53 @@ function bindAbort(state,cancel){
         refresh(state)
     }
 }
+// A parent can retain a target passed through CustomEvent.detail. Retire
+// the scope's listeners without invalidating the receiver's identity.
+const localReceivers=new WeakSet();
+let localTargets=new WeakMap();
+function localRows(target){
+    if(!localReceivers.has(target))throw TypeError("Expected a local EventTarget");
+    if(!localTargets.has(target))localTargets.set(target,new Set());
+    return localTargets.get(target);
+}
+function registerLocal(rows,row,signal){
+    if((signal&&!live)||row.fn==null||row.signal?.aborted||findLocal(rows,row.fn,row.capture,row.type))return;
+    // A retained standalone target can acquire new listeners after its
+    // original scope ends. In-flight snapshots from that scope still expire.
+    const scoped=live;
+    row.disposed=()=>scoped&&!live;
+    row.detach=()=>{
+        if(!rows.delete(row))return;
+        row.unlink?.();
+        if(signal)track(signal);
+        else environmentHandlers.delete(row.detach);
+    };
+    row.unlink=bindAbort(row.signal,row.detach);
+    rows.add(row);
+    if(signal)track(signal);
+    else if(scoped&&row.signal)environmentHandlers.add(row.detach);
+}
+class EventTarget {
+    static [Symbol.hasInstance](value){
+        return this===EventTarget ? __rvEventCore.isEventTarget(value)
+            : Function.prototype[Symbol.hasInstance].call(this,value);
+    }
+    constructor(){
+        localReceivers.add(this);
+        __rvEventCore.brand(this,"EventTarget");
+    }
+    addEventListener(type,fn){
+        registerLocal(localRows(this),listenerOptions(arguments));
+    }
+    removeEventListener(type,fn){
+        const rows=localRows(this),row=listenerOptions(arguments,true);
+        findLocal(rows,row.fn,row.capture,row.type)?.detach();
+    }
+    dispatchEvent(event){
+        const rows=localRows(this);
+        return dispatchLocal(this,event,false,()=>rows);
+    }
+}
 class AbortSignal {
     static [Symbol.hasInstance](value){return signals.has(value)}
     constructor(key){
@@ -76,12 +123,7 @@ class AbortSignal {
     }
     addEventListener(type,fn){
         const s=readSignal(this),row=listenerOptions(arguments);
-        if(!live||row.fn==null||row.signal?.aborted||findLocal(s.events,row.fn,row.capture,row.type))return;
-        row.disposed=()=>!live;
-        row.detach=()=>{if(s.events.delete(row)){row.unlink?.();track(s)}};
-        row.unlink=bindAbort(row.signal,row.detach);
-        s.events.add(row);
-        track(s);
+        registerLocal(s.events,row,s);
     }
     removeEventListener(type,fn){
         const s=readSignal(this),row=listenerOptions(arguments,true);

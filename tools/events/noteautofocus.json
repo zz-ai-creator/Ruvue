@@ -1,0 +1,62 @@
+[
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "First"
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "assertFocused": "Alpha"
+  },
+  {
+    "key": "Escape"
+  },
+  {
+    "assertFocused": "First"
+  },
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "Second"
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "assertFocused": "Beta"
+  },
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "Continue"
+  },
+  {
+    "key": "Shift+Tab"
+  },
+  {
+    "assertFocused": "Second"
+  },
+  {
+    "key": "Space"
+  },
+  {
+    "assertFocused": "Beta"
+  },
+  {
+    "clickAt": [
+      45,
+      86
+    ]
+  },
+  {
+    "assertFocused": "Continue"
+  },
+  {
+    "assertVisible": "Hits1"
+  }
+]

@@ -1,0 +1,12 @@
+[
+ {"key":"Tab"},{"assertFocused":"2a"},
+ {"key":"ArrowRight"},{"assertFocused":"2b"},
+ {"key":"ArrowDown"},{"assertFocused":"3a"},
+ {"key":"ArrowLeft"},{"assertFocused":"2b"},
+ {"key":"ArrowUp"},{"assertFocused":"2a"},
+ {"key":"ArrowLeft"},{"assertFocused":"1b"},
+ {"key":"ArrowLeft"},{"assertFocused":"1a"},
+ {"key":"ArrowLeft"},{"assertFocused":"3b"},
+ {"key":"ArrowRight"},{"assertFocused":"1a"},
+ {"assertVisible":"Log2b3a2b2a1b1a3b1a!"}
+]

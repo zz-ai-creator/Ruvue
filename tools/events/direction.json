@@ -1,4 +1,5 @@
 [
+ {"advanceMs":30},{"assertVisible":"Inherited RTL and explicit LTR"},
  {"inspect":"Article"},{"inspect":"Next"},{"click":"Article"},{"assertVisible":"Y"},
  {"inspect":"Article"},{"click":"Article"},{"assertVisible":"YY"}
 ]

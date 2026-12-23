@@ -1,0 +1,11 @@
+[
+  {"click":"Toggle"},
+  {"assertVisible":"TraceIC!"},
+  {"assertVisible":"Selected"},
+  {"click":"Toggle"},
+  {"assertVisible":"TraceICIC!"},
+  {"assertHidden":"Selected"},
+  {"click":"Pick"},
+  {"assertVisible":"TraceICICIC!"},
+  {"assertVisible":"Selected"}
+]

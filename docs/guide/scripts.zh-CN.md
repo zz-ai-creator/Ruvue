@@ -30,6 +30,10 @@ impl State {
 
 ## TypeScript
 
+给事件处理器标注类型时，使用 `import type { Event, EventTarget } from "ruvue/host"` 引入宿主接口。混合声明 `import { document, type EventTarget } from "ruvue/host"` 在运行时只绑定 `document`。类型导入的名称由 TypeScript 检查。派发示例见 [GlobalPhaseTS](../../tools/events/GlobalPhaseTS.rv)。
+
+移除正在播放动画的子树时，树内的监听器仍可能收到动画取消事件。[DetachedPathTS](../../tools/events/DetachedPathTS.rv) 中的路径止于被移除的面板。仍连接文档的元素通常会经过 Document 和 Window。小写 `load` 在 Document 结束。自定义事件名区分大小写，`Load` 仍按普通路径传播。
+
 ```vue
 <template>
   <window title="Counter" width="320px" height="180px">

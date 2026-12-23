@@ -1,0 +1,26 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { step:i32, seen:i32 }
+impl State {
+    fn next(&mut self){ self.step += 1; }
+    fn over(&mut self){self.seen+=1;}
+    fn finish(&mut self) {}
+}
+</script>
+<template>
+  <window width="400px" height="240px">
+    <button v-if="step === 0" @click="next()">Open</button>
+    <button v-if="step === 1" class="moving" @pointerover="over()" @animationend.self="finish()" @click="next()">Moving</button>
+    <button v-if="step === 2">Static</button>
+    <text>Seen {{ seen }}!</text>
+  </window>
+</template>
+<style>
+button {position:absolute;top:16px;left:16px;width:100px;height:40px;background-color:#ffffff;}
+button:hover {background-color:#123456;}
+.moving {animation: enter 100ms linear;}
+@keyframes enter {
+  from {transform: translateX(-140px);}
+  to {transform: translateX(0px);}
+}
+</style>

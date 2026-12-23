@@ -1,0 +1,31 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { one:bool, two:bool, count:i32 }
+impl State {
+ fn first(&mut self) {self.one=true;}
+ fn second(&mut self) {self.two=true;}
+ fn dismiss(&mut self) {self.one=false; self.two=false;}
+ fn hit(&mut self) {self.count+=1;}
+}
+</script>
+<template>
+ <window width="480px" height="420px">
+  <div class="anchor">
+   <button @click="first()">First</button>
+   <dialog popover="manual" placement="right-start" tab-order="anchor" width="180px" height="80px" autofocus v-model="one">
+    <div role="note" tabindex="-1" autofocus aria-label="Alpha" @keydown.escape="dismiss()">
+     <button>Inside</button>
+    </div>
+   </dialog>
+  </div>
+  <div class="anchor">
+   <button @click="second()">Second</button>
+   <dialog popover="manual" placement="right-start" tab-order="anchor" width="180px" height="80px" v-model="two">
+    <div role="note" tabindex="-1" autofocus aria-label="Beta" @focusout="dismiss()">Body</div>
+   </dialog>
+  </div>
+  <button @click="hit()">Continue</button>
+  <text>Hits{{ count }}</text>
+ </window>
+</template>
+<style scoped>.anchor{display:flex;width:150px;height:36px;}button{width:105px;height:32px;}</style>

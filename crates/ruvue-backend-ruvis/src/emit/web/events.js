@@ -42,8 +42,8 @@ function listener(el,args,remove) {
     const order=web(token,{subscribeScript:[type,capture,once,id,passive]});
     if (!order)
         return;
-    const row={order,type,capture,once,el,fn,id,passive,detach,invoke,token,
-        notify:e=>typeof fn==="function"?fn.call(e.currentTarget,e):fn.handleEvent(e)};
+    const row={document,order,type,capture,once,el,fn,id,passive,detach,invoke,token,
+        notify:e=>invokeListener(fn,__rvEventCore.eventState(e).currentTarget,e)};
     row.unlink=bindAbort(signal,()=>detach(row));
     row.receive=event=>{
         if(row.once)forget(row);
@@ -59,9 +59,9 @@ function listener(el,args,remove) {
 // Keep nested dispatch in the originating VM, including the per-element
 // click-in-progress guard. Explicit dispatchEvent remains independent.
 const clicking=new Set();
-function clickTemplateTarget(el){
+function clickElement(el){
     const id=tokenOf(el);
-    if(clicking.has(id))return;
+    if(clicking.has(id)||web(id,"disabled"))return;
     clicking.add(id);
     try {
         dispatchScriptEvent(el,new __rvEventCore.interfaces.PointerEvent("click",{
@@ -76,9 +76,11 @@ function clickTemplateTarget(el){
 // as Router. Clone each listener list only when entering that phase.
 function dispatchScriptEvent(el,event,notification=null) {
     const s=checkDispatch(event);
-    const route=web(tokenOf(el),{eventPath:s.bubbles});
-    if(!route)throw TypeError("Disconnected event target");
-    const [ids,steps]=route;
+    const route=web(tokenOf(el),{eventPath:[s.bubbles,s.type]});
+    // An unmounted wrapper can outlive its native node. Its retired
+    // listeners and any replacement with the same id are outside this path.
+    if(!route)return dispatchLocal(el,event,false,()=>undefined,null);
+    const [ids,steps,withWindow]=route;
     const fields=s.fields;
     const guards={
         key:fields?.key??null,button:fields?.button??null,
@@ -88,22 +90,48 @@ function dispatchScriptEvent(el,event,notification=null) {
     s.target=el;
     s.path=ids.map(reference);
     s.path.push(document);
-    if(s.type!=="load")s.path.push(defaultView);
-    const choice=s.type==="click" && fields?.button!==undefined
-        ? web(ids[0],"choiceBegin") : null;
+    if(withWindow)s.path.push(defaultView);
+    // One dispatch state, with the same logical path projected into the
+    // listening component's document. Nested dispatch owns its own cache.
+    const original=s.path;
+    const paths=new Map([[document,original]]);
+    let cursor=0;
+    s.project=owner=>{
+        const scope=typeof __rvEventScopes==="undefined"?null:
+            owner?__rvEventScopes.get(owner):__rvEventScopes.root;
+        let path=original;
+        if(scope){
+            path=paths.get(scope.document);
+            if(!path){
+                path=ids.map(scope.reference);
+                path.push(scope.document);
+                if(withWindow)path.push(scope.defaultView);
+                paths.set(scope.document,path);
+            }
+        }
+        s.path=path;
+        s.target=path[0];
+        s.currentTarget=path[cursor];
+    };
+    const activation=s.type==="click" && fields?.button!==undefined;
+    const choice=activation ? web(ids[0],"choiceBegin") : null;
     let completed=false;
     try {
         for(const [index,capture,phase] of steps){
             if(s.stopped)break;
+            cursor=index;
+            s.project(document);
             if(index>=ids.length){
                 const node=s.path[index];
-                if(node)localPhase(event,s,node,environmentRows.get(node)?.get(s.type),capture,phase);
+                if(node)localPhase(event,s,node,globalRoutes[index-ids.length].get(s.type),capture,phase);
                 continue;
             }
             s.phase=phase;
             s.currentTarget=s.path[index];
             if(index===0 && !capture && notification?.model){
-                invoke(()=>globalThis[notification.model](notification.row,event));
+                invoke(()=>notification.generation==null
+                    ? globalThis[notification.model](notification.row,event)
+                    : globalThis[notification.model](notification.row,notification.generation));
             }
             const group=registrations.get(ids[index]);
             const rows=Array.from(group??[]).filter(r=>r.type===s.type && r.capture===capture);
@@ -119,6 +147,7 @@ function dispatchScriptEvent(el,event,notification=null) {
                     if(!group.has(row) || !call("subscribed",String(row.id)))continue;
                     if(row.once)row.detach(row);
                     s.passive=row.passive;
+                    s.project(row.document);
                     row.invoke(()=>row.notify(event));
                     s.passive=false;
                     continue;
@@ -126,14 +155,15 @@ function dispatchScriptEvent(el,event,notification=null) {
                 j++;
                 const claim=web(ids[index],{templateClaim:[site,ids[0],[s.bubbles,s.cancelable,s.composed,s.canceled],guards]});
                 if(!claim)continue;
-                const [method,key,[stop,immediate,canceled,passive,click]]=claim;
+                const [method,key,[stop,immediate,canceled,passive,click],generation]=claim;
                 s.stopped ||= stop;
                 s.immediate ||= immediate;
                 s.canceled ||= canceled;
-                if(click)clickTemplateTarget(s.currentTarget);
+                if(click)clickElement(original[index]);
                 if(method){
                     s.passive=passive;
-                    invoke(()=>globalThis[method](key,event));
+                    invoke(()=>generation==null ? globalThis[method](key,event)
+                        : globalThis[method](key,generation,key,event));
                     s.passive=false;
                 }
             }
@@ -141,11 +171,31 @@ function dispatchScriptEvent(el,event,notification=null) {
         completed=true;
         return !s.canceled;
     } finally {
+        s.project=null;
+        s.target=el;
         finishDispatch(s);
         if(choice && web(ids[0],{choiceFinish:!completed || s.canceled})){
-            const [model,row]=choice;
+            const [model,row,generation]=choice;
             dispatchScriptEvent(el,new Event("input",{bubbles:true,composed:true}),{});
-            dispatchScriptEvent(el,new Event("change",{bubbles:true}),{model,row});
+            dispatchScriptEvent(el,new Event("change",{bubbles:true}),{model,row,generation});
+        } else if(activation && !choice && completed && !s.canceled){
+            const form=web(ids[0],"formActivation");
+            if(form){
+                const [owner,type,...invalid]=form;
+                if(invalid.length){
+                    let report;
+                    for(const id of invalid){
+                        const allowed=dispatchScriptEvent(reference(id),new Event("invalid",{cancelable:true}));
+                        if(allowed && report===undefined)report=id;
+                    }
+                    if(report!==undefined)web(ids[0],{formReport:report});
+                }else{
+                    const init={bubbles:true,cancelable:true};
+                    const action=type==="reset" ? new Event(type,init)
+                        : new __rvEventCore.interfaces.SubmitEvent(type,{...init,submitter:el});
+                    if(dispatchScriptEvent(reference(owner),action))web(ids[0],{formFinish:owner});
+                }
+            }
         }
     }
 }

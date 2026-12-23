@@ -1,0 +1,20 @@
+<script setup lang="ts">
+const selected=ref("a")
+const blank=ref("")
+const required=ref(false)
+const log=ref("")
+const pending=ref("")
+function input(value:string){pending.value+=" I"+value}
+function changed(value:string){pending.value+=" C"+value}
+function show(){log.value=pending.value}
+</script>
+<template>
+  <window width="640px" height="320px">
+    <select aria-label="Format" :required="required" :value="selected" @input="input($event.target.value)" @change="changed($event.target.value)">
+      <option disabled>Locked</option><option value="a">Alpha</option><option value="b">Beta</option><option value="c">Gamma</option>
+    </select>
+    <select aria-label="Empty" :value="blank"><option>First</option><option value="">Blank</option></select>
+    <button @click="show()">Show</button>
+    <text>Log{{ log }}</text>
+  </window>
+</template>

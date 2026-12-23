@@ -150,7 +150,7 @@ fn script_factory(m: &ruvue_compiler::rust::Module, exposed: &str) -> Option<Str
             .collect::<Vec<_>>()
             .join(",");
         format!(
-            "const __rvclock = __rvTimers(__rvobserve); const {{{imports}}} = __rvclock.scope(fn=>__rvNativeScope.listeners.add(fn));"
+            "const __rvclock = __rvTimers(__rvobserve); const {{document:__rvScopeDocument,{imports}}} = __rvclock.scope(fn=>__rvNativeScope.listeners.add(fn));"
         )
     };
     let references = if m.script_refs.is_empty() {
@@ -1390,9 +1390,9 @@ fn component_binding(m: &ruvue_compiler::rust::Module) -> String {
         for (i, (name, ty)) in m.props.iter().enumerate() {
             if m.models.contains(name) == model {
                 if m.optional.contains(name) {
-                    writeln!(init,"{name}:match _values.get({i}){{Some(Scalar::{ty:?}(v))=>Some(v.clone()),Some(Scalar::Absent(super::super::ruvue_runtime::view::Type::{ty:?}))=>None,_=>return Err(invalid())}},").unwrap();
+                    writeln!(init,"r#{name}:match _values.get({i}){{Some(Scalar::{ty:?}(v))=>Some(v.clone()),Some(Scalar::Absent(super::super::ruvue_runtime::view::Type::{ty:?}))=>None,_=>return Err(invalid())}},").unwrap();
                 } else {
-                    writeln!(init,"{name}:match _values.get({i}){{Some(Scalar::{ty:?}(v))=>v.clone(),_=>return Err(invalid())}},").unwrap();
+                    writeln!(init,"r#{name}:match _values.get({i}){{Some(Scalar::{ty:?}(v))=>v.clone(),_=>return Err(invalid())}},").unwrap();
                 }
             }
         }
@@ -1520,6 +1520,12 @@ fn component_binding(m: &ruvue_compiler::rust::Module) -> String {
             .unwrap();
         }
     }
+    let listener_actions = m
+        .actions
+        .iter()
+        .filter(|(_, a)| a.args.len() == 1 && a.event_index == Some(0))
+        .filter_map(|(name, a)| Some((name, a.live_event.as_deref()?)))
+        .collect::<Vec<_>>();
     let timer_actions = m
         .actions
         .iter()
@@ -1541,13 +1547,14 @@ fn component_binding(m: &ruvue_compiler::rust::Module) -> String {
         .replace("/* @task_init */", if tasks {",None"} else {""})
         .replace("// @task_impl", if tasks {r#"
     fn attach_tasks(&mut self, port:&super::super::ruvue_runtime::tasks::TaskPort, owner:&(String,String)) {
-        self.2=Some(super::super::ruvue_runtime::tasks::Tasks::attach(port,owner).with_actions(&/* @action_names */));
+        self.2=Some(super::super::ruvue_runtime::tasks::Tasks::attach(port,owner).with_actions(&/* @action_names */).with_listener_actions(&/* @listener_names */));
     }
     fn detach_tasks(&mut self){self.2.take();}
     fn take_task_action(&mut self,id:usize)->Option<&'static str>{self.2.as_mut()?.take_action(id)}
     fn deliver_task(&mut self,id:usize,clock:bool)->bool {
         self.2.as_mut().is_some_and(|tasks| tasks.deliver(&mut self.0,id,clock))
     }"#} else {""})
+        .replace("/* @listener_names */",&format!("{listener_actions:?}"))
         .replace("/* @action_names */",&format!("{timer_actions:?}"))
         .replace("/* @getters */", &getters)
         .replace("// @read", &read)

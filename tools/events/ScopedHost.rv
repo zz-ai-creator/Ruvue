@@ -1,0 +1,19 @@
+<template>
+  <window title="Scoped" width="480px" height="380px">
+    <div class="body">
+      <ScopedTrigger hint-id="help">
+        <template #default="trigger">
+          <TriggerButton v-bind="trigger" @focus="enter()">Save</TriggerButton>
+        </template>
+      </ScopedTrigger>
+      <ScopedTrigger hint-id="other"><button>Other</button></ScopedTrigger>
+      <text>Visits {{ visits }}</text>
+    </div>
+  </window>
+</template>
+<script lang="rust">
+use crate::views::{ScopedTrigger,TriggerButton};
+#[derive(Default)] struct State { visits:i32 }
+impl State {fn enter(&mut self){self.visits+=1;}}
+</script>
+<style>.body { padding: 80px; }</style>

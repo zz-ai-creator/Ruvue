@@ -1,0 +1,8 @@
+<script setup lang="ts">
+const selected=ref("a")
+</script>
+<template>
+  <select aria-label="Format" v-model="selected">
+    <option value="a">Alpha</option><option disabled>Locked</option><option value="b">Beta</option>
+  </select>
+</template>

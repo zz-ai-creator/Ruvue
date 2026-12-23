@@ -43,6 +43,7 @@ class WebElement {
     }
     querySelector(first){return reference(web(tokenOf(this),{first})?.[0])}
     querySelectorAll(all){return nodeList(web(tokenOf(this),{all}))}
+    click(){clickElement(this)}
     dispatchEvent(event){return dispatchScriptEvent(this,event)}
     addEventListener(type,fn){listener(this,arguments,false)}
     removeEventListener(type,fn){listener(this,arguments,true)}
@@ -98,6 +99,7 @@ class WebElement {
     releasePointerCapture(releasePointerCapture){return !!web(tokenOf(this),{releasePointerCapture})}
     set scrollTop(value){this.scrollTo({top:value})}
     set scrollLeft(value){this.scrollTo({left:value})}
+    get scrollWidth(){return web(tokenOf(this),"scrollWidth")}
     get offsetWidth(){return web(tokenOf(this),"offsetWidth")}
     get offsetHeight(){return web(tokenOf(this),"offsetHeight")}
     get scrollTop(){return this.#eventField("scrollTop",()=>web(tokenOf(this),"scrollTop"))}

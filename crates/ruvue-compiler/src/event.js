@@ -8,10 +8,14 @@ function brand(value,name){
     brands.set(value,name);
     return value;
 }
+function isEventTarget(value){
+    const kind=brands.get(value);
+    return kind==="EventTarget" || kind==="Element" || kind==="Window";
+}
 function reference(value,name){
     if(value===null)return null;
     const actual=brands.get(value);
-    if(actual===name || (name==="EventTarget" && (actual==="Element" || actual==="Window")))return value;
+    if(actual===name || (name==="EventTarget" && isEventTarget(value)))return value;
     throw TypeError("Expected "+name);
 }
 function eventState(event) {
@@ -165,5 +169,5 @@ class FormDataEvent extends Event {
     get formData(){return eventState(this).fields.formData}
 }
 interfaces.FormDataEvent=FormDataEvent;
-return {Event,CustomEvent,eventState,platform,brand,interfaces:Object.freeze(interfaces)};
+return {Event,CustomEvent,eventState,platform,brand,isEventTarget,interfaces:Object.freeze(interfaces)};
 })();

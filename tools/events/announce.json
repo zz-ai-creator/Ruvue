@@ -1,0 +1,5 @@
+[
+  {"advanceMs":30},{"assertVisible":"Saved, Undo"},{"inspect":"Notice"},
+  {"click":"Verify"},{"assertVisible":"Applied"},{"assertVisible":"Sizes 200!"},
+  {"click":"Grow"},{"assertVisible":"Sizes 200 260!"}
+]

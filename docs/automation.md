@@ -17,10 +17,13 @@ ruvue test crates/ruvue-backend-ruvis/examples/Automation.rv --backend ruvis --e
     {"type":"Ada"},
     {"assertValue":{"label":"User name","value":"Ada"}},
     {"assertEvents":[{"name":"update:modelValue","args":["Ada"]}]},
-    {"inspect":"Save"}
+    {"inspect":"Save"},
+    {"tree":true}
   ]
 }
 ```
+
+Use `{"tree":true}` to inspect the current frame without sending input or advancing the clock. The step returns `width`, `height`, `scale` and the same `elements` array as the tree command. Filter the array by type, ID or bounds for unnamed elements and repeated labels. It reflects the rendered scene, so it omits boxes with `display:none`.
 
 ## Discovery and execution
 

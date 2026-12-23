@@ -1,0 +1,22 @@
+[
+  {"key":"Tab"},
+  {"assertFocused":"First"},
+  {"assertHidden":{"role":"Button","label":"Middle"}},
+  {"inspect":{"role":"Button","label":"Middle"}},
+  {"key":"Tab"},
+  {"assertFocused":"Middle"},
+  {"assertBounds":{"label":"Middle","y":44}},
+  {"wheel":{"at":[100,60],"deltaY":-900}},
+  {"assertFocused":"Middle"},
+  {"assertHidden":{"role":"Button","label":"Middle"}},
+  {"inspect":{"role":"Button","label":"Middle"}},
+  {"key":"Tab"},
+  {"assertFocused":"Last"},
+  {"assertBounds":{"label":"Last","y":88}},
+  {"key":"Shift+Tab"},
+  {"assertFocused":"Middle"},
+  {"assertBounds":{"label":"Middle","y":44}},
+  {"key":"Shift+Tab"},
+  {"assertFocused":"First"},
+  {"assertBounds":{"label":"First","y":0}}
+]

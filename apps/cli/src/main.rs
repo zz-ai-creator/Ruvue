@@ -31,7 +31,7 @@ Use --host-features window,svg,png,clipboard-files,accessibility or ui-core,svg,
 Use --network-images for HTTP/HTTPS images in build, run, preview, tree, render or test.
 Ruvis preview accepts --width N --height N. Ruvis run/preview accept --smoke and Rust and script --watch.
 Tree/render/test accept --width N --height N --scale N --theme light|dark|system --motion system|reduce|no-preference. Tree and render also accept --advance-ms N.
-render [--output preview.png] | test --scenario FILE.json
+render [--output preview.png] | test (--scenario FILE.json | --matrix CASES.json)
 RUVUE_DEV_HOST=auto|required|off selects the development host.
 Default entry: Cargo.toml [package.metadata.ruvue], App.rv or App.vue.";
 fn main() -> ExitCode {

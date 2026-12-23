@@ -1,0 +1,4 @@
+[
+  {"click":"Install"},{"assertVisible":"LogFTCER!"},
+  {"click":"Replay"},{"assertVisible":"LogFTCERFTCER!"}
+]

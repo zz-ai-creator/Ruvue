@@ -1,0 +1,16 @@
+<template>
+  <window width="320px" height="240px">
+    <div role="toolbar" aria-label="Tools" aria-disabled="true">
+      <button @click="add()">A</button>
+      <button aria-disabled="false">B</button>
+      <button disabled aria-disabled="false">C</button>
+      <div aria-disabled="false"><button>D</button></div>
+    </div>
+    <span>Count {{ count }}</span>
+  </window>
+</template>
+<script lang="rust">
+#[derive(Default)]
+struct State { count:i32 }
+impl State { fn add(&mut self) { self.count+=1; } }
+</script>

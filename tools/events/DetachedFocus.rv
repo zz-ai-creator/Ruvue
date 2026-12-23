@@ -3,6 +3,7 @@
 struct State {
     shown:bool,
     log:String,
+    visits:i32,
     saved:Option<ruvue_runtime::app::WebElement>,
 }
 impl State {
@@ -12,6 +13,7 @@ impl State {
         }
         self.shown=!self.shown;
     }
+    fn focused(&mut self){self.visits+=1}
     fn probe(&mut self,tasks:&mut Tasks<Self>){
         let doc=tasks.host().document();
         let Some(saved)=&self.saved else {self.log.push('?');return};
@@ -25,9 +27,10 @@ impl State {
 <template>
   <window width="320px" height="240px">
     <button id="controller" @click="toggle()">Toggle</button>
-    <button id="entry" v-if="shown">Entry</button>
-    <button id="check" @click="probe()">Check</button>
+    <button id="entry" v-if="shown" @click="toggle()">Entry</button>
+    <button id="check" @focus="focused()" @click="probe()">Check</button>
     <text>Log{{ log }}!</text>
+    <text>Visits{{ visits }}!</text>
   </window>
 </template>
 <style>button{width:120px;height:32px}</style>

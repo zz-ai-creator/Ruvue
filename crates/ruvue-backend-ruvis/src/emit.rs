@@ -54,6 +54,7 @@ pub struct StaticNode {
     themed: bool,
     #[serde(skip)]
     motion_sensitive: bool,
+    viewport_sensitive: bool,
     #[serde(skip)]
     inherited_ids: Vec<usize>,
     #[serde(skip)]
@@ -74,6 +75,23 @@ fn appearance_query(rule: &ruvue_css::StyleRule) -> bool {
             .flat_map(|d| d.keyframes.iter().flatten())
             .any(|set| set.prefers_dark.is_some())
 }
+fn viewport_sensitive_rule(rule: &ruvue_css::StyleRule) -> bool {
+    rule.media.is_some()
+        || rule.media_upper.is_some()
+        || rule.landscape.is_some()
+        || !rule.viewport_ranges.empty()
+        || rule
+            .values
+            .iter()
+            .flat_map(|d| d.keyframes.iter().flatten())
+            .any(|f| {
+                f.media.is_some()
+                    || f.media_upper.is_some()
+                    || f.landscape.is_some()
+                    || !f.viewport_ranges.empty()
+            })
+}
+
 fn motion_sensitive_rule(rule: &ruvue_css::StyleRule) -> bool {
     rule.reduced_motion.is_some()
         || rule
@@ -509,7 +527,7 @@ fn local_variants(local: &[(&str, String)], mask: usize) -> Result<Vec<usize>, S
             return Err("Local attribute choices overlap the node's relation bits".into());
         }
         let alternatives =
-            if let Some((key, _)) = name.strip_prefix("@[data-").and_then(|n| n.split_once('=')) {
+            if let Some((key, _)) = name.strip_prefix("@[").and_then(|n| n.split_once('=')) {
                 let set = groups.entry(key).or_default();
                 *set |= bit;
                 *set
@@ -699,6 +717,10 @@ impl StaticUi {
                 for pair in body.split(',') {
                     let (key, flag) = pair.split_once(':').ok_or_else(bad)?;
                     let class = key.trim();
+                    if attr.spelling == ":dir" && matches!(class, "@[dir=rtl]" | "@[dir=ltr]") {
+                        choices.push((class, flag.trim().to_owned()));
+                        continue;
+                    }
                     if attr.spelling == "$classTokens"
                         && !crate::style::class_candidate(node, rules, class)
                     {
@@ -1032,6 +1054,11 @@ impl StaticUi {
                 } else {
                     group % motion_stride
                 };
+                let group = if ancestor.viewport_sensitive {
+                    group
+                } else {
+                    group / motion_stride * motion_stride + group % (2 << self.switches.len())
+                };
                 let g = if ancestor.themed { group } else { group & !1 };
                 ancestor
                     .lookup
@@ -1043,13 +1070,26 @@ impl StaticUi {
             // split the lookup when the preference can change a local rule
             // or the set of reachable parent IDs.
             let motion_sensitive = self.motion_media
-                && (applicable.iter().any(|rule| {
-                    motion_sensitive_rule(rule)
-                        && (!node.inline_children.is_empty()
-                            || rule.scope.is_none_or(|id| node.scopes.contains(&id)))
-                }) || parent.is_some_and(|i| self.nodes[i].motion_sensitive)
+                // The applicable set already checks scope per compound, including
+                // descendants beyond the local prefix of a :deep() selector.
+                && (applicable.iter().any(|rule| motion_sensitive_rule(rule)) || parent.is_some_and(|i| self.nodes[i].motion_sensitive)
                     && (0..motion_stride).any(|g| parent_ids(g) != parent_ids(g + motion_stride)));
+            // A breakpoint in an unrelated subtree must not multiply the
+            // local selector table. Keep full bands for media-dependent
+            // rules, including keyframes, and changing inherited inputs.
+            let stride = 2 << self.switches.len();
             let variants = bands << usize::from(motion_sensitive);
+            let compact = bands > 1
+                && node.inline_children.is_empty()
+                && !applicable.iter().any(|r| viewport_sensitive_rule(r))
+                && (parent.is_none_or(|i| !self.nodes[i].viewport_sensitive)
+                    || (0..=usize::from(motion_sensitive)).all(|m| {
+                        (0..stride).all(|slot| {
+                            let start = m * motion_stride + slot;
+                            let first = parent_ids(start);
+                            (1..bands).all(|b| parent_ids(b * stride + start) == first)
+                        })
+                    }));
             let groups = variants << self.switches.len();
             // If both appearances reach the same resolved parent styles and
             // no local declaration resets the scheme, the parent ID alone
@@ -1060,14 +1100,15 @@ impl StaticUi {
                     || applicable.iter().any(|r| {
                         appearance_query(r) || r.values.iter().any(|d| d.name == "color-scheme")
                     })
-                    || (0..groups).any(|g| parent_ids(g * 2) != parent_ids(g * 2 + 1)));
+                    || parent.is_some_and(|i| self.nodes[i].themed)
+                        && (0..groups).any(|g| parent_ids(g * 2) != parent_ids(g * 2 + 1)));
             for state in 0..(1usize << self.switches.len()) {
                 let active = bindings
                     .iter()
                     .filter_map(|&(class, mask)| (state & mask != 0).then_some(class))
                     .collect::<Vec<_>>();
                 for theme in 0..=usize::from(separate) {
-                    for index in 0..variants {
+                    for index in (0..variants).step_by(if compact { bands } else { 1 }) {
                         let landscape = index % bands >= sizes;
                         let sample = |points: &[f32], band: usize| {
                             if band == 0 {
@@ -1199,6 +1240,9 @@ impl StaticUi {
         }
         self.nodes.push(StaticNode {
             style_owner: owner,
+            viewport_sensitive: lookup
+                .last_key_value()
+                .is_some_and(|(&(g, _, _), _)| g % motion_stride >= (2 << self.switches.len())),
             motion_sensitive: lookup
                 .last_key_value()
                 .is_some_and(|(&(g, _, _), _)| g >= motion_stride),
@@ -1806,19 +1850,21 @@ mod reuse_tests {
         let n = &ui.nodes;
         for node in &n[..3] {
             assert!(!node.motion_sensitive);
-            assert_eq!(node.lookup.len(), 3);
         }
+        // The root is invariant. The width query changes the parent's
+        // style ID, so retain all reachable inputs on its child.
+        assert_eq!(n[0].lookup.len(), 1);
+        assert_eq!(n[1].lookup.len(), 3);
+        assert_eq!(n[2].lookup.len(), 3);
         assert!(n[3].motion_sensitive);
         for band in 0..3 {
             for (mode, color) in [(0, "#123456"), (1, "#abcdef")] {
-                let group = (band + 3 * mode) * 2;
-                let root = n[0].lookup[&(band * 2, 0, 0)];
+                let group = (band * usize::from(n[3].viewport_sensitive) + 3 * mode) * 2;
+                let root = n[0].lookup[&(0, 0, 0)];
                 let parent = n[3].lookup[&(group, n[3].inherited_ids[root], 0)];
-                let child_group = if n[4].motion_sensitive {
-                    group
-                } else {
-                    band * 2
-                };
+                let child_group = (band * usize::from(n[4].viewport_sensitive)
+                    + 3 * mode * usize::from(n[4].motion_sensitive))
+                    * 2;
                 let id = n[4].lookup[&(child_group, n[4].inherited_ids[parent], 0)];
                 assert_eq!(n[4].live_styles[id].svg_color(), color);
             }

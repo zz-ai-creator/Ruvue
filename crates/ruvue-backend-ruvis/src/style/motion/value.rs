@@ -67,15 +67,18 @@ pub(super) fn transform(v: &str) -> Option<Vec<CssOp>> {
         ops.push(
             p.parse_nested_block(|q| {
                 let pos = q.position();
-                while !q.is_exhausted() {
-                    q.next()?;
-                }
+                // The next read consumes the previous nested block. An
+                // is_exhausted lookahead rewinds before a trailing calc().
+                while q.next().is_ok() {}
                 operation::parse(
                     &name.to_ascii_lowercase(),
                     &crate::style::branches(q.slice_from(pos).trim(), ',')
                         .map(str::trim)
                         .collect::<Vec<_>>(),
-                    length,
+                    |v| {
+                        let m = crate::style::values::measure(v.trim())?;
+                        Some([m.px, m.percent, m.vw, m.vh])
+                    },
                 )
                 .ok_or_else(ParseError::<()>::unexpected_token)
             })
@@ -260,6 +263,25 @@ pub fn parse(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn viewport_translation_preserves_independent_bases() {
+        assert!(crate::style::values::measure("calc(0px - 100vw)").is_some());
+        assert_eq!(
+            transform("translateX(calc(0px - 100vw))"),
+            Some(vec![CssOp::ViewportTranslate([[0., 0., -1., 0.], [0.; 4]])])
+        );
+        assert_eq!(
+            transform("translate(100vw,calc(50% + 25vh))"),
+            Some(vec![CssOp::ViewportTranslate([
+                [0., 0., 1., 0.],
+                [0., 0.5, 0., 0.25]
+            ])])
+        );
+        assert_eq!(
+            transform("translateY(100%)"),
+            Some(vec![CssOp::Translate([[0.; 2], [0., 1.]])])
+        );
+    }
     #[test]
     fn turns_order_and_relative_lengths() {
         assert_eq!(

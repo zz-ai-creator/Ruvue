@@ -21,7 +21,7 @@ const defaultView=Object.freeze({
         const v=call("viewport"),focused=environment()?.focused;
         return {resize:v?.logical.join(","),focus:focused,blur:focused==null?null:!focused}
     },undefined,VIEWPORT|WINDOW),
-    ...__rvEventCore.interfaces,Path2D,DOMRect,DOMRectReadOnly,DOMPoint,DOMPointReadOnly,DOMMatrixReadOnly,DOMMatrix,AbortSignal,AbortController,ResizeObserver,IntersectionObserver,PerformanceObserver,requestAnimationFrame,cancelAnimationFrame,
+    ...__rvEventCore.interfaces,EventTarget,Path2D,DOMRect,DOMRectReadOnly,DOMPoint,DOMPointReadOnly,DOMMatrixReadOnly,DOMMatrix,AbortSignal,AbortController,ResizeObserver,IntersectionObserver,PerformanceObserver,requestAnimationFrame,cancelAnimationFrame,
     matchMedia(media){
         if(typeof media!=="string")throw TypeError("Expected a media query");
         if(web("0",{media})==null)return null;

@@ -1,0 +1,25 @@
+<template>
+ <window width="480px" height="300px">
+  <button @click="hit()">Before</button>
+  <div class="anchor">
+    <button @click="toggle()">More</button>
+    <dialog popover="manual" trap-focus placement="above-center" width="220px" height="100px" v-model="open" autofocus>
+      <div role="dialog" aria-modal="true" aria-label="Overflow" tabindex="0" autofocus @keydown.escape.prevent="toggle()">
+        <ul role="list"><li>Ada</li><li>Lin</li></ul>
+      </div>
+    </dialog>
+  </div>
+  <button @click="hit()">After</button>
+  <text>Hits{{ count }}</text>
+ </window>
+</template>
+<script lang="rust">
+
+struct State { open:bool, count:i32 }
+impl Default for State { fn default()->Self {Self {open:true,count:0}} }
+impl State {
+ fn hit(&mut self){ self.count+=1; self.open=false; }
+ fn toggle(&mut self){self.open=!self.open;}
+}
+</script>
+<style scoped>.anchor{display:flex;width:150px;height:36px;}button{width:105px;height:32px;}ul{list-style-type:none;margin:0;padding:0;}</style>

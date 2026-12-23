@@ -84,6 +84,9 @@ record!(Event, site, list, name, args, assign, next);
 impl Emit for ContextSource {
     fn emit(&self) -> String {
         match self {
+            Self::SlotProp { port, site, field } => {
+                format!("ContextSource::SlotProp{{port:{port},site:{site},field:{field}}}")
+            }
             Self::Provider(site, field) => format!("ContextSource::Provider({site},{field})"),
             Self::Absent(ty) => format!("ContextSource::Absent({})", ty.emit()),
         }
@@ -144,6 +147,9 @@ impl Emit for Selection {
             Selection::Entry(a) => format!("Selection::Entry({})", a.emit()),
             Selection::Validity(a) => format!("Selection::Validity({})", a.emit()),
             Selection::Proposal => "Selection::Proposal".into(),
+            Selection::ControlledProposal(a) => {
+                format!("Selection::ControlledProposal({})", a.emit())
+            }
             Selection::Open => "Selection::Open".into(),
             Selection::Selected(a) => format!("Selection::Selected({})", a.emit()),
         }
@@ -154,6 +160,8 @@ impl Emit for SelectAction {
         match self {
             SelectAction::Toggle => "SelectAction::Toggle".into(),
             SelectAction::Close => "SelectAction::Close".into(),
+            SelectAction::PageUp => "SelectAction::PageUp".into(),
+            SelectAction::PageDown => "SelectAction::PageDown".into(),
             SelectAction::Previous => "SelectAction::Previous".into(),
             SelectAction::Next => "SelectAction::Next".into(),
             SelectAction::First => "SelectAction::First".into(),

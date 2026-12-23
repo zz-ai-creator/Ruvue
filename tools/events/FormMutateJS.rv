@@ -1,0 +1,33 @@
+<script setup lang="js">
+const log=ref("")
+const value=ref("A")
+let previous=null
+function edit(e){
+    const data=e.formData
+    if(previous){
+        if(previous===data) log.value+=" reused"
+        previous.set("item","later")
+        if(previous.get("item")!=="later" || data.get("item")!=="A") log.value+=" stale"
+    }
+    previous=data
+    data.append("item","B")
+    data.append("extra","X")
+    data.set("item","C")
+    data.append("item","D")
+    data.delete("extra")
+}
+function read(e){
+    if(previous!==e.formData) log.value+=" identity"
+    for(const [k,v] of e.formData.entries()) log.value+=" "+k+"="+v
+    log.value+="."
+}
+</script>
+<template>
+  <window width="640px" height="320px" @formdata="read">
+    <form aria-label="Form" @formdata="edit">
+      <input aria-label="Item" name="item" v-model="value"/>
+      <button type="submit" name="action" value="save">Save</button>
+    </form>
+    <text>Log{{ log }}</text>
+  </window>
+</template>

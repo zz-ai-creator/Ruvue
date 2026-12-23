@@ -3,8 +3,9 @@ const selected=ref("a")
 const blank=ref("")
 const required=ref(false)
 const log=ref("")
-function input(value:string){log.value+=" I"+value}
-function changed(value:string){log.value+=" C"+value}
+const pending=ref("")
+function input(value:string){pending.value+=" I"+value}
+function changed(value:string){log.value+=pending.value+" C"+value;pending.value=""}
 </script>
 <template>
   <window width="640px" height="320px">

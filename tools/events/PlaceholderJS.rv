@@ -1,0 +1,22 @@
+<template>
+  <window width="320px" height="200px">
+    <input id="field" aria-label="Title" v-model="value" :placeholder="hint"/>
+    <input id="plain" aria-label="Other" v-model="other"/>
+    <button @click="read">Read</button>
+    <span>Seen {{ result }}!</span>
+  </window>
+</template>
+<script setup lang="js">
+import {document} from "ruvue/host"
+const value=ref("")
+const other=ref("")
+const hint=ref("First")
+const result=ref("")
+function read(){
+  const field=document.getElementById("field")
+  const plain=document.getElementById("plain")
+  if(!field || !plain || plain.hasAttribute("placeholder"))return
+  result.value=field.getAttribute("PlaceHolder")??""
+  hint.value="Next"
+}
+</script>

@@ -1,0 +1,30 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { open:bool, trace:String }
+impl State {
+ fn toggle(&mut self) { self.open=!self.open; }
+ fn left(&mut self,event:FocusEvent) {
+    let Some(root)=event.current_target().and_then(|t|t.as_element()) else { self.trace.push('X'); return };
+    let Some(target)=event.related_target() else { self.trace.push('N');return };
+    if target.clone().as_element().is_some(){ self.trace.push('C'); return }
+    let Some(node)=target.as_element() else {self.trace.push('M');return};
+    self.trace.push(if root.contains(&node){'I'}else{'O'});
+ }
+}
+</script>
+<template>
+ <window width="480px" height="300px">
+  <div class="anchor">
+   <button aria-describedby="info" @click="toggle()">Details</button>
+   <dialog popover="manual" placement="above-start" tab-order="anchor" cross-offset="-1px" pixel-snap width="200px" height="100px" v-model="open">
+    <div role="note" id="info" tabindex="-1" aria-label="Hint" @focusout="left">
+     <span>Read this</span>
+    </div>
+   </dialog>
+  </div>
+  <button>After</button>
+  <div role="note">Plain</div>
+  <text>Log{{ trace }}!</text>
+ </window>
+</template>
+<style scoped>.anchor{margin-top:140px;margin-left:40px;display:flex;width:150px;height:36px;}button{width:105px;height:32px;}</style>

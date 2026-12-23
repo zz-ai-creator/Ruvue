@@ -1,0 +1,10 @@
+<template>
+  <div>
+    <button :aria-pressed="checked">Direct</button>
+    <button :aria-pressed="pressed">Getter</button>
+  </div>
+</template>
+<script lang="rust">
+struct Props { checked:Option<bool> }
+fn pressed(props:&Props)->Option<bool>{props.checked}
+</script>

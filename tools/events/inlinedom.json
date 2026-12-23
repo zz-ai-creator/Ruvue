@@ -1,0 +1,4 @@
+[
+ {"inspect":"Notice"},{"click":"Read"},{"assertVisible":"Found span title Notice 2 true!"},
+ {"click":"Change"},{"inspect":"Ready"},{"click":"Read"},{"assertVisible":"Found span updated Ready 2 true!"}
+]

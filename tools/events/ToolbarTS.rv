@@ -1,0 +1,22 @@
+<template>
+  <window width="420px" height="320px">
+    <div role="toolbar" aria-label="Edit" :aria-orientation="axis" @keydown.right.prevent="right" @click="activate">
+      <button id="a">One</button>
+      <button disabled>Disabled</button>
+      <button id="b">Two</button>
+    </div>
+    <div id="title">Options</div>
+    <div role="toolbar" aria-labelledby="title"><button>More</button></div>
+    <div role="toolbar"><button>Done</button></div>
+    <text>Log {{ log }}!</text>
+  </window>
+</template>
+<script setup lang="ts">
+const axis=ref("horizontal")
+const log=ref("")
+function right(e:KeyboardEvent){if(e.target && "id" in e.target) log.value+=e.target.id}
+function activate(e:PointerEvent){
+    if(e.target && "id" in e.target) log.value+=e.target.id
+    axis.value=axis.value==="horizontal"?"vertical":"horizontal"
+}
+</script>
