@@ -39,7 +39,13 @@ def snapshot():
     save(SEED / "inputs.json", inputs)
 
 
+def marker():
+    return Path(os.environ["RUNNER_TEMP"]) / ("css-producer-" + os.environ["GITHUB_RUN_ID"])
+
+
 def compile_part(name):
+    require(os.environ["GITHUB_JOB"] == "css-compile", "Unexpected compiler job")
+    marker().touch()
     start = time.monotonic()
     identity = check_inputs()
     cases, _ = plan([])
@@ -57,12 +63,15 @@ def compile_part(name):
         units.extend(dict(key=h["cache"]["key"], seconds=h["buildUs"]/1e6,
                           prior=bool(h["cache"].get("verifiedPool")), rebuilt=len(h["rebuilt"]))
                      for h in hosts)
-    save(BUILT / "receipt.json", dict(identity=identity, part=name, machine=os.environ["COMPUTERNAME"],
+    save(BUILT / "receipt.json", dict(identity=identity, part=name, job=os.environ["GITHUB_JOB"],
          keys=current_state().get("keys"),
          units=units, seconds=time.monotonic()-start, files={p.name: digest(p.read_bytes()) for p in BUILT.iterdir()}))
 
 
 def collect():
+    # Hosted Windows images can share a computer name. Require independent jobs
+    # and a clean runner workspace, then verify Worker IDs in the Actions logs.
+    require(os.environ["GITHUB_JOB"] == "desktop-batch" and not marker().exists(), "Shared producer workspace")
     identity = check_inputs()
     seen = set()
     keys_expected = current_state().get("keys")
@@ -74,7 +83,8 @@ def collect():
         directory = OUT / "incoming" / ("css-pack-" + name)
         receipt = read(directory / "receipt.json")
         require(receipt["identity"] == identity and receipt["part"] == name
-                and receipt["keys"] == keys_expected and receipt["machine"] != os.environ["COMPUTERNAME"], "Wrong host producer")
+                and receipt["job"] == "css-compile", f"Wrong host producer for {name}")
+        require(receipt["keys"] == keys_expected, f"Wrong environment for {name}")
         keys = [u["key"] for u in receipt["units"]]
         require(keys and len(set(keys)) == len(keys) and not seen.intersection(keys), "Overlapping host packs")
         expected = receipt.pop("files")
@@ -84,7 +94,7 @@ def collect():
         seen.update(keys)
         receipts[name] = receipt
     require(POOL.is_dir() == bool(keys_expected), "Unexpected host pool state")
-    save(OUT / "cross-runner.json", dict(consumer=os.environ["COMPUTERNAME"], producers=receipts))
+    save(OUT / "cross-runner.json", dict(consumer=os.environ["GITHUB_JOB"], producers=receipts))
 
 
 if __name__ == "__main__":
