@@ -1,6 +1,7 @@
 """Development-only CSS batches using the standard Preview and the original oracles."""
 import argparse
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 import importlib
 import json
 import os
@@ -341,13 +342,17 @@ def generated_hosts(cli, inputs, slot, work, paints, report, target):
     # Limit peak compiler memory. Each generated main starts in a fresh process.
     for offset, chunk in chunks(inputs):
         report["active"] = [item["id"] for item in chunk]
+        start = time.monotonic()
         pack, stderr = prepare_pack(cli, chunk, slot, work, "quickjs" if target == "script" else "v8", target)
         (work / f"{target}-{offset}.log").write_bytes(stderr)
         host, = pack["hosts"]
         require(host["cache"]["profile"] == profile and host["cache"]["engine"] == engine, host)
         preserve(report, [host])
         report["hosts"].append(dict(host, cases=report["active"], target=target))
-        for index, item in enumerate(reversed(chunk)):
+        timing = dict(prepare=time.monotonic()-start, cases={})
+        report.setdefault("packs", []).append(timing)
+        def execute(entry):
+            index, item = entry
             name = item["id"]
             record = pack["cases"][name]
             frame = record["frame"]
@@ -355,18 +360,68 @@ def generated_hosts(cli, inputs, slot, work, paints, report, target):
             require(record["behavior"] == target and record["engine"] == engine
                     and record["requiresVm"] is (target == "script") and frame["index"] == index
                     and opts["scenario"] == item["scenario"] and opts.get("theme") == item["theme"], name)
-            child = subprocess.run([host["executable"], json.dumps(opts, ensure_ascii=False)],
-                                   cwd=work / name, capture_output=True, timeout=120,
-                                   env=dict(os.environ, RUVUE_STATIC_CASE=str(index)))
-            require(not child.returncode, (name, child.stderr[-500:]))
-            result = json.loads(child.stdout)
+            begin = time.monotonic()
+            with subprocess.Popen([host["executable"], json.dumps(opts, ensure_ascii=False)],
+                                  cwd=work / name, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                  env=dict(os.environ, RUVUE_STATIC_CASE=str(index))) as child:
+                spawned = time.monotonic()
+                try:
+                    stdout, stderr = child.communicate(timeout=120)
+                except BaseException:
+                    child.kill()
+                    child.communicate()
+                    raise
+                finished = time.monotonic()
+                require(not child.returncode, (name, stderr[-500:]))
+            result = json.loads(stdout)
             verify_actions(result, json.loads(Path(item["scenario"]).read_bytes()))
+            return name, result, dict(spawn=spawned-begin, run=finished-spawned,
+                                      actions=time.monotonic()-finished)
+
+        # Distinct directories and fresh processes. Keep paint callbacks and
+        # cross-case checks sequential, in the original reverse pack order.
+        workers = 3 if os.getenv("RUVUE_PART") == "batch" else 1
+        start = time.monotonic()
+        with ThreadPoolExecutor(max_workers=workers) as executor:
+            results = list(executor.map(execute, enumerate(reversed(chunk))))
+        timing.update(execution=time.monotonic()-start, workers=workers)
+        for name, result, metrics in results:
+            start = time.monotonic()
             report["inputs"][name]["results"] = result["steps"]
             check_output(name, work, paints, report, "off" if report.get("mode") == "seal" else "static-rust")
+            metrics["screenshotsAndChecks"] = time.monotonic()-start
+            timing["cases"][name] = metrics
+        timing["seconds"] = timing["execution"] + timing["prepare"] + sum(
+            m["screenshotsAndChecks"] for m in timing["cases"].values())
+
+
+def compare_paths(report):
+    """Count semantic assertions separately. Equal pixels do not waive an oracle."""
+    counts = defaultdict(int)
+    identical = frames = logic_only = 0
+    for name, primary in report["inputs"].items():
+        generated = report["generated"]["inputs"][name]
+        checks = [generated]
+        if primary["behavior"] == "script":
+            checks.append(report["quickjs"]["inputs"][name])
+        for other in checks:
+            require(all(other[k] == primary[k] for k in ("results", "scenario", "files", "theme")),
+                    (name, "different logical trace"))
+            require(other["pixels"].keys() == primary["pixels"].keys(), (name, "different frame inventory"))
+        for step in primary["results"]:
+            if step["action"].startswith("assert"):
+                counts[step["action"]] += 1
+        logic_only += not primary["pixels"]
+        for frame, sha in primary["pixels"].items():
+            frames += 1
+            identical += all(other["pixels"][frame] == sha for other in checks)
+    return dict(assertions=dict(counts), noScreenshots=logic_only, frames=frames,
+                identicalAcrossPaths=identical)
 
 
 def seal(cli, release, inputs, cases, out, work, paints, report):
     """Share one Chrome reference set across both engines and generated code."""
+    diagnostics = time.monotonic()
     report.update(mode="seal", releaseCli=digest(release.read_bytes()))
     if browser_case.hosted() and "placeholder/standard" in cases:
         report["fontPrime"] = prime_editor_font(cli, work)
@@ -404,6 +459,7 @@ def seal(cli, release, inputs, cases, out, work, paints, report):
         if name in cases:
             from contents import check_diagnostics
             check_diagnostics(release, work / name)
+    report["diagnosticsSeconds"] = time.monotonic()-diagnostics
     replay(cli, inputs, cases, "v8", out / "slot", work, paints, report)
     def pending(name):
         return {k: v for k, v in report["inputs"][name].items() if k not in ("results", "pixels", "visual")}
@@ -423,21 +479,64 @@ def seal(cli, release, inputs, cases, out, work, paints, report):
     for host in generated["hosts"]:
         for name in host["cases"]:
             require(Path(host["executable"]).resolve() != shared[name], name)
+    report["pathComparison"] = compare_paths(report)
     require(digest(release.read_bytes()) == report["releaseCli"], "Release CLI changed")
 
 
-def browser_inputs(browser_path, cases, work, report):
+def early_inputs(cases, work, report, checksum):
+    seed = work.parent.parent / "css-seed"
+    raw = (seed / "references.json").read_bytes()
+    require(digest(raw) == checksum, "Corrupt Chrome preparation receipt")
+    receipt = json.loads(raw)
+    expected = {k for k, spec in cases.items() if spec["runner"] in ("relations", "series", "scenario")}
+    require(receipt["chrome"] == report["chrome"] and receipt["profile"] == report["visualProfile"]
+            and set(receipt["inputs"]) == expected, "Changed Chrome inputs")
+    inputs = []
+    for name, info in receipt["inputs"].items():
+        source, out = seed / name, work / name
+        out.mkdir(parents=True)
+        for filename, sha in {**info["files"], **info["chrome"]}.items():
+            require(Path(filename).name == filename, "Invalid seed filename")
+            data = (source / filename).read_bytes()
+            require(digest(data) == sha, (name, filename, "reference drift"))
+            (out / filename).write_bytes(data)
+        steps = json.loads((source / "steps.json").read_bytes())
+        for step in steps:
+            if "screenshot" in step:
+                path = Path(step["screenshot"])
+                require(path.parent == source and path.suffix == ".png", (name, path))
+                step["screenshot"] = str(out / path.name)
+        require(info["scenario"] == digest(encode(steps).replace(encode(str(out))[1:-1], b"$CASE"))
+                and info["steps"] == len(steps) == cases[name]["steps"]
+                and info["behavior"] == cases[name]["behavior"], (name, "scenario drift"))
+        scenario = out / "steps.json"
+        scenario.write_bytes(encode(steps))
+        files = [out / "App.rv", *sorted(out.glob("*.css"))]
+        inputs.append(dict(id=name, files=list(map(str, files)), scenario=str(scenario), theme=info["theme"]))
+        report["inputs"][name] = info
+    report["earlyCases"] = len(inputs)
+    report["seedSeconds"] = receipt["seconds"]
+    return inputs
+
+
+def browser_inputs(browser_path, cases, work, report, checksum=None):
     browser_path = browser_path.resolve(strict=True) if any(v["browser"] for v in cases.values()) else None
     with chrome(browser_path, raster=True) as browser:
         report["visualProfile"] = browser_case.PROFILE if browser_case.hosted() else None
         report["chrome"] = browser.version if browser else None
+        early = early_inputs(cases, work, report, checksum) if checksum else []
+        pending = {k: spec for k, spec in cases.items() if k not in report["inputs"]}
         # Use the same software path as standalone layout scenarios.
         # Composited text can dither currentColor on its own background.
         layout = None
-        if browser and browser_case.hosted() and any(v["runner"] == "scenario" for v in cases.values()):
+        if browser and browser_case.hosted() and any(v["runner"] == "scenario" for v in pending.values()):
             layout = browser.browser_type.launch(executable_path=browser_path)
         try:
-            inputs, paints = prepare_inputs(browser, cases, work, report, layout)
+            inputs, paints = prepare_inputs(browser, pending, work, report, layout)
+            if early:
+                by_name = {item["id"]: item for item in early + inputs}
+                inputs = [by_name[k] for k in cases]
+                report["inputs"] = {k: report["inputs"][k] for k in cases}
         finally:
             if layout:
                 layout.close()
@@ -492,7 +591,8 @@ def main():
                   revision=subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip())
     print(work, flush=True)
     try:
-        inputs, paints = browser_inputs(args.browser, cases, work, report)
+        checksum = os.getenv("RUVUE_BATCH_REFERENCES") if args.seal and os.getenv("RUVUE_PART") == "batch" else None
+        inputs, paints = browser_inputs(args.browser, cases, work, report, checksum)
         report["referenceSeconds"] = time.monotonic() - start
         if args.seal:
             seal(cli, args.seal.resolve(strict=True), inputs, cases, out, work, paints, report)

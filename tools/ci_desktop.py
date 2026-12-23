@@ -9,12 +9,34 @@ import time
 from ci_fingerprint import (BASE, BUILT, CLI, LOG, OUT, REF, ROOT, STATE, digest,
                             fingerprints, read, require, save)
 
+HOSTS = {
+    "hosts": ("cli", "cache", "diagnostics", "events"),
+    "views": ("rust_views", "tag_contracts"),
+    "native": ("ruvis", "ruvis_visual", "native_examples"),
+}
+
+
+def host_flags(name):
+    return (["--bins"] if name == "hosts" else []) + [arg for test in HOSTS[name] for arg in ("--test", test)]
+
+
+def check_targets(metadata):
+    package, = [p for p in metadata["packages"] if p["name"] == "ruvue-cli"]
+    actual = [t["name"] for t in package["targets"] if "test" in t["kind"]]
+    require(sorted(actual) == sorted(t for group in HOSTS.values() for t in group),
+            "Update host partitions for changed CLI test targets")
+    require(all(t["kind"] in (["bin"], ["test"], ["custom-build"]) or not t["test"]
+                for t in package["targets"]), "Unassigned CLI test target")
+
+
 SHARDS = {
     "build": {"cli-build"},
     "rust": {"format", "workspace-tree", "runtime-tree", "features", "lint", "default-lint",
              "workspace", "cli-artifacts", "cli", "packaging", "release"},
-    "hosts": {"hosts"},
-    "runtime": {"v8", "network-images", "runtime-probes", "joint-default", "joint-full", "warm-view"},
+    **{k: {"hosts"} for k in HOSTS},
+    "runtime": {"v8", "runtime-probes", "joint-default", "joint-full"},
+    "images": {"network-images"},
+    "warm": {"warm-view"},
     "web": {"desktop"},
     "css": {"desktop"},
     "geometry": {"desktop"},
@@ -22,7 +44,7 @@ SHARDS = {
     "css-core": {"stability", "inline", "parity", "desktop"},
     "batch": {"desktop", "css-batch-contract"},
 }
-EARLY = {"rust", "hosts", "runtime"}
+EARLY = {"rust", *HOSTS, "runtime", "images", "warm"}
 SHARED = OUT / "shared"
 INDEX = LOG / "inputs.json"
 PART = OUT / "part"
@@ -32,6 +54,11 @@ def selected(steps, shard, level):
     expected = SHARDS[shard] - ({"packaging", "release"} if level == "L3" else set())
     result = [(n, c) for n, c in steps if n in expected]
     require(len(result) == len(expected) and {n for n, _ in result} == expected, "Wrong shard plan")
+    if shard in HOSTS:
+        command = result[0][1].copy()
+        split = command.index("--")
+        command[split:split] = host_flags(shard)
+        return [("hosts", command)]
     return result
 
 
@@ -80,7 +107,8 @@ def build():
         execute("build", LOG / "build.json")
         require(seed.wait() == 0, "CSS compilation inputs failed")
     copy(OUT / "debug/ruvue.exe", SHARED / "debug/ruvue.exe")
-    save(INDEX, dict(identity=identity(True), started=start, seconds=time.time()-start))
+    save(INDEX, dict(identity=identity(True), started=start, seconds=time.time()-start,
+                     references=digest((OUT / "css-seed/references.json").read_bytes())))
 
 
 def release():
@@ -111,6 +139,8 @@ def worker(name):
     require(name in SHARDS and name != "build", "Unknown desktop partition")
     identity_before = check_inputs(name in EARLY)
     PART.mkdir(exist_ok=True)
+    if name == "batch" and current_state().get("keys"):
+        os.environ["RUVUE_BATCH_REFERENCES"] = read(INDEX)["references"]
     execute(name, PART / "report.json")
     require(identity_before == identity(name in EARLY), "Shared CLI changed")
     if "desktop" in SHARDS[name]:
@@ -125,7 +155,14 @@ def worker(name):
         require(folder.parent == OUT / "css-batch", "Unexpected batch path")
         from ci_fingerprint import pooled
         cross = read(OUT / "cross-runner.json")
-        hosts = list(pooled(read(folder / "report.json")))
+        receipt = read(folder / "report.json")
+        hosts = list(pooled(receipt))
+        packs = receipt["generated"]["packs"]
+        names = [case for pack in packs for case in pack["cases"]]
+        require(len(names) == len(set(names)) and set(names) == set(receipt["inputs"])
+                and [list(p["cases"]) for p in packs] ==
+                [list(reversed(h["cases"])) for h in receipt["generated"]["hosts"]],
+                "Incomplete or reordered generated packs")
         expected = {unit["key"] for group in cross["producers"].values() for unit in group["units"]}
         used = [h["cache"]["key"] for h in hosts if h["cache"].get("verifiedPool")]
         require(len(set(used)) == len(used) and set(used) <= expected, "Unknown or duplicate pooled host")
@@ -155,7 +192,11 @@ def combine(reports, expected, stages):
             label = row["name"]
             require(row["status"] == "passed" or label == "cli" and row["status"] == "reused",
                     "Failed stage " + label)
-            if label == "desktop":
+            if label == "hosts":
+                command = row["command"]
+                require(command[command.index("ruvue-cli")+1:] ==
+                        host_flags(name) + ["--", "--ignored", "--test-threads=1"], "Host selection drift")
+            if label in ("desktop", "hosts"):
                 joint = rows.setdefault(label, dict(name=label, status="passed", parts={}, tests=[],
                                                      seconds=0, command=[]))
                 joint["parts"][name] = row["seconds"]
@@ -165,6 +206,7 @@ def combine(reports, expected, stages):
             else:
                 require(label not in rows, "Duplicate stage " + label)
                 rows[label] = row
+    require(set(rows["hosts"]["parts"]) == set(HOSTS), "Missing native checks")
     require(set(rows["desktop"]["parts"]) == {k for k, v in SHARDS.items() if "desktop" in v}, "Missing desktop substage")
     return [rows[s] for s in stages]
 

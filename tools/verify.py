@@ -312,7 +312,8 @@ def main():
     start = time.perf_counter()
     meta = json.loads(output("cargo", "metadata", "--locked", "--no-deps", "--format-version", "1"))
     if args.ci_shard:
-        from ci_desktop import SHARDS, selected
+        from ci_desktop import SHARDS, selected, check_targets
+        check_targets(meta)
         if args.level not in ("L3", "L4") or args.ci_shard not in SHARDS or not os.getenv("GITHUB_ACTIONS"):
             parser.error("Desktop shards require full GitHub verification")
     level, steps = plan(args, meta)

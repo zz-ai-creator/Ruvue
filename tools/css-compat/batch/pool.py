@@ -28,14 +28,21 @@ def assignments(inputs, cases):
 
 def snapshot():
     # Run once alongside the CLI build. Only documents are transferred to the compilers.
-    # The acceptance runner still makes fresh Chrome captures and runs all assertions.
+    # Transfer fresh same-run references only for cases without live paint callbacks.
     seal = runpy.run_path(str(HERE.parent / "css-seal.py"))
     seal["OUT"].mkdir(parents=True, exist_ok=True)
     seal["fixtures"]()
     cases, _ = plan([])
     SEED.mkdir()
     browser = Path(os.environ["ProgramFiles"]) / "Google/Chrome/Application/chrome.exe"
-    inputs, _ = browser_inputs(browser, cases, SEED, dict(inputs={}))
+    report = dict(inputs={})
+    start = time.monotonic()
+    inputs, paints = browser_inputs(browser, cases, SEED, report)
+    portable = {k: report["inputs"][k] for k, spec in cases.items()
+                if spec["runner"] in ("relations", "series", "scenario")}
+    require(not set(portable).intersection(paints), "Cannot transfer a live paint callback")
+    save(SEED / "references.json", dict(inputs=portable, chrome=report["chrome"],
+         profile=report["visualProfile"], seconds=time.monotonic()-start))
     save(SEED / "inputs.json", inputs)
 
 

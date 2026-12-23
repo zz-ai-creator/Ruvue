@@ -45,6 +45,8 @@ python tools/test_css_parity.py
 - 每日、手动和 PR 完整验收不读复用结果来跳过测试。每日另核对可用的同提交历史清单和像素。独立探针在隔离作业中对照冷、热和损坏回退，不签发发布凭证。
 - desktop-build 准备共享调试版 CLI。desktop-release 构建或复用发布版 CLI，同时启动 rust、hosts、runtime 和离线宿主编译。各组任务独立上传报告，rust 负责基础检查，hosts 负责真实宿主，runtime 负责引擎、网络图片、运行时探针、事件联编和视图检查，web 使用发布版执行 Web 生命周期和热更新检查，css-core 负责核心检查和像素对照，geometry 负责裁剪与移动，css 执行独立场景，interaction 检查指针与弹出层，batch 负责批量场景。失败时可单独重跑失败作业及其下游。desktop 检查运行编号、版本、CLI 摘要、阶段归属和 CSS 分组并集后，再核对原始基线。
 - CSS 批量验收由 css-compile 并行准备宿主。7 个 Rust 任务按原有分组分配构建，另两个任务准备预览宿主和静态及脚本宿主。desktop-batch 在另一台 Runner 上重新生成 Chrome 对照和宿主源码，核对环境、源码、依赖锁文件及可执行文件后再运行全部用例。环境指纹缺失时在验收机重新编译。构建成功不能替代用例通过。
+- hosts、views、native 三组按 Cargo 测试目标分配真实宿主，逐组单线程执行。runtime、images、warm 分别负责引擎与事件、网络图片、视图检查。新增 CLI 测试目标未分配时阻断汇总。
+- desktop-build 与调试版 CLI 并行准备 Chrome 参考。关系、序列和独立场景可使用本轮经摘要校验的输入和截图。需要绘制回调的场景在消费端现场准备。生成式宿主每包最多三个独立进程并发，按原顺序执行断言。batch.json 中的 generated.packs 记录准备、启动、执行（含渲染截图）、动作和截图验证时间。并发进程用时有重叠，使用 execution 读取整包执行时长。pathComparison 记录逻辑断言和跨路径相同帧数，相同帧仍须通过原始对照。
 - 盒模型先比较节点标识、逻辑边界和背景，再核对实际像素。批量报告的 `referencePixels` 记录同进程的原始 RGB 缓存命中、解码次数、耗时（纳秒）和驻留像素字节数。缓存按 PNG 内容索引，上限 32 MiB，跨机仍传 PNG。区域 `maeBand` 仅用于诊断，零变化为 exact，非零 MAE ≤ 0.5 为 low，随后至 1.5 为 medium，超过 1.5 为 high。原有零差异和区域断言继续决定通过与否。
 - 顶层 Cargo 阶段的 `cargoProfile` 记录 dev、test 或 release。常规单测保留调试断言，运行时探针和 L4 工作区 Release 测试使用 `--release`。
 - 冷跑时查看 verify-batch 中的 cross-runner.json。producers 记录各组构建用时和来源，hits 和 total 记录实际复用数及宿主总数，rebuilt 记录消费端重编单元数。并行任务耗时不能直接相加作为实际等待时间。

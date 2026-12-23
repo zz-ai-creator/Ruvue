@@ -31,6 +31,21 @@ class BatchTests(unittest.TestCase):
                             for _, target, chunk in group if target))
         self.assertTrue(all(jobs.values()))
 
+    def test_logical_trace_and_frame_inventory(self):
+        source = dict(behavior="rust", results=[dict(action="assertBounds", ok=True)],
+                      scenario="steps", files={}, theme=None, pixels={"a.png": "ref"})
+        actual = dict(source)
+        data = dict(inputs={"x": source}, generated=dict(inputs={"x": actual}))
+        self.assertEqual(run.compare_paths(data)["identicalAcrossPaths"], 1)
+        actual["pixels"] = {"a.png": "other"}
+        self.assertEqual(run.compare_paths(data)["identicalAcrossPaths"], 0)
+        actual["results"] = []
+        with self.assertRaises(RuntimeError):
+            run.compare_paths(data)
+        actual.update(results=source["results"], pixels={})
+        with self.assertRaises(RuntimeError):
+            run.compare_paths(data)
+
     def test_benchmark_entry(self):
         subprocess.run([sys.executable, Path(__file__).with_name("benchmark.py"), "--help"],
                        check=True, stdout=subprocess.PIPE)

@@ -165,6 +165,8 @@ jobs:
           path: |
             target/shared/
             target/css-seed/inputs.json
+            target/css-seed/references.json
+            target/css-seed/**/chrome*.png
             target/css-seed/**/*.rv
             target/css-seed/**/*.css
             target/css-seed/**/steps.json
@@ -222,7 +224,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [rust, hosts, runtime]
+        group: [rust, hosts, views, native, runtime, images, warm]
     runs-on: windows-2025
     timeout-minutes: 240
     env:
