@@ -66,6 +66,8 @@ use std::{
     path::Path,
 };
 #[doc(hidden)]
+pub use template::lower_delegated_bindings;
+#[doc(hidden)]
 pub use template::slot_condition;
 #[doc(hidden)]
 pub use template::web_event_adapter;

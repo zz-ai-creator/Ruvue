@@ -12,6 +12,7 @@ impl State {
 </script>
 <template>
   <window width="420px" height="280px">
+    <CancelShell id="plain" aria-label="Plain"/>
     <CancelShell id="entry" title="Edit" data-part="field" aria-label="Title" @beforeinput.prevent.once="see" @input="changed"/>
     <CancelShell id="other" aria-label="Other" @beforeinput.prevent.once="see" @input="changed"/>
     <text>Log{{ log }}</text>

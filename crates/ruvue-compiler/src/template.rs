@@ -2740,7 +2740,7 @@ pub fn lower_bindings(
     c: &mut Component,
     lookup: impl FnMut(&str, &str) -> Option<ValueType>,
 ) -> Result<()> {
-    lower(c, lookup, |_| None)
+    lower(c, lookup, |_| None, false)
 }
 
 /// Resolve an imported component's typed props, models and declared events
@@ -2749,13 +2749,23 @@ pub fn lower_component_bindings(
     c: &mut Component,
     components: impl FnMut(&str) -> Option<std::rc::Rc<ComponentApi>>,
 ) -> Result<()> {
-    lower(c, |_, _| None, components)
+    lower(c, |_, _| None, components, false)
+}
+
+/// Internal host entry for a script subtree below a delegated input listener.
+#[doc(hidden)]
+pub fn lower_delegated_bindings(
+    c: &mut Component,
+    components: impl FnMut(&str) -> Option<std::rc::Rc<ComponentApi>>,
+) -> Result<()> {
+    lower(c, |_, _| None, components, true)
 }
 
 fn lower(
     c: &mut Component,
     mut lookup: impl FnMut(&str, &str) -> Option<ValueType>,
     mut components: impl FnMut(&str) -> Option<std::rc::Rc<ComponentApi>>,
+    ancestor_input: bool,
 ) -> Result<()> {
     Pass {
         components: &mut components,
@@ -2764,7 +2774,7 @@ fn lower(
         lookup: &mut lookup,
         styles: &mut c.styles,
         serial: 0,
-        ancestor_input: false,
+        ancestor_input,
         outlets: vec![BTreeMap::new()],
     }
     .visit(&mut c.root, None)

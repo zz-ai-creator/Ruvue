@@ -259,6 +259,7 @@ impl Scope<'_> {
 }
 #[derive(Default, Clone)]
 struct Context {
+    delegated_input: bool,
     conditions: Vec<String>,
     // Parent alias, projected list slot, row key.
     list: Option<(String, String, String)>,
@@ -292,7 +293,7 @@ pub(super) struct Graph {
     sheets: BTreeMap<PathBuf, usize>,
     // Reuse pristine source modules only inside one graph. Every mount still
     // receives its own setup, slot expansion and namespace.
-    modules: BTreeMap<PathBuf, (String, Component)>,
+    modules: BTreeMap<(PathBuf, bool), (String, Component)>,
     // Keep declaration offsets disjoint until the cascade has been lowered.
     pub style_sources: BTreeMap<usize, (PathBuf, String)>,
     next_offset: usize,
@@ -547,6 +548,13 @@ impl Graph {
             _ => {}
         }
         let imported = imports.get(&n.tag);
+        // Native listeners have already been distinguished from declared emits.
+        // A child editor must install its model write before inherited listeners.
+        next.delegated_input |= n.attributes.iter().any(|a| {
+            a.role == Role::NativeListener
+                && (a.name.starts_with('[')
+                    || ruvue_view::event_binding::editor_input_listener(&a.name))
+        });
         if imported.is_none() && n.tag.starts_with(char::is_uppercase) && n.tag != "Timer" {
             return Err(scope.err(
                 n.byte,
@@ -920,11 +928,12 @@ impl Graph {
         }
         self.stack.push(file.clone());
         self.sources.insert(path.into());
-        let (src, mut child) = if let Some(module) = self.modules.get(&file) {
+        let cache_key = (file.clone(), ctx.delegated_input);
+        let (src, mut child) = if let Some(module) = self.modules.get(&cache_key) {
             module.clone()
         } else {
-            let module = read_source(path, &self.resolver, SourceKind::Child)?;
-            self.modules.insert(file.clone(), module.clone());
+            let module = read_source(path, &self.resolver, SourceKind::Child(ctx.delegated_input))?;
+            self.modules.insert(cache_key, module.clone());
             module
         };
         if child.rust.is_some() {

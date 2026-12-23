@@ -194,7 +194,7 @@ fn read_with(path: &Path, resolver: &Resolver) -> Result<(String, Component), Di
     read_source(path, resolver, SourceKind::Entry)
 }
 enum SourceKind {
-    Child,
+    Child(bool),
     Entry,
     Watch,
 }
@@ -225,7 +225,7 @@ fn read_source(
     }
     mark(&mut c.root, path);
     match entry {
-        SourceKind::Child => (),
+        SourceKind::Child(_) => (),
         SourceKind::Entry => {
             ruvue_compiler::rust::adapt_parent(&mut c, dir, resolver).map_err(diagnostic)?
         }
@@ -287,7 +287,7 @@ fn read_source(
     }
     let imports = c.setup.imports.clone();
     let mut contracts = BTreeMap::new();
-    ruvue_compiler::lower_component_bindings(&mut c, |tag| {
+    let resolve = |tag: &str| {
         let source = imports.get(tag)?;
         if !contracts.contains_key(tag) {
             let file = path.parent()?.join(source);
@@ -298,7 +298,12 @@ fn read_source(
             contracts.insert(tag.to_string(), std::rc::Rc::new(api));
         }
         contracts.get(tag).cloned()
-    })
+    };
+    if matches!(entry, SourceKind::Child(true)) {
+        ruvue_compiler::lower_delegated_bindings(&mut c, resolve)
+    } else {
+        ruvue_compiler::lower_component_bindings(&mut c, resolve)
+    }
     .map_err(diagnostic)?;
     choices::native_controls(&mut c).map_err(|(at, msg)| Diagnostic::new(path, &src, at, msg))?;
     choices::disclosures(&mut c).map_err(|(at, msg)| Diagnostic::new(path, &src, at, msg))?;

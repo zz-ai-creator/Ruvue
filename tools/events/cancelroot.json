@@ -14,5 +14,9 @@
   {"focus":"Title"},
   {"type":"c"},
   {"assertValue":{"label":"Title","value":"ac"}},
+  {"assertVisible":"Log!a!bac"},
+  {"focus":"Plain"},
+  {"type":"d"},
+  {"assertValue":{"label":"Plain","value":"d"}},
   {"assertVisible":"Log!a!bac"}
 ]
