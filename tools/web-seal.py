@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import time
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -25,12 +26,15 @@ py = sys.executable
 
 def run(*cmd, **kwargs):
     print("+", *cmd, flush=True)
+    start = time.monotonic()
     try:
         return subprocess.run(cmd, check=True, timeout=3600, **kwargs)
     except subprocess.CalledProcessError as error:
         if error.stdout:
             print(error.stdout.decode("utf8", errors="replace")[-3000:], file=sys.stderr)
         raise
+    finally:
+        print("Elapsed", round(time.monotonic() - start, 3), "s", *cmd[:2], flush=True)
 
 
 # The syntax/value crates must remain usable without the compiler, host or VM.
@@ -71,10 +75,9 @@ tsc = ["node", args.tsc_js] if args.tsc_js else [shutil.which("tsc") or "tsc"]
 run(*tsc, "--strict", "--noEmit", "--target", "ES2022", "tools/web-api-contract.ts")
 if args.tsc_js:
     run(py, "tools/events/field_types.py", args.tsc_js)
-run("cargo", "test", "--locked", "-p", "ruvue-runtime", "--features", "network-images",
-    "--test", "web_members", "--test", "web_geometry", "--test", "resource_teardown",
-    "--lib", "-p", "ruvue-build", "-p", "ruvue-backend-ruvis", "-p", "ruvue-css", "-p", "ruvue-compiler", "-p", "ruvue-view", "-p", "ruvue-web")
-run("cargo", "test", "--locked", "-p", "ruvue-cli", "--test", "cli", "mounted_api_is_project_independent")
+if args.core or os.getenv("RUVUE_PART") != "web" or not os.getenv("GITHUB_ACTIONS"):
+    from web_workspace import check
+    check(run)
 if args.core:
     print("Core checks passed. Desktop acceptance not run.")
     sys.exit(0)

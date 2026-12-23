@@ -99,6 +99,7 @@ def build():
     hit = "desktop" in state["matches"]
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf8") as out:
         print("hit=" + str(hit).lower(), file=out)
+        print("harnesses=" + str(bool(state.get("keys")) and not hit).lower(), file=out)
         print("pool=" + str((OUT / "fp-pool").is_dir()).lower(), file=out)
     if hit:
         return
@@ -107,7 +108,9 @@ def build():
         execute("build", LOG / "build.json")
         require(seed.wait() == 0, "CSS compilation inputs failed")
     copy(OUT / "debug/ruvue.exe", SHARED / "debug/ruvue.exe")
-    save(INDEX, dict(identity=identity(True), started=start, seconds=time.time()-start,
+    import ci_host_tests
+    tests = ci_host_tests.build(HOSTS) if state.get("keys") else None
+    save(INDEX, dict(identity=identity(True), started=start, seconds=time.time()-start, tests=tests,
                      references=digest((OUT / "css-seed/references.json").read_bytes())))
 
 
@@ -208,6 +211,8 @@ def combine(reports, expected, stages):
             if label in ("desktop", "hosts"):
                 joint = rows.setdefault(label, dict(name=label, status="passed", parts={}, tests=[],
                                                      seconds=0, command=[]))
+                if label == "hosts" and "testCommands" in row:
+                    joint.setdefault("testCommands", {})[name] = row["testCommands"]
                 joint["parts"][name] = row["seconds"]
                 joint["seconds"] += row["seconds"]
                 joint["tests"].extend(row["tests"])
@@ -238,10 +243,19 @@ def join():
     if expected["level"] == "L4":
         stages[-1:-1] = ["packaging", "release"]
     rows = combine(reports, expected, stages)
+    if read(INDEX)["tests"]:
+        import ci_host_tests
+        host_row = next(row for row in rows if row["name"] == "hosts")
+        require(host_row.get("testCommands") == {
+            group: [[str(ci_host_tests.PACK / (k + ".exe")), "--ignored", "--test-threads=1"]
+                    for k in ci_host_tests.targets(HOSTS, group)] for group in HOSTS
+        }, "Unverified CLI test harness selection")
     final = desktop["css"]
     final.pop("part")
     final["probes"] = [probe for name in ("geometry", "css", "interaction")
                        for probe in desktop[name]["probes"]]
+    require(desktop["css-core"].get("webWorkspace") is True, "Missing locked Web workspace tests")
+    final["webWorkspace"] = True
     final["lifecycle"] = desktop["web"]["lifecycle"]
     suite = final["suite"]
     seal = desktop["batch"]["suite"]
@@ -271,6 +285,7 @@ def join():
     report.update(stages=rows, skipped=[s for s in ("packaging", "release") if s not in stages],
                   seconds=round(time.time()-read(INDEX)["started"], 3),
                   partitions={n: r["seconds"] for n, r in reports.items()})
+    report["testBuild"] = read(INDEX)["tests"]
     report["partitions"]["build"] = read(INDEX)["seconds"]
     report["partitions"]["release-cli"] = read(LOG / "release.json")["seconds"]
     save(LOG / "report.json", report)

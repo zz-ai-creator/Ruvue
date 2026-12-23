@@ -17,11 +17,11 @@ OUT = ROOT / "target/css-seal"
 PYTHON = [sys.executable, "-X", "utf8", "-u"]
 
 
-def run(*args, cwd=ROOT):
+def run(*args, cwd=ROOT, env=None):
     print("Running", *args, flush=True)
     start = time.monotonic()
     try:
-        subprocess.run(args, cwd=cwd, check=True)
+        subprocess.run(args, cwd=cwd, check=True, env=env)
     finally:
         with (OUT / "timings.jsonl").open("a", encoding="utf8") as log:
             print(json.dumps(dict(command=list(map(str, args)), seconds=time.monotonic()-start)), file=log)
@@ -68,10 +68,11 @@ def revision(directory):
 
 def lifecycle(cli, args):
     tsc = ["--tsc-js", args.tsc_js.resolve(strict=True)] if args.tsc_js else []
-    run(*PYTHON, ROOT / "tools/web-seal.py", "--cli", cli, *tsc)
-    # Keep the generated test crate separate from both the app and the host cache.
     env = os.environ.copy()
     env.setdefault("RUVUE_CACHE_DIR", str(OUT / "watch-cache"))
+    run(*PYTHON, ROOT / "tools/web-seal.py", "--cli", cli, *tsc,
+        env=env if env.get("RUVUE_PART") == "web" else None)
+    # The harness keeps its own sources and reuses the job's Cargo dependency artifacts.
     with tempfile.TemporaryDirectory(dir=OUT) as folder:
         subprocess.run([*PYTHON, ROOT / "tools/check-watch-transaction.py", cli, folder],
                        env=env, cwd=ROOT, check=True)
@@ -113,6 +114,10 @@ def main():
             "-p", "ruvue-backend-ruvis")
         run("cargo", "test", "--locked", "-p", "ruvue-cli", "--test", "tag_contracts",
             "contracts_are_available_without_a_project_and_during_repairs")
+    if part == "css-core":
+        from web_workspace import check
+        check(run)
+        evidence["webWorkspace"] = True
     profile = "debug" if args.core else "release"
     flags = [] if args.core else ["--release"]
     cli = ROOT / "target" / profile / ("ruvue.exe" if os.name == "nt" else "ruvue")

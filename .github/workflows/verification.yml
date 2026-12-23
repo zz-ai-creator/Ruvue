@@ -142,6 +142,7 @@ jobs:
     outputs:
       hit: ${{ steps.build.outputs.hit }}
       pool: ${{ steps.build.outputs.pool }}
+      harnesses: ${{ steps.build.outputs.harnesses }}
     env:
       RUVUE_VISUAL_PROFILE: windows-warp-v1
       RUVUE_FP: '1'
@@ -188,6 +189,15 @@ jobs:
           overwrite: true
           retention-days: 3
           path: target/fp-pool/
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: steps.build.outputs.harnesses == 'true'
+        with:
+          name: cli-test-binaries
+          path: target/host-tests/
+          overwrite: true
+          retention-days: 1
           if-no-files-found: error
 
   desktop-release:
@@ -240,6 +250,11 @@ jobs:
         with:
           name: desktop-inputs
           path: target
+      - uses: actions/download-artifact@v4
+        if: needs.desktop-build.outputs.harnesses == 'true' && contains(fromJSON('["hosts","views","native"]'), matrix.group)
+        with:
+          name: cli-test-binaries
+          path: target/host-tests
       - run: python tools/ci_desktop.py ${{ matrix.group }}
       - uses: actions/upload-artifact@v4
         with:

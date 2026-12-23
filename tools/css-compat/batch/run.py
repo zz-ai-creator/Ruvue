@@ -455,7 +455,20 @@ def seal(cli, release, inputs, cases, out, work, paints, report):
     diagnostics = time.monotonic()
     report.update(mode="seal", releaseCli=digest(release.read_bytes()))
     if browser_case.hosted() and "placeholder/standard" in cases:
-        report["fontPrime"] = prime_editor_font(cli, work)
+        def prime(source, scenario, steps):
+            # Use the same native software Preview binary in a disposable process.
+            item = dict(id="font-prime", files=[str(source)], scenario=str(scenario), theme=None)
+            pack, _ = prepare_pack(cli, [item], out / "slot", work, "v8")
+            host, = pack["hosts"]
+            frame = pack["cases"][item["id"]]["frame"]
+            require(frame["host"] == host["host"] and frame["view"]["engine"] == "native"
+                    and frame["options"]["scenario"] == str(scenario), "Wrong font prime host")
+            with (source.parent / "trace.jsonl").open("wb") as trace:
+                batch(Path(host["executable"]), [frame], None, [0], trace, host["host"],
+                      validate=lambda _, result: verify_actions(result, steps))
+            report["primeCache"] = host["cache"]
+        pooled = os.getenv("RUVUE_PART") == "batch" and (out.parent / "fp-pool").is_dir()
+        report["fontPrime"] = prime_editor_font(cli, work, prime if pooled else None)
     scripts = {k: v for k, v in cases.items() if v["behavior"] == "script"}
     report["fontPrimeSeconds"] = time.monotonic()-diagnostics
     checksum = os.getenv("RUVUE_NEGATIVE_RECEIPT") if os.getenv("RUVUE_PART") == "batch" else None

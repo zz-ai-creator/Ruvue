@@ -394,7 +394,14 @@ def main():
                     continue
             if name in ("lint", "module-lint", "v8"):
                 prepare_v8(meta, name == "v8")
-            artifacts = execute(name, cmd, row)
+            if name == "hosts" and args.ci_shard:
+                from ci_desktop import HOSTS, INDEX, read
+                import ci_host_tests
+                proof = read(INDEX)["tests"]
+                artifacts = (ci_host_tests.run(HOSTS, args.ci_shard, proof, row) if proof else
+                             execute(name, cmd, row))
+            else:
+                artifacts = execute(name, cmd, row)
             if name == "workspace":
                 workspace = artifacts
             if name == "cli-artifacts":
