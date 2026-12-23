@@ -6,9 +6,19 @@ from unittest.mock import patch
 
 import ci_scope as ci
 import verify
+from verify_ci import build_identity
 
 
 class ScopeTests(unittest.TestCase):
+    def test_build_identity(self):
+        args = ("0123456789abcdef", "x86_64-pc-windows-msvc")
+        build, name = build_identity("0.2.2", 123, 2, *args)
+        self.assertEqual(build, "0.2.2.123")
+        self.assertEqual(name, "Ruvue-0.2.2.123-x86_64-pc-windows-msvc-0123456789ab-r2")
+        self.assertEqual(build_identity("0.2.2", 123, 1, *args)[0], build)
+        with self.assertRaises(ValueError):
+            build_identity(build, 1, 1, *args)
+
     def test_reference_union(self):
         docs = ["README.md", "README.zh-CN.md", "docs/guide/install.md", "docs/media/demo.png"]
         self.assertEqual(ci.select(docs)["jobs"], ["markdown"])

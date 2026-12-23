@@ -76,6 +76,49 @@ def inspector_host(report, engine):
             raise ValueError("Missing generated Rust view")
 
 
+def build_identity(version, number, attempt, revision, target):
+    import re
+    if not re.fullmatch(r"\d+\.\d+\.\d+", version) or min(number, attempt) < 1:
+        raise ValueError("Expected a stable package version and positive run counters")
+    build = f"{version}.{number}"
+    return build, f"Ruvue-{build}-{target}-{revision[:12]}-r{attempt}"
+
+
+def stage_cli():
+    import hashlib
+    import shutil
+    import tomllib
+    env = os.environ
+    revision = output("git", "rev-parse", "HEAD")
+    version = tomllib.loads(Path("Cargo.toml").read_text(encoding="utf8"))["workspace"]["package"]["version"]
+    ref = env["GITHUB_REF"]
+    if revision != env["GITHUB_SHA"] or (ref.startswith("refs/tags/v") and ref != f"refs/tags/v{version}"):
+        raise ValueError("Release tag, package or checkout mismatch")
+    attempt = int(env["GITHUB_RUN_ATTEMPT"])
+    rustc = output("rustc", "-vV")
+    target = next(line[6:] for line in rustc.splitlines() if line.startswith("host: "))
+    build, name = build_identity(version, int(env["GITHUB_RUN_NUMBER"]), attempt, revision, target)
+    meta = dict(version=version, build=build, revision=revision, ref=ref, target=target,
+                workflow=env["GITHUB_WORKFLOW"], run_id=env["GITHUB_RUN_ID"],
+                attempt=attempt, rustc=rustc, profile="release")
+    dest = Path(env["RUNNER_TEMP"]) / name
+    dest.mkdir()
+    cli = dest / "ruvue.exe"
+    shutil.copyfile("target/release/ruvue.exe", cli)
+    expected = json.loads(Path("target/css-seal/desktop.json").read_bytes())["cli_sha256"]
+    if hashlib.sha256(cli.read_bytes()).hexdigest() != expected:
+        raise ValueError("CLI differs from desktop verification")
+    shutil.copyfile("LICENSE", dest / "LICENSE")
+    (dest / "build.json").write_text(json.dumps(meta, indent=2) + "\n", encoding="utf8")
+    hashes = [f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {p.name}\n" for p in sorted(dest.iterdir())]
+    (dest / "SHA256SUMS").write_text("".join(hashes), encoding="ascii", newline="\n")
+    with open(env["GITHUB_OUTPUT"], "a", encoding="utf8") as out:
+        print(f"name={name}", file=out)
+        print(f"path={dest}", file=out)
+    with open(env["GITHUB_STEP_SUMMARY"], "a", encoding="utf8") as out:
+        print(f"### {name}\n\nVerified CLI SHA-256: {expected}", file=out)
+
+
 def summary(path, previous):
     report = json.loads(Path(path).read_bytes())
     if Path(previous).is_file():
@@ -97,7 +140,9 @@ def summary(path, previous):
 
 
 if __name__ == "__main__":
-    if sys.argv[1] == "renderer":
+    if sys.argv[1] == "stage-cli":
+        stage_cli()
+    elif sys.argv[1] == "renderer":
         renderer(sys.argv[2])
     elif sys.argv[1] == "inspector":
         for file, engine in (("build.json", "native"), ("ts.json", "quickjs")):
@@ -105,4 +150,4 @@ if __name__ == "__main__":
     elif sys.argv[1] == "summary":
         summary(*sys.argv[2:])
     else:
-        raise SystemExit("Expected renderer, inspector or summary")
+        raise SystemExit("Expected stage-cli, renderer, inspector or summary")
