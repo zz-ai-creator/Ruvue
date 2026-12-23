@@ -398,8 +398,13 @@ def main():
                 from ci_desktop import HOSTS, INDEX, read
                 import ci_host_tests
                 proof = read(INDEX)["tests"]
-                artifacts = (ci_host_tests.run(HOSTS, args.ci_shard, proof, row) if proof else
-                             execute(name, cmd, row))
+                if proof and os.getenv("RUVUE_TEST_DOWNLOAD") == "success":
+                    row["hostBuild"] = "shared"
+                    artifacts = ci_host_tests.run(HOSTS, args.ci_shard, proof, row)
+                else:
+                    print("::warning::Shared CLI harnesses unavailable, rebuilding this group")
+                    row["hostBuild"] = "cargo"
+                    artifacts = execute(name, cmd, row)
             else:
                 artifacts = execute(name, cmd, row)
             if name == "workspace":

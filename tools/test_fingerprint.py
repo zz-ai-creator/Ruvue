@@ -61,6 +61,21 @@ class Fingerprints(unittest.TestCase):
         with self.assertRaises(ValueError):
             fp.restore_pool({"../x": b"cli"}, {"../x": fp.digest(b"cli")})
 
+    def test_harness_digests(self):
+        import ci_host_tests as ht
+        from ci_desktop import HOSTS
+        names = ht.targets(HOSTS, "views")
+        proof = dict(hashes={k: k for k in names + ["application"]})
+        row = dict(testCommands=[[str(ht.PACK / (k + ".exe")), "--ignored", "--test-threads=1"]
+                                 for k in names], binaryHashes=proof["hashes"].copy())
+        ht.validate(HOSTS, "views", proof, row)
+        for name in proof["hashes"]:
+            with self.assertRaises(ValueError):
+                ht.validate(HOSTS, "views", proof, dict(row, binaryHashes={**proof["hashes"], name: "wrong"}))
+        with self.assertRaises(ValueError):
+            ht.validate(HOSTS, "views", proof, dict(hostBuild="cargo", command=["cargo", "test"]))
+        ht.validate(HOSTS, "views", proof, dict(hostBuild="cargo", command=["cargo", "test"], compiled=1))
+
     def test_desktop_partition(self):
         import argparse
         import copy

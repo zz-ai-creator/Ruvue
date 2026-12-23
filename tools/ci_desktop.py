@@ -213,6 +213,9 @@ def combine(reports, expected, stages):
                                                      seconds=0, command=[]))
                 if label == "hosts" and "testCommands" in row:
                     joint.setdefault("testCommands", {})[name] = row["testCommands"]
+                    joint.setdefault("binaryHashes", {})[name] = row["binaryHashes"]
+                if label == "hosts":
+                    joint.setdefault("hostBuild", {})[name] = row.get("hostBuild")
                 joint["parts"][name] = row["seconds"]
                 joint["seconds"] += row["seconds"]
                 joint["tests"].extend(row["tests"])
@@ -243,13 +246,9 @@ def join():
     if expected["level"] == "L4":
         stages[-1:-1] = ["packaging", "release"]
     rows = combine(reports, expected, stages)
-    if read(INDEX)["tests"]:
-        import ci_host_tests
-        host_row = next(row for row in rows if row["name"] == "hosts")
-        require(host_row.get("testCommands") == {
-            group: [[str(ci_host_tests.PACK / (k + ".exe")), "--ignored", "--test-threads=1"]
-                    for k in ci_host_tests.targets(HOSTS, group)] for group in HOSTS
-        }, "Unverified CLI test harness selection")
+    import ci_host_tests
+    for group in HOSTS:
+        ci_host_tests.validate(HOSTS, group, read(INDEX)["tests"], reports[group]["stages"][0])
     final = desktop["css"]
     final.pop("part")
     final["probes"] = [probe for name in ("geometry", "css", "interaction")

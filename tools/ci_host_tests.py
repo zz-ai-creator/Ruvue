@@ -48,6 +48,18 @@ def build(groups):
                 compiled=compiled, links=links, command=command)
 
 
+def validate(groups, group, proof, row):
+    if row.get("hostBuild") == "cargo":
+        require(not row.get("testCommands") and row["command"][:2] == ["cargo", "test"]
+                and row.get("compiled", 0) + row.get("fresh", 0) > 0, "Missing local Cargo evidence")
+        return
+    names = targets(groups, group)
+    require(proof and row.get("testCommands") ==
+            [[str(PACK / (k + ".exe")), "--ignored", "--test-threads=1"] for k in names]
+            and row.get("binaryHashes") == {k: proof["hashes"][k] for k in names + ["application"]},
+            "Wrong CLI harness selection or digest")
+
+
 def run(groups, group, proof, row):
     require(proof["root"] == str(ROOT), "Test harness checkout changed")
     names = targets(groups, group)
@@ -56,6 +68,7 @@ def run(groups, group, proof, row):
         for name, path in paths.items():
             require(digest(path.read_bytes()) == proof["hashes"][name], "Invalid test binary " + name)
     verify()
+    row["binaryHashes"] = {k: digest(p.read_bytes()) for k, p in paths.items()}
     CLI.parent.mkdir(exist_ok=True)
     shutil.copyfile(paths["application"], CLI)
     row.update(cargoProfile="test", compiled=0, fresh=0, link_targets=0, tests=[], testCommands=[])

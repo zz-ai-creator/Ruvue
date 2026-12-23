@@ -197,7 +197,7 @@ jobs:
           name: cli-test-binaries
           path: target/host-tests/
           overwrite: true
-          retention-days: 1
+          retention-days: 3
           if-no-files-found: error
 
   desktop-release:
@@ -252,10 +252,14 @@ jobs:
           path: target
       - uses: actions/download-artifact@v4
         if: needs.desktop-build.outputs.harnesses == 'true' && contains(fromJSON('["hosts","views","native"]'), matrix.group)
+        id: harnesses
+        continue-on-error: true
         with:
           name: cli-test-binaries
           path: target/host-tests
       - run: python tools/ci_desktop.py ${{ matrix.group }}
+        env:
+          RUVUE_TEST_DOWNLOAD: ${{ steps.harnesses.outcome }}
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-group-${{ matrix.group }}
