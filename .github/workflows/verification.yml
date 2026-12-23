@@ -62,7 +62,6 @@ jobs:
 
   reference:
     needs: scope
-    if: ${{ !fromJSON(needs.scope.outputs.plan).mainRun }}
     uses: ./.github/workflows/documentation.yml
     with:
       plan: ${{ needs.scope.outputs.plan }}
@@ -124,9 +123,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Keep a reproducible ARM64 image for PRs and track the moving image
-        # on nightly and release runs without delaying every merge queue.
-        os: ${{ fromJSON(fromJSON(needs.scope.outputs.plan).mainRun && '["macos-latest"]' || (github.event_name == 'schedule' || startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/heads/release/')) && '["ubuntu-latest","macos-15","macos-latest"]' || '["ubuntu-latest","macos-15"]') }}
+        os: ${{ fromJSON(needs.scope.outputs.plan).platforms }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -673,6 +670,10 @@ jobs:
               raise SystemExit("Planning failed")
           plan = json.loads(needs["scope"]["outputs"]["plan"])
           ref = os.environ["GITHUB_REF"]
+          full_platforms = os.environ["GITHUB_EVENT_NAME"] in ("schedule", "workflow_dispatch") or ref.startswith("refs/tags/v")
+          expected = ["ubuntu-latest", "macos-15", "macos-latest"] if full_platforms else ["ubuntu-latest"]
+          if plan["platforms"] != expected or (full_platforms and "portable" not in plan["jobs"]):
+              raise SystemExit("Incorrect platform matrix")
           if ref.startswith("refs/tags/v") and plan["level"] != "L4":
               raise SystemExit("Release requires L4")
           if os.environ["GITHUB_EVENT_NAME"] != "push" or ref.startswith("refs/heads/release/"):
@@ -682,10 +683,10 @@ jobs:
           if plan.get("mainRun"):
               if not (os.environ["GITHUB_EVENT_NAME"] == "push" and ref.startswith("refs/heads/release/")
                       and plan["head"] == os.environ["GITHUB_SHA"] and plan["level"] == "L3"
-                      and plan["jobs"] == ["portable"] and isinstance(plan["mainRun"], int)):
+                      and plan["jobs"] == ["markdown"] and isinstance(plan["mainRun"], int)):
                   raise SystemExit("Invalid main evidence")
               print("Full main verification", plan["mainRun"], plan["head"])
-              required = {"scope", "portable"}
+              required = {"scope", "reference"}
           elif plan["level"] in ("L3", "L4"):
               if not {"contracts", "editor"} <= set(plan["jobs"]):
                   raise SystemExit("Incomplete reference checks")

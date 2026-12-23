@@ -13,9 +13,8 @@ jobs:
       github.event.workflow_run.run_attempt == 1 &&
       github.event.workflow_run.path == '.github/workflows/verification.yml' &&
       (github.event.workflow_run.event == 'schedule' ||
-       (github.event.workflow_run.event == 'push' &&
-        (github.event.workflow_run.head_branch == 'main' ||
-         startsWith(github.event.workflow_run.head_branch, 'release/')))) &&
+       github.event.workflow_run.event == 'workflow_dispatch' ||
+       (github.event.workflow_run.event == 'push' && startsWith(github.event.workflow_run.head_branch, 'v'))) &&
       (github.event.workflow_run.conclusion == 'failure' || github.event.workflow_run.conclusion == 'cancelled')
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -33,13 +32,15 @@ jobs:
             const gates = ['Ruvue Gate', 'Scoped feedback']
             const failed = jobs.filter(j => !['success','skipped'].includes(j.conclusion) &&
               !(gates.includes(j.name) && j.conclusion === 'failure'))
-            if (failed.length !== 1) return
-            const job = failed[0]
-            if (!['portable (macos-15)', 'portable (macos-latest)'].includes(job.name) ||
-                job.conclusion !== 'cancelled' || job.runner_name || job.steps?.length ||
-                job.head_sha !== run.head_sha || job.run_attempt !== 1) return
-            const notes = await github.paginate(github.rest.checks.listAnnotations,
-              {owner, repo, check_run_id: job.id, per_page: 100})
-            if (!notes.some(n => n.message?.includes('job was not acquired by Runner of type hosted'))) return
-            core.info(`Retrying unassigned job ${job.id} for ${run.head_sha} once`)
-            await github.request('POST /repos/{owner}/{repo}/actions/jobs/{job_id}/rerun', {owner, repo, job_id: job.id})
+            if (!failed.length || failed.length > 2) return
+            for (const job of failed) {
+              if (!['portable (macos-15)', 'portable (macos-latest)'].includes(job.name) ||
+                  job.conclusion !== 'cancelled' || job.runner_name || job.steps?.length ||
+                  job.head_sha !== run.head_sha || job.run_attempt !== 1) return
+              const notes = await github.paginate(github.rest.checks.listAnnotations,
+                {owner, repo, check_run_id: job.id, per_page: 100})
+              if (!notes.some(n => n.message?.includes('job was not acquired by Runner of type hosted'))) return
+            }
+            core.info(`Retrying unassigned macOS jobs for ${run.head_sha} once`)
+            await github.request('POST /repos/{owner}/{repo}/actions/runs/{run_id}/rerun-failed-jobs',
+              {owner, repo, run_id: run.id})

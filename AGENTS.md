@@ -81,8 +81,8 @@ Follow the [verification guide](docs/verification.zh-CN.md). Honor cloud-only re
 
 ## Synchronized verification
 
-- For an identical release branch update, push main first. After its full L3 succeeds, fast-forward the release branch to that exact commit. A release push may reuse only a successful first-attempt main push less than 72 hours old from this repository and verification workflow with matching SHA and complete gate, reference, desktop, projection, Linux and pinned macOS jobs. Always run the additional moving macOS image. Missing evidence, a scoped main run or concurrent pushes require full release coverage.
-- Scheduled and manual runs and version tags never take this shortcut. An unassigned hosted macOS job may retry once when it was the only failing prerequisite and GitHub confirms no runner acquired it. Never mask failures or skip a required platform.
+- For an identical release branch update, push main first. After its full L3 succeeds, fast-forward the release branch to that exact commit. A release push may reuse only a successful first-attempt main push less than 72 hours old from this repository and verification workflow with matching SHA and complete gate, reference, desktop, projection and Linux jobs. Recheck Markdown on a verified release sync. Missing evidence, a scoped main run or concurrent pushes require full release coverage.
+- Scheduled and manual runs and version tags never take this shortcut. Daily branch pushes, PRs and merge queues use Ubuntu for portable checks. Scheduled runs, manual Verification and v* tags require Ubuntu, macos-15 ARM64 and macos-latest. Retry failed jobs once only if all failed prerequisites are macOS jobs that GitHub confirms never acquired a runner. Never mask failures or skip a required platform.
 
 ## Delivery and release lines
 

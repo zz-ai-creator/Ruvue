@@ -149,7 +149,7 @@ def verified_main(run, jobs, head, repo):
             and run.get("run_attempt") == 1):
         return False
     required = {"scope", "reference / reference", "portable (ubuntu-latest)",
-                "portable (macos-15)", "projection", "desktop", "Ruvue Gate"}
+                "projection", "desktop", "Ruvue Gate"}
     for job in jobs:
         if job.get("name") in required:
             if (job.get("conclusion") != "success" or job.get("head_sha") != head
@@ -190,9 +190,15 @@ def release_plan(event, ref, head, result):
             and result["level"] == "L3" and os.environ.get("GH_TOKEN")):
         receipt = main_receipt(head)
         if receipt:
-            return dict(result, jobs=["portable"], mainRun=receipt,
-                        reasons=[f"Verified main L3 run {receipt} on {head}. Run release-only macOS."])
+            return dict(result, jobs=["markdown"], mainRun=receipt,
+                        reasons=[f"Verified main L3 run {receipt} on {head}. Recheck documentation on the release branch."])
     return result
+
+
+def portable_platforms(event, ref):
+    if event in ("schedule", "workflow_dispatch") or ref.startswith("refs/tags/v"):
+        return ["ubuntu-latest", "macos-15", "macos-latest"]
+    return ["ubuntu-latest"]
 
 
 def publish():
@@ -200,7 +206,8 @@ def publish():
     before, head = env.get("BEFORE", ""), env["GITHUB_SHA"]
     result = plan(env["GITHUB_EVENT_NAME"], env["GITHUB_REF"], before, head)
     result = release_plan(env["GITHUB_EVENT_NAME"], env["GITHUB_REF"], head, result)
-    result.update(before=before, head=head)
+    result.update(before=before, head=head,
+                  platforms=portable_platforms(env["GITHUB_EVENT_NAME"], env["GITHUB_REF"]))
     jobs = set(result["jobs"])
     if not jobs or jobs - set(JOBS):
         raise ValueError("Invalid verification plan")
@@ -214,6 +221,8 @@ def publish():
         for key in ("domains", "packages", "examples"):
             if result[key]:
                 print(f"\n{key}: " + ", ".join(result[key]), file=out)
+        if "portable" in jobs:
+            print("\nPlatforms: " + ", ".join(result["platforms"]), file=out)
         print("\nSelected: " + ", ".join(sorted(jobs)), file=out)
         print("\nSkipped (outside this scope or covered by a broader job): "
               + ", ".join(sorted(set(JOBS) - jobs)), file=out)

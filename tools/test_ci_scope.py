@@ -81,7 +81,7 @@ class ScopeTests(unittest.TestCase):
                    status="completed", conclusion="success", event="push", run_attempt=1,
                    path=".github/workflows/verification.yml")
         names = ["scope", "reference / reference", "portable (ubuntu-latest)",
-                 "portable (macos-15)", "projection", "desktop", "Ruvue Gate"]
+                 "projection", "desktop", "Ruvue Gate"]
         jobs = [dict(name=n, run_id=7, run_attempt=1, head_sha=sha, conclusion="success")
                 for n in names]
         self.assertTrue(ci.verified_main(run, jobs, sha, repo))
@@ -96,13 +96,23 @@ class ScopeTests(unittest.TestCase):
                 altered = jobs[:i] + [jobs[i] | change] + jobs[i+1:]
                 self.assertFalse(ci.verified_main(run, altered, sha, repo))
 
+    def test_platform_matrix(self):
+        for branch in ("main", "release/0.2", "feature"):
+            ref = "refs/heads/" + branch
+            self.assertEqual(ci.portable_platforms("push", ref), ["ubuntu-latest"])
+            for event in ("schedule", "workflow_dispatch"):
+                self.assertEqual(ci.portable_platforms(event, ref),
+                                 ["ubuntu-latest", "macos-15", "macos-latest"])
+        self.assertEqual(ci.portable_platforms("push", "refs/tags/v0.2.3"),
+                         ["ubuntu-latest", "macos-15", "macos-latest"])
+
     def test_release_only_reuse_and_fallback(self):
         ref, sha = "refs/heads/release/0.2", "a"*40
         full = ci.full("test")
         with patch.dict(ci.os.environ, GH_TOKEN="fixture"), patch.object(ci, "main_receipt") as proof:
             proof.return_value = 42
             result = ci.release_plan("push", ref, sha, full)
-            self.assertEqual((result["jobs"], result["mainRun"]), (["portable"], 42))
+            self.assertEqual((result["jobs"], result["mainRun"]), (["markdown"], 42))
             for event, branch in (("schedule", ref), ("workflow_dispatch", ref),
                                   ("push", "refs/tags/v1"), ("push", "refs/heads/main")):
                 self.assertEqual(ci.release_plan(event, branch, sha, full), full)
