@@ -46,6 +46,22 @@ class BatchTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             run.compare_paths(data)
 
+    def test_negative_evidence(self):
+        with TemporaryDirectory() as folder:
+            work = Path(folder)
+            (work / "resolution").mkdir()
+            (work / "resolution/App.rv").write_bytes(b"app")
+            diagnostic = dict(code=1, action="setViewport", message="Invalid viewport width")
+            modes = dict(required=diagnostic, off=diagnostic.copy())
+            proof = dict(resolution=dict(modes=modes, source=run.digest(b"app")))
+            run.validate_negatives(proof, ["resolution"], work)
+            modes["off"]["code"] = 0
+            with self.assertRaises(RuntimeError):
+                run.validate_negatives(proof, ["resolution"], work)
+            del modes["off"]
+            with self.assertRaises(RuntimeError):
+                run.validate_negatives(proof, ["resolution"], work)
+
     def test_benchmark_entry(self):
         subprocess.run([sys.executable, Path(__file__).with_name("benchmark.py"), "--help"],
                        check=True, stdout=subprocess.PIPE)

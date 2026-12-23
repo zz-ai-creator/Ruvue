@@ -35,3 +35,4 @@ def reject_zero_width(cli, fixture, mode, *options):
     assert rejected.returncode, "A zero-sized viewport must be rejected"
     diagnostic = json.loads(rejected.stdout)["diagnostics"][0]
     assert diagnostic["action"] == "setViewport" and "Invalid viewport width" in diagnostic["message"], diagnostic
+    return dict(action=diagnostic["action"], message=diagnostic["message"], code=rejected.returncode)

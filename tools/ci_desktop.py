@@ -146,6 +146,10 @@ def worker(name):
                         "--target", "x86_64-pc-windows-msvc"], cwd=ROOT, check=True)
     if name == "batch" and current_state().get("keys"):
         os.environ["RUVUE_BATCH_REFERENCES"] = read(INDEX)["references"]
+        proof = read(OUT / "negative.json")
+        require(proof["identity"] == identity_before and proof["keys"] == current_state()["keys"],
+                "Wrong viewport rejection producer")
+        os.environ["RUVUE_NEGATIVE_RECEIPT"] = digest((OUT / "negative.json").read_bytes())
     execute(name, PART / "report.json")
     require(identity_before == identity(name in EARLY), "Shared CLI changed")
     if "desktop" in SHARDS[name]:

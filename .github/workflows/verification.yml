@@ -352,8 +352,40 @@ jobs:
           overwrite: true
           retention-days: 3
 
+  desktop-negative:
+    needs: [desktop-build, desktop-release]
+    if: needs.desktop-build.outputs.hit == 'false'
+    runs-on: windows-2025
+    timeout-minutes: 240
+    env:
+      RUVUE_VISUAL_PROFILE: windows-warp-v1
+      RUVUE_FP: '1'
+      LEVEL: ${{ startsWith(github.ref, 'refs/tags/v') && 'L4' || 'L3' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/desktop
+      - uses: actions/download-artifact@v4
+        with:
+          name: desktop-inputs
+          path: target
+      - uses: actions/download-artifact@v4
+        with:
+          name: desktop-release
+          path: target
+      - run: python tools/css-compat/batch/pool.py negative
+      - uses: actions/upload-artifact@v4
+        with:
+          name: viewport-rejections
+          path: |
+            target/negative.json
+            target/negative.hosts.jsonl
+          overwrite: true
+          if-no-files-found: error
+
   desktop-batch:
-    needs: [desktop-build, desktop-release, css-compile]
+    needs: [desktop-build, desktop-release, css-compile, desktop-negative]
     if: needs.desktop-build.outputs.hit == 'false'
     runs-on: windows-2025
     timeout-minutes: 240
@@ -377,6 +409,10 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: desktop-release
+          path: target
+      - uses: actions/download-artifact@v4
+        with:
+          name: viewport-rejections
           path: target
       - run: python tools/css-compat/batch/pool.py collect
       - run: python tools/ci_desktop.py batch

@@ -5,7 +5,7 @@ import runpy
 import sys
 import time
 
-from run import HERE, browser_inputs, chunks, cohorts, plan, prepare_pack
+from run import HERE, negative_checks, NEGATIVE_CASES, browser_inputs, chunks, cohorts, plan, prepare_pack
 from ci_desktop import SHARED, check_inputs, current_state
 from ci_fingerprint import BUILT, OUT, POOL, digest, read, require, restore_pool, save, stage_hosts
 
@@ -44,6 +44,17 @@ def snapshot():
     save(SEED / "references.json", dict(inputs=portable, chrome=report["chrome"],
          profile=report["visualProfile"], seconds=time.monotonic()-start))
     save(SEED / "inputs.json", inputs)
+
+
+def negative():
+    identity = check_inputs()
+    keys = current_state().get("keys")
+    # If the environment cannot be identified the batch job reruns these locally.
+    require(os.environ["GITHUB_JOB"] == "desktop-negative" and __debug__, "Invalid negative job")
+    os.environ["RUVUE_CSS_HOST_LOG"] = str(OUT / "negative.hosts.jsonl")
+    results = negative_checks(SHARED / "release/ruvue.exe", NEGATIVE_CASES, OUT, SEED) if keys else {}
+    require(check_inputs() == identity, "Changed CLI during rejection checks")
+    save(OUT / "negative.json", dict(identity=identity, keys=keys, results=results))
 
 
 def marker():
@@ -108,6 +119,8 @@ if __name__ == "__main__":
     part = sys.argv[1]
     if part == "snapshot":
         snapshot()
+    elif part == "negative":
+        negative()
     elif part == "collect":
         collect()
     else:

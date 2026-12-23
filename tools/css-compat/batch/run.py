@@ -419,6 +419,37 @@ def compare_paths(report):
                 identicalAcrossPaths=identical)
 
 
+NEGATIVE_CASES = ("resolution", "viewport_axes/live")
+
+
+def negative_checks(release, cases, out, work):
+    results = {}
+    for name in NEGATIVE_CASES:
+        if name not in cases:
+            continue
+        fixture = out / "negative" / name
+        fixture.mkdir(exist_ok=True, parents=True)
+        data = (work / name / "App.rv").read_bytes()
+        (fixture / "App.rv").write_bytes(data)
+        modes = {}
+        for mode in ("required", "off"):
+            start = time.monotonic()
+            result = reject_zero_width(release, fixture, mode)
+            modes[mode] = dict(result, seconds=time.monotonic()-start)
+        results[name] = dict(source=digest(data), modes=modes)
+    return results
+
+
+def validate_negatives(results, cases, work):
+    require(set(results) == set(NEGATIVE_CASES).intersection(cases), "Wrong rejection inventory")
+    for name, proof in results.items():
+        require(proof["source"] == digest((work / name / "App.rv").read_bytes())
+                and set(proof["modes"]) == {"required", "off"}, ("Wrong rejection inputs", name))
+        for check in proof["modes"].values():
+            require(check["code"] != 0 and check["action"] == "setViewport"
+                    and "Invalid viewport width" in check["message"], ("Wrong rejection", name))
+
+
 def seal(cli, release, inputs, cases, out, work, paints, report):
     """Share one Chrome reference set across both engines and generated code."""
     diagnostics = time.monotonic()
@@ -426,14 +457,16 @@ def seal(cli, release, inputs, cases, out, work, paints, report):
     if browser_case.hosted() and "placeholder/standard" in cases:
         report["fontPrime"] = prime_editor_font(cli, work)
     scripts = {k: v for k, v in cases.items() if v["behavior"] == "script"}
-    for name in ("resolution", "viewport_axes/live"):
-        if name in cases:
-            fixture = out / "negative" / name
-            fixture.mkdir(exist_ok=True, parents=True)
-            (fixture / "App.rv").write_bytes((work / name / "App.rv").read_bytes())
-            for mode in ("required", "off"):
-                reject_zero_width(release, fixture, mode)
-            report.setdefault("rejections", []).append(name)
+    report["fontPrimeSeconds"] = time.monotonic()-diagnostics
+    checksum = os.getenv("RUVUE_NEGATIVE_RECEIPT") if os.getenv("RUVUE_PART") == "batch" else None
+    if checksum:
+        data = (out.parent / "negative.json").read_bytes()
+        require(digest(data) == checksum, "Rejection receipt changed")
+        results = json.loads(data)["results"]
+    else:
+        results = negative_checks(release, cases, out, work)
+    validate_negatives(results, cases, work)
+    report.update(rejections=list(results), negativeChecks=results)
     if "computed" in cases:
         for action in ("check", "emit"):
             child = subprocess.run([release, action, "App.rv"], cwd=work / "computed",
