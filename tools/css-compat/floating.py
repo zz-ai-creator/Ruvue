@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 from native_hosts import NativeHosts
 
+from visual_policy import reference_rgb
 from PIL import Image, ImageChops, ImageStat
 from browser_case import chrome, page_for
 
@@ -60,7 +61,7 @@ def prepare(browser, out, options):
         # The label rises above the editor. Keep the hint crop clear of the caret
         # and the single typed character. Report geometry without moving either image.
         for name in frames:
-            reference = Image.open(out / ("chrome-" + name + ".png")).convert("RGB")
+            reference = reference_rgb(out / ("chrome-" + name + ".png"))
             visible = name not in ("base", "empty")
             for mode in ("chrome", tag):
                 image = Image.open(out / (mode + "-" + name + ".png")).convert("RGB")

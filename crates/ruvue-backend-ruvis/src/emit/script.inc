@@ -9,6 +9,18 @@ use std::{
     time::Duration,
 };
 
+// Both queued and synchronous model writes must resolve the same list row.
+// The Rust host generator specializes the row handler prefix for native views.
+fn model_args(event: &str, row: &str, version: Option<&str>) -> Vec<Value> {
+    if let Some(generation) = version {
+        vec![Value::String(row.into()), Value::String(generation.into())]
+    } else if !row.is_empty() && event.starts_with("__rvRowExpr") {
+        vec![Value::String(row.into())]
+    } else {
+        vec![]
+    }
+}
+
 // @engine
 struct Slots {
     values: Vec<Value>,
@@ -223,14 +235,7 @@ impl Bridge {
                 }
                 RoutedCall::Key(event, key, version) => (event, key, version),
             };
-            let args = if let Some(generation) = version {
-                vec![Value::String(key), Value::String(generation)]
-            } else if !key.is_empty() && event.starts_with("__rvRowExpr") {
-                // Keep ordinary keyboard callbacks zero-argument.
-                vec![Value::String(key)]
-            } else {
-                vec![]
-            };
+            let args = model_args(&event, &key, version.as_deref());
             self.session
                 .worker
                 .push(&handler(&event), args, Policy::Ordered)?;

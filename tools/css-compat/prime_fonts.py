@@ -13,12 +13,12 @@ if __name__ == "__main__":
 from offline_batch import digest, encode, require
 
 
-def prime_editor_font(cli, work):
+def prime_editor_font(cli, work, replay=None):
     # Warm Windows text rasterization in a disposable process before either
     # measured host starts. No measured input or reference pixels are reused.
     folder = work / "font-prime"
     folder.mkdir()
-    source = folder / "Alphabet.rv"
+    source = folder / ("App.rv" if replay else "Alphabet.rv")
     styles = ("font-family:Arial;font-size:36px;font-weight:700",
               "font-family:Consolas;font-size:16px", "font-family:Consolas;font-size:18px",
               "font-size:18px", "font-family:Arial;font-size:16px",
@@ -33,10 +33,13 @@ def prime_editor_font(cli, work):
     scenario = folder / "steps.json"
     steps = [{"screenshot": str(shot)}]
     scenario.write_bytes(encode(steps))
-    child = subprocess.run([cli, "test", source, "--engine", "native", "--json",
-                            "--scenario", scenario], stdout=subprocess.PIPE, timeout=900)
-    require(not child.returncode, child.stdout[:2000])
-    verify_actions(json.loads(child.stdout), steps)
+    if replay:
+        replay(source, scenario, steps)
+    else:
+        child = subprocess.run([cli, "test", source, "--engine", "native", "--json",
+                                "--scenario", scenario], stdout=subprocess.PIPE, timeout=900)
+        require(not child.returncode, child.stdout[:2000])
+        verify_actions(json.loads(child.stdout), steps)
     with Image.open(shot) as image:
         require(image.size == (1600, 480) and len(image.convert("RGB").getcolors(image.width * image.height)) > 10,
                 "Missing editor font rasterization")

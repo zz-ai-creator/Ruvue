@@ -1,6 +1,7 @@
 """Development-only CSS batches using the standard Preview and the original oracles."""
 import argparse
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 import importlib
 import json
 import os
@@ -240,19 +241,41 @@ def individual(cli, inputs, cases, engine, work, paints, report):
         check_output(name, work, paints, report, "individual")
 
 
+def offline_env(work, engine, mode):
+    env = dict(os.environ, RUVUE_PREPARE_OFFLINE=engine, RUVUE_DEV_HOST=mode)
+    pool = work.parent.parent / "fp-pool"
+    if env.get("RUVUE_FP") == "1" and pool.is_dir():
+        env["RUVUE_VERIFIED_POOL"] = str(pool)
+    return env
+
+
+def preserve(report, hosts):
+    if os.getenv("RUVUE_FP") == "1" and report.get("mode") == "seal":
+        from ci_fingerprint import stage_hosts
+        stage_hosts(hosts)
+
+
+def prepare_pack(cli, inputs, slot, work, engine, target=None):
+    request = dict(slot=str(slot), cases=inputs)
+    if target:
+        request["target"] = target
+    run = subprocess.run([cli, "--json"], input=encode(request), capture_output=True,
+                         env=offline_env(work, engine, "off" if target else "required"), timeout=1800)
+    require(not run.returncode, (run.stdout[:700], run.stderr[-500:]))
+    pack = json.loads(run.stdout)
+    require(pack["ok"] and len(inputs) == len(pack["cases"])
+            and set(pack["cases"]) == {item["id"] for item in inputs}, "Changed document inventory")
+    return pack, run.stderr
+
+
 def replay(cli, inputs, cases, engine, slot, work, paints, report, prefix=""):
     report["active"] = "prepare"
     start = time.monotonic()
-    run = subprocess.run([cli, "--json"], input=encode(dict(slot=str(slot), cases=inputs)),
-        env=dict(os.environ, RUVUE_PREPARE_OFFLINE=engine, RUVUE_DEV_HOST="required"),
-        capture_output=True, timeout=1800)
+    pack, stderr = prepare_pack(cli, inputs, slot, work, engine)
     report["prepareSeconds"] = time.monotonic() - start
-    (work / (prefix + "compiler.log")).write_bytes(run.stderr)
-    require(not run.returncode, (run.stdout[:700], run.stderr[-300:]))
-    pack = json.loads(run.stdout)
-    require(pack["ok"] and set(pack["cases"]) == set(cases), "Missing or unexpected document")
+    (work / (prefix + "compiler.log")).write_bytes(stderr)
     if "computed" in cases:
-        computed.check_warnings("prepare", run.stderr.decode().splitlines())
+        computed.check_warnings("prepare", stderr.decode().splitlines())
     groups = defaultdict(list)
     for item in inputs:
         name = item["id"]
@@ -268,6 +291,7 @@ def replay(cli, inputs, cases, engine, slot, work, paints, report, prefix=""):
     hosts = {h["host"]: h for h in pack["hosts"]}
     require(len(hosts) == len(pack["hosts"]) and set(hosts) == set(groups), "Wrong host inventory")
     report["hosts"] = pack["hosts"]
+    preserve(report, pack["hosts"])
     start = time.monotonic()
     with (work / (prefix + "trace.jsonl")).open("wb") as trace:
         for host, names in groups.items():
@@ -292,25 +316,43 @@ def replay(cli, inputs, cases, engine, slot, work, paints, report, prefix=""):
         check_output(name, work, paints, report, "required" if paired else "batch")
 
 
+def cohorts(inputs, cases):
+    rust = [i for i in inputs if cases[i["id"]]["behavior"] == "rust"]
+    # Preserve the existing release chunks when extending the interaction suite.
+    def cohort(item):
+        spec = cases[item["id"]]
+        if spec.get("unclipped"):
+            return 3
+        return {"scenario": 1, "series": 2, "pixels": 3, "multi": 4}.get(spec["runner"], 0)
+
+    rust.sort(key=cohort)
+    for target in ("static", "script", "rust"):
+        selected = rust if target == "rust" else [i for i in inputs if cases[i["id"]]["behavior"] == target]
+        yield target, selected
+
+
+def chunks(inputs):
+    for offset in reversed(range(0, len(inputs), 8)):
+        yield offset, inputs[offset:offset + 8]
+
+
 def generated_hosts(cli, inputs, slot, work, paints, report, target):
     engine = "quickjs" if target == "script" else "native"
     profile = "release" if target == "rust" else "dev"
     # Limit peak compiler memory. Each generated main starts in a fresh process.
-    for offset in reversed(range(0, len(inputs), 8)):
-        chunk = inputs[offset:offset + 8]
+    for offset, chunk in chunks(inputs):
         report["active"] = [item["id"] for item in chunk]
-        request = dict(slot=str(slot), cases=chunk, target=target)
-        run = subprocess.run([cli, "--json"], input=encode(request), capture_output=True,
-                             env=dict(os.environ, RUVUE_PREPARE_OFFLINE="quickjs" if target == "script" else "v8", RUVUE_DEV_HOST="off"),
-                             timeout=1800)
-        (work / f"{target}-{offset}.log").write_bytes(run.stderr)
-        require(not run.returncode, (run.stdout[:700], run.stderr[-500:]))
-        pack = json.loads(run.stdout)
-        require(pack["ok"] and set(pack["cases"]) == set(report["active"]), "Generated inventory mismatch")
+        start = time.monotonic()
+        pack, stderr = prepare_pack(cli, chunk, slot, work, "quickjs" if target == "script" else "v8", target)
+        (work / f"{target}-{offset}.log").write_bytes(stderr)
         host, = pack["hosts"]
         require(host["cache"]["profile"] == profile and host["cache"]["engine"] == engine, host)
+        preserve(report, [host])
         report["hosts"].append(dict(host, cases=report["active"], target=target))
-        for index, item in enumerate(reversed(chunk)):
+        timing = dict(prepare=time.monotonic()-start, cases={})
+        report.setdefault("packs", []).append(timing)
+        def execute(entry):
+            index, item = entry
             name = item["id"]
             record = pack["cases"][name]
             frame = record["frame"]
@@ -318,31 +360,126 @@ def generated_hosts(cli, inputs, slot, work, paints, report, target):
             require(record["behavior"] == target and record["engine"] == engine
                     and record["requiresVm"] is (target == "script") and frame["index"] == index
                     and opts["scenario"] == item["scenario"] and opts.get("theme") == item["theme"], name)
-            child = subprocess.run([host["executable"], json.dumps(opts, ensure_ascii=False)],
-                                   cwd=work / name, capture_output=True, timeout=120,
-                                   env=dict(os.environ, RUVUE_STATIC_CASE=str(index)))
-            require(not child.returncode, (name, child.stderr[-500:]))
-            result = json.loads(child.stdout)
+            begin = time.monotonic()
+            with subprocess.Popen([host["executable"], json.dumps(opts, ensure_ascii=False)],
+                                  cwd=work / name, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                  env=dict(os.environ, RUVUE_STATIC_CASE=str(index))) as child:
+                spawned = time.monotonic()
+                try:
+                    stdout, stderr = child.communicate(timeout=120)
+                except BaseException:
+                    child.kill()
+                    child.communicate()
+                    raise
+                finished = time.monotonic()
+                require(not child.returncode, (name, stderr[-500:]))
+            result = json.loads(stdout)
             verify_actions(result, json.loads(Path(item["scenario"]).read_bytes()))
+            return name, result, dict(spawn=spawned-begin, run=finished-spawned,
+                                      actions=time.monotonic()-finished)
+
+        # Distinct directories and fresh processes. Keep paint callbacks and
+        # cross-case checks sequential, in the original reverse pack order.
+        workers = 3 if os.getenv("RUVUE_PART") == "batch" else 1
+        start = time.monotonic()
+        with ThreadPoolExecutor(max_workers=workers) as executor:
+            results = list(executor.map(execute, enumerate(reversed(chunk))))
+        timing.update(execution=time.monotonic()-start, workers=workers)
+        for name, result, metrics in results:
+            start = time.monotonic()
             report["inputs"][name]["results"] = result["steps"]
             check_output(name, work, paints, report, "off" if report.get("mode") == "seal" else "static-rust")
+            metrics["screenshotsAndChecks"] = time.monotonic()-start
+            timing["cases"][name] = metrics
+        timing["seconds"] = timing["execution"] + timing["prepare"] + sum(
+            m["screenshotsAndChecks"] for m in timing["cases"].values())
+
+
+def compare_paths(report):
+    """Count semantic assertions separately. Equal pixels do not waive an oracle."""
+    counts = defaultdict(int)
+    identical = frames = logic_only = 0
+    for name, primary in report["inputs"].items():
+        generated = report["generated"]["inputs"][name]
+        checks = [generated]
+        if primary["behavior"] == "script":
+            checks.append(report["quickjs"]["inputs"][name])
+        for other in checks:
+            require(all(other[k] == primary[k] for k in ("results", "scenario", "files", "theme")),
+                    (name, "different logical trace"))
+            require(other["pixels"].keys() == primary["pixels"].keys(), (name, "different frame inventory"))
+        for step in primary["results"]:
+            if step["action"].startswith("assert"):
+                counts[step["action"]] += 1
+        logic_only += not primary["pixels"]
+        for frame, sha in primary["pixels"].items():
+            frames += 1
+            identical += all(other["pixels"][frame] == sha for other in checks)
+    return dict(assertions=dict(counts), noScreenshots=logic_only, frames=frames,
+                identicalAcrossPaths=identical)
+
+
+NEGATIVE_CASES = ("resolution", "viewport_axes/live")
+
+
+def negative_checks(release, cases, out, work):
+    results = {}
+    for name in NEGATIVE_CASES:
+        if name not in cases:
+            continue
+        fixture = out / "negative" / name
+        fixture.mkdir(exist_ok=True, parents=True)
+        data = (work / name / "App.rv").read_bytes()
+        (fixture / "App.rv").write_bytes(data)
+        modes = {}
+        for mode in ("required", "off"):
+            start = time.monotonic()
+            result = reject_zero_width(release, fixture, mode)
+            modes[mode] = dict(result, seconds=time.monotonic()-start)
+        results[name] = dict(source=digest(data), modes=modes)
+    return results
+
+
+def validate_negatives(results, cases, work):
+    require(set(results) == set(NEGATIVE_CASES).intersection(cases), "Wrong rejection inventory")
+    for name, proof in results.items():
+        require(proof["source"] == digest((work / name / "App.rv").read_bytes())
+                and set(proof["modes"]) == {"required", "off"}, ("Wrong rejection inputs", name))
+        for check in proof["modes"].values():
+            require(check["code"] != 0 and check["action"] == "setViewport"
+                    and "Invalid viewport width" in check["message"], ("Wrong rejection", name))
 
 
 def seal(cli, release, inputs, cases, out, work, paints, report):
     """Share one Chrome reference set across both engines and generated code."""
+    diagnostics = time.monotonic()
     report.update(mode="seal", releaseCli=digest(release.read_bytes()))
     if browser_case.hosted() and "placeholder/standard" in cases:
-        report["fontPrime"] = prime_editor_font(cli, work)
+        def prime(source, scenario, steps):
+            # Use the same native software Preview binary in a disposable process.
+            item = dict(id="font-prime", files=[str(source)], scenario=str(scenario), theme=None)
+            pack, _ = prepare_pack(cli, [item], out / "slot", work, "v8")
+            host, = pack["hosts"]
+            frame = pack["cases"][item["id"]]["frame"]
+            require(frame["host"] == host["host"] and frame["view"]["engine"] == "native"
+                    and frame["options"]["scenario"] == str(scenario), "Wrong font prime host")
+            with (source.parent / "trace.jsonl").open("wb") as trace:
+                batch(Path(host["executable"]), [frame], None, [0], trace, host["host"],
+                      validate=lambda _, result: verify_actions(result, steps))
+            report["primeCache"] = host["cache"]
+        pooled = os.getenv("RUVUE_PART") == "batch" and (out.parent / "fp-pool").is_dir()
+        report["fontPrime"] = prime_editor_font(cli, work, prime if pooled else None)
     scripts = {k: v for k, v in cases.items() if v["behavior"] == "script"}
-    rust = [i for i in inputs if cases[i["id"]]["behavior"] == "rust"]
-    for name in ("resolution", "viewport_axes/live"):
-        if name in cases:
-            fixture = out / "negative" / name
-            fixture.mkdir(exist_ok=True, parents=True)
-            (fixture / "App.rv").write_bytes((work / name / "App.rv").read_bytes())
-            for mode in ("required", "off"):
-                reject_zero_width(release, fixture, mode)
-            report.setdefault("rejections", []).append(name)
+    report["fontPrimeSeconds"] = time.monotonic()-diagnostics
+    checksum = os.getenv("RUVUE_NEGATIVE_RECEIPT") if os.getenv("RUVUE_PART") == "batch" else None
+    if checksum:
+        data = (out.parent / "negative.json").read_bytes()
+        require(digest(data) == checksum, "Rejection receipt changed")
+        results = json.loads(data)["results"]
+    else:
+        results = negative_checks(release, cases, out, work)
+    validate_negatives(results, cases, work)
+    report.update(rejections=list(results), negativeChecks=results)
     if "computed" in cases:
         for action in ("check", "emit"):
             child = subprocess.run([release, action, "App.rv"], cwd=work / "computed",
@@ -368,6 +505,7 @@ def seal(cli, release, inputs, cases, out, work, paints, report):
         if name in cases:
             from contents import check_diagnostics
             check_diagnostics(release, work / name)
+    report["diagnosticsSeconds"] = time.monotonic()-diagnostics
     replay(cli, inputs, cases, "v8", out / "slot", work, paints, report)
     def pending(name):
         return {k: v for k, v in report["inputs"][name].items() if k not in ("results", "pixels", "visual")}
@@ -381,22 +519,74 @@ def seal(cli, release, inputs, cases, out, work, paints, report):
         shared.update({k: Path(host["executable"]).resolve() for host in quick["hosts"] for k in host["cases"]})
     clear(cases)
     generated = report["generated"] = dict(mode="seal", hosts=[], inputs={k: pending(k) for k in report["inputs"]})
-    # Preserve the existing release chunks when extending the interaction suite.
-    def cohort(item):
-        spec = cases[item["id"]]
-        if spec.get("unclipped"):
-            return 3
-        return {"scenario": 1, "series": 2, "pixels": 3, "multi": 4}.get(spec["runner"], 0)
-
-    rust.sort(key=cohort)
-    for target in ("static", "script", "rust"):
-        selected = rust if target == "rust" else [i for i in inputs if cases[i["id"]]["behavior"] == target]
+    for target, selected in cohorts(inputs, cases):
         generated_hosts(cli, selected, out / "static-slot", work, paints, generated, target)
     require(sum(len(h["cases"]) for h in generated["hosts"]) == len(inputs), "Incomplete generated batch")
     for host in generated["hosts"]:
         for name in host["cases"]:
             require(Path(host["executable"]).resolve() != shared[name], name)
+    report["pathComparison"] = compare_paths(report)
     require(digest(release.read_bytes()) == report["releaseCli"], "Release CLI changed")
+
+
+def early_inputs(cases, work, report, checksum):
+    seed = work.parent.parent / "css-seed"
+    raw = (seed / "references.json").read_bytes()
+    require(digest(raw) == checksum, "Corrupt Chrome preparation receipt")
+    receipt = json.loads(raw)
+    expected = {k for k, spec in cases.items() if spec["runner"] in ("relations", "series", "scenario")}
+    require(receipt["chrome"] == report["chrome"] and receipt["profile"] == report["visualProfile"]
+            and set(receipt["inputs"]) == expected, "Changed Chrome inputs")
+    inputs = []
+    for name, info in receipt["inputs"].items():
+        source, out = seed / name, work / name
+        out.mkdir(parents=True)
+        for filename, sha in {**info["files"], **info["chrome"]}.items():
+            require(Path(filename).name == filename, "Invalid seed filename")
+            data = (source / filename).read_bytes()
+            require(digest(data) == sha, (name, filename, "reference drift"))
+            (out / filename).write_bytes(data)
+        steps = json.loads((source / "steps.json").read_bytes())
+        for step in steps:
+            if "screenshot" in step:
+                path = Path(step["screenshot"])
+                require(path.parent == source and path.suffix == ".png", (name, path))
+                step["screenshot"] = str(out / path.name)
+        require(info["scenario"] == digest(encode(steps).replace(encode(str(out))[1:-1], b"$CASE"))
+                and info["steps"] == len(steps) == cases[name]["steps"]
+                and info["behavior"] == cases[name]["behavior"], (name, "scenario drift"))
+        scenario = out / "steps.json"
+        scenario.write_bytes(encode(steps))
+        files = [out / "App.rv", *sorted(out.glob("*.css"))]
+        inputs.append(dict(id=name, files=list(map(str, files)), scenario=str(scenario), theme=info["theme"]))
+        report["inputs"][name] = info
+    report["earlyCases"] = len(inputs)
+    report["seedSeconds"] = receipt["seconds"]
+    return inputs
+
+
+def browser_inputs(browser_path, cases, work, report, checksum=None):
+    browser_path = browser_path.resolve(strict=True) if any(v["browser"] for v in cases.values()) else None
+    with chrome(browser_path, raster=True) as browser:
+        report["visualProfile"] = browser_case.PROFILE if browser_case.hosted() else None
+        report["chrome"] = browser.version if browser else None
+        early = early_inputs(cases, work, report, checksum) if checksum else []
+        pending = {k: spec for k, spec in cases.items() if k not in report["inputs"]}
+        # Use the same software path as standalone layout scenarios.
+        # Composited text can dither currentColor on its own background.
+        layout = None
+        if browser and browser_case.hosted() and any(v["runner"] == "scenario" for v in pending.values()):
+            layout = browser.browser_type.launch(executable_path=browser_path)
+        try:
+            inputs, paints = prepare_inputs(browser, pending, work, report, layout)
+            if early:
+                by_name = {item["id"]: item for item in early + inputs}
+                inputs = [by_name[k] for k in cases]
+                report["inputs"] = {k: report["inputs"][k] for k in cases}
+        finally:
+            if layout:
+                layout.close()
+    return inputs, paints
 
 
 def main():
@@ -447,20 +637,8 @@ def main():
                   revision=subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip())
     print(work, flush=True)
     try:
-        browser_path = args.browser.resolve(strict=True) if any(v["browser"] for v in cases.values()) else None
-        with chrome(browser_path, raster=True) as browser:
-            report["visualProfile"] = browser_case.PROFILE if browser_case.hosted() else None
-            report["chrome"] = browser.version if browser else None
-            # Use the same software path as standalone layout scenarios.
-            # Composited text can dither currentColor on its own background.
-            layout = None
-            if browser and browser_case.hosted() and any(v["runner"] == "scenario" for v in cases.values()):
-                layout = browser.browser_type.launch(executable_path=browser_path)
-            try:
-                inputs, paints = prepare_inputs(browser, cases, work, report, layout)
-            finally:
-                if layout:
-                    layout.close()
+        checksum = os.getenv("RUVUE_BATCH_REFERENCES") if args.seal and os.getenv("RUVUE_PART") == "batch" else None
+        inputs, paints = browser_inputs(args.browser, cases, work, report, checksum)
         report["referenceSeconds"] = time.monotonic() - start
         if args.seal:
             seal(cli, args.seal.resolve(strict=True), inputs, cases, out, work, paints, report)
@@ -478,6 +656,7 @@ def main():
         report["error"] = str(error)[:1200]
         raise
     finally:
+        report["referencePixels"] = visual_policy.reference_rgb.stats
         report["seconds"] = time.monotonic() - start
         (work / "report.json").write_text(json.dumps(report, indent=2), encoding="utf8")
         total_hosts = sum(len(part.get("hosts", [])) for part in

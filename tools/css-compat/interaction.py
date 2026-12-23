@@ -38,7 +38,8 @@ gles = []
 script = []
 [dependencies]
 ruvis = { %s, features = ["desktop"] }
+ruvue-runtime = { path = %s }
 [profile.dev]
 debug = 0
-""" % renderer, encoding="utf8")
+""" % (renderer, json.dumps((root.parents[1] / "crates/ruvue-runtime").as_posix())), encoding="utf8")
 subprocess.run(["cargo", "test", "--quiet"], cwd=out, check=True)

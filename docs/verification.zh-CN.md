@@ -31,10 +31,28 @@ python tools/test_css_parity.py
 
 - 验证命令关闭 dev 调试符号，保留断言。CLI 独立构建与 workspace 的可执行文件路径和摘要都一致才复用。普通测试已覆盖时原生阶段只跑 ignored。
 - `-Reuse` 仅允许本地纯模块成功结果或静态 boxes 参考图复用。模块键覆盖仓库路径、Git 文件及内容、命令、环境、平台和工具链。自定义 Cargo 配置、包装器和 CI 禁用模块复用。变更后重新计算，失败不写成功记录。
-- 仅 Windows 的自包含 boxes 可读参考缓存。校验浏览器版本、通道、字体内容、平台、脚本、输入、视口、缩放和主题，五帧一致且摘要完好才命中。原生仍逐场景启动独立进程，由 CLI 管理共享宿主与文档。L3/L4 每次重新采集。
+- 仅 Windows 的自包含 boxes 可读参考缓存。校验浏览器版本、通道、字体内容、平台、脚本、输入、视口、缩放和主题，五帧一致且摘要完好才命中。原生仍逐场景启动独立进程，由 CLI 管理共享宿主与文档。本地完整验收每次重新采集。
 - 跨工作树只共享 Cargo 自身的依赖下载缓存。可写 target 会产生构建锁竞争和路径污染，宿主及链接产物不直接搬运。未将未经实测的 sccache 收益计入结果。
 
 ## GitHub Actions
+
+### 桌面指纹与复用
+
+[指纹检查](../tools/ci_fingerprint.py)只信任本仓库主线或发布分支成功推送产生的 Verification 归档。通过运行编号、尝试次数、来源提交、必需作业、归档摘要和逐文件摘要核对身份。最长有效期 72 小时，部分复用沿用原到期时间。缓存缺失、损坏或无法确定来源时冷跑。
+
+- 桌面 L3 仅在提交、工具链、渲染器、运行器镜像、字体、浏览器、DPI、测试计划及证据一致时沿用。报告逐阶段标出原运行和耗时。L4 仍预取锁定依赖、离线打包并执行 release 测试。其他平台、投影、文档和专机验收独立判断。
+- 部分命中时，静态 Boxes 可复用五帧一致的 Chrome 参考。离线批量宿主还要逐项匹配生成源码、清单、实际锁文件和可执行文件摘要。每个场景照常生成新文档、执行和比对，生成式 Rust 和预览宿主分别校验并独立执行。
+- 每日、手动和 PR 完整验收不读复用结果来跳过测试。每日另核对可用的同提交历史清单和像素。独立探针在隔离作业中对照冷、热和损坏回退，不签发发布凭证。
+- desktop-build 准备共享调试版 CLI。desktop-release 构建或复用发布版 CLI，同时启动 rust、hosts、runtime 和离线宿主编译。各组任务独立上传报告，rust 负责基础检查，hosts 负责真实宿主，runtime 负责引擎、网络图片、运行时探针、事件联编和视图检查，web 使用发布版执行 Web 生命周期和热更新检查，css-core 负责核心检查和像素对照，geometry 负责裁剪与移动，css 执行独立场景，interaction 检查指针与弹出层，batch 负责批量场景。失败时可单独重跑失败作业及其下游。desktop 检查运行编号、版本、CLI 摘要、阶段归属和 CSS 分组并集后，再核对原始基线。
+- CSS 批量验收由 css-compile 并行准备宿主。7 个 Rust 任务按原有分组分配构建，另两个任务准备预览宿主和静态及脚本宿主。desktop-batch 在另一台 Runner 上重新生成 Chrome 对照和宿主源码，核对环境、源码、依赖锁文件及可执行文件后再运行全部用例。环境指纹缺失时在验收机重新编译。构建成功不能替代用例通过。
+- 环境指纹可用时，desktop-build 在调试版 CLI 的构建目录中使用 Cargo 一次性生成测试程序。消费端核对工作目录和摘要，恢复编译时指定的 CLI，实际运行所有分配的测试。缺少指纹时各组仍执行 Cargo。report.json 中的 testBuild 与 hosts.testCommands 分别记录构建和实际执行命令。
+- Web 工作区测试与 CSS 核心检查共用同机 Cargo 产物，Web 生命周期和热更新在另一台机器上共用作业内构建目录。批量字体预热使用独立进程回放字母表，仍验证截图尺寸、颜色和摘要。
+- hosts、views、native 三组按 Cargo 测试目标分配真实宿主，逐组单线程执行。runtime、images、warm 分别负责引擎与事件、网络图片、视图检查。新增 CLI 测试目标未分配时阻断汇总。
+- desktop-build 与调试版 CLI 并行准备 Chrome 参考。关系、序列和独立场景可使用本轮经摘要校验的输入和截图。需要绘制回调的场景在消费端现场准备。desktop-negative 使用相同发布版 CLI 提前执行两种宿主模式下的零宽视口拒绝检查，回放前核对执行环境、源码与诊断，环境指纹缺失时在回放机执行。生成式宿主每包最多三个独立进程并发，按原顺序执行断言。batch.json 中的 generated.packs 记录准备、启动、执行（含渲染截图）、动作和截图验证时间。并发进程用时有重叠，使用 execution 读取整包执行时长。pathComparison 记录逻辑断言和跨路径相同帧数，相同帧仍须通过原始对照。
+- 盒模型先比较节点标识、逻辑边界和背景，再核对实际像素。批量报告的 `referencePixels` 记录同进程的原始 RGB 缓存命中、解码次数、耗时（纳秒）和驻留像素字节数。缓存按 PNG 内容索引，上限 32 MiB，跨机仍传 PNG。区域 `maeBand` 仅用于诊断，零变化为 exact，非零 MAE ≤ 0.5 为 low，随后至 1.5 为 medium，超过 1.5 为 high。原有零差异和区域断言继续决定通过与否。
+- 顶层 Cargo 阶段的 `cargoProfile` 记录 dev、test 或 release。常规单测保留调试断言，运行时探针和 L4 工作区 Release 测试使用 `--release`。
+- 冷跑时查看 verify-batch 中的 cross-runner.json。producers 记录各组构建用时和来源，hits 和 total 记录实际复用数及宿主总数，rebuilt 记录消费端重编单元数。并行任务耗时不能直接相加作为实际等待时间。
+- 查看 verify-desktop 内的 fingerprints.json、fp-metrics.json 和阶段报告。各组日志在对应的 verify-组名 产物中，CSS 耗时见 verify-css-core、verify-geometry、verify-css、verify-interaction 和 verify-batch 内的 timings.jsonl。组件探针结果在 verify-projection 的 component-probe.json。热回放对照只统计桌面 L3，不含队列和其他平台。
 
 ### 开发和合入
 

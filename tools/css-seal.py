@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 ROOT = Path(__file__).resolve().parents[1]
 SUITE = ROOT / "tools/css-compat"
@@ -16,9 +17,14 @@ OUT = ROOT / "target/css-seal"
 PYTHON = [sys.executable, "-X", "utf8", "-u"]
 
 
-def run(*args, cwd=ROOT):
+def run(*args, cwd=ROOT, env=None):
     print("Running", *args, flush=True)
-    subprocess.run(args, cwd=cwd, check=True)
+    start = time.monotonic()
+    try:
+        subprocess.run(args, cwd=cwd, check=True, env=env)
+    finally:
+        with (OUT / "timings.jsonl").open("a", encoding="utf8") as log:
+            print(json.dumps(dict(command=list(map(str, args)), seconds=time.monotonic()-start)), file=log)
 
 
 def check_inputs():
@@ -62,10 +68,11 @@ def revision(directory):
 
 def lifecycle(cli, args):
     tsc = ["--tsc-js", args.tsc_js.resolve(strict=True)] if args.tsc_js else []
-    run(*PYTHON, ROOT / "tools/web-seal.py", "--cli", cli, *tsc)
-    # Keep the generated test crate separate from both the app and the host cache.
     env = os.environ.copy()
     env.setdefault("RUVUE_CACHE_DIR", str(OUT / "watch-cache"))
+    run(*PYTHON, ROOT / "tools/web-seal.py", "--cli", cli, *tsc,
+        env=env if env.get("RUVUE_PART") == "web" else None)
+    # The harness keeps its own sources and reuses the job's Cargo dependency artifacts.
     with tempfile.TemporaryDirectory(dir=OUT) as folder:
         subprocess.run([*PYTHON, ROOT / "tools/check-watch-transaction.py", cli, folder],
                        env=env, cwd=ROOT, check=True)
@@ -84,8 +91,11 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     report = OUT / ("core.json" if args.core else "desktop.json")
     report.unlink(missing_ok=True)
-    check_inputs()
-    run(*PYTHON, SUITE / "test_verify.py")
+    (OUT / "timings.jsonl").unlink(missing_ok=True)
+    part = os.getenv("RUVUE_PART")
+    if not part or part == "css-core":
+        check_inputs()
+        run(*PYTHON, SUITE / "test_verify.py")
     if not args.core:
         registry = os.getenv("RUVUE_VERIFY_REGISTRY") == "1"
         if not args.browser or not (registry or os.getenv("RUVIS_PATH")):
@@ -99,36 +109,61 @@ def main():
             renderer = Path(os.environ["RUVIS_PATH"]).resolve(strict=True)
             os.environ["RUVIS_PATH"] = str(renderer)
             evidence["renderer"] = revision(renderer)
-    run("cargo", "test", "--locked", "-p", "ruvue-css", "-p", "ruvue-compiler", "-p", "ruvue-view",
-        "-p", "ruvue-backend-ruvis")
-    run("cargo", "test", "--locked", "-p", "ruvue-cli", "--test", "tag_contracts",
-        "contracts_are_available_without_a_project_and_during_repairs")
+    if not part or part == "css-core":
+        run("cargo", "test", "--locked", "-p", "ruvue-css", "-p", "ruvue-compiler", "-p", "ruvue-view", "-p", "ruvue-web",
+            "-p", "ruvue-backend-ruvis")
+        run("cargo", "test", "--locked", "-p", "ruvue-cli", "--test", "tag_contracts",
+            "contracts_are_available_without_a_project_and_during_repairs")
+    if part == "css-core":
+        from web_workspace import check
+        check(run)
+        evidence["webWorkspace"] = True
     profile = "debug" if args.core else "release"
     flags = [] if args.core else ["--release"]
-    run("cargo", "build", "--locked", "-p", "ruvue-cli", "--target-dir", ROOT / "target", *flags)
     cli = ROOT / "target" / profile / ("ruvue.exe" if os.name == "nt" else "ruvue")
+    if part:
+        cli = ROOT / "target/shared/release/ruvue.exe"
+        evidence["part"] = part
+    elif os.getenv("RUVUE_FP") == "1" and not args.core:
+        from ci_fingerprint import STATE, read
+        state = read(STATE)
+        if ("shell" in state["matches"] and cli.is_file()
+                and hashlib.sha256(cli.read_bytes()).hexdigest() == state["cli"]):
+            evidence["shellSource"] = state["source"]
+    if not part and "shellSource" not in evidence:
+        run("cargo", "build", "--locked", "-p", "ruvue-cli", "--target-dir", ROOT / "target", *flags)
     digest = hashlib.sha256(cli.read_bytes()).hexdigest()
     # Published references describe the Cargo.lock renderer. Desktop probes
     # separately exercise the additional capabilities in the specified tree.
-    run(*PYTHON, ROOT / "tools/docs.py", cli, "--check")
-    if not args.core:
+    if not part or part == "css-core":
+        run(*PYTHON, ROOT / "tools/docs.py", cli, "--check")
+    if not args.core and part in (None, "web"):
         lifecycle(cli, args)
         evidence["lifecycle"] = ["web-seal", "web-idle", "host-studio", "rust-tasks:ordinary",
                                  "rust-tasks:contents", "rust-tasks:reparent"]
+    if not args.core and part == "batch":
+        fixtures()
+        run(*PYTHON, SUITE / "verify.py", cli, "--browser", browser)
+    if not args.core and part in (None, "geometry", "css", "interaction"):
         probes = evidence["probes"] = []
 
         def probe(script, *options):
             run(*PYTHON, script, cli, *options)
             probes.append([script.name, *[arg for arg in options if isinstance(arg, str)]])
 
+    if not args.core and part in (None, "geometry"):
         probe(SUITE / "rollback.py", "--browser", browser)
         # Geometry and movement must agree across scale changes and both VMs.
         probe(ROOT / "tools/m35/clip.py", renderer)
         for scale in ("1", "1.25", "2"):
             probe(ROOT / "tools/events/matrix.py", renderer,
                 "--case", "Movement", "--scale", scale)
+    if not args.core and part in (None, "css"):
         fixtures()
         probe(SUITE / "verify.py", "--browser", browser)
+    if not args.core and part in (None, "interaction"):
+        if part:
+            fixtures()
         for extra in ([], ["--script"]):
             probe(SUITE / "pointer_events.py", "--browser", browser, *extra)
             probe(SUITE / "pointer_events.py", "--browser", browser, *extra,
@@ -150,8 +185,9 @@ def main():
     if not args.core:
         if (registry_revision() if registry else revision(renderer)) != evidence["renderer"]:
             raise SystemExit("Renderer changed during acceptance")
+    if not args.core and part in (None, "batch", "css"):
         summary = json.loads((ROOT / "target/css-gates/summary.json").read_bytes())
-        if summary["cli_sha256"] != digest or not summary["candidate"]:
+        if summary["cli_sha256"] != digest or (part != "batch" and not summary["candidate"]):
             raise SystemExit("Missing matching desktop evidence")
         evidence["suite"] = summary
     evidence["cli_sha256"] = digest

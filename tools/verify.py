@@ -126,6 +126,8 @@ def plan(args, metadata):
               or (level == "L2" and VISUAL.intersection(selected)))
     if visual or css_cases:
         cli = Path(metadata["target_directory"]) / "debug" / ("ruvue.exe" if os.name == "nt" else "ruvue")
+        if getattr(args, "ci_shard", None) not in (None, "build"):
+            cli = ROOT / "target/shared/debug/ruvue.exe"
         cargo("cli-build", "build", "-p", "ruvue-cli")
     if visual:
         add("stability", *PY, "tools/test_css_parity.py")
@@ -143,7 +145,7 @@ def plan(args, metadata):
         cargo("v8", "test", "--manifest-path", "crates/ruvue-v8/Cargo.toml",
               "--target-dir", metadata["target_directory"])
         if full or "runtime" in domains:
-            add("network-images", *PY, "tools/network-images.py")
+            add("network-images", *PY, "tools/network-images.py", "--cli", cli)
         cargo("runtime-probes", "test", "--release", "-p", "ruvue-runtime", "--lib",
               "--test", "standard_events", "--test", "native_transactions", "--", "--ignored", "--test-threads=1")
         for suffix, args_ in (("default", []), ("full", ["--drag", "--effects", "--empty",
@@ -159,7 +161,9 @@ def plan(args, metadata):
         if level == "L4":
             import tempfile
             add("packaging", *PY, "tools/rehearse.py", Path(tempfile.gettempdir()) / f"ruvue-{time.time_ns()}")
-            cargo("release", "test", "--workspace", "--release")
+            # Integration tests can relink ruvue.exe. Keep the attested CLI untouched.
+            cargo("release", "test", "--workspace", "--release",
+                  "--target-dir", str(ROOT / "target/l4-tests"))
     if full or css_cases or "css" in domains:
         script = "tools/css-compat/batch/run.py"
         selection = [] if full or "css" in domains or css_cases == ["all"] else [x for case in css_cases for x in ("--case", case)]
@@ -200,7 +204,7 @@ def key_for(cmd):
     return h.hexdigest()
 
 
-def prepare_v8(metadata):
+def prepare_v8(metadata, standalone=False):
     """Same unprivileged Windows junction used by tools/ruvis-hello.ps1."""
     if os.name != "nt":
         return
@@ -209,7 +213,8 @@ def prepare_v8(metadata):
     if link.exists():
         return
     host = re.search(r"^host: (.+)$", output("rustc", "-vV"), re.M)[1]
-    graph = json.loads(output("cargo", "metadata", "--locked", "--all-features",
+    manifest = ["--manifest-path", "crates/ruvue-v8/Cargo.toml"] if standalone else []
+    graph = json.loads(output("cargo", "metadata", *manifest, "--locked", "--all-features",
                               "--filter-platform", host, "--format-version", "1"))
     crate = next((Path(p["manifest_path"]).parent for p in graph["packages"] if p["name"] == "v8"), None)
     if crate and build.drive.lower() != crate.drive.lower():
@@ -223,6 +228,7 @@ def execute(name, cmd, row):
     artifacts = {}
     cargo = cmd[0] == "cargo" and cmd[1] in ("build", "test", "check", "clippy")
     if cargo:
+        row["cargoProfile"] = "release" if "--release" in cmd else "test" if cmd[1] == "test" else "dev"
         cmd = cmd[:2] + ["--message-format=json-render-diagnostics"] + cmd[2:]
         # Keep debug assertions. Omit symbol generation only for verification.
         if "--release" not in cmd and name != "check":
@@ -271,6 +277,7 @@ def verify_revision(root, revision):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--level", choices=["Core", "L0", "L1", "L2", "L3", "L4"], default=None)
+    parser.add_argument("--ci-shard")
     parser.add_argument("--ci-domain", action="append", default=[], choices=["template", "css", "web", "runtime"])
     parser.add_argument("--package", action="append", default=[])
     parser.add_argument("--base")
@@ -304,10 +311,19 @@ def main():
         parser.error("Verification requires Python assertions")
     start = time.perf_counter()
     meta = json.loads(output("cargo", "metadata", "--locked", "--no-deps", "--format-version", "1"))
+    if args.ci_shard:
+        from ci_desktop import SHARDS, selected, check_targets
+        check_targets(meta)
+        if args.level not in ("L3", "L4") or args.ci_shard not in SHARDS or not os.getenv("GITHUB_ACTIONS"):
+            parser.error("Desktop shards require full GitHub verification")
     level, steps = plan(args, meta)
+    if args.ci_shard:
+        steps = selected(steps, args.ci_shard, level)
     report = dict(requested=args.level, level=level, revision=output("git", "rev-parse", "HEAD"),
                   stages=[dict(name=n, command=c, status="pending") for n,c in steps],
                   deferred=["Cross-platform matrix", "Hardware GPU and system IME"])
+    if args.ci_shard:
+        report["shard"] = args.ci_shard
     report["dirty"] = bool(output("git", "status", "--porcelain"))
     report["base"] = args.base
     report["skipped"] = sorted({name for name, _ in plan(
@@ -337,10 +353,31 @@ def main():
         verify_revision(ROOT, report["revision"])
         if not registry:
             verify_revision(renderer, report["renderer"])
+    prior = {}
+    if level in ("L3", "L4") and os.getenv("RUVUE_FP") == "1":
+        from ci_fingerprint import LOG, STATE, read
+        state = read(STATE)
+        if level == "L4" and (args.ci_shard == "rust" or "desktop" in state["matches"]):
+            for manifest in ("Cargo.toml", "crates/ruvue-v8/Cargo.toml"):
+                sp.run(["cargo", "fetch", "--locked", "--manifest-path", manifest], cwd=ROOT, check=True)
+        if "desktop" in state["matches"] and not args.ci_shard:
+            original = read(LOG / "source-l3.json")
+            prior = {s["name"]: s for s in original["stages"]}
+            expected = [s["name"] for s in report["stages"] if s["name"] not in ("release", "packaging")]
+            if (list(prior) != expected or original["revision"] != report["revision"]
+                    or original["renderer"] != report["renderer"]):
+                raise RuntimeError("L3 stage or revision mismatch")
+            report["receipt"] = state["source"]
     failures = []
     workspace = standalone = {}
     for row in report["stages"]:
         name, cmd = row["name"], row["command"]
+        if name in prior:
+            source = prior[name]
+            row.update(source, seconds=0, originalSeconds=source["seconds"], receipt=report["receipt"],
+                       compiled=0, fresh=0, link_targets=0)
+            print(name, "verified L3 receipt", report["receipt"], flush=True)
+            continue
         print("+", *cmd, flush=True)
         before = time.perf_counter()
         row["status"] = "failed"
@@ -355,9 +392,21 @@ def main():
                 if path.is_file() and path.read_text() == key:
                     row.update(status="reused", evidence=key)
                     continue
-            if name in ("lint", "module-lint"):
-                prepare_v8(meta)
-            artifacts = execute(name, cmd, row)
+            if name in ("lint", "module-lint", "v8"):
+                prepare_v8(meta, name == "v8")
+            if name == "hosts" and args.ci_shard:
+                from ci_desktop import HOSTS, INDEX, read
+                import ci_host_tests
+                proof = read(INDEX)["tests"]
+                if proof and os.getenv("RUVUE_TEST_DOWNLOAD") == "success":
+                    row["hostBuild"] = "shared"
+                    artifacts = ci_host_tests.run(HOSTS, args.ci_shard, proof, row)
+                else:
+                    print("::warning::Shared CLI harnesses unavailable, rebuilding this group")
+                    row["hostBuild"] = "cargo"
+                    artifacts = execute(name, cmd, row)
+            else:
+                artifacts = execute(name, cmd, row)
             if name == "workspace":
                 workspace = artifacts
             if name == "cli-artifacts":

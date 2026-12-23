@@ -328,6 +328,37 @@ fn web_keyboard_and_pointer_routes() {
     let backend = root().join("crates/ruvue-backend-ruvis");
     let dir = backend.join("tests/fixtures/key-route");
     for engine in ["quickjs", "v8"] {
+        // The pinned renderer rejects anonymous separators. Keep the diagnostic
+        // covered independently of the successful menu navigation scenario.
+        let temp = root()
+            .join("target")
+            .join(format!("menu-{}", std::process::id()));
+        fs::create_dir_all(&temp).unwrap();
+        let source = fs::read_to_string(dir.join("Menu.rv")).unwrap();
+        fs::write(
+            temp.join("Menu.rv"),
+            source.replace(r#" aria-label="Divider""#, ""),
+        )
+        .unwrap();
+        fs::copy(dir.join("menu.json"), temp.join("menu.json")).unwrap();
+        let rejected = cli(
+            &temp,
+            &[
+                "test",
+                "Menu.rv",
+                "--engine",
+                engine,
+                "--scenario",
+                "menu.json",
+            ],
+            false,
+        );
+        assert!(
+            rejected["diagnostics"][0]["message"]
+                .as_str()
+                .unwrap()
+                .contains("Unnamed separator requires unnamed-separator=1")
+        );
         for (app, file) in [
             ("App.rv", "keys.json"),
             ("Fields.rv", "fields.json"),

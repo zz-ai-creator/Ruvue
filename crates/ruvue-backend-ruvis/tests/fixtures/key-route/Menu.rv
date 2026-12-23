@@ -17,7 +17,7 @@ function choose() { picked.value = true }
         <div role="menu" id="commands" aria-label="Commands" class="menu">
           <div tabindex="-1" class="item" role="menuitem" aria-label="Copy" @keydown.enter.prevent="close" @keydown.space.prevent="close" @click="close"><text>Copy</text></div>
           <div tabindex="-1" class="item muted" role="menuitem" aria-label="Paste" aria-disabled="true" @click="forbidden"><text>Paste</text></div>
-          <div class="line" role="separator"/>
+          <div class="line" role="separator" aria-label="Divider"/>
           <div class="group" role="group" aria-label="Options">
             <div tabindex="-1" class="item" role="menuitemcheckbox" aria-label="Wrap" :aria-checked="flag" @keydown.enter.prevent="toggle" @keydown.space.prevent="toggle" @click="toggle"><text>Wrap</text></div>
             <div tabindex="-1" class="item" role="menuitemradio" aria-label="Sort" :aria-checked="picked" @keydown.enter.prevent="choose" @keydown.space.prevent="choose" @click="choose"><text>Sort</text></div>

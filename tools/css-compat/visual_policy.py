@@ -1,10 +1,47 @@
 """Cross-renderer regions. The native regression baseline is checked separately."""
 from contextlib import contextmanager
 from contextvars import ContextVar
+from collections import OrderedDict
+import hashlib
+import io
+import time
 import json
 import math
 
 from PIL import Image, ImageChops, ImageFilter, ImageStat
+
+
+# Process-local, content-addressed raw RGB. PNG files remain the audit evidence.
+class ReferencePixels:
+    def __init__(self, limit=32 << 20):
+        self.frames = OrderedDict()
+        self.limit = limit
+        self.stats = dict(hits=0, decoded=0, bytes=0, decodeNs=0)
+
+    def __call__(self, path):
+        data = path.read_bytes()
+        key = hashlib.sha256(data).digest()
+        if key in self.frames:
+            self.frames.move_to_end(key)
+            self.stats["hits"] += 1
+            size, pixels = self.frames[key]
+            return Image.frombytes("RGB", size, pixels)
+        start = time.perf_counter_ns()
+        with Image.open(io.BytesIO(data)) as source:
+            image = source.convert("RGB")
+        self.stats["decodeNs"] += time.perf_counter_ns() - start
+        self.stats["decoded"] += 1
+        if image.width * image.height * 3 <= self.limit:
+            pixels = image.tobytes()
+            while self.stats["bytes"] + len(pixels) > self.limit:
+                _, (_, old) = self.frames.popitem(last=False)
+                self.stats["bytes"] -= len(old)
+            self.frames[key] = (image.size, pixels)
+            self.stats["bytes"] += len(pixels)
+        return image
+
+
+reference_rgb = ReferencePixels()
 
 
 def require(ok, detail):
@@ -86,8 +123,12 @@ def measure(a, b):
     require(a.size == b.size and a.mode == b.mode == "RGB", "RGB viewport mismatch")
     delta = ImageChops.difference(a, b)
     values = peak(delta)
-    return dict(bounds=values.getbbox(), changed=a.width*a.height-values.histogram()[0],
-                maximum=values.getextrema()[1], mae=round(sum(ImageStat.Stat(delta).mean)/3, 5))
+    changed = a.width*a.height-values.histogram()[0]
+    mae = sum(ImageStat.Stat(delta).mean)/3
+    # Diagnostic bands only. Exact, glyph, edge and blur assertions stay independent.
+    band = "exact" if not changed else "low" if mae <= .5 else "medium" if mae <= 1.5 else "high"
+    return dict(bounds=values.getbbox(), changed=changed, maeBand=band,
+                maximum=values.getextrema()[1], mae=round(mae, 5))
 
 
 def glyph(a, b, em):
@@ -146,6 +187,10 @@ def compare(a, b, zones, clip=None):
     clip = clip or (0, 0, a.width, a.height)
     left, top, right, bottom = clip
     require(0 <= left < right <= a.width and 0 <= top < bottom <= a.height, "bad clip")
+    if not reviewing():
+        delta = ImageChops.difference(a.crop(clip), b.crop(clip))
+        if not delta.getbbox():
+            return
     stats = measure(a.crop(clip),b.crop(clip))
     evidence = _active.get()
     if evidence is None:

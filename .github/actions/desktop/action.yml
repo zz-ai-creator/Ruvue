@@ -1,0 +1,35 @@
+name: Desktop environment
+description: Prepare the pinned Windows renderer and verification tools
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@v4
+      with:
+        repository: zz-ai-creator/Ruvis
+        ref: ${{ env.RUVUE_PIN }}
+        path: target/renderer
+        persist-credentials: false
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '22'
+    - shell: pwsh
+      run: python tools/verify_ci.py renderer target/renderer
+    - name: Prepare disposable desktop
+      shell: pwsh
+      run: |
+        $renderer = (Resolve-Path target/renderer).Path
+        "RUVIS_PATH=$renderer" >> $env:GITHUB_ENV
+        "RUVUE_TSC_JS=$env:RUNNER_TEMP/contract/node_modules/typescript/lib/tsc.js" >> $env:GITHUB_ENV
+        $chrome = (Get-Item "$env:ProgramFiles/Google/Chrome/Application/chrome.exe").VersionInfo.ProductVersion
+        "CHROME_VERSION=$chrome" >> $env:GITHUB_ENV
+        $chrome
+        Get-PSDrive -PSProvider FileSystem
+        rustc -Vv
+        openssl version
+        if ($LASTEXITCODE) { throw 'OpenSSL missing' }
+        npm install --prefix "$env:RUNNER_TEMP/contract" --no-audit --no-fund --ignore-scripts typescript@5.9.3
+        if ($LASTEXITCODE) { throw 'TypeScript missing' }
+        python -m pip install pillow playwright psutil

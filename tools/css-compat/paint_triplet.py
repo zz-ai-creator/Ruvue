@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 from native_hosts import NativeHosts
+from visual_policy import reference_rgb
 from PIL import Image, ImageChops
 from dataclasses import dataclass
 from typing import Callable
@@ -78,7 +79,7 @@ class Triplet:
             if mode == "off":
                 other = Image.open(out / f"required-{name}.png").convert("RGB")
                 assert ImageChops.difference(image, other).getbbox() is None
-            expected = Image.open(out / f"chrome-{name}.png").convert("RGB")
+            expected = reference_rgb(out / f"chrome-{name}.png")
             assert image.size == expected.size == (320, 140)
             if self.check_layout:
                 self.check_layout(name, expected)
