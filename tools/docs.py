@@ -239,7 +239,11 @@ output(REF / "capabilities.json", dump(data))
 contract = data["eventContract"]
 events = contract["events"]
 names = [e["name"] for e in events]
-assert len(names) == len(set(names)) == 70
+assert len(names) == len(set(names)) == 69
+# The input event has two native payloads. Count dispatch pairs separately.
+payloads = {(e["name"], ty) for e in events for ty in e["corePayloads"]}
+assert len(payloads) == 70 and all(e["corePayloads"] for e in events)
+assert {ty for name, ty in payloads if name == "input"} == {"InputEvent", "Event"}
 search = next(e for e in events if e["name"] == "search")
 assert search["interface"] == "Event" and search["projectedFields"] == ["target.value"]
 assert search["bubbles"] == "Yes" and search["cancelable"] == "No" and search["composed"] is False

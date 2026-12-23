@@ -319,7 +319,9 @@ fn units_and_field_scope() {
 
 #[test]
 fn registry() {
-    assert_eq!(ALL.len(), 70);
+    assert_eq!(ALL.len(), 69);
+    assert_eq!(Kind::Input.spec().core_payloads(), &["InputEvent", "Event"]);
+    assert_eq!(Kind::Search.spec().core_payloads(), &["Event"]);
     for s in ALL {
         assert!(std::ptr::eq(Kind::parse(s.name).unwrap().spec(), s));
     }
