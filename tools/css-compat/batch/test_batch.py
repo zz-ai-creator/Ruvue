@@ -18,6 +18,19 @@ from verify import inventory, manifest, ROOT
 
 
 class BatchTests(unittest.TestCase):
+    def test_compile_partitions(self):
+        from pool import assignments
+        cases, _ = run.plan([])
+        inputs = [dict(id=name) for name in cases]
+        jobs = assignments(inputs, cases)
+        generated = [item["id"] for group in jobs.values() for _, target, chunk in group
+                     if target for item in chunk]
+        self.assertCountEqual(generated, list(cases))
+        self.assertEqual(jobs["preview"][0], ("v8", None, inputs))
+        self.assertTrue(all(0 < len(chunk) <= 8 for group in jobs.values()
+                            for _, target, chunk in group if target))
+        self.assertTrue(all(jobs.values()))
+
     def test_benchmark_entry(self):
         subprocess.run([sys.executable, Path(__file__).with_name("benchmark.py"), "--help"],
                        check=True, stdout=subprocess.PIPE)

@@ -254,19 +254,27 @@ def preserve(report, hosts):
         stage_hosts(hosts)
 
 
+def prepare_pack(cli, inputs, slot, work, engine, target=None):
+    request = dict(slot=str(slot), cases=inputs)
+    if target:
+        request["target"] = target
+    run = subprocess.run([cli, "--json"], input=encode(request), capture_output=True,
+                         env=offline_env(work, engine, "off" if target else "required"), timeout=1800)
+    require(not run.returncode, (run.stdout[:700], run.stderr[-500:]))
+    pack = json.loads(run.stdout)
+    require(pack["ok"] and len(inputs) == len(pack["cases"])
+            and set(pack["cases"]) == {item["id"] for item in inputs}, "Changed document inventory")
+    return pack, run.stderr
+
+
 def replay(cli, inputs, cases, engine, slot, work, paints, report, prefix=""):
     report["active"] = "prepare"
     start = time.monotonic()
-    run = subprocess.run([cli, "--json"], input=encode(dict(slot=str(slot), cases=inputs)),
-        env=offline_env(work, engine, "required"),
-        capture_output=True, timeout=1800)
+    pack, stderr = prepare_pack(cli, inputs, slot, work, engine)
     report["prepareSeconds"] = time.monotonic() - start
-    (work / (prefix + "compiler.log")).write_bytes(run.stderr)
-    require(not run.returncode, (run.stdout[:700], run.stderr[-300:]))
-    pack = json.loads(run.stdout)
-    require(pack["ok"] and set(pack["cases"]) == set(cases), "Missing or unexpected document")
+    (work / (prefix + "compiler.log")).write_bytes(stderr)
     if "computed" in cases:
-        computed.check_warnings("prepare", run.stderr.decode().splitlines())
+        computed.check_warnings("prepare", stderr.decode().splitlines())
     groups = defaultdict(list)
     for item in inputs:
         name = item["id"]
@@ -307,21 +315,34 @@ def replay(cli, inputs, cases, engine, slot, work, paints, report, prefix=""):
         check_output(name, work, paints, report, "required" if paired else "batch")
 
 
+def cohorts(inputs, cases):
+    rust = [i for i in inputs if cases[i["id"]]["behavior"] == "rust"]
+    # Preserve the existing release chunks when extending the interaction suite.
+    def cohort(item):
+        spec = cases[item["id"]]
+        if spec.get("unclipped"):
+            return 3
+        return {"scenario": 1, "series": 2, "pixels": 3, "multi": 4}.get(spec["runner"], 0)
+
+    rust.sort(key=cohort)
+    for target in ("static", "script", "rust"):
+        selected = rust if target == "rust" else [i for i in inputs if cases[i["id"]]["behavior"] == target]
+        yield target, selected
+
+
+def chunks(inputs):
+    for offset in reversed(range(0, len(inputs), 8)):
+        yield offset, inputs[offset:offset + 8]
+
+
 def generated_hosts(cli, inputs, slot, work, paints, report, target):
     engine = "quickjs" if target == "script" else "native"
     profile = "release" if target == "rust" else "dev"
     # Limit peak compiler memory. Each generated main starts in a fresh process.
-    for offset in reversed(range(0, len(inputs), 8)):
-        chunk = inputs[offset:offset + 8]
+    for offset, chunk in chunks(inputs):
         report["active"] = [item["id"] for item in chunk]
-        request = dict(slot=str(slot), cases=chunk, target=target)
-        run = subprocess.run([cli, "--json"], input=encode(request), capture_output=True,
-                             env=offline_env(work, "quickjs" if target == "script" else "v8", "off"),
-                             timeout=1800)
-        (work / f"{target}-{offset}.log").write_bytes(run.stderr)
-        require(not run.returncode, (run.stdout[:700], run.stderr[-500:]))
-        pack = json.loads(run.stdout)
-        require(pack["ok"] and set(pack["cases"]) == set(report["active"]), "Generated inventory mismatch")
+        pack, stderr = prepare_pack(cli, chunk, slot, work, "quickjs" if target == "script" else "v8", target)
+        (work / f"{target}-{offset}.log").write_bytes(stderr)
         host, = pack["hosts"]
         require(host["cache"]["profile"] == profile and host["cache"]["engine"] == engine, host)
         preserve(report, [host])
@@ -350,7 +371,6 @@ def seal(cli, release, inputs, cases, out, work, paints, report):
     if browser_case.hosted() and "placeholder/standard" in cases:
         report["fontPrime"] = prime_editor_font(cli, work)
     scripts = {k: v for k, v in cases.items() if v["behavior"] == "script"}
-    rust = [i for i in inputs if cases[i["id"]]["behavior"] == "rust"]
     for name in ("resolution", "viewport_axes/live"):
         if name in cases:
             fixture = out / "negative" / name
@@ -397,22 +417,31 @@ def seal(cli, release, inputs, cases, out, work, paints, report):
         shared.update({k: Path(host["executable"]).resolve() for host in quick["hosts"] for k in host["cases"]})
     clear(cases)
     generated = report["generated"] = dict(mode="seal", hosts=[], inputs={k: pending(k) for k in report["inputs"]})
-    # Preserve the existing release chunks when extending the interaction suite.
-    def cohort(item):
-        spec = cases[item["id"]]
-        if spec.get("unclipped"):
-            return 3
-        return {"scenario": 1, "series": 2, "pixels": 3, "multi": 4}.get(spec["runner"], 0)
-
-    rust.sort(key=cohort)
-    for target in ("static", "script", "rust"):
-        selected = rust if target == "rust" else [i for i in inputs if cases[i["id"]]["behavior"] == target]
+    for target, selected in cohorts(inputs, cases):
         generated_hosts(cli, selected, out / "static-slot", work, paints, generated, target)
     require(sum(len(h["cases"]) for h in generated["hosts"]) == len(inputs), "Incomplete generated batch")
     for host in generated["hosts"]:
         for name in host["cases"]:
             require(Path(host["executable"]).resolve() != shared[name], name)
     require(digest(release.read_bytes()) == report["releaseCli"], "Release CLI changed")
+
+
+def browser_inputs(browser_path, cases, work, report):
+    browser_path = browser_path.resolve(strict=True) if any(v["browser"] for v in cases.values()) else None
+    with chrome(browser_path, raster=True) as browser:
+        report["visualProfile"] = browser_case.PROFILE if browser_case.hosted() else None
+        report["chrome"] = browser.version if browser else None
+        # Use the same software path as standalone layout scenarios.
+        # Composited text can dither currentColor on its own background.
+        layout = None
+        if browser and browser_case.hosted() and any(v["runner"] == "scenario" for v in cases.values()):
+            layout = browser.browser_type.launch(executable_path=browser_path)
+        try:
+            inputs, paints = prepare_inputs(browser, cases, work, report, layout)
+        finally:
+            if layout:
+                layout.close()
+    return inputs, paints
 
 
 def main():
@@ -463,20 +492,7 @@ def main():
                   revision=subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip())
     print(work, flush=True)
     try:
-        browser_path = args.browser.resolve(strict=True) if any(v["browser"] for v in cases.values()) else None
-        with chrome(browser_path, raster=True) as browser:
-            report["visualProfile"] = browser_case.PROFILE if browser_case.hosted() else None
-            report["chrome"] = browser.version if browser else None
-            # Use the same software path as standalone layout scenarios.
-            # Composited text can dither currentColor on its own background.
-            layout = None
-            if browser and browser_case.hosted() and any(v["runner"] == "scenario" for v in cases.values()):
-                layout = browser.browser_type.launch(executable_path=browser_path)
-            try:
-                inputs, paints = prepare_inputs(browser, cases, work, report, layout)
-            finally:
-                if layout:
-                    layout.close()
+        inputs, paints = browser_inputs(args.browser, cases, work, report)
         report["referenceSeconds"] = time.monotonic() - start
         if args.seal:
             seal(cli, args.seal.resolve(strict=True), inputs, cases, out, work, paints, report)

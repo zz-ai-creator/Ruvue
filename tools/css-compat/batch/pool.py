@@ -1,0 +1,91 @@
+"""Build the same offline packs on independent Windows jobs. Never issue test results here."""
+import os
+from pathlib import Path
+import runpy
+import sys
+import time
+
+from run import HERE, browser_inputs, chunks, cohorts, plan, prepare_pack
+from ci_desktop import SHARED, check_inputs
+from ci_fingerprint import BUILT, OUT, POOL, digest, read, require, restore_pool, save, stage_hosts
+
+SEED = OUT / "css-seed"
+WORK = OUT / "css-batch" / "prepare"
+BINS = ("preview", "scripts", *(f"rust-{n}" for n in range(5)))
+
+
+def assignments(inputs, cases):
+    jobs = {name: [] for name in BINS}
+    jobs["preview"].append(("v8", None, inputs))
+    for target, selected in cohorts(inputs, cases):
+        if target == "script":
+            jobs["preview"].append(("quickjs", None, selected))
+        for index, (_, chunk) in enumerate(chunks(selected)):
+            name = f"rust-{index % 5}" if target == "rust" else "scripts"
+            jobs[name].append(("quickjs" if target == "script" else "v8", target, chunk))
+    return jobs
+
+
+def snapshot():
+    # Run once alongside the CLI build. Only documents are transferred to the compilers.
+    # The acceptance runner still makes fresh Chrome captures and runs all assertions.
+    seal = runpy.run_path(str(HERE.parent / "css-seal.py"))
+    seal["OUT"].mkdir(parents=True, exist_ok=True)
+    seal["fixtures"]()
+    cases, _ = plan([])
+    SEED.mkdir()
+    browser = Path(os.environ["ProgramFiles"]) / "Google/Chrome/Application/chrome.exe"
+    inputs, _ = browser_inputs(browser, cases, SEED, dict(inputs={}))
+    save(SEED / "inputs.json", inputs)
+
+
+def compile_part(name):
+    start = time.monotonic()
+    identity = check_inputs()
+    cases, _ = plan([])
+    inputs = read(SEED / "inputs.json")
+    require([i["id"] for i in inputs] == list(cases), "Unexpected seed inventory")
+    WORK.mkdir(parents=True)
+    jobs = assignments(inputs, cases)[name]
+    units = []
+    for engine, target, chunk in jobs:
+        slot = WORK.parent / ("static-slot" if target else "slot")
+        pack, _ = prepare_pack(SHARED / "debug/ruvue.exe", chunk, slot, WORK, engine, target)
+        hosts = pack["hosts"]
+        require(len(hosts) == 1 if target else bool(hosts), "Missing prepared host")
+        stage_hosts(hosts)
+        units.extend(dict(key=h["cache"]["key"], seconds=h["buildUs"]/1e6,
+                          prior=bool(h["cache"].get("verifiedPool")), rebuilt=len(h["rebuilt"]))
+                     for h in hosts)
+    save(BUILT / "receipt.json", dict(identity=identity, part=name, machine=os.environ["COMPUTERNAME"],
+         units=units, seconds=time.monotonic()-start, files={p.name: digest(p.read_bytes()) for p in BUILT.iterdir()}))
+
+
+def collect():
+    identity = check_inputs()
+    seen = set()
+    receipts = {}
+    for name in BINS:
+        directory = OUT / "incoming" / ("css-pack-" + name)
+        receipt = read(directory / "receipt.json")
+        require(receipt["identity"] == identity and receipt["part"] == name
+                and receipt["machine"] != os.environ["COMPUTERNAME"], "Wrong host producer")
+        keys = [u["key"] for u in receipt["units"]]
+        require(keys and len(set(keys)) == len(keys) and not seen.intersection(keys), "Overlapping host packs")
+        expected = receipt.pop("files")
+        require(set(expected) == {k + suffix for k in keys for suffix in (".exe", ".json")}, "Incomplete pack")
+        restore_pool({p.name: p.read_bytes() for p in directory.iterdir() if p.name != "receipt.json"}, expected)
+        seen.update(keys)
+        receipts[name] = receipt
+    require(POOL.is_dir(), "Missing host pool")
+    save(OUT / "cross-runner.json", dict(consumer=os.environ["COMPUTERNAME"], producers=receipts))
+
+
+if __name__ == "__main__":
+    part = sys.argv[1]
+    if part == "snapshot":
+        snapshot()
+    elif part == "collect":
+        collect()
+    else:
+        compile_part(part)

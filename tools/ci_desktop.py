@@ -71,7 +71,9 @@ def build():
     if hit:
         return
     start = time.time()
-    execute("build", LOG / "build.json")
+    with subprocess.Popen([sys.executable, "tools/css-compat/batch/pool.py", "snapshot"]) as seed:
+        execute("build", LOG / "build.json")
+        require(seed.wait() == 0, "CSS compilation inputs failed")
     if "shell" not in state["matches"]:
         subprocess.run(["cargo", "build", "--locked", "-p", "ruvue-cli", "--release"], check=True)
     else:
@@ -106,6 +108,16 @@ def worker(name):
         batch = read(PART / "desktop.json")["suite"]["batch"]
         folder = Path(batch["directory"]).resolve()
         require(folder.parent == OUT / "css-batch", "Unexpected batch path")
+        from ci_fingerprint import pooled
+        cross = read(OUT / "cross-runner.json")
+        hosts = list(pooled(read(folder / "report.json")))
+        expected = {unit["key"] for group in cross["producers"].values() for unit in group["units"]}
+        used = [h["cache"]["key"] for h in hosts if h["cache"].get("verifiedPool")]
+        require(len(set(used)) == len(used) and set(used) <= expected, "Unknown or duplicate pooled host")
+        cross.update(hits=len(used), total=len(hosts), misses=sorted(expected-set(used)),
+                     rebuilt=sum(len(h["rebuilt"]) for h in hosts))
+        save(PART / "cross-runner.json", cross)
+        print(f"Cross-runner hosts: {len(used)}/{len(hosts)}, rebuilt units: {cross['rebuilt']}", flush=True)
         copy(folder / "report.json", PART / "batch.json")
         copy(folder / "font-prime/alphabet.png", PART / "prime.png")
         save(PART / "hosts.json", {p.name: digest(p.read_bytes()) for p in BUILT.iterdir()})
@@ -178,6 +190,7 @@ def join():
     copy(parts["batch"] / "batch.json", folder / "report.json")
     copy(parts["batch"] / "prime.png", folder / "font-prime/alphabet.png")
     copy(parts["batch"] / "hosts.json", LOG / "hosts.json")
+    copy(parts["batch"] / "cross-runner.json", LOG / "cross-runner.json")
     copy(parts["css"] / "parity.json", REF.parent / "report.json")
     if (parts["css"] / "references").exists():
         shutil.copytree(parts["css"] / "references", REF, dirs_exist_ok=True)

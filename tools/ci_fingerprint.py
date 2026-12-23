@@ -272,7 +272,9 @@ def seal():
     with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf8") as out:
         print("Desktop fingerprint metrics", json.dumps(stats), file=out)
     if os.environ["GITHUB_EVENT_NAME"] == "schedule":
-        require(not state["matches"] and not hits and not stats["poolHits"] and "receipt" not in report,
+        producers = read(LOG / "cross-runner.json")["producers"]
+        prior = any(u["prior"] for group in producers.values() for u in group["units"])
+        require(not state["matches"] and not hits and not prior and "receipt" not in report,
                 "Daily run must be cold")
     if report["level"] != "L3" or "receipt" in report or "keys" not in state:
         return
@@ -358,8 +360,21 @@ def benchmark():
     start = time.monotonic()
     env = os.environ
     ident = env["GITHUB_RUN_ID"]
-    artifacts = api("/actions/runs/" + ident + "/artifacts?name=" + ARTIFACT)["artifacts"]
-    files = download(artifacts[0])
+    # Upload completion may precede REST visibility. Retry only the read of this
+    # run's newly uploaded artifact. No failed check or digest is retried.
+    for delay in (0, 2, 5, 10):
+        time.sleep(delay)
+        artifacts = api("/actions/runs/" + ident + "/artifacts?name=" + ARTIFACT)["artifacts"]
+        if not artifacts:
+            continue
+        try:
+            files = download(artifacts[0])
+            break
+        except urllib.error.HTTPError as error:
+            if error.code != 404:
+                raise
+    else:
+        raise RuntimeError("New receipt was not available from Actions")
     del env["GH_TOKEN"]
     source = dict(id=ident, head_sha=env["GITHUB_SHA"], run_attempt=env["GITHUB_RUN_ATTEMPT"],
                   html_url=env["GITHUB_SERVER_URL"] + "/" + env["GITHUB_REPOSITORY"] + "/actions/runs/" + ident)

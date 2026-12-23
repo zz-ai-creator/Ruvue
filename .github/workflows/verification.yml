@@ -164,6 +164,10 @@ jobs:
           if-no-files-found: error
           path: |
             target/shared/
+            target/css-seed/inputs.json
+            target/css-seed/**/*.rv
+            target/css-seed/**/*.css
+            target/css-seed/**/steps.json
             target/verification/fingerprints.json
             target/verification/expected.json
             target/verification/inputs.json
@@ -190,7 +194,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [rust, hosts, web, css, batch]
+        group: [rust, hosts, web, css]
     runs-on: windows-2025
     timeout-minutes: 240
     env:
@@ -206,28 +210,7 @@ jobs:
         with:
           name: desktop-inputs
           path: target
-      - uses: actions/download-artifact@v4
-        if: matrix.group == 'batch' && needs.desktop-build.outputs.pool == 'true'
-        id: restore-pool
-        continue-on-error: true
-        with:
-          name: desktop-pool
-          path: target/pool-download
-      - name: Enable optional offline hosts only after complete download
-        if: matrix.group == 'batch' && needs.desktop-build.outputs.pool == 'true'
-        run: |
-          if ('${{ steps.restore-pool.outcome }}' -eq 'success') {
-            Rename-Item -LiteralPath target/pool-download -NewName fp-pool
-          } else { Write-Warning 'No host archive available. Rebuilding offline hosts.' }
       - run: python tools/ci_desktop.py ${{ matrix.group }}
-      - uses: actions/upload-artifact@v4
-        if: matrix.group == 'batch' && github.event_name == 'push' && env.LEVEL == 'L3'
-        with:
-          name: offline-hosts-v2
-          overwrite: true
-          retention-days: 3
-          path: target/fp-built/
-          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-group-${{ matrix.group }}
@@ -249,19 +232,119 @@ jobs:
             target/css-gates/summary.json
             target/css-gates/*.log
             target/css-gates/*.jsonl
-            target/css-batch/run-*/report.json
-            target/css-batch/run-*/**/*.png
             tools/css-compat/results/visual/**/*.png
             tools/css-compat/results/visual/summary.json
             examples/css-gallery/results/**/*.png
             examples/css-gallery/results/summary.json
 
+  css-compile:
+    needs: desktop-build
+    if: needs.desktop-build.outputs.hit == 'false'
+    strategy:
+      fail-fast: false
+      matrix:
+        unit: [preview, scripts, rust-0, rust-1, rust-2, rust-3, rust-4]
+    runs-on: windows-2025
+    timeout-minutes: 240
+    env:
+      RUVUE_VISUAL_PROFILE: windows-warp-v1
+      RUVUE_FP: '1'
+      LEVEL: ${{ startsWith(github.ref, 'refs/tags/v') && 'L4' || 'L3' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/desktop
+      - uses: actions/download-artifact@v4
+        with:
+          name: desktop-inputs
+          path: target
+      - uses: actions/download-artifact@v4
+        if: needs.desktop-build.outputs.pool == 'true'
+        id: restore-pool
+        continue-on-error: true
+        with:
+          name: desktop-pool
+          path: target/pool-download
+      - name: Enable optional offline hosts only after complete download
+        if: needs.desktop-build.outputs.pool == 'true'
+        run: |
+          if ('${{ steps.restore-pool.outcome }}' -eq 'success') {
+            Rename-Item -LiteralPath target/pool-download -NewName fp-pool
+          } else { Write-Warning 'No host archive available. Rebuilding offline hosts.' }
+      - run: python tools/css-compat/batch/pool.py ${{ matrix.unit }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: css-pack-${{ matrix.unit }}
+          path: target/fp-built/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 3
+
+  desktop-batch:
+    needs: [desktop-build, css-compile]
+    if: needs.desktop-build.outputs.hit == 'false'
+    runs-on: windows-2025
+    timeout-minutes: 240
+    env:
+      RUVUE_VISUAL_PROFILE: windows-warp-v1
+      RUVUE_FP: '1'
+      LEVEL: ${{ startsWith(github.ref, 'refs/tags/v') && 'L4' || 'L3' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/desktop
+      - uses: actions/download-artifact@v4
+        with:
+          name: desktop-inputs
+          path: target
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: css-pack-*
+          path: target/incoming
+      - run: python tools/css-compat/batch/pool.py collect
+      - run: python tools/ci_desktop.py batch
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push' && env.LEVEL == 'L3'
+        with:
+          name: offline-hosts-v2
+          overwrite: true
+          retention-days: 3
+          path: target/fp-built/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-group-batch
+          path: target/part/
+          overwrite: true
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: verify-batch
+          overwrite: true
+          if-no-files-found: warn
+          path: |
+            target/part/*.json
+            target/css-seal/desktop.json
+            target/css-seal/timings.jsonl
+            target/css-parity/report.json
+            target/css-parity/*.png
+            target/css-gates/summary.json
+            target/css-gates/*.log
+            target/css-gates/*.jsonl
+            target/css-batch/run-*/report.json
+            target/css-batch/run-*/**/*.png
+
   desktop:
-    needs: [desktop-build, desktop-group]
+    needs: [desktop-build, desktop-group, css-compile, desktop-batch]
     if: >-
       always() && needs.desktop-build.result == 'success' &&
-      ((needs.desktop-build.outputs.hit == 'true' && needs.desktop-group.result == 'skipped') ||
-       (needs.desktop-build.outputs.hit == 'false' && needs.desktop-group.result == 'success'))
+      ((needs.desktop-build.outputs.hit == 'true' && needs.desktop-group.result == 'skipped' &&
+        needs.css-compile.result == 'skipped' && needs.desktop-batch.result == 'skipped') ||
+       (needs.desktop-build.outputs.hit == 'false' && needs.desktop-group.result == 'success' &&
+        needs.css-compile.result == 'success' && needs.desktop-batch.result == 'success'))
     runs-on: windows-2025
     timeout-minutes: 150
     permissions:
