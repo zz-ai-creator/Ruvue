@@ -48,8 +48,22 @@ def execute(name, path):
                    env=dict(os.environ, RUVUE_PART=name))
 
 
+def binding():
+    return {k: os.environ[k] for k in ("GITHUB_RUN_ID", "GITHUB_SHA", "LEVEL", "RUVUE_PIN")}
+
+
+def current_state():
+    state = read(STATE)
+    require(state["binding"] == binding(), "Desktop inputs belong to another verification")
+    if state["matches"]:
+        require(time.time() < state["expires"], "Expired receipt. Rerun desktop-build and dependents.")
+    return state
+
+
 def build():
     state = read(STATE)
+    state["binding"] = binding()
+    save(STATE, state)
     hit = "desktop" in state["matches"]
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf8") as out:
         print("hit=" + str(hit).lower(), file=out)
@@ -70,7 +84,7 @@ def build():
 def check_inputs():
     expected = read(INDEX)["identity"]
     require(identity() == expected, "Wrong run, checkout or shared CLI")
-    keys = read(STATE).get("keys")
+    keys = current_state().get("keys")
     if keys:
         require(fingerprints() == keys, "Different runner environment or build inputs")
     return expected
@@ -182,10 +196,11 @@ if __name__ == "__main__":
     if task == "build":
         build()
     elif task == "reuse":
-        state = read(STATE)
+        state = current_state()
         require("desktop" in state["matches"] and fingerprints() == state["keys"]
                 and digest(CLI.read_bytes()) == state["cli"], "Stale desktop receipt")
         subprocess.run([sys.executable, "tools/verify.py", "--level", os.environ["LEVEL"]], check=True)
+        current_state()
     elif task == "join":
         join()
     else:

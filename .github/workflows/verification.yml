@@ -180,7 +180,7 @@ jobs:
         with:
           name: desktop-pool
           overwrite: true
-          retention-days: 1
+          retention-days: 3
           path: target/fp-pool/
           if-no-files-found: error
 
@@ -208,9 +208,17 @@ jobs:
           path: target
       - uses: actions/download-artifact@v4
         if: matrix.group == 'batch' && needs.desktop-build.outputs.pool == 'true'
+        id: restore-pool
+        continue-on-error: true
         with:
           name: desktop-pool
-          path: target/fp-pool
+          path: target/pool-download
+      - name: Enable optional offline hosts only after complete download
+        if: matrix.group == 'batch' && needs.desktop-build.outputs.pool == 'true'
+        run: |
+          if ('${{ steps.restore-pool.outcome }}' -eq 'success') {
+            Rename-Item -LiteralPath target/pool-download -NewName fp-pool
+          } else { Write-Warning 'No host archive available. Rebuilding offline hosts.' }
       - run: python tools/ci_desktop.py ${{ matrix.group }}
       - uses: actions/upload-artifact@v4
         if: matrix.group == 'batch' && github.event_name == 'push' && env.LEVEL == 'L3'

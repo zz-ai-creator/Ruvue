@@ -145,7 +145,7 @@ def plan(args, metadata):
         cargo("v8", "test", "--manifest-path", "crates/ruvue-v8/Cargo.toml",
               "--target-dir", metadata["target_directory"])
         if full or "runtime" in domains:
-            add("network-images", *PY, "tools/network-images.py")
+            add("network-images", *PY, "tools/network-images.py", "--cli", cli)
         cargo("runtime-probes", "test", "--release", "-p", "ruvue-runtime", "--lib",
               "--test", "standard_events", "--test", "native_transactions", "--", "--ignored", "--test-threads=1")
         for suffix, args_ in (("default", []), ("full", ["--drag", "--effects", "--empty",
@@ -202,7 +202,7 @@ def key_for(cmd):
     return h.hexdigest()
 
 
-def prepare_v8(metadata):
+def prepare_v8(metadata, standalone=False):
     """Same unprivileged Windows junction used by tools/ruvis-hello.ps1."""
     if os.name != "nt":
         return
@@ -211,7 +211,8 @@ def prepare_v8(metadata):
     if link.exists():
         return
     host = re.search(r"^host: (.+)$", output("rustc", "-vV"), re.M)[1]
-    graph = json.loads(output("cargo", "metadata", "--locked", "--all-features",
+    manifest = ["--manifest-path", "crates/ruvue-v8/Cargo.toml"] if standalone else []
+    graph = json.loads(output("cargo", "metadata", *manifest, "--locked", "--all-features",
                               "--filter-platform", host, "--format-version", "1"))
     crate = next((Path(p["manifest_path"]).parent for p in graph["packages"] if p["name"] == "v8"), None)
     if crate and build.drive.lower() != crate.drive.lower():
@@ -387,8 +388,8 @@ def main():
                 if path.is_file() and path.read_text() == key:
                     row.update(status="reused", evidence=key)
                     continue
-            if name in ("lint", "module-lint"):
-                prepare_v8(meta)
+            if name in ("lint", "module-lint", "v8"):
+                prepare_v8(meta, name == "v8")
             artifacts = execute(name, cmd, row)
             if name == "workspace":
                 workspace = artifacts

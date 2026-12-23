@@ -1,4 +1,5 @@
 """Run from the workspace after cargo build -p ruvue-cli. Requires OpenSSL."""
+import argparse
 import json
 import os
 import ssl
@@ -89,7 +90,10 @@ def verify(folder):
     print("Network image checks passed")
 
 
-exe = Path(os.getenv("CARGO_TARGET_DIR", "target")) / "debug" / ("ruvue.exe" if os.name == "nt" else "ruvue")
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--cli", type=Path)
+exe = parser.parse_args().cli or Path(os.getenv("CARGO_TARGET_DIR", "target")) / "debug" / (
+    "ruvue.exe" if os.name == "nt" else "ruvue")
 with tempfile.TemporaryDirectory(dir="target") as tmp, \
         ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server, \
         ThreadingHTTPServer(("127.0.0.1", 0), Handler) as tls:
