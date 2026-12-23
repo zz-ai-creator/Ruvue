@@ -3542,14 +3542,17 @@ fn slot_data_is_read_only_and_cannot_escape_its_outlet() {
     let entry = p.0.join("App.rv");
     let app = r#"<template><window><Provider><template #default="{ label }">
         <text>{{ label }}</text>
-    </template></Provider><input v-model="label"/></window></template>
+    </template></Provider><input aria-label="Outside" v-model="label"/></window></template>
 <script lang="rust">use crate::views::Provider;
 #[derive(Default)] struct State { label:String }</script>"#;
     p.write("App.rv", app);
     ruvue_backend_ruvis::compile_program(&entry).unwrap();
     for (bad, reason) in [
         (
-            app.replace("<text>{{ label }}</text>", r#"<input v-model="label"/>"#),
+            app.replace(
+                "<text>{{ label }}</text>",
+                r#"<input aria-label="Inside" v-model="label"/>"#,
+            ),
             "read-only",
         ),
         (
