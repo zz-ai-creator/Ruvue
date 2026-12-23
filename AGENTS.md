@@ -79,6 +79,11 @@ Follow the [verification guide](docs/verification.zh-CN.md). Honor cloud-only re
 - Cache only self-contained stable Chrome references. Bind them to browser, fonts, DPI, fixture and capture policy. Pooled offline hosts additionally require matching generated Rust, manifest, resolved lockfile and executable. Execute all scenarios on partial hits.
 - PRs, manual runs and the daily schedule run cold. Compare daily inventory and pixels with a matching receipt when available. Fail on drift. Never update baselines to hide a difference. Keep timing, build counts and hit evidence in verify-desktop.
 
+## Synchronized verification
+
+- For an identical release branch update, push main first. After its full L3 succeeds, fast-forward the release branch to that exact commit. A release push may reuse only a successful first-attempt main push less than 72 hours old from this repository and verification workflow with matching SHA and complete gate, reference, desktop, projection, Linux and pinned macOS jobs. Always run the additional moving macOS image. Missing evidence, a scoped main run or concurrent pushes require full release coverage.
+- Scheduled and manual runs and version tags never take this shortcut. An unassigned hosted macOS job may retry once when it was the only failing prerequisite and GitHub confirms no runner acquired it. Never mask failures or skip a required platform.
+
 ## Delivery and release lines
 
 - Push reviewed changes directly to `main` with a normal fast-forward push. PRs are optional. Return the SHA, CI link and pending checks without waiting unless requested. Never force-push or delete main. Report failures and fix forward.

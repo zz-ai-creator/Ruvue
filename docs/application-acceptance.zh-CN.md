@@ -7,8 +7,9 @@
 | 需求 | 已有证据与本次接入 | 仍需单独验证 |
 | --- | --- | --- |
 | 组件组合 | [ScopedOrder](../tools/events/ScopedOrder.rv) 结合真实组件和原生按钮，按 Tab 检查提供方和调用方监听顺序、普通插槽焦点，共 7 步 | 动态插槽及多根绑定 |
-| 只读数据 | [RecordCells](../tools/events/RecordCells.rv) 检查两行、列名改名和调用方状态，原生及 JS、TS 双引擎各 3 步 | 不覆盖动态记录结构 |
-| 根监听 | [CancelRoot](../tools/events/CancelRoot.rv) 检查聚焦、首次取消、第二次提交及输入值日志，原生及 JS、TS 双引擎各 6 步 | 不覆盖系统输入法 |
+| 只读数据 | [RecordCells](../tools/events/RecordCells.rv) 检查行键、索引、列名改名和调用方状态，连续四轮反转与卸载重挂，原生及 JS、TS 双引擎各 49 步 | 不覆盖动态记录结构 |
+| 组件重挂 | [ComponentOnce](../tools/events/ComponentOnce.rv) 检查多参数事件、普通与一次性监听并存、卸载后重新注册，原生及 JS、TS 双引擎各 13 步 | 不覆盖系统窗口销毁 |
+| 根监听 | [CancelRoot](../tools/events/CancelRoot.rv) 通过两层组件检查两个实例的聚焦、独立首次取消、后续提交及输入日志，原生及 JS、TS 双引擎各 16 步 | 不覆盖系统输入法 |
 | 同步取消 | [LiveParent](../tools/events/LiveParent.rv) 跨组件转发活动输入事件。输入 A、X、B，拒绝 X，核对最终值和传播日志，共 6 步 | 真实系统输入法及系统拖放 |
 | 数据列表 | [People](../examples/people/smoke.json) 使用仓库内人员记录，检查初始、替换和清空。Rust、QuickJS、V8 各 5 步。大集合另由 [窗口化探针](../tools/m38/window.py) 在 projection 作业验证 | 小样例不衡量大集合复制成本。窗口化探针也不能代表完整文件系统 |
 | 语言状态 | [语言切换](../examples/locale-switch/App.rv) 在进度变化前后切换英法文本，核对计数延续及旧文本消失，共 11 步 | 只验证应用状态更新。没有引入翻译库，不覆盖系统语言、复数规则、提取和回退 |
@@ -16,7 +17,7 @@
 
 ## 如何核对证据
 
-- [应用用例表](../tools/application_cases.py) 在完整桌面流程的 web 分组使用同一已构建 CLI，共 16 次执行、84 步。验证引擎、是否需要 VM、各步结果及动作顺序。只有成功执行的场景才写入 lifecycle。原有 host-studio 独立保留，不重复运行。
+- [应用用例表](../tools/application_cases.py) 在完整桌面流程的 web 分组使用同一已构建 CLI，共 21 次执行、429 步。验证引擎、是否需要 VM、各步结果及动作顺序。只有成功执行的场景才写入 lifecycle。原有 host-studio 独立保留，不重复运行。
 - [验收清单](../tools/ci-baseline.json) 与实际执行记录逐项比较。范围检查还核对入口、夹具、步数、重复项、错误引擎及失败报告。单独修改语言示例时仅跑原生路径和生成文档检查，未知依赖仍升级到完整验收。
 - [文档生成](../tools/docs.py) 的可选 smoke 模式与普通文档检查范围不同。仅通过文档检查、编译或库测试不能证明应用完成交互。Linux 和 macOS 的 portable 作业只覆盖四个基础库，完整桌面场景在 Windows 执行。
 - 注册表有 69 个唯一事件名和 70 个事件名与载荷组合。input 支持 InputEvent 和 Event，search 只使用 Event。类型声明摘要、生成结果、原生派发和浏览器传播标志各自保留检查。CSS 的 69 个视觉用例是另一份独立清单。

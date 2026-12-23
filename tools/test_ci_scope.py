@@ -75,6 +75,41 @@ class ScopeTests(unittest.TestCase):
         self.assertEqual(ci.plan("push", "refs/heads/release/x", "", "")["level"], "L3")
         self.assertEqual(ci.plan("push", "refs/tags/v1", "", "")["level"], "L4")
 
+    def test_release_reuse_requires_exact_successful_main_gate(self):
+        sha, repo = "a"*40, "example/Ruvue"
+        run = dict(id=7, head_sha=sha, head_branch="main", head_repository={"full_name": repo},
+                   status="completed", conclusion="success", event="push", run_attempt=1,
+                   path=".github/workflows/verification.yml")
+        names = ["scope", "reference / reference", "portable (ubuntu-latest)",
+                 "portable (macos-15)", "projection", "desktop", "Ruvue Gate"]
+        jobs = [dict(name=n, run_id=7, run_attempt=1, head_sha=sha, conclusion="success")
+                for n in names]
+        self.assertTrue(ci.verified_main(run, jobs, sha, repo))
+        for change in (dict(head_sha="b"*40), dict(head_branch="fork"), dict(event="pull_request"),
+                       dict(head_repository=None), dict(conclusion="failure"), dict(status="queued"),
+                       dict(path="other.yml"), dict(run_attempt=2)):
+            self.assertFalse(ci.verified_main(run | change, jobs, sha, repo))
+        for i in range(len(jobs)):
+            self.assertFalse(ci.verified_main(run, jobs[:i]+jobs[i+1:], sha, repo))
+            for change in (dict(conclusion="skipped"), dict(conclusion="cancelled"),
+                           dict(run_id=8), dict(head_sha="b"*40), dict(run_attempt=2)):
+                altered = jobs[:i] + [jobs[i] | change] + jobs[i+1:]
+                self.assertFalse(ci.verified_main(run, altered, sha, repo))
+
+    def test_release_only_reuse_and_fallback(self):
+        ref, sha = "refs/heads/release/0.2", "a"*40
+        full = ci.full("test")
+        with patch.dict(ci.os.environ, GH_TOKEN="fixture"), patch.object(ci, "main_receipt") as proof:
+            proof.return_value = 42
+            result = ci.release_plan("push", ref, sha, full)
+            self.assertEqual((result["jobs"], result["mainRun"]), (["portable"], 42))
+            for event, branch in (("schedule", ref), ("workflow_dispatch", ref),
+                                  ("push", "refs/tags/v1"), ("push", "refs/heads/main")):
+                self.assertEqual(ci.release_plan(event, branch, sha, full), full)
+            proof.assert_called_once_with(sha)
+            proof.return_value = None
+            self.assertEqual(ci.release_plan("push", ref, sha, full), full)
+
     def test_push_range_and_branch_union(self):
         before, head, base = "a"*40, "b"*40, "c"*40
 

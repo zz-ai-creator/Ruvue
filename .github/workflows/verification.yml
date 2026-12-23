@@ -25,6 +25,9 @@ env:
 
 jobs:
   scope:
+    permissions:
+      contents: read
+      actions: read
     if: github.event.deleted != true
     runs-on: windows-2025
     outputs:
@@ -40,6 +43,7 @@ jobs:
       - id: plan
         env:
           BEFORE: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/heads/release/') && github.token || '' }}
         run: python tools/ci_scope.py
       - run: python tools/test_ci_scope.py
       - name: Check verification tooling and workspace formatting
@@ -58,6 +62,7 @@ jobs:
 
   reference:
     needs: scope
+    if: ${{ !fromJSON(needs.scope.outputs.plan).mainRun }}
     uses: ./.github/workflows/documentation.yml
     with:
       plan: ${{ needs.scope.outputs.plan }}
@@ -121,7 +126,7 @@ jobs:
       matrix:
         # Keep a reproducible ARM64 image for PRs and track the moving image
         # on nightly and release runs without delaying every merge queue.
-        os: ${{ fromJSON((github.event_name == 'schedule' || startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/heads/release/')) && '["ubuntu-latest","macos-15","macos-latest"]' || '["ubuntu-latest","macos-15"]') }}
+        os: ${{ fromJSON(fromJSON(needs.scope.outputs.plan).mainRun && '["macos-latest"]' || (github.event_name == 'schedule' || startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/heads/release/')) && '["ubuntu-latest","macos-15","macos-latest"]' || '["ubuntu-latest","macos-15"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -652,7 +657,7 @@ jobs:
             target/live/*.json
 
   gate:
-    name: ${{ contains(fromJSON(needs.scope.outputs.plan || '{}').jobs, 'desktop') && 'Ruvue Gate' || 'Scoped feedback' }}
+    name: ${{ (fromJSON(needs.scope.outputs.plan || '{}').mainRun || contains(fromJSON(needs.scope.outputs.plan || '{}').jobs, 'desktop')) && 'Ruvue Gate' || 'Scoped feedback' }}
     needs: [scope, reference, affected, portable, desktop, projection]
     if: always() && github.event.deleted != true
     runs-on: ubuntu-latest
@@ -674,7 +679,14 @@ jobs:
               if plan["level"] not in ("L3", "L4"):
                   raise SystemExit("Full verification required")
           required = {"scope", "reference"} | (set(plan["jobs"]) - {"markdown", "generated", "editor", "contracts"})
-          if plan["level"] in ("L3", "L4"):
+          if plan.get("mainRun"):
+              if not (os.environ["GITHUB_EVENT_NAME"] == "push" and ref.startswith("refs/heads/release/")
+                      and plan["head"] == os.environ["GITHUB_SHA"] and plan["level"] == "L3"
+                      and plan["jobs"] == ["portable"] and isinstance(plan["mainRun"], int)):
+                  raise SystemExit("Invalid main evidence")
+              print("Full main verification", plan["mainRun"], plan["head"])
+              required = {"scope", "portable"}
+          elif plan["level"] in ("L3", "L4"):
               if not {"contracts", "editor"} <= set(plan["jobs"]):
                   raise SystemExit("Incomplete reference checks")
               required.update(("desktop", "portable", "projection"))

@@ -1,5 +1,5 @@
 <script setup>
-import CancelField from "./CancelFieldJS.rv"
+import CancelShell from "./CancelShellJS.rv"
 const log=ref("")
 function changed(e){
   if(e.target && "value" in e.target) log.value+=e.target.value
@@ -9,8 +9,9 @@ function see(e){
 }
 </script>
 <template>
-  <window width="420px" height="180px">
-    <CancelField id="entry" title="Edit" data-part="field" aria-label="Title" @beforeinput.prevent.once="see" @input="changed"/>
+  <window width="420px" height="280px">
+    <CancelShell id="entry" title="Edit" data-part="field" aria-label="Title" @beforeinput.prevent.once="see" @input="changed"/>
+    <CancelShell id="other" aria-label="Other" @beforeinput.prevent.once="see" @input="changed"/>
     <text>Log{{ log }}</text>
   </window>
 </template>

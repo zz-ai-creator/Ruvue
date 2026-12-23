@@ -1355,7 +1355,7 @@ impl Pass<'_> {
                     .ok_or_else(|| {
                         Error::new(
                             node.byte,
-                            "Expected a static slot name and optional identifier",
+                            "Expected a static slot name with an optional identifier or { prop: alias }",
                         )
                     })?;
                 let name = attr

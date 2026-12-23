@@ -3594,6 +3594,35 @@ fn script_slot_data_in_a_nested_caller_uses_the_same_lowering() {
 }
 
 #[test]
+fn declared_component_ports_win_over_native_title_and_input() {
+    let p = Project::new("declared-native-names");
+    p.write(
+        "Field.rv",
+        r#"<script setup lang="ts">
+const props=defineProps<{title:string}>()
+const emit=defineEmits<{input:[value:string]}>()
+function send(){emit("input",props.title)}
+</script>
+<template><button @click="send()">{{ props.title }}</button></template>"#,
+    );
+    let app = r#"<script setup lang="ts">
+import Field from "./Field.rv"
+const log=ref("")
+function receive(value:string){log.value=value}
+</script>
+<template><window><Field title="Message" @input="receive"/><text>{{ log }}</text></window></template>"#;
+    let entry = p.0.join("App.rv");
+    p.write("App.rv", app);
+    ruvue_backend_ruvis::compile_program(&entry).unwrap();
+    p.write("App.rv", &app.replace("value:string", "value:boolean"));
+    let error = ruvue_backend_ruvis::compile_program(&entry).err().unwrap();
+    assert!(
+        error.message.contains("Event argument type mismatch"),
+        "{error:?}"
+    );
+}
+
+#[test]
 fn keyboard_filters_are_unique_per_source_before_fallthrough() {
     let p = Project::new("component-key-filter");
     p.write(

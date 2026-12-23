@@ -1,4 +1,5 @@
 """Select GitHub jobs from the exact push range. Unknown changes keep full coverage."""
+from datetime import datetime, timedelta, timezone
 import json
 import os
 from pathlib import Path
@@ -139,10 +140,66 @@ def plan(event, ref, before, head):
         return full("Unavailable diff, non-fast-forward push or missing dependency graph")
 
 
+def verified_main(run, jobs, head, repo):
+    if not (run.get("head_sha") == head and run.get("head_branch") == "main"
+            and run.get("event") == "push" and run.get("status") == "completed"
+            and run.get("conclusion") == "success"
+            and run.get("path") == ".github/workflows/verification.yml"
+            and (run.get("head_repository") or {}).get("full_name") == repo
+            and run.get("run_attempt") == 1):
+        return False
+    required = {"scope", "reference / reference", "portable (ubuntu-latest)",
+                "portable (macos-15)", "projection", "desktop", "Ruvue Gate"}
+    for job in jobs:
+        if job.get("name") in required:
+            if (job.get("conclusion") != "success" or job.get("head_sha") != head
+                    or job.get("run_id") != run["id"] or job.get("run_attempt") != 1):
+                return False
+            required.remove(job["name"])
+    return not required
+
+
+def main_receipt(head):
+    # Only the trusted release push receives a token. API uncertainty costs
+    # another full run, never a skipped check.
+    repo = os.environ["GITHUB_REPOSITORY"]
+
+    def api(path):
+        return json.loads(subprocess.check_output(
+            ["gh", "api", f"repos/{repo}/actions/{path}"], timeout=25))
+
+    try:
+        runs = api(f"workflows/verification.yml/runs?branch=main&event=push&head_sha={head}")
+        for run in runs["workflow_runs"][:5]:
+            if run["conclusion"] != "success":
+                continue
+            age = datetime.now(timezone.utc) - datetime.fromisoformat(run["created_at"])
+            if not timedelta(0) <= age <= timedelta(hours=72):
+                continue
+            run_id = int(run["id"])
+            jobs = api(f"runs/{run_id}/jobs?per_page=100")
+            if jobs["total_count"] == len(jobs["jobs"]) and verified_main(run, jobs["jobs"], head, repo):
+                return run_id
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError) as error:
+        print("Main evidence unavailable:", type(error).__name__)
+    return None
+
+
+def release_plan(event, ref, head, result):
+    if (event == "push" and ref.startswith("refs/heads/release/")
+            and result["level"] == "L3" and os.environ.get("GH_TOKEN")):
+        receipt = main_receipt(head)
+        if receipt:
+            return dict(result, jobs=["portable"], mainRun=receipt,
+                        reasons=[f"Verified main L3 run {receipt} on {head}. Run release-only macOS."])
+    return result
+
+
 def publish():
     env = os.environ
     before, head = env.get("BEFORE", ""), env["GITHUB_SHA"]
     result = plan(env["GITHUB_EVENT_NAME"], env["GITHUB_REF"], before, head)
+    result = release_plan(env["GITHUB_EVENT_NAME"], env["GITHUB_REF"], head, result)
     result.update(before=before, head=head)
     jobs = set(result["jobs"])
     if not jobs or jobs - set(JOBS):

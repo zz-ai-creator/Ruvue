@@ -3,10 +3,11 @@ import Records from "./Records.rv"
 const mark=ref("!")
 </script>
 <template>
-  <window width="480px" height="260px">
+  <window width="480px" height="440px">
     <Records>
-      <template #cell="{ row, column: label }">
+      <template #cell="{ row, column: label, position }">
         <text>{{ label }} {{ row.name }}{{ mark }}</text>
+        <text>Key {{ row.id }} at {{ position }}</text>
       </template>
     </Records>
     <text>Outer{{ mark }}</text>

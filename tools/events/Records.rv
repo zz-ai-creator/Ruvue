@@ -1,8 +1,12 @@
 <script lang="rust">
 struct Person { id: String, name: String }
-struct State { people: Vec<Person> }
+struct State { people: Vec<Person>, shown: bool }
+impl State {
+    fn reverse(&mut self) { self.people.reverse(); }
+    fn toggle(&mut self) { self.shown = !self.shown; }
+}
 fn init() -> State {
-    State { people: vec![
+    State { shown: true, people: vec![
         Person { id: "a".into(), name: "Ada".into() },
         Person { id: "b".into(), name: "Lin".into() },
     ] }
@@ -10,8 +14,12 @@ fn init() -> State {
 </script>
 <template>
   <div>
-    <div v-for="person in people" :key="person.id">
-      <slot name="cell" :row="person" column="Name"/>
+    <button @click="reverse()">Reverse</button>
+    <button @click="toggle()">Toggle</button>
+    <div v-if="shown">
+      <div v-for="(person, i) in people" :key="person.id">
+        <slot name="cell" :row="person" :position="i" column="Name"/>
+      </div>
     </div>
   </div>
 </template>
