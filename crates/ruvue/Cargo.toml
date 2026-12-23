@@ -19,8 +19,8 @@ texture-d3d11 = ["gles", "ruvue-runtime/texture"]
 [dependencies]
 ruvis = { version = "=0.2.6", features = ["desktop"] }
 ruvue-runtime.workspace = true
-ruvue-quickjs = { version = "=0.2.0", path = "../ruvue-quickjs", optional = true }
-ruvue-v8 = { version = "=0.2.0", path = "../ruvue-v8", optional = true }
+ruvue-quickjs = { version = "=0.2.2", path = "../ruvue-quickjs", optional = true }
+ruvue-v8 = { version = "=0.2.2", path = "../ruvue-v8", optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
 
