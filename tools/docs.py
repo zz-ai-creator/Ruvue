@@ -239,7 +239,10 @@ output(REF / "capabilities.json", dump(data))
 contract = data["eventContract"]
 events = contract["events"]
 names = [e["name"] for e in events]
-assert len(names) == len(set(names)) == 69
+assert len(names) == len(set(names)) == 70
+search = next(e for e in events if e["name"] == "search")
+assert search["interface"] == "Event" and search["projectedFields"] == ["target.value"]
+assert search["bubbles"] == "Yes" and search["cancelable"] == "No" and search["composed"] is False
 assert all(type(e["composed"]) is bool for e in events)
 snapshot = contract["standardListener"]
 assert next(e for e in events if e["name"]=="input")["editorModelFields"]==["target.value","inputType","isComposing","data"]

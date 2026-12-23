@@ -77,6 +77,12 @@ if (editor) {
   const controller=new view.AbortController()
   controller.signal.addEventListener("abort",ev=>ev.target.throwIfAborted())
   view.AbortSignal.any([controller.signal,view.AbortSignal.timeout(10)])
+  editor.addEventListener("search",e=>{
+    const type:"search"=e.type
+    const event:import("ruvue/host").Event=e
+    // @ts-expect-error Search is an Event without InputEvent data.
+    e.inputType
+  })
   editor.addEventListener("click",()=>{}, {signal:controller.signal})
   controller.abort()
   const timing=new view.PerformanceObserver(list=>list.getEntriesByType("mark"))

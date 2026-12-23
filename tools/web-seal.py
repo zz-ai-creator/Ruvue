@@ -57,11 +57,12 @@ for name, required in {
 for name, digest in {
     "ruvue": "74f9000c65593b0a89f3c7f106faaa670333e0c36ffb512ab5473e7b7f27273f",
     "dispatch": "7ddfc3113bb8621fe6bef3437a30b47250a5787c198ddb3c471ca86d334d91a4",
-    "events": "13e033025fc05891d78e5307f1548397285841976c925374ed8abbd8696bbefc",
+    # Includes the Chromium search control event, projected as a plain Event.
+    "events": "89b886c085cef8f06249e7ca970bb914ee0c6605b295978a9becc18aae0c9e00",
 }.items():
     surface = Path(f"types/{name}.d.ts").read_text(encoding="utf8").encode()
     if hashlib.sha256(surface).hexdigest() != digest:
-        raise SystemExit(f"Public declaration drift in {name}.d.ts from E10. Review before changing the contract.")
+        raise SystemExit(f"Public declaration drift in {name}.d.ts from the frozen contract. Review before changing the contract.")
 if args.cli:
     cli = args.cli.resolve()
 else:

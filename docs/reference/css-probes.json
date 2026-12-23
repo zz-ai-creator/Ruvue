@@ -517,6 +517,7 @@
       "value": "rgba(0,0,0,0.5)",
       "wideAccepted": [
         "initial",
+        "inherit",
         "unset",
         "revert",
         "revert-layer"

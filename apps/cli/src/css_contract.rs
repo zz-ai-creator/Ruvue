@@ -42,7 +42,7 @@ const PROBES: &[(&str, &str, &str, ResultKind)] = &[
     ("background-attachment", "div", "fixed", Rejected),
     ("background-blend-mode", "div", "multiply", Rejected),
     ("background-clip", "div", "content-box", Rejected),
-    ("background-color", "div", "rgba(0,0,0,0.5)", Accepted(RESET)),
+    ("background-color", "div", "rgba(0,0,0,0.5)", Accepted(WIDE)),
     ("background-image", "div", "linear-gradient(to right, red, transparent, blue)", Accepted(RESET)),
     ("background-origin", "div", "border-box", Rejected),
     ("background-position", "div", "center", Rejected),

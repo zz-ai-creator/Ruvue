@@ -9,7 +9,7 @@ parser.add_argument("--browser", required=True)
 args = parser.parse_args()
 registry = json.loads((ROOT / "docs/reference/capabilities.json").read_text(encoding="utf8"))
 expected = {e["name"]:e["composed"] for e in registry["eventContract"]["events"]}
-assert len(expected)==69 and all(type(x) is bool for x in expected.values())
+assert len(expected)==70 and all(type(x) is bool for x in expected.values())
 OUT.mkdir(exist_ok=True, parents=True)
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=args.browser)

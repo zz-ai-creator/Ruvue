@@ -665,7 +665,7 @@ fn every_registered_interface_can_dispatch() {
             count += 1;
         }
     }
-    assert_eq!(count, 69);
+    assert_eq!(count, 70);
 }
 
 #[test]
