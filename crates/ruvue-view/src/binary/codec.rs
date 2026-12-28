@@ -361,7 +361,8 @@ variants!(CssOp {
     1 => Rotate(x),
     2 => Scale(x),
     3 => Matrix(x),
-    4 => ViewportTranslate(x)
+    4 => ViewportTranslate(x),
+    5 => Translate3d(x)
 });
 variants!(CssValue {
     0 => Scalar(x),

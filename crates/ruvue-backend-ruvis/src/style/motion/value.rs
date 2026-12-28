@@ -283,6 +283,36 @@ mod tests {
         );
     }
     #[test]
+    fn translate3d_preserves_identity_and_rejects_depth() {
+        for depth in ["0", "0px", "-0", "calc(1px - 1px)"] {
+            assert_eq!(
+                transform(&format!("translate3D(0, 0, {depth})")),
+                Some(vec![CssOp::Translate3d([[0.; 4]; 2])])
+            );
+        }
+        assert_eq!(
+            transform("translate3d(calc(50% - 2px), 25vh, 0)"),
+            Some(vec![CssOp::Translate3d([
+                [-2., 0.5, 0., 0.],
+                [0., 0., 0., 0.25]
+            ])])
+        );
+        for value in [
+            "translate3d(1px, 0)",
+            "translate3d(0, 0, 0, 0)",
+            "translate3d(0, 0, 0%)",
+            "translate3d(0, 0, calc(0% + 0px))",
+            "translate3d(0, 0, -1px)",
+            "translate3d(0, 0, 1vw)",
+            "translate3d(1, 0, 0)",
+            "translate3d(0, 0, 0deg)",
+            "translateZ(0)",
+        ] {
+            assert!(transform(value).is_none(), "{value}");
+        }
+    }
+
+    #[test]
     fn turns_order_and_relative_lengths() {
         assert_eq!(
             transform("scale(2) rotate(2turn) translate(10%, -5px)").unwrap(),

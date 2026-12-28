@@ -1973,14 +1973,18 @@ impl Style {
         let mut motion_at = None;
         let mut project_transitions = false;
         let mut motion_dark = state & 8192 != 0;
-        let native_motion = declarations.iter().any(|d| {
-            d.name.starts_with("animation")
-                || d.name.starts_with("transition")
-                || matches!(
-                    d.name.as_str(),
-                    "transform-origin" | "offset-path" | "offset-distance"
-                )
-        });
+        let native_motion = node
+            .attributes
+            .iter()
+            .any(|a| a.role == Role::Selector && a.name == "$bound-transform")
+            || declarations.iter().any(|d| {
+                d.name.starts_with("animation")
+                    || d.name.starts_with("transition")
+                    || matches!(
+                        d.name.as_str(),
+                        "transform-origin" | "offset-path" | "offset-distance"
+                    )
+            });
         let mut edges = edges::Edges::from_defaults(&style);
         let mut native_frame = true;
         let mut border_current = false;
@@ -2563,6 +2567,7 @@ impl Style {
                     && d.name == "scale"
                     && let Some(pair) = effects::scaling(v)
                 {
+                    motion.clear_property(&d.name);
                     scaling = pair;
                     scale_source = Some((d.byte, origin));
                     return Ok(());
@@ -2572,6 +2577,7 @@ impl Style {
                     && d.name == "rotate"
                     && let Some(angle) = effects::rotation(v)
                 {
+                    motion.clear_property(&d.name);
                     rotation = angle;
                     return Ok(());
                 }
@@ -2580,6 +2586,7 @@ impl Style {
                     && node.tag != "text"
                     && let Some(delta) = effects::translation(v)
                 {
+                    motion.clear_property(&d.name);
                     translation = delta;
                     return Ok(());
                 }
@@ -2837,6 +2844,16 @@ impl Style {
                     )
                     .ok_or_else(bad)?;
                 if handled {
+                    // A later relative value supersedes the earlier affine shortcut.
+                    match d.name.as_str() {
+                        "translate" => translation = [0.; 2],
+                        "rotate" => rotation = 0.,
+                        "scale" => {
+                            scaling = [1.; 2];
+                            scale_source = None;
+                        }
+                        _ => {}
+                    }
                     motion_at = Some(d.byte);
                     motion_dark = use_dark;
                     if d.name == "transition" {

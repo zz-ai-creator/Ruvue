@@ -7,7 +7,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-pub const RUVIS_REV: &str = "d5f54fe922bcd55152e5b40db13029c029db0cc6";
+pub const RUVIS_REV: &str = "1cfa0dae9b33816fa2df0fac113b53a775d1b2af";
 pub const RUVIS_GIT: &str = "https://github.com/zz-ai-creator/Ruvis.git";
 
 fn check_checkout(dir: &Path) -> Result<()> {
@@ -140,6 +140,7 @@ fn parse(doc: &toml::Table) -> Result<RendererFeatures> {
         "listener-lifecycle",
         "desktop-events",
         "motion-tracks",
+        "motion-translate3d-zero",
     ] {
         if !supports(cap) {
             return Err(format!("Ruvis 0.2.6 requires {cap} revision 1").into());
@@ -266,6 +267,7 @@ list-navigation=1
 listener-lifecycle=1
 desktop-events=1
 motion-tracks=1
+motion-translate3d-zero=1
 slider=1
 raw-input=1
 edit-preview=1
@@ -285,6 +287,12 @@ layout-boxes=1
             .unwrap()
             .remove("positioned-stacking");
         assert!(parse(&without_stacking).is_err());
+        let mut without_depth = doc.clone();
+        without_depth["package"]["metadata"]["ruvis"]["capabilities"]
+            .as_table_mut()
+            .unwrap()
+            .remove("motion-translate3d-zero");
+        assert!(parse(&without_depth).is_err());
         let partial = parse(&doc).unwrap();
         assert!(!partial.standard_input && !partial.observer_geometry);
         let stage = "// @slider_role\n/* @media_scale */ None";

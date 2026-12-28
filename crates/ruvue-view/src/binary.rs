@@ -8,8 +8,8 @@ use motion::CssPlan;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-pub const FORMAT: usize = 7;
-pub const IR_VERSION: u32 = 40;
+pub const FORMAT: usize = 8;
+pub const IR_VERSION: u32 = 41;
 
 pub fn format_name() -> String {
     format!("rvui-binary-v{FORMAT}")

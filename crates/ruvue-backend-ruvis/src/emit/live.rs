@@ -2350,6 +2350,20 @@ impl Pass<'_> {
                 spelling: "@[$editor]".into(),
             });
         }
+        // A bound transform replaces only the transform list at runtime.
+        if link
+            .inline
+            .iter()
+            .any(|(k, _)| k == "transform" || k == "$css")
+        {
+            attrs.push(ruvue_compiler::Attribute {
+                name: "$bound-transform".into(),
+                role: Role::Selector,
+                value: String::new(),
+                byte: n.byte,
+                spelling: "@[$bound-transform]".into(),
+            });
+        }
         n.attributes = attrs;
         for child in &mut n.children {
             if let Some(Content::Interpolation(v)) = &child.content {

@@ -40,6 +40,10 @@ pub fn parse(
         ("translate" | "translatex", [x]) => translate([length(x)?, z]),
         ("translatey", [y]) => translate([z, length(y)?]),
         ("translate", [x, y]) => translate([length(x)?, length(y)?]),
+        // Z is a length, never a percentage. Keep the operation even at identity.
+        ("translate3d", [x, y, depth]) if !depth.contains('%') && length(depth)? == z => {
+            CssOp::Translate3d([length(x)?, length(y)?])
+        }
         ("rotate", [a]) => CssOp::Rotate(angle(a)?),
         ("scale", [n]) => CssOp::Scale([ratio(n)?; 2]),
         ("scalex", [x]) => CssOp::Scale([ratio(x)?, 1.]),

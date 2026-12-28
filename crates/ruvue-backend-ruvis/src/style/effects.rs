@@ -436,6 +436,27 @@ impl Effects {
         if delta == [0.; 2] && angle == 0. && scale == [1.; 2] {
             return Some(());
         }
+        // An ordered list owns the local matrix. Keep the independent
+        // properties on that same plan instead of writing a second affine.
+        if let Some(plan) = &mut self.motion
+            && plan.base.iter().any(|(key, _)| key == "transform")
+        {
+            use super::motion::data::CssValue;
+            if delta != [0.; 2] {
+                plan.base.push((
+                    "translate".into(),
+                    CssValue::Position(delta.map(|px| [px, 0.])),
+                ));
+            }
+            if angle != 0. {
+                plan.base
+                    .push(("rotate".into(), CssValue::Scalar(angle.to_radians())));
+            }
+            if scale != [1.; 2] {
+                plan.base.push(("scale".into(), CssValue::Pair(scale)));
+            }
+            return Some(());
+        }
         let mut t = self.transform.clone().unwrap_or(Transform {
             translate: [0.; 2],
             degrees: 0.,

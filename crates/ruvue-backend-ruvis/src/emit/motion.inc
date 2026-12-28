@@ -135,6 +135,9 @@ fn css_path(p: &CssPath) -> ui::MotionPath {
 fn css_native_value(v: &CssValue, [width,height]: [f32;2]) -> CssNative {
     use CssNative::*;
     use ui::MotionTransform as T;
+    let resolve_axis = |[px, fraction, vw, vh]: [f32; 4]| {
+        css_length([px + width * vw + height * vh, fraction])
+    };
     match v {
         CssValue::Scalar(n) => Scalar(*n),
         CssValue::Pair(p) => Pair(*p),
@@ -144,9 +147,8 @@ fn css_native_value(v: &CssValue, [width,height]: [f32;2]) -> CssNative {
             ops.iter()
                 .map(|op| match op {
                     CssOp::Translate(p) => T::Translate(p.map(css_length)),
-                    CssOp::ViewportTranslate(p) => T::Translate(p.map(|[px,fraction,vw,vh]| {
-                        css_length([px + width*vw + height*vh, fraction])
-                    })),
+                    CssOp::ViewportTranslate(p) => T::Translate(p.map(resolve_axis)),
+                    CssOp::Translate3d(p) => T::Translate3d(p.map(resolve_axis)),
                     CssOp::Rotate(a) => T::Rotate(*a),
                     CssOp::Scale(s) => T::Scale(*s),
                     CssOp::Matrix(m) => T::Matrix(*m),
@@ -234,6 +236,7 @@ fn css_track(property: CssProp, mut frames: Vec<ui::MotionKey>) -> ui::MotionTra
                 for op in ops.iter().skip(l.len()) {
                     l.push(match op {
                         T::Translate(_) => T::Translate([css_length([0.; 2]); 2]),
+                        T::Translate3d(_) => T::Translate3d([css_length([0.; 2]); 2]),
                         T::Scale(_) => T::Scale([1.; 2]),
                         T::Rotate(_) => T::Rotate(0.),
                         T::Matrix(_) => T::Matrix([1., 0., 0., 1., 0., 0.]),

@@ -2912,6 +2912,104 @@ const second = ref(true)
 }
 
 #[test]
+fn independent_properties_survive_static_and_bound_transform_lists() {
+    use ruvue_view::binary::motion::CssValue;
+    let p = Project::new("independent-transform");
+    p.write(
+        "App.rv",
+        r#"<template><window>
+          <div class="box fixed"/>
+          <div class="box" :style="{ transform: shift }"/>
+        </window></template>
+        <script lang="rust">#[derive(Default)] struct State { shift: String }</script>
+        <style>
+        .box { translate: 20% 0; translate: 4px 0; scale: 2; rotate: 90deg; }
+        .fixed { transform: translate3d(50%, 0, 0); }
+        </style>"#,
+    );
+    let program = ruvue_backend_ruvis::compile_program(&p.0.join("App.rv")).unwrap();
+    let bytes = program
+        .binary_view("native", "software", "desktop")
+        .unwrap();
+    let view = ruvue_view::binary::decode(&bytes).unwrap();
+    assert_eq!(view.nodes.len(), 3);
+    for node in &view.nodes[1..] {
+        let owner = node.style_owner.map_or(node, |i| &view.nodes[i]);
+        let fx = &view.styles[owner.styles[0]].effects;
+        let base = &fx.motion.as_ref().unwrap().base;
+        for (name, value) in [
+            ("translate", CssValue::Position([[4., 0.], [0., 0.]])),
+            ("rotate", CssValue::Scalar(std::f32::consts::FRAC_PI_2)),
+            ("scale", CssValue::Pair([2.; 2])),
+        ] {
+            assert_eq!(base.iter().filter(|(k, _)| k == name).count(), 1);
+            assert!(base.contains(&(name.into(), value)));
+        }
+    }
+}
+
+#[test]
+fn translate3d_tracks_keep_their_source_in_both_hosts() {
+    use ruvue_view::binary::motion::{CssOp, CssValue};
+    let project = Project::new("translate3d");
+    let path = project.0.join("App.rv");
+    let src = r#"<template><window><div class="panel"/></window></template>
+<script lang="rust">#[derive(Default)] struct State {}</script>
+<style>
+.panel {
+    --depth: 0px;
+    transform: translate3d(0, 0, var(--depth));
+    animation: enter 400ms linear both;
+}
+@keyframes enter {
+    from { translate: 0 10px; }
+    to { translate: 0 0; }
+}
+</style>"#;
+    project.write("App.rv", src);
+    let program = ruvue_backend_ruvis::compile_program(&path).unwrap();
+    let bytes = program
+        .binary_view("native", "software", "desktop")
+        .unwrap();
+    let view = ruvue_view::binary::decode(&bytes).unwrap();
+    let plan = view
+        .styles
+        .iter()
+        .filter_map(|s| s.effects.motion.as_ref())
+        .find(|m| !m.animations.is_empty())
+        .unwrap();
+    assert!(plan.base.contains(&(
+        "transform".into(),
+        CssValue::Transform(vec![CssOp::Translate3d([[0.; 4]; 2])])
+    )));
+    let channel = &plan.animations[0].tracks[0];
+    assert_eq!(channel.0, "translate");
+    assert!(matches!(channel.1[0].value, Some(CssValue::Position(_))));
+    assert_eq!(ruvue_view::binary::encode(view).unwrap(), bytes);
+    let code = program.static_host("native", "software", "desktop", "");
+    assert!(code.contains("CssOp::Translate3d([[0.0"));
+    assert!(code.contains("T::Translate3d(p.map(resolve_axis))"));
+
+    let mixed = src
+        .replace("translate: 0 10px", "transform: translateX(10%)")
+        .replace("translate: 0 0", "transform: translate3d(10vw, 0, 0)");
+    project.write("App.rv", &mixed);
+    assert!(ruvue_backend_ruvis::compile_program(&path).is_ok());
+    project.write("App.rv", &mixed.replace("translateX(10%)", "rotate(20deg)"));
+    assert!(ruvue_backend_ruvis::compile_program(&path).is_err());
+    for depth in ["1px", "0%", "calc(0% + 0px)"] {
+        project.write(
+            "App.rv",
+            &src.replace("--depth: 0px", &format!("--depth: {depth}")),
+        );
+        assert!(
+            ruvue_backend_ruvis::compile_program(&path).is_err(),
+            "{depth}"
+        );
+    }
+}
+
+#[test]
 fn motion_variants_resolve_local_keyframes_and_gradient_stops() {
     let project = Project::new("motion");
     let path = project.0.join("App.rv");

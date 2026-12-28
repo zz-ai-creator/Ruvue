@@ -464,6 +464,28 @@ fn expand(
                 })?;
                 out.push_str(value.trim());
             }
+            // Preserve the type of the depth argument before folding e.g. calc(0%) to 0px.
+            Token::Function(n) if units.is_some() && n.eq_ignore_ascii_case("translate3d") => {
+                let args =
+                    p.parse_nested_block(|q| expand(q, tokens, stack, None, depth + 1, reason))?;
+                if super::branches(&args, ',')
+                    .nth(2)
+                    .is_some_and(|z| z.contains('%'))
+                {
+                    return Err(ParseError::unexpected_token());
+                }
+                let resolved = expand(
+                    &mut Parser::new(&args),
+                    tokens,
+                    stack,
+                    units,
+                    depth + 1,
+                    reason,
+                )?;
+                out.push_str("translate3d(");
+                out.push_str(&resolved);
+                out.push(')');
+            }
             Token::Function(_) | Token::ParenthesisBlock => {
                 let name = match token {
                     Token::Function(n) => n.to_string(),

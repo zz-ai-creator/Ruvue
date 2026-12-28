@@ -35,11 +35,26 @@ function toggle() { active.value = !active.value }
 
 ## 运行条件
 
-默认从 crates.io 解析 Ruvis 0.2.6，要求 `motion-tracks = 1`。CLI 与 Cargo 构建助手默认启用完整轨道。联调本地渲染器时可显式传入 `--ruvis-path`。
+锁定的 Ruvis 0.2.6 需要 `motion-tracks = 1` 和 `motion-translate3d-zero = 1`。CLI 与 Cargo 构建助手默认启用完整轨道。联调本地渲染器时可显式传入 `--ruvis-path`。
 
 ```powershell
 ruvue run examples/motion/App.rv --watch
 ruvue render examples/motion/Tracks.rv --advance-ms 500 --output tracks.png
+```
+
+## 同一元素的定位与动画
+
+用 `transform: translate3d(12px, 0, 0)` 设置基础位置，独立动画只改变 `translate`。前两个坐标沿用 `translate()` 的长度与百分比。第三个坐标只接受零或零长度，不支持百分比或非零深度。即使位移为零也保留三维操作类型。父层变换只属于父层，`will-change` 保持独立提示，具体栅格缓存与合成层由渲染器决定。切换至 RVUI v8 时需一起重新生成宿主和视图。
+
+```css
+.panel {
+  transform: translate3d(12px, 0, 0);
+  animation: enter 400ms ease-out both;
+}
+@keyframes enter {
+  from { translate: 0 10px; opacity: 0; }
+  to { translate: 0 0; opacity: 1; }
+}
 ```
 
 ## 范围

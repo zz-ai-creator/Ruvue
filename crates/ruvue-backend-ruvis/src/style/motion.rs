@@ -184,6 +184,9 @@ impl Cascade {
         }
         input
     }
+    pub(super) fn clear_property(&mut self, key: &str) {
+        self.properties.remove(key);
+    }
     pub fn apply(
         &mut self,
         d: &Declaration,
@@ -472,11 +475,14 @@ fn validate(key: &str, keys: &[CssKey], at: usize) -> Result<(), Error> {
     for value in values {
         let compatible = match (first, value) {
             (CssValue::Transform(a), CssValue::Transform(b)) => a.iter().zip(b).all(|(a, b)| {
-                matches!(
-                    (a, b),
-                    (CssOp::Translate(_), CssOp::ViewportTranslate(_))
-                        | (CssOp::ViewportTranslate(_), CssOp::Translate(_))
-                ) || std::mem::discriminant(a) == std::mem::discriminant(b)
+                let translation = |op: &CssOp| {
+                    matches!(
+                        op,
+                        CssOp::Translate(_) | CssOp::ViewportTranslate(_) | CssOp::Translate3d(_)
+                    )
+                };
+                (translation(a) && translation(b))
+                    || std::mem::discriminant(a) == std::mem::discriminant(b)
             }),
             (CssValue::Path(a, _), CssValue::Path(b, _)) => {
                 a.len() == b.len()

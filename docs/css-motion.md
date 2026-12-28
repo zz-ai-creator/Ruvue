@@ -35,11 +35,26 @@ function toggle() { active.value = !active.value }
 
 ## Requirements
 
-The default renderer is Ruvis 0.2.6 with `motion-tracks = 1`. The CLI and Cargo build helper both enable tracks by default. Use `--ruvis-path` only to test an explicit local renderer.
+The pinned Ruvis 0.2.6 renderer requires `motion-tracks = 1` and `motion-translate3d-zero = 1`. The CLI and Cargo build helper both enable tracks by default. Use `--ruvis-path` only to test an explicit local renderer.
 
 ```powershell
 ruvue run examples/motion/App.rv --watch
 ruvue render examples/motion/Tracks.rv --advance-ms 500 --output tracks.png
+```
+
+## Position and motion on the same element
+
+Use `transform: translate3d(12px, 0, 0)` for the base position and animate `translate` independently. The first two coordinates accept the same lengths and percentages as `translate()`. The third accepts zero or a zero length. Percentages and nonzero depth are unsupported. The operation remains distinct even at the identity. A transform on the parent belongs to that parent. `will-change` remains a separate hint. No particular raster cache or GPU layer is guaranteed. Regenerate the host and view together for RVUI v8.
+
+```css
+.panel {
+  transform: translate3d(12px, 0, 0);
+  animation: enter 400ms ease-out both;
+}
+@keyframes enter {
+  from { translate: 0 10px; opacity: 0; }
+  to { translate: 0 0; opacity: 1; }
+}
 ```
 
 ## Scope

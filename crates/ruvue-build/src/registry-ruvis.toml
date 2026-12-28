@@ -1,4 +1,4 @@
-# Ruvis Git revision d5f54fe922bcd55152e5b40db13029c029db0cc6
+# Ruvis Git revision 1cfa0dae9b33816fa2df0fac113b53a775d1b2af
 [package]
 name="ruvis"
 version="0.2.6"
@@ -16,6 +16,7 @@ carousel = 1
 semantic-ancestor = 1
 inspector-provider = 1
 motion-tracks = 1
+motion-translate3d-zero = 1
 listener-lifecycle = 1
 list-navigation = 1
 keyed-patches = 1

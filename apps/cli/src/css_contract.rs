@@ -873,6 +873,10 @@ pub(crate) fn summary() -> Value {
     ]);
     css["animations"] = motion.clone();
     css["transitions"] = motion;
+    css["translate3d"] = json!({
+        "depth":"zero length", "requires":"Ruvis motion-translate3d-zero 1",
+        "independentTranslate":true
+    });
     css["motionTracks"] = json!({"revision":1,"requires":"Ruvis motion-tracks 1","registryDefault":true,"keyframes":"per-property","clock":"nanoseconds","multiple":true,"playState":true});
     css
 }
