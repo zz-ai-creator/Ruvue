@@ -456,6 +456,8 @@ impl std::ops::Deref for Template {
     fn deref(&self)->&TemplateBlock { &self.block }
 }
 struct TemplateBlock {
+    editor_rows: ViewTable<Option<(u16,bool)>>,
+    ua_inset: ViewTable<u8>,
     input_columns: ViewTable<Option<u16>>,
     outline_offsets: ViewTable<f32>,
     interaction: ViewTable<(Option<&'static str>, Option<bool>, [u8;2], bool, bool, bool, Option<bool>, (bool,bool), bool,Option<&'static str>,bool,Option<(bool,Option<u32>)>)>,
@@ -704,6 +706,27 @@ struct Mounted {
     invalid: bool,
     placeholder: Option<String>,
     label: Option<String>,
+}
+// Blink ClampLineWidth works in device pixels, before transforms.
+fn snap_css_border(layout: &mut Style, scale: f32, ua: u8) {
+    if !scale.is_finite() || scale <= 0. { return; }
+    let b = &mut layout.border;
+    let p = &mut layout.padding;
+    let length_tag = LengthPercentage::length(0.).into_raw().tag();
+    for (i, (edge, pad)) in [(&mut b.top, &mut p.top), (&mut b.right, &mut p.right),
+                             (&mut b.bottom, &mut p.bottom), (&mut b.left, &mut p.left)].into_iter().enumerate() {
+        let raw = edge.into_raw();
+        if raw.tag() != length_tag || raw.value() <= 0. { continue; }
+        let pixels = (raw.value() * scale).floor().clamp(1., 33554431.);
+        let padding = pad.into_raw();
+        if ua & (1 << i) != 0 && padding.tag() == length_tag {
+            let stroke = scale.floor().max(1.).min(pixels);
+            *edge = length(stroke / scale);
+            *pad = length(padding.value() + (pixels - stroke) / scale);
+        } else {
+            *edge = length(pixels / scale);
+        }
+    }
 }
 fn media_scale(_scene:&Scene) -> Option<f32> {
     /* @media_scale */ None
@@ -1881,7 +1904,7 @@ impl Live {
         self.specs.iter().any(|t|t.relations.iter().any(|r|(r[1]<5 || matches!(r[1],15..=17)) && (r[2] | (r[2]>>9)) & 0xdc != 0))
     }
     fn viewport_changed(&self,scene:&Scene)->bool {
-        self.viewport != scene.logical_size() || (!EXTRA_AXES[2].is_empty() && (self.physical_viewport!=scene.physical_size() || self.media_scale!=media_scale(scene)))
+        self.viewport != scene.logical_size() || self.media_scale!=media_scale(scene) || (!EXTRA_AXES[2].is_empty() && self.physical_viewport!=scene.physical_size())
     }
     fn needs_refresh(&self, scene: &Scene, model: &Model) -> bool {
         if let Some(w)=self.row_window
@@ -2526,6 +2549,7 @@ impl Live {
                     binding.apply(&mut layout, &mut visual, important)
                 }
             }
+            snap_css_border(&mut layout, self.media_scale.unwrap_or(1.), t.ua_inset[variant]);
             if let Some(radius) = bound_radius {
                 let radii = match &mut extra {
                     Extras::Panel(dec, ..) => &mut dec.radii,

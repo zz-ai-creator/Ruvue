@@ -498,6 +498,10 @@ pub struct Paint {
     #[serde(default)]
     pub relative_background: Option<String>,
     #[serde(default)]
+    pub editor_rows: Option<(u16, bool)>,
+    #[serde(default)]
+    pub ua_inset: u8,
+    #[serde(default)]
     pub input_columns: Option<u16>,
     #[serde(default)]
     pub underline_style: Option<(bool, Option<u32>)>,

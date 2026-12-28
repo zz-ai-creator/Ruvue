@@ -75,21 +75,24 @@ impl Style {
         }
         self.border = ink(if disabled { "#d0d0d0" } else { "#767676" });
         // The native Chrome theme paints one border pixel and an inner inset.
-        let horizontal = match tag {
-            "button" => 7,
-            "textarea" => 2,
-            _ => 3,
+        // Keep the full CSS width through cascade. Split it only after DPR snapping.
+        let horizontal = if button { 6 } else { 2 };
+        let (vertical, width) = if tag == "textarea" {
+            (2, 1)
+        } else {
+            self.ua_inset = 15;
+            (1, 2)
         };
         for (side, padding) in [
             ("left", horizontal),
             ("right", horizontal),
-            ("top", 2),
-            ("bottom", 2),
+            ("top", vertical),
+            ("bottom", vertical),
         ] {
             self.layout
                 .insert(format!("padding.{side}"), format!("length({padding}.0)"));
             self.layout
-                .insert(format!("border.{side}"), "length(1.0)".into());
+                .insert(format!("border.{side}"), format!("length({width}.0)"));
         }
         self.radii = [if button { 2. } else { 1. }; 4];
     }
@@ -163,6 +166,18 @@ mod tests {
         ).unwrap();
         let rules = component.styles.iter().collect::<Vec<_>>();
         Style::lower(&component.root.children[0], &rules, None, &[], state, 800.).unwrap()
+    }
+
+    #[test]
+    fn control_inset_belongs_only_to_default_widths() {
+        let initial = style("input", "", 0);
+        assert_eq!(initial.ua_inset, 15);
+        assert_eq!(initial.layout["border.left"], "length(2.0)");
+        assert_eq!(initial.layout["padding.left"], "length(2.0)");
+        assert_eq!(style("textarea", "", 0).ua_inset, 0);
+        assert_eq!(style("button", "border-left-width:1px", 0).ua_inset, 7);
+        assert_eq!(style("input", "border-width:2px", 0).ua_inset, 0);
+        assert_eq!(style("input", "border:2px solid transparent", 0).ua_inset, 0);
     }
 
     #[test]

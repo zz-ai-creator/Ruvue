@@ -141,6 +141,7 @@ fn parse(doc: &toml::Table) -> Result<RendererFeatures> {
         tree: supports("tree"),
         carousel: supports("carousel"),
         aria_owns: supports("aria-owns"),
+        editor_metrics: supports("editor-metrics"),
         input_columns: supports("input-columns"),
         fixed_table: supports("fixed-table"),
         scroll_width: supports("scroll-width"),

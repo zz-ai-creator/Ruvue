@@ -3450,7 +3450,9 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         }
         write!(
             out,
-            "],input_columns:&{:?},interaction:&[",
+            "],editor_rows:&{:?},ua_inset:&{:?},input_columns:&{:?},interaction:&[",
+            node.live_styles.iter().map(|s| s.editor_rows).collect::<Vec<_>>(),
+            node.live_styles.iter().map(|s| s.ua_inset).collect::<Vec<_>>(),
             node.live_styles
                 .iter()
                 .map(|s| s.input_columns)

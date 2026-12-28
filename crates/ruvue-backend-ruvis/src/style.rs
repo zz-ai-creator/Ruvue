@@ -41,6 +41,9 @@ pub(crate) struct Style {
     pub(crate) visibility: Option<bool>,
     pub(crate) hide_scrollbars: bool,
     pub(crate) pointer_excluded: bool,
+    // TRBL bits for native controls with a split stroke and inner inset.
+    pub(crate) editor_rows: Option<(u16, bool)>,
+    pub(crate) ua_inset: u8,
     pub(crate) input_columns: Option<u16>,
     pub(crate) relative_background: Option<String>,
     #[serde(default)]
@@ -1495,6 +1498,10 @@ impl Style {
             style.visible_overflow = [true; 2];
         }
         style.browser_defaults(node, state);
+        if viewport.features.editor_metrics && crate::elements::is_editor(node) {
+            // Retain the UA font size (10pt) until the device scale is known.
+            style.size = Some(10. * 96. / 72.);
+        }
         style.element_defaults(node);
         if matches!(
             node.source_tag.as_str(),
@@ -1973,6 +1980,7 @@ impl Style {
                 )
         });
         let mut edges = edges::Edges::from_defaults(&style);
+        let mut native_frame = true;
         let mut border_current = false;
         let mut hide_indicator = false;
         let mut generated = false;
@@ -2960,6 +2968,9 @@ impl Style {
                 }
                 return Err((at, message));
             }
+            if corner_radius(&d.name) || edges::property(&d.name) {
+                native_frame = false;
+            }
             let partial =
                 !restore.is_empty() || !edge_restore.is_empty() || !radii_restore.is_empty();
             if partial {
@@ -3111,8 +3122,15 @@ impl Style {
                     .layout
                     .get("position")
                     .is_some_and(|p| p == "Position::Absolute");
+            if viewport.features.editor_metrics {
+                let gutter = multiline && style.layout.get("overflow.y").is_none_or(|v| v.ends_with("::Scroll"));
+                style.editor_rows = Some((rows as u16, gutter));
+            }
             for (axis, value) in [("width", width), ("height", height)] {
-                if axis == "width" && !multiline && viewport.features.input_columns {
+                if axis == "height" && viewport.features.editor_metrics && style.line.is_none() {
+                    continue;
+                }
+                if axis == "width" && (viewport.features.editor_metrics || (!multiline && viewport.features.input_columns)) {
                     if !stretch && style.layout.get("size.width").is_none_or(|w| w == "auto()") {
                         style.input_columns = Some(columns as u16);
                     }
@@ -3171,6 +3189,20 @@ impl Style {
             style.plain_control |= hide_indicator;
         }
         edges.finish(&mut style, border_current);
+        if style.editor_rows.is_some() {
+            if native_frame {
+                // Upper bit identifies the unstyled editor. Low nibble is TRBL.
+                style.ua_inset |= 16;
+            } else if style.ua_inset == 15 && style.border == ink("#767676")
+                && style.sides.iter().all(Option::is_none) && style.radii == [0.;4] {
+                // Author square corners disable the theme. The remaining UA
+                // border is the full CSS inset, with dark top and left edges.
+                style.ua_inset = 0;
+                style.border = ink("#212121");
+                style.sides[1] = ink("#cacaca");
+                style.sides[2] = ink("#cacaca");
+            }
+        }
         for (axis, sides) in [["left", "right"], ["top", "bottom"]].iter().enumerate() {
             let auto_width = fills && axis == 0;
             if !auto_width
@@ -4114,6 +4146,7 @@ impl Style {
                     sides => sides,
                 };
                 if key == "border-width" {
+                    self.ua_inset = 0;
                     for (side, val) in ["top", "right", "bottom", "left"].into_iter().zip(sides) {
                         self.layout.insert(
                             format!("border.{side}"),

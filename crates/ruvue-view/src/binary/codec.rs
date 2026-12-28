@@ -1135,7 +1135,7 @@ impl<'a> Archive<'a> {
                 control_flags = r.get::<u8>()?;
                 let scheme = (control_flags >> 3) & 3;
                 media = if scheme == 3 { r.get::<u8>()? } else { scheme };
-                if media & !35 != 0 {
+                if media & !227 != 0 {
                     return Err(BAD);
                 }
                 control_flags & 1 != 0
@@ -1148,6 +1148,23 @@ impl<'a> Archive<'a> {
                 1 => Some("light".into()),
                 2 => Some("dark".into()),
                 _ => return Err(BAD),
+            },
+            editor_rows: if media & 128 != 0 {
+                let rows = r.get::<u16>()?;
+                let gutter = r.get::<u8>()?;
+                if rows == 0 || gutter > 1 { return Err(BAD); }
+                Some((rows, gutter != 0))
+            } else {
+                None
+            },
+            ua_inset: if media & 64 != 0 {
+                let mask = r.get::<u8>()?;
+                if !(1..=31).contains(&mask) {
+                    return Err(BAD);
+                }
+                mask
+            } else {
+                0
             },
             input_columns: if media & 32 != 0 {
                 let columns = r.get::<u16>()?;
@@ -1388,7 +1405,7 @@ pub fn encode(mut view: View) -> Result<Vec<u8>, String> {
             | (u8::from(v.compositing_hint) << 6)
             | (u8::from(v.relative_background.is_some()) << 2)
             | (u8::from(v.underline_style.is_some()) << 5)
-            | if v.input_columns.is_some() {
+            | if v.ua_inset != 0 || v.editor_rows.is_some() || v.input_columns.is_some() {
                 24
             } else {
                 match v.scheme.as_deref() {
@@ -1398,14 +1415,23 @@ pub fn encode(mut view: View) -> Result<Vec<u8>, String> {
                 }
             })
         .put(&mut w);
-        if v.input_columns.is_some() {
-            (32u8
+        if v.ua_inset != 0 || v.editor_rows.is_some() || v.input_columns.is_some() {
+            ((u8::from(v.input_columns.is_some()) << 5)
+                | (u8::from(v.ua_inset != 0) << 6)
+                | (u8::from(v.editor_rows.is_some()) << 7)
                 | match v.scheme.as_deref() {
                     Some("light") => 1,
                     Some("dark") => 2,
                     _ => 0,
                 })
             .put(&mut w);
+        }
+        if let Some((rows,gutter)) = v.editor_rows {
+            rows.put(&mut w);
+            u8::from(gutter).put(&mut w);
+        }
+        if v.ua_inset != 0 {
+            v.ua_inset.put(&mut w);
         }
         if let Some(columns) = v.input_columns {
             columns.put(&mut w);

@@ -149,7 +149,7 @@ pub(super) fn fields(key: &str, rtl: bool) -> Vec<&'static str> {
 }
 
 pub(super) enum Saved {
-    Width(String, Option<String>),
+    Width(String, Option<String>, u8),
     Style(usize, Option<bool>),
     Color(usize, Option<String>, bool),
 }
@@ -176,13 +176,14 @@ impl Edges {
             _ => {
                 let path = format!("border.{}", SIDES[i]);
                 let value = style.layout.get(&path).cloned();
-                Saved::Width(path, value)
+                Saved::Width(path, value, style.ua_inset & (1 << i))
             }
         }
     }
     pub fn restore(&mut self, style: &mut Style, old: Saved) {
         match old {
-            Saved::Width(path, value) => {
+            Saved::Width(path, value, inset) => {
+                style.ua_inset |= inset;
                 style.layout.remove(&path);
                 if let Some(v) = value {
                     style.layout.insert(path, v);
@@ -199,6 +200,7 @@ impl Edges {
     pub fn shorthand(&mut self, style: &mut Style, v: &str, dark: bool) -> Option<bool> {
         let edge = parse("", v, dark)?;
         let width = edge.width?;
+        style.ua_inset = 0;
         let color = edge.color?;
         self.solid.fill(edge.solid);
         self.current.fill(false);
@@ -246,6 +248,7 @@ impl Edges {
             style.themed_button = false;
             for (k, e) in std::iter::once((i, first)).chain(second.map(|e| (j, e))) {
                 if let Some(w) = e.width {
+                    style.ua_inset &= !(1 << k);
                     style
                         .layout
                         .insert(format!("border.{}", SIDES[k]), format!("length({w:?})"));

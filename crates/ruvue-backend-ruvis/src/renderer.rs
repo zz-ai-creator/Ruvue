@@ -38,6 +38,7 @@ pub struct RendererFeatures {
     pub tree: bool,
     pub carousel: bool,
     pub aria_owns: bool,
+    pub editor_metrics: bool,
     pub input_columns: bool,
     pub fixed_table: bool,
     pub scroll_width: bool,
@@ -118,7 +119,12 @@ impl RendererFeatures {
                 }
             }
         }
-        if self.input_columns && source.contains("// @input_columns") {
+        if self.editor_metrics && source.contains("// @input_columns") {
+            source = Cow::Owned(source.replace("// @input_columns", r#"
+                if let Some((rows,gutter)) = t.editor_rows[variant] {
+                    scene.set_editor_metrics(h,t.input_columns[variant],rows,gutter,t.ua_inset[variant]&16!=0).map_err(|e|format!("Editor metrics: {e:?}"))?;
+                }"#));
+        } else if self.input_columns && source.contains("// @input_columns") {
             source = Cow::Owned(source.replace("// @input_columns",r#"if !t.multiline {
                 scene.set_input_columns(h,t.input_columns[variant]).map_err(|e|format!("Input columns: {e:?}"))?;
             }"#));
