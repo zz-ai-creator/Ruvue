@@ -1,0 +1,5 @@
+<script lang="rust">
+use crate::views::CancelField;
+#[derive(Default)] struct State {}
+</script>
+<template><CancelField/></template>

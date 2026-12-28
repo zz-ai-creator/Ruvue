@@ -36,9 +36,10 @@ Start with the [guides](README.md). Use the CLI from the same checkout as the re
 
 - [CSS libraries in native views](compatibility/libraries.md) · `compatibility/libraries.md`
 
-## Components and runtime (10)
+## Components and runtime (11)
 
 - [Ruvue documentation](README.md) · `README.md`
+- [仓库内应用场景验收](application-acceptance.zh-CN.md) · `application-acceptance.zh-CN.md`
 - [Ruvue design principles](design.md) · `design.md`
 - [DOM 事件与 Vue 组件通信](event-dispatch.zh-CN.md) · `event-dispatch.zh-CN.md`
 - [Ruvue 元素与事件标准](events-standard.zh-CN.md) · `events-standard.zh-CN.md`

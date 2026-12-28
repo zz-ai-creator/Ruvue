@@ -220,3 +220,25 @@ pub(crate) fn normalize_builtins(n: &mut UiNode, imported: &impl Fn(&str) -> boo
         normalize_builtins(child, imported);
     }
 }
+
+/// Undeclared attributes that may fall through to a single native root.
+pub fn root_attribute(name: &str) -> bool {
+    matches!(
+        name,
+        "class"
+            | "v-show"
+            | "id"
+            | "title"
+            | "role"
+            | "tabindex"
+            | "lang"
+            | "dir"
+            | "for"
+            | "accessible-label"
+            | "disabled"
+            | "readonly"
+            | "required"
+            | "placeholder"
+    ) || name.starts_with("aria-")
+        || name.starts_with("data-")
+}

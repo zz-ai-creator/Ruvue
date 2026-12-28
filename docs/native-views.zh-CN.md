@@ -168,7 +168,7 @@ fn edit(value: String) -> Vec<Emit> {
 | `v-text`、插值 | 空文字元素支持 `v-text`。支持模板字符串、字符串与整数或布尔值拼接、按 UTF-16 码元计数的字符串 `.length`、多级列表下标。访问可能越界的元素前先检查长度。 |
 | `:disabled`、`v-bind="{ disabled }"`、`v-on="{ click: save }"` | 支持同名属性简写和键名静态的对象字面量。 |
 | `:class="[tone, { bold: wide }]"` | 支持字符串、布尔条件对象、数组与三元组合。字符串字段按空白分词，在当前样式作用域中筛选适用的类。显式类仍校验样式。每个节点最多 8 个局部类条件，类很多时优先用显式对象。 |
-| `<template #hint>`、`<template v-slot:hint>`、`$slots.hint` | 在调用点判断是否传入静态插槽，支持默认和具名内容。暂不支持动态插槽名、插槽参数。 |
+| `<template #hint>`、`<template v-slot:hint>`、`$slots.hint` | 在调用点判断是否传入静态插槽，支持默认和具名内容。支持[只读数据解构](guide/components.zh-CN.md)，暂不支持动态插槽名。 |
 
 目前不支持无键循环、对象枚举和解构、除已支持的动态监听外的动态指令参数、文本 `.lazy` 以外的 `v-model` 修饰符、`v-once`、`v-pre`、`v-memo`、元素引用、动态组件和内置过渡组件。`v-html` 没有原生 HTML 渲染目标。表达式仍是类型检查过的子集，暂无可选链、空值合并、任意方法调用和内联赋值。可用 Rust getter、具名动作或 `:value` 搭配 `@input` 表达业务逻辑。
 

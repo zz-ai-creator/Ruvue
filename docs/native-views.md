@@ -168,7 +168,7 @@ Place the fragment below inside a layout container. The [working fixture](../app
 | `v-text` and interpolation | Use `v-text` on an empty text-bearing element. Supports template literals, concatenating strings with integers and booleans, UTF-16 string `.length` and nested vector indexing. Guard indices that may be out of bounds. |
 | `:disabled`, `v-bind="{ disabled }"`, `v-on="{ click: save }"` | Same-name shorthand and static-key object literals. |
 | `:class="[tone, { bold: wide }]"` | Strings, boolean objects, arrays and conditionals can be combined. A string field selects whitespace-separated tokens among applicable classes in scope. Explicit classes still undergo style validation. Use explicit objects to stay within eight local class conditions per node. |
-| `<template #hint>`, `<template v-slot:hint>`, `$slots.hint` | Static slot presence at the call site, with named and default content. Dynamic slot names and slot props are unsupported. |
+| `<template #hint>`, `<template v-slot:hint>`, `$slots.hint` | Static slot presence at the call site, with named and default content. [Read-only slot data](guide/components.md) supports flat destructuring. Dynamic slot names are unsupported. |
 
 Remaining gaps include unkeyed loops, object iteration, destructuring, dynamic directive arguments other than supported event listeners, model modifiers other than text `.lazy`, `v-once`, `v-pre`, `v-memo`, element refs, dynamic components and built-in transition components. The native renderer has no HTML target for `v-html`. Expressions exclude optional chaining, nullish coalescing, arbitrary method calls and inline assignment. Use Rust getters, named actions, or `:value` with `@input` for application logic.
 

@@ -12155,11 +12155,14 @@
         "disabled",
         "readonly",
         "required",
-        "placeholder"
+        "placeholder",
+        "title",
+        "data-*"
       ],
       "class": true,
       "declaredPropsAndEventsFirst": true,
       "duplicateRootListeners": false,
+      "independentNativeListeners": true,
       "listeners": [
         "click",
         "focus",
@@ -12167,9 +12170,18 @@
         "pointerenter",
         "pointerleave",
         "keydown.*",
-        "keyup.*"
+        "keyup.*",
+        "beforeinput",
+        "input",
+        "change",
+        "search"
       ],
       "style": true,
+      "synchronousModifiers": [
+        "prevent",
+        "stop",
+        "once"
+      ],
       "vShow": true
     },
     "components": [
@@ -12289,7 +12301,7 @@
           "textarea"
         ]
       },
-      "slotProps": false
+      "slotProps": true
     },
     "listSources": [
       "Vec<scalar>",
@@ -12407,6 +12419,21 @@
       ],
       "optIn": "--watch",
       "scriptState": "remount"
+    },
+    "slotData": {
+      "patterns": [
+        "flat",
+        "alias"
+      ],
+      "privateProviderState": false,
+      "readOnly": true,
+      "values": [
+        "literal",
+        "row",
+        "rowField",
+        "index",
+        "suppliedScalarProp"
+      ]
     },
     "slotPresence": true,
     "stableKeysRequired": true,

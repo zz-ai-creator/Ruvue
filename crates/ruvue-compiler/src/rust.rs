@@ -5,6 +5,7 @@ use ruvue_view::{Each, Event, Expr, ListSource, Plan, Scalar, Site, Slot};
 mod adapter;
 mod composition;
 mod projection;
+mod slots;
 pub use adapter::{adapt_parent, adapt_watch_root};
 pub use composition::{load_children, load_library};
 pub fn has_views_module(source: &str) -> bool {
@@ -74,6 +75,7 @@ pub(crate) struct Scope {
     pub hosts: Vec<usize>,
     pub site: usize,
     pub rows: Vec<Loop>,
+    pub slot_data: Vec<(usize, BTreeMap<String, Expr>)>,
     pub guard: Option<usize>,
     pub payload: Option<Type>,
     pub checkbox_event: bool,
@@ -1285,6 +1287,9 @@ impl Module {
         self.scope.rows.iter().rev().find(|row| row.offset <= index)
     }
     fn list(&self, name: &str) -> Option<(ListSource, &[Column])> {
+        if self.has_slot_name(name) {
+            return None;
+        }
         if let Some(expr) = self.local(name) {
             let Expr::Local(i, Type::Rows) = expr else {
                 return None;
@@ -1353,6 +1358,9 @@ impl Module {
                         .get(&self.scope.site)
                         .is_some_and(|names| names.contains(slot)),
                 )));
+            }
+            if let Some(value) = self.slot_value(&key, pos)? {
+                return Ok(value);
             }
             if let Some(local) = self.local(&key) {
                 return Ok(local);

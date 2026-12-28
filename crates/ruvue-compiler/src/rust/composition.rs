@@ -21,19 +21,7 @@ impl Module {
                 Role::Literal | Role::Binding => {
                     matches!(a.name.as_str(), "class" | "v-show")
                         || (!self.props.contains_key(&kebab(&a.name).replace('-', "_"))
-                            && (matches!(
-                                a.name.as_str(),
-                                "id" | "role"
-                                    | "tabindex"
-                                    | "lang"
-                                    | "dir"
-                                    | "for"
-                                    | "accessible-label"
-                                    | "disabled"
-                                    | "readonly"
-                                    | "required"
-                                    | "placeholder"
-                            ) || a.name.starts_with("aria-")))
+                            && crate::elements::root_attribute(&a.name))
                 }
                 _ => false,
             });
@@ -92,6 +80,9 @@ impl Module {
         Ok(())
     }
     fn writable(&self, name: &str, ty: Type, at: usize) -> Result<Target> {
+        if self.slot_value(name.trim(), at)?.is_some() {
+            return Err(Error::new(at, "Scoped slot data is read-only"));
+        }
         if let Some(Expr::Local(column, found)) = self.local(name.trim())
             && let Some(row) = self.row_at(column)
         {
@@ -603,6 +594,14 @@ impl Module {
             site: self.scope.site,
             index: index.take(),
         };
+        if self.has_slot_name(&row.alias)
+            || row.index.as_deref().is_some_and(|i| self.has_slot_name(i))
+        {
+            return Err(Error::new(
+                a.byte,
+                "Row alias conflicts with scoped slot data",
+            ));
+        }
         self.scope.rows.push(row);
         let key = self.parse_expr(&a.value, a.byte)?;
         let key = match key {

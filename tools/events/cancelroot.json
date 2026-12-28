@@ -1,0 +1,22 @@
+[
+  {"focus":"Title"},
+  {"type":"x"},
+  {"assertValue":{"label":"Title","value":""}},
+  {"type":"a"},
+  {"assertValue":{"label":"Title","value":"a"}},
+  {"assertVisible":"Log!a"},
+  {"focus":"Other"},
+  {"type":"x"},
+  {"assertValue":{"label":"Other","value":""}},
+  {"type":"b"},
+  {"assertValue":{"label":"Other","value":"b"}},
+  {"assertVisible":"Log!a!b"},
+  {"focus":"Title"},
+  {"type":"c"},
+  {"assertValue":{"label":"Title","value":"ac"}},
+  {"assertVisible":"Log!a!bac"},
+  {"focus":"Plain"},
+  {"type":"d"},
+  {"assertValue":{"label":"Plain","value":"d"}},
+  {"assertVisible":"Log!a!bac"}
+]

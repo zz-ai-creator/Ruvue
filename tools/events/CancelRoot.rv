@@ -1,0 +1,20 @@
+<script lang="rust">
+use crate::views::CancelShell;
+#[derive(Default)] struct State { log:String }
+impl State {
+    fn changed(&mut self,e:InputEvent) {
+        self.log.push_str(&e.target().value.clone().unwrap());
+    }
+    fn see(&mut self,e:InputEvent) {
+        if e.default_prevented() { self.log.push('!'); }
+    }
+}
+</script>
+<template>
+  <window width="420px" height="280px">
+    <CancelShell id="plain" aria-label="Plain"/>
+    <CancelShell id="entry" title="Edit" data-part="field" aria-label="Title" @beforeinput.prevent.once="see" @input="changed"/>
+    <CancelShell id="other" aria-label="Other" @beforeinput.prevent.once="see" @input="changed"/>
+    <text>Log{{ log }}</text>
+  </window>
+</template>

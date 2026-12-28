@@ -27,7 +27,27 @@ fn reaches_native(setup: &Setup, dir: &Path, resolver: &Resolver) -> Result<bool
             offset: 0,
             message: e.to_string(),
         })?;
-        let Some(script) = ruvue_parser::parse(&src).ok().and_then(|f| f.script) else {
+        let Ok(file) = ruvue_parser::parse(&src) else {
+            continue;
+        };
+        if file.template.body.contains('{') && file.template.body.contains("template") {
+            let expanded = normalize::expand(file.template.body);
+            let xml = normalize::normalize(&expanded.xml);
+            if roxmltree::Document::parse(&xml).is_ok_and(|doc| {
+                doc.descendants().any(|node| {
+                    node.has_tag_name("template")
+                        && node.attributes().any(|a| {
+                            let start = a.range().start;
+                            let attr = &expanded.xml[start..];
+                            (attr.starts_with('#') || attr.starts_with("v-slot:"))
+                                && a.value().trim().starts_with('{')
+                        })
+                })
+            }) {
+                return Ok(true);
+            }
+        }
+        let Some(script) = file.script else {
             continue;
         };
         if script.attributes.contains("rust") && script.attributes.contains("lang") {
@@ -53,7 +73,15 @@ pub fn adapt_watch_root(component: &mut Component, dir: &Path, resolver: &Resolv
 }
 
 pub fn adapt_parent(component: &mut Component, dir: &Path, resolver: &Resolver) -> Result<()> {
-    if component.rust.is_none() && reaches_native(&component.setup, dir, resolver)? {
+    if component.rust.is_none()
+        && (component.root.descendants().iter().any(|node| {
+            node.tag == "template"
+                && node.attributes.iter().any(|a| {
+                    (a.spelling.starts_with('#') || a.spelling.starts_with("v-slot:"))
+                        && a.value.trim().starts_with('{')
+                })
+        }) || reaches_native(&component.setup, dir, resolver)?)
+    {
         adapt(component, dir, resolver, false)?;
     }
     Ok(())

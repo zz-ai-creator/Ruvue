@@ -81,3 +81,13 @@ fn submit(title: String) -> Emit {
   <text>{{ item.name }}</text>
 </div>
 ```
+
+## 组件根和只读插槽数据
+
+已声明的输入、模型和事件优先。单根组件可透传未声明的 `id`、`aria-*`、静态 `title` 和 `data-*`。后两者保留为模板元数据，动态 `data-*` 用于已有 CSS 等值选择器。不要依赖实时 DOM 属性读取。
+
+[输入示例](../../tools/events/CancelRootTS.rv) 在组件调用处使用 `@beforeinput.prevent.once`。派发时同步取消第一次编辑，第二次编辑正常触发 `input`。异步脚本回调无法追溯取消默认行为。父子组件可各自注册同一按键监听器。
+
+[行提供方](../../tools/events/Records.rv) 在有键循环内输出 `<slot name="cell" :row="person" column="Name"/>`。[Rust](../../tools/events/RecordCells.rv)、[JS](../../tools/events/RecordCellsJS.rv) 和 [TS](../../tools/events/RecordCellsTS.rv) 调用方使用 `<template #cell="{ row, column: label }">`。其中 `row.name` 取当前行，`label` 取列名，`mark` 仍来自调用方。
+
+支持字符串字面量、行字段、索引和直接传入的标量属性。别名只在投影内容中生效，不能用作模型写入目标。不支持嵌套解构、默认值、剩余参数或直接捕获提供方私有状态。脚本使用类型化组件路径，遵循混合组件的标量限制。监听器集合仍使用单参数加 `v-bind`。

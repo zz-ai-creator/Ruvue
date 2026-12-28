@@ -167,38 +167,7 @@ struct KeyBinding {
 }
 impl KeyBinding {
     fn parse(event: &str, handler: String) -> Option<Self> {
-        let (phase, rest) = event.split_once('.').unwrap_or((event, ""));
-        let pressed = match phase {
-            "keydown" => true,
-            "keyup" => false,
-            _ => return None,
-        };
-        let prevent = rest == "prevent" || rest.ends_with(".prevent");
-        let key = match rest.strip_suffix(".prevent").unwrap_or(rest) {
-            "" | "prevent"
-                if matches!(
-                    event,
-                    "keydown" | "keyup" | "keydown.prevent" | "keyup.prevent"
-                ) =>
-            {
-                "*"
-            }
-            "arrow-down" | "down" => "ArrowDown",
-            "arrow-up" | "up" => "ArrowUp",
-            "arrow-left" | "left" => "ArrowLeft",
-            "arrow-right" | "right" => "ArrowRight",
-            "escape" | "esc" => "Escape",
-            "home" => "Home",
-            "end" => "End",
-            "enter" => "Enter",
-            "space" => "Space",
-            "page-down" => "PageDown",
-            "page-up" => "PageUp",
-            "tab" => "Tab",
-            "backspace" => "Backspace",
-            "delete" => "Delete",
-            _ => return None,
-        };
+        let (key, pressed, prevent) = ruvue_view::event_binding::keyboard_filter(event)?;
         Some(Self {
             key: key.into(),
             pressed,
@@ -225,7 +194,7 @@ fn read_with(path: &Path, resolver: &Resolver) -> Result<(String, Component), Di
     read_source(path, resolver, SourceKind::Entry)
 }
 enum SourceKind {
-    Child,
+    Child(bool),
     Entry,
     Watch,
 }
@@ -256,7 +225,7 @@ fn read_source(
     }
     mark(&mut c.root, path);
     match entry {
-        SourceKind::Child => (),
+        SourceKind::Child(_) => (),
         SourceKind::Entry => {
             ruvue_compiler::rust::adapt_parent(&mut c, dir, resolver).map_err(diagnostic)?
         }
@@ -318,7 +287,7 @@ fn read_source(
     }
     let imports = c.setup.imports.clone();
     let mut contracts = BTreeMap::new();
-    ruvue_compiler::lower_component_bindings(&mut c, |tag| {
+    let resolve = |tag: &str| {
         let source = imports.get(tag)?;
         if !contracts.contains_key(tag) {
             let file = path.parent()?.join(source);
@@ -329,7 +298,12 @@ fn read_source(
             contracts.insert(tag.to_string(), std::rc::Rc::new(api));
         }
         contracts.get(tag).cloned()
-    })
+    };
+    if matches!(entry, SourceKind::Child(true)) {
+        ruvue_compiler::lower_delegated_bindings(&mut c, resolve)
+    } else {
+        ruvue_compiler::lower_component_bindings(&mut c, resolve)
+    }
     .map_err(diagnostic)?;
     choices::native_controls(&mut c).map_err(|(at, msg)| Diagnostic::new(path, &src, at, msg))?;
     choices::disclosures(&mut c).map_err(|(at, msg)| Diagnostic::new(path, &src, at, msg))?;
@@ -1294,18 +1268,6 @@ impl Pass<'_> {
                 {
                     if !name(&a.value) && !ruvue_view::event_binding::host_action(&a.value) {
                         return Err(error(a.byte, "Expected a native event handler".into()));
-                    }
-                    if let Some(key) = KeyBinding::parse(&a.name, a.value.clone())
-                        && link.standard.iter().any(|(name, handler, _)| {
-                            KeyBinding::parse(name, handler.clone()).is_some_and(|other| {
-                                other.key == key.key && other.pressed == key.pressed
-                            })
-                        })
-                    {
-                        return Err(error(
-                            a.byte,
-                            "Duplicate normalized keyboard listener".into(),
-                        ));
                     }
                     if a.name.split('.').next() == Some("resize") && n.source_tag != "window" {
                         return Err(error(

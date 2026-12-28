@@ -87,15 +87,6 @@ pub(crate) fn capabilities() -> Value {
         "bindingShorthand": true,
         "staticObjectBindings": ["v-bind", "v-on"],
         "templateLiterals": true,
-        "componentRoot": {
-            "class": true,
-            "style": true,
-            "attributes": ["id", "lang", "dir", "role", "tabindex", "for", "accessible-label", "aria-*", "disabled", "readonly", "required", "placeholder"],
-            "listeners": ["click", "focus", "blur", "pointerenter", "pointerleave", "keydown.*", "keyup.*"],
-            "declaredPropsAndEventsFirst": true,
-            "duplicateRootListeners": false,
-            "vShow": true,
-        },
         "radio": {
             "literal": "String",
             "binding": ["String", "i32"],
@@ -106,21 +97,38 @@ pub(crate) fn capabilities() -> Value {
             "localConditionLimit": 8,
             "forms": ["string", "object", "array", "conditional"],
         },
-        "limits": {
-            "componentRefs": true,
-            "automaticUpdateEvents": true,
-            "modelModifiers": {"lazy":["text","search","url","tel","email","textarea"]},
-            "dynamicSlotNames": false,
-            "slotProps": false,
-            "crossPackageRust": true,
-            "mixedScripts": true,
-        },
         "viewEdits": {
             "requiresSameBuildConfiguration": true,
             "requiresRegisteredBehavior": true,
             "rustCompilation": false,
             "linking": false,
         },
+    });
+    rust_view["componentRoot"] = json!({
+        "class": true,
+        "style": true,
+        "attributes": ["id", "lang", "dir", "role", "tabindex", "for", "accessible-label", "aria-*", "disabled", "readonly", "required", "placeholder", "title", "data-*"],
+        "listeners": ["click", "focus", "blur", "pointerenter", "pointerleave", "keydown.*", "keyup.*", "beforeinput", "input", "change", "search"],
+        "declaredPropsAndEventsFirst": true,
+        "duplicateRootListeners": false,
+        "independentNativeListeners": true,
+        "synchronousModifiers": ["prevent", "stop", "once"],
+        "vShow": true,
+    });
+    rust_view["slotData"] = json!({
+        "patterns": ["flat", "alias"],
+        "values": ["literal", "row", "rowField", "index", "suppliedScalarProp"],
+        "readOnly": true,
+        "privateProviderState": false,
+    });
+    rust_view["limits"] = json!({
+        "componentRefs": true,
+        "automaticUpdateEvents": true,
+        "modelModifiers": {"lazy":["text","search","url","tel","email","textarea"]},
+        "dynamicSlotNames": false,
+        "slotProps": true,
+        "crossPackageRust": true,
+        "mixedScripts": true,
     });
     rust_view["externalRows"] =
         json!({"macro":"view_columns!","readOnly":true,"aliases":true,"types":"scalar"});
