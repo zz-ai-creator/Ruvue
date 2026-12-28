@@ -295,6 +295,7 @@ struct Semantics {
     popup_gap: Option<f32>,
     popup_cross_offset: Option<f32>,
     popup_placement: Option<ui::OverlayPlacement>,
+    popup_candidates: Option<Box<[ui::OverlayCandidate]>>,
     element_id: Option<String>,
     label_for: Option<String>,
     aria_hidden: bool,
@@ -1487,6 +1488,17 @@ impl Live {
                             _=>Err("Expected optional boolean state".into())
                         }
                     };
+                    let placement = t.popup_placement.map(resolve).transpose()?;
+                    let (placement, ordered_placements) = match placement.as_deref() {
+                        Some(list) if list.contains(',') => {
+                            let entries = list.split(',').map(|item| Ok(match item.trim() {
+                                // @overlay_candidates
+                                _ => return Err(format!("Invalid physical overlay placement: {item}")),
+                            })).collect::<std::result::Result<Box<[_]>,String>>()?;
+                            (None, Some(entries))
+                        }
+                        single => (single, None),
+                    };
                     let accessible_disabled = optional_bool(t.aria_disabled)?;
                     let container = matches!(effective_role,Some("tree"|"treeitem"|"group"|"listbox"|"menu")) || matches!(t.source_tag,"ul"|"li") || t.source_tag == "div" && matches!(t.role,None|Some("toolbar"|"group"|"listbox"|"menu"|"option"|"menuitemcheckbox"));
                     let focusable_disabled = !disabled && !container && accessible_disabled==Some(true);
@@ -1539,7 +1551,8 @@ impl Live {
                                 None=>t.href.map(str::to_owned),
                             },
                             proposal:t.selection.map(|s|read(s[0])).transpose()?.filter(|s|!s.is_empty() && !s.starts_with('~')),
-                            popup_placement: match t.popup_placement.map(resolve).transpose()?.as_deref() {
+                            popup_candidates: ordered_placements,
+                            popup_placement: match placement {
                                 // @top_start_branch
                                 Some("above-center") => Some(ui::OverlayPlacement::TopCenter),
                                 Some("below-start") => Some(ui::OverlayPlacement::BottomStart),
@@ -3162,6 +3175,11 @@ impl Live {
                     )
                     .unwrap()
             };
+            if d.semantics.popup_candidates.as_deref()
+                != prev.as_ref().filter(|p|p.handle==h).and_then(|p|p.semantics.popup_candidates.as_deref()) {
+                scene.set_overlay_candidates(h, d.semantics.popup_candidates.as_deref().unwrap_or_default(), ui::OverlayShift::CrossAxis)
+                    .map_err(|e|format!("Overlay candidates: {e:?}"))?;
+            }
             if d.semantics.popup_point.is_some() || prev.as_ref().is_some_and(|p|p.handle==h && p.semantics.popup_point.is_some()) {
                 scene.set_overlay_point(h,d.semantics.popup_point).map_err(|e|format!("Point anchor: {e:?}"))?;
             }

@@ -15,6 +15,7 @@ Rust starts at `tasks.host().document()` without a VM. Scripts import `document`
 | `matches`, `closest` | `matches`, `closest` | The ancestor search starts with the receiver. |
 | `is_same_node`, `is_connected` | `isSameNode`, `isConnected` | Reordering retains identity. Remounting creates a new instance. |
 | `get_bounding_client_rect` | `getBoundingClientRect` | Latest pre-transform layout in logical viewport pixels. May be absent. Reading does not force layout. |
+| `selected_overlay_candidate` | `selectedOverlayCandidate` | Ruvue host extension. Returns the last visible ordered placement after layout, or null. Read the zero-based index, physical side and alignment before shifting. See [placement](language.md). |
 | `scroll_width` | `scrollWidth` | Read-only integer CSS pixels from the last layout, including padding and horizontal overflow. A mounted element without a box returns 0. An unavailable renderer measurement returns None or null. |
 | `focus`, `active_element` | `focus`, `activeElement` | Check the operation result and the window's actual focus. |
 | `scroll_to`, `scroll_by`, `scroll_into_view` | `scrollTo`, `scrollBy`, `scrollIntoView` | Logical pixels. Fully clipped targets can limit precise alignment. |

@@ -14,3 +14,21 @@ fn client_bounds(scene:&Scene, h:Handle)->Option<[f32;4]> {
     // @client_geometry
     scene.layout_bounds(h).ok().flatten()
 }
+
+#[allow(dead_code)]
+fn chosen_overlay(scene: &Scene, h: Handle) -> Option<ruvue_runtime::app::OverlaySelection> {
+    use ruvis::ui;
+    let (index, candidate) = scene.selected_overlay_candidate(h).ok()??;
+    let side = match candidate.side {
+        ui::OverlaySide::Top => "top",
+        ui::OverlaySide::Right => "right",
+        ui::OverlaySide::Bottom => "bottom",
+        ui::OverlaySide::Left => "left",
+    };
+    let align = match candidate.align {
+        ui::OverlayAlign::Min => "min",
+        ui::OverlayAlign::Center => "center",
+        ui::OverlayAlign::Max => "max",
+    };
+    Some(ruvue_runtime::app::OverlaySelection { index, side, align })
+}

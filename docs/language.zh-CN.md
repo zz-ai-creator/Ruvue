@@ -216,6 +216,12 @@ Ruvue 扩展 `tab-origin="end"` 适用于视口模态框或启用 `trap-focus` �
 
 用 `placement="above-center"`、`below-start` 或 `right-start` 指定优先位置，空间不足时可翻转。绑定字符串 `:placement="position"` 可在打开期间换向并保留焦点。添加 `autofocus` 后，仅在打开时按 Tab 顺序聚焦首个可用后代。Escape 和点击外部空白恢复焦点，点击外部控件时焦点转到该控件。组件内可将 `v-model` 绑定到可写的 `defineModel<boolean>`，原生关闭会同步父值。
 
+用 `placement="right-start,left-start,above-center"` 按顺序尝试物理位置。左右侧用 `start`（上）、`center`（中）或 `end`（下），上下侧用 `left`、`center` 或 `right`。列表至少两项，不能有空项或 `below-start` 等逻辑位置。绑定字符串也使用此语法。调用方按需要的方向排列候选，锚点文字方向不会反转顺序。
+
+优先选择第一个能完整放入的位置。若都不合适，先在主轴能放入的候选中按交叉轴溢出排序。若主轴均放不下，则选择正溢出量之和最小的位置，同分取靠前项。最后只沿交叉轴平移，主轴边缘仍可能超出视口。
+
+布局后用 Ruvue 宿主扩展读取结果。Rust 调用 `element.selected_overlay_candidate()`，JS 和 TS 调用 `element.selectedOverlayCandidate()`。结果包含从零开始的 `index`、物理侧 `side`（`top`、`right`、`bottom`、`left`）以及平移和像素吸附前的对齐方式 `align`（`min`、`center`、`max`）。读取不会触发布局。单位置、列表更新后尚未布局或没有可见结果时返回 `None` 或 `null`。
+
 ```html
 <div role="button" aria-label="Actions" aria-haspopup="menu"
      :aria-expanded="opened" aria-controls="commands" @click="show">

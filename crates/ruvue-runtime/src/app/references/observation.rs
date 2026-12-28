@@ -1,6 +1,17 @@
 //! On-demand geometry and style results from the UI thread.
 use super::*;
 
+/// Last visible placement of an anchored overlay with an ordered candidate list.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct OverlaySelection {
+    /// Zero-based position in the list, before shifting and pixel snapping.
+    pub index: usize,
+    /// Physical side: top, right, bottom or left.
+    pub side: &'static str,
+    /// Cross-axis alignment: min (left or top), center or max (right or bottom).
+    pub align: &'static str,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StyleSnapshot {

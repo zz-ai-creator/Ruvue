@@ -380,6 +380,13 @@ or all cases of removal during dispatch.
 
 ### Anchored popups
 
+Use `--case OverlayChoice` for the ordered placement host extension. The
+popup chooses the seventh entry when neither horizontal side fits. Widening
+the viewport selects the first entry. Narrowing it restores the seventh.
+Switching to a single placement clears the choice, and replacing the list
+updates the physical alignment. Both native modes check the returned index,
+side, alignment and client origin.
+
 Run `dialog.py` as above and use
 `--case AnchorToggle --case Submenu --case Overlay --case Hint` in the matrix.
 AnchorToggle compares explicit Hide and Escape on a dialog used as a popover.

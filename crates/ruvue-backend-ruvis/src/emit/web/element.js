@@ -111,6 +111,7 @@ class WebElement {
     get selectedText(){return web(tokenOf(this),"selectedText")}
     matches(matches){return !!web(tokenOf(this),{matches})}
     closest(closest){return reference(web(tokenOf(this),{closest})?.[0])}
+    selectedOverlayCandidate(){return web(tokenOf(this),"selectedOverlayCandidate") ?? null}
     getBoundingClientRect(){return rectangle(web(tokenOf(this),"rect"))}
     focus(){return !!web(tokenOf(this),"focus")}
     scrollTo(x,y){return scroll(tokenOf(this),"scrollTo",x,y)}

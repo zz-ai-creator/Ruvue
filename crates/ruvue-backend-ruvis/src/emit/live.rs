@@ -740,8 +740,15 @@ impl Pass<'_> {
                     link.popup_autofocus = true;
                 } else {
                     let dynamic = a.role == Role::Binding;
+                    let ordered = a.value.contains(',')
+                        && a.value.split(',').all(|item| {
+                            OVERLAY_CANDIDATES
+                                .iter()
+                                .any(|(name, _, _)| *name == item.trim())
+                        });
                     if link.popup_placement.is_some()
                         || !(dynamic && name(&a.value)
+                            || a.role == Role::Literal && ordered
                             || a.role == Role::Literal
                                 && matches!(
                                     a.value.as_str(),
@@ -754,7 +761,7 @@ impl Pass<'_> {
                                         | "right-start"
                                 ))
                     {
-                        return Err(error(a.byte, "Expected one popover placement: above-start, above-center, below-start, below-left, below-right, left-start or right-start".into()));
+                        return Err(error(a.byte, "Expected a popover placement or a comma-separated list of physical placements".into()));
                     }
                     link.popup_placement = Some((dynamic, a.value.clone()));
                 }
@@ -3945,7 +3952,13 @@ fn runtime(ui: &StaticUi, links: &[Link], shared: bool) -> String {
             .join("\n")
             .replace(", serde::Serialize, serde::Deserialize)]", ")]")
     };
-    let mut out = include_str!("runtime.inc").replace("// @client_bounds",include_str!("client_bounds.inc")).replace("// @transform_values",include_str!("../style/motion/operation.rs")).replace("// @relative_parser",ruvue_css::RELATIVE_GRADIENT_SOURCE).replace("/* @inline_style_keys */", &format!("{INLINE_STYLE_KEYS:?}")).replace("// @native_order_methods",include_str!("native_order.inc")).replace("// @html_popovers",include_str!("popover.inc")).replace("// @css_motion", &format!("{data}\n{}",include_str!("motion.inc"))).replace(
+    let candidates = OVERLAY_CANDIDATES
+        .iter()
+        .map(|(name, side, align)| {
+            format!(r#""{name}" => ui::OverlayCandidate {{ side: ui::OverlaySide::{side}, align: ui::OverlayAlign::{align} }},"#)
+        })
+        .collect::<String>();
+    let mut out = include_str!("runtime.inc").replace("// @overlay_candidates", &candidates).replace("// @client_bounds",include_str!("client_bounds.inc")).replace("// @transform_values",include_str!("../style/motion/operation.rs")).replace("// @relative_parser",ruvue_css::RELATIVE_GRADIENT_SOURCE).replace("/* @inline_style_keys */", &format!("{INLINE_STYLE_KEYS:?}")).replace("// @native_order_methods",include_str!("native_order.inc")).replace("// @html_popovers",include_str!("popover.inc")).replace("// @css_motion", &format!("{data}\n{}",include_str!("motion.inc"))).replace(
         "// @apply_inset_outline",
         if shared || inset {
             r#"
@@ -4150,3 +4163,19 @@ fn packed_rows_keep_sparse_keys_and_fall_back_without_truncation() {
     assert!(!packed_rows(&mut output, &rows));
     assert!(output.is_empty());
 }
+
+// The validator and generated hosts share one physical placement vocabulary.
+const OVERLAY_CANDIDATES: &[(&str, &str, &str)] = &[
+    ("left-start", "Left", "Min"),
+    ("left-center", "Left", "Center"),
+    ("left-end", "Left", "Max"),
+    ("right-start", "Right", "Min"),
+    ("right-center", "Right", "Center"),
+    ("right-end", "Right", "Max"),
+    ("above-left", "Top", "Min"),
+    ("above-center", "Top", "Center"),
+    ("above-right", "Top", "Max"),
+    ("below-left", "Bottom", "Min"),
+    ("below-center", "Bottom", "Center"),
+    ("below-right", "Bottom", "Max"),
+];

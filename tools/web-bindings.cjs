@@ -639,6 +639,7 @@ for (const WeakRef of [globalThis.WeakRef, undefined]) {
     if (name === "unsubscribe") return active.delete(Number(token))
     assert.equal(name, "web")
     const op = JSON.parse(raw)
+    if(op==="selectedOverlayCandidate")return String(token)==="1"?{index:6,side:"top",align:"center"}:null
     if(op==="childCount")return active.size?1:0
     if("object"===typeof op&&"childAt" in op)return active.size&&op.childAt===0?["2"]:[]
     if(op==="children")return active.size?["2"]:[]
@@ -667,6 +668,8 @@ for (const WeakRef of [globalThis.WeakRef, undefined]) {
   assert.equal(find(3).type, "")
   assert.equal(Reflect.set(a, "type", "radio"), false)
   assert.equal(a.focus, find(2).focus)
+  assert.deepEqual({...a.selectedOverlayCandidate()}, {index:6,side:"top",align:"center"})
+  assert.equal(find(2).selectedOverlayCandidate(), null)
   Object.freeze(a)
   assert.equal(a.native, a.native)
   const children=a.children

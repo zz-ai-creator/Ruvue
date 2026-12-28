@@ -1,0 +1,51 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { opened: bool, mode: i32, status: String }
+impl State {
+    fn show(&mut self) { self.opened = true; }
+    fn changed(&mut self, state: String, tasks: &mut Tasks<Self>) {
+        if state != "open" { return; }
+        let doc = tasks.host().document();
+        tasks.after_frame("read-placement", move |s| {
+            if let Some(choice) = doc.get_element_by_id("layer").and_then(|el| el.selected_overlay_candidate()) {
+                s.status = format!("Opened {} {} {}", choice.index, choice.side, choice.align);
+            }
+        }).unwrap();
+    }
+    fn placement(&self) -> String {
+        match self.mode {
+            1 => "below-left",
+            2 => "above-right,above-center",
+            _ => "right-start,right-center,right-end,left-start,left-center,left-end,above-center",
+        }.into()
+    }
+    fn next(&mut self) { self.mode = (self.mode + 1) % 3; }
+    fn sample(&mut self, _event: PointerEvent, tasks: &mut Tasks<Self>) {
+        let doc = tasks.host().document();
+        let el = doc.get_element_by_id("layer").unwrap();
+        assert!(doc.get_element_by_id("trigger").unwrap().selected_overlay_candidate().is_none());
+        let rect = el.get_bounding_client_rect().unwrap();
+        self.status = match el.selected_overlay_candidate() {
+            Some(c) => format!("Choice {} {} {} {} {}", c.index, c.side, c.align, rect.x, rect.y),
+            None => format!("Single {} {}", rect.x, rect.y),
+        };
+    }
+}
+</script>
+<template>
+  <window width="590px" height="360px">
+    <text>{{ status }}</text>
+    <button id="trigger" @click="show()">Open</button>
+    <dialog id="layer" popover="auto" @toggle="changed($event.newState)" v-model="opened" :placement="placement" width="300px" height="110px" pixel-snap gap="0px">
+      <div class="inside">
+        <button @click="sample">Read</button>
+        <button @click="next()">Next</button>
+      </div>
+    </dialog>
+  </window>
+</template>
+<style scoped>
+#trigger { position:absolute; left:252px; top:109px; width:128px; height:32px; }
+.inside { display:flex; width:300px; height:110px; align-items:center; }
+button { width:100px; height:32px; }
+</style>

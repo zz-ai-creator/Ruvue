@@ -4021,6 +4021,13 @@ fn physical_popover_placements_are_explicit() {
         "below-right",
         "left-start",
         "right-start",
+        "right-start, right-center,right-end,left-start,left-center,left-end,above-center",
+        "above-left,above-right,below-left,below-center,below-right",
+        "above-start,below-left",
+        ",left-start",
+        "left-start,",
+        "left-start,,right-start",
+        "left-start,other",
         "bogus",
     ] {
         p.write(
@@ -4037,7 +4044,15 @@ impl State {{ fn show(&mut self){{self.open=true;}} }}
             ),
         );
         let program = ruvue_backend_ruvis::compile_program(&p.0.join("App.rv"));
-        if side == "bogus" {
+        if matches!(
+            side,
+            "bogus"
+                | "above-start,below-left"
+                | ",left-start"
+                | "left-start,"
+                | "left-start,,right-start"
+                | "left-start,other"
+        ) {
             assert!(program.is_err());
             continue;
         }

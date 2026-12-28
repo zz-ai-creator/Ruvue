@@ -18,8 +18,8 @@ mod observation;
 pub use effects::*;
 mod transport;
 pub use observation::{
-    LayoutObservation, ScrollAlignment, ScrollBehavior, ScrollIntoViewOptions, ScrollOptions,
-    StyleSnapshot,
+    LayoutObservation, OverlaySelection, ScrollAlignment, ScrollBehavior, ScrollIntoViewOptions,
+    ScrollOptions, StyleSnapshot,
 };
 pub use ruvue_web::{DomMatrix, DomPoint, DomRect, Selector, Tree, UnsupportedSelector};
 pub(super) use transport::Call;
@@ -163,6 +163,15 @@ impl WebElement {
     pub fn parent_element(&self) -> Option<Self> {
         self.host.find(self.instance, WebOp::Parent).ok()?.pop()
     }
+    /// Ruvue host extension. Returns the last visible choice without forcing layout.
+    pub fn selected_overlay_candidate(&self) -> Option<OverlaySelection> {
+        if let WebValue::Overlay(value) = self.call(WebOp::SelectedOverlayCandidate) {
+            Some(value)
+        } else {
+            None
+        }
+    }
+
     pub fn get_bounding_client_rect(&self) -> Option<DomRect> {
         if let WebValue::Rect(v) = self.call(WebOp::Rect) {
             Some(v)

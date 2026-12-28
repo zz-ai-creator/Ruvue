@@ -30,6 +30,7 @@ ADAPTER_CASES = {
 
 
 NATIVE_SCENARIOS = {
+    "OverlayChoice": "overlaychoice.json",
     "ListenerCapture": "listenercapture.json",
     "DocumentWheel": "documentwheel.json",
     "WebFormData": "webformdata.json",

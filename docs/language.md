@@ -216,6 +216,12 @@ Place the dialog immediately after its trigger in the same container. Set `popov
 
 Use `placement="above-center"`, `below-start` or `right-start` to choose the preferred side. The overlay can flip when space is limited. A string binding such as `:placement="position"` repositions the open overlay without resetting focus. Add `autofocus` to move focus once on opening to the first enabled descendant in Tab order. Escape and outside clicks on blank space restore focus. Clicking a different control moves focus to it. A component may bind `v-model` to a writable `defineModel<boolean>` and native dismissal updates the parent.
 
+Use `placement="right-start,left-start,above-center"` to try physical positions in order. On the left or right, use `start` (top), `center` or `end` (bottom). Above or below, use `left`, `center` or `right`. A list must contain at least two entries. Empty entries and logical positions such as `below-start` are invalid in a list. Use the same syntax in a bound string. Choose the order for the intended direction. The anchor's text direction does not reverse it.
+
+The first candidate that fits wins. If none fits, the renderer prefers positions that fit on the main axis and ranks their cross-axis overflow. Otherwise it minimizes total positive overflow, breaking ties in list order. It shifts only along the cross axis, so the main edge may extend past the viewport.
+
+After layout, the Ruvue host extension `element.selected_overlay_candidate()` in Rust or `element.selectedOverlayCandidate()` in JS and TS returns the zero-based `index`, physical `side` (`top`, `right`, `bottom`, `left`) and `align` (`min`, `center`, `max`) before shifting and pixel snapping. Reading does not trigger layout. Expect `None` or `null` without a visible choice, including a single placement or a changed list awaiting layout.
+
 ```html
 <div role="button" aria-label="Actions" aria-haspopup="menu"
      :aria-expanded="opened" aria-controls="commands" @click="show">

@@ -153,6 +153,8 @@ if (editor) {
   editor.classList.includes("editor")
   const parent = editor.closest(".panel")
   const focused: boolean = editor.isSameNode(document.activeElement)
+  const placement: "top" | "right" | "bottom" | "left" | undefined = editor.selectedOverlayCandidate()?.side
+  void placement
   const width: number | undefined = editor.getBoundingClientRect()?.width
   const layout = new document.defaultView.IntersectionObserver(([value]) => {
     if (value?.isIntersecting && !focused) editor.focus()

@@ -339,6 +339,7 @@ impl Bridge {
                     let Some(size)=css_box_size(scene,h,matches!(op,W::ClientWidth|W::ClientHeight)) else{return V::Missing};
                     return V::Number(size[usize::from(matches!(op,W::ClientHeight|W::OffsetHeight))].round().into())
                 }
+                W::SelectedOverlayCandidate=>return chosen_overlay(scene,h).map_or(V::Missing,V::Overlay),
                 W::Rect=>{
                     let Some(bounds)=client_bounds(scene,h) else{return V::Missing};
                     let [x,y,w,height]=bounds.map(f64::from);

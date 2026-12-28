@@ -339,6 +339,7 @@ declare module "ruvue/host" {
     set scrollLeft(value:number)
     matches(selector:string):boolean
     closest(selector:string):WebElement | null
+    selectedOverlayCandidate():{index:number; side:"top"|"right"|"bottom"|"left"; align:"min"|"center"|"max"} | null
     getBoundingClientRect():DOMRect | null
     focus():boolean
     scrollTo(x:number,y:number):boolean

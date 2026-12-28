@@ -163,6 +163,7 @@ fn registered_members() {
     let _ = WebElement::scroll_top;
     let _ = WebElement::scroll_width;
     let _ = WebElement::select;
+    let _ = WebElement::selected_overlay_candidate;
     let _ = WebElement::selected_text;
     let _ = WebElement::selection;
     let _ = WebElement::selection_direction;

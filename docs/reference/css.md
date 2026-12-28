@@ -67,6 +67,7 @@ For example, flex-direction alone warns on a block. Set display:flex on the cont
 - textTransform · `none` `uppercase` `lowercase` `capitalize`
 - textWrapMode · `wrap` `nowrap`
 - transitions · `opacity` `translate` `rotate` `scale` `transform` `transform-origin` `color` `background-color` `background-image` `border-color` `box-shadow` `border-radius` `width` `height` `left` `right` `top` `bottom` `margin` `padding` `column-gap` `row-gap` `d` `offset-distance`
+- translate3d · `{"depth": "zero length", "independentTranslate": true, "requires": "Ruvis motion-translate3d-zero 1"}`
 - units · `px` `%` `rem` `vw` `vh`
 - visibility · `{"inherited": true, "requires": "visibility=1", "values": ["visible", "hidden", "initial", "inherit", "unset"]}`
 - dynamicStyles · `{"arrays": true, "keys": ["camelCase", "kebab-case"], "lengthUnits": ["px", "%"], "numericLength": "logical-px", "paint": ["color", "background", "background-color"]}`

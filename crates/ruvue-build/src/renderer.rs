@@ -7,7 +7,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-pub const RUVIS_REV: &str = "2df2592340f57a389f04ef51d4d9698eacfd939f";
+pub const RUVIS_REV: &str = "6d3fba021283ef837465e6f87de16697253707ce";
 pub const RUVIS_GIT: &str = "https://github.com/zz-ai-creator/Ruvis.git";
 
 fn check_checkout(dir: &Path) -> Result<()> {
@@ -133,6 +133,7 @@ fn parse(doc: &toml::Table) -> Result<RendererFeatures> {
         "activation-modifiers",
         "overlay-point",
         "overlay-physical-placement",
+        "overlay-candidates",
         "positioned-stacking",
         "frame-callbacks",
         "clip-bounds",
@@ -260,6 +261,7 @@ physical-key-listener=1
 activation-modifiers=1
 overlay-point=1
 overlay-physical-placement=1
+overlay-candidates=1
 positioned-stacking=1
 frame-callbacks=1
 clip-bounds=1
@@ -281,6 +283,12 @@ layout-boxes=1
         assert!(parse(&next).is_err());
         next["package"]["version"] = "0.2.7".into();
         assert!(parse(&next).is_err());
+        let mut without_candidates = doc.clone();
+        without_candidates["package"]["metadata"]["ruvis"]["capabilities"]
+            .as_table_mut()
+            .unwrap()
+            .remove("overlay-candidates");
+        assert!(parse(&without_candidates).is_err());
         let mut without_stacking = doc.clone();
         without_stacking["package"]["metadata"]["ruvis"]["capabilities"]
             .as_table_mut()

@@ -230,6 +230,11 @@ impl InputTree {
         if !INPUT_SCENE.is_set() {return None}
         INPUT_SCENE.with(|scene| super::css_scroll_width(scene,h))
     }
+    pub fn selected_overlay_candidate(&self, el: Element) -> Option<ruvue_runtime::app::OverlaySelection> {
+        let h = *self.reverse.borrow().get(&el)?;
+        if !INPUT_SCENE.is_set() {return None}
+        INPUT_SCENE.with(|scene| super::chosen_overlay(scene, h))
+    }
     pub fn client_rect(&self, el: Element) -> Option<[f32;4]> {
         let h = *self.reverse.borrow().get(&el)?;
         if !INPUT_SCENE.is_set() {return None}
