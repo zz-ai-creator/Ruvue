@@ -157,7 +157,7 @@ impl Live {
         let base=self.mounted.iter().filter_map(|(key,node)|{
             let t=&self.specs[key.0];
             if t.popover.is_some_and(|p|!p[0].is_empty()) || node.parent.as_ref().is_none_or(|k|k.0!=0){return None}
-            Some((t.effects)(node.variant).z)
+            (t.effects)(node.variant).z
         }).max().unwrap_or(0).max(0);
         for (index,(_,h,_)) in state.open.iter().enumerate(){
             let z=base.checked_add(index as i32+1).ok_or("No available stacking level for popover")?;

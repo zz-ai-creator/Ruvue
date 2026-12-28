@@ -69,6 +69,52 @@ impl Drop for Project {
     }
 }
 #[test]
+fn positioned_stacking_keeps_auto_distinct_from_explicit_zero() {
+    let p = Project::new("positioned-stacking");
+    p.write(
+        "App.rv",
+        r#"<template><window>
+          <div style="position:relative"/>
+          <div style="position:relative;z-index:0"/>
+          <div style="position:relative;z-index:1;z-index:auto"/>
+          <div style="position:absolute;z-index:-1"/>
+          <div style="position:absolute;pointer-events:none;z-index:1"/>
+        </window></template>
+        <script lang="rust">#[derive(Default)] struct State {}</script>"#,
+    );
+    let program = ruvue_backend_ruvis::compile_for_renderer(
+        &p.0.join("App.rv"),
+        false,
+        None,
+        false,
+        false,
+        ruvue_backend_ruvis::RendererFeatures {
+            pointer_events: true,
+            positioned_paint: true,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let bytes = program
+        .binary_view("native", "software", "desktop")
+        .unwrap();
+    let view = ruvue_view::binary::decode(&bytes).unwrap();
+    let levels = view.nodes[1..]
+        .iter()
+        .map(|node| {
+            let owner = node.style_owner.map_or(node, |i| &view.nodes[i]);
+            view.styles[owner.styles[0]].effects.z
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(levels, [None, Some(0), None, Some(-1), Some(1)]);
+    assert_eq!(ruvue_view::binary::encode(view).unwrap(), bytes);
+    let code = program.static_host("native", "software", "desktop", "");
+    assert!(code.contains("z:None,gradient:"));
+    assert!(code.contains("z:Some(0),gradient:"));
+    assert!(code.contains("set_positioned_z_index(h, fx.z)"));
+}
+
+#[test]
 fn native_graphics_sources_are_distinct_and_opaque() {
     let p = Project::new("native-graphics");
     let compile = |body: &str| {

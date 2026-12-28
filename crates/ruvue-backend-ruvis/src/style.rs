@@ -3594,7 +3594,11 @@ impl Style {
                 return Some(());
             }
             "z-index" if node.tag != "window" => {
-                self.effects.z = if v == "auto" { 0 } else { v.parse().ok()? };
+                self.effects.z = if v == "auto" {
+                    None
+                } else {
+                    Some(v.parse().ok()?)
+                };
                 return Some(());
             }
             "transform" => {

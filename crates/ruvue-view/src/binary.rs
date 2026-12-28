@@ -8,8 +8,8 @@ use motion::CssPlan;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-pub const FORMAT: usize = 6;
-pub const IR_VERSION: u32 = 39;
+pub const FORMAT: usize = 7;
+pub const IR_VERSION: u32 = 40;
 
 pub fn format_name() -> String {
     format!("rvui-binary-v{FORMAT}")
@@ -448,7 +448,8 @@ pub struct Effects {
     pub overlay: Option<Stops>,
     pub mask: Option<[[f32; 2]; 4]>,
     pub opacity: Option<f32>,
-    pub z: i32,
+    /// None is CSS auto. An explicit zero establishes a stacking context.
+    pub z: Option<i32>,
     pub gradient: Option<Gradient>,
     pub layer_background: Option<LayerFill>,
     #[serde(default)]

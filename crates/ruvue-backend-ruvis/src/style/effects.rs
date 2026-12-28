@@ -23,7 +23,7 @@ pub(super) struct Effects {
     pub overlay: Option<Stops>,
     pub mask: Option<[[f32; 2]; 4]>,
     pub opacity: Option<f32>,
-    pub z: i32,
+    pub z: Option<i32>,
     pub gradient: Option<Gradient>,
     pub layer_background: Option<ruvue_view::binary::LayerFill>,
     pub underlays: Vec<ruvue_view::binary::LayerFill>,
@@ -64,7 +64,7 @@ impl Effects {
             })
             .join(",");
         format!(
-            "Effects{{clip_polygon:vec!{:?},text_fill:None,layers:css_layers({},{},{}),plan:{},ink:{ink},border_ns:{},color_ns:{},overlay:{:?},mask:{:?},easing:[{curves}],opacity:{:?},z:{},gradient:{gradient},transform:{transform},opacity_ns:{},transform_ns:{},height_ns:{},width_ns:{}}}",
+            "Effects{{clip_polygon:vec!{:?},text_fill:None,layers:css_layers({},{},{}),plan:{},ink:{ink},border_ns:{},color_ns:{},overlay:{:?},mask:{:?},easing:[{curves}],opacity:{:?},z:{:?},gradient:{gradient},transform:{transform},opacity_ns:{},transform_ns:{},height_ns:{},width_ns:{}}}",
             self.clip_polygon,
             super::layers::backgrounds(&self.layer_background, &self.underlays),
             super::layers::emit(&self.layer_mask),

@@ -251,7 +251,7 @@ struct Effects {
     overlay: Option<([f32;2],[f32;2],[(f32,u32);3])>,
     mask: Option<[[f32; 2]; 4]>,
     gradient: Option<ui::LinearGradient>,
-    z: i32,
+    z: Option<i32>,
     opacity: f32,
     transform: ui::Affine,
     opacity_ns: u64,
@@ -3188,9 +3188,10 @@ impl Live {
                     ui::RadialMask { center, offset, radii, alpha }
                 })).map_err(|e| format!("Mask: {e:?}"))?;
             }
-            if old.map_or(0, |o| o.z) != fx.z {
+            // A fresh CSS box must opt into auto even at level zero.
+            if d.parent.is_some() && old.is_none_or(|o| o.z != fx.z) {
                 scene
-                    .set_z_index(h, fx.z)
+                    .set_positioned_z_index(h, fx.z)
                     .map_err(|e| format!("Stacking: {e:?}"))?;
             }
             if old.and_then(|o| o.gradient) != fx.gradient {

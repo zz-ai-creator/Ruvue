@@ -333,7 +333,7 @@ impl Bridge {
                 }
                 W::Style=>{
                     let fx=(live.specs[key.0].effects)(node.variant);
-                    return V::Style(StyleSnapshot{opacity:fx.opacity,z_index:fx.z})
+                    return V::Style(StyleSnapshot{opacity:fx.opacity,z_index:fx.z.unwrap_or_default()})
                 }
                 W::ClientWidth|W::ClientHeight|W::OffsetWidth|W::OffsetHeight=>{
                     let Some(size)=css_box_size(scene,h,matches!(op,W::ClientWidth|W::ClientHeight)) else{return V::Missing};

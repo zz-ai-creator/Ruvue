@@ -72,7 +72,7 @@ fn publish_provider(scene:&mut Scene,live:&mut Live,history:&mut ProviderHistory
                 if let Some(n)=&native {components[i]["nativeNodes"].as_array_mut().unwrap().push(report!(n));}
             }
             let effects=(spec.effects)(m.variant);
-            let mut computed=report!({"opacity":effects.opacity,"z-index":effects.z});
+            let mut computed=report!({"opacity":effects.opacity,"z-index":effects.z.unwrap_or_default()});
             for inline in &m.inline {
                 let name=match inline {
                     Inline::Measure(key,..)|Inline::Paint(key,..)=>*key,

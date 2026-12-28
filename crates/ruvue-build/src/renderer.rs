@@ -7,7 +7,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-pub const RUVIS_REV: &str = "e35345f10e3b2dd4d2c5bc49985f2c98d58fb27f";
+pub const RUVIS_REV: &str = "06a8e35002a7814b9a04f5d5939bf418f980eff2";
 pub const RUVIS_GIT: &str = "https://github.com/zz-ai-creator/Ruvis.git";
 
 fn check_checkout(dir: &Path) -> Result<()> {
@@ -133,6 +133,7 @@ fn parse(doc: &toml::Table) -> Result<RendererFeatures> {
         "activation-modifiers",
         "overlay-point",
         "overlay-physical-placement",
+        "positioned-stacking",
         "frame-callbacks",
         "clip-bounds",
         "list-navigation",
@@ -258,6 +259,7 @@ physical-key-listener=1
 activation-modifiers=1
 overlay-point=1
 overlay-physical-placement=1
+positioned-stacking=1
 frame-callbacks=1
 clip-bounds=1
 list-navigation=1
@@ -277,6 +279,12 @@ layout-boxes=1
         assert!(parse(&next).is_err());
         next["package"]["version"] = "0.2.7".into();
         assert!(parse(&next).is_err());
+        let mut without_stacking = doc.clone();
+        without_stacking["package"]["metadata"]["ruvis"]["capabilities"]
+            .as_table_mut()
+            .unwrap()
+            .remove("positioned-stacking");
+        assert!(parse(&without_stacking).is_err());
         let partial = parse(&doc).unwrap();
         assert!(!partial.standard_input && !partial.observer_geometry);
         let stage = "// @slider_role\n/* @media_scale */ None";
