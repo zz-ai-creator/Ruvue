@@ -35,7 +35,10 @@ def renderer(path):
     expected = json.loads(Path("tools/ci-baseline.json").read_bytes())["renderer"]
     if revision != expected or revision != os.environ["RUVUE_PIN"]:
         raise ValueError("Wrong Ruvis checkout")
-    source = manifest(Path(path) / "crates/ruvis/Cargo.toml")["package"]
+    upstream = manifest(Path(path) / "crates/ruvis/Cargo.toml")
+    if set(upstream["features"]) != set(manifest("crates/ruvue-build/src/registry-ruvis.toml")["features"]):
+        raise ValueError("Ruvis feature mismatch")
+    source = upstream["package"]
     registry = manifest("crates/ruvue-build/src/registry-ruvis.toml")["package"]
     for key in ("name", "version"):
         if source[key] != registry[key]:
@@ -43,8 +46,17 @@ def renderer(path):
     if source["metadata"]["ruvis"] != registry["metadata"]["ruvis"]:
         raise ValueError("Ruvis capability mismatch")
     dep = manifest("crates/ruvue/Cargo.toml")["dependencies"]["ruvis"]
-    if dep["version"] != "=" + source["version"]:
-        raise ValueError("Ruvis dependency and release source versions differ")
+    if dep["rev"] != revision or dep["git"] != "https://github.com/zz-ai-creator/Ruvis.git":
+        raise ValueError("Ruvis Git dependency differs from the CI checkout")
+    if output("git", "-C", path, "status", "--porcelain", "--untracked-files=all", "--",
+              "crates", "vendor", "Cargo.toml", "Cargo.lock", ".cargo").strip():
+        raise ValueError("Ruvis source tree is dirty")
+    pinned = f"git+{dep['git']}?rev={revision}#{revision}"
+    for lock in [Path("Cargo.lock"), *sorted(Path("examples").glob("*/Cargo.lock"))]:
+        packages = [pkg for pkg in manifest(lock)["package"]
+                    if pkg["name"] == "ruvis" or pkg["name"].startswith("ruvis-")]
+        if any(pkg.get("source") != pinned for pkg in packages):
+            raise ValueError(f"Unexpected Ruvis dependency in {lock}")
     fonts = Path(os.environ["WINDIR"]) / "Fonts"
     evidence = dict(renderer=revision, version=source["version"], image=os.getenv("ImageVersion"),
                     language=output("pwsh", "-NoProfile", "-Command", "(Get-UICulture).Name").strip(),

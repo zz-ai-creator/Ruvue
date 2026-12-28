@@ -664,16 +664,8 @@ fn checkbox_visibility_and_description() {
         );
         assert_eq!(result["steps"].as_array().unwrap().len(), 8);
     }
-    // Chrome 159 at 1x measures 121px. Legacy renderers use the fixed advance estimate.
-    let contact_width = if ruvue_build::Renderer::resolve(None)
-        .unwrap()
-        .features
-        .input_columns
-    {
-        121
-    } else {
-        115
-    };
+    // Chrome 159 at 1x measures 121px.
+    let contact_width = 121;
     let contact_steps = serde_json::json!([
         {"assertFocused":"Contact"},
         {"assertBounds":{"label":"Contact","width":contact_width,"tolerance":1}},

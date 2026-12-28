@@ -347,6 +347,7 @@ fn execute_one(o: &Options, pool: Option<&mut OfflinePool>) -> Result<Value> {
                 binary::FORMAT,
                 binary::IR_VERSION,
                 &renderer.root,
+                ruvue_build::RUVIS_REV,
                 renderer.features,
             ))?);
             if let Some(request) = &o.host_features {
@@ -1399,9 +1400,7 @@ fn build(
         digest.update(b"inspector-provider-v1");
         digest.update(source.as_bytes());
     }
-    if ruvis.is_none() {
-        digest.update(b"ruvis-registry-0.2.6");
-    }
+    digest.update(ruvue_build::RUVIS_REV.as_bytes());
     if explicit {
         digest.update(b"host-features-v1");
         digest.update(serde_json::to_vec(&api)?);
@@ -1479,7 +1478,11 @@ ruvis={{{},{defaults}features={feature_list}}}
 "#,
         match &ruvis {
             Some(path) => format!("path={}", toml_path(path)?),
-            None => "version=\"=0.2.6\"".to_string(),
+            None => format!(
+                "git={:?},rev={:?}",
+                ruvue_build::RUVIS_GIT,
+                ruvue_build::RUVIS_REV
+            ),
         }
     );
 
@@ -1550,6 +1553,14 @@ ruvis={{{},{defaults}features={feature_list}}}
         )?;
     }
     let aliases = packages::merge_native(&mut manifest, extra)?;
+    if let Some(path) = ruvis {
+        writeln!(
+            manifest,
+            "[patch.{:?}]\nruvis={{path={}}}",
+            ruvue_build::RUVIS_GIT,
+            toml_path(path)?
+        )?;
+    }
     if o.size {
         manifest.push_str(include_str!("../size-profile.toml"));
     }

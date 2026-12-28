@@ -19,17 +19,15 @@ def registry_revision():
     import tomllib
     if os.getenv("RUVIS_PATH"):
         raise RuntimeError("Choose either RUVIS_PATH or RUVUE_VERIFY_REGISTRY=1")
-    [item] = [p for p in tomllib.loads((ROOT/"Cargo.lock").read_text())["package"] if p["name"]=="ruvis"]
-    metadata = json.loads(output("cargo","metadata","--format-version","1","--locked"))
-    [pkg] = [p for p in metadata["packages"] if p["name"] == "ruvis"]
-    if (pkg["source"] != "registry+https://github.com/rust-lang/crates.io-index"
-            or pkg["version"] != item["version"] or pkg["source"] != item["source"]):
-        raise RuntimeError("Expected locked crates.io renderer")
-    src = Path(pkg["manifest_path"]).parent
-    archive = src.parents[2]/"cache"/src.parent.name/(src.name+".crate")
-    if hashlib.sha256(archive.read_bytes()).hexdigest() != item["checksum"]:
-        raise RuntimeError("Ruvis registry archive checksum mismatch")
-    return "crates.io:" + item["version"] + ":" + item["checksum"]
+    pin = json.loads((ROOT / "tools/ci-baseline.json").read_bytes())["renderer"]
+    source = f"git+https://github.com/zz-ai-creator/Ruvis.git?rev={pin}#{pin}"
+    packages = tomllib.loads((ROOT / "Cargo.lock").read_text())["package"]
+    metadata = json.loads(output("cargo", "metadata", "--format-version", "1", "--locked"))
+    for graph in (packages, metadata["packages"]):
+        actual = [p for p in graph if p["name"] == "ruvis" or p["name"].startswith("ruvis-")]
+        if sum(p["name"] == "ruvis" for p in actual) != 1 or any(p.get("source") != source for p in actual):
+            raise RuntimeError("Expected a single pinned Ruvis source")
+    return pin
 
 
 def output(*args):
@@ -150,7 +148,7 @@ def plan(args, metadata):
               "--test", "standard_events", "--test", "native_transactions", "--", "--ignored", "--test-threads=1")
         for suffix, args_ in (("default", []), ("full", ["--drag", "--effects", "--empty",
                                                        "--source-modifiers", "--selection", "--clipboard"])):
-            add("joint-" + suffix, *PY, "tools/events/joint.py", "crates.io" if os.getenv("RUVUE_VERIFY_REGISTRY") == "1" else os.getenv("RUVIS_PATH", "../Ruvis"), *args_)
+            add("joint-" + suffix, *PY, "tools/events/joint.py", "pinned" if os.getenv("RUVUE_VERIFY_REGISTRY") == "1" else os.getenv("RUVIS_PATH", "../Ruvis"), *args_)
         flags = ["--tsc-js", os.environ["RUVUE_TSC_JS"]] if os.getenv("RUVUE_TSC_JS") else []
         if full:
             add("desktop", *PY, "tools/css-seal.py", "--browser", browser, *flags)
@@ -348,6 +346,8 @@ def main():
             raise SystemExit("Full validation requires a pinned RUVIS_PATH. See docs/verification.zh-CN.md")
         renderer = None if registry else Path(os.environ["RUVIS_PATH"]).resolve()
         report["renderer"] = registry_revision() if registry else output("git", "-C", str(renderer), "rev-parse", "HEAD")
+        if report["renderer"] != json.loads((ROOT / "tools/ci-baseline.json").read_bytes())["renderer"]:
+            raise RuntimeError("Unexpected Ruvis revision")
         report["revision_verified"] = False
         save()
         verify_revision(ROOT, report["revision"])

@@ -7,6 +7,43 @@ use std::{
     path::{Path, PathBuf},
 };
 
+pub const RUVIS_REV: &str = "f2e245ca7e291e3f8e497d1d1493423f52d026bc";
+pub const RUVIS_GIT: &str = "https://github.com/zz-ai-creator/Ruvis.git";
+
+fn check_checkout(dir: &Path) -> Result<()> {
+    let git = |args: &[&str]| -> Result<String> {
+        let output = std::process::Command::new("git")
+            .current_dir(dir)
+            .args(args)
+            .output()?;
+        if !output.status.success() {
+            return Err(format!("Cannot verify Ruvis checkout at {}", dir.display()).into());
+        }
+        Ok(String::from_utf8(output.stdout)?.trim().to_owned())
+    };
+    if git(&["rev-parse", "HEAD"])? != RUVIS_REV
+        || PathBuf::from(git(&["rev-parse", "--show-toplevel"])?)
+            .join("crates/ruvis")
+            .canonicalize()?
+            != dir
+        || !git(&[
+            "status",
+            "--porcelain",
+            "--untracked-files=all",
+            "--",
+            ":(top)crates",
+            ":(top)vendor",
+            ":(top)Cargo.toml",
+            ":(top)Cargo.lock",
+            ":(top).cargo",
+        ])?
+        .is_empty()
+    {
+        return Err(format!("Expected clean Ruvis {RUVIS_REV} at {}", dir.display()).into());
+    }
+    Ok(())
+}
+
 /// Complete native subscription group, also consumed by CLI contract generation.
 pub const STANDARD_INPUT: &[&str] = &[
     "raw-input",
@@ -25,27 +62,24 @@ pub struct Renderer {
 
 impl Renderer {
     pub fn resolve(requested: Option<&Path>) -> Result<Self> {
-        let Some(root) = requested
+        let root = requested
             .map(Path::to_owned)
-            .or_else(|| env::var_os("RUVIS_PATH").map(PathBuf::from))
-        else {
-            let doc = include_str!("registry-ruvis.toml").parse::<toml::Table>()?;
-            return Ok(Self {
-                features: parse(&doc)?,
-                ..Default::default()
-            });
+            .or_else(|| env::var_os("RUVIS_PATH").map(PathBuf::from));
+        let (root, doc) = if let Some(root) = root {
+            let dir = [root.join("crates/ruvis"), root.clone()]
+                .into_iter()
+                .find(|p| p.join("Cargo.toml").is_file() && p.join("src/lib.rs").is_file())
+                .ok_or_else(|| format!("Ruvis development crate missing at {}", root.display()))?
+                .canonicalize()?;
+            check_checkout(&dir)?;
+            let doc = fs::read_to_string(dir.join("Cargo.toml"))?.parse::<toml::Table>()?;
+            (Some(dir), doc)
+        } else {
+            (
+                None,
+                include_str!("registry-ruvis.toml").parse::<toml::Table>()?,
+            )
         };
-        let dir = [root.join("crates/ruvis"), root.clone()]
-            .into_iter()
-            .find(|p| p.join("Cargo.toml").is_file() && p.join("src/lib.rs").is_file())
-            .ok_or_else(|| {
-                format!(
-                    "Ruvis development crate missing at {}. Set --ruvis-path or RUVIS_PATH",
-                    root.display()
-                )
-            })?
-            .canonicalize()?;
-        let doc = fs::read_to_string(dir.join("Cargo.toml"))?.parse::<toml::Table>()?;
         let features = parse(&doc)?;
         let cargo_features = doc
             .get("features")
@@ -54,7 +88,7 @@ impl Renderer {
             .flat_map(|t| t.keys().cloned())
             .collect();
         Ok(Self {
-            root: Some(dir),
+            root,
             features,
             cargo_features,
             inspector_provider: doc["package"]["metadata"]["ruvis"]["capabilities"]
