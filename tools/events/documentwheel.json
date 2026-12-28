@@ -1,0 +1,7 @@
+[
+  {"wheel":{"at":[20,32],"deltaY":28}},{"assertVisible":"LogDWS28!"},
+  {"click":"Block"},
+  {"wheel":{"at":[20,32],"deltaY":28}},{"assertVisible":"LogDWS28WC!"},
+  {"click":"Remove"},
+  {"wheel":{"at":[20,32],"deltaY":28}},{"assertVisible":"LogDWS28WCWS56!"}
+]

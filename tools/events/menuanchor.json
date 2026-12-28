@@ -1,0 +1,64 @@
+[
+  {
+    "tree": true
+  },
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "Lock"
+  },
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "Paste"
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "assertVisible": "Log CB!"
+  },
+  {
+    "key": "Space"
+  },
+  {
+    "assertVisible": "Log CBS!"
+  },
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "After"
+  },
+  {
+    "click": "Copy"
+  },
+  {
+    "assertFocused": "Copy"
+  },
+  {
+    "assertVisible": "Log CBSCB!"
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "assertVisible": "Log CBSCBCB!"
+  },
+  {
+    "click": "Lock"
+  },
+  {
+    "tree": true
+  },
+  {
+    "assertSemantics": {
+      "label": "Copy",
+      "role": "MenuItem",
+      "href": "#copy",
+      "disabled": true
+    }
+  }
+]

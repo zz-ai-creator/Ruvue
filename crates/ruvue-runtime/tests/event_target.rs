@@ -439,3 +439,196 @@ fn once_removal_does_not_turn_a_shared_dispatch_into_a_terminal_notification() {
         [(false, false), (false, true), (true, false)]
     );
 }
+#[test]
+fn event_keeps_target_but_clears_dispatch_state() {
+    let router = Router::default();
+    let parent = router.mount(None).unwrap();
+    let child = router.mount(Some(parent)).unwrap();
+    let event = click();
+    assert_eq!(event.target(), None);
+    assert_eq!(event.current_target(), None);
+    assert_eq!(event.event_phase(), 0);
+    let phases = Rc::new(std::cell::RefCell::new(Vec::new()));
+    for (at, capture) in [
+        (parent, true),
+        (child, true),
+        (child, false),
+        (parent, false),
+    ] {
+        let phases = phases.clone();
+        let handler = EventListener::new(move |router, c| {
+            assert_eq!(c.event.target(), Some(child));
+            assert_eq!(c.event.current_target(), Some(at));
+            assert_eq!(c.event.event_phase(), c.phase.number());
+            phases.borrow_mut().push(c.event.event_phase());
+            assert_eq!(
+                router.dispatch_event(parent, c.event),
+                Err(Error::Reentrant)
+            );
+            let inner = Event::custom("inner", (), EventInit::default());
+            assert!(router.dispatch_event(parent, &inner).unwrap());
+            assert_eq!(inner.target(), Some(parent));
+            assert_eq!(c.event.target(), Some(child));
+            assert_eq!(c.event.current_target(), Some(at));
+        });
+        router
+            .add_event_listener(
+                at,
+                "click",
+                &handler,
+                Options {
+                    capture,
+                    once: true,
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+    }
+    event.stop_propagation();
+    assert!(router.dispatch_event(child, &event).unwrap());
+    assert!(phases.borrow().is_empty());
+    assert!(router.dispatch_event(child, &event).unwrap());
+    assert_eq!(*phases.borrow(), [1, 2, 2, 3]);
+    assert_eq!(event.target(), Some(child));
+    assert_eq!(event.current_target(), None);
+    assert_eq!(event.event_phase(), 0);
+    event.prevent_default();
+    assert!(!router.dispatch_event(parent, &event).unwrap());
+    assert_eq!(event.target(), Some(parent));
+}
+
+#[test]
+fn event_flags_survive_only_for_their_dom_lifetime() {
+    let router = Router::default();
+    let at = router.mount(None).unwrap();
+    let event = click();
+    let passive = EventListener::new(|_, c| {
+        c.event.prevent_default();
+        assert!(!c.event.default_prevented());
+        c.event.stop_immediate_propagation();
+    });
+    router
+        .add_event_listener(
+            at,
+            "click",
+            &passive,
+            Options {
+                passive: true,
+                once: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    let cancel = EventListener::new(|_, c| c.event.prevent_default());
+    router
+        .add_event_listener(at, "click", &cancel, Options::default())
+        .unwrap();
+    assert!(router.dispatch_event(at, &event).unwrap());
+    assert!(!router.dispatch_event(at, &event).unwrap());
+    let noncancelable = Event::custom("x", (), EventInit::default());
+    noncancelable.prevent_default();
+    assert!(!noncancelable.default_prevented());
+}
+
+#[test]
+fn unwinding_releases_current_target_and_passive_state() {
+    let router = Router::default();
+    let node = router.mount(None).unwrap();
+    let event = click();
+    let listener = EventListener::new(|_, c| {
+        c.event.stop_immediate_propagation();
+        c.event.prevent_default();
+        panic!("interrupt the listener");
+    });
+    router
+        .add_event_listener(
+            node,
+            "click",
+            &listener,
+            Options {
+                passive: true,
+                once: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    let calls = Rc::new(Cell::new(0));
+    let seen = calls.clone();
+    router
+        .add_event_listener(
+            node,
+            "click",
+            &EventListener::new(move |_, _| seen.set(seen.get() + 1)),
+            Options::default(),
+        )
+        .unwrap();
+    let failed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        router.dispatch_event(node, &event)
+    }));
+    assert!(failed.is_err());
+    assert_eq!(event.target(), Some(node));
+    assert_eq!(event.current_target(), None);
+    assert_eq!(event.event_phase(), 0);
+    assert!(!event.default_prevented());
+    event.prevent_default();
+    assert!(!router.dispatch_event(node, &event).unwrap());
+    assert_eq!(calls.get(), 1);
+}
+
+#[test]
+fn reentrant_dispatch_precedes_target_lookup_after_removal() {
+    let router = Router::default();
+    let node = router.mount(None).unwrap();
+    let listener = EventListener::new(move |tree, ctx| {
+        tree.unmount(node);
+        assert_eq!(tree.dispatch_event(node, ctx.event), Err(Error::Reentrant));
+        assert_eq!(ctx.event.current_target(), Some(node));
+        assert_eq!(ctx.event.event_phase(), 2);
+        ctx.event.prevent_default();
+    });
+    router
+        .add_event_listener(node, "click", &listener, Options::default())
+        .unwrap();
+    let event = click();
+    assert!(!router.dispatch_event(node, &event).unwrap());
+    assert_eq!(event.current_target(), None);
+    assert_eq!(event.target(), Some(node));
+    assert_eq!(router.dispatch_event(node, &event), Err(Error::Unmounted));
+    let replacement = router.mount(None).unwrap();
+    assert!(!router.dispatch_event(replacement, &event).unwrap());
+    assert_eq!(event.target(), Some(replacement));
+}
+
+#[test]
+fn standalone_target_stop_finishes_capture_and_resets_before_redispatch() {
+    let router = Router::default();
+    let target = router.mount(None).unwrap();
+    let log = Rc::new(std::cell::RefCell::new(String::new()));
+    for (label, capture, once) in [('A', true, true), ('B', true, false), ('C', false, false)] {
+        let seen = log.clone();
+        let listener = EventListener::new(move |_, ctx| {
+            seen.borrow_mut().push(label);
+            if label == 'A' {
+                ctx.stop_propagation();
+            }
+        });
+        router
+            .add_event_listener(
+                target,
+                Kind::Click,
+                &listener,
+                Options {
+                    capture,
+                    once,
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+    }
+    let event = click();
+    assert!(router.dispatch_event(target, &event).unwrap());
+    assert_eq!(&*log.borrow(), "AB");
+    log.borrow_mut().push('/');
+    assert!(router.dispatch_event(target, &event).unwrap());
+    assert_eq!(&*log.borrow(), "AB/BC");
+}

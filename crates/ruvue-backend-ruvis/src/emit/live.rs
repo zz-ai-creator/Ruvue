@@ -61,6 +61,7 @@ struct Link {
     model_owner: Option<(usize, String)>,
     generation: Option<String>,
     label_field: Option<String>,
+    data_attrs: Vec<(String, bool, String)>,
     inline: Vec<(String, String)>,
     disabled: Option<String>,
     byte: usize,
@@ -86,7 +87,6 @@ struct Link {
     slot_label: Option<(bool, String)>,
     slot_description: Option<(bool, String)>,
     editor_input: Option<String>,
-    keys: Vec<KeyBinding>,
     role: Option<String>,
     authored_role: Option<String>,
     role_field: Option<String>,
@@ -102,9 +102,12 @@ struct Link {
     dismiss_clear: bool,
     dismiss_within: bool,
     skip_restore: bool,
+    tab_origin_end: bool,
     viewport_modal: bool,
     expanded: Option<(bool, String)>,
     active_descendant: Option<(bool, String)>,
+    role_description: Option<(bool, String)>,
+    owns: Option<(bool, String)>,
     controls: Option<(bool, String)>,
     aria_disabled: Option<(bool, String)>,
     aria_autocomplete: Option<String>,
@@ -155,27 +158,6 @@ struct Link {
     button_action: Option<String>,
     popover: Option<[String; 3]>,
     popup: Option<(String, u32, u32, bool)>,
-}
-
-#[derive(Debug, Serialize, PartialEq)]
-struct KeyBinding {
-    key: String,
-    pressed: bool,
-    prevent: bool,
-    handler: String,
-    generation: Option<String>,
-}
-impl KeyBinding {
-    fn parse(event: &str, handler: String) -> Option<Self> {
-        let (key, pressed, prevent) = ruvue_view::event_binding::keyboard_filter(event)?;
-        Some(Self {
-            key: key.into(),
-            pressed,
-            prevent,
-            handler,
-            generation: None,
-        })
-    }
 }
 
 fn name(s: &str) -> bool {
@@ -367,10 +349,7 @@ fn read_source(
         Ok(())
     }
     text_runs(&mut c.root).map_err(|(at, msg)| Diagnostic::new(path, &src, at, msg.into()))?;
-    fn normalize(
-        n: &mut UiNode,
-        setup: &mut ruvue_compiler::Setup,
-    ) -> Result<(), (usize, &'static str)> {
+    fn normalize(n: &mut UiNode) -> Result<(), (usize, &'static str)> {
         let invalid = (
             n.byte,
             "Use <switch v-model> for boolean state. Reserve ref for component instances.",
@@ -381,82 +360,10 @@ fn read_source(
                 .iter()
                 .position(|a| a.role == Role::Model)
                 .ok_or(invalid)?;
-            if let Some(change) = n
-                .attributes
-                .iter()
-                .position(|a| a.role == Role::Event && a.name == "change")
-            {
-                let key = n.attributes[model].value.clone();
-                let listener = &n.attributes[change];
-                let method = &listener.value;
-                if !setup.interface.properties.get(&key).is_some_and(|p| {
-                    p.ty == ValueType::Bool && matches!(p.access, Access::Private | Access::Model)
-                }) {
-                    return Err((n.byte, "A switch requires a writable boolean"));
-                }
-                if !setup
-                    .functions
-                    .get(method)
-                    .is_some_and(|args| match args.as_slice() {
-                        [] => true,
-                        [ty] => ty == "_" || ValueType::from(ty.as_str()) == ValueType::Bool,
-                        _ => false,
-                    })
-                {
-                    return Err((
-                        listener.byte,
-                        "Expected a switch change handler accepting a boolean",
-                    ));
-                }
-                if n.attributes
-                    .iter()
-                    .any(|a| matches!(a.name.as_str(), "click" | "role" | "aria-checked"))
-                {
-                    return Err((
-                        n.byte,
-                        "A switch owns its activation, role and checked state",
-                    ));
-                }
-                // The assignment expression yields the attempted value even
-                // when the parent rejects the update in the model setter.
-                let mut handler = format!("__rvSwitchChange{}", n.byte);
-                while setup.code.contains(&handler) {
-                    handler.push('_');
-                }
-                writeln!(
-                    setup.code,
-                    "\n;function {handler}(){{{method}({key}.value=!{key}.value);}}"
-                )
-                .unwrap();
-                setup.functions.insert(handler.clone(), vec![]);
-                let a = &mut n.attributes[change];
-                a.name = "click".into();
-                a.spelling = "@click".into();
-                a.value = handler;
-                let a = &mut n.attributes[model];
-                a.role = Role::Binding;
-                a.name = "aria-checked".into();
-                a.spelling = ":aria-checked".into();
-                for (name, spelling, value) in [
-                    ("role", "role", "switch"),
-                    ("accessible-label", "aria-label", key.as_str()),
-                ] {
-                    if !n.attributes.iter().any(|a| a.name == name) {
-                        n.attributes.push(ruvue_compiler::Attribute {
-                            name: name.into(),
-                            spelling: spelling.into(),
-                            value: value.into(),
-                            byte: n.byte,
-                            role: Role::Literal,
-                        });
-                    }
-                }
-            } else {
-                let a = &mut n.attributes[model];
-                a.role = Role::Reference;
-                a.name = "ref".into();
-                a.spelling = "ref".into();
-            }
+            let a = &mut n.attributes[model];
+            a.role = Role::Reference;
+            a.name = "ref".into();
+            a.spelling = "ref".into();
             n.tag = "div".into();
         } else if !n.imported
             && n.tag == "div"
@@ -465,12 +372,11 @@ fn read_source(
             return Err(invalid);
         }
         for child in &mut n.children {
-            normalize(child, setup)?;
+            normalize(child)?;
         }
         Ok(())
     }
-    normalize(&mut c.root, &mut c.setup)
-        .map_err(|(at, msg)| Diagnostic::new(path, &src, at, msg.into()))?;
+    normalize(&mut c.root).map_err(|(at, msg)| Diagnostic::new(path, &src, at, msg.into()))?;
     Ok((src, c))
 }
 
@@ -890,6 +796,17 @@ impl Pass<'_> {
                 }
                 link.skip_restore = a.value == "false";
             }
+            let mut origins = n.attributes.iter().filter(|a| a.name == "tab-origin");
+            if let Some(a) = origins.next() {
+                if a.role != Role::Literal
+                    || a.value != "end"
+                    || origins.next().is_some()
+                    || !(link.viewport_modal || (link.manual_overlay && link.overlay_trap_focus))
+                {
+                    return Err(error(a.byte, "Use one literal tab-origin=end on a viewport modal or a manual popover with trap-focus".into()));
+                }
+                link.tab_origin_end = true;
+            }
             link.popup_autofocus |= link.viewport_modal;
             link.popup_auto_width = anchored && get("width")? == "auto";
             let width = if link.viewport_modal
@@ -953,6 +870,7 @@ impl Pass<'_> {
                         | ":gap"
                         | "autofocus"
                         | "restore-focus"
+                        | "tab-origin"
                         | "pixel-snap"
                         | "trap-focus"
                         | "tab-order"
@@ -1089,6 +1007,15 @@ impl Pass<'_> {
         let choice = matches!(n.source_tag.as_str(), "progress" | "select" | "option")
             || n.source_tag == "input"
                 && matches!(n.attribute("type"), Some("checkbox" | "radio" | "range"));
+        // Keep the literal HTML type independent of the role used for accessibility.
+        // Absent type defaults to text only when the script reads input.type.
+        if n.source_tag == "input"
+            && let Some(kind) = n.attribute("type")
+        {
+            link.data_attrs
+                .push(("type".into(), false, kind.to_owned()));
+        }
+        let tree_item = n.source_tag == "div" && n.attribute("role") == Some("treeitem");
         let mut heading_level = None;
         let range_input = n.source_tag == "input" && n.attribute("type") == Some("range");
         let composite_owner = n.attributes.iter().any(|a| {
@@ -1232,6 +1159,35 @@ impl Pass<'_> {
                 }
             }
             match a.role {
+                Role::Literal | Role::Binding
+                    if a.name.starts_with("data-")
+                        || tree_item
+                            && matches!(
+                                a.name.as_str(),
+                                "aria-level" | "aria-posinset" | "aria-setsize"
+                            ) =>
+                {
+                    if tree_item
+                        && a.name.starts_with("aria-")
+                        && a.role == Role::Literal
+                        && !a
+                            .value
+                            .parse::<i32>()
+                            .is_ok_and(|x| x > 0 || x == -1 && a.name == "aria-setsize")
+                    {
+                        return Err(error(a.byte, format!("Invalid {}", a.name)));
+                    }
+                    let dynamic = a.role == Role::Binding;
+                    let value = if dynamic {
+                        binding(&a.value, a.byte)?
+                    } else {
+                        a.value.clone()
+                    };
+                    link.data_attrs.push((a.name.clone(), dynamic, value));
+                    if !dynamic && a.name.starts_with("data-") {
+                        attrs.push(a);
+                    }
+                }
                 Role::Condition | Role::Repeat => {}
                 Role::Literal | Role::Binding if image && a.name == "src" => {
                     let dynamic = a.role == Role::Binding;
@@ -1309,6 +1265,8 @@ impl Pass<'_> {
                     if matches!(
                         a.name.as_str(),
                         "id" | "aria-controls"
+                            | "aria-owns"
+                            | "aria-roledescription"
                             | "aria-activedescendant"
                             | "aria-labelledby"
                             | "aria-describedby"
@@ -1329,6 +1287,8 @@ impl Pass<'_> {
                     };
                     let target = match a.name.as_str() {
                         "id" => &mut link.element_id,
+                        "aria-roledescription" => &mut link.role_description,
+                        "aria-owns" => &mut link.owns,
                         "aria-controls" => &mut link.controls,
                         "aria-activedescendant" => &mut link.active_descendant,
                         "aria-labelledby" => &mut link.labelled_by,
@@ -1505,8 +1465,15 @@ impl Pass<'_> {
                                 | "radio"
                                 | "switch"
                                 | "tab"
+                                | "grid"
+                                | "row"
+                                | "rowgroup"
+                                | "columnheader"
+                                | "gridcell"
                                 | "tablist"
                                 | "toolbar"
+                                | "region"
+                                | "tabpanel"
                                 | "radiogroup"
                                 | "slider"
                                 | "progressbar"
@@ -1519,6 +1486,8 @@ impl Pass<'_> {
                                 | "navigation"
                                 | "list"
                                 | "listbox"
+                                | "tree"
+                                | "treeitem"
                                 | "listitem"
                                 | "img"
                                 | "alert"
@@ -1807,28 +1776,6 @@ impl Pass<'_> {
                             .to_owned(),
                     );
                 }
-                Role::Event
-                    if matches!(a.name.as_str(), "keydown" | "keyup")
-                        || a.name.starts_with("keydown.")
-                        || a.name.starts_with("keyup.") =>
-                {
-                    let b = KeyBinding::parse(&a.name, a.value)
-                        .filter(|b| name(&b.handler))
-                        .ok_or_else(|| {
-                            error(a.byte, format!("Unsupported keyboard listener @{}", a.name))
-                        })?;
-                    if link
-                        .keys
-                        .iter()
-                        .any(|other| other.key == b.key && other.pressed == b.pressed)
-                    {
-                        return Err(error(
-                            a.byte,
-                            format!("Duplicate keyboard listener for {}", b.key),
-                        ));
-                    }
-                    link.keys.push(b);
-                }
                 Role::Literal | Role::Binding if a.name == "draggable" => {
                     if link.draggable.is_some() {
                         return Err(error(a.byte, "Duplicate draggable".into()));
@@ -1924,6 +1871,8 @@ impl Pass<'_> {
                 !matches!(
                     r,
                     "button"
+                        | "option"
+                        | "gridcell"
                         | "combobox"
                         | "tab"
                         | "radio"
@@ -1961,11 +1910,7 @@ impl Pass<'_> {
         let mut document_role = inline::semantics(n, &mut link, header_scope.as_deref())
             .map_err(|m| error(n.byte, m))?;
         if link.role.as_deref() == Some("heading") {
-            if n.source_tag != "div"
-                || activation
-                || link.tab_index.is_some()
-                || !link.keys.is_empty()
-            {
+            if n.source_tag != "div" || activation || link.tab_index.is_some() {
                 return Err(error(
                     n.byte,
                     "Use role=heading on a noninteractive div".into(),
@@ -2023,11 +1968,7 @@ impl Pass<'_> {
                 ));
             }
         } else if matches!(role, Some("alert" | "tooltip")) {
-            if n.source_tag != "div"
-                || activation
-                || !link.keys.is_empty()
-                || link.tab_index.is_some()
-            {
+            if n.source_tag != "div" || activation || link.tab_index.is_some() {
                 return Err(error(
                     n.byte,
                     "Use role=alert or tooltip on a noninteractive div".into(),
@@ -2035,7 +1976,6 @@ impl Pass<'_> {
             }
         } else if role == Some("img") {
             if activation
-                || !link.keys.is_empty()
                 || n.tag != "div"
                 || field
                 || image
@@ -2068,23 +2008,46 @@ impl Pass<'_> {
             Some("navigation" | "list" | "listbox" | "listitem" | "dialog" | "alertdialog")
         ) {
             if ruvue_compiler::elements::layout_tag(&n.source_tag) != "div"
-                || activation
-                || (!matches!(role, Some("dialog" | "alertdialog"))
-                    && (!link.keys.is_empty() || link.tab_index.is_some()))
+                || (activation && link.role_field.is_none())
+                || (!matches!(role, Some("dialog" | "alertdialog" | "listitem"))
+                    && link.tab_index.is_some())
             {
                 return Err(error(
                     n.byte,
                     "Use structural roles on a noninteractive div".into(),
                 ));
             }
+        } else if matches!(role, Some("tree" | "treeitem")) {
+            if n.source_tag != "div" {
+                return Err(error(n.byte, "Use tree roles on a div".into()));
+            }
         } else if role == Some("note") {
             if n.source_tag != "div" {
                 return Err(error(n.byte, "Use note on a div".into()));
             }
-        } else if role == Some("toolbar") {
+        } else if matches!(role, Some("toolbar" | "region" | "tabpanel")) {
             if n.source_tag != "div" {
-                return Err(error(n.byte, "Use toolbar on a div".into()));
+                return Err(error(
+                    n.byte,
+                    "Use toolbar, region or tabpanel on a div".into(),
+                ));
             }
+        } else if !document_role && matches!(role, Some("grid" | "row" | "rowgroup")) {
+            if n.source_tag != "div" || link.tab_index.is_some() {
+                return Err(error(
+                    n.byte,
+                    "Use a non-focusable div for a grid or row".into(),
+                ));
+            }
+        } else if !document_role
+            && matches!(role, Some("gridcell" | "columnheader"))
+            && !button
+            && n.source_tag != "div"
+        {
+            return Err(error(
+                n.byte,
+                "Use a div for a data cell or a button for an actionable gridcell".into(),
+            ));
         } else if role == Some("group") {
             if activation && (n.source_tag != "div" || link.aria_disabled.is_some()) {
                 return Err(error(
@@ -2095,20 +2058,24 @@ impl Pass<'_> {
         } else if matches!(role, Some("menu" | "form" | "separator")) {
             // A delegated DOM listener does not give a menu container
             // a default activation action or a sequential focus stop.
-            if activation && role != Some("menu") {
+            if activation
+                && role != Some("menu")
+                && !(n.source_tag == "div" && role == Some("separator") && link.tab_index.is_some())
+            {
                 return Err(error(
                     n.byte,
-                    "Form and separator are noninteractive roles".into(),
+                    "This element does not support click activation".into(),
                 ));
             }
         } else if passive {
-            if unnamed || activation && role != Some("tablist") {
+            if unnamed || activation && !matches!(role, Some("tablist" | "radiogroup")) {
                 return Err(error(
                     n.byte,
-                    "Group and progress roles require a name. Only tablist accepts delegated clicks here".into(),
+                    "Group and progress roles require a name. Only tablist and radiogroup accept delegated clicks here".into(),
                 ));
             }
         } else if role.is_some()
+            && !matches!(role, Some("gridcell" | "columnheader"))
             && !editable_combo
             && !document_role
             && !button
@@ -2124,6 +2091,7 @@ impl Pass<'_> {
             link.role.as_deref(),
             Some("checkbox" | "radio" | "switch" | "menuitemcheckbox" | "menuitemradio")
         ) != link.checked.is_some()
+            && !tree_item
             && link.role_field.is_none()
         {
             return Err(error(
@@ -2132,7 +2100,8 @@ impl Pass<'_> {
                     .into(),
             ));
         }
-        if role != Some("checkbox")
+        if !tree_item
+            && role != Some("checkbox")
             && matches!(&link.checked, Some((false, value)) if value == "mixed")
         {
             return Err(error(
@@ -2149,7 +2118,8 @@ impl Pass<'_> {
             ));
         }
         if (link.aria_multiselectable.is_some()
-            && !(role == Some("listbox") || n.source_tag == "ul" && link.role_field.is_some()))
+            && !(matches!(role, Some("listbox" | "tree"))
+                || n.source_tag == "ul" && link.role_field.is_some()))
             || (role == Some("listbox") && !matches!(n.source_tag.as_str(), "ul" | "div"))
         {
             return Err(error(
@@ -2158,12 +2128,23 @@ impl Pass<'_> {
             ));
         }
         if link.tab_index.is_some()
+            && n.source_tag != "a"
             && !choice_checkbox
+            && !range_input
+            && !(n.source_tag == "input" && role == Some("radio"))
             && !matches!(n.source_tag.as_str(), "ul" | "li")
             && !matches!(
                 role,
                 Some(
                     "link"
+                        | "listitem"
+                        | "tabpanel"
+                        | "region"
+                        | "separator"
+                        | "treeitem"
+                        | "tree"
+                        | "gridcell"
+                        | "columnheader"
                         | "group"
                         | "note"
                         | "dialog"
@@ -2185,6 +2166,7 @@ impl Pass<'_> {
             ));
         }
         if link.orientation.is_some()
+            && !range_input
             && !matches!(
                 role,
                 Some("toolbar" | "tablist" | "radiogroup" | "separator")
@@ -2232,8 +2214,14 @@ impl Pass<'_> {
         if role == Some("tab") && !button && link.selected.is_none() {
             return Err(error(n.byte, "A tab requires aria-selected".into()));
         }
-        if link.aria_sort.is_some() && n.source_tag != "th" {
-            return Err(error(n.byte, "aria-sort requires th".into()));
+        if link.aria_sort.is_some()
+            && n.source_tag != "th"
+            && !(n.source_tag == "div" && role == Some("columnheader"))
+        {
+            return Err(error(
+                n.byte,
+                "aria-sort requires th or div role=columnheader".into(),
+            ));
         }
         if link.aria_current.is_some() && role.is_none() && !field && !activation {
             return Err(error(
@@ -2253,10 +2241,14 @@ impl Pass<'_> {
                 "dismiss-focus requires a pointer-only group".into(),
             ));
         }
-        if link.aria_pressed.is_some() && role != Some("button") {
+        if link.aria_pressed.is_some()
+            && role != Some("button")
+            && !(button && link.role_field.is_some())
+        {
             return Err(error(n.byte, "aria-pressed requires a button".into()));
         }
         if (link.expanded.is_some() || link.has_popup)
+            && !(tree_item && !link.has_popup)
             && !editable_combo
             && !button
             && !(activation
@@ -2273,14 +2265,21 @@ impl Pass<'_> {
             ));
         }
         if link.aria_disabled.is_some()
-            && !matches!(n.source_tag.as_str(), "ul" | "li")
+            && !matches!(n.source_tag.as_str(), "ul" | "li" | "a")
             && !activation
             && !button
             && !(n.source_tag == "div"
                 && matches!(
                     role,
                     None | Some(
-                        "toolbar" | "group" | "listbox" | "menu" | "option" | "menuitemcheckbox"
+                        "tree"
+                            | "treeitem"
+                            | "toolbar"
+                            | "group"
+                            | "listbox"
+                            | "menu"
+                            | "option"
+                            | "menuitemcheckbox"
                     )
                 ))
         {
@@ -2298,15 +2297,19 @@ impl Pass<'_> {
         if link.value_text.is_some()
             && !matches!(
                 role,
-                Some("combobox" | "progressbar" | "spinbutton" | "slider")
+                Some("combobox" | "progressbar" | "spinbutton" | "slider" | "separator")
             )
             || link.selected.is_some()
+                && !tree_item
                 && !(n.source_tag == "li" && link.role_field.is_some())
-                && !matches!(role, Some("option" | "tab"))
+                && !(button && link.role_field.is_some())
+                && !(matches!(role, Some("option" | "tab"))
+                    || button && role == Some("gridcell")
+                    || n.source_tag == "div" && matches!(role, Some("row" | "gridcell")))
         {
             return Err(error(
                 n.byte,
-                "aria-valuetext requires combobox, spinbutton or progressbar, and aria-selected requires option or tab"
+                "aria-valuetext requires combobox, spinbutton, slider, separator or progressbar, and aria-selected requires option, tab, row or gridcell"
                     .into(),
             ));
         }
@@ -2360,6 +2363,14 @@ impl Pass<'_> {
         // Implicit HTML role. Keep the authored role separate for getAttribute.
         if search && link.role.is_none() {
             link.role = Some("searchbox".into());
+        }
+        if let Some((dynamic, value)) = &link.role_description {
+            link.data_attrs
+                .push(("aria-roledescription".into(), *dynamic, value.clone()));
+        }
+        if let Some((dynamic, value)) = &link.owns {
+            link.data_attrs
+                .push(("aria-owns".into(), *dynamic, value.clone()));
         }
         self.links.push(link);
         let owned = item.map(str::to_owned);
@@ -2648,39 +2659,6 @@ fn compile_inner(
                 *version = graph.generations.get(site).cloned();
             }
         }
-        for b in &mut link.keys {
-            if b.key == "*" {
-                let types = [
-                    "string", "string", "boolean", "boolean", "boolean", "boolean", "boolean",
-                ];
-                if !c.setup.functions.get(&b.handler).is_some_and(|args| {
-                    args.len() <= types.len()
-                        && args
-                            .iter()
-                            .zip(types)
-                            .all(|(a, t)| a == "_" || a == t || a == "bool" && t == "boolean")
-                }) {
-                    return Err(Diagnostic::new(
-                        path,
-                        &src,
-                        link.byte,
-                        "Expected key, code and shift, ctrl, alt, meta, repeat flags".into(),
-                    ));
-                }
-                continue;
-            }
-            if !c.setup.functions.get(&b.handler).is_some_and(Vec::is_empty) {
-                return Err(Diagnostic::new(
-                    path,
-                    &src,
-                    link.byte,
-                    format!("Expected a zero-argument keyboard handler: {}", b.handler),
-                ));
-            }
-            if let Some((site, _)) = graph.handlers.get(&b.handler) {
-                b.generation = graph.generations.get(site).cloned();
-            }
-        }
         if let Some((site, _)) = &link.model_owner {
             link.generation = graph.generations.get(site).cloned();
         }
@@ -2729,6 +2707,12 @@ fn compile_inner(
             ("aria-pressed", &link.aria_pressed, ValueType::Bool),
             ("aria-modal", &link.aria_modal, ValueType::Bool),
             ("aria-expanded", &link.expanded, ValueType::Bool),
+            (
+                "aria-roledescription",
+                &link.role_description,
+                ValueType::String,
+            ),
+            ("aria-owns", &link.owns, ValueType::String),
             ("aria-controls", &link.controls, ValueType::String),
             (
                 "aria-activedescendant",
@@ -2799,11 +2783,22 @@ fn compile_inner(
                             "aria-disabled" | "aria-selected" | "aria-multiselectable"
                         ) && p.access == Access::Computed
                             && p.ty == ValueType::String
+                        || link.role.as_deref() == Some("treeitem")
+                            && matches!(
+                                attr,
+                                "aria-selected"
+                                    | "aria-expanded"
+                                    | "aria-disabled"
+                                    | "aria-checked"
+                            )
+                            && p.access == Access::Computed
+                            && p.ty == ValueType::String
                         || attr == "aria-pressed"
                             && p.access == Access::Computed
                             && p.ty == ValueType::String
                         || attr == "aria-selected"
-                            && link.role.as_deref() == Some("tab")
+                            && (matches!(link.role.as_deref(), Some("tab" | "row" | "gridcell"))
+                                || link.role_field.is_some())
                             && p.access == Access::Computed
                             && p.ty == ValueType::String
                         || attr == "aria-checked"
@@ -3028,8 +3023,7 @@ fn compile_inner(
         && source.is_none()
         && c.rust.is_none()
         && let Some(link) = pass.links.iter().find(|l| {
-            !l.keys.is_empty()
-                || !l.standard.is_empty()
+            !l.standard.is_empty()
                 || !l.inline.is_empty()
                 || l.list.is_some()
                 || l.text.is_some()
@@ -3234,25 +3228,24 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         let mut attrs = String::new();
         writeln!(
             attrs,
-            "role_field:{:?},keys:&{:?},role:{:?},authored_role:{:?},state:{:?},checked_field:{:?},active_descendant:{:?},value_text:{:?},",
+            "role_field:{:?},role:{:?},authored_role:{:?},state:{:?},checked_field:{:?},active_descendant:{:?},value_text:{:?},",
             link.role_field,
-            link.keys,
             link.role,
             link.authored_role,
             link.expanded
                 .as_ref()
                 .filter(|_| link.role.as_deref() == Some("combobox"))
                 .or(link.selected.as_ref())
-                .or(link.checked.as_ref()),
+                .or(link.checked.as_ref().filter(|_|link.role.as_deref()!=Some("treeitem"))),
             link.checked,link.active_descendant,
             link.value_text
         )
         .unwrap();
         writeln!(
             attrs,
-            "choice_model:{:?},radio_group:{:?},native_choice:{},aria_sort:{:?},aria_current:{:?},inert:{:?},aria_multiselectable:{:?},aria_busy:{:?},aria_pressed:{:?},aria_modal:{:?},dismiss_clear:{},dismiss_within:{},skip_restore:{},viewport_modal:{},expanded:{:?},controls:{:?},aria_disabled:{:?},has_popup:{:?},aria_autocomplete:{:?},popup_gap:{:?},popup_x:{:?},popup_y:{:?},popup_height:{:?},popup_auto_width:{},popup_autofocus:{},popup_placement:{:?},",
+            "choice_model:{:?},radio_group:{:?},native_choice:{},aria_sort:{:?},aria_current:{:?},inert:{:?},aria_multiselectable:{:?},aria_busy:{:?},aria_pressed:{:?},aria_modal:{:?},dismiss_clear:{},dismiss_within:{},skip_restore:{},tab_origin_end:{},viewport_modal:{},expanded:{:?},controls:{:?},aria_disabled:{:?},has_popup:{:?},aria_autocomplete:{:?},popup_gap:{:?},popup_x:{:?},popup_y:{:?},popup_height:{:?},popup_auto_width:{},popup_autofocus:{},popup_placement:{:?},",
             link.choice_model,link.radio_group,matches!(node.primitive.as_str(),"input"|"progress"|"select") && link.editor.is_none(),
-            link.aria_sort,link.aria_current, link.inert, link.aria_multiselectable, link.aria_busy, link.aria_pressed, link.aria_modal,link.dismiss_clear,link.dismiss_within,link.skip_restore,link.viewport_modal, link.expanded, link.controls, link.aria_disabled, link.has_popup,link.aria_autocomplete, link.popup_gap, link.popup_x,link.popup_y,link.popup_height,link.popup_auto_width,link.popup_autofocus,link.popup_placement
+            link.aria_sort,link.aria_current, link.inert, link.aria_multiselectable, link.aria_busy, link.aria_pressed, link.aria_modal,link.dismiss_clear,link.dismiss_within,link.skip_restore,link.tab_origin_end,link.viewport_modal, link.expanded, link.controls, link.aria_disabled, link.has_popup,link.aria_autocomplete, link.popup_gap, link.popup_x,link.popup_y,link.popup_height,link.popup_auto_width,link.popup_autofocus,link.popup_placement
         )
         .unwrap();
         writeln!(
@@ -3279,8 +3272,8 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         .unwrap();
         writeln!(
             attrs,
-            "inline:&{:?},disabled:{:?},readonly:{:?},placeholder:{:?},invalid:{:?},",
-            link.inline, link.disabled, link.readonly, link.placeholder, link.invalid
+            "data_attrs:&{:?},inline:&{:?},disabled:{:?},readonly:{:?},placeholder:{:?},invalid:{:?},",
+            link.data_attrs,link.inline, link.disabled, link.readonly, link.placeholder, link.invalid
         )
         .unwrap();
         write!(
@@ -3309,7 +3302,7 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
             node.relations,
             node.live_styles
                 .iter()
-                .map(|s| s.text_case)
+                .map(|s| s.text_case | (u8::from(s.preserve_spaces) << 2))
                 .collect::<Vec<_>>()
         )
         .unwrap();
@@ -3729,7 +3722,6 @@ fn script_module(
             .chain(l.close.iter())
             .chain(l.reset_action.iter())
             .chain(l.selection.iter().flat_map(|s| s[1..].iter()))
-            .chain(l.keys.iter().map(|k| &k.handler))
             .filter(|e| !e.contains('.'))
         {
             if !c.setup.functions.contains_key(event) {
@@ -3775,9 +3767,13 @@ fn script_module(
         ids.push(format!("\"__rvTrace\":{}", slots.len()));
         slots.push("__rvTrace");
         kinds.push("Kind::String".into());
-        include_str!("trace.js")
+        let redact = links.iter().any(|link| link.password);
+        include_str!("trace.js").replace(
+            "/* @protected */false",
+            if redact { "true" } else { "false" },
+        )
     } else {
-        ""
+        String::new()
     };
     let flags = switches
         .iter()
@@ -3830,7 +3826,6 @@ fn script_module(
                         .iter()
                         .flat_map(|s| s[1..].iter().map(String::as_str)),
                 )
-                .chain(l.keys.iter().map(|k| k.handler.as_str()))
         })
         .filter(|e| !e.contains('.'))
         .collect::<BTreeSet<_>>()
@@ -3863,9 +3858,10 @@ pub use delta::{WatchFrame, WatchState};
 fn web_binding() -> String {
     let source = include_str!("web/scheduler.js");
     let local_steps = format!(
-        "const localPropagation={},documentOnlyEvent={};",
+        "const localPropagation={},documentOnlyEvent={},defaultPassiveTypes={};",
         serde_json::to_string(&ruvue_compiler::events::local_steps()).unwrap(),
-        serde_json::to_string(ruvue_compiler::events::DOCUMENT_ONLY_EVENT).unwrap()
+        serde_json::to_string(ruvue_compiler::events::DOCUMENT_ONLY_EVENT).unwrap(),
+        serde_json::to_string(&ruvue_compiler::events::DEFAULT_PASSIVE_TYPES).unwrap()
     );
     let platform = ruvue_compiler::web_event_adapter();
     let mut out = String::with_capacity(source.len());
@@ -3913,6 +3909,7 @@ const INLINE_STYLE_KEYS: &[&str] = &[
     "flex-basis",
     "flex-grow",
     "flex-shrink",
+    "animation-duration",
     "background",
     "background-image",
     "color",

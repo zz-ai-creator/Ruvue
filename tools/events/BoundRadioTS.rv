@@ -3,7 +3,8 @@ const second=ref(false)
 const group=ref("options:g")
 const second_value=ref("B")
 const message=ref("Log !")
-function changed(e){
+function changed(e:Event){
+  if(!e.target || !("type" in e.target) || !("value" in e.target))throw Error("Unexpected target")
   if(e.target.type!=="radio")return
   const v=e.target.value
   second.value=v==="C"

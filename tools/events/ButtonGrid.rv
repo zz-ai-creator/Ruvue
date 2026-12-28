@@ -1,0 +1,26 @@
+<template>
+ <window width="400px" height="330px">
+  <button>Before</button>
+  <div role="grid" aria-label="Palette" @keydown="key">
+   <div role="row">
+    <button role="gridcell" :aria-selected="picked" tabindex="0" @click="pick()">Blue</button>
+    <button role="gridcell" aria-selected="false" tabindex="-1" disabled>Gray</button>
+   </div>
+   <div role="row" aria-label="Metals">
+    <button role="gridcell" aria-selected="false" @click="other()">Gold</button>
+   </div>
+  </div>
+  <button>After</button>
+  <text>Log {{ log }}!</text>
+ </window>
+</template>
+<script lang="rust">
+#[derive(Default)]
+struct State { picked:bool, log:String }
+impl State {
+ fn key(&mut self,e:KeyboardEvent){if e.keyboard().key=="ArrowRight"{self.log.push('R');}}
+ fn pick(&mut self){self.picked=!self.picked;self.log.push('B');}
+ fn other(&mut self){self.log.push('G');}
+}
+</script>
+<style scoped>button{width:140px;height:38px;}</style>

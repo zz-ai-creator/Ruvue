@@ -1,0 +1,17 @@
+<template>
+ <div>
+  <button id="native" @click="receive">Native</button>
+  <text>Rust{{ log }}!</text>
+ </div>
+</template>
+<script lang="rust">
+#[derive(Default)]
+struct State { log:String }
+impl State {
+ fn receive(&mut self, event:PointerEvent){
+  if event.event_phase()!=2 { self.log.push('?'); return; }
+  if event.default_prevented(){ self.log.push('C'); event.stop_propagation(); }
+  else { self.log.push('T'); event.prevent_default(); }
+ }
+}
+</script>

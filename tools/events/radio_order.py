@@ -14,8 +14,9 @@ with sync_playwright() as pw:
     for direction in ("ltr", "rtl"):
         suffix = "" if direction == "ltr" else "rtl"
         steps = json.loads(Path(__file__).with_name(f"radioorder{suffix}.json").read_bytes())
+        delegated = json.loads(Path(__file__).with_name("adapterorder.json").read_bytes())[-1]["assertVisible"]
         page = browser.new_page()
-        page.set_content(f'<div role="radiogroup" dir="{direction}"></div><output>Log!</output>')
+        page.set_content(f'<div role="radiogroup" dir="{direction}"></div><output>Log!</output><output id="events">Observed!</output>')
         page.evaluate("""()=>{
             const group=document.querySelector("div")
             for(const n of [1,2,3]){
@@ -27,6 +28,14 @@ with sync_playwright() as pw:
                     input.value=n+side
                     input.checked=input.value==="2a"
                 }
+            }
+            let events=""
+            for(const type of ["input","change"]){
+                document.body.addEventListener(type,e=>{
+                    if(e.eventPhase!==3 || e.target.type!=="radio" || !e.target.checked)throw Error("Invalid radio event")
+                    events+=(type==="input"?"I":"C")+e.target.value
+                    document.querySelector("#events").textContent="Observed"+events+"!"
+                })
             }
             let log=""
             group.onchange=e=>document.querySelector("output").textContent="Log"+(log+=e.target.value)+"!"
@@ -41,9 +50,10 @@ with sync_playwright() as pw:
                 assert actual == [value, True], (direction, step, actual)
                 trace.append(value)
             elif action == "assertVisible":
-                assert page.locator("output").inner_text() == value
+                assert page.locator("output").first.inner_text() == value
             else:
                 raise ValueError(step)
+        assert page.locator("#events").inner_text() == delegated
         (OUT / f"radio-order-{direction}.json").write_text(json.dumps([browser.version,trace]))
         print(browser.version, direction, trace)
         page.close()

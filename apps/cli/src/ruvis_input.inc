@@ -78,7 +78,11 @@ impl Preview {
                     .find(|&h| {
                         self.scene
                             .semantics(h)
-                            .is_some_and(|(name, role)| name == label && !matches!(role, Role::Label | Role::Image | Role::Alert | Role::Group | Role::Navigation | Role::List | Role::ListItem))
+                            .is_some_and(|(name, role)| name == label && match role {
+                                Role::ListItem => self.live.mounted.values().any(|m| m.handle == h && m.semantics.index.is_some()),
+                                Role::Label | Role::Image | Role::Alert | Role::Group | Role::Navigation | Role::List => false,
+                                _ => true,
+                            })
                     })
                     .ok_or_else(|| format!("No visible control labelled {label}"))?;
                 self.scene.dispatch(Input::Focus(h));
@@ -168,7 +172,16 @@ impl Preview {
                 } else {
                     return Err("Expected IME preedit, commit or cancel".into());
                 };
-                self.editor_command(edit)?;
+                // Only explicit cancellation may remove the original selection.
+                // Escape and native focus changes retain ordinary cancellation.
+                if matches!(edit, Edit::Cancel) {
+                    let handled = /* @ime_cancel */ self.scene.edit(Edit::Cancel);
+                    if !handled {
+                        return Err("Expected a focused editor".into());
+                    }
+                } else {
+                    self.editor_command(edit)?;
+                }
             }
             "assertComposition" => {
                 let editor = self.current_editor()?;
@@ -385,6 +398,20 @@ impl Preview {
     // Mirror desktop routing: the focused control can consume either phase.
     // Built-in shortcuts, editing and activation run only on unconsumed presses.
     fn route_key(&mut self, event: &ui::KeyInput) -> Check<bool> {
+        if self.current_editor().is_ok_and(ui::Editor::composing) {
+            // Preview exactly once. IME ownership survives changes made by the listener.
+            let owner = self.scene.focused();
+            let allow_cancel = /* @composing_key_decision */ !self.scene.route_key(event);
+            if allow_cancel
+                && event.pressed
+                && event.key == "Escape"
+                && self.scene.focused() == owner
+                && self.current_editor().is_ok_and(ui::Editor::composing)
+            {
+                self.editor_command(Edit::Cancel)?;
+            }
+            return Ok(true);
+        }
         if self.scene.route_key(event) {
             return Ok(true);
         }
@@ -465,6 +492,8 @@ impl Preview {
         if op == "keyDown" {
             self.input.keys.insert(chord.to_owned());
         } else {
+            // Commit press defaults and listener focus before routing the release.
+            self.flush()?;
             event.pressed = false;
             self.route_key(&event)?;
         }
@@ -564,6 +593,9 @@ impl Preview {
                 return self.editor_command(match key {
                     "ArrowLeft" => Edit::Left(shift),
                     "ArrowRight" => Edit::Right(shift),
+                    // Scroll requests have already been routed. An unhandled
+                    // page key is valid and does not edit a text field.
+                    "PageUp" | "PageDown" => return Ok(()),
                     "ArrowUp" if multi => Edit::Up(shift),
                     "ArrowDown" if multi => Edit::Down(shift),
                     "Enter" if multi => Edit::Type("\n".into()),

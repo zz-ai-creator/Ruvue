@@ -44,6 +44,6 @@ During a synchronous listener, `getAttribute` and `hasAttribute` read the latest
 | Draw or export pixels | [Canvas and graphics](guide/graphics.md) | Check the supported 2D operations and pixel limits in the matching CLI. |
 | Manage desktop windows, drawing picks or virtual collections | [Native host extensions](guide/script-host.md) | Track request tickets separately from DOM events. Consume each result once. |
 
-[Layout observations](layout-events.md) explains a binding difference. JavaScript can select content, border or device-pixel content boxes, use a local element as an intersection root and apply positive or negative margins. The current TypeScript declarations expose only `observe(target)`, `borderBoxSize` on size entries and a null root.
+[Layout observations](layout-events.md) covers JavaScript and TypeScript. Both can select content, border or device-pixel content boxes, use a local element as an intersection root and apply positive or negative margins. Check for optional measurements before using them.
 
 For detailed limits on matrices, observers, animation and canvas operations see the [implementation notes in Chinese](script-api.zh-CN.md).

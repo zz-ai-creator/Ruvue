@@ -473,3 +473,173 @@ fn named_grid_metadata_roundtrips_and_rejects_invalid_geometry() {
         view.styles[0].layout.remove(key);
     }
 }
+
+// Use a real document so the complete encoder, lazy row reader and eager
+// decoder see the same source tag, bindings and string pool.
+fn binding_fixture(tag: &str, role: Option<&str>) -> View {
+    let mut view = binary::decode(&example()).unwrap();
+    let node = &mut view.nodes[0];
+    node.source_tag = tag.into();
+    node.tag = match tag {
+        "ul" | "li" => "div",
+        _ => tag,
+    }
+    .into();
+    node.bindings.role = role.map(String::from);
+    node.bindings.authored_role = None;
+    view
+}
+
+fn verify_binding_row(view: View) {
+    let bytes = binary::encode(view).unwrap();
+    let row = binary::Archive::open(&bytes).unwrap().read_node(0).unwrap();
+    let decoded = binary::decode(&bytes).unwrap();
+    assert_eq!(
+        serde_json::to_value(row).unwrap(),
+        serde_json::to_value(&decoded.nodes[0]).unwrap()
+    );
+    assert_eq!(binary::encode(decoded).unwrap(), bytes);
+}
+
+#[test]
+fn dynamic_roles_require_the_source_elements_fallback() {
+    for (tag, role) in [
+        ("button", "menuitem"),
+        ("div", "dialog"),
+        ("div", "listbox"),
+        ("div", "option"),
+        ("ul", "list"),
+        ("li", "listitem"),
+    ] {
+        let mut v = binding_fixture(tag, Some(role));
+        v.nodes[0].bindings.role_field = Some("rvView11".into());
+        verify_binding_row(v);
+    }
+    for (tag, role) in [
+        ("button", "dialog"),
+        ("div", "menuitem"),
+        ("ul", "listitem"),
+        ("li", "list"),
+        ("span", "option"),
+    ] {
+        let mut v = binding_fixture(tag, Some(role));
+        v.nodes[0].bindings.role_field = Some("rvView11".into());
+        assert!(binary::encode(v).is_err());
+    }
+    for field in ["", " ", "rvView11"] {
+        let mut v = binding_fixture("div", Some("dialog"));
+        let b = &mut v.nodes[0].bindings;
+        b.role_field = Some(field.into());
+        if field == "rvView11" {
+            b.authored_role = Some("dialog".into());
+        }
+        assert!(binary::encode(v).is_err());
+    }
+}
+
+#[test]
+fn editable_combobox_notifications_do_not_require_select_state() {
+    for (tag, editor, password, choice) in [
+        ("input", true, false, false),
+        ("input", false, false, false),
+        ("button", true, false, false),
+        ("select", true, false, false),
+        ("input", true, true, false),
+        ("input", true, false, true),
+    ] {
+        let mut v = binding_fixture(tag, Some("combobox"));
+        let b = &mut v.nodes[0].bindings;
+        b.editor = editor.then(|| "rvView4".into());
+        b.password = password;
+        b.choice_model = choice.then(|| "rvView5".into());
+        b.standard = [
+            "focus",
+            "beforeinput",
+            "input.capture",
+            "change.once",
+            "click",
+            "keydown",
+        ]
+        .into_iter()
+        .map(|name| (name.into(), "onEdit".into(), None))
+        .collect();
+        if tag == "input" && editor && !password && !choice {
+            verify_binding_row(v);
+        } else {
+            assert!(binary::encode(v).is_err());
+        }
+    }
+}
+
+#[test]
+fn aria_projection_metadata_is_unique_and_bounded() {
+    for name in ["aria-owns", "aria-roledescription"] {
+        for bound in [false, true] {
+            let mut v = binding_fixture("div", None);
+            v.nodes[0].bindings.data_attrs = vec![
+                (name.into(), bound, "rvView11".into()),
+                ("data-free".into(), false, "".into()),
+            ];
+            verify_binding_row(v);
+        }
+        for text in ["", "two tokens", "repeat"] {
+            let mut v = binding_fixture("div", None);
+            let b = &mut v.nodes[0].bindings;
+            b.data_attrs = vec![(name.into(), true, text.into())];
+            if text == "repeat" {
+                b.data_attrs.push((name.into(), false, "id".into()));
+            }
+            assert!(binary::encode(v).is_err());
+        }
+    }
+    for name in ["aria-level", "aria-unknown", "aria-controls", "owns"] {
+        let mut v = binding_fixture("div", None);
+        v.nodes[0].bindings.data_attrs = vec![(name.into(), false, "one".into())];
+        assert!(binary::encode(v).is_err());
+    }
+}
+
+#[test]
+fn input_type_metadata_remains_literal_and_matches_password_mode() {
+    for (tag, dynamic, kind, password, valid) in [
+        ("input", false, "text", false, true),
+        ("input", false, "password", true, true),
+        ("input", false, "password", false, false),
+        ("input", false, "text", true, false),
+        ("input", true, "text", false, false),
+        ("input", false, "file", false, false),
+        ("div", false, "text", false, false),
+    ] {
+        let mut v = binding_fixture(tag, None);
+        let b = &mut v.nodes[0].bindings;
+        b.editor = Some("rvView4".into());
+        b.password = password;
+        b.data_attrs = vec![("type".into(), dynamic, kind.into())];
+        if valid {
+            verify_binding_row(v);
+        } else {
+            assert!(binary::encode(v).is_err());
+        }
+    }
+}
+
+#[test]
+fn duplicate_input_type_is_rejected_even_across_other_attributes() {
+    for (first, second) in [
+        ("text", "text"),
+        ("text", "email"),
+        ("email", "text"),
+        ("password", "password"),
+    ] {
+        let mut v = binding_fixture("input", None);
+        let b = &mut v.nodes[0].bindings;
+        b.editor = Some("rvView4".into());
+        b.password = first == "password";
+        b.data_attrs = vec![
+            ("type".into(), false, first.into()),
+            ("data-label".into(), false, "sample".into()),
+            ("type".into(), false, second.into()),
+        ];
+        assert!(binary::encode(v).is_err(), "{first} then {second}");
+    }
+}

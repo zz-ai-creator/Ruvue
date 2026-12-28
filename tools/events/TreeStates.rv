@@ -1,0 +1,23 @@
+<template>
+  <window width="360px" height="240px">
+    <button @click="cycle()">Cycle</button>
+    <div role="tree" aria-label="Work" aria-multiselectable="true">
+      <div role="treeitem" tabindex="0" aria-level="1" aria-posinset="1" aria-setsize="-1" :aria-selected="selection" :aria-expanded="opened" aria-checked="mixed">
+        <span>Parent</span>
+        <div v-if="open" role="group">
+          <div role="treeitem" tabindex="-1" aria-level="2" aria-disabled="true">Child</div>
+        </div>
+      </div>
+    </div>
+    <button>After</button>
+  </window>
+</template>
+<script lang="rust">
+#[derive(Default)]
+struct State { phase: i32, open: bool }
+impl State {
+    fn cycle(&mut self){ self.phase=(self.phase+1)%3; self.open=self.phase==2; }
+    fn selection(&self)->Option<bool> { (self.phase>0).then_some(self.open) }
+    fn opened(&self)->Option<bool> { self.selection() }
+}
+</script>

@@ -1,0 +1,1 @@
+[{"tree":true},{"key":"Tab"},{"assertFocused":"Before"},{"key":"Tab"},{"assertFocused":"Name"},{"key":"ArrowRight"},{"key":"Enter"},{"key":"Space"},{"assertVisible":"Log FR!"},{"key":"Tab"},{"assertFocused":"Report"},{"clickAt":[40,168]},{"assertFocused":"Small"},{"assertVisible":"Log FRFFC!"},{"tree":true}]

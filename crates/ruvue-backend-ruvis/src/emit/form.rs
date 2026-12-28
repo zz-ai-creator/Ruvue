@@ -7,7 +7,7 @@ use ruvue_compiler::{Attribute, Setup};
 pub(super) fn entries(n: &mut UiNode) {
     let choice =
         n.source_tag == "input" && matches!(n.attribute("type"), Some("checkbox" | "radio"));
-    if !n.imported && n.source_tag == "button" {
+    if !n.imported && (n.source_tag == "button" || choice) {
         for (attr, key) in [("name", "$entryName"), ("value", "$entryValue")] {
             if let Some(value) = n
                 .attributes
@@ -25,22 +25,17 @@ pub(super) fn entries(n: &mut UiNode) {
             }
         }
     } else if !n.imported
-        && (choice || matches!(n.tag.as_str(), "input" | "button" | "select" | "textarea"))
+        && matches!(n.tag.as_str(), "input" | "button" | "select" | "textarea")
         && let Some(name) = n
             .attribute("name")
             .filter(|s| !s.is_empty())
             .map(str::to_owned)
-            // Unnamed choices still expose their value to event delegation.
-            // An empty name keeps them out of FormData.
-            .or_else(|| choice.then(String::new))
     {
-        let fallback = if choice { "on" } else { "" };
-        let value = if n.tag == "button" || fallback == "on" {
-            n.attribute("value").unwrap_or(fallback)
+        let value = if n.tag == "button" {
+            n.attribute("value").unwrap_or_default().to_owned()
         } else {
-            ""
-        }
-        .to_owned();
+            String::new()
+        };
         for (key, value) in [("$entryName", name), ("$entryValue", value)] {
             n.attributes.push(Attribute {
                 role: Role::DefaultAction,

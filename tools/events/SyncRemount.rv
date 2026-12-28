@@ -1,0 +1,50 @@
+<template>
+  <window width="460px" height="300px">
+    <button v-if="!hidden" id="port" @notify="receive">Target</button>
+    <button id="swap" @click="toggle()">Toggle</button>
+    <button id="check" @click="check">Check</button>
+    <text>Log {{ log }}.</text>
+  </window>
+</template>
+<script lang="rust">
+#[derive(Default)]
+struct State { log:String, hidden:bool, saved:Option<WebElement> }
+impl State {
+    fn toggle(&mut self, tasks:&mut Tasks<Self>) {
+        if !self.hidden {
+            self.saved = tasks.host().document().get_element_by_id("port");
+        }
+        self.hidden = !self.hidden;
+    }
+    fn check(&mut self, event:Event, tasks:&mut Tasks<Self>) {
+        let doc = tasks.host().document();
+        let current = doc.get_element_by_id("port");
+        assert_eq!(current.is_none(), self.hidden);
+        let mut target = event.target().as_element().unwrap();
+        target.clone_from(self.saved.as_ref().unwrap());
+        assert!(!target.is_connected());
+        let before = self.log.clone();
+        let init = EventInit { cancelable:true, ..Default::default() };
+        let stale = target.dispatch_event(CustomEvent::new("notify","old".into(),init));
+        assert_eq!(stale,Err(WebError::Disconnected));
+        assert_eq!(self.log,before);
+        self.log.push('X');
+        if let Some(fresh) = current {
+            assert!(fresh.is_connected());
+            let result = fresh.dispatch_event(CustomEvent::new("notify","new".into(),init));
+            assert_eq!(result,Ok(false));
+            assert_eq!(self.log,format!("{before}XN"));
+            assert!(!target.is_connected());
+            self.log.push('R');
+        }
+        assert_eq!(event.current_target().unwrap().id,"check");
+        assert!(!event.default_prevented());
+    }
+    fn receive(&mut self, event:Event) {
+        assert_eq!(event.detail(),"new");
+        assert_eq!(event.target().id,"port");
+        self.log.push('N');
+        event.prevent_default();
+    }
+}
+</script>

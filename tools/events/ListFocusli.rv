@@ -1,0 +1,26 @@
+<template>
+<window width="420px" height="320px">
+<button>Before</button>
+<ul role="list">
+<li role="listitem" aria-labelledby="title" aria-describedby="body" tabindex="0" @keydown="key">
+<div id="title">Title</div><div id="body">Body text</div>
+</li>
+<li role="listitem" id="second" aria-label="Hidden stop" tabindex="-1">Second</li>
+<li role="listitem" aria-label="Passive">Third</li>
+</ul>
+<button>After</button>
+<div>Log{{ log }}!</div>
+</window></template>
+<script lang="rust">
+#[derive(Default)]
+struct State { log:String }
+impl State {
+ fn key(&mut self,e:KeyboardEvent,tasks:&mut Tasks<Self>) {
+   if e.keyboard().key=="Home" {tasks.host().document().get_element_by_id("second").unwrap().focus();}
+   if e.keyboard().key=="Enter" {self.log.push('E');}
+ }
+}
+</script>
+<style scoped>
+
+</style>

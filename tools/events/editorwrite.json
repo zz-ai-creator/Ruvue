@@ -1,0 +1,83 @@
+[
+  {
+    "focus": "Field"
+  },
+  {
+    "keyDown": "ArrowUp"
+  },
+  {
+    "assertVisible": "Observed Q😀-3-3-false!"
+  },
+  {
+    "tree": true
+  },
+  {
+    "keyUp": "ArrowUp"
+  },
+  {
+    "key": "ArrowDown"
+  },
+  {
+    "assertVisible": "Observed Q😀-0-0-true!"
+  },
+  {
+    "key": "PageUp"
+  },
+  {
+    "assertVisible": "Observed ab-2-2-true!"
+  },
+  {
+    "tree": true
+  },
+  {
+    "key": "PageDown"
+  },
+  {
+    "assertVisible": "Observed final-5-5-false!"
+  },
+  {
+    "focus": "Password"
+  },
+  {
+    "key": "ArrowUp"
+  },
+  {
+    "assertVisible": "State seed and old!"
+  },
+  {
+    "assertVisible": "Events !"
+  },
+  {
+    "tree": true
+  },
+  {
+    "click": "Replace"
+  },
+  {
+    "assertVisible": "State bound and old!"
+  },
+  {
+    "tree": true
+  },
+  {
+    "focus": "Field"
+  },
+  {
+    "key": "End"
+  },
+  {
+    "key": "x"
+  },
+  {
+    "focus": "Replace"
+  },
+  {
+    "assertVisible": "State boundx and old!"
+  },
+  {
+    "assertVisible": "Events IC!"
+  },
+  {
+    "tree": true
+  }
+]

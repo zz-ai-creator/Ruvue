@@ -4,12 +4,13 @@ const shown=ref(false)
 const log=ref("")
 const visits=ref(0)
 function focused(){visits.value+=1}
-let saved=null
+let saved:ReturnType<typeof document.getElementById>=null
 function toggle(){
   if(shown.value)saved=document.getElementById("entry")
   shown.value=!shown.value
 }
 function probe(){
+  if(!saved)throw Error("Missing saved entry")
   saved.focus()
   log.value+=!saved.isConnected && document.activeElement?.id==="check"?"K":"X"
   document.getElementById("entry")?.focus()

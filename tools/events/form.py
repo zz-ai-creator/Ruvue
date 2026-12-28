@@ -72,6 +72,13 @@ def activation(browser, vue):
         return trace;
     }""")
     assert direct == result, (direct, result)
+    nonactivating = page.evaluate("""()=>{
+        window.trace=[];
+        document.getElementById("send").dispatchEvent(new WheelEvent("click"));
+        document.getElementById("resetter").dispatchEvent(new DragEvent("click"));
+        return trace;
+    }""")
+    assert nonactivating == ["C", "C"], (vue, nonactivating)
     page.close()
     return result
 

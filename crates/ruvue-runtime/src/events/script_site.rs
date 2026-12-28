@@ -35,6 +35,19 @@ pub struct ScriptChoice {
     row: String,
 }
 impl Router {
+    /// Snapshot a global phase without creating targets during a read.
+    #[doc(hidden)]
+    pub fn script_environment_phase(&self, name: &str, capture: bool, window: bool) -> Vec<String> {
+        let Some(targets) = self.environment.get() else {
+            return Vec::new();
+        };
+        ScriptListeners(Rc::downgrade(&self.nodes)).phase(
+            targets[usize::from(window)],
+            name,
+            capture,
+        )
+    }
+
     #[doc(hidden)]
     pub fn script_choice(&self, at: Element, model: &str, row: &str) -> ScriptChoice {
         ScriptChoice {
@@ -124,11 +137,6 @@ impl ScriptSite {
     pub(crate) fn alive(&self) -> bool {
         self.listener.upgrade().is_some_and(|l| !l.removed.get())
     }
-    pub(crate) fn token(&self, name: &str, capture: bool) -> Option<String> {
-        let l = self.listener.upgrade()?;
-        (!l.removed.get() && l.options.capture == capture && l.kind.spec().name == name)
-            .then(|| l.id.0.to_string())
-    }
     pub(crate) fn claim(
         &self,
         id: u64,
@@ -146,7 +154,7 @@ impl ScriptSite {
         // Only identity equality is used by .self. The full path and detail
         // never leave the VM. Only copy the fields needed by template guards.
         let mut event = Event::custom(
-            l.kind.spec().name,
+            l.custom_name.as_deref().unwrap_or(l.kind.spec().name),
             (),
             EventInit {
                 bubbles,
@@ -165,6 +173,7 @@ impl ScriptSite {
             event.data = Data::Keyboard(Key {
                 key: key.clone(),
                 code: String::new(),
+                location: 0,
                 repeat: false,
                 is_composing: false,
                 modifiers,
@@ -177,8 +186,7 @@ impl ScriptSite {
             });
         }
         event.prevented.set(canceled);
-        let stopped = Cell::new(false);
-        let immediate = Cell::new(false);
+        event.target.set(Some(target));
         let same = target == self.at;
         let path = [target, self.at];
         let ctx = Context {
@@ -189,11 +197,8 @@ impl ScriptSite {
             script_path: None,
             reaches_document: true,
             first_listener: None,
-            passive: l.options.passive,
             transfer_output: None,
             drag_access: None,
-            stopped: &stopped,
-            immediate: &immediate,
             phase: if same {
                 Phase::Target
             } else if l.options.capture {
@@ -202,6 +207,9 @@ impl ScriptSite {
                 Phase::Bubble
             },
         };
+        event
+            .current
+            .set(Some((self.at, ctx.phase, l.options.passive)));
         let invoke = passes(&ctx, &self.binding) && !ctx.apply_controls(&self.action);
         let click = invoke
             && event_binding::template_click(&self.action, event.default_prevented()) == Some(true)
@@ -219,8 +227,8 @@ impl ScriptSite {
             },
             self.row.clone(),
             [
-                stopped.get(),
-                immediate.get(),
+                event.stopped.get(),
+                event.immediate.get(),
                 event.default_prevented(),
                 l.options.passive,
                 click,
@@ -229,9 +237,80 @@ impl ScriptSite {
     }
 }
 
+/// The VM owns callbacks, never the order of element listeners. No active
+/// borrow or strong reference survives this per-phase snapshot.
+#[derive(Default)]
+pub(crate) struct ScriptListeners(Weak<RefCell<HashMap<Element, Node>>>);
+impl ScriptListeners {
+    pub(crate) fn attach(&mut self, router: &Router) {
+        if self.0.as_ptr() != Rc::as_ptr(&router.nodes) {
+            self.0 = Rc::downgrade(&router.nodes);
+        }
+    }
+    pub(crate) fn phase(&self, at: Element, name: &str, capture: bool) -> Vec<String> {
+        let Some(nodes) = self.0.upgrade() else {
+            return Vec::new();
+        };
+        let nodes = nodes.borrow();
+        let Some(node) = nodes.get(&at) else {
+            return Vec::new();
+        };
+        let kind = Kind::parse(name).unwrap_or(Kind::Custom);
+        node.listeners
+            .iter()
+            .filter(|l| !l.removed.get() && l.matches(kind, name, capture))
+            .map(|l| l.id.0.to_string())
+            .collect()
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    fn phase_token(site: &ScriptSite, name: &str, capture: bool) -> Option<String> {
+        let listeners = ScriptListeners(site.nodes.clone());
+        let mut tokens = listeners.phase(site.at, name, capture);
+        assert!(tokens.len() <= 1);
+        tokens.pop()
+    }
+
     use super::*;
+
+    #[test]
+    fn global_script_phase_keeps_router_order_and_scope() {
+        let router = Router::default();
+        let read = |capture, window| router.script_environment_phase("click", capture, window);
+        assert!(read(false, false).is_empty());
+        assert!(router.environment.get().is_none());
+        let listen = |window, capture| {
+            router
+                .listen(
+                    router.environment_target(window),
+                    Kind::Click,
+                    Options {
+                        capture,
+                        ..Default::default()
+                    },
+                    |_, _| {},
+                )
+                .unwrap()
+        };
+        let a = listen(false, false);
+        let b = listen(true, false);
+        let c = listen(false, true);
+        let d = listen(false, false);
+        let token = |t: Token| t.sequence().to_string();
+        let snapshot = read(false, false);
+        router.remove(router.environment_target(false), a);
+        assert_eq!(snapshot, [token(a), token(d)]);
+        assert_eq!(read(false, false), [token(d)]);
+        assert_eq!(read(true, false), [token(c)]);
+        assert_eq!(read(false, true), [token(b)]);
+        assert!(
+            router
+                .script_environment_phase("Click", false, false)
+                .is_empty()
+        );
+    }
 
     #[test]
     fn nested_checkbox_claims_restore_mixed_state_and_expire_with_node() {
@@ -270,7 +349,7 @@ mod tests {
         let link = site
             .script_site(&router, binding, "", "", "@clickUnlessCanceled")
             .unwrap();
-        let id = link.token("keyup", false).unwrap().parse().unwrap();
+        let id = phase_token(&link, "keyup", false).unwrap().parse().unwrap();
         let requested = |canceled| {
             link.claim(
                 id,
@@ -292,6 +371,33 @@ mod tests {
         assert!(requested(false));
     }
     #[test]
+    fn custom_template_claims_match_the_registered_type_and_phase() {
+        let router = Router::default();
+        let node = router.mount(None).unwrap();
+        let mut site = Site::default();
+        let plan =
+            event_binding::lower("@$custom:notice.capture.once.prevent", Handler::Any, 0).unwrap();
+        let binding = plan.binding.clone();
+        site.install(&router, node, plan, |_, _| panic!("VM owns invocation"))
+            .unwrap();
+        let listener = site
+            .script_site(&router, binding, "method", "row", "handler")
+            .unwrap();
+        for other in ["", "Notice", "click", "probe"] {
+            assert_eq!(phase_token(&listener, other, true), None);
+        }
+        assert_eq!(phase_token(&listener, "notice", false), None);
+        let token = phase_token(&listener, "notice", true)
+            .unwrap()
+            .parse()
+            .unwrap();
+        let (_, _, flags) = listener
+            .claim(token, node, [true, true, false, false], &Default::default())
+            .unwrap();
+        assert!(flags[2]);
+        assert_eq!(phase_token(&listener, "notice", true), None);
+    }
+    #[test]
     fn removed_and_reentrant_template_claims_share_the_router_token() {
         let router = Router::default();
         let parent = router.mount(None).unwrap();
@@ -306,13 +412,16 @@ mod tests {
                 .unwrap()
         };
         let old = bind("@click");
-        let id = old.token("click", false).unwrap().parse().unwrap();
+        let id = phase_token(&old, "click", false).unwrap().parse().unwrap();
         let active = bind("@click.capture.stop.self.once");
         let flags = [true, true, false, false];
         assert!(old.claim(id, child, flags, &Default::default()).is_none());
-        assert!(active.token("click", false).is_none());
-        assert!(active.token("Click", true).is_none());
-        let token = active.token("click", true).unwrap().parse().unwrap();
+        assert!(phase_token(&active, "click", false).is_none());
+        assert!(phase_token(&active, "Click", true).is_none());
+        let token = phase_token(&active, "click", true)
+            .unwrap()
+            .parse()
+            .unwrap();
         let (name, _, effects) = active
             .claim(token, child, flags, &Default::default())
             .unwrap();

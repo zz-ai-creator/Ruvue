@@ -1,0 +1,1 @@
+[{"tree":true},{"key":"Tab"},{"assertFocused":"Cycle"},{"key":"Enter"},{"tree":true},{"key":"Tab"},{"tree":true},{"key":"Space"},{"assertVisible":"Log C!"},{"tree":true},{"key":"Tab"},{"assertFocused":"Draft"},{"key":"Tab"},{"assertFocused":"After"},{"clickAt":[6,44]},{"assertVisible":"Log CC!"},{"tree":true},{"click":"Cycle"},{"tree":true}]

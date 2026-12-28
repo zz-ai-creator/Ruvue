@@ -177,7 +177,7 @@ def exercise(cli, root, inline):
     rust = ('#[derive(Default)] struct State{count:i32}\r\n'
             'impl State{fn step(&mut self){/* 🖌 */self.count+=1;}\r\n'
             'fn display(&self)->i32{self.count}}\r\n')
-    prefix = '<template><window><button @click="step">你好 {{ display }}</button></window></template>'
+    prefix = '<template><window><button @click="step()">你好 {{ display }}</button></window></template>'
     suffix = '<style scoped>button { width:120px; }</style>'
     script = f'<script lang="rust">{rust}</script>' if inline else '<script lang="rust" src="./lib.rs"></script>'
     original = prefix + script + suffix

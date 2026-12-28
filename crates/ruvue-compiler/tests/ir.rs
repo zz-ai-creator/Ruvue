@@ -192,3 +192,56 @@ fn bound_data_state_selectors_keep_each_equality_operand() {
         );
     }
 }
+
+#[test]
+fn named_custom_listeners_keep_their_dom_type_and_modifiers() {
+    let parse = |ty: &str| {
+        let mut component = compile(
+            &format!(
+                r#"<template><div @notice.capture.once="take"/></template>
+<script setup lang="ts">
+function take(e: {ty}) {{ console.log(e.type) }}
+</script>"#
+            ),
+            Path::new("."),
+        )?;
+        lower_bindings(&mut component, |_, _| None)?;
+        Ok::<_, Error>(component)
+    };
+    for ty in [
+        "Event",
+        "CustomEvent",
+        "CustomEvent<string>",
+        "CustomEvent<{id: number}>",
+    ] {
+        let component = parse(ty).unwrap();
+        let attr = &component.root.attributes[0];
+        assert_eq!(attr.role, Role::NativeListener);
+        assert_eq!(attr.name, "$custom:notice.capture.once");
+    }
+    for ty in [
+        "MouseEvent",
+        "CustomEvent<string> | MouseEvent",
+        "CustomEvent<number, string>",
+    ] {
+        assert!(parse(ty).is_err(), "{ty}");
+    }
+}
+
+#[test]
+fn custom_dom_listener_does_not_capture_component_notifications() {
+    let mut component = compile(
+        r#"<template><Child @notice="take"/></template>
+<script setup lang="ts">
+import Child from "./Child.rv"
+function take(payload: string) { console.log(payload) }
+</script>"#,
+        Path::new("."),
+    )
+    .unwrap();
+    assert!(component.root.imported);
+    lower_bindings(&mut component, |_, _| None).unwrap();
+    let listener = &component.root.attributes[0];
+    assert_eq!(listener.name, "notice");
+    assert_eq!(listener.role, Role::Event);
+}

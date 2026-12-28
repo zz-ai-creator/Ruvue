@@ -1,0 +1,137 @@
+[
+  {
+    "click": "Send"
+  },
+  {
+    "assertVisible": "Log STPRBCTPRBAO."
+  },
+  {
+    "assertVisible": "Count 1."
+  },
+  {
+    "click": "Send"
+  },
+  {
+    "assertVisible": "Log STPRBCTPRBAO."
+  },
+  {
+    "assertVisible": "Count 2."
+  },
+  {
+    "focus": "Send"
+  },
+  {
+    "assertVisible": "Count 2."
+  },
+  {
+    "assertVisible": "Log STPRBCTPRBAO."
+  },
+  {
+    "keyDown": "Enter"
+  },
+  {
+    "assertVisible": "Count 3."
+  },
+  {
+    "assertVisible": "Log STPRBCTPRBAO."
+  },
+  {
+    "keyUp": "Enter"
+  },
+  {
+    "assertVisible": "Count 3."
+  },
+  {
+    "assertVisible": "Log STPRBCTPRBAO."
+  },
+  {
+    "keyDown": "Space"
+  },
+  {
+    "assertVisible": "Count 3."
+  },
+  {
+    "assertVisible": "Log STPRBCTPRBAO."
+  },
+  {
+    "keyUp": "Space"
+  },
+  {
+    "assertVisible": "Count 4."
+  },
+  {
+    "assertVisible": "Log STPRBCTPRBAO."
+  },
+  {
+    "pointerDown": [
+      220,
+      35
+    ]
+  },
+  {
+    "assertVisible": "Count 4."
+  },
+  {
+    "assertVisible": "Log STPRBCTPRBAO."
+  },
+  {
+    "pointerMove": [
+      220,
+      150
+    ]
+  },
+  {
+    "assertVisible": "Count 4."
+  },
+  {
+    "assertVisible": "Log STPRBCTPRBAO."
+  },
+  {
+    "pointerUp": [
+      220,
+      150
+    ]
+  },
+  {
+    "assertVisible": "Count 4."
+  },
+  {
+    "assertVisible": "Log STPRBCTPRBAO."
+  },
+  {
+    "pointerMove": [
+      220,
+      35
+    ]
+  },
+  {
+    "assertVisible": "Count 4."
+  },
+  {
+    "assertVisible": "Log STPRBCTPRBAO."
+  },
+  {
+    "pointerDown": [
+      220,
+      35
+    ]
+  },
+  {
+    "assertVisible": "Count 4."
+  },
+  {
+    "assertVisible": "Log STPRBCTPRBAO."
+  },
+  {
+    "pointerUp": [
+      220,
+      35
+    ]
+  },
+  {
+    "assertVisible": "Count 5."
+  },
+  {
+    "assertVisible": "Log STPRBCTPRBAO."
+  }
+]

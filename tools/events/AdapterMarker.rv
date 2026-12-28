@@ -1,0 +1,5 @@
+<template><text>Mounted</text></template>
+<script lang="rust">
+#[derive(Default)]
+struct State {}
+</script>

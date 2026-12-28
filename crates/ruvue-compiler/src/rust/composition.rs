@@ -115,7 +115,8 @@ impl Module {
     pub(crate) fn lazy_assignment(&mut self, setup: &mut Setup, a: &Attribute) -> Result<String> {
         let target = self.writable(&a.value, Type::String, a.byte)?;
         let value = Expr::Local(self.local_count(), Type::String);
-        Ok(self.register(setup, String::new(), vec![value], Some(target), None))
+        let key = format!("__rvTextModel{}", self.plan.events.len());
+        Ok(self.insert_event(setup, key, String::new(), vec![value], Some(target), None))
     }
     pub(crate) fn model(&mut self, setup: &mut Setup, a: &Attribute, ty: Type) -> Result<String> {
         if !self.scope.rows.is_empty() {
@@ -136,6 +137,61 @@ impl Module {
             value_type(ty),
         ))
     }
+    pub(crate) fn adapter_listener(
+        &mut self,
+        setup: &mut Setup,
+        wrapper: Setup,
+        symbol: String,
+        fields: Option<&'static [(&'static str, Type)]>,
+        choice: bool,
+    ) -> String {
+        let module = self.plan.sites[self.scope.site].module;
+        let script = if module == 0 {
+            &mut *self
+        } else {
+            &mut self.modules[module - 1]
+        };
+        // Use the same event projection and control hooks as standalone scripts.
+        // This wrapper lives in the setup closure of the module owning the listener.
+        script.adapter_dynamic_fields |= wrapper.dynamic_event_helper;
+        script
+            .adapter
+            .as_mut()
+            .expect("script listener owner")
+            .push_str(&wrapper.code);
+        script.script_args.insert(symbol.clone(), vec![]);
+        // The event kind is only known on dispatch. Do not freeze the operand
+        // count to the initial binding, or leak the row locals to the script.
+        let Some(fields) = fields else {
+            let key = format!("rvOnScriptDynamic{}", self.plan.events.len());
+            return self.insert_event(setup, key, symbol, vec![], None, None);
+        };
+        let locals = self.local_count();
+        let editor = fields == ruvue_view::event_binding::EDITOR_INPUT;
+        let value = matches!(fields, [("target.value", _)]);
+        let reserve_choice = choice || editor || value;
+        let extra = if reserve_choice {
+            ruvue_view::event_binding::CHOICE_FIELDS
+        } else {
+            &[]
+        };
+        let args = fields
+            .iter()
+            .chain(editor.then_some(&("isInputEvent", Type::Bool)))
+            .chain(extra)
+            .chain(reserve_choice.then_some(&("target.type", Type::String)))
+            .chain(ruvue_view::event_binding::COMMON)
+            .enumerate()
+            .map(|(i, (_, ty))| Expr::Local(locals + i, *ty))
+            .collect();
+        let previous = self
+            .scope
+            .native_fields
+            .replace(if choice { extra } else { fields });
+        let key = self.register_projection(setup, symbol, args, None, None, true);
+        self.scope.native_fields = previous;
+        key
+    }
     fn register(
         &mut self,
         setup: &mut Setup,
@@ -144,11 +200,24 @@ impl Module {
         assign: Option<Target>,
         next: Option<String>,
     ) -> String {
+        self.register_projection(setup, name, args, assign, next, false)
+    }
+    fn register_projection(
+        &mut self,
+        setup: &mut Setup,
+        name: String,
+        args: Vec<Expr>,
+        assign: Option<Target>,
+        next: Option<String>,
+        script_listener: bool,
+    ) -> String {
         // One native dispatch projects operands for the entire call sequence.
         // A serialized path also fills the live handle's reserved operand.
         let action = self.current().actions.get(&name);
         let tail = next.as_deref().unwrap_or("");
-        let prefix = if !self.scope.common_event
+        let prefix = if script_listener {
+            "rvOnScript"
+        } else if !self.scope.common_event
             || action.is_none_or(|a| {
                 a.event_path.is_some() || (a.event_index.is_some() && a.live_event.is_none())
             })
@@ -163,11 +232,29 @@ impl Module {
         // Delegated editor listeners reserve typed slots even for a descendant
         // whose input is a plain Event. Keep the common snapshot at a fixed offset.
         let projection = match self.scope.native_fields {
+            Some(fields)
+                if prefix == "rvOnScript" && fields == ruvue_view::event_binding::CHOICE_FIELDS =>
+            {
+                "Choice"
+            }
             Some(fields) if fields == ruvue_view::event_binding::EDITOR_INPUT => "Editor",
-            Some([("target.value", _)]) if self.scope.common_event => "Value",
+            Some([("target.value", _)]) if self.scope.common_event || prefix == "rvOnScript" => {
+                "Value"
+            }
             _ => "",
         };
         let key = format!("{prefix}{projection}{}", self.plan.events.len());
+        self.insert_event(setup, key, name, args, assign, next)
+    }
+    fn insert_event(
+        &mut self,
+        setup: &mut Setup,
+        key: String,
+        name: String,
+        args: Vec<Expr>,
+        assign: Option<Target>,
+        next: Option<String>,
+    ) -> String {
         self.plan.events.insert(
             key.clone(),
             Event {
@@ -253,17 +340,20 @@ impl Module {
             params
                 .iter()
                 .enumerate()
-                .map(|(i, ty)| match ty.as_str() {
-                    "string" => Ok(Type::String),
-                    "bool" => Ok(Type::Bool),
-                    "int" => Ok(Type::Int),
-                    "float" => Ok(payload
-                        .get(i)
-                        .copied()
-                        .filter(|t| matches!(t, Type::F32 | Type::Int))
-                        .unwrap_or(Type::F64)),
-                    "_" => payload.get(i).copied().ok_or_else(bad),
-                    _ => Err(bad()),
+                .map(|(i, ty)| {
+                    Ok(Some(match ty.as_str() {
+                        "string" => Ok(Type::String),
+                        "bool" => Ok(Type::Bool),
+                        "int" => Ok(Type::Int),
+                        "float" => Ok(payload
+                            .get(i)
+                            .copied()
+                            .filter(|t| matches!(t, Type::F32 | Type::Int))
+                            .unwrap_or(Type::F64)),
+                        "_" if arguments.is_some() => return Ok(None),
+                        "_" => payload.get(i).copied().ok_or_else(bad),
+                        _ => Err(bad()),
+                    }?))
                 })
                 .collect::<Result<Vec<_>>>()?
         } else {
@@ -272,7 +362,10 @@ impl Module {
                 .get(name)
                 .ok_or_else(bad)?
                 .args
-                .clone()
+                .iter()
+                .copied()
+                .map(Some)
+                .collect()
         };
         let snapshot = self.current().actions.get(name).and_then(|a| a.event_index);
         let live_type = self
@@ -399,7 +492,11 @@ impl Module {
             return Err(Error::new(at,"Pass $event.dataTransfer to the DataTransfer parameter of a drag listener"));
         }
         for (expr, ty) in args.iter().zip(expected) {
-            self.check(expr, ty, at)?;
+            if let Some(ty) = ty {
+                self.check(expr, ty, at)?;
+            } else {
+                expr.ty(&self.types()).map_err(|e| Error::new(at, e))?;
+            }
         }
         Ok(self.register(setup, name.into(), args, None, next))
     }
@@ -504,12 +601,7 @@ impl Module {
             )
         };
         let i = self.writable(&a.value, t, a.byte)?;
-        let next = n
-            .attribute_node("@change")
-            .filter(|_| role == "switch")
-            .map(|a| self.handler(setup, &a.value, &[t], a.byte))
-            .transpose()?;
-        let handler = self.register(setup, String::new(), vec![assign], Some(i), next);
+        let handler = self.register(setup, String::new(), vec![assign], Some(i), None);
         if radio {
             // Group by the model owner, not by the individual option's loop.
             let site = self.scope.site;
@@ -529,10 +621,8 @@ impl Module {
             };
             n.attributes.push(attr(":$radio", &group, n.byte));
         }
-        n.attributes.retain(|a| {
-            !matches!(a.spelling.as_str(), "v-model" | ":value")
-                && (role != "switch" || a.spelling != "@change")
-        });
+        n.attributes
+            .retain(|a| !matches!(a.spelling.as_str(), "v-model" | ":value"));
         lower_choice(n, &role, radio);
         n.attributes.extend([
             attr("role", semantic_role, n.byte),

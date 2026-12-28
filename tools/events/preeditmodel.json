@@ -1,0 +1,97 @@
+[
+  {
+    "focus": "Name"
+  },
+  {
+    "ime": {
+      "preedit": "a"
+    }
+  },
+  {
+    "ime": {
+      "cancel": true
+    }
+  },
+  {
+    "assertVisible": "Model !"
+  },
+  {
+    "focus": "After"
+  },
+  {
+    "assertVisible": "Log [a:1:1][:0:0]!"
+  },
+  {
+    "focus": "Name"
+  },
+  {
+    "ime": {
+      "preedit": "😀"
+    }
+  },
+  {
+    "advanceMs": 32
+  },
+  {
+    "assertVisible": "Read 😀 2-2 []!"
+  },
+  {
+    "assertVisible": "Model !"
+  },
+  {
+    "assertVisible": "Log [a:1:1][:0:0][😀:2:2]!"
+  },
+  {
+    "ime": {
+      "preedit": "ni"
+    }
+  },
+  {
+    "assertVisible": "Model !"
+  },
+  {
+    "ime": {
+      "commit": "你"
+    }
+  },
+  {
+    "advanceMs": 32
+  },
+  {
+    "assertVisible": "Read 你 1-1 []!"
+  },
+  {
+    "assertVisible": "Model 你!"
+  },
+  {
+    "assertVisible": "Log [a:1:1][:0:0][😀:2:2][ni:2:2][你:1:1]!"
+  },
+  {
+    "focus": "After"
+  },
+  {
+    "assertVisible": "Log [a:1:1][:0:0][😀:2:2][ni:2:2][你:1:1]C!"
+  },
+  {
+    "focus": "Password"
+  },
+  {
+    "ime": {
+      "preedit": "MyToken"
+    }
+  },
+  {
+    "tree": true
+  },
+  {
+    "ime": {
+      "commit": "保密甲"
+    }
+  },
+  {
+    "focus": "After"
+  },
+  {
+    "assertVisible": "Log [a:1:1][:0:0][😀:2:2][ni:2:2][你:1:1]CSSSS!"
+  }
+]

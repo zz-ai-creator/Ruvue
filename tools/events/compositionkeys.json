@@ -1,0 +1,1 @@
+[{"focus":"Memo"},{"key":"ArrowLeft"},{"assertVisible":"Trace du|end"},{"ime":{"preedit":"ni"}},{"key":"ArrowRight"},{"assertVisible":"Trace duDU|end"},{"ime":{"commit":"你"}},{"key":"ArrowLeft"},{"assertVisible":"Trace duDUdu|end"}]

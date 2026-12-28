@@ -11,7 +11,7 @@ impl EventListener {
 }
 /// Capture and callback identity are keyed by the exact DOM type string.
 #[derive(Clone, Copy)]
-pub struct EventName<'a>(Kind, Option<&'a str>);
+pub struct EventName<'a>(pub(crate) Kind, pub(crate) Option<&'a str>);
 impl From<Kind> for EventName<'_> {
     fn from(kind: Kind) -> Self {
         Self(kind, None)
@@ -57,11 +57,11 @@ impl Router {
         }
         self.insert_listener(
             at,
-            name.0,
+            (name.0, name.1.map(Into::into)),
             options,
             listener.0.clone(),
             None,
-            name.1.map(Into::into),
+            None,
         )
     }
     pub fn remove_event_listener<'a>(
@@ -76,7 +76,15 @@ impl Router {
     }
     /// False means the cancelable event was prevented.
     pub fn dispatch_event(&self, at: Element, event: &Event) -> Result<bool, Error> {
-        Ok(!self.dispatch(at, event)?.default_prevented)
+        // DOM activation depends on the event interface as well as its name.
+        // dispatchEvent bypasses user-input disabled boundaries, unlike click().
+        let outcome =
+            if super::activates_on_dispatch(event.event_type(), event.data().interface_name()) {
+                self.click_with_boundary(at, event, DisabledBoundary::Dispatch)?
+            } else {
+                self.dispatch(at, event)?
+            };
+        Ok(!outcome.default_prevented)
     }
 }
 
@@ -152,11 +160,11 @@ impl Router {
         }
         let id = self.insert_listener(
             at,
-            name.0,
+            (name.0, name.1.map(Into::into)),
             options,
             listener.0.clone(),
             Some(signal),
-            name.1.map(Into::into),
+            None,
         )?;
         signal
             .0

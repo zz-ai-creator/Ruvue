@@ -30,9 +30,11 @@ const defaultView=Object.freeze({
             if(!mediaCache.has(media))mediaCache.set(media,web("0",{media}));
             return mediaCache.get(media)
         };
-        return __rvEventCore.brand(Object.freeze({media,get matches(){return current()},
+        const query=__rvEventCore.brand(Object.freeze({media,get matches(){return current()},
             ...environmentEvents(["change"],()=>({change:current()}),v=>({matches:v.change,media}),VIEWPORT)
-        }),"EventTarget")
+        }),"EventTarget");
+        targetMethods.set(query,methodsOf(query));
+        return query
     },
     performance,
     get innerWidth(){return web("0","width")},
@@ -40,3 +42,5 @@ const defaultView=Object.freeze({
     get devicePixelRatio(){return environment()?.scale ?? null}
 });
 __rvEventCore.brand(defaultView,"Window");
+
+targetMethods.set(defaultView,methodsOf(defaultView));

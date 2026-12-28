@@ -1,0 +1,14 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { value:String, log:String }
+impl State {
+    fn down(&mut self,e:KeyboardEvent){if e.keyboard().is_composing {e.prevent_default();} self.log.push(if e.keyboard().is_composing{'D'}else{'d'});}
+    fn up(&mut self,e:KeyboardEvent){if e.keyboard().is_composing {e.prevent_default();} self.log.push(if e.keyboard().is_composing{'U'}else{'u'});}
+}
+</script>
+<template>
+  <window width="400px" height="180px">
+    <input aria-label="Memo" v-model="value" @keydown="down" @keyup="up"/>
+    <text>Trace {{ log }}|end</text>
+  </window>
+</template>

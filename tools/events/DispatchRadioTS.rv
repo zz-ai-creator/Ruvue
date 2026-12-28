@@ -12,16 +12,24 @@
 import { document } from "ruvue/host"
 const picked=ref("A")
 const trace=ref("")
+function isChecked(e:Event){
+ const target=e.target
+ if(!target || !("checked" in target) || typeof target.checked!=="boolean")throw new Error("Expected choice input")
+ return target.checked
+}
 function observe(e:Event){
  const first=document.getElementById("first")
- trace.value+=e.target.checked && !first.checked?"B":"X"
+ if(!first)throw new Error("Missing first")
+ trace.value+=isChecked(e) && !first.checked?"B":"X"
 }
 function cancel(){trace.value+="P"}
 function input(){trace.value+="I"+picked.value}
 function changed(){trace.value+="C"+picked.value}
 function run(){
  const first=document.getElementById("first")
+ if(!first)throw new Error("Missing first")
  const second=document.getElementById("second")
+ if(!second)throw new Error("Missing second")
  const view=document.defaultView
  const allowed=second.dispatchEvent(new view.MouseEvent("click",{cancelable:true,bubbles:true}))
  trace.value+=!allowed && first.checked && !second.checked?"R":"X"

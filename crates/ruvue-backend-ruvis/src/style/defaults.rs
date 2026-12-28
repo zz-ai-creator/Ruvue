@@ -177,7 +177,10 @@ mod tests {
         assert_eq!(style("textarea", "", 0).ua_inset, 0);
         assert_eq!(style("button", "border-left-width:1px", 0).ua_inset, 7);
         assert_eq!(style("input", "border-width:2px", 0).ua_inset, 0);
-        assert_eq!(style("input", "border:2px solid transparent", 0).ua_inset, 0);
+        assert_eq!(
+            style("input", "border:2px solid transparent", 0).ua_inset,
+            0
+        );
     }
 
     #[test]

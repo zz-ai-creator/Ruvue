@@ -1,6 +1,6 @@
 <script setup lang="ts">
 const trace=ref("")
-function mark(code){trace.value+=code}
+function mark(code:string){trace.value+=code}
 </script>
 <template>
  <window width="320px" height="220px">

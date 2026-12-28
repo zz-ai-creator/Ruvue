@@ -58,8 +58,9 @@
 - [css-probes.json](reference/css-probes.json) · `reference/css-probes.json`
 - [ruvue.schema.json](ruvue.schema.json) · `ruvue.schema.json`
 
-## 架构 (3)
+## 架构 (4)
 
+- [DOM 事件与组件通信复审](architecture/events-review.zh-CN.md) · `architecture/events-review.zh-CN.md`
 - [并行开发与合入](architecture/integration.zh-CN.md) · `architecture/integration.zh-CN.md`
 - [离线宿主验证](architecture/offline-shell.zh-CN.md) · `architecture/offline-shell.zh-CN.md`
 - [模块、状态与标准所有权](architecture/ownership.zh-CN.md) · `architecture/ownership.zh-CN.md`
@@ -82,7 +83,7 @@
 - [性能基准](performance.zh-CN.md) · `performance.zh-CN.md`
 - [组件与样式池化对照](template-pool.zh-CN.md) · `template-pool.zh-CN.md`
 
-## 组件与运行时 (11)
+## 组件与运行时 (12)
 
 - [Ruvue 文档](README.zh-CN.md) · `README.zh-CN.md`
 - [仓库内应用场景验收](application-acceptance.zh-CN.md) · `application-acceptance.zh-CN.md`
@@ -94,6 +95,7 @@
 - [Rust 组件与脚本宿主](rust-first.zh-CN.md) · `rust-first.zh-CN.md`
 - [Rust 组件迁移与回退](rust-migration.zh-CN.md) · `rust-migration.zh-CN.md`
 - [Web API 与原生扩展](script-api.zh-CN.md) · `script-api.zh-CN.md`
+- [subtree-observation.zh-CN.md](subtree-observation.zh-CN.md) · `subtree-observation.zh-CN.md`
 - [Ruvue Web API 标准化规范](web-api-standard.zh-CN.md) · `web-api-standard.zh-CN.md`
 
 ## 维护 (1)

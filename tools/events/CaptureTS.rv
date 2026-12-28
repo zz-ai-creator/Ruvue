@@ -3,7 +3,7 @@ const message=ref("Log")
 function gained(){message.value += "G"}
 function lost(){message.value += "L"}
 function up(){message.value += "U"}
-function moved(x){if(x>100)message.value += "M"+x}
+function moved(x:number){if(x>100)message.value += "M"+x}
 </script>
 <template>
   <window width="480px" height="200px">

@@ -217,23 +217,18 @@ impl Bridge {
         Ok(())
     }
     fn keyboard(&mut self, live: &Live, scene: &mut Scene) -> ScriptResult<()> {
+        // @apply_editor_writes
         // @dom_route_focus
         for routed in live.keys.borrow_mut().drain(..) {
             let (event, key, version) = match routed {
                 // @dom_route_dispatch
                 // @pick_dispatch
-                RoutedCall::Keyboard(event, row, edge, code) => {
-                    let mut args=vec![Value::String(event.clone()),Value::String(row),Value::String(edge.key),Value::String(code)];
-                    args.extend([edge.shift,edge.ctrl,edge.alt,edge.meta,edge.repeat].map(Value::Bool));
-                    // @keyboard_payload
-                    continue;
-                }
                 RoutedCall::Choice(event,key,h,version,checked)=>{
                     if !live.mounted.get(&key).is_some_and(|m|m.handle==h && m.generation==version){continue;}
                     if !live.commit_choice(&key,h,checked){continue;}
                     (event,key.1,version)
                 }
-                RoutedCall::Key(event, key, version) => (event, key, version),
+                RoutedCall::DiscardSelect(event, key, version) => (event, key, version),
             };
             let args = model_args(&event, &key, version.as_deref());
             self.session
@@ -473,6 +468,7 @@ impl Bridge {
                 continue;
             };
             let text = editor.text();
+            // @skip_assigned
             if node.reset_editor.get() {
                 if text==live.specs[key.0].default_value.unwrap_or("") {continue;}
                 node.reset_editor.set(false);
@@ -567,6 +563,10 @@ impl Bridge {
         let mut changed = false;
         let deadline=std::time::Instant::now()+Duration::from_secs(5);
         loop {
+            // A host command (e.g. focus) can re-enter settlement before the
+            // outer flush has synchronized and acknowledged the new view.
+            // Leave queued work intact for the post-commit pass.
+            if self.session.worker.pending_commit() { return Ok(true); }
             // A rejected mount can already have stopped the worker. Consume
             // its pending projection diagnostic before submitting more work.
             if !self.session.worker.busy() {

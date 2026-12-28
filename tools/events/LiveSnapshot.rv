@@ -1,0 +1,19 @@
+<template><window width="340px" height="260px"><div id="live">
+<button @click="say()">Say</button>
+<button @click="pair()">Pair</button>
+</div></window></template>
+<script lang="rust">
+#[derive(Default)]
+struct State {}
+impl State {
+ fn say(&mut self,tasks:&mut Tasks<Self>){
+    let node=tasks.host().document().get_element_by_id("live").unwrap();
+    node.announce("Ready".into(),false).unwrap();
+ }
+ fn pair(&mut self,tasks:&mut Tasks<Self>){
+    let node=tasks.host().document().get_element_by_id("live").unwrap();
+    node.announce("First".into(),false).unwrap();
+    node.announce("Last".into(),true).unwrap();
+ }
+}
+</script>

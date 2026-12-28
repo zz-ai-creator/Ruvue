@@ -1,0 +1,79 @@
+<script lang="rust">
+struct State { model:String, counter:i32,active:bool, notices:String, trace:String, other:String }
+fn init()->State {
+    State{model:"A\nB".into(),counter:0,active:false,notices:String::new(),trace:String::new(),other:String::new()}
+}
+impl State {
+    fn script(&mut self,tasks:&mut Tasks<Self>) {
+        let doc=tasks.host().document();
+        tasks.after_frame("local",move |s|{
+            let node=doc.get_element_by_id("name").unwrap();
+            assert_eq!(node.value().as_deref(),Some("AB"));
+            assert!(node.set_value("Local"));
+            assert_eq!(node.value().as_deref(),Some("Local"));
+            s.trace="frame".into();
+        }).unwrap();
+    }
+    fn key(&mut self,e:KeyboardEvent) {
+        let el=e.target().as_element().unwrap();
+        assert_eq!(el.value().as_deref(),Some("AB"));
+        assert!(el.set_value("Local"));
+        assert_eq!(el.value().as_deref(),Some("Local"));
+        self.trace="key".into();
+    }
+    fn log(&mut self) {
+        assert_eq!(self.model,"A\nB");
+        self.counter+=1;
+    }
+    fn update(&mut self) {self.model="Next".into();}
+    fn flat(&mut self) {self.model="AB".into();}
+    fn crlf(&mut self) {self.model="A\r\nB".into();}
+    fn restyle(&mut self) {self.active=!self.active;}
+    fn pair(&mut self,tasks:&mut Tasks<Self>) {
+        let doc=tasks.host().document();
+        for (name,value) in [("name","Local"),("memo","Draft")] {
+            let node=doc.get_element_by_id(name).unwrap();
+            assert!(node.set_value(value));
+            assert_eq!(node.value().as_deref(),Some(value));
+        }
+    }
+    fn again(&mut self) {self.model="A\nB".into();}
+    fn changed(&mut self,_e:Event){self.notices.push('C');}
+    fn typed(&mut self,_e:InputEvent){self.notices.push('I');}
+    fn echo(&mut self,e:InputEvent) {
+        let el=e.target().as_element().unwrap();
+        let snapshot=e.target().value.clone().unwrap_or_default();
+        let live=el.value().unwrap_or_default();
+        assert!(el.set_value("Local"));
+        self.trace=format!("{snapshot}/{live}/{}/{}",e.target().value.as_deref().unwrap_or("~"),el.value().unwrap());
+    }
+    fn parent(&mut self,e:InputEvent) {
+        let el=e.target().as_element().unwrap();
+        self.trace.push_str(&format!("-{}/{}",e.target().value.as_deref().unwrap_or("~"),el.value().unwrap()));
+    }
+}
+</script>
+<template>
+  <window width="700px" height="680px">
+    <input aria-label="Name" id="name" :class="{ active: active }" v-model="model" @keydown.prevent="key" @input="typed" @change="changed"/>
+    <textarea aria-label="Memo" id="memo" :class="{ active: active }" v-model="model" @input="typed" @change="changed"></textarea>
+    <div @input="parent">
+      <input aria-label="Signal" v-model="other" @input="echo"/>
+    </div>
+    <button @click="script()">Script</button>
+    <button @click="log()">Log</button>
+    <button @click="update()">Next</button>
+    <button @click="again()">Again</button>
+    <button @click="flat()">Flat</button>
+    <button @click="crlf()">CRLF</button>
+    <button @click="pair()">Write both</button>
+    <button @click="restyle()">Style</button>
+    <text>Pass {{ counter }}!</text>
+    <text>Notices {{ notices }}!</text>
+    <text>Trace {{ trace }}!</text>
+    <text>Other {{ other }}!</text>
+  </window>
+</template>
+<style scoped>
+.active { color: #153456; }
+</style>

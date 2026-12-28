@@ -15,7 +15,7 @@ user.FindWindowW.restype = w.HWND
 cli = Path(sys.argv[1]).resolve()
 template = """<template>
   <window title="Window probe" width="320px" height="180px">
-    <button @click="activate">Inspect</button>
+    <button @click="activate()">Inspect</button>
   </window>
 </template>
 """

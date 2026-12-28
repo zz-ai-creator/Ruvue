@@ -88,8 +88,12 @@ fn ordered_editor_selection() {
         tree.flush_selection();
         assert_eq!(log.take(), [Selectionchange]);
     }
+    let original = s.editor(h).unwrap().selection_offsets();
     s.edit(ui::Edit::Preedit("zh".into(), None));
+    assert_eq!(log.take(), [Beforeinput, Input]);
     s.edit(ui::Edit::Cancel);
+    assert_eq!(log.take(), [Beforeinput, Input]);
+    assert_eq!(s.editor(h).unwrap().selection_offsets(), original);
     tree.flush_selection();
     assert!(log.borrow().is_empty());
     s.set_editor_selection(h, 0, 2).unwrap();
@@ -150,4 +154,122 @@ fn plain_document_selection_is_not_an_editor_event() {
     s.clear_text_selection();
     tree.flush_selection();
     assert_eq!(log.take(), [Selectionchange]);
+}
+
+#[test]
+fn selectstart_precedes_plain_text_selection_and_can_veto_it() {
+    use ui::{Input, PointerPhase::*};
+    let mut s = ui::Scene::new(400, 200, 1.).unwrap();
+    let a = node(
+        &mut s,
+        ui::Visual::Text("abcdef".into(), 16., 400, ui::Ink::Rgb(0)),
+    );
+    s.set_selectable(a, true).unwrap();
+    s.render().unwrap();
+    let tree = Rc::new(InputTree::default());
+    let root = tree.mount(s.root(), None).unwrap();
+    let leaf = tree.mount(a, Some(root)).unwrap();
+    tree.selectable_text(a, true);
+    tree.install(&mut s);
+    tree.observe_selection(&mut s, true);
+    let log = Rc::new(RefCell::new(Vec::new()));
+    for (target, kind) in [
+        (leaf, Kind::Mousedown),
+        (leaf, Kind::Selectstart),
+        (root, Kind::Selectstart),
+        (root, Selectionchange),
+    ] {
+        let seen = log.clone();
+        tree.router
+            .listen(target, kind, Options::default(), move |_, ctx| {
+                if kind == Kind::Selectstart {
+                    assert_eq!(ctx.target(), leaf);
+                    assert!(ctx.event.bubbles() && ctx.event.cancelable());
+                    if target == root && seen.borrow().len() == 2 {
+                        ctx.prevent_default();
+                    }
+                }
+                seen.borrow_mut().push(kind);
+            })
+            .unwrap();
+    }
+    let sample = |phase| ui::Contact {
+        id: 42,
+        device: ui::PointerDevice::Mouse,
+        phase,
+        position: [5., 8.],
+        pressure: None,
+        tilt: None,
+    };
+    for veto in [true, false] {
+        let blocked = s.preview_pointer(sample(Start), 0, Default::default());
+        assert_eq!(blocked, veto);
+        if !blocked {
+            s.dispatch(Input::Down(5, 8));
+        }
+        s.preview_pointer(sample(End), 0, Default::default());
+        s.dispatch(Input::Up(5, 8));
+        tree.flush_selection();
+        assert_eq!(s.text_selection().is_none(), veto);
+    }
+    assert_eq!(
+        log.take(),
+        [
+            Kind::Mousedown,
+            Kind::Selectstart,
+            Kind::Selectstart,
+            Kind::Mousedown,
+            Kind::Selectstart,
+            Kind::Selectstart,
+            Selectionchange
+        ]
+    );
+    s.select_text((a, 0), (a, 2)).unwrap();
+    tree.flush_selection();
+    assert!(!s.preview_pointer(sample(Start), 0, Default::default()));
+    s.preview_pointer(sample(End), 0, Default::default());
+    assert_eq!(log.take(), [Selectionchange, Kind::Mousedown]);
+    tree.selectable_text(a, false);
+    s.set_selectable(a, false).unwrap();
+    assert!(!s.preview_pointer(sample(Start), 0, Default::default()));
+    assert_eq!(log.take(), [Kind::Mousedown]);
+}
+
+#[test]
+fn selectstart_does_not_follow_a_reused_physical_handle() {
+    use ui::{PointerDevice, PointerPhase};
+    let mut scene = ui::Scene::new(400, 200, 1.).unwrap();
+    let label = || ui::Visual::Text("abcdef".into(), 16., 400, ui::Ink::Rgb(0));
+    let old = node(&mut scene, label());
+    let new = node(&mut scene, label());
+    scene.render().unwrap();
+    let tree = Rc::new(InputTree::default());
+    let root = tree.mount(scene.root(), None).unwrap();
+    let leaf = tree.mount(old, Some(root)).unwrap();
+    tree.selectable_text(old, true);
+    tree.install(&mut scene);
+    assert_eq!(tree.rebind_handle(old, new), Some(leaf));
+    let replacement = tree.mount(old, Some(root)).unwrap();
+    let log = Rc::new(RefCell::new(Vec::new()));
+    for kind in [Kind::Pointerdown, Kind::Selectstart] {
+        let seen = log.clone();
+        tree.router
+            .listen(root, kind, Options::default(), move |_, ctx| {
+                seen.borrow_mut().push((kind, ctx.target()));
+            })
+            .unwrap();
+    }
+    scene.preview_pointer(
+        ui::Contact {
+            id: 42,
+            device: PointerDevice::Mouse,
+            phase: PointerPhase::Start,
+            position: [5., 8.],
+            pressure: None,
+            tilt: None,
+        },
+        0,
+        Default::default(),
+    );
+    assert_eq!(log.take(), [(Kind::Pointerdown, replacement)]);
 }

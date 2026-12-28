@@ -90,9 +90,13 @@ function __rvInvokeListener(method,id,fields,targetId,currentId,pathJSON,interfa
     let path = scope?.paths.get(e);
     let index;
     if(pathJSON !== null){
-        const [at,ids,keys,connected=true] = JSON.parse(pathJSON);
-        index = at;
-        if(!path){
+        if(path){
+            // Rust emits [index,ids,keys,...]. Only the decimal index changes
+            // the projection of a frozen route in the same document scope.
+            index=Number(pathJSON.slice(1,pathJSON.indexOf(",")));
+        }else{
+            const [at,ids,keys,connected=true] = JSON.parse(pathJSON);
+            index=at;
             path = ids.map((id,i)=>scope?.reference(keys[i]) ?? {id});
             if(connected && scope){path.push(scope.document);if(scope.reachesWindow(type))path.push(scope.defaultView);}
             scope?.paths.set(e,path);
@@ -109,10 +113,17 @@ function __rvInvokeListener(method,id,fields,targetId,currentId,pathJSON,interfa
         __rvEventNodes.set(node,props);
         return node;
     }
-    const target=expose(path?.[0] ?? e.target,fields.target,targetId);
     const state=__rvEventCore.eventState(e);
+    const target=expose(path?.[0] ?? state.target,fields.target,targetId);
     const currentTarget=eventPhase===2?target:expose(path?.[index],fields.currentTarget,currentId);
     let active = true;
+    if(name==="TouchEvent"){
+        // Keep the same immutable lists and target objects through all phases.
+        const contacts=state.contacts??=__rvEventCore.touchFields(fields.__contacts,key=>
+            scope?.reference(key) ?? (key===JSON.parse(pathJSON)?.[2]?.[0]?target:null));
+        delete fields.__contacts;
+        Object.assign(fields,contacts);
+    }
     if(type==="formdata"){
         // A listener may retain only formData. The weak event wrapper can
         // already have been collected when the next listener starts.
@@ -124,9 +135,13 @@ function __rvInvokeListener(method,id,fields,targetId,currentId,pathJSON,interfa
     }
     if(type==="copy"||type==="cut"||type==="paste")fields.clipboardData=__rvListenerClipboard(()=>active);
     if(fields.dataTransfer===true)fields.dataTransfer=__rvListenerTransfer(()=>active);
-    for(const key of Object.keys(fields)){
-        if(key==="isTrusted" || key in Object.getPrototypeOf(e))continue;
-        if(!Object.hasOwn(e,key)){
+    // The event interface belongs to its dispatch identity. Later listeners
+    // may see a frozen wrapper or a user-provided prototype. Only update
+    // the private field values then, without probing the wrapper again.
+    if(!state.fields){
+        const proto=Object.getPrototypeOf(e);
+        for(const key of Object.keys(fields)){
+            if(key==="isTrusted" || key in proto)continue;
             Object.defineProperty(e,key,{enumerable:true,get(){return state.fields[key]}});
         }
     }

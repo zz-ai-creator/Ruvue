@@ -17,7 +17,7 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
     let layout = ruvue_compiler::elements::layout_tag(tag);
     let (fields, text, elements, mut data) = match layout {
         "window" => (
-            "title width height tab-boundary @resize",
+            "title width height tab-boundary @resize @fullscreenchange @fullscreenerror",
             false,
             true,
             json!({
@@ -27,7 +27,7 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
             }),
         ),
         "div" => (
-            "@click @keydown @keyup disabled :disabled aria-label accessible-label role aria-modal dismiss-focus aria-pressed aria-expanded aria-selected aria-multiselectable aria-activedescendant aria-controls aria-haspopup aria-disabled aria-checked aria-orientation aria-valuemin aria-valuemax aria-valuenow aria-valuetext aria-invalid aria-labelledby aria-describedby aria-required tabindex autofocus",
+            "@click @keydown @keyup disabled :disabled aria-label accessible-label role aria-modal dismiss-focus aria-pressed aria-expanded aria-selected aria-multiselectable aria-activedescendant aria-controls aria-owns aria-haspopup aria-disabled aria-checked aria-orientation aria-valuemin aria-valuemax aria-valuenow aria-valuetext aria-invalid aria-labelledby aria-describedby aria-required tabindex autofocus",
             true,
             true,
             json!({
@@ -110,7 +110,7 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
             }),
         ),
         "button" => (
-            "type @click @keydown @keyup disabled :disabled aria-label accessible-label aria-labelledby aria-describedby aria-pressed aria-expanded aria-controls aria-haspopup aria-disabled tabindex",
+            "type @click @keydown @keyup disabled :disabled aria-label accessible-label aria-labelledby aria-describedby aria-pressed aria-expanded aria-controls aria-owns aria-haspopup aria-disabled tabindex",
             true,
             true,
             json!({
@@ -187,13 +187,13 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
             }),
         ),
         "dialog" => (
-            "v-model width height popover gap autofocus placement tab-order trap-focus cross-offset pixel-snap restore-focus @close",
+            "v-model width height popover gap autofocus placement tab-order trap-focus cross-offset pixel-snap restore-focus tab-origin @close",
             false,
             true,
             json!({
                 "defaults":{},
                 "requiredAttributes":["v-model","width","height"],
-                "limitations":["Use a boolean model and pixel dimensions or 100% on both axes for a viewport modal. Anchored overlays also accept auto dimensions and 100% width. Use below-start to follow the anchor direction, below-left or below-right for a physical edge, and left-start or right-start for top-aligned side placement. Placement may flip at the viewport edge. The above-start placement and signed cross-offset in px require renderer support. Use tab-order=anchor only with popover=manual. Literal restore-focus=false requires a viewport modal and modal-restore-focus plus tab-origin."]
+                "limitations":["Use a boolean model and pixel dimensions or 100% on both axes for a viewport modal. Anchored overlays also accept auto dimensions and 100% width. Use below-start to follow the anchor direction, below-left or below-right for a physical edge, and left-start or right-start for top-aligned side placement. Placement may flip at the viewport edge. The above-start placement and signed cross-offset in px require renderer support. Use tab-order=anchor only with popover=manual. Literal restore-focus=false requires a viewport modal and modal-restore-focus plus tab-origin. Literal tab-origin=end requires tab-origin-end and a viewport modal or trapped manual popover."]
             }),
         ),
         "svg" => (
@@ -226,7 +226,7 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
             "limitations":["Bind a Rust SurfaceSource. Bitmap accepts packed RGBA8 and supports UI composition. Native child windows require Windows desktop and cannot composite opacity, transforms or rounded clipping. Paired dimensions override intrinsic size. D3D11 texture import requires a compatible Windows ANGLE host with --renderer gles --texture-d3d11. Offline texture trees report geometry only. No Canvas JS context."]}),
         ),
         "img" => (
-            "src :src alt :alt width height @load @error",
+            "src :src alt :alt width height @load @error @abort",
             false,
             false,
             json!({
@@ -422,6 +422,8 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
     }
     if tag == "th" {
         add("scope");
+    }
+    if matches!(tag, "th" | "div") {
         add("aria-sort");
         add(":aria-sort");
     }

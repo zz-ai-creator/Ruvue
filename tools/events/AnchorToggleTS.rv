@@ -2,7 +2,7 @@
 const opened=ref(false)
 function toggle(){opened.value=!opened.value}
 const message = ref("Log")
-function changed(old, current){message.value += " " + old + "-" + current}
+function changed(old:string, current:string){message.value += " " + old + "-" + current}
 function unexpected(){message.value += "X"}
 </script>
 <template>

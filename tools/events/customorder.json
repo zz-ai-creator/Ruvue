@@ -1,0 +1,20 @@
+[
+  {
+    "click": "Fire"
+  },
+  {
+    "tree": true
+  },
+  {
+    "assertVisible": "LogTP-"
+  },
+  {
+    "click": "Fire"
+  },
+  {
+    "tree": true
+  },
+  {
+    "assertVisible": "LogTP-TP-"
+  }
+]

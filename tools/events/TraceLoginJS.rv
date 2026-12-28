@@ -1,0 +1,13 @@
+<script setup lang="js">
+import TraceSecret from "./TraceSecretJS.rv"
+const value=ref("")
+const status=ref("Waiting")
+function verify(){ status.value=value.value.length===12?"Received":"Invalid" }
+</script>
+<template>
+  <window width="320px" height="200px">
+    <TraceSecret v-model="value"/>
+    <span>{{ status }}</span>
+    <button @click="verify()">Next</button>
+  </window>
+</template>

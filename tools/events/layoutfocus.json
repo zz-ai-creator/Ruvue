@@ -1,0 +1,47 @@
+[
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "First"
+  },
+  {
+    "assertStyle": {
+      "label": "First",
+      "background": "#77bb99"
+    }
+  },
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "Hide"
+  },
+  {
+    "assertStyle": {
+      "label": "First",
+      "background": "#ffffff"
+    }
+  },
+  {
+    "click": "Hide"
+  },
+  {
+    "assertHidden": "Hide"
+  },
+  {
+    "assertFocused": "First"
+  },
+  {
+    "assertStyle": {
+      "label": "First",
+      "background": "#77bb99"
+    }
+  },
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "Last"
+  }
+]

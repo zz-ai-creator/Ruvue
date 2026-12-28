@@ -753,23 +753,6 @@ impl StaticUi {
             }
             let key = attr.name.as_str();
             if attr.role == Role::SelectorBool {
-                // Presence alone is constant even when the boolean is false.
-                // All comparisons on the same binding share one variant bit.
-                if rules.iter().any(|r| {
-                    r.class.split('[').skip(1).any(|part| {
-                        part.split_once(']')
-                            .and_then(|(test, _)| crate::style::boolean_selector(node, test))
-                            .is_some_and(|(key, [off, on])| key == attr.spelling && off != on)
-                    })
-                }) {
-                    if local.len() >= 19 {
-                        return Err((
-                            attr.byte,
-                            "At most nineteen local selector fields per node".into(),
-                        ));
-                    }
-                    local.push((attr.spelling.as_str(), attr.value.clone()));
-                }
                 continue;
             }
             if attr.role == Role::Selector {
@@ -829,8 +812,7 @@ impl StaticUi {
                 _ => {}
             }
         }
-        let ordinary = local.len();
-        local.extend(choices);
+
         let mut styles = vec![];
         let mut live_styles = Vec::new();
         let mut buckets: BTreeMap<u64, Vec<usize>> = BTreeMap::new();
@@ -842,7 +824,7 @@ impl StaticUi {
             .filter(|a| a.role == Role::Literal && a.name == "class")
             .flat_map(|a| a.value.split_whitespace())
             .chain(bindings.iter().map(|(name, _)| *name))
-            .chain(local.iter().map(|(name, _)| *name))
+            .chain(local.iter().chain(&choices).map(|(name, _)| *name))
             .collect::<std::collections::BTreeSet<_>>();
         // Built-in form styles also react to a bound disabled attribute.
         let mut state_mask = if matches!(
@@ -854,6 +836,7 @@ impl StaticUi {
             0
         };
         let mut selected_rules = Vec::new();
+        let mut predicates = std::collections::BTreeSet::new();
         let applicable: Vec<_> = rules
             .iter()
             .enumerate()
@@ -908,6 +891,18 @@ impl StaticUi {
                         .split('.')
                         .all(|atom| crate::style::matches_atom(node, atom, |v| classes.contains(v)))
                     {
+                        // Collect comparisons only on a matching compound in
+                        // the correct scope. Another component can bind the
+                        // same ARIA attribute with a different value type.
+                        for part in name.split('[').skip(1) {
+                            if let Some((test, _)) = part.split_once(']')
+                                && let Some((key, [off, on])) =
+                                    crate::style::boolean_selector(node, test)
+                                && off != on
+                            {
+                                predicates.insert(key);
+                            }
+                        }
                         state_mask |= flag
                             | name
                                 .split('.')
@@ -928,6 +923,19 @@ impl StaticUi {
                 rule
             })
             .collect();
+        for attr in &node.attributes {
+            if attr.role == Role::SelectorBool && predicates.contains(attr.spelling.as_str()) {
+                if local.len() >= 19 {
+                    return Err((
+                        attr.byte,
+                        "At most nineteen local selector fields per node".into(),
+                    ));
+                }
+                local.push((attr.spelling.as_str(), attr.value.clone()));
+            }
+        }
+        let ordinary = local.len();
+        local.extend(choices);
         let local_bits = local_variants(&local, 0).map_err(|e| (node.byte, e))?;
         let (class_fields, codes) = pack_choices(&local, ordinary);
         if class_fields.len() > 19 || (((1usize << class_fields.len()) - 1) << 13) & state_mask != 0

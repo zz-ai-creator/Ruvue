@@ -19,6 +19,8 @@ struct Entry {
     tag: String,
     authored_role: Option<String>,
     placeholder: Option<Box<str>>,
+    href: Option<Box<str>>,
+    data_attrs: Option<Box<[(String, String)]>>,
     button_attrs: Option<Box<[Option<String>; 2]>>,
     id: String,
     classes: String,
@@ -32,6 +34,7 @@ pub struct ListenerDocument {
     open: Vec<usize>,
     // Choices are registered on mount. A projection can move a live instance.
     choices: HashMap<u64, crate::events::ScriptChoice>,
+    listeners: crate::events::ScriptListeners,
     scripts: HashMap<u64, Vec<crate::events::ScriptSite>>,
     positions: HashMap<u64, usize>,
     first_id: HashMap<String, u64>,
@@ -43,6 +46,20 @@ impl Tree for ListenerDocument {
     type Key = u64;
     fn parent(&self, key: &u64) -> Option<&u64> {
         self.get(key)?.parent.as_ref()
+    }
+    fn attribute(&self, key: &u64, name: &str) -> Option<&str> {
+        let node = self.get(key)?;
+        if name.eq_ignore_ascii_case("id") {
+            return self.id(key);
+        }
+        if name.eq_ignore_ascii_case("role") {
+            return node.authored_role.as_deref();
+        }
+        node.data_attrs
+            .as_deref()?
+            .iter()
+            .find(|(n, _)| n.eq_ignore_ascii_case(name))
+            .map(|(_, v)| v.as_str())
     }
     fn html_rtl(&self, key: &u64) -> bool {
         self.get(key).is_some_and(|node| node.html_rtl)
@@ -72,8 +89,15 @@ impl ListenerDocument {
             entry.html_rtl = rtl;
         }
     }
-    pub fn associate(&mut self, key: u64, element: crate::events::Element, focus_blocked: bool) {
+    pub fn associate(
+        &mut self,
+        router: &crate::events::Router,
+        key: u64,
+        element: crate::events::Element,
+        focus_blocked: bool,
+    ) {
         if let Some(i) = self.positions.get(&key) {
+            self.listeners.attach(router);
             self.order[*i].element = Some(element);
             self.order[*i].focus_blocked = focus_blocked;
         }
@@ -147,6 +171,22 @@ impl ListenerDocument {
             entry.aria_checked = checked;
         }
     }
+    pub fn anchor_href(&mut self, key: u64, href: &str) {
+        if let Some(entry) = self.order[..self.cursor]
+            .last_mut()
+            .filter(|e| e.key == key && e.tag == "a")
+        {
+            entry.href = Some(href.into());
+        }
+    }
+    pub fn data_attributes(&mut self, key: u64, attrs: &[(String, String)]) {
+        if let Some(entry) = self.order[..self.cursor]
+            .last_mut()
+            .filter(|e| e.key == key)
+        {
+            entry.data_attrs = Some(attrs.into());
+        }
+    }
     pub fn button_attributes(&mut self, key: u64, attrs: &[Option<String>; 2]) {
         if let Some(entry) = self.order[..self.cursor]
             .last_mut()
@@ -185,6 +225,8 @@ impl ListenerDocument {
         entry.aria_states = [None; 3];
         entry.active_descendant = None;
         entry.aria_checked = None;
+        entry.href = None;
+        entry.data_attrs = None;
         entry.button_attrs = None;
         entry.placeholder = None;
         if entry.authored_role.as_deref() != authored_role {
@@ -314,13 +356,10 @@ impl ListenerDocument {
                 .map_or(V::Missing, |s| {
                     V::Number((u8::from(s.checked) + 2 * u8::from(s.indeterminate)).into())
                 }),
-            W::TemplatePhase(name, capture) => V::Classes(
-                self.scripts
-                    .get(&key)
-                    .into_iter()
-                    .flatten()
-                    .filter_map(|s| s.token(&name, capture))
-                    .collect(),
+            W::ScriptPhase(name, capture) => V::Classes(
+                node.element
+                    .map(|el| self.listeners.phase(el, &name, capture))
+                    .unwrap_or_default(),
             ),
             W::TemplateClaim(id, target, flags, guards) => {
                 let Some(target) = target.parse().ok().and_then(|key| self.element(key)) else {
@@ -339,11 +378,11 @@ impl ListenerDocument {
                     })
                     .unwrap_or(V::Missing)
             }
-            W::EventPath(bubbles, name) => {
+            W::EventPath(bubbles, name, interface) => {
                 let path = std::iter::successors(Some(key), |k| self.parent(k).copied())
                     .take(self.order.len())
                     .collect();
-                V::event_path(path, bubbles, &name)
+                V::event_path(path, bubbles, &name, &interface)
             }
             W::Parent => one(node.parent),
             W::Children => V::Nodes(children.collect()),
@@ -367,6 +406,39 @@ impl ListenerDocument {
                 .find(|k| selector.as_ref().unwrap().matches(self, k))),
             W::TextContent => V::Text(self.content[node.text.clone()].to_owned()),
             W::Disabled => V::Bool(node.disabled),
+            W::Attribute(s)
+                if matches!(
+                    s.as_str(),
+                    "aria-level"
+                        | "aria-posinset"
+                        | "aria-setsize"
+                        | "aria-valuetext"
+                        | "aria-hidden"
+                        | "aria-owns"
+                        | "aria-roledescription"
+                        | "aria-expanded"
+                        | "aria-orientation"
+                ) || s.eq_ignore_ascii_case("type")
+                    || s == "aria-checked"
+                        && node.data_attrs.as_deref().is_some_and(|attrs| {
+                            attrs.iter().any(|(key, _)| key == "aria-checked")
+                        })
+                    || s.get(..5)
+                        .is_some_and(|prefix| prefix.eq_ignore_ascii_case("data-")) =>
+            {
+                node.data_attrs
+                    .as_deref()
+                    .unwrap_or_default()
+                    .iter()
+                    .find(|(name, _)| name.eq_ignore_ascii_case(&s))
+                    .map(|(_, v)| V::Text(v.clone()))
+                    .unwrap_or(V::Missing)
+            }
+            W::Attribute(s) if s.eq_ignore_ascii_case("href") => node
+                .href
+                .as_deref()
+                .map(|v| V::Text(v.to_owned()))
+                .unwrap_or(V::Missing),
             W::Attribute(s) if s.eq_ignore_ascii_case("disabled") => {
                 if node.disabled {
                     V::Text(String::new())
@@ -448,6 +520,155 @@ impl ListenerDocument {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn script_registration_survives_only_a_same_instance_handle_rebuild() {
+        use crate::events::{Options, Router};
+        let host = crate::app::Host::default();
+        let tree = Router::default();
+        let mut doc = ListenerDocument::default();
+        let mount = |doc: &mut ListenerDocument, instance| {
+            let el = tree.mount(None).unwrap();
+            doc.begin();
+            doc.push(instance, None, "button", None, None, [].into_iter());
+            doc.finish();
+            doc.associate(&tree, instance, el, false);
+            el
+        };
+        let phase = |doc: &ListenerDocument, instance| {
+            let V::Classes(tokens) = doc.query(instance, W::ScriptPhase("notify".into(), false))
+            else {
+                panic!("missing phase");
+            };
+            tokens
+        };
+        let first = mount(&mut doc, 1);
+        let mut reg = host.registration(7, 1, "notify", false, false);
+        reg.script_listener(false, |_, _| {});
+        assert!(reg.bind(&tree, Some(first)));
+        let vm_key = reg.script_order();
+        assert_eq!(phase(&doc, 1), std::slice::from_ref(&vm_key));
+        assert!(tree.unmount(first));
+        let replacement = mount(&mut doc, 1);
+        let template = tree
+            .listen(replacement, "notify", Options::default(), |_, _| {})
+            .unwrap();
+        assert!(reg.bind(&tree, Some(replacement)));
+        assert_eq!(phase(&doc, 1), [template.sequence().to_string(), vm_key]);
+        assert!(tree.unmount(replacement));
+        assert!(!reg.bind(&tree, None));
+        let _new_instance = mount(&mut doc, 2);
+        assert!(phase(&doc, 2).is_empty());
+    }
+
+    #[test]
+    fn rebuilding_a_handle_cannot_revive_a_removed_or_consumed_script_listener() {
+        use crate::events::{Event, EventInit, Router};
+        use std::{cell::Cell, rc::Rc};
+        let host = crate::app::Host::default();
+        let tree = Router::default();
+        let hits = Rc::new(Cell::new(0));
+        let mut once = host.registration(1, 7, "ready", true, true);
+        let mut removed = host.registration(2, 7, "ready", false, false);
+        let count = hits.clone();
+        once.script_listener(false, move |_, _| count.set(count.get() + 1));
+        removed.script_listener(false, |_, _| panic!("retired subscription"));
+        let mut node = tree.mount(None).unwrap();
+        assert!(once.bind(&tree, Some(node)));
+        assert!(removed.bind(&tree, Some(node)));
+        let key = once.script_order();
+        assert_ne!(key, removed.script_order());
+        assert!(host.unsubscribe(2));
+        for _ in 0..2 {
+            assert!(tree.unmount(node));
+            node = tree.mount(None).unwrap();
+            assert!(!removed.bind(&tree, Some(node)));
+            assert!(once.bind(&tree, Some(node)));
+            assert_eq!(once.script_order(), key);
+        }
+        let fire = |target| {
+            tree.dispatch(target, &Event::custom("ready", (), EventInit::default()))
+                .unwrap();
+        };
+        fire(node);
+        assert_eq!(hits.get(), 1);
+        assert!(!once.active());
+        assert!(tree.unmount(node));
+        let target = tree.mount(None).unwrap();
+        assert!(!once.bind(&tree, Some(target)));
+        fire(target);
+        assert_eq!(hits.get(), 1);
+        let mut fresh = host.registration(3, 8, "ready", true, true);
+        fresh.script_listener(false, |_, _| {});
+        assert!(fresh.bind(&tree, Some(target)));
+        assert_ne!(key, fresh.script_order());
+    }
+
+    #[test]
+    fn script_phase_uses_router_order_and_exact_name_per_mount() {
+        use crate::events::{Options, Router};
+        let host = crate::app::Host::default();
+        let tree = Router::default();
+        let el = tree.mount(None).unwrap();
+        let mut doc = ListenerDocument::default();
+        doc.begin();
+        doc.push(1, None, "button", None, None, [].into_iter());
+        doc.finish();
+        doc.associate(&tree, 1, el, false);
+        let phase = |name: &str, capture| {
+            let V::Classes(tokens) = doc.query(1, W::ScriptPhase(name.into(), capture)) else {
+                panic!("missing listener snapshot");
+            };
+            tokens
+        };
+        let first = tree
+            .listen(el, "notify", Options::default(), |_, _| {})
+            .unwrap();
+        let mut reg = host.registration(7, 1, "notify", false, false);
+        reg.script_listener(false, |_, _| {});
+        assert!(reg.bind(&tree, Some(el)));
+        let id = reg.script_order();
+        assert!(reg.bind(&tree, Some(el)));
+        let snapshot = phase("notify", false);
+        assert_eq!(snapshot, [first.sequence().to_string(), id.clone()]);
+        assert!(phase("Notify", false).is_empty());
+        assert!(phase("notify", true).is_empty());
+        let last = tree
+            .listen(el, "notify", Options::default(), |_, _| {})
+            .unwrap();
+        assert!(tree.remove(el, first));
+        assert_eq!(snapshot.len(), 2);
+        assert_eq!(phase("notify", false), [id, last.sequence().to_string()]);
+        assert!(tree.unmount(el));
+        let other = tree.mount(None).unwrap();
+        assert!(reg.bind(&tree, Some(other)));
+        assert!(phase("notify", false).is_empty());
+    }
+
+    #[test]
+    fn href_on_menu_anchor_is_the_authored_value_and_resets() {
+        let mut doc = ListenerDocument::default();
+        for value in [Some("#copy"), Some(""), None, Some("#paste")] {
+            doc.begin();
+            doc.push(
+                1,
+                None,
+                "a",
+                Some("entry"),
+                Some("menuitem"),
+                [].into_iter(),
+            );
+            if let Some(href) = value {
+                doc.anchor_href(1, href);
+            }
+            doc.finish();
+            match doc.query(1, W::Attribute("HREF".into())) {
+                V::Text(text) => assert_eq!(Some(text.as_str()), value),
+                V::Missing => assert!(value.is_none()),
+                _ => panic!("unexpected href"),
+            }
+        }
+    }
 
     #[test]
     fn placeholder_distinguishes_empty_from_missing_on_reprojection() {
@@ -607,10 +828,29 @@ mod tests {
             [3]
         );
         assert_eq!(nodes(doc.query(3, W::Previous)), [2]);
-        let V::EventPath(path, steps, true) = doc.query(3, W::EventPath(true, "click".into()))
+        let V::EventPath(path, steps, true, true) =
+            doc.query(3, W::EventPath(true, "click".into(), "MouseEvent".into()))
         else {
             panic!("missing path")
         };
+        for (name, interface, expected) in [
+            ("click", "PointerEvent", true),
+            ("click", "WheelEvent", false),
+            ("click", "DragEvent", false),
+            ("click", "Event", false),
+            ("click", "CustomEvent", false),
+            ("Click", "MouseEvent", false),
+            ("dblclick", "PointerEvent", false),
+        ] {
+            let V::EventPath(other_path, other_steps, true, activation) =
+                doc.query(3, W::EventPath(true, name.into(), interface.into()))
+            else {
+                panic!("missing path")
+            };
+            assert_eq!(activation, expected, "{name} {interface}");
+            assert_eq!(other_path, path);
+            assert_eq!(other_steps, steps);
+        }
         assert_eq!(path, ["3", "1"]);
         assert_eq!(
             steps,
@@ -625,7 +865,9 @@ mod tests {
                 (3, false, 3)
             ]
         );
-        let V::EventPath(_, load, false) = doc.query(3, W::EventPath(true, "load".into())) else {
+        let V::EventPath(_, load, false, false) =
+            doc.query(3, W::EventPath(true, "load".into(), "Event".into()))
+        else {
             panic!("load should end at Document")
         };
         assert_eq!(
@@ -639,7 +881,9 @@ mod tests {
                 (2, false, 3)
             ]
         );
-        let V::EventPath(_, steps, true) = doc.query(3, W::EventPath(false, "focus".into())) else {
+        let V::EventPath(_, steps, true, false) =
+            doc.query(3, W::EventPath(false, "focus".into(), "FocusEvent".into()))
+        else {
             panic!("missing target")
         };
         assert_eq!(
@@ -673,5 +917,73 @@ mod tests {
             V::Missing
         ));
         assert!(matches!(doc.query(2, W::LocalName), V::Missing));
+    }
+    #[test]
+    fn attribute_selectors_read_the_current_mount() {
+        let mut doc = ListenerDocument::default();
+        for role in [Some("tab"), Some("option"), None] {
+            doc.begin();
+            doc.push(1, None, "div", None, None, [].into_iter());
+            doc.push(
+                2,
+                Some(1),
+                "button",
+                Some("page"),
+                role,
+                ["item"].into_iter(),
+            );
+            if role.is_some() {
+                doc.data_attributes(
+                    2,
+                    &[
+                        ("data-empty".into(), "".into()),
+                        ("data-key".into(), "a ] b".into()),
+                    ],
+                );
+            }
+            doc.push(3, Some(2), "span", None, None, [].into_iter());
+            doc.finish();
+            let tab = role == Some("tab");
+            for s in [
+                "button[role=\"tab\"]",
+                "div > .item[ROLE = 'tab'][data-key='a ] b']",
+                "[role=tab][data-empty]",
+            ] {
+                assert!(matches!(doc.query(2,W::Matches(s.into())),V::Bool(b) if b==tab));
+                for (key, op) in [
+                    (1, W::First(s.into())),
+                    (0, W::All(s.into())),
+                    (3, W::Closest(s.into())),
+                ] {
+                    assert!(match doc.query(key, op) {
+                        V::Missing => key == 3 && !tab,
+                        V::Nodes(v) =>
+                            if tab {
+                                v == [2]
+                            } else {
+                                key != 3 && v.is_empty()
+                            },
+                        _ => false,
+                    });
+                }
+            }
+            for s in ["[role]", "[DATA-empty='']"] {
+                assert!(
+                    matches!(doc.query(2,W::Matches(s.into())),V::Bool(b) if b==role.is_some())
+                );
+            }
+            for s in [
+                "[data-*]",
+                "[role=]",
+                "[role~=tab]",
+                "[role='tab]",
+                "[role=tab i]",
+            ] {
+                assert!(matches!(
+                    doc.query(2, W::Matches(s.into())),
+                    V::InvalidSelector
+                ));
+            }
+        }
     }
 }

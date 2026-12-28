@@ -3,12 +3,14 @@ import ControlledSwitch from './ControlledSwitch.rv'
 const enabled = ref(false)
 const locked = ref(false)
 const status = ref("Ready")
-function changed(value: boolean) { status.value = value ? "On" : "Off" }
+function changed(e: Event) {
+  if (e.target && "checked" in e.target) status.value = e.target.checked ? "On" : "Off"
+}
 function reject(value: boolean) {}
 </script>
 <template>
   <window class="page">
-    <switch v-model="enabled" aria-label="Local" @change="changed"><text>Local</text></switch>
+    <input type="checkbox" role="switch" v-model="enabled" aria-label="Local" @change="changed"/>
     <ControlledSwitch :modelValue="locked" @update:modelValue="reject"/>
     <text>{{ status }}</text>
   </window>

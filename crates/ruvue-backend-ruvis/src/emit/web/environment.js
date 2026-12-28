@@ -52,7 +52,11 @@ function environmentEvents(types,read,details=()=>({}),sources=WINDOW){
             if(visibility&&!rows.has(row.type))document.addEventListener(row.type,observeVisibility);
             if(!rows.has(row.type))rows.set(row.type,new Set());
             const set=rows.get(row.type);
-            if(findLocal(set,row.fn,row.capture))return;
+            // A consumed once token can still have a delivery in flight.
+            // Only a live registration prevents adding the same callback.
+            for(const current of set){
+                if(current.fn===row.fn && current.capture===row.capture && !current.disposed?.())return;
+            }
             row.target=this;
             // Local targets also participate in platform element dispatch.
             if((this===document || this===defaultView) &&
@@ -63,7 +67,20 @@ function environmentEvents(types,read,details=()=>({}),sources=WINDOW){
                 const order=web("0",{subscribeEnvironment:[row.type,row.capture,row.once,id,row.passive,window]});
                 if(order){
                     row.document=document;
-                    row.release=()=>{platformRows.delete(String(id));call("unsubscribe",String(id))};
+                    row.id=id;
+                    if(row.once)row.disposed=()=>!call("subscribed",String(id));
+                    row.invoke=invoke;
+                    row.notify=event=>invokeListener(row.fn,this,event);
+                    const sites=environmentSites[Number(window)];
+                    if(!sites.has(row.type))sites.set(row.type,new Map());
+                    const group=sites.get(row.type);
+                    group.set(order,row);
+                    row.release=()=>{
+                        group.delete(order);
+                        if(!group.size)sites.delete(row.type);
+                        platformRows.delete(String(id));
+                        call("unsubscribe",String(id));
+                    };
                     row.receive=event=>{
                         if(row.once)row.detach();
                         const state=__rvEventCore.eventState(event);
@@ -73,7 +90,7 @@ function environmentEvents(types,read,details=()=>({}),sources=WINDOW){
                     platformRows.set(String(id),row);
                 }
             }
-            if(this===document || this===defaultView){
+            if(!row.release && (this===document || this===defaultView)){
                 const routes=globalRoutes[Number(this===defaultView)];
                 if(!routes.has(row.type))routes.set(row.type,new Set());
                 const group=routes.get(row.type);
@@ -102,7 +119,10 @@ function environmentEvents(types,read,details=()=>({}),sources=WINDOW){
         },
         removeEventListener(type,fn){
             const row=listenerOptions(arguments,true);
-            findLocal(rows.get(row.type),row.fn,row.capture)?.detach();
+            if(row.fn==null)return;
+            for(const current of rows.get(row.type)??[]){
+                if(current.fn===row.fn && current.capture===row.capture)current.detach();
+            }
         }
     }
 }

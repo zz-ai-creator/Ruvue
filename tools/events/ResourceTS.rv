@@ -1,7 +1,7 @@
 <script setup lang="ts">
 const source = ref('./shape.svg')
 const message = ref('Log ')
-function record(s){ message.value += s }
+function record(s:string){ message.value += s }
 function bad(){ message.value += 'X' }
 function swap(){source.value=source.value==='./shape.svg'?'./missing.png':'./shape.svg'}
 </script>

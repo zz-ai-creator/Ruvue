@@ -1,0 +1,50 @@
+[
+  {
+    "focus": "First"
+  },
+  {
+    "key": "Delete"
+  },
+  {
+    "assertFocused": "Next"
+  },
+  {
+    "assertVisible": "LogOIDU!"
+  },
+  {
+    "focus": "First"
+  },
+  {
+    "key": "Backspace"
+  },
+  {
+    "assertFocused": "Next"
+  },
+  {
+    "assertVisible": "LogOIDU!"
+  },
+  {
+    "focus": "First"
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "assertFocused": "Next"
+  },
+  {
+    "assertVisible": "LogDOICU!"
+  },
+  {
+    "focus": "First"
+  },
+  {
+    "key": "Space"
+  },
+  {
+    "assertFocused": "Next"
+  },
+  {
+    "assertVisible": "LogDUOIC!"
+  }
+]

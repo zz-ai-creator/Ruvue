@@ -1,0 +1,40 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { log:String }
+fn mounted(_state:&mut State,tasks:&mut Tasks<State>){
+    tasks.listen_document("guard","wheel",true,"observe").unwrap();
+}
+impl State {
+    fn observe(&mut self,e:WheelEvent){
+        assert!(e.current_target().unwrap().is_document());
+        assert!(e.cancelable());
+        assert_eq!(e.delta()[1],28.);
+        e.prevent_default();
+        self.log.push(match (e.event_phase(),e.default_prevented()){
+            (1,false)=>'D',
+            (3,true)=>'C',
+            _=>'X',
+        });
+    }
+    fn witness(&mut self,e:WheelEvent){
+        self.log.push(if e.default_prevented(){'X'}else{'W'});
+    }
+    fn block(&mut self,tasks:&mut Tasks<Self>){
+        tasks.listen_document_with_passive("guard","wheel",false,false,"observe").unwrap();
+    }
+    fn remove(&mut self,tasks:&mut Tasks<Self>){tasks.cancel("guard");}
+    fn scrolled(&mut self,y:f64){self.log.push_str(&format!("S{y}"));}
+}
+</script>
+<template>
+  <window width="540px" height="280px">
+    <div class="panel" @wheel="witness" @scroll="scrolled($event.target.scrollTop)"><div class="content"/></div>
+    <button @click="block()">Block</button>
+    <button @click="remove()">Remove</button>
+    <text>Log{{ log }}!</text>
+  </window>
+</template>
+<style>
+.panel { width:200px;height:80px;overflow:auto;display:flex;flex-direction:column; }
+.content { width:400px;height:280px;flex-shrink:0; }
+</style>

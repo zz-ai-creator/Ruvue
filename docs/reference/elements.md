@@ -18,7 +18,7 @@ Overlays and graphics · [dialog](#dialog) [img](#img) [svg](#svg) [canvas](#can
 
 ### window
 
-Attributes · `title` `width` `height` `tab-boundary` `@resize` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `aria-hidden` `aria-busy` `aria-description` `:data-*` `@pointerenter` `@pointerleave` `draggable` `:draggable` `className`
+Attributes · `title` `width` `height` `tab-boundary` `@resize` `@fullscreenchange` `@fullscreenerror` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `aria-hidden` `aria-busy` `aria-description` `:data-*` `@pointerenter` `@pointerleave` `draggable` `:draggable` `className`
 
 - defaults · `{"display": "flex", "flexDirection": "column", "tab-boundary": "exit"}`
 - content · `{"elements": true, "mixed": false, "text": false}`
@@ -31,12 +31,12 @@ Static data-* is metadata. Bound data-* requires a matching CSS equality selecto
 
 ### div
 
-Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `aria-level` `className` `@dblclick` `@contextmenu` `@scroll` `@scrollend` `scrollbars` `windowing`
+Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-owns` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `aria-level` `className` `@dblclick` `@contextmenu` `@scroll` `@scrollend` `scrollbars` `windowing` `aria-sort` `:aria-sort`
 
 - defaults · `{"display": "block", "position": "static"}`
 - content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
 - layoutTag · `div`
-- attributeAliases · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "className": "class"}`
+- attributeAliases · `{"ariaCurrent": "aria-current", "ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "ariaLabel": "aria-label", "ariaSort": "aria-sort", "className": "class"}`
 - headingLevels · `[1, 2, 3, 4, 5, 6]`
 - pointerGestures · `{"arguments": ["$event.clientX", "$event.clientY"], "events": ["dblclick", "contextmenu"], "requires": "raw-input 1, edit-preview 1, motion-events 1, activation-preview 1", "units": "logical client px"}`
 - scrollbars · `{"default": "none", "dynamic": false, "values": ["none", "auto"]}`
@@ -58,7 +58,7 @@ Literal popover requires an independent box. Standard input is required for auto
 
 ### section
 
-Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className`
+Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-owns` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className`
 
 - defaults · `{"display": "block", "position": "static"}`
 - content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
@@ -73,7 +73,7 @@ Literal popover requires an independent box. Standard input is required for auto
 
 ### article
 
-Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className`
+Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-owns` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className`
 
 - defaults · `{"display": "block", "position": "static"}`
 - content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
@@ -88,7 +88,7 @@ Literal popover requires an independent box. Standard input is required for auto
 
 ### header
 
-Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className`
+Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-owns` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className`
 
 - defaults · `{"display": "block", "position": "static"}`
 - content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
@@ -103,7 +103,7 @@ Literal popover requires an independent box. Standard input is required for auto
 
 ### footer
 
-Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className`
+Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-owns` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className`
 
 - defaults · `{"display": "block", "position": "static"}`
 - content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
@@ -118,7 +118,7 @@ Literal popover requires an independent box. Standard input is required for auto
 
 ### main
 
-Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className`
+Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-owns` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className`
 
 - defaults · `{"display": "block", "position": "static"}`
 - content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
@@ -133,7 +133,7 @@ Literal popover requires an independent box. Standard input is required for auto
 
 ### aside
 
-Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className`
+Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-owns` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className`
 
 - defaults · `{"display": "block", "position": "static"}`
 - content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
@@ -148,7 +148,7 @@ Literal popover requires an independent box. Standard input is required for auto
 
 ### figure
 
-Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className`
+Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-owns` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className`
 
 - defaults · `{"display": "block", "position": "static"}`
 - content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
@@ -163,7 +163,7 @@ Literal popover requires an independent box. Standard input is required for auto
 
 ### figcaption
 
-Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className`
+Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-owns` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className`
 
 - defaults · `{"display": "block", "position": "static"}`
 - content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
@@ -178,7 +178,7 @@ Literal popover requires an independent box. Standard input is required for auto
 
 ### blockquote
 
-Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `cite` `className`
+Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-owns` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `cite` `className`
 
 - defaults · `{"display": "block", "position": "static"}`
 - content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
@@ -193,7 +193,7 @@ Literal popover requires an independent box. Standard input is required for auto
 
 ### address
 
-Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className`
+Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-owns` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className`
 
 - defaults · `{"display": "block", "fontStyle": "italic", "position": "static"}`
 - content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
@@ -210,7 +210,7 @@ Literal popover requires an independent box. Standard input is required for auto
 
 ### hgroup
 
-Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className`
+Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-owns` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className`
 
 - defaults · `{"display": "block", "position": "static"}`
 - content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
@@ -225,7 +225,7 @@ Literal popover requires an independent box. Standard input is required for auto
 
 ### dl
 
-Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className`
+Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-owns` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className`
 
 - defaults · `{"display": "block", "position": "static"}`
 - content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
@@ -240,7 +240,7 @@ Literal popover requires an independent box. Standard input is required for auto
 
 ### dt
 
-Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className`
+Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-owns` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className`
 
 - defaults · `{"display": "block", "position": "static"}`
 - content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
@@ -255,7 +255,7 @@ Literal popover requires an independent box. Standard input is required for auto
 
 ### dd
 
-Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className`
+Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-owns` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className`
 
 - defaults · `{"display": "block", "position": "static"}`
 - content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
@@ -270,7 +270,7 @@ Literal popover requires an independent box. Standard input is required for auto
 
 ### search
 
-Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className`
+Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-owns` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className`
 
 - defaults · `{"display": "block", "position": "static"}`
 - content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
@@ -285,7 +285,7 @@ Literal popover requires an independent box. Standard input is required for auto
 
 ### ul
 
-Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className`
+Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-owns` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className`
 
 - defaults · `{"display": "block", "position": "static", "role": "list"}`
 - content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
@@ -300,7 +300,7 @@ Literal popover requires an independent box. Standard input is required for auto
 
 ### ol
 
-Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className`
+Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-owns` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className`
 
 - defaults · `{"display": "block", "position": "static", "role": "list"}`
 - content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
@@ -315,7 +315,7 @@ Literal popover requires an independent box. Standard input is required for auto
 
 ### li
 
-Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className`
+Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-owns` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className`
 
 - defaults · `{"display": "block", "position": "static", "role": "listitem"}`
 - content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
@@ -332,7 +332,7 @@ Literal popover requires an independent box. Standard input is required for auto
 
 ### nav
 
-Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className`
+Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-owns` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className`
 
 - defaults · `{"display": "block", "position": "static", "role": "navigation"}`
 - content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
@@ -683,7 +683,7 @@ Static data-* is metadata. Bound data-* requires a matching CSS equality selecto
 
 ### table
 
-Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className`
+Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-owns` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className`
 
 - defaults · `{"display": "block", "position": "static", "role": "table"}`
 - content · `{"elements": true, "mixed": false, "text": false}`
@@ -702,7 +702,7 @@ Use scope=col or scope=row on th. No automatic column measurement, spanning cell
 
 ### thead
 
-Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className`
+Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-owns` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className`
 
 - defaults · `{"display": "block", "position": "static", "role": null}`
 - content · `{"elements": true, "mixed": false, "text": false}`
@@ -717,7 +717,7 @@ Use scope=col or scope=row on th. No automatic column measurement, spanning cell
 
 ### tbody
 
-Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className`
+Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-owns` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className`
 
 - defaults · `{"display": "block", "position": "static", "role": null}`
 - content · `{"elements": true, "mixed": false, "text": false}`
@@ -732,7 +732,7 @@ Use scope=col or scope=row on th. No automatic column measurement, spanning cell
 
 ### tr
 
-Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className`
+Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-owns` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className`
 
 - defaults · `{"display": "block", "position": "static", "role": "row"}`
 - content · `{"elements": true, "mixed": false, "text": false}`
@@ -747,7 +747,7 @@ Use scope=col or scope=row on th. No automatic column measurement, spanning cell
 
 ### th
 
-Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className` `scope` `aria-sort` `:aria-sort`
+Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-owns` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className` `scope` `aria-sort` `:aria-sort`
 
 - defaults · `{"display": "block", "position": "static", "role": "columnheader"}`
 - content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
@@ -762,7 +762,7 @@ Use scope=col or scope=row on th. No automatic column measurement, spanning cell
 
 ### td
 
-Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className`
+Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-owns` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className`
 
 - defaults · `{"display": "block", "position": "static", "role": "cell"}`
 - content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
@@ -863,7 +863,7 @@ Static data-* is metadata. Bound data-* requires a matching CSS equality selecto
 
 ### button
 
-Attributes · `type` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `aria-labelledby` `aria-describedby` `aria-pressed` `aria-expanded` `aria-controls` `aria-haspopup` `aria-disabled` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `popovertarget` `popovertargetaction` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `autofocus` `className` `@dblclick` `@contextmenu`
+Attributes · `type` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `aria-labelledby` `aria-describedby` `aria-pressed` `aria-expanded` `aria-controls` `aria-owns` `aria-haspopup` `aria-disabled` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `popovertarget` `popovertargetaction` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `autofocus` `className` `@dblclick` `@contextmenu`
 
 - defaults · `{"alignItems": "center", "disabled": false, "display": "flex", "flexDirection": "row", "justifyContent": "center", "role": "button", "type": "submit"}`
 - content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
@@ -946,7 +946,7 @@ Static data-* is metadata. Bound data-* requires a matching CSS equality selecto
 
 ### fieldset
 
-Attributes · `@click` `@keydown` `@keyup` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className`
+Attributes · `@click` `@keydown` `@keyup` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-owns` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className`
 
 - defaults · `{"display": "block", "position": "static", "role": "group"}`
 - content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
@@ -961,7 +961,7 @@ Literal popover requires an independent box. Standard input is required for auto
 
 ### legend
 
-Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className`
+Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-owns` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className`
 
 - defaults · `{"display": "block", "position": "static"}`
 - content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
@@ -976,7 +976,7 @@ Literal popover requires an independent box. Standard input is required for auto
 
 ### output
 
-Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className`
+Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-owns` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className`
 
 - defaults · `{"display": "block", "position": "static"}`
 - content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
@@ -991,7 +991,7 @@ Literal popover requires an independent box. Standard input is required for auto
 
 ### details
 
-Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className` `open`
+Attributes · `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `role` `aria-modal` `dismiss-focus` `aria-pressed` `aria-expanded` `aria-selected` `aria-multiselectable` `aria-activedescendant` `aria-controls` `aria-owns` `aria-haspopup` `aria-disabled` `aria-checked` `aria-orientation` `aria-valuemin` `aria-valuemax` `aria-valuenow` `aria-valuetext` `aria-invalid` `aria-labelledby` `aria-describedby` `aria-required` `tabindex` `autofocus` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className` `open`
 
 - defaults · `{"display": "block", "position": "static"}`
 - content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
@@ -1010,7 +1010,7 @@ Literal popover requires an independent box. Standard input is required for auto
 
 ### summary
 
-Attributes · `type` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `aria-labelledby` `aria-describedby` `aria-pressed` `aria-controls` `aria-haspopup` `aria-disabled` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `popovertarget` `popovertargetaction` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className`
+Attributes · `type` `@click` `@keydown` `@keyup` `disabled` `:disabled` `aria-label` `accessible-label` `aria-labelledby` `aria-describedby` `aria-pressed` `aria-controls` `aria-owns` `aria-haspopup` `aria-disabled` `tabindex` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `popover` `popovertarget` `popovertargetaction` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `aria-current` `@pointerenter` `@pointerleave` `@focus` `@blur` `draggable` `:draggable` `className`
 
 - defaults · `{"alignItems": "center", "disabled": false, "display": "flex", "flexDirection": "row", "justifyContent": "center", "role": "button", "type": "submit"}`
 - content · `{"elements": true, "inlineTags": ["span", "br", "strong", "b", "em", "i", "u", "ins", "small", "mark", "code", "kbd", "samp", "var", "cite", "abbr", "time", "data", "dfn"], "mixed": true, "text": true}`
@@ -1028,20 +1028,20 @@ Literal popover requires an independent box. Standard input is required for auto
 
 ### dialog
 
-Attributes · `v-model` `width` `height` `popover` `gap` `autofocus` `placement` `tab-order` `trap-focus` `cross-offset` `pixel-snap` `restore-focus` `@close` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `@pointerenter` `@pointerleave` `draggable` `:draggable` `className`
+Attributes · `v-model` `width` `height` `popover` `gap` `autofocus` `placement` `tab-order` `trap-focus` `cross-offset` `pixel-snap` `restore-focus` `tab-origin` `@close` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `@pointerenter` `@pointerleave` `draggable` `:draggable` `className`
 
 - content · `{"elements": true, "mixed": false, "text": false}`
 - requiredAttributes · `["v-model", "width", "height"]`
 - layoutTag · `dialog`
 - attributeAliases · `{"ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "className": "class"}`
 
-Use a boolean model and pixel dimensions or 100% on both axes for a viewport modal. Anchored overlays also accept auto dimensions and 100% width. Use below-start to follow the anchor direction, below-left or below-right for a physical edge, and left-start or right-start for top-aligned side placement. Placement may flip at the viewport edge. The above-start placement and signed cross-offset in px require renderer support. Use tab-order=anchor only with popover=manual. Literal restore-focus=false requires a viewport modal and modal-restore-focus plus tab-origin.
+Use a boolean model and pixel dimensions or 100% on both axes for a viewport modal. Anchored overlays also accept auto dimensions and 100% width. Use below-start to follow the anchor direction, below-left or below-right for a physical edge, and left-start or right-start for top-aligned side placement. Placement may flip at the viewport edge. The above-start placement and signed cross-offset in px require renderer support. Use tab-order=anchor only with popover=manual. Literal restore-focus=false requires a viewport modal and modal-restore-focus plus tab-origin. Literal tab-origin=end requires tab-origin-end and a viewport modal or trapped manual popover.
 
 Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
 
 ### img
 
-Attributes · `src` `:src` `alt` `:alt` `width` `height` `@load` `@error` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `@pointerenter` `@pointerleave` `draggable` `:draggable` `className`
+Attributes · `src` `:src` `alt` `:alt` `width` `height` `@load` `@error` `@abort` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `@pointerenter` `@pointerleave` `draggable` `:draggable` `className`
 
 - defaults · `{"objectFit": "fill", "objectPosition": "50% 50%"}`
 - content · `{"elements": false, "mixed": false, "text": false}`

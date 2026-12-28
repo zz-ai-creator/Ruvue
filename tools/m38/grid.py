@@ -38,7 +38,7 @@ with tempfile.TemporaryDirectory(prefix="merged-grid-") as folder:
             self.status = format!("Retained {}",v["label"].as_str().unwrap_or_default());
         }
     }
-    fn verify(""").replace('    <text>{{ status }}', '    <button @click="read_back">Read back</button>\n    <text>{{ status }}')
+    fn verify(""").replace('    <text>{{ status }}', '    <button @click="read_back()">Read back</button>\n    <text>{{ status }}')
         scenario = Path(folder) / "scenario.json"
         steps = json.loads((example / "collections.json").read_text())
         if rust:

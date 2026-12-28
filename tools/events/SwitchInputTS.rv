@@ -13,7 +13,7 @@ const status=ref("")
 function cancel(){ status.value+="X" }
 function changed(e:Event){
   if (!e.target || !("checked" in e.target) || !("indeterminate" in e.target) || e.target.indeterminate) return
-  if(e.target.type!=="checkbox")return
+  if(!("type" in e.target) || e.target.type!=="checkbox")return
   const checked=!!e.target.checked
   status.value+=checked?"T":"F"
   if(status.value.length>3) selected.value=checked

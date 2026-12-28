@@ -39,7 +39,7 @@ impl State { fn toggle(&mut self) { self.on = !self.on; } }
     <div class="bar slow"/>
     <div class="bar toggle" :class="{ on: on }"/>
     <div class="plain"/>
-    <button aria-label="Toggle" @click="toggle">Toggle</button>
+    <button aria-label="Toggle" @click="toggle()">Toggle</button>
   </window>
 </template>
 <style>""" + css + "</style>"

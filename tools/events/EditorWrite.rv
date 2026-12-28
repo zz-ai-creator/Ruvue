@@ -1,0 +1,67 @@
+<script lang="rust">
+struct State { draft: String, memo: String, secret: String, trace: String, events: String }
+fn init() -> State {
+    State { draft:"seed".into(), memo:"old".into(), secret:"private".into(), trace:String::new(), events:String::new() }
+}
+fn mounted(_state:&mut State, tasks:&mut Tasks<State>) {
+    tasks.listen_document("observe", "keydown", false, "observe").unwrap();
+}
+impl State {
+    fn key(&mut self, e: KeyboardEvent, tasks:&mut Tasks<Self>) {
+        let node = e.target().as_element().unwrap();
+        match e.keyboard().key.as_str() {
+            "ArrowUp" => {
+                assert!(node.set_value("Q\u{1f600}"));
+                assert_eq!(node.value().as_deref(),Some("Q\u{1f600}"));
+                assert_eq!(node.selection(),Some([3,3]));
+            }
+            "ArrowDown" => {
+                e.prevent_default();
+                assert!(node.set_value("Q\u{1f600}"));
+                assert_eq!(node.selection(),Some([0,0]));
+            }
+            "PageUp" => {
+                e.prevent_default();
+                assert!(node.set_value("a\nb"));
+                let doc=tasks.host().document();
+                let second=doc.get_element_by_id("memo").unwrap();
+                assert!(second.set_value("c\r\nd"));
+                assert_eq!(second.value().as_deref(),Some("c\nd"));
+                assert_eq!(second.selection(),Some([3,3]));
+                assert!(!doc.get_element_by_id("button").unwrap().set_value("no"));
+            }
+            "PageDown" => {
+                assert!(node.set_value("abc"));
+                assert!(node.set_value("final"));
+                assert_eq!(node.selected_text().as_deref(),Some(""));
+            }
+            _ => {}
+        }
+    }
+    fn secure(&mut self,e: KeyboardEvent) {
+        let node=e.target().as_element().unwrap();
+        assert!(node.value().is_none() && node.selection().is_none() && e.target().value.is_none());
+        assert!(!node.set_value("replaced"));
+    }
+    fn observe(&mut self,e:KeyboardEvent) {
+        if e.target().id!="name" {return}
+        let node=e.target().as_element().unwrap();
+        let [a,b]=node.selection().unwrap();
+        self.trace=format!("{}-{a}-{b}-{}",node.value().unwrap(),e.default_prevented());
+    }
+    fn change(&mut self, _e:Event) {self.events.push('C');}
+    fn input(&mut self, _e:InputEvent) {self.events.push('I');}
+    fn next(&mut self) {self.draft="bound".into();}
+}
+</script>
+<template>
+ <window width="600px" height="420px">
+  <input aria-label="Field" id="name" v-model="draft" @keydown="key" @input="input" @change="change"/>
+  <textarea aria-label="Memo" id="memo" v-model="memo"/>
+  <input aria-label="Password" id="pass" type="password" v-model="secret" @keydown="secure"/>
+  <button id="button" @click="next()">Replace</button>
+  <text>Observed {{ trace }}!</text>
+  <text>State {{ draft }} and {{ memo }}!</text>
+  <text>Events {{ events }}!</text>
+ </window>
+</template>

@@ -4,6 +4,7 @@ pub use ruvue_view::Type;
 use ruvue_view::{Each, Event, Expr, ListSource, Plan, Scalar, Site, Slot};
 mod adapter;
 mod composition;
+mod listener;
 mod projection;
 mod slots;
 pub use adapter::{adapt_parent, adapt_watch_root};
@@ -98,6 +99,7 @@ fn dom_type(ty: &SynType) -> Option<String> {
 #[derive(Clone, Debug, Default)]
 pub struct Module {
     pub adapter: Option<String>,
+    pub(crate) adapter_dynamic_fields: bool,
     pub script_native: crate::native::Imports,
     pub script_props: Option<String>,
     pub script_defaults: BTreeMap<String, String>,
@@ -820,6 +822,7 @@ impl Module {
                         Some(
                             Type::String
                                 | Type::Int
+                                | Type::F64
                                 | Type::Bool
                                 | Type::Strings
                                 | Type::StringPairs
@@ -1132,6 +1135,16 @@ impl Module {
             .position(|name| name == local)
             .expect("declared component input")
     }
+    #[doc(hidden)]
+    pub fn scenario_emission_names(&self) -> BTreeMap<String, String> {
+        let mut names: BTreeMap<_, _> = self.emits.keys().map(|e| (e.clone(), camel(e))).collect();
+        for field in &self.models {
+            let key = kebab(field);
+            names.insert(format!("update-{key}"), format!("update:{}", camel(&key)));
+        }
+        names
+    }
+
     pub fn declarations(&self) -> impl Iterator<Item = &Module> {
         std::iter::once(self).chain(&self.modules)
     }

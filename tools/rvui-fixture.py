@@ -9,7 +9,7 @@ args = parser.parse_args()
 args.folder.mkdir(parents=True, exist_ok=True)
 rows = "".join(
     f'<div class="row"><text>Record {i:04} · {{{{ state }}}}</text>'
-    f'<button @click="add">Add {i:04}</button></div>\n'
+    f'<button @click="add()">Add {i:04}</button></div>\n'
     for i in range(args.rows)
 )
 source = """<script lang="rust">

@@ -243,3 +243,86 @@ fn watch_revisions_match_full_lowering_and_reject_stale_dependencies() {
     }
     fs::remove_dir(root).unwrap();
 }
+
+#[test]
+fn watch_dom_listener_accepts_bare_methods_and_explicit_event_arguments() {
+    use ruvue_backend_ruvis::compile_watch;
+    let root = std::env::temp_dir().join(format!("rv-watch-listener-{}", std::process::id()));
+    std::fs::create_dir_all(&root).unwrap();
+    let path = root.join("App.rv");
+    for (lang, ty) in [("js", ""), ("ts", ":KeyboardEvent")] {
+        let src = format!(
+            r#"<template><window><button @keydown="handle" @keyup="handle( $event )">Go</button></window></template>
+<script setup lang="{lang}">function handle(e{ty}) {{ e.preventDefault() }}</script>"#
+        );
+        std::fs::write(&path, &src).unwrap();
+        let app = compile_watch(&path, None).unwrap();
+        for vm in ["quickjs", "v8"] {
+            let ir = serde_json::to_value(&app).unwrap();
+            let dev = app.development_ir(vm, "software", "desktop").unwrap();
+            assert!(dev["bridge"]["plan"]["script_factories"][0]["revision"].is_string());
+            let listeners = ir["links"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .flat_map(|link| link["standard"].as_array().into_iter().flatten())
+                .collect::<Vec<_>>();
+            assert_eq!(listeners.len(), 2);
+            assert_ne!(listeners[0][1], listeners[1][1]);
+        }
+        if lang == "ts" {
+            std::fs::write(&path, src.replace("KeyboardEvent", "FocusEvent")).unwrap();
+            let err = compile_watch(&path, None)
+                .err()
+                .expect("wrong listener interface");
+            assert!(err.message.contains("Expected KeyboardEvent listener"));
+        }
+    }
+    std::fs::remove_file(path).unwrap();
+    std::fs::remove_dir(root).unwrap();
+}
+
+#[test]
+fn watch_dynamic_script_listener_uses_the_current_event_kind() {
+    use ruvue_backend_ruvis::compile_watch;
+    let root = std::env::temp_dir().join(format!("rv-watch-dynamic-{}", std::process::id()));
+    std::fs::create_dir_all(&root).unwrap();
+    let path = root.join("App.rv");
+    for (lang, ty) in [("js", ""), ("ts", ":Event")] {
+        let src = format!(
+            r#"<template><window><button @[kind]="record">One</button>
+        <button @[kind].prevent="record( $event )">Two</button></window></template>
+<script setup lang="{lang}">const kind = ref("keydown")
+function record(e{ty}) {{ kind.value = e.type === "keydown" ? "keyup" : "keydown" }}</script>"#
+        );
+        std::fs::write(&path, &src).unwrap();
+        let app = compile_watch(&path, None).unwrap();
+        for vm in ["quickjs", "v8"] {
+            let dev = app.development_ir(vm, "software", "desktop").unwrap();
+            assert!(dev["bridge"]["plan"]["script_factories"][0]["revision"].is_string());
+        }
+        let ir = serde_json::to_value(&app).unwrap();
+        let listeners = ir["links"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .flat_map(|link| link["standard"].as_array().into_iter().flatten())
+            .collect::<Vec<_>>();
+        assert_eq!(listeners.len(), 2);
+        assert_ne!(listeners[0][1], listeners[1][1]);
+        if lang == "ts" {
+            std::fs::write(&path, src.replace(":Event", ":KeyboardEvent")).unwrap();
+            let error = compile_watch(&path, None)
+                .err()
+                .expect("dynamic listener must accept common Event");
+            assert!(
+                error
+                    .message
+                    .contains("Dynamic listeners require a common Event"),
+                "{error}"
+            );
+        }
+    }
+    std::fs::remove_file(path).unwrap();
+    std::fs::remove_dir(root).unwrap();
+}

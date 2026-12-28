@@ -26,6 +26,38 @@ pub const HOST_EXPORTS: &[&str] = &[
     "takeWebError",
     "takeResult",
 ];
+// Verify the standalone JS projection as part of every compiler build.
+// Local dispatch must not synchronously cross a worker boundary per call.
+const _: () = {
+    use events::Control;
+    let source = include_bytes!("event.js");
+    let marker = b"const effects=\"";
+    let mut offset = 0;
+    let mut i = 0;
+    while i < marker.len() {
+        assert!(offset + i < source.len(), "missing VM event controls");
+        if source[offset + i] == marker[i] {
+            i += 1;
+        } else {
+            offset += 1;
+            i = 0;
+        }
+    }
+    assert!(Control::CANCELED == 1 && Control::STOPPED == 2 && Control::IMMEDIATE == 4);
+    let actions = [
+        Control::PreventDefault,
+        Control::StopPropagation,
+        Control::StopImmediatePropagation,
+    ];
+    let mut j = 0;
+    while j < 12 {
+        let effect = actions[j / 4].effects(j & 2 != 0, j & 1 != 0);
+        assert!(source[offset + i + j] == b'0' + effect);
+        j += 1;
+    }
+    assert!(source[offset + i + j] == b'"');
+};
+
 pub const SETUP_RUNTIME: &str = concat!(
     include_str!("setup.js"),
     "\n",

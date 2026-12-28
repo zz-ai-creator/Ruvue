@@ -22,14 +22,15 @@ pub enum WebOp {
     All(String),
     Active,
     Parent,
-    EventPath(bool, String),
+    EventPath(bool, String, String),
     FormActivation,
     FormFinish(String),
     FormReport(String),
     ChoiceBegin,
     ChoiceFinish(bool),
     ChoiceState,
-    TemplatePhase(String, bool),
+    ScriptPhase(String, bool),
+    EnvironmentPhase(String, bool, bool),
     TemplateClaim(String, String, [bool; 4], crate::events::ScriptGuards),
     Closest(String),
     Matches(String),
@@ -39,6 +40,8 @@ pub enum WebOp {
     SetPointerCapture(i32),
     ReleasePointerCapture(i32),
     HasPointerCapture(i32),
+    ClientWidth,
+    ClientHeight,
     OffsetWidth,
     OffsetHeight,
     Observe(ObservationKind, u64),
@@ -130,7 +133,15 @@ pub enum WebOp {
     Height,
     Classes,
     Style,
+    #[serde(skip)]
+    Click,
+    Dispatch(String, String, bool, bool, bool),
     Focus,
+    Blur,
+    #[serde(skip)]
+    SetAriaValueNow(Option<String>),
+    #[serde(skip)]
+    SetValue(String),
     ScrollTo(ScrollOptions),
     ScrollBy(ScrollOptions),
     ScrollIntoView(ScrollIntoViewOptions),
@@ -153,7 +164,7 @@ type WebBatch = (Vec<(u32, f64)>, Vec<(u32, Option<LayoutObservation>)>);
 pub enum WebValue {
     Batch(WebBatch),
     Nodes(Vec<u64>),
-    EventPath(Vec<String>, Vec<(usize, bool, u8)>, bool),
+    EventPath(Vec<String>, Vec<(usize, bool, u8)>, bool, bool),
     TemplateCall(String, String, [bool; 5], Option<String>),
     Bool(bool),
     Classes(Vec<String>),
@@ -383,7 +394,7 @@ impl Host {
 
 impl WebValue {
     /// Snapshot the logical path once. Scripts keep the event and detail in their VM.
-    pub fn event_path(path: Vec<u64>, bubbles: bool, event_type: &str) -> Self {
+    pub fn event_path(path: Vec<u64>, bubbles: bool, event_type: &str, interface: &str) -> Self {
         let count = ruvue_web::events::environment_len(true, event_type);
         // Keep non-element references out of the decimal instance ID list.
         let steps = ruvue_web::events::script_steps(path.len() + count, bubbles);
@@ -391,6 +402,7 @@ impl WebValue {
             path.into_iter().map(|k| k.to_string()).collect(),
             steps,
             count == 2,
+            crate::events::activates_on_dispatch(event_type, interface),
         )
     }
 }

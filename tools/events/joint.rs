@@ -33,6 +33,51 @@ fn observer_without_authored_listener_can_retire_during_dispatch() {
 }
 
 #[test]
+fn physical_key_location_reaches_both_listener_edges() {
+    let mut scene = ui::Scene::new(160, 100, 1.).unwrap();
+    let tree = Rc::new(InputTree::default());
+    let root = tree.mount(scene.root(), None).unwrap();
+    tree.install(&mut scene);
+    let observed = Rc::new(std::cell::RefCell::new(Vec::new()));
+    for kind in [Kind::Keydown, Kind::Keyup] {
+        let values = observed.clone();
+        tree.router
+            .listen(root, kind, Options::default(), move |_, c| {
+                let Data::Keyboard(key) = c.event.data() else {
+                    panic!("expected a keyboard event");
+                };
+                values.borrow_mut().push((kind, key.location));
+                c.prevent_default();
+            })
+            .unwrap();
+    }
+    for (key, code, expected) in [
+        ("Shift", Some("ShiftLeft"), 1),
+        ("Control", Some("ControlRight"), 2),
+        ("Enter", Some("NumpadEnter"), 3),
+        ("ArrowLeft", Some("ArrowLeft"), 0),
+        ("Alt", None, 0),
+    ] {
+        for pressed in [true, false] {
+            let edge = ui::KeyInput {
+                key: key.into(),
+                pressed,
+                repeat: false,
+                shift: pressed && key == "Shift",
+                ctrl: pressed && key == "Control",
+                alt: pressed && key == "Alt",
+                meta: false,
+            };
+            assert!(scene.route_physical_key(&edge, code));
+        }
+        assert_eq!(
+            observed.take(),
+            [(Kind::Keydown, expected), (Kind::Keyup, expected)]
+        );
+    }
+}
+
+#[test]
 fn raw_edges() {
     for scale in [1., 1.25, 2.] {
         let mut scene = ui::Scene::new(400, 240, scale).unwrap();
@@ -337,9 +382,7 @@ fn scroll_and_focus() {
     );
 }
 
-#[test]
-fn edit_edges() {
-    use ui::Edit::*;
+fn editing_fixture() -> (ui::Scene, ui::Handle, Rc<InputTree>, Element) {
     let mut s = ui::Scene::new(160, 100, 1.).unwrap();
     let field = s
         .append(
@@ -362,6 +405,57 @@ fn edit_edges() {
     s.focus_preserving_modality(field).unwrap();
     t.watch_change(el);
     t.sync_focus(&s);
+    (s, field, t, el)
+}
+
+#[test]
+fn cancel_replacement_reports_one_deletion() {
+    use ui::Edit::*;
+    let (mut s, field, t, el) = editing_fixture();
+    let data = Rc::new(std::cell::RefCell::new(Vec::new()));
+    for kind in [Kind::Beforeinput, Kind::Input] {
+        let log = data.clone();
+        t.router
+            .listen(el, kind, Options::default(), move |_, c| {
+                if let Data::Input {
+                    input_type,
+                    is_composing: true,
+                    data,
+                    target_value,
+                } = c.event.data()
+                {
+                    assert_eq!(input_type, "insertCompositionText");
+                    assert!(!c.event.cancelable());
+                    log.borrow_mut().push((
+                        kind,
+                        data.clone(),
+                        target_value.as_deref().unwrap().to_owned(),
+                    ));
+                }
+            })
+            .unwrap();
+    }
+    s.edit(Type("Bl".into()));
+    s.edit(All);
+    s.edit(Preedit("ni".into(), None));
+    data.borrow_mut().clear();
+    assert!(s.cancel_composition_replacement());
+    assert_eq!(s.editor(field).unwrap().text(), "");
+    assert_eq!(
+        data.take(),
+        [
+            (Kind::Beforeinput, Some(String::new()), "ni".to_owned()),
+            (Kind::Input, None, String::new()),
+        ]
+    );
+    s.edit(Undo);
+    assert_eq!(s.editor(field).unwrap().text(), "Bl");
+}
+
+#[test]
+fn edit_edges() {
+    use ui::Edit::*;
+    let (mut s, field, t, el) = editing_fixture();
     let changes = Rc::new(std::cell::RefCell::new(Vec::new()));
     let values = changes.clone();
     t.router
@@ -376,6 +470,7 @@ fn edit_edges() {
     use Kind::{
         Beforeinput, Compositionend, Compositionstart, Compositionupdate, Input, Selectionchange,
     };
+    let composing = Rc::new(std::cell::RefCell::new(Vec::new()));
     for k in [
         Compositionstart,
         Compositionupdate,
@@ -385,10 +480,26 @@ fn edit_edges() {
         Selectionchange,
     ] {
         let l = log.clone();
+        let edits = composing.clone();
         t.router
             .listen(el, k, Options::default(), move |_, c| {
                 l.borrow_mut().push(k);
+                if matches!(k, Compositionupdate | Compositionend) {
+                    assert!(!c.event.cancelable());
+                    c.prevent_default();
+                    assert!(!c.event.default_prevented());
+                }
                 if let Data::Input {
+                    is_composing: true,
+                    input_type,
+                    data,
+                    target_value: Some(value),
+                } = c.event.data()
+                    && input_type == "insertCompositionText"
+                {
+                    assert!(!c.event.cancelable());
+                    edits.borrow_mut().push((data.clone(), value.to_string()));
+                } else if let Data::Input {
                     data: Some(text),
                     target_value,
                     ..
@@ -432,9 +543,29 @@ fn edit_edges() {
     assert_eq!(s.editor(field).unwrap().text(), "");
     assert_eq!(
         *log.borrow(),
-        [Compositionstart, Compositionupdate, Compositionend]
+        [
+            Compositionstart,
+            Compositionupdate,
+            Beforeinput,
+            Input,
+            Compositionupdate,
+            Beforeinput,
+            Input,
+            Compositionend
+        ]
     );
     assert_eq!(*finished.borrow(), [""]);
+    assert_eq!(
+        composing.take(),
+        [
+            (Some("ni"), ""),
+            (Some("ni"), "ni"),
+            (Some(""), "ni"),
+            (None, "")
+        ]
+        .map(|(a, b)| (a.map(str::to_owned), b.to_string()))
+    );
+    assert!(changes.borrow().is_empty());
     log.borrow_mut().clear();
     s.edit(Preedit("zh".into(), None));
     s.edit(Preedit("中".into(), None));
@@ -444,6 +575,11 @@ fn edit_edges() {
         [
             Compositionstart,
             Compositionupdate,
+            Beforeinput,
+            Input,
+            Compositionupdate,
+            Beforeinput,
+            Input,
             Compositionupdate,
             Beforeinput,
             Input,
@@ -452,6 +588,19 @@ fn edit_edges() {
         ]
     );
     assert_eq!(*finished.borrow(), ["", "中"]);
+    assert_eq!(
+        composing.take(),
+        [
+            ("zh", ""),
+            ("zh", "zh"),
+            ("中", "zh"),
+            ("中", "中"),
+            ("中", "中"),
+            ("中", "中")
+        ]
+        .map(|(a, b)| (Some(a.to_string()), b.to_string()))
+    );
+    assert_eq!(s.editor(field).unwrap().text(), "中");
     s.edit(Type("😀".into()));
     assert_eq!(InputTree::selection(&s, field), Some((3, 3, false)));
     s.edit(All);
@@ -470,10 +619,17 @@ fn edit_edges() {
     s.focus_preserving_modality(field).unwrap();
     t.sync_focus(&s);
     s.edit(Type("rejected".into()));
-    s.reconcile_editor(field, "restored").unwrap();
+    s.reconcile_editor(field, "中😀").unwrap();
     s.dispatch(ui::Input::Blur);
     t.sync_focus(&s);
     assert_eq!(*changes.borrow(), ["中😀"]);
+    s.focus_preserving_modality(field).unwrap();
+    t.sync_focus(&s);
+    s.edit(Type("corrected".into()));
+    s.reconcile_editor(field, "restored").unwrap();
+    s.dispatch(ui::Input::Blur);
+    t.sync_focus(&s);
+    assert_eq!(*changes.borrow(), ["中😀", "restored"]);
     s.focus_preserving_modality(field).unwrap();
     t.sync_focus(&s);
     s.set_password(field, true).unwrap();
@@ -498,7 +654,7 @@ fn edit_edges() {
     assert!(log.borrow().contains(&Input));
     s.dispatch(ui::Input::Blur);
     t.sync_focus(&s);
-    assert_eq!(*changes.borrow(), ["中😀"]);
+    assert_eq!(*changes.borrow(), ["中😀", "restored"]);
 }
 
 #[test]
@@ -842,4 +998,114 @@ fn primary_sequence_matches_browser() {
             }
         }
     }
+}
+
+#[test]
+fn touch_lists_keep_start_target_across_move_capture_and_cancel() {
+    use ui::PointerPhase::*;
+    let mut scene = ui::Scene::new(640, 240, 2.).unwrap();
+    let mut panel = || {
+        scene
+            .append(
+                scene.root(),
+                Style {
+                    size: Size {
+                        width: length(80.),
+                        height: length(80.),
+                    },
+                    ..Default::default()
+                },
+                ui::Visual::Panel(ui::Ink::Rgb(0x334455), 0.),
+            )
+            .unwrap()
+    };
+    let a = panel();
+    let b = panel();
+    scene.render().unwrap();
+    let tree = Rc::new(InputTree::default());
+    let root = tree.mount(scene.root(), None).unwrap();
+    let left = tree.mount(a, Some(root)).unwrap();
+    let right = tree.mount(b, Some(root)).unwrap();
+    tree.router.set_instance(left, u64::MAX).unwrap();
+    tree.router.set_instance(right, 9).unwrap();
+    tree.install(&mut scene);
+    let log = Rc::new(std::cell::RefCell::new(Vec::new()));
+    for kind in [
+        Kind::Touchstart,
+        Kind::Touchmove,
+        Kind::Touchend,
+        Kind::Touchcancel,
+    ] {
+        let calls = log.clone();
+        tree.router
+            .listen(root, kind, Options::default(), move |router, ctx| {
+                let Data::Touch(data) = ctx.event.data() else {
+                    panic!()
+                };
+                assert_eq!(data.changed_touches.len(), 1);
+                let changed = data.changed_touches[0];
+                assert_eq!(changed.target, ctx.target());
+                assert!(data.target_touches.iter().all(|t| t.target == ctx.target()));
+                assert!(ctx.event.bubbles());
+                assert_eq!(ctx.event.cancelable(), kind != Kind::Touchcancel);
+                if ctx.target() == left {
+                    assert!(data.script_json(router).contains("18446744073709551615"));
+                }
+                if kind == Kind::Touchstart && ctx.target() == left {
+                    router
+                        .set_pointer_capture(right, changed.identifier)
+                        .unwrap();
+                }
+                if kind != Kind::Touchstart {
+                    ctx.prevent_default();
+                }
+                calls.borrow_mut().push((
+                    kind,
+                    ctx.target(),
+                    data.touches.len(),
+                    data.target_touches.len(),
+                    changed.client_x,
+                    changed.identifier,
+                ));
+            })
+            .unwrap();
+    }
+    let send = |s: &mut ui::Scene, id, phase, x| {
+        s.preview_pointer(
+            ui::Contact {
+                id,
+                device: ui::PointerDevice::Touch,
+                phase,
+                position: [x, 12.],
+                pressure: Some(0.25),
+                tilt: None,
+            },
+            if phase == Move { -1 } else { 0 },
+            Default::default(),
+        )
+    };
+    assert!(!send(&mut scene, 7, Start, 20.));
+    assert!(!send(&mut scene, 8, Start, 220.));
+    assert!(send(&mut scene, 7, Move, 230.));
+    assert!(send(&mut scene, 7, End, 238.));
+    scene.cancel_raw_pointers();
+    let calls = log.take();
+    let first = calls[0].5;
+    let second = calls[1].5;
+    assert_ne!(first, second);
+    assert_eq!(
+        calls,
+        [
+            (Kind::Touchstart, left, 1, 1, 10., first),
+            (Kind::Touchstart, right, 2, 1, 110., second),
+            (Kind::Touchmove, left, 2, 1, 115., first),
+            (Kind::Touchend, left, 1, 0, 119., first),
+            (Kind::Touchcancel, right, 0, 0, 110., second),
+        ]
+    );
+    assert!(!send(&mut scene, 7, Start, 20.));
+    tree.remove(a);
+    tree.mount(a, Some(root)).unwrap();
+    assert!(!send(&mut scene, 7, End, 220.));
+    assert_eq!(log.take().len(), 1);
 }

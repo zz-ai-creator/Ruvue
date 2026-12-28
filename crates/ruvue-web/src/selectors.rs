@@ -7,7 +7,7 @@ struct Compound<'a> {
     tag: Option<&'a str>,
     ids: Vec<&'a str>,
     classes: Vec<&'a str>,
-    has_id: bool,
+    attrs: Vec<(&'a str, Option<&'a str>)>,
     directions: u8,
 }
 /// Borrowed traversal. Implementations read the live template and mount in place.
@@ -16,6 +16,13 @@ pub trait Tree {
     type Key;
     fn parent<'a>(&'a self, key: &Self::Key) -> Option<&'a Self::Key>;
     fn id(&self, key: &Self::Key) -> Option<&str>;
+    fn attribute(&self, key: &Self::Key, name: &str) -> Option<&str> {
+        if name.eq_ignore_ascii_case("id") {
+            self.id(key)
+        } else {
+            None
+        }
+    }
     fn html_rtl(&self, _key: &Self::Key) -> bool {
         false
     }
@@ -30,7 +37,10 @@ impl Compound<'_> {
         }
         self.tag
             .is_none_or(|t| t.eq_ignore_ascii_case(tree.tag(key)))
-            && (!self.has_id || tree.id(key).is_some())
+            && self.attrs.iter().all(|(name, value)| {
+                tree.attribute(key, name)
+                    .is_some_and(|actual| value.is_none_or(|v| v == actual))
+            })
             && self.ids.iter().all(|id| tree.id(key) == Some(*id))
             && self.classes.iter().all(|c| tree.has_class(key, c))
     }
@@ -95,9 +105,37 @@ fn parse(mut rest: &str) -> Result<Vec<Vec<Step<'_>>>, UnsupportedSelector> {
                         return Err(UnsupportedSelector);
                     };
                     rest = tail;
-                } else if let Some(tail) = rest.strip_prefix("[id]") {
-                    rest = tail;
-                    test.has_id = true
+                } else if let Some(tail) = rest.strip_prefix('[') {
+                    rest = tail.trim_start_matches(SPACE);
+                    let name = ident(&mut rest)?;
+                    if !name.eq_ignore_ascii_case("id")
+                        && !name.eq_ignore_ascii_case("role")
+                        && !(name.len() > 5 && name.as_bytes()[..5].eq_ignore_ascii_case(b"data-"))
+                    {
+                        return Err(UnsupportedSelector);
+                    }
+                    rest = rest.trim_start_matches(SPACE);
+                    let value = if let Some(rhs) = rest.strip_prefix('=') {
+                        rest = rhs.trim_start_matches(SPACE);
+                        let v = if rest.starts_with(['"', '\'']) {
+                            let (v, tail) = rest[1..]
+                                .split_once(rest.as_bytes()[0] as char)
+                                .ok_or(UnsupportedSelector)?;
+                            if v.contains(['\\', '\n', '\r', '\x0c', '\0']) {
+                                return Err(UnsupportedSelector);
+                            }
+                            rest = tail;
+                            v
+                        } else {
+                            ident(&mut rest)?
+                        };
+                        rest = rest.trim_start_matches(SPACE);
+                        Some(v)
+                    } else {
+                        None
+                    };
+                    rest = rest.strip_prefix(']').ok_or(UnsupportedSelector)?;
+                    test.attrs.push((name, value));
                 } else {
                     break;
                 }

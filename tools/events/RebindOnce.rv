@@ -1,0 +1,24 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { shown:bool, hidden:bool, name:String, log:String }
+impl State {
+    fn insert(&mut self){self.shown=!self.shown;}
+    fn mount(&mut self){self.hidden=!self.hidden;}
+    fn toggle(&mut self){self.name=if self.name=="click" {"pointerdown"} else {"click"}.into();}
+    fn once(&mut self){self.log.push('F');}
+    fn record(&mut self,ty:String){self.log.push_str(&ty);}
+}
+</script>
+<template>
+  <window width="500px" height="400px">
+    <button @click="insert()">Insert</button>
+    <button @click="mount()">Mount</button>
+    <button @click="toggle()">Switch</button>
+    <div v-if="shown" style="height:32px"><span>Before</span></div>
+    <div v-if="!hidden">
+      <button id="target" @click.capture.once="once()" @[name].once="record($event.type)">Target</button>
+    </div>
+    <text>Log{{ log }}</text>
+  </window>
+</template>
+<style scoped>button {height:32px;width:120px;}</style>

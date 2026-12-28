@@ -1121,6 +1121,36 @@ fn host_tail(p: &Program, offline: bool, probe: bool, shared: bool) -> String {
         } else {
             out.push_str(include_str!("ruvis_preview.inc"));
         }
+        if let Some(root) = &p.behavior {
+            let mut names = String::new();
+            let mut public = String::new();
+            for (module, m) in root.declarations().enumerate() {
+                for (name, label) in m.scenario_emission_names() {
+                    if name != label {
+                        writeln!(public, "({module},{name:?}) => {label:?},").unwrap();
+                    }
+                }
+                for (name, (index, _)) in &m.forwarded {
+                    let fields = m
+                        .event_records
+                        .get(name)
+                        .map(Vec::as_slice)
+                        .unwrap_or_default();
+                    writeln!(
+                        names,
+                        "({module},{name:?}) => Some(({index}, &{fields:?})),"
+                    )
+                    .unwrap();
+                }
+            }
+            out.push_str(
+                &include_str!("ruvis_native_events.inc")
+                    .replace("// @forwarded_args", &names)
+                    .replace("// @emitted_name", &public),
+            );
+        } else {
+            out.push_str(include_str!("ruvis_script_events.inc"));
+        }
         out.push_str(include_str!("ruvis_events.inc"));
         out.push_str(include_str!("ruvis_inspect.inc"));
         out.push_str(include_str!("ruvis_visual.inc"));

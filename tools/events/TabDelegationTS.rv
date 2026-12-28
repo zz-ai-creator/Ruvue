@@ -12,6 +12,10 @@
 const log=ref("")
 const yes=ref(true)
 const no=ref(false)
-function choose(event:PointerEvent){log.value+="C"+event.target.id}
-function enter(event:FocusEvent){log.value+="F"+event.target.id}
+function choose(event:PointerEvent){
+  if(!event.target || !("id" in event.target))throw Error("Unexpected target")
+  log.value+="C"+event.target.id}
+function enter(event:FocusEvent){
+  if(!event.target || !("id" in event.target))throw Error("Unexpected target")
+  log.value+="F"+event.target.id}
 </script>

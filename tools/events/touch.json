@@ -1,0 +1,11 @@
+[
+  {"contact": {"id": 8, "device": "touch", "phase": "start", "point": [30, 20], "pressure": 0.5}},
+  {"contact": {"id": 9, "device": "touch", "phase": "start", "point": [41, 20], "pressure": 0.5}},
+  {"contact": {"id": 8, "device": "touch", "phase": "move", "point": [220, 20], "pressure": 0.5}},
+  {"contact": {"id": 9, "device": "touch", "phase": "cancel", "point": [41, 20], "pressure": 0.5}},
+  {"contact": {"id": 8, "device": "touch", "phase": "end", "point": [220, 20], "pressure": 0.5}},
+  {"assertVisible": "Log touchstart11P touchstart22 touchmove22 touchcancel11 touchend00"},
+  {"pointerDown": [20, 78]},
+  {"pointerUp": [20, 78]},
+  {"assertVisible": "Log touchstart11P touchstart22 touchmove22 touchcancel11 touchend00S"}
+]

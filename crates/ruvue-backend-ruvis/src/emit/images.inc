@@ -251,8 +251,17 @@ impl Images {
                 if slot.ticket.as_ref().map(|t|t.id) != Some(ticket) {
                     continue;
                 }
+                // Read before releasing the ticket. Its last Drop also signals
+                // cancellation, even after success. Stale subscribers were filtered above.
+                let aborted = slot.ticket.as_ref().unwrap().cancelled.is_cancelled();
                 slot.ticket = None;
                 slot.done = true;
+                use ruvue_runtime::events::Kind;
+                if aborted {
+                    changes.push(Change::Visual(slot.handle,slot.alternative(scene)?));
+                    events.push((slot.handle,Kind::Abort));
+                    continue;
+                }
                 slot.failure = image.as_ref().err().cloned();
                 if let Some(error)=&slot.failure {
                     eprintln!("Image load: {error}");
@@ -264,7 +273,7 @@ impl Images {
                 if image.is_err() && slot.alt.is_some() {
                     changes.push(Change::Visual(slot.handle,slot.alternative(scene)?));
                 }
-                events.push((slot.handle,image.is_ok()));
+                events.push((slot.handle,if image.is_ok() { Kind::Load } else { Kind::Error }));
             }
             if !changes.is_empty() {
                 scene

@@ -1,0 +1,19 @@
+<template><window width="500px" height="400px">
+<div id="parent">
+ <BareProvider :required="required">
+   <FieldConsumer/>
+   <BareProvider :required="false"><FieldConsumer/></BareProvider>
+   <button @click="toggle()">Toggle</button>
+ </BareProvider>
+</div>
+<button @click="read()">Read</button><text>Count {{ count }}</text>
+</window></template>
+<script lang="rust">
+use crate::views::{BareProvider,FieldConsumer};
+struct State {required:bool,count:i32}
+fn init()->State {State{required:true,count:0}}
+impl State {
+ fn toggle(&mut self){self.required=!self.required;}
+ fn read(&mut self,tasks:&mut Tasks<Self>){self.count=tasks.host().document().get_element_by_id("parent").unwrap().children().iter().count() as i32;}
+}
+</script>

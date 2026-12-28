@@ -41,10 +41,8 @@ function bindAbort(state,cancel){
 }
 // A parent can retain a target passed through CustomEvent.detail. Retire
 // the scope's listeners without invalidating the receiver's identity.
-const localReceivers=new WeakSet();
 let localTargets=new WeakMap();
 function localRows(target){
-    if(!localReceivers.has(target))throw TypeError("Expected a local EventTarget");
     if(!localTargets.has(target))localTargets.set(target,new Set());
     return localTargets.get(target);
 }
@@ -71,26 +69,32 @@ class EventTarget {
             : Function.prototype[Symbol.hasInstance].call(this,value);
     }
     constructor(){
-        localReceivers.add(this);
+        targetMethods.set(this,localMethods);
         __rvEventCore.brand(this,"EventTarget");
     }
+    addEventListener(type,fn){return targetCall(this,"addEventListener",arguments)}
+    removeEventListener(type,fn){return targetCall(this,"removeEventListener",arguments)}
+    dispatchEvent(event){return targetCall(this,"dispatchEvent",arguments)}
+}
+const localMethods={
     addEventListener(type,fn){
         registerLocal(localRows(this),listenerOptions(arguments));
-    }
+    },
     removeEventListener(type,fn){
         const rows=localRows(this),row=listenerOptions(arguments,true);
         findLocal(rows,row.fn,row.capture,row.type)?.detach();
-    }
+    },
     dispatchEvent(event){
         const rows=localRows(this);
         return dispatchLocal(this,event,false,()=>rows);
     }
-}
+};
 class AbortSignal {
     static [Symbol.hasInstance](value){return signals.has(value)}
     constructor(key){
         if(key!==signals)throw TypeError("Use AbortController");
         __rvEventCore.brand(this,"EventTarget");
+        targetMethods.set(this,signalMethods);
         signalRegistrations.set(this,new Set());
         const s={signal:this,created:++signalOrder,aborted:false,callbacks:new Set(),
             get events(){return signalRegistrations.get(this.signal)??new Set()},
@@ -159,10 +163,19 @@ class AbortSignal {
         return signal
     }
 }
-class AbortController{
-    constructor(){Object.defineProperty(this,"signal",{value:new AbortSignal(signals)})}
-    abort(reason){abort(readSignal(this.signal),reason)}
+// Resolve the controller in the worker identity domain. A public signal
+// property can be shadowed and must never decide which listeners to retire.
+function controllerSignal(value){
+    const signal=controllerSignals.get(value);
+    if(!signal)throw TypeError("Expected an AbortController");
+    return signal
 }
+class AbortController{
+    constructor(){controllerSignals.set(this,new AbortSignal(signals))}
+    get signal(){return controllerSignal(this)}
+    abort(reason){abort(readSignal(controllerSignal(this)),reason)}
+}
+Object.defineProperty(AbortController.prototype,"signal",{enumerable:true});
 function findHandler(s){
     for(const row of s.events)if(row.fn===null)return row;
 }
@@ -171,3 +184,5 @@ function track(s){
     else signalOwners.delete(s);
     refresh(s)
 }
+
+const signalMethods=methodsOf(AbortSignal.prototype);

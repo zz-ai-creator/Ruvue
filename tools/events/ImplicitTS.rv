@@ -1,7 +1,7 @@
 <script setup lang="ts">
 const name=ref("")
 const log=ref("")
-function record(e){
+function record(e:SubmitEvent){
  if(e.type==="submit" && e.defaultPrevented && e.submitter===null) log.value+="Submitted"
 }
 </script>

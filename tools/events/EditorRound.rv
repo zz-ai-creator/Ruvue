@@ -1,0 +1,64 @@
+<script lang="rust">
+struct State { model:String, keys:String, log:String }
+fn init()->State {State{model:"abc".into(),keys:String::new(),log:String::new()}}
+fn mounted(_state:&mut State, tasks:&mut Tasks<State>) {
+    for name in ["keydown","keyup"] {tasks.listen_document(name,name,false,"observe").unwrap();}
+}
+impl State {
+    fn write(&mut self,e:KeyboardEvent) {
+        if e.keyboard().modifiers.shift_key {return}
+        let key=e.keyboard();
+        let el=e.target().as_element().unwrap();
+        let old=el.value().unwrap();
+        match key.key.as_str() {
+            "PageUp" | "ArrowRight" => {
+                if key.key=="PageUp" {e.prevent_default();}
+                assert!(el.set_value("Q\u{1f600}R"));
+                assert_eq!(el.value().as_deref(),Some("Q\u{1f600}R"));
+                assert_eq!(el.selection(),Some([4,4]));
+                assert!(el.set_value(&old));
+                let end=old.encode_utf16().count();
+                assert_eq!(el.value(),Some(old));
+                assert_eq!(el.selection(),Some([end,end]));
+                assert_eq!(el.selected_text().as_deref(),Some(""));
+            }
+            "PageDown" => {
+                let before=el.selection();
+                assert!(el.set_value(&old));
+                assert_eq!(el.selection(),before);
+            }
+            "ArrowDown" => {
+                e.prevent_default();
+                assert!(!el.set_value(&"x".repeat(1_048_577)));
+                for i in 0..256 { assert!(el.set_value(if i%2==0 {"a"} else {"bc"})); }
+                assert!(!el.set_value("limit"));
+                assert_eq!(el.value().as_deref(),Some("bc"));
+            }
+            _ => {}
+        }
+    }
+    fn observe(&mut self,e:KeyboardEvent) {
+        if e.keyboard().modifiers.shift_key {return}
+        if !matches!(e.keyboard().key.as_str(),"PageUp"|"ArrowRight"|"PageDown"|"ArrowDown"){return}
+        let el=e.target().as_element().unwrap();
+        let [a,b]=el.selection().unwrap();
+        let phase=if e.event_type()=="keydown"{'D'}else{'U'};
+        self.keys.push_str(&format!("{phase}{}:{}:{a},{b}/",u8::from(e.keyboard().is_composing),el.value().unwrap()));
+    }
+    fn before(&mut self,e:InputEvent) {
+        assert!(!e.target().as_element().unwrap().set_value("rejected"));
+    }
+    fn input(&mut self,e:InputEvent) {
+        self.log.push(if e.is_composing() {'I'} else {'T'});
+    }
+    fn end(&mut self) {self.log.push('E');}
+}
+</script>
+<template>
+ <window width="1000px" height="300px">
+   <input id="field" aria-label="Field" v-model="model" @keydown="write" @beforeinput="before" @input="input" @compositionend="end()"/>
+   <text>Model {{ model }}!</text>
+   <text>Keys {{ keys }}!</text>
+   <text>Input {{ log }}!</text>
+ </window>
+</template>

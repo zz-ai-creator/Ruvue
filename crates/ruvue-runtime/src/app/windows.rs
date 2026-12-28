@@ -81,6 +81,10 @@ struct Entry {
     sender: Option<SendWindow>,
     snapshot: Option<WindowSnapshot>,
     events: VecDeque<WindowEvent>,
+    // Native Snapshot replies arrive in query order. Internal confirmations
+    // must never consume a snapshot requested by application code.
+    queries: VecDeque<(u64, Option<bool>)>,
+    query_serial: u64,
 }
 impl Entry {
     fn new(id: String, opener: Option<String>, opts: &OpenWindow, events: bool) -> Self {
@@ -98,6 +102,8 @@ impl Entry {
             sender: None,
             snapshot: None,
             events: VecDeque::new(),
+            queries: VecDeque::new(),
+            query_serial: 0,
         }
     }
     fn notify(&mut self, event: WindowEvent) -> Option<SendWindow> {
@@ -311,7 +317,53 @@ impl Host {
         .is_some_and(|send| send(op))
     }
     pub fn query_window(&self) -> bool {
-        self.native_request(DesktopCommand::Query)
+        self.query_snapshot(None)
+    }
+    fn query_snapshot(&self, fullscreen: Option<bool>) -> bool {
+        let Some(Some((send, serial))) = self.desktop_call(|e| {
+            if !e.info.desktop_events || e.queries.len() >= LIMIT {
+                return None;
+            }
+            let send = e.sender.clone()?;
+            e.query_serial = e.query_serial.checked_add(1)?;
+            e.queries.push_back((e.query_serial, fullscreen));
+            Some((send, e.query_serial))
+        }) else {
+            return false;
+        };
+        // The sender may deliver a synchronous snapshot. Never hold the
+        // window book while invoking the application transport.
+        if send(DesktopCommand::Query) {
+            return true;
+        }
+        self.desktop_call(|e| e.queries.retain(|(id, _)| *id != serial));
+        false
+    }
+    pub(super) fn confirm_fullscreen(&self, sent: bool, on: bool) {
+        if !sent {
+            if on {
+                self.signal_window(Some(crate::events::Kind::Fullscreenerror));
+            }
+            return;
+        }
+        // A command receipt alone cannot establish a change. Changed also
+        // covers system-initiated exits. Query detects a refused entry.
+        self.query_snapshot(Some(on));
+    }
+    #[doc(hidden)]
+    pub fn bind_fullscreen_root(&self, instance: u64) {
+        self.0.lock().unwrap().fullscreen_root = Some(instance);
+    }
+    pub(super) fn fullscreen_instance(&self) -> Option<u64> {
+        if self.desktop_call(|e| e.snapshot.as_ref().is_some_and(|s| s.fullscreen))? {
+            self.0.lock().unwrap().fullscreen_root
+        } else {
+            None
+        }
+    }
+    #[doc(hidden)]
+    pub fn take_fullscreen_events(&self) -> Vec<crate::events::Kind> {
+        self.0.lock().unwrap().fullscreen_events.drain(..).collect()
     }
     pub fn request_close(&self) -> bool {
         self.native_request(DesktopCommand::RequestClose)
@@ -366,20 +418,51 @@ impl Host {
     #[doc(hidden)]
     pub fn observe_window(&self, snapshot: WindowSnapshot, event: WindowEvent) {
         let before = self.web_environment();
-        self.desktop_call(|e| {
+        let Some((changed, refused)) = self.desktop_call(|e| {
+            let confirmation = if event == WindowEvent::Snapshot {
+                e.queries.pop_front().and_then(|(_, requested)| requested)
+            } else {
+                None
+            };
+            let changed = e
+                .snapshot
+                .as_ref()
+                .is_some_and(|s| s.fullscreen != snapshot.fullscreen);
+            let refused = confirmation == Some(true) && !snapshot.fullscreen;
             e.snapshot = Some(snapshot);
-            e.notify(event);
-        });
-        if before != self.web_environment() {
-            let mut state = self.0.lock().unwrap();
-            let wake_needed = state.web_ready == 0;
-            state.web_ready |= super::WebChanges::WINDOW;
-            if wake_needed {
-                let wake = state.wake.clone();
-                drop(state);
-                if let Some(wake) = wake {
-                    wake()
-                }
+            if confirmation.is_none() {
+                e.notify(event);
+            } else if changed {
+                e.notify(WindowEvent::Changed);
+            }
+            (changed, refused)
+        }) else {
+            return;
+        };
+        if changed {
+            self.signal_window(Some(crate::events::Kind::Fullscreenchange));
+        } else if before != self.web_environment() {
+            self.signal_window(None);
+        }
+        if refused {
+            self.signal_window(Some(crate::events::Kind::Fullscreenerror));
+        }
+    }
+    fn signal_window(&self, event: Option<crate::events::Kind>) {
+        let mut state = self.0.lock().unwrap();
+        if let Some(kind) = event {
+            if state.fullscreen_events.len() == LIMIT {
+                state.fullscreen_events.pop_front();
+            }
+            state.fullscreen_events.push_back(kind);
+        }
+        let wake_needed = state.web_ready == 0;
+        state.web_ready |= super::WebChanges::WINDOW;
+        if wake_needed {
+            let wake = state.wake.clone();
+            drop(state);
+            if let Some(wake) = wake {
+                wake()
             }
         }
     }
@@ -388,6 +471,65 @@ impl Host {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn fullscreen_follows_observations_and_keeps_user_queries_separate() {
+        use crate::events::Kind::{Fullscreenchange, Fullscreenerror};
+        let (h, _lease, _) = family(0);
+        h.bind_fullscreen_root(42);
+        h.connect(|_| true);
+        let mut s = WindowSnapshot {
+            index: 0,
+            owner: None,
+            modal: false,
+            blocked: false,
+            focused: true,
+            maximized: false,
+            fullscreen: false,
+            visible: Some(true),
+            minimized: None,
+            dark: None,
+            position: None,
+            size: [640, 480],
+            scale: 1.,
+            current_monitor: None,
+            monitors: vec![],
+        };
+        h.observe_window(s.clone(), WindowEvent::Opened);
+        h.take_window_events();
+        s.size = [800, 600];
+        h.observe_window(s.clone(), WindowEvent::Changed);
+        assert!(h.query_window());
+        assert!(h.window(Window::Fullscreen(true)));
+        h.observe_window(s.clone(), WindowEvent::Snapshot);
+        assert_eq!(
+            h.take_window_events(),
+            [WindowEvent::Changed, WindowEvent::Snapshot]
+        );
+        assert!(h.take_fullscreen_events().is_empty());
+        h.observe_window(s.clone(), WindowEvent::Snapshot);
+        assert_eq!(h.take_fullscreen_events(), [Fullscreenerror]);
+        assert!(h.take_window_events().is_empty());
+        assert!(h.document().fullscreen_element().is_none());
+        assert!(h.window(Window::Fullscreen(true)));
+        s.fullscreen = true;
+        h.observe_window(s.clone(), WindowEvent::Changed);
+        h.observe_window(s.clone(), WindowEvent::Snapshot);
+        assert!(h.window(Window::Fullscreen(true)));
+        h.observe_window(s.clone(), WindowEvent::Snapshot);
+        assert_eq!(h.fullscreen_instance(), Some(42));
+        assert!(h.document().fullscreen_element().is_some());
+        assert_eq!(h.take_fullscreen_events(), [Fullscreenchange]);
+        s.fullscreen = false;
+        h.observe_window(s, WindowEvent::Changed);
+        assert!(h.document().fullscreen_element().is_none());
+        assert_eq!(h.take_fullscreen_events(), [Fullscreenchange]);
+        let offline = Host::default();
+        assert!(!offline.window(Window::Fullscreen(true)));
+        assert!(!offline.window(Window::Fullscreen(false)));
+        assert_eq!(offline.take_fullscreen_events(), [Fullscreenerror]);
+        assert!(offline.take_fullscreen_events().is_empty());
+    }
+
     fn options() -> OpenWindow {
         OpenWindow {
             title: "test".into(),

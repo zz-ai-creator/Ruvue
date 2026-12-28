@@ -61,6 +61,16 @@ impl<T> Default for Changes<T> {
 
 #[derive(Clone)]
 pub struct Document(Host);
+/// Mounted DOM reference. In a template listener the compiler lowers
+/// single-argument custom event dispatch to a resumable listener frame.
+/// The former three-argument call must fail in ordinary Rust code.
+///
+/// ```compile_fail,E0599
+/// use ruvue_runtime::app::WebElement;
+/// fn legacy(port: &WebElement) {
+///     port.dispatch_event("notify", String::from("detail"), true);
+/// }
+/// ```
 #[derive(Clone)]
 pub struct WebElement {
     host: Host,
@@ -104,6 +114,10 @@ impl Document {
     pub fn get_element_by_id(&self, id: &str) -> Option<WebElement> {
         self.0.find(0, WebOp::ById(id.into())).ok()?.pop()
     }
+    /// The document root while its native window is in confirmed fullscreen.
+    pub fn fullscreen_element(&self) -> Option<WebElement> {
+        self.0.fullscreen_instance().map(|id| self.0.node(id))
+    }
     pub fn active_element(&self) -> Option<WebElement> {
         self.0.find(0, WebOp::Active).ok()?.pop()
     }
@@ -115,6 +129,9 @@ impl Document {
     }
 }
 impl WebElement {
+    pub(crate) fn listener_target(&self) -> (&Host, u64) {
+        (&self.host, self.instance)
+    }
     fn call(&self, op: WebOp) -> WebValue {
         self.host.invoke(self.instance, op)
     }
@@ -159,6 +176,20 @@ impl WebElement {
         } else {
             None
         }
+    }
+    /// Request HTML activation from a Rust listener. Clicks and custom events
+    /// share the current frame's ordering. Like HTMLElement.click, there is
+    /// no cancellation result; default actions are decided by the router.
+    pub fn click(&self) {
+        if let Ok(event) = crate::events::dom::Event::current()
+            && let Ok(request) = crate::ListenerDispatch::click(self)
+        {
+            let _ = event.enqueue_dispatch(request);
+        }
+    }
+    /// Remove focus only if this element is active. Does not move focus to another element.
+    pub fn blur(&self) -> bool {
+        self.test(WebOp::Blur)
     }
     pub fn focus(&self) -> bool {
         self.test(WebOp::Focus)

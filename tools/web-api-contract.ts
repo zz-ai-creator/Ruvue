@@ -10,7 +10,18 @@ import { setTimeout, clearTimeout } from "ruvue/timers"
 const root = document.querySelector("div.panel")
 const editor = root?.querySelector("input.editor")
 if (editor) {
+  const controlType: string = editor.type
+  // @ts-expect-error The mounted type getter has no setter.
+  editor.type = "password"
   const view = document.defaultView
+  const contact = new view.Touch({identifier:7,target:editor,clientX:12})
+  const touch = new view.TouchEvent("touchstart",{touches:[contact], changedTouches:[contact]})
+  const force:number|undefined = touch.changedTouches.item(0)?.force
+  // @ts-expect-error Contacts are immutable snapshots.
+  touch.touches[0].force = 1
+  document.addEventListener("fullscreenchange", () => document.fullscreenElement?.id)
+  document.addEventListener("fullscreenerror", e => e.composedPath())
+  editor.addEventListener("touchend", e => e.changedTouches.item(0)?.identifier)
   const perf=view.performance
   perf.mark("start")
   perf.measure("duration","start")
@@ -198,6 +209,10 @@ standalone.dispatchEvent({ type: "message" })
 // @ts-expect-error A standalone target cannot be the submitter of an HTML form.
 new document.defaultView.SubmitEvent("submit", { submitter: standalone })
 const local = document.getElementById("local")!
+// @ts-expect-error Dispatch requires an Event object, never positional detail and flags.
+local.dispatchEvent("notify", "detail", true)
+// @ts-expect-error The boolean result reports cancellation, not an operation number.
+const operation: number = local.dispatchEvent(new HostEvent("notify"))
 const clickResult: void = local.click()
 const saved = new HostCustomEvent("Save", { detail: { id: 1 }, cancelable: true })
 local.addEventListener("Save", (event: typeof saved) => {
@@ -242,3 +257,43 @@ local.addEventListener("click", event => {
     // @ts-expect-error Pointer events have no editing input type.
     event.inputType
 })
+
+const eventMethods = document.defaultView.EventTarget.prototype
+const signalTarget = new document.defaultView.AbortController().signal
+function borrowedListener(this: import("ruvue/host").EventTarget, event: HostEvent) {
+    if (this === event.currentTarget) event.preventDefault()
+}
+eventMethods.addEventListener.call(signalTarget, "probe", borrowedListener, { once: true })
+eventMethods.removeEventListener.call(standalone, "probe", borrowedListener)
+const borrowedAllowed: boolean = eventMethods.dispatchEvent.call(document, new HostEvent("probe"))
+// @ts-expect-error A plain object has no EventTarget receiver brand.
+eventMethods.dispatchEvent.call({}, new HostEvent("probe"))
+// @ts-expect-error Even a borrowed dispatch must receive an event.
+eventMethods.dispatchEvent.call(signalTarget, "probe")
+// @ts-expect-error An operation number cannot be read from dispatch.
+const ticket: number = eventMethods.dispatchEvent.call(local, new HostEvent("probe"))
+
+function listenOnMixedTarget(target: import("ruvue/host").EventTarget) {
+    target.addEventListener("probe", borrowedListener, {signal: signalTarget, capture: true})
+    target.removeEventListener("probe", borrowedListener, {capture: true})
+    target.addEventListener("keydown", function (event) {
+        const receiver: import("ruvue/host").EventTarget = this
+        const value: HostEvent = event
+        if (receiver === value.currentTarget) value.preventDefault()
+        // @ts-expect-error A standalone target can dispatch a plain event named keydown.
+        event.key
+    })
+    // @ts-expect-error A callback restricted to a single element cannot handle all receivers.
+    target.addEventListener("probe", function (this: typeof local, event: HostEvent) { event.preventDefault() })
+    // @ts-expect-error A mixed receiver does not guarantee CustomEvent detail.
+    target.addEventListener("probe", (event: typeof saved) => event.preventDefault())
+    // @ts-expect-error A signal is required here, not its controller.
+    target.addEventListener("probe", borrowedListener, {signal: new document.defaultView.AbortController()})
+    // @ts-expect-error Removal options only select the capture phase.
+    target.removeEventListener("probe", borrowedListener, {once: true})
+    // @ts-expect-error A named platform event does not accept arbitrary listener payloads.
+    local.addEventListener("keydown", (event: typeof saved) => event.preventDefault())
+}
+for (const target of [local, standalone, signalTarget, document, document.defaultView, document.defaultView.matchMedia("all")!]) {
+    listenOnMixedTarget(target)
+}

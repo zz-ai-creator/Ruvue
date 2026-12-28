@@ -57,5 +57,5 @@ impl Component for Instance {
 pub(in super::super) fn create(values:&[Scalar])->Result<Box<dyn Component>>{
     let params=Parameters::from_values(values)?;
     let state=/* @init */;
-    Ok(Box::new(Instance(state,params /* @task_init */)))
+    Ok(Box::new(Instance(/* @slot */,params /* @task_init */)))
 }

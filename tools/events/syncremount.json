@@ -1,0 +1,50 @@
+[
+  {
+    "click": "Toggle"
+  },
+  {
+    "assertHidden": "Target"
+  },
+  {
+    "click": "Check"
+  },
+  {
+    "assertVisible": "Log X."
+  },
+  {
+    "click": "Toggle"
+  },
+  {
+    "assertVisible": "Target"
+  },
+  {
+    "click": "Check"
+  },
+  {
+    "assertVisible": "Log XXNR."
+  },
+  {
+    "click": "Toggle"
+  },
+  {
+    "assertHidden": "Target"
+  },
+  {
+    "click": "Check"
+  },
+  {
+    "assertVisible": "Log XXNRX."
+  },
+  {
+    "click": "Toggle"
+  },
+  {
+    "assertVisible": "Target"
+  },
+  {
+    "click": "Check"
+  },
+  {
+    "assertVisible": "Log XXNRXXNR."
+  }
+]

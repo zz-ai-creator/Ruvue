@@ -1,0 +1,61 @@
+[
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "Alpha"
+  },
+  {
+    "key": "ArrowUp"
+  },
+  {
+    "assertFocused": "Beta"
+  },
+  {
+    "key": "ArrowDown"
+  },
+  {
+    "assertFocused": "Alpha"
+  },
+  {
+    "key": "ArrowLeft"
+  },
+  {
+    "assertFocused": "Beta"
+  },
+  {
+    "key": "ArrowRight"
+  },
+  {
+    "assertFocused": "Alpha"
+  },
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "Beta"
+  },
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "After"
+  },
+  {
+    "assertVisible": "LogBA!"
+  },
+  {
+    "assertSemantics": {
+      "label": "Alpha",
+      "role": "Radio",
+      "checked": true
+    }
+  },
+  {
+    "assertSemantics": {
+      "label": "Beta",
+      "role": "Radio",
+      "checked": true
+    }
+  }
+]

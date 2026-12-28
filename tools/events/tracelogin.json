@@ -1,0 +1,30 @@
+[
+  {
+    "focus": "Secret"
+  },
+  {
+    "type": "FixtureOnly9"
+  },
+  {
+    "click": "Next"
+  },
+  {
+    "tree": true
+  },
+  {
+    "assertVisible": "Received"
+  },
+  {
+    "assertEvents": [
+      {
+        "name": "update:modelValue",
+        "site": 1,
+        "key": "",
+        "sequence": 1,
+        "args": [
+          null
+        ]
+      }
+    ]
+  }
+]

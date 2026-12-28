@@ -1,0 +1,30 @@
+<template>
+<window width="480px" height="480px">
+<button @click="fire">Fire</button>
+<button @click="toggle">Switch</button>
+<button @click="insert">Insert</button>
+<span v-if="shown">Before</span>
+<button id="target" @[kind]="record" @notify.once="first">Target</button>
+<text>Log{{ log }}</text>
+</window>
+</template>
+<script setup lang="js">
+import {document} from "ruvue/host"
+const kind=ref("click")
+const shown=ref(false)
+const log=ref("")
+function toggle(){kind.value=kind.value==="click"?"pointerdown":"click"}
+function insert(){shown.value=!shown.value}
+function first(){log.value+="F"}
+function record(){log.value+="T"}
+function program(){log.value+="P"}
+function fire(){
+ const el=document.getElementById("target")
+ if(!el)throw Error("missing target")
+ log.value=""
+ el.addEventListener("click",program)
+ el.addEventListener("pointerdown",program)
+ el.dispatchEvent(new document.defaultView.CustomEvent("notify"))
+ el.dispatchEvent(new document.defaultView.CustomEvent(kind.value))
+}
+</script>

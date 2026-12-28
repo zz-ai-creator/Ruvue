@@ -1,5 +1,6 @@
 //! Run the generated image worker with deterministic application transport barriers.
 use ruvis::ui::{self, Change, Handle, Scene, Visual};
+use ruvue_runtime::events::Kind;
 use ruvue_runtime::images::{ImageLoader, set_image_loader};
 use std::{
     collections::{BTreeMap, HashMap},
@@ -12,9 +13,10 @@ use std::{
 };
 
 type Key = (usize, String);
-type ImageEvent = (Handle, bool);
+type ImageEvent = (Handle, ruvue_runtime::events::Kind);
 struct Template {
     editor_style: fn(usize) -> (f32, u16, ui::TextStyle),
+    background_image: Option<ImageSpec>,
     image: Option<ImageSpec>,
 }
 impl Template {
@@ -36,6 +38,7 @@ include!("../../crates/ruvue-backend-ruvis/src/emit/images.inc");
 
 static SPECS: [Template; 1] = [Template {
     editor_style: |_| (16., 400, Default::default()),
+    background_image: None,
     image: Some(ImageSpec {
         src: None,
         lookup: |_| None,
@@ -55,6 +58,9 @@ impl ImageLoader for Barrier {
             .unwrap()
             .recv_timeout(Duration::from_secs(5))
             .unwrap();
+        if source.ends_with("abort") {
+            cancelled.store(true, Ordering::Release);
+        }
         self.0
             .send(format!("cancelled={}", cancelled.load(Ordering::Acquire)))
             .unwrap();
@@ -106,7 +112,7 @@ fn only_current_subscribers_receive_completions() {
     images.sync(&mut scene, &rows, &SPECS).unwrap();
     finish(false);
     assert_eq!(next(), "demo://bad");
-    assert_eq!(images.pump(&mut scene, false).unwrap(), [(b, true)]);
+    assert_eq!(images.pump(&mut scene, false).unwrap(), [(b, Kind::Load)]);
     assert!(matches!(scene.properties(a).unwrap().0, Visual::Empty));
     // A recycled handle with the same URL but a new generation owns a new ticket.
     rows.get_mut(&ka).unwrap().generation = Some("second".into());
@@ -116,7 +122,7 @@ fn only_current_subscribers_receive_completions() {
     assert!(images.pump(&mut scene, false).unwrap().is_empty());
     assert_eq!(images.failure(&ka), None);
     finish(false);
-    assert_eq!(images.pump(&mut scene, true).unwrap(), [(a, false)]);
+    assert_eq!(images.pump(&mut scene, true).unwrap(), [(a, Kind::Error)]);
     assert!(images.failure(&ka).is_some());
     rows.get_mut(&ka).unwrap().text = Some("demo://gone".into());
     images.sync(&mut scene, &rows, &SPECS).unwrap();
@@ -130,7 +136,7 @@ fn only_current_subscribers_receive_completions() {
     images.sync(&mut scene, &rows, &SPECS).unwrap();
     assert_eq!(next(), "demo://latest");
     finish(false);
-    assert_eq!(images.pump(&mut scene, true).unwrap(), [(b, true)]);
+    assert_eq!(images.pump(&mut scene, true).unwrap(), [(b, Kind::Load)]);
     assert!(images.pump(&mut scene, false).unwrap().is_empty());
     assert!(matches!(scene.properties(b).unwrap().0, Visual::Picture(_)));
     let new_key = (0, "replacement".into());
@@ -140,13 +146,46 @@ fn only_current_subscribers_receive_completions() {
     assert_eq!(next(), "demo://shared");
     assert!(matches!(scene.properties(b).unwrap().0, Visual::Empty));
     finish(false);
-    assert_eq!(images.pump(&mut scene, true).unwrap(), [(b, true)]);
+    assert_eq!(images.pump(&mut scene, true).unwrap(), [(b, Kind::Load)]);
     let reused = rows.get_mut(&new_key).unwrap();
     reused.generation = Some("new item".into());
     reused.text = Some("demo://bad".into());
     images.sync(&mut scene, &rows, &SPECS).unwrap();
     assert_eq!(next(), "demo://bad");
     finish(false);
-    assert_eq!(images.pump(&mut scene, true).unwrap(), [(b, false)]);
+    assert_eq!(images.pump(&mut scene, true).unwrap(), [(b, Kind::Error)]);
     assert!(matches!(scene.properties(b).unwrap().0, Visual::Empty));
+    rows.get_mut(&new_key).unwrap().text = Some("demo://abort".into());
+    images.sync(&mut scene, &rows, &SPECS).unwrap();
+    assert_eq!(next(), "demo://abort");
+    finish(true);
+    let events = images.pump(&mut scene, true).unwrap();
+    assert_eq!(events, [(b, Kind::Abort)]);
+    let tree = crate::input::InputTree::default();
+    let root = tree.mount(scene.root(), None).unwrap();
+    let target = tree.mount(b, Some(root)).unwrap();
+    let seen = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    for (at, capture) in [(root, true), (target, false), (root, false)] {
+        let seen = seen.clone();
+        tree.router
+            .listen(
+                at,
+                Kind::Abort,
+                ruvue_runtime::events::Options {
+                    capture,
+                    ..Default::default()
+                },
+                move |_, ctx| {
+                    assert_eq!(ctx.target(), target);
+                    assert!(!ctx.event.cancelable());
+                    seen.borrow_mut().push(at);
+                },
+            )
+            .unwrap();
+    }
+    tree.image_events(&events);
+    assert_eq!(*seen.borrow(), [root, target]);
+    assert!(images.pump(&mut scene, false).unwrap().is_empty());
+    assert!(!images.pending());
+    assert_eq!(images.failure(&new_key), None);
 }

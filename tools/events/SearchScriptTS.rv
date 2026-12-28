@@ -1,9 +1,13 @@
 <script setup lang="ts">
 const value=ref("")
 const log=ref("")
-function before(e){ log.value+=e.inputType==="insertLineBreak"?"L":"B" }
-function input(e){log.value+="I"+e.target.value;if(e.constructor.name!==(e.target.value===""?"Event":"InputEvent"))log.value+="?"}
-function search(e){log.value+="S"+e.target.value;if(e.constructor.name!=="Event"||e.composed||!e.bubbles||e.cancelable)log.value+="?"}
+function before(e:InputEvent){ log.value+=e.inputType==="insertLineBreak"?"L":"B" }
+function input(e:Event){
+  if(!e.target || !("value" in e.target))throw Error("Unexpected target")
+  log.value+="I"+e.target.value;if(e.constructor.name!==(e.target.value===""?"Event":"InputEvent"))log.value+="?"}
+function search(e:Event){
+  if(!e.target || !("value" in e.target))throw Error("Unexpected target")
+  log.value+="S"+e.target.value;if(e.constructor.name!=="Event"||e.composed||!e.bubbles||e.cancelable)log.value+="?"}
 function parent(){log.value+="P"}
 </script>
 <template>

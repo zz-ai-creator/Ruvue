@@ -78,7 +78,7 @@ impl Preview {
         #[cfg(feature = "script")]
         let (notify,progress)=std::sync::mpsc::sync_channel(1);
         #[cfg(feature = "script")]
-        let bridge = Bridge::start(SCRIPT, move || {let _=notify.try_send(());}).map_err(|e| e.to_string())?;
+        let bridge = Bridge::start(SCRIPT, /* @scenario */ move || {let _=notify.try_send(());}).map_err(|e| e.to_string())?;
         #[cfg(not(feature = "script"))]
         let bridge = Bridge {
             model: Model::default(),
@@ -201,6 +201,9 @@ impl Preview {
         data
     }
     fn flush(&mut self) -> Check<()> {
+        // Layout may move hover or transfer focus from a hidden control.
+        // Share one same-clock retry so selector changes cannot spin.
+        let mut checked_interaction = false;
         for _ in 0..64 {
             self.flush_state()?;
             #[cfg(feature="script")]
@@ -215,7 +218,14 @@ impl Preview {
                     continue;
                 }
             }
+            let focus = self.scene.focused();
             self.paint_frame()?;
+            if !checked_interaction
+                && (focus != self.scene.focused() || self.live.layout_hover_changed(&self.scene))
+            {
+                checked_interaction = true;
+                continue;
+            }
             #[cfg(feature="script")]
             if self.bridge.dispatch_ready().map_err(|e|e.to_string())? {continue;}
             #[cfg(feature="script")]
@@ -422,39 +432,60 @@ impl Preview {
     }
     fn elements(&self) -> Vec<Json> {
         let snapshot = self.scene.snapshot().expect("rendered scene");
-        snapshot.views.into_iter().map(|v|{
-            let h=v.draw.node;
+
+        let views: Vec<_> = snapshot.views.iter().map(|v|(v.draw.node,Some(v))).collect();
+        // @semantic_empty_cells
+        views.into_iter().map(|(h,view)|{
+            let control = self.scene.semantics(h);
             let key=self.live.mounted.iter().find(|(_,m)|m.handle==h);
-            let [x,y,r,b]=v.draw.bounds.edges();
+            let [x,y,r,b]=view.map(|v|v.draw.bounds.edges()).unwrap_or([0;4]);
             let logical=|n:i32|n as f32/self.scale;
-            let (label,role,checked,expanded,selected)=match &v.control{
+            let (label,role,checked,expanded,selected)=match control{
                 Some((label,role))=>{
                     let (name,state)=preview_role(role,key.map(|(k,_)|self.live.specs[k.0].source_tag));
-                    (Some(label.as_str()),Some(name),state,if let Role::Select(x)=role{Some(*x)}else{None},if let Role::Option(x)|Role::Tab(x)=role{Some(*x)}else{None})
+                    (Some(label),Some(name),state,if let Role::Select(x)=role{Some(*x)}else{None},match role { Role::Option(x)|Role::Tab(x)=>Some(*x), /* @grid_selected */ _=>None })
                 },
                 None=>(self.text(h),None,None,None,None)
             };
             let expanded = self.scene.expanded(h).or(expanded);
-            let checked=if matches!(v.control,Some((_,Role::CheckboxMixed))){json!("mixed")}else{json!(checked)};
-            let level = match &v.control { Some((_,Role::Heading(level))) => Some(*level), _ => None };
+            let checked=if matches!(control,Some((_,Role::CheckboxMixed))){json!("mixed")}else{json!(checked)};
+            let level = match control { Some((_,Role::Heading(level))) => Some(*level), _ => None };
             let range=key.and_then(|(_,m)|m.semantics.range);
             let spin=self.scene.spin_value(h);
-            let layout=self.scene.layout_bounds(h).expect("valid handle").map(|[x,y,width,height]|json!({"x":x,"y":y,"width":width,"height":height}));
+            let layout=self.scene./* @inspect_layout */layout_bounds(h).expect("valid handle").map(|[x,y,width,height]|json!({"x":x,"y":y,"width":width,"height":height}));
             let mut result=json!({"layoutBounds":layout,"valueMin":range.map(|r|r.0),"valueMax":range.map(|r|r.1),"valueNow":range.and_then(|r|r.2),"id":key.map(|(_,m)|m.instance),"template":key.map(|(k,_)|k.0),"key":key.map(|(k,_)|&k.1),
-                "type":key.map(|(k,_)|self.element_type(k.0)),"lang":key.and_then(|(k,_)|self.live.specs[k.0].language),"label":label,"text":self.inspect_text(h),"role":role,"level":level,"password":self.scene.editor(h).map(ui::Editor::is_password),"value":v.value,"checked":checked,"ariaPressed":self.scene.aria_pressed(h),"expanded":expanded,"selected":selected,"orientation":self.scene.orientation_vertical(h).or_else(||key.and_then(|(_,m)|m.semantics.slider.map(|_|m.semantics.vertical))).map(|v| if v { "vertical" } else { "horizontal" }),"hasPopup":self.scene.has_popup(h),"controls":self.controlled_id(h),"disabled":/* @accessible_disabled_tree */ self.scene.control_state(h).is_ok_and(|s|s.disabled),
+                "type":key.map(|(k,_)|self.element_type(k.0)),"lang":key.and_then(|(k,_)|self.live.specs[k.0].language),"label":label,"text":self.inspect_text(h),"role":role,"level":level,"password":self.scene.editor(h).map(ui::Editor::is_password),"value":view.and_then(|v|v.value.as_ref()),"checked":checked,"ariaPressed":self.scene.aria_pressed(h),"expanded":expanded,"selected":selected,"orientation":self.scene.orientation_vertical(h).or_else(||key.and_then(|(_,m)|m.semantics.slider.map(|_|m.semantics.vertical))).map(|v| if v { "vertical" } else { "horizontal" }),"hasPopup":self.scene.has_popup(h),"controls":self.controlled_id(h),"disabled":/* @accessible_disabled_tree */ self.scene.control_state(h).is_ok_and(|s|s.disabled),
                 "accessibilityHidden":self.scene.accessibility_hidden(h),"required":self.scene.required(h),"description":self.scene.accessible_description(h),
                 "elementId":key.and_then(|(_,m)|m.semantics.element_id.as_deref()),
                 "labelFor":key.and_then(|(_,m)|m.semantics.label_for.as_deref()),
                 "href":key.and_then(|(_,m)|m.semantics.href.as_deref()),
                 "labelledBy":key.and_then(|(_,m)|m.semantics.labelled_by.as_deref()),
                 "describedBy":key.and_then(|(_,m)|m.semantics.described_by.as_deref()),
-                "invalid":v.invalid,"multiline":self.scene.editor(h).map(ui::Editor::is_multiline),"readOnly":v.read_only,"placeholder":v.placeholder,
+                "invalid":view.is_some_and(|v|v.invalid),"multiline":self.scene.editor(h).map(ui::Editor::is_multiline),"readOnly":view.is_some_and(|v|v.read_only),"placeholder":view.and_then(|v|v.placeholder.as_ref()),
                 "focused":snapshot.focus==Some(h),"bounds":{"x":logical(x),"y":logical(y),"width":logical(r-x),"height":logical(b-y)}});
-            result["ariaMultiselectable"]=json!(/* @list_multi_read */ None::<bool>);
+            result["ariaOrientation"]=json!(key.and_then(|(_,m)|m.semantics.data_attrs.as_deref()?.iter().find(|(k,_)|k=="aria-orientation").map(|(_,v)|v.as_str())));
+            if view.is_none(){result["bounds"]=result["layoutBounds"].clone();}
+            // @retained_semantic_bounds
+            if let Some((_,role))=control {
+                match role {
+                    Role::Grid([rows,cols])=>{result["rowCount"]=json!(rows);result["columnCount"]=json!(cols);}
+                    Role::Row(index)=>result["rowIndex"]=json!(index),
+                    // @tree_grid_cell
+                    _=>{}
+                }
+            }
+            // @preview_tree_fields
+        result["ariaMultiselectable"]=json!(/* @list_multi_read */ None::<bool>);
             if let Some(e)=self.scene.editor(h) {
                 result["selection"]=json!({"text":if e.is_password(){""}else{e.selected()},"caret":e.text()[..e.position()].chars().count(),"composing":e.composing(),"display":e.display_text()});
                 result["ariaAutoComplete"]=json!(/* @completion_read */ None::<&str>);
             }
+            // @carousel_tree
+            // @accessible_selected
+            result["ariaOwns"]=json!(key.and_then(|(_,m)|m.semantics.owns.as_deref()));
+            let active_id=key.and_then(|(_,m)|m.semantics.active_descendant.as_deref());
+            result["ariaActiveDescendant"]=json!(active_id);
+            result["ariaActiveDescendantId"]=json!(self.active_descendant_instance(active_id));
             result["activeDescendant"]=json!(self.active_descendant_id(h));
             result["ariaSort"] = json!(/* @sort_read */ None::<&str>);
             result["busy"] = json!(/* @aria_busy_read */ None::<bool>);
@@ -463,7 +494,11 @@ impl Preview {
             if let Some(spin) = spin {
                 result["valueMin"]=json!(spin.min);
                 result["valueMax"]=json!(spin.max);
-                result["valueNow"]=json!(spin.now);
+                let attr=self.live.mounted.values().find(|m|m.handle==h).and_then(|m|m.spin_attr.as_ref());
+            result["ariaValueNow"]=json!(attr.and_then(|a|a.raw.borrow().clone()));
+            result["valueNow"]=json!(attr.map_or(spin.now,|a|a.number()));
+            result["accessibleValueNow"]=json!(spin.now);
+            result["accessibleValueText"]=json!(self.scene.accessible_value(h));
                 result["valueText"]=json!(spin.value_text);
             }
             if let Some(failure)=key.and_then(|(k,_)| self.live.images.failure(k)){
@@ -523,6 +558,13 @@ impl Preview {
             .filter(|o| o.len() == 1)
             .and_then(|o| o.iter().next())
             .ok_or("Each step needs exactly one action")?;
+        if op == "announcement" {
+            if arg.as_bool() != Some(true) { return Err("Expected announcement: true".into()); }
+            let last = self.scene.announcement().map(|(text,assertive,sequence)| {
+                json!({"text":text,"assertive":assertive,"sequence":sequence})
+            });
+            return Ok(json!({"action":op,"ok":true,"announcement":last}));
+        }
         if op == "tree" {
             if arg.as_bool() != Some(true) { return Err("Expected tree: true".into()); }
             let [width,height] = self.scene.logical_size();

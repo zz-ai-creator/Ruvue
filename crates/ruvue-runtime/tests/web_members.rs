@@ -69,6 +69,7 @@ fn registered_members() {
     let _ = CanvasRenderingContext2D::translate;
     let _ = Document::active_element;
     let _ = Document::default_view;
+    let _ = Document::fullscreen_element;
     let _ = Document::get_element_by_id;
     let _ = Document::has_focus;
     let _ = Document::hidden;
@@ -110,6 +111,9 @@ fn registered_members() {
     let _ = Path2D::move_to;
     let _ = Path2D::quadratic_curve_to;
     let _ = Path2D::rect;
+    let _ = |tasks: &mut ruvue_runtime::tasks::Tasks<()>, el: &WebElement| {
+        tasks.dispatch_event(el, "notice", String::new(), Default::default(), |_, _| {})
+    };
     let _ = WebElement::add_event_listener;
     let _ = |el: &WebElement| el.animate(Vec::<OpacityKeyframe>::new(), 1);
     let _ = WebElement::checked;
@@ -117,6 +121,7 @@ fn registered_members() {
     let _ = WebElement::children;
     let _ = WebElement::class_list;
     let _ = WebElement::class_name;
+    let _ = WebElement::click;
     let _ = WebElement::closest;
     let _ = WebElement::computed_style;
     let _ = WebElement::contains;

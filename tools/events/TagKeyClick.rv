@@ -1,0 +1,30 @@
+<template><window width="360px" height="220px">
+  <div @keydown="key" @click="clicked">
+    <button class="tagCommand">Remove</button>
+  </div>
+  <span>Log{{ log }}!</span>
+</window></template>
+<script lang="rust">
+#[derive(Default)]
+struct State { log:String }
+impl State {
+    fn key(&mut self, event:KeyboardEvent, tasks:&mut Tasks<Self>) {
+        let Some(node)=event.target().as_element() else { return };
+        if node.matches(".tagCommand").unwrap_or(false) && matches!(event.keyboard().key.as_str(),"Delete"|"Backspace") {
+            event.prevent_default();
+            self.log.push('K');
+            node.click();
+            assert!(self.log.ends_with('C'));
+            assert_eq!(event.event_phase(),3);
+            assert!(tasks.host().document().active_element().is_some());
+            self.log.push('R');
+        }
+    }
+    fn clicked(&mut self, event:PointerEvent) {
+        self.log.push('C');
+        let Some(node)=event.target().as_element() else { return };
+        node.click();
+        assert!(self.log.ends_with("KC"));
+    }
+}
+</script>

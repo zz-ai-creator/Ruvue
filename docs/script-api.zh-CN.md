@@ -32,6 +32,16 @@ CLI 使用同一份能力清单解析名称。查询单个接口可见 owner、r
 
 每次进入某个目标的捕获或非捕获阶段时，分别取得监听器快照。移除立即生效，新增的监听器可参与本次派发中尚未开始的阶段。函数监听器的 this 指向当前目标，对象监听器的 handleEvent 以该对象为 this。脚本通过 new document.defaultView.AbortController() 创建控制器，向 addEventListener 传入 {signal: controller.signal}，abort() 取消一组监听。支持 aborted、reason 和 throwIfAborted()，也可用窗口上的 AbortSignal.abort(reason)、any(signals) 和 timeout(ms)。支持同一窗口内的组合取消、onabort 和 abort 事件监听与解绑。同一 Worker 内可以跨组件组合信号。消费组件在源组件卸载前调用 any 后，即使延迟注册监听器，仍按原截止时间取消。超时来源按消费作用域保留至到期或作用域释放。跨 Worker 不传递对象身份。信号支持 dispatchEvent。手动派发 abort 只通知监听器，不改变 aborted，也不会移除关联的监听器。控制器取消后仍可在该信号上派发事件。见[派发与取消用例](../tools/events/DispatchJS.rv)。Rust 用 Subscription 的所有权、显式 remove_event_listener 或释放一组句柄管理取消。
 
+当目标的静态类型为 `EventTarget` 时，可直接调用 `addEventListener` 和 `removeEventListener`。
+监听器接收 `Event`，其中 `this` 是 `EventTarget`。独立目标也能派发名为 `keydown` 的普通事件，
+因此在混合目标上读取键盘字段前，应先检查事件类型。具体元素的键盘监听仍保留字段推断。
+
+同一 Worker 中，可以借用 `document.defaultView.EventTarget.prototype` 上的三个方法。
+例如，`methods.dispatchEvent.call(target, event)` 在实际接收者上派发，返回布尔值。
+即使接收者来自另一个组件，注册和移除也使用它原有的监听表。目标自身覆盖的同名方法不会被调用。
+普通对象和包裹目标的代理对象不能充当接收者。组件卸载会释放其原有监听器。
+见[脚本绑定检查](../tools/web-bindings.cjs)。
+
 IntersectionObserver.takeRecords() 消费当前待交付记录，每个目标只保留最新值。PerformanceObserver 支持 observe({entryTypes:["mark","measure"]})、takeRecords() 和 disconnect()。Rust 使用 WebWindow::observe_performance 及返回句柄的 take_records。每窗口最多 256 个性能观察者，每个最多 512 条待交付记录。清除历史时间线不会移除已经入队的记录。
 
 ### 画布状态与像素
@@ -64,7 +74,7 @@ querySelectorAll 的静态集合提供 item、keys、values、entries、forEach 
 | 帧 | requestAnimationFrame 向 Scene 注册一次布局前回调。脚本 setup 在首个视口发布前登记的请求由首次视口通知投递，卸载时清除。Rust 持有 AnimationFrameId，在来源窗口凭引用 take_animation_frame 或 cancel_animation_frame，脚本收到就绪通知后批量取结果。时间戳和 performance.now() 共享窗口单调时钟。实际脚本执行可以晚于绘制。离线预览须通过正数 advanceMs 推进合成时间，同一时间的重复布局不会消费新请求。最多 256 个未取走请求。未使用的编号应 cancelAnimationFrame。Performance 提供 timeOrigin、mark、measure、clearMarks、clearMeasures、getEntries、getEntriesByType 和 getEntriesByName。每窗口保留最近 512 条记录，measure 按名称查找最近标记，缺失返回空。 |
 | 滚动 | offsetWidth、offsetHeight 是变换前取整的可见布局盒尺寸，无盒时为空。scrollLeft、scrollTop 可写。Rust 使用 set_scroll_left、set_scroll_top。保留另一轴。scrollTo、scrollBy 支持双数值及含 left、top、behavior 的对象。Rust 使用 app::ScrollOptions。auto 和 instant 直接提交，smooth 使用 Ruvis 的 250 毫秒时间线，减弱动态时立即滚动。新请求中止旧滚动，布尔结果表示请求是否被接受。布局信息来自上次可见布局，无法从滚动范围精确恢复 clientWidth 等尺寸。 |
 | 媒体 | matchMedia 返回实时读取 matches 的对象，支持单项 width、height 及 min/max 前缀的 px 值、orientation、prefers-color-scheme 和 prefers-reduced-motion。基于最近呈现的视口，支持 change 监听。不支持的查询返回空并记录 unsupportedMedia。 |
-| 观察 | Rust 用 `element.observe` 注册，`take_record` 读取，释放句柄结束。`Resize` 优先比较内容尺寸，缺失时使用边框尺寸。还可选 `BorderBox`、`DevicePixelContentBox`。JS 默认观察内容盒，可改用边框盒或设备像素内容盒。额外字段取决于宿主几何数据。交叉采用矩形裁剪，根为视口或本地元素，`rootMargin` 接受一至四个正、负或零的 px 或 % 值。阈值至多 128 个，默认 0。当前 [TS 声明](../types/ruvue.d.ts)仅提供单参数 `observe(target)`、尺寸记录的 `borderBoxSize` 和 `null` 根。见[观察器示例与限制](layout-events.md)。 |
+| 观察 | Rust 用 `element.observe` 注册，`take_record` 读取，释放句柄结束。`Resize` 优先比较内容尺寸，缺失时使用边框尺寸。还可选 `BorderBox`、`DevicePixelContentBox`。JS 默认观察内容盒，可改用边框盒或设备像素内容盒。额外字段取决于宿主几何数据。交叉采用矩形裁剪，根为视口或本地元素，`rootMargin` 接受一至四个正、负或零的 px 或 % 值。阈值至多 128 个，默认 0。[TS 声明](../types/ruvue.d.ts)支持相同的盒类型与交叉根。读取可选尺寸字段前应确认宿主已提供测量结果。见[观察器示例与限制](layout-events.md)。 |
 | 桌面与画布 | navigator.clipboard.readText / writeText 返回 Promise，仅桌面，写入限 1 MiB。Rust 使用 read_text / write_text 与 take_text_result。canvas.getContext("2d") 仅用于未被原生绘图占用的画布，按首次逻辑尺寸创建位图，与批量绘图互斥。fillStyle 与 strokeStyle 支持 #rrggbb，Rust 用 set_fill_style([r,g,b])。支持 lineWidth、globalAlpha、arc、quadraticCurveTo、bezierCurveTo、fillText、strokeText 及矩形、路径和变换子集，详见类型声明。 |
 | 动画 | element.animate([{opacity:0},{opacity:1}],200) 支持 2 至 128 个等距关键帧，opacity 范围为 0 至 1，线性插值，时长为无符号整数毫秒。Rust 使用 OpacityKeyframe 数组或 Vec。运行期支持 currentTime、playState、pause、play、cancel。暂停和运行分别读回 paused 和 running，句柄结束后状态为空。Rust 需持有动画句柄，释放后取消。脚本作用域卸载时取消。结束恢复基础值，无 finished Promise。观察与动画合计最多 512 个资源。 |
 
@@ -77,6 +87,8 @@ querySelectorAll 的静态集合提供 item、keys、values、entries、forEach 
 脚本中，`addEventListener` 和 `removeEventListener` 均返回 `undefined`。同一目标按事件名、回调身份与 capture 去重。once 监听器在调用前移除，可以在回调中再次注册。非被动监听器可以在同步派发期间调用 `preventDefault()` 取消可取消的默认动作。见[同步监听示例](../tools/events/PlatformListenerJS.rv)。
 
 `dispatchEvent(event)` 返回事件是否未被取消。脚本构造的事件不受信任，不触发原生默认动作。元素路径经文档到窗口，`load` 止于文档。文档自身派发也可由窗口捕获。媒体查询列表和取消信号只有目标阶段。回调结束且整次派发完成后，`currentTarget` 为 `null`，`eventPhase` 为 0，`composedPath()` 为空数组。见[主动派发](../tools/events/DispatchJS.rv)和[窗口监听](../tools/events/LocalTargetsJS.rv)。
+
+CLI 的 `api dispatchEvent --json` 用 `rustListener` 描述模板监听器的同步调用，字段与 `capabilities` 中的 `eventContract.standardListener.rust.nestedCustomEvent` 一致。`rust` 字段指向普通任务接口 `Tasks::dispatch_event`，取消结果交给回调。两种写法的执行顺序见[嵌套派发](event-dispatch.zh-CN.md#嵌套派发与编辑器暂态值)。
 
 Rust 模板回调可在派发期间同步取消。通过 `Kind` 和 `Options` 建立的 `Subscription` 独立持有身份，`drain` 读取已发生的通知，无法再取消默认动作。显式解绑或释放订阅可停止通知。动态 scroll 与 scrollend 在同一目标共用原生观察器。
 

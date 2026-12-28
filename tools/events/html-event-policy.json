@@ -1,0 +1,55 @@
+{
+  "reference": "TypeScript 5.9.3 HTMLElementEventMap",
+  "deferred": {
+    "media": [
+      "canplay",
+      "canplaythrough",
+      "cuechange",
+      "durationchange",
+      "emptied",
+      "ended",
+      "loadeddata",
+      "loadedmetadata",
+      "loadstart",
+      "pause",
+      "play",
+      "playing",
+      "progress",
+      "ratechange",
+      "seeked",
+      "seeking",
+      "stalled",
+      "suspend",
+      "timeupdate",
+      "volumechange",
+      "waiting"
+    ],
+    "canvasContext": [
+      "contextlost",
+      "contextrestored"
+    ],
+    "rawPointerSamples": [
+      "pointerrawupdate"
+    ],
+    "hiddenUntilFound": [
+      "beforematch"
+    ],
+    "shadowSlotAssignment": [
+      "slotchange"
+    ],
+    "contentSecurityPolicy": [
+      "securitypolicyviolation"
+    ]
+  },
+  "excluded": {
+    "obsoleteKeyboard": [
+      "keypress"
+    ],
+    "vendorPrefixes": [
+      "webkitanimationstart",
+      "webkitanimationiteration",
+      "webkitanimationend",
+      "webkittransitionend"
+    ]
+  }
+}

@@ -331,6 +331,44 @@ fn receipt_includes_destruction_of_the_last_wake_callback() {
 }
 
 #[test]
+fn document_wheel_defaults_to_passive_until_explicitly_overridden() {
+    let port = TaskPort::default();
+    let host = port.host();
+    let mut tasks = Tasks::<()>::attach(&port, &("field".into(), "row".into()))
+        .with_listener_actions(&[("observe", "Event")]);
+    for capture in [false, true] {
+        tasks
+            .listen_document("key", "wheel", capture, "observe")
+            .unwrap();
+        let first = host.document_listeners();
+        assert_eq!(first.len(), 1);
+        let (id, kind, phase, passive) = first[0];
+        assert_eq!(kind.spec().name, "wheel");
+        assert_eq!(phase, capture);
+        assert!(passive);
+        tasks
+            .listen_document_with_passive("key", "wheel", capture, false, "observe")
+            .unwrap();
+        let second = host.document_listeners();
+        assert_eq!(second.len(), 1);
+        assert_ne!(second[0].0, id);
+        assert!(!second[0].3);
+        assert!(
+            tasks
+                .listen_document("key", "Wheel", capture, "observe")
+                .is_err()
+        );
+        assert_eq!(host.document_listeners(), second);
+        tasks
+            .listen_document("key", "click", capture, "observe")
+            .unwrap();
+        assert!(!host.document_listeners()[0].3);
+    }
+    drop(tasks);
+    assert!(host.document_listeners().is_empty());
+}
+
+#[test]
 fn document_listeners_follow_the_component_task_scope() {
     let port = TaskPort::default();
     let host = port.host();

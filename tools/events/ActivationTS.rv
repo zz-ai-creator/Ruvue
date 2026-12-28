@@ -1,6 +1,6 @@
 <script setup lang="ts">
 const message = ref("Log ")
-function record(count){message.value += count}
+function record(count:number){message.value += count}
 function bad(){message.value += 'X'}
 </script>
 <template>

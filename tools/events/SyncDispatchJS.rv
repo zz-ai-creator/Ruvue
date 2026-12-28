@@ -1,0 +1,60 @@
+<template>
+  <window width="440px" height="260px">
+    <div id="parent" @notify="bubble" @click="outer">
+      <button id="port" @notify="receive" @probe="probe">Port</button>
+      <button id="send" @click="send">Send</button>
+    </div>
+    <text>Log {{ log }}.</text>
+    <text>Count {{ count }}.</text>
+  </window>
+</template>
+<script setup lang="js">
+import { document, CustomEvent } from "ruvue/host"
+const count = ref(0)
+const log = ref("")
+function send(event) {
+  const port = document.getElementById("port")
+  const sender = document.getElementById("send")
+  if (!port || !sender) throw Error("Missing dispatch path")
+  count.value += 1
+  log.value = "S"
+  for (const detail of ["block", "pass"]) {
+    const request = new CustomEvent("notify", { detail, bubbles: true, cancelable: true })
+    const accepted = port.dispatchEvent(request)
+    if (accepted !== (detail === "pass") || request.defaultPrevented === accepted ||
+        request.currentTarget !== null || request.eventPhase !== 0 ||
+        event.currentTarget !== sender || event.eventPhase !== 2 || event.defaultPrevented ||
+        String(log.value) !== (detail === "block" ? "STPRB" : "STPRBCTPRB")) throw Error("Wrong nested return")
+    log.value += accepted ? "A" : "C"
+  }
+}
+function receive(event) {
+  const port = document.getElementById("port")
+  if (!port || event.eventPhase !== 2 || event.currentTarget !== port ||
+      event.target !== port || event.isTrusted || !event.bubbles || event.composed) throw Error("Wrong notify")
+  log.value += "T"
+  const accepted = port.dispatchEvent(new CustomEvent("probe", { detail: "inner", cancelable: true }))
+  if (accepted || event.defaultPrevented || event.currentTarget !== port ||
+      event.eventPhase !== 2 || !log.value.endsWith("TP")) throw Error("Wrong probe return")
+  log.value += "R"
+  if (event.detail === "block") event.preventDefault()
+}
+function probe(event) {
+  if (event.eventPhase !== 2 || event.currentTarget !== document.getElementById("port") ||
+      event.detail !== "inner" || event.isTrusted || event.bubbles) throw Error("Wrong probe")
+  event.preventDefault()
+  if (!event.defaultPrevented) throw Error("Probe was not canceled")
+  log.value += "P"
+}
+function bubble(event) {
+  if (event.eventPhase !== 3 || event.currentTarget !== document.getElementById("parent") ||
+      event.defaultPrevented !== (event.detail === "block")) throw Error("Wrong bubble")
+  log.value += "B"
+}
+function outer(event) {
+  if (event.eventPhase !== 3 || event.currentTarget !== document.getElementById("parent") ||
+      event.target !== document.getElementById("send") || event.defaultPrevented ||
+      String(log.value) !== "STPRBCTPRBA") throw Error("Wrong outer")
+  log.value += "O"
+}
+</script>

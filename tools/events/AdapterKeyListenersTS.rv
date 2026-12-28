@@ -1,0 +1,31 @@
+<template>
+  <window width="420px" height="180px">
+    <button @click="install()" @[kind].prevent="record($event)">Listen</button>
+    <text>{{ capture }}</text>
+    <text>{{ target }}</text>
+    <text>{{ bubble }}</text>
+    <AdapterMarker/>
+  </window>
+</template>
+<script setup lang="ts">
+import AdapterMarker from "./AdapterMarker.rv"
+import { document } from "ruvue/host"
+const kind = ref("keydown")
+const capture = ref("")
+const target = ref("")
+const bubble = ref("")
+function record(e: Event) {
+  target.value = "Target " + ("location" in e ? e.location : "?") + "/" + e.eventPhase
+  kind.value = e.type === "keydown" ? "keyup" : "keydown"
+}
+function install() {
+  for (const type of ["keydown", "keyup"]) {
+    document.addEventListener(type, e => {
+      capture.value = "Capture " + e.type + "/" + ("location" in e ? e.location : "?") + "/" + e.eventPhase
+    }, true)
+    document.addEventListener(type, e => {
+      bubble.value = "Bubble " + e.type + "/" + ("location" in e ? e.location : "?") + "/" + e.eventPhase + "/" + e.defaultPrevented
+    })
+  }
+}
+</script>

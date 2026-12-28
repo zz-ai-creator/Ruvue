@@ -1,0 +1,432 @@
+{
+  "version": 1,
+  "renderer": "9cb0a23a19d56b3671e1a6f4f5f34b285b5b5032",
+  "cli": "23424ccf4cb71ccf484d2538bfe3c4d8ff6daffc4fb5f7430fd5b0025f884650",
+  "ledger": "d6be753377f866280000fe4910c46a469ff6bcbbfad828746610f320ddad2d96",
+  "reasons": {
+    "noncancelable": "UI Events specifies non-cancelable compositionupdate and compositionend.",
+    "desktop-escape": "Unconsumed desktop Escape cancels preedit. Synthetic key edges match CDP state; update and end remain non-cancelable.",
+    "release": "Stop repeat on pointerup. Do not reproduce delayed requests after release on a disabled control."
+  },
+  "cases": [
+    {
+      "row": 4,
+      "group": "spin_hold",
+      "case": "light-1",
+      "input": "f450f22d3809c405e6d5ee4c8f4b1f199002cece5f5edcc156681fb5cb56d3f8",
+      "reason": "release",
+      "issues": [
+        "ab336b572ffd9be26257c928e05a3f595bb41b77a6384c0b95b1ab2883415786"
+      ]
+    },
+    {
+      "row": 5,
+      "group": "spin_hold",
+      "case": "light-2",
+      "input": "f450f22d3809c405e6d5ee4c8f4b1f199002cece5f5edcc156681fb5cb56d3f8",
+      "reason": "release",
+      "issues": [
+        "6c10817a3b9de8f962a3cd4e0f86d15b0c736995daf513386e1ded4ab7ab685e"
+      ]
+    },
+    {
+      "row": 6,
+      "group": "spin_hold",
+      "case": "dark-1",
+      "input": "f450f22d3809c405e6d5ee4c8f4b1f199002cece5f5edcc156681fb5cb56d3f8",
+      "reason": "release",
+      "issues": [
+        "4516f5717e82bec6cfcfc7d7228a78469a75860e4a18c42e4d8ce0ce00a5171d"
+      ]
+    },
+    {
+      "row": 7,
+      "group": "spin_hold",
+      "case": "dark-2",
+      "input": "f450f22d3809c405e6d5ee4c8f4b1f199002cece5f5edcc156681fb5cb56d3f8",
+      "reason": "release",
+      "issues": [
+        "0cbea8ddf5cb101bece1800c8f2067e37c1b7771b22d04758da604fccf437e24"
+      ]
+    },
+    {
+      "row": 28,
+      "group": "spin_limit",
+      "case": "600",
+      "input": "ea1f98d3858a987872a0b26b41794e8adf2588ec178dad5a0ab8146d8d81613d",
+      "reason": "release",
+      "issues": [
+        "a30bba4f619722606114770091cf7431155b5634f8c6fc8fc72506ded2f59667",
+        "9221668322ceb608ef013fd1f51c127cc512b51e712c55d20da9610fc9ac6fc4"
+      ]
+    },
+    {
+      "row": 29,
+      "group": "combobox_ime",
+      "case": "light-1-Escape",
+      "input": "a0e7753861dd6a9cb0c583f2c94d7ce4aa0bdb3de43f49206836511a26af4b59",
+      "reason": "desktop-escape",
+      "issues": [
+        "f725f6a3c89774bf91316d117e06bb8e52c96bd53c99468e3d0e7e3834a37eed",
+        "74ac823719b802a85c30e22f8a6f87fe15b1fb1dc968841a9b1f0f3d133adb08",
+        "7e15f656170bcb2f83439c92ae67913ac74aa02bf511cdd8e8671ef4f3bad952"
+      ]
+    },
+    {
+      "row": 30,
+      "group": "combobox_ime",
+      "case": "light-2-Escape",
+      "input": "a0e7753861dd6a9cb0c583f2c94d7ce4aa0bdb3de43f49206836511a26af4b59",
+      "reason": "desktop-escape",
+      "issues": [
+        "bb5690338fa92f6df6634383aaf542f88263b5d5cebae3ea5fef759b1d1a0fef",
+        "9bc386bd9cfbb9ab8dbf12c9031fe49b01a703795f45adc36181fe43b0eb5713",
+        "2ebf676d19db2e445f017ef0e8e0d09df5d97a6b3f4fabb089a75c11c2b393df"
+      ]
+    },
+    {
+      "row": 31,
+      "group": "combobox_ime",
+      "case": "dark-1-Escape",
+      "input": "a0e7753861dd6a9cb0c583f2c94d7ce4aa0bdb3de43f49206836511a26af4b59",
+      "reason": "desktop-escape",
+      "issues": [
+        "8b2fc6603c37cbf1e84da4ffab6fb41ae9930fbe4398609c00fe9b9f68b87c79",
+        "8972a491fda15da4af1ab2c0224850b3c3cd9c8d6e4c64120fab07c7036783d3",
+        "9223df41fe7f8aeefba95d279e74d8235a53456edaa3a800fb4f6c30d2477460"
+      ]
+    },
+    {
+      "row": 32,
+      "group": "combobox_ime",
+      "case": "dark-2-Escape",
+      "input": "a0e7753861dd6a9cb0c583f2c94d7ce4aa0bdb3de43f49206836511a26af4b59",
+      "reason": "desktop-escape",
+      "issues": [
+        "32fcfaaf8cbc3b36021c1ebdae0de4653304a36ddb946f032042fcb478436b9d",
+        "45bb459bc86bf9bcea17fa3756f761676ca5b623669dec70e46e4f42bb28a25e",
+        "8dba2ee2d5e653761698659655a4749799c6b3ef64896c32a355b20bdc47d3da"
+      ]
+    },
+    {
+      "row": 33,
+      "group": "combobox_ime_detail",
+      "case": "light-1-ArrowRight",
+      "input": "552a6340567f45ceead17bdd24533993e99bd302096bb7dcfcd1e33bf98414b1",
+      "reason": "noncancelable",
+      "issues": [
+        "c880cb0d62ddeb30efbd3900f6a51117bbc25b72b7987776defc1fb6288e276a"
+      ]
+    },
+    {
+      "row": 34,
+      "group": "combobox_ime_detail",
+      "case": "light-1-ArrowDown",
+      "input": "52c208db7fd63c97e7e632a93ee659bdf809b41b7b224e46b35e5438783bd311",
+      "reason": "noncancelable",
+      "issues": [
+        "9c51a89d501438efb7f0065e09bda8ed619a37d610aee04acd55286dcffe78e6"
+      ]
+    },
+    {
+      "row": 35,
+      "group": "combobox_ime_detail",
+      "case": "light-1-Enter",
+      "input": "ef07dc65faed342e5258f27deb1cd381eefa33f4db792fe4720bb2aef9275c1c",
+      "reason": "noncancelable",
+      "issues": [
+        "c922f1db19e5dd24c5d241b669bd24e679aa0cbe06d4c6cde8f590fac659ea03"
+      ]
+    },
+    {
+      "row": 36,
+      "group": "combobox_ime_detail",
+      "case": "light-1-Escape",
+      "input": "a0e7753861dd6a9cb0c583f2c94d7ce4aa0bdb3de43f49206836511a26af4b59",
+      "reason": "desktop-escape",
+      "issues": [
+        "f01c7997ce69df755de9dcfd32ca3cd1c4b702e1be1c3e2b78ebe030a4d84b33"
+      ]
+    },
+    {
+      "row": 37,
+      "group": "combobox_ime_detail",
+      "case": "light-2-ArrowRight",
+      "input": "552a6340567f45ceead17bdd24533993e99bd302096bb7dcfcd1e33bf98414b1",
+      "reason": "noncancelable",
+      "issues": [
+        "6364984b95b70a3affe0948edea0daca11b190b16e647f4b5665b88bf6079afe"
+      ]
+    },
+    {
+      "row": 38,
+      "group": "combobox_ime_detail",
+      "case": "light-2-ArrowDown",
+      "input": "52c208db7fd63c97e7e632a93ee659bdf809b41b7b224e46b35e5438783bd311",
+      "reason": "noncancelable",
+      "issues": [
+        "5442e60a88b9947b5de50f63d37b826040d9f33953549d33fe9046a47a76e66c"
+      ]
+    },
+    {
+      "row": 39,
+      "group": "combobox_ime_detail",
+      "case": "light-2-Enter",
+      "input": "ef07dc65faed342e5258f27deb1cd381eefa33f4db792fe4720bb2aef9275c1c",
+      "reason": "noncancelable",
+      "issues": [
+        "7660a9ece4f9a6bcfec4a0d616c49a98817e1a47f0ce37e8df8186920f72eca0"
+      ]
+    },
+    {
+      "row": 40,
+      "group": "combobox_ime_detail",
+      "case": "light-2-Escape",
+      "input": "a0e7753861dd6a9cb0c583f2c94d7ce4aa0bdb3de43f49206836511a26af4b59",
+      "reason": "desktop-escape",
+      "issues": [
+        "43850b4073dfc770a3d7b4b83ea75d2d8e417addce127e89fc984c95cdd8a7d1"
+      ]
+    },
+    {
+      "row": 41,
+      "group": "combobox_ime_detail",
+      "case": "dark-1-ArrowRight",
+      "input": "552a6340567f45ceead17bdd24533993e99bd302096bb7dcfcd1e33bf98414b1",
+      "reason": "noncancelable",
+      "issues": [
+        "05803cb9790816ed67292a85803cc27afb3b4917a911617e8314030fecfd0be7"
+      ]
+    },
+    {
+      "row": 42,
+      "group": "combobox_ime_detail",
+      "case": "dark-1-ArrowDown",
+      "input": "52c208db7fd63c97e7e632a93ee659bdf809b41b7b224e46b35e5438783bd311",
+      "reason": "noncancelable",
+      "issues": [
+        "ff1cf143fdd3b839c71800c83f2f888f711525d2c8a0b828a39b15617e36deb6"
+      ]
+    },
+    {
+      "row": 43,
+      "group": "combobox_ime_detail",
+      "case": "dark-1-Enter",
+      "input": "ef07dc65faed342e5258f27deb1cd381eefa33f4db792fe4720bb2aef9275c1c",
+      "reason": "noncancelable",
+      "issues": [
+        "ec9669d0a1021cb6ef89f120091e8ee90091f5e866d5fe38c6a345eedece3658"
+      ]
+    },
+    {
+      "row": 44,
+      "group": "combobox_ime_detail",
+      "case": "dark-1-Escape",
+      "input": "a0e7753861dd6a9cb0c583f2c94d7ce4aa0bdb3de43f49206836511a26af4b59",
+      "reason": "desktop-escape",
+      "issues": [
+        "03ec9e99a742be9b57f282204f561d7e59b0e9a84aad3935ed1b53fd5af9521c"
+      ]
+    },
+    {
+      "row": 45,
+      "group": "combobox_ime_detail",
+      "case": "dark-2-ArrowRight",
+      "input": "552a6340567f45ceead17bdd24533993e99bd302096bb7dcfcd1e33bf98414b1",
+      "reason": "noncancelable",
+      "issues": [
+        "b0356ee2dc9be860cb5ddd129edd71198ab06c62a2db10ebd5cffabfb5496f24"
+      ]
+    },
+    {
+      "row": 46,
+      "group": "combobox_ime_detail",
+      "case": "dark-2-ArrowDown",
+      "input": "52c208db7fd63c97e7e632a93ee659bdf809b41b7b224e46b35e5438783bd311",
+      "reason": "noncancelable",
+      "issues": [
+        "61e6e208786194416d15689a64d8e14c6983618f3829f91ba85576a21d758a56"
+      ]
+    },
+    {
+      "row": 47,
+      "group": "combobox_ime_detail",
+      "case": "dark-2-Enter",
+      "input": "ef07dc65faed342e5258f27deb1cd381eefa33f4db792fe4720bb2aef9275c1c",
+      "reason": "noncancelable",
+      "issues": [
+        "c00fe2bbced00ee9470fe40bd736163c7c1547bb3f1071a8ed27a69315de6db6"
+      ]
+    },
+    {
+      "row": 48,
+      "group": "combobox_ime_detail",
+      "case": "dark-2-Escape",
+      "input": "a0e7753861dd6a9cb0c583f2c94d7ce4aa0bdb3de43f49206836511a26af4b59",
+      "reason": "desktop-escape",
+      "issues": [
+        "e58384186039471aa0ab1aa5376137d052bbb5782d19a1f88ca82ad3b0d829e1"
+      ]
+    },
+    {
+      "row": 49,
+      "group": "combobox_ime_replace_detail",
+      "case": "light-1-caretCommit",
+      "input": "42f1a6946eff6ec14ca050e3cd0f56b0a7cee1367c2a1713b89f77d8eb912496",
+      "reason": "noncancelable",
+      "issues": [
+        "337150a3b3d3f5937e9d64d9bdc10e06224734e690a5413fd442d5461772c307"
+      ]
+    },
+    {
+      "row": 50,
+      "group": "combobox_ime_replace_detail",
+      "case": "light-1-caretCancel",
+      "input": "7ad620f4b99885fe8eb4ce2678927d928fa443154376a7796e53b34743b334ba",
+      "reason": "noncancelable",
+      "issues": [
+        "a68562539a7a8f3be586ea15885ce3da3eabaa734f2d9b5f23da1e435a5c3a4e"
+      ]
+    },
+    {
+      "row": 51,
+      "group": "combobox_ime_replace_detail",
+      "case": "light-1-rangeCommit",
+      "input": "ed090c38b538c1b00f2b9321f01789debedeb003f9d4e089cc169eb2ce07f2f4",
+      "reason": "noncancelable",
+      "issues": [
+        "50092c489183d7f519f6e01e04866d0942b3c308db45c6aa60aa71b44f2abf62"
+      ]
+    },
+    {
+      "row": 52,
+      "group": "combobox_ime_replace_detail",
+      "case": "light-1-rangeCancel",
+      "input": "129a1c12ec4db36394677f76f0ceb01c07ded46aaba549d95893fb73a5f7367e",
+      "reason": "noncancelable",
+      "issues": [
+        "306f4ea476815895ec2eee0dac1f4dc5989cd80eca81597c75fd51a26a219bc8"
+      ]
+    },
+    {
+      "row": 53,
+      "group": "combobox_ime_replace_detail",
+      "case": "light-2-caretCommit",
+      "input": "42f1a6946eff6ec14ca050e3cd0f56b0a7cee1367c2a1713b89f77d8eb912496",
+      "reason": "noncancelable",
+      "issues": [
+        "b27badadc1c511e117f78bcf8152758d2b0ce9d2f83c400ea13d2c434fb63deb"
+      ]
+    },
+    {
+      "row": 54,
+      "group": "combobox_ime_replace_detail",
+      "case": "light-2-caretCancel",
+      "input": "7ad620f4b99885fe8eb4ce2678927d928fa443154376a7796e53b34743b334ba",
+      "reason": "noncancelable",
+      "issues": [
+        "894fbe0b60419af2d38f774aba1b14473de1d12118366c0c0959c557567f2d7b"
+      ]
+    },
+    {
+      "row": 55,
+      "group": "combobox_ime_replace_detail",
+      "case": "light-2-rangeCommit",
+      "input": "ed090c38b538c1b00f2b9321f01789debedeb003f9d4e089cc169eb2ce07f2f4",
+      "reason": "noncancelable",
+      "issues": [
+        "3708094ce0a62771cff83614603796cb68d0df5069244161750dcbc2cee46284"
+      ]
+    },
+    {
+      "row": 56,
+      "group": "combobox_ime_replace_detail",
+      "case": "light-2-rangeCancel",
+      "input": "129a1c12ec4db36394677f76f0ceb01c07ded46aaba549d95893fb73a5f7367e",
+      "reason": "noncancelable",
+      "issues": [
+        "65d21698595d3660330cad6fbdfb8ad8a99b4957ff35966359301bd0f1c03419"
+      ]
+    },
+    {
+      "row": 57,
+      "group": "combobox_ime_replace_detail",
+      "case": "dark-1-caretCommit",
+      "input": "42f1a6946eff6ec14ca050e3cd0f56b0a7cee1367c2a1713b89f77d8eb912496",
+      "reason": "noncancelable",
+      "issues": [
+        "dc935d45fc3d4e36e61d2faaf6e28b9fc9c674150712c2559228ec0aaaabd12c"
+      ]
+    },
+    {
+      "row": 58,
+      "group": "combobox_ime_replace_detail",
+      "case": "dark-1-caretCancel",
+      "input": "7ad620f4b99885fe8eb4ce2678927d928fa443154376a7796e53b34743b334ba",
+      "reason": "noncancelable",
+      "issues": [
+        "d362c2a783285ab472aead002aa9f4d57ed5dc5304fc288fb1f4933b390244dc"
+      ]
+    },
+    {
+      "row": 59,
+      "group": "combobox_ime_replace_detail",
+      "case": "dark-1-rangeCommit",
+      "input": "ed090c38b538c1b00f2b9321f01789debedeb003f9d4e089cc169eb2ce07f2f4",
+      "reason": "noncancelable",
+      "issues": [
+        "f3c1f7d885a839e2b050587a5bb555ee32b9baf06892ce98c9078fd2c94f5376"
+      ]
+    },
+    {
+      "row": 60,
+      "group": "combobox_ime_replace_detail",
+      "case": "dark-1-rangeCancel",
+      "input": "129a1c12ec4db36394677f76f0ceb01c07ded46aaba549d95893fb73a5f7367e",
+      "reason": "noncancelable",
+      "issues": [
+        "1e0e2c5f149ebe38c7fe640473b843fe510a073e32192228e80610f5e09329c0"
+      ]
+    },
+    {
+      "row": 61,
+      "group": "combobox_ime_replace_detail",
+      "case": "dark-2-caretCommit",
+      "input": "42f1a6946eff6ec14ca050e3cd0f56b0a7cee1367c2a1713b89f77d8eb912496",
+      "reason": "noncancelable",
+      "issues": [
+        "e8e70c7c8735a2c4cd3ce0cfa14291a4baa827d55bead9499836405c86b5aa01"
+      ]
+    },
+    {
+      "row": 62,
+      "group": "combobox_ime_replace_detail",
+      "case": "dark-2-caretCancel",
+      "input": "7ad620f4b99885fe8eb4ce2678927d928fa443154376a7796e53b34743b334ba",
+      "reason": "noncancelable",
+      "issues": [
+        "d257d487b920c1c722ff4f40008cb43a9f64aaa283a8e31dbe6f960d988d4f33"
+      ]
+    },
+    {
+      "row": 63,
+      "group": "combobox_ime_replace_detail",
+      "case": "dark-2-rangeCommit",
+      "input": "ed090c38b538c1b00f2b9321f01789debedeb003f9d4e089cc169eb2ce07f2f4",
+      "reason": "noncancelable",
+      "issues": [
+        "10cefc69535e215b55726e56292cbbd28710bb1776948575edc770953c2564d2"
+      ]
+    },
+    {
+      "row": 64,
+      "group": "combobox_ime_replace_detail",
+      "case": "dark-2-rangeCancel",
+      "input": "129a1c12ec4db36394677f76f0ceb01c07ded46aaba549d95893fb73a5f7367e",
+      "reason": "noncancelable",
+      "issues": [
+        "9ba2621e8416e03a702d2a49c87fbdb666bea3da0b78dbf7beb1f9863a1cb5b3"
+      ]
+    }
+  ]
+}

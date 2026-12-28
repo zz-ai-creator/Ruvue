@@ -3,27 +3,37 @@ import {document} from "ruvue/host"
 const log=ref("")
 const first=ref("")
 const last=ref("")
-function invalid(id){log.value+=" I"+id}
+function invalid(id:string){log.value+=" I"+id}
 const title=ref("")
+function button(id:string){
+  const element=document.getElementById(id)
+  if(!element)throw new Error("Missing button "+id)
+  return element
+}
 function restore(){
-  document.getElementById("restore").click()
+  button("restore").click()
   log.value+=" K"
 }
 function attempt(){
-  document.getElementById("send").click()
+  button("send").click()
   log.value+=" K"
 }
 function run(){
-  document.getElementById("send").click()
+  button("send").click()
   log.value+=" K"
-  document.getElementById("stop").click()
+  button("stop").click()
   log.value+=" K"
-  document.getElementById("reset").dispatchEvent(new document.defaultView.MouseEvent("click",{bubbles:true,cancelable:true}))
+  button("reset").dispatchEvent(new document.defaultView.MouseEvent("click",{bubbles:true,cancelable:true}))
   log.value+=" K"
 }
-function submit(id){log.value+=" S"+id}
+function submit(id:string){log.value+=" S"+id}
 function reset(){log.value+=" R"}
 function clicked(){log.value+=" C"}
+function probe(){
+  const view=document.defaultView
+  button("send").dispatchEvent(new view.WheelEvent("click"))
+  button("reset").dispatchEvent(new view.DragEvent("click"))
+}
 </script>
 <template>
   <window width="660px" height="620px">
@@ -41,6 +51,7 @@ function clicked(){log.value+=" C"}
       <button id="restore" type="reset">Restore</button>
     </form>
     <button @click="restore">Apply</button>
+    <button @click="probe">Probe</button>
     <text>Value:{{ title }}!</text>
     <text>Log{{ log }}!</text>
   </window>

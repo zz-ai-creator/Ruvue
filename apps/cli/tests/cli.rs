@@ -92,6 +92,24 @@ fn mounted_api_is_project_independent() {
         }
     }
     assert_eq!(cli(&dir, &["api", "document"], true)["kind"], "object");
+    let control = cli(&dir, &["api", "type"], true);
+    assert_eq!(control["kind"], "property");
+    assert_eq!(control["owner"], "Element");
+    assert_eq!(control["jsTs"], "WebElement.type");
+    assert_eq!(control.get("rust"), Some(&Value::Null));
+    assert_eq!(control["requiresVm"]["jsTs"], true);
+    let dispatch = cli(&dir, &["api", "dispatchEvent"], true);
+    let caps = cli(&dir, &["capabilities"], true);
+    let listener = &dispatch["rustListener"];
+    assert_eq!(
+        listener,
+        &caps["eventContract"]["standardListener"]["rust"]["nestedCustomEvent"]
+    );
+    assert_eq!(listener["entry"], "element.dispatch_event(CustomEvent)");
+    assert_eq!(listener["canceled"], "Ok(false)");
+    assert_eq!(listener["disconnected"], "Err(WebError::Disconnected)");
+    assert_eq!(dispatch["rust"], "Tasks::dispatch_event");
+    assert_eq!(dispatch["scriptSynchronous"], true);
     let watch = cli(&dir, &["api", "watchHost"], true);
     assert_eq!(watch["requiresVm"]["rust"], false);
     assert_eq!(watch["timing"], "explicit sampling interval");

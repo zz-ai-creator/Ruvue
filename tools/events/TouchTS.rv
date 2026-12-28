@@ -1,0 +1,23 @@
+<script setup lang="ts">
+import {document} from "ruvue/host"
+const log = ref("")
+function record(e: TouchEvent) {
+    const t = e.changedTouches[0]
+    if (t.target !== e.target || t.target !== document.getElementById("pad") || e.changedTouches.length !== 1 ||
+        e.changedTouches.item(1) !== null || e.touches.length !== [...e.touches].length ||
+        (e.type === "touchmove" && (t.clientX !== 220 || t.force !== 0.5))) log.value += "!"
+    log.value += " " + e.type + e.touches.length + e.targetTouches.length + (e.defaultPrevented ? "P" : "")
+}
+function block() {}
+function clicked() { log.value += "C" }
+function selecting() { log.value += "S" }
+</script>
+<template>
+  <window width="720px" height="240px">
+    <div @touchstart="record" @touchmove="record" @touchend="record" @touchcancel="record">
+      <button id="pad" style="width:160px;height:64px" @touchstart.prevent.once="block()" @click="clicked()">Tap</button>
+    </div>
+    <text style="user-select:text;width:160px;height:36px" @selectstart.prevent="selecting()">Selectable</text>
+    <text>Log{{ log }}</text>
+  </window>
+</template>

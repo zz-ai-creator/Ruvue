@@ -1,0 +1,40 @@
+<template>
+<window width="540px" height="360px">
+<button @click="start()">Post</button>
+<div role="list" id="box">
+<div class="item" id="a" role="listitem" tabindex="0" aria-label="First" @keydown.enter="start()">Saved</div>
+<div class="item" id="b" role="listitem">Later</div>
+<div class="item" id="c" role="listitem">Urgent</div>
+</div>
+<button @click="verify()">Verify</button>
+<div>Log{{ log }}!</div>
+</window></template>
+<script lang="rust">
+#[derive(Default)]
+struct State { log:String, tickets:Vec<u64> }
+impl State {
+ fn start(&mut self,tasks:&mut Tasks<Self>){
+   let doc=tasks.host().document();
+   let root=doc.get_element_by_id("box").unwrap();
+   if doc.active_element().is_some_and(|e|root.contains(&e)){self.log.push('X');return}
+   let mut pending=root.query_selector_all(".item").unwrap();
+   let first=pending.remove(0);
+   self.tickets.push(first.announce(first.text_content(),false).unwrap());
+   self.log.push_str(&first.id());
+   pending.sort_by_key(|e|e.id()!="c");
+   for (i,node) in pending.into_iter().enumerate(){
+     let id=node.id();
+     let text=node.text_content();
+     tasks.after(["one","two"][i],500*(i as u64+1),move |s|{
+        s.tickets.push(node.announce(text,id=="c").unwrap());
+        s.log.push_str(&id);
+     }).unwrap();
+   }
+ }
+ fn verify(&mut self,tasks:&mut Tasks<Self>){
+   for ticket in self.tickets.drain(..){
+     if matches!(tasks.host().take_result(ticket),Some(app::Reply::Applied)){ self.log.push('+'); }
+   }
+ }
+}
+</script>

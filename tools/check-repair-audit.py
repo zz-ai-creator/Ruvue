@@ -1,4 +1,4 @@
-"""Exercise the evidence checker on copies of a completed v2 or v3 pilot."""
+"""Exercise the evidence checker on copies of a completed v2, v3 or v4 pilot."""
 import argparse
 import json
 from pathlib import Path
@@ -32,8 +32,8 @@ def main():
     parser.add_argument("pilot", type=Path)
     root = parser.parse_args().pilot
     trial = api["audit"](root)
-    if trial["operator"] != "pilot" or trial["environment"]["protocol"] not in (2, 3):
-        parser.error("Expected a v2 or v3 pilot")
+    if trial["operator"] != "pilot" or trial["environment"]["protocol"] not in (2, 3, 4):
+        parser.error("Expected a v2, v3 or v4 pilot")
     last = str(trial["repairs"])
     # Keep the output digest consistent to exercise the separate semantic checks.
     def raw(command, field, value):
@@ -46,6 +46,8 @@ def main():
         return edit
 
     cases = [
+        (lambda _, t, a: t["environment"].update(protocol=5), "unknown trial protocol"),
+        (lambda _, t, a: t["environment"].update(protocol=3 if t["environment"]["protocol"] == 4 else 4), "changed task"),
         (lambda _, t, a: t.update(elapsedMs=1), "changed elapsed time"),
         (lambda _, t, a: a.update(submittedTick=t["startTick"]), "overlapping attempts"),
         (lambda _, t, a: a["test"].update(ms=0), "invalid duration"),
@@ -58,7 +60,7 @@ def main():
         (raw("test", "requiresVm", True), "test.json"),
         (raw("test", "steps", []), "test.json"),
     ]
-    if trial["environment"]["protocol"] == 3:
+    if trial["environment"]["protocol"] >= 3:
         cases.append((lambda _, t, a: t.update(cacheId=""), "invalid cache identity"))
     for change, reason in cases:
         reject(root, change, reason)

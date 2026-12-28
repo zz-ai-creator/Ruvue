@@ -1,6 +1,30 @@
 //! Native event vocabulary. Flags describe UA events, not arbitrary synthetic events.
 use serde::Serialize;
 
+/// Monotone effects of an Event control operation during one dispatch.
+/// The same rules are projected into the VM for events without a host frame.
+#[derive(Clone, Copy)]
+pub enum Control {
+    PreventDefault,
+    StopPropagation,
+    StopImmediatePropagation,
+}
+
+impl Control {
+    pub const CANCELED: u8 = 1;
+    pub const STOPPED: u8 = 2;
+    pub const IMMEDIATE: u8 = 4;
+
+    pub const fn effects(self, cancelable: bool, passive: bool) -> u8 {
+        match self {
+            Self::PreventDefault if cancelable && !passive => Self::CANCELED,
+            Self::PreventDefault => 0,
+            Self::StopPropagation => Self::STOPPED,
+            Self::StopImmediatePropagation => Self::STOPPED | Self::IMMEDIATE,
+        }
+    }
+}
+
 /// A dispatch phase. Outside a dispatch the DOM exposes the number zero.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Phase {
@@ -18,6 +42,10 @@ impl Phase {
         }
     }
 }
+
+/// DOM default passive types for Document and Window. Element listeners
+/// stay active unless the caller explicitly supplies the passive option.
+pub const DEFAULT_PASSIVE_TYPES: [&str; 4] = ["wheel", "mousewheel", "touchstart", "touchmove"];
 
 /// DOM Document's get-the-parent algorithm stops at Document for this event.
 pub const DOCUMENT_ONLY_EVENT: &str = "load";
@@ -75,6 +103,7 @@ pub const DOM_EVENT_TYPES: &[&str] = &[
     "InputEvent",
     "MouseEvent",
     "PointerEvent",
+    "TouchEvent",
     "KeyboardEvent",
     "WheelEvent",
     "CompositionEvent",
@@ -270,6 +299,20 @@ events! {
     // Chromium search control extension. Not an InputEvent.
     Search => { name: "search", interface: "Event", target: "editing",
         bubbles: Yes, cancelable: No, composed: false },
+    Selectstart => { name: "selectstart", interface: "Event", target: "selection",
+        bubbles: Yes, cancelable: Yes, composed: false },
+    Touchstart => { name: "touchstart", interface: "TouchEvent", target: "element",
+        bubbles: Yes, cancelable: Conditional, composed: true },
+    Touchmove => { name: "touchmove", interface: "TouchEvent", target: "element",
+        bubbles: Yes, cancelable: Conditional, composed: true },
+    Touchend => { name: "touchend", interface: "TouchEvent", target: "element",
+        bubbles: Yes, cancelable: Yes, composed: true },
+    Touchcancel => { name: "touchcancel", interface: "TouchEvent", target: "element",
+        bubbles: Yes, cancelable: No, composed: true },
+    Fullscreenchange => { name: "fullscreenchange", interface: "Event", target: "window",
+        bubbles: Yes, cancelable: No, composed: true },
+    Fullscreenerror => { name: "fullscreenerror", interface: "Event", target: "window",
+        bubbles: Yes, cancelable: No, composed: true },
 }
 #[test]
 fn units_and_field_scope() {
@@ -319,7 +362,7 @@ fn units_and_field_scope() {
 
 #[test]
 fn registry() {
-    assert_eq!(ALL.len(), 69);
+    assert_eq!(ALL.len(), 76);
     assert_eq!(Kind::Input.spec().core_payloads(), &["InputEvent", "Event"]);
     assert_eq!(Kind::Search.spec().core_payloads(), &["Event"]);
     for s in ALL {
@@ -351,6 +394,7 @@ pub fn field_contract(name: &str) -> Option<FieldContract> {
         "submitter" => ("HTMLElement | null", None),
         "source" => ("Element | null", None),
         "dataTransfer" | "clipboardData" => ("DataTransfer | null", None),
+        "touches" | "targetTouches" | "changedTouches" => ("TouchList", None),
         "formData" => ("FormData", None),
         // CompositionEvent.data is non-null. InputEvent.data may be null.
         "data" => ("string | null", None),
@@ -408,6 +452,7 @@ impl Spec {
         match self.interface {
             "Event" => &["Event"],
             "PointerEvent" => &["PointerEvent"],
+            "TouchEvent" => &["TouchEvent"],
             "InputEvent|Event" => &["InputEvent", "Event"],
             "InputEvent" => &["InputEvent"],
             "KeyboardEvent" => &["KeyboardEvent"],
@@ -440,7 +485,12 @@ impl Spec {
         ];
         if matches!(
             self.interface,
-            "PointerEvent" | "MouseEvent" | "KeyboardEvent" | "WheelEvent" | "DragEvent"
+            "PointerEvent"
+                | "MouseEvent"
+                | "KeyboardEvent"
+                | "WheelEvent"
+                | "DragEvent"
+                | "TouchEvent"
         ) {
             v.extend(["shiftKey", "ctrlKey", "altKey", "metaKey"]);
         }
@@ -468,6 +518,7 @@ impl Spec {
             ]);
         }
         match self.interface {
+            "TouchEvent" => v.extend(["touches", "targetTouches", "changedTouches"]),
             "PointerEvent" => v.extend([
                 "pointerId",
                 "pointerType",

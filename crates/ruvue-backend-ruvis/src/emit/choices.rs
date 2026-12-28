@@ -715,6 +715,20 @@ fn walk(
     used: &mut bool,
     inherited: bool,
 ) -> ResultAt<()> {
+    // A component can expose an input directly as its sole root.
+    if !n.imported && n.tag == "input" {
+        match n.attribute("type") {
+            Some("range") => {
+                *used = true;
+                return range_input(n);
+            }
+            Some("checkbox" | "radio") => {
+                *used = true;
+                return check(n, setup, groups);
+            }
+            _ => {}
+        }
+    }
     let inherited = inherited || selection_events(n);
     let mut out = vec![];
     for mut child in std::mem::take(&mut n.children) {
@@ -724,16 +738,6 @@ fn walk(
             child.tag.as_str()
         };
         let popup = match tag {
-            "input" if child.attribute("type") == Some("range") => {
-                *used = true;
-                range_input(&mut child)?;
-                None
-            }
-            "input" if matches!(child.attribute("type"), Some("checkbox" | "radio")) => {
-                *used = true;
-                check(&mut child, setup, groups)?;
-                None
-            }
             "form" => {
                 walk(&mut child, setup, &mut Groups::default(), used, inherited)?;
                 None
@@ -1040,6 +1044,24 @@ mod tests {
         let mut c = ruvue_compiler::compile(&src, std::path::Path::new(".")).unwrap();
         prepare_models(&mut c).unwrap();
         c
+    }
+
+    #[test]
+    fn component_root_inputs_use_the_same_choice_lowering_as_children() {
+        for (kind, role) in [
+            ("checkbox", "switch"),
+            ("radio", "radio"),
+            ("range", "slider"),
+        ] {
+            let mut c = prepared(&format!(
+                r#"<input type="{kind}" role="{role}" aria-label="Root" value="1"/>"#
+            ));
+            c.root = c.root.children.remove(0);
+            normalize(&mut c).unwrap();
+            assert_eq!(c.root.source_tag, "input");
+            assert_eq!(c.root.tag, "div");
+            assert_eq!(c.root.attribute("role"), Some(role));
+        }
     }
 
     #[test]

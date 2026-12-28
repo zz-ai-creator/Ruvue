@@ -70,6 +70,33 @@ fn text_request_owns_its_result() {
     assert_eq!(h.take_text_result(second), Some(Ok(None)));
 }
 #[test]
+fn keyboard_notice_keeps_the_location_and_phase() {
+    use crate::events::{Data, Event, Key, Kind, Modifiers, Phase};
+    let host = Host::default();
+    for (kind, name) in [(Kind::Keydown, "keydown"), (Kind::Keyup, "keyup")] {
+        let _guard = host.registration(7, 1, kind, true, false);
+        let key = Key {
+            key: "Control".into(),
+            code: "ControlRight".into(),
+            location: Key::physical_location("ControlRight"),
+            repeat: false,
+            is_composing: false,
+            modifiers: Modifiers::default(),
+        };
+        let event = Event::new(kind, Data::Keyboard(key), true, true).unwrap();
+        host.notify_event(7, 12, &event, Phase::Capture, None, false);
+        let notices = host.take_events(&[7]).0;
+        assert_eq!(notices.len(), 1);
+        let wire = serde_json::to_value(&notices[0]).unwrap();
+        assert_eq!(wire["type"], name);
+        assert_eq!(wire["code"], "ControlRight");
+        assert_eq!(wire["location"], 2);
+        assert_eq!(wire["eventPhase"], 1);
+        assert_eq!(wire["currentTarget"], "12");
+    }
+}
+
+#[test]
 fn bounded_event_delivery() {
     use crate::events::{Kind, Phase};
     let host = Host::default();

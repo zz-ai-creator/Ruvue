@@ -2245,6 +2245,7 @@
         "aria-multiselectable",
         "aria-activedescendant",
         "aria-controls",
+        "aria-owns",
         "aria-haspopup",
         "aria-disabled",
         "aria-checked",
@@ -2358,6 +2359,7 @@
         "aria-multiselectable",
         "aria-activedescendant",
         "aria-controls",
+        "aria-owns",
         "aria-haspopup",
         "aria-disabled",
         "aria-checked",
@@ -2469,6 +2471,7 @@
         "aria-multiselectable",
         "aria-activedescendant",
         "aria-controls",
+        "aria-owns",
         "aria-haspopup",
         "aria-disabled",
         "aria-checked",
@@ -2630,6 +2633,7 @@
         "aria-multiselectable",
         "aria-activedescendant",
         "aria-controls",
+        "aria-owns",
         "aria-haspopup",
         "aria-disabled",
         "aria-checked",
@@ -2765,6 +2769,7 @@
         "aria-pressed",
         "aria-expanded",
         "aria-controls",
+        "aria-owns",
         "aria-haspopup",
         "aria-disabled",
         "tabindex",
@@ -3096,6 +3101,7 @@
         "aria-multiselectable",
         "aria-activedescendant",
         "aria-controls",
+        "aria-owns",
         "aria-haspopup",
         "aria-disabled",
         "aria-checked",
@@ -3207,6 +3213,7 @@
         "aria-multiselectable",
         "aria-activedescendant",
         "aria-controls",
+        "aria-owns",
         "aria-haspopup",
         "aria-disabled",
         "aria-checked",
@@ -3363,6 +3370,7 @@
         "cross-offset",
         "pixel-snap",
         "restore-focus",
+        "tab-origin",
         "@close",
         "id",
         "class",
@@ -3398,7 +3406,7 @@
       "defaults": {},
       "layoutTag": "dialog",
       "limitations": [
-        "Use a boolean model and pixel dimensions or 100% on both axes for a viewport modal. Anchored overlays also accept auto dimensions and 100% width. Use below-start to follow the anchor direction, below-left or below-right for a physical edge, and left-start or right-start for top-aligned side placement. Placement may flip at the viewport edge. The above-start placement and signed cross-offset in px require renderer support. Use tab-order=anchor only with popover=manual. Literal restore-focus=false requires a viewport modal and modal-restore-focus plus tab-origin.",
+        "Use a boolean model and pixel dimensions or 100% on both axes for a viewport modal. Anchored overlays also accept auto dimensions and 100% width. Use below-start to follow the anchor direction, below-left or below-right for a physical edge, and left-start or right-start for top-aligned side placement. Placement may flip at the viewport edge. The above-start placement and signed cross-offset in px require renderer support. Use tab-order=anchor only with popover=manual. Literal restore-focus=false requires a viewport modal and modal-restore-focus plus tab-origin. Literal tab-origin=end requires tab-origin-end and a viewport modal or trapped manual popover.",
         "Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip."
       ],
       "name": "dialog",
@@ -3415,6 +3423,7 @@
         "ariaDescription": "aria-description",
         "ariaHidden": "aria-hidden",
         "ariaLabel": "aria-label",
+        "ariaSort": "aria-sort",
         "className": "class"
       },
       "attributes": [
@@ -3434,6 +3443,7 @@
         "aria-multiselectable",
         "aria-activedescendant",
         "aria-controls",
+        "aria-owns",
         "aria-haspopup",
         "aria-disabled",
         "aria-checked",
@@ -3479,7 +3489,9 @@
         "@scroll",
         "@scrollend",
         "scrollbars",
-        "windowing"
+        "windowing",
+        "aria-sort",
+        ":aria-sort"
       ],
       "backend": "ruvis",
       "content": {
@@ -3591,6 +3603,7 @@
         "aria-multiselectable",
         "aria-activedescendant",
         "aria-controls",
+        "aria-owns",
         "aria-haspopup",
         "aria-disabled",
         "aria-checked",
@@ -3762,6 +3775,7 @@
         "aria-multiselectable",
         "aria-activedescendant",
         "aria-controls",
+        "aria-owns",
         "aria-haspopup",
         "aria-disabled",
         "aria-checked",
@@ -3921,6 +3935,7 @@
         "aria-multiselectable",
         "aria-activedescendant",
         "aria-controls",
+        "aria-owns",
         "aria-haspopup",
         "aria-disabled",
         "aria-checked",
@@ -4033,6 +4048,7 @@
         "aria-multiselectable",
         "aria-activedescendant",
         "aria-controls",
+        "aria-owns",
         "aria-haspopup",
         "aria-disabled",
         "aria-checked",
@@ -4144,6 +4160,7 @@
         "aria-multiselectable",
         "aria-activedescendant",
         "aria-controls",
+        "aria-owns",
         "aria-haspopup",
         "aria-disabled",
         "aria-checked",
@@ -4255,6 +4272,7 @@
         "aria-multiselectable",
         "aria-activedescendant",
         "aria-controls",
+        "aria-owns",
         "aria-haspopup",
         "aria-disabled",
         "aria-checked",
@@ -4950,6 +4968,7 @@
         "aria-multiselectable",
         "aria-activedescendant",
         "aria-controls",
+        "aria-owns",
         "aria-haspopup",
         "aria-disabled",
         "aria-checked",
@@ -5061,6 +5080,7 @@
         "aria-multiselectable",
         "aria-activedescendant",
         "aria-controls",
+        "aria-owns",
         "aria-haspopup",
         "aria-disabled",
         "aria-checked",
@@ -5264,6 +5284,7 @@
         "height",
         "@load",
         "@error",
+        "@abort",
         "id",
         "class",
         "style",
@@ -5631,6 +5652,7 @@
         "aria-multiselectable",
         "aria-activedescendant",
         "aria-controls",
+        "aria-owns",
         "aria-haspopup",
         "aria-disabled",
         "aria-checked",
@@ -5742,6 +5764,7 @@
         "aria-multiselectable",
         "aria-activedescendant",
         "aria-controls",
+        "aria-owns",
         "aria-haspopup",
         "aria-disabled",
         "aria-checked",
@@ -5854,6 +5877,7 @@
         "aria-multiselectable",
         "aria-activedescendant",
         "aria-controls",
+        "aria-owns",
         "aria-haspopup",
         "aria-disabled",
         "aria-checked",
@@ -6014,6 +6038,7 @@
         "aria-multiselectable",
         "aria-activedescendant",
         "aria-controls",
+        "aria-owns",
         "aria-haspopup",
         "aria-disabled",
         "aria-checked",
@@ -6127,6 +6152,7 @@
         "aria-multiselectable",
         "aria-activedescendant",
         "aria-controls",
+        "aria-owns",
         "aria-haspopup",
         "aria-disabled",
         "aria-checked",
@@ -6269,6 +6295,7 @@
         "aria-multiselectable",
         "aria-activedescendant",
         "aria-controls",
+        "aria-owns",
         "aria-haspopup",
         "aria-disabled",
         "aria-checked",
@@ -6565,6 +6592,7 @@
         "aria-multiselectable",
         "aria-activedescendant",
         "aria-controls",
+        "aria-owns",
         "aria-haspopup",
         "aria-disabled",
         "aria-checked",
@@ -6676,6 +6704,7 @@
         "aria-multiselectable",
         "aria-activedescendant",
         "aria-controls",
+        "aria-owns",
         "aria-haspopup",
         "aria-disabled",
         "aria-checked",
@@ -7004,6 +7033,7 @@
         "aria-describedby",
         "aria-pressed",
         "aria-controls",
+        "aria-owns",
         "aria-haspopup",
         "aria-disabled",
         "tabindex",
@@ -7284,6 +7314,7 @@
         "aria-multiselectable",
         "aria-activedescendant",
         "aria-controls",
+        "aria-owns",
         "aria-haspopup",
         "aria-disabled",
         "aria-checked",
@@ -7375,6 +7406,7 @@
         "aria-multiselectable",
         "aria-activedescendant",
         "aria-controls",
+        "aria-owns",
         "aria-haspopup",
         "aria-disabled",
         "aria-checked",
@@ -7466,6 +7498,7 @@
         "aria-multiselectable",
         "aria-activedescendant",
         "aria-controls",
+        "aria-owns",
         "aria-haspopup",
         "aria-disabled",
         "aria-checked",
@@ -7717,6 +7750,7 @@
         "aria-multiselectable",
         "aria-activedescendant",
         "aria-controls",
+        "aria-owns",
         "aria-haspopup",
         "aria-disabled",
         "aria-checked",
@@ -7832,6 +7866,7 @@
         "aria-multiselectable",
         "aria-activedescendant",
         "aria-controls",
+        "aria-owns",
         "aria-haspopup",
         "aria-disabled",
         "aria-checked",
@@ -7973,6 +8008,7 @@
         "aria-multiselectable",
         "aria-activedescendant",
         "aria-controls",
+        "aria-owns",
         "aria-haspopup",
         "aria-disabled",
         "aria-checked",
@@ -8114,6 +8150,7 @@
         "aria-multiselectable",
         "aria-activedescendant",
         "aria-controls",
+        "aria-owns",
         "aria-haspopup",
         "aria-disabled",
         "aria-checked",
@@ -8263,6 +8300,8 @@
         "height",
         "tab-boundary",
         "@resize",
+        "@fullscreenchange",
+        "@fullscreenerror",
         "id",
         "class",
         "style",
@@ -8397,6 +8436,12 @@
       "motion-events": 1,
       "raw-input": 1
     },
+    "defaultPassiveTypes": [
+      "wheel",
+      "mousewheel",
+      "touchstart",
+      "touchmove"
+    ],
     "documentOnlyEvent": "load",
     "engines": {
       "quickjs": "partial",
@@ -9945,7 +9990,8 @@
           "shiftKey",
           "ctrlKey",
           "altKey",
-          "metaKey"
+          "metaKey",
+          "location"
         ],
         "requires": "native-input",
         "target": "focus"
@@ -9990,7 +10036,8 @@
           "shiftKey",
           "ctrlKey",
           "altKey",
-          "metaKey"
+          "metaKey",
+          "location"
         ],
         "requires": "native-input",
         "target": "focus"
@@ -11282,7 +11329,7 @@
       {
         "bubbles": "No",
         "cancelable": "No",
-        "candidateBinding": "router-only",
+        "candidateBinding": "img-request-cancellation",
         "composed": false,
         "coordinates": "CSS px where applicable",
         "corePayloads": [
@@ -11635,6 +11682,255 @@
         ],
         "requires": "editing-form",
         "target": "editing"
+      },
+      {
+        "bubbles": "Yes",
+        "cancelable": "Yes",
+        "candidateBinding": "selectable-text-preview",
+        "composed": false,
+        "coordinates": "CSS px where applicable",
+        "corePayloads": [
+          "Event"
+        ],
+        "fields": [
+          "type",
+          "target",
+          "currentTarget",
+          "eventPhase",
+          "timeStamp",
+          "bubbles",
+          "cancelable",
+          "defaultPrevented",
+          "composed",
+          "isTrusted"
+        ],
+        "interface": "Event",
+        "name": "selectstart",
+        "projectedFields": [],
+        "requires": "editing-form",
+        "target": "selection"
+      },
+      {
+        "bubbles": "Yes",
+        "cancelable": "Conditional",
+        "candidateBinding": "touch-contacts",
+        "composed": true,
+        "coordinates": "CSS px where applicable",
+        "corePayloads": [
+          "TouchEvent"
+        ],
+        "fields": [
+          "type",
+          "target",
+          "currentTarget",
+          "eventPhase",
+          "timeStamp",
+          "bubbles",
+          "cancelable",
+          "defaultPrevented",
+          "composed",
+          "isTrusted",
+          "shiftKey",
+          "ctrlKey",
+          "altKey",
+          "metaKey",
+          "touches",
+          "targetTouches",
+          "changedTouches"
+        ],
+        "interface": "TouchEvent",
+        "name": "touchstart",
+        "projectedFields": [
+          "shiftKey",
+          "ctrlKey",
+          "altKey",
+          "metaKey",
+          "touches.length",
+          "targetTouches.length",
+          "changedTouches.length"
+        ],
+        "requires": "native-input",
+        "target": "element"
+      },
+      {
+        "bubbles": "Yes",
+        "cancelable": "Conditional",
+        "candidateBinding": "touch-contacts",
+        "composed": true,
+        "coordinates": "CSS px where applicable",
+        "corePayloads": [
+          "TouchEvent"
+        ],
+        "fields": [
+          "type",
+          "target",
+          "currentTarget",
+          "eventPhase",
+          "timeStamp",
+          "bubbles",
+          "cancelable",
+          "defaultPrevented",
+          "composed",
+          "isTrusted",
+          "shiftKey",
+          "ctrlKey",
+          "altKey",
+          "metaKey",
+          "touches",
+          "targetTouches",
+          "changedTouches"
+        ],
+        "interface": "TouchEvent",
+        "name": "touchmove",
+        "projectedFields": [
+          "shiftKey",
+          "ctrlKey",
+          "altKey",
+          "metaKey",
+          "touches.length",
+          "targetTouches.length",
+          "changedTouches.length"
+        ],
+        "requires": "native-input",
+        "target": "element"
+      },
+      {
+        "bubbles": "Yes",
+        "cancelable": "Yes",
+        "candidateBinding": "touch-contacts",
+        "composed": true,
+        "coordinates": "CSS px where applicable",
+        "corePayloads": [
+          "TouchEvent"
+        ],
+        "fields": [
+          "type",
+          "target",
+          "currentTarget",
+          "eventPhase",
+          "timeStamp",
+          "bubbles",
+          "cancelable",
+          "defaultPrevented",
+          "composed",
+          "isTrusted",
+          "shiftKey",
+          "ctrlKey",
+          "altKey",
+          "metaKey",
+          "touches",
+          "targetTouches",
+          "changedTouches"
+        ],
+        "interface": "TouchEvent",
+        "name": "touchend",
+        "projectedFields": [
+          "shiftKey",
+          "ctrlKey",
+          "altKey",
+          "metaKey",
+          "touches.length",
+          "targetTouches.length",
+          "changedTouches.length"
+        ],
+        "requires": "native-input",
+        "target": "element"
+      },
+      {
+        "bubbles": "Yes",
+        "cancelable": "No",
+        "candidateBinding": "touch-contacts",
+        "composed": true,
+        "coordinates": "CSS px where applicable",
+        "corePayloads": [
+          "TouchEvent"
+        ],
+        "fields": [
+          "type",
+          "target",
+          "currentTarget",
+          "eventPhase",
+          "timeStamp",
+          "bubbles",
+          "cancelable",
+          "defaultPrevented",
+          "composed",
+          "isTrusted",
+          "shiftKey",
+          "ctrlKey",
+          "altKey",
+          "metaKey",
+          "touches",
+          "targetTouches",
+          "changedTouches"
+        ],
+        "interface": "TouchEvent",
+        "name": "touchcancel",
+        "projectedFields": [
+          "shiftKey",
+          "ctrlKey",
+          "altKey",
+          "metaKey",
+          "touches.length",
+          "targetTouches.length",
+          "changedTouches.length"
+        ],
+        "requires": "native-input",
+        "target": "element"
+      },
+      {
+        "bubbles": "Yes",
+        "cancelable": "No",
+        "candidateBinding": "window-fullscreen",
+        "composed": true,
+        "coordinates": "CSS px where applicable",
+        "corePayloads": [
+          "Event"
+        ],
+        "fields": [
+          "type",
+          "target",
+          "currentTarget",
+          "eventPhase",
+          "timeStamp",
+          "bubbles",
+          "cancelable",
+          "defaultPrevented",
+          "composed",
+          "isTrusted"
+        ],
+        "interface": "Event",
+        "name": "fullscreenchange",
+        "projectedFields": [],
+        "requires": "render-resource",
+        "target": "window"
+      },
+      {
+        "bubbles": "Yes",
+        "cancelable": "No",
+        "candidateBinding": "window-fullscreen",
+        "composed": true,
+        "coordinates": "CSS px where applicable",
+        "corePayloads": [
+          "Event"
+        ],
+        "fields": [
+          "type",
+          "target",
+          "currentTarget",
+          "eventPhase",
+          "timeStamp",
+          "bubbles",
+          "cancelable",
+          "defaultPrevented",
+          "composed",
+          "isTrusted"
+        ],
+        "interface": "Event",
+        "name": "fullscreenerror",
+        "projectedFields": [],
+        "requires": "render-resource",
+        "target": "window"
       }
     ],
     "fieldContracts": {
@@ -11660,6 +11956,10 @@
       },
       "cancelable": {
         "type": "boolean",
+        "unit": null
+      },
+      "changedTouches": {
+        "type": "TouchList",
         "unit": null
       },
       "clientX": {
@@ -11850,9 +12150,17 @@
         "type": "EventTarget | null",
         "unit": null
       },
+      "targetTouches": {
+        "type": "TouchList",
+        "unit": null
+      },
       "timeStamp": {
         "type": "number",
         "unit": "ms"
+      },
+      "touches": {
+        "type": "TouchList",
+        "unit": null
       },
       "type": {
         "type": "string",
@@ -11989,6 +12297,7 @@
           "InputEvent",
           "MouseEvent",
           "PointerEvent",
+          "TouchEvent",
           "KeyboardEvent",
           "WheelEvent",
           "CompositionEvent",
@@ -12002,6 +12311,81 @@
           "FormDataEvent"
         ],
         "methodReference": true,
+        "nestedClick": {
+          "afterActivation": "tasks.click",
+          "controlFlow": [
+            "if",
+            "match",
+            "for",
+            "while",
+            "loop",
+            "break",
+            "continue"
+          ],
+          "elementLookup": [
+            "get_element_by_id",
+            "query_selector",
+            "query_selector_all",
+            "closest",
+            "active_element",
+            "target().as_element",
+            "current_target",
+            "related_target",
+            "submitter",
+            "source",
+            "composed_path",
+            "parent_element",
+            "first_element_child",
+            "last_element_child",
+            "previous_element_sibling",
+            "next_element_sibling",
+            "owner_document",
+            "children().item",
+            "children().named_item",
+            "children().iter"
+          ],
+          "elementTransforms": [
+            "Option.and_then(method)",
+            "sharedBorrow",
+            "integerLiteralIndex"
+          ],
+          "parametersAtEntry": [
+            "Props",
+            "Models",
+            "Inject",
+            "Refs"
+          ],
+          "receiver": "&mut self",
+          "requires": [
+            "liveEvent"
+          ],
+          "returns": [
+            "()",
+            "Emit",
+            "Vec<Emit>"
+          ],
+          "unrecognizedCalls": "queued"
+        },
+        "nestedCustomEvent": {
+          "canceled": "Ok(false)",
+          "detail": "String",
+          "disconnected": "Err(WebError::Disconnected)",
+          "entry": "element.dispatch_event(CustomEvent)",
+          "init": [
+            "bubbles",
+            "cancelable",
+            "composed"
+          ],
+          "queuedAlternative": "tasks.dispatch_event",
+          "requires": [
+            "liveEvent",
+            "mutableState",
+            "recognizedElement"
+          ],
+          "return": "Result<bool, WebError>",
+          "trusted": false,
+          "unrecognizedCalls": "noIntrinsic"
+        },
         "parameter": "Event"
       },
       "synchronousTemplateControls": [
@@ -12015,14 +12399,12 @@
     "version": 1
   },
   "keyboard": {
-    "arguments": [
-      "key",
-      "code",
-      "shift",
-      "ctrl",
-      "alt",
-      "meta",
-      "repeat"
+    "aliases": [
+      "up",
+      "down",
+      "left",
+      "right",
+      "esc"
     ],
     "code": {
       "fallback": "",
@@ -12032,6 +12414,11 @@
       "keydown",
       "keyup"
     ],
+    "functionKeys": [
+      1,
+      24
+    ],
+    "interface": "KeyboardEvent",
     "keys": [
       "arrow-down",
       "arrow-up",
@@ -12046,11 +12433,40 @@
       "space",
       "tab",
       "backspace",
-      "delete"
+      "delete",
+      "insert",
+      "context-menu",
+      "pause",
+      "caps-lock",
+      "num-lock",
+      "scroll-lock",
+      "print-screen",
+      "clear",
+      "process",
+      "dead",
+      "unidentified"
     ],
+    "location": {
+      "fallback": 0,
+      "left": 1,
+      "numpad": 3,
+      "right": 2,
+      "source": "physical code"
+    },
     "modifiers": [
-      "prevent"
-    ]
+      "once",
+      "capture",
+      "passive",
+      "stop",
+      "prevent",
+      "self",
+      "ctrl",
+      "shift",
+      "alt",
+      "meta",
+      "exact"
+    ],
+    "singleCharacter": true
   },
   "modules": {
     "ruvue/bridge": [
@@ -12702,7 +13118,9 @@
       "events": {
         "methods": [
           "addEventListener",
-          "removeEventListener"
+          "removeEventListener",
+          "click",
+          "dispatchEvent"
         ],
         "nativeInput": "synchronous script listeners on the Rust Router; passive only when requested",
         "registryAvailable": false,
@@ -13862,6 +14280,7 @@
         "selectedText",
         "id",
         "className",
+        "type",
         "disabled",
         "placeholder",
         "value",
@@ -13878,6 +14297,7 @@
         "querySelector",
         "querySelectorAll",
         "activeElement",
+        "fullscreenElement",
         "defaultView",
         "hasFocus",
         "hidden",
@@ -14064,9 +14484,26 @@
       "cancel",
       "pending",
       "after_frame",
-      "on_notify"
+      "on_notify",
+      "after_action",
+      "watch_host",
+      "on_web_ready",
+      "listen_document",
+      "click",
+      "dispatch_event",
+      "latest",
+      "ordered"
     ],
     "scriptDispatch": {
+      "activation": {
+        "choice": true,
+        "event": "click",
+        "form": true,
+        "interfaces": [
+          "MouseEvent",
+          "PointerEvent"
+        ]
+      },
       "activationMethod": "click",
       "constructors": [
         "Event",
@@ -14088,13 +14525,14 @@
         "PointerEvent",
         "SubmitEvent",
         "ToggleEvent",
+        "TouchEvent",
         "TransitionEvent",
         "UIEvent",
         "WheelEvent"
       ],
       "listeners": "worker addEventListener",
       "method": "dispatchEvent",
-      "nativeDefaultActions": false,
+      "platformDefaultActions": false,
       "platformListeners": "synchronous",
       "route": "logical ancestors",
       "rustSubscription": "deferred notice",

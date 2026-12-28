@@ -1,0 +1,53 @@
+<template>
+ <window width="440px" height="240px">
+  <div id="outer" @click.capture="capture" @click="bubble">
+   <button id="leaf" @click="target">Leaf</button>
+  </div>
+  <button @click="inspect">Inspect</button>
+  <text>Log{{ log }}!</text>
+ </window>
+</template>
+<script setup lang="ts">
+import type {Event} from "ruvue/host"
+import {document} from "ruvue/host"
+const log=ref("")
+const base=document.defaultView.Event.prototype
+let current:Event|null=null
+let prior:Event|null=null
+let turn=0
+let hits=0
+function read(e:Event,key:string){
+  const getter=Object.getOwnPropertyDescriptor(base,key)?.get
+  if(!getter)throw Error("Missing getter")
+  return getter.call(e)
+}
+function record(e:Event,phase:number){
+  if(current!==e || read(e,"eventPhase")!==phase ||
+     read(e,"target")!==document.getElementById("leaf") ||
+     read(e,"currentTarget")!==document.getElementById(phase===2?"leaf":"outer"))
+    throw Error("Wrong event projection")
+  log.value+=String(phase)
+}
+function capture(e:Event){
+  if(e===prior || current!==null)throw Error("Reused dispatch")
+  current=e
+  record(e,1)
+  turn++
+  if(turn===1)Object.setPrototypeOf(e,null)
+  if(turn===2)Object.freeze(e)
+  if(turn===3)Object.setPrototypeOf(e,new Proxy({},{
+    get(){hits++;throw Error("Unexpected get")},
+    has(){hits++;throw Error("Unexpected has")}
+  }))
+}
+function target(e:Event){record(e,2)}
+function bubble(e:Event){record(e,3)}
+function inspect(){
+  if(!current || hits!==0 || read(current,"eventPhase")!==0 ||
+     read(current,"currentTarget")!==null || base.composedPath.call(current).length!==0)
+    throw Error("Incorrect listener cleanup")
+  prior=current
+  current=null
+  log.value+="/"
+}
+</script>

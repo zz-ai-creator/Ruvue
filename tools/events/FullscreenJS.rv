@@ -1,0 +1,18 @@
+<script setup lang="js">
+import { currentWindow, document } from "ruvue/host"
+const log = ref("")
+let captured = null
+function enter() { currentWindow({fullscreen:true}) }
+function changed() { log.value += "C" }
+function rejected(e) {
+    if (log.value === "E" && captured !== e) log.value += "!"
+    if (!log.value) document.addEventListener("fullscreenerror", e => { captured = e }, {capture:true,once:true})
+    if (e.bubbles && e.composed && !e.cancelable && document.fullscreenElement === null) log.value += "E"
+}
+</script>
+<template>
+  <window width="400px" height="200px" @fullscreenchange="changed()" @fullscreenerror="rejected">
+    <button @click="enter()">Enter</button>
+    <text>Log{{ log }}</text>
+  </window>
+</template>

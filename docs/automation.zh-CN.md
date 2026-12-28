@@ -45,4 +45,5 @@ ruvue test crates/ruvue-backend-ruvis/examples/Automation.rv --backend ruvis --e
 - 用 `tree` 或 `assertSemantics` 检查字段关联。`elementId` 对应模板的 `id`，`tree.id` 的数值标识已挂载的实例。标签的 `labelFor` 对应声明的 `for`。`labelledBy` 和 `describedBy` 分别列出 `aria-labelledby` 和 `aria-describedby` 中已挂载的 ID，按引用顺序去重，以空格分隔。列表为空时返回 `null`。引用目标的文本发生变化或目标卸载时，渲染器重新计算 `description`。无描述时返回 `null`。
 - 输入框依次从 `aria-labelledby`、`aria-label` 和关联标签获取第一个非空名称。标签与关联控件同名时，检查操作选取控件，其他可见名称冲突仍会报告歧义。输入框的裸属性 `required`、值为真的 `:required` 绑定或 `aria-required="true"` 都会将语义字段 `required` 设为真。应用自行处理校验。参见[字段关联场景](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/field-refs.json)。
 - assertEvents 按顺序比较从启动或 clearEvents:true 起的全部事件。可传名称或带 name 的对象，可选 args、site、key、sequence。assertEventCount 使用 name 和 count。记录的是组件发出的事件与模型更新，包括没有监听者的事件。原始输入动作不计入，监听函数的副作用需单独验证。清空后序号继续递增。两次发布间超过 256 条导致记录丢失时，测试报错。
+- 模板含密码框时，测试工具在整个文档的事件记录里隐藏参数值和行键，同页普通控件也适用。透传事件保留类型。场景文件和应用自行显示的内容仍可能包含明文，请使用合成输入。
 - screenshot 保存 PNG。assertImage 的 baseline 要求物理尺寸相同。tolerance 为每通道 0 至 255 的容差，maxDiffPixels 为非负差异像素预算，默认均为零。任一通道超过容差即计一个差异像素。可指定尚不存在的 diff 路径生成黑底洋红差异图。成功结果或失败步骤的 comparison 提供 diffPixels 和 maxDelta。相对路径基于工作目录。基准图应独立采集。

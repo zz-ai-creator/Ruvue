@@ -1,7 +1,7 @@
 <script setup lang="ts">
 const draft=ref("")
 const trace=ref("")
-function mark(s){trace.value+=s}
+function mark(s:string){trace.value+=s}
 </script>
 <template>
  <window width="320px" height="200px">

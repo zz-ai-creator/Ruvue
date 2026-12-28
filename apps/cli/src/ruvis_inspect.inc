@@ -63,6 +63,11 @@ fn preview_role(role: &Role, source_tag:Option<&str>) -> (&'static str, Option<b
 }
 
 impl Preview {
+    // DOM identity includes mounted but hidden nodes. AX uses the scene relation below.
+    fn active_descendant_instance(&self,id:Option<&str>)->Option<u64>{
+        let id=id?;
+        self.live.mounted.values().find(|m|m.semantics.element_id.as_deref()==Some(id)).map(|m|m.instance)
+    }
     fn active_descendant_id(&self,h:Handle)->Option<&str>{
         let target=(/* @read_active_descendant */ None::<Handle>)?;
         self.live.mounted.values().find(|m|m.handle==target)?.semantics.element_id.as_deref()
@@ -265,6 +270,7 @@ impl Preview {
         semantics["current"] = json!(preview_current(self.scene.aria_current(h)));
         semantics["ariaModal"] = json!(self.scene.aria_modal(h));
         semantics["ariaSort"] = json!(/* @sort_read */ None::<&str>);
+        // @inspect_tree_fields
         semantics["ariaMultiselectable"] = json!(/* @list_multi_read */ None::<bool>);
         semantics["busy"] = json!(/* @aria_busy_read */ None::<bool>);
         semantics["ariaPressed"] = json!(self.scene.aria_pressed(h));
@@ -274,12 +280,20 @@ impl Preview {
         }
         semantics["hasPopup"] = json!(self.scene.has_popup(h));
         semantics["ariaAutoComplete"]=json!(/* @completion_read */ None::<&str>);
+        let active_id=mounted.and_then(|(_,m)|m.semantics.active_descendant.as_deref());
+        semantics["ariaActiveDescendant"]=json!(active_id);
+        semantics["ariaActiveDescendantId"]=json!(self.active_descendant_instance(active_id));
         semantics["activeDescendant"]=json!(self.active_descendant_id(h));
+        // @carousel_inspect
         semantics["controls"] = json!(self.controlled_id(h));
         if let Some(spin) = self.scene.spin_value(h) {
             semantics["valueMin"]=json!(spin.min);
             semantics["valueMax"]=json!(spin.max);
-            semantics["valueNow"]=json!(spin.now);
+            let attr=self.live.mounted.values().find(|m|m.handle==h).and_then(|m|m.spin_attr.as_ref());
+            semantics["ariaValueNow"]=json!(attr.and_then(|a|a.raw.borrow().clone()));
+            semantics["valueNow"]=json!(attr.map_or(spin.now,|a|a.number()));
+            semantics["accessibleValueNow"]=json!(spin.now);
+            semantics["accessibleValueText"]=json!(self.scene.accessible_value(h));
             semantics["valueText"]=json!(spin.value_text);
         }
         if let Some((min,max,now))=self.live.mounted.values().find(|m|m.handle==h).and_then(|m|m.semantics.range) {
@@ -298,6 +312,7 @@ impl Preview {
             match role {
                 Role::Select(expanded) => semantics["expanded"] = json!(expanded),
                 Role::CheckboxMixed=>semantics["checked"]=json!("mixed"),
+                // @inspect_grid_selected
                 Role::TabUnspecified=>semantics["selected"]=Json::Null,
                 Role::Tab(selected)|Role::Option(selected) => semantics["selected"] = json!(selected),
                 _ => {}

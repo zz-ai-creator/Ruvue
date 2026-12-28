@@ -1,0 +1,41 @@
+<template><window width="450px" height="280px">
+ <button @click="run" id="trigger">Run</button>
+ <input type="checkbox" id="box" aria-label="Check" :checked="selected" :indeterminate="mixed"
+    @click="press" @input="input" @change="change"/>
+ <text>Log {{ log }}.</text>
+</window></template>
+<script lang="rust">
+#[derive(Default)]
+struct State { selected:bool, log:String }
+impl State {
+ fn mixed(&self)->bool{!self.selected}
+ fn run(&mut self,e:Event,tasks:&mut Tasks<Self>){
+    let node=tasks.host().document().get_element_by_id("box").unwrap();
+    self.log.push('S');
+    match tasks.host().document().get_element_by_id("box") {
+        Some(check) if !self.selected => {
+            check.click();
+            self.log.push(if node.checked()==Some(false) && node.indeterminate()==Some(true) {'N'} else {'?'});
+            match self.selected { true => { check.click(); self.log.push('?'); }, false => () }
+        },
+        _ => self.log.push('?'),
+    }
+    self.log.push('J');
+    assert_eq!(e.current_target().unwrap().as_element().unwrap().id(),"trigger");
+    match self.selected {
+        false if node.checked()==Some(false) => node.click(),
+        _ => self.log.push('?'),
+    }
+    self.log.push(if self.selected {'A'}else{'?'});
+    let live=tasks.host().document().get_element_by_id("box").unwrap();
+    self.log.push(if self.selected && live.checked()==Some(true) && !node.indeterminate().unwrap_or(true) {'Y'} else {'?'});
+    assert_eq!(e.event_phase(),2);
+ }
+ fn press(&mut self,e:PointerEvent){
+    self.log.push(if e.target().checked==Some(true){'C'}else{'?'});
+    if self.log=="SC"{e.prevent_default();}
+ }
+ fn input(&mut self,_e:Event){self.log.push('I');}
+ fn change(&mut self,e:Event){self.selected=e.target().checked.unwrap();self.log.push('D');}
+}
+</script>

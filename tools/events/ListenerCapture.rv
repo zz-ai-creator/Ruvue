@@ -1,0 +1,51 @@
+<script lang="rust">
+#[derive(Default)]
+struct State {
+ log:String, saved:Option<ruvue_runtime::app::WebElement>, hide:bool, mode:String
+}
+impl State {
+ fn mode_set(&mut self,name:String){self.mode=name;self.log.clear();}
+ fn start(&mut self,e:PointerEvent,tasks:&mut Tasks<Self>){
+    let id=e.pointer().pointer_id;
+    let doc=tasks.host().document();
+    let origin=doc.get_element_by_id("pad").unwrap();
+    let other=doc.get_element_by_id("owner").unwrap();
+    if let Some(old)=self.saved.take(){
+        assert!(!old.is_connected() && !old.set_pointer_capture(id));
+        assert!(!old.has_pointer_capture(id) && !old.release_pointer_capture(id));
+        self.log.push('X');
+    }
+    assert!(!other.set_pointer_capture(999999));
+    assert!(!other.has_pointer_capture(999999));
+    assert!(!other.release_pointer_capture(999999));
+    if e.pointer().pointer_type=="touch" {assert!(origin.has_pointer_capture(id));}
+    assert!(other.set_pointer_capture(id) && other.has_pointer_capture(id));
+    assert!(!origin.has_pointer_capture(id));
+    self.log.push('S');
+    match self.mode.as_str(){
+        "release"=>{assert!(other.release_pointer_capture(id));assert!(!other.has_pointer_capture(id));self.log.push('R');}
+        "replace"=>{assert!(origin.set_pointer_capture(id));assert!(!other.has_pointer_capture(id));assert!(origin.has_pointer_capture(id));self.log.push('P');}
+        "remove"=>{
+            self.saved=Some(other);
+            self.hide=true;
+            tasks.after("restore",50,move |s|{s.hide=false;}).unwrap();
+        }
+        _=>{}
+    }
+ }
+ fn mark(&mut self,key:String){self.log.push_str(&key)}
+}
+</script>
+<template>
+ <window width="520px" height="450px">
+  <div id="pad" @pointerdown="start" @pointerup="mark('p')" @gotpointercapture="mark('g')" @lostpointercapture="mark('l')" style="height:60px;width:140px;background:#abcdef">Pad</div>
+  <div id="out" @pointerup="mark('O')" style="height:60px;width:140px;background:#fedcba">Outside</div>
+  <div id="owner" v-if="!hide" @gotpointercapture="mark('G')" @lostpointercapture="mark('L')" @pointerup="mark('U')" @pointercancel="mark('C')" style="width:140px;height:40px">Receiver</div>
+  <button @click="mode_set('release')">Release</button>
+  <button @click="mode_set('replace')">Replace</button>
+  <button @click="mode_set('remove')">Remove</button>
+  <button @click="mode_set('normal')">Normal</button>
+  <text>Capture{{ log }}!</text>
+ </window>
+</template>
+<style>button{height:30px;width:120px}</style>

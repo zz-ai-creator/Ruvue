@@ -1,0 +1,57 @@
+<script lang="rust">
+#[derive(Default)]
+struct State {
+    shown:bool, visits:i32, model:String, saved:Option<ruvue_runtime::app::WebElement>,
+    log:String, checked:String,
+}
+fn init()->State {State{model:"initial".into(),shown:true,..Default::default()}}
+impl State {
+    fn remember(&mut self, tasks:&mut Tasks<Self>){
+        let doc=tasks.host().document();
+        let node=doc.get_element_by_id("entry").unwrap();
+        assert!(node.set_value("DOM"));
+        assert_eq!(node.value().as_deref(), Some("DOM"));
+        assert_eq!(node.selection(),Some([3,3]));
+        self.saved=Some(node);
+        self.visits+=1;
+    }
+    fn probe(&mut self, tasks:&mut Tasks<Self>){
+        let old=self.saved.as_ref().unwrap();
+        assert!(!old.is_connected());
+        assert!(!old.set_value("detached"));
+        assert!(old.value().is_none() && old.selection().is_none());
+        let doc=tasks.host().document();
+        let entry=doc.get_element_by_id("entry");
+        if self.shown {
+            let fresh=entry.unwrap();
+            assert!(fresh.is_connected());
+            assert_eq!(fresh.value().as_deref(), Some("initial"));
+            assert!(fresh.set_value("fresh"));
+            assert_eq!(fresh.value().as_deref(), Some("fresh"));
+            self.checked.push('R');
+        } else {
+            assert!(entry.is_none());
+            self.checked.push('D');
+        }
+    }
+    fn toggle(&mut self) {self.shown=!self.shown;}
+    fn log_input(&mut self,e:InputEvent) {self.log.push_str(e.target().value.as_deref().unwrap());}
+    fn log_change(&mut self,e:Event) {
+        let node=e.target().as_element().unwrap();
+        let [a,b]=node.selection().unwrap();
+        self.log.push_str(&format!("-{}:{a}:{b}",node.value().unwrap()));
+    }
+}
+</script>
+<template>
+ <window width="500px" height="400px">
+  <input v-if="shown" id="entry" aria-label="Entry" v-model="model" @input="log_input" @change="log_change"/>
+  <button @click="remember()">Remember</button>
+  <button @click="toggle()">Toggle</button>
+  <button @click="probe()">Probe</button>
+  <text>Bound {{ model }}!</text>
+  <text>Visits {{ visits }}!</text>
+  <text>Result {{ checked }}!</text>
+  <text>Log {{ log }}!</text>
+ </window>
+</template>

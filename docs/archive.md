@@ -26,8 +26,9 @@ Start with the [guides](README.md). Use the CLI from the same checkout as the re
 - [Preview .rv in VS Code](guide/vscode.md) · `guide/vscode.md`
 - [Build and test a task list](guide/workflow.md) · `guide/workflow.md`
 
-## Architecture (3)
+## Architecture (4)
 
+- [DOM 事件与组件通信复审](architecture/events-review.zh-CN.md) · `architecture/events-review.zh-CN.md`
 - [并行开发与合入](architecture/integration.zh-CN.md) · `architecture/integration.zh-CN.md`
 - [离线宿主验证](architecture/offline-shell.zh-CN.md) · `architecture/offline-shell.zh-CN.md`
 - [模块、状态与标准所有权](architecture/ownership.zh-CN.md) · `architecture/ownership.zh-CN.md`
@@ -36,7 +37,7 @@ Start with the [guides](README.md). Use the CLI from the same checkout as the re
 
 - [CSS libraries in native views](compatibility/libraries.md) · `compatibility/libraries.md`
 
-## Components and runtime (11)
+## Components and runtime (12)
 
 - [Ruvue documentation](README.md) · `README.md`
 - [仓库内应用场景验收](application-acceptance.zh-CN.md) · `application-acceptance.zh-CN.md`
@@ -48,6 +49,7 @@ Start with the [guides](README.md). Use the CLI from the same checkout as the re
 - [Rust components and script hosts](rust-first.md) · `rust-first.md`
 - [Rust 组件迁移与回退](rust-migration.zh-CN.md) · `rust-migration.zh-CN.md`
 - [Web APIs and native extensions](script-api.md) · `script-api.md`
+- [subtree-observation.zh-CN.md](subtree-observation.zh-CN.md) · `subtree-observation.zh-CN.md`
 - [Ruvue Web API 标准化规范](web-api-standard.zh-CN.md) · `web-api-standard.zh-CN.md`
 
 ## Data and schemas (4)

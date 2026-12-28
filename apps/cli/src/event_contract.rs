@@ -1,6 +1,17 @@
 //! Derive event metadata from the dispatch and template contracts.
 use serde_json::{Value, json};
 
+pub(crate) fn nested_custom_event() -> Value {
+    json!({
+      "entry":"element.dispatch_event(CustomEvent)",
+      "requires":["liveEvent","mutableState","recognizedElement"],
+      "detail":"String","init":["bubbles","cancelable","composed"],
+      "trusted":false,"return":"Result<bool, WebError>",
+      "canceled":"Ok(false)","disconnected":"Err(WebError::Disconnected)",
+      "unrecognizedCalls":"noIntrinsic","queuedAlternative":"tasks.dispatch_event"
+    })
+}
+
 pub(crate) fn contract() -> Value {
     let events = ruvue_compiler::events::ALL
         .iter()
@@ -80,7 +91,9 @@ pub(crate) fn contract() -> Value {
             "fields":ruvue_compiler::event_binding::COMMON.iter().map(|(name,_)|name).collect::<Vec<_>>(),
             "isTrusted":false,
             "dispatch":"synchronous",
-            "rust":{"interfaces":ruvue_compiler::events::DOM_EVENT_TYPES,"parameter":"Event","methodReference":true,"explicitArgument":"$event","cancellation":true,"dispatch":"synchronous"},
+            "rust":{"interfaces":ruvue_compiler::events::DOM_EVENT_TYPES,"parameter":"Event","methodReference":true,"explicitArgument":"$event","cancellation":true,"dispatch":"synchronous",
+              "nestedCustomEvent":nested_custom_event(),
+              "nestedClick":{"receiver":"&mut self","requires":["liveEvent"],"elementLookup":["get_element_by_id","query_selector","query_selector_all","closest","active_element","target().as_element","current_target","related_target","submitter","source","composed_path","parent_element","first_element_child","last_element_child","previous_element_sibling","next_element_sibling","owner_document","children().item","children().named_item","children().iter"],"elementTransforms":["Option.and_then(method)","sharedBorrow","integerLiteralIndex"],"controlFlow":["if","match","for","while","loop","break","continue"],"returns":["()","Emit","Vec<Emit>"],"parametersAtEntry":["Props","Models","Inject","Refs"],"unrecognizedCalls":"queued","afterActivation":"tasks.click"}},
             "componentForwarding":{"synchronous":true,"originalEvent":true,"bubbles":false,"rustAbiField":"eventObjects"},
             "listenerData":{
                 "formData":{"entries":"ordered-strings","write":["append","set","delete"]},
@@ -91,6 +104,7 @@ pub(crate) fn contract() -> Value {
         },
         "version": 1, "status": "partial",
         "localPropagation":ruvue_compiler::events::local_steps(),
+        "defaultPassiveTypes":ruvue_compiler::events::DEFAULT_PASSIVE_TYPES,
         "documentOnlyEvent":ruvue_compiler::events::DOCUMENT_ONLY_EVENT,
         "candidateRequires":ruvue_build::STANDARD_INPUT.iter().map(|&key|(key,1)).collect::<std::collections::BTreeMap<_,_>>(),
         "engines": {"rust":"partial","quickjs":"partial","v8":"partial"},

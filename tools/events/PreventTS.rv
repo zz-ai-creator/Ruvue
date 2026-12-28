@@ -1,6 +1,6 @@
 <script setup lang="ts">
 const message = ref("Log")
-function changed(old, current){message.value += " " + old + "-" + current}
+function changed(old:string, current:string){message.value += " " + old + "-" + current}
 function blocked(){message.value += " blocked"}
 function unexpected(){message.value += "X"}
 </script>

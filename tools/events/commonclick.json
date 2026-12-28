@@ -1,0 +1,16 @@
+[
+ {"pointerDown":[35,25]},{"pointerMove":[150,25]},{"pointerUp":[150,25]},{"assertVisible":"LogP!"},
+ {"pointerDown":[35,25]},{"pointerUp":[35,25]},{"assertVisible":"LogPAC!"},
+ {"pointerDown":[250,25]},{"pointerMove":[35,25]},{"pointerUp":[35,25]},{"assertVisible":"LogPAC!"},
+ {"pointerDown":[350,160]},{"pointerUp":[350,160]},{"assertVisible":"LogPAC!"},
+ {"contact":{"device":"touch","id":10,"phase":"start","point":[35,25]}},
+ {"contact":{"device":"touch","id":10,"phase":"end","point":[35,25]}},{"assertVisible":"LogPACAC!"},
+ {"pointerDown":[35,25]},{"pointerUp":[35,25]},{"assertVisible":"LogPACACAC!"},
+ {"contact":{"device":"touch","id":11,"phase":"start","point":[150,25]}},
+ {"contact":{"device":"touch","id":11,"phase":"cancel","point":[150,25]}},{"assertVisible":"LogPACACAC!"},
+ {"contact":{"device":"touch","id":12,"phase":"start","point":[150,25]}},
+ {"contact":{"device":"touch","id":12,"phase":"end","point":[150,25]}},{"assertVisible":"LogPACACACBC!"},
+ {"pointerDown":[350,160]},{"pointerUp":[350,160]},
+ {"contact":{"device":"pen","id":13,"phase":"start","point":[35,25]}},
+ {"contact":{"device":"pen","id":13,"phase":"end","point":[35,25]}},{"assertVisible":"LogPACACACBCAC!"}
+]

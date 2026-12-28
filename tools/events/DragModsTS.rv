@@ -1,6 +1,7 @@
 <script setup lang="ts">
 const log=ref("")
 function record(e:DragEvent){
+ if(!e.dataTransfer)throw Error("Missing transfer")
  log.value+=" "+e.dataTransfer.dropEffect+"/"+Number(e.shiftKey)+Number(e.ctrlKey)+Number(e.altKey)+Number(e.metaKey)
 }
 function moved(){log.value+=" moved"}

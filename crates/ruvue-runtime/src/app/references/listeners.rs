@@ -6,6 +6,8 @@ use crate::events::{Data, Event, Key, Pointer};
 #[serde(untagged)]
 pub enum NoticeData {
     Pointer(Pointer),
+    /// Deferred observations carry target IDs, never live element references.
+    Touch(Box<crate::events::TouchData<Option<String>>>),
     Keyboard(Key),
     Wheel {
         #[serde(flatten)]
@@ -39,20 +41,20 @@ pub struct EventNotice {
     pub kind: &'static str,
 }
 type ActiveCallback = dyn Fn(&crate::events::Router, &crate::events::Context<'_>);
-/// Owned by the logical mount. Router tokens can change across handle rebuilds.
+/// Owned by the logical mount. A script token identifies this registration, not the physical handle.
 #[doc(hidden)]
 pub struct Registration {
     host: Host,
     id: u64,
     pub instance: u64,
     pub kind: Kind,
+    custom_name: Option<Box<str>>,
     options: Options,
     script: Option<std::rc::Rc<ActiveCallback>>,
     binding: Option<(crate::events::Element, crate::events::Token)>,
 }
 impl Registration {
-    /// DOM registration order, kept as decimal text across the VM boundary.
-    /// Custom names have no matching native template token.
+    /// Stable VM lookup key. The Router listener list determines dispatch order.
     #[doc(hidden)]
     pub fn script_order(&self) -> String {
         self.binding
@@ -81,42 +83,44 @@ impl Registration {
         target: Option<crate::events::Element>,
     ) -> bool {
         let target = target.filter(|_| self.active());
-        // Script-defined names have no platform producer. Keep the component
-        // lifetime registration so removal still retires worker listeners.
-        if self.kind == Kind::Custom {
-            return target.is_some_and(|el| router.mounted(el));
-        }
+        let mut previous = None;
         if let Some((el, token)) = self.binding {
             if Some(el) == target && router.mounted(el) {
                 return true;
             }
             router.remove(el, token);
             self.binding = None;
+            if self.script.is_some() {
+                previous = Some(token);
+            }
         }
         let Some(el) = target else { return false };
         let host = self.host.clone();
         let (id, instance, kind, once) = (self.id, self.instance, self.kind, self.options.once);
         let script = self.script.clone();
-        let Ok(token) = router.listen(el, kind, self.options, move |router, ctx| {
-            if let Some(callback) = &script {
-                if !host.subscribed(id) {
+        let name = crate::events::EventName(kind, self.custom_name.as_deref());
+        let Ok(token) =
+            router.listen_bound(el, name, self.options, previous, move |router, ctx| {
+                if let Some(callback) = &script {
+                    if !host.subscribed(id) {
+                        return;
+                    }
+                    if once {
+                        host.unsubscribe(id);
+                    }
+                    callback(router, ctx);
                     return;
                 }
-                if once {
-                    host.unsubscribe(id);
-                }
-                callback(router, ctx);
-                return;
-            }
-            host.notify_event(
-                id,
-                instance,
-                ctx.event,
-                ctx.phase,
-                router.id(ctx.target()),
-                once,
-            );
-        }) else {
+                host.enqueue_event(
+                    id,
+                    instance,
+                    ctx.event,
+                    ctx.phase,
+                    (router.id(ctx.target()), |el| router.id(el)),
+                    once,
+                );
+            })
+        else {
             return false;
         };
         self.binding = Some((el, token));
@@ -133,20 +137,22 @@ impl Drop for Registration {
 }
 impl Host {
     #[doc(hidden)]
-    pub fn registration(
+    pub fn registration<'a>(
         &self,
         id: u64,
         instance: u64,
-        kind: Kind,
+        name: impl Into<crate::events::EventName<'a>>,
         capture: bool,
         once: bool,
     ) -> Registration {
+        let crate::events::EventName(kind, custom_name) = name.into();
         self.0.lock().unwrap().active_subscriptions.insert(id);
         Registration {
             host: self.clone(),
             id,
             instance,
             kind,
+            custom_name: custom_name.map(Into::into),
             options: Options {
                 capture,
                 once,
@@ -188,6 +194,27 @@ impl Host {
         target_id: Option<String>,
         once: bool,
     ) {
+        self.enqueue_event(
+            subscription,
+            instance,
+            event,
+            phase,
+            (target_id, |_| None),
+            once,
+        );
+    }
+    fn enqueue_event(
+        &self,
+        subscription: u64,
+        instance: u64,
+        event: &Event,
+        phase: Phase,
+        (target_id, id): (
+            Option<String>,
+            impl Fn(crate::events::Element) -> Option<String>,
+        ),
+        once: bool,
+    ) {
         let mut state = self.0.lock().unwrap();
         if !state.active_subscriptions.contains(&subscription) {
             return;
@@ -209,6 +236,7 @@ impl Host {
             data: match event.data() {
                 Data::Pointer(p) | Data::Mouse(p) => NoticeData::Pointer(*p),
                 Data::Keyboard(k) => NoticeData::Keyboard(k.clone()),
+                Data::Touch(data) => NoticeData::Touch(Box::new(data.project(id))),
                 Data::Wheel {
                     mouse,
                     delta: [x, y, z],

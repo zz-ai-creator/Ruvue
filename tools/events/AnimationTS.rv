@@ -1,6 +1,6 @@
 <script setup lang="ts">
 const n=ref(0)
-function note(e){ n.value+=Math.round(e.elapsedTime*1000) }
+function note(e:AnimationEvent){ n.value+=Math.round(e.elapsedTime*1000) }
 </script>
 <template>
   <window width="240px" height="160px">

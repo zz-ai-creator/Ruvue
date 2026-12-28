@@ -1,0 +1,47 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { log:String, selected:bool }
+use crate::views::ContextCounter;
+struct Snapshot {total:i32}
+struct Refs { counter:Option<Snapshot> }
+struct Models { model_value:Option<String> }
+struct Inject { token:Option<String> }
+struct Props { label:String }
+enum Emit { Result(PointerEvent,String) }
+impl State {
+ fn run(&mut self,props:&Props,ctx:&Inject,refs:&Refs,models:&Models,event:PointerEvent,tasks:&mut Tasks<Self>)->Emit {
+    let node=tasks.host().document().get_element_by_id("check").unwrap();
+    self.log.push_str(&props.label);
+    node.click();
+    if self.selected {return Emit::Result(event,"bad".into());}
+    assert_eq!(ctx.token.as_deref(),Some("ready"));
+    assert_eq!(refs.counter.as_ref().map(|s|s.total),Some(7));
+    assert_eq!(models.model_value.as_deref(),Some("active"));
+    assert_eq!(props.label,"S"); self.log.push('N');
+    node.click();
+    self.log.push(if self.selected {'Y'}else{'?'});
+    Emit::Result(event,self.log.clone())
+ }
+ fn many(&mut self,event:PointerEvent,tasks:&mut Tasks<Self>)->Vec<Emit> {
+    if !self.selected {return vec![];}
+    let node=tasks.host().document().get_element_by_id("check").unwrap();
+    if self.selected {node.click();}
+    if !self.selected {
+        return vec![Emit::Result(event.clone(),"1".into()),Emit::Result(event,"2".into())];
+    }
+    vec![]
+ }
+ fn click(&mut self,e:PointerEvent){
+    e.stop_propagation();
+    self.log.push('C');
+    if self.log=="SC" {e.prevent_default();}
+ }
+ fn change(&mut self,e:Event){ self.selected=e.target().checked.unwrap(); self.log.push('D'); }
+}
+</script>
+<template><div>
+ <button id="run" @click="run">Run</button>
+ <button id="more" @click="many">More</button>
+ <input type="checkbox" id="check" aria-label="Check" :checked="selected" @click="click" @change="change"/>
+ <ContextCounter ref="counter"/>
+</div></template>

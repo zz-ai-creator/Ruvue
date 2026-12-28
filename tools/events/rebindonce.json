@@ -1,0 +1,113 @@
+[
+  {
+    "click": "Switch"
+  },
+  {
+    "pointerDown": [
+      20,
+      112
+    ]
+  },
+  {
+    "pointerUp": [
+      20,
+      112
+    ]
+  },
+  {
+    "tree": true
+  },
+  {
+    "assertVisible": "LogFclick"
+  },
+  {
+    "click": "Insert"
+  },
+  {
+    "pointerDown": [
+      20,
+      144
+    ]
+  },
+  {
+    "pointerUp": [
+      20,
+      144
+    ]
+  },
+  {
+    "tree": true
+  },
+  {
+    "assertVisible": "LogFclick"
+  },
+  {
+    "click": "Switch"
+  },
+  {
+    "pointerDown": [
+      20,
+      144
+    ]
+  },
+  {
+    "pointerUp": [
+      20,
+      144
+    ]
+  },
+  {
+    "tree": true
+  },
+  {
+    "assertVisible": "LogFclickpointerdown"
+  },
+  {
+    "click": "Insert"
+  },
+  {
+    "click": "Insert"
+  },
+  {
+    "pointerDown": [
+      20,
+      144
+    ]
+  },
+  {
+    "pointerUp": [
+      20,
+      144
+    ]
+  },
+  {
+    "tree": true
+  },
+  {
+    "assertVisible": "LogFclickpointerdown"
+  },
+  {
+    "click": "Mount"
+  },
+  {
+    "click": "Mount"
+  },
+  {
+    "pointerDown": [
+      20,
+      144
+    ]
+  },
+  {
+    "pointerUp": [
+      20,
+      144
+    ]
+  },
+  {
+    "tree": true
+  },
+  {
+    "assertVisible": "LogFclickpointerdownpointerdownF"
+  }
+]

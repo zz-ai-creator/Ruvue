@@ -1,0 +1,23 @@
+<template>
+ <window width="340px" height="280px">
+  <button @click="toggle()">Lock</button>
+  <div role="menu" aria-label="Actions" @click="seen" @keydown="key">
+   <a role="menuitem" :href="destination" tabindex="-1" :aria-disabled="locked" @click="follow">Copy</a>
+   <a role="menuitem" href="#paste" tabindex="0" @click="follow">Paste</a>
+  </div>
+  <button>After</button>
+  <text>Log {{ log }}!</text>
+ </window>
+</template>
+<script lang="rust">
+#[derive(Default)]
+struct State { locked:bool, log:String }
+impl State {
+ fn destination(&self)->String { "#copy".into() }
+ fn toggle(&mut self){self.locked=!self.locked;}
+ fn key(&mut self,e:KeyboardEvent){ if e.keyboard().key==" " {self.log.push('S');} }
+ fn follow(&mut self,e:PointerEvent){self.log.push('C');e.prevent_default();}
+ fn seen(&mut self,e:PointerEvent){if e.default_prevented() && matches!(e.target().as_element().and_then(|el|el.get_attribute("href")).as_deref(),Some("#copy"|"#paste")){self.log.push('B');}}
+}
+</script>
+<style scoped>a {display:block; width:120px;height:32px;}</style>

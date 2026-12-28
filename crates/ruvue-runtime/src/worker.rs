@@ -271,6 +271,15 @@ pub trait Behavior {
         Ok(())
     }
     fn action(&mut self, name: &str, args: &[Value]) -> Result<()>;
+    /// Yield an owned operation after releasing the component borrow.
+    /// Resumption executes on this worker, inside the original event frame.
+    #[doc(hidden)]
+    fn take_listener_dispatch(&mut self) -> Option<ListenerDispatch<Self>>
+    where
+        Self: Sized,
+    {
+        None
+    }
     fn settle(&mut self) -> Result<Patch>;
     /// Refresh routes between events without publishing transient lists.
     fn settle_intermediate(&mut self) -> Result<Patch> {
@@ -441,6 +450,7 @@ impl Mirror {
 /// UI-owned endpoint. Queue edits before the event that observed them.
 pub struct Worker {
     visible_origin: Arc<std::sync::atomic::AtomicU64>,
+    listening: Arc<AtomicBool>,
     validating: Arc<AtomicBool>,
     pending_commit: bool,
     commit_rounds: u8,
@@ -463,20 +473,29 @@ pub struct Worker {
 // Answer bounded document queries while the UI waits for a synchronous listener.
 // No Scene crosses threads and no nested dispatch can run through this channel.
 use crate::app::{WebOp, WebValue};
+mod nested;
+pub use nested::ListenerDispatch;
 enum ListenerReply {
+    Yield(u64, Box<WebOp>, SyncSender<nested::Turn>),
     Done(Result<crate::events::dom::Decision>),
     Query(u64, Box<WebOp>, SyncSender<WebValue>),
 }
 type QueryHandler = std::rc::Rc<dyn Fn(u64, WebOp) -> WebValue>;
-thread_local! {static REPLY:std::cell::RefCell<Option<(crate::app::Host,SyncSender<ListenerReply>)>>=const { std::cell::RefCell::new(None) };}
-struct ReplyScope;
+type ReplyPort = (crate::app::Host, SyncSender<ListenerReply>, u64);
+thread_local! {static REPLY:RefCell<Option<ReplyPort>>=const {RefCell::new(None)};}
+struct ReplyScope(Option<ReplyPort>);
 impl Drop for ReplyScope {
     fn drop(&mut self) {
-        REPLY.with(|r| r.take());
+        REPLY.with(|r| r.replace(self.0.take()));
     }
 }
-pub(crate) fn listener_element(instance: u64) -> Option<crate::app::WebElement> {
-    REPLY.with(|slot| Some(slot.borrow().as_ref()?.0.node(instance)))
+pub(crate) fn listener_element(instance: u64, identity: u64) -> Option<crate::app::WebElement> {
+    REPLY.with(|slot| {
+        slot.borrow()
+            .as_ref()
+            .filter(|port| port.2 == identity)
+            .map(|port| port.0.node(instance))
+    })
 }
 pub(crate) fn listener_query(
     host: &crate::app::Host,
@@ -485,7 +504,7 @@ pub(crate) fn listener_query(
 ) -> std::result::Result<WebValue, WebOp> {
     REPLY.with(|r| {
         let slot = r.borrow();
-        let Some((owner, reply)) = slot.as_ref() else {
+        let Some((owner, reply, _)) = slot.as_ref() else {
             return Err(op);
         };
         if !owner.same_document(host) {
@@ -510,6 +529,7 @@ pub struct ListenerPort {
     query: Option<(crate::app::Host, QueryHandler)>,
     tx: SyncSender<Message>,
     visible_origin: Arc<std::sync::atomic::AtomicU64>,
+    listening: Arc<AtomicBool>,
     validating: Arc<AtomicBool>,
     stopped: Arc<AtomicBool>,
     owner: std::thread::ThreadId,
@@ -517,9 +537,11 @@ pub struct ListenerPort {
 impl ListenerPort {
     /// The behavior is awaiting this document's synchronous Web operation.
     pub fn serving_request(&self) -> bool {
-        self.query
-            .as_ref()
-            .is_some_and(|(host, _)| host.serving_request())
+        self.listening.load(Ordering::Acquire)
+            || self
+                .query
+                .as_ref()
+                .is_some_and(|(host, _)| host.serving_request())
     }
     pub fn with_document(
         mut self,
@@ -545,21 +567,35 @@ impl ListenerPort {
         {
             return Err(Error::Busy);
         }
+        // A document query may enter another port for this same worker.
+        // Its behavior is still borrowed until Done, even across documents.
+        struct Listening<'a>(&'a AtomicBool);
+        impl Drop for Listening<'_> {
+            fn drop(&mut self) {
+                self.0.store(false, Ordering::Release);
+            }
+        }
+        if self.listening.swap(true, Ordering::AcqRel) {
+            return Err(Error::Busy);
+        }
+        let _guard = Listening(&self.listening);
         let (tx, rx) = mpsc::sync_channel(1);
         // The worker can finish one submitted batch without a UI acknowledgement.
         // Wait for that slot instead of dropping an input edge under load.
-        self.tx
-            .send(Message::Listener(
-                self.query.as_ref().map(|(host, _)| host.clone()),
-                self.visible_origin.load(Ordering::Acquire),
-                Box::new(frame),
-                name.into(),
-                args,
-                tx,
-            ))
-            .map_err(|_| Error::Closed)?;
+        let request = Message::Listener(
+            self.query.as_ref().map(|(host, _)| host.clone()),
+            self.visible_origin.load(Ordering::Acquire),
+            Box::new(frame),
+            name.into(),
+            args,
+            tx,
+        );
+        nested::send(self, request)?;
         loop {
             match rx.recv().map_err(|_| Error::Closed)? {
+                ListenerReply::Yield(target, op, channel) => {
+                    nested::route(self, target, *op, channel)?;
+                }
                 ListenerReply::Done(result) => return result,
                 ListenerReply::Query(target, op, tx) => {
                     let value = self
@@ -579,6 +615,7 @@ impl Worker {
             query: None,
             tx: self.tx.clone(),
             visible_origin: self.visible_origin.clone(),
+            listening: self.listening.clone(),
             validating: self.validating.clone(),
             stopped: self.stop.clone(),
             owner: std::thread::current().id(),
@@ -652,37 +689,8 @@ impl Worker {
                         }
                         let batch = match batch {
                             Message::Shutdown => break,
-                            Message::Listener(host, origin, mut frame, name, args, reply) => {
-                                let _scope = ReplyScope;
-                                REPLY.with(|r| r.replace(host.map(|host| (host, reply.clone()))));
-                                root.0.set_origin(origin);
-                                let watch = frame.render_slots.take();
-                                let result = frame.run(|| root.0.action(&name, &args)).and_then(
-                                    |mut decision| {
-                                        if let Some((slots, selection)) = watch {
-                                            // Keep pending mirror writes for the normal publication.
-                                            // Only the listener's live target view changes here.
-                                            let patch = root.0.settle_intermediate()?;
-                                            let refreshed =
-                                                patch.entries.iter().any(|(i, value)| {
-                                                    (*i == selection
-                                                        || slots.binary_search(i).is_ok())
-                                                        && mirror.values.borrow().get(*i)
-                                                            != Some(value)
-                                                });
-                                            mirror.accept(patch, false)?;
-                                            if refreshed
-                                                && let Some(Value::String(state)) =
-                                                    mirror.values.borrow().get(selection)
-                                            {
-                                                decision.selection =
-                                                    state.strip_prefix('~').map(str::to_owned);
-                                            }
-                                        }
-                                        Ok(decision)
-                                    },
-                                );
-                                let _ = reply.send(ListenerReply::Done(result));
+                            message @ Message::Listener(..) => {
+                                nested::run(&mut root.0, &mut mirror, message, 0);
                                 continue;
                             }
                             Message::AuditInstances(reply) => {
@@ -770,6 +778,7 @@ impl Worker {
             .map_err(|e| Error::Script(e.to_string()))?;
         Ok(Self {
             visible_origin: Arc::new(std::sync::atomic::AtomicU64::new(1)),
+            listening: Arc::default(),
             validating: Arc::default(),
             publication: 1,
             pending_commit: false,
@@ -1158,4 +1167,137 @@ fn shutdown_with_a_full_request_slot_cannot_acknowledge_clean_teardown() {
     let error = worker.shutdown(Duration::from_secs(5)).unwrap_err();
     assert!(error.to_string().contains("queue full"), "{error}");
     assert!(worker.instance().is_closed());
+}
+
+#[test]
+fn document_query_blocks_only_its_worker_until_callback_returns() {
+    use crate::events::{Data, Event as DomEvent, Kind as DomKind, Options, Pointer, Router};
+    use std::cell::Cell;
+    struct Sender(
+        crate::app::Host,
+        std::collections::VecDeque<ListenerDispatch<Self>>,
+    );
+    impl Behavior for Sender {
+        fn action(&mut self, name: &str, _: &[Value]) -> Result<()> {
+            if name == "cancel" {
+                crate::events::dom::PointerEvent::current()?.prevent_default();
+            }
+            if name == "outer" {
+                let node = self.0.node(1);
+                assert!(node.is_connected());
+                for name in ["first", "second"] {
+                    assert!(node.is_connected());
+                    self.1.push_back(ListenerDispatch::<Self>::custom(
+                        &node,
+                        name,
+                        String::new(),
+                        crate::events::EventInit {
+                            bubbles: true,
+                            ..Default::default()
+                        },
+                        |_, result| {
+                            assert_eq!(result, Ok(true));
+                            Ok(())
+                        },
+                    )?);
+                }
+            }
+            Ok(())
+        }
+        fn take_listener_dispatch(&mut self) -> Option<ListenerDispatch<Self>> {
+            self.1.pop_front()
+        }
+        fn settle(&mut self) -> Result<Patch> {
+            Ok(Patch::default())
+        }
+    }
+    let host = crate::app::Host::default();
+    let mounted = host.clone();
+    let mut worker = Worker::mount(
+        move |_| Ok((Sender(mounted, Default::default()), Patch::default())),
+        &[],
+        vec![],
+        || {},
+    )
+    .unwrap();
+    worker.checkpoint(Duration::from_secs(5)).unwrap();
+    let mut independent = Worker::mount(
+        |_| {
+            Ok((
+                Sender(crate::app::Host::default(), Default::default()),
+                Patch::default(),
+            ))
+        },
+        &[],
+        vec![],
+        || {},
+    )
+    .unwrap();
+    independent.checkpoint(Duration::from_secs(5)).unwrap();
+    let cancel = independent.listener_port();
+    let other = worker.listener_port();
+    let nested = Router::default();
+    let leaf = nested.mount(None).unwrap();
+    let busy = Rc::new(Cell::new(false));
+    let flag = busy.clone();
+    nested
+        .listen(leaf, DomKind::Click, Options::default(), move |r, c| {
+            flag.set(match other.invoke(r.listener_frame(c), "nested", vec![]) {
+                Ok(_) => false,
+                Err(Error::Busy) => true,
+                Err(err) => panic!("unexpected listener error {err:?}"),
+            });
+            cancel
+                .invoke(r.listener_frame(c), "cancel", vec![])
+                .unwrap()
+                .apply(c);
+        })
+        .unwrap();
+    let calls = Rc::new(RefCell::new(Vec::new()));
+    let log = calls.clone();
+    let observed = Rc::new(Cell::new(0));
+    let hits = observed.clone();
+    let sibling = worker.listener_port();
+    let click = || {
+        DomEvent::new(
+            DomKind::Click,
+            Data::Pointer(Pointer::default()),
+            true,
+            true,
+        )
+        .unwrap()
+    };
+    let port = worker.listener_port().with_document(host, move |_, op| {
+        match op {
+            WebOp::Connected => {
+                // Avoid a blocking send if the query guard is missing.
+                if sibling.serving_request() {
+                    assert!(!nested.dispatch_event(leaf, &click()).unwrap());
+                    assert!(busy.get());
+                    hits.set(hits.get() + 1);
+                }
+            }
+            WebOp::Dispatch(name, ..) => {
+                assert!(!sibling.serving_request());
+                assert!(!nested.dispatch_event(leaf, &click()).unwrap());
+                assert!(!busy.get());
+                log.borrow_mut().push(name);
+            }
+            _ => unreachable!(),
+        }
+        WebValue::Bool(true)
+    });
+    let tree = Router::default();
+    let el = tree.mount(None).unwrap();
+    tree.listen(el, DomKind::Click, Options::default(), move |r, c| {
+        port.invoke(r.listener_frame(c), "outer", vec![])
+            .unwrap()
+            .apply(c);
+    })
+    .unwrap();
+    tree.dispatch(el, &click()).unwrap();
+    assert_eq!(&*calls.borrow(), &["first", "second"]);
+    assert_eq!(observed.get(), 3);
+    independent.shutdown(Duration::from_secs(5)).unwrap();
+    worker.shutdown(Duration::from_secs(5)).unwrap();
 }

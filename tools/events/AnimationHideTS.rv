@@ -4,7 +4,7 @@ const stopped=ref(false)
 function inner(){log.value+=" section"}
 function outer(){log.value+=" main"}
 function stop(){stopped.value=!stopped.value}
-function record(e){
+function record(e:AnimationEvent){
     log.value+=" "+e.type.slice(9,10)+e.animationName+e.pseudoElement+Math.round(e.elapsedTime*1000)
 }
 </script>

@@ -12,8 +12,8 @@ START = """<template>
   <window width="280px" height="160px">
     <div>
       <text>Total {{ state }}</text>
-      <button @click="add">Add</button>
-      <button @click="reset">Reset</button>
+      <button @click="add()">Add</button>
+      <button @click="reset()">Reset</button>
     </div>
   </window>
 </template>
@@ -54,7 +54,7 @@ def main():
     cli, folder = args.cli.resolve(), args.folder.resolve()
     report = folder / "trial.json"
     source = folder / "App.rv"
-    fingerprint = dict(protocol=3, cache="empty-per-trial", cli=digest(cli.read_bytes()), task=digest(START.encode()),
+    fingerprint = dict(protocol=4, cache="empty-per-trial", cli=digest(cli.read_bytes()), task=digest(START.encode()),
                        scenario=digest(json.dumps(STEPS).encode()),
                        rustc=subprocess.check_output(["rustc", "-Vv"], text=True))
     renderer = os.environ.get("RUVIS_PATH")

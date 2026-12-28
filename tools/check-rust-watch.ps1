@@ -449,7 +449,7 @@ try {
         $null = Wait-WatchControl 'Local 1'
         $changed = $init.Replace(':count="count"', ':count="count + 1"')
         $bad = $changed.Replace('<text>Root', '<text :id="''probe'' + count">Root').Replace(
-            '<button @click="edit"', '<button id="probe1" @click="edit"')
+            '<button @click="edit()"', '<button id="probe1" @click="edit()"')
         [IO.File]::WriteAllText($source, $bad)
         Wait-WatchMessage 'Invalid or duplicate id probe1'
         $null = Wait-WatchControl 'Panel mount A 1'

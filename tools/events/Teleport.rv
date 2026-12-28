@@ -1,0 +1,23 @@
+<template><window width="480px" height="500px">
+ <div id="src" @click="source()">
+  <button>Before</button>
+  <Teleport :to="dest" :disabled="inline" defer>
+    <button id="traveler" @click="next()">Child</button>
+  </Teleport>
+  <button>Mid</button>
+ </div>
+ <div id="target" @click="target_hit()"><button>Existing</button></div>
+ <button>After</button>
+ <text>Log {{ log }}.</text>
+</window></template>
+<script lang="rust">
+#[derive(Default)]
+struct State { turn:i32, log:String }
+impl State {
+ fn dest(&self)->String {if self.turn==3 {"body".into()}else{"#target".into()}}
+ fn inline(&self)->bool {self.turn==1}
+ fn source(&mut self){self.log.push('S');}
+ fn target_hit(&mut self){self.log.push('D');}
+ fn next(&mut self){self.turn+=1;self.log.push('P');}
+}
+</script>

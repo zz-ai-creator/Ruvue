@@ -1,0 +1,52 @@
+<template><window width="460px" height="300px">
+ <div @notify="bubble"><button v-if="!hidden" id="port" @notify="receive" @probe="probe">Target</button></div>
+ <button @click="send">Send</button>
+ <button @click="toggle()">Toggle</button>
+ <button @click="stale">Stale</button>
+ <text>Log {{ log }}.</text>
+</window></template>
+<script lang="rust">
+#[derive(Default)]
+struct State { log:String, hidden:bool, saved:Option<WebElement> }
+impl State {
+ fn toggle(&mut self,tasks:&mut Tasks<Self>){
+    if !self.hidden {self.saved=tasks.host().document().get_element_by_id("port");}
+    self.hidden=!self.hidden;
+ }
+ fn stale(&mut self,event:Event,tasks:&mut Tasks<Self>){
+    assert_eq!(event.event_type(),"click");
+    let old=self.saved.as_ref().unwrap();
+    assert!(!old.is_connected());
+    tasks.dispatch_event(old,"probe","old".into(),EventInit::default(),|s,result|{
+        assert_eq!(result,Err(WebError::Disconnected));
+        s.log.push('X');
+    }).unwrap();
+ }
+ fn send(&mut self,event:Event,tasks:&mut Tasks<Self>){
+    let el=tasks.host().document().get_element_by_id("port").unwrap();
+    self.log.push('S');
+    tasks.dispatch_event(&el,"notify","1".into(),EventInit{bubbles:true,cancelable:true,composed:false},move |state,result|{
+        assert_eq!(result,Ok(true));
+        assert!(event.target().as_element().unwrap().is_connected());
+        state.log.push('E');
+    }).unwrap();
+ }
+ fn receive(&mut self,e:Event,tasks:&mut Tasks<Self>){
+    let el=e.target().as_element().unwrap();
+    self.log.push('T');
+    tasks.dispatch_event(&el,"probe","deep".into(),EventInit{cancelable:true,..Default::default()},move |s,result|{
+        assert_eq!(result,Ok(false));
+        assert!(!e.default_prevented());
+        assert_eq!(e.current_target().unwrap().as_element().unwrap().id(),"port");
+        s.log.push('R');
+    }).unwrap();
+ }
+ fn probe(&mut self,e:Event){
+    assert_eq!(e.detail(),"deep");
+    assert_eq!(e.target().as_element().unwrap().id(),"port");
+    self.log.push('P');
+    e.prevent_default();
+ }
+ fn bubble(&mut self,e:Event){assert!(!e.default_prevented());self.log.push('B');}
+}
+</script>

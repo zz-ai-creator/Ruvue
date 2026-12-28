@@ -2,7 +2,7 @@ const listeners = new Map();
 function forget(row) {
     row.unlink?.();
     const group=registrations.get(row.token);
-    group.delete(row);
+    group.delete(row.order);
     if (!group.size) registrations.delete(row.token);
     listeners.delete(row.id);
     platformRows.delete(String(row.id));
@@ -26,7 +26,7 @@ function listener(el,args,remove) {
     const {type,fn,capture,once,passive,signal}=listenerOptions(args,remove);
     if(!live||signal?.aborted||fn==null)return;
     const token=tokenOf(el);
-    for (const row of registrations.get(token)??[]) {
+    for (const row of registrations.get(token)?.values()??[]) {
         if (tokenOf(row.el)===tokenOf(el) && row.type===type && row.fn===fn && row.capture===capture) {
             if (remove) {
                 // There can be a pending once delivery and a newer
@@ -51,8 +51,8 @@ function listener(el,args,remove) {
     };
     platformRows.set(String(id),row);
     listeners.set(id,row);
-    if(!registrations.has(token))registrations.set(token,new Set());
-    registrations.get(token).add(row);
+    if(!registrations.has(token))registrations.set(token,new Map());
+    registrations.get(token).set(order,row);
     deliveries.set(deliver,INPUT);
 }
 
@@ -76,11 +76,11 @@ function clickElement(el){
 // as Router. Clone each listener list only when entering that phase.
 function dispatchScriptEvent(el,event,notification=null) {
     const s=checkDispatch(event);
-    const route=web(tokenOf(el),{eventPath:[s.bubbles,s.type]});
+    const route=web(tokenOf(el),{eventPath:[s.bubbles,s.type,s.interfaceName]});
     // An unmounted wrapper can outlive its native node. Its retired
     // listeners and any replacement with the same id are outside this path.
     if(!route)return dispatchLocal(el,event,false,()=>undefined,null);
-    const [ids,steps,withWindow]=route;
+    const [ids,steps,withWindow,activation]=route;
     const fields=s.fields;
     const guards={
         key:fields?.key??null,button:fields?.button??null,
@@ -113,38 +113,36 @@ function dispatchScriptEvent(el,event,notification=null) {
         s.target=path[0];
         s.currentTarget=path[cursor];
     };
-    const activation=s.type==="click" && fields?.button!==undefined;
-    const choice=activation ? web(ids[0],"choiceBegin") : null;
-    let completed=false;
+    let choice,completed=false;
     try {
-        for(const [index,capture,phase] of steps){
-            if(s.stopped)break;
+        const allowed=runDispatch(s,steps,(index,capture)=>{
             cursor=index;
             s.project(document);
-            if(index>=ids.length){
+            const global=index>=ids.length;
+            const offset=index-ids.length;
+            const routed=global&&environmentSites[offset].get(s.type);
+            if(global&&!routed){
                 const node=s.path[index];
-                if(node)localPhase(event,s,node,globalRoutes[index-ids.length].get(s.type),capture,phase);
-                continue;
+                if(node)localPhase(event,s,node,globalRoutes[offset].get(s.type),capture);
+                return;
             }
-            s.phase=phase;
             s.currentTarget=s.path[index];
             if(index===0 && !capture && notification?.model){
                 invoke(()=>notification.generation==null
                     ? globalThis[notification.model](notification.row,event)
                     : globalThis[notification.model](notification.row,notification.generation));
             }
-            const group=registrations.get(ids[index]);
-            const rows=Array.from(group??[]).filter(r=>r.type===s.type && r.capture===capture);
-            const sites=web(ids[index],{templatePhase:[s.type,capture]})??[];
-            // Both lists follow Rust registration order. Compare decimal tokens
-            // without rounding u64 identities to JS numbers.
-            let i=0,j=0;
-            while(!s.immediate && (i<rows.length || j<sites.length)){
-                const row=rows[i],site=sites[j];
-                if(row && (!site || row.order.length<site.length ||
-                    (row.order.length===site.length && row.order<site))){
-                    i++;
-                    if(!group.has(row) || !call("subscribed",String(row.id)))continue;
+            const group=global?routed:registrations.get(ids[index]);
+            // The Rust router snapshots both kinds of listener together.
+            // Resolve each token at invocation time so removals are immediate.
+            const sites=(global
+                ? web("0",{environmentPhase:[s.type,capture,offset===1]})
+                : web(ids[index],{scriptPhase:[s.type,capture]}))??[];
+            for(const site of sites){
+                if(s.immediate)break;
+                const row=group?.get(site);
+                if(row){
+                    if(!call("subscribed",String(row.id)))continue;
                     if(row.once)row.detach(row);
                     s.passive=row.passive;
                     s.project(row.document);
@@ -152,7 +150,7 @@ function dispatchScriptEvent(el,event,notification=null) {
                     s.passive=false;
                     continue;
                 }
-                j++;
+                if(global)continue;
                 const claim=web(ids[index],{templateClaim:[site,ids[0],[s.bubbles,s.cancelable,s.composed,s.canceled],guards]});
                 if(!claim)continue;
                 const [method,key,[stop,immediate,canceled,passive,click],generation]=claim;
@@ -167,13 +165,12 @@ function dispatchScriptEvent(el,event,notification=null) {
                     s.passive=false;
                 }
             }
-        }
+        },activation?()=>{choice=web(ids[0],"choiceBegin")}:null);
         completed=true;
-        return !s.canceled;
+        return allowed;
     } finally {
         s.project=null;
         s.target=el;
-        finishDispatch(s);
         if(choice && web(ids[0],{choiceFinish:!completed || s.canceled})){
             const [model,row,generation]=choice;
             dispatchScriptEvent(el,new Event("input",{bubbles:true,composed:true}),{});

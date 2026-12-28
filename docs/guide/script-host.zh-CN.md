@@ -116,7 +116,7 @@ Rust 使用 host.read_text() 或 host.write_text(text)，凭请求编号调用 h
 ```vue
 <template>
   <window>
-    <button @click="paint">Paint</button>
+    <button @click="paint()">Paint</button>
     <canvas id="grid" class="box"/>
   </window>
 </template>
@@ -161,7 +161,7 @@ function paint() {
 [纯 Rust](../../examples/host-api/Windows.rv) 和 [TypeScript](../../examples/host-api/WindowsScript.rv) 示例可直接运行。先点 Child，再在主窗点 Receive，看到 Ready w1 后点 Send，在子窗点 Receive。窗口各有一份组件状态。
 
 ```vue
-<template><window><button @click="open">Details</button></window></template>
+<template><window><button @click="open()">Details</button></window></template>
 <script lang="rust">
 struct State { count: i32 }
 fn init() -> State { State { count: 0 } }

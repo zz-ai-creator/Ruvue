@@ -30,21 +30,33 @@ pub struct RendererFeatures {
     pub search_box: bool,
     pub search_clear: bool,
     pub accessible_disabled: bool,
-    pub button_activation: bool,
-    pub retained_hover: bool,
-    pub paragraph_direction: bool,
     pub grid_button: bool,
     pub data_grid: bool,
     pub tree: bool,
-    pub carousel: bool,
-    pub aria_owns: bool,
-    pub editor_metrics: bool,
-    pub input_columns: bool,
+    pub data_grid_selection: bool,
+    pub semantic_ancestor: bool,
+    pub grid_zero: bool,
+    pub link_activation: bool,
+    pub button_activation: bool,
+    pub retained_hover: bool,
+    pub style_press: bool,
+    pub paragraph_direction: bool,
     pub fixed_table: bool,
+    pub reparent: bool,
+    pub empty_text_collapse: bool,
+    pub input_columns: bool,
+    pub client_size: bool,
     pub scroll_width: bool,
     pub scroll_navigation: bool,
     pub modal_restore_focus: bool,
     pub tab_origin: bool,
+    pub composing_key_preview: bool,
+    pub composing_key_decision: bool,
+    pub preedit_offsets: bool,
+    pub editor_value: bool,
+    pub tab_origin_end: bool,
+    pub disabled_blur: bool,
+    pub pointer_tab_origin: bool,
     pub backdrop_focus: bool,
     pub overlay_pixel_snap: bool,
     pub overlay_gap: bool,
@@ -57,6 +69,11 @@ pub struct RendererFeatures {
     pub text_background: bool,
     pub scroll_axes: bool,
     pub pointer_events: bool,
+    pub accessible_selected: bool,
+    pub carousel: bool,
+    pub aria_owns: bool,
+    pub editor_metrics: bool,
+    pub separator_click: bool,
     pub element_blur: bool,
     pub element_behavior: bool,
     pub raw_input: bool,
@@ -78,6 +95,7 @@ pub struct RendererFeatures {
     pub drag_modifiers: bool,
     pub drag_move_preview: bool,
     pub composition_start: bool,
+    pub composition_cancel_replacement: bool,
     pub standard_input: bool,
     pub observer_geometry: bool,
 }
@@ -85,50 +103,6 @@ pub struct RendererFeatures {
 impl RendererFeatures {
     pub fn assemble(self, source: &str) -> Cow<'_, str> {
         let mut source = Cow::Borrowed(source);
-        // The inspector matches every role exported by the selected renderer.
-        if source.contains("// @inspect_grid_button") {
-            for (enabled, marker, arms) in [
-                (
-                    self.grid_button,
-                    "// @inspect_grid_button",
-                    r#"Role::GridCellButton(_)=>("GridCell",None),"#,
-                ),
-                (
-                    self.data_grid,
-                    "// @inspect_grid_button",
-                    r#"Role::RowGroup=>("RowGroup",None),Role::GridCell(_)=>("GridCell",None),Role::GridColumnHeader(_)=>("ColumnHeader",None),"#,
-                ),
-                (
-                    self.tree,
-                    "// @inspect_tree_role",
-                    r#"Role::Tree=>("Tree",None),Role::TreeItem=>("TreeItem",None),"#,
-                ),
-                (
-                    self.carousel,
-                    "// @inspect_toolbar",
-                    r#"Role::Region=>("Region",None),Role::TabPanel=>("TabPanel",None),"#,
-                ),
-                (
-                    self.aria_owns,
-                    "// @inspect_list_box",
-                    r#"Role::Generic=>("Generic",None),"#,
-                ),
-            ] {
-                if enabled {
-                    source = Cow::Owned(source.replace(marker, &format!("{arms} {marker}")));
-                }
-            }
-        }
-        if self.editor_metrics && source.contains("// @input_columns") {
-            source = Cow::Owned(source.replace("// @input_columns", r#"
-                if let Some((rows,gutter)) = t.editor_rows[variant] {
-                    scene.set_editor_metrics(h,t.input_columns[variant],rows,gutter,t.ua_inset[variant]&16!=0).map_err(|e|format!("Editor metrics: {e:?}"))?;
-                }"#));
-        } else if self.input_columns && source.contains("// @input_columns") {
-            source = Cow::Owned(source.replace("// @input_columns",r#"if !t.multiline {
-                scene.set_input_columns(h,t.input_columns[variant]).map_err(|e|format!("Input columns: {e:?}"))?;
-            }"#));
-        }
         if self.fixed_table && source.contains("// @fixed_table_layout") {
             source=Cow::Owned(source.replace("// @fixed_table_layout", "scene.set_fixed_table(h,Some(columns)).map_err(|e|format!(\"Table layout failed: {e:?}\"))?;").replace(r#"/* @fixed_table_missing */ { let _=columns; return Err("Renderer requires fixed-table=1".into()); }"#, ""));
         }
@@ -217,6 +191,79 @@ impl RendererFeatures {
             .replace("/* @scroll_axes */ scene.set_scroll_chain(h, if overscroll[0]!=0 { ui::ScrollChain::Contain } else { ui::ScrollChain::Edge }).map_err(err)?;",r#"scene.set_scroll_chain_axes(h, overscroll.map(|v| if v==0 {ui::ScrollChain::Edge} else {ui::ScrollChain::Contain})).map_err(err)?;
                         scene.set_scroll_feedback(h, overscroll.map(|v|v!=2)).map_err(err)?;"#));
         }
+        source = Cow::Owned(source.replace("// @separator_click", if self.separator_click {
+            r#"scene.set_pointer_click(h,!d.disabled).map_err(|e|format!("Separator pointer: {e:?}"))?;"#
+        } else { r#"return Err("Requires Ruvis separator-click=1".into());"# }));
+        if self.carousel {
+            source = Cow::Owned(source.replace("// @toolbar_role",r#"Some("region")=>Role::Region,Some("tabpanel")=>Role::TabPanel,// @toolbar_role"#)
+                .replace("// @inspect_toolbar",r#"Role::Region=>("Region",None),Role::TabPanel=>("TabPanel",None),// @inspect_toolbar"#)
+                .replace("// @carousel_tree",r#"result["ariaRoleDescription"]=json!(self.scene.role_description(h));
+            result["controlsList"]=json!(self.scene.controls_list(h).iter().filter_map(|target|
+                self.live.mounted.values().find(|m|m.handle==*target)?.semantics.element_id.as_deref()
+            ).collect::<Vec<_>>());"#)
+                .replace("// @carousel_inspect",r#"semantics["ariaRoleDescription"]=json!(self.scene.role_description(h));
+            semantics["controlsList"]=json!(self.scene.controls_list(h).iter().filter_map(|target|
+                self.live.mounted.values().find(|m|m.handle==*target)?.semantics.element_id.as_deref()
+            ).collect::<Vec<_>>());"#)
+                .replace("// @role_descriptions",r#"
+                for key in &self.order {
+                    if !self.specs[key.0].data_attrs.iter().any(|x|x.0=="aria-roledescription"){continue}
+                    let node=&self.mounted[key];
+                    let desc=node.semantics.data_attrs.iter().flat_map(|a|a.iter()).find(|x|x.0=="aria-roledescription").map(|x|x.1.as_str()).filter(|s|!s.trim().is_empty());
+                    if scene.role_description(node.handle)!=desc {
+                        scene.set_role_description(node.handle,desc).map_err(|e|format!("Role description: {e:?}"))?;
+                    }
+                }
+                "#)
+                .replace("// @control_targets",r#"
+                let mut targets=Vec::new();
+                for id in owner.semantics.controls.as_deref().unwrap_or_default().split_ascii_whitespace(){
+                    if let Some(key)=ids.get(id){
+                        let h=self.mounted[key].handle;
+                        if !targets.contains(&h){targets.push(h)}
+                    }
+                }
+                if scene.controls_list(owner.handle)!=targets.as_slice(){
+                    scene.set_controls_list(owner.handle,&targets).map_err(|e|format!("Controls: {e:?}"))?;
+                }
+                "#));
+        } else {
+            source = Cow::Owned(source.replace("// @single_control_check",r#"if controls.as_ref().is_some_and(|s|s.chars().any(char::is_whitespace)){return Err("Expected a single ID for aria-controls".into());}"#)
+                .replace("// @control_targets",r#"                    let target = owner
+                        .semantics
+                        .controls
+                        .as_ref()
+                        .and_then(|id| ids.get(id))
+                        .map(|k| self.mounted[k].handle);
+                    if scene.controls(owner.handle) != target {
+                        scene
+                            .set_controls(owner.handle, target)
+                            .map_err(|e| format!("Controls: {e:?}"))?;
+                    }
+"#));
+        }
+        if self.accessible_selected {
+            source = Cow::Owned(source.replace(
+                "// @accessible_selected",
+                r#"result["accessibleSelected"]=json!(self.scene.accessible_selected(h));"#,
+            ));
+        }
+        if self.aria_owns {
+            source = Cow::Owned(
+                source
+                    .replace(
+                        "// @generic_owner",
+                        r#"None if t.owns_binding().is_some()=>Role::Generic,"#,
+                    )
+                    .replace(
+                        "// @inspect_list_box",
+                        r#"Role::Generic=>("Generic",None), // @inspect_list_box"#,
+                    )
+                    .replace("// @apply_owns", include_str!("emit/aria_owns.inc")),
+            );
+        } else {
+            source = Cow::Owned(source.replace("// @apply_owns",r#"if self.order.iter().any(|k|self.specs[k.0].owns_binding().is_some()){return Err("Requires aria-owns=1".into());}"#));
+        }
         if self.element_blur {
             source = Cow::Owned(element_blur_host(&source));
         }
@@ -260,6 +307,100 @@ impl RendererFeatures {
                 },
             ));
         }
+        source=Cow::Owned(source.replace("// @anchor_activation",if self.link_activation {r#"
+                        scene.set_link_activation(h,true).map_err(|e|format!("Link activation: {e:?}"))?;
+                "#}else{r#"return Err("Menu anchors require link-activation=1".into());"#}));
+        if self.grid_zero || self.semantic_ancestor {
+            source = Cow::Owned(source.replace(
+                "// @semantic_empty_cells",
+                include_str!("emit/semantic_empty_cells.inc"),
+            ));
+        }
+        if self.semantic_ancestor {
+            source = Cow::Owned(source.replace(
+                "// @retained_semantic_ancestor",
+                "if self.scene.semantics(h).is_some() && self.scene.semantic_bounds(h).ok().flatten().is_some(){pending.push((after,h));continue;}",
+            ).replace("// @retained_semantic_bounds",r#"
+                if view.is_none() && let Some(rect)=self.scene.semantic_bounds(h).ok().flatten(){
+                    let [x,y,r,b]=rect.edges();
+                    result["bounds"]=json!({"x":logical(x),"y":logical(y),"width":logical(r-x),"height":logical(b-y)});
+                }
+            "#));
+        }
+        if self.tree {
+            source=Cow::Owned(source.replace("// @tree_role",r#"Some("tree")=>Role::Tree,Some("treeitem")=>Role::TreeItem,"#)
+                .replace("// @tree_setup",r#"
+                if d.semantics.bound_role.or(t.role)==Some("tree"){
+                    scene.set_aria_multiselectable(h,d.semantics.aria_multiselectable).map_err(|e|format!("Tree: {e:?}"))?;
+                }
+                if t.role==Some("treeitem"){
+                    let number=|key:&str|d.semantics.data_attrs.as_deref().unwrap_or_default().iter().find(|(k,_)|k==key)
+                        .filter(|(_,v)|!v.is_empty()).map(|(_,s)|s.parse::<i32>().ok().filter(|&n|n>0 || key=="aria-setsize" && n== -1).ok_or_else(||format!("Invalid {key}"))).transpose();
+                    scene.set_tree_position(h,number("aria-level")?.map(|n|n as usize),number("aria-posinset")?.map(|n|n as usize),number("aria-setsize")?).map_err(|e|format!("Tree position: {e:?}"))?;
+                    scene.set_aria_selected(h,(!d.semantics.tab_unspecified).then_some(d.state)).map_err(|e|format!("Tree selection: {e:?}"))?;
+                    scene.set_aria_checked(h,d.semantics.tree_checked.map(|v|match v{None=>ui::AriaChecked::Mixed,Some(true)=>ui::AriaChecked::True,Some(false)=>ui::AriaChecked::False})).map_err(|e|format!("Tree check: {e:?}"))?;
+                    scene.set_pointer_click(h,!d.disabled).map_err(|e|format!("Tree pointer: {e:?}"))?;
+                }"#)
+                .replace("// @inspect_tree_role",r#"Role::Tree=>("Tree",None),Role::TreeItem=>("TreeItem",None),"#)
+                .replace("// @inspect_tree_fields",r#"if matches!(self.scene.semantics(h),Some((_,Role::TreeItem))){
+                    let (level,pos,size)=self.scene.tree_position(h);
+                    semantics["level"]=json!(level);semantics["posInSet"]=json!(pos);semantics["setSize"]=json!(size);
+                    semantics["selected"]=json!(self.scene.aria_selected(h));
+                    semantics["checked"]=match self.scene.aria_checked(h){Some(ui::AriaChecked::Mixed)=>json!("mixed"),v=>json!(v.map(|x|x==ui::AriaChecked::True))};
+                }"#)
+                .replace("// @preview_tree_fields",r#"if matches!(control,Some((_,Role::TreeItem))){
+                    let (level,pos,size)=self.scene.tree_position(h);
+                    result["level"]=json!(level);result["posInSet"]=json!(pos);result["setSize"]=json!(size);
+                    result["selected"]=json!(self.scene.aria_selected(h));
+                    result["checked"]=match self.scene.aria_checked(h){Some(ui::AriaChecked::Mixed)=>json!("mixed"),v=>json!(v.map(|x|x==ui::AriaChecked::True))};
+                }"#));
+        } else {
+            source = Cow::Owned(source.replace(
+                "// @tree_role",
+                r#"Some("tree"|"treeitem")=>return Err("Requires tree=1".into()),"#,
+            ));
+        }
+        if self.data_grid_selection {
+            source=Cow::Owned(source.replace("// @grid_aria_selected",r#"scene.set_aria_selected(h,(!d.semantics.tab_unspecified).then_some(d.state)).map_err(|e|format!("Grid selected: {e:?}"))?;"#)
+                .replace("// @inspect_grid_selected",r#"Role::Row(_)|Role::GridCell(_)=>semantics["selected"]=json!(self.scene.aria_selected(h)),
+                // @inspect_grid_selected"#)
+                .replace("/* @grid_selected */","Role::Row(_)|Role::GridCell(_)=>self.scene.aria_selected(h), /* @grid_selected */"));
+        } else {
+            source = Cow::Owned(source.replace(
+                "// @grid_aria_selected",
+                r#"return Err("Renderer requires data-grid-selection=1".into());"#,
+            ));
+        }
+        if self.data_grid {
+            source=Cow::Owned(source.replace("// @inspect_grid_button",r#"Role::RowGroup=>("RowGroup",None),Role::GridCell(_)=>("GridCell",None),Role::GridColumnHeader(_)=>("ColumnHeader",None),
+        // @inspect_grid_button"#)
+                .replace("// @tree_grid_cell",r#"Role::GridCell(range)|Role::GridColumnHeader(range)=>{result["rowIndex"]=json!(range.start[0]);result["columnIndex"]=json!(range.start[1]);}
+                    // @tree_grid_cell"#)
+                .replace("// @data_grid_role",r#"Some("rowgroup")=>Role::RowGroup,
+                            Some(kind @ ("gridcell"|"columnheader")) if t.source_tag=="div"=>{
+                                let start=**d.semantics.table_position.as_ref().unwrap();
+                                let range=ui::GridRange{start,end:[start[0]+1,start[1]+1]};
+                                if kind=="columnheader"{Role::GridColumnHeader(range)}else{Role::GridCell(range)}
+                            },"#));
+        } else {
+            source=Cow::Owned(source.replace("// @data_grid_role",r#"Some("rowgroup"|"gridcell"|"columnheader") if t.source_tag=="div"=>return Err("Renderer requires data-grid=1".into()),"#));
+        }
+        if self.grid_button {
+            source=Cow::Owned(source.replace("// @inspect_grid_button",r#"Role::GridCellButton(_)=>("GridCell",None),"#)
+                .replace("// @inspect_grid_selected",r#"Role::GridCellButton(cell)=>semantics["selected"]=json!(cell.selected),"#)
+                .replace("// @tree_grid_cell",r#"Role::GridCellButton(cell)=>{result["rowIndex"]=json!(cell.range.start[0]);result["columnIndex"]=json!(cell.range.start[1]);}"#)
+                .replace("/* @grid_selected */","Role::GridCellButton(cell)=>Some(cell.selected),")
+                .replace("// @passive_grid",r#"scene.set_focusable(h,Some(false)).map_err(|e|format!("Grid: {e:?}"))?;"#)
+                .replace("// @grid_button_role",r#"Some("gridcell")=>{
+                    let start=**d.semantics.table_position.as_ref().unwrap();
+                    Role::GridCellButton(ui::GridCell{range:ui::GridRange{start,end:[start[0]+1,start[1]+1]},selected:d.state})
+                },"#));
+        } else {
+            source = Cow::Owned(source.replace(
+                "// @grid_button_role",
+                r#"Some("gridcell")=>return Err("Renderer requires grid-button=1".into()),"#,
+            ));
+        }
         if self.editable_combobox {
             source=Cow::Owned(source.replace("// @inspect_editable_combo",r#"Role::EditableComboBox => ("EditableComboBox",None),"#)
             .replace("// @editable_combo_role",r#"if t.role==Some("combobox"){
@@ -300,7 +441,10 @@ impl RendererFeatures {
         }
         if source.contains("@apply_active_descendant") || source.contains("@read_active_descendant")
         {
-            source=Cow::Owned(source.replace("// @apply_active_descendant",if self.active_descendant{r#"if scene.active_descendant(owner.handle)!=target {
+            source=Cow::Owned(source.replace("// @apply_active_descendant",if self.active_descendant{r#"// Keep the DOM IDREF while its accessibility target is unavailable.
+            let target=target.filter(|&h| !scene.accessibility_hidden(h));
+            // The getter also hides stale handles. Clearing must reach the setter.
+            if target.is_none() || scene.active_descendant(owner.handle)!=target {
                 scene.set_active_descendant(owner.handle,target).map_err(|e|format!("Active descendant: {e:?}"))?;
             }"#}else{r#"let _=target;return Err("Requires active-descendant=1".into());"#})
             .replace("/* @read_active_descendant */ None::<Handle>",if self.active_descendant{"self.scene.active_descendant(h)"}else{"None::<Handle>"}));
@@ -310,7 +454,7 @@ impl RendererFeatures {
             || source.contains("@list_multi_read")
         {
             source=Cow::Owned(source.replace("// @list_box_role",if self.list_box {r#"Some("listbox")=>Role::ListBox,Some("option") if d.semantics.tab_unspecified=>Role::OptionUnspecified,"#}else{r#"Some("listbox")=>return Err("Requires list-box=1".into()),"#})
-            .replace("// @list_box_reset",if self.list_box {r#"if matches!(t.source_tag,"ul"|"div") && d.semantics.bound_role.or(t.role)!=Some("listbox")
+            .replace("// @list_box_reset",if self.list_box {r#"if matches!(t.source_tag,"ul"|"div") && !matches!(d.semantics.bound_role.or(t.role),Some("listbox"|"tree"))
                 && prev.as_ref().is_some_and(|p|p.handle==h && p.semantics.aria_multiselectable.is_some()) {
                 scene.set_aria_multiselectable(h,None).map_err(|e|format!("Clear ListBox state: {e:?}"))?;
             }"#}else{""})
@@ -355,6 +499,11 @@ impl RendererFeatures {
                 },
             ));
         }
+        if self.style_press {
+            source = Cow::Owned(
+                source.replace("/* @style_press */pressed_node()", "style_pressed_node()"),
+            );
+        }
         if self.retained_hover {
             source = Cow::Owned(
                 source
@@ -367,6 +516,22 @@ impl RendererFeatures {
                         "retained_hovered_node()",
                     ),
             );
+        }
+        if self.composing_key_preview {
+            source = Cow::Owned(source.replace(
+                "// @composing_key_preview",
+                "scene.set_composing_key_preview(true);",
+            ));
+        }
+        if self.disabled_blur {
+            source =
+                Cow::Owned(source.replace("// @disabled_blur", "scene.set_disabled_blur(true);"));
+        }
+        if self.pointer_tab_origin {
+            source = Cow::Owned(source.replace(
+                "// @pointer_tab_origin",
+                "scene.set_pointer_tab_origin(true);",
+            ));
         }
         if self.scroll_navigation {
             source = Cow::Owned(source
@@ -410,6 +575,9 @@ impl RendererFeatures {
                 "// @tab_origin",
                 if self.tab_origin {
                     r#"if (self.mounted[k].opened_without_focus || self.specs[k.0].skip_restore) && scene.focused().is_none() {
+                        if self.specs[k.0].tab_origin_end {
+                            // @apply_end_origin
+                        } else {
                         // A floating root is painted last. Resume at its logical gap instead.
                         let mut parent = self.mounted[k].parent.as_ref();
                         let mut anchor = None;
@@ -425,11 +593,18 @@ impl RendererFeatures {
                             }
                         }
                         scene.set_tab_origin_after(anchor).map_err(|e| format!("Dialog navigation origin: {e:?}"))?;
+                        }
                     }"#
                 } else {
                     ""
                 },
             ));
+        }
+        if source.contains("// @check_tab_origin_end") {
+            let supported = self.tab_origin && self.tab_origin_end;
+            source = Cow::Owned(source.replace("// @check_tab_origin_end", if supported { "" } else {
+                r#"if t.tab_origin_end {return Err("tab-origin=end requires tab-origin-end=1".into());}"#
+            }).replace("// @apply_end_origin", if supported { "scene.set_tab_origin_end();" } else { "" }));
         }
         if source.contains("// @backdrop_focus") {
             source = Cow::Owned(source.replace(
@@ -592,14 +767,73 @@ impl RendererFeatures {
                 scene.set_paragraph_direction(h,Some(dir)).map_err(|e|format!("Paragraph direction: {e:?}"))?;
             }"#));
         }
+        if self.reparent && source.contains("// @reparent") {
+            source = Cow::Owned(source.replace("// @reparent", r#"scene.reparent(old.handle,parent.handle).map_err(|e|format!("Teleport move: {e:?}"))?;"#));
+        }
+        if self.empty_text_collapse && source.contains("// @empty_text_collapse") {
+            source = Cow::Owned(source.replace(
+                "// @empty_text_collapse",
+                r#"if old.is_none() && is_text_visual && t.editor.is_none() && t.image.is_none()
+                    && t.role.is_none() && t.run_ids.is_empty()
+                    && matches!(&t.runs[..], [] | [(0 | 1, _)])
+                    && matches!(t.source_tag,"span"|"text"|"div"|"p"|"label"|"h1"|"h2"|"h3"|"h4"|"h5"|"h6") {
+                    scene.set_empty_text_collapse(h,true).map_err(|e|format!("Empty text: {e:?}"))?;
+                }"#,
+            ));
+        }
+        if self.editor_metrics && source.contains("// @input_columns") {
+            source = Cow::Owned(source.replace("// @input_columns", r#"
+                if let Some((rows,gutter)) = t.editor_rows[variant] {
+                    scene.set_editor_metrics(h,t.input_columns[variant],rows,gutter,t.ua_inset[variant]&16!=0).map_err(|e|format!("Editor metrics: {e:?}"))?;
+                }"#));
+        } else if self.input_columns && source.contains("// @input_columns") {
+            source = Cow::Owned(source.replace("// @input_columns",r#"if !t.multiline {
+                scene.set_input_columns(h,t.input_columns[variant]).map_err(|e|format!("Input columns: {e:?}"))?;
+            }"#));
+        }
+        if self.client_size && source.contains("/* @client_size */ return None") {
+            source = Cow::Owned(source.replace(
+                "/* @client_size */ return None",
+                "return scene.client_size(h).ok().map(Option::unwrap_or_default)",
+            ));
+        }
         if self.scroll_width && source.contains("/* @scroll_width */ { let _=(scene,h); None }") {
             source = Cow::Owned(source.replace(
                 "/* @scroll_width */ { let _=(scene,h); None }",
                 "scene.scroll_width(h).ok().map(|width| width.unwrap_or(0.).round() as f64)",
             ));
         }
+        if self.composing_key_decision && source.contains("/* @composing_key_decision */") {
+            source = Cow::Owned(source.replace(
+                "/* @composing_key_decision */ !self.scene.route_key(event)",
+                "self.scene.route_composing_key(event, None) == Some(false)",
+            ));
+        }
+        if self.composition_cancel_replacement && source.contains("/* @ime_cancel */") {
+            source = Cow::Owned(source.replace(
+                "/* @ime_cancel */ self.scene.edit(Edit::Cancel)",
+                "self.scene.cancel_composition_replacement()",
+            ));
+        }
+        if self.preedit_offsets && source.contains("/* @web_preedit */None") {
+            source =
+                Cow::Owned(source.replace("/* @web_preedit */None", "editor.preedit_offsets()"));
+        }
         if self.standard_input {
             source = Cow::Owned(standard_input_host(&source, self));
+        }
+        if self.element_blur {
+            source = Cow::Owned(
+                source
+                    .replace(
+                        "/* @apply_element_blur */ false",
+                        "scene.blur_if_focused(h).unwrap_or(false)",
+                    )
+                    .replace(
+                        "/* @web_element_blur */ false",
+                        "scene.blur_if_focused(h).unwrap_or(false)",
+                    ),
+            );
         }
         for (enabled, begin, end, replacement) in [
             (
@@ -721,7 +955,7 @@ fn standard_input_host(source: &str, features: RendererFeatures) -> String {
             .replace("// @range_init","let ranges=state.ranges.clone(); let range_tree=std::rc::Rc::downgrade(tree);")
             .replace("// @range_raw","if let Some(t)=range_tree.upgrade(){ranges.raw(&t,scene,event,reply);}")
             .replace("// @range_cleanup","state.ranges.prune(tree);")
-            .replace("// @range_register","if let Some((limits,now))=m.semantics.slider {state.ranges.register(scene,tree,h,RangeInput{limits,now,plain:spec.interaction[m.variant].3,controlled:matches!(spec.value_now,Some((true,_))),vertical:m.semantics.vertical,rtl:m.rtl,disabled:m.disabled||m.hidden})?;}"))
+            .replace("// @range_register","if let Some((limits,now))=m.semantics.slider {state.ranges.register(scene,tree,h,RangeInput{limits,now,plain:spec.interaction[m.variant].3,controlled:matches!(spec.value_now,Some((true,_))),vertical:spec.interaction[m.variant].8,rtl:m.rtl,disabled:m.disabled||m.hidden})?;}"))
     } else {
         standard
     };
@@ -733,7 +967,7 @@ fn standard_input_host(source: &str, features: RendererFeatures) -> String {
             "scene.on_drag_move_with_modifiers(move |h, xy, m| { tree.move_drag(h, xy, m); });"
         },
     );
-    source.replace("// @dom_route_module",&format!("mod standard_input {{ {} {} {} {} }}\n{}",concat!(include_str!("emit/raw_input.rs"),"\n",include_str!("emit/toggle.rs")),clipboard_source,selection_source,format_args!("{transport}\n{drag_module}\n{callbacks}"),standard))
+    source.replace("// @dom_route_module",&format!("use ruvue_runtime::app::WebValue as ListenerWebValue;\nmod standard_input {{ {} {} {} {} }}\n{}",concat!(include_str!("emit/raw_input.rs"),"\n",include_str!("emit/toggle.rs")),clipboard_source,selection_source,format_args!("{transport}\n{drag_module}\n{callbacks}"),standard))
     .replace("// @inline_query",r#"if live.native_events.inline_document &&
         matches!(op,W::First(_)|W::All(_)|W::ById(_)|W::Matches(_)|W::Closest(_)|W::Parent|W::Children|W::ChildCount|W::ChildAt(_)|W::LastChild|W::NamedItem(_)|W::Next|W::Previous|W::Contains(_)|W::TextContent|W::LocalName|W::Connected|W::Classes|W::Attribute(_)){
             return live.native_events.document.borrow().query(instance,op)
@@ -758,6 +992,11 @@ fn standard_input_host(source: &str, features: RendererFeatures) -> String {
         if self.specs.iter().any(|t|t.standard.iter().any(|(name,..)|matches!(name.split('.').next(),Some("cancel"|"close")))){
             return Err("Dialog events require Ruvis popup-events revision 1".into());
         }"#})
+    .replace("// @retire_dialog_handle",if popup{r#"// Rebuilding the physical layer does not close a surviving dialog.
+                    if self.specs[k.0].source_tag=="dialog" && self.specs[k.0].popup.is_some_and(|(..,anchored)|!anchored)
+                        && desired.iter().any(|d| &d.key==k && d.generation==self.mounted[k].generation) {
+                        self.native_events.dialogs.borrow_mut().remove(&h);
+                    }"#}else{""})
     .replace("// @dialog_register",if popup{r#"if spec.source_tag=="dialog" && spec.popup.is_some_and(|(..,anchored)|!anchored){state.dialogs.borrow_mut().insert(h);}"#}else{""})
     .replace("// @check_node_parent", if parent {""} else {r#"if spec.graphics.is_some() && matches!(plan.kind,Kind::Dblclick|Kind::Click){return Err("Graphics activation requires Ruvis node-parent revision 1".into())}"#})
     .replace("// @node_parent", if parent {r#"
@@ -813,16 +1052,11 @@ fn standard_input_host(source: &str, features: RendererFeatures) -> String {
     "#}else{""})
     .replace("// @dom_route_start","if !self.native_events.ready && self.needs_standard_input(){self.native_events.motions.install(scene);}")
     .replace("// @resource_events",r#"if self.native_events.ready {
-            use ruvue_runtime::events::{Kind,Event,Data};
-            let tree=&self.native_events.tree;
-            for &(h,loaded) in &events {
-                let Some(target)=tree.element(h) else {continue};
-                let kind=if loaded {Kind::Load}else{Kind::Error};
-                let event=Event::new(kind,Data::Base,false,false).expect("resource flags");
-                let _=tree.router.dispatch(target,&event);
-            }
+            self.native_events.tree.image_events(&events);
         }"#)
-    .replace("// @dom_route_focus","if live.native_events.ready{live.native_events.tree.sync_focus(scene);}")
+    .replace("// @dom_route_focus",if features.disabled_blur {
+        "if live.native_events.ready && (!live.native_events.tree.pending_down_focus.replace(false) || live.keys.borrow().is_empty()) {live.native_events.tree.sync_focus(scene);}"
+    }else{"if live.native_events.ready{live.native_events.tree.sync_focus(scene);}"})
     .replace("// @dom_route_flush","if live.native_events.ready{live.native_events.sample_window_size(scene);live.native_events.motions.flush(&live.native_events.tree);live.native_events.toggles.flush(&live.native_events.tree);live.native_events.tree.flush_search(scene);live.native_events.tree.sync_focus(scene);/* @flush_range *//* @flush_selection */sent|=!live.keys.borrow().is_empty();}")
     .replace("/* @flush_range */",if features.slider {"sent|=live.native_events.ranges.flush(scene,&live.native_events.tree);"}else{""})
     .replace("/* @flush_selection */",if selection {"live.native_events.tree.flush_selection();"}else{""})
@@ -838,6 +1072,8 @@ fn standard_input_host(source: &str, features: RendererFeatures) -> String {
     .replace("// @selection_render","self.observe_select_render(&desired,partial);")
     .replace("// @dom_route_state","native_events: NativeEvents,")
     .replace("// @dom_route_init","native_events: Default::default(),")
+    .replace("/* @publish_focus */ false", if features.focus_eligibility {"true"}else{"false"})
+    .replace("/* @listener_eligible */ false", if features.focus_eligibility {"scene.focus_eligible(h)"}else{"false"})
     .replace("/* @focus_blocked */ false", if features.focus_eligibility {"!scene.focus_eligible(m.handle)"}else{"false"})
     .replace("// @listener_focus",r#"
         if self.app.take_document_listener_change() && !live.order.is_empty(){
@@ -847,9 +1083,16 @@ fn standard_input_host(source: &str, features: RendererFeatures) -> String {
         }
         // Raw input borrows Scene. Commit in order after the callback releases it.
         let state=&live.native_events;
+        for id in std::mem::take(&mut *state.spin_changes.borrow_mut()){
+            if let Some((_,m))=live.by_instance(id){m.apply_spin(scene);}
+        }
+        // @apply_editor_writes
         state.tree.apply_focus_requests(scene,&state.focus_requests,|id|live.by_instance(id).map(|(_,m)|m.handle));
+        // @apply_editor_writes
     "#)
     .replace("// @listener_port",r#"let live=_live; if live.native_events.port.is_none() {
+        let spin_attrs=live.native_events.spin_attrs.clone();
+        let spin_changes=live.native_events.spin_changes.clone();
         let focus_requests=live.native_events.focus_requests.clone();
         live.native_events.document_host=Some(self.app.clone());
         let forms=live.native_events.forms.clone();
@@ -865,9 +1108,18 @@ fn standard_input_host(source: &str, features: RendererFeatures) -> String {
         live.native_events.port=Some(self.session.worker.listener_port().with_document(self.app.clone(),move|target,op|{
             use ruvue_runtime::app::{WebOp as W,WebValue as V,WebError};
             match op{
+                W::EnvironmentPhase(name,capture,window)=>{
+                    let Some(tree)=tree.upgrade() else{return V::Missing};
+                    V::Classes(tree.router.script_environment_phase(&name,capture,window))
+                }
                 W::FormActivation|W::FormFinish(_)|W::FormReport(_)=>{
                     let Some(nav)=form_nav.upgrade() else{return V::Missing};
                     script_form_action(&forms,&nav,target,&op)
+                }
+                W::SetPointerCapture(_)|W::HasPointerCapture(_)|W::ReleasePointerCapture(_)=>{
+                    let Some(tree)=tree.upgrade() else{return V::Bool(false)};
+                    let Some(el)=document.borrow().element(target) else{return V::Bool(false)};
+                    V::Bool(pointer_capture_action(&tree.router,el,&op))
                 }
                 W::Subscribe(ref name,capture,once,id)|W::SubscribeScript(ref name,capture,once,id,_)|W::SubscribeEnvironment(ref name,capture,once,id,_,_)=>{
                     let Some(tree)=tree.upgrade() else{return V::Bool(false)};
@@ -879,8 +1131,7 @@ fn standard_input_host(source: &str, features: RendererFeatures) -> String {
                     };
                     let Ok(mut entries)=subscriptions.try_borrow_mut() else{return V::Failure(WebError::CallbackException)};
                     if entries.len()>=256 || entries.contains_key(&id){return V::Failure(WebError::ListenerLimit)}
-                    let kind=ruvue_runtime::events::Kind::parse(name).unwrap_or(ruvue_runtime::events::Kind::Custom);
-                    let mut reg=app.registration(id,target,kind,capture,once);
+                    let mut reg=app.registration(id,target,name.as_str(),capture,once);
                     if let W::SubscribeScript(_,_,_,_,passive)|W::SubscribeEnvironment(_,_,_,_,passive,_)=op{
                         register_script(&mut reg,passive,id,bridge.clone(),calls.clone());
                     }
@@ -897,6 +1148,35 @@ fn standard_input_host(source: &str, features: RendererFeatures) -> String {
                     if write && matches!(v,V::Number(_)){dirty.set(true)}
                     v
                 }
+                W::SetAriaValueNow(value)=>{
+                    let attrs=spin_attrs.borrow();
+                    let Some(a)=attrs.get(&target) else{return V::Bool(false)};
+                    a.reflect(value);
+                    spin_changes.borrow_mut().insert(target);
+                    dirty.set(true);
+                    V::Bool(true)
+                }
+                W::Attribute(name) if name.eq_ignore_ascii_case("aria-valuenow")=>{
+                    spin_attrs.borrow().get(&target).and_then(|a|a.raw.borrow().clone()).map_or(V::Missing,V::Text)
+                }
+                W::Checked|W::Indeterminate=>document.borrow().element(target).and_then(|el|{
+                    let tree=tree.upgrade()?;
+                    if let Some(state)=tree.router.checkbox(el){
+                        Some(if matches!(op,W::Checked){state.checked}else{state.indeterminate})
+                    }else{
+                        tree.router.radio_checked(el).map(|checked|matches!(op,W::Checked)&&checked)
+                    }
+                }).map_or(V::Missing,V::Bool),
+                // @request_editor_value
+                W::Value=>document.borrow().element(target)
+                    .and_then(|el|tree.upgrade()?.editor_value(el))
+                    .map_or(V::Missing,V::Text),
+                W::Selection | W::SelectedText=>document.borrow().element(target)
+                    .and_then(|el|Some(tree.upgrade()?.editor_selection(el,matches!(op,W::SelectedText))))
+                    .unwrap_or(V::Missing),
+                W::ClientWidth|W::ClientHeight|W::OffsetWidth|W::OffsetHeight=>document.borrow().element(target)
+                    .and_then(|el|tree.upgrade()?.box_size(el,matches!(op,W::ClientWidth|W::ClientHeight)))
+                    .map_or(V::Missing,|size|V::Number(size[usize::from(matches!(op,W::ClientHeight|W::OffsetHeight))].round().into())),
                 W::ScrollWidth=>document.borrow().element(target)
                     .and_then(|el|tree.upgrade()?.scroll_width(el)).map_or(V::Missing,V::Number),
                 W::Rect=>{
@@ -904,18 +1184,49 @@ fn standard_input_host(source: &str, features: RendererFeatures) -> String {
                         .and_then(|el|tree.upgrade()?.client_rect(el)) else {return V::Missing};
                     V::Rect(ruvue_runtime::app::DomRect::new(x.into(),y.into(),w.into(),h.into()))
                 }
+                W::Dispatch(name,detail,bubbles,cancelable,composed)=>{
+                    let Some(tree)=tree.upgrade() else{return V::Failure(ruvue_runtime::app::WebError::Disconnected)};
+                    let Some(el)=document.borrow().element(target) else{return V::Failure(ruvue_runtime::app::WebError::Disconnected)};
+                    let event=ruvue_runtime::events::Event::custom(name,detail,ruvue_runtime::events::EventInit{bubbles,cancelable,composed});
+                    match tree.router.dispatch_event(el,&event){
+                        Ok(accepted)=>V::Bool(accepted),
+                        Err(ruvue_runtime::events::Error::Unmounted)=>V::Failure(ruvue_runtime::app::WebError::Disconnected),
+                        Err(_)=>V::Failure(ruvue_runtime::app::WebError::CallbackException),
+                    }
+                }
+                W::Click=>{
+                    let Some(tree)=tree.upgrade() else{return V::Failure(ruvue_runtime::app::WebError::Disconnected)};
+                    let Some(el)=document.borrow().element(target) else{return V::Failure(ruvue_runtime::app::WebError::Disconnected)};
+                    if !tree.router.mounted(el){return V::Failure(ruvue_runtime::app::WebError::Disconnected)}
+                    match tree.router.click_then(el,||{
+                        if let Some(nav)=form_nav.upgrade(){
+                            activate_form_button(&forms,target,&tree,&nav);
+                        }
+                    }){
+                        Ok(())=>V::Bool(true),
+                        Err(ruvue_runtime::events::Error::Unmounted)=>V::Failure(ruvue_runtime::app::WebError::Disconnected),
+                        Err(_)=>V::Failure(ruvue_runtime::app::WebError::CallbackException),
+                    }
+                }
                 W::Focus=>{
                     let Some(el)=document.borrow().focus_candidate(target) else{return V::Bool(false)};
                     let mut requests=focus_requests.borrow_mut();
-                    if requests.last()!=Some(&(target,el)){requests.push((target,el))}
+                    if requests.last()!=Some(&(target,el,true)){requests.push((target,el,true))}
                     dirty.set(true);
                     V::Bool(true)
                 }
-                W::Active=>{
-                    let active=focus_requests.borrow().last().map(|v|v.0).or_else(||{
+                W::Blur|W::Active=>{
+                    let active=focus_requests.borrow().last().map(|v|v.2.then_some(v.0)).unwrap_or_else(||{
                         let el=tree.upgrade()?.active_element()?;
                         document.borrow().instance_of(el)
                     });
+                    if matches!(op,W::Blur) {
+                        if active!=Some(target){return V::Bool(false)}
+                        let Some(el)=document.borrow().element(target) else{return V::Bool(false)};
+                        focus_requests.borrow_mut().push((target,el,false));
+                        dirty.set(true);
+                        return V::Bool(true)
+                    }
                     V::Nodes(active.into_iter().collect())
                 }
                 _=>document.borrow().query(target,op),
@@ -945,9 +1256,8 @@ fn standard_input_host(source: &str, features: RendererFeatures) -> String {
     .replace("// @search_preview", if features.search_clear {
         r#"ClearSearch => {
             tree.watch_change(el);
-            if let Some(state)=tree.changes.borrow_mut().get_mut(&el) && state.edited.as_deref()!=Some(editor.text()) {
-                state.baseline=editor.text().to_owned();
-                state.edited=None;
+            if let Some(state)=tree.changes.borrow_mut().get_mut(&el) {
+                state.preview(editor.text());
             }
             return false;
         },"#
@@ -956,8 +1266,7 @@ fn standard_input_host(source: &str, features: RendererFeatures) -> String {
         r#"if matches!(cmd, ui::Edit::ClearSearch) && matches!(outcome, ui::EditOutcome::Changed) {
             let text=editor.text();
             if let Some(state)=tree.changes.borrow_mut().get_mut(&el) {
-                state.edited=Some(text.into());
-                state.unhandled=true;
+                state.edited(text, true);
             }
             tree.fire(el,Kind::Input,Data::TextCommit(text.to_owned()),false);
             if tree.router.mounted(el) {
@@ -965,10 +1274,40 @@ fn standard_input_host(source: &str, features: RendererFeatures) -> String {
             }
         }"#
     } else { "" })
+    .replace("// @request_editor_value", if features.editor_value {r#"W::SetValue(value)=>{
+                    let Some(el)=document.borrow().element(target) else{return V::Bool(false)};
+                    let accepted=tree.upgrade().is_some_and(|t|t.request_value(target,el,value));
+                    if accepted {dirty.set(true);}
+                    V::Bool(accepted)
+                },"#}else{""})
+    .replace("// @editor_assign_api",if features.editor_value {include_str!("emit/editor_value.inc")}else{""})
+    .replace("// @apply_editor_writes",if features.editor_value {"self.apply_editor_writes(live,scene);"}else{""})
+    .replace("// @set_editor_value",if features.editor_value {"if let W::SetValue(value)=op{return V::Bool(self.assign_value(live,scene,node,&value))}"}else{""})
+    .replace("// @drop_editor_assignment",if features.editor_value {"if self.specs[k.0].editor.is_some() && !keep.contains(k){self.native_events.tree.reset_editor(m.handle);}"}else{""})
+    .replace("// @skip_assigned",if features.editor_value {"if live.native_events.tree.assigned(node.handle,Some(text)){continue}"}else{""})
+    .replace("false /* @assigned_editor */",if features.editor_value {r#"t.editor.is_some() && prev.as_ref().is_some_and(|p|{
+                let text=scene.editor(p.handle).filter(|e|!t.password && !e.is_password()).map(|e|e.text());
+                self.native_events.tree.assigned(p.handle,text)
+            })"#}else{"false"})
+    .replace("// @discard_assignment",if features.editor_value {r#"if assigned && !same_model && let Some(p)=&prev {
+                self.native_events.tree.discard_assignment(p.handle);
+            }"#}else{""})
+    .replace("/* @preedit_offsets */None", if features.preedit_offsets {"editor.preedit_offsets()"} else {"None"})
+    .replace("// @key_value_hook", if features.editor_value {
+        "let owner=self.clone();scene.on_key_value_requests(move |_,h|owner.key_writes(h));"
+    } else {""})
     .replace("// @composition_start_hook", if features.composition_start {
         r#"let owner=self.clone();
-        scene.on_composition_start(move |_,h|owner.element(h).is_some_and(|el|
-            owner.fire(el,Kind::Compositionstart,Data::Composition(String::new()),true)));"#
+        scene.on_composition_start(move |s,h|owner.element(h).is_some_and(|el|
+            INPUT_SCENE.set(s,||{
+                let selected=s.editor(h).filter(|e|!e.is_password()).map(|e|e.selected().to_owned()).unwrap_or_default();
+                let Ok(start)=owner.fire_result(el,Kind::Compositionstart,Data::Composition(selected),true) else{return false};
+                // Finish a vetoed session after start dispatch unwinds. A stale target is not a veto.
+                if start.default_prevented && start.target_alive && owner.element(h)==Some(el) && owner.router.mounted(el) {
+                    owner.fire(el,Kind::Compositionend,Data::Composition(String::new()),false);
+                }
+                start.default_prevented || !start.target_alive
+            })));"#
     } else {""})
     .replace("/* @can_cancel_composition */ false",if features.composition_start {"true"}else{"false"})
     .replace("// @dom_route_variant","Listener(ruvue_runtime::Result<()>), Notification(String,Vec<ruvue_runtime::Value>,Box<ruvue_runtime::events::dom::Frame>),")
@@ -1003,7 +1342,7 @@ fn standard_input_host(source: &str, features: RendererFeatures) -> String {
 if !event_binding::host_action(event) || event_binding::control_steps(event).is_some() || event_binding::template_click(event,false).is_some(){
  let method=if event_binding::host_action(event){""}else{&handler(event)};
  if let Some(link)=site.script_site(&tree.router,script_binding,method,&key.1,event){
- state.document.borrow_mut().register_script(m.instance,link.with_generation(m.versions[spec.keys.len()+script_index].clone()));
+ state.document.borrow_mut().register_script(m.instance,link.with_generation(m.versions[script_index].clone()));
  }
 }"#})
 .replace("/* @script_payload */true",if source.contains("// @standard_rust"){"false"}else{"true"})
@@ -1080,4 +1419,23 @@ fn overlay_and_escape_capabilities_are_independent() {
             assert_eq!(code.contains("set_overlay_dismiss_on_tab"), overlay_tab);
         }
     }
+}
+
+#[test]
+fn empty_text_requires_renderer_opt_in() {
+    let host = "// @empty_text_collapse";
+    assert_eq!(RendererFeatures::default().assemble(host), host);
+    let code = RendererFeatures {
+        empty_text_collapse: true,
+        ..RendererFeatures::default()
+    }
+    .assemble(host);
+    assert_eq!(code.matches("scene.set_empty_text_collapse(").count(), 1);
+    assert!(code.contains("is_text_visual"));
+    assert!(code.contains("t.editor.is_none()"));
+    assert!(code.contains("t.run_ids.is_empty()"));
+    assert!(code.contains("matches!(&t.runs[..], [] | [(0 | 1, _)])"));
+    assert!(code.contains("t.role.is_none()"));
+    assert!(code.contains("t.image.is_none()"));
+    assert!(!code.contains("\"button\""));
 }

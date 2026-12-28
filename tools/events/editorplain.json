@@ -1,0 +1,29 @@
+[
+  {
+    "advanceMs": 48
+  },
+  {
+    "tree": true
+  },
+  {
+    "assertVisible": "Read script!"
+  },
+  {
+    "assertVisible": "Model Base!"
+  },
+  {
+    "focus": "Entry"
+  },
+  {
+    "key": "End"
+  },
+  {
+    "key": "x"
+  },
+  {
+    "assertVisible": "Model scriptx!"
+  },
+  {
+    "tree": true
+  }
+]

@@ -854,14 +854,14 @@ impl Graph {
     // have already been consumed and must not fire a second time here.
     fn inherit(&mut self, root: &mut UiNode, attr: ruvue_compiler::Attribute) {
         if attr.role == Role::Event {
-            let key = KeyBinding::parse(&attr.name, String::new());
+            let key = ruvue_view::event_binding::keyboard_filter(&attr.name);
             if let Some(inner) = root.attributes.iter_mut().find(|a| {
                 a.role == Role::Event
                     && !a.spelling.is_empty()
                     && (a.name == attr.name
-                        || key.as_ref().is_some_and(|k| {
-                            KeyBinding::parse(&a.name, String::new())
-                                .is_some_and(|b| b.key == k.key && b.pressed == k.pressed)
+                        || key.is_some_and(|(key, pressed, _)| {
+                            ruvue_view::event_binding::keyboard_filter(&a.name)
+                                .is_some_and(|(other, down, _)| other == key && down == pressed)
                         }))
             }) {
                 // A projected root can carry an application listener with no
@@ -884,7 +884,7 @@ impl Graph {
                     root.attributes.push(attr);
                     return;
                 };
-                if key.is_some_and(|k| k.prevent) {
+                if key.is_some() && attr.name.ends_with(".prevent") {
                     inner.name = attr.name;
                 }
                 let extra = self

@@ -1,0 +1,27 @@
+<template>
+ <window width="400px" height="340px">
+  <button @click="cycle()">Before</button>
+  <div role="grid" aria-label="Files" @keydown="key" @focusin="entered()" @click="clicked()">
+   <div role="rowgroup">
+    <div role="row"><div role="columnheader" :tabindex="order">Name</div><div role="columnheader" tabindex="-1">Size</div></div>
+   </div>
+   <div role="rowgroup">
+    <div role="row"><div role="gridcell" :tabindex="order">Report</div><div role="gridcell" tabindex="-1">Small</div></div>
+   </div>
+  </div>
+  <button>After</button>
+  <text>Log {{ log }}!</text>
+ </window>
+</template>
+<script lang="rust">
+#[derive(Default)]
+struct State { phase:i32, log:String }
+impl State {
+ fn cycle(&mut self){ self.phase=(self.phase+1)%6; }
+ fn order(&self)->Option<i32>{match self.phase {0|4=>Some(0),2|5=>Some(-1),_=>None}}
+ fn key(&mut self,e:KeyboardEvent){if e.keyboard().key=="ArrowRight"{self.log.push('R');}}
+ fn entered(&mut self){self.log.push('F');}
+ fn clicked(&mut self){self.log.push('C');}
+}
+</script>
+<style scoped>button,[role="gridcell"],[role="columnheader"]{width:140px;height:38px;}</style>

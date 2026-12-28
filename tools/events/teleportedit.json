@@ -1,0 +1,1 @@
+[{"tree":true},{"focus":"Editor"},{"type":"sample"},{"key":"Control+a"},{"assertSelection":{"label":"Editor","text":"sample"}},{"key":"Enter"},{"tree":true},{"assertSelection":{"label":"Editor","text":"sample"}},{"assertVisible":"Value sample!"},{"click":"Move"},{"tree":true},{"click":"Hide"},{"tree":true},{"click":"Hide"},{"tree":true},{"assertVisible":"Value sample!"}]

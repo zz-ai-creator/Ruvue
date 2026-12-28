@@ -1213,6 +1213,44 @@ const count=ref(1)
 }
 
 #[test]
+fn rust_keyboard_listener_rejects_retired_positional_signatures() {
+    let p = Project::new("keyboard-rust-contract");
+    let path = p.0.join("App.rv");
+    for edge in ["keydown", "keyup"] {
+        for (params, valid) in [
+            ("event: KeyboardEvent", true),
+            ("key: String", false),
+            (
+                "key: String, code: String, shift: bool, ctrl: bool, alt: bool, meta: bool, repeat: bool",
+                false,
+            ),
+        ] {
+            p.write(
+                "App.rv",
+                &format!(
+                    r#"<script lang="rust">
+#[derive(Default)] struct State {{}}
+impl State {{ fn handle(&mut self, {params}) {{}} }}
+</script>
+<template><window><button @{edge}="handle">Go</button></window></template>"#
+                ),
+            );
+            for result in [
+                ruvue_backend_ruvis::compile_program(&path),
+                ruvue_backend_ruvis::compile_watch(&path, None),
+            ] {
+                assert_eq!(
+                    result.is_ok(),
+                    valid,
+                    "{edge} {params}: {:?}",
+                    result.err().map(|e| e.message)
+                );
+            }
+        }
+    }
+}
+
+#[test]
 fn keyboard_and_semantic_bindings_validate_their_contracts() {
     let p = Project::new("keyboard");
     let path = p.0.join("App.rv");
@@ -1220,6 +1258,7 @@ fn keyboard_and_semantic_bindings_validate_their_contracts() {
         format!(
             r#"<script setup>
 function run() {{}}
+function positional(key: string, code: string, shift: boolean, ctrl: boolean, alt: boolean, meta: boolean, repeat: boolean) {{}}
 function needsArg(n: number) {{}}
 const n = ref(1)
 </script>
@@ -1232,6 +1271,8 @@ const n = ref(1)
     );
     ruvue_backend_ruvis::compile_program(&path).unwrap();
     for bad in [
+        r#"@keydown.prevent="positional""#,
+        r#"v-on:keyup="positional""#,
         r#"@keydown.fiction="run""#,
         r#"@keydown.down="run" @keydown.arrow-down.prevent="run""#,
         r#"@keyup.enter="needsArg""#,
@@ -1646,19 +1687,57 @@ fn switch_change_validates_listener_and_model() {
     let path = project.0.join("App.rv");
     let src = r#"<script setup lang="ts">
 const flag = ref(false)
-function changed(value: boolean) {}
+function changed(event: Event) {}
 </script>
-<template><window><switch v-model="flag" @change="changed"/></window></template>"#;
+<template><window><input type="checkbox" role="switch" aria-label="Toggle" v-model="flag" @change="changed"/></window></template>"#;
     project.write("App.rv", src);
     ruvue_backend_ruvis::compile_program(&path).unwrap();
     for bad in [
-        src.replace("boolean", "string"),
+        src.replace("event: Event", "value: boolean"),
+        src.replace("event: Event", "value: string"),
         src.replace("ref(false)", "ref(42)"),
-        src.replace("@change", "@click=\"changed\" @change"),
         src.replace("@change=\"changed\"", "@change=\"missing\""),
     ] {
         project.write("App.rv", &bad);
-        assert!(ruvue_backend_ruvis::compile_program(&path).is_err());
+        assert!(
+            ruvue_backend_ruvis::compile_program(&path).is_err(),
+            "{bad}"
+        );
+    }
+    for script in [
+        r#"<script setup lang="ts">
+const flag = ref(false)
+function changed(value: boolean) {}
+</script>"#,
+        r#"<script setup lang="js">
+const flag = ref(false)
+function changed(value) {}
+</script>"#,
+        r#"<script lang="rust">
+#[derive(Default)]
+struct State { flag:bool }
+impl State { fn changed(&mut self,value:bool){self.flag=value;} }
+</script>"#,
+    ] {
+        for listener in [
+            "@change",
+            "v-on:change",
+            "@change.once",
+            r#"@click="changed" @change"#,
+        ] {
+            let old = format!(
+                r#"{script}
+<template><window><switch v-model="flag" {listener}="changed"/></window></template>"#
+            );
+            project.write("App.rv", &old);
+            let Err(error) = ruvue_backend_ruvis::compile_program(&path) else {
+                panic!("accepted obsolete {old}");
+            };
+            assert!(
+                error.to_string().contains("event.target.checked"),
+                "{error}"
+            );
+        }
     }
 }
 
@@ -1908,6 +1987,17 @@ function toggle() {{ opened.value = !opened.value }}
     }
     // A group may observe a bubbling key without becoming a button or a Tab stop.
     compile(r#"<div aria-label="Example" role="group" @click="toggle" @keydown.enter.prevent="toggle"><button>Child</button></div>"#).unwrap();
+    for index in ["0", "-1"] {
+        let item = compile(&format!(
+            r#"<div role="listitem" tabindex="{index}" aria-labelledby="title" aria-describedby="body" @keydown.enter="toggle"><div id="title">Saved</div><div id="body">Document</div></div>"#
+        )).unwrap();
+        let value = serde_json::to_value(&item).unwrap();
+        let link = &value["links"][1];
+        assert_eq!(link["role"], "listitem");
+        assert_eq!(link["tab_index"][1], index);
+        assert!(link["click"].is_null());
+    }
+    assert!(compile(r#"<div role="listitem" tabindex="1"/>"#).is_err());
     // A menu may listen for bubbling clicks without acquiring button semantics.
     let menu = compile(r#"<div aria-label="Example" role="menu" @click="toggle"/>"#).unwrap();
     let links = &serde_json::to_value(&menu).unwrap()["links"];
@@ -4025,4 +4115,61 @@ fn inherited_dir_prunes_only_fixed_component_inputs() {
         dirs,
         vec![[true].into(), [false].into(), [false, true].into()]
     );
+}
+
+#[test]
+fn selector_projection_respects_the_compound_and_component_scope() {
+    let p = Project::new("tree-selector");
+    p.write(
+        "App.rv",
+        r#"<template><window>
+        <button class="info" :aria-expanded="open">Info</button>
+        <div role="tree" aria-label="Files">
+            <div role="treeitem" tabindex="0" :aria-expanded="expanded">Projects</div>
+        </div>
+    </window></template>
+    <script lang="rust">
+    #[derive(Default)]
+    struct State { open: bool }
+    impl State { fn expanded(&self) -> Option<bool> { None } }
+    </script>
+    <style scoped>.info[aria-expanded="true"] { color: red; }</style>"#,
+    );
+    ruvue_backend_ruvis::compile_program(&p.0.join("App.rv")).unwrap();
+}
+#[test]
+fn tab_origin_end_is_opt_in_and_round_trips() {
+    let p = Project::new("tab-origin-end");
+    let path = p.0.join("App.rv");
+    let modal = include_str!("../../../tools/events/DialogRestore.rv");
+    let manual = include_str!("../../../tools/events/TrapFocus.rv");
+    for fixture in [modal, manual] {
+        let source = fixture.replacen("<dialog ", r#"<dialog tab-origin="end" "#, 1);
+        p.write("App.rv", &source);
+        let app = ruvue_backend_ruvis::compile_program(&path).unwrap();
+        let bytes = app.binary_view("native", "software", "desktop").unwrap();
+        let mut view = ruvue_view::binary::decode(&bytes).unwrap();
+        assert_eq!(
+            view.nodes
+                .iter()
+                .filter(|n| n.bindings.tab_origin_end)
+                .count(),
+            1
+        );
+        view.nodes[0].bindings.tab_origin_end = true;
+        assert!(view.validate_tables().is_err());
+        for invalid in [
+            "tab-origin=\"last\"",
+            ":tab-origin=\"open\"",
+            "tab-origin=\"end\" tab-origin=\"end\"",
+        ] {
+            p.write("App.rv", &source.replace("tab-origin=\"end\"", invalid));
+            assert!(ruvue_backend_ruvis::compile_program(&path).is_err());
+        }
+    }
+    p.write(
+        "App.rv",
+        &manual.replace("trap-focus", "tab-origin=\"end\""),
+    );
+    assert!(ruvue_backend_ruvis::compile_program(&path).is_err());
 }

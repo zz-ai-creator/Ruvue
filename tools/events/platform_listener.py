@@ -42,8 +42,8 @@ if case == "ListenerErrors":
         function takeWebError(){const error=reported;reported=null;return error}
     """ + script
 if case == "EventBus":
-    html = html.replace("</main>", '<button @click="phases">Phases</button></main>')
-    handlers = "{install,replay,phases}"
+    html = html.replace("</main>", '<button @click="phases">Phases</button><button @click="stopPhase">Stop phase</button></main>')
+    handlers = "{install,replay,phases,stopPhase}"
 if case == "PassiveDefaults":
     html = html.replace('<div id="outer"', '<div class="panel"><div class="content"></div></div><div id="outer"')
     html += "<style>" + fixture.split("<style>")[1]

@@ -4,6 +4,9 @@ pub trait ImageLoader: Send + Sync + 'static {
     fn load(&self, source: &str) -> Result<Vec<u8>, String>;
 
     /// Stop long operations when the last view releases this URL.
+    /// To abort the shared request from the transport, store true with Release
+    /// before returning. Live subscribers receive abort instead of load/error.
+    /// Replaced and detached subscribers never receive a terminal event.
     fn load_cancellable(&self, source: &str, _cancelled: &AtomicBool) -> Result<Vec<u8>, String> {
         self.load(source)
     }

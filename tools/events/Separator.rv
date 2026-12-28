@@ -1,0 +1,32 @@
+<template>
+ <window width="420px" height="240px">
+  <button id="header" @click="enable()">File</button>
+  <div @click="outer()">
+   <div role="separator" id="handle" aria-label="Resize column" :aria-valuetext="pixels" :aria-hidden="hidden" :tabindex="tab" @click.stop="clicked()" @keydown="key" @blur="leave()" style="width:100px;height:30px"></div>
+  </div>
+  <button>After</button>
+  <text>Log{{ log }}!</text>
+ </window>
+</template>
+<script lang="rust">
+#[derive(Default)]
+struct State { active:bool, log:String }
+impl State {
+ fn tab(&self)->Option<i32>{self.active.then_some(0)}
+ fn hidden(&self)->bool{!self.active}
+ fn pixels(&self)->String{"180 pixels".into()}
+ fn enable(&mut self){self.active=true;}
+ fn clicked(&mut self){self.log.push('C');}
+ fn outer(&mut self){self.log.push('X');}
+ fn leave(&mut self,tasks:&mut Tasks<Self>){
+    self.log.push('B');
+    self.active=false;
+    tasks.host().document().get_element_by_id("header").unwrap().focus();
+ }
+ fn key(&mut self,e:KeyboardEvent){
+    let el=e.current_target().unwrap().as_element().unwrap();
+    if e.keyboard().key=="ArrowRight"{self.log.push_str(&el.get_attribute("aria-valuetext").unwrap_or_default());}
+    if e.keyboard().key=="Escape"{e.prevent_default();e.stop_propagation();el.blur();}
+ }
+}
+</script>

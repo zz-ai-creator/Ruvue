@@ -1,0 +1,38 @@
+<template>
+  <window width="980px" height="350px">
+    <button @click="install()">Listen</button>
+    <input type="checkbox" aria-label="Default" v-model="enabled"/>
+    <input type="radio" value="read" name="mode" aria-label="Read" v-model="picked"/>
+    <input type="search" aria-label="Query" v-model="query"/>
+    <text>Capture {{ cap }}!</text>
+    <text>Bubble {{ bub }}!</text>
+    __LEAF__
+  </window>
+</template>
+<script setup lang="__LANG__">
+__IMPORT__
+import { document } from "ruvue/host"
+const enabled = ref(false)
+const picked = ref("")
+const query = ref("")
+const cap = ref("")
+const bub = ref("")
+function install(){
+  for (const kind of ["click","input","beforeinput","change","search"]) {
+    for (const capture of [true,false]) {
+      document.addEventListener(kind, e => {
+        const t = e.target
+        const checked = t && "checked" in t ? String(t.checked) : "-"
+        const val = t && "value" in t ? String(t.value) : "-"
+        const type = t && "type" in t ? String(t.type) : "-"
+        const data = "data" in e ? JSON.stringify(e.data) : "-"
+        const action = "inputType" in e ? e.inputType : "-"
+        const related = "relatedTarget" in e ? (e.relatedTarget===null ? "none" : "ref") : "-"
+        const row = e.type + ":" + e.constructor.name + ":" + type + ":" + checked + ":" + val + ":" + data + ":" + action + ":" + related + ";"
+        if (capture) cap.value += row
+        else bub.value += row
+      },capture)
+    }
+  }
+}
+</script>

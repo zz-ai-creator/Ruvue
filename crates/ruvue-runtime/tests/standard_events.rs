@@ -12,6 +12,7 @@ fn key(k: &str) -> Event {
         Data::Keyboard(Key {
             key: k.into(),
             code: String::new(),
+            location: 0,
             repeat: false,
             is_composing: false,
             modifiers: Modifiers::default(),
@@ -147,6 +148,37 @@ fn script_path_uses_mounts_for_duplicate_ids_without_rounding_u64() {
         .unwrap();
     router.dispatch(child, &click()).unwrap();
     assert!(invoked.get());
+}
+
+#[test]
+fn script_path_indexes_every_listener_across_decimal_and_inline_boundaries() {
+    let router = Router::default();
+    let calls = Rc::new(Cell::new(0));
+    let mut parent = None;
+    for index in (0..=100).rev() {
+        let node = router.mount(parent).unwrap();
+        parent = Some(node);
+        router.set_id(node, Some(&format!("row-{index}"))).unwrap();
+        let seen = calls.clone();
+        router
+            .listen(node, Kind::Click, Options::default(), move |r, ctx| {
+                let mut args = vec![];
+                r.project_script_listener(ctx, &mut args, true);
+                let Some(ruvue_runtime::Value::String(json)) = args.last() else {
+                    panic!("missing composed path");
+                };
+                let (at, ids, keys): (usize, Vec<String>, Vec<Option<String>>) =
+                    serde_json::from_str(json).unwrap();
+                assert_eq!(at, index);
+                assert_eq!(at, seen.get());
+                assert_eq!(ids[at], format!("row-{index}"));
+                assert_eq!(keys.len(), ids.len());
+                seen.set(at + 1);
+            })
+            .unwrap();
+    }
+    router.dispatch(parent.unwrap(), &click()).unwrap();
+    assert_eq!(calls.get(), 101);
 }
 
 #[test]
@@ -292,6 +324,46 @@ fn stop_is_not_cancel() {
     assert!(!r.dispatch(b, &click()).unwrap().default_prevented);
     assert_eq!(count.get(), 1);
 }
+#[test]
+fn physical_key_location_is_independent_of_key_names_and_modifiers() {
+    for (code, expected) in [
+        ("ShiftLeft", 1),
+        ("ControlRight", 2),
+        ("SuperLeft", 1),
+        ("SuperRight", 2),
+        ("MetaLeft", 1),
+        ("MetaRight", 2),
+        ("AltRight", 2),
+        ("Numpad4", 3),
+        ("NumpadEnter", 3),
+        ("NumpadParenLeft", 3),
+        ("ArrowLeft", 0),
+        ("ArrowRight", 0),
+        ("KeyA", 0),
+        ("NumpadInvalid", 0),
+        ("", 0),
+    ] {
+        assert_eq!(Key::physical_location(code), expected, "{code}");
+    }
+}
+
+#[test]
+fn vue_keyboard_names_and_aliases() {
+    let cases: Vec<(String, String, bool)> =
+        serde_json::from_str(include_str!("key_filters.json")).unwrap();
+    let router = Router::default();
+    let target = router.mount(None).unwrap();
+    for (modifier, value, expected) in cases {
+        let mut site = Site::default();
+        let attr = format!("@keyup.{modifier}.prevent");
+        site.bind(&router, target, &attr, Handler::Any, 0, |_, _| {})
+            .unwrap();
+        let result = router.dispatch(target, &key(&value)).unwrap();
+        assert_eq!(result.default_prevented, expected, "{attr} {value:?}");
+        assert!(site.clear(&router));
+    }
+}
+
 #[test]
 fn dynamic_and_once_filter() {
     let r = Router::default();
@@ -612,6 +684,7 @@ fn every_registered_interface_can_dispatch() {
             let data = match *ty {
                 "Event" => Data::Base,
                 "PointerEvent" => Data::Pointer(p),
+                "TouchEvent" => Data::Touch(Box::default()),
                 "MouseEvent" => Data::Mouse(p),
                 "WheelEvent" => Data::Wheel {
                     mouse: p,
@@ -661,11 +734,21 @@ fn every_registered_interface_can_dispatch() {
             )
             .unwrap();
             assert!(!ev.is_trusted());
+            let hits = Rc::new(Cell::new(0));
+            let seen = hits.clone();
+            let token = tree
+                .listen(root, kind, Options::default(), move |_, ctx| {
+                    assert_eq!(ctx.event.kind(), kind);
+                    seen.set(seen.get() + 1);
+                })
+                .unwrap();
             assert!(tree.dispatch(root, &ev).unwrap().target_alive);
+            assert_eq!(hits.get(), 1, "{} ({ty})", spec.name);
+            assert!(tree.remove(root, token));
             count += 1;
         }
     }
-    assert_eq!(count, 70);
+    assert_eq!(count, 77);
 }
 
 #[test]
@@ -899,6 +982,32 @@ fn checkbox_unmounted_during_input_does_not_send_change_to_replacement() {
     .unwrap();
     assert!(!r.click(el, &click()).unwrap().target_alive);
     assert_eq!(r.checkbox(el), None);
+}
+
+#[test]
+fn canceled_radio_activation_uses_the_current_group_of_both_controls() {
+    for move_peer in [false, true] {
+        let tree = Router::default();
+        let root = tree.mount(None).unwrap();
+        let [previous, target, sibling] = [(); 3].map(|_| tree.mount(Some(root)).unwrap());
+        tree.set_radio(previous, "old".into(), true).unwrap();
+        tree.set_radio(target, "old".into(), false).unwrap();
+        tree.set_radio(sibling, "new".into(), true).unwrap();
+        tree.listen(target, Kind::Click, Options::default(), move |r, c| {
+            assert_eq!(r.radio_checked(previous), Some(false));
+            assert_eq!(r.radio_checked(target), Some(true));
+            r.set_radio(target, "new".into(), true).unwrap();
+            if move_peer {
+                r.set_radio(previous, "new".into(), false).unwrap();
+            }
+            c.prevent_default();
+        })
+        .unwrap();
+        assert!(tree.click(target, &click()).unwrap().default_prevented);
+        assert_eq!(tree.radio_checked(previous), Some(move_peer));
+        assert_eq!(tree.radio_checked(target), Some(false));
+        assert_eq!(tree.radio_checked(sibling), Some(false));
+    }
 }
 
 #[test]
@@ -1433,6 +1542,112 @@ fn document_bubble_rechecks_subscriptions_and_respects_detached_paths() {
 }
 
 #[test]
+fn compatibility_mouse_edges_stop_before_disabled_ancestors() {
+    for kind in [Kind::Mousedown, Kind::Mouseup] {
+        let router = Router::default();
+        let doc = router.environment_target(false);
+        let outer = router.mount(None).unwrap();
+        let button = router.mount(Some(outer)).unwrap();
+        let svg = router.mount(Some(button)).unwrap();
+        let path = router.mount(Some(svg)).unwrap();
+        let seen = Rc::new(RefCell::new(Vec::new()));
+        let event = || Event::new(kind, Data::Mouse(Pointer::default()), true, true).unwrap();
+        for at in [doc, outer, button, svg, path] {
+            for capture in [true, false] {
+                let seen = seen.clone();
+                router
+                    .listen(
+                        at,
+                        kind,
+                        Options {
+                            capture,
+                            ..Default::default()
+                        },
+                        move |_, ctx| {
+                            seen.borrow_mut().push(at);
+                            if ctx.composed_path() == [path, svg] && at == path && !capture {
+                                ctx.prevent_default();
+                            }
+                        },
+                    )
+                    .unwrap();
+            }
+        }
+        router.set_disabled_control(button, true).unwrap();
+        let skipped = router.mouse_button(button, &event()).unwrap();
+        assert!(skipped.target_alive && !skipped.default_prevented);
+        assert!(seen.borrow().is_empty());
+        assert!(
+            router
+                .mouse_button(path, &event())
+                .unwrap()
+                .default_prevented
+        );
+        assert_eq!(seen.take(), [svg, path, path, svg]);
+        assert!(
+            !router
+                .mouse_button(svg, &event())
+                .unwrap()
+                .default_prevented
+        );
+        assert_eq!(seen.take(), [svg, svg]);
+        router.dispatch(button, &event()).unwrap();
+        assert_eq!(seen.take(), [doc, outer, button, button, outer, doc]);
+        router.set_disabled_control(button, false).unwrap();
+        router.mouse_button(path, &event()).unwrap();
+        assert_eq!(
+            seen.take(),
+            [doc, outer, button, svg, path, path, svg, button, outer, doc]
+        );
+        assert_eq!(
+            router.mouse_button(button, &click()),
+            Err(Error::WrongInterface)
+        );
+    }
+}
+
+#[test]
+fn captured_mouse_release_uses_the_current_disabled_boundary() {
+    let router = Router::default();
+    let root = router.mount(None).unwrap();
+    let button = router.mount(Some(root)).unwrap();
+    let child = router.mount(Some(button)).unwrap();
+    let other = router.mount(Some(root)).unwrap();
+    let seen = Rc::new(RefCell::new(Vec::new()));
+    for kind in [Kind::Pointerup, Kind::Mouseup] {
+        let seen = seen.clone();
+        router
+            .listen(root, kind, Options::default(), move |_, ctx| {
+                seen.borrow_mut().push((kind, ctx.target()));
+            })
+            .unwrap();
+    }
+    for (hit, capture) in [(child, other), (other, child), (other, button)] {
+        let mut p = Pointer {
+            pointer_type: "mouse",
+            pointer_id: 1,
+            buttons: 1,
+            ..Default::default()
+        };
+        router.set_disabled_control(button, false).unwrap();
+        router.pointer_edge(button, Kind::Pointerdown, p).unwrap();
+        router.set_pointer_capture(capture, 1).unwrap();
+        router.set_disabled_control(button, true).unwrap();
+        let dest = router.pending_capture(1).unwrap_or(hit);
+        p.buttons = 0;
+        router.pointer_edge(hit, Kind::Pointerup, p).unwrap();
+        let up = Event::new(Kind::Mouseup, Data::Mouse(p), true, true).unwrap();
+        assert!(!router.mouse_button(dest, &up).unwrap().default_prevented);
+        assert!(router.pending_capture(1).is_none());
+        let mut expected = vec![(Kind::Pointerup, capture)];
+        if capture == other {
+            expected.push((Kind::Mouseup, other));
+        }
+        assert_eq!(seen.take(), expected);
+    }
+}
+
+#[test]
 fn disabled_button_truncates_user_clicks_but_not_synthetic_dispatch() {
     let router = Router::default();
     let root = router.mount(None).unwrap();
@@ -1789,4 +2004,287 @@ fn pointer_common_target_follows_live_parent_edges() {
     assert!(router.unmount(branch));
     assert_eq!(router.common_target(deep, deep), None);
     assert_eq!(router.common_target(root, deep), None);
+}
+
+#[test]
+fn synthetic_click_dispatch_activates_choices_before_capture_and_commits_before_return() {
+    for disabled in [false, true] {
+        let r = Router::default();
+        let parent = r.mount(None).unwrap();
+        let at = r.mount(Some(parent)).unwrap();
+        let old = CheckboxState {
+            checked: false,
+            indeterminate: true,
+        };
+        let new = CheckboxState {
+            checked: true,
+            indeterminate: false,
+        };
+        r.set_checkbox(at, old).unwrap();
+        r.set_disabled_control(at, disabled).unwrap();
+        let log = Rc::new(RefCell::new(Vec::new()));
+        for kind in [Kind::Click, Kind::Input, Kind::Change] {
+            let log = log.clone();
+            r.listen(
+                parent,
+                kind,
+                Options {
+                    capture: true,
+                    ..Default::default()
+                },
+                move |tree, c| {
+                    log.borrow_mut()
+                        .push((kind, tree.checkbox(c.target()).unwrap()));
+                },
+            )
+            .unwrap();
+        }
+        let plain = Event::custom(
+            "click",
+            (),
+            EventInit {
+                bubbles: true,
+                cancelable: true,
+                composed: false,
+            },
+        );
+        assert!(r.dispatch_event(at, &plain).unwrap());
+        assert_eq!(*log.borrow(), [(Kind::Click, old)]);
+        log.borrow_mut().clear();
+        r.listen(
+            at,
+            Kind::Click,
+            Options {
+                once: true,
+                ..Default::default()
+            },
+            |_, c| c.prevent_default(),
+        )
+        .unwrap();
+        assert!(!r.dispatch_event(at, &click()).unwrap());
+        assert_eq!(*log.borrow(), [(Kind::Click, new)]);
+        assert_eq!(r.checkbox(at), Some(old));
+        log.borrow_mut().clear();
+        assert!(r.dispatch_event(at, &click()).unwrap());
+        assert_eq!(
+            *log.borrow(),
+            [(Kind::Click, new), (Kind::Input, new), (Kind::Change, new)]
+        );
+        assert_eq!(r.checkbox(at), Some(new));
+        if disabled {
+            log.borrow_mut().clear();
+            r.click(at, &click()).unwrap();
+            assert!(log.borrow().is_empty());
+            assert_eq!(r.checkbox(at), Some(new));
+        }
+    }
+}
+
+#[test]
+fn synthetic_click_dispatch_restores_radio_group_and_skips_repeat_change() {
+    let r = Router::default();
+    let a = r.mount(None).unwrap();
+    let b = r.mount(None).unwrap();
+    r.set_radio(a, "group".into(), true).unwrap();
+    r.set_radio(b, "group".into(), false).unwrap();
+    let changes = Rc::new(Cell::new(0));
+    let n = changes.clone();
+    r.listen(b, Kind::Change, Options::default(), move |_, _| {
+        n.set(n.get() + 1)
+    })
+    .unwrap();
+    r.listen(
+        b,
+        Kind::Click,
+        Options {
+            once: true,
+            ..Default::default()
+        },
+        move |tree, c| {
+            assert_eq!(tree.radio_checked(a), Some(false));
+            assert_eq!(tree.radio_checked(b), Some(true));
+            c.prevent_default();
+        },
+    )
+    .unwrap();
+    assert!(!r.dispatch_event(b, &click()).unwrap());
+    assert_eq!(r.radio_checked(a), Some(true));
+    assert_eq!(r.radio_checked(b), Some(false));
+    assert_eq!(changes.get(), 0);
+    for _ in 0..2 {
+        assert!(r.dispatch_event(b, &click()).unwrap());
+        assert_eq!(changes.get(), 1);
+        assert_eq!(r.radio_checked(b), Some(true));
+    }
+}
+
+#[test]
+fn named_mouse_and_pointer_events_use_supplied_flags_and_real_activation() {
+    for make in [
+        Event::mouse_event as fn(&'static str, Pointer, EventInit) -> Event,
+        Event::pointer_event,
+    ] {
+        let r = Router::default();
+        let parent = r.mount(None).unwrap();
+        let child = r.mount(Some(parent)).unwrap();
+        r.set_checkbox(
+            child,
+            CheckboxState {
+                checked: false,
+                indeterminate: true,
+            },
+        )
+        .unwrap();
+        r.listen(parent, Kind::Click, Options::default(), |_, _| {
+            panic!("unexpected bubbling")
+        })
+        .unwrap();
+        r.listen(child, Kind::Click, Options::default(), |_, c| {
+            c.prevent_default()
+        })
+        .unwrap();
+        let event = make("click", Pointer::default(), EventInit::default());
+        assert!(!event.composed() && !event.is_trusted());
+        assert!(event.detail::<()>().is_none());
+        assert!(r.dispatch_event(child, &event).unwrap());
+        assert_eq!(
+            r.checkbox(child).unwrap(),
+            CheckboxState {
+                checked: true,
+                indeterminate: false
+            }
+        );
+        let second = make(
+            "click",
+            Pointer::default(),
+            EventInit {
+                cancelable: true,
+                composed: true,
+                ..Default::default()
+            },
+        );
+        assert!(second.composed());
+        assert!(!r.dispatch_event(child, &second).unwrap());
+        assert_eq!(
+            r.checkbox(child).unwrap(),
+            CheckboxState {
+                checked: true,
+                indeterminate: false
+            }
+        );
+        let case = make("Click", Pointer::default(), EventInit::default());
+        assert_eq!(case.event_type(), "Click");
+        assert!(r.dispatch_event(child, &case).unwrap());
+        assert!(r.checkbox(child).unwrap().checked);
+    }
+}
+
+#[test]
+fn direct_environment_dispatch_visits_each_target_once() {
+    let router = Router::default();
+    let doc = router.environment_target(false);
+    let win = router.environment_target(true);
+    let seen = Rc::new(RefCell::new(Vec::new()));
+    let click = || {
+        Event::custom(
+            "click",
+            (),
+            EventInit {
+                bubbles: true,
+                cancelable: true,
+                composed: false,
+            },
+        )
+    };
+    let log = seen.clone();
+    router
+        .listen(doc, Kind::Click, Options::default(), move |r, c| {
+            assert_eq!(c.composed_path(), [doc, win]);
+            log.borrow_mut().push(c.phase);
+            assert!(r.dispatch_event(win, &click()).unwrap());
+            c.prevent_default();
+        })
+        .unwrap();
+    assert!(!router.listens_on_path(win, &[Kind::Click]));
+    for capture in [true, false] {
+        let log = seen.clone();
+        router
+            .listen(
+                win,
+                Kind::Click,
+                Options {
+                    capture,
+                    ..Default::default()
+                },
+                move |_, c| {
+                    if c.phase == Phase::Target {
+                        assert_eq!(c.composed_path(), [win]);
+                    }
+                    log.borrow_mut().push(c.phase);
+                },
+            )
+            .unwrap();
+    }
+    assert!(!router.dispatch_event(doc, &click()).unwrap());
+    assert_eq!(
+        *seen.borrow(),
+        [
+            Phase::Capture,
+            Phase::Target,
+            Phase::Target,
+            Phase::Target,
+            Phase::Bubble
+        ]
+    );
+    router
+        .listen(doc, Kind::Load, Options::default(), move |_, c| {
+            assert_eq!(c.composed_path(), [doc]);
+            assert_eq!(c.phase, Phase::Target);
+        })
+        .unwrap();
+    router
+        .listen(win, Kind::Load, Options::default(), |_, _| {
+            panic!("load reached Window")
+        })
+        .unwrap();
+    router
+        .dispatch_event(
+            doc,
+            &Event::custom(
+                "load",
+                (),
+                EventInit {
+                    bubbles: true,
+                    ..Default::default()
+                },
+            ),
+        )
+        .unwrap();
+}
+
+#[test]
+fn global_targets_survive_element_teardown_and_cannot_be_reparented() {
+    let router = Router::default();
+    let root = router.mount(None).unwrap();
+    for window in [false, true] {
+        let target = router.environment_target(window);
+        assert!(router.mount(Some(target)).is_err());
+        assert!(router.reparent(root, Some(target)).is_err());
+        assert!(router.reparent(target, Some(root)).is_err());
+        router.detach_branch(target, &Default::default());
+        assert!(!router.unmount(target));
+    }
+    assert!(router.unmount(root));
+    let doc = router.environment_target(false);
+    let win = router.environment_target(true);
+    let seen = Rc::new(Cell::new(false));
+    let called = seen.clone();
+    router
+        .listen(win, Kind::Click, Options::default(), move |_, c| {
+            assert_eq!(c.phase, Phase::Bubble);
+            called.set(true);
+        })
+        .unwrap();
+    router.dispatch_event(doc, &click()).unwrap();
+    assert!(seen.get());
 }

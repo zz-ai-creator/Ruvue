@@ -18,6 +18,25 @@ function replay(){document.getElementById("leaf").click()}
 function install(){
   const view=document.defaultView
   const leaf=document.getElementById("leaf")
+  const scope=new view.AbortController()
+  const signal=scope.signal
+  let order=""
+  const make=()=>new view.Event("click",{bubbles:true,cancelable:true})
+  view.addEventListener("click",e=>{
+    const path=e.composedPath()
+    order+=e.target===view && path.length===1 && path[0]===view && e.eventPhase===2?"t":
+      e.target===document && path.length===2 && path[1]===view && e.eventPhase===1?"c":"?"
+  },{capture:true,signal})
+  view.addEventListener("click",e=>{order+=e.eventPhase===2?"T":e.eventPhase===3?"b":"?"},{signal})
+  document.addEventListener("click",e=>{
+    order+=e.currentTarget===document && e.eventPhase===2?"d":"?"
+    if(!view.dispatchEvent(make()))order+="?"
+    order+=e.currentTarget===document && e.eventPhase===2 && !e.defaultPrevented?"r":"?"
+    e.preventDefault()
+  },{once:true,signal})
+  const accepted=document.dispatchEvent(make())
+  scope.abort()
+  if(accepted || order!=="cdtTrb")throw new Error("global dispatch "+order)
   let loaded=""
   view.addEventListener("load",()=>{loaded+="W"},{capture:true,once:true})
   document.addEventListener("load",e=>{

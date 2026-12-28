@@ -1,0 +1,20 @@
+<template>
+  <window width="360px" height="260px">
+    <button @click="toggle()">Toggle</button>
+    <div role="menu" aria-label="Actions">
+      <button role="menuitem" :tabindex="order">Rename</button>
+      <button role="menuitem" tabindex="-1">Skip</button>
+      <button role="menuitem" :tabindex="order">Export</button>
+      <button role="menuitem" disabled tabindex="0">Archive</button>
+    </div>
+    <button>After</button>
+  </window>
+</template>
+<script lang="rust">
+#[derive(Default)]
+struct State { off: bool }
+impl State {
+    fn toggle(&mut self) { self.off = !self.off; }
+    fn order(&self) -> i32 { if self.off { -1 } else { 0 } }
+}
+</script>

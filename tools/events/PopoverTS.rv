@@ -2,8 +2,12 @@
 const message = ref("Log")
 function capture(){message.value += "C"}
 function veto(){message.value += "V"}
-function before(e){const can=e.cancelable,prevented=e.defaultPrevented;message.value += e.source.id;message.value += can ? (prevented ? "P" : "O") : (prevented ? "X" : "H")}
-function changed(e){message.value += " " + e.oldState + "-" + e.newState + e.source.id}
+function before(e:ToggleEvent){
+  if(!("source" in e) || (e.source!==null && (typeof e.source!=="object" || !("id" in e.source))))throw Error("Expected toggle source")
+  if(!e.source)throw new Error("Missing popover invoker");const can=e.cancelable,prevented=e.defaultPrevented;message.value += e.source.id;message.value += can ? (prevented ? "P" : "O") : (prevented ? "X" : "H")}
+function changed(e:ToggleEvent){
+  if(!("source" in e) || (e.source!==null && (typeof e.source!=="object" || !("id" in e.source))))throw Error("Expected toggle source")
+  if(!e.source)throw new Error("Missing popover invoker");message.value += " " + e.oldState + "-" + e.newState + e.source.id}
 function unexpected(){message.value += "X"}
 </script>
 <template>

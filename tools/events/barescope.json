@@ -1,0 +1,1 @@
+[{"click":"Read"},{"assertVisible":"Count 3"},{"assertVisible":"Account default true 12.5"},{"assertVisible":"Account default false -1"},{"click":"Toggle"},{"tree":true},{"click":"Toggle"},{"assertVisible":"Account default true 12.5"},{"assertVisible":"Account default false -1"}]

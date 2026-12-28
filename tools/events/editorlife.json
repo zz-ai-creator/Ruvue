@@ -1,0 +1,89 @@
+[
+  {
+    "click": "Remember"
+  },
+  {
+    "advanceMs": 32
+  },
+  {
+    "assertVisible": "Visits 1!"
+  },
+  {
+    "assertVisible": "Bound initial!"
+  },
+  {
+    "tree": true
+  },
+  {
+    "click": "Toggle"
+  },
+  {
+    "click": "Probe"
+  },
+  {
+    "assertVisible": "Result D!"
+  },
+  {
+    "click": "Toggle"
+  },
+  {
+    "click": "Probe"
+  },
+  {
+    "assertVisible": "Result DR!"
+  },
+  {
+    "tree": true
+  },
+  {
+    "assertVisible": "Bound initial!"
+  },
+  {
+    "click": "Remember"
+  },
+  {
+    "advanceMs": 32
+  },
+  {
+    "assertVisible": "Visits 2!"
+  },
+  {
+    "click": "Toggle"
+  },
+  {
+    "click": "Probe"
+  },
+  {
+    "click": "Toggle"
+  },
+  {
+    "click": "Probe"
+  },
+  {
+    "assertVisible": "Result DRDR!"
+  },
+  {
+    "assertVisible": "Log !"
+  },
+  {
+    "focus": "Entry"
+  },
+  {
+    "key": "End"
+  },
+  {
+    "key": "x"
+  },
+  {
+    "focus": "Toggle"
+  },
+  {
+    "assertVisible": "Bound freshx!"
+  },
+  {
+    "assertVisible": "Log freshx-freshx:6:6!"
+  },
+  {
+    "tree": true
+  }
+]

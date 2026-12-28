@@ -18,6 +18,7 @@ function record(e:Event){
 function program(){ log.value+="P" }
 function fire(){
     const target=document.getElementById("target")
+    if(!target)throw Error("Missing target")
     target.addEventListener("click",program)
     target.addEventListener("pointerdown",program)
     const event=new document.defaultView.CustomEvent(kind.value,{cancelable:true,detail:target})

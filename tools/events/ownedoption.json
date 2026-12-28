@@ -1,0 +1,1 @@
+[{"tree":true},{"key":"Tab"},{"assertFocused":"Ben"},{"key":"Enter"},{"tree":true},{"assertFocused":"Ben"},{"key":"ArrowLeft"},{"assertVisible":"LogCchoices!"},{"keyDown":"Space"},{"assertVisible":"LogCchoices!"},{"keyUp":"Space"},{"assertVisible":"LogCchoicesC!"},{"tree":true},{"key":"Tab"},{"assertFocused":"After"}]

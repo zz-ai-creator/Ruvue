@@ -35,7 +35,6 @@ pub(super) fn specialize(mut host: String, load: &mut String) -> String {
     let last = host[first..].find("fn radio_owner").unwrap() + first;
     let template = host[first..last]
         .replace("&'static str", "&'d str")
-        .replace("ViewTable<KeyBinding>", "ViewTable<KeyBinding<&'d str>>")
         .replace("struct Template {", "struct Template<'d> {")
         .replace("struct TemplateBlock {", "struct TemplateBlock<'d> {")
         .replace(

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 const message=ref("Log")
-function begin(d){message.value += " "+d.getData("URL")+"|"+d.getData("text")}
+function begin(d:DataTransfer){message.value += " "+d.getData("URL")+"|"+d.getData("text")}
 function stay(){}
 </script>
 <template>

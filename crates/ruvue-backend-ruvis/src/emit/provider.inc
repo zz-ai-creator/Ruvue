@@ -79,6 +79,7 @@ fn publish_provider(scene:&mut Scene,live:&mut Live,history:&mut ProviderHistory
                     Inline::AutoSize(k)=>*k,
                     Inline::Hidden=>"display",
                     Inline::Transform(_)=>"transform",
+                    Inline::Durations(_)=>"animation-duration",
                     Inline::BackgroundImage(_)=>"background-image",
                 };
                 styles.push(report!({"origin":"inline","property":name}));

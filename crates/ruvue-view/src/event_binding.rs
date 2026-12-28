@@ -32,6 +32,7 @@ pub enum Handler {
 }
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Native {
+    pub custom_name: Option<Box<str>>,
     pub kind: Kind,
     pub binding: Binding,
 }
@@ -178,6 +179,12 @@ pub const COMMON: &[(&str, crate::Type)] = &[
 fn listener_kind(name: &str) -> Option<Kind> {
     let mut parts = name.split('.');
     let ty = parts.next()?;
+    if ty
+        .strip_prefix("$custom:")
+        .is_some_and(|n| !n.is_empty() && Kind::parse(n).is_none())
+    {
+        return Some(Kind::Custom);
+    }
     if ty == "click" && parts.clone().any(|m| m == "right") {
         return Some(Kind::Contextmenu);
     }
@@ -191,6 +198,7 @@ pub fn native_fields(name: &str) -> Option<&'static [(&'static str, crate::Type)
     use crate::Type::{Bool, F64, String as Text};
     let kind = listener_kind(name)?;
     Some(match kind {
+        Kind::Custom => &[],
         Kind::Focus | Kind::Blur | Kind::Focusin | Kind::Focusout => &[("relatedTarget.id", Text)],
         Kind::Keydown | Kind::Keyup => &[
             ("key", Text),
@@ -201,6 +209,7 @@ pub fn native_fields(name: &str) -> Option<&'static [(&'static str, crate::Type)
             ("ctrlKey", Bool),
             ("altKey", Bool),
             ("metaKey", Bool),
+            ("location", F64),
         ],
         Kind::Dblclick
         | Kind::Mouseover
@@ -289,9 +298,23 @@ pub fn native_fields(name: &str) -> Option<&'static [(&'static str, crate::Type)
             ("currentTarget.scrollTop", F64),
             ("currentTarget.id", Text),
         ],
-        Kind::Select | Kind::Selectionchange | Kind::Copy | Kind::Cut | Kind::Paste => &[],
+        Kind::Touchstart | Kind::Touchmove | Kind::Touchend | Kind::Touchcancel => &[
+            ("shiftKey", Bool),
+            ("ctrlKey", Bool),
+            ("altKey", Bool),
+            ("metaKey", Bool),
+            ("touches.length", F64),
+            ("targetTouches.length", F64),
+            ("changedTouches.length", F64),
+        ],
+        Kind::Selectstart
+        | Kind::Select
+        | Kind::Selectionchange
+        | Kind::Copy
+        | Kind::Cut
+        | Kind::Paste => &[],
         Kind::Formdata => &[("formData", Text)],
-        Kind::Resize => &[],
+        Kind::Fullscreenchange | Kind::Fullscreenerror | Kind::Resize => &[],
         Kind::Submit => &[("submitter.id", Text)],
         Kind::Invalid | Kind::Load | Kind::Error | Kind::Abort => &[("target.id", Text)],
         Kind::Reset | Kind::Cancel | Kind::Close => &[],
@@ -425,7 +448,16 @@ pub fn lower(name: &str, handler: Handler, byte: usize) -> Result<Native, Diagno
     if binding.passive && binding.guards.contains(&Guard::Prevent) {
         return Err(error("Passive listeners cannot prevent defaults"));
     }
-    Ok(Native { kind, binding })
+    let custom_name = name
+        .split('.')
+        .next()
+        .and_then(|n| n.strip_prefix("$custom:"))
+        .map(Into::into);
+    Ok(Native {
+        kind,
+        binding,
+        custom_name,
+    })
 }
 /// Evaluated component arguments stay business values, never native events.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -453,15 +485,15 @@ pub fn required_host(kind: Kind) -> &'static str {
         | Pointerout | Pointercancel | Gotpointercapture | Lostpointercapture | Pointerenter
         | Pointerleave | Dblclick | Mousedown | Mouseup | Mousemove | Mouseover | Mouseout
         | Mouseenter | Mouseleave | Wheel | Keydown | Keyup | Focus | Blur | Focusin | Focusout
-        | Scroll | Scrollend => "native-input",
-        Beforeinput | Input | Change | Search | Select | Selectionchange | Compositionstart
-        | Compositionupdate | Compositionend | Copy | Cut | Paste | Submit | Reset | Invalid
-        | Formdata => "editing-form",
+        | Scroll | Scrollend | Touchstart | Touchmove | Touchend | Touchcancel => "native-input",
+        Beforeinput | Input | Change | Search | Select | Selectstart | Selectionchange
+        | Compositionstart | Compositionupdate | Compositionend | Copy | Cut | Paste | Submit
+        | Reset | Invalid | Formdata => "editing-form",
         Beforetoggle | Toggle | Cancel | Close | Dragstart | Drag | Dragend | Dragenter
         | Dragover | Drop | Dragleave => "activation",
-        Load | Error | Abort | Resize | Transitionrun | Transitionstart | Transitionend
-        | Transitioncancel | Animationstart | Animationiteration | Animationend
-        | Animationcancel => "render-resource",
+        Load | Error | Abort | Fullscreenchange | Fullscreenerror | Resize | Transitionrun
+        | Transitionstart | Transitionend | Transitioncancel | Animationstart
+        | Animationiteration | Animationend | Animationcancel => "render-resource",
         Custom => "dispatch",
     }
 }
@@ -483,8 +515,11 @@ pub fn candidate_binding(spec: &ruvue_web::events::Spec) -> &'static str {
         "change" => "checkbox-radio-editor-single-select",
         "search" => "search-box=1; search-clear=1 for Escape",
         "load" | "error" => "img-request",
-        "abort" => "router-only",
+        "abort" => "img-request-cancellation",
+        "selectstart" => "selectable-text-preview",
+        "touchstart" | "touchmove" | "touchend" | "touchcancel" => "touch-contacts",
         "resize" => "window-size",
+        "fullscreenchange" | "fullscreenerror" => "window-fullscreen",
         _ if matches!(spec.interface, "TransitionEvent" | "AnimationEvent") => "css-motion",
         _ if crate::event_binding::native_fields(spec.name).is_some() => "projected",
         _ => "unverified",

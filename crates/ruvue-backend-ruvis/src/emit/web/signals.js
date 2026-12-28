@@ -76,8 +76,7 @@ function listenerOptions(args,remove=false,globalTarget=false){
     // DOM's default passive value applies only when the member is absent.
     // Read a dictionary getter exactly once, and never during removal.
     const explicit=!remove&&dict ? options.passive : undefined;
-    const passive=explicit!==undefined ? !!explicit : !remove&&globalTarget&&
-        (type==="wheel"||type==="mousewheel"||type==="touchstart"||type==="touchmove");
+    const passive=explicit!==undefined ? !!explicit : !remove&&globalTarget&&defaultPassiveTypes.includes(type);
     const source=!remove&&dict?options.signal:undefined;
     const signal=source===undefined?undefined:readSignal(source);
     return {type,fn,capture,once,passive,signal};
@@ -92,10 +91,9 @@ function findLocal(rows,fn,capture,type){
 }
 // Take a fresh snapshot per phase. A once listener may replace the last
 // registration for a type, so do not retain its Set across phases.
-function localPhase(event,s,target,rows,capture,phase){
+function localPhase(event,s,target,rows,capture){
     if(s.stopped||!rows)return;
     s.currentTarget=target;
-    s.phase=phase;
     for(const row of [...rows]){
         if(s.immediate)break;
         if(row.type!==s.type||row.capture!==capture||!rows.has(row)||row.disposed?.())continue;
@@ -106,19 +104,27 @@ function localPhase(event,s,target,rows,capture,phase){
         s.passive=false;
     }
 }
-function dispatchLocal(target,event,trusted,rows,parent){
-    const s=checkDispatch(event);
-    if(parent&&!reachesWindow(s.type))parent=null;
-    Object.assign(s,{target,path:parent?[target,parent]:[target],trusted});
+// Rust supplies the complete phase plan for both kinds of target.
+// Snapshot listeners at invocation time, never across the whole path.
+function runDispatch(s,steps,visit,begin){
     try {
-        const steps=localPropagation[parent?(s.bubbles?2:1):0];
+        begin?.();
         for(const [index,capture,phase] of steps){
             if(s.stopped)break;
-            const node=index===0?target:parent;
-            localPhase(event,s,node,rows(node,s.type),capture,phase);
+            s.phase=phase;
+            visit(index,capture);
         }
         return !s.canceled;
     } finally {
         finishDispatch(s);
     }
+}
+function dispatchLocal(target,event,trusted,rows,parent){
+    const s=checkDispatch(event);
+    if(parent&&!reachesWindow(s.type))parent=null;
+    Object.assign(s,{target,path:parent?[target,parent]:[target],trusted});
+    return runDispatch(s,localPropagation[parent?(s.bubbles?2:1):0],(index,capture)=>{
+        const node=s.path[index];
+        localPhase(event,s,node,rows(node,s.type),capture);
+    });
 }

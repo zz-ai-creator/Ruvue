@@ -1,0 +1,53 @@
+<script lang="rust">
+struct State {
+    model: String,
+    secret: String,
+    pass: i32,
+    notices: String,
+}
+fn init() -> State {
+    State {
+        model: "A\nB".into(),
+        secret: "private\nToken".into(),
+        pass: 0,
+        notices: String::new(),
+    }
+}
+impl State {
+    fn edit(&mut self, e: KeyboardEvent) {
+        let name = e.target().as_element().unwrap();
+        assert!(name.set_value("Local"));
+        assert_eq!(name.value().as_deref(), Some("Local"));
+        self.pass += 1;
+    }
+    fn probe(&mut self, e: KeyboardEvent) {
+        let node = e.target().as_element().unwrap();
+        assert!(e.target().value.is_none() && node.value().is_none());
+        assert!(node.selection().is_none() && !node.set_value("replaced"));
+        self.pass += 1;
+    }
+    fn refresh(&mut self) { self.pass += 1; }
+    fn flat(&mut self) { self.model = "AB".into(); }
+    fn split(&mut self) {
+        self.model = "A\nB".into();
+        self.secret = "private\r\nUpdated".into();
+    }
+    fn next(&mut self) { self.model = "Next".into(); }
+    fn input(&mut self, _event: InputEvent) { self.notices.push('I'); }
+    fn change(&mut self, _event: Event) { self.notices.push('C'); }
+}
+</script>
+<template>
+  <window width="540px" height="500px">
+    <input aria-label="Name" v-model.lazy="model" @keydown.page-up.prevent="edit"
+           @input="input" @change="change"/>
+    <textarea aria-label="Memo" v-model.lazy="model" @input="input" @change="change"/>
+    <input aria-label="Password" type="password" v-model="secret" @keydown.prevent="probe"/>
+    <button @click="refresh()">Refresh</button>
+    <button @click="flat()">Flat</button>
+    <button @click="split()">Split</button>
+    <button @click="next()">Next</button>
+    <text>Pass {{ pass }}!</text>
+    <text>Notices {{ notices }}!</text>
+  </window>
+</template>

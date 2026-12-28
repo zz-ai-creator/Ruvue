@@ -1,0 +1,19 @@
+<template>
+<window width="340px" height="260px">
+<div role="region" aria-label="Schedule" :aria-roledescription="description">
+ <button :aria-controls="ids" @click="cycle()">Next</button>
+ <div id="one" role="tabpanel" aria-label="Morning" tabindex="0">Morning</div>
+ <div id="two" role="tabpanel" aria-label="Noon" v-if="visible">Noon</div>
+</div>
+</window>
+</template>
+<script lang="rust">
+#[derive(Default)]
+struct State { n:i32 }
+impl State{
+ fn cycle(&mut self){self.n+=1;}
+ fn visible(&self)->bool{self.n!=2}
+ fn description(&self)->Option<String>{(self.n<3).then(||"carousel".into())}
+ fn ids(&self)->Option<String>{match self.n{0=>Some("two one".into()),1|2=>Some("one two".into()),_=>None}}
+}
+</script>

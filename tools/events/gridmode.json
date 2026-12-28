@@ -1,0 +1,56 @@
+[
+  {
+    "tree": true
+  },
+  {
+    "key": "Tab"
+  },
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "Red"
+  },
+  {
+    "key": "ArrowRight"
+  },
+  {
+    "assertFocused": "Red"
+  },
+  {
+    "key": "Space"
+  },
+  {
+    "assertVisible": "Log C!"
+  },
+  {
+    "tree": true
+  },
+  {
+    "click": "Switch"
+  },
+  {
+    "tree": true
+  },
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "Red"
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "assertVisible": "Log CC!"
+  },
+  {
+    "tree": true
+  },
+  {
+    "click": "Switch"
+  },
+  {
+    "tree": true
+  }
+]

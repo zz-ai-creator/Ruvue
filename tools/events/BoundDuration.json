@@ -1,0 +1,29 @@
+[
+  {
+    "assertVisible": "Logs0!"
+  },
+  {
+    "advanceMs": 200
+  },
+  {
+    "click": "Shorten"
+  },
+  {
+    "advanceMs": 299
+  },
+  {
+    "assertVisible": "Logs0!"
+  },
+  {
+    "advanceMs": 1
+  },
+  {
+    "assertVisible": "Logs0e500!"
+  },
+  {
+    "advanceMs": 1000
+  },
+  {
+    "assertVisible": "Logs0e500!"
+  }
+]

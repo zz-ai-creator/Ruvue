@@ -3,6 +3,7 @@
     <input id="box" type="checkbox" aria-label="Box" v-model="checked"
       @keyup.a="$event.currentTarget.click()" @click="clicked" @input="input" @change="change"/>
     <button @click="run">Run</button>
+    <button @click="other">Other</button>
     <text>Trace{{ trace }}!</text>
     <text v-if="checked">Selected</text>
   </window>
@@ -25,5 +26,11 @@ function run(){
  trace.value+=!allowed && !box.checked?"R":"X"
  box.dispatchEvent(new view.KeyboardEvent("keyup",{key:"a"}))
  trace.value+=box.checked?"T":"X"
+}
+function other(){
+ const box=document.getElementById("box")
+ const view=document.defaultView
+ box.dispatchEvent(new view.WheelEvent("click"))
+ box.dispatchEvent(new view.DragEvent("click"))
 }
 </script>

@@ -17,6 +17,7 @@ function record(e:Event){
 }
 function fire(){
     const target=document.getElementById("target")
+    if(!target)throw Error("Missing target")
     const event=new document.defaultView.CustomEvent(kind.value,{cancelable:true,detail:target})
     const ok=target.dispatchEvent(event)
     log.value+=ok?"+":"-"

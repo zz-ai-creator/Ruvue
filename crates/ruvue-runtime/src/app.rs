@@ -124,6 +124,8 @@ struct State {
     performance: VecDeque<PerformanceEntry>,
     performance_observers: BTreeMap<u64, PerformanceQueue>,
     desktop: Option<DesktopPort>,
+    fullscreen_root: Option<u64>,
+    fullscreen_events: VecDeque<crate::events::Kind>,
     calls: VecDeque<Call>,
     releases: Vec<(u64, WebOp)>,
     web_error: Option<WebError>,
@@ -143,7 +145,7 @@ struct State {
     reply: Option<Result<Option<String>, String>>,
     view: Option<Viewport>,
     native: VecDeque<(u64, NativeOp, u64)>,
-    window: Option<Box<dyn Fn(Window) -> bool + Send + Sync>>,
+    window: Option<Arc<dyn Fn(Window) -> bool + Send + Sync>>,
     // Last field: the close receipt covers destructors of retained callbacks.
     _run: crate::teardown::Ticket,
 }
@@ -158,6 +160,7 @@ pub(crate) struct DocumentAction {
     pub action: &'static str,
     pub kind: crate::events::Kind,
     pub capture: bool,
+    pub passive: bool,
 }
 impl Host {
     pub(crate) fn register_document_action(&self, entry: DocumentAction) -> u64 {
@@ -181,20 +184,20 @@ impl Host {
     }
     #[doc(hidden)]
     /// Ordered by registration ID for linear reconciliation in the host.
-    pub fn document_listeners(&self) -> Vec<(u64, crate::events::Kind, bool)> {
+    pub fn document_listeners(&self) -> Vec<(u64, crate::events::Kind, bool, bool)> {
         self.0
             .lock()
             .unwrap()
             .document_actions
             .iter()
-            .map(|(&id, a)| (id, a.kind, a.capture))
+            .map(|(&id, a)| (id, a.kind, a.capture, a.passive))
             .collect()
     }
 }
 impl Host {
     #[doc(hidden)]
     pub fn connect(&self, send: impl Fn(Window) -> bool + Send + Sync + 'static) {
-        self.0.lock().unwrap().window = Some(Box::new(send));
+        self.0.lock().unwrap().window = Some(Arc::new(send));
     }
     pub fn read_text(&self) -> Option<u64> {
         self.queue_text(Clipboard::Read)
@@ -251,14 +254,19 @@ impl Host {
         }
     }
     pub fn window(&self, op: Window) -> bool {
-        op.valid()
-            && self
-                .0
-                .lock()
-                .unwrap()
-                .window
-                .as_ref()
-                .is_some_and(|send| send(op))
+        if !op.valid() {
+            return false;
+        }
+        let requested = match &op {
+            Window::Fullscreen(on) => Some(*on),
+            _ => None,
+        };
+        let send = self.0.lock().unwrap().window.clone();
+        let sent = send.is_some_and(|send| send(op));
+        if let Some(on) = requested {
+            self.confirm_fullscreen(sent, on);
+        }
+        sent
     }
     pub fn viewport(&self) -> Option<Viewport> {
         self.0.lock().unwrap().view.clone()
@@ -472,6 +480,9 @@ impl Host {
             }
             ("now", []) => serde_json::json!(self.document().default_view().performance_now()),
             ("environment", []) => serde_json::json!(self.web_environment()),
+            ("fullscreenElement", []) => {
+                serde_json::json!(self.fullscreen_instance().map(|id| id.to_string()))
+            }
             ("windowState", []) => serde_json::json!(self.window_state()),
             ("openWindow", [Text(raw)]) => {
                 serde_json::json!(self.open_window(serde_json::from_str(raw).map_err(err)?))

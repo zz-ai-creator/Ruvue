@@ -1,0 +1,1 @@
+[{"click":"Send"},{"assertVisible":"Log STPRBE."},{"click":"Toggle"},{"assertHidden":"Target"},{"click":"Stale"},{"assertVisible":"Log STPRBEX."},{"click":"Toggle"},{"assertVisible":"Target"},{"click":"Stale"},{"assertVisible":"Log STPRBEXX."},{"click":"Send"},{"assertVisible":"Log STPRBEXXSTPRBE."}]

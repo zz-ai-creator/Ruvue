@@ -434,8 +434,13 @@ impl Program {
                     text_case: node
                         .live_styles
                         .iter()
-                        .any(|s| s.text_case != 0)
-                        .then(|| node.live_styles.iter().map(|s| s.text_case).collect()),
+                        .any(|s| s.text_case != 0 || s.preserve_spaces)
+                        .then(|| {
+                            node.live_styles
+                                .iter()
+                                .map(|s| s.text_case | (u8::from(s.preserve_spaces) << 2))
+                                .collect()
+                        }),
                     style_owner: (!own).then_some(canonical),
                     inherited: own.then_some(&node.inherited_ids),
                     lookup: own.then(|| node.lookup.iter().collect()),
@@ -529,19 +534,21 @@ impl Program {
                     .map(|epoch| epoch.parse::<u64>().map_err(|_| "Invalid row epoch"))
                     .transpose()?.unwrap_or_default()"#)
                 .replace("// @native_control",r#"scene.set_editor_controlled(h,true).map_err(|e| format!("Controlled field: {e:?}"))?;
-                    d.text=scene.editor(h).map(|e|e.text().to_owned());"#)
+                    if let Some(editor)=scene.editor(h) {
+                        t.project_editor_text(&mut self.editor_sources,h,&mut d.text,editor.text(),editor.is_password());
+                    }"#)
                 .replace("// @native_reconcile",r#"
                 if !keep_draft && t.editor.is_some() && keep.contains(&d.key) && let Some(p)=&prev {
                     if let Some(draft)=model.drafts.get(&p.handle) {
-                        d.text=Some(draft.clone());
+                        t.project_editor_text(&mut self.editor_sources,p.handle,&mut d.text,draft,scene.editor(p.handle).is_none_or(|e|e.is_password()));
                     } else if let Some(value)=&d.text {
                         let corrected=scene.reconcile_editor(p.handle,value)
                             .map_err(|e|format!("Reconcile editor: {e:?}"))?;
                         if corrected && let Some(profile)=&mut self.profile {profile.corrections+=1;}
                         // A single-line field can share a model with a multiline editor.
                         // Its normalized display must not echo as another input.
-                        if let Some(editor)=scene.editor(p.handle) && editor.text()!=value {
-                            d.text=Some(editor.text().to_owned());
+                        if let Some(editor)=scene.editor(p.handle) {
+                            t.project_editor_text(&mut self.editor_sources,p.handle,&mut d.text,editor.text(),editor.is_password());
                         }
                     }
                 }"#)
@@ -561,7 +568,11 @@ impl Program {
             code.push_str(
                 &tail
                     .replace("None::<u64> /* @probe_epoch */", "Some(k.2)")
-                    .replace("Bridge::start(SCRIPT, ", "Bridge::start(")
+                    .replace(
+                        "Bridge::start(SCRIPT, /* @scenario */ ",
+                        "Bridge::start(opts[\"command\"] == \"test\", ",
+                    )
+                    .replace("Bridge::start(SCRIPT, ", "Bridge::start(false, ")
                     .replace(
                         "// @await_tasks",
                         r#"
@@ -597,10 +608,16 @@ impl Program {
         }
         if compiled {
             let module = self.behavior.as_ref().expect("Rust view");
-            code = code.replace("&document().plan", "binding_plan()").replace(
-                "document().nodes.iter().any(|n|n.bindings.windowed)",
-                "templates().iter().any(|n|n.windowed)",
-            );
+            code = code
+                .replace(
+                    "document().nodes.iter().any(|n|n.bindings.password)",
+                    "templates().iter().any(|n|n.password)",
+                )
+                .replace("&document().plan", "binding_plan()")
+                .replace(
+                    "document().nodes.iter().any(|n|n.bindings.windowed)",
+                    "templates().iter().any(|n|n.windowed)",
+                );
             if matches!(kind, HostKind::StaticCargo) {
                 for (name, enabled) in [
                     ("script", true),
@@ -830,8 +847,8 @@ pub(super) fn worker_source(rust: bool, bindings: bool) -> String {
     )
     .replace("\r\n", "\n");
     if rust {
-        shared.replace("// @dom_route_dispatch","// @standard_rust").replace("// @keyboard_payload",r#"self.session.worker.push("__rvKeyboard",args,Policy::Ordered)?;"#).replace("// @refresh",r#"self.session.worker.push("__rvEdited", vec![], Policy::Latest)?;"#).replace("// @engine\n","")
-        .replace("// @start\n","fn start(wake: impl Fn() + Send + 'static) -> ScriptResult<Self> {\n")
+        shared.replace("// @dom_route_dispatch","// @standard_rust").replace("// @refresh",r#"self.session.worker.push("__rvEdited", vec![], Policy::Latest)?;"#).replace("// @engine\n","")
+        .replace("// @start\n","fn start(trace: bool, wake: impl Fn() + Send + 'static) -> ScriptResult<Self> {\n")
         .replace("event.starts_with(\"__rvRowExpr\")","event.starts_with(\"rvOn\")")
         .replace("// @request_rows",r#"
         if let Some(parent)=live.window_parent {
@@ -906,6 +923,7 @@ pub(super) fn worker_source(rust: bool, bindings: bool) -> String {
         .replace("// @mount\n",r#"
         let signal=native.port();
         let tasks=ruvue_runtime::tasks::TaskPort::new(move || signal.notify());
+        if trace { tasks.enable_emission_trace(document().nodes.iter().any(|n|n.bindings.password)); }
         let app=tasks.host().clone();
         // @enable_boxes
         // @ix_enable_boxes
@@ -931,7 +949,7 @@ impl Bridge {
 "#
     } else {
         shared
-            .replace("// @keyboard_payload",r#"args.drain(..2);self.session.worker.push(&handler(&event),args,Policy::Ordered)?;"#)
+
             .replace("// @pointer_payload",r#"
                     args.drain(..2);
                     self.session.worker.push(&handler(&event), args, Policy::Ordered)?;
@@ -1142,7 +1160,8 @@ fn rust_module(root: &ruvue_compiler::rust::Module, dynamic: bool) -> String {
 }
 
 fn emit_factory(code: &mut String, name: &str, m: &ruvue_compiler::rust::Module) {
-    let glue = component_binding(m);
+    let (source, emitting) = m.listener_source();
+    let glue = component_binding(m, &emitting);
     let schema = if m.projections.is_empty() {
         ""
     } else {
@@ -1178,14 +1197,16 @@ fn emit_factory(code: &mut String, name: &str, m: &ruvue_compiler::rust::Module)
         form_import.to_owned()
     };
     let imports = if m.actions.values().chain(m.hooks.values()).any(|a| a.tasks) {
-        "#[allow(unused_imports)] use super::ruvue_runtime::{tasks::{Tasks,TaskError,Cancellation,Notifier},app};"
+        "#[allow(unused_imports)] use super::ruvue_runtime::{tasks::{Tasks,TaskError,Cancellation,Notifier},app,events::dom::prelude::*};"
+    } else if !emitting.is_empty() {
+        "#[allow(unused_imports)] use super::ruvue_runtime::events::dom::prelude::*;"
     } else {
         ""
     };
     writeln!(
         code,
         "\nmod {name} {{\n{schema}\n{}\n{imports}{form_import}\npub(super) mod binding {{\n{glue}\n}}\n}}",
-        m.source.replace("\r\n", "\n")
+        source.replace("\r\n", "\n")
     )
     .unwrap();
 }
@@ -1283,7 +1304,11 @@ fn row_bindings(
         values.join(",")
     )
 }
-fn component_binding(m: &ruvue_compiler::rust::Module) -> String {
+fn component_binding(m: &ruvue_compiler::rust::Module, emitting: &BTreeSet<String>) -> String {
+    let mut helpers = String::new();
+    if !emitting.is_empty() {
+        helpers.push_str("pub(super) type Returned = Result<Emissions>;\n");
+    }
     let mut optional_model = String::new();
     let mut getters = String::new();
     let mut read = String::new();
@@ -1419,6 +1444,16 @@ fn component_binding(m: &ruvue_compiler::rust::Module) -> String {
             .filter(|i| Some(*i) != a.event_index)
             .map(|i| format!("let arg{i}=arg{i}.clone();"))
             .collect::<String>();
+        let entry = emitting.contains(name).then(|| {
+            let slot = if a.tasks { "" } else { "&mut self.2," };
+            a.code
+                .replacen(
+                    &format!("self.0.{name}("),
+                    &format!("super::State::__rv_live_{name}(&mut self.0,{slot}"),
+                    1,
+                )
+                .replace("self.2.as_mut().ok_or_else(invalid)?", "&mut self.2")
+        });
         let call = &a.code;
         if let Some(emission) = a.emits {
             let mut arms = String::new();
@@ -1457,6 +1492,8 @@ fn component_binding(m: &ruvue_compiler::rust::Module) -> String {
                 )
                 .unwrap();
             }
+            let suspended = emitting.contains(name);
+            let call = if suspended { "value" } else { call.as_str() };
             let result = match emission {
                 ruvue_compiler::rust::Emission::One => format!("vec![match {call}{{{arms}}}]"),
                 ruvue_compiler::rust::Emission::Many => {
@@ -1465,11 +1502,27 @@ fn component_binding(m: &ruvue_compiler::rust::Module) -> String {
                     )
                 }
             };
+            if suspended {
+                let ty = match emission {
+                    ruvue_compiler::rust::Emission::One => "super::Emit",
+                    ruvue_compiler::rust::Emission::Many => "Vec<super::Emit>",
+                };
+                writeln!(
+                    helpers,
+                    "pub(super) fn __rv_finish_{name}(value:{ty})->Returned{{Ok({result})}}"
+                )
+                .unwrap();
+                let entry = entry.expect("suspended listener");
+                writeln!(actions, "({name:?},[{patterns}])=>{{{locals}{entry}}},").unwrap();
+                continue;
+            }
             writeln!(
                 actions,
                 "({name:?},[{patterns}])=>{{{locals}Ok({result})}},"
             )
             .unwrap();
+        } else if let Some(entry) = entry {
+            writeln!(actions, "({name:?},[{patterns}])=>{{{locals}{entry}}},").unwrap();
         } else {
             writeln!(
                 actions,
@@ -1478,7 +1531,8 @@ fn component_binding(m: &ruvue_compiler::rust::Module) -> String {
             .unwrap();
         }
     }
-    let tasks = m.reads.keys().any(|name| name.starts_with('@'))
+    let tasks = !emitting.is_empty()
+        || m.reads.keys().any(|name| name.starts_with('@'))
         || m.actions.values().chain(m.hooks.values()).any(|a| a.tasks);
     let mut lifecycle = String::new();
     if let Some(call) = &m.expose {
@@ -1540,7 +1594,7 @@ fn component_binding(m: &ruvue_compiler::rust::Module) -> String {
         })
         .map(|(name, _)| name)
         .collect::<Vec<_>>();
-    include_str!("rust_behavior.inc")
+    helpers + &include_str!("rust_behavior.inc")
         .replace("// @lifecycle",&lifecycle)
         .replace("// @preserve_refs",if m.refs.is_empty(){""}else{"let mut next=next;std::mem::swap(&mut next.refs,&mut self.1.refs);"})
         .replace("/* @task_field */", if tasks {",Option<super::super::ruvue_runtime::tasks::Tasks<super::State>>"} else {""})
@@ -1548,6 +1602,10 @@ fn component_binding(m: &ruvue_compiler::rust::Module) -> String {
         .replace("// @task_impl", if tasks {r#"
     fn attach_tasks(&mut self, port:&super::super::ruvue_runtime::tasks::TaskPort, owner:&(String,String)) {
         self.2=Some(super::super::ruvue_runtime::tasks::Tasks::attach(port,owner).with_actions(&/* @action_names */).with_listener_actions(&/* @listener_names */));
+    }
+    fn listener_state(&mut self,owner:&std::sync::Arc<(String,String)>)->Option<super::super::ruvue_runtime::native_view::ListenerState<'_>>{
+        let tasks=self.2.as_mut()?;
+        if tasks.owns_listener(owner){Some((&mut self.0,&mut self.2))}else{None}
     }
     fn detach_tasks(&mut self){self.2.take();}
     fn take_task_action(&mut self,id:usize)->Option<&'static str>{self.2.as_mut()?.take_action(id)}
@@ -1567,8 +1625,9 @@ fn component_binding(m: &ruvue_compiler::rust::Module) -> String {
         .replace("/* @params */", &params)
         .replace(
             "/* @state */",
-            if m.has_state { "super::State" } else { "()" },
+            if tasks { "super::super::ruvue_runtime::tasks::listener::Slot<super::State>" } else if m.has_state { "super::State" } else { "()" },
         )
+        .replace("/* @slot */",if tasks {"super::super::ruvue_runtime::tasks::listener::Slot::new(state)"} else {"state"})
         .replace(
             "/* @init */",
             if m.init_props {
@@ -1619,4 +1678,128 @@ fn watch_budget_falls_back_to_exact_document() {
     let (_, next) = pass.next.compile(&path, None, Default::default()).unwrap();
     assert_eq!(next.timings.reused, 0);
     std::fs::remove_file(path).unwrap();
+}
+
+#[test]
+fn library_live_clicks_use_the_mounted_slot_with_and_without_tasks() {
+    // The compiler and backend must agree on argument order even when
+    // the source has no Tasks parameter anywhere in the component.
+    for (name, parameter, lookup, args) in [
+        (
+            "ActiveClick",
+            ",tasks:&mut Tasks<Self>",
+            "tasks.host().document().active_element()",
+            "super::KeyboardEvent::current()?,&mutself.2",
+        ),
+        (
+            "TargetClick",
+            "",
+            "e.target().as_element()",
+            "&mutself.2,super::KeyboardEvent::current()?",
+        ),
+    ] {
+        let body = format!(
+            r#"
+            #[derive(Default)]
+            struct State {{ seen:bool }}
+            impl State {{
+                fn key(&mut self,e:KeyboardEvent{parameter}) {{
+                    let Some(item)={lookup} else {{ return }};
+                    item.click();
+                    assert!(self.seen);
+                }}
+                fn clicked(&mut self,e:PointerEvent) {{
+                    self.seen=true;
+                    e.target().as_element().unwrap().click();
+                }}
+            }}"#
+        );
+        let mut module = ruvue_compiler::rust::Module::parse(
+            "lang=\"rust\"",
+            &body,
+            0,
+            std::path::Path::new("."),
+            &ruvue_compiler::Resolver::default(),
+        )
+        .unwrap();
+        module.factory = format!("factory_{name}");
+        let output = Program::library_source(&BTreeMap::from([(name.to_owned(), module)]));
+        let compact = output.split_whitespace().collect::<String>();
+        assert!(compact.contains("fnattach_tasks("), "{name}");
+        assert!(
+            compact.contains("super::State::__rv_live_clicked(&mutself.0,&mutself.2,"),
+            "{name}"
+        );
+        assert!(
+            compact.contains(&format!("super::State::__rv_live_key(&mutself.0,{args})")),
+            "{name}"
+        );
+        assert_eq!(compact.matches("__rv_frame.click(").count(), 2, "{name}");
+    }
+}
+
+#[test]
+fn library_nested_dispatch_releases_and_resumes_the_same_slot() {
+    let view = include_str!("../../../../tools/events/SyncDispatch.rv");
+    let body = view
+        .split_once(r#"<script lang="rust">"#)
+        .unwrap()
+        .1
+        .split_once("</script>")
+        .unwrap()
+        .0;
+    let mut module = ruvue_compiler::rust::Module::parse(
+        "lang=\"rust\"",
+        body,
+        0,
+        std::path::Path::new("."),
+        &ruvue_compiler::Resolver::default(),
+    )
+    .unwrap();
+    module.factory = "factory_SyncDispatch".into();
+    let output = Program::library_source(&BTreeMap::from([("SyncDispatch".to_owned(), module)]));
+    let compact = output.split_whitespace().collect::<String>();
+    for (method, args) in [
+        ("send", "super::Event::current()?,&mutself.2"),
+        ("receive", "&mutself.2,super::Event::current()?"),
+    ] {
+        let entry = format!("super::State::__rv_live_{method}(&mutself.0,{args}");
+        assert!(compact.contains(&entry), "{entry}");
+        assert!(!compact.contains(&format!("fn{method}(&mutself,")));
+    }
+    assert_eq!(compact.matches(".dispatch_event(").count(), 2);
+    assert_eq!(compact.matches("__rv_frame.dispatch_event(").count(), 2);
+    for tail in compact.split("__rv_frame.dispatch_event(").skip(1) {
+        let resume = tail.split_once(".await;").unwrap().1;
+        let assignment = resume.split_once(';').unwrap().0;
+        assert!(assignment.starts_with("(__rv_state,"));
+        assert!(assignment.ends_with(")=__rv_frame.parts()"));
+    }
+    assert!(compact.contains("fnprobe(&mutself,"));
+    assert!(compact.contains("fnbubble(&mutself,"));
+}
+
+#[test]
+fn custom_event_prelude_does_not_require_a_tasks_parameter() {
+    let body = include_str!("../../../../tools/events/SyncImplicit.rv")
+        .split_once(r#"<script lang="rust">"#)
+        .unwrap()
+        .1
+        .split_once("</script>")
+        .unwrap()
+        .0;
+    let mut module = ruvue_compiler::rust::Module::parse(
+        "lang=\"rust\"",
+        body,
+        0,
+        std::path::Path::new("."),
+        &ruvue_compiler::Resolver::default(),
+    )
+    .unwrap();
+    module.factory = "factory_Implicit".into();
+    let output = Program::library_source(&BTreeMap::from([("Implicit".to_owned(), module)]));
+    let compact = output.split_whitespace().collect::<String>();
+    assert!(compact.contains("events::dom::prelude::*"));
+    assert!(compact.contains("super::State::__rv_live_send(&mutself.0,&mutself.2,"));
+    assert_eq!(compact.matches("__rv_frame.dispatch_event(").count(), 1);
 }

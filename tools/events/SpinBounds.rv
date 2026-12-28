@@ -1,0 +1,36 @@
+<script lang="rust">
+struct State { raw: String, max: String, text: String, empty: String, upper: String, lower: String }
+fn init() -> State {
+    State { raw: "9".into(), max: "5".into(), text: "draft".into(), empty: String::new(), upper: "fixed".into(), lower: "fixed".into() }
+}
+impl State {
+    fn bind(&mut self, raw: String) { self.raw = raw; }
+    fn limit(&mut self, max: String) { self.max = max; }
+    fn clear(&mut self, tasks: &mut Tasks<Self>) {
+        let input = tasks.host().document().get_element_by_id("count").unwrap();
+        assert!(input.set_aria_value_now(None));
+        assert!(input.aria_value_now().is_none());
+    }
+    fn reflect(&mut self, tasks: &mut Tasks<Self>) {
+        let input = tasks.host().document().get_element_by_id("count").unwrap();
+        assert!(input.set_aria_value_now(Some("009")));
+        assert_eq!(input.aria_value_now().as_deref(), Some("009"));
+    }
+}
+</script>
+<template>
+  <window width="500px" height="540px">
+    <input id="count" role="spinbutton" aria-label="Count" v-model="text"
+           aria-valuemin="0" :aria-valuemax="max" :aria-valuenow="raw" aria-valuetext="Pending"/>
+    <input role="spinbutton" aria-label="Empty" v-model="empty" aria-valuemin="3" aria-valuemax="7"/>
+    <input role="spinbutton" aria-label="Upper" v-model="upper" aria-valuemax="7" aria-valuenow="8"/>
+    <input role="spinbutton" aria-label="Lower" v-model="lower" aria-valuemin="3" aria-valuenow="-4"/>
+    <button @click="bind('-4')">Below</button>
+    <button @click="bind('0.2')">Fraction</button>
+    <button @click="bind('9')">Above</button>
+    <button @click="limit('10')">Widen</button>
+    <button @click="limit('5')">Narrow</button>
+    <button @click="clear()">Clear</button>
+    <button @click="reflect()">Reflect</button>
+  </window>
+</template>

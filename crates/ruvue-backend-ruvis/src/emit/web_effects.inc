@@ -29,8 +29,38 @@ impl WebEffects {
         let time=app.frame_timestamp(std::time::Instant::now());
         let mut ready=false;
         self.observations.retain(|_,(owner,sub)|{
-            let Some((_,node))=live.by_instance(sub.instance) else{ready|=*owner!=0;return *owner!=0};
+            let Some((key,node))=live.by_instance(sub.instance) else{ready|=*owner!=0;return *owner!=0};
             let pending=sub.pending.is_some();
+            if let Some(filter)=sub.subtree_filter(){
+                let tree=WebTree{live,switches:0};
+                let mut snapshot=BTreeMap::new();
+                for k in std::iter::once(key).chain(live.order.iter().filter(|k|*k!=key && live.specs[k.0].source_element() && live.mounted.contains_key(*k) && tree.descendant(k,sub.instance))){
+                    let m=&live.mounted[k];
+                    let attrs=filter.iter().map(|name|match name.as_str(){
+                        "disabled"=>m.html_disabled(live.specs[k.0].source_tag).then(String::new),
+                        "tabindex"=>m.semantics.index.map(|v|v.to_string()),
+                        "id"=>m.semantics.element_id.clone(),
+                        "role"=>m.semantics.bound_role.or(live.specs[k.0].authored_role).map(str::to_owned),
+                        _=>m.semantics.data_attrs.as_deref().unwrap_or_default().iter().find(|(a,_)|a.eq_ignore_ascii_case(name)).map(|(_,v)|v.clone()),
+                    }).collect();
+                    snapshot.entry(m.instance).or_insert_with(Vec::new).insert(0,(m.instance,attrs));
+                    if k!=key && let Some((_,parent))=m.logical_parent(&live.mounted,&live.specs){
+                        snapshot.entry(parent.instance).or_default().push((m.instance,Vec::new()));
+                    }
+                }
+                sub.sample_subtree(snapshot,time);
+                ready|=!pending&&sub.pending.is_some();
+                return true
+            }
+            if sub.observes_children(){
+                let children=live.order.iter().filter(|k|live.specs[k.0].source_element())
+                    .filter_map(|k|live.mounted.get(k))
+                    .filter(|m|m.logical_parent(&live.mounted,&live.specs).is_some_and(|(parent,_)|parent==key))
+                    .map(|m|m.instance).collect();
+                sub.sample_children(children,time);
+                ready|=!pending&&sub.pending.is_some();
+                return true
+            }
             let root=sub.root_bounds(scene.logical_size());
             // @layout_sample_begin
             if let Ok(Some(bounds))=scene.layout_bounds(node.handle){

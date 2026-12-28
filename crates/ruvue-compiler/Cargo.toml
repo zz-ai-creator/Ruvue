@@ -12,7 +12,7 @@ publish.workspace = true
 ruvue-web = { version = "=0.2.2", path = "../ruvue-web" }
 ruvue-css.workspace = true
 ruvue-view = { version = "=0.2.2", path = "../ruvue-view" }
-syn = {version="2",features=["full"]}
+syn = {version="2",features=["full","visit-mut"]}
 quote = "1"
 proc-macro2 = {version="1", features=["span-locations"]}
 sha2 = "0.10"

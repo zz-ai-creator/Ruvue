@@ -1,0 +1,44 @@
+[
+  {
+    "tree": true
+  },
+  {
+    "assertVisible": "Log!"
+  },
+  {
+    "assertFocused": "Toggle"
+  },
+  {
+    "click": "Toggle"
+  },
+  {
+    "tree": true
+  },
+  {
+    "assertVisible": "Log!"
+  },
+  {
+    "assertFocused": "Toggle"
+  },
+  {
+    "key": "Escape"
+  },
+  {
+    "tree": true
+  },
+  {
+    "assertVisible": "LogB!"
+  },
+  {
+    "assertFocused": "Toggle"
+  },
+  {
+    "key": "Escape"
+  },
+  {
+    "tree": true
+  },
+  {
+    "assertVisible": "LogBC!"
+  }
+]

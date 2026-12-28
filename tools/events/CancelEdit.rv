@@ -1,15 +1,20 @@
 <script lang="rust">
 #[derive(Default)]
-struct State { value:String, log:String }
+struct State { value:String, log:String, phases:String }
 impl State {
-    fn start(&mut self,e:CompositionEvent){self.log.push('S');e.prevent_default();}
+    fn start(&mut self,e:CompositionEvent){self.log.push('S');e.prevent_default();self.phases.push('S');}
+    fn ended(&mut self,e:CompositionEvent){
+        assert!(!e.cancelable() && e.data().is_empty());
+        self.phases.push('E');
+    }
     fn update(&mut self){self.log.push('U');}
     fn input(&mut self){self.log.push('I');}
 }
 </script>
 <template>
   <window width="400px" height="180px">
-    <input aria-label="Memo" v-model="value" @compositionstart="start" @compositionupdate="update()" @input="input()"/>
+    <input aria-label="Memo" v-model="value" @compositionstart="start" @compositionend="ended" @compositionupdate="update()" @input="input()"/>
     <text>Trace {{ log }}|end</text>
+    <text>Phases {{ phases }}!</text>
   </window>
 </template>

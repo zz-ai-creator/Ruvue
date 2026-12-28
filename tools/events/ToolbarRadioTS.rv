@@ -20,6 +20,7 @@ const checked=ref(false)
 const group=ref("extras")
 const item=ref("tags")
 function select(event:PointerEvent){
+  if(!event.target || !("id" in event.target) || typeof event.target.id!=="string")throw Error("Unexpected target")
   const node=document.getElementById(event.target.id)
   if(!node)return
   log.value=(node.getAttribute("NAME")??"-")+"="+(node.getAttribute("value")??"-")

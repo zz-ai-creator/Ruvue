@@ -1,0 +1,161 @@
+[
+  {
+    "tree": true
+  },
+  {
+    "focus": "Password"
+  },
+  {
+    "key": "ArrowUp"
+  },
+  {
+    "assertVisible": "Pass 1!"
+  },
+  {
+    "click": "Flat"
+  },
+  {
+    "tree": true
+  },
+  {
+    "focus": "Name"
+  },
+  {
+    "key": "PageUp"
+  },
+  {
+    "click": "Refresh"
+  },
+  {
+    "assertVisible": "Pass 3!"
+  },
+  {
+    "tree": true
+  },
+  {
+    "click": "Split"
+  },
+  {
+    "tree": true
+  },
+  {
+    "focus": "Password"
+  },
+  {
+    "key": "ArrowUp"
+  },
+  {
+    "assertVisible": "Pass 4!"
+  },
+  {
+    "focus": "Name"
+  },
+  {
+    "key": "PageUp"
+  },
+  {
+    "click": "Refresh"
+  },
+  {
+    "assertVisible": "Pass 6!"
+  },
+  {
+    "tree": true
+  },
+  {
+    "click": "Flat"
+  },
+  {
+    "tree": true
+  },
+  {
+    "assertVisible": "Notices !"
+  },
+  {
+    "focus": "Name"
+  },
+  {
+    "key": "End"
+  },
+  {
+    "key": "x"
+  },
+  {
+    "assertVisible": "Notices I!"
+  },
+  {
+    "tree": true
+  },
+  {
+    "focus": "Refresh"
+  },
+  {
+    "assertVisible": "Notices IC!"
+  },
+  {
+    "tree": true
+  },
+  {
+    "click": "Next"
+  },
+  {
+    "tree": true
+  },
+  {
+    "click": "Split"
+  },
+  {
+    "focus": "Name"
+  },
+  {
+    "key": "End"
+  },
+  {
+    "key": "x"
+  },
+  {
+    "tree": true
+  },
+  {
+    "assertVisible": "Notices ICI!"
+  },
+  {
+    "focus": "Refresh"
+  },
+  {
+    "tree": true
+  },
+  {
+    "assertVisible": "Notices ICIC!"
+  },
+  {
+    "click": "Split"
+  },
+  {
+    "focus": "Name"
+  },
+  {
+    "key": "PageUp"
+  },
+  {
+    "key": "End"
+  },
+  {
+    "key": "x"
+  },
+  {
+    "tree": true
+  },
+  {
+    "assertVisible": "Notices ICICI!"
+  },
+  {
+    "focus": "Refresh"
+  },
+  {
+    "tree": true
+  },
+  {
+    "assertVisible": "Notices ICICIC!"
+  }
+]

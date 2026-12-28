@@ -2,8 +2,19 @@
 // One identity domain per worker, separate component clocks and cleanup.
 const __newTimers=(()=>{
     const nodes=new WeakMap(),paths=new WeakMap(),gradients=new WeakMap();
-    const signals=new WeakMap();
+    const signals=new WeakMap(),controllerSignals=new WeakMap();
 /*WEB:synthetic*/
+    // Route borrowed EventTarget methods through the receiver's original
+    // scope without consulting properties on the receiver or its prototype.
+    const targetMethods=new WeakMap();
+    function methodsOf({addEventListener,removeEventListener,dispatchEvent}){
+        return {addEventListener,removeEventListener,dispatchEvent}
+    }
+    function targetCall(target,key,args){
+        const methods=targetMethods.get(target);
+        if(!methods)throw TypeError("Expected an EventTarget");
+        return Reflect.apply(methods[key],target,args)
+    }
     const platformRows=new Map();
 /*WEB_PLATFORM*/
     // A component may mount more than once in this Worker. Subscription IDs

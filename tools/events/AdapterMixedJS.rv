@@ -1,0 +1,23 @@
+<script setup lang="js">
+import AdapterLeaf from "./AdapterLeaf.rv"
+const checked=ref(false)
+const query=ref("")
+const log=ref("")
+function seen(e){
+ const t=e.target
+ if(e.eventPhase!==3 || !t || !("value" in t))return
+ if("inputType" in e) log.value+=" "+e.inputType+"="+t.value
+ else if("checked" in t && "type" in t && t.type==="checkbox") log.value+=" "+t.value+"="+t.checked
+ else log.value+=" "+e.constructor.name+"="+t.value
+}
+</script>
+<template>
+ <window width="800px" height="300px">
+  <div @input="seen">
+   <input type="search" aria-label="Query" v-model="query"/>
+   <input type="checkbox" aria-label="Enable" v-model="checked"/>
+  </div>
+  <text>Log{{ log }}!</text>
+  <AdapterLeaf/>
+ </window>
+</template>

@@ -22,7 +22,13 @@ impl ruvue_runtime::app::Tree for WebTree<'_> {
         let (parent,_)=mounts.get(key)?.logical_parent(mounts,&self.live.specs)?;
         self.live.specs[parent.0].source_element().then_some(parent)
     }
-    fn html_rtl(&self,key:&Key)->bool{self.live.mounted.get(key).is_some_and(|m|self.live.specs[key.0].html_rtl[m.variant])}
+    fn attribute(&self,key:&Key,name:&str)->Option<&str>{
+        let node=&self.live.mounted.get(key)?.semantics;
+        if name.eq_ignore_ascii_case("id"){return self.id(key)}
+        if name.eq_ignore_ascii_case("role"){return node.bound_role.or(self.live.specs[key.0].authored_role)}
+        node.data_attrs.as_deref()?.iter().find(|(n,_)|n.eq_ignore_ascii_case(name)).map(|(_,v)|v.as_str())
+    }
+fn html_rtl(&self,key:&Key)->bool{self.live.mounted.get(key).is_some_and(|m|self.live.specs[key.0].html_rtl[m.variant])}
     fn tag(&self,key:&Key)->&str{self.live.specs[key.0].source_tag}
     fn id(&self,key:&Key)->Option<&str>{self.live.mounted.get(key)?.semantics.element_id.as_deref()}
     fn has_class(&self,key:&Key,name:&str)->bool{self.classes(key).any(|c|c==name)}
@@ -43,7 +49,13 @@ fn request_web_frame(scene:&mut Scene,frames:WebFrames,id:u32,app:ruvue_runtime:
         }
     })
 }
+fn web_preedit_selection(editor:&ui::Editor)->Option<[usize;2]> {
+    let state:Option<([usize;2],Option<[usize;2]>)>=/* @web_preedit */None;
+    let (range,cursor)=state?;
+    Some(cursor.unwrap_or([range[1];2]))
+}
 impl Bridge {
+    // @editor_assign_api
     fn service_web(&self,live:&mut Live,scene:&mut Scene)->bool{
         self.effects.borrow_mut().animations.retain(|_,(instance,id,_,_)|{
             if live.by_instance(*instance).is_none()||scene.sample_motion(*id).is_none_or(|s|s.phase==ui::MotionPhase::After){
@@ -144,6 +156,9 @@ impl Bridge {
                 _=>{}
             }
             if matches!(op,W::Width|W::Height){return V::Number(scene.logical_size()[usize::from(matches!(op,W::Height))].trunc() as f64)}
+            if let W::Attribute(name)=&op && name.eq_ignore_ascii_case("aria-valuenow"){
+                return live.by_instance(instance).and_then(|(_,m)|m.spin_attr.as_ref()?.raw.borrow().clone()).map_or(V::Missing,V::Text)
+            }
             // @inline_query
             let tree=WebTree{live,switches:self.model.switches};
             let one=|m:&Mounted|V::Nodes(vec![m.instance]);
@@ -179,6 +194,13 @@ impl Bridge {
                 return if matches!(op,W::ReadObservation(_)){V::Bool(false)}else{V::Missing}
             };
             let h=node.handle;
+            // @set_editor_value
+            if let W::SetAriaValueNow(value)=op{
+                let Some(a)=&node.spin_attr else{return V::Bool(false)};
+                a.reflect(value);
+                self.web_dirty.set(true);
+                return V::Bool(node.apply_spin(scene))
+            }
             if let W::PaintPath(id,command)=op{
                 let effects=self.effects.borrow();
                 let Some(path)=effects.paths.get(&id).and_then(|p|p.clone().finish())else{return V::Bool(false)};
@@ -242,6 +264,16 @@ impl Bridge {
                 }
                 W::LocalName=>return V::Text(tree.tag(key).to_ascii_lowercase()),
                 W::Attribute(name)=>return match name.to_ascii_lowercase().as_str(){
+                    "aria-selected"=>node.aria_selected(&live.specs[key.0]).map(|v|V::Text(v.to_string())).unwrap_or(V::Missing),
+                    "aria-valuetext" if live.specs[key.0].value_text.is_some()=>node.value_text.clone().map(V::Text).unwrap_or(V::Missing),
+                    "aria-hidden" if live.specs[key.0].aria_hidden.is_some()=>V::Text(node.semantics.aria_hidden.to_string()),
+                    "aria-owns"=>node.semantics.owns.clone().map(V::Text).unwrap_or(V::Missing),
+                    "aria-activedescendant"=>node.semantics.active_descendant.clone().map(V::Text).unwrap_or(V::Missing),
+                    "aria-expanded"=>node.semantics.expanded.map(|v|V::Text(v.to_string())).unwrap_or(V::Missing),
+                    "aria-checked" if node.semantics.tree_checked.is_some()=>V::Text(node.semantics.tree_checked.flatten().map(|v|v.to_string()).unwrap_or_else(||"mixed".into())),
+                    attr if matches!(attr,"type"|"aria-roledescription"|"aria-level"|"aria-posinset"|"aria-setsize"|"aria-orientation") || attr.starts_with("data-")=>node.semantics.data_attrs.as_deref().unwrap_or_default().iter()
+                        .find(|(key,_)|key.eq_ignore_ascii_case(attr)).map(|(_,v)|V::Text(v.clone())).unwrap_or(V::Missing),
+                    "href"=>node.semantics.href.clone().map(V::Text).unwrap_or(V::Missing),
                     "disabled" if node.html_disabled(live.specs[key.0].source_tag)=>V::Text(String::new()),
                     "tabindex"=>node.semantics.index.map(|i|V::Text(i.to_string())).unwrap_or(V::Missing),
                     "id"=>tree.id(key).map(|s|V::Text(s.into())).unwrap_or(V::Missing),
@@ -260,10 +292,13 @@ impl Bridge {
                 W::Value|W::TextLength|W::Direction=>{
                     let Some(editor)=scene.editor(h).filter(|e|!e.is_password()) else{return V::Missing};
                     return match op{
-                        W::Value=>V::Text(editor.text().into()),
-                        W::TextLength=>V::Number(editor.text().encode_utf16().count() as f64),
+                        W::Value=>V::Text(editor.display_text()),
+                        W::TextLength=>V::Number(editor.display_text().encode_utf16().count() as f64),
                         _=>{
                             use ruvue_runtime::app::SelectionDirection::*;
+                            if let Some([a,b])=web_preedit_selection(editor){
+                                return V::Direction(if a>b{Backward}else if a<b{Forward}else{None})
+                            }
                             let [a,b]=editor.selection_offsets();
                             let mut effects=self.effects.borrow_mut();
                             let direction=match effects.directions.get(&instance){
@@ -276,10 +311,10 @@ impl Bridge {
                 }
                 W::Connected=>return V::Bool(true),
                 W::Matches(_)=>return V::Bool(selector.unwrap().matches(&tree,key)),
-                W::EventPath(bubbles,name)=>{
+                W::EventPath(bubbles,name,interface)=>{
                     let path=std::iter::successors(Some(key),|at|tree.parent(at))
                         .map_while(|at|live.mounted.get(at).map(|m|m.instance)).collect();
-                    return V::event_path(path,*bubbles,name)
+                    return V::event_path(path,*bubbles,name,interface)
                 }
                 W::Closest(_)|W::Parent=>{
                     let mut next=if matches!(op,W::Parent){tree.parent(key)}else{Some(key)};
@@ -300,9 +335,9 @@ impl Bridge {
                     let fx=(live.specs[key.0].effects)(node.variant);
                     return V::Style(StyleSnapshot{opacity:fx.opacity,z_index:fx.z})
                 }
-                W::OffsetWidth|W::OffsetHeight=>{
-                    let Some(bounds)=scene.layout_bounds(h).ok().flatten() else{return V::Missing};
-                    return V::Number(bounds[if matches!(op,W::OffsetWidth){2}else{3}].round().into())
+                W::ClientWidth|W::ClientHeight|W::OffsetWidth|W::OffsetHeight=>{
+                    let Some(size)=css_box_size(scene,h,matches!(op,W::ClientWidth|W::ClientHeight)) else{return V::Missing};
+                    return V::Number(size[usize::from(matches!(op,W::ClientHeight|W::OffsetHeight))].round().into())
                 }
                 W::Rect=>{
                     let Some(bounds)=client_bounds(scene,h) else{return V::Missing};
@@ -315,6 +350,12 @@ impl Bridge {
                 W::ReadOnly=>return V::Bool(scene.editor(h).is_some_and(ui::Editor::is_read_only)),
                 W::SelectedText|W::Selection=>{
                     let Some(editor)=scene.editor(h).filter(|e|!e.is_password()) else{return V::Missing};
+                    if let Some(mut offsets)=web_preedit_selection(editor){
+                        let display=editor.display_text();
+                        offsets.sort();
+                        if matches!(op,W::SelectedText){return V::Text(display[offsets[0]..offsets[1]].to_owned())}
+                        return V::Selection(offsets.map(|i|display[..i].encode_utf16().count()))
+                    }
                     if matches!(op,W::SelectedText){return V::Text(editor.selected().into())}
                     let mut offsets=editor.selection_offsets().map(|i|editor.text()[..i].encode_utf16().count());
                     offsets.sort();
@@ -325,6 +366,7 @@ impl Bridge {
             if Self::host_flags(live,node)!=(false,false)||scene.editor(h).is_some_and(ui::Editor::composing){return V::Bool(false)}
             let applied=match op {
                 W::CanUse=>return V::Bool(true),
+                W::Blur=>/* @web_element_blur */ false,
                 W::Focus=>scene.focus_preserving_modality(h).is_ok() && scene.focused()==Some(h),
                 W::ScrollTo(options)|W::ScrollBy(options)=>{
                     use ruvue_runtime::app::ScrollBehavior;

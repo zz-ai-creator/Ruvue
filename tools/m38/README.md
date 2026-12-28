@@ -2,6 +2,8 @@
 
 Opt in with `<div windowing="fixed" class="viewport">`. Omit the attribute or use `none` to mount all rows. [Editors.rv](Editors.rv) uses a keyed Rust component with its own editable state. Edited row state survives scrolling. Only visible rows have native scene nodes.
 
+[WindowKeys.rv](WindowKeys.rv) opts in directly so that deleting a focused row exercises ordinal focus recovery. In [Popups.rv](Popups.rv), Escape dismisses an open dialog through its native default action. With the dialog closed, the listener cancels Escape and restores the removed row.
+
 Use one vertical, non-wrapping flex scroll container per view and one direct keyed repeat. Set positive fixed CSS heights on both container and row. Use non-growing, non-shrinking rows in normal flow. Keep vertical padding, borders, gaps and row margins out of the interval geometry. Put decoration inside the row. Dynamic heights, nested repeats and conditional filtering are outside this contract. Older hosts must be rebuilt to read the new binding flag.
 
 Run `python tools/m38/fixed.py <cli>` from the repository root. It checks the row count with both configurations on one binary, as well as invalid values and unsupported geometry. On Windows, `python tools/m38/watch.py <cli>` uses a temporary copy to switch the interval on and off and checks the host process, binary timestamp and mounted nodes. Run `python tools/m38/window.py <cli> --memory` for the software RGB and memory comparison. The internal environment switch used by the comparison is unnecessary for applications.

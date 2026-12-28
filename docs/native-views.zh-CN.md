@@ -112,7 +112,7 @@ Rust 对外输入用 ASCII 蛇形命名，事件用大驼峰命名。`file_name`
 <Field :model-value="title" @update:modelValue="request" @change="changed" />
 ```
 
-子组件中的 `<input v-model="model_value" />` 自动提出一次更新请求。需要自行决定事件顺序时，改用 `<input :value="model_value" @input="edit" />` 和普通 Rust 返回值。
+子组件中的 `<input v-model="model_value" />` 自动提出一次更新请求。需要自行决定事件顺序时，改用 `<input :value="model_value" @input="edit($event.target.value)" />` 和普通 Rust 返回值。
 
 ```rust
 struct Models { model_value: String }
@@ -166,7 +166,7 @@ fn edit(value: String) -> Vec<Emit> {
 | `<template v-if>`、`v-else-if`、`v-else`、`<template v-for>` | 多个元素直接加入真实父节点，保持迭代顺序。分组不创建布局盒。需要同时筛选和遍历时嵌套两层。 |
 | `v-for="(n, i) in count"` | `in` 与 `of` 均可。整数范围从 1 开始，索引从 0 开始，使用 `:key="n"`。为限制大整数产生的分配，每个范围声明一次刷新累计最多 65,536 行，负值报错。 |
 | `v-text`、插值 | 空文字元素支持 `v-text`。支持模板字符串、字符串与整数或布尔值拼接、按 UTF-16 码元计数的字符串 `.length`、多级列表下标。访问可能越界的元素前先检查长度。 |
-| `:disabled`、`v-bind="{ disabled }"`、`v-on="{ click: save }"` | 支持同名属性简写和键名静态的对象字面量。 |
+| `:disabled`、`v-bind="{ disabled }"`、`v-on="{ click: () => save() }"` | 支持同名属性简写和键名静态的对象字面量。 |
 | `:class="[tone, { bold: wide }]"` | 支持字符串、布尔条件对象、数组与三元组合。字符串字段按空白分词，在当前样式作用域中筛选适用的类。显式类仍校验样式。每个节点最多 8 个局部类条件，类很多时优先用显式对象。 |
 | `<template #hint>`、`<template v-slot:hint>`、`$slots.hint` | 在调用点判断是否传入静态插槽，支持默认和具名内容。支持[只读数据解构](guide/components.zh-CN.md)，暂不支持动态插槽名。 |
 

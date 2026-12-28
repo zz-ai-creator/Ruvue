@@ -1,7 +1,7 @@
 <script setup lang="ts">
 const message = ref("Log ")
-function record(count){message.value += count}
-function check(shift,ctrl){message.value += shift && ctrl ? 'M' : 'N'}
+function record(count:number){message.value += count}
+function check(shift:boolean,ctrl:boolean){message.value += shift && ctrl ? 'M' : 'N'}
 </script>
 <template>
   <window width="320px" height="320px" @click.capture="record(1)" @click="record(4)">

@@ -1,0 +1,43 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { value:String, secret:String, log:String, read:String }
+impl State {
+ fn observe(&mut self,tasks:&mut Tasks<Self>){
+    let doc=tasks.host().document();
+    tasks.after_frame("read",move |s|{
+       let el=doc.get_element_by_id("name").unwrap();
+       let [a,b]=el.selection().unwrap();
+       s.read=format!("{} {a}-{b} [{}]",el.value().unwrap(),el.selected_text().unwrap());
+    }).unwrap();
+ }
+
+ fn input(&mut self,e:InputEvent) {
+    assert!(!e.cancelable());
+    assert!(e.is_composing());
+    let t=e.target();
+    assert_ne!(t.id,"secret");
+    let el=t.as_element().unwrap();
+    let [a,b]=el.selection().unwrap();
+    self.log.push_str(&format!("[{}:{a}:{b}]",t.value.as_deref().unwrap()));
+ }
+ fn secure(&mut self,e:CompositionEvent) {
+    assert!(e.target().value.is_none());
+    assert!(e.data().is_empty());
+    assert!(e.target().as_element().unwrap().selection().is_none());
+    self.log.push('S');
+ }
+ fn changed(&mut self,_e:Event){self.log.push('C');}
+}
+</script>
+<template>
+ <window width="760px" height="360px">
+  <div @input.capture="input">
+   <input id="name" aria-label="Name" v-model="value" @input="observe()" @change="changed"/>
+   <input id="secret" type="password" aria-label="Password" v-model="secret" @compositionstart="secure" @compositionupdate="secure" @compositionend="secure"/>
+   <button>After</button>
+   <text>Read {{ read }}!</text>
+   <text>Model {{ value }}!</text>
+   <text>Log {{ log }}!</text>
+  </div>
+ </window>
+</template>

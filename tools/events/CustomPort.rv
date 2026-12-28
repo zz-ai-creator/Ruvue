@@ -1,0 +1,25 @@
+<template><window width="400px" height="250px">
+ <div @notify="seen"><span id="port" @notify="receive" @other="wrong">Target</span></div>
+ <button @click="send">Send</button>
+ <text>Log {{ log }}.</text>
+</window></template>
+<script lang="rust">
+#[derive(Default)]
+struct State { log:String }
+impl State {
+ fn send(&mut self,event:Event,tasks:&mut Tasks<Self>) {
+    let el=tasks.host().document().get_element_by_id("port").unwrap();
+    self.log.push('S');
+    for (detail,bubbles,expected) in [("1",true,"SE1B1"),("2",false,"SE1B12"),("3",true,"SE1B123B3")] {
+        tasks.dispatch_event(&el,"notify",detail.into(),EventInit{bubbles,..Default::default()},move |state,result|{
+            assert_eq!(result,Ok(true));
+            assert_eq!(state.log,expected);
+        }).unwrap();
+    }
+    self.log.push('E');
+ }
+ fn receive(&mut self,e:Event){self.log.push_str(e.detail());}
+ fn seen(&mut self,e:Event){self.log.push('B');self.log.push_str(e.detail());}
+ fn wrong(&mut self,e:Event){self.log.push('X');}
+}
+</script>

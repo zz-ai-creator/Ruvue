@@ -147,6 +147,23 @@ pub fn metadata_attribute(tag: &str, key: &str) -> bool {
 // Component imports take precedence even when their name differs from a
 // built-in by case alone. Never lowercase prop names or binding expressions.
 pub(crate) fn normalize_builtins(n: &mut UiNode, imported: &impl Fn(&str) -> bool) {
+    if matches!(n.tag.as_str(), "Teleport" | "teleport") {
+        n.tag = "div".into();
+        n.source_tag = "$teleport".into();
+        for attr in &mut n.attributes {
+            if matches!(attr.name.as_str(), "to" | "disabled" | "defer") {
+                if attr.role == Role::Literal && attr.name != "to" {
+                    attr.value = "true".into();
+                }
+                attr.name = format!("data-{}", attr.name);
+                attr.spelling = format!(
+                    "{}{}",
+                    if attr.role == Role::Binding { ":" } else { "" },
+                    attr.name
+                );
+            }
+        }
+    }
     let lower = n.tag.to_ascii_lowercase();
     // PascalCase names can be registered primitives even without imports.
     let pascal =
@@ -154,7 +171,9 @@ pub(crate) fn normalize_builtins(n: &mut UiNode, imported: &impl Fn(&str) -> boo
     n.imported = imported(&n.tag);
     if !pascal && !n.imported && TAGS.contains(&lower.as_str()) {
         n.tag = lower;
-        n.source_tag.clone_from(&n.tag);
+        if n.source_tag != "$teleport" {
+            n.source_tag.clone_from(&n.tag);
+        }
         if n.tag == "svg" {
             return;
         }
@@ -187,6 +206,9 @@ pub(crate) fn normalize_builtins(n: &mut UiNode, imported: &impl Fn(&str) -> boo
                         | "aria-current"
                         | "aria-sort"
                         | "aria-pressed"
+                        | "aria-level"
+                        | "aria-posinset"
+                        | "aria-setsize"
                         | "aria-multiselectable"
                         | "aria-busy"
                         | "inert"

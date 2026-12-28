@@ -9,7 +9,7 @@ parser.add_argument("--browser", required=True)
 args = parser.parse_args()
 registry = json.loads((ROOT / "docs/reference/capabilities.json").read_text(encoding="utf8"))
 expected = {e["name"]:e["composed"] for e in registry["eventContract"]["events"]}
-assert len(expected)==len(registry["eventContract"]["events"])==69 and all(type(x) is bool for x in expected.values())
+assert len(expected)==len(registry["eventContract"]["events"])==74 and all(type(x) is bool for x in expected.values())
 OUT.mkdir(exist_ok=True, parents=True)
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=args.browser)
@@ -111,11 +111,16 @@ with sync_playwright() as pw:
     }""")
     page.keyboard.press("Escape")
     page.wait_for_function("observed.search")
+    size = page.viewport_size
+    assert size
+    count = page.evaluate("observed.resize?.length ?? 0")
+    page.set_viewport_size(dict(width=size["width"]+32, height=size["height"]+8))
+    page.wait_for_function("n => observed.resize?.length > n",arg=count)
     trace = page.evaluate("observed")
     report = {"browser":browser.version,"observed":trace,"unobserved":sorted(expected.keys()-trace.keys())}
     (OUT/"composed.json").write_text(json.dumps(report,indent=2))
     browser.close()
-required = {"search","click","pointerdown","pointerenter","focus","blur","input","change","toggle",
+required = {"resize","search","click","pointerdown","pointerenter","focus","blur","input","change","toggle",
             "submit","formdata","invalid","dragstart","drop","close","animationend"}
 assert required<=trace.keys(), required-trace.keys()
 delta = {name:(expected[name],sorted(set(values))) for name,values in trace.items()

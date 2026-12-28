@@ -38,8 +38,8 @@ pub mod tasks;
 pub mod teardown;
 mod worker;
 pub use worker::{
-    Behavior, Inputs, InstanceId, Interrupt, ListenerPort, MAX_BYTES, MAX_EVENTS, Policy,
-    ScriptCancellation, Worker, WorkerProfile,
+    Behavior, Inputs, InstanceId, Interrupt, ListenerDispatch, ListenerPort, MAX_BYTES, MAX_EVENTS,
+    Policy, ScriptCancellation, Worker, WorkerProfile,
 };
 pub trait ScriptEngine {
     /// Share an engine's execution budget across all calls in one synchronous

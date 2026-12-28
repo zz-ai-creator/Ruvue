@@ -1,0 +1,21 @@
+<template>
+  <window width="320px" height="240px">
+    <div @change="changed">
+      <input type="radio" value="A" aria-label="Alpha" :checked="first"/>
+      <input type="radio" value="B" aria-label="Beta" :checked="second"/>
+    </div>
+    <button>After</button>
+    <span>Log{{ log }}!</span>
+  </window>
+</template>
+<script lang="rust">
+#[derive(Default)]
+struct State { first: bool, second: bool, log: String }
+impl State {
+    fn changed(&mut self, e: Event) {
+        let value = e.target().value.as_deref().unwrap();
+        self.log.push_str(value);
+        if value == "A" { self.first=true; } else { self.second=true; }
+    }
+}
+</script>

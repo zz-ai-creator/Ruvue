@@ -12,7 +12,28 @@ const view = document.defaultView
 let resize = null
 let change = null
 let log = ""
+function checkController() {
+  const owner = new view.AbortController()
+  const signal = owner.signal
+  const other = new view.AbortController()
+  const bus = new view.EventTarget()
+  let reads = 0
+  let count = 0
+  let rejected = false
+  bus.addEventListener("probe", () => { count++ }, {signal})
+  const fake = {get signal(){ reads++; return signal }}
+  try { Reflect.apply(owner.abort, fake, ["wrong"]) }
+  catch (error) { rejected = error instanceof TypeError }
+  bus.dispatchEvent(new view.Event("probe"))
+  if (!rejected || reads || signal.aborted || count !== 1) throw Error("Foreign controller")
+  Object.defineProperty(owner, "signal", {value: other.signal})
+  owner.abort("first")
+  owner.abort("second")
+  bus.dispatchEvent(new view.Event("probe"))
+  if (signal.reason !== "first" || other.signal.aborted || count !== 1) throw Error("Retired wrong listener")
+}
 function install() {
+  checkController()
   const query = view.matchMedia("(min-width: 400px)")
   const proposal = new view.CustomEvent("proposal",{detail:"T",bubbles:true,cancelable:true})
   let trace = ""

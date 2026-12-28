@@ -10,7 +10,7 @@
 <script setup lang="ts">
 import {document} from "ruvue/host"
 const log=ref("")
-function cancel(e:Event){e.preventDefault()}
+function cancel(e:import("ruvue/host").Event){e.preventDefault()}
 function install(){
   const leaf=document.getElementById("leaf")
   if(!leaf)throw Error("Missing leaf")
@@ -27,11 +27,11 @@ function install(){
 }
 function witness(){}
 function scrolled(y:number){log.value+="S"+y}
-function blocked(e:Event){
+function blocked(e:import("ruvue/host").Event){
   e.preventDefault()
   log.value+=e.defaultPrevented?"C":"X"
 }
-function allowed(e:Event){
+function allowed(e:import("ruvue/host").Event){
   e.preventDefault()
   log.value+=e.defaultPrevented?"X":"D"
   document.addEventListener("wheel",blocked,{once:true,passive:false})

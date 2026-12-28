@@ -2,7 +2,7 @@
 const log=ref("")
 const stopped=ref(false)
 function stop(){stopped.value=!stopped.value}
-function record(e){
+function record(e:TransitionEvent){
     log.value+=" "+e.type.slice(10,11)+e.propertyName+e.pseudoElement+Math.round(e.elapsedTime*1000)
 }
 </script>

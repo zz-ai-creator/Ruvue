@@ -5,7 +5,7 @@ pub mod dom;
 mod event_target;
 pub use event_target::{AbortController, AbortSignal, EventListener, EventName};
 pub use ruvue_web::events::Phase;
-use ruvue_web::events::propagation;
+use ruvue_web::events::{Control, propagation};
 mod clipboard;
 mod drag;
 pub use drag::{DataTransfer, DragSession, ScopedTransfer};
@@ -13,6 +13,7 @@ mod form;
 pub use clipboard::{ClipboardAction, ClipboardDecision};
 pub use form::FormData;
 mod pointer;
+mod touch;
 pub use ruvue_web::events::{Flag, Kind};
 use std::{
     cell::{Cell, RefCell},
@@ -21,6 +22,7 @@ use std::{
     sync::atomic::{AtomicU64, Ordering},
     time::Instant,
 };
+pub use touch::{Touch, TouchData};
 static NEXT: AtomicU64 = AtomicU64::new(1);
 fn unique() -> u64 {
     NEXT.try_update(Ordering::Relaxed, Ordering::Relaxed, |x| x.checked_add(1))
@@ -90,10 +92,52 @@ pub struct Pointer {
 pub struct Key {
     pub key: String,
     pub code: String,
+    pub location: u32,
     pub repeat: bool,
     pub is_composing: bool,
     #[serde(flatten)]
     pub modifiers: Modifiers,
+}
+impl Key {
+    /// Infer only locations identified by a physical key code. Logical keys
+    /// such as ArrowLeft can also come from an unmarked location.
+    pub fn physical_location(code: &str) -> u32 {
+        match code {
+            "ShiftLeft" | "ControlLeft" | "AltLeft" | "MetaLeft" | "SuperLeft" => 1,
+            "ShiftRight" | "ControlRight" | "AltRight" | "MetaRight" | "SuperRight" => 2,
+            "Numpad0"
+            | "Numpad1"
+            | "Numpad2"
+            | "Numpad3"
+            | "Numpad4"
+            | "Numpad5"
+            | "Numpad6"
+            | "Numpad7"
+            | "Numpad8"
+            | "Numpad9"
+            | "NumpadAdd"
+            | "NumpadBackspace"
+            | "NumpadClear"
+            | "NumpadClearEntry"
+            | "NumpadComma"
+            | "NumpadDecimal"
+            | "NumpadDivide"
+            | "NumpadEnter"
+            | "NumpadEqual"
+            | "NumpadHash"
+            | "NumpadMemoryAdd"
+            | "NumpadMemoryClear"
+            | "NumpadMemoryRecall"
+            | "NumpadMemoryStore"
+            | "NumpadMemorySubtract"
+            | "NumpadMultiply"
+            | "NumpadParenLeft"
+            | "NumpadParenRight"
+            | "NumpadStar"
+            | "NumpadSubtract" => 3,
+            _ => 0,
+        }
+    }
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
@@ -123,6 +167,7 @@ pub enum Data {
     /// Selected option value at dispatch. Both notifications use Event.
     SelectValue(String),
     Pointer(Pointer),
+    Touch(Box<TouchData>),
     Mouse(Pointer),
     Wheel {
         mouse: Pointer,
@@ -172,9 +217,9 @@ pub struct EventInit {
     pub cancelable: bool,
     pub composed: bool,
 }
-struct Custom {
+struct NamedEvent {
     name: String,
-    detail: Box<dyn std::any::Any>,
+    detail: Option<Box<dyn std::any::Any>>,
     composed: bool,
 }
 struct SelectRender {
@@ -183,34 +228,30 @@ struct SelectRender {
     restored: std::cell::OnceCell<Data>,
 }
 pub struct Event {
+    editor_value: Option<String>,
     select_render: Option<Box<SelectRender>>,
     identity: std::cell::OnceCell<u64>,
-    custom: Option<Custom>,
+    named: Option<NamedEvent>,
     kind: Kind,
     data: Data,
     time: Instant,
     bubbles: bool,
     cancelable: bool,
     active: Cell<bool>,
+    target: Cell<Option<Element>>,
+    current: Cell<Option<(Element, Phase, bool)>>,
+    stopped: Cell<bool>,
+    immediate: Cell<bool>,
     prevented: Cell<bool>,
 }
-impl Event {
-    /// Synthetic events cannot claim trusted provenance. Conditional flags must be supplied by the producer.
-    pub fn new(kind: Kind, data: Data, bubbles: bool, cancelable: bool) -> Result<Self, Error> {
-        let spec = kind.spec();
-        for (flag, value) in [(spec.bubbles, bubbles), (spec.cancelable, cancelable)] {
-            if matches!((flag, value), (Flag::Yes, false) | (Flag::No, true)) {
-                return Err(Error::InvalidFlags);
-            }
-        }
-        let interface = match &data {
-            Data::Base => "Event",
-            Data::SelectValue(_) if matches!(kind, Kind::Input | Kind::Change) => "Event",
-            Data::SelectValue(_) => return Err(Error::WrongInterface),
-            Data::TextCommit(_) if matches!(kind, Kind::Input | Kind::Change | Kind::Search) => {
-                "Event"
-            }
-            Data::TextCommit(_) => return Err(Error::WrongInterface),
+// Use the constructed interface, never a mutable JS prototype or a shared button field.
+pub(crate) fn activates_on_dispatch(name: &str, interface: &str) -> bool {
+    name == "click" && matches!(interface, "MouseEvent" | "PointerEvent")
+}
+impl Data {
+    fn interface_name(&self) -> &'static str {
+        match self {
+            Data::Base | Data::SelectValue(_) | Data::TextCommit(_) => "Event",
             Data::Mouse(_) => "MouseEvent",
             Data::Wheel { .. } => "WheelEvent",
             Data::Composition(_) => "CompositionEvent",
@@ -222,53 +263,109 @@ impl Event {
             Data::Transition { .. } => "TransitionEvent",
             Data::Animation { .. } => "AnimationEvent",
             Data::Pointer(_) => "PointerEvent",
+            Data::Touch(_) => "TouchEvent",
             Data::Keyboard(_) => "KeyboardEvent",
             Data::Input { .. } => "InputEvent",
             Data::Focus { .. } => "FocusEvent",
-        };
+        }
+    }
+}
+impl Event {
+    /// Synthetic events cannot claim trusted provenance. Conditional flags must be supplied by the producer.
+    pub fn new(kind: Kind, data: Data, bubbles: bool, cancelable: bool) -> Result<Self, Error> {
+        let spec = kind.spec();
+        for (flag, value) in [(spec.bubbles, bubbles), (spec.cancelable, cancelable)] {
+            if matches!((flag, value), (Flag::Yes, false) | (Flag::No, true)) {
+                return Err(Error::InvalidFlags);
+            }
+        }
+        match &data {
+            Data::SelectValue(_) if !matches!(kind, Kind::Input | Kind::Change) => {
+                return Err(Error::WrongInterface);
+            }
+            Data::TextCommit(_) if !matches!(kind, Kind::Input | Kind::Change | Kind::Search) => {
+                return Err(Error::WrongInterface);
+            }
+            _ => {}
+        }
+        let interface = data.interface_name();
         if !spec.core_payloads().contains(&interface) {
             return Err(Error::WrongInterface);
         }
         Ok(Self {
             identity: Default::default(),
-            custom: None,
+            named: None,
             kind,
             data,
             time: Instant::now(),
             bubbles,
             cancelable,
             active: Cell::new(false),
+            target: Cell::new(None),
+            current: Cell::new(None),
+            stopped: Cell::new(false),
+            immediate: Cell::new(false),
             prevented: Cell::new(false),
             select_render: None,
+            editor_value: None,
         })
+    }
+    /// Attach a display-safe editor snapshot before dispatching a native listener.
+    #[doc(hidden)]
+    pub fn with_editor_value(mut self, value: Option<String>) -> Self {
+        self.editor_value = value;
+        self
     }
     /// DOM CustomEvent. The payload stays on the dispatch thread.
     pub fn custom<T: 'static>(name: impl Into<String>, detail: T, init: EventInit) -> Self {
-        let name = name.into();
+        Self::named(name.into(), Data::Base, Some(Box::new(detail)), init)
+    }
+
+    /// Construct an untrusted MouseEvent. Its type string and flags are user supplied.
+    pub fn mouse_event(name: impl Into<String>, mouse: Pointer, init: EventInit) -> Self {
+        Self::named(name.into(), Data::Mouse(mouse), None, init)
+    }
+
+    /// Construct an untrusted PointerEvent with DOM EventInit defaults.
+    pub fn pointer_event(name: impl Into<String>, pointer: Pointer, init: EventInit) -> Self {
+        Self::named(name.into(), Data::Pointer(pointer), None, init)
+    }
+
+    fn named(
+        name: String,
+        data: Data,
+        detail: Option<Box<dyn std::any::Any>>,
+        init: EventInit,
+    ) -> Self {
         Self {
             kind: Kind::parse(&name).unwrap_or(Kind::Custom),
             identity: Default::default(),
-            custom: Some(Custom {
+            named: Some(NamedEvent {
                 name,
-                detail: Box::new(detail),
+                detail,
                 composed: init.composed,
             }),
-            data: Data::Base,
+            data,
             time: Instant::now(),
             bubbles: init.bubbles,
             cancelable: init.cancelable,
             active: Cell::new(false),
+            target: Cell::new(None),
+            current: Cell::new(None),
+            stopped: Cell::new(false),
+            immediate: Cell::new(false),
             prevented: Cell::new(false),
             select_render: None,
+            editor_value: None,
         }
     }
     pub fn event_type(&self) -> &str {
-        self.custom
+        self.named
             .as_ref()
             .map_or_else(|| self.kind.spec().name, |c| c.name.as_str())
     }
     pub fn detail<T: 'static>(&self) -> Option<&T> {
-        self.custom.as_ref()?.detail.downcast_ref()
+        self.named.as_ref()?.detail.as_ref()?.downcast_ref()
     }
     pub fn kind(&self) -> Kind {
         self.kind
@@ -295,6 +392,41 @@ impl Event {
         }
         &self.data
     }
+    /// The last dispatch target. An unsuccessful recursive dispatch cannot change it.
+    pub fn target(&self) -> Option<Element> {
+        self.target.get()
+    }
+    pub fn current_target(&self) -> Option<Element> {
+        self.current.get().map(|c| c.0)
+    }
+    pub fn event_phase(&self) -> u8 {
+        self.current.get().map_or(0, |c| c.1.number())
+    }
+    pub fn stop_propagation(&self) {
+        self.control(Control::StopPropagation);
+    }
+    pub fn stop_immediate_propagation(&self) {
+        self.control(Control::StopImmediatePropagation);
+    }
+    pub fn prevent_default(&self) {
+        self.control(Control::PreventDefault);
+    }
+    #[inline]
+    fn control(&self, action: Control) {
+        let mask = action.effects(self.cancelable, self.in_passive_listener());
+        if mask & Control::CANCELED != 0 {
+            self.prevented.set(true);
+        }
+        if mask & Control::STOPPED != 0 {
+            self.stopped.set(true);
+        }
+        if mask & Control::IMMEDIATE != 0 {
+            self.immediate.set(true);
+        }
+    }
+    fn in_passive_listener(&self) -> bool {
+        self.current.get().is_some_and(|c| c.2)
+    }
     pub fn default_prevented(&self) -> bool {
         self.prevented.get()
     }
@@ -308,7 +440,7 @@ impl Event {
         self.time
     }
     pub fn composed(&self) -> bool {
-        self.custom
+        self.named
             .as_ref()
             .map_or_else(|| self.kind.spec().composed, |c| c.composed)
     }
@@ -390,11 +522,8 @@ pub struct Context<'a> {
     script_path: Option<&'a ScriptPath<'a>>,
     reaches_document: bool,
     first_listener: Option<Token>,
-    passive: bool,
     transfer_output: Option<&'a RefCell<Option<String>>>,
     drag_access: Option<&'a drag::DragAccess<'a>>,
-    stopped: &'a Cell<bool>,
-    immediate: &'a Cell<bool>,
 }
 impl Context<'_> {
     pub fn target(&self) -> Element {
@@ -440,16 +569,13 @@ impl Context<'_> {
         true
     }
     pub fn stop_propagation(&self) {
-        self.stopped.set(true)
+        self.event.stop_propagation()
     }
     pub fn stop_immediate_propagation(&self) {
-        self.stop_propagation();
-        self.immediate.set(true)
+        self.event.stop_immediate_propagation()
     }
     pub fn prevent_default(&self) {
-        if self.event.cancelable && !self.passive {
-            self.event.prevented.set(true)
-        }
+        self.event.prevent_default()
     }
 }
 type Callback = Rc<dyn Fn(&Router, &Context<'_>)>;
@@ -461,6 +587,13 @@ struct Listener {
     custom_name: Option<Box<str>>,
     options: Options,
     callback: Callback,
+}
+impl Listener {
+    fn matches(&self, kind: Kind, name: &str, capture: bool) -> bool {
+        self.kind == kind
+            && self.options.capture == capture
+            && self.custom_name.as_deref().is_none_or(|n| n == name)
+    }
 }
 /// Live HTML checkbox properties, distinct from the bound application model.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -531,15 +664,20 @@ impl ChoiceUndo {
                     node.checkbox = Some(old);
                 }
             }
-            Self::Radio(group, old) => {
+            Self::Radio(_, old) => {
+                // HTML canceled activation compares both live memberships. The
+                // target and its former peer may have moved together or apart.
+                let nodes = nodes.borrow();
+                let Some(group) = nodes.get(&at).and_then(|n| n.radio.as_ref()) else {
+                    return;
+                };
                 let mut selected = selected.borrow_mut();
-                if selected.get(&group) == Some(&at) {
-                    selected.remove(&group);
-                }
                 if let Some(previous) = old
-                    && nodes.borrow().get(&previous).and_then(|n| n.radio.as_ref()) == Some(&group)
+                    && nodes.get(&previous).and_then(|n| n.radio.as_ref()) == Some(group)
                 {
-                    selected.insert(group, previous);
+                    selected.insert(group.clone(), previous);
+                } else if selected.get(group) == Some(&at) {
+                    selected.remove(group);
                 }
             }
         }
@@ -565,12 +703,12 @@ struct ScriptPath<'a> {
 }
 
 #[derive(Clone, Copy, PartialEq)]
-enum ClickBoundary {
+enum DisabledBoundary {
     // dispatchEvent uses the full path, even on a disabled target.
     Dispatch,
     // HTMLElement.click() checks only the recipient.
     Target,
-    // Pointer and keyboard activation stop before a disabled control.
+    // User activation and compatibility mouse buttons stop before a disabled control.
     Path,
 }
 
@@ -595,12 +733,21 @@ pub struct Outcome {
 impl Router {
     #[doc(hidden)]
     pub fn environment_target(&self, window: bool) -> Element {
-        let targets = self.environment.get().unwrap_or_else(|| {
+        self.environment_targets()[usize::from(window)]
+    }
+    fn environment_targets(&self) -> [Element; 2] {
+        self.environment.get().unwrap_or_else(|| {
             let targets = [self.mount(None).unwrap(), self.mount(None).unwrap()];
             self.environment.set(Some(targets));
             targets
-        });
-        targets[usize::from(window)]
+        })
+    }
+    // Global targets belong to the router for its lifetime. They are
+    // appended by dispatch, never inserted into a mounted element subtree.
+    fn is_environment_target(&self, id: Element) -> bool {
+        self.environment
+            .get()
+            .is_some_and(|targets| targets.contains(&id))
     }
     /// Nearest common inclusive ancestor of two still-mounted event targets.
     pub fn common_target(&self, a: Element, b: Element) -> Option<Element> {
@@ -654,7 +801,7 @@ impl Router {
             {
                 return true;
             }
-            if node.detached {
+            if node.detached || self.environment.get().is_some_and(|env| at == env[1]) {
                 return false;
             }
             cursor = node.parent;
@@ -678,6 +825,9 @@ impl Router {
     /// Listeners and descendant links remain valid until unmount.
     #[doc(hidden)]
     pub fn detach_branch(&self, at: Element, removed: &std::collections::HashSet<Element>) {
+        if self.is_environment_target(at) {
+            return;
+        }
         let mut nodes = self.nodes.borrow_mut();
         let mut root = at;
         while let Some(node) = nodes.get_mut(&root) {
@@ -809,7 +959,32 @@ impl Router {
             out.push(V::String(path));
         }
     }
+    /// Change the parent for future dispatches without replacing listeners.
+    pub fn reparent(&self, id: Element, parent: Option<Element>) -> Result<(), Error> {
+        if self.is_environment_target(id) || parent.is_some_and(|p| self.is_environment_target(p)) {
+            return Err(Error::WrongInterface);
+        }
+        let mut nodes = self.nodes.borrow_mut();
+        let mut cursor = parent;
+        while let Some(p) = cursor {
+            let node = nodes.get(&p).ok_or(Error::Unmounted)?;
+            if p == id || node.detached {
+                return Err(Error::Unmounted);
+            }
+            cursor = node.parent;
+        }
+        nodes
+            .get_mut(&id)
+            .filter(|n| !n.detached)
+            .ok_or(Error::Unmounted)?
+            .parent = parent;
+        Ok(())
+    }
+
     pub fn mount(&self, parent: Option<Element>) -> Result<Element, Error> {
+        if parent.is_some_and(|p| self.is_environment_target(p)) {
+            return Err(Error::WrongInterface);
+        }
         self.origin.get_or_init(Instant::now);
         let mut nodes = self.nodes.borrow_mut();
         if parent.is_some_and(|p| !nodes.contains_key(&p)) {
@@ -884,6 +1059,9 @@ impl Router {
         }
     }
     pub fn unmount(&self, id: Element) -> bool {
+        if self.is_environment_target(id) {
+            return false;
+        }
         let mut nodes = self.nodes.borrow_mut();
         if !nodes.contains_key(&id) {
             return false;
@@ -913,28 +1091,47 @@ impl Router {
             .retain(|_, s| s.busy || self.nodes.borrow().contains_key(&s.root));
         true
     }
-    pub fn listen(
+    pub fn listen<'a>(
         &self,
         at: Element,
-        kind: Kind,
+        name: impl Into<EventName<'a>>,
         options: Options,
         callback: impl Fn(&Router, &Context<'_>) + 'static,
     ) -> Result<Token, Error> {
-        self.insert_listener(at, kind, options, Rc::new(callback), None, None)
+        self.listen_bound(at, name.into(), options, None, callback)
+    }
+    /// A surviving script registration keeps its VM key across handle changes.
+    /// Install a fresh record so in-flight snapshots cannot revive the old one.
+    pub(crate) fn listen_bound(
+        &self,
+        at: Element,
+        EventName(kind, custom): EventName<'_>,
+        options: Options,
+        previous: Option<Token>,
+        callback: impl Fn(&Router, &Context<'_>) + 'static,
+    ) -> Result<Token, Error> {
+        self.insert_listener(
+            at,
+            (kind, custom.map(Into::into)),
+            options,
+            Rc::new(callback),
+            None,
+            previous,
+        )
     }
     fn insert_listener(
         &self,
         at: Element,
-        kind: Kind,
+        (kind, custom_name): (Kind, Option<Box<str>>),
         options: Options,
         callback: Callback,
         signal: Option<&AbortSignal>,
-        custom_name: Option<Box<str>>,
+        previous: Option<Token>,
     ) -> Result<Token, Error> {
         if kind == Kind::Custom && custom_name.is_none() {
             return Err(Error::WrongInterface);
         }
-        let id = Token(unique());
+        let id = previous.unwrap_or_else(|| Token(unique()));
         self.nodes
             .borrow_mut()
             .get_mut(&at)
@@ -984,7 +1181,7 @@ impl Router {
             event,
             transfer_output,
             drag_access,
-            ClickBoundary::Dispatch,
+            DisabledBoundary::Dispatch,
         )
     }
     fn dispatch_path(
@@ -993,8 +1190,13 @@ impl Router {
         event: &Event,
         transfer_output: Option<&RefCell<Option<String>>>,
         drag_access: Option<&drag::DragAccess>,
-        boundary: ClickBoundary,
+        boundary: DisabledBoundary,
     ) -> Result<Outcome, Error> {
+        // Reject redispatch even if the active listener removed its target.
+        // No user code runs between this check and marking the event active.
+        if event.active.get() {
+            return Err(Error::Reentrant);
+        }
         // Each dispatch owns its snapshot, including when a listener dispatches
         // another event. Only deep trees need heap storage.
         let mut local = [target; 32];
@@ -1012,12 +1214,15 @@ impl Router {
                     connected = false;
                 }
                 if node.disabled_control
-                    && (boundary == ClickBoundary::Path
-                        || (depth == 0 && boundary == ClickBoundary::Target))
+                    && (boundary == DisabledBoundary::Path
+                        || (depth == 0 && boundary == DisabledBoundary::Target))
                 {
                     if depth == 0 {
+                        // Suppressing a compatibility mouse event does not cancel
+                        // the pointer default or request a fallback activation.
+                        let activation = !matches!(event.kind(), Kind::Mousedown | Kind::Mouseup);
                         return Ok(Outcome {
-                            default_prevented: true,
+                            default_prevented: activation || event.default_prevented(),
                             target_alive: true,
                         });
                     }
@@ -1045,6 +1250,17 @@ impl Router {
                 }
                 depth += 1;
                 next = node.parent;
+                // Explicit global targets already belong to the snapshot. Never
+                // append the implicit element-to-document path a second time.
+                if next.is_none()
+                    && let Some([document, window]) = self.environment.get()
+                    && (id == document || id == window)
+                {
+                    next = (id == document
+                        && ruvue_web::events::environment_len(connected, event.event_type()) == 2)
+                        .then_some(window);
+                    connected = false;
+                }
             }
         }
         let path = if depth <= local.len() {
@@ -1052,16 +1268,18 @@ impl Router {
         } else {
             &spill[..]
         };
-        if event.active.replace(true) {
-            return Err(Error::Reentrant);
-        }
-        struct Reset<'a>(&'a Cell<bool>);
+        event.active.set(true);
+        event.target.set(Some(target));
+        struct Reset<'a>(&'a Event);
         impl Drop for Reset<'_> {
             fn drop(&mut self) {
-                self.0.set(false)
+                self.0.current.set(None);
+                self.0.stopped.set(false);
+                self.0.immediate.set(false);
+                self.0.active.set(false);
             }
         }
-        let _guard = Reset(&event.active);
+        let _guard = Reset(event);
         // No callback can add a listener until the first callback runs.
         // Still validate the path, disabled boundary and reentrancy above.
         if !has_listeners && (self.environment.get().is_none() || !connected || next.is_some()) {
@@ -1070,15 +1288,13 @@ impl Router {
                 target_alive: true,
             });
         }
-        let stopped = Cell::new(false);
-        let immediate = Cell::new(false);
         let script_path = ScriptPath {
             revision: &self.path_revision,
             encoded: RefCell::new(None),
         };
         let script_path = (path.len() > 1).then_some(&script_path);
         let mut first_invocation = true;
-        // A disabled ancestor can truncate a click before the document.
+        // A disabled ancestor can truncate a user event before the document.
         let reaches_document = connected && next.is_none();
         let count = ruvue_web::events::environment_len(reaches_document, event.event_type());
         let len = path.len() + count;
@@ -1100,7 +1316,7 @@ impl Router {
                 };
                 (targets[index - path.len()], path.len() - 1)
             };
-            if stopped.get() {
+            if event.stopped.get() {
                 break;
             }
             // Keep the common single listener on the stack. Snapshot the
@@ -1111,13 +1327,7 @@ impl Router {
                 let mut matching = n
                     .listeners
                     .iter()
-                    .filter(|l| {
-                        l.kind == event.kind
-                            && l.options.capture == capture
-                            && l.custom_name
-                                .as_deref()
-                                .is_none_or(|n| n == event.event_type())
-                    })
+                    .filter(|l| l.matches(event.kind, event.event_type(), capture))
                     .cloned();
                 let Some(first) = matching.next() else {
                     continue;
@@ -1125,7 +1335,7 @@ impl Router {
                 (first, matching.collect::<Vec<_>>())
             };
             for l in std::iter::once(first).chain(rest) {
-                if immediate.get() {
+                if event.immediate.get() {
                     break;
                 }
                 if l.removed.get() {
@@ -1134,6 +1344,7 @@ impl Router {
                 if l.options.once {
                     self.remove(at, l.id);
                 }
+                event.current.set(Some((at, phase, l.options.passive)));
                 (l.callback)(
                     self,
                     &Context {
@@ -1149,11 +1360,9 @@ impl Router {
                         first_listener: std::mem::take(&mut first_invocation).then_some(l.id),
                         transfer_output,
                         drag_access,
-                        passive: l.options.passive,
-                        stopped: &stopped,
-                        immediate: &immediate,
                     },
                 );
+                event.current.set(None);
             }
         }
         Ok(Outcome {
@@ -1229,12 +1438,21 @@ impl Router {
             let _ = self.dispatch(at, &notification);
         }
     }
+    /// Dispatch the compatibility mouse event at the resolved pointer target.
+    /// Programmatic dispatch and pointer events use the ordinary full path.
+    #[doc(hidden)]
+    pub fn mouse_button(&self, at: Element, event: &Event) -> Result<Outcome, Error> {
+        if !matches!(event.kind(), Kind::Mousedown | Kind::Mouseup) {
+            return Err(Error::WrongInterface);
+        }
+        self.dispatch_path(at, event, None, None, DisabledBoundary::Path)
+    }
     /// Dispatch a user double-click with the same boundary as the primary click.
     pub fn double_click(&self, at: Element, event: &Event) -> Result<Outcome, Error> {
         if event.kind() != Kind::Dblclick {
             return Err(Error::WrongInterface);
         }
-        self.dispatch_path(at, event, None, None, ClickBoundary::Path)
+        self.dispatch_path(at, event, None, None, DisabledBoundary::Path)
     }
     /// Resolve a template action without taking a mutable component borrow.
     pub fn apply_template_action(
@@ -1258,7 +1476,10 @@ impl Router {
         self.click_then(at, || {})
     }
 
-    fn click_then(&self, at: Element, activate: impl FnOnce()) -> Result<(), Error> {
+    /// Run host activation after an uncanceled click on a live target, with
+    /// the element's click-in-progress guard covering the default action.
+    #[doc(hidden)]
+    pub fn click_then(&self, at: Element, activate: impl FnOnce()) -> Result<(), Error> {
         struct Guard<'a>(&'a Router, Element);
         impl Drop for Guard<'_> {
             fn drop(&mut self) {
@@ -1280,7 +1501,7 @@ impl Router {
             true,
             true,
         )?;
-        let result = self.click_with_boundary(at, &event, ClickBoundary::Target)?;
+        let result = self.click_with_boundary(at, &event, DisabledBoundary::Target)?;
         if result.target_alive && !result.default_prevented {
             activate();
         }
@@ -1289,14 +1510,14 @@ impl Router {
     /// Run HTML pre-activation before the capture phase. The native caller
     /// applies the model action only if this dispatch returns an eligible target.
     pub fn click(&self, at: Element, event: &Event) -> Result<Outcome, Error> {
-        self.click_with_boundary(at, event, ClickBoundary::Path)
+        self.click_with_boundary(at, event, DisabledBoundary::Path)
     }
 
     fn click_with_boundary(
         &self,
         at: Element,
         event: &Event,
-        boundary: ClickBoundary,
+        boundary: DisabledBoundary,
     ) -> Result<Outcome, Error> {
         if event.kind() != Kind::Click {
             return Err(Error::WrongInterface);
@@ -1328,16 +1549,16 @@ impl Router {
         commit: impl FnOnce(),
     ) -> Result<Outcome, Error> {
         let boundary = if event.kind() == Kind::Click {
-            ClickBoundary::Path
+            DisabledBoundary::Path
         } else {
-            ClickBoundary::Dispatch
+            DisabledBoundary::Dispatch
         };
         self.activate_with_boundary(boundary, target, event, prepare, commit)
     }
 
     fn activate_with_boundary<Undo: FnOnce()>(
         &self,
-        boundary: ClickBoundary,
+        boundary: DisabledBoundary,
         target: Element,
         event: &Event,
         prepare: impl FnOnce() -> Undo,
@@ -1352,7 +1573,7 @@ impl Router {
         if event.active.get() {
             return Err(Error::Reentrant);
         }
-        if disabled && event.kind() == Kind::Click {
+        if disabled && event.kind() == Kind::Click && boundary != DisabledBoundary::Dispatch {
             return Ok(Outcome {
                 default_prevented: true,
                 target_alive: true,
@@ -1381,17 +1602,39 @@ impl Router {
     }
 }
 pub use ruvue_view::event_binding::{self, Binding, Call, Diagnostic, Guard, Handler, Native};
+// Vue withKeys compares the hyphenated KeyboardEvent.key both directly and
+// through its aliases. Preserve word boundaries instead of stripping dashes.
 fn key_matches(filter: &str, key: &str) -> bool {
-    match filter {
-        "delete" => matches!(key, "Backspace" | "Delete"),
-        "esc" => key == "Escape",
-        "space" => key == " ",
-        "up" => key == "ArrowUp",
-        "down" => key == "ArrowDown",
-        "left" => key == "ArrowLeft",
-        "right" => key == "ArrowRight",
-        _ => filter.replace('-', "").eq_ignore_ascii_case(key) || key == filter,
+    let alias = match filter {
+        "delete" => "backspace",
+        "esc" => "escape",
+        "space" => " ",
+        "up" => "arrow-up",
+        "down" => "arrow-down",
+        "left" => "arrow-left",
+        "right" => "arrow-right",
+        _ => "",
+    };
+    if !key.is_ascii() {
+        // Non-ASCII key modifiers are single characters. Unicode case
+        // conversion may expand a character and must compare the whole key.
+        return key.to_lowercase() == filter;
     }
+    let matches = |name: &str| {
+        let mut expected = name.bytes();
+        let mut word = false;
+        for byte in key.bytes() {
+            if word && byte.is_ascii_uppercase() && expected.next() != Some(b'-') {
+                return false;
+            }
+            if expected.next() != Some(byte.to_ascii_lowercase()) {
+                return false;
+            }
+            word = byte.is_ascii_alphanumeric() || byte == b'_';
+        }
+        expected.next().is_none()
+    };
+    matches(filter) || (!alias.is_empty() && matches(alias))
 }
 fn modifiers(data: &Data) -> Modifiers {
     match data {
@@ -1400,6 +1643,7 @@ fn modifiers(data: &Data) -> Modifiers {
         | Data::Wheel { mouse: p, .. }
         | Data::Drag { mouse: p, .. } => p.modifiers,
         Data::Keyboard(k) => k.modifiers,
+        Data::Touch(t) => t.modifiers,
         _ => Modifiers::default(),
     }
 }
@@ -1451,6 +1695,7 @@ fn passes(c: &Context<'_>, b: &Binding) -> bool {
     true
 }
 mod script_site;
+pub(crate) use script_site::ScriptListeners;
 pub use script_site::{ScriptChoice, ScriptGuards, ScriptSite};
 /// Own one subscription per template site. The owner explicitly clears it on teardown.
 #[derive(Default)]
@@ -1484,17 +1729,28 @@ impl Site {
         callback: impl Fn(&Router, &Context<'_>) + 'static,
     ) -> Result<(), Error> {
         self.clear(tree);
-        let Native { kind, binding } = plan;
+        let Native {
+            kind,
+            binding,
+            custom_name,
+        } = plan;
         let options = Options {
             capture: binding.capture,
             once: binding.once,
             passive: binding.passive,
         };
-        let id = tree.listen(at, kind, options, move |r, c| {
-            if passes(c, &binding) {
-                callback(r, c)
-            }
-        })?;
+        let id = tree.insert_listener(
+            at,
+            (kind, custom_name),
+            options,
+            Rc::new(move |r, c| {
+                if passes(c, &binding) {
+                    callback(r, c)
+                }
+            }),
+            None,
+            None,
+        )?;
         self.0 = Some((at, id));
         Ok(())
     }

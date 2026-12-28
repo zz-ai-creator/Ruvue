@@ -1,0 +1,167 @@
+[
+  {
+    "click": "Normal"
+  },
+  {
+    "pointerDown": [
+      24,
+      24
+    ]
+  },
+  {
+    "pointerMove": [
+      24,
+      91
+    ]
+  },
+  {
+    "pointerUp": [
+      24,
+      91
+    ]
+  },
+  {
+    "assertVisible": "CaptureSGUL!"
+  },
+  {
+    "click": "Release"
+  },
+  {
+    "pointerDown": [
+      24,
+      24
+    ]
+  },
+  {
+    "pointerMove": [
+      24,
+      91
+    ]
+  },
+  {
+    "pointerUp": [
+      24,
+      91
+    ]
+  },
+  {
+    "assertVisible": "CaptureSRO!"
+  },
+  {
+    "click": "Replace"
+  },
+  {
+    "pointerDown": [
+      24,
+      24
+    ]
+  },
+  {
+    "pointerMove": [
+      24,
+      91
+    ]
+  },
+  {
+    "pointerUp": [
+      24,
+      91
+    ]
+  },
+  {
+    "assertVisible": "CaptureSPgpl!"
+  },
+  {
+    "click": "Remove"
+  },
+  {
+    "pointerDown": [
+      24,
+      24
+    ]
+  },
+  {
+    "advanceMs": 100
+  },
+  {
+    "pointerMove": [
+      24,
+      91
+    ]
+  },
+  {
+    "pointerUp": [
+      24,
+      91
+    ]
+  },
+  {
+    "assertVisible": "CaptureSO!"
+  },
+  {
+    "click": "Normal"
+  },
+  {
+    "pointerDown": [
+      24,
+      24
+    ]
+  },
+  {
+    "pointerMove": [
+      24,
+      91
+    ]
+  },
+  {
+    "pointerUp": [
+      24,
+      91
+    ]
+  },
+  {
+    "assertVisible": "CaptureXSGUL!"
+  },
+  {
+    "click": "Normal"
+  },
+  {
+    "contact": {
+      "phase": "start",
+      "id": 8,
+      "point": [
+        24,
+        24
+      ],
+      "device": "touch",
+      "pressure": 0.25
+    }
+  },
+  {
+    "contact": {
+      "phase": "move",
+      "id": 8,
+      "point": [
+        24,
+        91
+      ],
+      "device": "touch",
+      "pressure": 0.25
+    }
+  },
+  {
+    "contact": {
+      "phase": "cancel",
+      "id": 8,
+      "point": [
+        24,
+        91
+      ],
+      "device": "touch",
+      "pressure": 0.25
+    }
+  },
+  {
+    "assertVisible": "CaptureSGCL!"
+  }
+]

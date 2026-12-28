@@ -1,0 +1,9 @@
+<template><text>Counter</text></template>
+<script lang="rust">
+#[derive(Default)]
+struct State {}
+struct Exposed { total:i32 }
+impl State {
+ fn expose(&self)->Exposed {Exposed{total:7}}
+}
+</script>

@@ -1,0 +1,31 @@
+<script lang="rust">
+struct State { title:String, memo:String, locked:String, secret:String, trace:String }
+fn init()->State {State{title:"A😀B".into(),memo:"A\nB".into(),locked:"Lock".into(),secret:"Pass".into(),trace:String::new()}}
+impl State {
+    fn cancel(&mut self) {self.trace.push('X');}
+    fn before(&mut self) {self.trace.push('B');}
+    fn seen(&mut self,e:InputEvent) {
+        assert!(!e.is_composing());
+        self.trace.push('I');
+    }
+    fn change(&mut self) {self.trace.push('C');}
+    fn write(&mut self,e:KeyboardEvent) {
+        let el=e.target().as_element().unwrap();
+        let value=if e.keyboard().key=="PageUp" {"Local"} else {"A😀B"};
+        assert!(el.set_value(value));
+        self.trace.push('W');
+    }
+}
+</script>
+<template>
+  <window width="740px" height="450px">
+    <input aria-label="Field" v-model="title" @beforeinput.prevent.once="cancel()" @input="seen" @change="change()"/>
+    <input aria-label="Script" :value="locked" @keydown.prevent="write" @beforeinput="before()" @input="seen" @change="change()"/>
+    <textarea aria-label="Memo" v-model="memo" @beforeinput="before()" @input="seen" @change="change()"/>
+    <input aria-label="Locked" readonly v-model="locked" @input="seen"/>
+    <input aria-label="Password" type="password" v-model="secret" @input="seen"/>
+    <button>End</button>
+    <text>Events {{ trace }}!</text>
+    <text>Title {{ title }}!</text>
+  </window>
+</template>

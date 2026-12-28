@@ -1,0 +1,62 @@
+[
+  {
+    "click": "Fire"
+  },
+  {
+    "tree": true
+  },
+  {
+    "assertVisible": "LogFTP"
+  },
+  {
+    "click": "Switch"
+  },
+  {
+    "click": "Fire"
+  },
+  {
+    "tree": true
+  },
+  {
+    "assertVisible": "LogPT"
+  },
+  {
+    "click": "Insert"
+  },
+  {
+    "click": "Fire"
+  },
+  {
+    "tree": true
+  },
+  {
+    "assertVisible": "LogPT"
+  },
+  {
+    "click": "Switch"
+  },
+  {
+    "click": "Fire"
+  },
+  {
+    "tree": true
+  },
+  {
+    "assertVisible": "LogPT"
+  },
+  {
+    "click": "Insert"
+  },
+  {
+    "click": "Insert"
+  },
+  {
+    "click": "Fire"
+  },
+  {
+    "tree": true
+  },
+  {
+    "assertVisible": "LogPT"
+  }
+]

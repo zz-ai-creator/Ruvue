@@ -1,0 +1,16 @@
+<script lang="rust">
+struct Props { items:Vec<String> }
+#[derive(Default)]
+struct State {}
+enum Emit { Dismiss(String) }
+fn props_changed(_state:&mut State,_props:&Props,_tasks:&mut Tasks<State>) {}
+impl State {
+    fn dismiss(&self, event:PointerEvent, props:&Props, tasks:&mut Tasks<Self>)->Vec<Emit>{
+        if event.default_prevented() || props.items.len()!=2 {return vec![];}
+        let doc=tasks.host().document();
+        doc.get_element_by_id(&props.items[1]).unwrap().focus();
+        vec![Emit::Dismiss(props.items[0].clone())]
+    }
+}
+</script>
+<template><ul role="list" @click="dismiss"><slot/></ul></template>

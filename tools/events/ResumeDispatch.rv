@@ -1,0 +1,31 @@
+<template><window width="400px" height="250px">
+ <div @notify="bubble"><span id="port" @notify="receive">Target</span></div>
+ <button @click="send">Send</button>
+ <text>Log {{ log }}.</text>
+</window></template>
+<script lang="rust">
+#[derive(Default)]
+struct State { log:String }
+impl State {
+ fn send(&mut self,event:Event,tasks:&mut Tasks<Self>) {
+    let el=tasks.host().document().get_element_by_id("port").unwrap();
+    self.log.push('S');
+    tasks.dispatch_event(&el,"notify","1".into(),EventInit{bubbles:true,cancelable:true,composed:false},move |state,accepted|{
+        assert_eq!(event.event_type(),"click");
+        assert_eq!(event.event_phase(),2);
+        assert!(!event.default_prevented());
+        assert!(event.target().as_element().unwrap().is_connected());
+        state.log.push(if accepted.unwrap(){'Y'}else{'N'});
+    }).unwrap();
+    tasks.dispatch_event(&el,"notify","2".into(),EventInit::default(),|state,accepted|{
+        state.log.push(if accepted.unwrap(){'Y'}else{'N'});
+    }).unwrap();
+ }
+ fn receive(&mut self,e:Event){
+    assert_eq!(e.target().as_element().unwrap().id(),"port");
+    self.log.push_str(e.detail());
+    e.prevent_default();
+ }
+ fn bubble(&mut self,e:Event){assert!(e.default_prevented());self.log.push('B');}
+}
+</script>

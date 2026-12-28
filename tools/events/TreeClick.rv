@@ -1,0 +1,36 @@
+<template>
+  <window width="360px" height="300px">
+    <div role="tree" aria-label="Files" @keydown="outer" @click="clicked" @change="changed" @input="input">
+      <div role="treeitem" tabindex="0" aria-label="Projects" @keydown="key">
+        <input id="check" type="checkbox" aria-label="Check" tabindex="-1" :checked="selected"/>
+      </div>
+    </div>
+    <span>Log{{ log }}!</span>
+  </window>
+</template>
+<script lang="rust">
+#[derive(Default)]
+struct State { selected:bool, log:String }
+impl State {
+    fn key(&mut self,e:KeyboardEvent,tasks:&mut Tasks<Self>){
+        if e.keyboard().key==" " {
+            e.prevent_default();
+            self.log.push('K');
+            let check=tasks.host().document().get_element_by_id("check").unwrap();
+            assert!(check.is_connected());
+            self.log.push('Q');
+            check.click();
+            assert_eq!(check.checked(),Some(self.selected));
+            assert!(self.log.ends_with('C') || self.log.ends_with('D'));
+        }
+    }
+    fn outer(&mut self,e:KeyboardEvent){ if e.keyboard().key==" " { self.log.push('B'); } }
+    fn clicked(&mut self,e:PointerEvent){
+        self.log.push(if !e.is_trusted() && e.cancelable() && e.target().checked==Some(true){'C'}else{'?'});
+        if self.log.len()==3 {e.prevent_default();}
+        if e.pointer().pointer_id == -1 { e.target().as_element().unwrap().click(); }
+    }
+    fn input(&mut self,_e:Event){ self.log.push('I'); }
+    fn changed(&mut self,e:Event){self.selected=e.target().checked.unwrap();self.log.push('D');}
+}
+</script>

@@ -11,9 +11,9 @@ out.mkdir(parents=True, exist_ok=True)
 entry = out / "Directory.rv"
 source = Path("examples/host-api/Collections.rv").read_text(encoding="utf8")
 entry.write_text(source.replace("<text>{{ status }}", """
-    <button @click="on">Enable</button><button @click="off">Disable</button>
-    <button @click="start">Start</button><button @click="end">End</button>
-    <button @click="forward">Forward</button><button @click="reverse">Reverse</button>
+    <button @click="on()">Enable</button><button @click="off()">Disable</button>
+    <button @click="start()">Start</button><button @click="end()">End</button>
+    <button @click="forward()">Forward</button><button @click="reverse()">Reverse</button>
     <text>{{ status }}""").replace("impl State {", """impl State {
     fn forward(&mut self,tasks:&mut Tasks<Self>){ tasks.host().document().get_element_by_id("rows").unwrap().collection(rows(false)); }
     fn reverse(&mut self,tasks:&mut Tasks<Self>){ tasks.host().document().get_element_by_id("rows").unwrap().collection(rows(true)); }

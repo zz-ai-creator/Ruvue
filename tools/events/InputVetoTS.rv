@@ -1,8 +1,8 @@
 <script setup lang="ts">
 const title=ref("")
 const log=ref("")
-function block(data){log.value+=" blocked-"+data}
-function seen(value){log.value+=" "+value+"/"+title.value}
+function block(data:string|null){log.value+=" blocked-"+data}
+function seen(value:string){log.value+=" "+value+"/"+title.value}
 </script>
 <template>
  <window width="480px" height="220px">

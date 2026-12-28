@@ -1,0 +1,23 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { hidden: bool }
+impl State {
+    fn hide(&mut self) { self.hidden = true; }
+}
+</script>
+<template>
+  <window width="320px" height="200px">
+    <button id="first">First</button>
+    <div v-show="!hidden"><button @click="hide()">Hide</button></div>
+    <button>Last</button>
+  </window>
+</template>
+<style>
+button { width: 144px; height: 32px; background: #ffffff; }
+button:focus-visible { outline: none; }
+button:focus:input-modality(keyboard) {
+  background: #77bb99;
+  border: 1px solid #000000;
+  box-shadow: 0 0 0 1px #000000 inset;
+}
+</style>

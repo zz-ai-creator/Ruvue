@@ -55,5 +55,14 @@
   },
   {
     "assertVisible": "Value:Ada!"
+  },
+  {
+    "focus": "Probe"
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "assertVisible": "Log C Ifirst C Ilast K C Ssend K C K C R K R K C C!"
   }
 ]

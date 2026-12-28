@@ -6,7 +6,7 @@ function moving(){message.value += "M"}
 function finish(){message.value += "F"}
 function enter(){message.value += "E"}
 function accept(){message.value += "A"}
-function receive(x){message.value += "D"+x}
+function receive(x:number){message.value += "D"+x}
 </script>
 <template>
   <window width="640px" height="200px">

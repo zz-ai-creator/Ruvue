@@ -10,6 +10,8 @@ use std::{
     time::Instant,
 };
 
+#[doc(hidden)]
+pub mod listener;
 #[cfg(test)]
 mod tests;
 
@@ -89,7 +91,24 @@ struct Registry {
     frames: Vec<usize>,
 }
 
+/// Test-only snapshot. Live DOM objects never leave the worker.
+#[doc(hidden)]
+pub struct ScenarioEmission {
+    pub module: usize,
+    pub site: usize,
+    pub key: String,
+    pub name: String,
+    pub args: Vec<crate::view::Scalar>,
+    pub event_type: Option<String>,
+}
+
+struct ScenarioTrace {
+    redact: bool,
+    entries: Mutex<Vec<ScenarioEmission>>,
+}
+
 struct Shared {
+    trace: std::sync::OnceLock<ScenarioTrace>,
     app: crate::app::Host,
     graphics: crate::graphics::GraphicsPort,
     registry: Mutex<Registry>,
@@ -110,6 +129,34 @@ impl Default for TaskPort {
     }
 }
 impl TaskPort {
+    /// Called by the offline scenario runner before mounting the worker.
+    #[doc(hidden)]
+    pub fn enable_emission_trace(&self, redact: bool) {
+        self.0.trace.get_or_init(|| ScenarioTrace {
+            redact,
+            entries: Mutex::default(),
+        });
+    }
+    #[doc(hidden)]
+    pub fn take_emission_trace(&self) -> Vec<ScenarioEmission> {
+        self.0
+            .trace
+            .get()
+            .map(|log| std::mem::take(&mut *log.entries.lock().unwrap()))
+            .unwrap_or_default()
+    }
+    pub(crate) fn tracing_emissions(&self) -> bool {
+        self.0.trace.get().is_some()
+    }
+    pub(crate) fn record_emission(&self, entry: impl FnOnce(bool) -> ScenarioEmission) {
+        if let Some(log) = self.0.trace.get() {
+            let mut entries = log.entries.lock().unwrap();
+            // The extra entry signals overflow at the next CLI checkpoint.
+            if entries.len() <= 256 {
+                entries.push(entry(log.redact));
+            }
+        }
+    }
     pub fn host(&self) -> &crate::app::Host {
         &self.0.app
     }
@@ -118,6 +165,7 @@ impl TaskPort {
     }
     pub fn new(wake: impl Fn() + Send + Sync + 'static) -> Self {
         Self(Arc::new(Shared {
+            trace: Default::default(),
             run: Default::default(),
             graphics: Default::default(),
             app: Default::default(),
@@ -345,6 +393,64 @@ fn delay(ms: u64) -> Outcome<u64> {
     }
 }
 impl<S> Tasks<S> {
+    #[doc(hidden)]
+    pub fn owns_listener(&self, owner: &Arc<Key>) -> bool {
+        Arc::ptr_eq(&self.owner, owner)
+    }
+    /// Resume inside this listener after HTML activation, including any rollback.
+    /// Successful completion does not indicate whether the click was canceled.
+    pub fn click(
+        &mut self,
+        node: &crate::app::WebElement,
+        apply: impl FnOnce(&mut S, Result<(), crate::app::WebError>) + 'static,
+    ) -> crate::Result<()>
+    where
+        S: 'static,
+    {
+        let event = crate::events::dom::Event::current()?;
+        let owner = self.owner.clone();
+        let dispatch = crate::ListenerDispatch::<crate::native_view::NativeView>::after_click(
+            node,
+            move |view, result| {
+                view.resume_listener::<S>(&owner, move |state, _| {
+                    apply(state, result.map(|_| ()));
+                    Ok(Vec::new())
+                })
+            },
+        )?;
+        event.enqueue_dispatch(dispatch)
+    }
+
+    /// Return from the action after scheduling. The continuation runs inside
+    /// the same event, with a fresh state borrow and dispatchEvent's result.
+    pub fn dispatch_event(
+        &mut self,
+        node: &crate::app::WebElement,
+        name: &str,
+        detail: String,
+        init: crate::events::EventInit,
+        apply: impl FnOnce(&mut S, Result<bool, crate::app::WebError>) + 'static,
+    ) -> crate::Result<()>
+    where
+        S: 'static,
+    {
+        let event = crate::events::dom::Event::current()?;
+        let owner = self.owner.clone();
+        let dispatch = crate::ListenerDispatch::<crate::native_view::NativeView>::custom(
+            node,
+            name,
+            detail,
+            init,
+            move |view, accepted| {
+                view.resume_listener::<S>(&owner, move |state, _| {
+                    apply(state, accepted);
+                    Ok(Vec::new())
+                })
+            },
+        )?;
+        event.enqueue_dispatch(dispatch)
+    }
+
     pub fn host(&self) -> &crate::app::Host {
         self.port.host()
     }
@@ -414,12 +520,27 @@ impl<S> Tasks<S> {
         self
     }
     /// Register a synchronous document listener owned by this component.
+    /// Wheel listeners default to passive. Use listen_document_with_passive to override.
     /// Reusing the task key replaces the registration. Unmount cancels it.
     pub fn listen_document(
         &mut self,
         key: &'static str,
         event: &str,
         capture: bool,
+        action: &'static str,
+    ) -> Outcome<()> {
+        let passive = ruvue_web::events::DEFAULT_PASSIVE_TYPES.contains(&event);
+        self.listen_document_with_passive(key, event, capture, passive, action)
+    }
+
+    /// Register a document listener with an explicit passive flag.
+    /// Use false to request cancellation of a cancelable wheel event.
+    pub fn listen_document_with_passive(
+        &mut self,
+        key: &'static str,
+        event: &str,
+        capture: bool,
+        passive: bool,
         action: &'static str,
     ) -> Outcome<()> {
         let kind = crate::events::Kind::parse(event).ok_or(TaskError::Unavailable)?;
@@ -436,6 +557,7 @@ impl<S> Tasks<S> {
                 action,
                 kind,
                 capture,
+                passive,
             });
         self.document.insert(key, id);
         Ok(())

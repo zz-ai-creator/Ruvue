@@ -1,0 +1,29 @@
+[
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "Leaf"
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "assertVisible": "LogK!"
+  },
+  {
+    "clickAt": [
+      10,
+      10
+    ]
+  },
+  {
+    "assertVisible": "LogKTB!"
+  },
+  {
+    "click": "Verify"
+  },
+  {
+    "assertVisible": "LogKTBR!"
+  }
+]

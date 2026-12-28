@@ -73,9 +73,10 @@ a local element. Use one to four `px` or `%` margins such as `10px -5%`.
 Each magnitude is limited to 1,000,000. Up to 128 thresholds in [0, 1]
 are accepted. The default is zero. Intersection uses rectangular clipping.
 
-The [TypeScript declarations](../types/ruvue.d.ts) currently expose only
-`observe(target)`, `borderBoxSize` on size entries and `null` for the root.
-Use the declared subset for type-checked consumers.
+The [TypeScript declarations](../types/ruvue.d.ts) accept the same box
+options and local intersection roots. Check whether `contentRect`,
+`contentBoxSize` and `devicePixelContentBoxSize` are present before reading
+them. The default intersection root is `null` (the viewport).
 
 Accurate offscreen measurements require
 Ruvis capabilities `layout-boxes` and `intersection-geometry` revision 1.

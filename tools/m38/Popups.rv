@@ -1,5 +1,5 @@
 <template>
-  <window @keydown.delete.prevent="remove" @keydown.escape.prevent="restore" width="360px" height="280px">
+  <window @keydown.delete.prevent="remove()" @keydown.escape="restore" width="360px" height="280px">
     <div id="results" windowing="fixed" class="viewport">
       <PopupRow v-for="item in items" :key="item.id" :label="item.label" @inspect="show"/>
     </div>
@@ -20,7 +20,9 @@ impl State {
     fn show(&mut self, label:String){ self.selected=label; self.opened=true; }
     fn hide(&mut self){ self.opened=false; }
     fn remove(&mut self){self.items.retain(|row|row.id != 0);}
-    fn restore(&mut self){
+    fn restore(&mut self, event: KeyboardEvent) {
+        if self.opened { return; }
+        event.prevent_default();
         if !self.items.iter().any(|row|row.id==0){
             self.items.insert(0, Item{id:0,label:"Row 0".into()});
         }

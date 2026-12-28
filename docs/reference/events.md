@@ -8,15 +8,21 @@ A declared component event goes to the direct parent. Emitting it does not start
 
 The Rust [collection example](../../tools/events/CollectionHost.rv) passes ordered pairs as `Vec<(String, String)>` and returns selected values as `Vec<String>`. Optional inputs distinguish omission from an empty list. [Forwarding an optional prop](../../tools/events/OptionalForward.rv) preserves explicit false. Collection arguments currently require Rust components on both sides.
 
-Partial integration. projected lists compiler projections, native-click covers ordinary elements, native controls and explicit ARIA buttons. Independent focus and keyboard behavior on div requires element-behavior 1, controlled-value covers controlled editors. For focus and pointer boundary events, Rust projects `$event.relatedTarget.id` as an empty string if the node is absent or has no ID. In JS/TS methods, use `event.relatedTarget?.id` to distinguish a null target from an empty ID. For text controls change exposes target.value on commit. For checkboxes and radios, click, input and change expose target.checked, target.indeterminate and [target.value](../../tools/events/ChoiceValue.rv) via choiceFields. The default value is on and stays unchanged when unchecked. router-only verifies dispatch alone. On ordinary elements with popover, beforetoggle is cancelable only when opening. A state change queues toggle. The details element fires only toggle. Modal cancel and close require popup-events 1. Formdata handlers in templates receive ordered string snapshots. Native routing requires revision 1 of raw-input, activation-preview, edit-preview and motion-events, available in registry 0.2.6. Conditional flags depend on the producer.
+Partial integration. projected lists compiler projections, native-click covers ordinary elements, native controls and explicit ARIA buttons. Independent focus and keyboard behavior on div requires element-behavior 1, controlled-value covers controlled editors. For focus and pointer boundary events, Rust projects `$event.relatedTarget.id` as an empty string if the node is absent or has no ID. In JS/TS methods, use `event.relatedTarget?.id` to distinguish a null target from an empty ID. For text controls change exposes target.value on commit. For checkboxes and radios, click, input and change expose target.checked, target.indeterminate and [target.value](../../tools/events/ChoiceValue.rv) via choiceFields. The default value is on and stays unchanged when unchecked. abort targets live subscribers of an aborted image load. On ordinary elements with popover, beforetoggle is cancelable only when opening. A state change queues toggle. The details element fires only toggle. Modal cancel and close require popup-events 1. Formdata handlers in templates receive ordered string snapshots. Native routing requires revision 1 of raw-input, activation-preview, edit-preview and motion-events, available in registry 0.2.6. Conditional flags depend on the producer.
 
-img-request delivers load or error for the current image. Replacing the source or unmounting discards stale results without synthesizing abort. window-size covers the window only. css-motion covers CSS animations and transitions on elements. Generated ::before and ::after boxes target the originating element. See the [delayed cancellation discrepancy](../../tools/events/README.md#generated-boxes).
+A primary press on selectable text can cancel a new selection through selectstart. Touch events track touches, targetTouches and changedTouches by initial target. Ended and canceled contacts appear only in changedTouches. Coordinates use the host viewport without a separate screen origin. See [touch](../../tools/events/TouchTS.rv).
+
+The window root emits fullscreenchange on a confirmed native state change and fullscreenerror on a rejected entry request. Both bubble and neither is cancelable. document.fullscreenElement returns the root in fullscreen and null otherwise. Only whole-window fullscreen is supported.
+
+An image request delivers load on success, error on failure, or abort when its loader cancels the current transfer. Replacing the source or unmounting discards stale results without synthesizing abort. window-size covers the window only. css-motion covers CSS animations and transitions on elements. Generated ::before and ::after boxes target the originating element. See the [delayed cancellation discrepancy](../../tools/events/README.md#generated-boxes).
 
 Synchronous standard listeners receive `type`, `target.id`, `currentTarget.id`, `eventPhase`, `timeStamp`, `bubbles`, `cancelable`, `defaultPrevented`, `isTrusted`, `composed`, `composedPath()`.
 Standalone synchronous template calls include `$event.preventDefault()`, `$event.stopPropagation()`, `$event.stopImmediatePropagation()`.
 Currently isTrusted is false. For the Chrome submit difference see [composed flag observations](../../tools/events/README.md#composed-flag).
 
 Rust method listeners such as `@click="record"` call `fn record(&mut self, e: Event)` synchronously. Use `record($event)` for explicit calls. During dispatch read `e.target()`, `e.current_target()` and `e.composed_path()`. Non-passive listeners can call `e.prevent_default()` on cancelable events. See [Rust](../../tools/events/Snapshot.rv) and [component forwarding](../../tools/events/LiveParent.rv).
+
+In a Rust listener, [CurrentClick](../../tools/events/CurrentClick.rv) finds one control through a sibling and through the parent’s children. [LookupClick](../../tools/events/LookupClick.rv) uses a single-argument `and_then` method projection and a borrowed literal index. Each click returns after cancellation or activation. If the compiler cannot trace the element to the current listener, read the outcome in a `tasks.click` callback.
 
 Components can forward an active event synchronously. The [controlled component](../../tools/events/ControlledField.rv) uses `Emit::Change(event, value)`. The immediate subscriber receives the original event plus a separate value. The component notification does not bubble. JS and TS retain event identity across phases and clear the path after dispatch.
 
@@ -50,8 +56,8 @@ Method listeners support ordered form strings, plain-text clipboard operations a
 | mouseenter | MouseEvent | element | No | No | False | native-input | projected | clientX, clientY, button, buttons, shiftKey, ctrlKey, altKey, metaKey, detail, relatedTarget.id, movementX, movementY, x, y |
 | mouseleave | MouseEvent | element | No | No | False | native-input | projected | clientX, clientY, button, buttons, shiftKey, ctrlKey, altKey, metaKey, detail, relatedTarget.id, movementX, movementY, x, y |
 | wheel | WheelEvent | element | Yes | Conditional | True | native-input | projected | clientX, clientY, deltaX, deltaY, deltaMode, deltaZ, shiftKey, ctrlKey, altKey, metaKey, x, y |
-| keydown | KeyboardEvent | focus | Yes | Yes | True | native-input | projected | key, code, repeat, isComposing, shiftKey, ctrlKey, altKey, metaKey |
-| keyup | KeyboardEvent | focus | Yes | Yes | True | native-input | projected | key, code, repeat, isComposing, shiftKey, ctrlKey, altKey, metaKey |
+| keydown | KeyboardEvent | focus | Yes | Yes | True | native-input | projected | key, code, repeat, isComposing, shiftKey, ctrlKey, altKey, metaKey, location |
+| keyup | KeyboardEvent | focus | Yes | Yes | True | native-input | projected | key, code, repeat, isComposing, shiftKey, ctrlKey, altKey, metaKey, location |
 | focus | FocusEvent | focus | No | No | True | native-input | projected | relatedTarget.id |
 | blur | FocusEvent | focus | No | No | True | native-input | projected | relatedTarget.id |
 | focusin | FocusEvent | focus | Yes | No | True | native-input | projected | relatedTarget.id |
@@ -86,7 +92,7 @@ Method listeners support ordered form strings, plain-text clipboard operations a
 | dragleave | DragEvent | drop-target | Yes | No | True | activation | projected | clientX, clientY, dataTransfer, dataTransfer.effectAllowed, dataTransfer.dropEffect, shiftKey, ctrlKey, altKey, metaKey, button, buttons, detail, x, y |
 | load | Event | resource | No | No | False | render-resource | img-request | target.id |
 | error | Event | resource | No | No | False | render-resource | img-request | target.id |
-| abort | Event | resource | No | No | False | render-resource | router-only | target.id |
+| abort | Event | resource | No | No | False | render-resource | img-request-cancellation | target.id |
 | resize | Event | window | No | No | False | render-resource | window-size |  |
 | transitionrun | TransitionEvent | element | Yes | No | False | render-resource | css-motion | propertyName, elapsedTime, pseudoElement |
 | transitionstart | TransitionEvent | element | Yes | No | False | render-resource | css-motion | propertyName, elapsedTime, pseudoElement |
@@ -97,6 +103,13 @@ Method listeners support ordered form strings, plain-text clipboard operations a
 | animationend | AnimationEvent | element | Yes | No | False | render-resource | css-motion | animationName, elapsedTime, pseudoElement |
 | animationcancel | AnimationEvent | element | Yes | No | False | render-resource | css-motion | animationName, elapsedTime, pseudoElement |
 | search | Event | editing | Yes | No | False | editing-form | search-box=1; search-clear=1 for Escape | target.value |
+| selectstart | Event | selection | Yes | Yes | False | editing-form | selectable-text-preview |  |
+| touchstart | TouchEvent | element | Yes | Conditional | True | native-input | touch-contacts | shiftKey, ctrlKey, altKey, metaKey, touches.length, targetTouches.length, changedTouches.length |
+| touchmove | TouchEvent | element | Yes | Conditional | True | native-input | touch-contacts | shiftKey, ctrlKey, altKey, metaKey, touches.length, targetTouches.length, changedTouches.length |
+| touchend | TouchEvent | element | Yes | Yes | True | native-input | touch-contacts | shiftKey, ctrlKey, altKey, metaKey, touches.length, targetTouches.length, changedTouches.length |
+| touchcancel | TouchEvent | element | Yes | No | True | native-input | touch-contacts | shiftKey, ctrlKey, altKey, metaKey, touches.length, targetTouches.length, changedTouches.length |
+| fullscreenchange | Event | window | Yes | No | True | render-resource | window-fullscreen |  |
+| fullscreenerror | Event | window | Yes | No | True | render-resource | window-fullscreen |  |
 
 ## Event field types and units
 
@@ -111,6 +124,7 @@ These types describe the interface. See Projected fields above for template acce
 | button | number | — |
 | buttons | number | — |
 | cancelable | boolean | — |
+| changedTouches | TouchList | — |
 | clientX | number | CSS px |
 | clientY | number | CSS px |
 | clipboardData | DataTransfer or null | — |
@@ -158,7 +172,9 @@ These types describe the interface. See Projected fields above for template acce
 | source | Element or null | — |
 | submitter | HTMLElement or null | — |
 | target | EventTarget or null | — |
+| targetTouches | TouchList | — |
 | timeStamp | number | ms |
+| touches | TouchList | — |
 | type | string | — |
 | width | number | CSS px |
 | x | number | CSS px |

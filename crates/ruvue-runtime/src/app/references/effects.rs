@@ -1,8 +1,22 @@
 use super::*;
 
+type MutationSnapshot = std::collections::BTreeMap<u64, Vec<(u64, Vec<Option<String>>)>>;
+
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum ObservationKind {
+    /// Coalesced changes to direct element children in logical DOM order.
+    ChildList,
+    /// Observe committed element child lists and selected attributes throughout the subtree.
+    Subtree {
+        attribute_filter: Vec<String>,
+    },
+    #[doc(hidden)]
+    #[serde(skip)]
+    SubtreeSnapshot(Vec<String>, MutationSnapshot),
+    #[doc(hidden)]
+    #[serde(skip)]
+    ChildSnapshot(Vec<u64>),
     Resize,
     BorderBox,
     DevicePixelContentBox,
@@ -40,7 +54,18 @@ impl ObservationKind {
     }
     pub fn valid(&self) -> bool {
         match self {
-            Self::Resize | Self::BorderBox | Self::DevicePixelContentBox => true,
+            Self::Subtree { attribute_filter } | Self::SubtreeSnapshot(attribute_filter, _) => {
+                attribute_filter.len() <= 32
+                    && attribute_filter.iter().all(|key| {
+                        matches!(key.as_str(), "disabled" | "tabindex" | "role" | "id")
+                            || (key.starts_with("data-") && key.len() > 5)
+                    })
+            }
+            Self::ChildList
+            | Self::ChildSnapshot(_)
+            | Self::Resize
+            | Self::BorderBox
+            | Self::DevicePixelContentBox => true,
             Self::Intersection {
                 thresholds, margin, ..
             } => {
@@ -79,7 +104,11 @@ impl LayoutSubscription {
     }
     pub fn intersection_margin(&self, width: f32) -> Option<[f32; 4]> {
         match &self.kind {
-            ObservationKind::Resize
+            ObservationKind::ChildList
+            | ObservationKind::ChildSnapshot(_)
+            | ObservationKind::Subtree { .. }
+            | ObservationKind::SubtreeSnapshot(..)
+            | ObservationKind::Resize
             | ObservationKind::BorderBox
             | ObservationKind::DevicePixelContentBox => None,
             ObservationKind::Intersection { margin, .. } => {
@@ -90,7 +119,11 @@ impl LayoutSubscription {
     pub fn root_bounds(&self, [w, h]: [f32; 2]) -> DomRect {
         let (w, h) = (f64::from(w), f64::from(h));
         let [top, right, bottom, left] = match &self.kind {
-            ObservationKind::Resize
+            ObservationKind::ChildList
+            | ObservationKind::ChildSnapshot(_)
+            | ObservationKind::Subtree { .. }
+            | ObservationKind::SubtreeSnapshot(..)
+            | ObservationKind::Resize
             | ObservationKind::BorderBox
             | ObservationKind::DevicePixelContentBox => [0.; 4],
             ObservationKind::Intersection { margin, .. } => margin.map(|m| m.pixels(w)),
@@ -114,7 +147,11 @@ impl LayoutSubscription {
                 intersection_ratio: 0.,
                 is_intersecting: false,
             }),
-            ObservationKind::Resize
+            ObservationKind::ChildList
+            | ObservationKind::ChildSnapshot(_)
+            | ObservationKind::Subtree { .. }
+            | ObservationKind::SubtreeSnapshot(..)
+            | ObservationKind::Resize
             | ObservationKind::BorderBox
             | ObservationKind::DevicePixelContentBox => {
                 // No initial notification for a box that has never existed.
@@ -135,8 +172,56 @@ impl LayoutSubscription {
             }
         }
     }
+    pub fn observes_children(&self) -> bool {
+        matches!(
+            self.kind,
+            ObservationKind::ChildList
+                | ObservationKind::ChildSnapshot(_)
+                | ObservationKind::Subtree { .. }
+                | ObservationKind::SubtreeSnapshot(..)
+        )
+    }
+    pub fn subtree_filter(&self) -> Option<&[String]> {
+        match &self.kind {
+            ObservationKind::Subtree { attribute_filter }
+            | ObservationKind::SubtreeSnapshot(attribute_filter, _) => Some(attribute_filter),
+            _ => None,
+        }
+    }
+    pub fn sample_subtree(&mut self, next: MutationSnapshot, time: f64) {
+        match &mut self.kind {
+            ObservationKind::SubtreeSnapshot(_, old) if *old != next => {
+                *old = next;
+                self.notify_mutation(time)
+            }
+            ObservationKind::Subtree { attribute_filter } => {
+                self.kind = ObservationKind::SubtreeSnapshot(std::mem::take(attribute_filter), next)
+            }
+            _ => {}
+        }
+    }
+    pub fn sample_children(&mut self, children: Vec<u64>, time: f64) {
+        let ObservationKind::ChildSnapshot(old) = &mut self.kind else {
+            self.kind = ObservationKind::ChildSnapshot(children);
+            return;
+        };
+        if *old != children {
+            *old = children;
+            self.notify_mutation(time);
+        }
+    }
+    fn notify_mutation(&mut self, time: f64) {
+        let mut change = LayoutObservation::clipped(DomRect::new(0., 0., 0., 0.), [0., 0.]);
+        change.time = time;
+        change.rect = None;
+        self.pending = Some(change);
+    }
     pub fn sample(&mut self, next: LayoutObservation) {
         let changed = self.last.is_none_or(|prev| match &self.kind {
+            ObservationKind::ChildList
+            | ObservationKind::ChildSnapshot(_)
+            | ObservationKind::Subtree { .. }
+            | ObservationKind::SubtreeSnapshot(..) => false,
             ObservationKind::Resize => {
                 let size =
                     |r: LayoutObservation| r.content_rect.or(r.rect).map(|b| (b.width, b.height));
@@ -246,6 +331,30 @@ impl WebElement {
         })
     }
     pub fn observe(&self, kind: ObservationKind) -> Option<LayoutObserver> {
+        if !kind.valid() {
+            return None;
+        }
+        let kind = if let ObservationKind::Subtree { attribute_filter } = kind {
+            let mut snapshot = MutationSnapshot::new();
+            let mut stack = vec![self.clone()];
+            while let Some(node) = stack.pop() {
+                let attrs = attribute_filter
+                    .iter()
+                    .map(|name| node.get_attribute(name))
+                    .collect();
+                let children = node.host.find(node.instance, WebOp::Children).ok()?;
+                let mut row = vec![(node.instance, attrs)];
+                row.extend(children.iter().map(|c| (c.instance, Vec::new())));
+                snapshot.insert(node.instance, row);
+                stack.extend(children);
+            }
+            ObservationKind::SubtreeSnapshot(attribute_filter, snapshot)
+        } else if matches!(kind, ObservationKind::ChildList) {
+            let initial = self.host.find(self.instance, WebOp::Children).ok()?;
+            ObservationKind::ChildSnapshot(initial.into_iter().map(|e| e.instance).collect())
+        } else {
+            kind
+        };
         if let WebValue::Number(n) = self.call(WebOp::Observe(kind, 0)) {
             Some(LayoutObserver {
                 target: self.clone(),

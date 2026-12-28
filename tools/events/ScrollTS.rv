@@ -1,9 +1,13 @@
 <script setup lang="ts">
 const status=ref("")
-function notice(e){
-    status.value+=" C"+e.target.scrollLeft+"/"+e.target.scrollTop+"/"+e.currentTarget.scrollTop
+function notice(e:Event){
+  if(!e.target || !("scrollTop" in e.target) || !("scrollLeft" in e.target))throw Error("Unexpected target")
+  if(!e.currentTarget || !("scrollTop" in e.currentTarget) || !("scrollLeft" in e.currentTarget))throw Error("Unexpected currentTarget")
+  status.value+=" C"+e.target.scrollLeft+"/"+e.target.scrollTop+"/"+e.currentTarget.scrollTop
 }
-function end(e){status.value+=" E"+e.target.scrollTop}
+function end(e:Event){
+  if(!e.target || !("scrollTop" in e.target) || !("scrollLeft" in e.target))throw Error("Unexpected target")
+  status.value+=" E"+e.target.scrollTop}
 function bubble(){status.value+=" unexpected"}
 </script>
 <template>

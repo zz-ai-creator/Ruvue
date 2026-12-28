@@ -1,0 +1,27 @@
+<template>
+<window width="340px" height="220px">
+ <div id="owner" :aria-owns="relations" @keydown="delegated">
+   <button :role="kind" :aria-selected="selected" :aria-pressed="pressed" @click="toggle()">Ben</button>
+   <div role="button" aria-label="Open People" :aria-expanded="open" @click="toggle()">Open</div>
+ </div>
+ <div id="choices" role="listbox" aria-label="People">
+  <div role="option" aria-selected="false">Ada</div>
+ </div>
+ <button>After</button>
+ <text>Log{{ log }}!</text>
+</window>
+</template>
+<script lang="rust">
+#[derive(Default)]
+struct State { open:bool, log:String }
+impl State {
+ fn relations(&self)->Option<String>{self.open.then(||"choices".into())}
+ fn kind(&self)->String{if self.open{"option"}else{"button"}.into()}
+ fn pressed(&self)->Option<bool>{(!self.open).then_some(false)}
+ fn selected(&self)->Option<bool>{self.open.then_some(false)}
+ fn toggle(&mut self){self.open=!self.open;self.log.push('C');}
+ fn delegated(&mut self,e:KeyboardEvent){
+  if e.keyboard().key=="ArrowLeft"{self.log.push_str(&e.current_target().unwrap().as_element().unwrap().get_attribute("aria-owns").unwrap_or_default());}
+ }
+}
+</script>

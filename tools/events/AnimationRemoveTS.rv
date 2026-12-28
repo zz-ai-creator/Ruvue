@@ -3,7 +3,7 @@ const log=ref("")
 const stopped=ref(false)
 function unexpected(){log.value+=" parent"}
 function stop(){stopped.value=true}
-function record(e){
+function record(e:AnimationEvent){
     log.value+=" "+e.type.slice(9,10)+e.animationName+e.pseudoElement+Math.round(e.elapsedTime*1000)
 }
 </script>

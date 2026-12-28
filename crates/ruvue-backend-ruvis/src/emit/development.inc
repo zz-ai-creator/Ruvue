@@ -102,7 +102,7 @@ fn decode_document(data:Wire)->Result<Document,String>{
         for s in [&b.click,&b.close,&b.reset_action]
             .into_iter().filter_map(Option::as_deref)
             .chain(b.selection.iter().flat_map(|s|s[1..].iter().map(String::as_str)))
-            .chain(b.standard.iter().map(|item|item.1.as_str()).filter(|s|!ruvue_runtime::view::event_binding::host_action(s))).chain(b.keys.iter().map(|k|k.handler.as_str())) {
+            .chain(b.standard.iter().map(|item|item.1.as_str()).filter(|s|!ruvue_runtime::view::event_binding::host_action(s))) {
             let name=/* @event_name */;
             handlers.insert(symbol(s),symbol(&name));
         }
@@ -290,18 +290,13 @@ fn template(node:&rvui::Node,block:std::rc::Rc<TemplateBlock>)->Template{
         href: b.href.bind(),href_field:b.href_field.bind(),
         query_classes: table(node.query_classes.iter().map(|(name,g,l)|(name.bind(),*g,*l))),
         class_fields: table(node.classes.iter().map(Bind::bind)),
+        data_attrs: table(b.data_attrs.iter().map(Bind::bind)),
         inline: table(b.inline.iter().map(Bind::bind)),
-        keys: table(b.keys.iter().map(|k| KeyBinding {
-            key: k.key.bind(),
-            pressed: k.pressed.bind(),
-            prevent: k.prevent.bind(),
-            handler: k.handler.bind(),
-            generation: k.generation.bind(),
-        })),
         aria_sort: b.aria_sort.bind(),
         aria_current: b.aria_current.bind(),
         aria_modal: b.aria_modal.bind(),
         skip_restore: b.skip_restore.bind(),
+        tab_origin_end: b.tab_origin_end.bind(),
         viewport_modal: b.viewport_modal.bind(),
         dismiss_clear: b.dismiss_clear.bind(),
         dismiss_within: b.dismiss_within.bind(),

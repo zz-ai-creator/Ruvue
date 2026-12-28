@@ -1,0 +1,92 @@
+[
+  {
+    "tree": true
+  },
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "X"
+  },
+  {
+    "key": "ArrowRight"
+  },
+  {
+    "tree": true
+  },
+  {
+    "assertVisible": "LogK"
+  },
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "After"
+  },
+  {
+    "pointerMove": [
+      100,
+      50
+    ]
+  },
+  {
+    "pointerDown": [
+      100,
+      50
+    ]
+  },
+  {
+    "pointerMove": [
+      225,
+      50
+    ]
+  },
+  {
+    "pointerUp": [
+      225,
+      50
+    ]
+  },
+  {
+    "tree": true
+  },
+  {
+    "contact": {
+      "id": 33,
+      "point": [
+        60,
+        50
+      ],
+      "device": "touch",
+      "phase": "start"
+    }
+  },
+  {
+    "contact": {
+      "id": 33,
+      "point": [
+        70,
+        50
+      ],
+      "device": "touch",
+      "phase": "move"
+    }
+  },
+  {
+    "contact": {
+      "id": 33,
+      "point": [
+        70,
+        50
+      ],
+      "device": "touch",
+      "phase": "cancel"
+    }
+  },
+  {
+    "tree": true
+  },
+  {
+    "assertVisible": "LogKD200x100@100,50:1pointermove225,50:1pointerup225,50:0D200x100@60,50:1pointermove70,50:1pointercancel70,50:0"
+  }
+]

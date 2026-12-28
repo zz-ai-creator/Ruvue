@@ -1,0 +1,22 @@
+<template><window width="500px" height="520px">
+ <button @click="change()">Move</button>
+ <button @click="hide()">Hide</button>
+ <div id="source">
+   <Teleport :to="place" defer><input id="edit" aria-label="Editor" v-model="value" @keydown="key"/></Teleport>
+   <Teleport to="#dest" defer><button id="second">Second</button></Teleport>
+ </div>
+ <div id="dest" v-show="!hidden"><button>Existing</button></div>
+ <div id="alt"><button>Alternate</button></div>
+ <button>End</button>
+ <text>Value {{ value }}!</text>
+</window></template>
+<script lang="rust">
+#[derive(Default)]
+struct State { value:String, alt:bool, hidden:bool }
+impl State {
+ fn place(&self)->String {if self.alt {"#alt".into()}else{"#dest".into()}}
+ fn change(&mut self){self.alt=!self.alt;}
+ fn hide(&mut self){self.hidden=!self.hidden;}
+ fn key(&mut self,event:KeyboardEvent){if event.keyboard().key=="Enter"{event.prevent_default();self.change();}}
+}
+</script>

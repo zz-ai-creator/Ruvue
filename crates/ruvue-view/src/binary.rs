@@ -79,6 +79,7 @@ pub struct Node {
     #[serde(default)]
     pub relations: Vec<[usize; 4]>,
     #[serde(default)]
+    /// Bits 0..1 encode text-transform, bit 2 preserves white space.
     pub text_case: Vec<u8>,
     pub switch: Option<(usize, String)>,
     pub bindings: Bindings,
@@ -150,7 +151,6 @@ pub struct Bindings {
     pub slot_label: Option<(bool, String)>,
     pub slot_description: Option<(bool, String)>,
     pub editor_input: Option<String>,
-    pub keys: Vec<KeyBinding>,
     pub role: Option<String>,
     #[serde(default)]
     pub authored_role: Option<String>,
@@ -170,12 +170,15 @@ pub struct Bindings {
     pub dismiss_within: bool,
     #[serde(default)]
     pub skip_restore: bool,
+    pub tab_origin_end: bool,
     pub viewport_modal: bool,
     pub expanded: Option<(bool, String)>,
     pub controls: Option<(bool, String)>,
     #[serde(default)]
     pub active_descendant: Option<(bool, String)>,
     pub aria_disabled: Option<(bool, String)>,
+    #[serde(default)]
+    pub data_attrs: Vec<(String, bool, String)>,
     pub aria_autocomplete: Option<String>,
     pub has_popup: bool,
     pub popup_gap: Option<u32>,
@@ -238,14 +241,6 @@ pub struct Bindings {
     #[serde(default)]
     pub popover: Option<[String; 3]>,
     pub popup: Option<(String, u32, u32, bool)>,
-}
-#[derive(Serialize, Deserialize)]
-pub struct KeyBinding {
-    pub key: String,
-    pub pressed: bool,
-    pub prevent: bool,
-    pub handler: String,
-    pub generation: Option<String>,
 }
 #[derive(Serialize, Deserialize)]
 pub struct Typography {
@@ -666,6 +661,19 @@ impl View {
             if node.bindings.dismiss_within && node.bindings.dismiss_clear {
                 return Err(error("conflicting backdrop focus policies"));
             }
+            if node.bindings.tab_origin_end
+                && !matches!(
+                    node.bindings.popup,
+                    Some((_, _, _, false)) if node.bindings.viewport_modal
+                )
+                && !(matches!(node.bindings.popup, Some((_, _, _, true)))
+                    && node.bindings.manual_overlay
+                    && node.bindings.overlay_trap_focus)
+            {
+                return Err(error(
+                    "tab-origin=end requires a viewport modal or a manual focus trap",
+                ));
+            }
             if node.bindings.skip_restore
                 && (!node.bindings.viewport_modal
                     || !matches!(node.bindings.popup, Some((_, _, _, false))))
@@ -759,7 +767,7 @@ impl View {
             }
             if !node.text_case.is_empty()
                 && (node.text_case.len() != self.nodes[node.style_owner.unwrap_or(i)].styles.len()
-                    || node.text_case.iter().any(|&v| v > 3))
+                    || node.text_case.iter().any(|&v| v > 7))
             {
                 return Err(error("invalid text transform table"));
             }

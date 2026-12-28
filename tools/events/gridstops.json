@@ -1,0 +1,164 @@
+[
+  {
+    "focus": "Before"
+  },
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "Name"
+  },
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "Report"
+  },
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "After"
+  },
+  {
+    "tree": true
+  },
+  {
+    "focus": "Before"
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "After"
+  },
+  {
+    "tree": true
+  },
+  {
+    "focus": "Before"
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "After"
+  },
+  {
+    "tree": true
+  },
+  {
+    "focus": "Name"
+  },
+  {
+    "assertFocused": "Name"
+  },
+  {
+    "focus": "Report"
+  },
+  {
+    "assertFocused": "Report"
+  },
+  {
+    "focus": "Before"
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "After"
+  },
+  {
+    "tree": true
+  },
+  {
+    "focus": "Before"
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "Name"
+  },
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "Report"
+  },
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "After"
+  },
+  {
+    "tree": true
+  },
+  {
+    "focus": "Before"
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "After"
+  },
+  {
+    "tree": true
+  },
+  {
+    "focus": "Name"
+  },
+  {
+    "assertFocused": "Name"
+  },
+  {
+    "focus": "Report"
+  },
+  {
+    "assertFocused": "Report"
+  },
+  {
+    "focus": "Before"
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "Name"
+  },
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "Report"
+  },
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "After"
+  },
+  {
+    "tree": true
+  }
+]

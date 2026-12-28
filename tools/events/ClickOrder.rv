@@ -1,0 +1,50 @@
+<template><window width="450px" height="280px">
+ <button id="trigger" @click="run">Run</button>
+ <input type="checkbox" id="box" aria-label="Check" :checked="selected" :indeterminate="mixed"
+    @click="press" @input="input" @change="change" @sample="sample"/>
+ <text>Log {{ log }}.</text>
+</window></template>
+<script lang="rust">
+#[derive(Default)]
+struct State { selected:bool, log:String }
+impl State {
+ fn mixed(&self)->bool{!self.selected}
+ fn run(&mut self,e:Event,tasks:&mut Tasks<Self>){
+    let node=tasks.host().document().get_element_by_id("box").unwrap();
+    self.log.push('S');
+    for detail in ["1","2"] {
+        let live=node.clone();
+        let outer=e.clone();
+        tasks.click(&node,move |state,result|{
+            assert_eq!(result,Ok(()));
+            assert_eq!(state.selected,detail=="2");
+            assert_eq!(live.checked(),Some(state.selected));
+            assert_eq!(live.indeterminate(),Some(!state.selected));
+            assert_eq!(outer.event_phase(),2);
+            assert_eq!(outer.current_target().unwrap().as_element().unwrap().id(),"trigger");
+            assert_eq!(outer.target().as_element().unwrap().id(),"trigger");
+            assert_eq!(state.log,if detail=="1"{"SC"}else{"SC1NRCID"});
+        }).unwrap();
+        tasks.dispatch_event(&node,"sample",detail.into(),Default::default(),|state,result|{
+            assert_eq!(result,Ok(true));
+            state.log.push('R');
+        }).unwrap();
+    }
+ }
+ fn press(&mut self,e:PointerEvent){
+    assert!(!e.is_trusted());
+    assert_eq!(e.target().as_element().unwrap().indeterminate(),Some(false));
+    assert_eq!(e.target().as_element().unwrap().checked(),e.target().checked);
+    self.log.push(if e.target().checked==Some(true){'C'}else{'c'});
+    if self.log=="SC"{e.prevent_default();}
+    e.target().as_element().unwrap().click();
+ }
+ fn sample(&mut self,e:Event){
+    self.log.push_str(e.detail());
+    assert_eq!(e.target().as_element().unwrap().checked(),e.target().checked);
+    self.log.push(if e.target().checked==Some(true){'Y'}else{'N'});
+ }
+ fn input(&mut self,e:Event){self.log.push('I');}
+ fn change(&mut self,e:Event){self.selected=e.target().checked.unwrap();self.log.push('D');}
+}
+</script>

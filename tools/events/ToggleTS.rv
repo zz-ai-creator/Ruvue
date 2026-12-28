@@ -1,6 +1,8 @@
 <script setup lang="ts">
 const message = ref("Log")
-function changed(e){message.value += e.source === null ? " " + e.oldState + "-" + e.newState : "X"}
+function changed(e:ToggleEvent){
+  if(!("source" in e) || (e.source!==null && (typeof e.source!=="object" || !("id" in e.source))))throw Error("Expected toggle source")
+  message.value += e.source === null ? " " + e.oldState + "-" + e.newState : "X"}
 function unexpected(){message.value += "X"}
 </script>
 <template>

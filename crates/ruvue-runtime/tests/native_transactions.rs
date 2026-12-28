@@ -900,3 +900,46 @@ fn submission_count_tracks_inflight_coalesced_batches_across_profile_drains() {
     flush(&mut w);
     assert_eq!(w.profiled_submissions(), 2);
 }
+
+#[test]
+fn scenario_trace_captures_unobserved_emissions_without_changing_delivery() {
+    use ruvue_runtime::Behavior;
+    let mut p = plan();
+    p.events.get_mut("inc").unwrap().name = "burst".into();
+    p.sites[1].model_events.insert("update-value".into(), 0);
+    let port = TaskPort::default();
+    let (mut view, _) =
+        NativeView::mount_with_tasks(&p, &[create, create, create], false, port.clone()).unwrap();
+    view.action("inc", &[]).unwrap();
+    assert!(port.take_emission_trace().is_empty());
+    port.enable_emission_trace(false);
+    view.action("inc", &[]).unwrap();
+    view.edit(2, &text("fresh")).unwrap();
+    let rows = port.take_emission_trace();
+    assert_eq!(
+        rows.iter().map(|row| row.name.as_str()).collect::<Vec<_>>(),
+        ["tick", "tick", "update-value"]
+    );
+    assert_eq!(rows[2].args, [Scalar::String("fresh".into())]);
+    assert!(rows.iter().all(|row| row.site == 1 && row.key.is_empty()));
+    assert!(port.take_emission_trace().is_empty());
+    for _ in 0..130 {
+        view.action("inc", &[]).unwrap();
+    }
+    assert_eq!(port.take_emission_trace().len(), 257);
+    view.action("inc", &[]).unwrap();
+    assert_eq!(port.take_emission_trace().len(), 2);
+
+    let port = TaskPort::default();
+    port.enable_emission_trace(true);
+    let (mut view, _) =
+        NativeView::mount_with_tasks(&p, &[create, create, create], false, port.clone()).unwrap();
+    view.edit(2, &text("private")).unwrap();
+    let rows = port.take_emission_trace();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].name, "update-value");
+    assert_eq!(
+        rows[0].args,
+        [Scalar::Absent(ruvue_runtime::view::Type::String)]
+    );
+}

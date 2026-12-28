@@ -69,6 +69,13 @@ export interface NativeEventMap {
   animationend: AnimationEvent;
   animationcancel: AnimationEvent;
   search: Event;
+  selectstart: Event;
+  touchstart: TouchEvent;
+  touchmove: TouchEvent;
+  touchend: TouchEvent;
+  touchcancel: TouchEvent;
+  fullscreenchange: Event;
+  fullscreenerror: Event;
 }
 export type NativeListener<K extends keyof NativeEventMap> = (event: NativeEventMap[K]) => void;
 export interface ProjectedEventKeys {
@@ -141,4 +148,11 @@ export interface ProjectedEventKeys {
   animationend: "animationName" | "elapsedTime" | "pseudoElement";
   animationcancel: "animationName" | "elapsedTime" | "pseudoElement";
   search: never;
+  selectstart: never;
+  touchstart: "shiftKey" | "ctrlKey" | "altKey" | "metaKey" | "touches" | "targetTouches" | "changedTouches";
+  touchmove: "shiftKey" | "ctrlKey" | "altKey" | "metaKey" | "touches" | "targetTouches" | "changedTouches";
+  touchend: "shiftKey" | "ctrlKey" | "altKey" | "metaKey" | "touches" | "targetTouches" | "changedTouches";
+  touchcancel: "shiftKey" | "ctrlKey" | "altKey" | "metaKey" | "touches" | "targetTouches" | "changedTouches";
+  fullscreenchange: never;
+  fullscreenerror: never;
 }

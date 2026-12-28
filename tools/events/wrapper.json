@@ -1,0 +1,38 @@
+[
+  {
+    "click": "Leaf"
+  },
+  {
+    "assertVisible": "Log123!"
+  },
+  {
+    "click": "Inspect"
+  },
+  {
+    "assertVisible": "Log123/!"
+  },
+  {
+    "click": "Leaf"
+  },
+  {
+    "assertVisible": "Log123/123!"
+  },
+  {
+    "click": "Inspect"
+  },
+  {
+    "assertVisible": "Log123/123/!"
+  },
+  {
+    "click": "Leaf"
+  },
+  {
+    "assertVisible": "Log123/123/123!"
+  },
+  {
+    "click": "Inspect"
+  },
+  {
+    "assertVisible": "Log123/123/123/!"
+  }
+]

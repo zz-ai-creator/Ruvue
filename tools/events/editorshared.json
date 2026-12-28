@@ -1,0 +1,194 @@
+[
+  {
+    "advanceMs": 48
+  },
+  {
+    "tree": true
+  },
+  {
+    "click": "Script"
+  },
+  {
+    "advanceMs": 48
+  },
+  {
+    "assertVisible": "Trace frame!"
+  },
+  {
+    "tree": true
+  },
+  {
+    "click": "Log"
+  },
+  {
+    "assertVisible": "Pass 1!"
+  },
+  {
+    "tree": true
+  },
+  {
+    "assertVisible": "Notices !"
+  },
+  {
+    "click": "Next"
+  },
+  {
+    "tree": true
+  },
+  {
+    "click": "Again"
+  },
+  {
+    "tree": true
+  },
+  {
+    "focus": "Name"
+  },
+  {
+    "key": "PageUp"
+  },
+  {
+    "assertVisible": "Trace key!"
+  },
+  {
+    "tree": true
+  },
+  {
+    "click": "Log"
+  },
+  {
+    "assertVisible": "Pass 2!"
+  },
+  {
+    "tree": true
+  },
+  {
+    "assertVisible": "Notices !"
+  },
+  {
+    "click": "Next"
+  },
+  {
+    "tree": true
+  },
+  {
+    "click": "Again"
+  },
+  {
+    "tree": true
+  },
+  {
+    "click": "Write both"
+  },
+  {
+    "click": "Style"
+  },
+  {
+    "tree": true
+  },
+  {
+    "assertVisible": "Notices !"
+  },
+  {
+    "click": "Flat"
+  },
+  {
+    "tree": true
+  },
+  {
+    "click": "Write both"
+  },
+  {
+    "click": "Style"
+  },
+  {
+    "tree": true
+  },
+  {
+    "assertVisible": "Notices !"
+  },
+  {
+    "click": "Again"
+  },
+  {
+    "tree": true
+  },
+  {
+    "click": "Write both"
+  },
+  {
+    "click": "Style"
+  },
+  {
+    "tree": true
+  },
+  {
+    "assertVisible": "Notices !"
+  },
+  {
+    "click": "CRLF"
+  },
+  {
+    "tree": true
+  },
+  {
+    "click": "Write both"
+  },
+  {
+    "click": "Style"
+  },
+  {
+    "tree": true
+  },
+  {
+    "assertVisible": "Notices !"
+  },
+  {
+    "click": "Again"
+  },
+  {
+    "tree": true
+  },
+  {
+    "click": "Write both"
+  },
+  {
+    "click": "Style"
+  },
+  {
+    "tree": true
+  },
+  {
+    "assertVisible": "Notices !"
+  },
+  {
+    "click": "Next"
+  },
+  {
+    "tree": true
+  },
+  {
+    "focus": "Signal"
+  },
+  {
+    "key": "x"
+  },
+  {
+    "tree": true
+  },
+  {
+    "assertVisible": "Trace x/x/x/Local-x/Local!"
+  },
+  {
+    "assertVisible": "Other x!"
+  },
+  {
+    "click": "Next"
+  },
+  {
+    "tree": true
+  },
+  {
+    "assertVisible": "Notices !"
+  }
+]

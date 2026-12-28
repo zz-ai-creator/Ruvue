@@ -1,0 +1,21 @@
+<template>
+ <window width="420px" height="250px">
+  <div id="outer" @click="bubble">
+   <button id="leaf" @click="target( $event )" @keydown="key">Leaf</button>
+  </div>
+  <button @click="verify()">Verify</button>
+  <AdapterLeaf/>
+  <text>Log{{ log }}!</text>
+ </window>
+</template>
+<script setup lang="ts">
+import AdapterLeaf from "./AdapterLeaf.rv"
+const log=ref("")
+let previous:PointerEvent|undefined
+function key(e:KeyboardEvent){if(e.key==="Enter"){log.value+="K";e.preventDefault()}}
+function target(e:PointerEvent){previous=e;log.value+=e.target && "id" in e.target && e.target.id==="leaf"?"T":"?";e.preventDefault()}
+function bubble(e:PointerEvent){log.value+=previous===e && e.eventPhase===3 && e.composedPath()[0]===e.target && e.currentTarget && "id" in e.currentTarget && e.currentTarget.id==="outer" && e.defaultPrevented?"B":"?"}
+function verify(){
+  log.value+=previous && previous.currentTarget===null && previous.eventPhase===0 && previous.composedPath().length===0 && previous.defaultPrevented?"R":"?"
+}
+</script>

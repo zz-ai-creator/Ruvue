@@ -73,7 +73,7 @@ Counter="src/Counter.rv"
     widget = kit / "src/Counter.rv"
     write(widget, """<template><div>
 <text class="counter">Count {{ state }}</text>
-<button @click="add">Add</button>
+<button @click="add()">Add</button>
 </div></template>
 <script lang="rust">
 type State = i32;
@@ -130,7 +130,7 @@ struct State {}
         ("warm", widget, "", "", "Count", 1, 14),
         ("css", widget, "14px", "18px", "Count", 1, 18),
         ("literal", widget, "Count {{", "Total {{", "Total", 1, 18),
-        ("binding", widget, 'click="add"', 'click="jump(state)"', "Total", 2, 18),
+        ("binding", widget, 'click="add()"', 'click="jump(state)"', "Total", 2, 18),
         ("function", widget, "delta() + 1", "delta() + 2", "Total", 3, 18),
         ("dependency", dependency, "{ 1 }", "{ 4 }", "Total", 6, 18),
     ]:

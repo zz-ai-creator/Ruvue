@@ -391,7 +391,7 @@ macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($head:ident),* ; $($fie
  impl Wire for Bindings{
  fn put(&self,w:&mut Writer){
  let point=self.popup_x.is_some() || self.popup_y.is_some();
- let standard=!self.standard.is_empty(); let ext=self.overlay_tab_anchor as u8 | ((self.overlay_trap_focus as u8)<<2) | ((self.popup_cross_offset.is_some() as u8)<<1); let extra=ext!=0 || self.aria_sort.is_some() || self.skip_restore || self.render_root || self.dismiss_within || self.overlay_pixel_snap || self.popup_gap_field.is_some() || self.manual_overlay || self.popover.is_some() || self.selection.is_some() || self.reset_action.is_some() || self.lazy_editor || standard || point || self.windowed || self.scrollbars || self.gestures.is_some();
+ let standard=!self.standard.is_empty(); let ext=((self.tab_origin_end as u8)<<3) | self.overlay_tab_anchor as u8 | ((self.overlay_trap_focus as u8)<<2) | ((self.popup_cross_offset.is_some() as u8)<<1); let extra=ext!=0 || self.aria_sort.is_some() || self.skip_restore || self.render_root || self.dismiss_within || self.overlay_pixel_snap || self.popup_gap_field.is_some() || self.manual_overlay || self.popover.is_some() || self.selection.is_some() || self.reset_action.is_some() || self.lazy_editor || standard || point || self.windowed || self.scrollbars || self.gestures.is_some();
  let mask=((extra as u64)<<63) $(| ((self.$opt.is_some() as u64)<<$bit))*;
  mask.put(w);
  if extra { self.gestures.put(w); (((ext!=0) as u8)<<7 | (self.aria_sort.is_some() as u8)<<6 | (self.skip_restore as u8)<<5 | (self.render_root as u8)<<4 | (self.dismiss_within as u8)<<3 | (self.overlay_pixel_snap as u8)<<2 | self.manual_overlay as u8 | (self.popup_gap_field.is_some() as u8)<<1).put(w); if ext!=0 {ext.put(w);if let Some(x)=&self.popup_cross_offset{x.put(w);}}
@@ -400,8 +400,9 @@ macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($head:ident),* ; $($fie
  $(self.$head.put(w);)*
  // Reserved bytes. Retired edge listeners are not a valid source of events.
  let bound=self.choice_name.is_some() || self.choice_value.is_some();
- if self.aria_autocomplete.is_some() || self.active_descendant.is_some() || self.aria_multiselectable.is_some() || self.inert.is_some() || self.aria_busy.is_some() || self.role_field.is_some() || self.authored_role.is_some() || self.vector_fields.is_some() || self.href_field.is_some() || bound || self.form_id.is_some() || self.no_validate || self.entry_name.is_some() || self.entry_value.is_some() {
-    [2u8+u8::from(bound)+2*u8::from(self.href_field.is_some())+4*u8::from(self.vector_fields.is_some())+8*u8::from(self.authored_role.is_some())+16*u8::from(self.role_field.is_some())+32*u8::from(self.aria_busy.is_some())+64*u8::from(self.inert.is_some()),self.no_validate as u8 + 2*u8::from(self.aria_multiselectable.is_some()) + 4*u8::from(self.active_descendant.is_some()) + 8*u8::from(self.aria_autocomplete.is_some()),self.form_id.is_some() as u8,if self.entry_name.is_some(){1}else if self.entry_value.is_some(){2}else{0}].put(w);
+ if !self.data_attrs.is_empty() || self.aria_autocomplete.is_some() || self.active_descendant.is_some() || self.aria_multiselectable.is_some() || self.inert.is_some() || self.aria_busy.is_some() || self.role_field.is_some() || self.authored_role.is_some() || self.vector_fields.is_some() || self.href_field.is_some() || bound || self.form_id.is_some() || self.no_validate || self.entry_name.is_some() || self.entry_value.is_some() {
+    [2u8+u8::from(bound)+2*u8::from(self.href_field.is_some())+4*u8::from(self.vector_fields.is_some())+8*u8::from(self.authored_role.is_some())+16*u8::from(self.role_field.is_some())+32*u8::from(self.aria_busy.is_some())+64*u8::from(self.inert.is_some()),self.no_validate as u8 + 2*u8::from(self.aria_multiselectable.is_some()) + 4*u8::from(self.active_descendant.is_some()) + 8*u8::from(self.aria_autocomplete.is_some()) + 16*u8::from(!self.data_attrs.is_empty()),self.form_id.is_some() as u8,if self.entry_name.is_some(){1}else if self.entry_value.is_some(){2}else{0}].put(w);
+    if !self.data_attrs.is_empty(){self.data_attrs.put(w);}
     if let Some(field)=&self.aria_autocomplete{field.put(w);}
     if let Some(field)=&self.active_descendant{field.put(w);}
     if let Some(field)=&self.aria_multiselectable{field.put(w);}
@@ -415,7 +416,8 @@ macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($head:ident),* ; $($fie
     if let Some(id)=&self.form_id{id.put(w);}
     if let Some(name)=&self.entry_name{name.put(w);self.entry_value.put(w);}else if let Some(value)=&self.entry_value{value.put(w);}
  }else{[0u8;4].put(w);}
- self.keys.put(w);
+ // Preserve the canonical empty count. Positional handlers are invalid.
+ 0u8.put(w);
  $(self.$field.put(w);)*
  // Retired direct form handlers used three optional strings. Reject their
  // presence bits. A distinct tag stores only literal HTML defaults.
@@ -429,14 +431,14 @@ macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($head:ident),* ; $($fie
  let extra=mask>>63 != 0;
  let mask=mask & !(1u64<<63);
  if mask & !(0u64 $(| (1u64<<$bit))*) !=0{return Err(BAD)}
- let (gestures,aria_sort,skip_restore,render_root,dismiss_within,overlay_pixel_snap,manual_overlay,overlay_tab_anchor,overlay_trap_focus,popup_cross_offset,popup_gap_field,flags)=if extra {
+ let (gestures,aria_sort,skip_restore,render_root,dismiss_within,overlay_pixel_snap,manual_overlay,overlay_tab_anchor,overlay_trap_focus,tab_origin_end,popup_cross_offset,popup_gap_field,flags)=if extra {
  let gestures=r.get()?;
  let overlay=r.get::<u8>()?;
- let ext=if overlay&128!=0{let x=r.get::<u8>()?;if !(1..=7).contains(&x){return Err(BAD)} x}else{0}; let cross=if ext&2!=0{Some(r.get()?)}else{None};
+ let ext=if overlay&128!=0{let x=r.get::<u8>()?;if !(1..=15).contains(&x){return Err(BAD)} x}else{0}; let cross=if ext&2!=0{Some(r.get()?)}else{None};
  let sort=if overlay&64!=0{Some(r.get()?)}else{None};
  let gap=if overlay&2!=0{Some(r.get()?)}else{None};
- (gestures,sort,overlay&32!=0,overlay&16!=0,overlay&8!=0,overlay&4!=0,overlay&1!=0,ext&1!=0,ext&4!=0,cross,gap,r.get::<u8>()?)
- } else {(None,None,false,false,false,false,false,false,false,None,None,0)};
+ (gestures,sort,overlay&32!=0,overlay&16!=0,overlay&8!=0,overlay&4!=0,overlay&1!=0,ext&1!=0,ext&4!=0,ext&8!=0,cross,gap,r.get::<u8>()?)
+ } else {(None,None,false,false,false,false,false,false,false,false,None,None,0)};
 
  let selection=if flags&128!=0{Some(r.get::<[String;3]>()?)}else{None};
  let reset_action=if flags&64!=0{Some(r.get::<String>()?)}else{None};
@@ -451,11 +453,12 @@ macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($head:ident),* ; $($fie
  }){return Err(BAD)}
  let (popup_x,popup_y)=if flags&4!=0{match (r.get()?,r.get()?){(Some(x),Some(y))=>(Some(x),Some(y)),_=>return Err(BAD)}}else{(None,None)};
  let (scrollbars,windowed)=(flags&1!=0,flags&2!=0);
- let mut aria_autocomplete=None;let mut active_descendant=None;let mut aria_multiselectable=None;let mut inert=None;let mut aria_busy=None;let mut role_field:Option<String>=None;let mut authored_role=None;let mut vector_fields=None;let mut href_field:Option<(String,Option<String>)>=None;let mut choice_name=None;let mut choice_value=None;let mut entry_name=None;let mut entry_value=None;let mut form_id=None; let mut no_validate=false;
+ let mut data_attrs=Vec::new();let mut aria_autocomplete=None;let mut active_descendant=None;let mut aria_multiselectable=None;let mut inert=None;let mut aria_busy=None;let mut role_field:Option<String>=None;let mut authored_role=None;let mut vector_fields=None;let mut href_field:Option<(String,Option<String>)>=None;let mut choice_name=None;let mut choice_value=None;let mut entry_name=None;let mut entry_value=None;let mut form_id=None; let mut no_validate=false;
  let popover=if flags&16!=0{Some(r.get()?)}else{None};
- let result=Self{aria_sort,skip_restore,render_root,dismiss_within,overlay_pixel_snap,manual_overlay,overlay_tab_anchor,overlay_trap_focus,popup_cross_offset,popup_gap_field,popover,selection,reset_action,lazy_editor:flags&32!=0,standard,gestures,scrollbars,windowed,popup_x,popup_y,$($opt:if mask&(1<<$bit)!=0{Some(r.get()?)}else{None},)* $($head:r.get()?,)* keys: { match r.get::<[u8;4]>()? {
+ let result=Self{aria_sort,skip_restore,render_root,dismiss_within,overlay_pixel_snap,manual_overlay,overlay_tab_anchor,overlay_trap_focus,tab_origin_end,popup_cross_offset,popup_gap_field,popover,selection,reset_action,lazy_editor:flags&32!=0,standard,gestures,scrollbars,windowed,popup_x,popup_y,$($opt:if mask&(1<<$bit)!=0{Some(r.get()?)}else{None},)* $($head:r.get()?,)* inert: { match r.get::<[u8;4]>()? {
     [0,0,0,0]=>{},
-    [tag @ 2..=129,skip @ 0..=15,owner @ 0..=1,entry @ 0..=2] if tag>=3 || skip|owner|entry!=0=>{
+    [tag @ 2..=129,skip @ 0..=31,owner @ 0..=1,entry @ 0..=2] if tag>=3 || skip|owner|entry!=0=>{
+        if skip&16!=0{data_attrs=r.get()?;}
         if skip&8!=0{aria_autocomplete=Some(r.get()?);}
         if skip&4!=0{active_descendant=Some(r.get()?);}
         if skip&2!=0{aria_multiselectable=Some(r.get()?);}
@@ -471,7 +474,7 @@ macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($head:ident),* ; $($fie
         if entry==1{entry_name=Some(r.get()?);entry_value=r.get()?;}else if entry==2{entry_value=Some(r.get()?);}
     }
     _=>return Err(BAD),
- } r.get()? },inert,aria_autocomplete,active_descendant,aria_multiselectable,aria_busy,role_field,authored_role,vector_fields,href_field,choice_name,choice_value,entry_name,entry_value,form_id,no_validate, $($field:r.get()?,)*default_value:match r.get::<u8>()?{
+ } if r.get::<u8>()? != 0 {return Err(BAD);} inert },data_attrs,aria_autocomplete,active_descendant,aria_multiselectable,aria_busy,role_field,authored_role,vector_fields,href_field,choice_name,choice_value,entry_name,entry_value,form_id,no_validate, $($field:r.get()?,)*default_value:match r.get::<u8>()?{
     0 if r.get::<[u8;2]>()?==[0;2]=>None,
     2=>Some(r.get()?),
     _=>return Err(BAD)
@@ -487,7 +490,6 @@ macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($head:ident),* ; $($fie
  if let Some(fields)=&result.vector_fields && (result.vector.is_some() || !fields.iter().any(|f|f.0) || fields.iter().any(|f|f.1.is_empty())){return Err(BAD)}
  if result.href_field.is_some() && result.href.is_some(){return Err(BAD)}
  if result.selection.as_ref().is_some_and(|s|s.iter().any(String::is_empty) || result.reset_action.is_none() || s[1]==s[2]){return Err(BAD)}
- if let Some(field)=&result.role_field && (field.is_empty() || result.authored_role.is_some() || result.role.as_deref()!=Some("menuitem")) {return Err(BAD)}
  if let Some(role)=result.authored_role.as_deref(){
     let semantic=result.role.as_deref().ok_or(BAD)?;
     if role.is_empty() || (role!=semantic && !(role=="heading" && matches!(semantic,"h1"|"h2"|"h3"|"h4"|"h5"|"h6"))){return Err(BAD);}
@@ -496,8 +498,6 @@ macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($head:ident),* ; $($fie
  if result.default_value.is_some() && result.editor.is_none() &&
     !(matches!(result.role.as_deref(),Some("checkbox"|"radio")) && result.default_value.as_deref()==Some("checked")){return Err(BAD)}
  if result.lazy_editor && (result.editor.is_none() || !result.standard.iter().any(|(name,_,_)|name=="change")){return Err(BAD)}
- if result.role.as_deref()==Some("combobox") && result.selection.is_none()
-    && result.standard.iter().any(|(name,_,_)|crate::event_binding::choice_notification(name)){return Err(BAD)}
  // A controlled editor may have only a capture/once listener. Never poll it as well.
  if result.editor_input.is_some()
     && result.standard.iter().any(|(name,_,_)|crate::event_binding::editor_input_listener(name)){return Err(BAD)}
@@ -578,13 +578,6 @@ bindings!(
     autofocus,
     multiline,
     password);
-record!(KeyBinding {
-    key,
-    pressed,
-    prevent,
-    handler,
-    generation
-});
 record!(Typography {
     spacing,
     features,
@@ -1077,18 +1070,17 @@ impl<'a> Archive<'a> {
             styles: r.get()?,
         };
         r.end()?;
+        validate_node_bindings(&v.source_tag, &v.bindings)?;
         if let Some(mode) = &v.bindings.aria_autocomplete
             && !matches!(mode.as_str(), "none" | "inline" | "list" | "both")
         {
             return Err(BAD);
         }
         if let Some((bound, token)) = &v.bindings.aria_sort
-            && (v.source_tag != "th"
-                || !matches!(
-                    v.bindings.role.as_deref(),
-                    Some("columnheader" | "rowheader")
-                )
-                || token.is_empty()
+            && (!matches!(
+                (v.source_tag.as_str(), v.bindings.role.as_deref()),
+                ("th", Some("columnheader" | "rowheader")) | ("div", Some("columnheader"))
+            ) || token.is_empty()
                 || !bound
                     && !matches!(
                         token.as_str(),
@@ -1152,7 +1144,9 @@ impl<'a> Archive<'a> {
             editor_rows: if media & 128 != 0 {
                 let rows = r.get::<u16>()?;
                 let gutter = r.get::<u8>()?;
-                if rows == 0 || gutter > 1 { return Err(BAD); }
+                if rows == 0 || gutter > 1 {
+                    return Err(BAD);
+                }
                 Some((rows, gutter != 0))
             } else {
                 None
@@ -1312,11 +1306,84 @@ pub fn decode(bytes: &[u8]) -> Result<View, String> {
 pub fn decode_measured(bytes: &[u8], observe: impl FnMut(&'static str)) -> Result<View, String> {
     Archive::open(bytes)?.materialize(observe).map_err(error)
 }
+// Dynamic roles store the compiler's fallback role, not the eventual
+// bound value. This check needs the original element tag from the node row.
+fn validate_node_bindings(tag: &str, b: &Bindings) -> R<()> {
+    let role = b.role.as_deref();
+    if let Some(field) = &b.role_field
+        && (field.is_empty()
+            || field.chars().any(char::is_whitespace)
+            || b.authored_role.is_some()
+            || !matches!(
+                (tag, role),
+                ("button", Some("menuitem"))
+                    | ("div", Some("dialog" | "listbox" | "option"))
+                    | ("ul", Some("list"))
+                    | ("li", Some("listitem"))
+            ))
+    {
+        return Err(BAD);
+    }
+    // Selection bindings belong to native selects. A text editor exposes
+    // input/change independently, including capture and once handlers.
+    if role == Some("combobox")
+        && b.selection.is_none()
+        && b.standard
+            .iter()
+            .any(|(name, _, _)| crate::event_binding::choice_notification(name))
+        && !(tag == "input"
+            && b.editor.as_ref().is_some_and(|field| !field.is_empty())
+            && !b.password
+            && b.choice_model.is_none())
+    {
+        return Err(BAD);
+    }
+    let mut owns = false;
+    let mut description = false;
+    let mut input_type = false;
+    for (name, dynamic, value) in &b.data_attrs {
+        let seen = match name.as_str() {
+            "type"
+                if tag == "input"
+                    && !*dynamic
+                    && b.password == (value == "password")
+                    && matches!(
+                        value.as_str(),
+                        "text"
+                            | "password"
+                            | "search"
+                            | "email"
+                            | "url"
+                            | "tel"
+                            | "checkbox"
+                            | "radio"
+                            | "range"
+                    ) =>
+            {
+                &mut input_type
+            }
+            "aria-owns" => &mut owns,
+            "aria-roledescription" => &mut description,
+            "aria-level" | "aria-posinset" | "aria-setsize" if role == Some("treeitem") => continue,
+            key if key.starts_with("data-") => continue,
+            _ => return Err(BAD),
+        };
+        if *seen || value.is_empty() || value.chars().any(char::is_whitespace) {
+            return Err(BAD);
+        }
+        *seen = true;
+    }
+    Ok(())
+}
+
 pub fn encode(mut view: View) -> Result<Vec<u8>, String> {
     if view.version != IR_VERSION {
         return Err("unsupported view IR, rebuild with ruvue prepare".into());
     }
     view.validate_tables()?;
+    for node in &view.nodes {
+        validate_node_bindings(&node.source_tag, &node.bindings).map_err(error)?;
+    }
     let plan = view.bridge.as_mut().and_then(|b| b.plan.take());
     let mut w = Writer::default();
     w.bytes.resize(HEADER, 0);
@@ -1426,7 +1493,7 @@ pub fn encode(mut view: View) -> Result<Vec<u8>, String> {
                 })
             .put(&mut w);
         }
-        if let Some((rows,gutter)) = v.editor_rows {
+        if let Some((rows, gutter)) = v.editor_rows {
             rows.put(&mut w);
             u8::from(gutter).put(&mut w);
         }
@@ -1510,6 +1577,67 @@ pub fn encode(mut view: View) -> Result<Vec<u8>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn retired_keyboard_counts_and_form_handlers_are_rejected() {
+        // The legacy empty vector was encoded as a single zero byte (Wire for usize).
+        // A blank row has no optional fields, five counts, DragMode, hint and a
+        // four-byte extension tag before the count. Its eight flags follow it.
+        const COUNT: usize = 8 + 5 + 3 + 1 + 4;
+        let empty = [0u8; COUNT + 1 + 8 + 3];
+        let archive = Archive {
+            bytes: &[],
+            nodes: 0,
+            styles: 0,
+            plan: 0,
+            pool: 0,
+            node_count: 0,
+            style_count: 0,
+            strings: 0,
+        };
+        let decode = |bytes: &[u8]| {
+            let mut budget = LIMIT;
+            let mut reader = archive.reader(bytes, &mut budget);
+            let b = reader.get::<Bindings>()?;
+            reader.end()?;
+            let mut w = Writer::default();
+            b.put(&mut w);
+            assert_eq!(w.bytes, bytes);
+            Ok([
+                b.dismiss_clear,
+                b.viewport_modal,
+                b.has_popup,
+                b.popup_auto_width,
+                b.popup_autofocus,
+                b.autofocus,
+                b.multiline,
+                b.password,
+            ])
+        };
+        assert_eq!(decode(&empty).unwrap(), [false; 8]);
+        for i in 0..8 {
+            let mut bytes = empty;
+            bytes[COUNT + 1 + i] = 1;
+            let mut expected = [false; 8];
+            expected[i] = true;
+            assert_eq!(decode(&bytes).unwrap(), expected);
+        }
+        for count in [1, 254, 255, 256, usize::MAX] {
+            let mut w = Writer::default();
+            count.put(&mut w);
+            let mut bytes = empty.to_vec();
+            bytes.splice(COUNT..=COUNT, w.bytes);
+            assert_eq!(decode(&bytes), Err(BAD), "count {count}");
+        }
+        let mut overlong = empty.to_vec();
+        overlong.splice(COUNT..=COUNT, [255, 0, 0, 0, 0, 0, 0, 0, 0]);
+        assert_eq!(decode(&overlong), Err(BAD));
+        for index in empty.len() - 3..empty.len() {
+            let mut bytes = empty;
+            bytes[index] = 1;
+            assert_eq!(decode(&bytes), Err(BAD), "offset {index}");
+        }
+    }
+
     #[test]
     fn invalid_offsets_are_rejected_even_with_valid_crc() {
         let mut bytes = vec![0u8; HEADER + NODE + 5];

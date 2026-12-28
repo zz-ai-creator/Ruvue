@@ -1,9 +1,9 @@
 [
-  {"assertVisible":"Standalone default false"},
-  {"assertVisible":"Account default true"},
-  {"assertVisible":"Account explicit false"},
+  {"assertVisible":"Standalone default false -1"},
+  {"assertVisible":"Account default true 12.5"},
+  {"assertVisible":"Account explicit false 12.5"},
   {"click":"Toggle"},
-  {"assertVisible":"Account default false"},
-  {"assertVisible":"Account explicit false"},
-  {"assertVisible":"Standalone default false"}
+  {"assertVisible":"Account default false -1"},
+  {"assertVisible":"Account explicit false -1"},
+  {"assertVisible":"Standalone default false -1"}
 ]

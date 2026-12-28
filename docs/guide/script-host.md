@@ -116,7 +116,7 @@ Both scripts use the first template and CSS. Paint submits one complete frame. C
 ```vue
 <template>
   <window>
-    <button @click="paint">Paint</button>
+    <button @click="paint()">Paint</button>
     <canvas id="grid" class="box"/>
   </window>
 </template>
@@ -161,7 +161,7 @@ See [Rust](../../examples/host-api/Studio.rv), [TypeScript](../../examples/host-
 Run the [Rust](../../examples/host-api/Windows.rv) or [TypeScript](../../examples/host-api/WindowsScript.rv) example. Click Child, then Receive in the original window. After Ready w1, click Send and then Receive in the child. Each instance owns its component state.
 
 ```vue
-<template><window><button @click="open">Details</button></window></template>
+<template><window><button @click="open()">Details</button></window></template>
 <script lang="rust">
 struct State { count: i32 }
 fn init() -> State { State { count: 0 } }

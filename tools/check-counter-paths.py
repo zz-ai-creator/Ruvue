@@ -12,8 +12,8 @@ from time import perf_counter_ns
 VIEW = """<template><window width="320px" height="180px"><div>
 <Caption/>
 <text>Total {{ count }} double {{ result }}</text>
-<button @click="once">One</button>
-<button @click="many">Many</button>
+<button @click="once()">One</button>
+<button @click="many()">Many</button>
 </div></window></template>
 """
 RUST = """<script lang="rust">

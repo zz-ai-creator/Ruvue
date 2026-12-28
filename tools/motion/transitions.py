@@ -21,7 +21,7 @@ impl State {
     <div class="bar first" :class="{ active: on }"/>
     <div class="bar second" :class="{ active: on }"/>
     <div class="bar third" :class="{ active: on }"/>
-    <button @click="toggle" aria-label="Toggle">Toggle</button>
+    <button @click="toggle()" aria-label="Toggle">Toggle</button>
   </window>
 </template>
 <style>

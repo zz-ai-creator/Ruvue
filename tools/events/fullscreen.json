@@ -1,0 +1,6 @@
+[
+  {"click": "Enter"},
+  {"assertVisible": "LogE"},
+  {"click": "Enter"},
+  {"assertVisible": "LogEE"}
+]

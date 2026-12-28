@@ -11,6 +11,13 @@ fn mounted(state:&mut State,props:&Props,tasks:&mut Tasks<State>){
 impl State {
  fn down(&mut self,event:MouseEvent)->Vec<Emit>{vec![Emit::Changed(format!("D{}",event.target().id))]}
  fn outside(&mut self,event:MouseEvent,props:&Props,tasks:&mut Tasks<Self>)->Vec<Emit>{
+    let path=event.composed_path();
+    let current=event.current_target().unwrap();
+    assert_eq!(event.event_phase(),1);
+    assert_eq!(current.element,path[path.len()-2].element);
+    assert!(current.is_document() && current.as_element().is_none());
+    assert!(path.last().unwrap().is_window());
+    assert!(path.last().unwrap().as_element().is_none());
     tasks.cancel("down");
     vec![Emit::Changed(if event.composed_path().iter().any(|t|t.id=="anchor"){"I".into()}else{props.prefix.clone().unwrap()})]
  }

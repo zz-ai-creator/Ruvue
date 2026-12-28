@@ -431,6 +431,26 @@ impl<'a> Visit<'a> for Rewrite<'_> {
         }
     }
 }
+// The native adapter reserves both editor and choice payloads for delegation.
+// Strip the inactive slots before forwarding the shared event snapshot.
+fn script_listener_unpack(fields: &[(&str, ruvue_view::Type)]) -> String {
+    use ruvue_view::event_binding::{CHOICE_FIELDS, EDITOR_INPUT};
+    let choice_slots = CHOICE_FIELDS.len() + 1; // trailing target.type
+    if fields == EDITOR_INPUT {
+        let flag = EDITOR_INPUT.len();
+        let start = flag + 1;
+        let target_type = start + CHOICE_FIELDS.len();
+        let padding = flag - 1; // plain input retains only target.value
+        format!(
+            "if(args[{target_type}])args.splice(0,{start});else{{args.splice({start},{choice_slots});if(!args.splice({flag},1)[0])args.splice(1,{padding});}}"
+        )
+    } else if matches!(fields, [("target.value", _)]) {
+        format!("if(args[{choice_slots}])args.shift();else args.splice(1,{choice_slots});")
+    } else {
+        String::new()
+    }
+}
+
 fn listener_properties(kind: &str, interface: &str, fields: &[(&str, ruvue_view::Type)]) -> String {
     let mut properties = fields
         .iter()
@@ -455,6 +475,10 @@ fn listener_properties(kind: &str, interface: &str, fields: &[(&str, ruvue_view:
             "target:{value:args[0]},...(args.length>1?{inputType:args[1],isComposing:args[2],data:args[3]}:{})".into();
     } else if matches!(kind, "scroll" | "scrollend") {
         properties="target:{scrollLeft:args[0],scrollTop:args[1],id:args[2]},currentTarget:{scrollLeft:args[3],scrollTop:args[4],id:args[5]}".into();
+    } else if interface == "TouchEvent" {
+        // The scalar ABI exposes counts. Scripts receive one complete snapshot
+        // including the mount identities of other active touch targets.
+        properties = format!("__contacts:args[{}]", fields.len());
     } else if kind == "formdata" {
         properties = "formData:JSON.parse(args[0])".into();
     } else if kind == "submit" {
@@ -516,7 +540,8 @@ fn dynamic_event_helper(setup: &mut Setup) {
         if spec.name == "click" {
             write!(
                 props,
-                ",target:{{checked:args[{}],indeterminate:args[{}],value:args[{}],type:args[{}]}}",
+                ",...(typeof args[{}]==='boolean'?{{target:{{checked:args[{}],indeterminate:args[{}],value:args[{}],type:args[{}]}}}}:{{}})",
+                fields.len(),
                 fields.len(),
                 fields.len() + 1,
                 fields.len() + 2,
@@ -583,6 +608,31 @@ struct Pass<'s> {
     styles: &'s mut Vec<StyleRule>,
 }
 impl Pass<'_> {
+    // Native script adapters own their listener in the module setup closure.
+    // Resolve the same syntax before selecting either static or dynamic fields.
+    fn script_listener(&self, value: &str, at: usize) -> Option<(String, Vec<String>)> {
+        let module = self.rust.as_deref()?.current();
+        module.adapter.as_ref()?;
+        let arena = Allocator::default();
+        let expr = parse(&arena, value, at).ok()?;
+        let name = match &expr {
+            Expression::Identifier(id) => id.name.as_str(),
+            Expression::CallExpression(call)
+                if !call.optional
+                    && call.type_arguments.is_none()
+                    && matches!(call.arguments.as_slice(), [Argument::Identifier(id)] if id.name == "$event") =>
+            {
+                let Expression::Identifier(id) = &call.callee else {
+                    return None;
+                };
+                id.name.as_str()
+            }
+            _ => return None,
+        };
+        let args = module.script_args.get(name)?;
+        (args.len() == 1).then(|| (name.to_owned(), args.clone()))
+    }
+
     // A slot exists per call site. Preserve simple presence tests for
     // component expansion instead of emitting a worker-side JS expression.
     fn condition(&mut self, src: &str, at: usize) -> Result<String> {
@@ -1399,7 +1449,7 @@ impl Pass<'_> {
         let child = &m.modules[module - 1];
         let file = child.path.clone();
         let mut root = child.template.clone().unwrap();
-        if root.tag == "window" || root.tag == "slot" {
+        if root.tag == "window" {
             return Err(Error::new(n.byte, "Expected an element at component root"));
         }
         root.scopes.extend(n.scopes.iter().copied());
@@ -1411,12 +1461,40 @@ impl Pass<'_> {
                 && (a.name.starts_with('[')
                     || ruvue_view::event_binding::editor_input_listener(&a.name))
         });
-        self.visit(&mut root, None).map_err(|mut e| {
-            if e.file.is_none() {
-                e.file = Some(file)
+        // A bare default outlet has a component scope but no host element.
+        // Expand in the caller's lexical scope with the provider still on hosts.
+        if root.tag == "slot" {
+            if !root.attributes.is_empty() || !root.children.is_empty() {
+                return Err(Error::new(
+                    n.byte,
+                    "Expected a bare default slot at component root",
+                ));
             }
-            e
-        })?;
+            let mut fragment = root.clone();
+            fragment.children.push(root);
+            self.children(&mut fragment, None)?;
+            if fragment.children.len() == 1 {
+                root = fragment.children.pop().unwrap();
+                root.scopes.extend(n.scopes.iter().copied());
+            } else {
+                if !forward.is_empty() || !matches!(n.flow, Flow::Always) {
+                    return Err(Error::new(
+                        n.byte,
+                        "A multi-root provider cannot inherit attributes, listeners or structural directives",
+                    ));
+                }
+                // This marker is consumed immediately by children(), before lowering.
+                fragment.tag = "#provider-fragment".into();
+                root = fragment;
+            }
+        } else {
+            self.visit(&mut root, None).map_err(|mut e| {
+                if e.file.is_none() {
+                    e.file = Some(file)
+                }
+                e
+            })?;
+        }
         self.ancestor_input = inherited;
         for (name, byte) in locations {
             if self.outlets[site].get(&name).is_some_and(|slot| !slot.used) {
@@ -1627,7 +1705,11 @@ impl Pass<'_> {
                 children.extend(child.children);
             } else {
                 self.visit(&mut child, row)?;
-                children.push(child);
+                if child.tag == "#provider-fragment" {
+                    children.extend(child.children);
+                } else {
+                    children.push(child);
+                }
             }
         }
         n.children = children;
@@ -1736,6 +1818,14 @@ impl Pass<'_> {
         });
         // An optional ARIA state on a list may be absent. Other components
         // retain their normal boolean binding, including toolbar.disabled.
+        let button_roles = n.tag == "button"
+            && n.attributes
+                .iter()
+                .any(|a| a.name == "role" && a.role == Role::Binding);
+        let tree_item = n.tag == "div"
+            && n.attributes
+                .iter()
+                .any(|a| a.name == "role" && a.role == Role::Literal && a.value == "treeitem");
         let composite_list = n.tag == "div"
             && n.attributes.iter().any(|a| {
                 a.name == "role"
@@ -1794,6 +1884,18 @@ impl Pass<'_> {
         }
         let select_path = n.source_tag == "select" || range_input;
         let imported = n.imported;
+        if !imported
+            && n.source_tag == "switch"
+            && let Some(listener) = n
+                .attributes
+                .iter()
+                .find(|a| a.role == Role::Event && a.name.split('.').next() == Some("change"))
+        {
+            return Err(Error::new(
+                listener.byte,
+                "Use <input type=\"checkbox\" role=\"switch\"> for change events and read event.target.checked",
+            ));
+        }
         let dom_click = !imported && n.source_tag != "switch";
         let api = if imported
             && self.rust.is_none()
@@ -1896,10 +1998,15 @@ impl Pass<'_> {
                         .map(str::to_owned)
                         .collect();
                     if candidates.is_empty() {
-                        return Err(Error::new(
+                        // A data attribute can be consumed solely by delegated listeners.
+                        a.value = self.scoped_expression(
+                            &a.value,
                             a.byte,
-                            "Bound data attribute needs a matching CSS equality selector",
-                        ));
+                            Some(ValueType::String),
+                            row,
+                            false,
+                        )?;
+                        continue;
                     }
                     let mut fields = vec![];
                     for atom in candidates {
@@ -2106,7 +2213,10 @@ impl Pass<'_> {
                             a.value = control;
                             continue;
                         }
-                        if let Some(m) = self.rust.as_deref_mut() {
+                        let script_method = self.script_listener(&a.value, a.byte);
+                        if let Some(m) = self.rust.as_deref_mut()
+                            && script_method.is_none()
+                        {
                             m.scope.native_fields = Some(&[]);
                             m.scope.common_event = true;
                             let handler = m.handler(self.setup, &a.value, &[], a.byte);
@@ -2114,12 +2224,20 @@ impl Pass<'_> {
                             m.scope.native_fields = None;
                             a.value = handler?;
                         } else {
-                            let method =
-                                self.scoped_expression(&a.value, a.byte, None, row, false)?;
-                            let signature =
-                                self.setup.functions.get(&method).ok_or_else(|| {
-                                    Error::new(a.byte, "Unknown dynamic listener")
-                                })?;
+                            let adapted = script_method.is_some();
+                            let (method, signature) = if let Some(pair) = script_method {
+                                pair
+                            } else {
+                                let method =
+                                    self.scoped_expression(&a.value, a.byte, None, row, false)?;
+                                let signature = self
+                                    .setup
+                                    .functions
+                                    .get(&method)
+                                    .ok_or_else(|| Error::new(a.byte, "Unknown dynamic listener"))?
+                                    .clone();
+                                (method, signature)
+                            };
                             if signature.len() > 1
                                 || signature
                                     .first()
@@ -2136,15 +2254,38 @@ impl Pass<'_> {
                             }
                             let symbol =
                                 format!("__rvDynamicListener{}", self.setup.functions.len());
-                            dynamic_event_helper(self.setup);
+                            let mut wrapper = Setup::default();
+                            let dest = if adapted {
+                                wrapper.dynamic_event_helper = self
+                                    .rust
+                                    .as_deref()
+                                    .unwrap()
+                                    .current()
+                                    .adapter_dynamic_fields;
+                                &mut wrapper
+                            } else {
+                                &mut *self.setup
+                            };
+                            dynamic_event_helper(dest);
                             listener_code(
-                                self.setup,
+                                dest,
                                 &symbol,
                                 &method,
                                 "...__rvDynamicFields(type,args)",
                                 "",
                             );
-                            a.value = symbol;
+                            a.value = if adapted {
+                                writeln!(wrapper.code, ";function {symbol}Dispatch(...args){{return {symbol}(null,...args)}}").unwrap();
+                                self.rust.as_deref_mut().unwrap().adapter_listener(
+                                    self.setup,
+                                    wrapper,
+                                    format!("{symbol}Dispatch"),
+                                    None,
+                                    false,
+                                )
+                            } else {
+                                symbol
+                            };
                         }
                         continue;
                     }
@@ -2174,6 +2315,22 @@ impl Pass<'_> {
                             a.byte,
                             "@layout is not an HTML event. Use ResizeObserver for sizes and getBoundingClientRect() for position",
                         ));
+                    }
+                    let ty = a.name.split('.').next().unwrap_or_default();
+                    // Only named handlers on DOM nodes can introduce a custom event.
+                    // Component listeners still require a declared event.
+                    if (self.rust.is_some() || self.setup.functions.contains_key(&a.value))
+                        && !imported
+                        && ident(&a.value)
+                        && ty != "dragcancel"
+                        && ty.starts_with(|ch: char| ch.is_ascii_alphabetic())
+                        && ty
+                            .chars()
+                            .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_' | ':'))
+                        && ruvue_web::events::Kind::parse(ty).is_none()
+                    {
+                        a.name.insert_str(0, "$custom:");
+                        a.role = Role::NativeListener;
                     }
                     let authored_click = a.name == "click" && dom_click;
                     let notification =
@@ -2230,7 +2387,10 @@ impl Pass<'_> {
                                 _ => {}
                             }
                         }
-                        if let Some(m) = self.rust.as_deref_mut() {
+                        let script_method = self.script_listener(&a.value, a.byte);
+                        if let Some(m) = self.rust.as_deref_mut()
+                            && script_method.is_none()
+                        {
                             m.scope.checkbox_event =
                                 notification || choice_input && plan.kind.spec().name == "click";
                             m.scope.common_event = true;
@@ -2251,12 +2411,18 @@ impl Pass<'_> {
                             m.scope.native_fields = None;
                             a.value = registered?;
                         } else {
-                            let method =
-                                self.scoped_expression(&a.value, a.byte, None, row, false)?;
-                            if !ident(&method) || !self.setup.functions.contains_key(&method) {
-                                return Err(Error::new(a.byte, "Unknown event listener"));
-                            }
-                            let signature = &self.setup.functions[&method];
+                            let adapted = script_method.is_some();
+                            let (method, signature) = if let Some(pair) = script_method {
+                                pair
+                            } else {
+                                let method =
+                                    self.scoped_expression(&a.value, a.byte, None, row, false)?;
+                                if !ident(&method) || !self.setup.functions.contains_key(&method) {
+                                    return Err(Error::new(a.byte, "Unknown event listener"));
+                                }
+                                let signature = self.setup.functions[&method].clone();
+                                (method, signature)
+                            };
                             if signature.len() > 1
                                 || signature.first().is_some_and(|ty| {
                                     ty != "_"
@@ -2280,10 +2446,22 @@ impl Pass<'_> {
                             let symbol =
                                 format!("__rvNativeListener{}", self.setup.functions.len());
                             let spec = plan.kind.spec();
+                            let mut wrapper = Setup::default();
+                            let dest = if adapted {
+                                wrapper.dynamic_event_helper = self
+                                    .rust
+                                    .as_deref()
+                                    .unwrap()
+                                    .current()
+                                    .adapter_dynamic_fields;
+                                &mut wrapper
+                            } else {
+                                &mut *self.setup
+                            };
                             let mut properties =
                                 listener_properties(spec.name, spec.interface, fields);
                             if editor_path && commit {
-                                dynamic_event_helper(self.setup);
+                                dynamic_event_helper(dest);
                                 properties = "...__rvDynamicFields(type,args)".into();
                             } else if commit && !input_value {
                                 properties = "target:{value:args[0]}".into();
@@ -2294,14 +2472,15 @@ impl Pass<'_> {
                                 }
                                 write!(
                                     properties,
-                                    "target:{{checked:args[{}],indeterminate:args[{}],value:args[{}],type:args[{}]}}",
+                                    "...(args[{}]?{{target:{{checked:args[{}],indeterminate:args[{}],value:args[{}],type:args[{}]}}}}:{{}})",
+                                    fields.len()+3,
                                     fields.len(),
                                     fields.len() + 1,fields.len()+2,fields.len()+3
                                 )
                                 .unwrap();
                             }
                             listener_code(
-                                self.setup,
+                                dest,
                                 &symbol,
                                 &method,
                                 &properties,
@@ -2311,39 +2490,37 @@ impl Pass<'_> {
                                     spec.interface
                                 },
                             );
-                            a.value = symbol;
+                            a.value = if adapted {
+                                let unpack = script_listener_unpack(fields);
+                                wrapper.code.push_str(&format!("\n;function {symbol}Dispatch(...args){{{unpack}return {symbol}(null,...args)}}\n"));
+                                self.rust.as_deref_mut().unwrap().adapter_listener(
+                                    self.setup,
+                                    wrapper,
+                                    format!("{symbol}Dispatch"),
+                                    Some(fields),
+                                    notification || spec.name == "click",
+                                )
+                            } else {
+                                symbol
+                            };
                         }
                         continue;
                     }
-                    if let Some(m) = self.rust.as_deref_mut() {
-                        if matches!(
-                            a.name.as_str(),
-                            "keydown" | "keyup" | "keydown.prevent" | "keyup.prevent"
-                        ) {
-                            use ruvue_view::Type::{Bool, String as Text};
-                            a.value = m.handler(
-                                self.setup,
-                                &a.value,
-                                &[Text, Text, Bool, Bool, Bool, Bool, Bool],
+                    if let Some(m) = self.rust.as_deref_mut()
+                        && a.name == "input"
+                    {
+                        if !a.value.contains('(') {
+                            return Err(Error::new(
                                 a.byte,
-                            )?;
-                            continue;
+                                "Use an explicit call with $event.target.value",
+                            ));
                         }
-                        if a.name == "input" {
-                            if !a.value.contains('(') {
-                                return Err(Error::new(
-                                    a.byte,
-                                    "Use an explicit call with $event.target.value",
-                                ));
-                            }
-                            m.scope.native_fields =
-                                Some(&[("target.value", ruvue_view::Type::String)]);
-                            let result = m.handler(self.setup, &a.value, &[], a.byte);
-                            m.scope.common_event = false;
-                            m.scope.native_fields = None;
-                            a.value = result?;
-                            continue;
-                        }
+                        m.scope.native_fields = Some(&[("target.value", ruvue_view::Type::String)]);
+                        let result = m.handler(self.setup, &a.value, &[], a.byte);
+                        m.scope.common_event = false;
+                        m.scope.native_fields = None;
+                        a.value = result?;
+                        continue;
                     }
                     if self.rust.is_some() && a.name == "change" {
                         return Err(Error::new(
@@ -2449,6 +2626,8 @@ impl Pass<'_> {
                             | "aria-expanded"
                             | "aria-disabled"
                             | "aria-controls"
+                            | "aria-owns"
+                            | "aria-roledescription"
                             | "aria-activedescendant"
                             | "aria-hidden"
                             | "aria-required"
@@ -2466,8 +2645,29 @@ impl Pass<'_> {
                         a.spelling = a.name.clone();
                         continue;
                     }
-                    if (a.name == "aria-pressed"
-                        || matches!(a.name.as_str(), "aria-activedescendant" | "aria-controls")
+                    let position = matches!(
+                        a.name.as_str(),
+                        "aria-level" | "aria-posinset" | "aria-setsize"
+                    );
+                    if (position
+                        || a.name == "aria-pressed"
+                        || tree_item
+                            && matches!(
+                                a.name.as_str(),
+                                "aria-expanded"
+                                    | "aria-checked"
+                                    | "aria-disabled"
+                                    | "aria-selected"
+                            )
+                        || matches!(
+                            a.name.as_str(),
+                            "aria-activedescendant"
+                                | "aria-controls"
+                                | "aria-owns"
+                                | "aria-roledescription"
+                        )
+                        || button_roles
+                            && matches!(a.name.as_str(), "aria-selected" | "aria-checked")
                         || composite_list
                             && matches!(
                                 a.name.as_str(),
@@ -2502,10 +2702,13 @@ impl Pass<'_> {
                                 &expr,
                                 if matches!(
                                     a.name.as_str(),
-                                    "aria-activedescendant" | "aria-controls"
+                                    "aria-activedescendant"
+                                        | "aria-controls"
+                                        | "aria-owns"
+                                        | "aria-roledescription"
                                 ) {
                                     Type::String
-                                } else if a.name == "tabindex" {
+                                } else if position || a.name == "tabindex" {
                                     Type::Int
                                 } else {
                                     Type::Bool
@@ -2520,6 +2723,16 @@ impl Pass<'_> {
                             )?;
                             continue;
                         }
+                    }
+                    if position {
+                        a.value = self.scoped_expression(
+                            &a.value,
+                            a.byte,
+                            Some(ValueType::Int),
+                            row,
+                            false,
+                        )?;
+                        continue;
                     }
                     if matches!(a.name.as_str(), "href" | "tabindex" | "aria-checked")
                         && !imported
@@ -2597,6 +2810,8 @@ impl Pass<'_> {
                         | "for"
                         | "aria-orientation"
                         | "aria-controls"
+                        | "aria-owns"
+                        | "aria-roledescription"
                         | "aria-activedescendant"
                         | "aria-labelledby"
                         | "aria-describedby"

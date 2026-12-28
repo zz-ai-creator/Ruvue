@@ -579,6 +579,7 @@ impl Component for ScriptRoot {
             }
             let trial = Rc::new(Cell::new(self.trial));
             self.host.install_guarded(engine.as_mut(), trial.clone())?;
+            crate::session::install_listener_controls(engine.as_mut())?;
             engine.eval(&self.script)?;
             if self.trial {
                 engine.revision_budget(true)?;
@@ -675,7 +676,13 @@ impl Component for ScriptRoot {
     fn call(&mut self, name: &str, args: &[Scalar]) -> Result<Emissions> {
         let mut values = vec![Value::String(name.into())];
         for arg in args {
-            values.push(output(arg.clone())?);
+            values.push(
+                if matches!(arg, Scalar::Absent(_)) && name.starts_with("__rvDynamicListener") {
+                    Value::Null
+                } else {
+                    output(arg.clone())?
+                },
+            );
         }
         self.dispatch(&values)?;
         Ok(self.take_events())

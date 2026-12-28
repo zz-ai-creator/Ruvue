@@ -1,0 +1,20 @@
+<script lang="rust">
+struct State { model:String, read:String }
+fn init()->State { State{model:"Base".into(),read:String::new()} }
+fn mounted(_state:&mut State,tasks:&mut Tasks<State>) {
+    let doc=tasks.host().document();
+    tasks.after_frame("write",move|state|{
+        let el=doc.get_element_by_id("entry").unwrap();
+        assert!(el.set_value("script"));
+        assert_eq!(el.selection(),Some([6,6]));
+        state.read=el.value().unwrap();
+    }).unwrap();
+}
+</script>
+<template>
+ <window width="420px" height="240px">
+   <input aria-label="Entry" id="entry" v-model="model"/>
+   <text>Model {{ model }}!</text>
+   <text>Read {{ read }}!</text>
+ </window>
+</template>

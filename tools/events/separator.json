@@ -1,0 +1,77 @@
+[
+ {
+  "key": "Tab"
+ },
+ {
+  "assertFocused": "File"
+ },
+ {
+  "key": "Tab"
+ },
+ {
+  "assertFocused": "After"
+ },
+ {
+  "key": "Shift+Tab"
+ },
+ {
+  "key": "Enter"
+ },
+ {
+  "key": "Tab"
+ },
+ {
+  "assertFocused": "Resize column"
+ },
+ {
+  "tree": true
+ },
+ {
+  "key": "ArrowRight"
+ },
+ {
+  "key": "Enter"
+ },
+ {
+  "key": "Space"
+ },
+ {
+  "assertVisible": "Log180 pixels!"
+ },
+ {
+  "key": "Escape"
+ },
+ {
+  "assertFocused": "File"
+ },
+ {
+  "assertVisible": "Log180 pixelsB!"
+ },
+ {
+  "key": "Tab"
+ },
+ {
+  "assertFocused": "After"
+ },
+ {
+  "pointerMove": [
+   40,
+   36
+  ]
+ },
+ {
+  "pointerDown": [
+   40,
+   36
+  ]
+ },
+ {
+  "pointerUp": [
+   40,
+   36
+  ]
+ },
+ {
+  "assertVisible": "Log180 pixelsBC!"
+ }
+]

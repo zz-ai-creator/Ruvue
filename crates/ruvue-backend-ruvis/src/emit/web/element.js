@@ -20,7 +20,7 @@ class WebElement {
         }
         return contexts.get(this)
     }
-    constructor(key,token){if(key!==nodes)throw TypeError("Illegal constructor");nodes.set(this,token);__rvEventCore.brand(this,"Element")}
+    constructor(key,token){if(key!==nodes)throw TypeError("Illegal constructor");nodes.set(this,token);targetMethods.set(this,elementMethods);__rvEventCore.brand(this,"Element")}
     animate(frames,duration){
         if(!Array.isArray(frames)||frames.length<2||frames.length>128||frames.some(k=>!k||Object.keys(k).length!==1||!Number.isFinite(k.opacity)||k.opacity<0||k.opacity>1)||
             !Number.isInteger(duration)||duration<0||duration>4294967295)throw TypeError("Expected 2–128 opacity keyframes and unsigned duration in ms");
@@ -79,11 +79,13 @@ class WebElement {
         const fields=typeof __rvEventNodes==="undefined"?null:__rvEventNodes.get(this);
         return fields && Object.hasOwn(fields,key)?fields[key]:read()
     }
-    get type(){return this.#eventField("type",()=>this.getAttribute("type")??"")}
+    get type(){return this.#eventField("type",()=>this.getAttribute("type")??(this.localName==="input"?"text":""))}
     get className(){return this.getAttribute("class")??""}
     #choice(key,bit){
         const state=web(tokenOf(this),"choiceState");
-        return typeof state==="number" ? !!(state&bit) : this.#eventField(key,()=>web(tokenOf(this),key))
+        if(typeof state==="number")return !!(state&bit)
+        const current=this.#eventField(key,()=>web(tokenOf(this),key))
+        return current==null && this.localName==="input"?false:current
     }
     get checked(){return this.#choice("checked",1)}
     get indeterminate(){return this.#choice("indeterminate",2)}
@@ -125,3 +127,5 @@ class WebElement {
     insertText(insertText){return !!web(tokenOf(this),{insertText})}
     undo(){return !!web(tokenOf(this),"undo")}
 }
+
+const elementMethods=methodsOf(WebElement.prototype);

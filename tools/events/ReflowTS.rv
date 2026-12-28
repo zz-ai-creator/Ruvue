@@ -1,16 +1,25 @@
 <script setup lang="ts">
 import { document } from "ruvue/host"
+function requiredElement(id:string){
+  const element=document.getElementById(id)
+  if(!element)throw Error("Missing element "+id)
+  return element
+}
 const status=ref("")
 const wide=ref(false)
 const stacked=ref(false)
 let minimum=0
 const observer=new document.defaultView.ResizeObserver(([entry])=>{
     const width=entry.borderBoxSize[0].inlineSize
-    if(!stacked.value) minimum=entry.target.scrollWidth
+    if(!stacked.value){
+        const measured=entry.target.scrollWidth
+        if(measured===null)throw Error("Missing scroll width")
+        minimum=measured
+    }
     stacked.value=width<minimum
     status.value=width+"/"+minimum+"/"+stacked.value
 })
-function start(){observer.observe(document.getElementById("box"),{box:"border-box"})}
+function start(){observer.observe(requiredElement("box"),{box:"border-box"})}
 function change(){wide.value=!wide.value}
 </script>
 

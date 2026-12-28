@@ -364,3 +364,40 @@ fn desktop_filters_before_waking() {
     assert!(routes.interested(crate::app::WebChanges::INPUT));
     assert!(routes.interested(crate::app::WebChanges::PERFORMANCE));
 }
+
+#[test]
+fn listener_poll_restores_non_default_state_even_when_dispatch_is_closed() {
+    use super::listener::{Slot, run};
+
+    struct Local(Rc<Cell<usize>>);
+    let port = TaskPort::default();
+    let local = Rc::new(Cell::new(0));
+    let mut slot = Slot::new(Local(local.clone()));
+    let original = scope::<Local>(&port);
+    let owner = original.owner.clone();
+    let mut tasks = Some(original);
+    let result = run(&mut slot, &mut tasks, |mut frame| async move {
+        let (state, tasks) = frame.parts();
+        state.0.set(1);
+        let node = tasks.host().node(1);
+        frame.click(node).await;
+        panic!("a failed dispatch must never resume the tail");
+    });
+    assert!(matches!(result, Err(crate::Error::Closed)));
+    assert_eq!(local.get(), 1);
+    assert_eq!(Rc::strong_count(&local), 2);
+    assert!(tasks.as_ref().unwrap().owns_listener(&owner));
+    let other = scope::<Local>(&port);
+    assert!(!other.owns_listener(&owner));
+
+    let events = run(&mut slot, &mut tasks, |mut frame| async move {
+        let (state, _) = frame.parts();
+        state.0.set(state.0.get() + 1);
+        Ok(vec![("done".into(), vec![])])
+    })
+    .unwrap();
+    assert_eq!(events[0].0, "done");
+    assert_eq!(local.get(), 2);
+    assert_eq!(Rc::strong_count(&local), 2);
+    assert!(tasks.unwrap().owns_listener(&owner));
+}

@@ -3,8 +3,8 @@ const notes=ref("")
 const title=ref("")
 const seen=ref("")
 const log=ref("")
-function commit(value){log.value+=" C"+value+"/"+title.value}
-function observe(value){seen.value=value+"/"+title.value}
+function commit(value:string){log.value+=" C"+value+"/"+title.value}
+function observe(value:string){seen.value=value+"/"+title.value}
 function block(){log.value+=" K"}
 function replace(){title.value="Set"}
 </script>

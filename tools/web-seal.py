@@ -15,6 +15,7 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--core", action="store_true", help="CI checks without a desktop")
 parser.add_argument("--tsc-js", type=Path, help="Path to TypeScript lib/tsc.js if tsc is not on PATH")
 parser.add_argument("--cli", type=Path, help="Use a prebuilt matching CLI")
+parser.add_argument("--event-results", type=Path, help="Compare completed desktop event reports with the reviewed archive")
 args = parser.parse_args()
 if not __debug__:
     raise SystemExit("Acceptance requires Python assertions")
@@ -55,10 +56,10 @@ for name, required in {
 # Lock the complete transitive declaration surface, including standalone
 # EventTarget and its use in event fields. Normalize CRLF before comparison.
 for name, digest in {
-    "ruvue": "74f9000c65593b0a89f3c7f106faaa670333e0c36ffb512ab5473e7b7f27273f",
-    "dispatch": "7ddfc3113bb8621fe6bef3437a30b47250a5787c198ddb3c471ca86d334d91a4",
-    # Includes the Chromium search control event, projected as a plain Event.
-    "events": "89b886c085cef8f06249e7ca970bb914ee0c6605b295978a9becc18aae0c9e00",
+    # E12, including mixed EventTarget overloads, Touch lists and fullscreenElement.
+    "ruvue": "0e6c51015b82d364ca040e5d63cb471220e33a632e3f6568aaf128e9db9739b6",
+    "dispatch": "a14ed294a32c713c0de7e3ab43f43ec7feda1e58b4ea406360def452428196a3",
+    "events": "f44447f548405bd52614fc4c160f42de7dfe751518fd3772970ba9f6756dab33",
 }.items():
     surface = Path(f"types/{name}.d.ts").read_text(encoding="utf8").encode()
     if hashlib.sha256(surface).hexdigest() != digest:
@@ -69,21 +70,43 @@ else:
     run("cargo", "build", "--locked", "-p", "ruvue-cli")
     cli = Path(os.environ.get("CARGO_TARGET_DIR", "target")).resolve() / "debug" / ("ruvue.exe" if os.name == "nt" else "ruvue")
 
+run(py, "-B", "tools/events/test_regression_delta.py")
+if args.event_results:
+    run(py, "-B", "tools/events/regression_delta.py", "tools/events/retained/desktop-943.json", args.event_results)
 run(py, "tools/web-no-poll.py")
 run(py, "tools/docs.py", cli, "--check")
 run("node", "--expose-gc", "tools/web-bindings.cjs")
 tsc = ["node", args.tsc_js] if args.tsc_js else [shutil.which("tsc") or "tsc"]
 run(*tsc, "--strict", "--noEmit", "--target", "ES2022", "tools/web-api-contract.ts")
-if args.tsc_js:
-    run(py, "tools/events/field_types.py", args.tsc_js)
+run(py, "tools/events/field_types.py", args.tsc_js or "-", cli)
 if args.core or os.getenv("RUVUE_PART") != "web" or not os.getenv("GITHUB_ACTIONS"):
     from web_workspace import check
     check(run)
+run(py, "-B", "tools/events/test_dispatch_matrix.py")
+run(py, "-B", "tools/events/retired_forms.py", cli)
 if args.core:
     print("Core checks passed. Desktop acceptance not run.")
     sys.exit(0)
 if not os.getenv("RUVIS_PATH") and os.getenv("RUVUE_VERIFY_REGISTRY") != "1":
     raise SystemExit("Set RUVIS_PATH to the raw-input checkout for desktop tests")
+renderer = "crates.io" if os.getenv("RUVUE_VERIFY_REGISTRY") == "1" else os.environ["RUVIS_PATH"]
+# Use the same DOM library as the field checks, including global tsc installations.
+if args.tsc_js:
+    typescript = args.tsc_js.resolve().parents[1]
+else:
+    files = run(*tsc, "--project", "target/event-matrix/tsconfig.fields.json",
+                "--listFilesOnly", stdout=subprocess.PIPE).stdout.decode("utf8").splitlines()
+    typescript = next(Path(f).parents[1] for f in files if Path(f).name == "lib.dom.d.ts")
+run(py, "-B", "tools/events/delivery.py", cli, typescript, "--extended")
+run(py, "-B", "tools/events/retired_forms.py", cli, "--renderer", renderer)
+run(py, "tools/events/matrix.py", cli, renderer, "--require-parity",
+    "--case", "CommonClick", "--case", "DocumentWheel", "--case", "PassiveDefaults",
+    "--case", "SyncDispatch", "--case", "SyncImplicit", "--case", "SyncGuard", "--case", "SyncHelper", "--case", "SyncRemount",
+    "--case", "NestedDispatch", "--case", "EventBus", "--case", "Wrapper", "--case", "LocalTargets",
+    "--case", "Keyboard", "--case", "GlobalPhase", "--case", "CustomOrder", "--case", "Rebind",
+    "--case", "RebindDynamic", "--case", "RebindOnce", "--case", "RebindDialog",
+    "--case", "CurrentClick", "--case", "ActiveClick", "--case", "TargetClick", "--case", "TagKeyClick",
+    "--case", "CompositionKeys", "--case", "CompositionCancel", "--case", "Form")
 # Exercise the generated preview's one-shot worker-start notification.
 for engine in ("quickjs", "v8"):
     tree = run(cli, "tree", "tools/performance/App.rv", "--engine", engine, "--json",

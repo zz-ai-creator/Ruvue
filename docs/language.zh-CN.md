@@ -160,7 +160,7 @@ const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
 
 ## 原生界面
 
-窗口使用 `window`，文本使用 `text`。布局使用 `div` 和 CSS Flex 或 Grid。`<input>` 需要可写字符串模型和可访问名称。`<switch v-model="active">` 绑定布尔值。可选的 `@change="changed"` 在请求更新模型后收到本次尝试的布尔值，即使父组件拒绝更新也会触发。程序直接修改模型不会触发此事件。`<dialog v-model="open" width="320px" height="180px">` 绑定可写布尔值。脚本设置 `open.value` 控制显示，同一时间只能打开一个模态弹层。
+窗口使用 `window`，文本使用 `text`。布局使用 `div` 和 CSS Flex 或 Grid。输入控件需要可访问名称。文本输入框绑定字符串。监听开关的原生变更使用 `<input type="checkbox" role="switch" aria-label="提醒" v-model="active" @change="changed"/>`。监听器收到 Event，确认目标为复选框后读取 `event.target.checked`。受控组件可另行发送本次请求的布尔值。程序直接修改模型不会触发 change。`<dialog v-model="open" width="320px" height="180px">` 绑定可写布尔值。脚本设置 `open.value` 控制显示，同一时间只能打开一个模态弹层。
 
 非模态列表使用 `<dialog popover="auto" v-model="opened" width="100%" height="48px" @close="commit">`，紧跟同一容器内可聚焦的触发控件。弹层跟随触发器宽度，不参与文档流。绑定初值为 false 的可写布尔值。原生关闭时先回写 false，再调用可选的无参关闭处理函数。脚本主动关闭不触发该回调。同一时间仅支持一个弹层。
 
@@ -199,6 +199,8 @@ const report = computed<string>(() => 'Count ' + (counter.value?.count ?? 0))
 Ruvue 扩展 `dismiss-focus="clear-within-modal"` 需要 `backdrop-focus=1`。点击遮罩关闭对应层时，即使还有外层模态框也清除焦点。外层继续限制指针交互和 Tab 导航。按 Escape 仍会发出取消请求。`@cancel.prevent` 处理器可通过 `tasks.host().document().active_element()` 判断当前焦点，再决定是否关闭对话框。
 
 在宽高均为 `100%` 的模态 `dialog` 上可显式设置 Ruvue 扩展 `restore-focus="false"`，需要 `modal-restore-focus=1` 和 `tab-origin=1`。关闭时直接清焦，不先聚焦触发器。下一次 Tab 按逻辑树顺序从原对话框的位置继续，Shift+Tab 反向查找。例如 Open、对话框、After 依次排列，正向到 After，反向到 Open。外层模态仍限制可聚焦范围。省略该属性或写为 `"true"` 保持默认恢复策略。
+
+Ruvue 扩展 `tab-origin="end"` 适用于视口模态框或启用 `trap-focus` 的手动弹层，需要 `tab-origin=1` 和 `tab-origin-end=1`。仅当初开时无焦点或已设置 `restore-focus="false"`，并且卸载后没有焦点时生效。下一次 Tab 或 Shift+Tab 会按当时的可聚焦范围选择最后一个顺序停靠点。该策略不插入 DOM 节点，不改变正常还焦，省略时沿用原起点。
 
 测试时可按角色区分同名目标，例如 `{"assertStyle":{"label":"设置","role":"Heading","fontSize":20}}`。
 
@@ -250,7 +252,9 @@ Ruvue 扩展 `dismiss-focus="clear-within-modal"` 需要 `backdrop-focus=1`。�
 
 ## 键盘与可访问状态
 
-使用 `@keydown.arrow-down.prevent="next"` 或 `@keyup.home="reset"` 绑定无参处理器。支持方向键及 up、down、left、right 别名，home、end、page-up、page-down、enter、space、tab、escape、esc、backspace、delete。按键从焦点目标向祖先路由。匹配的 .prevent 在 UI 线程消费事件，阻止平台默认动作和继续冒泡，脚本按顺序异步执行。输入法预编辑期间按键交给编辑器。
+使用 `@keydown.arrow-down.prevent="next()"` 或 `@keyup.home="reset()"` 调用无参方法。按键筛选支持方向键及 up、down、left、right 别名，另支持 home、end、page-up、page-down、enter、space、tab、escape、esc、backspace、delete。使用 `@keydown="read"` 时，方法接收一个 `KeyboardEvent`。Rust 用 `event.keyboard().key`、`event.keyboard().code`、`event.keyboard().modifiers.shift_key` 和 `event.keyboard().repeat` 读取数据。JS 和 TS 用 `event.key`、`event.code`、`event.shiftKey` 和 `event.repeat`。若方法只需要部分字段，请显式写出调用，例如 `@keydown="record($event.code, $event.shiftKey)"`。
+
+监听器沿焦点目标的 DOM 路径同步执行。匹配的 `.prevent` 取消可取消的默认动作，祖先仍能收到事件并读取 `defaultPrevented`。使用 `.stop` 停止传播。处理快捷键时应先检查 `isComposing`，避免干扰输入法预编辑。
 
 使用 `<label for="read"><text>允许读取</text></label>` 关联具有 `id="read"` 的控件。标识符在挂载树内唯一。可用 `:for` 与 `:id` 绑定字符串。标签不参与 Tab 顺序，按下标签时目标获得焦点，在标签内释放才激活。目标控件仍需提供自己的可访问名称。
 
@@ -262,7 +266,7 @@ Ruvue 扩展 `dismiss-focus="clear-within-modal"` 需要 `backdrop-focus=1`。�
 
 组容器声明 `aria-label` 和 `role="tablist"` 或 `role="radiogroup"`。组内默认共享一个 Tab 停靠点。方向键跳过禁用项，首尾循环，标签页组内 Home 和 End 到达首尾可用项。左右方向跟随文字方向。标签页默认用左右键，设置 `aria-orientation="vertical"` 后用上下键。Enter 或 Space 激活焦点标签页，点击处理器更新 `aria-selected`。单选组移动时立即激活目标，组件维护互斥状态。用 `tabindex="-1"` 排除顺序入口并保留显式聚焦，`0` 允许顺序进入。见[组导航示例](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/Groups.rv)。
 
-可聚焦控件支持零参数 `@focus` 和 `@blur`。移焦时先触发原目标的失焦事件，再触发新目标的聚焦事件。重复点击已聚焦目标不会再次触发聚焦事件。标签组内方向键默认只移动焦点。如需跟随焦点选中，请在聚焦处理函数中更新选择。标签需要声明选中状态。可绑定 `:aria-selected="disabled ? undefined : selected"`，使禁用时的未指定状态显示为 `null`，与显式 `false` 区分。参见 [TabFocus](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/TabFocus.rv)。
+使用 `@focus="entered"` 和 `@blur="left"` 接收 `FocusEvent`。无参方法写成 `@focus="entered()"` 和 `@blur="left()"`。祖先可通过冒泡的 `focusin` 和 `focusout` 委托处理。移焦时先触发原目标的失焦事件，再触发新目标的聚焦事件。重复点击已聚焦目标不会再次触发聚焦事件。标签组内方向键默认只移动焦点。如需跟随焦点选中，请在聚焦处理函数中更新选择。标签需要声明选中状态。可绑定 `:aria-selected="disabled ? undefined : selected"`，使禁用时的未指定状态显示为 `null`，与显式 `false` 区分。参见 [TabFocus](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/TabFocus.rv)。
 
 非交互的 `role="separator"` 默认为水平。可用字面量或字符串绑定将 `aria-orientation` 设为 `horizontal` 或 `vertical`。桌面无障碍树和 CLI 均提供方向信息，可通过 `assertSemantics` 的 `orientation` 字段断言。
 

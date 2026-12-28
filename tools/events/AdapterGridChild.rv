@@ -1,0 +1,19 @@
+<template>
+ <div role="grid" aria-label="Files">
+  <div role="rowgroup">
+   <div role="row" id="row" :aria-selected="selected">
+    <div role="gridcell" id="cell" :aria-selected="selected" tabindex="0" @keydown.enter.prevent="advance()">Draft</div>
+    <div role="gridcell" id="plain">Owner</div>
+   </div>
+  </div>
+ </div>
+</template>
+<script lang="rust">
+#[derive(Default)]
+struct State { phase:i32 }
+impl State {
+ fn selected(&self)->Option<bool>{(self.phase!=0).then_some(self.phase==2)}
+ fn advance(&mut self){self.phase=(self.phase+1)%3;}
+}
+</script>
+<style scoped>[role="gridcell"] {width:140px;height:32px;}</style>

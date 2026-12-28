@@ -1,0 +1,25 @@
+<template>
+ <window width="430px" height="320px">
+  <button @click="cycle()">Cycle</button>
+  <div role="grid" aria-label="Files" @click="log_click()">
+   <div role="rowgroup">
+    <div role="row" :aria-selected="selected">
+     <div role="gridcell" :aria-selected="selected"><input type="checkbox" aria-label="Select Draft" v-model="checked"/></div>
+     <div role="gridcell" tabindex="0">Draft</div>
+    </div>
+   </div>
+  </div>
+  <button>After</button>
+  <text>Log {{ log }}!</text>
+ </window>
+</template>
+<script lang="rust">
+#[derive(Default)]
+struct State { phase:i32, checked:bool, log:String }
+impl State {
+ fn cycle(&mut self){self.phase=(self.phase+1)%2;}
+ fn selected(&self)->Option<bool>{(self.phase==1).then_some(self.checked)}
+ fn log_click(&mut self){self.log.push('C');}
+}
+</script>
+<style scoped>button,[role="gridcell"]{width:140px;height:38px;}</style>

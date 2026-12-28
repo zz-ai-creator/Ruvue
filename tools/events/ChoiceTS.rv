@@ -1,10 +1,10 @@
 <script setup lang="ts">
 const checked = ref(false)
 const message = ref("Log")
-function observe(value, mixed){message.value += " " + value + "/" + mixed}
+function observe(value:boolean, mixed:boolean){message.value += " " + value + "/" + mixed}
 function blocked(){message.value += " blocked"}
-function input(value){message.value += " I" + value + "/" + checked.value}
-function changed(value){message.value += " C" + value + "/" + checked.value}
+function input(value:boolean){message.value += " I" + value + "/" + checked.value}
+function changed(value:boolean){message.value += " C" + value + "/" + checked.value}
 </script>
 <template>
   <window width="820px" height="180px">

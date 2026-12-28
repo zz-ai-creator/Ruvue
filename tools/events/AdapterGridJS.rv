@@ -1,0 +1,27 @@
+<template>
+ <window width="420px" height="320px">
+  <div @keydown.capture="capture" @keydown="bubble">
+   <AdapterGridChild/>
+  </div>
+  <text>Script{{ log }}!</text>
+ </window>
+</template>
+<script setup lang="js">
+import {document} from "ruvue/host"
+import AdapterGridChild from "./AdapterGridChild.rv"
+const log=ref("")
+let previous
+function capture(e){
+ const row=document.getElementById("row")
+ const cell=document.getElementById("cell")
+ const plain=document.getElementById("plain")
+ if(!cell || !row || !plain || e.target!==cell || e.key!=="Enter")return
+ previous=e
+ const selected=cell.getAttribute("aria-selected")
+ if(row.getAttribute("aria-selected")!==selected || plain.getAttribute("aria-selected")!==null)throw new Error("Wrong grid selection")
+ log.value+=selected===null?"N":selected==="false"?"F":selected==="true"?"T":"?"
+}
+function bubble(e){
+ if(previous===e)log.value+=e.defaultPrevented && e.eventPhase===3?"B":"?"
+}
+</script>

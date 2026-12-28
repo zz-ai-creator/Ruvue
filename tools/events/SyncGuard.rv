@@ -1,0 +1,54 @@
+<template>
+  <window width="360px" height="240px">
+    <div @notify="bubble" @click="outer">
+      <button id="port" @click="send" @notify="receive">Dispatch</button>
+    </div>
+    <span>Log {{ log }}.</span>
+  </window>
+</template>
+<script lang="rust">
+#[derive(Default)]
+struct State { log: String }
+impl State {
+    fn send(&mut self, event: Event) {
+        self.log.clear();
+        self.log.push('S');
+        for cancelable in [true, false] {
+            let init = EventInit { bubbles: true, cancelable, composed: false };
+            let request = CustomEvent::new("notify", "same".into(), init);
+            let result = match cancelable {
+                true if let Some(node) = event.target().as_element() => {
+                    node.dispatch_event(request)
+                }
+                false if let Some(node) = event.target().as_element()
+                    && event.event_phase() == 2 => node.dispatch_event(request),
+                _ => panic!("missing dispatch target"),
+            };
+            assert_eq!(result, Ok(!cancelable));
+            assert_eq!(event.event_phase(), 2);
+            assert_eq!(event.current_target().unwrap().id, "port");
+            assert!(!event.default_prevented());
+            assert_eq!(self.log, if cancelable { "STB" } else { "STBCTA" });
+            self.log.push(if result.unwrap() { 'R' } else { 'C' });
+        }
+    }
+    fn receive(&mut self, event: Event) {
+        assert!(!event.is_trusted());
+        assert_eq!(event.event_phase(), 2);
+        assert_eq!(event.detail(), "same");
+        event.prevent_default();
+        assert_eq!(event.default_prevented(), event.cancelable());
+        self.log.push('T');
+    }
+    fn bubble(&mut self, event: Event) {
+        assert_eq!(event.event_phase(), 3);
+        self.log.push(if event.default_prevented() { 'B' } else { 'A' });
+    }
+    fn outer(&mut self, event: Event) {
+        assert_eq!(event.event_phase(), 3);
+        assert!(!event.default_prevented());
+        assert_eq!(self.log, "STBCTAR");
+        self.log.push('O');
+    }
+}
+</script>

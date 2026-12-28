@@ -1,0 +1,28 @@
+<script lang="rust">
+struct State { added:bool, shown:bool, log:String }
+impl Default for State {
+    fn default()->Self {Self {added:false, shown:true,log:String::new()}}
+}
+impl State {
+    fn insert(&mut self){self.added=true}
+    fn block(&mut self){self.log.push('B')}
+    fn closed(&mut self){self.log.push('C')}
+    fn show(&mut self){self.shown=true}
+    fn focused(&mut self){self.log.push('F')}
+}
+</script>
+<template>
+  <window width="420px" height="300px">
+    <div class="bar"><button @focus="focused()" @click="show()">Open</button></div>
+    <span v-if="added">Before</span>
+    <dialog id="modal" @cancel.prevent.once="block()" @close="closed()" v-model="shown" width="100%" height="100%">
+      <div><button @click="insert()">Toggle</button><button>Close</button></div>
+    </dialog>
+    <button @click="show()">Allow</button>
+    <text>Log{{ log }}!</text>
+  </window>
+</template>
+<style scoped>
+.bar {display:flex;height:40px;}
+button {height:32px;}
+</style>

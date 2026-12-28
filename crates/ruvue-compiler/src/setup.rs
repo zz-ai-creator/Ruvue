@@ -139,6 +139,17 @@ pub(super) fn params(p: &FormalParameters<'_>, src: &str) -> Vec<String> {
         .iter()
         .map(|x| {
             x.type_annotation.as_ref().map_or("_".into(), |t| {
+                // The detail type is checked by TypeScript. The runtime listener
+                // receives the same CustomEvent interface for every detail type.
+                if let TSType::TSTypeReference(reference) = &t.type_annotation
+                    && reference.type_name.span().source_text(src) == "CustomEvent"
+                    && reference
+                        .type_arguments
+                        .as_ref()
+                        .is_some_and(|args| args.params.len() == 1)
+                {
+                    return "CustomEvent".into();
+                }
                 let ty = t.type_annotation.span().source_text(src);
                 primitive(ty).unwrap_or(ty).into()
             })

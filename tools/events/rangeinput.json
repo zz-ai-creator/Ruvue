@@ -61,5 +61,26 @@
   },
   {
     "assertVisible": "Current 5 Final 30"
+  },
+  {
+    "pointerDown": [
+      66,
+      50
+    ]
+  },
+  {
+    "assertVisible": "Requests313150!"
+  },
+  {
+    "pointerUp": [
+      66,
+      50
+    ]
+  },
+  {
+    "assertVisible": "Requests313150!"
+  },
+  {
+    "assertVisible": "Current 5 Final 30"
   }
 ]

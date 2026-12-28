@@ -1,0 +1,109 @@
+[
+  {
+    "focus": "Field"
+  },
+  {
+    "key": "Control+a"
+  },
+  {
+    "key": "PageUp"
+  },
+  {
+    "assertVisible": "Keys D0:abc:3,3/U0:abc:3,3/!"
+  },
+  {
+    "assertVisible": "Model abc!"
+  },
+  {
+    "assertVisible": "Input !"
+  },
+  {
+    "key": "Home"
+  },
+  {
+    "key": "Shift+ArrowRight"
+  },
+  {
+    "key": "Shift+ArrowRight"
+  },
+  {
+    "assertSelection": {
+      "label": "Field",
+      "text": "ab"
+    }
+  },
+  {
+    "ime": {
+      "preedit": "ni"
+    }
+  },
+  {
+    "key": "ArrowRight"
+  },
+  {
+    "assertVisible": "Keys D0:abc:3,3/U0:abc:3,3/D1:nic:3,3/U0:nic:3,3/!"
+  },
+  {
+    "assertVisible": "Model abc!"
+  },
+  {
+    "tree": true
+  },
+  {
+    "ime": {
+      "commit": "你"
+    }
+  },
+  {
+    "assertVisible": "Model nic你!"
+  },
+  {
+    "assertVisible": "Input IT!"
+  },
+  {
+    "key": "Home"
+  },
+  {
+    "key": "Shift+ArrowRight"
+  },
+  {
+    "key": "Shift+ArrowRight"
+  },
+  {
+    "key": "Shift+ArrowRight"
+  },
+  {
+    "ime": {
+      "preedit": "z"
+    }
+  },
+  {
+    "key": "PageDown"
+  },
+  {
+    "assertVisible": "Keys D0:abc:3,3/U0:abc:3,3/D1:nic:3,3/U0:nic:3,3/D1:z你:1,1/U1:z你:1,1/!"
+  },
+  {
+    "ime": {
+      "commit": "好"
+    }
+  },
+  {
+    "assertVisible": "Model 好你!"
+  },
+  {
+    "assertVisible": "Input ITIIE!"
+  },
+  {
+    "key": "ArrowDown"
+  },
+  {
+    "assertVisible": "Keys D0:abc:3,3/U0:abc:3,3/D1:nic:3,3/U0:nic:3,3/D1:z你:1,1/U1:z你:1,1/D0:bc:2,2/U0:bc:2,2/!"
+  },
+  {
+    "assertVisible": "Model 好你!"
+  },
+  {
+    "tree": true
+  }
+]

@@ -180,10 +180,11 @@ pub(crate) fn capabilities() -> Value {
         "modules":{"ruvue/bridge":["on"]},
         "components":["defineProps","withDefaults","defineModel","defineEmits","defineExpose","slot","$slots","onUnmounted","useTemplateRef","useId","provide","inject"],
         "directives":["v-bind","v-on","v-model","v-if","v-for","v-show"],
-        "accessibility":["aria-label","accessible-label","role","aria-modal","aria-sort","aria-busy","aria-pressed","aria-expanded","aria-selected","aria-multiselectable","aria-activedescendant","aria-checked","aria-controls","aria-haspopup","aria-disabled","aria-valuetext","aria-invalid","id","for","required","aria-required","aria-labelledby","aria-describedby","aria-orientation","aria-valuemin","aria-valuemax","aria-valuenow","tabindex"],
+        "accessibility":["aria-label","accessible-label","role","aria-modal","aria-sort","aria-busy","aria-pressed","aria-expanded","aria-selected","aria-multiselectable","aria-activedescendant","aria-checked","aria-controls","aria-owns","aria-haspopup","aria-disabled","aria-valuetext","aria-invalid","id","for","required","aria-required","aria-labelledby","aria-describedby","aria-orientation","aria-valuemin","aria-valuemax","aria-valuenow","tabindex"],
         "keyboard":{"events":["keydown","keyup"],
-            "modifiers":["prevent"],
-            "keys":["arrow-down","arrow-up","arrow-left","arrow-right","escape","home","end","page-down","page-up","enter","space","tab","backspace","delete"]},
+            "modifiers":["once","capture","passive","stop","prevent","self","ctrl","shift","alt","meta","exact"],
+            "keys":["arrow-down","arrow-up","arrow-left","arrow-right","escape","home","end","page-down","page-up","enter","space","tab","backspace","delete","insert","context-menu","pause","caps-lock","num-lock","scroll-lock","print-screen","clear","process","dead","unidentified"],
+            "aliases":["up","down","left","right","esc"],"functionKeys":[1,24],"singleCharacter":true},
         "dynamicStyles":{"keys":["camelCase","kebab-case"],
             "arrays":true,
             "paint":["color","background","background-color"],
@@ -209,12 +210,12 @@ pub(crate) fn capabilities() -> Value {
     capabilities["scriptHost"] = json!({
         "revision":10,"rust":"Tasks::host","rendererVersion":"0.2.6",
         "document":web_api::document(),
-        "scriptDispatch":{"constructors":["Event","CustomEvent"],"defaultViewConstructors":view_events,"target":"WebElement","method":"dispatchEvent","activationMethod":"click","route":"logical ancestors","synchronous":true,"trusted":false,"nativeDefaultActions":false,"listeners":"worker addEventListener","platformListeners":"synchronous","rustSubscription":"deferred notice"},
+        "scriptDispatch":{"constructors":["Event","CustomEvent"],"defaultViewConstructors":view_events,"target":"WebElement","method":"dispatchEvent","activationMethod":"click","route":"logical ancestors","synchronous":true,"trusted":false,"platformDefaultActions":false,"activation":{"event":"click","interfaces":["MouseEvent","PointerEvent"],"choice":true,"form":true},"listeners":"worker addEventListener","platformListeners":"synchronous","rustSubscription":"deferred notice"},
         "desktop":{"eventsRequires":"desktop-events 1","registryEvents":true,"instances":"same entry, independent workers","watch":false,"maxWindows":64,"eventCapacity":128,"messageBytes":65536,"ownership":"opener or direct child","close":"guard request then resolve, close bypasses guard","coordinates":"physical","observation":"windowState"},
         "input":{"listeners":["shortcut","clearShortcuts","gesture","contact","touch","dragSource","drop","events","unlisten"],"unlistenRequires":"listener-lifecycle 1","eventCapacity":128,"testActions":["contact","dragOverText","dropText"],"scope":"mounted node"},
         "graphics":{"batchLimit":4096,"canvas":"full frame","drawing":"retained","export":"png up to 512x512","units":"logical px"},
         "motion":{"layer":2147483648u32,"tracks":["opacity","translate","rotate","scale"],"rotate":"radians","time":"ms","controls":["play","update","pause","resume","sample","presented","cancel","freeze"],"requires":"motion-tracks 1"},"runtime":["native","quickjs","v8"],
-        "rustTasks":["after","every","debounce","throttle","cancel","pending","after_frame","on_notify"],
+        "rustTasks":["after","every","debounce","throttle","cancel","pending","after_frame","on_notify","after_action","watch_host","on_web_ready","listen_document","click","dispatch_event","latest","ordered"],
         "window":{"desktopOnly":true,"returns":"queued","commands":["title","minimize","maximize","restore","visible","focus","close","fullscreen","decorations","resizable","resize","limits","monitor","drag","redraw","updateInterval"]},
         "clipboard":{"methods":["readText","writeText"],"desktopOnly":true,"format":"text/plain","maxBytes":1048576,"explicit":true},
         "collection":{"target":"empty div","key":"u32","range":"zero-based half-open","maxRows":100000,"maxCells":65536},
@@ -234,9 +235,11 @@ pub(crate) fn capabilities() -> Value {
         "fields":["$event.shiftKey","$event.ctrlKey","$event.altKey","$event.metaKey"],
         "scenario":{"click":{"label":"Second","ctrl":true}}
     });
-    capabilities["keyboard"]["arguments"] =
-        json!(["key", "code", "shift", "ctrl", "alt", "meta", "repeat"]);
+    capabilities["keyboard"]["interface"] =
+        json!(ruvue_compiler::events::Kind::Keydown.spec().interface);
     capabilities["keyboard"]["code"] = json!({"requires":"physical-key-listener 1","fallback":""});
+    capabilities["keyboard"]["location"] =
+        json!({"source":"physical code","fallback":0,"left":1,"right":2,"numpad":3});
     capabilities["scriptHost"]["document"]["clipboard"] =
         capabilities["scriptHost"]["clipboard"].clone();
     capabilities["scriptHost"]["collection"]["navigation"] = json!({

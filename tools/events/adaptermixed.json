@@ -1,0 +1,12 @@
+[
+  {"click":"Enable"},
+  {"assertVisible":"Log on=true!"},
+  {"focus":"Query"},
+  {"type":"a"},
+  {"assertVisible":"Log on=true insertText=a!"},
+  {"key":"Escape"},
+  {"assertFocused":"Query"},
+  {"assertVisible":"Log on=true insertText=a Event=!"},
+  {"click":"Enable"},
+  {"assertVisible":"Log on=true insertText=a Event= on=false!"}
+]

@@ -1,0 +1,43 @@
+<script lang="rust">
+use ruvue_runtime::images::{ImageLoader, set_image_loader};
+use std::sync::atomic::{AtomicBool, Ordering};
+
+// The transport cancels a still-mounted request. No event is constructed here.
+struct Transport;
+impl ImageLoader for Transport {
+    fn load(&self, _: &str) -> Result<Vec<u8>, String> { unreachable!() }
+    fn load_cancellable(&self, url: &str, flag: &AtomicBool) -> Result<Vec<u8>, String> {
+        assert_eq!(url, "demo://abort");
+        flag.store(true, Ordering::Release);
+        Err("transport stopped".into())
+    }
+}
+struct State { source:String }
+fn init() -> State {
+    set_image_loader(Transport).unwrap();
+    State {source:"demo://abort".into()}
+}
+impl State {
+    fn observe(&mut self, tasks: &mut Tasks<Self>) {
+        let host = tasks.host();
+        let lease = app::WindowLease::root(true);
+        lease.bind(&host);
+        let mut snapshot = app::WindowSnapshot {
+            index:0, owner:None, modal:false, blocked:false, focused:true, maximized:false,
+            fullscreen:false, visible:Some(true), minimized:None, dark:None, position:None,
+            size:[480,320], scale:1., current_monitor:None, monitors:vec![],
+        };
+        host.observe_window(snapshot.clone(), app::WindowEvent::Opened);
+        for fullscreen in [true,true,false] {
+            snapshot.fullscreen = fullscreen;
+            host.observe_window(snapshot.clone(), app::WindowEvent::Changed);
+        }
+    }
+}
+</script>
+<template>
+  <div>
+    <img id="transport" :src="source" alt="Remote" width="20px" height="20px"/>
+    <button @click="observe()">Observe</button>
+  </div>
+</template>

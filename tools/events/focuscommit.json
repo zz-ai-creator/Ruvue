@@ -1,0 +1,29 @@
+[
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "Close"
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "assertHidden": "Close"
+  },
+  {
+    "assertFocused": "Second"
+  },
+  {
+    "tree": true
+  },
+  {
+    "assertVisible": "LogfirstF!"
+  },
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "After"
+  }
+]

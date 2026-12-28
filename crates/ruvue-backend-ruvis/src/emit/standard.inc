@@ -2,14 +2,30 @@
 // import both through ruvue instead of having direct dependencies.
 use ruvue_runtime::events;
 
+// Both callback queries and ordinary host requests refer to the same pointer stream.
+fn pointer_capture_action(router:&events::Router,el:events::Element,op:&ruvue_runtime::app::WebOp)->bool{
+    use ruvue_runtime::app::WebOp as W;
+    match *op{
+        W::SetPointerCapture(id)=>router.set_pointer_capture(el,id).is_ok(),
+        W::HasPointerCapture(id)=>router.has_pointer_capture(el,id),
+        W::ReleasePointerCapture(id)=>router.release_pointer_capture(el,id).is_ok(),
+        _=>false,
+    }
+}
+
 // Static listeners and script listeners bound by name share one payload order.
 // Rust dynamic listeners can only refer to common Event fields.
 fn project_native_fields(
     router:&ruvue_runtime::events::Router, ctx:&ruvue_runtime::events::Context<'_>,
-    handler:&str,
+    binding:Option<&str>,
     values:&mut Vec<ruvue_runtime::Value>,
 )->bool {
     use ruvue_runtime::{Value as V,events::{Data,Kind}};
+    // addEventListener always uses the DOM payload, even in a Rust view.
+    // Named handlers may instead require fixed Rust argument slots.
+    let script_fields=/* @script_payload */true || binding.is_none_or(|name|name.starts_with("rvOnScriptDynamic"));
+    let handler=binding.unwrap_or_default();
+    let missing=||if script_fields { V::Null } else { V::String(String::new()) };
     match ctx.event.data(){
         Data::Toggle{old_state,new_state,..}=>{
             for state in [old_state,new_state] {
@@ -25,6 +41,14 @@ fn project_native_fields(
         Data::Keyboard(k)=>{
             values.extend([V::String(k.key.clone()),V::String(k.code.clone())]);
             values.extend([k.repeat,k.is_composing,k.modifiers.shift_key,k.modifiers.ctrl_key,k.modifiers.alt_key,k.modifiers.meta_key].map(V::Bool));
+            values.push(V::Number(f64::from(k.location)));
+        }
+        Data::Touch(t)=>{
+            values.extend([t.modifiers.shift_key,t.modifiers.ctrl_key,t.modifiers.alt_key,t.modifiers.meta_key].map(V::Bool));
+            values.extend([t.touches.len(),t.target_touches.len(),t.changed_touches.len()].map(|n|V::Number(n as f64)));
+            if /* @script_payload */true {
+                values.push(V::String(t.script_json(router)));
+            }
         }
         Data::Pointer(p)=>{
             values.extend([p.client_x,p.client_y,p.pointer_id as f64,p.button as f64,p.buttons as f64].map(V::Number));
@@ -38,10 +62,10 @@ fn project_native_fields(
         Data::Input{target_value,input_type,is_composing,data}=>{
             if target_value.is_none() && ctx.event.kind()==Kind::Input{return false}
             values.extend([V::String(target_value.as_deref().unwrap_or_default().to_owned()),V::String(input_type.clone()),V::Bool(*is_composing),
-                data.clone().map_or_else(||/* @missing_target */V::Null,V::String)]);
+                data.clone().map_or_else(missing,V::String)]);
         }
         Data::FormData(data)=>values.push(V::String(data.event_json())),
-        Data::Submit{submitter}=>values.push(submitter.map_or_else(||/* @missing_target */V::Null,|el|V::String(router.id(el).unwrap_or_default()))),
+        Data::Submit{submitter}=>values.push(submitter.map_or_else(missing,|el|V::String(router.id(el).unwrap_or_default()))),
         Data::Base if matches!(ctx.event.kind(),Kind::Scroll|Kind::Scrollend)=>{
             for node in [ctx.target(),ctx.current_target]{
                 values.extend(router.scroll_offset(node).unwrap_or_default().map(V::Number));
@@ -49,8 +73,8 @@ fn project_native_fields(
             }
         }
         Data::Base if matches!(ctx.event.kind(),Kind::Invalid|Kind::Load|Kind::Error|Kind::Abort)=>values.push(V::String(router.id(ctx.target()).unwrap_or_default())),
-        Data::TextCommit(text) if ctx.event.kind()==Kind::Input && !(/* @script_payload */true)=>{
-            values.extend([V::String(text.clone()),V::String(String::new()),V::Bool(false),/* @missing_target */V::Null]);
+        Data::TextCommit(text) if ctx.event.kind()==Kind::Input && !(script_fields)=>{
+            values.extend([V::String(text.clone()),V::String(String::new()),V::Bool(false),missing()]);
         }
         Data::SelectValue(text)|Data::TextCommit(text)=>values.push(V::String(text.clone())),
         Data::Composition(text)=>values.push(V::String(text.clone())),
@@ -68,14 +92,17 @@ fn project_native_fields(
     let choice_value=if matches!(ctx.event.kind(),Kind::Click|Kind::Input|Kind::Change){
         router.choice_value(ctx.target())
     }else{None};
-    if !(/* @script_payload */true) && ctx.target()!=ctx.current_target {
-        let abi=handler.strip_prefix("rvOnLive").or_else(||handler.strip_prefix("rvOnScalar")).or_else(||handler.strip_prefix("rvOn")).unwrap_or("");
+    if !(script_fields) && ctx.target()!=ctx.current_target {
+        let abi=handler.strip_prefix("rvOnLive").or_else(||handler.strip_prefix("rvOnScript")).or_else(||handler.strip_prefix("rvOnScalar")).or_else(||handler.strip_prefix("rvOn")).unwrap_or("");
         if (abi.starts_with("Editor") || abi.starts_with("Value")) && let Some(value)=choice_value.as_deref() {
             values.push(V::String(value.into()));
         }
         if abi.starts_with("Editor") && !matches!(ctx.event.data(),Data::Input{..}|Data::TextCommit(_)){
             values.extend([V::String(String::new()),V::Bool(false),V::String(String::new())]);
         }
+    }
+    if handler.starts_with("rvOnScriptEditor"){
+        values.push(V::Bool(matches!(ctx.event.data(),Data::Input{..})));
     }
     let reference=match ctx.event.data(){
         Data::Pointer(p)|Data::Mouse(p)=>Some(p.related_target),
@@ -84,14 +111,20 @@ fn project_native_fields(
         _=>None,
     };
     if let Some(other)=reference{
-        values.push(other.map_or_else(||/* @missing_target */V::Null,|el|V::String(router.id(el).unwrap_or_default())));
+        values.push(other.map_or_else(missing,|el|V::String(router.id(el).unwrap_or_default())));
     }
     if let Data::Pointer(p)|Data::Mouse(p)=ctx.event.data(){
         values.extend([p.movement_x,p.movement_y].map(V::Number));
     }
     // Only choice elements reserve these Rust scalar slots. Script listeners
     // also observe a descendant's checked state via the event target.
-    if (/* @script_payload */true || ctx.target()==ctx.current_target)
+    // A delegated adapter has fixed operands even when the target changes
+    // between a text editor, a choice and an ordinary element.
+    let adapter_choice=handler.starts_with("rvOnScriptEditor") || handler.starts_with("rvOnScriptValue") || handler.starts_with("rvOnScriptChoice");
+    if adapter_choice && choice_value.is_none(){
+        values.extend([V::Bool(false),V::Bool(false),V::String(String::new()),V::String(String::new())]);
+    }
+    if (script_fields || adapter_choice || ctx.target()==ctx.current_target)
         && matches!(ctx.event.kind(),Kind::Click|Kind::Input|Kind::Change) {
         if let Some(state)=router.checkbox(ctx.target()){
             values.extend([V::Bool(state.checked),V::Bool(state.indeterminate)]);
@@ -100,7 +133,7 @@ fn project_native_fields(
         }
         if let Some(value)=choice_value{
             values.push(V::String(value.into()));
-            if /* @script_payload */true {
+            if script_fields || adapter_choice {
                 let kind=if router.checkbox(ctx.target()).is_some(){"checkbox"}else{"radio"};
                 values.push(V::String(kind.into()));
             }
@@ -119,7 +152,7 @@ fn register_script(reg:&mut ruvue_runtime::app::Registration,passive:bool,id:u64
     reg.script_listener(passive,move|router,ctx|{
         let (Some(port),Some(queue))=(bridge.upgrade().and_then(|p|p.borrow().clone()),queue.upgrade()) else{return};
         let mut args=vec![ruvue_runtime::Value::String(id.to_string())];
-        if !project_native_fields(router,ctx,"",&mut args){return}
+        if !project_native_fields(router,ctx,None,&mut args){return}
         router.project_script_listener(ctx,&mut args,true);
         let result=port.invoke(router.listener_frame(ctx),"__rvWebEvent",args);
         if let Ok(decision)=&result{decision.apply(ctx);}
@@ -169,30 +202,40 @@ fn template_form_click(spec:&Template,id:u64,forms:&FormTargets,tree:&std::rc::R
         (std::rc::Rc::downgrade(nav),std::rc::Rc::downgrade(tree),forms.clone()));
     move ||{
         let Some((nav,tree,forms))=&route else{return};
-        let Some(target)=forms.borrow().get(&id).cloned() else{return};
         let (Some(nav),Some(tree))=(nav.upgrade(),tree.upgrade()) else{return};
-        let accepted={
-            let invalid:Vec<_>=target.controls.iter().filter(|c|c.invalid()).map(|c|c.handle).collect();
-            if !invalid.is_empty(){
-                let mut report=None;
-                for h in invalid {
-                    if !dispatch_form(&tree,h,ruvue_runtime::events::Kind::Invalid,None) && report.is_none(){report=Some(h);}
-                }
-                if let Some(h)=report{nav.borrow_mut().pending.push(Route::Focus(h,false));}
-                return
-            }
-            use ruvue_runtime::events::Kind;
-            let kind=if target.reset{Kind::Reset}else{Kind::Submit};
-            if dispatch_form(&tree,target.owner,kind,Some(target.button)){return}
-            Some(target.owner)
-        };
-        nav.borrow_mut().pending.push(Route::Form(target.button,accepted));
+        activate_form_button(forms,id,&tree,&nav);
     }
+}
+fn activate_form_button(forms:&FormTargets,id:u64,tree:&standard_input::InputTree,nav:&std::cell::RefCell<Navigation>){
+    // Drop the registry borrow before any listener can dispatch again.
+    let Some(target)=forms.borrow().get(&id).cloned() else{return};
+    let accepted={
+        let invalid:Vec<_>=target.controls.iter().filter(|c|c.invalid()).map(|c|c.handle).collect();
+        if !invalid.is_empty(){
+            let mut report=None;
+            for h in invalid {
+                if !dispatch_form(tree,h,ruvue_runtime::events::Kind::Invalid,None) && report.is_none(){report=Some(h);}
+            }
+            if let Some(h)=report{nav.borrow_mut().pending.push(Route::Focus(h,false));}
+            return
+        }
+        use ruvue_runtime::events::Kind;
+        let kind=if target.reset{Kind::Reset}else{Kind::Submit};
+        if dispatch_form(tree,target.owner,kind,Some(target.button)){return}
+        Some(target.owner)
+    };
+    nav.borrow_mut().pending.push(Route::Form(target.button,accepted));
 }
 fn dispatch_listener(router:&ruvue_runtime::events::Router,ctx:&ruvue_runtime::events::Context<'_>,queue:&std::cell::RefCell<Vec<RoutedCall>>,port:Option<&ruvue_runtime::ListenerPort>,event:&str,row:&str,notification:bool,mut values:Vec<ruvue_runtime::Value>){
     use ruvue_runtime::Value as V;
     let active=event.starts_with("rvOnLive");
-    router./* @projection */project_listener(ctx,&mut values,!active && !event.starts_with("rvOnScalar"));
+    // A script parent in a Rust host resolves the same mounted elements as
+    // document.getElementById. Its composed path needs keys as well as IDs.
+    if event.starts_with("rvOnScript") {
+        router.project_script_listener(ctx,&mut values,true);
+    } else {
+        router./* @projection */project_listener(ctx,&mut values,!active && !event.starts_with("rvOnScalar"));
+    }
     if active { values.push(V::String(String::new())); }
     if let Some(port)=port {
         let (method,mut args)=/* @dom_method */("__rvStandard",vec![V::String(event.into()),V::String(row.into())]);
@@ -210,13 +253,15 @@ fn dispatch_listener(router:&ruvue_runtime::events::Router,ctx:&ruvue_runtime::e
 }
 #[derive(Default)]
 struct NativeEvents {
+    spin_attrs:std::rc::Rc<std::cell::RefCell<HashMap<u64,std::rc::Rc<SpinAttribute>>>>,
+    spin_changes:std::rc::Rc<std::cell::RefCell<std::collections::BTreeSet<u64>>>,
     inline_document:bool,
     select_fields:HashMap<usize,(std::sync::Arc<[usize]>,Option<usize>)>,
     document_host:Option<ruvue_runtime::app::Host>,
     document_actions:BTreeMap<u64,(ruvue_runtime::events::Element,ruvue_runtime::events::Token)>,
     forms:FormTargets,
     // @range_state
-    focus_requests:std::rc::Rc<std::cell::RefCell<Vec<(u64,ruvue_runtime::events::Element)>>>,
+    focus_requests:std::rc::Rc<std::cell::RefCell<Vec<(u64,ruvue_runtime::events::Element,bool)>>>,
     document:std::rc::Rc<std::cell::RefCell<ruvue_runtime::app::ListenerDocument>>,
     port:Option<ruvue_runtime::ListenerPort>,
     web_port:std::rc::Rc<std::cell::RefCell<Option<ruvue_runtime::ListenerPort>>>,
@@ -228,6 +273,7 @@ struct NativeEvents {
     dynamic_names:std::collections::HashMap<(Handle,usize),(String,ruvue_runtime::events::Site)>,
     sources:std::collections::HashMap<Handle,ui::ListenerId>,
     ready:bool,
+    fullscreen_root:Option<ruvue_runtime::events::Element>,
     resize:Option<(ruvue_runtime::events::Element,Option<[f32;2]>)>,
     // @dialog_state
     proposals:std::collections::HashMap<ruvue_runtime::events::Element,(String,bool)>,
@@ -285,6 +331,13 @@ impl WebHooks {
 impl NativeEvents {
     fn sample_window_size(&mut self, scene:&Scene) {
         use ruvue_runtime::events::{Kind,Data,Event};
+        if let (Some(host),Some(el))=(&self.document_host,self.fullscreen_root) {
+            for kind in host.take_fullscreen_events() {
+                if !self.tree.router.mounted(el){break}
+                let event=Event::new(kind,Data::Base,true,false).expect("fullscreen flags");
+                let _=self.tree.router.dispatch(el,&event);
+            }
+        }
         let Some((el,previous))=&mut self.resize else{return};
         if !self.tree.router.mounted(*el){self.resize=None;return}
         let size=scene.logical_size();
@@ -411,9 +464,28 @@ impl Live {
             state.selection_configured=true;
         }
         state.motions.flush_removed(tree,scene);
+        let mut rebind_drop=std::collections::HashSet::new();
         state.bound.retain(|key,(h,id,old,versions)|{
-            if self.mounted.get(key).is_some_and(|m|m.handle==*h && m.instance==*id && m.versions.starts_with(versions) && self.specs[key.0].standard.iter().copied().eq(old.iter().map(|(n,e,g)|(n.as_str(),e.as_str(),g.as_deref())))){return true}
+            let same=self.mounted.get(key).filter(|m|m.instance==*id && m.versions.starts_with(versions) && self.specs[key.0].standard.iter().copied().eq(old.iter().map(|(n,e,g)|(n.as_str(),e.as_str(),g.as_deref()))));
+            if same.is_some_and(|m|m.handle==*h){return true}
             if let Some(token)=state.sources.remove(h){scene.unlisten(token);tree.drag_defaults_remove(*h);}
+            // A physical reorder can replace the handle without replacing the EventTarget.
+            if let Some(m)=same && let Some(el)=tree.rebind_handle(*h,m.handle){
+                for scroll in [false,true]{
+                    if let Some((_,template,ids))=state.hooks.0.remove(&(el,scroll)){
+                        for id in ids{scene.unlisten(id);}
+                        if template && !scroll{rebind_drop.insert(el);}
+                    }
+                }
+                if let Some(origin)=state.pseudo_origins.remove(h){state.pseudo_origins.insert(m.handle,origin);}
+                for i in 0..old.len(){
+                    if let Some(binding)=state.dynamic_names.remove(&(*h,i)){
+                        state.dynamic_names.insert((m.handle,i),binding);
+                    }
+                }
+                *h=m.handle;
+                return true
+            }
             state.pseudo_origins.remove(h);
             state.dynamic_names.retain(|(owner,_),_|owner!=h);
             tree.remove(*h);
@@ -437,6 +509,8 @@ impl Live {
             forms.clear();
             let mut constrained=HashMap::<Handle,std::rc::Rc<Vec<RequiredControl>>>::new();
             document.begin();
+            let mut spins=state.spin_attrs.borrow_mut();
+            spins.clear();
             state.inline_document=false;
             for key in &self.order {
                 let spec=&self.specs[key.0];
@@ -496,13 +570,23 @@ impl Live {
                         ((g==0 || switches & g != 0) && (l==0 || m.classes & l != 0)).then_some(name)));
                 document.set_html_rtl(m.instance,spec.html_rtl[m.variant]);
                 document.control_attributes(m.instance,m.html_disabled(spec.source_tag),m.semantics.index);
-                let selected=matches!(m.semantics.bound_role.or(spec.role),Some("option"|"tab")) && spec.state.is_some() && !m.semantics.tab_unspecified;
+                let selected=m.aria_selected(spec);
                 if spec.active_descendant.is_some() || spec.checked_field.is_some(){
-                    let checked=m.semantics.bound_role.or(spec.role)==Some("menuitemcheckbox") && spec.checked_field.is_some();
+                    let checked=matches!(m.semantics.bound_role.or(spec.role),Some("menuitemcheckbox"|"radio")) && spec.checked_field.is_some();
                     document.composite_attributes(m.instance,m.semantics.active_descendant.as_deref(),checked.then_some(m.state));
                 }
-                document.aria_states(m.instance,m.semantics.accessible_disabled,selected.then_some(m.state),m.semantics.aria_multiselectable);
+                document.aria_states(m.instance,m.semantics.accessible_disabled,selected,m.semantics.aria_multiselectable);
                 if let Some(text)=m.placeholder.as_deref(){document.placeholder(m.instance,text);}
+                if let Some(a)=&m.spin_attr{spins.insert(m.instance,a.clone());}
+                if let Some(href)=m.semantics.href.as_deref(){document.anchor_href(m.instance,href);}
+                if m.semantics.expanded.is_some() || m.semantics.tree_checked.is_some() || spec.value_text.is_some() || spec.aria_hidden.is_some() {
+                    let mut attrs=m.semantics.data_attrs.as_deref().unwrap_or_default().to_vec();
+                    if spec.value_text.is_some() && let Some(text)=&m.value_text {attrs.push(("aria-valuetext".into(),text.clone()));}
+                    if spec.aria_hidden.is_some(){attrs.push(("aria-hidden".into(),m.semantics.aria_hidden.to_string()));}
+                    if let Some(open)=m.semantics.expanded{attrs.push(("aria-expanded".into(),open.to_string()));}
+                    if let Some(checked)=m.semantics.tree_checked{attrs.push(("aria-checked".into(),checked.map(|v|v.to_string()).unwrap_or_else(||"mixed".into())));}
+                    document.data_attributes(m.instance,&attrs);
+                }else if let Some(attrs)=m.semantics.data_attrs.as_deref(){document.data_attributes(m.instance,attrs);}
                 if let Some(attrs)=m.semantics.button_attrs.as_ref(){document.button_attributes(m.instance,attrs);}
                 append_content(&mut document,m.instance);
             }
@@ -531,7 +615,7 @@ impl Live {
             let radio=spec.source_tag=="input" && spec.role==Some("radio");
             let blocked=m.semantics.inert || m.hidden || (m.disabled && !m.semantics.focusable_disabled) || /* @focus_blocked */ false;
             let associate=|el|{
-                state.document.borrow_mut().associate(m.instance,el,blocked);
+                state.document.borrow_mut().associate(&tree.router,m.instance,el,blocked);
             };
             let sync_disabled=|el|tree.router.set_disabled_control(el,m.html_disabled(spec.source_tag)).map_err(|e|format!("Disabled state: {e:?}"));
             let sync_choice=|el|->Result<(),String>{
@@ -548,26 +632,39 @@ impl Live {
                     })
                 }.map_err(|e|format!("Choice state: {e:?}"))
             };
+            // Plain text can be selectable without being a focusable control.
+            tree.selectable_text(h, !m.semantics.inert && !m.hidden && !m.ancestor_hidden
+                && !m.html_disabled(spec.source_tag) && spec.interaction[m.variant].1==Some(true)
+                && spec.editor.is_none() && matches!(scene.properties(h),Ok((ui::Visual::Text(..),_))));
             // @drag_source
             // A capture listener needs the descendant's native notification even
             // when no handler is declared on that scroller. Recheck changing CSS axes.
-            let dynamic=&m.versions[spec.keys.len()+spec.standard.len()..];
+            let dynamic=&m.versions[spec.standard.len()..];
             let observe_scroll=dynamic.iter().any(|name|matches!(name.as_deref(),Some("scroll"|"scrollend"))) || spec.standard.iter().any(|(name,_,_)| matches!(name.split('.').next(),Some("scroll"|"scrollend")))
                 || captures_scroll && (m.css_scroll || spec.editor.is_some() || m.semantics.element_id.is_some());
+            // @dialog_register
             if state.bound.contains_key(key) && let Some(el)=tree.element(h){
+                if spec.parent.is_some_and(|i| self.specs[i].source_tag=="$teleport") {
+                    let parent=m.logical_parent(&self.mounted,&self.specs).and_then(|(_,p)|tree.element(p.handle));
+                    tree.router.reparent(el,parent).map_err(|e|format!("Event parent: {e:?}"))?;
+                }
                 associate(el);
                 sync_disabled(el)?;
                 tree.router.set_instance(el,m.instance).map_err(|e|format!("Element instance: {e:?}"))?;
             tree.router.set_id(el,m.semantics.element_id.as_deref()).map_err(|e|format!("Element id: {e:?}"))?;
                 state.hooks.template(tree,scene,m,el,true,observe_scroll)?;
+                if rebind_drop.contains(&el){state.hooks.template(tree,scene,m,el,false,true)?;}
                 if checkbox || radio {sync_choice(el)?;}
                 continue
             }
             let fresh=tree.element(h).is_none();
             state.bound.remove(key);
             let parent=m.logical_parent(&self.mounted,&self.specs).and_then(|(_,parent)|tree.element(parent.handle));
-            // @dialog_register
             let el=tree.mount(h,parent).map_err(|e|format!("Event tree: {e:?}"))?;
+            if spec.source_tag=="window" {
+                state.fullscreen_root=Some(el);
+                if let Some(host)=&state.document_host{host.bind_fullscreen_root(m.instance);}
+            }
             associate(el);
             sync_disabled(el)?;
             if let Some(parent)=parent {
@@ -595,6 +692,7 @@ impl Live {
                     let version=m.generation.clone();
                     let port=state.port.clone();
                     let resets=self.reset_choices.clone();
+                    let choice_tree=std::rc::Rc::downgrade(tree);
                     tree.router.listen(el,Kind::Change,Default::default(),move|router,ctx|{
                         if ctx.target()==el {
                             let checked=router.checkbox(el).is_none_or(|state|state.checked);
@@ -603,7 +701,9 @@ impl Live {
                                 dispatch_model(router,ctx,&queue,port,&action,&at.1,version.as_deref());
                                 return;
                             }
-                            queue.borrow_mut().push(RoutedCall::Choice(action.clone(),at.clone(),h,version.clone(),checked));
+                            if let Some(h)=choice_tree.upgrade().and_then(|tree|tree.current_handle(el)){
+                                queue.borrow_mut().push(RoutedCall::Choice(action.clone(),at.clone(),h,version.clone(),checked));
+                            }
                         }
                     }).map_err(|e|format!("Choice model: {e:?}"))?;
                 }
@@ -629,7 +729,7 @@ impl Live {
             let mut drop_target=false;
             for (index,&(name,event,_)) in spec.standard.iter().enumerate(){
                 if name.starts_with('['){continue}
-                let version=m.versions[spec.keys.len()+index].clone();
+                let version=m.versions[index].clone();
                 let plan=event_binding::lower(&format!("@{name}"),Handler::Any,0).map_err(|e|e.reason.to_string())?;
                 if matches!(plan.kind,Kind::Change|Kind::Input) && spec.editor.is_some(){tree.watch_change(el);}
                 if plan.kind==Kind::Resize {
@@ -646,13 +746,16 @@ impl Live {
                 let notification=notifications && ((name=="click" && matches!(spec.source_tag,"button"|"div"|"span"))
                     || (name=="input" && spec.editor.is_some()))
                     && spec.event.is_none() && spec.switch.is_none() && spec.close.is_none()
-                    && spec.selection.is_none() && !event.starts_with("rvOnLive");
+                    && spec.selection.is_none() && !event.starts_with("rvOnLive") && !event.starts_with("rvOnScript");
                 let action=event.to_owned();
                 let port=state.port.clone();
                 let form_click=template_form_click(spec,m.instance,&state.forms,tree,&self.navigation,&action);
+                let focus_tree=std::rc::Rc::downgrade(tree);
+                let pending_focus=state.focus_requests.clone();
                 // @static_script_binding
                 site.install(&tree.router,el,plan,move|router,ctx|{
                     let event=action.as_str();
+                    if event.starts_with("__rvTextModel") && standard_input::provisional(ctx.event){return}
                     if router.apply_template_action(ctx,event,&form_click){return}
                     if let Data::Pointer(p)=ctx.event.data(){
                         match event {
@@ -673,9 +776,10 @@ impl Live {
                     }
                     let mut values=Vec::new();
                     if let Some(version)=&version{values.extend([V::String(version.clone()),V::String(row.clone())]);}
-                    if !project_native_fields(router,ctx,event,&mut values){return}
+                    if !project_native_fields(router,ctx,Some(event),&mut values){return}
                     if ctx.target()==el && ctx.event.kind()==Kind::Input && let Some(tree)=input_tree.as_ref().and_then(|t|t.upgrade()){tree.handled_edit(ctx.target());}
                     dispatch_listener(router,ctx,&queue,port.as_ref(),event,&row,notification,values);
+                    if let Some(tree)=focus_tree.upgrade(){tree.publish_focus(&pending_focus,ctx.event.kind());}
                 }).map_err(|e|format!("Listener: {e:?}"))?;
                 // @script_site
             }
@@ -683,14 +787,14 @@ impl Live {
             if fresh && spec.popup.is_some_and(|(..,anchored)|anchored) && spec.close.is_none(){
                 state.toggles.push(tree,h,true,None);
             }
-            state.bound.insert(key.clone(),(h,m.instance,spec.standard.iter().map(|&(n,e,g)|(n.to_owned(),e.to_owned(),g.map(str::to_owned))).collect(),if dynamic.is_empty(){m.versions.clone()}else{m.versions[..spec.keys.len()+spec.standard.len()].into()}));
+            state.bound.insert(key.clone(),(h,m.instance,spec.standard.iter().map(|&(n,e,g)|(n.to_owned(),e.to_owned(),g.map(str::to_owned))).collect(),if dynamic.is_empty(){m.versions.clone()}else{m.versions[..spec.standard.len()].into()}));
         }
         for key in &self.order{
             let Some(m)=self.mounted.get(key) else{continue};
             let spec=&self.specs[key.0];
-            if m.versions.len()==spec.keys.len()+spec.standard.len(){continue}
+            if m.versions.len()==spec.standard.len(){continue}
             let Some(el)=tree.element(m.handle) else{continue};
-            let mut names=m.versions[spec.keys.len()+spec.standard.len()..].iter().flatten();
+            let mut names=m.versions[spec.standard.len()..].iter().flatten();
             let mut drop_target=false;
             for (i,&(name,event,_)) in spec.standard.iter().enumerate(){
                 let Some((_,byte,mods))=event_binding::dynamic_parts(name) else{
@@ -709,19 +813,24 @@ impl Live {
                 if kind==Kind::Resize && spec.source_tag!="window"{return Err(format!("resize targets window only at byte {byte}"))}
                 let queue=self.keys.clone();
                 let row=key.1.clone();
-                let version=m.versions[spec.keys.len()+i].clone();
+                let version=m.versions[i].clone();
                 if matches!(kind,Kind::Change|Kind::Input) && spec.editor.is_some(){tree.watch_change(el);}
 
                 let action=event.to_owned();
                 let port=state.port.clone();
                 let form_click=template_form_click(spec,m.instance,&state.forms,tree,&self.navigation,&action);
+                let focus_tree=std::rc::Rc::downgrade(tree);
+                let pending_focus=state.focus_requests.clone();
                 site.bind(&tree.router,el,&format!("@{ty}{mods}"),Handler::Any,byte,move|router,ctx|{
                     let event=action.as_str();
+                    if event.starts_with("__rvTextModel") && standard_input::provisional(ctx.event){return}
                     if router.apply_template_action(ctx,event,&form_click){return}
                     let mut values=Vec::new();
                     if let Some(version)=&version{values.extend([V::String(version.clone()),V::String(row.clone())]);}
-                    if /* @script_payload */true && !project_native_fields(router,ctx,event,&mut values){return}
+                    if (/* @script_payload */true || event.starts_with("rvOnScriptDynamic"))
+                        && !project_native_fields(router,ctx,Some(event),&mut values){return}
                     dispatch_listener(router,ctx,&queue,port.as_ref(),event,&row,false,values);
+                    if let Some(tree)=focus_tree.upgrade(){tree.publish_focus(&pending_focus,ctx.event.kind());}
                 }).map_err(|e|format!("Dynamic listener at byte {}: {}",e.byte,e.reason))?;
                 if kind==Kind::Resize && state.resize.is_none(){state.resize=Some((el,None));}
                 // @dynamic_script_binding
@@ -804,7 +913,7 @@ impl Live {
             }
             let mut queue=self.keys.borrow_mut();
             if state.accepted_select.take()!=Some(el) {
-                queue.push(RoutedCall::Key(discard.to_owned(),key.1.clone(),m.generation.clone()));
+                queue.push(RoutedCall::DiscardSelect(discard.to_owned(),key.1.clone(),m.generation.clone()));
             }
         }
         for (&h,clocks) in &self.css_clocks{
@@ -819,30 +928,33 @@ impl Live {
                 }
             }
         }
-        let root=self.order.first().and_then(|key|self.mounted.get(key)).and_then(|m|tree.element(m.handle));
+        let document=(!listeners.is_empty()).then(||tree.router.environment_target(false));
         // Both snapshots are ordered by registration ID. Walk them once, even
         // when many components subscribe to the same document event.
         let mut active = listeners.iter().map(|entry| entry.0).peekable();
         state.document_actions.retain(|id, (element, token)| {
             while active.next_if(|candidate| candidate < id).is_some() {}
-            if Some(*element) == root && active.peek() == Some(id) {
+            if Some(*element) == document && active.peek() == Some(id) {
                 return true;
             }
             tree.router.remove(*element, *token);
             false
         });
-        if let Some(root)=root {
-            for (id,kind,capture) in listeners {
+        if let Some(document)=document {
+            for (id,kind,capture,passive) in listeners {
                 if state.document_actions.contains_key(&id){continue}
                 let port=state.port.clone();
                 let queue=self.keys.clone();
-                let token=tree.router.listen(root,kind,ruvue_runtime::events::Options{capture,..Default::default()},move|router,ctx|{
+                let focus_tree=std::rc::Rc::downgrade(tree);
+                let pending_focus=state.focus_requests.clone();
+                let token=tree.router.listen(document,kind,ruvue_runtime::events::Options{capture,passive,..Default::default()},move|router,ctx|{
                     let Some(port)=port.as_ref() else{return};
                     let result=port.invoke(router.listener_frame(ctx),"__rvDocumentListener",vec![V::String(id.to_string())]);
                     if let Ok(decision)=&result{decision.apply(ctx);}
                     queue.borrow_mut().push(RoutedCall::Listener(result.map(|_|())));
+                    if let Some(tree)=focus_tree.upgrade(){tree.publish_focus(&pending_focus,ctx.event.kind());}
                 }).map_err(|e|format!("Document listener: {e:?}"))?;
-                state.document_actions.insert(id,(root,token));
+                state.document_actions.insert(id,(document,token));
             }
         }
         state.motions.flush(tree);

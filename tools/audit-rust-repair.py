@@ -6,7 +6,7 @@ from pathlib import Path
 import runpy
 
 task = runpy.run_path(str(Path(__file__).with_name("rust-repair-trial.py")))
-digest, steps, initial = task["digest"], task["STEPS"], task["START"].encode()
+digest, steps, current = task["digest"], task["STEPS"], task["START"].encode()
 
 
 def require(valid, reason):
@@ -17,15 +17,22 @@ def require(valid, reason):
 def audit(root):
     trial = json.loads((root / "trial.json").read_bytes())
     env = trial["environment"]
+    protocol = env.get("protocol", 1)
+    require(protocol in (1, 2, 3, 4), "unknown trial protocol")
+    initial = current
+    if protocol < 4:
+        # Match archived evidence byte for byte. This template is never run.
+        initial = current.replace(b'@click="add()"', b'@click="add"').replace(
+            b'@click="reset()"', b'@click="reset"')
+        require(digest(initial) == "864e87eaa671fd15c86c52dcd90ead080b176b7c446a7b7dfa05799ff246d8f4",
+                "changed historical template")
     attempts = trial["attempts"]
     require(env["task"] == digest(initial) and env["scenario"] == digest(json.dumps(steps).encode())
             and json.loads((root / "steps.json").read_bytes()) == steps, "changed task")
     require(trial["passed"] is True and trial["repairs"] == len(attempts)-1 > 0, "incomplete trial")
     require({p.name for p in root.iterdir() if p.is_dir() and p.name.isdigit()}
             == {str(i) for i in range(len(attempts))}, "unrecorded attempt")
-    protocol = env.get("protocol", 1)
-    require(protocol in (1, 2, 3), "unknown trial protocol")
-    if protocol == 3:
+    if protocol >= 3:
         cache_id = trial.get("cacheId")
         require(env.get("cache") == "empty-per-trial" and isinstance(cache_id, str)
                 and len(cache_id) == 32 and all(c in "0123456789abcdef" for c in cache_id),
@@ -101,7 +108,7 @@ def compare(left, right):
     a, b = audit(left), audit(right)
     require(a["operator"] == "human" and b["operator"] == "ai", "expected human then ai, no pilots")
     require(a["environment"] == b["environment"], "incompatible trials")
-    require(a["environment"].get("protocol") == 3 and a["cacheId"] != b["cacheId"], "expected distinct trial caches")
+    require(a["environment"].get("protocol") in (3, 4) and a["cacheId"] != b["cacheId"], "expected distinct trial caches")
     revision = a["environment"].get("rendererCommit")
     require(isinstance(revision, str) and len(revision) == 40
             and all(c in "0123456789abcdef" for c in revision), "missing renderer revision")

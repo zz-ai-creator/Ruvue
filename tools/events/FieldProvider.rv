@@ -7,4 +7,5 @@ impl State {
     fn provide_field_required(&self, props: &Props) -> bool { props.required }
     fn provide_field_id(&self) -> String { "Account".into() }
 }
+fn provide_field_amount(props: &Props) -> Option<f64> { props.required.then_some(12.5) }
 </script>

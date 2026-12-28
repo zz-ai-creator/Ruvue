@@ -18,9 +18,9 @@ function over(e:DragEvent){
  e.preventDefault()
  d.dropEffect="move"
 }
-function enter(d){message.value += " "+d.effectAllowed+" "+d.types.join(",")+d.getData("text")}
-function receive(d){message.value += " "+d.getData("text/plain")+" "+d.dropEffect}
-function finish(effect){message.value += " "+effect}
+function enter(d:DataTransfer){message.value += " "+d.effectAllowed+" "+d.types.join(",")+d.getData("text")}
+function receive(d:DataTransfer){message.value += " "+d.getData("text/plain")+" "+d.dropEffect}
+function finish(effect:string){message.value += " "+effect}
 </script>
 <template>
   <window width="640px" height="200px">

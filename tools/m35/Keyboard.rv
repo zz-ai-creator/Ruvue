@@ -1,17 +1,27 @@
 <script lang="rust">
 #[derive(Default)]
-struct State { message: String }
+struct State { message: String, position: String, captured: String }
 impl State {
     fn next(&mut self) {}
-    fn down(&mut self, key: String, code: String, shift: bool, ctrl: bool, alt: bool, meta: bool, repeat: bool) {
-        self.message = format!("{key}/{code}/{shift}/{ctrl}/{alt}/{meta}/{repeat}");
+    fn capture(&mut self, location: f64, phase: f64) {
+        self.captured = format!("Capture {location}/{phase}");
     }
-    fn up(&mut self, key: String) { self.message = format!("up {key}"); }
+    fn down(&mut self, event: KeyboardEvent) {
+        let k = event.keyboard();
+        self.position = format!("Down {}", k.location);
+        self.message = format!("{}/{}/{}/{}/{}/{}/{}", k.key, k.code, k.modifiers.shift_key, k.modifiers.ctrl_key, k.modifiers.alt_key, k.modifiers.meta_key, k.repeat);
+    }
+    fn up(&mut self, event: KeyboardEvent) {
+        self.position = format!("Up {}", event.keyboard().location);
+        self.message = format!("up {}", event.keyboard().key);
+    }
 }
 </script>
 <template>
-  <window width="600px" height="200px">
+  <window width="600px" height="200px" @keydown.capture="capture($event.location, $event.eventPhase)">
     <button @click="next()" @keydown.prevent="down" @keyup="up">Next</button>
     <text>{{ message }}</text>
+    <text>{{ position }}</text>
+    <text>{{ captured }}</text>
   </window>
 </template>

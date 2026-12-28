@@ -1,0 +1,26 @@
+<template>
+ <window width="420px" height="320px">
+  <button @click="toggle()">Switch</button>
+  <div :role="owner" aria-label="Palette" @click="choose()">
+    <div v-if="grid" role="row">
+      <button :role="item" :aria-selected="selected" :aria-checked="checked" aria-label="Red">Red</button>
+      <button role="gridcell" aria-selected="false">Blue</button>
+    </div>
+    <button v-if="!grid" :role="item" :aria-selected="selected" :aria-checked="checked">Red</button>
+  </div>
+  <text>Log {{ log }}!</text>
+ </window>
+</template>
+<script lang="rust">
+#[derive(Default)]
+struct State { grid:bool, picked:bool, log:String }
+impl State {
+ fn toggle(&mut self){self.grid=!self.grid;}
+ fn owner(&self)->String{if self.grid{"grid"}else{"radiogroup"}.into()}
+ fn item(&self)->String{if self.grid{"gridcell"}else{"radio"}.into()}
+ fn selected(&self)->Option<bool>{self.grid.then_some(self.picked)}
+ fn checked(&self)->Option<bool>{(!self.grid).then_some(self.picked)}
+ fn choose(&mut self){self.picked=!self.picked;self.log.push('C');}
+}
+</script>
+<style scoped>button{width:140px;height:36px;}</style>

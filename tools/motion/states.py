@@ -25,10 +25,10 @@ impl State {
 <div class="bar a" :class="{ stop: stop }"/>
 <div class="bar b" :class="{ stop: stop }"/>
 <div class="bar c" v-if="!hidden"/>
-<button aria-label="Toggle" @click="toggle">Toggle</button>
-<button aria-label="More" @click="more">More</button>
-<button aria-label="Hold" @click="hold">Hold</button>
-<button aria-label="Hide" @click="hide">Hide</button>
+<button aria-label="Toggle" @click="toggle()">Toggle</button>
+<button aria-label="More" @click="more()">More</button>
+<button aria-label="Hold" @click="hold()">Hold</button>
+<button aria-label="Hide" @click="hide()">Hide</button>
 </window></template>
 <style>
 .stage {display:flex;flex-direction:column;gap:10px;background:#fff}

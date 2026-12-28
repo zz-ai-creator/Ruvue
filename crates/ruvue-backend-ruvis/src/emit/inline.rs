@@ -303,7 +303,9 @@ pub(super) fn semantics(
     };
     if matches!(
         (n.source_tag.as_str(), link.role.as_deref()),
-        ("ul", None | Some("list" | "listbox")) | ("li", None | Some("listitem" | "option"))
+        ("a", Some("menuitem"))
+            | ("ul", None | Some("list" | "listbox"))
+            | ("li", None | Some("listitem" | "option"))
     ) {
         link.role.get_or_insert_with(|| role.into());
         return Ok(true);

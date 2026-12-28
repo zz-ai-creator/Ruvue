@@ -2,6 +2,8 @@
 
 [事件参考](reference/events.zh-CN.md)列出当前支持范围。以下记载派发约束、跨宿主差异与测试条件。Rust 裸方法接收事件，在同步监听器内调用 `e.snapshot()` 可为异步任务保留当时的公共字段。监听结束后调用返回 `None`。快照记录取得时的取消状态，此后调用 `prevent_default()` 不会改写已有快照。匿名元素的 ID 可以相同，使用 `composed_path().current_index()` 区分当前位置。
 
+[事件架构复审](architecture/events-review.zh-CN.md)
+
 ## 长期原则
 
 Ruvue 内部自主选择 Rust 数据结构、借用、缓存和调度方式。外部以可观察的 Web 行为为准。优化必须保持事件顺序、传播、取消、模型可见时机、焦点和卸载语义。
@@ -29,6 +31,30 @@ Rust 是唯一语义内核。纯 Rust 不引入 VM，派发不经过 JSON，JS/T
 4. 文本框 beforeinput/input 使用 InputEvent，输入值从 target.value 获取。记录 data、inputType、isComposing，删除时 data 可为空。change 是 Event。checkbox、radio 的 input 为 Event。click 是 PointerEvent，具有 MouseEvent 坐标和修饰键。按规范区分 KeyboardEvent、FocusEvent、CompositionEvent、WheelEvent、DragEvent、ClipboardEvent、SubmitEvent、AnimationEvent、TransitionEvent。不得把任意 Element 当作带 value 的输入控件。
 5. Rust 目标写法为 fn changed(&mut self, e: InputEvent) 和 fn save(&mut self, e: PointerEvent)。事件在监听期间有效，外部代码不得持有宿主可变借用。调用前释放路由表借用。执行同步用户代码时不得重借同一 &mut State 或 Scene，不用 unsafe 延长生命周期。未经验证的重入必须显式报告。
 
+## Rust EventTarget 派发期与重入验收
+
+`Router::dispatch_event` 在查找目标前检查事件是否正在派发。监听器移除当前节点后，重派同一事件仍返回 `Error::Reentrant`，外层的目标、当前监听位置和阶段保持不变。回调结束后，再向已卸载节点派发才返回 `Error::Unmounted`。向新目标重新派发时，已取消的事件继续返回 `Ok(false)`。
+
+### 嵌套派发与编辑器暂态值
+
+需要在下一行读取派发结果时，在 Rust 模板监听器内使用 `port.dispatch_event(request)`。其中 `request` 是一个 `CustomEvent`。编译器在调用点释放状态借用，内层监听结束后再恢复外层方法。取消返回 `Ok(false)`，已断连的旧引用返回 `Err(WebError::Disconnected)`。可用的元素来源和调用位置见[同步派发约束](events-standard.zh-CN.md)。普通 Rust 库代码不能直接调用该模板表达式。
+
+以下方式适用于外层方法返回后再读取结果的场景。
+
+在 Rust 组件监听器中使用 `tasks.dispatch_event(&node, name, detail, init, apply)`。调用返回值说明请求是否成功入队。当前监听器交还状态借用后，宿主按队列顺序在同一事件内派发，随后用新的状态借用执行 `apply`。在回调中读取结果，`Ok(false)` 表示可取消事件被取消，派发失败由 `Err` 表示。需要依赖派发结果的操作应放进回调。底层 `Router::dispatch_event` 仍同步返回。
+
+`tools/events/HelperClick.rv` 检查监听器通过带有 `&WebElement` 参数的普通固有方法触发点击。第一次取消时复选框恢复未勾选和不确定状态。第二次点击依次触发 input 和 change，方法返回前能读到提交值。两次返回后外层监听器仍指向原按钮。`TaskHelper.rv` 在两层方法之间传递当前监听器的 `Tasks`，分别放在首位和末位。编译器让两次调用共用当前监听帧，派发后重新借用组件状态。其他任务上下文、异步和泛型方法不适用这项转换。
+
+`tools/events/PreeditModel.rv` 同时检查父级捕获和帧后读取。预编辑文本可通过 DOM 读取，选区按 UTF-16 代码单元计数。输入 😀 后折叠选区为 [2,2]，此时 v-model 仍为空。提交你后选区为 [1,1]，失焦只发一次 change。密码事件不暴露文本、组合数据或选区。取消预编辑时恢复原选区内容，组合更新和对应的输入事件使用空串。该行为与部分浏览器自动化输入记录有差异，不能把空串规则用于普通删除。
+
+
+
+Rust 端可用 `Event::mouse_event`、`Event::pointer_event` 构造合成事件，显式传入类型名、坐标载荷与 `EventInit`。默认不冒泡、不可取消、不跨组合边界。平台产生的事件继续由 `Event::new` 校验类型和标志。合成鼠标或指针 click 经过 Router::dispatch_event 时，复选框和单选组在捕获前预激活。取消时恢复原状态并同步返回 false，未取消且值变化时先发送 input、change 再返回。禁用控件仍可接收显式派发，用户点击与元素 click() 继续检查禁用边界。同名 CustomEvent 不激活控件。
+
+正常返回和 panic 展开都清理当前目标、阶段、被动监听状态及两种停止传播标志。事件保留最近一次有效派发的目标和取消结果。脚本投影按目标到根记录路径，索引按位置标识监听节点。回归覆盖 101 层路径，逐个核对索引、节点 ID 与挂载键列长度。
+
+`cargo test --locked --offline -p ruvue-runtime --test event_target --test standard_events` 覆盖以上路径。该测试不覆盖工作线程中持有可变 State 时的回调嵌套。工作线程的嵌套派发另见 `cargo test --locked --offline -p ruvue-runtime --lib worker::` 和 [Rust 可变监听器的派发边界](events-standard.zh-CN.md#rust-可变监听器的派发边界)。
+
 ## Rufluent 首批迁移合同
 
 - RText 具名排版入口共享一个实现，直接转发默认插槽。RButton 的原生 click 由单根 button 透传。除非组件确实声明并发送 click，否则不消费该监听。禁止额外合成点击。disabled 处理在框架层完成。
@@ -53,7 +79,7 @@ Rust 运行时可用 `Router::add_event_listener_with_signal` 将多个监听器
 这一约定由 [事件目标测试](../crates/ruvue-runtime/tests/event_target.rs) 覆盖。
 
 - Router 负责事件身份、逻辑路径、监听快照、取消与信号移除。CustomEvent 的 detail 在本线程保留原类型。模板 Rust 类型表由编译器统一输出，包含 15 种接口。事件目标只公开派发时可读取的字段和元素身份，不提供任意 DOM 树修改。
-- UI 线程构造监听帧，Worker 在同步作用域中借用组件状态，返回控制结果后再执行下一监听与默认动作。作用域退出清空 currentTarget、阶段和路径。对重新挂载的组件校验已发布代次。Router 支持不同事件嵌套，同一 Worker 的可变状态重借会被拒绝。组件转发沿用当前事件，不把原生句柄或借用跨线程发送。更新表单条目和自定义复制内容分别由同步返回值提交。生成的 DragEvent 在 dragstart 可写，dragover 只读类型并可协商操作，drop 可读字符串。原生文件路径不跨线程。
+- UI 线程构造监听帧，Worker 在同步作用域中借用组件状态，返回控制结果后再执行下一监听与默认动作。作用域退出清空 currentTarget、阶段和路径。对重新挂载的组件校验已发布代次。Router 支持不同事件同步嵌套。Rust 类型化监听只允许栈顶事件转发，重复进入任一活动事件会返回 Busy。内层正常结束、返回错误或 panic 展开时均恢复外层，取消状态彼此独立。只有 Worker 入口帧可以用目标引用解析宿主元素，嵌套 Router 不借用外层文档。监听请求发出后，所有通往同一 Worker 的端口共享等待状态。该 Worker 的文档查询中再次同步调用它会返回 Busy。其他空闲 Worker 仍可同步处理并取消事件。调用 `WebElement::click` 或 `Tasks::dispatch_event` 时，组件动作返回后先交还借用，工作线程只在此时接受嵌套监听。内层处理完成后恢复外层的事件帧、文档通道和输入来源，执行续调，再对外返回 Done。详见 [Rust 可变监听器的派发边界](events-standard.zh-CN.md#rust-可变监听器的派发边界)。组件转发沿用当前事件，不把原生句柄或借用跨线程发送。更新表单条目和自定义复制内容分别由同步返回值提交。生成的 DragEvent 在 dragstart 可写，dragover 只读类型并可协商操作，drop 可读字符串。原生文件路径不跨线程。
 - Rust 模型路径不依赖脚本 VM。脚本接收字段投影及限时有效的控制方法。同步控制已做双引擎验证。完整浏览器原型链、任意异步回调均未据此验收。同次派发的脚本回调共享事件和路径节点身份。受信标记未开放给脚本伪造。
 - 主要成本来自同步等待和深路径复制。每个需要同步决策的生成监听有一次往返，用户代码阻塞会拖慢 UI。后续优化应先测连续 pointermove 与 wheel 的排队长尾，再考虑复用不可变路径。不得为了批处理跨越监听移除、立即停止、取消或默认动作边界。
 
@@ -70,6 +96,14 @@ Chrome 159.0.8154.113 中，真实按键的捕获回调读到输入框为 a、�
 没有上述刷新，普通监听器读到输入框和模型均为 a。后者与同步宿主的顺序相符。
 `component_emit.py --reactive-capture` 的真实键盘断言仍失败，保留该差异。
 不能用合成事件通过来替代真实输入验收。
+
+两个探针都保留捕获监听器对 log 的写入，另开页面只删除模板中的
+`{{ log }}`。Chrome 159 的键盘对照中，捕获后的微任务仍先于普通监听器，
+但微任务读到输入框 a、模型为空。随后模型更新，普通监听器读到两个 a。
+退格触发删除 input，日志与 `modelinput.json` 的两个原断言一致。
+这说明仅比较微任务先后不足以判定模型读值，还要核对捕获期间的写入是否
+触发模板刷新。`capture_timing.py` 在原断言执行前另存
+`capture-unrendered-<版本>.json`，同时保留原样例的失败退出码与记录。
 
 ### 性能与验收
 
@@ -153,6 +187,17 @@ pointermove P50 从 20947 增至 27164 ns。深度 32、64 个监听器时，
 
 ### 派发路径专项复核
 
+直接派发到 Window 时，路径只有 Window。直接派发到 Document 时，普通事件的
+路径为 Document、Window，精确小写的 `load` 只经过 Document。Rust 路由的
+`listens_on_path` 查询必须遵守相同的边界，避免把 Document 监听器算进 Window。
+
+`direct_environment_dispatch_visits_each_target_once`、`GlobalPhase` 和
+`tools/events/target_browser.py` 核对嵌套派发。外层先经历 Window 捕获和
+Document 目标监听。内层 Window 目标的两组监听器都处于目标阶段，返回后外层
+仍以 Document 为当前目标。外层取消不阻止 Window 冒泡，只有外层派发返回 false。
+该用例验证路由和脚本环境对象，不涵盖持有可变组件状态的 Rust 工作线程回调。
+
+
 - `DetachedPath` 在 50 ms 卸载有动画的子树。Chrome 159 的原生页面与 Vue 3.5.22
   都观察到 `Log101!`。cli312 的两个 Rust 宿主与八个脚本组合共 60 步通过。
   同版重挂、全局阶段、平台监听、主动派发和独立目标共 40 组 448 步通过。
@@ -192,19 +237,26 @@ JS 和 TS 可通过 `const bus = new document.defaultView.EventTarget()` 创建�
 
 监听器同步抛错时，派发继续执行后续回调。用 `takeWebError()` 读取宿主最近一次错误可得到 `callbackException`，再次读取返回 `null`。监听器抛错本身不会取消事件，派发返回值取决于事件的取消状态。浏览器对照通过 window 的 error 事件观察异常。
 
-`EventBus` 前四步覆盖对象监听、取消订阅、被动监听、同一事件递归派发保护、跨目标再次派发及取消状态保留。最后两步按 [DOM 派发算法](https://dom.spec.whatwg.org/#concept-event-dispatch) 分别进入捕获和非捕获阶段，阶段开始时复制监听器列表，派发结束时清除传播阻止标志。
+`EventBus` 前四步覆盖对象监听、取消订阅、被动监听、同一事件递归派发保护、跨目标再次派发及取消状态保留。第五、六步按 [DOM 派发算法](https://dom.spec.whatwg.org/#concept-event-dispatch) 分别进入捕获和非捕获阶段，阶段开始时复制监听器列表，派发结束时清除传播阻止标志。
 
-Chrome 159 在独立目标上的最后一项记录为 `BA/BL`，Ruvue 为 `ABL/BLS`。A 是捕获回调，B 是先注册的非捕获回调，L 是 A 新增的非捕获回调，斜线隔开两次派发。S 表示另一事件在立即停止传播后复用，第二次能再次调用监听器。Chrome 同一版本的离线 div 在前两次派发得到 `ABL/BL`。独立目标的浏览器对照保留失败。
+Chrome 159 在独立目标上的第六步记录为 `BA/BL`，Ruvue 为 `ABL/BLS`。A 是捕获回调，B 是先注册的非捕获回调，L 是 A 新增的非捕获回调，斜线隔开两次派发。S 表示另一事件在立即停止传播后复用，第二次能再次调用监听器。Chrome 同一版本的离线 div 在前两次派发得到 `ABL/BL`。独立目标的浏览器对照保留失败。
+
+第七、八步检查无父节点的目标。一次性捕获监听器 A 调用 `stopPropagation()` 后，同一阶段的捕获监听器 B 仍执行，普通监听器 C 应跳过。再次派发同一个事件时，传播标志已清除，B 和 C 均应执行。[场景断言](../tools/events/eventbus.json)要求 `AB/BC`。Chrome 159 的独立 EventTarget 在 HTML 和 Vue 3.5.22 下均记录 `ABC/BC`。这两组浏览器差异分别保留。
 
 ### 全局监听与滚动
 
 按 [DOM 默认 passive 规则](https://dom.spec.whatwg.org/#default-passive-value)，脚本宿主的 Document 和 Window 对 wheel、mousewheel、touchstart、touchmove 在省略 passive 或传入 undefined 时使用被动监听。显式 false 允许取消可取消事件。普通元素的监听器默认允许取消。重复注册同一类型、回调及捕获标志保留第一次注册的选项，移除无需匹配 passive。
 
+Rust 的 `Tasks::listen_document` 与脚本 Document 从同一份 `eventContract.defaultPassiveTypes` 读取默认规则。
+当前 Rust 类型化事件中只有 wheel 命中该列表。若需阻止默认滚动，请显式注册
+`tasks.listen_document_with_passive("scroll_guard", "wheel", true, false, "guard")`。
+第三个参数选择捕获阶段，第四个参数指定被动监听。任务按键替换的规则不变。
+
 用 `tools/events/platform_listener.py --browser <chrome> --passive-defaults` 和 `tools/events/matrix.py <cli> <renderer> --case PassiveDefaults` 比较。四种事件均验证合成派发。滚轮另用输入路径验证，首次滚动到 28，第二次取消后仍为 28。该用例没有验证物理触屏或独立的 HTML 根元素和 body。
 
 ### 受控组件补验
 
-[ControlledField](../tools/events/ControlledField.rv) 使用 Models.model_value 和独立的 Change(InputEvent, String)。[父级](../tools/events/ControlledParent.rv) 通过 v-model 接收值，@change 接收该次编辑的事件与数据，外层 div 的 @change 只监听失焦提交。监听不需要编译时看到组件内部的 input。JS 及 TS 共用此事件顺序。TS 使用 defineEmits 的命名元组，运行时核对活动对象与接口。仅有 type 字段的对象无法通过。启用组件跟踪时活动事件参数只记录类型，其余显式值参数仍可能含敏感文本，验收需使用合成数据。
+[ControlledField](../tools/events/ControlledField.rv) 使用 Models.model_value 和独立的 Change(InputEvent, Data)。Rust 的 Data 包含 edited 和 value，JS 和 TS 示例的第二个参数为字符串。[父级](../tools/events/ControlledParent.rv) 通过 v-model 接收值，@change 接收该次编辑的事件与数据，外层 div 的 @change 只监听失焦提交。监听不需要编译时看到组件内部的 input。JS 及 TS 共用此事件顺序。TS 使用 defineEmits 的命名元组，运行时核对活动对象与接口。仅有 type 字段的对象无法通过。启用组件跟踪时活动事件参数只记录类型。含密码框的模板还会隐藏整个文档的事件参数值与行键。测试操作和应用自行显示的文本仍需使用合成数据。
 
 运行 matrix.py 的 --case ControlledParent，cparent2.log 共 10 路 90 步，另两项伪造事件负例通过。library14.log 包含跨包 30 步、原事件取消双宿主各 5 步、受控输入双宿主各 9 步。workspace17.log 共 552 通过、51 忽略，clippy17.log 严格检查通过。
 
@@ -297,6 +349,8 @@ CollectionHost 示例将值经 Props 和 provide_groups 传入插槽中的子组
 
 单次派发中，事件路径固定，但节点 ID、挂载实例和存活状态可能改变。Rust Router 为脚本监听器复用本次派发的路径编码，每次投递更新当前元素索引。修改 ID、变更挂载实例或卸载节点会使缓存失效。嵌套派发使用独立缓存。取消标记、阶段和监听器列表仍逐次读取。
 
+脚本适配器按事件对象和文档作用域缓存路径。第一次收到 Rust 生成的紧凑数组时解析完整路径；同一作用域的后续回调只读取第一个逗号之前的十进制索引。不同文档独立建立引用。每次仍使用当前的目标 ID 和事件字段，composedPath() 返回副本。回调结束时清空对外可见的路径和当前目标。运行 `node tools/events/path_cache.mjs` 验证解析次数和索引。
+
 Windows Release，运行 `cargo build --locked --release -p ruvue-runtime --example event_cost`。保留修改前后两个可执行文件，用 `python tools/events/router_cost.py BEFORE AFTER OUTPUT.json` 交替执行三轮。每轮预热 20 批，记录 200 批，每批 256 次，以下是各轮批均值分位数的中位数，单位 ns。路径深度 32，每层两个监听器。嵌套组每个外部事件另发一次同类新事件，计入外部耗时。投影组含事件字段、路径编码及脚本参数构建，不含 VM、线程通信或绘制。测试期间存在并发构建，不能据此推断单帧延迟。
 
 |事件|场景|修改前 P50 / P95|修改后 P50 / P95|
@@ -353,13 +407,20 @@ Windows Release 每组 200 批，每批 2000 次。共同父节点位于第 32 �
 已连接元素的路径从元素经逻辑祖先到 Document，通常以 Window 结束。
 `load` 到 Document 为止。即使用 `bubbles: true` 构造事件，Window 也收不到它。
 脱离文档的分支与在禁用控件处截断的用户点击均不追加全局目标。
+真实指针产生的 mousedown 和 mouseup 也从当次目标沿路径传播，到达禁用的
+HTML 控件前停止。命中禁用按钮本身时不派发这两个鼠标事件，命中其后代时仍向
+边界内的节点派发。指针捕获生效时以捕获目标为准。截断不等于取消默认动作。
+pointerdown、pointerup、pointercancel 以及脚本直接派发的事件仍走原有路径。
 路径在派发开始时固定，监听列表在进入各阶段时读取，因此目标回调内首次注册的
 Document 冒泡监听器可以参与当前派发。Rust 的监听查询和派发共用这条边界规则。
 
 运行 `tools/events/target_browser.py` 对照两种冒泡设置。
 `platform_listener.py --global-phase` 复用实际脚本，`matrix.py --case GlobalPhase`
 分别验证 JS、TS 在 QuickJS 和 V8 的共享宿主和编译宿主中的表现。
-`tools/events/field_types.py` 对相同的 TS 脚本执行严格检查。
+`python -B tools/events/field_types.py - <CLI>` 使用 PATH 中的 tsc。也可以把 `-` 换成 TypeScript 的 `lib/tsc.js` 路径。
+两种入口都将 CLI 的事件清单与文档逐字段比对，并对事件目录内的全部 TS setup 脚本和键盘示例做严格类型检查。
+检查范围包括宿主声明、原生事件字段、全局监听器重载和组件 emit 参数。模板表达式与真实派发另由编译器和运行矩阵验证。
+`PlatformListenerTS.rv` 仅在有意传入类型契约外的 Web IDL 参数时使用行级 `@ts-expect-error`。若声明意外允许这些参数，tsc 会报告未使用的指令。运行时仍需验证转换结果和异常。
 
 ### 非元素目标的脚本通知
 
@@ -401,8 +462,11 @@ Rust 同步回调可以遍历 `event.composed_path()`，对借用的路径条目
 在组件挂载时使用 `tasks.listen_document("outside", "click", true, "outside")`，
 第三个参数选择捕获阶段。回调接收类型化活事件，可读取当前 Props、调用 Tasks 并返回
 `Vec<Emit>`。同一组件中复用任务键会替换监听，`tasks.cancel("outside")` 主动移除，
-卸载时自动释放。文档监听挂在当前视图的逻辑根，路径按逻辑父链计算，未模拟独立的
-浏览器 Document 节点身份。
+卸载时自动释放。文档监听注册到路由的 Document 目标。捕获先于视图根，冒泡晚于视图根。
+回调中的 `current_target()` 表示 Document，调用其 `as_element()` 返回 `None`。
+已连接元素的 Rust 活事件路径在根元素之后包含 Document 和 Window，即使尚未注册文档监听。
+使用 `is_document()` 和 `is_window()` 区分全局目标与匿名元素。两者随路由存续，不能挂到元素子树中。
+小写 `load` 止于 Document。需要查找元素时请从 `target()` 或路径中的元素取得引用。
 
 `click` 发送 `PointerEvent`。文档监听可声明 `PointerEvent`、`MouseEvent` 或
 `Event`。同理，`wheel` 和 `drag` 的监听可以接收基类 `MouseEvent`。
@@ -474,7 +538,10 @@ Emit 或双向绑定。动态键、解构及重复属性合并没有纳入此路
 将焦点移到第一个未取消提示的无效控件。通过校验或指定跳过校验时同步派发 submit。
 reset 不执行必填校验。
 脚本在提交或重置按钮上调用 `click()`，或通过 `dispatchEvent()` 派发
-`MouseEvent("click")` 时，宿主按当前挂载实例查找表单归属。
+`MouseEvent("click")` 或 `PointerEvent("click")` 时，宿主按当前挂载实例查找表单归属。
+Rust 在取得传播路径时按原始接口和区分大小写的事件名判定激活资格。脚本构造器将接口保存在事件的私有状态中。
+同名的 Event、CustomEvent、WheelEvent 和 DragEvent 仍按类型名分发给监听器。它们不预切换复选框或单选框，也不触发提交和重置。
+此边界由离线 Chrome 159 对照验证，见 tools/events/choice_dispatch.py、form.py 和 DispatchChoice、ScriptForm 场景。
 脚本在调用返回前收到相同的可取消表单事件。宿主执行已获准的动作前再次核对归属。
 `ScriptForm` 验证取消提交、取消重置和允许重置。允许重置会恢复控件的实时值，
 不会合成 input 或 change，因此绑定的应用状态保持原值。应用负责链接导航。
@@ -562,6 +629,39 @@ Worker 传播或原生 WebElement 订阅的同步取消。
   React DOM 的 aria-valuenow 为 9，AX 值为 5，原生为 1.75。
   保留 12 项严格差异，未模拟参考端相互矛盾的状态。
 
+### Rust 编辑器的显式值写入
+
+`WebElement::set_value(&str) -> bool` 作用于已挂载的非密码单行输入框与多行编辑器。
+需要 Ruvis 同时声明 `editor-value=1` 和 `key-value-requests=1`。
+显式赋值不派发 `input` 或 `change`，也不提交 `v-model`。监听器用
+`event.target().as_element()` 取得实例，调用 `value()` 和 `selection()`
+读取当前显示串与 UTF-16 选区。Rust 编辑器事件中，已填充的 `event.target().value`
+是这次派发的快照。例如 `input` 监听器把 `x` 改为 `Local` 后，祖先读取快照
+仍得到 `x`，读取目标元素的 `value()` 则得到 `Local`。密码值不向监听器公开。
+
+显式写入在绑定的原始声明未变时保留。单行与多行输入框共用 `"A\nB"` 时，
+前者显示 `AB`，后者保留换行。刷新其他字段不会撤销显式写入。把声明改成
+`"AB"` 属于实际变更，即使单行显示的规范化结果相同，也要应用这个新值。
+这一点也适用于 `v-model.lazy`。原始声明不变时，用户键入的草稿仍等到
+`change` 才提交。宿主只在需要区分原声明与显示值时额外记录声明，
+密码框在首次挂载及后续刷新时都不进入这份记录。
+
+- 规范化后与当前显示值相同的写入保留选区和预编辑。其他写入结束预编辑，
+  将选区折叠至新串末尾。同一回调先改值再写回原值，仍保留中间写入的作用。
+- 后续监听器可以同步读取已接受的值。由输入监听器请求的焦点转移在宿主交还编辑器后执行，
+  焦点回调可以读取和改写目标值，后续 `focusin` 可见这次写入。
+- 当前按键目标的写入在按键默认动作前按序落实，
+  取消按键不回滚显式写入。预编辑接管的按键继续由输入法处理。
+- 缺失能力、断连、密码、非编辑器或超过限制时返回 `false`。
+  编辑器自己的 `beforeinput`、`compositionstart` 和 `compositionupdate`
+  发生在原生编辑尚未落实的阶段，该阶段对同一编辑器写入也返回 `false`。
+- 单个值上限为 1 MiB UTF-8。监听器写入在宿主下一次处理前至多排入
+  256 次改值，规范化后合计不超过 1 MiB。空操作不占用待写队列。
+- `python tools/events/editor_values.py <CLI> <Ruvis>` 分别检查开发与静态 Rust
+  路径，包括无监听绑定、断连重挂、密码拒绝、同值回声、组合写回和按键顺序。
+  `EditorLazy` 还检查共享声明中的换行变化和失焦提交。
+  此项只覆盖 Rust 接口。未增加脚本绑定。
+
 ### Rust 组件的定时动作
 
 `tasks.after_action("spin", 100, "repeat")` 在组件实例上安排一次延迟调用。
@@ -616,6 +716,13 @@ const event = new view.PointerEvent("ink", {pointerId: 7, bubbles: true, cancela
 const accepted = document.getElementById("pad")?.dispatchEvent(event)
 ```
 
+用 `python -B tools/events/receivers.py --browser CHROME --out REPORT.json` 对照浏览器和
+[脚本事件实现](../crates/ruvue-compiler/src/event.js) 的原型读取器。检查接收者时以创建时的真实接口为准。
+例如 PointerEvent 可使用 MouseEvent 的 button 读取器，普通 Event 即使换成 KeyboardEvent 的原型，
+也不能读取 key。修改真实键盘事件的原型不会抹掉接口身份。此对照仅覆盖原型属性和返回类型，
+时间戳只比较类型。它不证明按键可信度、初始化参数转换或宿主派发正确。
+另用 `python -B tools/events/matrix.py CLI RUVIS --case EventBus` 在实际脚本宿主复验。
+
 脚本事件的 isTrusted 为 false。监听器可以取消派发，脚本派发不会触发系统输入或外部导航。选择控件的预激活、取消回滚和成功通知见上文。
 
 ### 构造参数与动态监听验收
@@ -659,6 +766,61 @@ DetachedFocus 按实例身份验证卸载后的引用。旧引用在节点移除
 同机有并行构建。只改变闭包表示的较早试验在 32 层 64 监听器下 P50 从 9332 增至 12335 ns，
 未观察到稳定改善。此处结果只覆盖 Rust Router，不能用于推断含 input 或 change 监听器时的耗时、
 端到端延迟或进程分配量。
+
+### 混合组件中的脚本事件
+
+JS 或 TS 父组件包含 Rust 子组件时，单参数 DOM 监听方法和显式的 `handle($event)`
+使用脚本宿主的事件投影。Rust 派发器决定同步取消与传播，脚本实例按本次派发的身份
+复用事件对象。冒泡监听器可以读到目标监听器设置的 `defaultPrevented`。
+派发结束后，保存的事件仍有取消结果，`currentTarget` 为空，`eventPhase` 为 0，
+`composedPath()` 返回空数组。
+
+用 `tools/events/matrix.py` 的 `--case AdapterEvent` 在 QuickJS、V8 分别运行
+JS 和 TS 父组件。场景通过坐标点击验证目标与冒泡阶段的对象身份，并在后续操作中检查
+保存的对象。被取消的点击仍有监听器接收，空白区坐标没有动作时测试仍会报错。
+同一矩阵的 `AdapterChoice` 和 `AdapterChoiceValue` 复用原生控件的断言，检查取消、
+模型值和目标的 type、checked、indeterminate、value。`AdapterSearchScript` 区分
+键入时的 InputEvent 和 Escape 清空时的普通 Event，单独检查浏览器扩展 search。
+`AdapterDelegate` 把同一组 click、input 和 change 监听器移至祖先，检查冒泡阶段实际目标的控件类型和值。
+`AdapterMixed` 让同一祖先的 input 监听器依次接收勾选、键入、Escape 清空和取消勾选，
+检查表单目标切换后事件类型、冒泡阶段和目标字段是否正确。
+用 `python tools/events/adapter_mixed.py --browser <chrome>` 复用 JS 夹具的监听函数和场景，
+分别核对 HTML 和 Vue 3.5.22 中呈现的文本及清空后的焦点。
+用 `python -B tools/events/adapter_targets.py <cli> <ruvis> --browser <chrome> --vue <vue.global.prod.js>`
+离线核对 document 的程序化监听。先用相同监听函数比较 HTML 和 Vue 3.5.22，再分别运行
+QuickJS 和 V8 的 JS、TS 纯脚本及含 Rust 子组件的模板。每组比较捕获与冒泡的完整记录，
+包括事件构造器、目标 type、checked、value、输入数据、inputType 和 relatedTarget。
+两条路径分别覆盖复选框、单选框、搜索框的切换与清空，以及全选后同文替换、Enter、表情字符删除。
+搜索事件可能延迟到下一帧，浏览器每次读取前等待两帧。此处核对事件顺序与字段，不测派发延迟。
+用 `--case AdapterBridge` 验证跨语言的同一次点击。JS 或 TS 父组件注册捕获与冒泡监听器，
+Rust 子组件在目标阶段处理原生按钮点击。首次点击由 Rust 取消默认行为，父组件冒泡时必须
+看到捕获时保存的同一对象及取消结果。第二次由父组件在捕获时取消，Rust 必须读到取消状态
+并阻止冒泡。两次派发结束后，都检查保存对象的 `currentTarget`、`eventPhase` 和
+`composedPath()` 已复位，`defaultPrevented` 仍为真。运行
+`python tools/events/adapter_bridge.py --browser <chrome>` 可在 HTML 和 Vue 组件树
+中使用同一组父监听函数和点击步骤复验。浏览器子按钮用 JS 表达相同的目标阶段操作。
+
+用 `--case AdapterGrid` 检查网格行与单元格的可选选中状态。
+脚本祖先在捕获阶段读取 aria-selected，依次核对缺省、false、true、缺省和 false。
+普通单元格始终不声明该属性。Rust 子组件取消 Enter 默认动作后，冒泡监听器
+读取同一个事件对象并检查 defaultPrevented。JS 和 TS 分别在 QuickJS 与 V8 上执行。
+`tools/events/adapter_grid.py` 用相同操作对照浏览器原生 DOM 和 Vue。
+`--case GridSelection` 另验内嵌复选框的焦点、空格激活和点击委托。
+已布局的零高网格单元格保留行列索引和选中语义，不增加绘制或指针命中区域。
+
+用 `--case AdapterActive` 检查脚本祖先与 Rust 活动后代之间的同步派发。
+同一父节点在 ListBox 和 Menu 间切换时保持焦点，活动项仍为 blue。
+捕获监听器按当前角色读取 aria-selected 或 aria-checked，未声明的属性返回 null。
+子组件取消 Enter 默认动作后，冒泡监听器读取同一事件对象的 defaultPrevented。
+JS 和 TS 都在 QuickJS、V8 上核对，浏览器对照见 tools/events/adapter_active.py。
+
+用 `--case AdapterOrder` 检查重复的 Rust 子组件和脚本父组件。方向键改变原生
+单选按钮时，Rust 子组件记录 change，JS 或 TS 祖先依次记录 input 和 change。
+每次均应看到新选中项的值、已选状态和冒泡阶段。浏览器对照复用
+`tools/events/radio_order.py`，同时校验焦点、选中状态和两类通知的顺序。
+
+开发模式另用 `watch_dom_listener_accepts_bare_methods_and_explicit_event_arguments`
+验证编译和事件类型诊断。这些检查未覆盖窗口中实际热替换后的监听器重绑。
 
 ### 桌面监听端口与热更新
 
@@ -781,7 +943,120 @@ Chrome 159.0.8154.113 的四项严格对照仍有差异，附加实验不替代�
   submit.composed 为 false，在 Chrome 159 上为 true。两版合成 SubmitEvent
   均为 false。在开放影子根中，两版的 document 捕获监听器均未收到内部提交。
   分开验证属性和实际传播，保留 [HTML 表单提交算法](https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#concept-form-submit) 的断言。
-- wheel.py 模拟 1.25 倍时得到 S35，预期 S28。进程缩放对照通过。
-- motion_edges.py 的伪元素动画取消时间为 250 ms，预期 50 ms。
-- component_emit.py 常规对照通过。启用 --reactive-capture 时，Vue 3.5.22
-  在捕获监听器后已更新视图，后续监听器与同步派发夹具读值不同。
+- `wheel.py` 在 Chrome 159 的设备模拟模式下，1.25× 和 2× 都收到
+  deltaY=28，但实际滚动分别为 35 和 56 CSS 像素。进程缩放模式
+  `--native-scale` 下，HTML 和 Vue 在三个倍率都滚动 28 CSS 像素。
+- `motion_edges.py` 在伪元素动画取消时得到 250 ms，预期 50 ms。
+  `cancel_delay.py` 固定时钟为 250 ms，在普通元素和 ::after 上分别设置
+  0、200、−100 ms 延迟。Chromium 134 与 Chrome 159 的 HTML 和 Vue
+  均得到 250 ms。按 [CSS Animations 2 的事件派发规则](https://www.w3.org/TR/css-animations-2/#event-dispatch)
+  取动画取消时的活动时间，应分别为 250、50、350 ms。
+  `--case CancelDelay` 由 Stop 按钮同时取消正延迟的元素动画和负延迟的伪元素动画。
+- `component_emit.py` 常规对照通过。启用 `--reactive-capture` 时，
+  Vue 3.5.22 与同步派发夹具读值不同。`capture_timing.py` 复用
+  ReactiveCaptureJS.rv，同时记录监听器和微任务读值。在 Chromium 134
+  和 Chrome 159 上，真实键入 a 时捕获监听器读到 a，更新日志后，
+  首个微任务与冒泡监听器均读到空串，随后退格未再触发 input。
+  脚本调用 dispatchEvent 时，两个监听器均读到 a，冒泡时模型已更新。
+  两种输入方式单独断言，不以脚本派发替代真实键入。
+
+### E12 键盘与表单入口复审
+
+键盘监听接受一个 KeyboardEvent，或用显式调用选择事件字段。Rust 用
+`event.keyboard()` 读取键值、物理键、修饰键和重复状态。JS 与 TS 直接读取
+`event.key`、`event.code` 和同一事件上的修饰键。示例见
+[原生 Rust](../tools/m35/Keyboard.rv)、[JS](../tools/m35/Keyboard-js.rv)
+和 [TS](../tools/m35/Keyboard-ts.rv)。七个位置参数的旧监听器必须在编译时失败。
+
+Rust 的 `event.keyboard().location`、脚本的 `event.location` 和模板的
+`$event.location` 都来自同一次按键的物理键码。左侧修饰键为 1，右侧修饰键为 2，
+数字小键盘为 3，普通键和缺少物理键码时均为 0。方向键 `ArrowLeft` 无侧别。
+不根据显示字符、修饰状态或键名后缀推测侧别。键盘字段后新增的位置槽会移动后续公共字段，
+所有消费包需要重新生成。已有的七参数监听器和旧的二进制监听表均无兼容分支。
+
+用 `python -B tools/events/key_location.py --browser CHROME` 采集真实按下和释放。
+再用 `python -B tools/events/matrix.py CLI RUVIS --case Keyboard` 核对 Rust 开发与静态两条路径，
+以及 JS、TS 在 QuickJS 与 V8 各自的共享和独立宿主。场景同时核对捕获阶段和按键两端的字段，
+防止插入位置槽后误读事件阶段。
+
+1. 输入适配器在 `raw_input.rs` 构建键盘事件，经 `Router::dispatch`
+   进入 `dispatch_path`。宿主从派发结果读取取消状态，再决定是否提交文字或执行控件默认动作。
+2. 编译器与宿主只传标准监听描述。脚本侧 `DiscardSelect` 只清理未采用的选项提案，
+   不参与按键路由。二进制绑定保留空列表的单字节零计数。
+   `retired_keyboard_counts_and_form_handlers_are_rejected` 逐字节核对 33 字节的空绑定行，
+   分别设置后续八个标志并核对往返结果。非零计数、扩展编码的零和旧表单监听标志均拒绝解码。
+3. 组件 emit 继续走组件监听器。原 DOM 事件的取消在对应输入周期中判定。
+   将组件重排后，点击、组件通知与按键必须绑定到当前行，见
+   [列表重排场景](../crates/ruvue-backend-ruvis/tests/fixtures/loop-events/rows.json)。
+
+复验时分别设置 `RUVUE_DEV_HOST=required` 与 `off`，用三份示例运行同一份
+[键盘场景](../tools/m35/keyboard.json)。Rust 走 native，JS 和 TS 各走 QuickJS
+及 V8。十条路径均须验证逻辑键 Z 与物理键 KeyY 的差别、两组修饰键、重复与抬起。
+物理键码可判定位置时，Rust 的 `event.keyboard().location` 和脚本的 `event.location`
+用 1、2、3 分别表示左、右和数字键盘。缺少物理键码或位置未知时返回 0。
+用 `$event.location` 与 `$event.eventPhase` 同时验证字段位置和捕获阶段。
+新增字段会改变生成的绑定参数布局，应用与所用组件库都需要重新 prepare。
+另以 [CompositionKeys](../tools/events/compositionkeys.json) 检验组合开始前、
+预编辑中和提交后的 keydown 与 keyup。启用 Ruvis `composing-key-preview=1`
+时，两种事件的 `isComposing` 均应依次为 false、true、false。预编辑期间按键归输入法处理，
+监听器的取消不应取消输入法提交。此项需要支持预览的宿主，旧宿主不发送预编辑按键。
+
+键盘、组合输入与取消行为可在仓库根目录分别复验。下列命令使用已经构建的
+CLI 和启用组合按键预览的 Ruvis 源码路径。保留正常提交和取消两个场景，
+以免仅验证按键标志而漏掉编辑器的最终状态。
+
+```powershell
+python -B tools/events/composition_browser.py --browser $Chrome
+python -B tools/events/matrix.py $Cli $Ruvis --case Keyboard --case CompositionKeys --case CompositionCancel --case Form
+```
+
+浏览器用真实按键和 CDP 预编辑指令输入 ni 并提交“你”，对照组保留默认行为，
+另一组同时取消预编辑期间的 keydown 与 keyup。两组都检查组合开始和结束的相对顺序、
+焦点和最终文本。宿主的 CompositionCancel 场景还在提交后与下一次按键后分别读取输入值。
+该对照不覆盖系统候选窗口或平台输入法对实体键的拦截。
+
+Rust 监听内的 `WebElement::click()` 返回 `()`，与 `Tasks::dispatch_event` 按调用顺序处理。
+[直接点击用例](../tools/events/DirectClick.rv) 中的两条顶层 `node.click();` 由编译器分段执行，
+每次都在嵌套点击结束后继续。[分支用例](../tools/events/BranchClick.rv) 覆盖条件分支及返回外层后的执行顺序。适用范围见[事件标准](events-standard.zh-CN.md)。
+[组件事件回归](../tools/events/EmitClickChild.rv) 检查嵌套点击后的单次和批量返回，以及原始指针事件的父级取消。
+未分段的可变回调返回后才会执行嵌套点击，紧随调用的读取不能假定点击已经完成。
+需要在返回外层事件前检查结果时参考 [ClickOrder.rv](../tools/events/ClickOrder.rv)。
+
+```rust
+let live = node.clone();
+tasks.click(&node, move |state, result| {
+    if result.is_ok() {
+        state.selected = live.checked().unwrap_or(false);
+    }
+})?;
+```
+
+外层返回值表示请求是否登记成功。续调中的 `Ok(())` 表示 HTML 点击流程已结束，
+包括取消后恢复和禁用时跳过激活。过期句柄返回 `WebError::Disconnected`。
+续调重新借用原组件状态，组件已卸载时不会将它交给同名新实例。
+
+### Rust 元素触发表单按钮
+
+通过 WebElement::click() 激活原生提交或重置按钮时，宿主在未取消的 click 之后执行与模板共用的表单算法。原生按钮被禁用、点击取消或目标已卸载时，不执行表单默认动作。提交按原有表单归属校验控件，允许 invalid 处理器阻止该字段的焦点转移。提交未取消才收集数据。reset 跳过必填校验。重入保护覆盖整次按钮激活。
+
+使用 tools/events/matrix.py 的 WebFormClick、WebFormData 和 ActivationForm 检查方法监听器、原生 Rust 和模板路径。tools/events/web_form_click.py 使用相同的 activationform.json 驱动浏览器 HTML 表单，检查事件日志和无效控件焦点。通过这些场景只说明外层下一个监听器运行前已执行嵌套激活。裸 `node.click()` 返回 `()`。对编译器能追踪的活动监听器，后续语句可读取点击结果。其他 Rust 回调可用 `tasks.click` 区分入队与激活结束。
+## 脚本控件激活的离线对照
+
+用 python -B tools/events/choice_listeners.py --browser CHROME --vue VUE_GLOBAL_PROD_JS，传入本机浏览器和本地 Vue 全局脚本。对照重用 DispatchChoiceJS.rv 与 DispatchRadioJS.rv 的监听函数和矩阵断言。原生 HTML 显式连接 change 模型更新，Vue 直接编译模板。报告位于 target/event-matrix/choice-listeners.json。该测试覆盖取消回滚、重复激活和模型时序，不能代替真实输入法或受信任指针测试。
+
+
+### Vue 按键名称与取消
+
+`@keyup.page-down.prevent` 匹配 `PageDown` 和 `page-down`，不匹配 `Pagedown`。
+Vue 先将事件键名按大写字母边界转换为短横线小写，再与修饰符本身及其别名逐一比较。
+Rust 先判断键名，再应用 prevent。未匹配的事件不会因此取消。
+`tools/events/key_filters.py` 在离线浏览器中编译真实 Vue 模板，逐项检查调用次数、
+`defaultPrevented` 和 `dispatchEvent` 返回值。Rust 测试使用同一份 27 项数据。
+`matrix.py --case KeyNames` 另验 JS 与 TS 的两种引擎和两种宿主模式。
+这些合成事件能检验非常规键名，真实按键与输入法仍由各自场景验收。
+
+### 监听器内的指针捕获
+
+Rust 监听器和定时回调都用 WebElement 的 set_pointer_capture、has_pointer_capture、release_pointer_capture 操作同一条指针流。设置与释放的布尔返回值表示请求是否成功。用 has_pointer_capture 检查待生效的持有者。设置捕获不会把正在派发的按下事件移交其他元素。后续指针事件按捕获规则转发，释放或取消后自动清理。重挂同名元素不会继承旧实例的捕获。
+
+验收时分别记录监听内请求、跨帧捕获、触摸隐式捕获、显式释放和旧引用失效。指针捕获与 HTML 禁用控件的兼容鼠标事件路径分别判断。改写响应式状态后要以已提交的禁用属性为准。

@@ -1,5 +1,5 @@
 //! Owned event handles for synchronous Rust component listeners.
-use super::{Context, Data, Element, Key, Phase, Pointer, Router};
+use super::{Context, Control, Data, Element, Key, Phase, Pointer, Router};
 use std::{
     cell::{Cell, RefCell},
     ops::Deref,
@@ -7,8 +7,39 @@ use std::{
     time::Instant,
 };
 
+/// Names available to task-aware Rust templates. Explicit local names win.
+pub mod prelude {
+    pub use super::CustomEvent;
+    pub use crate::app::{WebElement, WebError};
+    pub use crate::events::EventInit;
+}
+
+/// A string-valued custom event for a Rust template listener. Dispatch
+/// consumes this description and creates one untrusted event in the router.
+pub struct CustomEvent {
+    pub(crate) name: String,
+    pub(crate) detail: String,
+    pub(crate) init: super::EventInit,
+}
+impl CustomEvent {
+    pub fn new(name: impl Into<String>, detail: String, init: super::EventInit) -> Self {
+        Self {
+            name: name.into(),
+            detail,
+            init,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum EnvironmentTarget {
+    Document,
+    Window,
+}
+
 #[derive(Debug, Clone)]
 pub struct Target {
+    environment: Option<EnvironmentTarget>,
     instance: Option<std::num::NonZeroU64>,
     pub element: Element,
     pub id: String,
@@ -20,13 +51,20 @@ pub struct Target {
 }
 
 impl Target {
+    pub fn is_document(&self) -> bool {
+        self.environment == Some(EnvironmentTarget::Document)
+    }
+    pub fn is_window(&self) -> bool {
+        self.environment == Some(EnvironmentTarget::Window)
+    }
     /// Resolve a borrowed path or payload target during its synchronous listener.
     /// Never resolve a retained target against another dispatch's document.
     pub fn as_element(&self) -> Option<crate::app::WebElement> {
         let instance = self.instance?;
         CURRENT.with(|slot| {
             let current = slot.borrow();
-            let event = current.as_ref()?;
+            // A nested frame may resolve only its own worker reply channel.
+            let event = current.last()?;
             let path = event.composed_path();
             // Only accept references borrowed directly from this dispatch.
             // A retained clone may have the same instance in a different document.
@@ -34,20 +72,26 @@ impl Target {
                 Payload::Focus(t) | Payload::Submit(t) | Payload::Toggle(_, _, t) => t.as_ref(),
                 _ => None,
             };
+            let touch_target = matches!(&event.0.frame.payload, Payload::Touch(data)
+                if data.touches.iter().chain(&data.target_touches).chain(&data.changed_touches)
+                    .any(|t| std::ptr::eq(self, &t.target)));
             if path.is_empty()
                 || (!path.as_ptr_range().contains(&(self as *const Self))
+                    && !touch_target
                     && !payload_target.is_some_and(|target| std::ptr::eq(self, target)))
             {
                 return None;
             }
-            crate::worker::listener_element(instance.get())
+            crate::worker::listener_element(instance.get(), event.identity())
         })
     }
 }
 
 enum Payload {
+    Custom(String),
     None,
     Pointer,
+    Touch(Box<super::TouchData<Target>>),
     Focus(Option<Target>),
     Composition(String),
     Wheel([f64; 3], super::DeltaMode),
@@ -62,7 +106,7 @@ enum Payload {
 #[doc(hidden)]
 pub struct Frame {
     pub(crate) render_slots: Option<(std::sync::Arc<[usize]>, usize)>,
-    identity: u64,
+    pub(crate) identity: u64,
     payload: Payload,
     path: Vec<Target>,
     current: usize,
@@ -86,9 +130,7 @@ pub struct Decision {
     drag: Option<super::drag::DragChanges>,
     form: Option<Vec<(String, String)>>,
     clipboard: Option<String>,
-    prevented: bool,
-    stop: bool,
-    immediate: bool,
+    effects: u8,
 }
 impl Decision {
     pub fn apply(&self, c: &Context<'_>) {
@@ -106,12 +148,12 @@ impl Decision {
         if let (Some(entries), Data::FormData(form)) = (&self.form, c.event.data()) {
             form.replace_entries(entries.clone())
         }
-        if self.prevented {
+        if self.effects & Control::CANCELED != 0 {
             c.prevent_default()
         }
-        if self.immediate {
+        if self.effects & Control::IMMEDIATE != 0 {
             c.stop_immediate_propagation()
-        } else if self.stop {
+        } else if self.effects & Control::STOPPED != 0 {
             c.stop_propagation()
         }
     }
@@ -120,14 +162,55 @@ impl Router {
     #[doc(hidden)]
     pub fn listener_frame(&self, c: &Context<'_>) -> Frame {
         let e = c.event;
+        // The path is fixed before the first listener can register another.
+        // A connected Rust frame includes the global targets even when their
+        // listener registries were empty on entry.
+        let count = ruvue_web::events::environment_len(c.reaches_document, e.event_type());
+        let globals = if count == 0 {
+            self.environment.get()
+        } else {
+            Some(self.environment_targets())
+        };
         let reference = |el: Element| {
-            let checkbox = self.checkbox(el);
-            let radio = self.radio_checked(el);
+            let environment = match globals {
+                Some([doc, _]) if el == doc => Some(EnvironmentTarget::Document),
+                Some([_, win]) if el == win => Some(EnvironmentTarget::Window),
+                _ => None,
+            };
+            if environment.is_some() {
+                return Target {
+                    environment,
+                    element: el,
+                    instance: None,
+                    id: String::new(),
+                    value: None,
+                    r#type: None,
+                    checked: None,
+                    indeterminate: None,
+                };
+            }
+            // Only the path is frozen. Read each live node once per listener,
+            // so changes from earlier callbacks remain observable.
+            let nodes = self.nodes.borrow();
+            let node = nodes.get(&el);
+            let checkbox = node.and_then(|n| n.checkbox);
+            let radio = node
+                .and_then(|n| n.radio.as_ref())
+                .map(|group| self.selected.borrow().get(group) == Some(&el));
+            let choice_value = || {
+                node.and_then(|n| n.choice_value.as_deref())
+                    .map(str::to_owned)
+            };
             Target {
-                instance: self.nodes.borrow().get(&el).and_then(|n| n.instance),
+                environment,
+                instance: node.and_then(|n| n.instance),
                 element: el,
-                id: self.id(el).unwrap_or_default(),
-                value: self.choice_value(el),
+                id: node.and_then(|n| n.id.clone()).unwrap_or_default(),
+                value: if el == c.target() {
+                    e.editor_value.clone().or_else(choice_value)
+                } else {
+                    choice_value()
+                },
                 r#type: checkbox
                     .map(|_| "checkbox")
                     .or_else(|| radio.map(|_| "radio")),
@@ -135,7 +218,19 @@ impl Router {
                 indeterminate: checkbox.map(|s| s.indeterminate),
             }
         };
-        let mut path = c.path.iter().copied().map(reference).collect::<Vec<_>>();
+        // The script projection keeps global objects separate. Owned Rust
+        // frames need those targets in their own snapshot as well.
+        let mut path = Vec::with_capacity(c.path.len() + count);
+        path.extend(c.path.iter().copied().map(reference));
+        let mut current = c.current_index;
+        if let Some(targets) = globals {
+            for target in targets.into_iter().take(count) {
+                if target == c.current_target {
+                    current = path.len();
+                }
+                path.push(reference(target));
+            }
+        }
         let (mut input, mut pointer, mut key) = (None, None, None);
         match e.data() {
             Data::Input {
@@ -156,7 +251,12 @@ impl Router {
             _ => {}
         }
         let payload = match e.data() {
+            Data::Base => e
+                .detail::<String>()
+                .cloned()
+                .map_or(Payload::None, Payload::Custom),
             Data::Pointer(_) => Payload::Pointer,
+            Data::Touch(t) => Payload::Touch(Box::new(t.project(reference))),
             Data::Focus { related_target } => Payload::Focus(related_target.map(reference)),
             Data::Composition(text) => Payload::Composition(text.clone()),
             Data::Wheel { delta, mode, .. } => Payload::Wheel(*delta, *mode),
@@ -196,7 +296,7 @@ impl Router {
             identity: *e.identity.get_or_init(super::unique),
             payload,
             path,
-            current: c.current_index,
+            current,
             name: e.event_type().into(),
             phase: c.phase,
             time: e
@@ -208,7 +308,7 @@ impl Router {
             cancelable: e.cancelable(),
             composed: e.composed(),
             trusted: e.is_trusted(),
-            passive: c.passive,
+            passive: c.event.in_passive_listener(),
             initial: e.default_prevented(),
             input,
             pointer,
@@ -216,7 +316,9 @@ impl Router {
         }
     }
 }
+type Dispatch = crate::ListenerDispatch<crate::native_view::NativeView>;
 struct State {
+    dispatches: RefCell<std::collections::VecDeque<Dispatch>>,
     frame: Frame,
     active: Cell<bool>,
     decision: RefCell<Decision>,
@@ -224,12 +326,14 @@ struct State {
 }
 #[derive(Clone)]
 pub struct Event(Rc<State>);
-thread_local! {static CURRENT:RefCell<Option<Event>>=const{RefCell::new(None)};}
+thread_local! {static CURRENT:RefCell<Vec<Event>>=const{RefCell::new(Vec::new())};}
 struct Scope(Event);
 impl Drop for Scope {
     fn drop(&mut self) {
         self.0.0.active.set(false);
-        CURRENT.with(|s| s.take());
+        let pending = self.0.0.dispatches.take();
+        CURRENT.with(|s| s.borrow_mut().pop());
+        drop(pending);
     }
 }
 impl Frame {
@@ -261,6 +365,7 @@ impl Frame {
         callback: impl FnOnce() -> crate::Result<()>,
     ) -> crate::Result<Decision> {
         let event = Event(Rc::new(State {
+            dispatches: RefCell::default(),
             form: if let Payload::Form(entries) = &self.payload {
                 let data = super::FormData::default();
                 data.replace_entries(entries.clone());
@@ -273,10 +378,14 @@ impl Frame {
             decision: RefCell::default(),
         }));
         CURRENT.with(|s| {
-            if s.borrow().is_some() {
+            let mut stack = s.borrow_mut();
+            if stack
+                .iter()
+                .any(|active| active.identity() == event.identity())
+            {
                 return Err(crate::Error::Busy);
             }
-            s.replace(Some(event.clone()));
+            stack.push(event.clone());
             Ok(())
         })?;
         let scope = Scope(event);
@@ -291,8 +400,20 @@ impl Frame {
 }
 impl Event {
     #[doc(hidden)]
+    pub(crate) fn enqueue_dispatch(&self, dispatch: Dispatch) -> crate::Result<()> {
+        let mut queue = self.0.dispatches.borrow_mut();
+        if queue.len() >= crate::MAX_EVENTS {
+            return Err(crate::Error::Busy);
+        }
+        queue.push_back(dispatch);
+        Ok(())
+    }
+    pub(crate) fn take_dispatch(&self) -> Option<Dispatch> {
+        self.0.dispatches.borrow_mut().pop_front()
+    }
+    #[doc(hidden)]
     pub fn current() -> crate::Result<Self> {
-        CURRENT.with(|s| s.borrow().clone().ok_or(crate::Error::Closed))
+        CURRENT.with(|s| s.borrow().last().cloned().ok_or(crate::Error::Closed))
     }
     /// An emitted event must belong to this synchronous invocation.
     #[doc(hidden)]
@@ -329,6 +450,14 @@ impl Event {
                 current: frame.current,
             },
         })
+    }
+    /// CustomEvent string detail. Ordinary events have no custom payload.
+    pub fn detail(&self) -> &str {
+        if let Payload::Custom(value) = &self.0.frame.payload {
+            value
+        } else {
+            ""
+        }
     }
     pub fn event_type(&self) -> &str {
         &self.0.frame.name
@@ -377,23 +506,27 @@ impl Event {
         self.0.frame.composed
     }
     pub fn default_prevented(&self) -> bool {
-        self.0.frame.initial || self.0.decision.borrow().prevented
+        self.0.frame.initial || self.0.decision.borrow().effects & Control::CANCELED != 0
     }
     fn update(&self, f: impl FnOnce(&mut Decision)) {
         if self.0.active.get() {
             f(&mut self.0.decision.borrow_mut());
         }
     }
-    pub fn prevent_default(&self) {
-        if self.cancelable() && !self.0.frame.passive {
-            self.update(|d| d.prevented = true)
+    fn control(&self, action: Control) {
+        let effects = action.effects(self.cancelable(), self.0.frame.passive);
+        if effects != 0 {
+            self.update(|d| d.effects |= effects);
         }
     }
+    pub fn prevent_default(&self) {
+        self.control(Control::PreventDefault);
+    }
     pub fn stop_propagation(&self) {
-        self.update(|d| d.stop = true)
+        self.control(Control::StopPropagation);
     }
     pub fn stop_immediate_propagation(&self) {
-        self.update(|d| d.immediate = true)
+        self.control(Control::StopImmediatePropagation);
     }
 }
 macro_rules! typed {
@@ -426,6 +559,24 @@ macro_rules! typed {
 }
 typed!(InputEvent, input);
 typed!(PointerEvent, payload, Payload::Pointer);
+typed!(TouchEvent, payload, Payload::Touch(..));
+impl TouchEvent {
+    pub fn touch(&self) -> &super::TouchData<Target> {
+        let Payload::Touch(data) = &self.0.0.frame.payload else {
+            unreachable!()
+        };
+        data
+    }
+    pub fn touches(&self) -> &[super::Touch<Target>] {
+        &self.touch().touches
+    }
+    pub fn target_touches(&self) -> &[super::Touch<Target>] {
+        &self.touch().target_touches
+    }
+    pub fn changed_touches(&self) -> &[super::Touch<Target>] {
+        &self.touch().changed_touches
+    }
+}
 typed!(MouseEvent, pointer);
 typed!(KeyboardEvent, key);
 impl InputEvent {
@@ -620,6 +771,153 @@ mod tests {
     use super::*;
     use crate::events::{Event as KernelEvent, Kind, Options};
     #[test]
+    fn listener_frames_refresh_node_fields_without_mutating_prior_snapshots() {
+        let router = Router::default();
+        let parent = router.mount(None).unwrap();
+        let child = router.mount(Some(parent)).unwrap();
+        router.set_id(child, Some("initial")).unwrap();
+        router.set_choice_value(child, "old").unwrap();
+        router.set_radio(child, "choices".into(), true).unwrap();
+        let frames = Rc::new(RefCell::new(Vec::new()));
+        let first = frames.clone();
+        router
+            .listen(child, Kind::Click, Options::default(), move |r, c| {
+                first.borrow_mut().push(r.listener_frame(c));
+                r.set_id(child, Some("updated")).unwrap();
+                r.set_choice_value(child, "new").unwrap();
+                r.set_checkbox(
+                    child,
+                    super::super::CheckboxState {
+                        checked: false,
+                        indeterminate: true,
+                    },
+                )
+                .unwrap();
+            })
+            .unwrap();
+        let second = frames.clone();
+        router
+            .listen(parent, Kind::Click, Options::default(), move |r, c| {
+                second.borrow_mut().push(r.listener_frame(c));
+            })
+            .unwrap();
+        let event = KernelEvent::custom(
+            "click",
+            (),
+            super::super::EventInit {
+                bubbles: true,
+                ..Default::default()
+            },
+        );
+        router.dispatch_event(child, &event).unwrap();
+        let frames = frames.borrow();
+        assert_eq!(frames.len(), 2);
+        let a = &frames[0].path[0];
+        let b = &frames[1].path[0];
+        assert_eq!((a.element, b.element), (child, child));
+        assert_eq!(a.id, "initial");
+        assert_eq!(a.value.as_deref(), Some("old"));
+        assert_eq!(a.r#type, Some("radio"));
+        assert_eq!(a.checked, Some(true));
+        assert_eq!(a.indeterminate, None);
+        assert_eq!(b.id, "updated");
+        assert_eq!(b.value.as_deref(), Some("new"));
+        assert_eq!(b.r#type, Some("checkbox"));
+        assert_eq!(b.checked, Some(false));
+        assert_eq!(b.indeterminate, Some(true));
+    }
+
+    #[test]
+    fn first_global_registration_does_not_change_an_in_flight_rust_path() {
+        let router = Router::default();
+        let child = router.mount(None).unwrap();
+        let seen = Rc::new(RefCell::new(Vec::new()));
+        let log = seen.clone();
+        router
+            .listen(child, Kind::Click, Options::default(), move |r, c| {
+                let frame = r.listener_frame(c);
+                let ids = frame.path.iter().map(|t| t.element).collect::<Vec<_>>();
+                let doc = r.environment_target(false);
+                let win = r.environment_target(true);
+                assert_eq!(ids, [child, doc, win]);
+                let log = log.clone();
+                r.listen(doc, Kind::Click, Options::default(), move |r, c| {
+                    let frame = r.listener_frame(c);
+                    assert_eq!(
+                        frame.path.iter().map(|t| t.element).collect::<Vec<_>>(),
+                        ids
+                    );
+                    log.borrow_mut().push(frame.current);
+                })
+                .unwrap();
+            })
+            .unwrap();
+        router
+            .dispatch_event(
+                child,
+                &KernelEvent::custom(
+                    "click",
+                    (),
+                    super::super::EventInit {
+                        bubbles: true,
+                        ..Default::default()
+                    },
+                ),
+            )
+            .unwrap();
+        assert_eq!(*seen.borrow(), [1]);
+    }
+    #[test]
+    fn document_frames_keep_the_actual_current_target_and_load_boundary() {
+        let router = Router::default();
+        let root = router.mount(None).unwrap();
+        let child = router.mount(Some(root)).unwrap();
+        let doc = router.environment_target(false);
+        let win = router.environment_target(true);
+        let seen = Rc::new(RefCell::new(Vec::new()));
+        for node in [root, doc, win] {
+            for kind in [Kind::Click, Kind::Load] {
+                let seen = seen.clone();
+                router
+                    .listen(
+                        node,
+                        kind,
+                        Options {
+                            capture: true,
+                            ..Default::default()
+                        },
+                        move |r, c| {
+                            r.listener_frame(c)
+                                .run(|| {
+                                    let e = Event::current()?;
+                                    assert_eq!(e.current_target().unwrap().element, node);
+                                    let path = e
+                                        .composed_path()
+                                        .iter()
+                                        .map(|t| t.element)
+                                        .collect::<Vec<_>>();
+                                    let expected = [child, root, doc, win];
+                                    assert_eq!(
+                                        path,
+                                        &expected[..if kind == Kind::Load { 3 } else { 4 }]
+                                    );
+                                    seen.borrow_mut().push(node);
+                                    Ok(())
+                                })
+                                .unwrap();
+                        },
+                    )
+                    .unwrap();
+            }
+        }
+        for name in ["click", "load"] {
+            router
+                .dispatch_event(child, &KernelEvent::custom(name, (), Default::default()))
+                .unwrap();
+        }
+        assert_eq!(*seen.borrow(), [win, doc, root, doc, root]);
+    }
+    #[test]
     fn select_patch_changes_the_later_target_read_without_redispatch() {
         for rendered in [false, true] {
             let router = Router::default();
@@ -696,7 +994,9 @@ mod tests {
                         assert_eq!(snapshot.phase, Phase::Bubble);
                         assert_eq!(snapshot.event_phase(), 3);
                         assert_eq!(snapshot.current_target_id(), "");
-                        assert_eq!(snapshot.composed_path().ids(), &["", "", "root"]);
+                        assert_eq!(snapshot.composed_path().ids(), &["", "", "root", "", ""]);
+                        assert!(event.composed_path()[3].is_document());
+                        assert!(event.composed_path()[4].is_window());
                         assert_eq!(snapshot.composed_path().current_index(), 1);
                         assert!(!snapshot.default_prevented);
                         event.prevent_default();
@@ -738,6 +1038,189 @@ mod tests {
         router.dispatch(child, &click).unwrap();
         assert!(seen.get());
     }
+    #[test]
+    fn nested_frames_restore_outer_dispatch() {
+        let router = Router::default();
+        let outer = router.mount(None).unwrap();
+        let inner = router.mount(None).unwrap();
+        let click = || {
+            KernelEvent::new(Kind::Click, Data::Pointer(Pointer::default()), true, true).unwrap()
+        };
+        router
+            .listen(inner, Kind::Click, Options::default(), move |r, c| {
+                let parent = Event::current().unwrap();
+                let decision = r
+                    .listener_frame(c)
+                    .run(|| {
+                        assert!(parent.forward().is_err());
+                        let nested = Event::current()?;
+                        assert_eq!(nested.target().element, inner);
+                        nested.prevent_default();
+                        Ok(())
+                    })
+                    .unwrap();
+                decision.apply(c);
+                parent.forward().unwrap();
+            })
+            .unwrap();
+        router
+            .listen(outer, Kind::Click, Options::default(), move |r, c| {
+                r.listener_frame(c)
+                    .run(|| {
+                        let parent = Event::current()?;
+                        let child = click();
+                        r.dispatch(inner, &child).unwrap();
+                        assert!(child.default_prevented());
+                        assert!(!parent.default_prevented());
+                        assert_eq!(Event::current()?.target().element, outer);
+                        parent.forward()?;
+                        Ok(())
+                    })
+                    .unwrap()
+                    .apply(c);
+            })
+            .unwrap();
+        let event = click();
+        router.dispatch(outer, &event).unwrap();
+        assert!(!event.default_prevented());
+        assert!(Event::current().is_err());
+    }
+
+    #[test]
+    fn nested_frame_unwinds_and_rejects_an_active_ancestor() {
+        let router = Router::default();
+        let el = router.mount(None).unwrap();
+        router
+            .listen(el, Kind::Click, Options::default(), |r, c| {
+                r.listener_frame(c)
+                    .run(|| {
+                        let outer = Event::current()?;
+                        let nested = || {
+                            let mut frame = r.listener_frame(c);
+                            frame.identity = super::super::unique();
+                            frame
+                        };
+                        assert!(matches!(
+                            nested().run(|| {
+                                assert!(matches!(
+                                    r.listener_frame(c).run(|| Ok(())),
+                                    Err(crate::Error::Busy)
+                                ));
+                                Err(crate::Error::Closed)
+                            }),
+                            Err(crate::Error::Closed)
+                        ));
+                        outer.forward()?;
+                        let mut retained = None;
+                        assert!(
+                            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                                let _ = nested().run(|| {
+                                    retained = Some(Event::current()?);
+                                    panic!("listener");
+                                });
+                            }))
+                            .is_err()
+                        );
+                        let expired = retained.unwrap();
+                        assert_eq!(expired.event_phase(), 0);
+                        assert!(expired.current_target().is_none());
+                        outer.forward()?;
+                        Ok(())
+                    })
+                    .unwrap();
+            })
+            .unwrap();
+        let click =
+            KernelEvent::new(Kind::Click, Data::Pointer(Pointer::default()), true, true).unwrap();
+        router.dispatch(el, &click).unwrap();
+        assert!(Event::current().is_err());
+    }
+
+    #[test]
+    fn typed_controls_preserve_cancellation_and_reset_stops_on_reuse() {
+        for cancelable in [false, true] {
+            for passive in [false, true] {
+                for immediate in [false, true] {
+                    exercise_controls(cancelable, passive, immediate);
+                }
+            }
+        }
+    }
+
+    fn exercise_controls(cancelable: bool, passive: bool, immediate: bool) {
+        let router = Router::default();
+        let parent = router.mount(None).unwrap();
+        let child = router.mount(Some(parent)).unwrap();
+        let calls = Rc::new(RefCell::new(Vec::new()));
+        let first = calls.clone();
+        let canceled = cancelable && !passive;
+        router
+            .listen(
+                child,
+                Kind::Beforeinput,
+                Options {
+                    once: true,
+                    passive,
+                    ..Default::default()
+                },
+                move |r, c| {
+                    first.borrow_mut().push("first");
+                    let decision = r
+                        .listener_frame(c)
+                        .run(|| {
+                            let e = InputEvent::current()?;
+                            e.prevent_default();
+                            e.stop_propagation();
+                            if immediate {
+                                e.stop_immediate_propagation();
+                            }
+                            e.prevent_default();
+                            assert_eq!(e.default_prevented(), canceled);
+                            Ok(())
+                        })
+                        .unwrap();
+                    decision.apply(c);
+                },
+            )
+            .unwrap();
+        for (target, label) in [(child, "tail"), (parent, "parent")] {
+            let seen = calls.clone();
+            router
+                .listen(
+                    target,
+                    Kind::Beforeinput,
+                    Options::default(),
+                    move |_, c| {
+                        assert_eq!(c.event.default_prevented(), canceled);
+                        seen.borrow_mut().push(label);
+                    },
+                )
+                .unwrap();
+        }
+        let event = KernelEvent::new(
+            Kind::Beforeinput,
+            Data::Input {
+                target_value: None,
+                input_type: "insertText".into(),
+                data: Some("x".into()),
+                is_composing: false,
+            },
+            true,
+            cancelable,
+        )
+        .unwrap();
+        router.dispatch(child, &event).unwrap();
+        let mut expected = vec!["first"];
+        if !immediate {
+            expected.push("tail");
+        }
+        assert_eq!(*calls.borrow(), expected);
+        router.dispatch(child, &event).unwrap();
+        expected.extend(["tail", "parent"]);
+        assert_eq!(*calls.borrow(), expected);
+        assert_eq!(event.default_prevented(), canceled);
+    }
+
     #[test]
     fn controls_are_scoped_and_passive_is_enforced() {
         for passive in [false, true] {

@@ -1,0 +1,68 @@
+<script lang="rust">
+struct State { source:String, dest:String, log:String }
+fn init()->State { State{source:String::new(),dest:"start".into(),log:String::new()} }
+fn mounted(_state:&mut State, tasks:&mut Tasks<State>) {
+    for name in ["keydown","keyup"] {tasks.listen_document(name,name,false,"observe").unwrap();}
+}
+impl State {
+    fn assign(&mut self,e:KeyboardEvent) {
+        let el=e.target().as_element().unwrap();
+        let value=match e.keyboard().key.as_str() {
+            "ArrowUp" => "first",
+            "ArrowDown" => {
+                e.prevent_default();
+                assert!(el.set_value(&format!("a{}", "\n".repeat(32_768))));
+                assert_eq!(el.value().as_deref(),Some("a"));
+                assert!(!el.set_value(&"x".repeat(1_048_576)));
+                assert_eq!(el.value().as_deref(),Some("a"));
+                "next"
+            }
+            _ => return,
+        };
+        self.dest=value.into();
+        assert!(el.set_value(value));
+    }
+    fn observe(&mut self,e:KeyboardEvent) {
+        if !matches!(e.keyboard().key.as_str(),"ArrowUp"|"ArrowDown") {return}
+        let el=e.target().as_element().unwrap();
+        let [a,b]=el.selection().unwrap();
+        let edge=if e.event_type()=="keydown" {'D'} else {'U'};
+        self.log.push_str(&format!("{edge}{}:{a},{b};",el.value().unwrap()));
+    }
+    fn redirect(&mut self,_e:InputEvent,tasks:&mut Tasks<Self>) {
+        self.log.push('I');
+        tasks.host().document().get_element_by_id("dest").unwrap().focus();
+    }
+    fn leaving(&mut self,e:FocusEvent) {
+        let el=e.target().as_element().unwrap();
+        self.log.push_str(&format!("B{};",el.value().unwrap_or_default()));
+    }
+    fn arrived(&mut self,e:FocusEvent) {
+        let el=e.target().as_element().unwrap();
+        self.log.push_str(&format!("F{};",el.value().unwrap_or_default()));
+        if el.set_value("Q\u{1f600}") {
+            self.log.push('W');
+            assert_eq!(el.value().as_deref(),Some("Q\u{1f600}"));
+            assert_eq!(el.selection(),Some([3,3]));
+        }
+    }
+    fn entered(&mut self,e:FocusEvent) {
+        let el=e.target().as_element().unwrap();
+        if el.id()=="dest" {
+            self.log.push_str(&format!("A{};",el.value().unwrap_or_default()));
+        }
+    }
+    fn changed(&mut self,_e:Event) { self.log.push('C'); }
+}
+</script>
+<template>
+ <window width="500px" height="300px">
+    <div @focusin="entered">
+      <input id="source" aria-label="Source" v-model="source" @input="redirect" @blur="leaving"/>
+      <input id="dest" aria-label="Destination" v-model="dest" @focus="arrived" @keydown="assign" @change="changed"/>
+    </div>
+    <button>Done</button>
+    <text>Trace {{ log }}!</text>
+    <text>Models {{ source }}-{{ dest }}!</text>
+ </window>
+</template>

@@ -6,11 +6,17 @@ from pathlib import Path
 from boundary import OUT, VUE, sync_playwright
 
 
-def sample(browser, keyboard):
+def sample(browser, keyboard, *, render_log=True):
     source = Path(__file__).with_name("ReactiveCaptureJS.rv").read_text(encoding="utf8")
     script = source.split("</script>")[0].split(">", 1)[1]
     template = source.split("<template>")[1].split("</template>")[0]
+    if not render_log:
+        # Keep the ref write, remove only the template's dependency on it.
+        assert template.count("{{ log }}") == 1
+        template = template.replace("{{ log }}", "")
     page = browser.new_page()
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
     page.set_content("<main></main>")
     page.add_script_tag(path=str(VUE))
     page.evaluate(r"""([script, template])=>{
@@ -38,6 +44,7 @@ def sample(browser, keyboard):
         }""")
     result = page.evaluate("async ()=>{await Vue.nextTick(); return {version:Vue.version, trace}}")
     page.close()
+    assert not errors, errors
     return result
 
 
@@ -49,6 +56,8 @@ if __name__ == "__main__":
         browser = pw.chromium.launch(executable_path=args.browser)
         report = {"browser":browser.version, "keyboard":sample(browser, True),
                   "synchronous":sample(browser, False)}
+        report["keyboard_unrendered"] = sample(browser, True, render_log=False)
+        report["synchronous_unrendered"] = sample(browser, False, render_log=False)
         browser.close()
     OUT.mkdir(exist_ok=True, parents=True)
     (OUT / "capture-checkpoints.json").write_text(json.dumps(report, indent=2), encoding="utf8")
@@ -61,3 +70,11 @@ if __name__ == "__main__":
     assert report["synchronous"]["trace"][:2] == [
         ["first", "a", ""], ["second", "a", "a"]
     ], report
+
+    for mode in ("keyboard_unrendered", "synchronous_unrendered"):
+        trace = report[mode]["trace"]
+        listeners = [row for row in trace if row[0] in ("first", "second")]
+        assert listeners == [["first", "a", ""], ["second", "a", "a"]], report
+        callback = trace.index(listeners[1])
+        checkpoint = next(i for i, row in enumerate(trace) if row[0] == "checkpoint")
+        assert (checkpoint < callback) == (mode == "keyboard_unrendered"), report

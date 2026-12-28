@@ -10,6 +10,7 @@ const result = ref("Ready")
 function run() {
   const leaf = document.getElementById("leaf")
   const outer = document.getElementById("outer")
+  if(!leaf || !outer)throw Error("Missing dispatch path")
   const view = document.defaultView
   const detail = { count: 1 }
   const event = new CustomEvent("Save", {detail, bubbles:true, cancelable:true})
@@ -20,7 +21,7 @@ function run() {
   const manual = new view.AbortController()
   const token = manual.signal
   let signals = ""
-  const notice = e => { signals+=e.isTrusted?"T":"S";e.preventDefault() }
+  const notice = (e:Event) => { signals+=e.isTrusted?"T":"S";e.preventDefault() }
   token.addEventListener("abort",notice)
   token.addEventListener("test",notice)
   token.removeEventListener("test",notice)
@@ -33,13 +34,13 @@ function run() {
   if(signals!=="STSP" || !token.aborted) bad()
   const controller = new view.AbortController()
   const signal = controller.signal
-  let saved = null
+  const state:{saved:Event|null} = {saved:null}
   let phases = ""
-  const signalListener = {handleEvent(e) {
+  const signalListener = {handleEvent(e:Event) {
     if (!(e instanceof view.Event) || e.target!==signal || e.currentTarget!==signal ||
         e.eventPhase!==2 || e.composedPath()[0]!==signal || !e.isTrusted || e.cancelable) bad()
-    if (!saved) { saved=e; phases+="C" }
-    else if (saved===e) phases+="B"
+    if (!state.saved) { state.saved=e; phases+="C" }
+    else if (state.saved===e) phases+="B"
   }}
   signal.addEventListener("abort",signalListener)
   signal.addEventListener("abort",signalListener,true)
@@ -47,6 +48,7 @@ function run() {
   signal.onabort = e => { phases+="A"; e.stopImmediatePropagation() }
   signal.addEventListener("abort",bad)
   controller.abort()
+  const saved=state.saved
   if (phases!=="CBA" || !saved || saved.eventPhase!==0 || saved.currentTarget!==null ||
       saved.composedPath().length!==0 || saved.target!==signal) bad()
   let invoked = 0
@@ -82,7 +84,7 @@ function run() {
   },{once:true})
   let observed = false
   outer.addEventListener("ink", e => {
-    observed = e===pen && e instanceof view.MouseEvent && e instanceof view.UIEvent &&
+    observed = e===pen && e instanceof view.PointerEvent && e instanceof view.MouseEvent && e instanceof view.UIEvent &&
       e.pointerId===7 && e.clientX===12 && e.width===1 && !e.isTrusted && e.currentTarget===outer
     e.preventDefault()
   }, {once:true})
@@ -98,7 +100,7 @@ function run() {
   leaf.addEventListener("save", bad, opts)
   outer.addEventListener("Save", e => {
     if (e.eventPhase === 1 && e.currentTarget === outer && e.target === leaf &&
-        e.detail === detail && e.composedPath()[0] === leaf) trace += "C"
+        e instanceof CustomEvent && e.detail === detail && e.composedPath()[0] === leaf) trace += "C"
     e.preventDefault()
     if (e.defaultPrevented) bad()
     leaf.removeEventListener("Save", bad)
@@ -110,7 +112,7 @@ function run() {
   leaf.addEventListener("Save", e => {
     if (e !== event || e.isTrusted || e.eventPhase !== 2) bad()
     try { leaf.dispatchEvent(e) } catch (err) {
-      if (err.name === "InvalidStateError") trace += "R"
+      if (err && typeof err==="object" && "name" in err && err.name === "InvalidStateError") trace += "R"
     }
     e.preventDefault()
     if (leaf.dispatchEvent(new Event("Save"))) trace += "T"

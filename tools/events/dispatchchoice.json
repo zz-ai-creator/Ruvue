@@ -1,1 +1,1 @@
-[{"click":"Run"},{"assertVisible":"TraceNYRYICT!"},{"assertVisible":"Selected"},{"click":"Box"},{"assertHidden":"Selected"},{"assertVisible":"TraceNYRYICTNIC!"}]
+[{"click":"Run"},{"assertVisible":"TraceNYRYICT!"},{"assertVisible":"Selected"},{"click":"Box"},{"assertHidden":"Selected"},{"assertVisible":"TraceNYRYICTNIC!"},{"click":"Other"},{"assertVisible":"TraceNYRYICTNICNN!"},{"assertHidden":"Selected"}]

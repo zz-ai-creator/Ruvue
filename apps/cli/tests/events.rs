@@ -69,6 +69,109 @@ fn contract_matches_cli_and_generated_reference() {
     assert_eq!(contract, &reference["eventContract"]);
     let live = &contract["standardListener"];
     assert_eq!(live["dispatch"], "synchronous");
+    assert_eq!(cli["keyboard"], reference["keyboard"]);
+    for name in ["scriptDispatch", "rustTasks"] {
+        assert_eq!(cli["scriptHost"][name], reference["scriptHost"][name]);
+    }
+    let activation = &cli["scriptHost"]["scriptDispatch"]["activation"];
+    assert_eq!(activation["event"], "click");
+    assert_eq!(
+        activation["interfaces"],
+        serde_json::json!(["MouseEvent", "PointerEvent"])
+    );
+    for method in ["click", "listen_document", "dispatch_event"] {
+        assert!(
+            cli["scriptHost"]["rustTasks"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|v| v == method)
+        );
+    }
+    assert_eq!(cli["keyboard"]["interface"], "KeyboardEvent");
+    assert_eq!(cli["keyboard"]["location"]["fallback"], 0);
+    for event in ["keydown", "keyup"] {
+        let keys = contract["events"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|item| item["name"] == event)
+            .unwrap();
+        assert!(
+            keys["projectedFields"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|v| v == "location")
+        );
+    }
+    assert!(cli["keyboard"].get("arguments").is_none());
+    let custom = &live["rust"]["nestedCustomEvent"];
+    assert_eq!(custom["entry"], "element.dispatch_event(CustomEvent)");
+    assert_eq!(
+        custom["requires"],
+        serde_json::json!(["liveEvent", "mutableState", "recognizedElement"])
+    );
+    assert_eq!(custom["detail"], "String");
+    assert_eq!(
+        custom["init"],
+        serde_json::json!(["bubbles", "cancelable", "composed"])
+    );
+    assert_eq!(custom["trusted"], false);
+    assert_eq!(custom["return"], "Result<bool, WebError>");
+    assert_eq!(custom["canceled"], "Ok(false)");
+    assert_eq!(custom["disconnected"], "Err(WebError::Disconnected)");
+    assert_eq!(custom["unrecognizedCalls"], "noIntrinsic");
+    assert_eq!(custom["queuedAlternative"], "tasks.dispatch_event");
+    let nested = &live["rust"]["nestedClick"];
+    assert_eq!(nested["requires"], serde_json::json!(["liveEvent"]));
+    assert_eq!(
+        nested["elementLookup"],
+        serde_json::json!([
+            "get_element_by_id",
+            "query_selector",
+            "query_selector_all",
+            "closest",
+            "active_element",
+            "target().as_element",
+            "current_target",
+            "related_target",
+            "submitter",
+            "source",
+            "composed_path",
+            "parent_element",
+            "first_element_child",
+            "last_element_child",
+            "previous_element_sibling",
+            "next_element_sibling",
+            "owner_document",
+            "children().item",
+            "children().named_item",
+            "children().iter"
+        ])
+    );
+    assert_eq!(
+        nested["elementTransforms"],
+        serde_json::json!([
+            "Option.and_then(method)",
+            "sharedBorrow",
+            "integerLiteralIndex"
+        ])
+    );
+    assert_eq!(nested["unrecognizedCalls"], "queued");
+    assert_eq!(nested["afterActivation"], "tasks.click");
+    assert_eq!(
+        nested["returns"],
+        serde_json::json!(["()", "Emit", "Vec<Emit>"])
+    );
+    assert_eq!(
+        nested["parametersAtEntry"],
+        serde_json::json!(["Props", "Models", "Inject", "Refs"])
+    );
+    assert_eq!(
+        nested["controlFlow"],
+        serde_json::json!(["if", "match", "for", "while", "loop", "break", "continue"])
+    );
     assert_eq!(live["componentForwarding"]["bubbles"], false);
     assert_eq!(live["listenerData"]["dataTransfer"]["filePaths"], false);
     assert_eq!(
@@ -104,16 +207,19 @@ fn contract_matches_cli_and_generated_reference() {
             _ => {}
         }
         assert!(item.get("stage").is_none() && item.get("test").is_none());
-        if matches!(name, "load" | "error" | "abort" | "resize")
-            || matches!(spec.interface, "TransitionEvent" | "AnimationEvent")
+        if matches!(
+            name,
+            "load" | "error" | "abort" | "resize" | "fullscreenchange" | "fullscreenerror"
+        ) || matches!(spec.interface, "TransitionEvent" | "AnimationEvent")
         {
             assert_eq!(item["requires"], "render-resource");
             assert_eq!(
                 item["candidateBinding"],
                 match name {
                     "load" | "error" => "img-request",
-                    "abort" => "router-only",
+                    "abort" => "img-request-cancellation",
                     "resize" => "window-size",
+                    "fullscreenchange" | "fullscreenerror" => "window-fullscreen",
                     _ => "css-motion",
                 }
             );

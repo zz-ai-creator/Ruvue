@@ -1,0 +1,5 @@
+[
+  {"advanceMs":250},
+  {"click":"Stop"},
+  {"assertVisible":"Log cfade50 cfade::after350"}
+]

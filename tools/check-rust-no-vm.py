@@ -12,7 +12,7 @@ import tomllib
 ROOT = Path(__file__).resolve().parents[1]
 ENGINES = re.compile(r"quickjs|ruvue[-_]v8|(?:^|[^a-z0-9])(?:lib)?v8(?:[.\s_-]|$)", re.I)
 SOURCE = """<template><window width="240px" height="120px">
-<div><button @click="add">Add</button><text>Count {{ state }}</text></div>
+<div><button @click="add()">Add</button><text>Count {{ state }}</text></div>
 </window></template>
 <script lang="rust">
 type State = i32;

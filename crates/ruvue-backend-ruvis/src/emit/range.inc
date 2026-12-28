@@ -260,7 +260,8 @@ impl RangeInputs {
                     return;
                 }
                 let Some(c) = self.get(h) else { return };
-                if !reply.prevent_default
+                // Release commits the drag. Reapplying its position would retry a rejected input.
+                if contact.phase != Phase::End && !reply.prevent_default
                     && let Some(p) = scene.padding_point(h, contact.position)
                     && let Ok(Some(b)) = scene.layout_boxes(h)
                 {

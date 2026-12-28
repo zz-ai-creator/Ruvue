@@ -1,0 +1,71 @@
+[
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "Projects"
+  },
+  {
+    "key": "Space"
+  },
+  {
+    "assertVisible": "LogKQCB!"
+  },
+  {
+    "assertFocused": "Projects"
+  },
+  {
+    "assertSemantics": {
+      "label": "Check",
+      "role": "Checkbox",
+      "checked": false
+    }
+  },
+  {
+    "key": "Space"
+  },
+  {
+    "assertVisible": "LogKQCBKQCIDB!"
+  },
+  {
+    "assertFocused": "Projects"
+  },
+  {
+    "assertSemantics": {
+      "label": "Check",
+      "role": "Checkbox",
+      "checked": true
+    }
+  },
+  {
+    "pointerMove": [
+      8,
+      8
+    ]
+  },
+  {
+    "pointerDown": [
+      8,
+      8
+    ]
+  },
+  {
+    "assertFocused": "Check"
+  },
+  {
+    "pointerUp": [
+      8,
+      8
+    ]
+  },
+  {
+    "assertFocused": "Check"
+  },
+  {
+    "assertSemantics": {
+      "label": "Check",
+      "role": "Checkbox",
+      "checked": false
+    }
+  }
+]

@@ -1055,6 +1055,13 @@ fn native_task_scenarios() {
             assert_eq!(v["diagnostics"], serde_json::json!([]), "{case}");
         }
     }
+    let composition = invoke(
+        &root().join("apps/cli/tests/fixtures/rust/controlled"),
+        &["test", "App.rv", "--scenario", "composition.json"],
+        true,
+    );
+    assert_eq!(composition["steps"].as_array().unwrap().len(), 25);
+    assert_eq!(composition["diagnostics"], serde_json::json!([]));
     let tree = invoke(
         &root().join("apps/cli/tests/fixtures/rust/nested"),
         &["tree", "App.rv"],

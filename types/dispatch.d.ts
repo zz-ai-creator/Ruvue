@@ -47,8 +47,41 @@ declare module "ruvue/host" {
   type EventConstructor<F> = Pick<typeof Event,"NONE"|"CAPTURING_PHASE"|"AT_TARGET"|"BUBBLING_PHASE"> & {
     new(type:string, init?:EventInit & Partial<F>):Event & Readonly<F>
   }
+  export interface Touch {
+    readonly identifier:number
+    readonly target:EventTarget
+    readonly clientX:number
+    readonly clientY:number
+    readonly pageX:number
+    readonly pageY:number
+    readonly screenX:number
+    readonly screenY:number
+    readonly radiusX:number
+    readonly radiusY:number
+    readonly rotationAngle:number
+    readonly force:number
+  }
+  export interface TouchList extends Iterable<Touch> {
+    readonly [index:number]:Touch
+    readonly length:number
+    item(index:number):Touch | null
+  }
+  type ContactLists<T> = {touches:T,targetTouches:T,changedTouches:T}
   interface EventConstructors {
-    readonly EventTarget:{new():LocalEventTarget}
+    readonly Touch:{new(init:Pick<Touch,"identifier"|"target"> & Partial<Touch>):Touch}
+    readonly TouchList:{readonly prototype:TouchList}
+    readonly TouchEvent:{
+      new(type:string, init?:EventInit & Partial<UIFields & Modifiers & ContactLists<Iterable<Touch>>>):
+        Event & Readonly<UIFields & Modifiers & ContactLists<TouchList>>
+    }
+    readonly EventTarget:{
+      new():LocalEventTarget
+      readonly prototype:{
+        addEventListener(this:EventTarget,type:string,fn:TargetListener<EventTarget,Event>,options?:ListenerOptions):void
+        removeEventListener(this:EventTarget,type:string,fn:TargetListener<EventTarget,Event>,options?:RemovalOptions):void
+        dispatchEvent(this:EventTarget,event:Event):boolean
+      }
+    }
     readonly Event:typeof Event
     readonly CustomEvent:typeof CustomEvent
     readonly MediaQueryListEvent:EventConstructor<{media:string,matches:boolean}>
@@ -89,5 +122,7 @@ declare module "ruvue/host" {
     dispatchEvent(event: Event): boolean
     addEventListener<K extends string, E extends Event = Event>(type: ScriptType<K>, fn: ((this: WebElement, event: E) => void) | {handleEvent(event: E): void} | null, options?: boolean | {capture?:boolean, passive?:boolean, once?:boolean, signal?:AbortSignal}): void
     removeEventListener<K extends string, E extends Event = Event>(type: ScriptType<K>, fn: ((this: WebElement, event: E) => void) | {handleEvent(event: E): void} | null, options?: boolean | {capture?:boolean}): void
+    addEventListener(type:string,fn:TargetListener<EventTarget,Event>,options?:ListenerOptions):void
+    removeEventListener(type:string,fn:TargetListener<EventTarget,Event>,options?:RemovalOptions):void
   }
 }

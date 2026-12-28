@@ -1,0 +1,43 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { off:bool, modal:bool, text:String, log:String }
+impl State {
+ fn mark(&mut self,v:String){self.log.push_str(&v)}
+ fn stop(&mut self){self.off=true}
+ fn again(&mut self){self.off=true;self.off=false}
+ fn later(&mut self,tasks:&mut Tasks<Self>){self.off=true;tasks.after_action("on",100,"enable").unwrap();}
+ fn enable(&mut self){self.off=false}
+ fn restore(&mut self,tasks:&mut Tasks<Self>){
+    self.off=true;
+    tasks.host().document().get_element_by_id("before").unwrap().focus();
+ }
+ fn open(&mut self){self.modal=true}
+}
+</script>
+<template>
+ <window width="480px" height="510px">
+  <div class="stack">
+   <button id="before" @focusin="mark('A')">Before</button>
+   <input type="text" aria-label="Edit" v-model="text" :disabled="off" @input="stop()" @focusin="mark('I')" @focusout="mark('O')"/>
+   <button :disabled="off" @mousedown="stop()" @focusin="mark('D')" @focusout="mark('U')">Down</button>
+   <button :disabled="off" @click="stop()" @focusin="mark('C')" @focusout="mark('B')">Click</button>
+   <button :disabled="off" @click="again()">Again</button>
+   <button :disabled="off" @click="later()">Later</button>
+   <button :disabled="off" @click="restore()">Restore</button>
+   <button @focusin="mark('Z')">After</button>
+   <button @click="open()">Open</button>
+   <text>Log{{ log }}!</text>
+  </div>
+  <dialog v-model="modal" width="100%" height="100%">
+   <div class="stack">
+    <button>First</button>
+    <button :disabled="off" @click="stop()">Middle</button>
+    <button>Last</button>
+   </div>
+  </dialog>
+ </window>
+</template>
+<style scoped>
+.stack {display:flex;flex-direction:column;width:100%;height:100%;}
+button,input {height:36px;}
+</style>

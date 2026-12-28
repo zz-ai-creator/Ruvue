@@ -1,0 +1,20 @@
+[
+  {
+    "click": "Update"
+  },
+  {
+    "advanceMs": 32
+  },
+  {
+    "assertVisible": "Lognotice/error/#local!"
+  },
+  {
+    "click": "Update"
+  },
+  {
+    "advanceMs": 32
+  },
+  {
+    "assertVisible": "Lognotice/info/#local!"
+  }
+]

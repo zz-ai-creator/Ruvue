@@ -1,0 +1,54 @@
+<template>
+  <window width="320px" height="220px">
+    <div @focusout="depart" @focusin="arrive" @keydown="mark('D')" @keyup="released" @click="mark('C')">
+      <button id="first" @keydown="begin" @click="move_focus()">First</button>
+      <button id="next">Next</button>
+    </div>
+    <span>Log{{ log }}!</span>
+  </window>
+</template>
+<script lang="rust">
+#[derive(Default)]
+struct State { log: String }
+impl State {
+    fn mark(&mut self, token: String, tasks: &mut Tasks<Self>) {
+        let active = tasks.host().document().active_element();
+        if token == "O" {
+            assert!(active.is_none());
+        } else {
+            let expected = if self.log.contains('O') { "next" } else { "first" };
+            assert!(active.is_some_and(|el| el.id() == expected));
+        }
+        self.log.push_str(&token);
+    }
+    fn depart(&mut self, event: FocusEvent, tasks: &mut Tasks<Self>) {
+        if event.target().as_element().is_some_and(|node| node.id() == "first") {
+            assert!(event.related_target().and_then(|t| t.as_element()).is_some_and(|el| el.id() == "next"));
+            self.mark("O".to_string(), tasks);
+        }
+    }
+    fn arrive(&mut self, event: FocusEvent, tasks: &mut Tasks<Self>) {
+        if event.target().as_element().is_some_and(|node| node.id() == "next") {
+            assert!(event.related_target().and_then(|t| t.as_element()).is_some_and(|el| el.id() == "first"));
+            self.mark("I".to_string(), tasks);
+        }
+    }
+    fn released(&mut self, event: KeyboardEvent, tasks: &mut Tasks<Self>) {
+        // Space activates on release. Enter activates during the press.
+        let expected = if event.keyboard().key == " " { "first" } else { "next" };
+        assert!(event.target().as_element().is_some_and(|el| el.id() == expected));
+        self.mark("U".to_string(), tasks);
+    }
+    fn begin(&mut self, event: KeyboardEvent, tasks: &mut Tasks<Self>) {
+        self.log.clear();
+        if matches!(event.keyboard().key.as_str(), "Delete" | "Backspace") {
+            self.move_focus(tasks);
+        }
+    }
+    fn move_focus(&mut self, tasks: &mut Tasks<Self>) {
+        let next = tasks.host().document().get_element_by_id("next").unwrap();
+        next.focus();
+        next.focus();
+    }
+}
+</script>

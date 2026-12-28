@@ -1,0 +1,69 @@
+<template>
+  <window width="440px" height="260px">
+    <div id="parent" @notify="bubble" @click="outer">
+      <button id="port" @notify="receive" @probe="probe">Port</button>
+      <button id="send" @click="send">Send</button>
+    </div>
+    <text>Log {{ log }}.</text>
+    <text>Count {{ count }}.</text>
+  </window>
+</template>
+<script lang="rust">
+#[derive(Default)]
+struct State { log:String, count:i32 }
+impl State {
+    fn send(&mut self, event:Event, tasks:&mut Tasks<Self>) {
+        let port=tasks.host().document().get_element_by_id("port").unwrap();
+        self.count += 1;
+        self.log.clear();
+        self.log.push('S');
+        let init=EventInit { bubbles:true, cancelable:true, composed:false };
+        for detail in ["block","pass"] {
+            let outcome=port.dispatch_event(CustomEvent::new("notify",detail.into(),init));
+            assert_eq!(outcome,Ok(detail=="pass"));
+            assert_eq!(event.current_target().unwrap().id,"send");
+            assert_eq!(event.event_phase(),2);
+            assert!(!event.default_prevented());
+            assert_eq!(self.log,if detail=="block" {"STPRB"} else {"STPRBCTPRB"});
+            self.log.push(if outcome.unwrap() {'A'} else {'C'});
+        }
+    }
+    fn receive(&mut self, event:Event) {
+        assert_eq!(event.event_phase(),2);
+        assert_eq!(event.current_target().unwrap().id,"port");
+        assert!(!event.is_trusted() && event.bubbles() && !event.composed());
+        self.log.push('T');
+        let port=event.target().as_element().unwrap();
+        let result=port.dispatch_event(CustomEvent::new("probe","inner".into(),EventInit{
+            cancelable:true,..Default::default()
+        }));
+        assert_eq!(result,Ok(false));
+        assert!(!event.default_prevented());
+        assert!(self.log.ends_with("TP"));
+        self.log.push('R');
+        if event.detail()=="block" { event.prevent_default(); }
+    }
+    fn probe(&mut self,event:Event) {
+        assert_eq!(event.detail(),"inner");
+        assert_eq!(event.event_phase(),2);
+        assert_eq!(event.current_target().unwrap().id,"port");
+        assert!(!event.is_trusted() && !event.bubbles());
+        event.prevent_default();
+        assert!(event.default_prevented());
+        self.log.push('P');
+    }
+    fn bubble(&mut self,event:Event) {
+        assert_eq!(event.event_phase(),3);
+        assert_eq!(event.current_target().unwrap().id,"parent");
+        assert_eq!(event.default_prevented(),event.detail()=="block");
+        self.log.push('B');
+    }
+    fn outer(&mut self,event:Event) {
+        assert_eq!(event.event_phase(),3);
+        assert_eq!(event.current_target().unwrap().id,"parent");
+        assert_eq!(event.target().id,"send");
+        assert_eq!(self.log,"STPRBCTPRBA");
+        self.log.push('O');
+    }
+}
+</script>

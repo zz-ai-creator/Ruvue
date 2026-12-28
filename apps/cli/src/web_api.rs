@@ -42,6 +42,7 @@ pub(super) fn lookup(name: Option<&str>, api: &Value) -> Result<Value> {
                 || matches!(
                     name,
                     "activeElement"
+                        | "fullscreenElement"
                         | "defaultView"
                         | "hidden"
                         | "visibilityState"
@@ -82,6 +83,10 @@ pub(super) fn lookup(name: Option<&str>, api: &Value) -> Result<Value> {
             "matchMedia" => "synchronous last presented viewport, readiness-driven changes",
             "requestAnimationFrame" =>
                 "before layout, asynchronous delivery. Setup requests wait for the first viewport",
+            "click" =>
+                "synchronous script activation, Rust listener frames or Tasks::click callback",
+            "dispatchEvent" =>
+                "synchronous script and Rust listener dispatch, deferred Tasks::dispatch_event callback",
             "addEventListener" | "removeEventListener" =>
                 "synchronous registration and script dispatch, Rust subscriptions drain notices",
             "PerformanceObserver" => "worker delivery on matching entries",
@@ -106,6 +111,9 @@ pub(super) fn lookup(name: Option<&str>, api: &Value) -> Result<Value> {
         ) {
             entry["coordinates"] = json!("logical-px");
         }
+        if name == "dispatchEvent" {
+            entry["rustListener"] = event_contract::nested_custom_event();
+        }
         if name == "scrollIntoView" {
             entry["parameters"] = json!(["boolean", "{block?,inline?,behavior?}"]);
             entry["alignment"] = json!(["start", "center", "end", "nearest"]);
@@ -123,7 +131,9 @@ pub(super) fn lookup(name: Option<&str>, api: &Value) -> Result<Value> {
         if entry.get("module").is_none() {
             entry["module"] = json!("ruvue/host")
         }
-        entry["reference"] = json!("docs/script-api.zh-CN.md");
+        if entry.get("reference").is_none() {
+            entry["reference"] = json!("docs/script-api.zh-CN.md");
+        }
     }
     Ok(entry)
 }
@@ -137,6 +147,24 @@ fn describe(name: &str, api: &Value) -> Result<Value> {
             .is_some_and(|items| items.iter().any(|item| item == name))
     };
     let (level, rust, script, contract) = match name {
+        "click" | "dispatchEvent" => {
+            let (rust, completion) = if name == "click" {
+                (
+                    "WebElement::click",
+                    "returns (). Use Tasks::click for an activation result",
+                )
+            } else {
+                (
+                    "Tasks::dispatch_event",
+                    "Rust callback receives the cancellation result after the state borrow ends",
+                )
+            };
+            return Ok(json!({
+                "name":name,"level":"partial","kind":"method","owner":"Element",
+                "rust":rust,"jsTs":format!("WebElement.{name}"),"completion":completion,
+                "scriptSynchronous":true,"reference":"docs/event-dispatch.zh-CN.md"
+            }));
+        }
         "takeWebError" => {
             return Ok(
                 json!({"name":name,"level":"native","module":"ruvue/host","rust":"tasks.host().take_web_error()","jsTs":name,"contract":api["transport"]}),
@@ -256,6 +284,12 @@ fn describe(name: &str, api: &Value) -> Result<Value> {
     };
     let mut entry = json!({"name":name,"level":level,"module":"ruvue/host","rust":format!("{rust}.{snake}"),
         "jsTs":format!("{script}.{name}"),"contract":api[contract],"reference":"docs/script-api.zh-CN.md"});
+    if name == "type" && contract == "properties" {
+        entry["rust"] = Value::Null;
+        entry["scope"] = json!(
+            "Read-only script property. Rust get_attribute returns the raw attribute without input defaults."
+        );
+    }
     if name == "getComputedStyle" {
         entry["jsTs"] = json!("getComputedStyle");
     }
@@ -302,10 +336,10 @@ fn describe(name: &str, api: &Value) -> Result<Value> {
 pub(crate) fn document() -> Value {
     let mut doc = json!({
         "level":"partial","source":"UI thread Live / Scene","aliases":false,
-        "queries":["getElementById","querySelector","querySelectorAll","activeElement","defaultView","hasFocus","hidden","visibilityState"],
+        "queries":["getElementById","querySelector","querySelectorAll","activeElement","fullscreenElement","defaultView","hasFocus","hidden","visibilityState"],
         "window":{"properties":["innerWidth","innerHeight","devicePixelRatio","performance.timeOrigin"],"events":["resize","focus","blur"],"documentEvents":["visibilitychange"],"mediaEvents":["change"],"methods":["performance.now","performance.mark","performance.measure","performance.clearMarks","performance.clearMeasures","performance.getEntries","performance.getEntriesByName","performance.getEntriesByType","requestAnimationFrame","cancelAnimationFrame","matchMedia"],"frames":"Scene before layout, asynchronous worker delivery, 256 pending","media":"single width/height in px, orientation, prefers-color-scheme, prefers-reduced-motion; change on presented transitions"},
         "elementQueries":["querySelector","querySelectorAll","matches","closest","parentElement","isConnected","children","childElementCount","firstElementChild","lastElementChild","previousElementSibling","nextElementSibling","ownerDocument","isSameNode","contains","nodeType","textContent","localName","tagName","nodeName","getAttribute","hasAttribute"],
-        "properties":["scrollWidth","scrollTop","scrollLeft","readOnly","selectionStart","selectionEnd","selectedText","id","className","disabled","placeholder","value","textLength","selectionDirection","offsetWidth","offsetHeight","checked","indeterminate","required"],
+        "properties":["scrollWidth","scrollTop","scrollLeft","readOnly","selectionStart","selectionEnd","selectedText","id","className","type","disabled","placeholder","value","textLength","selectionDirection","offsetWidth","offsetHeight","checked","indeterminate","required"],
         "selectors":"ASCII tag, *, #id, .class, [id], space, >, comma. 4096 UTF-8 bytes max",
         "selectorError":"Rust UnsupportedSelector / JS RangeError RUVUE-DOM-0012",
         "geometry":{"getBoundingClientRect":"logical viewport, pre-transform, nullable"},
@@ -321,7 +355,7 @@ pub(crate) fn document() -> Value {
         "returns":"synchronous boolean","selection":"UTF-16 offsets, explicit direction retained while endpoints match",
         "transport":{"error":"takeWebError","errors":["callbackException","queueFull","expired","disconnected","unsupportedEvent","listenerLimit","unsupportedMedia","resourceLimit","frameLimit"],"queueCapacity":256,"acceptanceDeadlineMs":1000,"afterAcceptance":"wait for UI result"},
         "identity":"window + mount id; scope-owned wrappers","delivery":"window readiness notification, batched frames and observations by owner, no periodic Web timer",
-        "events":{"rust":"WebElement::add_event_listener / Subscription::drain","requires":ruvue_build::STANDARD_INPUT,"registryAvailable":false,"methods":["addEventListener","removeEventListener"],"nativeInput":"synchronous script listeners on the Rust Router; passive only when requested"},
+        "events":{"rust":"WebElement::add_event_listener / Subscription::drain","requires":ruvue_build::STANDARD_INPUT,"registryAvailable":false,"methods":["addEventListener","removeEventListener","click","dispatchEvent"],"nativeInput":"synchronous script listeners on the Rust Router; passive only when requested"},
         "unsupported":["dataset","getAttributeNames","MutationObserver","innerHTML","blur","clientWidth","clientHeight","scrollHeight","createElement","appendChild","removeChild","setAttribute","removeAttribute","elementFromPoint"],
         "limitations":["live CSSOM"],
         "collections":"live read-only children with id-only namedItem, static NodeList.item, NodeList.forEach, NodeList.entries, NodeList.keys, NodeList.values, iteration snapshots membership",

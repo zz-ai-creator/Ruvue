@@ -9,11 +9,33 @@
 import { document } from "ruvue/host"
 const result = ref("Initial")
 const view = document.defaultView
-let resize = null
-let change = null
+let resize:import("ruvue/host").Event|null = null
+let change:import("ruvue/host").Event|null = null
 let log = ""
+function checkController() {
+  const owner = new view.AbortController()
+  const signal = owner.signal
+  const other = new view.AbortController()
+  const bus = new view.EventTarget()
+  let reads = 0
+  let count = 0
+  let rejected = false
+  bus.addEventListener("probe", () => { count++ }, {signal})
+  const fake = {get signal(){ reads++; return signal }}
+  try { Reflect.apply(owner.abort, fake, ["wrong"]) }
+  catch (error) { rejected = error instanceof TypeError }
+  bus.dispatchEvent(new view.Event("probe"))
+  if (!rejected || reads || signal.aborted || count !== 1) throw Error("Foreign controller")
+  Object.defineProperty(owner, "signal", {value: other.signal})
+  owner.abort("first")
+  owner.abort("second")
+  bus.dispatchEvent(new view.Event("probe"))
+  if (signal.reason !== "first" || other.signal.aborted || count !== 1) throw Error("Retired wrong listener")
+}
 function install() {
+  checkController()
   const query = view.matchMedia("(min-width: 400px)")
+  if(!query)throw Error("Missing media query")
   const proposal = new view.CustomEvent("proposal",{detail:"T",bubbles:true,cancelable:true})
   let trace = ""
   view.addEventListener("proposal",e=>{
@@ -22,7 +44,7 @@ function install() {
     e.preventDefault()
   },{capture:true,once:true,passive:true})
   document.addEventListener("proposal",e=>{
-    if(!e.defaultPrevented && e.eventPhase===2) trace+=e.detail
+    if(!e.defaultPrevented && e.eventPhase===2 && e instanceof view.CustomEvent) trace+=e.detail
     e.preventDefault()
   },{once:true})
   view.addEventListener("proposal",e=>{
@@ -44,7 +66,7 @@ function install() {
     e.stopImmediatePropagation()
   }, {once:true})
   view.addEventListener("resize", e => {
-    if (e.constructor===view.Event && !e.bubbles && e.isTrusted &&
+    if (Object.is(e.constructor,view.Event) && !e.bubbles && e.isTrusted &&
         e.composedPath()[0]===view && e.target===view) log+="C"
     resize=e
   }, {capture:true,once:true})
@@ -55,7 +77,7 @@ function install() {
   }}, {once:true})
   result.value="Listening"
 }
-function clean(event) {
+function clean(event:import("ruvue/host").Event|null) {
   return event && event.eventPhase===0 && event.currentTarget===null && event.composedPath().length===0
 }
 function inspect() {

@@ -1,0 +1,245 @@
+[
+  {
+    "tree": true
+  },
+  {
+    "pointerMove": [
+      310,
+      10
+    ]
+  },
+  {
+    "pointerDown": [
+      310,
+      10
+    ]
+  },
+  {
+    "pointerUp": [
+      310,
+      10
+    ]
+  },
+  {
+    "assertFocused": null
+  },
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "Before"
+  },
+  {
+    "pointerMove": [
+      310,
+      10
+    ]
+  },
+  {
+    "pointerDown": [
+      310,
+      10
+    ]
+  },
+  {
+    "pointerUp": [
+      310,
+      10
+    ]
+  },
+  {
+    "assertFocused": null
+  },
+  {
+    "key": "Shift+Tab"
+  },
+  {
+    "assertFocused": null
+  },
+  {
+    "pointerMove": [
+      210,
+      60
+    ]
+  },
+  {
+    "pointerDown": [
+      210,
+      60
+    ]
+  },
+  {
+    "pointerUp": [
+      210,
+      60
+    ]
+  },
+  {
+    "assertFocused": null
+  },
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "Inside"
+  },
+  {
+    "pointerMove": [
+      210,
+      60
+    ]
+  },
+  {
+    "pointerDown": [
+      210,
+      60
+    ]
+  },
+  {
+    "pointerUp": [
+      210,
+      60
+    ]
+  },
+  {
+    "assertFocused": null
+  },
+  {
+    "key": "Shift+Tab"
+  },
+  {
+    "assertFocused": "Before"
+  },
+  {
+    "pointerMove": [
+      210,
+      100
+    ]
+  },
+  {
+    "pointerDown": [
+      210,
+      100
+    ]
+  },
+  {
+    "pointerUp": [
+      210,
+      100
+    ]
+  },
+  {
+    "assertFocused": null
+  },
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "After"
+  },
+  {
+    "pointerMove": [
+      210,
+      100
+    ]
+  },
+  {
+    "pointerDown": [
+      210,
+      100
+    ]
+  },
+  {
+    "pointerUp": [
+      210,
+      100
+    ]
+  },
+  {
+    "assertFocused": null
+  },
+  {
+    "key": "Shift+Tab"
+  },
+  {
+    "assertFocused": "Inside"
+  },
+  {
+    "pointerMove": [
+      210,
+      180
+    ]
+  },
+  {
+    "pointerDown": [
+      210,
+      180
+    ]
+  },
+  {
+    "pointerUp": [
+      210,
+      180
+    ]
+  },
+  {
+    "assertFocused": null
+  },
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": null
+  },
+  {
+    "pointerMove": [
+      210,
+      180
+    ]
+  },
+  {
+    "pointerDown": [
+      210,
+      180
+    ]
+  },
+  {
+    "pointerUp": [
+      210,
+      180
+    ]
+  },
+  {
+    "assertFocused": null
+  },
+  {
+    "key": "Shift+Tab"
+  },
+  {
+    "assertFocused": "After"
+  },
+  {
+    "pointerMove": [
+      210,
+      220
+    ]
+  },
+  {
+    "pointerDown": [
+      210,
+      220
+    ]
+  },
+  {
+    "pointerUp": [
+      210,
+      220
+    ]
+  },
+  {
+    "assertFocused": "After"
+  },
+  {
+    "assertVisible": "Log C!"
+  }
+]

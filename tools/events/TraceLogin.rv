@@ -1,0 +1,12 @@
+<script lang="rust">
+use crate::views::TraceSecret;
+#[derive(Default)] struct State { value:String }
+fn status(state:&State)->String { if state.value.len()==12 { "Received".into() } else { "Waiting".into() } }
+</script>
+<template>
+ <window width="320px" height="200px">
+  <TraceSecret v-model="value"/>
+  <span>{{ status }}</span>
+  <button>Next</button>
+ </window>
+</template>

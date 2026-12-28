@@ -93,6 +93,7 @@ pub(crate) struct Style {
     pub(crate) paragraph: Option<ruvue_view::binary::Paragraph>,
     pub(crate) runs: Vec<RunPaint>,
     white_space: Option<bool>,
+    pub(crate) preserve_spaces: bool,
     #[serde(skip)]
     fixed_table: bool,
     #[serde(skip)]
@@ -1300,6 +1301,7 @@ impl Style {
             style.overline = p.overline;
             style.paragraph = p.paragraph;
             style.white_space = p.white_space;
+            style.preserve_spaces = p.preserve_spaces;
             style.scheme.clone_from(&p.scheme);
             style.weight = p.weight;
             style.size = p.size;
@@ -3123,14 +3125,21 @@ impl Style {
                     .get("position")
                     .is_some_and(|p| p == "Position::Absolute");
             if viewport.features.editor_metrics {
-                let gutter = multiline && style.layout.get("overflow.y").is_none_or(|v| v.ends_with("::Scroll"));
+                let gutter = multiline
+                    && style
+                        .layout
+                        .get("overflow.y")
+                        .is_none_or(|v| v.ends_with("::Scroll"));
                 style.editor_rows = Some((rows as u16, gutter));
             }
             for (axis, value) in [("width", width), ("height", height)] {
                 if axis == "height" && viewport.features.editor_metrics && style.line.is_none() {
                     continue;
                 }
-                if axis == "width" && (viewport.features.editor_metrics || (!multiline && viewport.features.input_columns)) {
+                if axis == "width"
+                    && (viewport.features.editor_metrics
+                        || (!multiline && viewport.features.input_columns))
+                {
                     if !stretch && style.layout.get("size.width").is_none_or(|w| w == "auto()") {
                         style.input_columns = Some(columns as u16);
                     }
@@ -3193,8 +3202,11 @@ impl Style {
             if native_frame {
                 // Upper bit identifies the unstyled editor. Low nibble is TRBL.
                 style.ua_inset |= 16;
-            } else if style.ua_inset == 15 && style.border == ink("#767676")
-                && style.sides.iter().all(Option::is_none) && style.radii == [0.;4] {
+            } else if style.ua_inset == 15
+                && style.border == ink("#767676")
+                && style.sides.iter().all(Option::is_none)
+                && style.radii == [0.; 4]
+            {
                 // Author square corners disable the theme. The remaining UA
                 // border is the full CSS inset, with dark top and left edges.
                 style.ua_inset = 0;
@@ -3924,9 +3936,10 @@ impl Style {
                 return Some(());
             }
             "white-space" => {
+                self.preserve_spaces = v == "pre";
                 self.wrap = match v {
                     "normal" => true,
-                    "nowrap" => false,
+                    "nowrap" | "pre" => false,
                     _ => return None,
                 };
                 self.white_space = Some(self.wrap);

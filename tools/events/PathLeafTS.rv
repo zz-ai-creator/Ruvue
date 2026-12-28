@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {document} from "ruvue/host"
+import {document,Event} from "ruvue/host"
 const log=ref("")
 function inspect(e:Event){
   if(e.target!==document.getElementById("leaf"))return

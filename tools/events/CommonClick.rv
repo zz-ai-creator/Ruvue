@@ -1,0 +1,23 @@
+<template>
+ <window width="400px" height="220px">
+  <div id="row" style="display:flex;flex-direction:row;width:300px;height:60px" @click="parent">
+   <button id="first" style="width:100px;height:60px" @click="first()">First</button>
+   <button id="second" style="width:100px;height:60px" @click="second()">Second</button>
+   <button v-if="!removed" style="width:100px;height:60px" @pointerdown="remove()">Remove</button>
+  </div>
+  <text>Log{{ log }}!</text>
+ </window>
+</template>
+<script lang="rust">
+#[derive(Default)]
+struct State { log:String, removed:bool }
+impl State {
+ fn first(&mut self){self.log.push('A');}
+ fn second(&mut self){self.log.push('B');}
+ fn remove(&mut self){self.removed=true;}
+ fn parent(&mut self,e:PointerEvent){
+   e.prevent_default();
+   self.log.push(if e.target().as_element().unwrap().id()=="row"{'P'}else{'C'});
+ }
+}
+</script>

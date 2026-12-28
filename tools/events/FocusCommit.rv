@@ -1,0 +1,25 @@
+<script lang="rust">
+use crate::views::FocusCommitChild;
+#[derive(Default)]
+struct State { removed:bool, log:String }
+impl State {
+    fn entries(&self)->Vec<String>{
+        let mut ids=Vec::new();
+        if !self.removed {ids.push("first".into());}
+        ids.push("second".into());
+        ids
+    }
+    fn remove(&mut self,id:String){self.removed=true;self.log.push_str(&id);}
+    fn focused(&mut self){self.log.push('F');}
+}
+</script>
+<template>
+<window width="340px" height="280px">
+    <FocusCommitChild :items="entries" @dismiss="remove">
+        <li v-if="!removed" id="first"><button>Close</button></li>
+        <li id="second" tabindex="0" aria-label="Second" @focus="focused()">Next</li>
+    </FocusCommitChild>
+    <button>After</button>
+    <div>Log{{ log }}!</div>
+</window>
+</template>

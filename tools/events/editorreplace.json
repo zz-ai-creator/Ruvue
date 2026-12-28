@@ -1,0 +1,191 @@
+[
+  {
+    "focus": "Field"
+  },
+  {
+    "key": "Control+a"
+  },
+  {
+    "type": "A😀B"
+  },
+  {
+    "assertSelection": {
+      "label": "Field",
+      "text": "A😀B"
+    }
+  },
+  {
+    "assertVisible": "Events X!"
+  },
+  {
+    "type": "A😀B"
+  },
+  {
+    "assertValue": {
+      "label": "Field",
+      "value": "A😀B"
+    }
+  },
+  {
+    "assertVisible": "Events XI!"
+  },
+  {
+    "select": [
+      1,
+      2
+    ]
+  },
+  {
+    "type": "😀"
+  },
+  {
+    "assertVisible": "Title A😀B!"
+  },
+  {
+    "assertVisible": "Events XII!"
+  },
+  {
+    "key": "Control+a"
+  },
+  {
+    "type": "\n"
+  },
+  {
+    "assertSelection": {
+      "label": "Field",
+      "text": "A😀B"
+    }
+  },
+  {
+    "assertVisible": "Events XII!"
+  },
+  {
+    "clipboard": "A😀B"
+  },
+  {
+    "key": "Control+v"
+  },
+  {
+    "assertVisible": "Events XIII!"
+  },
+  {
+    "focus": "Script"
+  },
+  {
+    "key": "PageUp"
+  },
+  {
+    "assertValue": {
+      "label": "Script",
+      "value": "Local"
+    }
+  },
+  {
+    "assertVisible": "Events XIIIW!"
+  },
+  {
+    "select": [
+      1,
+      4
+    ]
+  },
+  {
+    "key": "PageUp"
+  },
+  {
+    "assertSelection": {
+      "label": "Script",
+      "text": "oca"
+    }
+  },
+  {
+    "assertVisible": "Events XIIIWW!"
+  },
+  {
+    "type": "oca"
+  },
+  {
+    "assertValue": {
+      "label": "Script",
+      "value": "Local"
+    }
+  },
+  {
+    "assertVisible": "Events XIIIWWBI!"
+  },
+  {
+    "focus": "Memo"
+  },
+  {
+    "key": "Control+a"
+  },
+  {
+    "type": "A\r\nB"
+  },
+  {
+    "assertValue": {
+      "label": "Memo",
+      "value": "A\nB"
+    }
+  },
+  {
+    "assertVisible": "Events XIIIWWBIBI!"
+  },
+  {
+    "focus": "Locked"
+  },
+  {
+    "key": "Control+a"
+  },
+  {
+    "type": "Lock"
+  },
+  {
+    "assertVisible": "Events XIIIWWBIBI!"
+  },
+  {
+    "focus": "Password"
+  },
+  {
+    "key": "Control+a"
+  },
+  {
+    "type": "Pass"
+  },
+  {
+    "assertVisible": "Events XIIIWWBIBI!"
+  },
+  {
+    "focus": "Field"
+  },
+  {
+    "key": "End"
+  },
+  {
+    "type": "C"
+  },
+  {
+    "assertValue": {
+      "label": "Field",
+      "value": "A😀BC"
+    }
+  },
+  {
+    "assertVisible": "Events XIIIWWBIBII!"
+  },
+  {
+    "key": "Control+a"
+  },
+  {
+    "type": "A😀BC"
+  },
+  {
+    "assertVisible": "Events XIIIWWBIBIII!"
+  },
+  {
+    "focus": "End"
+  },
+  {
+    "assertVisible": "Events XIIIWWBIBIIIC!"
+  }
+]

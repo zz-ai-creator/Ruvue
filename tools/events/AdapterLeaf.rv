@@ -1,0 +1,2 @@
+<template><div>Rust</div></template>
+<script lang="rust">type State=();</script>

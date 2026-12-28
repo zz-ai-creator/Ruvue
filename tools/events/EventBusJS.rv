@@ -3,6 +3,7 @@
     <button @click="install">Install</button>
     <button @click="replay">Replay</button>
     <button @click="phases">Phases</button>
+    <button @click="stopPhase">Stop phase</button>
     <text>Log{{ log }}!</text>
   </window>
 </template>
@@ -13,7 +14,26 @@ const view=document.defaultView
 const bus=new view.EventTarget()
 const other=new view.EventTarget()
 const message=new view.CustomEvent("message",{detail:bus,bubbles:true,cancelable:true})
+function checkReceivers(){
+  const key=Object.getOwnPropertyDescriptor(view.KeyboardEvent.prototype,"key")?.get
+  const button=Object.getOwnPropertyDescriptor(view.MouseEvent.prototype,"button")?.get
+  const detail=Object.getOwnPropertyDescriptor(view.CustomEvent.prototype,"detail")?.get
+  const data=Object.getOwnPropertyDescriptor(view.FormDataEvent.prototype,"formData")?.get
+  if(!key || !button || !detail || !data)throw Error("Missing event accessor")
+  const plain=new view.Event("keydown")
+  const pointer=new view.PointerEvent("move",{button:2})
+  const forged=Object.setPrototypeOf(plain,view.KeyboardEvent.prototype)
+  const real=Object.setPrototypeOf(new view.KeyboardEvent("test",{key:"F"}),null)
+  if(key.call(real)!=="F" || button.call(pointer)!==2 || detail.call(message)!==bus)throw Error("Incorrect inherited accessor")
+  let rejected=0
+  try{key.call(forged)}catch(e){if(e instanceof TypeError)rejected++}
+  try{button.call(real)}catch(e){if(e instanceof TypeError)rejected++}
+  try{detail.call(pointer)}catch(e){if(e instanceof TypeError)rejected++}
+  try{data.call(pointer)}catch(e){if(e instanceof TypeError)rejected++}
+  if(rejected!==4)throw Error("Invalid event receiver was accepted")
+}
 function install(){
+  checkReceivers()
   const controller=new view.AbortController()
   if([bus,document,view,controller.signal].every(t=>t instanceof view.EventTarget)
       && !( {} instanceof view.EventTarget)
@@ -65,6 +85,21 @@ function phases(){
   local.addEventListener("halt",()=>{order+="S"})
   local.dispatchEvent(stopped)
   local.dispatchEvent(stopped)
+  log.value=order
+}
+function stopPhase(){
+  const local=new view.EventTarget()
+  const event=new view.Event("probe",{bubbles:true})
+  let order=""
+  local.addEventListener("probe",e=>{
+    order+="A"
+    e.stopPropagation()
+  },{capture:true,once:true})
+  local.addEventListener("probe",()=>{order+="B"},{capture:true})
+  local.addEventListener("probe",()=>{order+="C"})
+  local.dispatchEvent(event)
+  order+="/"
+  local.dispatchEvent(event)
   log.value=order
 }
 </script>

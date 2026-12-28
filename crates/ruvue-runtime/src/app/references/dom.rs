@@ -93,6 +93,20 @@ impl WebElement {
             None
         }
     }
+    pub fn client_width(&self) -> Option<u32> {
+        if let WebValue::Number(n) = self.call(WebOp::ClientWidth) {
+            Some(n as u32)
+        } else {
+            None
+        }
+    }
+    pub fn client_height(&self) -> Option<u32> {
+        if let WebValue::Number(n) = self.call(WebOp::ClientHeight) {
+            Some(n as u32)
+        } else {
+            None
+        }
+    }
     pub fn offset_width(&self) -> Option<u32> {
         if let WebValue::Number(n) = self.call(WebOp::OffsetWidth) {
             Some(n as u32)
@@ -174,6 +188,13 @@ impl WebElement {
     pub fn node_name(&self) -> Option<String> {
         self.tag_name()
     }
+    pub fn aria_value_now(&self) -> Option<String> {
+        self.get_attribute("aria-valuenow")
+    }
+    /// Reflect aria-valuenow on a spin editor without committing its text.
+    pub fn set_aria_value_now(&self, value: Option<&str>) -> bool {
+        self.test(WebOp::SetAriaValueNow(value.map(str::to_owned)))
+    }
     pub fn get_attribute(&self, name: &str) -> Option<String> {
         self.string(WebOp::Attribute(name.to_ascii_lowercase()))
     }
@@ -188,6 +209,16 @@ impl WebElement {
     }
     pub fn value(&self) -> Option<String> {
         self.string(WebOp::Value)
+    }
+    /// Assign the displayed text without dispatching input or change.
+    /// An exact echo keeps composition and selection. Returns false for
+    /// disconnected nodes, protected fields and unsupported editors.
+    /// Assignment to an editor inside its own beforeinput, compositionstart
+    /// or compositionupdate is rejected while the edit is pending. Writes
+    /// are limited to 1 MiB of UTF-8. Synchronous listeners can queue up to
+    /// 256 changes totaling 1 MiB before returning control to the host.
+    pub fn set_value(&self, value: &str) -> bool {
+        value.len() <= 1_048_576 && self.test(WebOp::SetValue(value.to_owned()))
     }
     pub fn placeholder(&self) -> Option<String> {
         self.string(WebOp::Placeholder)

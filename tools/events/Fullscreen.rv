@@ -1,0 +1,21 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { log: String }
+impl State {
+    fn enter(&mut self, tasks: &mut Tasks<Self>) {
+        tasks.host().window(app::Window::Fullscreen(true));
+    }
+    fn changed(&mut self) { self.log.push('C'); }
+    fn rejected(&mut self, e: Event) {
+        if e.bubbles() && e.composed() && !e.cancelable() {
+            self.log.push('E');
+        }
+    }
+}
+</script>
+<template>
+  <window width="400px" height="200px" @fullscreenchange="changed()" @fullscreenerror="rejected">
+    <button @click="enter()">Enter</button>
+    <text>Log{{ log }}</text>
+  </window>
+</template>

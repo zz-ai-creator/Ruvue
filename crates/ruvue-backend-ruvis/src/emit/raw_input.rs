@@ -19,7 +19,6 @@ struct Activations {
 }
 impl Activations {
     fn begin(&self, scene: &ui::Scene, at: Element, position: [f64; 2]) -> i32 {
-        self.fallback.set(None);
         self.actionable.set(false);
         let time = scene.clock_time().unwrap_or_else(std::time::Instant::now);
         let mut count = 1;
@@ -49,19 +48,45 @@ impl Activations {
 #[derive(Default)]
 struct TextChanges {
     baseline: String,
-    edited: Option<Rc<str>>,
+    dirty: bool,
     // A consumed once listener (or a stopped event) did not submit a value
     // to the model. The native editor owns that edit until a new write.
     unhandled: bool,
 }
+impl TextChanges {
+    // Capture the old value before the editor mutates. A veto or a no-op
+    // never arms change, so the next edit can sample a new baseline.
+    fn preview(&mut self, value: &str) {
+        if !self.dirty {
+            value.clone_into(&mut self.baseline);
+        }
+    }
+    fn edited(&mut self, text: &str, revised: bool) {
+        // A user edit back to the starting value ends the pending change.
+        // A script assignment alone must not discard that edit history.
+        self.dirty = (revised || self.dirty) && text != self.baseline;
+        self.unhandled |= revised;
+    }
+}
 type RawObserver = Rc<dyn Fn(&ui::Scene, &RawInput, &mut RawReply)>;
 #[derive(Default)]
 pub struct InputTree {
+    // Prefix already delivered by the DOM while the native scene is read-only.
+    published_focus: RefCell<Vec<(u64, Element, bool)>>,
+    publishing_focus: std::cell::Cell<bool>,
+    // Project disabled changes before publishing the default down focus.
+    pub pending_down_focus: std::cell::Cell<bool>,
     raw_observer: RefCell<Option<RawObserver>>,
     pub router: Router,
     search_tasks: RefCell<Vec<Element>>,
     changes: RefCell<HashMap<Element, TextChanges>>,
+    writes: RefCell<Vec<(u64, Element, Handle, String)>>,
+    key_assignments: RefCell<Vec<(u64, Element, Handle)>>,
+    // A plain v-model may have no DOM listener and no router Element.
+    // Handle identity also survives physical reparenting.
+    assigned_values: RefCell<HashMap<Handle, String>>,
     selections: RefCell<Selections>,
+    selectable_text: RefCell<std::collections::HashSet<Handle>>,
     selection_observed: std::cell::Cell<bool>,
     activations: Activations,
     drag_source: RefCell<Option<(ui::DragOffer, Rc<DragSession>)>>,
@@ -77,11 +102,129 @@ pub struct InputTree {
 }
 // The listener port services queries on the UI thread before this borrow ends.
 super::events::scoped_thread_local!(static INPUT_SCENE: ui::Scene);
+// During compositionupdate and beforeinput the old preedit is the range
+// about to be replaced. Other events see the IME cursor in the displayed text.
+super::events::scoped_thread_local!(static REPLACING: Element);
+super::events::scoped_thread_local!(static PROVISIONAL: Event);
+pub fn provisional(event:&Event)->bool {
+    PROVISIONAL.is_set() && PROVISIONAL.with(|active|std::ptr::eq(active,event))
+}
+pub fn preedit_range(editor:&ui::Editor, replacing:bool)->Option<[usize;2]> {
+    let state:Option<([usize;2],Option<[usize;2]>)>=/* @preedit_offsets */None;
+    let (range,selection)=state?;
+    Some(if replacing {range} else {selection.unwrap_or([range[1];2])})
+}
 pub fn editor_empty(h: Handle) -> Option<bool> {
     if !INPUT_SCENE.is_set() {return None}
     INPUT_SCENE.with(|scene| scene.editor(h).map(|editor|editor.text().is_empty()))
 }
 impl InputTree {
+    fn pending_value(&self, el: Element) -> Option<String> {
+        self.writes.borrow().iter().rev().find(|v|v.1==el).map(|v|v.3.clone())
+    }
+    pub fn request_value(&self, id: u64, el: Element, value: String) -> bool {
+        if !INPUT_SCENE.is_set() || !self.router.mounted(el) {return false}
+        // A pending native edit must not apply to the old value and then
+        // disappear behind this write. Only post-edit callbacks can replace it.
+        if REPLACING.is_set() && REPLACING.with(|at| *at == el) {return false}
+        let Some(&h)=self.reverse.borrow().get(&el) else{return false};
+        INPUT_SCENE.with(|scene| {
+            let Some(editor)=scene.editor(h).filter(|e|!e.is_password()) else{return false};
+            // Project the same normalized string that will be committed
+            // once the immutable native preview borrow ends.
+            let mut value=value;
+            if editor.is_multiline() {
+                value=value.replace("\r\n","\n").replace(['\r','\u{2028}','\u{2029}'],"\n");
+                value.retain(|c|c=='\n' || !c.is_control());
+            } else {
+                value.retain(|c|!c.is_control() && !matches!(c,'\u{2028}'|'\u{2029}'));
+            }
+            let mut writes = self.writes.borrow_mut();
+            let echo = writes.iter().rev().find(|v| v.1 == el && v.2 == h)
+                .map_or_else(|| editor.display_text() == value, |v| v.3 == value);
+            if echo { return true }
+            if writes.len() >= 256 || writes.iter().map(|v|v.3.len()).sum::<usize>() + value.len() > 1_048_576 {
+                return false
+            }
+            // Normalization can drop most of a large string. Keep only the
+            // bytes counted by the queue limit, not the input allocation.
+            writes.push((id, el, h, value.into_boxed_str().into_string()));
+            true
+        })
+    }
+    // Drain only the current key target before native keyboard defaults. Other
+    // assignments still require the normal mutable-scene checkpoint.
+    fn key_writes(&self, h: Handle) -> Vec<String> {
+        let mut writes = self.writes.borrow_mut();
+        let mut batch = Vec::new();
+        if writes.is_empty() {return batch}
+        let Some(el) = self.element(h) else {return batch};
+        // Keep the intermediate assignments. A -> B -> A still collapses
+        // the selection and ends an active composition.
+        writes.retain_mut(|(id, at, handle, text)| {
+            if *at != el || *handle != h {return true}
+            if batch.is_empty() { self.key_assignments.borrow_mut().push((*id, el, h)); }
+            batch.push(std::mem::take(text));
+            false
+        });
+        if let Some(value) = batch.last() {
+            self.record_assignment(h, value.clone());
+        }
+        batch
+    }
+    pub fn take_key_assignments(&self) -> Vec<(u64, Element, Handle)> {
+        std::mem::take(&mut *self.key_assignments.borrow_mut())
+    }
+    pub fn take_writes(&self) -> Vec<(u64, Element, Handle, String)> {
+        std::mem::take(&mut *self.writes.borrow_mut())
+    }
+    pub fn record_assignment(&self, h: Handle, value: String) {
+        // A script can replace the draft without ending a user edit.
+        if let Some(el) = self.element(h) {
+            self.handled_edit(el);
+        }
+        self.assigned_values.borrow_mut().insert(h, value);
+    }
+    pub fn assigned(&self, h: Handle, text: Option<&str>) -> bool {
+        let mut assigned = self.assigned_values.borrow_mut();
+        let Some(value) = assigned.get(&h) else {return false};
+        if Some(value.as_str()) == text {return true}
+        assigned.remove(&h);
+        false
+    }
+    pub fn editor_value(&self, el: Element) -> Option<String> {
+        if let Some(value)=self.pending_value(el) {return Some(value)}
+        let h = *self.reverse.borrow().get(&el)?;
+        if !INPUT_SCENE.is_set() { return None }
+        INPUT_SCENE.with(|scene| scene.editor(h).filter(|e| !e.is_password()).map(|e| e.display_text()))
+    }
+    pub fn editor_selection(&self, el: Element, text: bool) -> super::ListenerWebValue {
+        use super::ListenerWebValue as V;
+        if let Some(value)=self.pending_value(el) {
+            return if text {V::Text(String::new())} else {V::Selection([value.encode_utf16().count();2])}
+        }
+        let Some(&h) = self.reverse.borrow().get(&el) else { return V::Missing };
+        if !INPUT_SCENE.is_set() { return V::Missing }
+        INPUT_SCENE.with(|scene| {
+            let Some(editor) = scene.editor(h).filter(|e| !e.is_password()) else { return V::Missing };
+            let replacing=REPLACING.is_set() && REPLACING.with(|target| *target==el);
+            if let Some(mut range)=preedit_range(editor,replacing) {
+                let display=editor.display_text();
+                range.sort();
+                if text {return V::Text(display[range[0]..range[1]].to_owned())}
+                return V::Selection(range.map(|i|display[..i].encode_utf16().count()))
+            }
+            if text { return V::Text(editor.selected().into()) }
+            let mut offsets = editor.selection_offsets().map(|i| editor.text()[..i].encode_utf16().count());
+            offsets.sort();
+            V::Selection(offsets)
+        })
+    }
+    pub fn box_size(&self, el: Element, client:bool) -> Option<[f32;2]> {
+        let h = *self.reverse.borrow().get(&el)?;
+        if !INPUT_SCENE.is_set() {return None}
+        INPUT_SCENE.with(|scene| super::css_box_size(scene,h,client))
+    }
     pub fn scroll_width(&self, el: Element) -> Option<f64> {
         let h = *self.reverse.borrow().get(&el)?;
         if !INPUT_SCENE.is_set() {return None}
@@ -115,11 +258,39 @@ impl InputTree {
             row.1 = owner;
         }
     }
+    /// Mirror only the selectable text leaves installed by the layout pass.
+    pub fn selectable_text(&self, h: Handle, enabled: bool) {
+        let mut leaves = self.selectable_text.borrow_mut();
+        if enabled {
+            leaves.insert(h);
+        } else {
+            leaves.remove(&h);
+        }
+    }
+    pub fn current_handle(&self, el: Element) -> Option<Handle> {
+        self.reverse.borrow().get(&el).copied()
+    }
+    pub fn rebind_handle(&self, old: Handle, new: Handle) -> Option<Element> {
+        let mut elements = self.elements.borrow_mut();
+        let mut reverse = self.reverse.borrow_mut();
+        let &(el, owner) = elements.get(&old)?;
+        if elements.contains_key(&new) || reverse.get(&el) != Some(&old) || !self.router.mounted(el) {
+            return None;
+        }
+        // The layout pass recomputes eligibility for the replacement handle.
+        self.selectable_text(old, false);
+        elements.remove(&old);
+        elements.insert(new, (el, owner));
+        reverse.insert(el, new);
+        Some(el)
+    }
     pub fn remove(&self, h: Handle) {
+        self.selectable_text(h, false);
         let Some((at, _)) = self.elements.borrow_mut().remove(&h) else {
             return;
         };
         self.reverse.borrow_mut().remove(&at);
+        self.writes.borrow_mut().retain(|v| v.1 != at);
         self.router.unmount(at);
 
         self.changes
@@ -147,7 +318,11 @@ impl InputTree {
             state.unhandled = false;
         }
     }
+    pub fn discard_assignment(&self, h: Handle) {
+        self.assigned_values.borrow_mut().remove(&h);
+    }
     pub fn reset_editor(&self, h: Handle) {
+        self.discard_assignment(h);
         if let Some(el) = self.element(h)
             && let Some(state) = self.changes.borrow_mut().get_mut(&el)
         {
@@ -167,26 +342,31 @@ impl InputTree {
         let Some(editor) = scene.editor(h) else {
             return;
         };
-        if enter && (editor.is_multiline() || editor.composing()) {
+        if editor.is_password() || (enter && (editor.is_multiline() || editor.composing())) {
             return;
         }
-        let text = {
+        let baseline = {
             let mut changes = self.changes.borrow_mut();
             let Some(state) = changes.get_mut(&el) else {
                 return;
             };
-            let baseline = std::mem::take(&mut state.baseline);
-            let edited = state.edited.take();
-            let Some(text) = edited else {
-                return;
-            };
-            // Reconciled or scripted writes do not commit the rejected edit.
-            if editor.is_password() || text.as_ref() != editor.text() || text.as_ref() == baseline {
+            if !std::mem::take(&mut state.dirty) {
                 return;
             }
-            text
+            std::mem::take(&mut state.baseline)
         };
-        self.fire(el, Kind::Change, Data::TextCommit(text.to_string()), false);
+        // An Enter listener may have written a value that is still queued
+        // until the native key preview returns. Match its DOM projection.
+        let pending = self.pending_value(el);
+        let text = pending.as_deref().unwrap_or_else(|| editor.text());
+        if text == baseline {
+            return;
+        }
+        // A blur can commit outside raw input. Keep the editor available to
+        // change listeners for the duration of synchronous dispatch.
+        INPUT_SCENE.set(scene, || {
+            self.fire(el, Kind::Change, Data::TextCommit(text.to_string()), false);
+        });
     }
     pub fn flush_search(&self, scene: &ui::Scene) {
         let queued = std::mem::take(&mut *self.search_tasks.borrow_mut());
@@ -204,6 +384,13 @@ impl InputTree {
         scene: &ui::Scene,
     ) -> impl DoubleEndedIterator<Item = (Element, Option<Element>, Kind)> {
         let next = scene.focused().and_then(|h| self.element(h));
+        self.transfer_steps(scene, next)
+    }
+    fn transfer_steps(
+        &self,
+        scene: &ui::Scene,
+        next: Option<Element>,
+    ) -> impl DoubleEndedIterator<Item = (Element, Option<Element>, Kind)> {
         let prior = self.active_element();
         if prior != next {
             // During departure the incoming element isn't active yet.
@@ -234,19 +421,86 @@ impl InputTree {
     }
 
     pub fn sync_focus(&self, scene: &ui::Scene) {
-        for (at, other, kind) in self.focus_steps(scene) {
-            self.fire_focus(at, other, kind);
+        if !self.published_focus.borrow().is_empty() {
+            return;
         }
+        INPUT_SCENE.set(scene, || {
+            for (at, other, kind) in self.focus_steps(scene) {
+                self.fire_focus(at, other, kind);
+            }
+        });
+    }
+
+    // The worker has returned its listener borrow. Settle DOM notifications
+    // before the outer event advances to its next listener. The native focus
+    // mutation still requires a mutable Scene after the raw callback.
+    pub fn publish_focus(
+        &self,
+        pending: &RefCell<Vec<(u64, Element, bool)>>,
+        kind: Kind,
+    ) {
+        if !(/* @publish_focus */ false) || !matches!(kind, Kind::Keydown | Kind::Keyup | Kind::Click)
+            || self.pending_down_focus.get()
+            || !INPUT_SCENE.is_set()
+            || pending.borrow().is_empty()
+            || self.publishing_focus.replace(true)
+        {
+            return;
+        }
+        struct Reset<'a>(&'a std::cell::Cell<bool>);
+        impl Drop for Reset<'_> {
+            fn drop(&mut self) { self.0.set(false); }
+        }
+        let _reset = Reset(&self.publishing_focus);
+        INPUT_SCENE.with(|scene| {
+            self.drain_focus_requests(scene, pending, |scene, id, el, focus| {
+                let h = self.reverse.borrow().get(&el).copied()?;
+                if !self.router.mounted(el) || (focus && !(/* @listener_eligible */ false)) {
+                    return None;
+                }
+                if !focus && self.active_element() != Some(el) { return None }
+                self.published_focus.borrow_mut().push((id,el,focus));
+                Some(self.transfer_steps(scene, focus.then_some(el)).collect())
+            });
+        });
     }
 
     pub fn apply_focus_requests(
         &self,
         scene: &mut ui::Scene,
-        pending: &RefCell<Vec<(u64, Element)>>,
+        pending: &RefCell<Vec<(u64, Element, bool)>>,
         resolve: impl Fn(u64) -> Option<Handle>,
     ) {
+        let apply = |scene: &mut ui::Scene, id, el, focus: bool| {
+            let Some(h) = resolve(id) else { return false };
+            if self.element(h) != Some(el) { return false }
+            if focus {
+                scene.focus_preserving_modality(h).is_ok()
+            } else {
+                /* @apply_element_blur */ false
+            }
+        };
+        let published = std::mem::take(&mut *self.published_focus.borrow_mut());
+        if !published.is_empty() {
+            for (id,el,focus) in published {
+                apply(scene,id,el,focus);
+            }
+            // A target may have been removed or disabled during a listener.
+            self.sync_focus(scene);
+        }
+        self.drain_focus_requests(scene, pending, |scene, id,el,focus| {
+            apply(scene,id,el,focus).then(||self.focus_steps(scene).collect())
+        });
+    }
+
+    fn drain_focus_requests<S: std::ops::Deref<Target = ui::Scene>>(
+        &self,
+        mut scene: S,
+        pending: &RefCell<Vec<(u64, Element, bool)>>,
+        mut transfer: impl FnMut(&mut S, u64, Element, bool) -> Option<Vec<(Element, Option<Element>, Kind)>>,
+    ) {
         enum Step {
-            Request(u64, Element),
+            Request(u64, Element, bool),
             Notify(usize, Element, Option<Element>, Kind),
         }
         if pending.borrow().is_empty() {
@@ -275,17 +529,14 @@ impl InputTree {
                     requests
                         .drain(..)
                         .rev()
-                        .map(|(id, el)| Step::Request(id, el)),
+                        .map(|(id, el, focus)| Step::Request(id, el, focus)),
                 );
             }
             let Some(step) = stack.pop() else { break };
             match step {
-                Step::Request(id, el) => {
-                    let Some(h) = resolve(id) else { continue };
-                    if self.element(h) != Some(el) || scene.focus_preserving_modality(h).is_err() {
-                        continue;
-                    }
-                    let mut steps = self.focus_steps(scene).rev().peekable();
+                Step::Request(id, el, focus) => {
+                    let Some(events) = transfer(&mut scene,id,el,focus) else { continue };
+                    let mut steps = events.into_iter().rev().peekable();
                     if steps.peek().is_some() {
                         generation += 1;
                         stack
@@ -294,13 +545,15 @@ impl InputTree {
                             }));
                     }
                 }
-                Step::Notify(seq, at, other, kind) => {
+                // The listener can read the editor during both preview and
+                // deferred focus. Release the borrow before a redirect.
+                Step::Notify(seq, at, other, kind) => INPUT_SCENE.set(&scene, || {
                     if seq == generation {
                         self.fire_focus(at, other, kind);
                     } else if matches!(kind, Kind::Blur | Kind::Focusout) {
                         self.fire_focus(at, None, kind);
                     }
-                }
+                }),
             }
         }
     }
@@ -387,6 +640,7 @@ impl InputTree {
         let tree = self.clone();
         let mut contacts = HashMap::new();
         let mut serial = 1i32;
+        let mut touches = ActiveTouches::default();
         let mut hovered = HashMap::new();
         let mut positions = HashMap::new();
         let mut suppress = std::collections::HashSet::new();
@@ -411,7 +665,13 @@ impl InputTree {
                 if let Some(veto) = activation.activations.fallback.take() {
                     return veto;
                 }
-                return activation.primary_click(at, p);
+                // A canceled click still reached its listener even though the
+                // renderer suppresses the native default activation on release.
+                let canceled = activation.primary_click(at, p);
+                if canceled {
+                    activation.activations.actionable.set(true);
+                }
+                return canceled;
             }
             p.button = 0;
             p.client_x = p.client_x.floor();
@@ -420,6 +680,7 @@ impl InputTree {
         }));
         let observer = self.clone();
         let mut route = move |scene: &ui::Scene, raw: &RawInput| {
+            tree.pending_down_focus.set(false);
             tree.sync_focus(scene);
             let scale = f64::from(scene.scale_factor());
             tree.drag_scale.set(scale);
@@ -445,6 +706,7 @@ impl InputTree {
                         alt: event.alt,
                         meta: event.meta,
                     });
+                    let composing = scene.editor(*target).is_some_and(|editor| editor.composing());
                     let data = Data::Keyboard(Key {
                         key: if event.key == "Space" {
                             " ".into()
@@ -452,8 +714,9 @@ impl InputTree {
                             event.key.clone()
                         },
                         code: code.clone().unwrap_or_default(),
+                        location: Key::physical_location(code.as_deref().unwrap_or_default()),
                         repeat: event.repeat,
-                        is_composing: false,
+                        is_composing: composing,
                         modifiers: Modifiers {
                             ctrl_key: event.ctrl,
                             alt_key: event.alt,
@@ -461,21 +724,19 @@ impl InputTree {
                             shift_key: event.shift,
                         },
                     });
-                    let ev = Event::new(
-                        if event.pressed {
-                            Kind::Keydown
-                        } else {
-                            Kind::Keyup
-                        },
-                        data,
-                        true,
-                        true,
-                    )
-                    .unwrap();
+                    let kind = if event.pressed {Kind::Keydown} else {Kind::Keyup};
+                    let value = scene.editor(*target)
+                        .filter(|e| !e.is_password() && tree.router.listens_on_path(el, &[kind]))
+                        .map(|e| e.display_text());
+                    let ev = Event::new(kind, data, true, true).unwrap().with_editor_value(value);
                     reply.prevent_default = tree
                         .router
                         .dispatch(el, &ev)
                         .is_ok_and(|o| o.default_prevented);
+                    if composing {
+                        // The editor owns the key until composition ends.
+                        return reply;
+                    }
                     if !reply.prevent_default && event.pressed && event.key == "Enter" {
                         // @search_enter
                         if !reply.prevent_default {
@@ -540,6 +801,8 @@ impl InputTree {
                     modifiers,
                     ..
                 } => {
+                    // Only the activation from this pointer edge may consume its fallback.
+                    tree.activations.fallback.set(None);
                     let Some(el) = lookup(*hit) else { return reply };
                     tree.drag_modifiers.set(*modifiers);
                     let mouse = contact.device == PointerDevice::Mouse;
@@ -600,6 +863,24 @@ impl InputTree {
                         .router
                         .pointer_edge(el, kind, p)
                         .is_ok_and(|o| o.default_prevented);
+                    if contact.device == PointerDevice::Touch {
+                        reply.prevent_default |= touches.dispatch(
+                            &tree, contact.phase, el, p, contact.pressure.unwrap_or(0.),
+                        );
+                    }
+                    // A primary contact reaches the same document selection default
+                    // as mouse Down. For a mouse, compatibility mousedown runs first.
+                    let starts_selection = || {
+                        matches!(contact.phase, Edge::Start)
+                            && *is_primary
+                            && (!mouse || *button == 0)
+                            && hit.is_some_and(|h| tree.selectable_text.borrow().contains(&h))
+                            && scene.text_selection().is_none_or(|s| s.anchor == s.caret)
+                            && tree.fire(el, Kind::Selectstart, Data::Base, true)
+                    };
+                    if !mouse && !reply.prevent_default {
+                        reply.prevent_default = starts_selection();
+                    }
                     if mouse {
                         let mut compat = p;
                         if *button == 0 && matches!(contact.phase, Edge::Start) {
@@ -618,6 +899,14 @@ impl InputTree {
                             };
                             reply.prevent_default |= tree.fire(dest, mk, Data::Mouse(compat), true);
                         }
+                        if !reply.prevent_default {
+                            reply.prevent_default = starts_selection();
+                        }
+                        tree.pending_down_focus.set(
+                            *button == 0
+                                && matches!(contact.phase, Edge::Start)
+                                && !reply.prevent_default,
+                        );
                         let candidates = &tree.activations;
                         match contact.phase {
                             Edge::Start if *button == 0 => {
@@ -635,13 +924,21 @@ impl InputTree {
                             Edge::Cancel => {
                                 candidates.pending.set(None);
                                 candidates.completed.set(None);
-                                candidates.fallback.set(None);
                             }
                             Edge::End if *button == 0 => {
                                 if scene.drag_offer().is_some() {
                                     candidates.pending.set(None);
                                 } else if let Some(press) = candidates.pending.get()
-                                    && (!press.native || reply.prevent_default)
+                                    && (!press.native || reply.prevent_default || (
+                                        // Ruvis activates the captured control only on a matching
+                                        // release. A cross-control release still has a DOM target.
+                                        press.at != dest && hit.is_some()
+                                        && scene.captured().is_some_and(|h| {
+                                            let [x, y] = contact.position;
+                                            scene.hit_test(x as i32, y as i32) != Some(h)
+                                                && scene.editor(h).is_none()
+                                        })
+                                    ))
                                     && let Some(at) = tree.router.common_target(press.at, dest)
                                 {
                                     candidates.actionable.set(
@@ -758,6 +1055,62 @@ impl InputTree {
         });
     }
 }
+// Touch targets are fixed at contact start, independently of PointerEvent capture.
+// Ruvis supplies one changed contact per sample. Keep start order for active lists.
+#[derive(Default)]
+struct ActiveTouches {
+    active: Vec<(Touch, bool)>,
+}
+impl ActiveTouches {
+    fn dispatch(&mut self, tree: &InputTree, phase: Edge, hit: Element, p: Pointer, force: f32) -> bool {
+        self.active.retain(|(t, _)| tree.router.mounted(t.target));
+        let id = p.pointer_id;
+        let pos = self.active.iter().position(|(t, _)| t.identifier == id);
+        let (target, vetoed) = match (phase, pos) {
+            (Edge::Start, None) if tree.router.mounted(hit) => (hit, false),
+            (Edge::Start, _) | (_, None) => return false,
+            (_, Some(i)) => (self.active[i].0.target, self.active[i].1),
+        };
+        let touch = Touch {
+            identifier: id,
+            target,
+            client_x: p.client_x,
+            client_y: p.client_y,
+            page_x: p.client_x,
+            page_y: p.client_y,
+            screen_x: p.client_x,
+            screen_y: p.client_y,
+            force,
+        };
+        let (kind, index) = match phase {
+            Edge::Start => {
+                self.active.push((touch, false));
+                (Kind::Touchstart, Some(self.active.len() - 1))
+            }
+            Edge::Move => {
+                self.active[pos.unwrap()].0 = touch;
+                (Kind::Touchmove, pos)
+            }
+            Edge::End | Edge::Cancel => {
+                self.active.remove(pos.unwrap());
+                (if matches!(phase, Edge::End) { Kind::Touchend } else { Kind::Touchcancel }, None)
+            }
+        };
+        let data = TouchData {
+            touches: self.active.iter().map(|&(t, _)| t).collect(),
+            target_touches: self.active.iter().map(|&(t, _)| t).filter(|t| t.target == target).collect(),
+            changed_touches: vec![touch],
+            modifiers: p.modifiers,
+        };
+        let veto = tree.fire(target, kind, Data::Touch(Box::new(data)), kind != Kind::Touchcancel);
+        if let Some(i) = index {
+            self.active[i].1 |= veto;
+        }
+        // Keep delivering the DOM stream even when a gesture cannot activate.
+        veto || (vetoed && kind != Kind::Touchcancel)
+    }
+}
+
 fn point([x, y]: [f64; 2], scale: f64, m: ui::ActivationModifiers) -> Pointer {
     Pointer {
         client_x: x / scale,
@@ -779,24 +1132,47 @@ impl InputTree {
         let units = |n| editor.text().get(..n).map(|s| s.encode_utf16().count());
         Some((units(a.min(b))?, units(a.max(b))?, a > b))
     }
+    pub fn image_events(&self, events: &[(Handle, Kind)]) {
+        for &(h, kind) in events {
+            let Some(target) = self.element(h) else { continue };
+            let event = Event::new(kind, Data::Base, false, false).expect("resource flags");
+            let _ = self.router.dispatch(target, &event);
+        }
+    }
+
     fn fire(&self, el: Element, kind: Kind, data: Data, cancelable: bool) -> bool {
-        let event = Event::new(kind, data, true, cancelable).expect("input event contract");
-        let result = if kind == Kind::Click {
+        self.fire_result(el, kind, data, cancelable)
+            .is_ok_and(|o| o.default_prevented || !o.target_alive)
+    }
+    fn fire_result(&self, el: Element, kind: Kind, data: Data, cancelable: bool) -> Result<Outcome, Error> {
+        let mut event = Event::new(kind, data, true, cancelable).expect("input event contract");
+        if matches!(kind,Kind::Compositionstart|Kind::Compositionupdate|Kind::Compositionend) && INPUT_SCENE.is_set() {
+            let value=INPUT_SCENE.with(|scene| {
+                let h=*self.reverse.borrow().get(&el)?;
+                Some(scene.editor(h).filter(|e|!e.is_password())?.display_text())
+            });
+            event=event.with_editor_value(value);
+        }
+        if kind == Kind::Click {
             self.router.click(el, &event)
         } else if kind == Kind::Dblclick {
             self.router.double_click(el, &event)
+        } else if matches!(kind, Kind::Mousedown | Kind::Mouseup) {
+            self.router.mouse_button(el, &event)
         } else {
-            self.router.dispatch(el, &event)
-        };
-        result.is_ok_and(|o| o.default_prevented || !o.target_alive)
+            if matches!(kind,Kind::Compositionstart|Kind::Compositionupdate|Kind::Beforeinput) {
+                REPLACING.set(&el,|| self.router.dispatch(el,&event))
+            } else { self.router.dispatch(el, &event) }
+        }
     }
     pub fn install_editor(self: &Rc<Self>, scene: &mut ui::Scene) {
         use ui::Edit::*;
         let tree = self.clone();
         let pending = Rc::new(RefCell::new(None));
         let before = pending.clone();
+        // @key_value_hook
         // @composition_start_hook
-        scene.on_edit_preview(move |s, h, cmd| {
+        scene.on_edit_preview(move |s, h, cmd| INPUT_SCENE.set(s, || {
             *before.borrow_mut() = None;
             let (Some(el), Some(editor)) = (tree.element(h), s.editor(h)) else {
                 return false;
@@ -810,15 +1186,15 @@ impl InputTree {
                 return false;
             }
             let (input_type, data) = match cmd {
-                Preedit(text, _) => {
+                Preedit(text, _) | Commit(text) if composing || matches!(cmd, Preedit(..)) => {
                     if !composing && text.is_empty() {
                         return false;
                     }
-                    if !composing && !(/* @can_cancel_composition */false) {
+                    if !composing && !(/* @can_cancel_composition */ false) {
                         tree.fire(
                             el,
                             Kind::Compositionstart,
-                            Data::Composition(String::new()),
+                            Data::Composition(if redacted {String::new()} else {editor.selected().to_owned()}),
                             true,
                         );
                     }
@@ -828,13 +1204,29 @@ impl InputTree {
                         Data::Composition(safe(text)),
                         false,
                     );
-                    return false;
+                    if matches!(cmd,Preedit(..)) {
+                        // Provisional DOM edits must not update the committed change baseline.
+                        if !redacted {
+                            tree.fire(el,Kind::Beforeinput,Data::Input{
+                                target_value:Some(editor.display_text().into()),
+                                input_type:"insertCompositionText".into(),
+                                is_composing:true,data:Some(text.clone()),
+                            },false);
+                        }
+                        return false;
+                    }
+                    ("insertCompositionText", Some(safe(text)))
                 }
                 // @search_preview
+                Cancel if composing && !redacted => {
+                    // Capture the old committed value before a replacement is
+                    // removed. Only a changed result commits an edit below.
+                    tree.fire(el,Kind::Compositionupdate,Data::Composition(String::new()),false);
+                    ("insertCompositionText", Some(String::new()))
+                }
                 Cancel => return false,
                 Type(s) if s == "\n" && editor.is_multiline() => ("insertLineBreak", None),
                 Type(s) => ("insertText", Some(safe(s))),
-                Commit(s) if composing => ("insertCompositionText", Some(safe(s))),
                 Commit(s) => ("insertText", Some(safe(s))),
                 Paste(s) => ("insertFromPaste", Some(safe(s))),
                 Cut => ("deleteByCut", None),
@@ -862,22 +1254,20 @@ impl InputTree {
             }
             if !redacted
                 && let Some(state) = tree.changes.borrow_mut().get_mut(&el)
-                && state.edited.as_deref() != Some(editor.text())
             {
-                state.baseline = editor.text().to_owned();
-                state.edited = None;
+                state.preview(editor.text());
             }
             *before.borrow_mut() = Some((el, selection, composing, Some(payload.clone())));
             if !tree.router.listens_on_path(el, &[Kind::Beforeinput]) {
                 return false;
             }
             if !redacted && let Data::Input { target_value, .. } = &mut payload {
-                *target_value = Some(Rc::from(editor.text()));
+                *target_value = Some(if composing {editor.display_text().into()} else {Rc::from(editor.text())});
             }
             tree.fire(el, Kind::Beforeinput, payload, !composing)
-        });
+        }));
         let tree = self.clone();
-        scene.on_edit_result(move |s, h, cmd, outcome| {
+        scene.on_edit_result(move |s, h, cmd, outcome| INPUT_SCENE.set(s, || {
             let Some((el, prior, composing, data)) = pending.borrow_mut().take() else {
                 return;
             };
@@ -885,18 +1275,49 @@ impl InputTree {
                 return;
             }
             let Some(editor) = s.editor(h) else { return };
-            // @search_result
-            if matches!(outcome, ui::EditOutcome::Changed)
-                && let Some(mut data) = data
+            // A replacement cancelled by the IME can be a real deletion.
+            // Dispatch exactly once, allowing the committed path to update v-model.
+            let revised = matches!(outcome, ui::EditOutcome::Changed);
+            if (matches!(cmd,Preedit(..)) || (matches!(cmd,Cancel) && !revised))
+                && !editor.is_password() && !editor.is_read_only()
+                && (editor.composing() || composing)
             {
-                if !editor.is_password()
-                    && let Some(state) = tree.changes.borrow_mut().get_mut(&el)
-                    && let Data::Input { target_value, .. } = &mut data
-                {
-                    let text: Rc<str> = editor.text().into();
-                    *target_value = Some(text.clone());
-                    state.edited = Some(text);
-                    state.unhandled = true;
+                // A commit also has isComposing=true. Mark only this dispatch,
+                // without suppressing nested input or ordinary user listeners.
+                let event=Event::new(Kind::Input,Data::Input{
+                    target_value:Some(editor.display_text().into()),
+                    input_type:"insertCompositionText".into(),
+                    is_composing:true,
+                    // Cancellation removes provisional text without inserting any data.
+                    data:if let Preedit(text, _)=cmd {Some(text.clone())} else {None},
+                },true,false).expect("provisional input");
+                PROVISIONAL.set(&event,|| tree.router.dispatch(el,&event)).ok();
+            }
+            // @search_result
+            // Replacing selected text can collapse the selection without
+            // producing a revision. Normalized-empty insertions leave the
+            // selection intact. Only a revision invalidates an assignment
+            // or makes the editor dirty for a future change event.
+            let replaced = matches!(outcome, ui::EditOutcome::Unchanged)
+                // A final IME commit can replace a different preedit with the
+                // original selection without changing the committed revision.
+                && (matches!(cmd, Commit(_)) || (!composing && matches!(cmd, Type(_) | Paste(_))))
+                && !editor.composing() && !editor.is_password() && !editor.is_read_only()
+                && prior[0] != prior[1]
+                && editor.selection_offsets() == [prior[0].max(prior[1]); 2];
+            if (revised || replaced) && let Some(mut data) = data {
+                if !editor.is_password() && let Data::Input { target_value, data: inserted, .. } = &mut data {
+                    // Keep beforeinput's empty replacement distinct from the deletion result.
+                    if matches!(cmd, Cancel) {
+                        *inserted = None;
+                    }
+                    *target_value = Some(editor.text().into());
+                    if let Some(state) = tree.changes.borrow_mut().get_mut(&el) {
+                        state.edited(editor.text(), revised);
+                    }
+                }
+                if revised {
+                    tree.discard_assignment(h);
                 }
                 tree.fire(el, Kind::Input, data, false);
             }
@@ -919,7 +1340,7 @@ impl InputTree {
                 }
                 tree.fire(el, Kind::Selectionchange, Data::Base, false);
             }
-        });
+        }));
     }
 }
 /// Queue during the native clock callback. A first sample can precede play_motion returning its ID.

@@ -1,0 +1,20 @@
+<template>
+ <window width="500px" height="300px">
+  <div id="observer" @input="changed" @change="changed">
+   <AdapterRadios/>
+  </div>
+  <text>Observed{{ log }}!</text>
+ </window>
+</template>
+<script setup lang="ts">
+import AdapterRadios from "./AdapterRadios.rv"
+const log=ref("")
+function changed(e:Event){
+ const t=e.target
+ if(e.eventPhase!==3 || !t || !("type" in t) || t.type!=="radio" || !("checked" in t) || !t.checked || !("value" in t)){
+  log.value+="?"
+  return
+ }
+ log.value+=(e.type==="input"?"I":"C")+t.value
+}
+</script>

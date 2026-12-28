@@ -27,6 +27,9 @@ const document={
         querySelector: first => reference(web("0",{first})?.[0]),
         querySelectorAll: all => nodeList(web("0",{all})),
         getElementById: byId => reference(web("0",{byId})?.[0]),
+        get fullscreenElement(){return live ? reference(call("fullscreenElement")) : null},
         get activeElement(){return reference(web("0","active")?.[0])}
 };
 __rvEventCore.brand(document,"EventTarget");
+
+targetMethods.set(document,methodsOf(document));

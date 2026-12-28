@@ -24,6 +24,11 @@ function run(){
 function submit(id){log.value+=" S"+id}
 function reset(){log.value+=" R"}
 function clicked(){log.value+=" C"}
+function probe(){
+  const view=document.defaultView
+  document.getElementById("send").dispatchEvent(new view.WheelEvent("click"))
+  document.getElementById("reset").dispatchEvent(new view.DragEvent("click"))
+}
 </script>
 <template>
   <window width="660px" height="620px">
@@ -41,6 +46,7 @@ function clicked(){log.value+=" C"}
       <button id="restore" type="reset">Restore</button>
     </form>
     <button @click="restore">Apply</button>
+    <button @click="probe">Probe</button>
     <text>Value:{{ title }}!</text>
     <text>Log{{ log }}!</text>
   </window>

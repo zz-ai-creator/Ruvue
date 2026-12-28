@@ -2,8 +2,8 @@
 const first=ref("")
 const last=ref("")
 const log=ref("")
-function invalid(id){log.value+=" I"+id}
-function submit(id){log.value+=" S"+id}
+function invalid(id:string){log.value+=" I"+id}
+function submit(id:string){log.value+=" S"+id}
 function reset(){log.value+=" R"}
 function clicked(){log.value+=" C"}
 function unexpected(){log.value+=" !"}

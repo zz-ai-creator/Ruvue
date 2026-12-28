@@ -1,0 +1,23 @@
+<template>
+ <window width="480px" height="250px">
+  <button id="target" @notify="record">Target</button>
+  <button @click="fire">Fire</button>
+  <text>Log{{ log }}</text>
+ </window>
+</template>
+<script setup lang="js">
+import {document} from "ruvue/host"
+const log=ref("")
+function record(e){
+    log.value+="T"
+    e.preventDefault()
+}
+function program(){ log.value+="P" }
+function fire(){
+    const target=document.getElementById("target")
+    target.addEventListener("notify",program)
+    const event=new document.defaultView.CustomEvent("notify",{cancelable:true,detail:target})
+    const ok=target.dispatchEvent(event)
+    log.value+=ok?"+":"-"
+}
+</script>

@@ -1,0 +1,14 @@
+<template><window width="360px" height="280px">
+<button @click="swap()">Swap</button>
+<div role="tree" aria-label="Library">
+<div role="treeitem" tabindex="0" aria-expanded="true">
+<span>Shared</span>
+<div :role="kind" :aria-label="name"><div role="treeitem" tabindex="-1">Private</div><div role="treeitem" tabindex="-1">Downloads</div></div>
+</div>
+<div role="treeitem" tabindex="-1">Recent</div>
+</div></window></template>
+<script lang="rust">
+struct State {kind:String,name:String}
+fn init()->State { State{kind:"tree".into(),name:"Local".into()} }
+impl State {fn swap(&mut self){self.kind=if self.kind=="tree"{"group".into()}else{"tree".into()};}}
+</script>

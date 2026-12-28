@@ -144,6 +144,8 @@ declare module "ruvue/host" {
     removeEventListener(type:"abort",fn:TargetListener<AbortSignal,AbortEvent>,options?:RemovalOptions):void
     addEventListener<N extends string>(type:N,fn:TargetListener<this,TargetEvent<this,N>>,options?:ListenerOptions):void
     removeEventListener<N extends string>(type:N,fn:TargetListener<this,TargetEvent<this,N>>,options?:RemovalOptions):void
+    addEventListener(type:string,fn:TargetListener<EventTarget,Event>,options?:ListenerOptions):void
+    removeEventListener(type:string,fn:TargetListener<EventTarget,Event>,options?:RemovalOptions):void
   }
   export interface AbortController { readonly signal:AbortSignal, abort(reason?:unknown):void }
   export type EventListener = (this:WebElement, event:PlatformEvent<keyof import("./events").NativeEventMap>)=>void
@@ -151,6 +153,17 @@ declare module "ruvue/host" {
     readonly length:number
     readonly [index:number]:T | undefined
     item(index:number):T | null
+  }
+  export interface ResizeSize {readonly inlineSize:number,readonly blockSize:number}
+  export interface ResizeEntry {
+    target:WebElement
+    borderBoxSize:ResizeSize[]
+    contentRect?:DOMRect
+    contentBoxSize?:ResizeSize[]
+    devicePixelContentBoxSize?:ResizeSize[]
+  }
+  export interface ResizeObserver extends LayoutObserver {
+    observe(target:WebElement,options?:{box?:"content-box"|"border-box"|"device-pixel-content-box"}):void
   }
   export interface LayoutObserver {
     observe(target:WebElement):void
@@ -288,6 +301,7 @@ declare module "ruvue/host" {
     hasAttribute(name:string):boolean
     readonly id:string
     readonly className:string
+    readonly type:string
     readonly checked:boolean|null
     readonly indeterminate:boolean|null
     readonly required:boolean
@@ -331,7 +345,7 @@ declare module "ruvue/host" {
     disconnect():void
   }
   export interface IntersectionEntry {time:number,rootBounds:DOMRect,target:WebElement,boundingClientRect:DOMRect|null,intersectionRect:DOMRect,intersectionRatio:number,isIntersecting:boolean}
-  export interface IntersectionObserver extends LayoutObserver {readonly root:null,readonly rootMargin:string,readonly thresholds:readonly number[],takeRecords():IntersectionEntry[]}
+  export interface IntersectionObserver extends LayoutObserver {readonly root:WebElement|null,readonly rootMargin:string,readonly thresholds:readonly number[],takeRecords():IntersectionEntry[]}
   export interface Performance {
     now():number
     readonly timeOrigin:number
@@ -356,6 +370,8 @@ declare module "ruvue/host" {
     removeEventListener<N extends P>(type:N,fn:TargetListener<this,PlatformEvent<N,this & EventTarget,EventTarget>>,options?:RemovalOptions):void
     addEventListener(type:string,fn:TargetListener<this,EnvironmentEvent<this>>,options?:ListenerOptions):void
     removeEventListener(type:string,fn:TargetListener<this,EnvironmentEvent<this>>,options?:RemovalOptions):void
+    addEventListener(type:string,fn:TargetListener<EventTarget,Event>,options?:ListenerOptions):void
+    removeEventListener(type:string,fn:TargetListener<EventTarget,Event>,options?:RemovalOptions):void
   }
   export interface MediaQueryList extends EnvironmentEvents<"change",{matches:boolean,media:string}>{
     readonly media:string
@@ -373,8 +389,8 @@ declare module "ruvue/host" {
       AbortSignal:{readonly prototype:AbortSignal;[Symbol.hasInstance](value:unknown):boolean;abort(reason?:unknown):AbortSignal;timeout(ms:number):AbortSignal;any(signals:Iterable<AbortSignal>):AbortSignal}
       AbortController:new()=>AbortController
       PerformanceObserver:{readonly supportedEntryTypes:readonly ("mark"|"measure")[];new(fn:(entries:Pick<Performance,"getEntries"|"getEntriesByName"|"getEntriesByType">,observer:PerformanceObserver)=>void):PerformanceObserver}
-      ResizeObserver:new(fn:(entries:{target:WebElement,borderBoxSize:{inlineSize:number,blockSize:number}[]}[],observer:LayoutObserver)=>void)=>LayoutObserver
-      IntersectionObserver:new(fn:(entries:IntersectionEntry[],observer:IntersectionObserver)=>void,options?:{threshold?:number|number[],rootMargin?:string,root?:null})=>IntersectionObserver
+      ResizeObserver:new(fn:(entries:ResizeEntry[],observer:ResizeObserver)=>void)=>ResizeObserver
+      IntersectionObserver:new(fn:(entries:IntersectionEntry[],observer:IntersectionObserver)=>void,options?:{threshold?:number|number[],rootMargin?:string,root?:WebElement|null})=>IntersectionObserver
       requestAnimationFrame(fn:(time:number)=>void):number|null
       cancelAnimationFrame(id:number):void
       matchMedia(media:string):MediaQueryList|null
@@ -383,6 +399,7 @@ declare module "ruvue/host" {
     readonly hidden:boolean|null
     readonly visibilityState:"hidden"|"visible"|null
     readonly activeElement:WebElement | null
+    readonly fullscreenElement:WebElement | null
     getElementById(id:string):WebElement | null
   }
   export const document:Document

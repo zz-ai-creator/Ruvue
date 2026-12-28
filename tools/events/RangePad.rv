@@ -1,0 +1,34 @@
+<template><div class="area" @pointerdown="down" @keydown="key">
+<div class="thumb">
+<input type="range" aria-label="X" tabindex="0" value="40" @input="change()"/>
+<input type="range" aria-label="Y" tabindex="-1" aria-orientation="vertical" value="60" @input="change()"/>
+</div></div></template>
+<script lang="rust">
+#[derive(Default)]
+struct State { active: bool }
+enum Emit { Report(String) }
+fn mounted(_state: &mut State, tasks: &mut Tasks<State>) {
+    for name in ["pointermove","pointerup","pointercancel"] {tasks.listen_document(name,name,true,"track").unwrap();}
+}
+impl State {
+ fn key(&mut self,e:KeyboardEvent)->Vec<Emit>{if !e.keyboard().key.starts_with("Arrow"){return vec![]} e.prevent_default();vec![Emit::Report("K".into())]}
+ fn change(&mut self)->Vec<Emit>{vec![Emit::Report("Unexpected".into())]}
+ fn down(&mut self,e:PointerEvent)->Vec<Emit>{
+    let r=e.current_target().unwrap().as_element().unwrap().get_bounding_client_rect().unwrap();
+    self.active=true;
+    let p=e.pointer();
+    vec![Emit::Report(format!("D{}x{}@{},{}:{}",r.width,r.height,p.client_x,p.client_y,p.buttons))]
+ }
+ fn track(&mut self,e:PointerEvent)->Vec<Emit>{
+    if !self.active{return vec![]}
+    let p=e.pointer();
+    self.active=p.buttons!=0;
+    vec![Emit::Report(format!("{}{},{}:{}",e.event_type(),p.client_x,p.client_y,p.buttons))]
+ }
+}
+</script>
+<style scoped>
+.area { position:relative; width:200px; height:100px; background-color:red; }
+.thumb { position:absolute; left:50%; bottom:50%; width:20px; height:20px; transform:translate(-50%,50%); pointer-events:none; }
+input { pointer-events:none; width:20px; height:10px; }
+</style>

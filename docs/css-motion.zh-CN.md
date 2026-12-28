@@ -12,7 +12,7 @@ impl State {
 </script>
 <template>
   <window>
-    <button @click="toggle">Toggle</button>
+    <button @click="toggle()">Toggle</button>
     <div class="tile" :class="{ on: active }" />
   </window>
 </template>

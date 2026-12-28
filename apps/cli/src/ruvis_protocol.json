@@ -24,6 +24,7 @@
     "assertFocused": "Save",
     "inspect": "Save",
     "tree": true,
+    "announcement": true,
     "assertHidden": "Save",
     "assertVisible": "Save",
     "assertDisabled": "Save",

@@ -17,6 +17,7 @@ function capture(e:Event){trace.value+=e.eventPhase===1?"C":"X"}
 function accept(e:Event){trace.value+=e.defaultPrevented?"A":"X"}
 function run(){
  const leaf=document.getElementById("inner")
+ if(!leaf)throw Error("Missing leaf")
  const view=document.defaultView
  leaf.dispatchEvent(new view.KeyboardEvent("keydown",{key:"Tab",ctrlKey:true}))
  leaf.dispatchEvent(new view.KeyboardEvent("keydown",{key:"Enter",ctrlKey:true,shiftKey:true}))

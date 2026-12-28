@@ -1,18 +1,16 @@
 if matches!(op,W::FormActivation|W::FormFinish(_)|W::FormReport(_)){
     return script_form_action(&live.native_events.forms,&live.navigation,instance,&op)
 }
-if matches!(op,W::ChoiceBegin|W::ChoiceFinish(_)|W::ChoiceState|W::TemplatePhase(..)|W::TemplateClaim(..)){
+if let W::EnvironmentPhase(name,capture,window)=op{
+    return V::Classes(live.native_events.tree.router.script_environment_phase(&name,capture,window))
+}
+if matches!(op,W::ChoiceBegin|W::ChoiceFinish(_)|W::ChoiceState|W::ScriptPhase(..)|W::TemplateClaim(..)){
     return live.native_events.document.borrow().query(instance,op)
 }
-if let W::SetPointerCapture(id)|W::HasPointerCapture(id)|W::ReleasePointerCapture(id)=op{
+if matches!(op,W::SetPointerCapture(_)|W::HasPointerCapture(_)|W::ReleasePointerCapture(_)){
     let state=&live.native_events;
     let Some(el)=live.by_instance(instance).and_then(|(_,m)|state.tree.element(m.handle)) else{return V::Bool(false)};
-    let router=&state.tree.router;
-    return V::Bool(match op{
-        W::SetPointerCapture(_)=>router.set_pointer_capture(el,id).is_ok(),
-        W::ReleasePointerCapture(_)=>router.release_pointer_capture(el,id).is_ok(),
-        _=>router.has_pointer_capture(el,id)
-    })
+    return V::Bool(pointer_capture_action(&state.tree.router,el,&op))
 }
 if let W::Subscribe(ref name,capture,once,id)|W::SubscribeScript(ref name,capture,once,id,_)|W::SubscribeEnvironment(ref name,capture,once,id,_,_)=op{
     let kind=ruvue_runtime::events::Kind::parse(name).unwrap_or(ruvue_runtime::events::Kind::Custom);
@@ -34,7 +32,7 @@ if let W::Subscribe(ref name,capture,once,id)|W::SubscribeScript(ref name,captur
         }
         el
     };
-    let mut registration=self.app.registration(id,instance,kind,capture,once);
+    let mut registration=self.app.registration(id,instance,name.as_str(),capture,once);
     if let W::SubscribeScript(_,_,_,_,passive)|W::SubscribeEnvironment(_,_,_,_,passive,_)=op{
         register_script(&mut registration,passive,id,std::rc::Rc::downgrade(&state.web_port),std::rc::Rc::downgrade(&live.keys));
     }

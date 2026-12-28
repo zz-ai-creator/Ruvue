@@ -3,9 +3,11 @@ import {document} from "ruvue/host"
 const picked=ref(false)
 const log=ref("")
 function input(e:Event){
+  if(!e.target || !("checked" in e.target))throw Error("Expected checkbox")
   log.value+=e.target===document.getElementById("child-box") && e.target.checked!==picked.value?"I":"?"
 }
 function changed(e:Event){
+  if(!e.target || !("checked" in e.target))throw Error("Expected checkbox")
   log.value+=e.currentTarget===document.getElementById("child-box") && e.target.checked===picked.value?"C":"?"
 }
 </script>

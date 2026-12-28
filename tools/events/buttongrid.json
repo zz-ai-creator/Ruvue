@@ -1,0 +1,62 @@
+[
+  {
+    "tree": true
+  },
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "Before"
+  },
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "Blue"
+  },
+  {
+    "key": "ArrowRight"
+  },
+  {
+    "assertFocused": "Blue"
+  },
+  {
+    "assertVisible": "Log R!"
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "assertVisible": "Log RB!"
+  },
+  {
+    "tree": true
+  },
+  {
+    "key": "Space"
+  },
+  {
+    "assertVisible": "Log RBB!"
+  },
+  {
+    "tree": true
+  },
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "Gold"
+  },
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "After"
+  },
+  {
+    "click": "Gold"
+  },
+  {
+    "assertVisible": "Log RBBG!"
+  }
+]

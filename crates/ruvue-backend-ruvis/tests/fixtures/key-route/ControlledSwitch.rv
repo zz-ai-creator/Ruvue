@@ -1,8 +1,13 @@
 <script setup lang="ts">
 const state = defineModel<boolean>()
 const emit = defineEmits<{ change: [value: boolean] }>()
-function changed(value: boolean) { emit('change', value) }
+function changed(e: Event) {
+  if (!e.target || !("checked" in e.target)) return
+  const value = !!e.target.checked
+  state.value = value
+  emit('change', value)
+}
 </script>
 <template>
-  <switch v-model="state" aria-label="Locked" @change="changed"><text>Locked</text></switch>
+  <input type="checkbox" role="switch" :checked="state" aria-label="Locked" @change="changed"/>
 </template>

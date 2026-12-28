@@ -125,7 +125,13 @@ pub mod lists;
 use dependencies::{Changes, Dependency, dependencies};
 pub type Emissions = Vec<(String, Vec<Scalar>)>;
 pub type BoundEngine = Box<dyn FnOnce(Profiler) -> Result<Box<dyn crate::ScriptEngine>>>;
+#[doc(hidden)]
+pub type ListenerState<'a> = (&'a mut dyn std::any::Any, &'a mut dyn std::any::Any);
 pub trait Component {
+    #[doc(hidden)]
+    fn listener_state(&mut self, _owner: &Arc<(String, String)>) -> Option<ListenerState<'_>> {
+        None
+    }
     /// Immutable list projection. Check all keys once, then clone only the requested slice.
     fn window_rows(
         &self,
@@ -875,6 +881,12 @@ impl NativeView {
                     return Err(error("Expected select action"));
                 }
                 Target::Field(index) => {
+                    if self.tasks.tracing_emissions()
+                        && let Some((name, _)) =
+                            binding.model_events.iter().find(|(_, id)| **id == index)
+                    {
+                        self.trace_emission(site, row, name, std::slice::from_ref(&value));
+                    }
                     if let Some((name, _)) = binding
                         .model_events
                         .iter()
@@ -1041,11 +1053,22 @@ impl NativeView {
             self.trace_instances("action", Some(self.key(event.site, row)?))?;
         }
         let instance = self.instance(event.site, row)?;
-        let args = event
-            .args
-            .iter()
-            .map(|x| instance.eval(x, &locals))
-            .collect::<Result<Vec<_>>>()?;
+        let args = if handler.starts_with("rvOnScriptDynamic") {
+            if instance.component.script_id().is_none()
+                || !event.name.starts_with("__rvDynamicListener")
+                || !event.args.is_empty()
+                || params.len() < ruvue_view::event_binding::COMMON.len()
+            {
+                return Err(error("Invalid dynamic script listener"));
+            }
+            locals.split_off(count)
+        } else {
+            event
+                .args
+                .iter()
+                .map(|x| instance.eval(x, &locals))
+                .collect::<Result<Vec<_>>>()?
+        };
         if let Some(Target::ToggleDisclosure(id)) = event.assign {
             let Some(Slot {
                 site,
@@ -1258,6 +1281,33 @@ impl NativeView {
         }
         Ok(())
     }
+    fn trace_emission(&self, site: usize, row: &Row, name: &str, args: &[Scalar]) {
+        self.tasks.record_emission(|redact| {
+            let binding = &self.plan.sites[site];
+            crate::tasks::ScenarioEmission {
+                module: binding.module,
+                site,
+                key: row
+                    .levels
+                    .get(..binding.depth)
+                    .filter(|_| !redact)
+                    .and_then(|levels| levels.last())
+                    .map(|level| level.id.clone())
+                    .unwrap_or_default(),
+                name: name.to_owned(),
+                // Parent handlers can forward a password after the edit has ended.
+                // Never copy protected values into the diagnostic queue.
+                args: if redact {
+                    vec![Scalar::Absent(Type::String); args.len()]
+                } else {
+                    args.to_vec()
+                },
+                event_type: crate::events::dom::Event::current()
+                    .ok()
+                    .map(|event| event.event_type().to_owned()),
+            }
+        });
+    }
     fn notify_component(
         &mut self,
         site: usize,
@@ -1290,6 +1340,7 @@ impl NativeView {
                 };
                 self.assign(site, row, Target::Field(*index), value.clone())?;
             } else {
+                self.trace_emission(site, row, &name, &args);
                 self.notify_component(site, row, &name, &args)?;
             }
         }
@@ -1606,7 +1657,41 @@ impl NativeView {
         Ok(())
     }
 }
+impl NativeView {
+    pub(crate) fn resume_listener<S: 'static>(
+        &mut self,
+        owner: &Arc<Key>,
+        apply: impl FnOnce(
+            &mut crate::tasks::listener::Slot<S>,
+            &mut Option<crate::tasks::Tasks<S>>,
+        ) -> Result<Emissions>,
+    ) -> Result<()> {
+        let Some(instance) = self.instances.get_mut(owner.as_ref()) else {
+            return Ok(());
+        };
+        let Some((state, tasks)) = instance.component.listener_state(owner) else {
+            return Ok(());
+        };
+        let mut returned = apply(
+            state.downcast_mut().ok_or(Error::Closed)?,
+            tasks.downcast_mut().ok_or(Error::Closed)?,
+        )?;
+        instance.cache.clear();
+        let mut events = instance.component.take_events();
+        events.append(&mut returned);
+        let site = self
+            .plan
+            .sites
+            .iter()
+            .position(|spec| spec.identity == owner.0)
+            .ok_or(Error::Closed)?;
+        self.complete_instance(site, owner.as_ref().clone(), events)
+    }
+}
 impl Behavior for NativeView {
+    fn take_listener_dispatch(&mut self) -> Option<crate::ListenerDispatch<Self>> {
+        crate::events::dom::Event::current().ok()?.take_dispatch()
+    }
     fn pending_commit(&self) -> bool {
         self.staged_refs.is_some() || !self.hooks.is_empty() || self.script_updates()
     }
@@ -1888,35 +1973,6 @@ impl Behavior for NativeView {
             self.dirty.lists.insert(*slot);
             return Ok(());
         }
-        if name == "__rvKeyboard" {
-            let [
-                Value::String(event),
-                Value::String(row),
-                Value::String(key),
-                Value::String(code),
-                Value::Bool(shift),
-                Value::Bool(ctrl),
-                Value::Bool(alt),
-                Value::Bool(meta),
-                Value::Bool(repeat),
-            ] = args
-            else {
-                return Err(error("Invalid keyboard payload"));
-            };
-            return self.invoke(
-                event,
-                row,
-                &[
-                    Scalar::String(key.clone()),
-                    Scalar::String(code.clone()),
-                    Scalar::Bool(*shift),
-                    Scalar::Bool(*ctrl),
-                    Scalar::Bool(*alt),
-                    Scalar::Bool(*meta),
-                    Scalar::Bool(*repeat),
-                ],
-            );
-        }
         if name == "__rvStandard" {
             let [Value::String(event), Value::String(key), payload @ ..] = args else {
                 return Err(error("Invalid standard event"));
@@ -1927,6 +1983,9 @@ impl Behavior for NativeView {
                     Value::Number(n) if n.is_finite() => Ok(Scalar::F64(*n)),
                     Value::Bool(b) => Ok(Scalar::Bool(*b)),
                     Value::String(s) => Ok(Scalar::String(s.clone())),
+                    Value::Null if event.starts_with("rvOnScriptDynamic") => {
+                        Ok(Scalar::Absent(Type::String))
+                    }
                     _ => Err(error("Invalid event field")),
                 })
                 .collect::<Result<Vec<_>>>()?;

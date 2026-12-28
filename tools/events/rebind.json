@@ -1,0 +1,62 @@
+[
+  {
+    "click": "Bind"
+  },
+  {
+    "tree": true
+  },
+  {
+    "click": "Fire"
+  },
+  {
+    "tree": true
+  },
+  {
+    "assertVisible": "LogSTL"
+  },
+  {
+    "click": "Insert"
+  },
+  {
+    "tree": true
+  },
+  {
+    "click": "Fire"
+  },
+  {
+    "tree": true
+  },
+  {
+    "assertVisible": "LogSTLSTL"
+  },
+  {
+    "click": "Remove"
+  },
+  {
+    "tree": true
+  },
+  {
+    "click": "Fire"
+  },
+  {
+    "tree": true
+  },
+  {
+    "assertVisible": "LogSTLSTLST"
+  },
+  {
+    "click": "Bind"
+  },
+  {
+    "tree": true
+  },
+  {
+    "click": "Fire"
+  },
+  {
+    "tree": true
+  },
+  {
+    "assertVisible": "LogSTLSTLSTSTL"
+  }
+]

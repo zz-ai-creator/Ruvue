@@ -8,7 +8,7 @@ cli, output = sys.argv[1:]
 root = Path(output).resolve()
 root.mkdir(parents=True, exist_ok=True)
 body = """
-<select aria-label="Mode" v-model="mode" @change="changed">
+<select aria-label="Mode" v-model="mode" @change="changed($event.target.value)">
     <option value="">First</option>
     <option disabled>Locked</option>
     <option value="b">Second</option>
@@ -35,7 +35,7 @@ const mode = ref("")
 const count = ref(0)
 const limit = ref(10)
 function tick() { count.value++ }
-function changed() { count.value++ }
+function changed(_value) { count.value++ }
 </script>"""
 
 
@@ -85,7 +85,7 @@ for lang, engine in [("rust", "native"), ("ts", "quickjs"), ("js", "quickjs"),
                      ("ts", "v8"), ("js", "v8")]:
     run("choices", lang, engine, body, steps)
     blocks = """
-<nav aria-label="Routes"><button @click="tick">Go</button></nav>
+<nav aria-label="Routes"><button @click="tick()">Go</button></nav>
 <strong>Bold</strong><b>Heavy</b>
 <main><section><article><header><p>Page <strong>Code <b>{{ count }}</b></strong></p></header>
 <aside><text>Notes</text></aside><footer><text>End</text></footer></article></section></main>

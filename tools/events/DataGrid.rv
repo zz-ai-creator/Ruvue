@@ -1,0 +1,25 @@
+<template>
+ <window width="400px" height="340px">
+  <button>Before</button>
+  <div role="grid" aria-label="Files" @keydown="key" @focusin="entered()" @click="clicked()">
+   <div role="rowgroup">
+    <div role="row"><div role="columnheader" tabindex="0">Name</div><div role="columnheader" tabindex="-1">Size</div></div>
+   </div>
+   <div role="rowgroup">
+    <div role="row"><div role="gridcell" tabindex="0">Report</div><div role="gridcell" tabindex="-1">Small</div></div>
+   </div>
+  </div>
+  <button>After</button>
+  <text>Log {{ log }}!</text>
+ </window>
+</template>
+<script lang="rust">
+#[derive(Default)]
+struct State { log:String }
+impl State {
+ fn key(&mut self,e:KeyboardEvent){if e.keyboard().key=="ArrowRight"{self.log.push('R');}}
+ fn entered(&mut self){self.log.push('F');}
+ fn clicked(&mut self){self.log.push('C');}
+}
+</script>
+<style scoped>button,[role="gridcell"],[role="columnheader"]{width:140px;height:38px;}</style>

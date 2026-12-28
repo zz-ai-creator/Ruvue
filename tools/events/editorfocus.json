@@ -1,0 +1,53 @@
+[
+  {
+    "focus": "Source"
+  },
+  {
+    "key": "x"
+  },
+  {
+    "assertFocused": "Destination"
+  },
+  {
+    "tree": true
+  },
+  {
+    "assertVisible": "Trace IBx;Fstart;WAQ😀;!"
+  },
+  {
+    "assertVisible": "Models x-start!"
+  },
+  {
+    "key": "ArrowUp"
+  },
+  {
+    "assertVisible": "Trace IBx;Fstart;WAQ😀;Dfirst:5,5;Ufirst:0,0;!"
+  },
+  {
+    "assertVisible": "Models x-first!"
+  },
+  {
+    "tree": true
+  },
+  {
+    "key": "ArrowDown"
+  },
+  {
+    "assertVisible": "Trace IBx;Fstart;WAQ😀;Dfirst:5,5;Ufirst:0,0;Dnext:4,4;Unext:4,4;!"
+  },
+  {
+    "assertVisible": "Models x-next!"
+  },
+  {
+    "tree": true
+  },
+  {
+    "focus": "Done"
+  },
+  {
+    "assertVisible": "Trace IBx;Fstart;WAQ😀;Dfirst:5,5;Ufirst:0,0;Dnext:4,4;Unext:4,4;!"
+  },
+  {
+    "tree": true
+  }
+]

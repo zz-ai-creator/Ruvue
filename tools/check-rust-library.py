@@ -141,7 +141,7 @@ include!("../ruvue-generated/views.rs");
     write(kit / "src/Field.rv", (fixtures / "controlled/Line.rv").read_text(encoding="utf-8"))
     write(kit / "src/Modal.rv", (fixtures / "package/Modal.rv").read_text(encoding="utf-8"))
     widget = kit / "src/Widget.rv"
-    write(widget, '''<template><div><Private/><slot/><button @click="advance">{{ label }} {{ count }}</button></div></template>
+    write(widget, '''<template><div><Private/><slot/><button @click="advance()">{{ label }} {{ count }}</button></div></template>
 <script lang="rust">
 use crate::views::Private;
 struct Props { label: String }
@@ -695,7 +695,7 @@ const tick = () => {
       <EditorField name="Locked" :model-value="text" @update:modelValue="reject"/>
       <text>Rejected {{ requests }}</text>
       <Modal/>
-      <button @click="toggle">Toggle</button>
+      <button @click="toggle()">Toggle</button>
     </div></window></template>
 <script lang="rust">
 use kit::views::Counter as Editor;

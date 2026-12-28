@@ -1,0 +1,24 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { short:bool, log:String }
+impl State {
+    fn duration(&self)->String { if self.short { "0.5s" } else { "1200ms" }.into() }
+    fn shorten(&mut self){ self.short=true; }
+    fn record(&mut self, kind:String, elapsed:f64){
+        self.log.push_str(&format!("{kind}{:.0}",elapsed*1000.));
+    }
+}
+</script>
+<template>
+  <window width="400px" height="240px">
+    <div @animationstart="record('s',$event.elapsedTime)" @animationend="record('e',$event.elapsedTime)" @animationcancel="record('c',$event.elapsedTime)">
+      <div class="clock" :style="{ animationDuration: duration }"/>
+    </div>
+    <button @click="shorten()">Shorten</button>
+    <text>Log{{ log }}!</text>
+  </window>
+</template>
+<style>
+@keyframes lifetime { from {opacity:0} to {opacity:0} }
+.clock { width:1px; height:1px; animation:lifetime 3s linear; }
+</style>

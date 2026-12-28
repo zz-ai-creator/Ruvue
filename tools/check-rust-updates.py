@@ -201,7 +201,7 @@ def scaling_view(folder, n, numbered, permutations):
         source = source.replace("{{ index + 1 }}. ", "")
     buttons = [f'<button @click="seed({n})">Seed</button>']
     for title in ("Head", "Tail", "Middle", "Swap", "Rotate", "Mix", "Restore"):
-        buttons.append(f'<button @click="{title.lower()}">{title}</button>')
+        buttons.append(f'<button @click="{title.lower()}()">{title}</button>')
     # Each size shares one compiled script and uses a different view document.
     cases = "\n".join(f"{size} => &{order}," for size, order in permutations.items())
     actions = r"""

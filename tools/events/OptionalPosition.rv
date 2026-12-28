@@ -1,0 +1,26 @@
+<template>
+ <window width="300px" height="210px">
+   <div role="tree" aria-label="Files" @keydown="read">
+    <div role="treeitem" tabindex="0" :data-parent="parent" :aria-level="level" :aria-posinset="pos" :aria-setsize="size">Child</div>
+   </div>
+   <span>Log{{ log }}!</span>
+ </window>
+</template>
+<script lang="rust">
+#[derive(Default)]
+struct State { log:String, next:bool }
+impl State {
+    fn level(&self)->i32 {if self.next {3} else {2}}
+    fn pos(&self)->Option<i32> { self.next.then_some(1) }
+    fn size(&self)->Option<i32> { self.next.then_some(4) }
+    fn parent(&self)->String {if self.next {"Design"} else {"Projects"}.into()}
+    fn read(&mut self, event:KeyboardEvent){
+        if event.keyboard().key!="ArrowRight" {return;}
+        let el=event.target().as_element().unwrap();
+        for name in ["data-parent","aria-level","aria-posinset","aria-setsize"]{
+            self.log.push_str(&el.get_attribute(name).unwrap_or_else(||"_".into()));
+        }
+        self.next=true;
+    }
+}
+</script>

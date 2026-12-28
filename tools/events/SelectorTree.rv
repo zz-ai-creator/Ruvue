@@ -1,0 +1,14 @@
+<template>
+ <window width="300px" height="200px">
+  <button class="info" aria-expanded="true">Info</button>
+  <div role="tree" aria-label="Files"><div role="treeitem" tabindex="0" :aria-expanded="expanded">Projects</div></div>
+ </window>
+</template>
+<script lang="rust">
+#[derive(Default)]
+struct State {}
+impl State { fn expanded(&self)->Option<bool>{None} }
+</script>
+<style scoped>
+.info[aria-expanded="true"] { color: red; }
+</style>
