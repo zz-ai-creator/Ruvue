@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 # Compile the emitted code against the same renderer that the CLI inspected.
-renderer = 'git = "https://github.com/zz-ai-creator/Ruvis.git", rev = "2ca51f02ca64244521be1f6079b6b99147c3cffa"'
+renderer = 'git = "https://github.com/zz-ai-creator/Ruvis.git", rev = "b1aef650e2f6e4970e1aa99890408d0b4d67e673"'
 if os.getenv("RUVIS_PATH"):
     crate = Path(os.environ["RUVIS_PATH"]).resolve(strict=True)
     if (crate / "crates/ruvis/Cargo.toml").is_file():
