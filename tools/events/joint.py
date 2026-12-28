@@ -10,7 +10,7 @@ from pathlib import Path
 root = Path(__file__).resolve().parents[2]
 renderer = Path(sys.argv[1]).resolve() / "crates/ruvis"
 if sys.argv[1] != "pinned":
-    if (subprocess.check_output(["git", "-C", renderer, "rev-parse", "HEAD"], text=True).strip() != "fb8d163d1134f3a82c9a87769008480b520f0f7e"
+    if (subprocess.check_output(["git", "-C", renderer, "rev-parse", "HEAD"], text=True).strip() != "474674fa0f24d0e9a84d30806b098323f83c5ff1"
             or subprocess.check_output(["git", "-C", renderer, "status", "--porcelain", "--", "../../crates", "../../vendor", "../../Cargo.toml", "../../Cargo.lock"])):
         raise RuntimeError("Expected clean pinned Ruvis")
 manifest = """[workspace]
@@ -23,7 +23,7 @@ ruvue-runtime={path="../../crates/ruvue-runtime"}
 ruvis={%s,default-features=false,features=["ui"]}
 [dev-dependencies]
 ruvue-compiler={path="../../crates/ruvue-compiler"}
-""" % ('git = "https://github.com/zz-ai-creator/Ruvis.git", rev = "fb8d163d1134f3a82c9a87769008480b520f0f7e"' if sys.argv[1] == "pinned" else "path=" + json.dumps(renderer.as_posix(), ensure_ascii=False))
+""" % ('git = "https://github.com/zz-ai-creator/Ruvis.git", rev = "474674fa0f24d0e9a84d30806b098323f83c5ff1"' if sys.argv[1] == "pinned" else "path=" + json.dumps(renderer.as_posix(), ensure_ascii=False))
 sources = ['include!("../../../crates/ruvue-backend-ruvis/src/emit/raw_input.rs");']
 sources.append('include!("../../../crates/ruvue-backend-ruvis/src/emit/toggle.rs");')
 tests = ["joint", "toggle", "resources"]
