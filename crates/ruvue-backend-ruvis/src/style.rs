@@ -41,6 +41,7 @@ pub(crate) struct Style {
     pub(crate) visibility: Option<bool>,
     pub(crate) hide_scrollbars: bool,
     pub(crate) pointer_excluded: bool,
+    pub(crate) input_columns: Option<u16>,
     pub(crate) relative_background: Option<String>,
     #[serde(default)]
     pub underline_style: Option<(bool, Option<u32>)>,
@@ -3111,6 +3112,12 @@ impl Style {
                     .get("position")
                     .is_some_and(|p| p == "Position::Absolute");
             for (axis, value) in [("width", width), ("height", height)] {
+                if axis == "width" && !multiline && viewport.features.input_columns {
+                    if !stretch && style.layout.get("size.width").is_none_or(|w| w == "auto()") {
+                        style.input_columns = Some(columns as u16);
+                    }
+                    continue;
+                }
                 if axis == "width" && stretch {
                     continue;
                 }

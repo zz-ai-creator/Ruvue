@@ -456,6 +456,7 @@ impl std::ops::Deref for Template {
     fn deref(&self)->&TemplateBlock { &self.block }
 }
 struct TemplateBlock {
+    input_columns: ViewTable<Option<u16>>,
     outline_offsets: ViewTable<f32>,
     interaction: ViewTable<(Option<&'static str>, Option<bool>, [u8;2], bool, bool, bool, Option<bool>, (bool,bool), bool,Option<&'static str>,bool,Option<(bool,Option<u32>)>)>,
     inline_direction:ViewTable<Option<bool>>,
@@ -2515,6 +2516,7 @@ impl Live {
                 continue;
             }
             let (mut layout, mut visual, mut extra) = (t.style)(variant, scene.logical_size());
+            if t.input_columns[variant].is_some() { layout.item_is_compressible_replaced = true; }
             // @watch_style
             let mut bound_radius = None;
             for binding in &d.inline {
@@ -3094,6 +3096,7 @@ impl Live {
                 scene
                     .set_editor_layout_padding(h, true)
                     .map_err(|e| format!("Editor padding: {e:?}"))?;
+                // @input_columns
                 scene.set_editor_subpixel(h, true)
                     .map_err(|e| format!("Editor subpixel rendering: {e:?}"))?;
                 let ink = t.editor_ink(variant, &d.inline);

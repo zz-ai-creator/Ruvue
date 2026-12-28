@@ -203,6 +203,7 @@ fn templates() -> ViewTable<Template> {
         outlines:table(variants.clone().map(|v|!v.hide_outline)),
         inset_outlines:table(variants.clone().map(|v|v.inset_outline.as_ref().map(|(w,c)|(*w,ink(Some(c)).unwrap())))),
         outer_outlines:table(variants.clone().map(|v|v.outer_outline.as_ref().map(|(w,c)|(*w,ink(Some(c)).unwrap())))),
+        input_columns:table(variants.clone().map(|v|v.input_columns)),
         outline_offsets:table(variants.clone().map(|v|v.outline_offset.unwrap_or_default())),
         interaction:table(variants.clone().map(|v|(v.cursor.bind(),v.selectable,v.overscroll,v.plain_control,v.hide_scrollbars,v.pointer_excluded,v.visibility,(v.layout.contains_key("position"),v.compositing_hint),v.range_vertical,v.relative_background.bind(),v.scheme.as_deref()==Some("dark"),v.underline_style))),
         typography:table(variants.clone().map(|v|{

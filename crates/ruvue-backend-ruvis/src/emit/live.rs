@@ -3448,7 +3448,15 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         for style in node.live_styles.iter() {
             write!(out, "{:?},", style.outline_offset.unwrap_or_default()).unwrap();
         }
-        out.push_str("],interaction:&[");
+        write!(
+            out,
+            "],input_columns:&{:?},interaction:&[",
+            node.live_styles
+                .iter()
+                .map(|s| s.input_columns)
+                .collect::<Vec<_>>()
+        )
+        .unwrap();
         for style in node.live_styles.iter() {
             write!(
                 out,

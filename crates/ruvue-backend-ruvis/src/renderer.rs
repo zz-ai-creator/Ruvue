@@ -33,6 +33,12 @@ pub struct RendererFeatures {
     pub button_activation: bool,
     pub retained_hover: bool,
     pub paragraph_direction: bool,
+    pub grid_button: bool,
+    pub data_grid: bool,
+    pub tree: bool,
+    pub carousel: bool,
+    pub aria_owns: bool,
+    pub input_columns: bool,
     pub fixed_table: bool,
     pub scroll_width: bool,
     pub scroll_navigation: bool,
@@ -78,6 +84,45 @@ pub struct RendererFeatures {
 impl RendererFeatures {
     pub fn assemble(self, source: &str) -> Cow<'_, str> {
         let mut source = Cow::Borrowed(source);
+        // The inspector matches every role exported by the selected renderer.
+        if source.contains("// @inspect_grid_button") {
+            for (enabled, marker, arms) in [
+                (
+                    self.grid_button,
+                    "// @inspect_grid_button",
+                    r#"Role::GridCellButton(_)=>("GridCell",None),"#,
+                ),
+                (
+                    self.data_grid,
+                    "// @inspect_grid_button",
+                    r#"Role::RowGroup=>("RowGroup",None),Role::GridCell(_)=>("GridCell",None),Role::GridColumnHeader(_)=>("ColumnHeader",None),"#,
+                ),
+                (
+                    self.tree,
+                    "// @inspect_tree_role",
+                    r#"Role::Tree=>("Tree",None),Role::TreeItem=>("TreeItem",None),"#,
+                ),
+                (
+                    self.carousel,
+                    "// @inspect_toolbar",
+                    r#"Role::Region=>("Region",None),Role::TabPanel=>("TabPanel",None),"#,
+                ),
+                (
+                    self.aria_owns,
+                    "// @inspect_list_box",
+                    r#"Role::Generic=>("Generic",None),"#,
+                ),
+            ] {
+                if enabled {
+                    source = Cow::Owned(source.replace(marker, &format!("{arms} {marker}")));
+                }
+            }
+        }
+        if self.input_columns && source.contains("// @input_columns") {
+            source = Cow::Owned(source.replace("// @input_columns",r#"if !t.multiline {
+                scene.set_input_columns(h,t.input_columns[variant]).map_err(|e|format!("Input columns: {e:?}"))?;
+            }"#));
+        }
         if self.fixed_table && source.contains("// @fixed_table_layout") {
             source=Cow::Owned(source.replace("// @fixed_table_layout", "scene.set_fixed_table(h,Some(columns)).map_err(|e|format!(\"Table layout failed: {e:?}\"))?;").replace(r#"/* @fixed_table_missing */ { let _=columns; return Err("Renderer requires fixed-table=1".into()); }"#, ""));
         }

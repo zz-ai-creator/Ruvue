@@ -34,6 +34,8 @@ fn preview_role(role: &Role, source_tag:Option<&str>) -> (&'static str, Option<b
         // @slider_role
         Role::ProgressBar=>("ProgressBar",None),
         Role::SpinButton => ("SpinButton", None),
+        // @inspect_tree_role
+        // @inspect_grid_button
         // @inspect_editable_combo
         // @inspect_search_box
         Role::TextInput => ("TextInput", None),

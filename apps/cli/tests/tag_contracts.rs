@@ -664,6 +664,24 @@ fn checkbox_visibility_and_description() {
         );
         assert_eq!(result["steps"].as_array().unwrap().len(), 8);
     }
+    // Chrome 159 at 1x measures 121px. Legacy renderers use the fixed advance estimate.
+    let contact_width = if ruvue_build::Renderer::resolve(None)
+        .unwrap()
+        .features
+        .input_columns
+    {
+        121
+    } else {
+        115
+    };
+    let contact_steps = serde_json::json!([
+        {"assertFocused":"Contact"},
+        {"assertBounds":{"label":"Contact","width":contact_width,"tolerance":1}},
+        {"assertBounds":{"label":"Notes","width":105,"height":51,"tolerance":1}},
+        {"type":"A"},
+        {"assertValue":{"label":"Notes","value":"A"}}
+    ])
+    .to_string();
     for (source, steps) in [
         (
             r#"<template><window><div hidden><button autofocus>Gone</button></div><button>Visible</button></window></template>"#,
@@ -671,7 +689,7 @@ fn checkbox_visibility_and_description() {
         ),
         (
             r#"<template><window width="400px" height="400px"><div><input type="EMAIL" aria-label="Contact" size="12" v-model="state" autofocus/><textarea aria-label="Notes" cols="12" rows="3" v-model="state"/></div></window></template><script lang="rust">type State=String;</script><style>input[type="email"] {background:#abcdef;}</style>"#,
-            r#"[{"assertFocused":"Contact"},{"assertBounds":{"label":"Contact","width":115,"tolerance":1}},{"assertBounds":{"label":"Notes","width":105,"height":51,"tolerance":1}},{"type":"A"},{"assertValue":{"label":"Notes","value":"A"}}]"#,
+            contact_steps.as_str(),
         ),
     ] {
         fs::write(dir.join("App.rv"), source).unwrap();

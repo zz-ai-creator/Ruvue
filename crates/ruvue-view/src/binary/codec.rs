@@ -1103,6 +1103,7 @@ impl<'a> Archive<'a> {
         let row = self.style(i).ok_or(BAD)?;
         let mut r = self.reader(row.payload, budget);
         let scroll_flags;
+        let media: u8;
         let control_flags;
         let v = Paint {
             transition: row.transition,
@@ -1132,16 +1133,30 @@ impl<'a> Archive<'a> {
             pointer_excluded: scroll_flags & 32 != 0,
             plain_control: {
                 control_flags = r.get::<u8>()?;
+                let scheme = (control_flags >> 3) & 3;
+                media = if scheme == 3 { r.get::<u8>()? } else { scheme };
+                if media & !35 != 0 {
+                    return Err(BAD);
+                }
                 control_flags & 1 != 0
             },
             range_vertical: control_flags & 2 != 0,
             compositing_hint: control_flags & 64 != 0,
             html_rtl: control_flags & 128 != 0,
-            scheme: match (control_flags >> 3) & 3 {
+            scheme: match media & 3 {
                 0 => None,
                 1 => Some("light".into()),
                 2 => Some("dark".into()),
                 _ => return Err(BAD),
+            },
+            input_columns: if media & 32 != 0 {
+                let columns = r.get::<u16>()?;
+                if columns == 0 {
+                    return Err(BAD);
+                }
+                Some(columns)
+            } else {
+                None
             },
             relative_background: if control_flags & 4 != 0 {
                 Some(r.get()?)
@@ -1373,12 +1388,28 @@ pub fn encode(mut view: View) -> Result<Vec<u8>, String> {
             | (u8::from(v.compositing_hint) << 6)
             | (u8::from(v.relative_background.is_some()) << 2)
             | (u8::from(v.underline_style.is_some()) << 5)
-            | match v.scheme.as_deref() {
-                Some("light") => 8,
-                Some("dark") => 16,
-                _ => 0,
+            | if v.input_columns.is_some() {
+                24
+            } else {
+                match v.scheme.as_deref() {
+                    Some("light") => 8,
+                    Some("dark") => 16,
+                    _ => 0,
+                }
             })
         .put(&mut w);
+        if v.input_columns.is_some() {
+            (32u8
+                | match v.scheme.as_deref() {
+                    Some("light") => 1,
+                    Some("dark") => 2,
+                    _ => 0,
+                })
+            .put(&mut w);
+        }
+        if let Some(columns) = v.input_columns {
+            columns.put(&mut w);
+        }
         if let Some(raw) = &v.relative_background {
             raw.put(&mut w);
         }
