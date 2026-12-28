@@ -97,7 +97,7 @@ ruvue-build = "={VERSION}"
     check(len(locks) > 4, "Missing generated host locks")
     official = next(p for p in tomllib.loads((ROOT / "Cargo.lock").read_text())["package"]
                     if p["name"] == "ruvis")
-    check(official["source"] == "git+https://github.com/zz-ai-creator/Ruvis.git?rev=500d57a7b346487dba372429c3c8d2427a9f4cce#500d57a7b346487dba372429c3c8d2427a9f4cce" and official["version"] == "0.2.6",
+    check(official["source"] == "git+https://github.com/zz-ai-creator/Ruvis.git?rev=b7cc54b6410300833937c6b493aceccdc4bcbc1e#b7cc54b6410300833937c6b493aceccdc4bcbc1e" and official["version"] == "0.2.6",
           "Expected the pinned Ruvis Git revision")
     for lock in locks:
         packages = tomllib.loads(lock.read_text())["package"]
