@@ -20,7 +20,7 @@ env = {k: v for k, v in os.environ.items() if not k.startswith(
 )}
 env.update(CARGO_HOME=str(home), RUVUE_CACHE_DIR=str(cache),
            CARGO_TARGET_DIR=str(lab / "target"))
-registry = "git+https://github.com/zz-ai-creator/Ruvis.git?rev=b1aef650e2f6e4970e1aa99890408d0b4d67e673#b1aef650e2f6e4970e1aa99890408d0b4d67e673"
+registry = "git+https://github.com/zz-ai-creator/Ruvis.git?rev=81cb7bcdb43b5a3ec8cb7f2e830622b04a5408b8#81cb7bcdb43b5a3ec8cb7f2e830622b04a5408b8"
 wanted = {"ruvis": "0.2.6", "ruvis-gles": "0.2.2"}
 
 
@@ -43,7 +43,7 @@ name = "cold-renderer"
 version = "0.0.0"
 edition = "2024"
 [dependencies]
-ruvis = { git = "https://github.com/zz-ai-creator/Ruvis.git", rev = "b1aef650e2f6e4970e1aa99890408d0b4d67e673", features = ["desktop", "gles"] }
+ruvis = { git = "https://github.com/zz-ai-creator/Ruvis.git", rev = "81cb7bcdb43b5a3ec8cb7f2e830622b04a5408b8", features = ["desktop", "gles"] }
 """)
 (lab / "src").mkdir()
 (lab / "src/main.rs").write_text("fn main() { let _ = ruvis::ui::MotionProperty::Gradient; }")
