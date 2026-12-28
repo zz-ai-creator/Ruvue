@@ -7,7 +7,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-pub const RUVIS_REV: &str = "4ddfe0a60741661182342e4aedf29da97ca4e560";
+pub const RUVIS_REV: &str = "fb8d163d1134f3a82c9a87769008480b520f0f7e";
 pub const RUVIS_GIT: &str = "https://github.com/zz-ai-creator/Ruvis.git";
 
 fn check_checkout(dir: &Path) -> Result<()> {
@@ -132,6 +132,7 @@ fn parse(doc: &toml::Table) -> Result<RendererFeatures> {
         "physical-key-listener",
         "activation-modifiers",
         "overlay-point",
+        "overlay-physical-placement",
         "frame-callbacks",
         "clip-bounds",
         "list-navigation",
@@ -238,6 +239,7 @@ version="0.2.6"
 physical-key-listener=1
 activation-modifiers=1
 overlay-point=1
+overlay-physical-placement=1
 frame-callbacks=1
 clip-bounds=1
 list-navigation=1

@@ -1392,6 +1392,9 @@ impl Live {
                                 // @top_start_branch
                                 Some("above-center") => Some(ui::OverlayPlacement::TopCenter),
                                 Some("below-start") => Some(ui::OverlayPlacement::BottomStart),
+                                Some("below-left") => Some(ui::OverlayPlacement::BottomLeft),
+                                Some("below-right") => Some(ui::OverlayPlacement::BottomRight),
+                                Some("left-start") => Some(ui::OverlayPlacement::LeftStart),
                                 Some("right-start") => Some(ui::OverlayPlacement::RightStart),
                                 None => None,
                                 _ => return Err("Invalid popover placement".into()),

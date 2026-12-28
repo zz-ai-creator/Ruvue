@@ -839,10 +839,16 @@ impl Pass<'_> {
                             || a.role == Role::Literal
                                 && matches!(
                                     a.value.as_str(),
-                                    "above-start" | "above-center" | "below-start" | "right-start"
+                                    "above-start"
+                                        | "above-center"
+                                        | "below-start"
+                                        | "below-left"
+                                        | "below-right"
+                                        | "left-start"
+                                        | "right-start"
                                 ))
                     {
-                        return Err(error(a.byte, "Expected one popover placement: above-start, above-center, below-start or right-start".into()));
+                        return Err(error(a.byte, "Expected one popover placement: above-start, above-center, below-start, below-left, below-right, left-start or right-start".into()));
                     }
                     link.popup_placement = Some((dynamic, a.value.clone()));
                 }
@@ -3413,8 +3419,14 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         write!(
             out,
             "],editor_rows:&{:?},ua_inset:&{:?},input_columns:&{:?},interaction:&[",
-            node.live_styles.iter().map(|s| s.editor_rows).collect::<Vec<_>>(),
-            node.live_styles.iter().map(|s| s.ua_inset).collect::<Vec<_>>(),
+            node.live_styles
+                .iter()
+                .map(|s| s.editor_rows)
+                .collect::<Vec<_>>(),
+            node.live_styles
+                .iter()
+                .map(|s| s.ua_inset)
+                .collect::<Vec<_>>(),
             node.live_styles
                 .iter()
                 .map(|s| s.input_columns)

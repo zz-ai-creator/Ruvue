@@ -3780,6 +3780,46 @@ fn compositing_hint_tracks_css_and_renderer_support() {
 }
 
 #[test]
+fn physical_popover_placements_are_explicit() {
+    let p = Project::new("physical-popover");
+    for side in [
+        "below-left",
+        "below-right",
+        "left-start",
+        "right-start",
+        "bogus",
+    ] {
+        p.write(
+            "App.rv",
+            &format!(
+                r#"<script lang="rust">
+#[derive(Default)]
+struct State {{ open:bool }}
+impl State {{ fn show(&mut self){{self.open=true;}} }}
+</script>
+<template><window><button @click="show()">Menu</button>
+<dialog popover="auto" v-model="open" placement="{side}" width="138px" height="80px">
+<button>Child</button></dialog></window></template>"#
+            ),
+        );
+        let program = ruvue_backend_ruvis::compile_program(&p.0.join("App.rv"));
+        if side == "bogus" {
+            assert!(program.is_err());
+            continue;
+        }
+        let ir = serde_json::to_value(program.unwrap()).unwrap();
+        let expected = serde_json::json!([false, side]);
+        assert!(
+            ir["links"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|link| link["popup_placement"] == expected)
+        );
+    }
+}
+
+#[test]
 fn rust_dialog_placement_projects_a_derived_string() {
     let p = Project::new("dialog-placement");
     p.write(
