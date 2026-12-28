@@ -7,7 +7,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-pub const RUVIS_REV: &str = "06a8e35002a7814b9a04f5d5939bf418f980eff2";
+pub const RUVIS_REV: &str = "d5f54fe922bcd55152e5b40db13029c029db0cc6";
 pub const RUVIS_GIT: &str = "https://github.com/zz-ai-creator/Ruvis.git";
 
 fn check_checkout(dir: &Path) -> Result<()> {

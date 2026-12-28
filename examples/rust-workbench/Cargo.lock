@@ -2224,7 +2224,7 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 [[package]]
 name = "ruvis"
 version = "0.2.6"
-source = "git+https://github.com/zz-ai-creator/Ruvis.git?rev=06a8e35002a7814b9a04f5d5939bf418f980eff2#06a8e35002a7814b9a04f5d5939bf418f980eff2"
+source = "git+https://github.com/zz-ai-creator/Ruvis.git?rev=d5f54fe922bcd55152e5b40db13029c029db0cc6#d5f54fe922bcd55152e5b40db13029c029db0cc6"
 dependencies = [
  "accesskit",
  "accesskit_winit",
@@ -2252,7 +2252,7 @@ dependencies = [
 [[package]]
 name = "ruvis-accesskit-windows"
 version = "0.35.3"
-source = "git+https://github.com/zz-ai-creator/Ruvis.git?rev=06a8e35002a7814b9a04f5d5939bf418f980eff2#06a8e35002a7814b9a04f5d5939bf418f980eff2"
+source = "git+https://github.com/zz-ai-creator/Ruvis.git?rev=d5f54fe922bcd55152e5b40db13029c029db0cc6#d5f54fe922bcd55152e5b40db13029c029db0cc6"
 dependencies = [
  "accesskit",
  "accesskit_consumer",
@@ -2265,7 +2265,7 @@ dependencies = [
 [[package]]
 name = "ruvis-dwrite"
 version = "0.2.0"
-source = "git+https://github.com/zz-ai-creator/Ruvis.git?rev=06a8e35002a7814b9a04f5d5939bf418f980eff2#06a8e35002a7814b9a04f5d5939bf418f980eff2"
+source = "git+https://github.com/zz-ai-creator/Ruvis.git?rev=d5f54fe922bcd55152e5b40db13029c029db0cc6#d5f54fe922bcd55152e5b40db13029c029db0cc6"
 dependencies = [
  "windows",
 ]
@@ -2273,7 +2273,7 @@ dependencies = [
 [[package]]
 name = "ruvis-surface-win"
 version = "0.1.2"
-source = "git+https://github.com/zz-ai-creator/Ruvis.git?rev=06a8e35002a7814b9a04f5d5939bf418f980eff2#06a8e35002a7814b9a04f5d5939bf418f980eff2"
+source = "git+https://github.com/zz-ai-creator/Ruvis.git?rev=d5f54fe922bcd55152e5b40db13029c029db0cc6#d5f54fe922bcd55152e5b40db13029c029db0cc6"
 dependencies = [
  "raw-window-handle",
  "windows-sys 0.61.2",
