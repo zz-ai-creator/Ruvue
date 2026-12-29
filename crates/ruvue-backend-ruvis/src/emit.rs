@@ -80,16 +80,19 @@ fn viewport_sensitive_rule(rule: &ruvue_css::StyleRule) -> bool {
         || rule.media_upper.is_some()
         || rule.landscape.is_some()
         || !rule.viewport_ranges.empty()
-        || rule
-            .values
-            .iter()
-            .flat_map(|d| d.keyframes.iter().flatten())
-            .any(|f| {
-                f.media.is_some()
-                    || f.media_upper.is_some()
-                    || f.landscape.is_some()
-                    || !f.viewport_ranges.empty()
-            })
+        || viewport_sensitive_keyframes(rule)
+}
+
+fn viewport_sensitive_keyframes(rule: &ruvue_css::StyleRule) -> bool {
+    rule.values
+        .iter()
+        .flat_map(|d| d.keyframes.iter().flatten())
+        .any(|f| {
+            f.media.is_some()
+                || f.media_upper.is_some()
+                || f.landscape.is_some()
+                || !f.viewport_ranges.empty()
+        })
 }
 
 fn motion_sensitive_rule(rule: &ruvue_css::StyleRule) -> bool {
@@ -1119,6 +1122,20 @@ impl StaticUi {
                         })
                     }));
             let groups = variants << self.switches.len();
+            // Only count distinct cascades against the work limit. The generated
+            // host and RVUI still need exact (group, parent, state) keys, so bound
+            // the expanded table separately even when all bands are equivalent.
+            const COMBINATIONS: usize = 8192;
+            const ROWS: usize = COMBINATIONS * 4;
+            // Local keyframes may prevent memoizing individual declarations,
+            // yet whole groups remain identical if no frame selects by viewport.
+            // Theme and reduced motion are already separate media keys.
+            let share_media = !compact
+                && bands > 1
+                && crate::style::CascadeMemo::simple_context(node, &applicable)
+                && !applicable.iter().any(|r| viewport_sensitive_keyframes(r));
+            let mut aliases = 0;
+            let mut slots = Vec::new();
             // If both appearances reach the same resolved parent styles and
             // no local declaration resets the scheme, the parent ID alone
             // selects the theme. Keep both rows for inline selector trees.
@@ -1142,6 +1159,7 @@ impl StaticUi {
                         None
                     };
                     let mut media = BTreeMap::new();
+                    let mut representatives = BTreeMap::new();
                     for index in (0..variants).step_by(if compact { bands } else { 1 }) {
                         let landscape = index % bands >= sizes;
                         let sample = |points: &[f32], band: usize| {
@@ -1174,18 +1192,17 @@ impl StaticUi {
                         // Adjacent breakpoints often leave this node's rules unchanged.
                         // Preserve every lookup row, but reuse the already interned ID
                         // when the parent, local flags and active media rules all agree.
-                        let representative =
-                            if memo.is_some() && !compact && bands > 1 && media.len() < 64 {
-                                let enabled: Vec<_> = applicable
-                                    .iter()
-                                    .enumerate()
-                                    .filter(|(_, r)| viewport.applies(r, environment))
-                                    .map(|(i, _)| i)
-                                    .collect();
-                                *media.entry((index / bands, enabled)).or_insert(group)
-                            } else {
-                                group
-                            };
+                        let representative = if share_media && media.len() < 64 {
+                            let enabled: Vec<_> = applicable
+                                .iter()
+                                .enumerate()
+                                .filter(|(_, r)| viewport.applies(r, environment))
+                                .map(|(i, _)| i)
+                                .collect();
+                            *media.entry((index / bands, enabled)).or_insert(group)
+                        } else {
+                            group
+                        };
                         let mut parents = parent_ids(group);
                         if compact
                             && multi_axis
@@ -1196,6 +1213,39 @@ impl StaticUi {
                             }
                         }
                         for pid in parents {
+                            // Parent IDs may first appear in a later band. Reuse only a
+                            // complete block with this same resolved parent and enabled
+                            // rule set. The media map is local to this switch and theme.
+                            if !media.is_empty()
+                                && parent.is_none_or(|i| {
+                                    !self.nodes[i].live_styles[pid].has_animation_input()
+                                })
+                            {
+                                let first = *representatives
+                                    .entry((representative, pid))
+                                    .or_insert(group);
+                                if first != group {
+                                    slots.clear();
+                                    slots.extend(
+                                        lookup
+                                            .range((first, pid, 0)..=(first, pid, usize::MAX))
+                                            .map(|(&(_, _, slot), &id)| (slot, id)),
+                                    );
+                                    if slots.len() > ROWS - lookup.len() {
+                                        return Err((
+                                            node.byte,
+                                            format!(
+                                                "Too many inherited style lookup rows (limit {ROWS})"
+                                            ),
+                                        ));
+                                    }
+                                    aliases += slots.len();
+                                    for &(slot, id) in &slots {
+                                        lookup.insert((group, pid, slot), id);
+                                    }
+                                    continue;
+                                }
+                            }
                             let inherited = parent.map(|i| {
                                 let mut style = self.nodes[i].live_styles[pid].clone();
                                 style.retain_tokens(reads.as_deref());
@@ -1225,13 +1275,12 @@ impl StaticUi {
                                     } else {
                                         slot
                                     };
-                                    if (representative != group || source_slot != slot)
-                                        && lookup.len() < 8192
+                                    if source_slot != slot
+                                        && lookup.len() < COMBINATIONS
                                         && !inherited
                                             .as_ref()
                                             .is_some_and(crate::style::Style::has_animation_input)
-                                        && let Some(&id) =
-                                            lookup.get(&(representative, pid, source_slot))
+                                        && let Some(&id) = lookup.get(&(group, pid, source_slot))
                                     {
                                         lookup.insert((group, pid, slot), id);
                                         continue;
@@ -1260,11 +1309,19 @@ impl StaticUi {
                                             id
                                         });
                                     lookup.insert((group, pid, slot), id);
-                                    if lookup.len() > 8192 {
+                                    if lookup.len() > ROWS {
                                         return Err((
                                             node.byte,
                                             format!(
-                                                "Too many inherited style combinations on {}.{} (limit 8192, {} local variants, state mask {state_mask:#x}, {} groups, {} inherited styles)",
+                                                "Too many inherited style lookup rows (limit {ROWS})"
+                                            ),
+                                        ));
+                                    }
+                                    if lookup.len() - aliases > COMBINATIONS {
+                                        return Err((
+                                            node.byte,
+                                            format!(
+                                                "Too many inherited style combinations on {}.{} (limit {COMBINATIONS}, {} local variants, state mask {state_mask:#x}, {} groups, {} inherited styles)",
                                                 node.source_tag,
                                                 node.attribute("class").unwrap_or_default(),
                                                 local_bits.len(),
@@ -1904,6 +1961,105 @@ mod reuse_tests {
                 if bits & 2 != 0 { "#00ff00" } else { "#000000" }
             );
         }
+    }
+
+    #[test]
+    fn equivalent_bands_reuse_cascades_without_losing_exact_lookup_keys() {
+        let src = r#"<template><window width="320px" height="200px">
+            <div :class="{ hot: .hot }">
+              <div class="x" :class="{ a: .a, b: .b, c: .c, d: .d, e: .e, f: .f, g: .g, h: .h }"/>
+            </div>
+        </window></template><style>
+          .hot { color: #123456; }
+          .x:focus-visible { opacity: 0.75; }
+          .a, .b, .c, .d, .e, .f, .g, .h { padding: 1px; }
+          @media (max-width: 200px) { .x { color: #abcdef; } }
+          @media (max-height: 150px) { .x { padding: 2px; } }
+        </style>"#;
+        let mut component = ruvue_compiler::compile(src, Path::new(".")).unwrap();
+        crate::style::prepare(&mut component.styles);
+        let ui = lower(&component, &[], |at, m| panic!("{at}: {m}")).unwrap();
+        let n = &ui.nodes;
+        let x = &n[2];
+        assert_eq!(x.lookup.len(), 9 * 2 * 256 * 2);
+        for band in 0..9 {
+            for hot in 0..2 {
+                let parent = n[1].lookup[&(0, 0, hot << 13)];
+                let pid = x.inherited_ids[parent];
+                for flags in [0, 4] {
+                    for classes in 0..256 {
+                        let slot = flags | (classes << 13);
+                        let id = x.lookup[&(band * 2, pid, slot)];
+                        let equivalent =
+                            usize::from(band % 3 == 2) * 2 + usize::from(band / 3 == 2) * 6;
+                        assert_eq!(id, x.lookup[&(equivalent * 2, pid, slot)]);
+                        if hot == 1 {
+                            assert_eq!(
+                                x.live_styles[id].svg_color(),
+                                if band % 3 == 2 { "#123456" } else { "#abcdef" }
+                            );
+                        }
+                    }
+                }
+            }
+        }
+        let error = |more: &str| {
+            let source = src.replace("</style>", &format!("{more}</style>"));
+            let mut c = ruvue_compiler::compile(&source, Path::new(".")).unwrap();
+            crate::style::prepare(&mut c.styles);
+            lower(&c, &[], |at, m| {
+                Diagnostic::new(Path::new("Bands.rv"), &source, at, m)
+            })
+            .unwrap_err()
+            .to_string()
+        };
+        // Equality now has a distinct rule set on both axes, so all nine
+        // groups require separate work even where the style happens to match.
+        assert!(
+            error(
+                "@media (min-width: 200px) { .x { margin: 0; } }
+                 @media (min-height: 150px) { .x { margin: 0; } }"
+            )
+            .contains("Too many inherited style combinations")
+        );
+        // Unrelated breakpoints can still exhaust the expanded table budget.
+        assert!(
+            error(
+                "@media (min-width: 400px) { .other { margin: 0; } }
+                 @media (min-height: 300px) { .other { margin: 0; } }
+                 @media (min-height: 400px) { .other { margin: 0; } }"
+            )
+            .contains("Too many inherited style lookup rows")
+        );
+        // An unconditional keyframe set may reuse full groups even though the
+        // declaration-level cascade memo is disabled for animation rules.
+        let animated = src.replace(
+            "</style>",
+            "@keyframes pulse { from {opacity:0} to {opacity:1} }
+             .x { animation:pulse 1s linear forwards } </style>",
+        );
+        let mut c = ruvue_compiler::compile(&animated, Path::new(".")).unwrap();
+        crate::style::prepare(&mut c.styles);
+        let ui = lower(&c, &[], |at, m| panic!("{at}: {m}")).unwrap();
+        assert_eq!(ui.nodes[2].lookup.len(), x.lookup.len());
+    }
+
+    #[test]
+    fn conditional_keyframes_keep_distinct_media_groups() {
+        let src = r#"<template><window width="320px" height="200px">
+          <div class="x"/>
+        </window></template><style>
+          @media (min-height: 200px) {
+            @keyframes pulse { from {opacity:0} to {opacity:1} }
+          }
+          .x { animation:pulse 1s linear forwards }
+        </style>"#;
+        let mut c = ruvue_compiler::compile(src, Path::new(".")).unwrap();
+        crate::style::prepare(&mut c.styles);
+        let ui = lower(&c, &[], |at, m| panic!("{at}: {m}")).unwrap();
+        let x = &ui.nodes[1];
+        assert_ne!(x.lookup[&(0, 0, 0)], x.lookup[&(2, 0, 0)]);
+        assert_eq!(x.lookup[&(2, 0, 0)], x.lookup[&(4, 0, 0)]);
     }
 
     #[test]

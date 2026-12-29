@@ -1115,18 +1115,20 @@ struct CascadeKey {
 }
 
 impl CascadeMemo {
+    pub(super) fn simple_context(node: &UiNode, rules: &[&StyleRule]) -> bool {
+        // Synthetic ancestors, nested text, scopes and starting styles have
+        // their own cascades and must keep the full environment.
+        node.source_tag != "$viewport"
+            && !(node.root && node.source_tag == "window")
+            && !node.inline_children.iter().any(|c| c.tag == "span")
+            && !rules.iter().any(|r| r.starting || r.css_scope.is_some())
+    }
+
     pub(super) fn for_node(node: &UiNode, rules: &[&StyleRule]) -> Option<Self> {
-        // Synthetic document ancestors, nested text, scopes and starting
-        // styles have their own cascades. Keyframes can test the viewport
-        // independently of the rule that names them.
-        if node.source_tag == "$viewport"
-            || (node.root && node.source_tag == "window")
-            || node.inline_children.iter().any(|c| c.tag == "span")
-            || rules.iter().any(|r| {
-                r.starting
-                    || r.css_scope.is_some()
-                    || r.values.iter().any(|d| d.keyframes.is_some())
-            })
+        if !Self::simple_context(node, rules)
+            || rules
+                .iter()
+                .any(|r| r.values.iter().any(|d| d.keyframes.is_some()))
         {
             return None;
         }
