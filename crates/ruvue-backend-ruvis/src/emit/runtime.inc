@@ -71,6 +71,19 @@ enum Inline {
     AutoSize(&'static str),
     Paint(&'static str, u32, bool),
 }
+fn css_background_image<'a>(items:&'a [Inline], fallback:Option<&'a str>)->Option<&'a str>{
+    items.iter().rev().find_map(|v| match v {
+        Inline::BackgroundImage(image)=>Some(image.as_deref()),
+        _=>None,
+    }).unwrap_or(fallback)
+}
+fn local_background_url(value:&str)->Option<&str>{
+    let body=value.strip_prefix("url(")?.strip_suffix(')')?.trim();
+    let key=if body.starts_with('"')||body.starts_with(char::from(39)){
+        let q=body.chars().next()?;body.strip_prefix(q)?.strip_suffix(q)?
+    }else{if body.contains(char::is_whitespace){return None} body};
+    (!key.is_empty() && !key.contains(['\x00','\\'])).then_some(key)
+}
 impl Inline {
     fn parse(key: &str, value: &str) -> Result<Option<Self>, String> {
         // Only the supported property vocabulary is stored in a mounted inline value.
@@ -97,7 +110,7 @@ impl Inline {
         if key=="background-image" {
             if v.is_empty(){return Ok(None)}
             if v=="none"{return Ok(Some(Self::BackgroundImage(None)))}
-            if relative_gradient::parse(v).is_none(){return Err("Unsupported bound background-image".into())}
+            if local_background_url(v).is_none() && relative_gradient::parse(v).is_none(){return Err("Unsupported bound background-image".into())}
             return Ok(Some(Self::BackgroundImage(Some(v.into()))))
         }
         if key=="hidden" {
@@ -442,6 +455,7 @@ struct Template {
     href: Option<&'static str>,
     href_field: Option<(&'static str,Option<&'static str>)>,
     image: Option<ImageSpec>,
+    background_image: Option<ImageSpec>,
     literal_text: Option<usize>,
     query_classes: ViewTable<(&'static str,usize,usize)>,
     class_fields: ViewTable<&'static str>,
@@ -478,8 +492,9 @@ impl std::ops::Deref for Template {
 struct TemplateBlock {
     editor_rows: ViewTable<Option<(u16,bool)>>,
     ua_inset: ViewTable<u8>,
-    input_columns: ViewTable<Option<u16>>,
     outline_offsets: ViewTable<f32>,
+    box_media: ViewTable<u8>,
+    input_columns: ViewTable<Option<u16>>,
     interaction: ViewTable<(Option<&'static str>, Option<bool>, [u8;2], bool, bool, bool, Option<bool>, (bool,bool), bool,Option<&'static str>,bool,Option<(bool,Option<u32>)>)>,
     inline_direction:ViewTable<Option<bool>>,
     inline_bidi:ViewTable<u8>,
@@ -2929,8 +2944,16 @@ impl Live {
             }
             // The compositor draws fields behind the panel. Move the CSS
             // background color underneath the image, preserving its alpha.
-            if let Some(layers)=fx.layers.as_mut() && !layers.backgrounds.is_empty()
+            let background=css_background_image(&d.inline,t.interaction[variant].9);
+            let url=background.and_then(local_background_url);
+            let image=background.filter(|_|url.is_none());
+            let previous=prev.as_ref().and_then(|m|
+                css_background_image(&m.inline,t.interaction.get(m.variant).and_then(|style|style.9)));
+            let had_url=previous.and_then(local_background_url).is_some();
+            let had_gradient=previous.is_some() && !had_url;
+            if (image.is_some() || fx.layers.as_ref().is_some_and(|s|!s.backgrounds.is_empty()))
                 && let Visual::Panel(color,_) = &mut visual {
+                let layers=fx.layers.get_or_insert_with(Default::default);
                 layers.backgrounds.insert(0,ui::LayerFill{field:ui::Field::Solid(*color),stops:Vec::new()});
                 *color=ui::Ink::Rgba(0);
             }
@@ -3193,7 +3216,8 @@ impl Live {
                 && p.inline.iter().any(|item| matches!(item, Inline::Paint("background", ..))));
             // @empty_text_collapse
             // @clip_polygon
-            if fx.layers.is_some() || old.is_some_and(|o|o.layers.is_some()) || reset_text_bg {
+            if fx.layers.is_some() || old.is_some_and(|o|o.layers.is_some()) || reset_text_bg
+                || had_gradient {
                 let mut layers=fx.layers.clone();
                 let hard=|f:&ui::LayerFill| f.stops.windows(2).any(|w|w[0].0==w[1].0);
                 let needs_precise=|s:&ui::LayerStyle|s.backgrounds.iter().chain(&s.mask).any(hard);
@@ -3298,14 +3322,19 @@ impl Live {
                     })
                     .map_err(|e| format!("Keyboard listener: {e:?}"))?;
             }
-            let (cursor, selectable, overscroll, plain_control, hide_scrollbars, pointer_excluded, visibility, (_positioned,_compositing), _, image, _dark_scheme, _decoration) = t.interaction[variant];
+            let (cursor, selectable, overscroll, plain_control, hide_scrollbars, pointer_excluded, visibility, (_positioned,_compositing), _, _, _dark_scheme, _decoration) = t.interaction[variant];
             if _decoration.is_some() || prev.as_ref().is_some_and(|m|t.interaction[m.variant].11.is_some()){
                 // @underline_style
             }
-            let relative=|variant:usize,items:&[Inline]|items.iter().rev().find_map(|v|match v{Inline::BackgroundImage(s)=>Some(s.clone()),_=>None}).unwrap_or_else(||t.interaction[variant].9.map(String::from));
-            if image.is_some() || d.inline.iter().any(|i|matches!(i,Inline::BackgroundImage(_))) ||
-                prev.as_ref().is_some_and(|m|t.interaction[m.variant].9.is_some()||m.inline.iter().any(|i|matches!(i,Inline::BackgroundImage(_)))) {
-                let image=relative(variant,&d.inline);
+            let media=t.box_media[variant];
+            if media&1!=0 || prev.as_ref().is_some_and(|m|t.box_media[m.variant]&1!=0){
+                // @pattern_css
+            }
+            if url.is_some() || had_url {
+                if url.is_some() && media&6!=6{return Err("Local CSS backgrounds require cover and no-repeat".into())}
+                // @image_css
+            }
+            if image.is_some() || had_gradient {
                 // @relative_fill
             }
             // @positioned_paint

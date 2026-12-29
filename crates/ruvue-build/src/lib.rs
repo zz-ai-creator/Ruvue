@@ -359,7 +359,11 @@ pub fn prepare_release(
 fn write_prepared<const N: usize>(root: &Path, files: [(&str, Vec<u8>); N]) -> Result<PathBuf> {
     let dest = root.join("target/ruvue");
     fs::create_dir_all(&dest)?;
-    for (name, bytes) in files {
+    let notice = (
+        "LICENSE-Chromium.txt",
+        ruvue_backend_ruvis::IMAGE_NOTICE.as_bytes().to_vec(),
+    );
+    for (name, bytes) in files.into_iter().chain([notice]) {
         let bytes = bytes.as_slice();
         let path = dest.join(name);
         if fs::read(&path).as_deref().ok() != Some(bytes) {

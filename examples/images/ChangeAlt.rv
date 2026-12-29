@@ -1,0 +1,55 @@
+<template>
+  <window title="Images" width="448px" height="380px">
+    <div class="stack">
+      <img :src="source" id="preview" class="wide" alt="Preview" @error="failed" @load="loaded"/>
+      <img :src="source" class="narrow" alt="Preview"/>
+      <img :src="source" class="empty" :alt="description"/>
+      <button @click="swap()">Switch</button>
+      <button @click="toggle()">Toggle</button><span>{{ log }}</span>
+    </div>
+  </window>
+</template>
+<script lang="rust">
+
+struct State { source: String, log: String, description:String }
+fn init() -> State { State { source: "./mark.svg".into(), log: "Events ".into(), description:String::new() } }
+impl State {
+    fn loaded(&mut self, event: Event) {
+        if event.event_type() == "load" && !event.bubbles() && !event.cancelable()
+            && event.target().id == "preview" && event.current_target().unwrap().id == "preview" {
+            self.log.push('L');
+        } else {
+            self.log.push('X');
+        }
+    }
+    fn failed(&mut self, event: Event) {
+        if event.event_type() == "error" && !event.bubbles() && !event.cancelable()
+            && event.target().id == "preview" && event.current_target().unwrap().id == "preview" {
+            self.log.push('E');
+        } else {
+            self.log.push('X');
+        }
+    }
+    fn toggle(&mut self) {
+        self.description = if self.description.is_empty() { "More".into() } else { String::new() };
+    }
+    fn swap(&mut self) {
+        self.source = if self.source == "./mark.svg" { "./missing.png" } else { "./mark.svg" }.into();
+    }
+}
+</script>
+<style scoped>
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+  box-sizing: border-box;
+  color-scheme: light dark;
+  height: 100%;
+  background: light-dark(#ffffff,#292929);
+  color: light-dark(#242424,#ffffff);
+}
+.wide,.narrow,.empty {height:48px; width:144px;font-family:"Segoe UI";font-size:14px;line-height:20px;}
+.narrow {width:48px;}
+</style>

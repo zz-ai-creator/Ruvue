@@ -5,6 +5,11 @@ mod emit;
 mod renderer;
 mod style;
 pub use renderer::RendererFeatures;
+/// Keep with source and binary distributions containing the density-specific indicators.
+pub const IMAGE_NOTICE: &str = concat!(
+    include_str!("../assets/chromium/NOTICE"),
+    include_str!("../assets/chromium/LICENSE")
+);
 pub use style::STATIC_MATH_FUNCTIONS;
 pub mod watch_wire;
 pub use emit::{

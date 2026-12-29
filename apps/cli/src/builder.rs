@@ -14,7 +14,14 @@ pub(super) fn update_bytes(path: &Path, data: &[u8]) -> std::io::Result<bool> {
 }
 /// Accompany copied templates without setting a license for the user's application.
 pub fn notices(dir: &Path) -> std::io::Result<()> {
-    update(&dir.join("LICENSE-Ruvue.txt"), include_str!("../LICENSE"))
+    update(
+        &dir.join("LICENSE-Ruvue.txt"),
+        &format!(
+            "{}\n{}",
+            include_str!("../LICENSE"),
+            ruvue_backend_ruvis::IMAGE_NOTICE
+        ),
+    )
 }
 
 pub(super) fn copy_changed(src: &Path, dst: &Path) -> std::io::Result<()> {

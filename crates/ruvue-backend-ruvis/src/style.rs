@@ -44,8 +44,9 @@ pub(crate) struct Style {
     // TRBL bits for native controls with a split stroke and inner inset.
     pub(crate) editor_rows: Option<(u16, bool)>,
     pub(crate) ua_inset: u8,
-    pub(crate) input_columns: Option<u16>,
     pub(crate) relative_background: Option<String>,
+    pub(crate) box_media: u8,
+    pub(crate) input_columns: Option<u16>,
     #[serde(default)]
     pub underline_style: Option<(bool, Option<u32>)>,
     #[serde(default)]
@@ -1601,6 +1602,7 @@ impl Style {
                     .layout
                     .insert("justify_content".into(), "AlignContent::CENTER".into());
             }
+            "img" => style.wrap = style.white_space.unwrap_or(true),
             "textarea" => {
                 style.wrap = style.white_space.unwrap_or(true);
                 style.resize = 3;
@@ -2807,6 +2809,11 @@ impl Style {
                     return Ok(());
                 }
                 if d.name == "border-style" {
+                    if v == "dashed" && !viewport.features.border_pattern {
+                        return Err(bad());
+                    }
+                    style.box_media = (style.box_media & !1) | u8::from(v == "dashed");
+                    let v = if v == "dashed" { "solid" } else { v };
                     edges
                         .styles(if matches!(v, "initial" | "unset") {
                             "none"
@@ -2825,6 +2832,18 @@ impl Style {
                     return Ok(());
                 }
                 if d.name == "border" {
+                    let dashed = v.split_ascii_whitespace().any(|x| x == "dashed");
+                    if dashed && !viewport.features.border_pattern {
+                        return Err(bad());
+                    }
+                    style.box_media = (style.box_media & !1) | u8::from(dashed);
+                    let solid;
+                    let v = if dashed {
+                        solid = v.replace("dashed", "solid");
+                        &solid
+                    } else {
+                        v
+                    };
                     border_current = edges.shorthand(&mut style, v, use_dark).ok_or_else(bad)?;
                     return Ok(());
                 }
@@ -3546,6 +3565,17 @@ impl Style {
             self.contents = false;
             self.atomic_inline = matches!(v, "inline-block" | "inline-flex" | "inline-grid");
         }
+        match (key, v) {
+            ("background-repeat", "no-repeat") => {
+                self.box_media |= 2;
+                return Some(());
+            }
+            ("background-size", "cover") => {
+                self.box_media |= 4;
+                return Some(());
+            }
+            _ => {}
+        }
         let field = key.replace('-', "_");
         let value = match key {
             "letter-spacing"
@@ -3627,7 +3657,7 @@ impl Style {
                 return Some(());
             }
             "background" | "background-image"
-                if node.tag == "div" && ruvue_css::relative::parse(v).is_some() =>
+                if node.tag == "div" && ruvue_css::relative::parse(v).is_some_and(|g| g.repeat) =>
             {
                 self.relative_background = Some(v.into());
                 self.effects.underlays.clear();
@@ -6017,6 +6047,29 @@ mod selector_list_tests {
     }
 
     #[test]
+    fn dashed_border_and_background_cover_are_independent() {
+        assert!(css_box("border:1px dashed #fff").is_err());
+        assert!(css_box("border-style:dashed").is_err());
+        let mut viewport = Viewport::from(800.);
+        viewport.features.border_pattern = true;
+        let css_box = |css| css_box_viewport(css, viewport);
+        assert_eq!(css_box("border-style:dashed").unwrap().box_media, 1);
+        let s=css_box("background-size:cover;background-repeat:no-repeat;border:1px dashed light-dark(#707070,#999999)").unwrap();
+        assert_eq!(s.box_media, 7);
+        assert_eq!(s.layout["border.left"], "length(1.0)");
+        assert_eq!(s.border, ink("#707070"));
+        let reset=css_box("border:1px dashed red;border-style:solid;background-size:cover;background-repeat:no-repeat").unwrap();
+        assert_eq!(reset.box_media, 6);
+        assert_eq!(
+            css_box("border:1px dashed red;border:none")
+                .unwrap()
+                .box_media,
+            0
+        );
+        assert!(css_box("border:1px dashdot red").is_err());
+    }
+
+    #[test]
     fn transparent_border_preserves_geometry_and_paint() {
         let s = css_box("box-sizing:border-box;border-radius:10000px;border:1px solid transparent")
             .unwrap();
@@ -6128,6 +6181,9 @@ mod selector_list_tests {
     }
 
     fn css_box(css: &str) -> Result<Style, Error> {
+        css_box_viewport(css, 800.0.into())
+    }
+    fn css_box_viewport(css: &str, viewport: Viewport) -> Result<Style, Error> {
         let src =
             format!(r#"<template><div class="item"/></template><style>.item {{{css}}}</style>"#);
         let c = ruvue_compiler::compile(&src, std::path::Path::new(".")).unwrap();
@@ -6137,7 +6193,7 @@ mod selector_list_tests {
             None,
             &[],
             0,
-            800.,
+            viewport,
         )
     }
     #[test]

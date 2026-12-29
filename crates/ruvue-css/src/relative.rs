@@ -1,7 +1,8 @@
-//! Axis-aligned repeating gradients with explicit linear length/percentage stops.
+//! Axis-aligned gradients with length/percentage stops.
 //! Shared by style validation and generated hosts for bound background-image.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Gradient {
+    pub repeat: bool,
     pub start: [f32; 2],
     pub end: [f32; 2],
     pub stops: Vec<([f32; 2], [f32; 4])>,
@@ -66,7 +67,8 @@ pub fn parse(value: &str) -> Option<Gradient> {
 }
 pub fn parse_scheme(value: &str, dark: bool) -> Option<Gradient> {
     let mut lower = value.trim().to_ascii_lowercase();
-    if !lower.starts_with("repeating-linear-gradient(") {
+    let repeat = lower.starts_with("repeating-linear-gradient(");
+    if !repeat && !lower.starts_with("linear-gradient(") {
         return None;
     }
     let mut from = 0;
@@ -82,7 +84,11 @@ pub fn parse_scheme(value: &str, dark: bool) -> Option<Gradient> {
         from = pos + selected.len();
     }
     let mut parts = lower
-        .strip_prefix("repeating-linear-gradient(")?
+        .strip_prefix(if repeat {
+            "repeating-linear-gradient("
+        } else {
+            "linear-gradient("
+        })?
         .strip_suffix(')')?
         .split(',')
         .map(str::trim)
@@ -92,16 +98,63 @@ pub fn parse_scheme(value: &str, dark: bool) -> Option<Gradient> {
         "to left" | "270deg" => ([1., 0.], [0., 0.]),
         "to top" | "0deg" => ([0., 1.], [0., 0.]),
         "to bottom" | "180deg" => ([0., 0.], [0., 1.]),
+        _ if !repeat => ([0., 0.], [0., 1.]),
         _ => return None,
     };
-    parts.next();
+    if repeat
+        || matches!(
+            *parts.peek()?,
+            "to right"
+                | "to left"
+                | "to top"
+                | "to bottom"
+                | "0deg"
+                | "90deg"
+                | "180deg"
+                | "270deg"
+        )
+    {
+        parts.next();
+    }
     let mut stops = Vec::new();
     for part in parts {
         if stops.len() >= 256 {
             return None;
         }
-        let (ink, pos) = part.split_once(char::is_whitespace)?;
-        stops.push((length(pos.trim())?, color(ink)?));
+        let (ink, pos) = match part.split_once(char::is_whitespace) {
+            Some((ink, pos)) => (ink, Some(length(pos.trim())?)),
+            None if !repeat => (part, None),
+            _ => return None,
+        };
+        stops.push((pos, color(ink)?));
     }
-    (stops.len() >= 2).then_some(Gradient { start, end, stops })
+    if stops.len() < 2 {
+        return None;
+    }
+    let last = stops.len() - 1;
+    stops[0].0.get_or_insert([0., 0.]);
+    stops[last].0.get_or_insert([0., 1.]);
+    let mut left = 0;
+    let mut a = stops[0].0?;
+    let mut resolved = vec![(a, stops[0].1)];
+    for (right, &(position, ink)) in stops.iter().enumerate().skip(1) {
+        let Some(mut b) = position else { continue };
+        if !repeat && a[0] == b[0] {
+            b[1] = b[1].max(a[1]);
+        }
+        for (i, (_, color)) in stops[left + 1..right].iter().enumerate() {
+            let t = (i + 1) as f32 / (right - left) as f32;
+            let point = std::array::from_fn(|k| a[k] * (1. - t) + b[k] * t);
+            resolved.push((point, *color));
+        }
+        resolved.push((b, ink));
+        left = right;
+        a = b;
+    }
+    Some(Gradient {
+        repeat,
+        start,
+        end,
+        stops: resolved,
+    })
 }

@@ -835,6 +835,9 @@ impl StaticUi {
         } else {
             0
         };
+        // run_paints only lowers a child style for an actual span. Plain
+        // text and line breaks use the enclosing style directly.
+        let nested_styles = node.inline_children.iter().any(|child| child.tag == "span");
         let mut selected_rules = Vec::new();
         let mut predicates = std::collections::BTreeSet::new();
         let applicable: Vec<_> = rules
@@ -911,7 +914,7 @@ impl StaticUi {
                         matched = true;
                     }
                 }
-                matched || !node.inline_children.is_empty()
+                matched || nested_styles
             })
             .map(|(index, rule)| {
                 if let Some(r) = revision.as_deref_mut()
@@ -1087,10 +1090,27 @@ impl StaticUi {
             // rules, including keyframes, and changing inherited inputs.
             let stride = 2 << self.switches.len();
             let variants = bands << usize::from(motion_sensitive);
+            // With more than one viewport axis, the same inherited input
+            // recurs across the Cartesian product of unrelated breakpoints.
+            // A local rule without a viewport condition is a function of the
+            // resolved parent style, not the band which produced that style.
+            // Keep each reachable ID within its switch/theme/motion slot.
+            let multi_axis = [
+                widths,
+                heights,
+                self.extra_axes[1].len() * 2 + 1,
+                self.extra_axes[2].len() * 2 + 1,
+                1 + usize::from(self.orientation_media),
+            ]
+            .into_iter()
+            .filter(|n| *n > 1)
+            .count()
+                > 1;
             let compact = bands > 1
-                && node.inline_children.is_empty()
+                && !nested_styles
                 && !applicable.iter().any(|r| viewport_sensitive_rule(r))
-                && (parent.is_none_or(|i| !self.nodes[i].viewport_sensitive)
+                && (multi_axis
+                    || parent.is_none_or(|i| !self.nodes[i].viewport_sensitive)
                     || (0..=usize::from(motion_sensitive)).all(|m| {
                         (0..stride).all(|slot| {
                             let start = m * motion_stride + slot;
@@ -1142,7 +1162,15 @@ impl StaticUi {
                             ],
                         };
                         let group = (index * (1 << self.switches.len()) + state) * 2 + theme;
-                        let parents = parent_ids(group);
+                        let mut parents = parent_ids(group);
+                        if compact
+                            && multi_axis
+                            && parent.is_some_and(|i| self.nodes[i].viewport_sensitive)
+                        {
+                            for band in 1..bands {
+                                parents.extend(parent_ids(group + band * stride));
+                            }
+                        }
                         for pid in parents {
                             let inherited = parent.map(|i| {
                                 let mut style = self.nodes[i].live_styles[pid].clone();
@@ -1834,6 +1862,33 @@ mod reuse_tests {
             assert_eq!(
                 nodes[4].live_styles[next(4, parent)].svg_color(),
                 if bits & 2 != 0 { "#00ff00" } else { "#000000" }
+            );
+        }
+    }
+
+    #[test]
+    fn inherited_colors_survive_unrelated_resolution_bands() {
+        let src = r#"<template><window width="320px" height="200px">
+          <div class="parent"><div/></div><div class="other"/>
+        </window></template><style>
+          .parent { color: #112233; }
+          @media (min-width: 200px) { .parent { color: #445566; } }
+          @media (resolution > 1dppx) { .other { opacity: 0.6; } }
+        </style>"#;
+        let mut component = ruvue_compiler::compile(src, Path::new(".")).unwrap();
+        crate::style::prepare(&mut component.styles);
+        let ui = lower(&component, &[], |at, m| panic!("{at}: {m}")).unwrap();
+        let n = &ui.nodes;
+        assert!(n[1].viewport_sensitive);
+        assert!(!n[2].viewport_sensitive);
+        assert_eq!(n[2].lookup.len(), 2);
+        for band in 0..9 {
+            let root = n[0].lookup[&(0, 0, 0)];
+            let parent = n[1].lookup[&(band * 2, n[1].inherited_ids[root], 0)];
+            let child = n[2].lookup[&(0, n[2].inherited_ids[parent], 0)];
+            assert_eq!(
+                n[2].live_styles[child].svg_color(),
+                if band % 3 == 0 { "#112233" } else { "#445566" }
             );
         }
     }

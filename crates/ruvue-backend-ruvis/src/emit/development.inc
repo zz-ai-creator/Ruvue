@@ -205,8 +205,9 @@ fn templates() -> ViewTable<Template> {
         outer_outlines:table(variants.clone().map(|v|v.outer_outline.as_ref().map(|(w,c)|(*w,ink(Some(c)).unwrap())))),
         editor_rows:table(variants.clone().map(|v|v.editor_rows)),
         ua_inset:table(variants.clone().map(|v|v.ua_inset)),
-        input_columns:table(variants.clone().map(|v|v.input_columns)),
         outline_offsets:table(variants.clone().map(|v|v.outline_offset.unwrap_or_default())),
+        box_media:table(variants.clone().map(|v|v.box_media)),
+        input_columns:table(variants.clone().map(|v|v.input_columns)),
         interaction:table(variants.clone().map(|v|(v.cursor.bind(),v.selectable,v.overscroll,v.plain_control,v.hide_scrollbars,v.pointer_excluded,v.visibility,(v.layout.contains_key("position"),v.compositing_hint),v.range_vertical,v.relative_background.bind(),v.scheme.as_deref()==Some("dark"),v.underline_style))),
         typography:table(variants.clone().map(|v|{
             let t=&v.typography;
@@ -246,7 +247,7 @@ fn template(node:&rvui::Node,block:std::rc::Rc<TemplateBlock>)->Template{
     let role=b.role.bind();
     let state=if role==Some("combobox") && b.expanded.is_some(){&b.expanded}
         else if b.selected.is_some(){&b.selected}else{&b.checked};
-    let image=if let Some(image)=&b.image {
+    let image_spec=|image:&rvui::Image| {
         let mut files=BTreeMap::new();
         for (name,(key,path)) in &image.paths {
             let key=symbol(key);
@@ -259,13 +260,16 @@ fn template(node:&rvui::Node,block:std::rc::Rc<TemplateBlock>)->Template{
                 });
             files.insert(name.clone(), (key, load));
         }
-        Some(std::rc::Rc::new(ImageSpec {
+        std::rc::Rc::new(ImageSpec {
             src: image.literal.bind(),
             lookup: Box::new(move |name| files.get(name).cloned()),
             styles: table(variants.clone().map(image_style)),
-        }))
-    }else{None};
+        })
+    };
+    let image=b.image.as_ref().map(image_spec);
+    let background_image=b.background_image.as_ref().map(image_spec);
     Template {
+        background_image,
         block,
         contents: node.tag == "contents",
         source_tag: node.source_tag.bind(),

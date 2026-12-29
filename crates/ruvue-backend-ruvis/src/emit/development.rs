@@ -253,6 +253,9 @@ impl Program {
             if let Some(image) = &link.image {
                 data["image"]["paths"] = json!(image.paths);
             }
+            if let Some(image) = &link.background_image {
+                data["background_image"]["paths"] = json!(image.paths);
+            }
             record["bindings"] = data;
             nodes.push(record);
             Ok(())

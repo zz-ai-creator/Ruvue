@@ -1,0 +1,4 @@
+Chromium broken image indicators
+Source https://github.com/chromium/chromium/tree/ff3293b421463d090f04f4d942d64af8cfd3b234/content/app/resources
+Unmodified files default_100_percent/broken_image.png and default_200_percent/broken_image.png
+Keep the full license below with source copies and reproduce it in documentation or other materials accompanying binary distributions. No endorsement is implied.

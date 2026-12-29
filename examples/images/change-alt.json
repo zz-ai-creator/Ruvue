@@ -1,0 +1,62 @@
+[
+  {
+    "assertVisible": "Events L"
+  },
+  {
+    "click": "Switch"
+  },
+  {
+    "assertVisible": "Events LE"
+  },
+  {
+    "tree": true
+  },
+  {
+    "screenshot": "target/dynamic0.png"
+  },
+  {
+    "click": "Toggle"
+  },
+  {
+    "assertVisible": "Events LE"
+  },
+  {
+    "tree": true
+  },
+  {
+    "screenshot": "target/dynamic1.png"
+  },
+  {
+    "click": "Toggle"
+  },
+  {
+    "assertVisible": "Events LE"
+  },
+  {
+    "tree": true
+  },
+  {
+    "screenshot": "target/dynamic2.png"
+  },
+  {
+    "click": "Toggle"
+  },
+  {
+    "assertVisible": "Events LE"
+  },
+  {
+    "tree": true
+  },
+  {
+    "screenshot": "target/dynamic3.png"
+  },
+  {
+    "click": "Switch"
+  },
+  {
+    "assertVisible": "Events LEL"
+  },
+  {
+    "tree": true
+  }
+]

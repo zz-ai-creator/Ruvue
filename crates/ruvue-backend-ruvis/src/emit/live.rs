@@ -56,6 +56,7 @@ struct Link {
     vector: Option<String>,
     vector_fields: Option<[(bool, String); 2]>,
     image: Option<images::Source>,
+    background_image: Option<images::Source>,
     surface: Option<[String; 3]>,
     graphics: Option<(bool, String)>,
     model_owner: Option<(usize, String)>,
@@ -1363,6 +1364,12 @@ impl Pass<'_> {
                                 a.byte,
                                 "Bind border-radius on a panel, button or text box".into(),
                             ));
+                        }
+                        if key == "background-image" && link.background_image.is_none() {
+                            link.background_image = Some(
+                                images::source(self.path, None, &self.resolver, &mut self.inputs)
+                                    .map_err(|msg| error(a.byte, msg))?,
+                            );
                         }
                         link.inline.push((key.into(), binding(value, a.byte)?));
                     }
@@ -3277,8 +3284,8 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         .unwrap();
         writeln!(
             out,
-            "image:{},parent:{:?},fragments:&{:?},list:{:?},key:{:?},condition:{:?},text:{:?},event:{:?},standard:&{:?},switch:{switch:?},",
-            images::spec(link,node),node.parent, link.fragments, link.list, link.key, link.condition, link.text, link.click, link.standard
+            "background_image:{},image:{},parent:{:?},fragments:&{:?},list:{:?},key:{:?},condition:{:?},text:{:?},event:{:?},standard:&{:?},switch:{switch:?},",
+            images::spec(link.background_image.as_ref(),node),images::spec(link.image.as_ref(),node),node.parent, link.fragments, link.list, link.key, link.condition, link.text, link.click, link.standard
         )
         .unwrap();
         writeln!(
@@ -3432,7 +3439,7 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         }
         write!(
             out,
-            "],editor_rows:&{:?},ua_inset:&{:?},input_columns:&{:?},interaction:&[",
+            "],editor_rows:&{:?},ua_inset:&{:?},input_columns:&{:?},box_media:&{:?},interaction:&[",
             node.live_styles
                 .iter()
                 .map(|s| s.editor_rows)
@@ -3444,6 +3451,10 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
             node.live_styles
                 .iter()
                 .map(|s| s.input_columns)
+                .collect::<Vec<_>>(),
+            node.live_styles
+                .iter()
+                .map(|v| v.box_media)
                 .collect::<Vec<_>>()
         )
         .unwrap();
@@ -4023,7 +4034,11 @@ fn runtime(ui: &StaticUi, links: &[Link], shared: bool) -> String {
             scene.set_label_target(self.mounted[&label].handle,target.map(|k|self.mounted[&k].handle)).map_err(|e| format!("Label target: {e:?}"))?;
         }"#);
     }
-    if shared || links.iter().any(|l| l.image.is_some()) {
+    if shared
+        || links
+            .iter()
+            .any(|l| l.image.is_some() || l.background_image.is_some())
+    {
         out.push_str(include_str!("images.inc"));
         out = out.replace(
             "// @image_sync",

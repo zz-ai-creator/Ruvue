@@ -18,7 +18,7 @@ Use [the graphics fixture](../../apps/cli/tests/fixtures/rust/graphics/App.rv) t
 Double-click provides client coordinates. Request a pick on the element and consume its ticket on the next frame for the world position and shape ID. This example requires the Ruvis candidate with standard events and node-parent revision 1.
 
 ```sh
-ruvue run apps/cli/tests/fixtures/rust/graphics/App.rv --watch --ruvis-path ../Ruvis/target/parent
+ruvue run apps/cli/tests/fixtures/rust/graphics/App.rv --watch --ruvis-path ../Ruvis
 ```
 
 ```vue

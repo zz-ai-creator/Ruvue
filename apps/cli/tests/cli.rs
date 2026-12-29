@@ -421,7 +421,15 @@ fn explicit_js_application_uses_script_commands() {
     assert_eq!(data["backend"], "ruvis");
     assert_eq!(data["engine"], "quickjs");
     let license = fs::read_to_string(dir.join("LICENSE-Ruvue.txt")).unwrap();
-    assert_eq!(license, include_str!("../../../LICENSE"));
+    assert_eq!(
+        license,
+        concat!(
+            include_str!("../../../LICENSE"),
+            "\n",
+            include_str!("../../../crates/ruvue-backend-ruvis/assets/chromium/NOTICE"),
+            include_str!("../../../crates/ruvue-backend-ruvis/assets/chromium/LICENSE")
+        )
+    );
     assert!(license.starts_with("MIT + NO CLAUDE License (MITNC-1.0)"));
     assert!(dir.join("smoke.json").is_file());
     assert!(cli(&dir, &["emit"], true)["javascript"].is_string());

@@ -401,8 +401,9 @@ macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($head:ident),* ; $($fie
  $(self.$head.put(w);)*
  // Reserved bytes. Retired edge listeners are not a valid source of events.
  let bound=self.choice_name.is_some() || self.choice_value.is_some();
- if !self.data_attrs.is_empty() || self.aria_autocomplete.is_some() || self.active_descendant.is_some() || self.aria_multiselectable.is_some() || self.inert.is_some() || self.aria_busy.is_some() || self.role_field.is_some() || self.authored_role.is_some() || self.vector_fields.is_some() || self.href_field.is_some() || bound || self.form_id.is_some() || self.no_validate || self.entry_name.is_some() || self.entry_value.is_some() {
-    [2u8+u8::from(bound)+2*u8::from(self.href_field.is_some())+4*u8::from(self.vector_fields.is_some())+8*u8::from(self.authored_role.is_some())+16*u8::from(self.role_field.is_some())+32*u8::from(self.aria_busy.is_some())+64*u8::from(self.inert.is_some()),self.no_validate as u8 + 2*u8::from(self.aria_multiselectable.is_some()) + 4*u8::from(self.active_descendant.is_some()) + 8*u8::from(self.aria_autocomplete.is_some()) + 16*u8::from(!self.data_attrs.is_empty()),self.form_id.is_some() as u8,if self.entry_name.is_some(){1}else if self.entry_value.is_some(){2}else{0}].put(w);
+ if self.background_image.is_some() || !self.data_attrs.is_empty() || self.aria_autocomplete.is_some() || self.active_descendant.is_some() || self.aria_multiselectable.is_some() || self.inert.is_some() || self.aria_busy.is_some() || self.role_field.is_some() || self.authored_role.is_some() || self.vector_fields.is_some() || self.href_field.is_some() || bound || self.form_id.is_some() || self.no_validate || self.entry_name.is_some() || self.entry_value.is_some() {
+    [2u8+u8::from(bound)+2*u8::from(self.href_field.is_some())+4*u8::from(self.vector_fields.is_some())+8*u8::from(self.authored_role.is_some())+16*u8::from(self.role_field.is_some())+32*u8::from(self.aria_busy.is_some())+64*u8::from(self.inert.is_some()),self.no_validate as u8 + 2*u8::from(self.aria_multiselectable.is_some()) + 4*u8::from(self.active_descendant.is_some()) + 8*u8::from(self.aria_autocomplete.is_some()) + 16*u8::from(!self.data_attrs.is_empty()) + 32*u8::from(self.background_image.is_some()),self.form_id.is_some() as u8,if self.entry_name.is_some(){1}else if self.entry_value.is_some(){2}else{0}].put(w);
+    if let Some(bg)=&self.background_image{bg.put(w);}
     if !self.data_attrs.is_empty(){self.data_attrs.put(w);}
     if let Some(field)=&self.aria_autocomplete{field.put(w);}
     if let Some(field)=&self.active_descendant{field.put(w);}
@@ -454,11 +455,12 @@ macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($head:ident),* ; $($fie
  }){return Err(BAD)}
  let (popup_x,popup_y)=if flags&4!=0{match (r.get()?,r.get()?){(Some(x),Some(y))=>(Some(x),Some(y)),_=>return Err(BAD)}}else{(None,None)};
  let (scrollbars,windowed)=(flags&1!=0,flags&2!=0);
- let mut data_attrs=Vec::new();let mut aria_autocomplete=None;let mut active_descendant=None;let mut aria_multiselectable=None;let mut inert=None;let mut aria_busy=None;let mut role_field:Option<String>=None;let mut authored_role=None;let mut vector_fields=None;let mut href_field:Option<(String,Option<String>)>=None;let mut choice_name=None;let mut choice_value=None;let mut entry_name=None;let mut entry_value=None;let mut form_id=None; let mut no_validate=false;
+ let mut background_image=None;let mut data_attrs=Vec::new();let mut aria_autocomplete=None;let mut active_descendant=None;let mut aria_multiselectable=None;let mut inert=None;let mut aria_busy=None;let mut role_field:Option<String>=None;let mut authored_role=None;let mut vector_fields=None;let mut href_field:Option<(String,Option<String>)>=None;let mut choice_name=None;let mut choice_value=None;let mut entry_name=None;let mut entry_value=None;let mut form_id=None; let mut no_validate=false;
  let popover=if flags&16!=0{Some(r.get()?)}else{None};
  let result=Self{aria_sort,skip_restore,render_root,dismiss_within,overlay_pixel_snap,manual_overlay,overlay_tab_anchor,overlay_trap_focus,tab_origin_end,popup_cross_offset,popup_gap_field,popover,selection,reset_action,lazy_editor:flags&32!=0,standard,gestures,scrollbars,windowed,popup_x,popup_y,$($opt:if mask&(1<<$bit)!=0{Some(r.get()?)}else{None},)* $($head:r.get()?,)* inert: { match r.get::<[u8;4]>()? {
     [0,0,0,0]=>{},
-    [tag @ 2..=129,skip @ 0..=31,owner @ 0..=1,entry @ 0..=2] if tag>=3 || skip|owner|entry!=0=>{
+    [tag @ 2..=129,skip @ 0..=63,owner @ 0..=1,entry @ 0..=2] if tag>=3 || skip|owner|entry!=0=>{
+        if skip&32!=0{background_image=Some(r.get()?);}
         if skip&16!=0{data_attrs=r.get()?;}
         if skip&8!=0{aria_autocomplete=Some(r.get()?);}
         if skip&4!=0{active_descendant=Some(r.get()?);}
@@ -475,7 +477,7 @@ macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($head:ident),* ; $($fie
         if entry==1{entry_name=Some(r.get()?);entry_value=r.get()?;}else if entry==2{entry_value=Some(r.get()?);}
     }
     _=>return Err(BAD),
- } if r.get::<u8>()? != 0 {return Err(BAD);} inert },data_attrs,aria_autocomplete,active_descendant,aria_multiselectable,aria_busy,role_field,authored_role,vector_fields,href_field,choice_name,choice_value,entry_name,entry_value,form_id,no_validate, $($field:r.get()?,)*default_value:match r.get::<u8>()?{
+ } if r.get::<u8>()? != 0 {return Err(BAD);} inert },background_image,data_attrs,aria_autocomplete,active_descendant,aria_multiselectable,aria_busy,role_field,authored_role,vector_fields,href_field,choice_name,choice_value,entry_name,entry_value,form_id,no_validate, $($field:r.get()?,)*default_value:match r.get::<u8>()?{
     0 if r.get::<[u8;2]>()?==[0;2]=>None,
     2=>Some(r.get()?),
     _=>return Err(BAD)
@@ -1096,8 +1098,8 @@ impl<'a> Archive<'a> {
         let row = self.style(i).ok_or(BAD)?;
         let mut r = self.reader(row.payload, budget);
         let scroll_flags;
-        let media: u8;
         let control_flags;
+        let media;
         let v = Paint {
             transition: row.transition,
             important: r.get()?,
@@ -1128,9 +1130,6 @@ impl<'a> Archive<'a> {
                 control_flags = r.get::<u8>()?;
                 let scheme = (control_flags >> 3) & 3;
                 media = if scheme == 3 { r.get::<u8>()? } else { scheme };
-                if media & !227 != 0 {
-                    return Err(BAD);
-                }
                 control_flags & 1 != 0
             },
             range_vertical: control_flags & 2 != 0,
@@ -1142,6 +1141,7 @@ impl<'a> Archive<'a> {
                 2 => Some("dark".into()),
                 _ => return Err(BAD),
             },
+            box_media: (media & 31) >> 2,
             editor_rows: if media & 128 != 0 {
                 let rows = r.get::<u16>()?;
                 let gutter = r.get::<u8>()?;
@@ -1473,7 +1473,11 @@ pub fn encode(mut view: View) -> Result<Vec<u8>, String> {
             | (u8::from(v.compositing_hint) << 6)
             | (u8::from(v.relative_background.is_some()) << 2)
             | (u8::from(v.underline_style.is_some()) << 5)
-            | if v.ua_inset != 0 || v.editor_rows.is_some() || v.input_columns.is_some() {
+            | if v.box_media != 0
+                || v.ua_inset != 0
+                || v.editor_rows.is_some()
+                || v.input_columns.is_some()
+            {
                 24
             } else {
                 match v.scheme.as_deref() {
@@ -1483,8 +1487,13 @@ pub fn encode(mut view: View) -> Result<Vec<u8>, String> {
                 }
             })
         .put(&mut w);
-        if v.ua_inset != 0 || v.editor_rows.is_some() || v.input_columns.is_some() {
-            ((u8::from(v.input_columns.is_some()) << 5)
+        if v.box_media != 0
+            || v.ua_inset != 0
+            || v.editor_rows.is_some()
+            || v.input_columns.is_some()
+        {
+            ((v.box_media << 2)
+                | (u8::from(v.input_columns.is_some()) << 5)
                 | (u8::from(v.ua_inset != 0) << 6)
                 | (u8::from(v.editor_rows.is_some()) << 7)
                 | match v.scheme.as_deref() {

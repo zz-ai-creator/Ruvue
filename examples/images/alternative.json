@@ -1,0 +1,53 @@
+[
+  {
+    "assertVisible": "Events L"
+  },
+  {
+    "tree": true
+  },
+  {
+    "screenshot": "target/alt-L.png"
+  },
+  {
+    "key": "Tab"
+  },
+  {
+    "assertFocused": "Switch"
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "assertVisible": "Events LE"
+  },
+  {
+    "tree": true
+  },
+  {
+    "screenshot": "target/alt-LE.png"
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "assertVisible": "Events LEL"
+  },
+  {
+    "tree": true
+  },
+  {
+    "screenshot": "target/alt-LEL.png"
+  },
+  {
+    "key": "Enter"
+  },
+  {
+    "assertVisible": "Events LELE"
+  },
+  {
+    "tree": true
+  },
+  {
+    "screenshot": "target/alt-LELE.png"
+  }
+]

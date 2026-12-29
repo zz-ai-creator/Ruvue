@@ -113,6 +113,8 @@ pub struct Bindings {
     #[serde(default)]
     pub vector_fields: Option<[(bool, String); 2]>,
     pub image: Option<Image>,
+    #[serde(default)]
+    pub background_image: Option<Image>,
     pub surface: Option<[String; 3]>,
     pub graphics: Option<(bool, String)>,
     pub pick: Option<(String, String)>,
@@ -493,6 +495,8 @@ pub struct Paint {
     pub scheme: Option<String>,
     #[serde(default)]
     pub relative_background: Option<String>,
+    #[serde(default)]
+    pub box_media: u8,
     #[serde(default)]
     pub editor_rows: Option<(u16, bool)>,
     #[serde(default)]

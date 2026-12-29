@@ -18,7 +18,7 @@
 双击只传递客户区坐标。应用通过元素实例请求拾取，在下一帧按票据读取世界坐标与图形 ID。需使用支持标准事件和 node-parent 1 的 Ruvis 候选。
 
 ```sh
-ruvue run apps/cli/tests/fixtures/rust/graphics/App.rv --watch --ruvis-path ../Ruvis/target/parent
+ruvue run apps/cli/tests/fixtures/rust/graphics/App.rv --watch --ruvis-path ../Ruvis
 ```
 
 ```vue

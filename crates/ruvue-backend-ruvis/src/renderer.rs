@@ -37,6 +37,8 @@ pub struct RendererFeatures {
     pub semantic_ancestor: bool,
     pub grid_zero: bool,
     pub link_activation: bool,
+    pub border_pattern: bool,
+    pub background_image: bool,
     pub button_activation: bool,
     pub retained_hover: bool,
     pub style_press: bool,
@@ -45,6 +47,8 @@ pub struct RendererFeatures {
     pub reparent: bool,
     pub empty_text_collapse: bool,
     pub input_columns: bool,
+    pub inline_prefix: bool,
+    pub inline_prefix_sources: bool,
     pub client_size: bool,
     pub scroll_width: bool,
     pub scroll_navigation: bool,
@@ -171,6 +175,13 @@ impl RendererFeatures {
                 scene.set_native_indicator(h,indicator).map_err(|e|format!("Input indicator: {e:?}"))?;
             } else"#));
         }
+        source=Cow::Owned(source.replace("// @pattern_css",if self.border_pattern {r#"
+            scene.set_border_pattern(h,if media&1!=0{ui::OutlinePattern::Dashed}else{ui::OutlinePattern::Solid}).map_err(|e|format!("Border pattern: {e:?}"))?;
+        "#}else{r#"return Err("Dashed borders require border-pattern=1".into());"#})
+        .replace("// @image_css",if self.background_image {r#"
+            let picture=url.map(|name|self.images.background(t,name)).transpose()?;
+            scene.set_background_image(h,picture,ui::ImageFit::Cover,[0.,0.]).map_err(|e|format!("CSS background: {e:?}"))?;
+        "#}else{r#"return Err("Local CSS backgrounds require background-image=1".into());"#}));
         if self.border_paint {
             source = Cow::Owned(source.replace(
                 "// @border_paint",
@@ -743,7 +754,7 @@ impl RendererFeatures {
                 scene.set_underline_style(h,if double {ui::UnderlineStyle::Double}else{ui::UnderlineStyle::Solid},color.map(ui::Ink::Rgba)).map_err(|e|format!("Underline style: {e:?}"))?;
             "#}else{r#"return Err("Decorated underline requires underline-style=1".into());"#}));
             source=Cow::Owned(source.replace("// @relative_fill",if self.relative_background {r#"
-                let fill=image.as_deref().map(|raw|relative_gradient::parse_scheme(raw,_dark_scheme).ok_or("Invalid gradient")).transpose()?.map(|g|ui::RelativeFill{field:ui::Field::Linear{start:g.start,end:g.end},stops:g.stops,repeat:true});
+                let fill=image.as_deref().map(|raw|relative_gradient::parse_scheme(raw,_dark_scheme).ok_or("Invalid gradient")).transpose()?.map(|g|ui::RelativeFill{field:ui::Field::Linear{start:g.start,end:g.end},stops:g.stops,repeat:g.repeat});
                 scene.set_relative_background(h,fill).map_err(|e|format!("Background image: {e:?}"))?;
             "#}else{r#"if image.is_some(){return Err("Repeating gradients require relative-background=1".into());}"#}));
         }
@@ -769,6 +780,36 @@ impl RendererFeatures {
         }
         if self.reparent && source.contains("// @reparent") {
             source = Cow::Owned(source.replace("// @reparent", r#"scene.reparent(old.handle,parent.handle).map_err(|e|format!("Teleport move: {e:?}"))?;"#));
+        }
+        if self.inline_prefix_sources && source.contains("// @image_prefix") {
+            let marker = include_str!("emit/image_sources.inc")
+                .replace(
+                    "@notice",
+                    &crate::IMAGE_NOTICE
+                        .lines()
+                        .map(|line| format!("// {line}"))
+                        .collect::<Vec<_>>()
+                        .join("\n"),
+                )
+                .replace(
+                    "@low",
+                    &format!(
+                        "{:?}",
+                        include_bytes!("../assets/chromium/default_100_percent/broken_image.png")
+                    ),
+                )
+                .replace(
+                    "@high",
+                    &format!(
+                        "{:?}",
+                        include_bytes!("../assets/chromium/default_200_percent/broken_image.png")
+                    ),
+                );
+            source = Cow::Owned(source.replace("// @image_prefix", &marker));
+        } else if self.inline_prefix && source.contains("// @image_prefix") {
+            source = Cow::Owned(
+                source.replace("// @image_prefix", include_str!("emit/image_prefix.inc")),
+            );
         }
         if self.empty_text_collapse && source.contains("// @empty_text_collapse") {
             source = Cow::Owned(source.replace(

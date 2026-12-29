@@ -116,8 +116,8 @@ pub(super) fn source(
     Ok(result)
 }
 
-pub(super) fn spec(link: &Link, node: &StaticNode) -> String {
-    let Some(image) = &link.image else {
+pub(super) fn spec(source: Option<&Source>, node: &StaticNode) -> String {
+    let Some(image) = source else {
         return "None".into();
     };
     let mut arms = String::new();

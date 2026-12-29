@@ -82,6 +82,10 @@ struct ImageSlot {
     image: Option<ui::Image>,
 }
 impl ImageSlot {
+    fn prefix(&self, _scene: &mut Scene, _visible: bool) -> Result<(),String> {
+        // @image_prefix
+        Ok(())
+    }
     fn alternative(&self, scene: &mut Scene) -> Result<Visual,String> {
         let Some(alt) = self.alt.as_ref().filter(|s| !s.trim().is_empty()) else {
             return Ok(Visual::Empty);
@@ -93,12 +97,19 @@ impl ImageSlot {
 }
 #[derive(Default)]
 struct Images {
+    backgrounds: Option<ui::ImageCache>,
     worker: Option<ImageWorker>,
     wake: Option<ImageWake>,
     slots: BTreeMap<Key, ImageSlot>,
     serial: u64,
 }
 impl Images {
+    fn background(&mut self,t:&Template,name:&str)->Result<ui::Image,String>{
+        let (key,get)=t.background_image.as_ref().and_then(|spec|(spec.lookup)(name)).ok_or("Unknown CSS image resource")?;
+        let data=get()?;
+        if data.len()>32*1024*1024{return Err("Image too large".into())}
+        self.backgrounds.get_or_insert_with(||ui::ImageCache::new(32*1024*1024)).load(key.as_ref(),&data).map_err(|_|"Invalid CSS image".into())
+    }
     fn failure(&self, key:&Key)->Option<&str>{
         self.slots.get(key)?.failure.as_deref()
     }
@@ -148,6 +159,7 @@ impl Images {
             if slot.variant == usize::MAX
                 && matches!(scene.properties(h).map_err(err)?.0, Visual::Picture(_) | Visual::Text(..))
             {
+                slot.prefix(scene,false)?;
                 scene.apply(vec![Change::Visual(h,Visual::Empty)]).map_err(err)?;
             }
             let refresh = slot.variant != m.variant || slot.alt != m.label || slot.ink != ink;
@@ -173,6 +185,7 @@ impl Images {
             if slot.failure.is_some() && (refresh || (slot.text_style.is_some() && !matches!(scene.properties(h).map_err(err)?.0,Visual::Text(..)))) {
                 let visual = slot.alternative(scene)?;
                 scene.apply(vec![Change::Visual(h,visual)]).map_err(err)?;
+                slot.prefix(scene,slot.text_style.is_some())?;
             }
             if let Some(image) = &slot.image
                 && !matches!(scene.properties(h).map_err(err)?.0, Visual::Picture(_))
@@ -247,6 +260,7 @@ impl Images {
                 }
             };
             let mut changes = Vec::new();
+            let mut failed = Vec::new();
             for slot in self.slots.values_mut() {
                 if slot.ticket.as_ref().map(|t|t.id) != Some(ticket) {
                     continue;
@@ -259,6 +273,7 @@ impl Images {
                 use ruvue_runtime::events::Kind;
                 if aborted {
                     changes.push(Change::Visual(slot.handle,slot.alternative(scene)?));
+                    failed.push(&*slot);
                     events.push((slot.handle,Kind::Abort));
                     continue;
                 }
@@ -270,8 +285,9 @@ impl Images {
                 if let Ok(bitmap) = &image {
                     changes.push(Change::Visual(slot.handle, Visual::Picture(bitmap.clone())));
                 }
-                if image.is_err() && slot.alt.is_some() {
+                if image.is_err() {
                     changes.push(Change::Visual(slot.handle,slot.alternative(scene)?));
+                    failed.push(&*slot);
                 }
                 events.push((slot.handle,if image.is_ok() { Kind::Load } else { Kind::Error }));
             }
@@ -279,6 +295,9 @@ impl Images {
                 scene
                     .apply(changes)
                     .map_err(|e| format!("Image delivery: {e:?}"))?;
+                for slot in failed {
+                    slot.prefix(scene,slot.text_style.is_some())?;
+                }
             }
             self.schedule()?;
         }
