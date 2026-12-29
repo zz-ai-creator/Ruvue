@@ -122,7 +122,7 @@ impl Images {
     fn sync(
         &mut self,
         scene: &mut Scene,
-        mounted: &BTreeMap<Key, Mounted>,
+        mounted: &MountTable<Mounted>,
         specs: &'static [Template],
     ) -> Result<(), String> {
         self.slots.retain(|key, slot| {
@@ -130,7 +130,7 @@ impl Images {
                 .get(key)
                 .is_some_and(|m| m.handle == slot.handle && m.generation == slot.generation)
         });
-        for (key, m) in mounted {
+        for (key, m) in mounted.iter() {
             let Some(spec) = &specs[key.0].image else {
                 continue;
             };

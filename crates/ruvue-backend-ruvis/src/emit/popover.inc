@@ -206,7 +206,7 @@ impl Live {
         }
         if light.stack.is_empty(){light.start=None;}
         else {
-            for (key,m) in &self.mounted {
+            for (key,m) in self.mounted.iter() {
                 let mut cursor=Some(key);
                 while let Some(k)=cursor {
                     let n=&self.mounted[k];

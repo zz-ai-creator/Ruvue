@@ -3409,8 +3409,6 @@ dependencies = [
  "ruvue-quickjs",
  "ruvue-runtime",
  "ruvue-v8",
- "serde",
- "serde_json",
 ]
 
 [[package]]
@@ -3418,13 +3416,11 @@ name = "ruvue-backend-ruvis"
 version = "0.2.2"
 dependencies = [
  "cssparser",
- "cssparser-color",
  "ruvue-compiler",
  "ruvue-css",
  "ruvue-view",
  "serde",
  "serde_json",
- "svgtypes",
 ]
 
 [[package]]
@@ -3460,7 +3456,6 @@ dependencies = [
 name = "ruvue-compiler"
 version = "0.2.2"
 dependencies = [
- "cssparser",
  "oxc_allocator",
  "oxc_ast",
  "oxc_ast_visit",
@@ -3503,7 +3498,6 @@ dependencies = [
 name = "ruvue-runtime"
 version = "0.2.2"
 dependencies = [
- "base64 0.22.1",
  "reqwest",
  "ruvue-view",
  "ruvue-web",

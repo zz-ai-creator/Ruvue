@@ -76,6 +76,63 @@ thread_local! {static CACHE: std::cell::RefCell<Cache> = std::cell::RefCell::def
 pub fn cache_stats() -> CacheStats {
     CACHE.with_borrow(|c| c.stats)
 }
+/// Leading statements whose order matters while resolving external styles.
+#[derive(Debug)]
+pub enum SheetPrefix {
+    LayerOrder(Vec<StyleRule>),
+    Import {
+        path: String,
+        layer: Option<Vec<String>>,
+    },
+}
+
+/// Read one leading statement and its consumed byte count. Leave the first
+/// ordinary rule (including a layer block) untouched for the sheet parser.
+/// Resolve each import before reading the next statement to preserve errors.
+pub fn sheet_prefix(text: &str, base: usize) -> Result<Option<(usize, SheetPrefix)>> {
+    let mut p = Parser::new(text);
+    match p.next() {
+        Ok(Token::AtKeyword(k)) if k.eq_ignore_ascii_case("layer") => {
+            while let Ok(t) = p.next() {
+                if matches!(t, Token::Semicolon | Token::CurlyBracketBlock) {
+                    break;
+                }
+            }
+            let end = p.position().byte_index();
+            if text[..end].ends_with(';') {
+                return Ok(Some((
+                    end,
+                    SheetPrefix::LayerOrder(parse(&text[..end], base)?),
+                )));
+            }
+            Ok(None)
+        }
+        Ok(Token::AtKeyword(k)) if k.eq_ignore_ascii_case("import") => {
+            let bad = || {
+                Error::new(
+                    base,
+                    "Expected @import with a quoted CSS path and a semicolon before rules",
+                )
+            };
+            let path = p.expect_string_cloned().map_err(|_| bad())?;
+            let layer = if p.try_parse(|p| p.expect_function_matching("layer")).is_ok() {
+                Some(p.parse_nested_block(layer_name).map_err(|_| bad())?)
+            } else {
+                None
+            };
+            p.expect_semicolon().map_err(|_| bad())?;
+            Ok(Some((
+                p.position().byte_index(),
+                SheetPrefix::Import {
+                    path: path.to_string(),
+                    layer,
+                },
+            )))
+        }
+        _ => Ok(None),
+    }
+}
+
 pub fn parse(css: &str, base: usize) -> Result<Vec<StyleRule>> {
     let (mut rules, frames) = cached(css, base)?;
     bind_frames(&mut rules, &frames, None)?;
@@ -3287,6 +3344,46 @@ fn declaration(key: &str, parts: &[&str], at: usize) -> Result<Vec<Declaration>>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn stylesheet_prefix_preserves_order_boundaries_and_offsets() {
+        let order = "/* head */ @layer base, theme;";
+        let import = r#" @IMPORT "a;b.css" layer(theme.actions);"#;
+        let rest = "@layer base { .a { width: 1px } } @import 'late.css';";
+        let text = format!("{order}{import}{rest}");
+        let Some((a, SheetPrefix::LayerOrder(rules))) = sheet_prefix(&text, 31).unwrap() else {
+            panic!("missing order");
+        };
+        assert_eq!(a, order.len());
+        assert_eq!(rules[0].layer, ["base"]);
+        assert_eq!(rules[1].layer, ["theme"]);
+        let Some((b, SheetPrefix::Import { path, layer })) =
+            sheet_prefix(&text[a..], 31 + a).unwrap()
+        else {
+            panic!("missing import");
+        };
+        assert_eq!(path, "a;b.css");
+        assert_eq!(layer.unwrap(), ["theme", "actions"]);
+        assert_eq!(&text[a + b..], rest);
+        assert!(sheet_prefix(rest, 31 + a + b).unwrap().is_none());
+        assert!(sheet_prefix("/* empty */", 31).unwrap().is_none());
+        assert!(matches!(
+            sheet_prefix("@import 'x';", 0).unwrap(),
+            Some((12, SheetPrefix::Import { layer: None, .. }))
+        ));
+        for bad in [
+            " @import url(x);",
+            "@import 'x' layer(initial);",
+            "@import 'x'",
+        ] {
+            let error = sheet_prefix(bad, 31 + a).unwrap_err();
+            assert_eq!(error.offset, 31 + a);
+            assert_eq!(
+                error.message,
+                "Expected @import with a quoted CSS path and a semicolon before rules"
+            );
+        }
+    }
 
     #[test]
     fn interleaved_state_and_constraint_selectors() {

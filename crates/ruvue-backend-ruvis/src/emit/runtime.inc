@@ -803,6 +803,7 @@ impl SpinAttribute {
 }
 // The ordered map walks these fields on every fixed-tree visual update.
 // Cold metadata stays owned by this entry, outside the map's leaf pages.
+// @mount_table
 struct Mounted {
     handle: Handle,
     instance: u64,
@@ -822,8 +823,9 @@ impl std::ops::DerefMut for Mounted {
 struct MountedDetails {
     semantics: NodeSemantics,
     parent: Option<Key>,
-    layout_parent: Option<Key>,
-    color_motion: (u64, ui::Easing),
+    // A projected node may have a different parent, including no parent.
+    projected_parent: Option<Box<Option<Key>>>,
+    color_motion: Option<Box<(u64, ui::Easing)>>,
     content: std::rc::Rc<MountedContent>,
     // Keep declared dimensions separate from the sampled size.
     width: Dimension,
@@ -1039,7 +1041,7 @@ struct Live {
     order: Vec<Key>,
     // @size_index
         // @ix_size_index
-    mounted: BTreeMap<Key, Mounted>,
+    mounted: MountTable<Mounted>,
     listeners: HashMap<Handle, Key>,
     navigation: std::rc::Rc<std::cell::RefCell<Navigation>>,
     keys: std::rc::Rc<std::cell::RefCell<Vec<RoutedCall>>>,
@@ -1056,6 +1058,9 @@ impl Template {
     }
 }
 impl Mounted {
+    fn layout_parent(&self) -> &Option<Key> {
+        self.projected_parent.as_deref().unwrap_or(&self.parent)
+    }
     fn apply_spin(&self,scene:&mut ui::Scene)->bool{
         let Some((min,max,_))=self.semantics.spin else{return false};
         let Some(attr)=&self.spin_attr else{return false};
@@ -1077,7 +1082,7 @@ impl Mounted {
         else if let Some(index)=t.literal_text {append(&STRINGS[index])}
     }
     // Anonymous CSS boxes participate in layout and inheritance only.
-    fn logical_parent<'a>(&self, mounted:&'a BTreeMap<Key,Mounted>,specs:&[Template])->Option<(&'a Key,&'a Mounted)>{
+    fn logical_parent<'a>(&self, mounted:&'a MountTable<Mounted>,specs:&[Template])->Option<(&'a Key,&'a Mounted)>{
         let mut next=self.parent.as_ref();
         while let Some((key,parent))=next.and_then(|key|mounted.get_key_value(key)) {
             // The native window still owns key capture above CSS html/body boxes.
@@ -1323,7 +1328,7 @@ impl Live {
             order: vec![],
             // @size_init
         // @ix_size_init
-            mounted: BTreeMap::new(),
+            mounted: MountTable::default(),
             listeners: HashMap::new(),
             navigation: Default::default(),
             reset_choices:Default::default(),choice_dirty:Default::default(),
@@ -1339,7 +1344,7 @@ impl Live {
     fn by_instance(&self,id:u64)->Option<(&Key,&Mounted)>{
         Self::lookup_instance(&self.positions,&self.order,&self.mounted,id)
     }
-    fn lookup_instance<'a>(positions:&std::cell::OnceCell<std::collections::HashMap<u64,usize>>,order:&'a [Key],mounted:&'a BTreeMap<Key,Mounted>,id:u64)->Option<(&'a Key,&'a Mounted)>{
+    fn lookup_instance<'a>(positions:&std::cell::OnceCell<std::collections::HashMap<u64,usize>>,order:&'a [Key],mounted:&'a MountTable<Mounted>,id:u64)->Option<(&'a Key,&'a Mounted)>{
         let positions=positions.get_or_init(||order.iter().enumerate()
             .filter_map(|(index,key)|Some((mounted.get(key)?.instance,index))).collect());
         let key=order.get(*positions.get(&id)?)?;
@@ -2201,12 +2206,12 @@ impl Live {
         }
         Ok(result)
     }
-    fn style_states(scene: &Scene, mounted: &BTreeMap<Key, Mounted>) -> BTreeMap<Key, usize> {
+    fn style_states(scene: &Scene, mounted: &MountTable<Mounted>) -> BTreeMap<Key, usize> {
         let mut states = BTreeMap::new();
         let focus = scene.focused();
         let hover = scene./* @style_hover */hovered_node();
         let pressed = scene./* @style_press */pressed_node();
-        for (key, m) in mounted {
+        for (key, m) in mounted.iter() {
             let h = Some(m.handle);
             let mut flags = usize::from(h == hover) | (usize::from(h == pressed) << 1);
             if h == focus {
@@ -2394,7 +2399,7 @@ impl Live {
         top: Option<usize>,
         branch: bool,
         _orders: &mut Vec<(Key, Vec<Key>)>,
-    ) -> Result<(BTreeSet<Key>, BTreeMap<Key, Mounted>, Option<usize>), String> {
+    ) -> Result<(BTreeSet<Key>, MountTable<Mounted>, Option<usize>), String> {
         // Old positions are shared by the prefix fallback and native reorder preflight.
         let positions: BTreeMap<_, _> = self
             .order
@@ -2409,7 +2414,7 @@ impl Live {
             let mut groups = BTreeMap::new();
             for d in desired {
                 if let Some(old) = self.mounted.get(&d.key)
-                    && old.layout_parent == d.layout_parent && old.generation == d.generation
+                    && old.layout_parent() == &d.layout_parent && old.generation == d.generation
                     && let Some(&index) = positions.get(&d.key)
                 {
                     groups.entry(&d.layout_parent).or_insert_with(Vec::new).push(index);
@@ -2424,7 +2429,7 @@ impl Live {
         let mut moved=BTreeSet::new();
         for d in desired {
             if let Some(old)=self.mounted.get(&d.key)
-                && old.layout_parent!=d.layout_parent && old.generation==d.generation
+                && old.layout_parent() != &d.layout_parent && old.generation==d.generation
                 && let Some(dest)=d.layout_parent.as_ref()
                 && let Some(parent)=self.mounted.get(dest)
                 && self.specs.iter().any(|t|t.source_tag=="$teleport")
@@ -2497,12 +2502,12 @@ impl Live {
             std::mem::take(&mut self.mounted)
         };
         // @blur_removed_element
-        for (k, m) in &old {
+        for (k, m) in old.iter() {
             if !self.editor_sources.is_empty() && !keep.contains(k) {
                 self.editor_sources.remove(&m.handle);
             }
             // @drop_editor_assignment
-            if !keep.contains(k) && m.layout_parent.as_ref().is_some_and(|p| keep.contains(p)) {
+            if !keep.contains(k) && m.layout_parent().as_ref().is_some_and(|p| keep.contains(p)) {
                 if scene.properties(m.handle).is_ok() {
                     scene.remove(m.handle).map_err(|e| format!("{e:?}"))?;
                 }
@@ -2808,7 +2813,7 @@ impl Live {
         // replace it only after patching. Parents are visited before children.
         let in_place = local.is_some();
         let (keep, mut old, opening) = if in_place {
-            (None, BTreeMap::new(), None)
+            (None, MountTable::default(), None)
         } else if partial && desired.len()==self.mounted.len() {
             // All keys are validated and stable. Move the map once instead of
             // removing every entry and rebuilding the same temporary map.
@@ -2816,7 +2821,7 @@ impl Live {
         } else if partial {
             // All ancestor and base nodes are present. Leave unrelated rows,
             // callbacks, navigation order and editor handles in place.
-            let mut old = BTreeMap::new();
+            let mut old = MountTable::default();
             for d in &desired {
                 let mounted = self.mounted.remove(&d.key).ok_or("Stale row index")?;
                 old.insert(d.key.clone(), mounted);
@@ -2825,7 +2830,7 @@ impl Live {
         } else if !branch && self.order.len() == desired.len()
             && self.order.iter().zip(&desired).all(|(key, d)| {
                 key == &d.key && self.mounted.get(key).is_some_and(|m|
-                    m.layout_parent == d.layout_parent && m.generation == d.generation)
+                    m.layout_parent() == &d.layout_parent && m.generation == d.generation)
             })
         {
             // All handles survive in place. No sibling permutation, detach or
@@ -2903,6 +2908,9 @@ impl Live {
         // nodes may skip that work entirely, including a full no-op refresh.
         let mut extras = Vec::with_capacity(if !partial && old.is_empty() {desired.len()} else {0});
         let specs=Clone::clone(&self.specs);
+        if !in_place && self.mounted.is_empty() {
+            self.mounted = MountTable::for_order(desired.iter().map(|d| &d.key));
+        }
         let mut styled_text = vec![];
         for mut d in desired {
             let t = &specs[d.key.0];
@@ -3037,7 +3045,7 @@ impl Live {
             if !resized
                 && retained
                 && let Some(p) = &prev
-                && p.parent == d.parent && p.layout_parent == d.layout_parent
+                && p.parent == d.parent && p.layout_parent() == &d.layout_parent
                 && p.variant == variant
                 && p.state == d.state
                 && p.semantics == d.semantics
@@ -3209,7 +3217,7 @@ impl Live {
             }
             let inherited_motion=css_foreground(&mut fx.plan,parent_plan,matches!(visual,Visual::Text(..)),fx.ink);
             let color_motion = if fx.color_ns == 0 && !t.local_colors[variant] {
-                parent_node.map(|m|m.color_motion)
+                parent_node.map(|m|m.color_motion.as_deref().copied().unwrap_or((0,ui::Easing::Linear)))
             } else {None}.unwrap_or((fx.color_ns,fx.easing[6]));
             let vector_ink = d.inline.iter().rev().find_map(|v| match v {
                 Inline::Paint("color", c, alpha) => Some(if *alpha {ui::Ink::Rgba(*c)} else {ui::Ink::Rgb(*c)}),
@@ -3911,9 +3919,9 @@ impl Live {
                         constraint_required:d.constraint_required,
                         reset_editor: std::cell::Cell::new(reset_editor),
                         css_scroll,
-                        color_motion,
+                        color_motion: (!matches!(color_motion,(0,ui::Easing::Linear))).then(|| Box::new(color_motion)),
+                        projected_parent: (d.layout_parent != d.parent).then(|| Box::new(d.layout_parent)),
                         parent: d.parent,
-                        layout_parent: d.layout_parent,
                         content: if inherited_motion.is_none() && spin_attr.is_none() && d.sections.is_empty() && spans.is_empty() && d.inline.is_empty()
                             && d.generation.is_none() && d.versions.is_empty() && d.value_text.is_none()
                             && d.placeholder.is_none() && d.label.is_none() {
@@ -4283,7 +4291,7 @@ impl Live {
     fn form_owner(&self, key: &Key) -> Option<&Key> {
         Self::owner_key(&self.specs,&self.order,&self.mounted,key)
     }
-    fn owner_key<'a>(specs:&[Template],order:&'a [Key],mounted:&'a BTreeMap<Key,Mounted>,key:&Key)->Option<&'a Key>{
+    fn owner_key<'a>(specs:&[Template],order:&'a [Key],mounted:&'a MountTable<Mounted>,key:&Key)->Option<&'a Key>{
         if let Some(id)=specs[key.0].form_id {
             // An explicit association overrides ancestry even when unresolved.
             return order.iter().find(|k|mounted.get(*k).is_some_and(|m|m.semantics.element_id.as_deref()==Some(id)))

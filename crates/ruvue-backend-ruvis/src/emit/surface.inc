@@ -1,6 +1,6 @@
         let mut bindings = BTreeMap::new();
         let mut seen = BTreeSet::new();
-        for (key, m) in &self.mounted {
+        for (key, m) in self.mounted.iter() {
             let ([source, width, height], styles) = match key.0 {
                 // @surface_arms
                 _ => continue,

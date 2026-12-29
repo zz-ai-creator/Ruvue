@@ -405,12 +405,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "107d767ae7f210ff0fc54d5c3a5b82d419af40bac5d038cc0a8a85c1c9720d0c"
 
 [[package]]
-name = "base64"
-version = "0.22.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "72b3254f16251a8381aa12e40e3c4d2f0199f8c6508fbecb9d91f575e0fbb8c6"
-
-[[package]]
 name = "bitflags"
 version = "1.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2685,8 +2679,6 @@ dependencies = [
  "ruvis",
  "ruvue-quickjs",
  "ruvue-runtime",
- "serde",
- "serde_json",
 ]
 
 [[package]]
@@ -2694,13 +2686,11 @@ name = "ruvue-backend-ruvis"
 version = "0.2.2"
 dependencies = [
  "cssparser",
- "cssparser-color",
  "ruvue-compiler",
  "ruvue-css",
  "ruvue-view",
  "serde",
  "serde_json",
- "svgtypes",
 ]
 
 [[package]]
@@ -2719,7 +2709,6 @@ dependencies = [
 name = "ruvue-compiler"
 version = "0.2.2"
 dependencies = [
- "cssparser",
  "oxc_allocator",
  "oxc_ast",
  "oxc_ast_visit",
@@ -2762,7 +2751,6 @@ dependencies = [
 name = "ruvue-runtime"
 version = "0.2.2"
 dependencies = [
- "base64",
  "ruvue-view",
  "ruvue-web",
  "scoped-tls",
@@ -3373,7 +3361,6 @@ dependencies = [
  "serde",
  "serde_spanned",
  "toml_datetime 0.6.11",
- "toml_write",
  "winnow 0.7.15",
 ]
 
@@ -3397,12 +3384,6 @@ checksum = "0bb28d6e049a9766c3bd91a8326e6179f5b132dec87906bb97018ef7a2f3431a"
 dependencies = [
  "winnow 1.0.5",
 ]
-
-[[package]]
-name = "toml_write"
-version = "0.1.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5d99f8c9a7727884afe522e9bd5edbfc91a3312b36a77b5fb8926e4c31a41801"
 
 [[package]]
 name = "tracing"

@@ -685,8 +685,6 @@ impl ChoiceUndo {
 }
 struct Node {
     instance: Option<std::num::NonZeroU64>,
-    disabled_control: bool,
-    detached: bool,
     parent: Option<Element>,
     properties: Rc<NodeProperties>,
 }
@@ -696,6 +694,10 @@ struct Node {
 // record per router until the first write to one of these fields.
 #[derive(Clone, Default)]
 struct NodeProperties {
+    // Keep these flags in the property's padding instead of paying for
+    // another aligned word in every node table entry.
+    disabled_control: bool,
+    detached: bool,
     scroll: [f64; 2],
     id: Option<String>,
     radio: Option<Rc<str>>,
@@ -734,6 +736,7 @@ enum DisabledBoundary {
 #[derive(Default)]
 pub struct Router {
     empty_properties: Rc<NodeProperties>,
+    disabled_properties: std::cell::OnceCell<Rc<NodeProperties>>,
     // Separate listener lists above the element path. They are not layout nodes
     // and must never affect element queries, hit testing or logical ancestry.
     environment: Cell<Option<[Element; 2]>>,
@@ -1016,8 +1019,6 @@ impl Router {
             id,
             Node {
                 instance: None,
-                disabled_control: false,
-                detached: false,
                 parent,
                 properties: self.empty_properties.clone(),
             },
@@ -1027,11 +1028,32 @@ impl Router {
     /// The authored element id. An anonymous element has an empty id.
     /// HTML disabled controls stop user clicks before capture and bubbling.
     pub fn set_disabled_control(&self, at: Element, disabled: bool) -> Result<(), Error> {
-        self.nodes
-            .borrow_mut()
-            .get_mut(&at)
-            .ok_or(Error::Unmounted)?
-            .disabled_control = disabled;
+        let mut nodes = self.nodes.borrow_mut();
+        let node = nodes.get_mut(&at).ok_or(Error::Unmounted)?;
+        // Every mount synchronizes this flag. Avoid splitting the shared
+        // record for a no-op or for an otherwise empty disabled control.
+        if node.disabled_control == disabled {
+            return Ok(());
+        }
+        if Rc::ptr_eq(&node.properties, &self.empty_properties) {
+            node.properties = self
+                .disabled_properties
+                .get_or_init(|| {
+                    Rc::new(NodeProperties {
+                        disabled_control: true,
+                        ..Default::default()
+                    })
+                })
+                .clone();
+        } else if self
+            .disabled_properties
+            .get()
+            .is_some_and(|p| Rc::ptr_eq(&node.properties, p))
+        {
+            node.properties = self.empty_properties.clone();
+        } else {
+            node.disabled_control = disabled;
+        }
         Ok(())
     }
     #[doc(hidden)]
@@ -1797,6 +1819,62 @@ impl serde::Serialize for MountKey {
 #[cfg(test)]
 mod node_storage_tests {
     use super::*;
+
+    #[test]
+    fn disabled_flags_share_without_reconnecting_a_detached_target() {
+        let router = Router::default();
+        let first = router.mount(None).unwrap();
+        let second = router.mount(None).unwrap();
+        let shared =
+            |at, record: &Rc<_>| Rc::ptr_eq(&router.nodes.borrow()[&at].properties, record);
+        router.set_instance(first, u64::MAX).unwrap();
+        router.set_disabled_control(first, false).unwrap();
+        assert!(shared(first, &router.empty_properties));
+        for at in [first, second] {
+            router.set_disabled_control(at, true).unwrap();
+        }
+        let disabled = router.disabled_properties.get().unwrap();
+        assert!(shared(first, disabled) && shared(second, disabled));
+        router.set_disabled_control(second, false).unwrap();
+        assert!(shared(second, &router.empty_properties));
+        router.detach_branch(first, &[first].into_iter().collect());
+        router.set_disabled_control(first, false).unwrap();
+        assert!(!shared(first, &router.empty_properties));
+        assert_eq!(router.reparent(first, None), Err(Error::Unmounted));
+        let nodes = router.nodes.borrow();
+        assert_eq!(nodes[&first].instance.unwrap().get(), u64::MAX);
+        assert!(nodes[&first].detached && !nodes[&first].disabled_control);
+        assert!(!nodes[&second].detached && !nodes[&second].disabled_control);
+    }
+
+    #[test]
+    fn disabling_a_listener_target_preserves_registration_and_order() {
+        let router = Router::default();
+        let at = router.mount(None).unwrap();
+        router.set_disabled_control(at, true).unwrap();
+        let calls = Rc::new(RefCell::new(Vec::new()));
+        let listen = |index| {
+            let log = calls.clone();
+            router
+                .listen(at, Kind::Click, Options::default(), move |_, _| {
+                    log.borrow_mut().push(index)
+                })
+                .unwrap()
+        };
+        let token = listen(1);
+        listen(2);
+        let click =
+            || Event::new(Kind::Click, Data::Pointer(Pointer::default()), true, true).unwrap();
+        router.click(at, &click()).unwrap();
+        assert!(calls.borrow().is_empty());
+        router.dispatch(at, &click()).unwrap();
+        router.set_disabled_control(at, false).unwrap();
+        assert!(router.remove(at, token));
+        router.click(at, &click()).unwrap();
+        assert_eq!(*calls.borrow(), [1, 2, 2]);
+        assert!(router.unmount(at));
+        assert_eq!(router.set_disabled_control(at, true), Err(Error::Unmounted));
+    }
 
     #[test]
     fn shared_empty_nodes_split_on_first_write_without_affecting_other_targets() {

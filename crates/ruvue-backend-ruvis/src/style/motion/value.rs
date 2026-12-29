@@ -88,7 +88,6 @@ pub(super) fn transform(v: &str) -> Option<Vec<CssOp>> {
     (!ops.is_empty()).then_some(ops)
 }
 pub fn paths(v: &str) -> Option<Vec<CssPath>> {
-    use svgtypes::{SimplePathSegment::*, SimplifyingPathParser};
     let mut p = Parser::new(v);
     p.expect_function_matching("path").ok()?;
     let s = p
@@ -98,62 +97,7 @@ pub fn paths(v: &str) -> Option<Vec<CssPath>> {
         })
         .ok()?;
     p.expect_exhausted().ok()?;
-    let mut paths: Vec<CssPath> = vec![];
-    let mut last = [0., 0.];
-    for cmd in SimplifyingPathParser::from(s.as_ref()) {
-        let c = match cmd.ok()? {
-            MoveTo { x, y } => {
-                last = [x, y];
-                paths.push(CssPath {
-                    start: last.map(|n| n as f32),
-                    cubics: vec![],
-                    closed: false,
-                });
-                continue;
-            }
-            LineTo { x, y } => [
-                last[0] + (x - last[0]) / 3.,
-                last[1] + (y - last[1]) / 3.,
-                x + (last[0] - x) / 3.,
-                y + (last[1] - y) / 3.,
-                x,
-                y,
-            ],
-            Quadratic { x1, y1, x, y } => [
-                (last[0] + 2. * x1) / 3.,
-                (last[1] + 2. * y1) / 3.,
-                (x + 2. * x1) / 3.,
-                (y + 2. * y1) / 3.,
-                x,
-                y,
-            ],
-            CurveTo {
-                x1,
-                y1,
-                x2,
-                y2,
-                x,
-                y,
-            } => [x1, y1, x2, y2, x, y],
-            ClosePath => {
-                let path = paths.last_mut()?;
-                path.closed = true;
-                last = path.start.map(f64::from);
-                continue;
-            }
-        };
-        last = [c[4], c[5]];
-        paths.last_mut()?.cubics.push(c.map(|n| n as f32));
-    }
-    (!paths.is_empty()
-        && paths.iter().all(|p| {
-            !p.cubics.is_empty()
-                && p.start
-                    .iter()
-                    .chain(p.cubics.iter().flatten())
-                    .all(|v| v.is_finite())
-        }))
-    .then_some(paths)
+    ruvue_view::svg::motion_paths(&s)
 }
 fn next_color<'s>(p: &mut Parser<'s>) -> Option<&'s str> {
     let start = p.position();
@@ -362,6 +306,14 @@ mod tests {
         let p = paths("path('M0 0 l 5 0 Q 10 0 10 5 Z')").unwrap();
         assert!(p[0].closed);
         assert_eq!(p[0].cubics.len(), 2);
-        assert!(paths("path('M0 0 !')").is_none());
+        for invalid in [
+            "path('M0 0 !')",
+            "M0 0H1",
+            "path(M0 0H1)",
+            "path('M0 0H1', 'M0 0H2')",
+            "path('M0 0H1') extra",
+        ] {
+            assert!(paths(invalid).is_none(), "{invalid}");
+        }
     }
 }

@@ -225,8 +225,40 @@ fn component(p: &mut Parser<'_>, depth: usize, current: Option<Sample>) -> Parse
     {
         return Ok(color);
     }
+    literal(p)
+}
+
+fn literal(p: &mut Parser<'_>) -> Parsed<Sample> {
     Sample::literal(Color::parse(p).map_err(|_| ParseError::unexpected_token())?)
         .ok_or_else(ParseError::unexpected_token)
+}
+
+/// Consume one literal in a grammar that excludes currentColor and color-mix().
+pub fn parse_literal(p: &mut Parser<'_>) -> Parsed<(u32, u8)> {
+    Ok(literal(p)?.paint())
+}
+
+/// Consume one legacy RGBA stop, preserving the original floating-point alpha.
+/// With a theme, both light-dark() arguments must parse, but only the selected
+/// one has to be RGBA. Without a theme only a plain stop is accepted.
+pub fn parse_rgba_stop(p: &mut Parser<'_>, dark: Option<bool>) -> Parsed<([u8; 3], f32)> {
+    let color = if let Some(dark) = dark
+        && p.try_parse(|q| q.expect_function_matching("light-dark"))
+            .is_ok()
+    {
+        p.parse_nested_block(|q| {
+            let a = Color::parse(q)?;
+            q.expect_comma()?;
+            let b = Color::parse(q)?;
+            Ok(if dark { b } else { a })
+        })?
+    } else {
+        Color::parse(p)?
+    };
+    let Color::Rgba(c) = color else {
+        return Err(ParseError::unexpected_token());
+    };
+    Ok(([c.red, c.green, c.blue], c.alpha))
 }
 
 pub fn parse_component(p: &mut Parser<'_>) -> Parsed<(u32, u8)> {
@@ -252,6 +284,27 @@ pub fn parse_with_current(s: &str, (rgb, alpha): (u32, u8)) -> Option<(u32, u8)>
 #[cfg(test)]
 mod tests {
     use super::parse as color;
+    #[test]
+    fn literals_and_rgba_stops_have_distinct_grammars() {
+        use super::{Parser, parse_literal, parse_rgba_stop};
+        let stop = |s: &str, theme| {
+            Parser::new(s)
+                .parse_entirely(|p| parse_rgba_stop(p, theme))
+                .ok()
+        };
+        let pair = "light-dark(hsl(0, 100%, 50%), rgba(1,2,3,.125))";
+        assert_eq!(stop(pair, Some(true)), Some(([1, 2, 3], 0.125)));
+        assert_eq!(stop(pair, Some(false)), None);
+        assert_eq!(stop(pair, None), None);
+        assert_eq!(stop("light-dark(red, nonsense)", Some(false)), None);
+        assert_eq!(stop("light-dark(red, blue, green)", Some(true)), None);
+        assert_eq!(stop("currentColor", None), None);
+        let literal = |s: &str| Parser::new(s).parse_entirely(parse_literal).ok();
+        assert_eq!(literal("hsl(0, 100%, 50%)"), Some((0xff0000, 255)));
+        assert_eq!(literal("color-mix(in srgb, red, blue)"), None);
+        assert_eq!(literal("currentColor"), None);
+    }
+
     #[test]
     fn arbitrary_color_pairs_and_weights() {
         assert_eq!(color("oklch(54.6% 0.245 262.881)"), Some((0x155dfc, 255)));

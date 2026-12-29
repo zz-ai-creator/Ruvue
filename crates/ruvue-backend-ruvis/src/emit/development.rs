@@ -752,6 +752,10 @@ impl Program {
             // Only immutable RVUI rows share options. Watch and inspection
             // sessions deserialize owned JSON with their existing lifetimes.
             host = host
+                .replace(
+                    "Scene::new(size.0, size.1, 1.).unwrap()",
+                    "scene_for_template(size)",
+                )
                 .replace("std::rc::Rc<ImageSpec>", "std::sync::Arc<ImageSpec>")
                 .replace("std::rc::Rc<Template", "std::sync::Arc<Template")
                 .replace(

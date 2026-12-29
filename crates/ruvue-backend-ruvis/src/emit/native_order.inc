@@ -31,7 +31,7 @@
             let start = cursor.entry(parent).or_insert(0);
             if let Some(&pos) = positions.get(&d.key) {
                 let old = &self.mounted[&d.key];
-                if old.layout_parent != d.layout_parent || old.generation != d.generation {
+                if old.layout_parent() != &d.layout_parent || old.generation != d.generation {
                     return fallback(&mut self.profile, "orderIdentity");
                 }
                 if pos < *start {
@@ -45,7 +45,7 @@
         if affected.is_empty() { return Ok(true); }
         for key in &self.order {
             let node = &self.mounted[key];
-            if let Some((before, _)) = node.layout_parent.as_ref().and_then(|p| affected.get_mut(p)) {
+            if let Some((before, _)) = node.layout_parent().as_ref().and_then(|p| affected.get_mut(p)) {
                 before.push(node.handle);
             }
         }

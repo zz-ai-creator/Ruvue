@@ -16,10 +16,16 @@ fn attribute_sharing_follows_host_lifetime() {
         code.matches("block:&BLOCK_").count() + code.matches("block:SUBTREE_").count()
     );
     assert_eq!(blocks, code.matches("options:&OPTIONS_").count());
-    let dynamic = program.release_host("native", "software", "desktop", "");
+    let desktop = ruvue_backend_ruvis::desktop_host(true);
+    let dynamic = program.release_host("native", "software", "desktop", desktop);
     assert!(dynamic.contains("options: std::sync::Arc<TemplateOptions>"));
     assert!(dynamic.contains("options.entry(("));
-    let watch = program.development_host("native", "software", "desktop", "");
+    assert!(dynamic.contains("let mut scene = scene_for_template(size);"));
+    assert!(dynamic.contains("document().tree.mount_capacity"));
+    assert!(dynamic.contains("rows.len() > 32_768"));
+    assert!(dynamic.contains("b.list.is_some() || b.condition.is_some() || b.windowed"));
+    let watch = program.development_host("native", "software", "desktop", desktop);
+    assert!(!watch.contains("scene_for_template"));
     assert!(!watch.contains("struct TemplateOptions"));
     assert!(!watch.contains("decode_shared_measured"));
     assert!(!dynamic.contains("options:&OPTIONS_"));

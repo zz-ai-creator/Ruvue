@@ -83,12 +83,12 @@ impl Live {
         let mut propagate = Vec::with_capacity(self.order.len());
         // A fixed view has one key per template, already sorted. Check
         // lockstep identity before using a sequential scan for later passes.
-        for (i, (k, (stored, node))) in self.order.iter().zip(&self.mounted).enumerate() {
+        for (i, (k, (stored, node))) in self.order.iter().zip(self.mounted.iter()).enumerate() {
             let t = &self.specs[i];
             if k != stored || k.0 != i
                 || !k.row().is_empty()
                 || node.parent.as_ref().map(|p| p.0) != t.parent
-                || node.layout_parent != node.parent
+                || node.layout_parent() != &node.parent
             {
                 return None;
             }
@@ -547,8 +547,9 @@ impl Live {
         // A sparse update, including a lone node, still probes only its keys.
         let first = nodes[0];
         let last = nodes[nodes.len() - 1];
-        if nodes.len() >= 32 && last - first < nodes.len() * 12 {
-            let mut iter = self.mounted.range_mut(&self.order[first]..=&self.order[last]);
+        if nodes.len() >= 32 && last - first < nodes.len() * 12
+            && let MountTable::Keyed(map) = &mut self.mounted {
+            let mut iter = map.range_mut(&self.order[first]..=&self.order[last]);
             let mut next = first;
             for &i in nodes {
                 let (key, node) = iter.nth(i - next).ok_or("Missing fixed entry")?;

@@ -1,5 +1,4 @@
 use super::*;
-use cssparser::{Parser, Token};
 use std::path::PathBuf;
 
 struct Loader<'a> {
@@ -62,86 +61,21 @@ impl Loader<'_> {
         scope: Option<usize>,
         direct: bool,
     ) -> Result<()> {
-        let mut p = Parser::new(text);
-        loop {
-            let pos = p.position().byte_index();
-            let token = p.next();
-            let is_import =
-                matches!(&token, Ok(Token::AtKeyword(k)) if k.eq_ignore_ascii_case("import"));
-            // Named order statements may precede imports. Leave layer blocks to
-            // the normal stylesheet parser so later imports remain invalid.
-            if matches!(token,Ok(Token::AtKeyword(k)) if k.eq_ignore_ascii_case("layer")) {
-                while let Ok(t) = p.next() {
-                    if matches!(t, Token::Semicolon | Token::CurlyBracketBlock) {
-                        break;
-                    }
-                }
-                let end = p.position().byte_index();
-                if text[pos..end].ends_with(';') {
-                    self.rules.extend(css::parse(&text[pos..end], base + pos)?);
+        let mut pos = 0;
+        while let Some((consumed, prefix)) = css::sheet_prefix(&text[pos..], base + pos)? {
+            let at = base + pos;
+            pos += consumed;
+            let (path, layer) = match prefix {
+                css::SheetPrefix::LayerOrder(rules) => {
+                    self.rules.extend(rules);
                     continue;
                 }
-            }
-            if !is_import {
-                let file = self.stack.last().filter(|_| direct);
-                let mut recovery = css::Recovery::default();
-                if file.is_some() && std::env::var_os("RUVUE_CSS_TRACE").is_some() {
-                    recovery.trace =
-                        Some(|stage, offset| eprintln!("css-recovery {stage} {offset}"));
-                }
-                let (mut rules, mut frames) =
-                    css::sheet(&text[pos..], base + pos, file.map(|_| &mut recovery))?;
-                if let (Some(file), Some(first)) = (file, recovery.first) {
-                    css_diagnostics::warn(
-                        file,
-                        first.offset,
-                        format!(
-                            "CSS recovery skipped {} rules/selector branches and {} declarations. First issue: {}",
-                            recovery.rules, recovery.declarations, first.message
-                        ),
-                    );
-                }
-                for set in &mut frames {
-                    set.origin = self.stack.last().cloned();
-                    set.recover = direct;
-                }
-                self.frames[scope.is_some() as usize].extend(frames);
-                let warnings = direct.then(Default::default);
-                for rule in &mut rules {
-                    rule.css_warnings = warnings.clone();
-                    if rule.local_prefix.is_some() && scope.is_none() {
-                        return Err(Error::new(
-                            rule.byte,
-                            ":deep() and :global() require a scoped stylesheet",
-                        ));
-                    }
-                    rule.scope = if rule.local_prefix == Some(0) {
-                        None
-                    } else {
-                        scope
-                    };
-                    rule.origin = self.stack.last().cloned();
-                }
-                self.rules.extend(rules);
-                return Ok(());
-            }
-            let bad = || {
-                Error::new(
-                    base + pos,
-                    "Expected @import with a quoted CSS path and a semicolon before rules",
-                )
+                css::SheetPrefix::Import { path, layer } => (path, layer),
             };
-            let path = p.expect_string_cloned().map_err(|_| bad())?;
-            let layer = if p.try_parse(|p| p.expect_function_matching("layer")).is_ok() {
-                Some(p.parse_nested_block(css::layer_name).map_err(|_| bad())?)
-            } else {
-                None
-            };
-            p.expect_semicolon().map_err(|_| bad())?;
             let first = self.rules.len();
             let index = scope.is_some() as usize;
             let start = self.frames[index].len();
-            self.import(dir, &path, base + pos, scope, false)?;
+            self.import(dir, &path, at, scope, false)?;
             if let Some(name) = layer {
                 for set in &mut self.frames[index][start..] {
                     set.layer.splice(0..0, name.clone());
@@ -149,9 +83,49 @@ impl Loader<'_> {
                 for rule in &mut self.rules[first..] {
                     rule.layer.splice(0..0, name.clone());
                 }
-                self.rules.insert(first, css::marker(name, base + pos));
+                self.rules.insert(first, css::marker(name, at));
             }
         }
+        let file = self.stack.last().filter(|_| direct);
+        let mut recovery = css::Recovery::default();
+        if file.is_some() && std::env::var_os("RUVUE_CSS_TRACE").is_some() {
+            recovery.trace = Some(|stage, offset| eprintln!("css-recovery {stage} {offset}"));
+        }
+        let (mut rules, mut frames) =
+            css::sheet(&text[pos..], base + pos, file.map(|_| &mut recovery))?;
+        if let (Some(file), Some(first)) = (file, recovery.first) {
+            css_diagnostics::warn(
+                file,
+                first.offset,
+                format!(
+                    "CSS recovery skipped {} rules/selector branches and {} declarations. First issue: {}",
+                    recovery.rules, recovery.declarations, first.message
+                ),
+            );
+        }
+        for set in &mut frames {
+            set.origin = self.stack.last().cloned();
+            set.recover = direct;
+        }
+        self.frames[scope.is_some() as usize].extend(frames);
+        let warnings = direct.then(Default::default);
+        for rule in &mut rules {
+            rule.css_warnings = warnings.clone();
+            if rule.local_prefix.is_some() && scope.is_none() {
+                return Err(Error::new(
+                    rule.byte,
+                    ":deep() and :global() require a scoped stylesheet",
+                ));
+            }
+            rule.scope = if rule.local_prefix == Some(0) {
+                None
+            } else {
+                scope
+            };
+            rule.origin = self.stack.last().cloned();
+        }
+        self.rules.extend(rules);
+        Ok(())
     }
 }
 /// Check a public stylesheet even if no mounted component imports it yet.

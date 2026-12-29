@@ -16,7 +16,6 @@ syn = {version="2",features=["full","visit-mut"]}
 quote = "1"
 proc-macro2 = {version="1", features=["span-locations"]}
 sha2 = "0.10"
-cssparser = { version = "0.38", default-features = false }
 oxc_allocator = "=0.163.0"
 oxc_ast = "=0.163.0"
 oxc_ast_visit = "=0.163.0"

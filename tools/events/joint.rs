@@ -1109,3 +1109,52 @@ fn touch_lists_keep_start_target_across_move_capture_and_cancel() {
     assert!(!send(&mut scene, 7, End, 220.));
     assert_eq!(log.take().len(), 1);
 }
+
+#[test]
+fn input_indexes_track_rebinding_branch_removal_and_physical_reuse() {
+    for query_before in [false, true] {
+        let mut scene = ui::Scene::new(120, 80, 1.).unwrap();
+        let root = scene.root();
+        let mut append = || {
+            scene
+                .append(root, Style::default(), ui::Visual::Empty)
+                .unwrap()
+        };
+        let (branch, old, new, other) = (append(), append(), append(), append());
+        let tree = InputTree::default();
+        tree.reserve_elements(4);
+        let top = tree.mount(root, None).unwrap();
+        let owner = tree.mount(branch, Some(top)).unwrap();
+        let pseudo = tree.mount(old, Some(owner)).unwrap();
+        tree.retarget_input(old, owner);
+        if query_before {
+            assert_eq!(tree.current_handle(pseudo), Some(old));
+        }
+        assert_eq!(tree.rebind_handle(old, branch), None);
+        assert_eq!(tree.rebind_handle(old, new), Some(pseudo));
+        assert_eq!(tree.element(old), None);
+        assert_eq!(tree.input_target(new), Some(owner));
+        let retired = tree.mount(old, Some(top)).unwrap();
+        tree.remove(old);
+        assert_eq!(tree.current_handle(retired), None);
+        assert_eq!(tree.current_handle(pseudo), Some(new));
+        tree.reserve_elements(8);
+        let sibling = tree.mount(other, Some(top)).unwrap();
+        assert_eq!(tree.current_handle(sibling), Some(other));
+        tree.retarget_input(new, pseudo);
+        assert_eq!(tree.input_target(new), Some(pseudo));
+        tree.retarget_input(new, owner);
+        // The logical child lives at the physical root. Only the router
+        // knows it must be retired along with the logical branch.
+        tree.remove(branch);
+        assert_eq!(tree.current_handle(owner), None);
+        assert_eq!(tree.current_handle(pseudo), None);
+        assert_eq!(tree.input_target(new), None);
+        assert_eq!(tree.current_handle(sibling), Some(other));
+        let fresh = tree.mount(new, Some(top)).unwrap();
+        assert_ne!(fresh, pseudo);
+        assert_eq!(tree.input_target(new), Some(fresh));
+        assert_eq!(tree.current_handle(fresh), Some(new));
+        assert_eq!(tree.current_handle(pseudo), None);
+    }
+}

@@ -21,8 +21,6 @@ ruvis = { git = "https://github.com/zz-ai-creator/Ruvis.git", rev = "1e48f5220a5
 ruvue-runtime.workspace = true
 ruvue-quickjs = { version = "=0.2.2", path = "../ruvue-quickjs", optional = true }
 ruvue-v8 = { version = "=0.2.2", path = "../ruvue-v8", optional = true }
-serde = { version = "1", features = ["derive"] }
-serde_json.workspace = true
 
 [lints]
 workspace = true

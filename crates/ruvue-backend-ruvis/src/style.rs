@@ -306,9 +306,6 @@ struct Shadows {
     inset: Vec<(f32, String)>,
 }
 
-fn color_for_shadow(s: &str) -> Option<(u32, u8)> {
-    color(s)
-}
 fn box_shadows(s: &str, dark: bool, current: u32) -> Option<Shadows> {
     parse_shadows(s, dark, current, false)
 }
@@ -358,11 +355,7 @@ fn parse_shadows(s: &str, dark: bool, current: u32, filter: bool) -> Option<Shad
                     .is_ok()
                 {
                     let pair = layer.parse_nested_block(|pair| {
-                        pair.parse_comma_separated(|v| {
-                            let start = v.position();
-                            cssparser_color::Color::parse(v).map_err(|_| error())?;
-                            color_for_shadow(v.slice_from(start).trim()).ok_or_else(error)
-                        })
+                        pair.parse_comma_separated(perceptual::parse_literal)
                     })?;
                     if pair.len() != 2 || color.is_some() {
                         return Err(error());
@@ -6720,6 +6713,20 @@ mod selector_list_tests {
         assert_eq!(style.layout["padding.right"], "length(7.0)");
         assert_eq!(style.layout["margin.right"], "length(11.0)");
         assert_eq!(style.radii, [0., 5., 0., 0.]);
+    }
+
+    #[test]
+    fn shadow_requires_two_supported_light_dark_literals() {
+        let css = "0 1px light-dark(hsl(0, 100%, 50%), rgba(1,2,3,.5))";
+        assert_eq!(box_shadows(css, false, 0).unwrap().motion[0].1, 0xff0000ff);
+        assert_eq!(box_shadows(css, true, 0).unwrap().motion[0].1, 0x01020380);
+        for invalid in [
+            "0 0 light-dark(red)",
+            "0 0 light-dark(red, currentColor)",
+            "0 0 light-dark(red, color-mix(in srgb, red, blue))",
+        ] {
+            assert!(box_shadows(invalid, false, 0).is_none(), "{invalid}");
+        }
     }
 
     #[test]

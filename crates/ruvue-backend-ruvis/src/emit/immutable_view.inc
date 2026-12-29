@@ -8,16 +8,38 @@ struct TemplateTree {
     specs: std::sync::OnceLock<ViewTable<Template>>,
     password: bool,
     windowed: bool,
+    mount_capacity: usize,
 }
 impl TemplateTree {
     fn new(rows: Vec<rvui::SharedNode>) -> Self {
         Self {
+            // Use a hint only for immutable trees with a known expansion.
+            // Repeats, conditional branches and windows use normal growth.
+            // Larger scenes still grow normally beyond the renderer hint limit.
+            mount_capacity: if rows.len() > 32_768 || rows.iter().any(|n| {
+                let b = &n.bindings;
+                b.list.is_some() || b.condition.is_some() || b.windowed
+            }) { 0 } else { rows.len() },
             password: rows.iter().any(|n| n.bindings.password),
             windowed: rows.iter().any(|n| n.bindings.windowed),
             rows: std::sync::Mutex::new(rows),
             specs: std::sync::OnceLock::new(),
         }
     }
+}
+// Older pinned renderers expose only Scene::new. Rust resolves an inherent
+// constructor first when the renderer supports layout preallocation.
+#[allow(dead_code)]
+trait SceneCapacity: Sized {
+    fn with_capacity(width: u32, height: u32, scale: f32, nodes: usize) -> Result<Self, ui::Error>;
+}
+impl SceneCapacity for Scene {
+    fn with_capacity(width: u32, height: u32, scale: f32, _: usize) -> Result<Self, ui::Error> {
+        Self::new(width, height, scale)
+    }
+}
+fn scene_for_template(size: (u32, u32)) -> Scene {
+    Scene::with_capacity(size.0, size.1, 1., document().tree.mount_capacity).unwrap()
 }
 fn templates() -> ViewTable<Template> {
     let tree = &document().tree;
