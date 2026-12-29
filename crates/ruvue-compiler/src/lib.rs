@@ -503,6 +503,60 @@ pub struct RustComponentAbi {
     pub inputs: BTreeMap<String, ruvue_view::Type>,
     pub events: BTreeMap<String, Vec<ruvue_view::Type>>,
 }
+impl RustComponentAbi {
+    /// Public listener parameters in call order. Replace DOM transport slots
+    /// before grouping the fields of the optional second record argument.
+    pub fn handler_arguments(&self) -> impl Serialize + '_ {
+        use ruvue_view::Type;
+        #[derive(Serialize)]
+        #[serde(untagged)]
+        enum Argument<'a> {
+            Type(&'a str),
+            Record { fields: Vec<(&'a str, &'a str)> },
+        }
+        let rust = |ty: &Type| match ty {
+            Type::Bool => "bool",
+            Type::Int => "i32",
+            Type::F32 => "f32",
+            Type::F64 => "f64",
+            Type::String => "String",
+            Type::Strings => "Vec<String>",
+            Type::StringPairs => "Vec<(String, String)>",
+            Type::Rows => "Rows",
+        };
+        self.events
+            .iter()
+            .map(|(name, types)| {
+                let fields = self.event_records.get(name);
+                let positional = if fields.is_some() { 1 } else { types.len() };
+                let mut args: Vec<_> = types
+                    .iter()
+                    .take(positional)
+                    .enumerate()
+                    .map(|(i, ty)| {
+                        let interface = self
+                            .event_objects
+                            .get(name)
+                            .filter(|(index, _)| *index == i)
+                            .map(|(_, interface)| interface.as_str());
+                        Argument::Type(interface.unwrap_or_else(|| rust(ty)))
+                    })
+                    .collect();
+                if let Some(fields) = fields {
+                    args.push(Argument::Record {
+                        fields: fields
+                            .iter()
+                            .zip(types.iter().skip(1))
+                            .map(|(key, ty)| (key.as_str(), rust(ty)))
+                            .collect(),
+                    });
+                }
+                (name, args)
+            })
+            .collect::<BTreeMap<_, _>>()
+    }
+}
+
 #[derive(Debug, Default, Clone, Serialize)]
 pub struct RustNames {
     pub props: BTreeMap<String, String>,

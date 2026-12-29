@@ -25,10 +25,12 @@ fn metadata(manifest: &Path, full: bool) -> Result<Value> {
     }
     let out = cmd.output()?;
     if !out.status.success() {
-        return Err(String::from_utf8_lossy(&out.stderr)
-            .trim()
-            .to_string()
-            .into());
+        let detail = String::from_utf8_lossy(&out.stderr);
+        let message = detail.trim();
+        if message.contains("package collision in the lockfile") && message.contains("ruvis v") {
+            return Err(format!("{message}\nUse one Ruvis source for the application, the ruvue facade and the preview. Point direct path dependencies at the same vendor/ruvis/crates/ruvis. A Git patch cannot redirect a path dependency.").into());
+        }
+        return Err(message.to_owned().into());
     }
     Ok(serde_json::from_slice(&out.stdout)?)
 }
@@ -185,6 +187,61 @@ trait Commands {
     fn inspect_export(&self, tag: &str) -> Result<Value>;
     fn execute(&self, base: &Options) -> Result<Value>;
 }
+fn component_contract(api: &ruvue_compiler::ComponentApi) -> Value {
+    let mut contract = json!(api);
+    if let Some(abi) = &api.rust_abi {
+        contract["rustAbi"]["handlerArguments"] = json!(abi.handler_arguments());
+    }
+    contract
+}
+
+// Report declaration sites, not computed values. Application rules, media
+// and live state can still override any of these when the component mounts.
+fn style_sources(component: &ruvue_compiler::Component, file: &Path) -> Vec<Value> {
+    let mut sources = Vec::new();
+    for rule in &component.styles {
+        let mut declarations = Vec::new();
+        for d in &rule.values {
+            let property = d.name.as_str();
+            if !property.starts_with("--")
+                && !d.source.contains("var(")
+                && !matches!(
+                    property,
+                    "display"
+                        | "min-width"
+                        | "min-height"
+                        | "max-width"
+                        | "max-height"
+                        | "width"
+                        | "height"
+                        | "overflow"
+                        | "overflow-x"
+                        | "overflow-y"
+                        | "flex"
+                        | "flex-grow"
+                        | "flex-shrink"
+                        | "flex-basis"
+                        | "margin"
+                        | "padding"
+                        | "gap"
+                )
+            {
+                continue;
+            }
+            declarations.push(json!({
+                "name":property, "value":d.source, "byte":d.byte, "important":d.important
+            }));
+        }
+        if !declarations.is_empty() {
+            sources.push(json!({
+                "source":rule.origin.as_deref().unwrap_or(file), "scoped":rule.scope.is_some(),
+                "byte":rule.byte, "selectorKey":rule.class, "declarations":declarations
+            }));
+        }
+    }
+    sources
+}
+
 impl Commands for Project {
     fn inspect_export(&self, tag: &str) -> Result<Value> {
         let owner = self.package();
@@ -214,12 +271,13 @@ impl Commands for Project {
         };
         let file = &package.exports[name];
         let src = fs::read_to_string(file)?;
-        let api = self
+        let component = self
             .compile_source(file, &src)
-            .map_err(|e| format!("{}: {}", file.display(), e.message))?
-            .public_api();
+            .map_err(|e| format!("{}: {}", file.display(), e.message))?;
+        let api = component_contract(&component.public_api());
+        let styles = style_sources(&component, file);
         Ok(
-            json!({"name":name,"package":package.name,"version":package.version,"specifier":alias,"source":file,"api":api}),
+            json!({"name":name,"package":package.name,"version":package.version,"specifier":alias,"source":file,"api":api,"styleSources":styles}),
         )
     }
     fn execute(&self, base: &Options) -> Result<Value> {
@@ -240,7 +298,7 @@ impl Commands for Project {
                     .compile_source(file, &fs::read_to_string(file)?)
                     .map_err(|e| e.message)?
                     .public_api();
-                let mut entry = export_info(alias, key, "component", json!(api));
+                let mut entry = export_info(alias, key, "component", component_contract(&api));
                 if api.rust_abi.is_some() && !key.contains('/') {
                     let dep = owner
                         .rust_names
@@ -366,6 +424,10 @@ impl Commands for Project {
         {
             return Ok(if o.tag.as_deref() == Some("assets") {
                 json!({"assets":self.assets()?})
+            } else if o.command == "inspect" && c.entry.is_some() {
+                let mut info = self.info()?;
+                info["rustHosts"] = direct_dependencies(&o, None)?.inspection(&o);
+                info
             } else {
                 self.info()?
             });
@@ -555,12 +617,46 @@ pub fn native_dependencies(
         return Ok(toml::Table::new());
     };
     let names = ruvue_build::bindings::dependencies(project, imports)?;
-    direct_dependencies(o, Some(&names))
+    Ok(direct_dependencies(o, Some(&names))?.extra)
 }
 
-pub fn direct_dependencies(o: &Options, names: Option<&BTreeSet<String>>) -> Result<toml::Table> {
+#[derive(Default)]
+pub struct HostDependencies {
+    pub extra: toml::Table,
+    pub facade: Option<String>,
+    declared: Vec<String>,
+    renderer_manifests: BTreeSet<String>,
+}
+
+impl HostDependencies {
+    fn inspection(&self, o: &Options) -> Value {
+        // Keep the Cargo side visible even when the selected preview checkout
+        // fails validation. Actual host generation still requires resolve().
+        let (manifest, error) = match ruvue_build::Renderer::resolve(o.ruvis_path.as_deref()) {
+            Ok(renderer) => (renderer.root.map(|root| root.join("Cargo.toml")), None),
+            Err(error) => (None, Some(error.to_string())),
+        };
+        json!({
+            "application": {"directCrates":self.declared,"rendererManifests":self.renderer_manifests},
+            "preview": {
+                "runtime": "ruvue_runtime",
+                "renderer": "ruvis",
+                "rendererManifest": manifest,
+                "rendererError": error,
+                "facade": self.facade,
+                "forwardedCrates": self.extra.keys().collect::<Vec<_>>(),
+                "desktop": false
+            }
+        })
+    }
+}
+
+pub fn direct_dependencies(
+    o: &Options,
+    names: Option<&BTreeSet<String>>,
+) -> Result<HostDependencies> {
     let Some(project) = &o.project else {
-        return Ok(toml::Table::new());
+        return Ok(HostDependencies::default());
     };
     let pkg = project.package();
     let data = metadata(&pkg.root.join("Cargo.toml"), true)?;
@@ -571,7 +667,7 @@ pub fn direct_dependencies(o: &Options, names: Option<&BTreeSet<String>>) -> Res
         .find(|n| n["id"] == project.id)
         .ok_or("Missing Cargo root")?;
     let packages = data["packages"].as_array().unwrap();
-    let mut dependencies = toml::Table::new();
+    let mut dependencies = HostDependencies::default();
     for dep in node["deps"].as_array().unwrap() {
         let name = field(dep, "name")?;
         if !dep["dep_kinds"]
@@ -582,15 +678,46 @@ pub fn direct_dependencies(o: &Options, names: Option<&BTreeSet<String>>) -> Res
         {
             continue;
         }
-        if names.is_some_and(|set| !set.contains(name))
-            || names.is_none() && matches!(name, "ruvue" | "ruvue_runtime" | "ruvis" | "ruvue_host")
-        {
+        if names.is_some_and(|set| !set.contains(name)) {
             continue;
         }
         let target = packages
             .iter()
             .find(|p| p["id"] == dep["pkg"])
             .ok_or("No Cargo dependency")?;
+        if names.is_none() {
+            dependencies.declared.push(name.to_owned());
+            if o.command == "inspect" {
+                // Only report the selected application's own Ruvis or the
+                // one behind its facade. Other workspace members can differ.
+                let renderer = match field(target, "name")? {
+                    "ruvis" => Some(target),
+                    "ruvue" => data["resolve"]["nodes"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .find(|n| n["id"] == dep["pkg"])
+                        .and_then(|n| n["deps"].as_array())
+                        .and_then(|edges| edges.iter().find(|edge| edge["name"] == "ruvis"))
+                        .and_then(|edge| packages.iter().find(|p| p["id"] == edge["pkg"])),
+                    _ => None,
+                };
+                if let Some(pkg) = renderer {
+                    dependencies
+                        .renderer_manifests
+                        .insert(field(pkg, "manifest_path")?.into());
+                }
+            }
+            // Cargo's edge name is the Rust identifier, including a possible
+            // rename. Match the actual package before reserving that name.
+            if field(target, "name")? == "ruvue" {
+                dependencies.facade = Some(name.to_owned());
+                continue;
+            }
+            if matches!(name, "ruvue_runtime" | "ruvis" | "ruvue_host") {
+                continue;
+            }
+        }
         let mut spec = toml::Table::new();
         spec.insert("package".into(), field(target, "name")?.into());
         let origin = target["source"].as_str().unwrap_or("");
@@ -625,7 +752,9 @@ pub fn direct_dependencies(o: &Options, names: Option<&BTreeSet<String>>) -> Res
             "features".into(),
             toml::Value::try_from(&resolved["features"])?,
         );
-        dependencies.insert(name.into(), toml::Value::Table(spec));
+        dependencies
+            .extra
+            .insert(name.into(), toml::Value::Table(spec));
     }
     Ok(dependencies)
 }
@@ -714,6 +843,48 @@ fn export_info(alias: &str, key: &str, kind: &str, api: Value) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn handler_arguments_use_dom_interfaces_and_keep_record_boundaries() {
+        let source = r#"<template><div/></template><script lang="rust">
+            struct Models { model_value: Option<String> }
+            struct Data { value: String, edited: bool }
+            enum Emit { Click(PointerEvent), Key(String,KeyboardEvent), Change(InputEvent, Data), Options(String, Vec<String>), Clear }
+        </script>"#;
+        let api = ruvue_compiler::compile(source, Path::new("."))
+            .unwrap()
+            .public_api();
+        let contract = component_contract(&api);
+        assert_eq!(contract["emits"]["click"], json!(["String"]));
+        let args = &contract["rustAbi"]["handlerArguments"];
+        assert_eq!(args["click"], json!(["PointerEvent"]));
+        assert_eq!(args["key"], json!(["String", "KeyboardEvent"]));
+        assert_eq!(args["options"], json!(["String", "Vec<String>"]));
+        assert_eq!(args["clear"], json!([]));
+        assert_eq!(args["update:modelValue"], json!(["String"]));
+        assert_eq!(args["change"][0], "InputEvent");
+        let fields = args["change"][1]["fields"].as_array().unwrap();
+        assert_eq!(fields.len(), 2);
+        assert!(fields.contains(&json!(["value", "String"])));
+        assert!(fields.contains(&json!(["edited", "bool"])));
+    }
+
+    #[test]
+    fn inspection_reports_style_sources_without_inferring_defaults() {
+        let source = r#"<template><div class="divider"/></template>
+            <style scoped>.divider { flex-grow: 0; --accent: red; color: var(--accent) }</style>
+            <style>.divider { min-width: 250px }</style>"#;
+        let component = ruvue_compiler::compile(source, Path::new(".")).unwrap();
+        let rules = style_sources(&component, Path::new("Item.rv"));
+        assert_eq!(rules.len(), 2);
+        assert_eq!(rules[0]["scoped"], true);
+        assert_eq!(rules[0]["source"], "Item.rv");
+        assert_eq!(rules[0]["declarations"][0]["name"], "flex-grow");
+        assert_eq!(rules[0]["declarations"][1]["name"], "--accent");
+        assert_eq!(rules[0]["declarations"][2]["value"], "var(--accent)");
+        assert_eq!(rules[1]["scoped"], false);
+        assert_eq!(rules[1]["declarations"][0]["value"], "250px");
+    }
 
     #[test]
     fn native_import_reuses_local_host_package_and_unions_features() {

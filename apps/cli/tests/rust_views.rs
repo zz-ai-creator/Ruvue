@@ -512,6 +512,120 @@ fn native_rejection_includes_the_import_chain() {
     );
 }
 
+fn runtime_project(alias: &str) -> Fixture {
+    let f = Fixture::new();
+    let path = root().join("crates/ruvue");
+    fs::write(
+        f.0.join("Cargo.toml"),
+        format!(
+            r#"[workspace]
+[package]
+name = "runtime-route"
+version = "0.1.0"
+edition = "2024"
+[package.metadata.ruvue]
+entry = "App.rv"
+[dependencies]
+{alias} = {{ package = "ruvue", path = {path:?}, default-features = false }}
+"#
+        ),
+    )
+    .unwrap();
+    fs::create_dir(f.0.join("src")).unwrap();
+    fs::write(f.0.join("src/main.rs"), "fn main() {}").unwrap();
+    fs::write(
+        f.0.join("App.rv"),
+        format!(r#"<template><window width="180px" height="80px"><text>{{{{ n }}}}</text></window></template>
+<script lang="rust">
+struct State {{ n: i32 }}
+fn init() -> State {{
+    let viewport = ::{alias}::ruvue_runtime::tasks::WebSource::Viewport;
+    let _: {alias}::ruvue_runtime::tasks::WebSource = viewport;
+    State {{ n: viewport as i32 }}
+}}
+</script>"#),
+    )
+    .unwrap();
+    f
+}
+
+#[test]
+fn project_inspection_distinguishes_cargo_and_preview_runtime_names() {
+    for alias in ["ruvue", "renamed_ui"] {
+        let f = runtime_project(alias);
+        let info = invoke(&f.0, &["inspect", "project"], true);
+        let hosts = &info["rustHosts"];
+        assert_eq!(
+            hosts["application"]["directCrates"],
+            serde_json::json!([alias])
+        );
+        assert_eq!(hosts["preview"]["facade"], alias);
+        assert_eq!(hosts["preview"]["runtime"], "ruvue_runtime");
+        assert_eq!(hosts["preview"]["forwardedCrates"], serde_json::json!([]));
+        let manifests = hosts["application"]["rendererManifests"]
+            .as_array()
+            .unwrap();
+        assert_eq!(manifests.len(), 1);
+        assert!(Path::new(manifests[0].as_str().unwrap()).is_file());
+        assert!(hosts["preview"]["rendererError"].is_null());
+        assert!(Path::new(hosts["preview"]["rendererManifest"].as_str().unwrap()).is_file());
+        let invalid = invoke(
+            &f.0,
+            &["inspect", "project", "--ruvis-path", "missing"],
+            true,
+        );
+        let invalid = &invalid["rustHosts"];
+        assert_eq!(invalid["application"], hosts["application"]);
+        assert!(invalid["preview"]["rendererManifest"].is_null());
+        assert!(
+            invalid["preview"]["rendererError"]
+                .as_str()
+                .unwrap()
+                .contains("missing")
+        );
+    }
+}
+
+#[test]
+#[ignore = "Builds a native Rust preview with a local Ruvis checkout"]
+fn native_preview_resolves_runtime_reexports_without_a_direct_runtime_dependency() {
+    let mut pixels = None;
+    for alias in ["ruvue", "renamed_ui"] {
+        let f = runtime_project(alias);
+        let output = f.0.join("preview.png");
+        let result = invoke(
+            &f.0,
+            &[
+                "render",
+                "--backend",
+                "ruvis",
+                "--output",
+                output.to_str().unwrap(),
+            ],
+            true,
+        );
+        assert_eq!(result["width"], 180);
+        let executable = Path::new(result["executable"].as_str().unwrap());
+        assert_eq!(
+            result["executableDirectory"],
+            serde_json::json!(executable.parent())
+        );
+        #[cfg(windows)]
+        {
+            let icu = executable.with_file_name("icudtl.dat");
+            assert_eq!(
+                result["toolchain"]["host"]["icuData"]["bytes"],
+                icu.metadata().unwrap().len()
+            );
+        }
+        let image = fs::read(output).unwrap();
+        assert!(image.starts_with(b"\x89PNG\r\n\x1a\n"));
+        if let Some(first) = pixels.replace(image.clone()) {
+            assert_eq!(first, image);
+        }
+    }
+}
+
 #[test]
 #[ignore = "Builds real Rust behavior hosts"]
 fn rust_counter_real_hosts() {

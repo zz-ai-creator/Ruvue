@@ -16,6 +16,10 @@ pub(super) fn restored(host: &Path, hash: &str) -> Option<PathBuf> {
     for name in ["main.rs", "Cargo.toml"] {
         matches(name, host.join(name))?;
     }
+    let api = host.join("ruvue_api.rs");
+    if api.exists() || expected.contains_key("ruvue_api.rs") {
+        matches("ruvue_api.rs", api)?;
+    }
     let binary = root.join(format!("{hash}.exe"));
     matches("exe", binary.clone())?;
     #[cfg(windows)]

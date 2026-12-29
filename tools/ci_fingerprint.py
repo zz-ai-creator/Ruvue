@@ -245,6 +245,9 @@ def stage_hosts(hosts):
         else:
             index = {n: digest((binary.parent / n).read_bytes())
                      for n in ("main.rs", "Cargo.toml", "Cargo.lock")}
+            api = binary.with_name("ruvue_api.rs")
+            if api.is_file():
+                index["ruvue_api.rs"] = digest(api.read_bytes())
         data = binary.read_bytes()
         index["exe"] = digest(data)
         icu = binary.with_name("icudtl.dat").read_bytes()

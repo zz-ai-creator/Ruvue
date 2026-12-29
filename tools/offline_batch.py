@@ -34,6 +34,8 @@ def expected(exe, frame):
     raw, err, seconds = run([exe, encode(frame["options"]).decode()], encode(frame["view"]),
                             env=dict(os.environ, RUVUE_VIEW_STDIN="1"))
     value = json.loads(raw)
+    if frame["options"].get("command") == "test":
+        require(value.get("ok") is True and value.get("diagnostics") == [] and value.get("steps"), value)
     require(value.get("ok", True) and all(s["ok"] for s in value.get("steps", [])), value)
     return value, err, seconds
 

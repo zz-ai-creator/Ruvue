@@ -840,7 +840,7 @@ fn execute_options(opts: Json, closing: &mut Option<std::time::Instant>) -> Chec
                     }
                 }
             }
-            Ok(json!({"version":1,"steps":results,"events":app.events}))
+            Ok(json!({"ok":true,"diagnostics":[],"version":1,"steps":results,"events":app.events}))
         }
         _ => Err("Unknown preview operation".into()),
     }

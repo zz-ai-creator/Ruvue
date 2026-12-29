@@ -10,6 +10,12 @@ English · [Chinese (Simplified)](cli.zh-CN.md)
 
 `ruvue new desk` creates a Rust counter without a script engine. Use `ruvue new desk --lang ts` or `--lang js` for QuickJS, adding `--engine v8` to select V8. Use `--git URL` to source the Ruvue dependencies from Git. Commit Cargo.lock to pin the revision. For direct Cargo builds of the Rust starter, run `ruvue prepare` before `cargo run` and after source edits. Existing projects keep their script language.
 
+Use `ruvue inspect project --json` to compare the application’s direct Cargo crate names with those forwarded to native Rust previews under `rustHosts`. The preview exposes the selected runtime through the project’s Ruvue crate name, including aliases. A view can use `ruvue::ruvue_runtime::tasks::WebSource` without adding another runtime dependency. Offline rendering does not provide desktop window APIs. Compare `application.rendererManifests` with `preview.rendererManifest` to see which Ruvis sources each host uses. If snapshot validation fails, `preview.rendererError` explains why. Rendering still requires a validated snapshot.
+
+For Rust listeners, read `api.rustAbi.handlerArguments` in argument order. A forwarded click takes a `PointerEvent`, even when `api.emits` shows the string transport slot. A record argument lists its named `fields` in ABI order. `inspect` also lists `styleSources` for custom properties, variable uses, box dimensions, flex sizing, spacing and overflow. Source paths, byte offsets and selector keys describe declarations. Active media, state and inheritance determine the final style. A null `default` means no static default was declared. Rust code can still supply a runtime default.
+
+On a successful offline scenario the raw host returns `ok: true`, empty `diagnostics`, `steps`, `events` and `version`. The CLI adds build diagnostics and `executableDirectory`, which is the base for executable-relative resources. Check the process exit status as well as the scenario result.
+
 Configure a [Cargo source package](source-packages.md). Inspect the program with `ruvue ir FILE --json`.
 
 [Interaction and automation protocol](automation.md)

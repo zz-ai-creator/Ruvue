@@ -21,7 +21,9 @@ pub(crate) struct Style {
     #[serde(skip)]
     pub(crate) origins: Option<Arc<Vec<(String, usize)>>>,
     #[serde(skip)]
-    pub(crate) flex_declaration: Option<usize>,
+    // Winning direction, wrap and line-count sources. Use one-based offsets
+    // so a missing longhand costs no extra allocation or discriminant.
+    flex_sources: [usize; 3],
     #[serde(skip)]
     computed_lengths: BTreeMap<String, String>,
     #[serde(skip)]
@@ -1275,6 +1277,9 @@ impl Style {
         if !self.block_container() {
             return;
         }
+        // A synthetic line uses flex internally. Its layout is not proof
+        // that the author's flex declarations had an effect.
+        self.flex_sources = [0; 3];
         let justify = match self.resolved_align() {
             "Center" => "CENTER",
             "Right"
@@ -2269,12 +2274,6 @@ impl Style {
                 })
                 .map(|_| style.clone());
             let result = (|| -> Result<(), Error> {
-                if matches!(
-                    d.name.as_str(),
-                    "flex-direction" | "flex-wrap" | "flex-flow" | "flex-line-count"
-                ) {
-                    style.flex_declaration = Some(d.byte);
-                }
                 if node.tag == "span"
                     && !matches!(
                         d.name.as_str(),
@@ -3200,6 +3199,21 @@ impl Style {
                     continue;
                 }
                 return Err((at, message));
+            }
+            // Only successfully applied declarations can support or trigger
+            // RV9101. A later longhand can override just half of flex-flow.
+            match d.name.as_str() {
+                "flex-direction" => style.flex_sources[0] = d.byte + 1,
+                "flex-wrap" => style.flex_sources[1] = d.byte + 1,
+                "flex-line-count" => style.flex_sources[2] = d.byte + 1,
+                "flex-flow" => {
+                    for (i, name) in layout_longhands("flex-flow").iter().enumerate() {
+                        if active_fields.is_empty() || active_fields.contains(name) {
+                            style.flex_sources[i] = d.byte + 1;
+                        }
+                    }
+                }
+                _ => {}
             }
             if corner_radius(&d.name) || edges::property(&d.name) {
                 native_frame = false;
@@ -4540,6 +4554,11 @@ impl Style {
         };
         self.layout.insert(field, value);
         Some(())
+    }
+    pub(crate) fn flex_declarations(&self) -> impl Iterator<Item = usize> {
+        self.flex_sources
+            .into_iter()
+            .filter_map(|at| at.checked_sub(1))
     }
     pub(crate) fn explicit_flex(&self) -> bool {
         self.layout

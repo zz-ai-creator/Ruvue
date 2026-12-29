@@ -650,6 +650,7 @@ fn execute_one(o: &Options, pool: Option<&mut OfflinePool>) -> Result<Value> {
                 result["desktopProbe"] = true.into();
             }
             result["executable"] = json!(binary);
+            result["executableDirectory"] = json!(binary.parent());
             result["cached"] = cached.into();
             result["hostCache"] = cache_info;
             if rust {
@@ -679,7 +680,15 @@ fn execute_one(o: &Options, pool: Option<&mut OfflinePool>) -> Result<Value> {
                     }
                     let data: Value = serde_json::from_slice(&output.stdout)?;
                     for (key, v) in data.as_object().ok_or("Invalid Ruvis response")? {
-                        result[key] = v.clone()
+                        if key == "diagnostics" {
+                            let entries = v.as_array().ok_or("Invalid Ruvis diagnostics")?;
+                            result[key]
+                                .as_array_mut()
+                                .ok_or("Missing CLI diagnostics")?
+                                .extend(entries.iter().cloned());
+                        } else {
+                            result[key] = v.clone();
+                        }
                     }
                     Ok(result)
                 };
@@ -746,6 +755,21 @@ fn execute_one(o: &Options, pool: Option<&mut OfflinePool>) -> Result<Value> {
         }
     }
     Ok(result)
+}
+
+fn rust_api(desktop: bool, engine: &str) -> String {
+    let mut api = String::from(
+        "pub use ruvis;\npub use ruvue_runtime;\n\
+         pub use ruvue_runtime::{Handle, app, events, graphics, serde, serde_json, surface};\n\
+         pub use ruvue_runtime::images::{ImageLoader, external_image, set_image_loader};\n",
+    );
+    if desktop {
+        api.push_str("pub type Context = ruvue_runtime::NativeContext<ruvis::desktop::Wake>;\n");
+    }
+    if matches!(engine, "quickjs" | "v8") {
+        writeln!(api, "pub use ruvue_{engine};").unwrap();
+    }
+    api
 }
 
 fn source(
@@ -1461,13 +1485,22 @@ fn build(
     for a in assets {
         digest.update(serde_json::to_vec(&(&a.key, &a.mode, &a.sha256))?);
     }
-    let extra = if rust.is_some() {
-        packages::direct_dependencies(o, None)?
+    let (extra, facade) = if rust.is_some() {
+        let deps = packages::direct_dependencies(o, None)?;
+        (deps.extra, deps.facade)
     } else if let Some(bindings) = imports.filter(|v| !v.is_empty()) {
-        packages::native_dependencies(o, bindings)?
+        (packages::native_dependencies(o, bindings)?, None)
     } else {
-        toml::Table::new()
+        (toml::Table::new(), None)
     };
+    // Cargo puts a sibling library in the binary's extern prelude. Re-export
+    // the exact runtime and renderer already selected for this host, without
+    // pulling the application's desktop features into offline rendering.
+    let facade = facade.map(|name| (name, rust_api(!ui_only, engine)));
+    if let Some(api) = &facade {
+        digest.update(b"rust-host-api-v1");
+        digest.update(serde_json::to_vec(api)?);
+    }
     if !extra.is_empty() {
         digest.update(serde_json::to_vec(&extra)?);
     }
@@ -1575,6 +1608,9 @@ ruvis={{path={},{defaults}features={feature_list}}}
             "network-images=[\"ruvue-runtime/network-images\"]"
         )?;
     }
+    if let Some((name, _)) = &facade {
+        writeln!(manifest, "[lib]\nname={name:?}\npath=\"ruvue_api.rs\"")?;
+    }
     let aliases = packages::merge_native(&mut manifest, extra)?;
     if let Some(path) = ruvis {
         writeln!(
@@ -1621,7 +1657,10 @@ ruvis={{path={},{defaults}features={feature_list}}}
     } else {
         None
     };
-    let source_changed = builder::update_changed(&host.join("main.rs"), &unit)?;
+    let mut source_changed = builder::update_changed(&host.join("main.rs"), &unit)?;
+    if let Some((_, api)) = &facade {
+        source_changed |= builder::update_changed(&host.join("ruvue_api.rs"), api)?;
+    }
     if (kind == HostSource::AssembledModules || kind == HostSource::Pooled && fingerprint.is_some())
         && assets.is_empty()
         && let Some(binary) = prepare::restored(&host, &hash)

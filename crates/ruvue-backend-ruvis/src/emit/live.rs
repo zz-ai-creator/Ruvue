@@ -2976,22 +2976,39 @@ fn compile_inner(
             }
         }
     }
-    // Conditional flex layouts can use these declarations in other variants.
-    let mut layout_warnings = Vec::new();
-    let mut warned = BTreeSet::new();
+    // One selector list or component stylesheet can apply to both flex and
+    // block containers. Aggregate by the graph-wide declaration offset, not
+    // by the first matching node. Only a variant where this same declaration
+    // survives the cascade can establish that it is used.
+    let mut flex_uses = BTreeMap::<usize, bool>::new();
     for node in &ui.nodes {
-        if !node.live_styles.iter().all(|s| s.block_container()) {
+        if node.style_owner != node.id
+            && Arc::ptr_eq(&node.live_styles, &ui.nodes[node.style_owner].live_styles)
+        {
             continue;
         }
-        for at in node.live_styles.iter().filter_map(|s| s.flex_declaration) {
-            if warned.insert(at) {
-                layout_warnings.push(diagnostic(
-                    at,
-                    "Flex container properties have no effect on a block container".into(),
-                ));
+        for style in node.live_styles.iter() {
+            for at in style.flex_declarations() {
+                let used = match style.layout.get("display").map(String::as_str) {
+                    Some("Display::Block") => false,
+                    // Internal panels use the engine's flex default.
+                    Some("Display::Flex") | None => true,
+                    _ => continue,
+                };
+                *flex_uses.entry(at).or_default() |= used;
             }
         }
     }
+    let layout_warnings = flex_uses
+        .into_iter()
+        .filter(|&(_, used)| !used)
+        .map(|(at, _)| {
+            diagnostic(
+                at,
+                "Flex container properties have no effect on a block container".into(),
+            )
+        })
+        .collect();
     let mut script_data = serde_json::Value::Null;
     let deferred = deferred || c.rust.is_some();
     let mut out = if deferred {

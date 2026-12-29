@@ -7,11 +7,6 @@ fn preview_current(value: Option<ui::AriaCurrent>) -> Option<&'static str> {
 }
 fn preview_role(role: &Role, source_tag:Option<&str>) -> (&'static str, Option<bool>) {
     match role {
-        Role::Grid(_) => ("Grid", None),
-        Role::Row(_) => ("Row", None),
-        Role::Cell(_) => ("Cell", None),
-        Role::RowHeader(_) => ("RowHeader", None),
-        Role::ColumnHeader(_) => ("ColumnHeader", None),
         Role::Heading(_) => ("Heading",None),
         Role::Link => ("Link",None),
         Role::Form => ("Form",None),

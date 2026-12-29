@@ -10,6 +10,12 @@
 
 `ruvue new desk` 默认创建不带脚本引擎的 Rust 计数器。使用 `ruvue new desk --lang ts` 或 `--lang js` 选择 QuickJS，追加 `--engine v8` 可选择 V8。用 `--git URL` 从 Git 获取 Ruvue 依赖，提交 Cargo.lock 锁定版本。直接用 Cargo 构建 Rust 示例时，首次运行 `cargo run` 前和每次修改源码后先执行 `ruvue prepare`。已有项目保留原脚本语言。
 
+运行 `ruvue inspect project --json`，查看 `rustHosts` 中应用的 Cargo 直接依赖名和原生 Rust 预览宿主转发的依赖名。预览宿主通过项目声明的 Ruvue 名称或别名导出运行时。视图可以直接写 `ruvue::ruvue_runtime::tasks::WebSource`，无需额外添加运行时依赖。离屏渲染不提供桌面窗口接口。对照 `application.rendererManifests` 与 `preview.rendererManifest` 可以核实各自使用的 Ruvis 来源。预览快照校验失败时，`preview.rendererError` 会说明原因，渲染仍须通过校验。
+
+Rust 监听函数应按 `api.rustAbi.handlerArguments` 的顺序接收参数。转发的点击事件传入 `PointerEvent`，即使 `api.emits` 对应的传输槽标记为字符串。记录参数按 ABI 顺序列出具名 `fields`。`inspect` 的 `styleSources` 列出自定义属性、变量引用、盒尺寸、弹性伸缩、间距及溢出声明的来源、字节偏移与选择器键。实际样式还取决于媒体条件、当前状态和继承。属性的 `default` 为空表示未声明静态默认值，Rust 代码仍可在运行时选择默认行为。
+
+离屏场景成功时，原始宿主返回 `ok: true`、空的 `diagnostics`、`steps`、`events` 和 `version`。CLI 另行汇总构建诊断，并在 `executableDirectory` 中给出程序实际所在目录，供核对程序相对路径资源。验收还需检查进程退出状态。
+
 使用 [Cargo 源码包](source-packages.zh-CN.md) 配置项目。使用 `ruvue ir FILE --json` 查看编译结果。
 
 [交互与自动化测试协议](automation.zh-CN.md)

@@ -336,6 +336,7 @@ impl Cache {
                     | "Cargo.toml"
                     | "Cargo.lock"
                     | "main.rs"
+                    | "ruvue_api.rs"
                     | "app.exe"
                     | "icudtl.dat"
                     | "app"

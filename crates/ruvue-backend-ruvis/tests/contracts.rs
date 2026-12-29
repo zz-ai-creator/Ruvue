@@ -69,6 +69,61 @@ impl Drop for Project {
     }
 }
 #[test]
+fn flex_warnings_follow_the_effective_declaration_across_matches() {
+    let p = Project::new("flex-warnings");
+    p.write(
+        "App.rv",
+        r#"<template><window>
+          <div class="local body"/><div class="tools"/><div class="plain"/>
+        </window></template>
+        <style src="./shared.css"></style>
+        <style src="./unused.css"></style>"#,
+    );
+    // The first selector matches a block, but this declaration also takes
+    // effect on the toolbar. A later wrap rule must not erase that origin.
+    let shared = ".local,.tools { flex-direction:row; display:flex }";
+    let unused = ".plain,.other { flex-direction:row; }";
+    assert_eq!(shared.find("flex-direction"), unused.find("flex-direction"));
+    p.write(
+        "shared.css",
+        &format!("{shared} .body.local {{ display:block }} .tools {{ flex-wrap:wrap }}"),
+    );
+    // Same byte offset, different source. In the wide variant the original
+    // declaration is overridden, so it never participates in a flex layout.
+    p.write(
+        "unused.css",
+        &format!("{unused} @media (min-width:300px) {{ .plain {{ display:flex; flex-direction:column }} }}"),
+    );
+    let compile = || {
+        ruvue_backend_ruvis::compile_development(&p.0.join("App.rv"), false, None)
+            .unwrap()
+            .layout_warnings
+    };
+    let warnings = compile();
+    assert_eq!(warnings.len(), 1, "{warnings:?}");
+    assert!(warnings[0].file.ends_with("unused.css"));
+    assert_eq!(warnings[0].byte, unused.find("flex-direction").unwrap());
+    // Keeping the same declaration active in both variants makes it useful.
+    p.write(
+        "unused.css",
+        &format!("{unused} @media (min-width:300px) {{ .plain {{ display:flex }} }}"),
+    );
+    assert!(compile().is_empty());
+
+    // A flex-flow declaration still supplies wrap when direction changes.
+    // A grid match alone cannot make the same declaration useful.
+    let shorthand = ".local,.tools { flex-flow: row wrap }";
+    p.write("shared.css", shorthand);
+    p.write("unused.css", ".tools {display:flex;flex-direction:column}");
+    assert!(compile().is_empty());
+    p.write("unused.css", ".tools {display:grid}");
+    let warnings = compile();
+    assert_eq!(warnings.len(), 1, "{warnings:?}");
+    assert!(warnings[0].file.ends_with("shared.css"));
+    assert_eq!(warnings[0].byte, shorthand.find("flex-flow").unwrap());
+}
+
+#[test]
 fn positioned_stacking_keeps_auto_distinct_from_explicit_zero() {
     let p = Project::new("positioned-stacking");
     p.write(
