@@ -39,7 +39,6 @@ pub(super) struct Vulkan {
     pub family: u32,
     pub queue: vk::Queue,
     pub renderer: String,
-    pub hardware: bool,
     pub timestamp: Option<(u32, f32)>,
     extensions: Vec<&'static CStr>,
     device_extensions: Vec<&'static CStr>,
@@ -185,7 +184,6 @@ impl Vulkan {
             device,
             family,
             renderer,
-            hardware,
             timestamp,
             device_extensions,
         } = candidate;
@@ -199,7 +197,6 @@ impl Vulkan {
             queue,
             family,
             renderer,
-            hardware,
             timestamp,
             extensions,
             device_extensions,
@@ -263,7 +260,6 @@ struct Candidate {
     device: ash::Device,
     family: u32,
     renderer: String,
-    hardware: bool,
     timestamp: Option<(u32, f32)>,
     device_extensions: Vec<&'static CStr>,
 }
@@ -350,10 +346,6 @@ fn select(instance: &ash::Instance, adapter: Option<u64>, wsi: bool) -> Result<C
             device,
             family,
             renderer,
-            hardware: matches!(
-                p.device_type,
-                vk::PhysicalDeviceType::DISCRETE_GPU | vk::PhysicalDeviceType::INTEGRATED_GPU
-            ),
             timestamp,
             device_extensions,
         });

@@ -26,7 +26,8 @@ Repeat with each measured engine and renderer combination. Set `--target` explic
 | --- | --- |
 | Generated host and runtime | Match `LICENSE-Ruvue.txt` and `LICENSE-Ruvis.txt` to their source notices. Include the applicable component library notices when shipping component code. Check icon and other upstream asset notices separately. |
 | QuickJS and V8 | Inspect the selected bindings, bundled engine source or prebuilt archive, generated snapshots and bundled third-party code. Collect applicable notices for the exact build. |
-| Windows GPU | Verify `ruvis/gpu` in the build and confirm hardware acceleration on the target. Record the Ruvis version, applicable notices, active renderer and driver version. The current Windows GPU path uses Vulkan. |
+| Windows ICU | Package the matching `icudtl.dat` next to each executable. |
+| Windows GPU | This snapshot exposes `skia-gpu` but lacks per-frame hardware evidence. Use the default `software` renderer. Strict GPU requests return an error. |
 | Fonts and images | Record the requested family stack and fallback behavior on a clean machine. Check rights separately before redistributing font files. Identify icons and SVG data supplied by libraries even when compiled into source. |
 | Target system | Exercise the final staged package on a clean target. Check UCRT and Visual C++ runtime prerequisites from the actual imports, including any versioned runtime extensions. Check engine startup, actual adapter, first frame, keyboard, IME, accessibility and shutdown. Repeat after updates to the engine, renderer, DLLs, assets or installer. |
 

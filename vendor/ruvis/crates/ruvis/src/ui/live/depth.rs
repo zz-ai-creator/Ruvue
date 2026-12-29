@@ -216,7 +216,6 @@ impl Scene {
             && !self.nodes.values().any(|n| n.editor_password())
             && u64::from(self.width) * u64::from(self.height) <= 16_777_216
     }
-    #[cfg(feature = "vulkan")]
     pub(in crate::ui) fn inspect_capture_pending(&self) -> bool {
         self.live
             .as_ref()

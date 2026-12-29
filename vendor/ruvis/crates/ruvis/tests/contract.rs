@@ -61,6 +61,10 @@ fn versioned_scene_and_pixel_snapshot() {
         cfg!(feature = "window")
     );
     assert_eq!(
+        CAPABILITIES.contains(&("frame-pixels", 1)),
+        cfg!(feature = "window")
+    );
+    assert_eq!(
         CAPABILITIES.contains(&("desktop", 1)),
         cfg!(feature = "window")
     );

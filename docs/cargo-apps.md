@@ -17,17 +17,7 @@ Repeat `ruvue prepare` after source changes before building directly with Cargo.
 
 ## Desktop rendering
 
-Software rendering is the default. For a Windows application on this development checkout, merge the following settings into `Cargo.toml`. The `ruvue/gpu` feature enables `ruvis/gpu`. Ruvis selects the graphics backend and manages the device and driver interface.
-
-```toml
-[package.metadata.ruvue.renderer]
-backend = "gpu"
-
-[features]
-gpu = ["ruvue/gpu"]
-```
-
-If you use `ruvue::prepared!()`, repeat `ruvue prepare` after configuration changes. Run `cargo run --features gpu` to match the renderer setting. To switch back, set `backend` to `"software"` and omit `--features gpu`. For CLI builds and runs, request acceleration with `--renderer gpu`.
+This snapshot exposes `skia-gpu` but lacks per-frame hardware evidence. Use the default `software` renderer. Strict GPU requests return an error.
 
 ## Script applications
 

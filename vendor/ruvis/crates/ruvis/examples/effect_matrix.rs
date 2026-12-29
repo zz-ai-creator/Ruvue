@@ -458,6 +458,9 @@ fn window_bench(start: std::time::Instant, luid: u64) {
         scene.set_skia_gpu_adapter(Some(luid));
         scene.set_skia_gpu_prewarm(!sync);
         scene.set_skia_gpu_readback(verify && hardware);
+        if verify && (!hardware || missing) {
+            scene.set_direct_present(false);
+        }
         let mut spec = WindowSpec::new(format!("Ruvis first presentation {index}"), scene);
         let mut first = true;
         spec.presented = Box::new(move |scene, stats, wake| {

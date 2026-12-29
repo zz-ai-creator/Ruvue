@@ -22,6 +22,9 @@ fn main() {
         scene.prefer_skia_gpu(adapter.is_some());
         scene.set_skia_gpu_readback(true);
     }
+    if adapter.is_none() {
+        scene.set_direct_present(false);
+    }
     let root = scene.root();
     let timer = Arc::new(AtomicUsize::default());
     let ticks = timer.clone();
@@ -51,6 +54,8 @@ fn main() {
             tx.send((true, wake.clone())).unwrap();
         }
         if status.load(SeqCst) > 0 {
+            let [width, height] = s.physical_size();
+            assert_eq!(s.pixels().len(), (width * height) as usize);
             assert!(s.pixels().iter().all(|p| p & 0xffffff == COLOR));
             if status.load(SeqCst) == 1 {
                 status.store(2, SeqCst);

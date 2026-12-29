@@ -1,6 +1,7 @@
 //! Immediate drawing in backing pixels. The path is independent of saved state.
 //!
 //! ```
+//! # #[cfg(windows)] include!(concat!(env!("CARGO_MANIFEST_DIR"),"/build_support/doctest.rs"));
 //! use ruvis::ui::{Canvas2D,canvas::Brush};
 //! let mut c = Canvas2D::new(120, 60).unwrap();
 //! c.state.fill = Brush::Solid([16, 80, 160, 255]);
@@ -119,6 +120,7 @@ impl Canvas2D {
     /// Allocate up to 32 million transparent pixels.
     pub fn new(width: u32, height: u32) -> Result<Self, Error> {
         valid_size([width, height])?;
+        super::prepare_text_data()?;
         Ok(Self {
             recording: None,
             resources: Default::default(),

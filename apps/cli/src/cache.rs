@@ -337,6 +337,7 @@ impl Cache {
                     | "Cargo.lock"
                     | "main.rs"
                     | "app.exe"
+                    | "icudtl.dat"
                     | "app"
                     | ".linked"
                     | "LICENSE-Ruvue.txt"

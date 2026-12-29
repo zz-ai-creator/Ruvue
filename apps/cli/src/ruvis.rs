@@ -52,6 +52,8 @@ fn reject_vm(o: &Options, chain: Vec<PathBuf>, mixed: bool) -> Result<Value> {
     }]}))
 }
 
+#[cfg(windows)]
+mod icu;
 mod inputs;
 mod prepare;
 use prepare::OfflinePool;
@@ -369,6 +371,7 @@ fn execute_one(o: &Options, pool: Option<&mut OfflinePool>) -> Result<Value> {
                 binary::IR_VERSION,
                 &renderer.root,
                 ruvue_build::RUVIS_SNAPSHOT,
+                icu_settings(),
                 renderer.features,
             ))?);
             if let Some(request) = &o.host_features {
@@ -1196,6 +1199,10 @@ fn host_tail(p: &Program, offline: bool, probe: bool, shared: bool) -> String {
     out
 }
 
+fn icu_settings() -> [Option<String>; 2] {
+    ["RUVIS_ICU_PROFILE", "RUVIS_ICU_LANGUAGES"].map(|name| env::var(name).ok())
+}
+
 fn toml_path(path: &Path) -> Result<String> {
     Ok(serde_json::to_string(
         path.to_str().ok_or("Expected a UTF-8 crate path")?,
@@ -1213,7 +1220,7 @@ fn renderer_features(
             defaults.push("gpu");
             Ok(r#"gpu=["ruvis/gpu"]"#)
         }
-        "gpu" => Err("Selected Ruvis lacks feature gpu required by --renderer gpu".into()),
+        "gpu" => Err(ruvue_build::GPU_UNVERIFIED.into()),
         _ => Err("Expected renderer software or gpu".into()),
     }
 }
@@ -1443,6 +1450,7 @@ fn build(
         digest.update(source.as_bytes());
     }
     digest.update(ruvue_build::RUVIS_SNAPSHOT.as_bytes());
+    digest.update(serde_json::to_vec(&icu_settings())?);
     if explicit {
         digest.update(b"host-features-v1");
         digest.update(serde_json::to_vec(&api)?);
@@ -1740,8 +1748,14 @@ ruvis={{path={},{defaults}features={feature_list}}}
         let actual: Vec<String> = serde_json::from_value(first["features"].clone())?;
         ruvue_build::host_features::verify(&api, &actual)?;
     }
+    #[cfg(windows)]
+    let icu = icu::Data::from_cargo(messages())?;
     let report = if o.json {
         let mut report = toolchain::host(messages());
+        #[cfg(windows)]
+        {
+            report["icuData"] = icu.report();
+        }
         if explicit {
             report["hostFeatures"] = json!(api);
         }
@@ -1761,6 +1775,8 @@ ruvis={{path={},{defaults}features={feature_list}}}
         .ok_or("Missing Ruvis executable")?;
     let artifact = PathBuf::from(msg["executable"].as_str().unwrap());
     let binary = host.join(format!("app{}", env::consts::EXE_SUFFIX));
+    #[cfg(windows)]
+    let icu_fresh = icu.stage(&host)?;
     let fresh = msg["fresh"] == true;
     let mut linked = host.join(".linked").is_file();
     let missing = !binary.is_file();
@@ -1779,6 +1795,10 @@ ruvis={{path={},{defaults}features={feature_list}}}
         }
     }
     let mut assets_fresh = packages::stage(&host, assets)?;
+    #[cfg(windows)]
+    {
+        assets_fresh &= icu_fresh;
+    }
     if !shared && o.project.is_some() {
         let resources = serde_json::to_string_pretty(
             &assets
@@ -1798,6 +1818,8 @@ ruvis={{path={},{defaults}features={feature_list}}}
     policy.record(&hash, engine, o.release, o.static_crt, mode, extra)?;
     let binary = if let Some(dest) = export {
         fs::create_dir_all(&dest)?;
+        #[cfg(windows)]
+        icu.stage(&dest)?;
         let executable = dest.join(format!("{stem}{}", env::consts::EXE_SUFFIX));
         for file in ["LICENSE-Ruvue.txt", "LICENSE-Ruvis.txt", "resources.json"] {
             if host.join(file).is_file() {

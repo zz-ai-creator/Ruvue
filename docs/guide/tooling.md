@@ -49,7 +49,7 @@ A dynamic accessible label can be empty even when its type is correct. Mount the
 
 * `toolchain.cli` gives the CLI package version. `applicationLock` lists matching workspace packages, including unused members. A differing version deserves investigation. It alone does not establish which runtime was linked.
 * `toolchain.host` reports Cargo artifacts for the generated host, including fresh cache hits. A null report means this operation did not inspect those artifacts. Compare the Ruvue package versions with the CLI, then align the installed CLI with the application dependencies if needed. Use `check --ui --expect-host` for source identity.
-* `host.complexScripts.available` checks the Ruvis SkParagraph capability. `enabled` requires both Skia packages to report `textlayout` and `embed-icudtl`. Missing or ambiguous artifacts yield null. The bundled renderer includes ICU by default. An explicit `--complex-scripts` request still has its own host cache key. Verify word selection, fonts and IME behavior separately.
+* `host.complexScripts.available` checks the Ruvis SkParagraph and ICU data capabilities. `enabled` checks that both Skia packages enable `textlayout` without embedded data. Windows builds report the file name, size and SHA-256 in `host.icuData`. The default profile is `zh-en`. The host cache distinguishes profiles and explicit `--complex-scripts` requests. Verify segmentation, fonts and IME at runtime.
 
 ## Compatibility and troubleshooting
 

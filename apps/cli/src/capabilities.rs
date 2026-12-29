@@ -34,7 +34,7 @@ pub(crate) fn capabilities() -> Value {
         .keys()
         .collect::<Vec<_>>();
 
-    let renderers: &[&str] = if cfg!(windows) {
+    let renderers: &[&str] = if cfg!(windows) && ruvue_build::supports_hardware_reporting() {
         &["software", "gpu"]
     } else {
         &["software"]
@@ -248,7 +248,7 @@ pub(crate) fn capabilities() -> Value {
     capabilities["scriptHost"]["diagnostics"]["frameTrace"] = json!({
         "enable":"RUVUE_FRAME_TRACE=1","desktop":true,"output":"stderr"
     });
-    capabilities["complexScripts"] = json!({"flag":"--complex-scripts","default":true,"requires":"ruvis/skia-paragraph, skia-safe and skia-bindings with textlayout + embed-icudtl","evidence":"toolchain.host.complexScripts"});
+    capabilities["complexScripts"] = json!({"flag":"--complex-scripts","default":true,"requires":"Ruvis skia-paragraph and skia-icu-data, Skia textlayout, matching icudtl.dat on Windows","evidence":"toolchain.host.complexScripts"});
     capabilities["tabBoundary"] = json!("exit");
     capabilities["tabBoundaries"] = json!(["exit", "stop", "cycle"]);
     capabilities["eventContract"] = event_contract::contract();

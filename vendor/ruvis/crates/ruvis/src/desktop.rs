@@ -494,13 +494,11 @@ impl<F: FnMut(&Scene, &Stats, &Wake), G: FnMut(&mut Scene, Handle)> Host<F, G> {
             self.presentation.invalidate();
             return Ok(());
         };
+        let scale = self
+            .fixed_scale
+            .unwrap_or_else(|| window.scale_factor() as f32);
         self.scene
-            .resize(
-                w.get(),
-                h.get(),
-                self.fixed_scale
-                    .unwrap_or_else(|| window.scale_factor() as f32),
-            )
+            .resize(w.get(), h.get(), scale)
             .map_err(|e| format!("{e:?}"))?;
         if core::mem::take(&mut self.visibility.resample) {
             self.scene.tick(started);
@@ -512,6 +510,13 @@ impl<F: FnMut(&Scene, &Stats, &Wake), G: FnMut(&mut Scene, Handle)> Host<F, G> {
             return Ok(());
         }
         (self.before_render)(&mut self.scene);
+        // Callbacks may request capture or change the CPU/GPU policy. Run them
+        // once before choosing a target, including when submission is retried.
+        self.scene.run_frames();
+        // The native client area remains authoritative for this presentation.
+        self.scene
+            .resize(w.get(), h.get(), scale)
+            .map_err(|e| format!("{e:?}"))?;
         #[cfg(all(windows, feature = "vulkan"))]
         let (lease, provisional) = {
             // A callback can switch a software window to Skia GPU.
@@ -564,8 +569,7 @@ impl<F: FnMut(&Scene, &Stats, &Wake), G: FnMut(&mut Scene, Handle)> Host<F, G> {
             self.presentation.invalidate();
             stats
         } else {
-            let direct = self.scene.direct_present
-                && !cfg!(any(feature = "inspector-live", feature = "vulkan"));
+            let direct = self.scene.direct_cpu_frame();
             if self.surface.is_none() {
                 let ctx = Context::new(window.clone()).map_err(|e| e.to_string())?;
                 self.surface = Some(Surface::new(&ctx, window.clone()).map_err(|e| e.to_string())?);
@@ -575,9 +579,9 @@ impl<F: FnMut(&Scene, &Stats, &Wake), G: FnMut(&mut Scene, Handle)> Host<F, G> {
             let mut buffer = surface.buffer_mut().map_err(|e| e.to_string())?;
             let mut stats = if direct {
                 let valid = self.presentation.partial(buffer.age(), true);
-                self.scene.render_into_xrgb(&mut buffer, valid)
+                self.scene.render_borrowed(&mut buffer, valid)
             } else {
-                self.scene.render()
+                self.scene.render_owned()
             }
             .map_err(|e| format!("{e:?}"))?;
             window.pre_present_notify();
@@ -689,6 +693,7 @@ impl<F: FnMut(&Scene, &Stats, &Wake), G: FnMut(&mut Scene, Handle)> Host<F, G> {
         self.sync_ime();
         #[cfg(all(feature = "inspector-live", not(target_arch = "wasm32")))]
         self.scene.inspect_presented(&stats, &self.wake, end);
+        self.scene.capture_next = false;
         (self.callback)(&self.scene, &stats, &self.wake);
         Ok(())
     }

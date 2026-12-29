@@ -78,6 +78,8 @@ fn main() {
             scene.prefer_skia_gpu(true);
             scene.set_skia_gpu_readback(true);
         }
+        #[cfg(not(feature = "skia-gpu"))]
+        scene.set_direct_present(false);
         let mut presented = false;
         ruvis::desktop::run_with_frame_at_scale(
             "Ruvis probe",

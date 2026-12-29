@@ -2496,6 +2496,8 @@ dependencies = [
  "roxmltree",
  "ruvis-accesskit-windows",
  "ruvis-surface-win",
+ "sha2",
+ "skia-bindings",
  "skia-safe",
  "softbuffer",
  "taffy",

@@ -222,7 +222,7 @@ def snapshot(files):
 def restore_pool(files, expected):
     require(expected and set(files) == set(expected), "Missing offline hosts")
     for name, data in files.items():
-        require(re.fullmatch(r"[0-9a-f]{32}\.(exe|json)", name)
+        require((name == "icudtl.dat" or re.fullmatch(r"[0-9a-f]{32}\.(exe|json)", name))
                 and digest(data) == expected[name], "Wrong offline host")
     POOL.mkdir(exist_ok=True)
     for name, data in files.items():
@@ -247,6 +247,12 @@ def stage_hosts(hosts):
                      for n in ("main.rs", "Cargo.toml", "Cargo.lock")}
         data = binary.read_bytes()
         index["exe"] = digest(data)
+        icu = binary.with_name("icudtl.dat").read_bytes()
+        shared = BUILT / "icudtl.dat"
+        require(icu and (not shared.exists() or shared.read_bytes() == icu), "Mixed ICU profiles in host pool")
+        if not shared.exists():
+            shared.write_bytes(icu)
+        index["icudtl.dat"] = digest(icu)
         (BUILT / (ident + ".exe")).write_bytes(data)
         save(BUILT / (ident + ".json"), index)
 
@@ -287,6 +293,8 @@ def seal():
     if (LOG / "expected.json").exists():
         require(snapshot(files) == read(LOG / "expected.json"), "Cold inventory or pixel drift")
     hosts = {h["cache"]["key"] + ext for h in pooled(batch) for ext in (".exe", ".json")}
+    if hosts:
+        hosts.add("icudtl.dat")
     host_hashes = read(LOG / "hosts.json")
     require(hosts == set(host_hashes), "Incomplete offline host archive")
     save(PACK / "manifest.json", dict(revision=state["revision"], keys=state["keys"], expires=state["expires"],

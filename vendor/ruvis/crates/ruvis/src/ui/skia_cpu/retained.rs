@@ -1351,6 +1351,10 @@ impl Scene {
         if target.width() != self.width as i32 || target.height() != self.height as i32 {
             return Err(Error::Surface);
         }
+        self.run_frames();
+        if target.width() != self.width as i32 || target.height() != self.height as i32 {
+            return Err(Error::Surface);
+        }
         self.invalidate_layers();
         let result = self.render_to(|s, _, st| {
             let viewport =

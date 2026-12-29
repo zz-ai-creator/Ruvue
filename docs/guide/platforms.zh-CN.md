@@ -2,7 +2,7 @@
 
 [English](platforms.md) · [文档](../README.zh-CN.md)
 
-本报告的实测环境为 Windows 桌面。通过当前 CLI 的 `ruvue capabilities --json` 查询 `desktopRenderers`。离线断言使用默认的 `software`。Windows 上的 `gpu` 模式需要 `ruvis/gpu`。Ruvis 管理图形设备和驱动接口，当前 Windows 实现使用 Vulkan。请在目标机器上核实硬件加速是否生效。
+本报告的实测环境为 Windows 桌面。通过当前 CLI 的 `ruvue capabilities --json` 查询 `desktopRenderers`。离线断言使用默认的 `software`。当前快照支持 `skia-gpu`，但缺少逐帧硬件加速证明。请使用默认的 `software`。严格 GPU 请求会报错。
 
 ## 从保存到观察到变化
 

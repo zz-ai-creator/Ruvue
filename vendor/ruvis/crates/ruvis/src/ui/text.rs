@@ -400,6 +400,8 @@ impl FontSystem {
         Self::from_seed(system_manager())
     }
     pub(super) fn from_seed(manager: sk::FontMgr) -> Self {
+        #[cfg(test)]
+        super::prepare_text_data().expect("test requires the configured Skia ICU data");
         Self {
             context: FontContext::with_manager(manager),
             optical_sizing: false,

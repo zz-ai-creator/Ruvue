@@ -55,6 +55,7 @@ The application decides what changes to apply before the next render.
 ```rust
 # #[cfg(feature = "ui")]
 # fn example() {
+# #[cfg(windows)] include!(concat!(env!("CARGO_MANIFEST_DIR"),"/build_support/doctest.rs"));
 use ruvis::ui::{taffy::prelude::*, Change, Ink, Input, Role, Scene, Visual};
 
 let mut scene = Scene::new(160, 64, 1.0).unwrap();

@@ -44,7 +44,7 @@ Ruvue 是以 Rust 为核心的声明式 UI 框架。在 `.rv` 文件中描述界
 
 [0.2 安装与 Cargo 集成](docs/guide/install.zh-CN.md) · [crates.io 上的 CLI](https://crates.io/crates/ruvue-cli/0.2.0) · [Rust API](https://docs.rs/ruvue/0.2.0/ruvue/)
 
-当前开发版使用仓库内 `vendor/ruvis` 的 Ruvis 快照，内嵌 ICU 数据。CLI 在生成宿主前核对源码指纹。该快照尚无对应的公开发行包。
+当前开发版使用仓库内 `vendor/ruvis` 的 Ruvis 快照。Windows 下需将生成的 `icudtl.dat` 与可执行文件一同交付到同一目录。CLI 在生成宿主前核对源码指纹。该快照尚无对应的公开发行包。
 
 准备稳定版 Rust、Cargo 和桌面链接器，在仓库根目录运行 Pulse。首次启动可能需要下载依赖并构建原生宿主。[安装与排错](docs/guide/start.zh-CN.md)
 

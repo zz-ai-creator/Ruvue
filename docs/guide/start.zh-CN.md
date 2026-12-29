@@ -4,7 +4,7 @@
 
 ## 仓库示例
 
-当前开发版使用仓库内 `vendor/ruvis` 的 Ruvis 快照，内嵌 ICU 数据。CLI 在生成宿主前核对源码指纹。该快照尚无对应的公开发行包。
+当前开发版使用仓库内 `vendor/ruvis` 的 Ruvis 快照。Windows 下需将生成的 `icudtl.dat` 与可执行文件一同交付到同一目录。CLI 在生成宿主前核对源码指纹。该快照尚无对应的公开发行包。
 
 在仓库根目录操作。准备稳定版 Rust、Cargo 和平台链接器。Windows 使用 MSVC 工具链，并安装带 Windows SDK 的 Visual Studio C++ 构建工具。首次拉取依赖需要联网。将构建后的 `target/debug` 目录加入 PATH，便于执行后续命令。
 

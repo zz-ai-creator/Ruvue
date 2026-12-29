@@ -49,7 +49,7 @@ ruvue check tools/m35/Viewport.rv --scenario tools/m35/viewport.json --engine na
 
 * `toolchain.cli` 表示 CLI 包版本。`applicationLock` 列出工作区锁中的相关包，可能包含未使用的成员。版本不一致值得核查，仅凭锁文件不能断定实际链接了哪个运行时。
 * `toolchain.host` 来自生成宿主的 Cargo 构建产物，包含命中缓存的依赖。空值表示本次操作未检查这些产物。核对 Ruvue 各包和 CLI 的版本，必要时安装匹配的 CLI。宿主源码身份使用 `check --ui --expect-host` 核对。
-* `host.complexScripts.available` 检查 Ruvis 的 SkParagraph 能力。`enabled` 要求两个 Skia 包均启用 `textlayout` 和 `embed-icudtl`。证据缺失或有多个版本时返回空值。内置渲染器默认嵌入 ICU。显式请求 `--complex-scripts` 仍使用独立宿主缓存键。分词选中、字体及输入法行为需要另行验证。
+* `host.complexScripts.available` 核对 Ruvis 的 SkParagraph 和 ICU 数据能力。`enabled` 核对两个 Skia 包启用 `textlayout` 且未内嵌 ICU。Windows 下 `host.icuData` 记录数据文件名、大小和 SHA-256。默认数据配置为 `zh-en`。宿主缓存区分数据配置和 `--complex-scripts` 请求。分词、字体及输入法仍需运行验证。
 
 ## 兼容性与常见问题
 

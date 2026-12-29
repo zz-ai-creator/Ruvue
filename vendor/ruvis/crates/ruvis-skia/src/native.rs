@@ -75,11 +75,6 @@ pub struct Driver {
 }
 
 impl Driver {
-    /// True only for an identified hardware adapter selected for this driver.
-    pub fn hardware_device(&self) -> bool {
-        self.vk.hardware
-    }
-
     pub fn open(window: Arc<Window>, adapter: Option<u64>) -> Result<Self, String> {
         Self::create(Some(window), adapter)
     }

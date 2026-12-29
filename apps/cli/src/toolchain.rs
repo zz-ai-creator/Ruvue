@@ -81,9 +81,7 @@ pub fn host(messages: impl Iterator<Item = Value>) -> Value {
         if matches!(target, "skia_safe" | "skia_bindings") {
             record["features"] = msg["features"].clone();
             record["complexScripts"] = json!(msg["features"].as_array().map(|fs| {
-                ["textlayout", "embed-icudtl"]
-                    .iter()
-                    .all(|name| fs.iter().any(|v| v == name))
+                fs.iter().any(|v| v == "textlayout") && !fs.iter().any(|v| v == "embed-icudtl")
             }));
         }
         if target == "ruvis" {
@@ -97,9 +95,13 @@ pub fn host(messages: impl Iterator<Item = Value>) -> Value {
                     .and_then(|p| p.get("metadata"))
                     .and_then(|m| m.get("ruvis"))
                     .and_then(|r| r.get("capabilities"))
-                    .and_then(|c| c.get("skia-paragraph"))
-                    .and_then(toml::Value::as_integer)
-                    .is_some_and(|v| v >= 1)
+                    .is_some_and(|c| {
+                        ["skia-paragraph", "skia-icu-data"].iter().all(|name| {
+                            c.get(*name)
+                                .and_then(toml::Value::as_integer)
+                                .is_some_and(|v| v >= 1)
+                        })
+                    })
             }));
         }
         packages.insert(id.to_string(), record);
@@ -122,13 +124,13 @@ pub fn host(messages: impl Iterator<Item = Value>) -> Value {
     let suggestion = match enabled {
         Some(true) => None,
         Some(false) => Some(
-            "Check the Ruvis SkParagraph capability and the Skia textlayout and embed-icudtl features.",
+            "Check Ruvis SkParagraph and ICU data capabilities and Skia textlayout without embed-icudtl.",
         ),
         None => Some("Inspect the active Ruvis and Skia dependencies with cargo tree -e features."),
     };
     json!({"packages":packages,"evidence":"compiler-artifact",
         "complexScripts":{"available":available,"enabled":enabled,"suggestion":suggestion,
-        "scope":"compiled dictionaries for word and line segmentation, including Chinese and Japanese",
+        "scope":"SkParagraph build support. Available dictionaries depend on the ICU profile.",
         "runtimeVerified":false}})
 }
 
@@ -164,7 +166,7 @@ version="0.2.2"
             env!("CARGO_MANIFEST_DIR"),
             "/../../vendor/ruvis/crates/ruvis/Cargo.toml"
         ));
-        let features = &["textlayout", "embed-icudtl"];
+        let features = &["textlayout"];
         let safe = artifact("skia_safe", "0.157.0", features);
         let bindings = artifact("skia_bindings", "0.157.0", features);
         let report = |packages: Vec<Value>| host(packages.into_iter())["complexScripts"].clone();
@@ -172,9 +174,9 @@ version="0.2.2"
         assert_eq!(complete["enabled"], true);
         assert_eq!(complete["runtimeVerified"], false);
         assert!(report(vec![renderer.clone(), safe.clone()])["enabled"].is_null());
-        let external = artifact("skia_bindings", "0.157.0", &["textlayout"]);
+        let embedded = artifact("skia_bindings", "0.157.0", &["textlayout", "embed-icudtl"]);
         assert_eq!(
-            report(vec![renderer.clone(), safe.clone(), external])["enabled"],
+            report(vec![renderer.clone(), safe.clone(), embedded])["enabled"],
             false
         );
         let other = artifact("skia_safe", "0.156.0", features);

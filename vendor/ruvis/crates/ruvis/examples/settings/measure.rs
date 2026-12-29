@@ -131,6 +131,9 @@ pub(super) fn application(start: Instant) {
     scene.set_render_timing(true);
     scene.prefer_skia_gpu(gpu);
     scene.set_skia_gpu_readback(gpu && verify.is_some());
+    if !gpu && verify.is_some() {
+        scene.set_direct_present(false);
+    }
     scene.set_skia_gpu_adapter(adapter);
     scene.set_progressive_start(mode == "progressive");
     scene.set_immediate_present(mode == "immediate");

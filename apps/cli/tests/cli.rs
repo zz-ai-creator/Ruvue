@@ -454,8 +454,9 @@ fn desktop_renderer_selection_is_explicit() {
     let capabilities = cli(&dir, &["capabilities"], true);
     let names = capabilities["desktopRenderers"].as_array().unwrap();
     assert_eq!(names[0], "software");
-    assert_eq!(names.len(), if cfg!(windows) { 2 } else { 1 });
-    assert_eq!(names.iter().any(|s| s == "gpu"), cfg!(windows));
+    let gpu = cfg!(windows) && ruvue_build::supports_hardware_reporting();
+    assert_eq!(names.len(), if gpu { 2 } else { 1 });
+    assert_eq!(names.iter().any(|s| s == "gpu"), gpu);
     for command in ["preview", "render", "tree", "test", "check", "emit"] {
         let result = cli(&dir, &[command, "--renderer", "gpu"], false);
         assert_eq!(

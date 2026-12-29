@@ -42,12 +42,6 @@ impl Scene {
         self.gpu_budget
     }
 
-    /// Request acceleration for the desktop surface. Ruvis chooses the device
-    /// and backend. Query Stats::hardware_accelerated after presentation.
-    #[cfg(not(target_arch = "wasm32"))]
-    pub fn prefer_gpu(&mut self, enabled: bool) {
-        self.prefer_skia_gpu(enabled)
-    }
     /// Prefer a Skia GPU desktop surface for this scene. Headless render()
     /// produces software pixels.
     /// See Stats for the active path.
@@ -269,10 +263,8 @@ impl Slot {
                     }
                     let mut stats = result?;
                     stats.device_ns = previous;
-                    let readback = scene.readback;
-                    #[cfg(all(feature = "inspector-live", not(target_arch = "wasm32")))]
-                    let readback = readback || scene.inspect_capture_pending();
-                    if readback {
+                    if scene.needs_frame_pixels() {
+                        scene.resize_backing();
                         gpu.driver.read_rgb(&mut scene.pixels)?;
                         stats.gpu_readback_bytes = scene.pixels.len() * 4;
                     }
@@ -293,7 +285,6 @@ impl Slot {
                     stats.gpu_display_reused = gpu.driver.reused_display();
                     stats.program_memory_hits = gpu.driver.memory_hits();
                     [stats.program_hits, stats.program_links] = gpu.driver.program_counts();
-                    stats.gpu_hardware = gpu.driver.hardware_device();
                     stats.gpu_renderer = Some(gpu.driver.renderer.clone());
                     stats.gpu_batches = gpu.driver.calls;
                     stats.gpu_atlas_bytes = gpu.driver.atlas_bytes();
@@ -302,6 +293,11 @@ impl Slot {
                 });
             match result {
                 Ok(mut stats) => {
+                    // A successful window frame supersedes any old CPU snapshot.
+                    // Keep the separate offscreen renderer's last-image contract.
+                    if stats.gpu_readback_bytes == 0 {
+                        scene.pixels = Vec::new();
+                    }
                     stats.gpu_open_time = opening;
                     stats.gpu_retries = attempt;
                     *output = Some(stats);
@@ -449,6 +445,7 @@ impl SkiaGpuRenderer {
     /// Replay the scene on damage, without software fallback. When readback is false,
     /// Scene::pixels continues to hold the last CPU-visible image.
     pub fn render(&mut self, s: &mut Scene, readback: bool) -> Result<Stats, String> {
+        s.run_frames();
         let gpu = &mut self.gpu;
         if self.scene != Some(s.id) {
             self.scene = Some(s.id);
@@ -469,6 +466,7 @@ impl SkiaGpuRenderer {
         })?;
         if let Err(error) = gpu.driver.flush().and_then(|_| {
             if readback {
+                s.resize_backing();
                 gpu.driver.read_rgb(&mut s.pixels)?;
                 stats.gpu_readback_bytes = s.pixels.len() * 4;
             }
@@ -481,7 +479,6 @@ impl SkiaGpuRenderer {
         stats.gpu_display_reused = gpu.driver.reused_display();
         stats.program_memory_hits = gpu.driver.memory_hits();
         [stats.program_hits, stats.program_links] = gpu.driver.program_counts();
-        stats.gpu_hardware = gpu.driver.hardware_device();
         stats.gpu_renderer = Some(gpu.driver.renderer.clone());
         stats.gpu_batches = gpu.driver.calls;
         stats.gpu_atlas_bytes = gpu.driver.atlas_bytes();
@@ -1078,7 +1075,19 @@ mod ganesh {
             assert_eq!(replay.gpu_retries, 1);
             assert_eq!(replay.damage, Rect::new(0, 0, 180, 90));
             assert!(replay.program_memory_hits <= replay.program_hits);
+            assert_eq!(s.pixels().len(), 180 * 90);
             assert!(s.pixels().iter().all(|&v| v == 0xff0000));
+            s.set_skia_gpu_readback(false);
+            assert_eq!(host.draw(&mut s, &window, &mut frame), None);
+            assert_eq!(frame.take().unwrap().gpu_readback_bytes, 0);
+            assert!(s.pixels().is_empty());
+            s.request_frame_pixels();
+            assert_eq!(host.draw(&mut s, &window, &mut frame), None);
+            assert_eq!(frame.take().unwrap().gpu_readback_bytes, 180 * 90 * 4);
+            assert_eq!(s.pixels().len(), 180 * 90);
+            assert!(s.pixels().iter().all(|&v| v == 0xff0000));
+            s.capture_next = false;
+            s.set_skia_gpu_readback(true);
             host.fail_swaps = 2;
             s.apply(std::vec![blue]).unwrap();
             assert_eq!(

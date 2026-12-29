@@ -18,6 +18,8 @@ pub(super) fn restored(host: &Path, hash: &str) -> Option<PathBuf> {
     }
     let binary = root.join(format!("{hash}.exe"));
     matches("exe", binary.clone())?;
+    #[cfg(windows)]
+    matches("icudtl.dat", root.join("icudtl.dat"))?;
     let lock = host.join("Cargo.lock");
     if !lock.exists() {
         let status = Command::new("cargo")

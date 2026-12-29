@@ -3234,6 +3234,8 @@ dependencies = [
  "ruvis-accesskit-windows",
  "ruvis-skia",
  "ruvis-surface-win",
+ "sha2",
+ "skia-bindings",
  "skia-safe",
  "softbuffer",
  "taffy",

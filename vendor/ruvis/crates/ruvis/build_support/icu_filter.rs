@@ -3,7 +3,37 @@
 //! data headers (including copyright notices) and item padding stay intact.
 
 const PREFIX: &str = "icudt78l/";
+// The complete brkitr locale index, its bundles and compiled rule programs
+// belong together. Do not silently ship a subset if the input set changes.
 const CORE: &[&str] = &[
+    "brkitr/char.brk",
+    "brkitr/line.brk",
+    "brkitr/line_loose.brk",
+    "brkitr/line_loose_cj.brk",
+    "brkitr/line_loose_phrase_cj.brk",
+    "brkitr/line_normal.brk",
+    "brkitr/line_normal_cj.brk",
+    "brkitr/line_normal_phrase_cj.brk",
+    "brkitr/line_phrase_cj.brk",
+    "brkitr/sent.brk",
+    "brkitr/sent_el.brk",
+    "brkitr/word.brk",
+    "brkitr/de.res",
+    "brkitr/el.res",
+    "brkitr/en.res",
+    "brkitr/en_US.res",
+    "brkitr/es.res",
+    "brkitr/fr.res",
+    "brkitr/it.res",
+    "brkitr/ja.res",
+    "brkitr/jaml.res",
+    "brkitr/ko.res",
+    "brkitr/pt.res",
+    "brkitr/res_index.res",
+    "brkitr/root.res",
+    "brkitr/ru.res",
+    "brkitr/zh.res",
+    "brkitr/zh_Hant.res",
     "langInfo.res",
     "nfkc.nrm",
     "nfkc_cf.nrm",
@@ -11,12 +41,13 @@ const CORE: &[&str] = &[
     "uemoji.icu",
     "ulayout.icu",
 ];
-const DICTIONARIES: &[&str] = &[
-    "brkitr/cjdict.dict",
-    "brkitr/thaidict.dict",
-    "brkitr/laodict.dict",
-    "brkitr/khmerdict.dict",
-    "brkitr/burmesedict.dict",
+const CJK: &str = "brkitr/cjdict.dict";
+const DICTIONARIES: &[(&str, &[&str])] = &[
+    (CJK, &["zh", "ja", "ko"]),
+    ("brkitr/thaidict.dict", &["th"]),
+    ("brkitr/laodict.dict", &["lo"]),
+    ("brkitr/khmerdict.dict", &["km"]),
+    ("brkitr/burmesedict.dict", &["my"]),
 ];
 
 struct Entry<'a> {
@@ -36,7 +67,7 @@ fn header_size(data: &[u8]) -> Result<usize, String> {
     // DataHeader magic, UDataInfo size, reserved, little endian, ASCII, UChar width.
     if header[2..12] != [0xda, 0x27, 20, 0, 0, 0, 0, 0, 2, 0]
         || size < 24
-        || size % 16 != 0
+        || size & 15 != 0
         || size >= data.len()
     {
         return Err("invalid or unsupported ICU data header".into());
@@ -74,7 +105,7 @@ fn check_item(name: &str, bytes: &[u8]) -> Result<(), String> {
 }
 
 fn read(data: &[u8]) -> Result<(&[u8], Vec<Entry<'_>>), String> {
-    if data.len() > i32::MAX as usize || data.len() % 16 != 0 {
+    if data.len() > i32::MAX as usize || data.len() & 15 != 0 {
         return Err("invalid ICU package size".into());
     }
     let (header, body) = data.split_at(header_size(data)?);
@@ -99,7 +130,7 @@ fn read(data: &[u8]) -> Result<(&[u8], Vec<Entry<'_>>), String> {
         } else {
             word(body, row + 12)?
         };
-        if offset != next_name || start % 16 != 0 || start >= end || end > body.len() {
+        if offset != next_name || start & 15 != 0 || start >= end || end > body.len() {
             return Err(format!("invalid ICU TOC offsets at row {index}"));
         }
         let tail = names.get(offset..).ok_or("ICU name outside table")?;
@@ -200,58 +231,232 @@ pub fn filter(data: &[u8], preset: &str, languages: &[&str]) -> Result<Vec<u8>, 
     if preset != "custom" && !languages.is_empty() {
         return Err("an ICU language list requires the custom preset".into());
     }
-    let mut selected = [false; DICTIONARIES.len()];
+    let mut selected = CORE.to_vec();
     match preset {
         "minimal" => {}
-        "cjk" => selected[0] = true,
-        "multilingual" => selected.fill(true),
+        // English needs only the core rules. Hans and Hant use the same
+        // shared CJK dictionary, which cannot be split by locale.
+        "zh-en" | "cjk" => selected.push(CJK),
+        "multilingual" => selected.extend(DICTIONARIES.iter().map(|&(name, _)| name)),
         "full" => return Ok(data.to_vec()),
         "custom" if languages.is_empty() => {
             return Err("custom ICU needs at least one language".into());
         }
         "custom" => {
             for tag in languages {
-                let index = match language(tag, &entries)?.as_str() {
-                    "zh" | "ja" | "ko" => 0,
-                    "th" => 1,
-                    "lo" => 2,
-                    "km" => 3,
-                    "my" => 4,
-                    _ => continue,
-                };
-                selected[index] = true;
+                let base = language(tag, &entries)?;
+                for &(name, supported) in DICTIONARIES {
+                    if supported.contains(&base.as_str()) && !selected.contains(&name) {
+                        selected.push(name);
+                    }
+                }
             }
         }
         _ => return Err(format!("unknown ICU preset {preset:?}")),
     }
-    for name in CORE.iter().chain(&[
-        "brkitr/root.res",
-        "brkitr/res_index.res",
-        "brkitr/jaml.res",
-        "brkitr/char.brk",
-        "brkitr/word.brk",
-        "brkitr/line.brk",
-        "brkitr/sent.brk",
-    ]) {
+    for name in &selected {
         if !has(&entries, name) {
             return Err(format!("missing ICU resource {name}"));
         }
     }
-    for (i, name) in DICTIONARIES.iter().enumerate() {
-        if selected[i] && !has(&entries, name) {
-            return Err(format!("missing ICU dictionary {name}"));
+    for entry in &entries {
+        let name = entry.name;
+        if name.starts_with("brkitr/")
+            && !CORE.contains(&name)
+            && !DICTIONARIES.iter().any(|&(file, _)| file == name)
+        {
+            return Err(format!("unexpected ICU break resource {name}"));
         }
     }
-    entries.retain(|entry| {
-        let name = entry.name;
-        if !name.starts_with("brkitr/") {
-            return CORE.contains(&name);
-        }
-        !name.ends_with(".dict")
-            || DICTIONARIES
-                .iter()
-                .position(|&d| d == name)
-                .is_some_and(|i| selected[i])
-    });
+    entries.retain(|entry| selected.contains(&entry.name));
     Ok(write(header, &entries))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn header(format: &[u8; 4], version: u8) -> [u8; 32] {
+        let mut bytes = [0; 32];
+        bytes[..12].copy_from_slice(&[32, 0, 0xda, 0x27, 20, 0, 0, 0, 0, 0, 2, 0]);
+        bytes[12..16].copy_from_slice(format);
+        bytes[16] = version;
+        bytes[24..30].copy_from_slice(b"notice");
+        bytes
+    }
+
+    fn sample() -> Vec<u8> {
+        let mut names = CORE.to_vec();
+        names.extend(DICTIONARIES.iter().map(|&(name, _)| name));
+        names.extend(["en.res", "th.res", "zh.res", "coll/root.res"]);
+        names.sort_unstable();
+        let items: Vec<_> = names
+            .iter()
+            .map(|name| {
+                let (format, version, offset, size) = match name.rsplit_once('.').unwrap().1 {
+                    "res" => (b"ResB", 2, 16, 16u32),
+                    "brk" => (b"Brk ", 6, 8, 64),
+                    "dict" => (b"Dict", 1, 12, 64),
+                    "nrm" => (b"Nrm2", 5, 28, 64),
+                    _ if *name == "uemoji.icu" => (b"Emoj", 1, 52, 64),
+                    _ => (b"Layo", 1, 28, 64),
+                };
+                let mut item = [0; 96];
+                item[..32].copy_from_slice(&header(format, version));
+                item[32 + offset..36 + offset].copy_from_slice(&size.to_le_bytes());
+                item
+            })
+            .collect();
+        let entries: Vec<_> = names
+            .into_iter()
+            .zip(&items)
+            .map(|(name, bytes)| Entry { name, bytes })
+            .collect();
+        write(&header(b"CmnD", 1), &entries)
+    }
+
+    #[test]
+    fn keeps_rules_bundles_and_selected_dictionaries() {
+        let data = sample();
+        assert!(filter(&data, "full", &[]).unwrap() == data);
+        let basic = filter(&data, "minimal", &[]).unwrap();
+        let all = filter(&data, "multilingual", &[]).unwrap();
+        let (notice, items) = read(&basic).unwrap();
+        assert_eq!(notice, &data[..32]);
+        assert_eq!(items.len(), 34);
+        assert!(!has(&items, "coll/root.res"));
+        assert!(has(&items, "brkitr/zh_Hant.res"));
+        assert_eq!(
+            items
+                .iter()
+                .filter(|item| item.name.ends_with(".brk"))
+                .count(),
+            12
+        );
+        assert_eq!(read(&all).unwrap().1.len(), 39);
+        assert_eq!(filter(&data, "custom", &["en-US"]).unwrap(), basic);
+        let cjk = filter(&data, "cjk", &[]).unwrap();
+        assert_eq!(filter(&data, "zh-en", &[]).unwrap(), cjk);
+        assert_eq!(
+            filter(&data, "custom", &["zh-Hans", "zh-Hant", "en"]).unwrap(),
+            cjk
+        );
+        assert_eq!(
+            filter(&data, "custom", &["ZH_Hant_TW", "zh-CN"]).unwrap(),
+            cjk
+        );
+        let thai = filter(&data, "custom", &["th-TH", "en-001"]).unwrap();
+        let (_, items) = read(&thai).unwrap();
+        assert_eq!(items.len(), 35);
+        assert!(has(&items, "brkitr/thaidict.dict"));
+        assert!(!has(&items, CJK));
+        assert!(filter(&basic, "cjk", &[]).is_err());
+    }
+
+    #[test]
+    fn rejects_invalid_configuration() {
+        let data = sample();
+        assert!(filter(&data, "other", &[]).is_err());
+        assert!(filter(&data, "custom", &[]).is_err());
+        assert!(filter(&data, "full", &["th"]).is_err());
+        for tag in [
+            "", "zz", "englar", "zh--TW", "th-TH-x", "th-3X", "en-", "../en", "en_USA",
+        ] {
+            assert!(filter(&data, "custom", &["en", tag]).is_err(), "{tag}");
+        }
+    }
+
+    #[test]
+    fn rejects_truncation_overlap_and_other_data_versions() {
+        let data = sample();
+        for end in (0..data.len()).step_by(16) {
+            assert!(
+                filter(&data[..end], "full", &[]).is_err(),
+                "truncated at {end}"
+            );
+        }
+        let first = 32 + word(&data, 40).unwrap();
+        let name = 32 + word(&data, 36).unwrap();
+        // Magic, byte order, CmnD version, count, offsets, package prefix,
+        // inner format version and inner size all fail before output.
+        for pos in [
+            2,
+            8,
+            16,
+            35,
+            36,
+            40,
+            44,
+            48,
+            name + 6,
+            first + 16,
+            first + 47,
+        ] {
+            let mut damaged = data.clone();
+            damaged[pos] ^= 0xff;
+            assert!(filter(&damaged, "full", &[]).is_err(), "byte {pos}");
+        }
+        let mut duplicate = data;
+        duplicate[48..52].copy_from_slice(&((first - 32) as u32).to_le_bytes());
+        assert!(filter(&duplicate, "minimal", &[]).is_err());
+    }
+
+    #[test]
+    #[ignore = "set RUVIS_ICU_SOURCE to the Skia ICU 78 data file"]
+    fn skia_package_roundtrip() {
+        let data =
+            std::fs::read(std::env::var_os("RUVIS_ICU_SOURCE").expect("RUVIS_ICU_SOURCE")).unwrap();
+        let (header, original) = read(&data).unwrap();
+        assert!(write(header, &original) == data);
+        assert!(filter(&data, "full", &[]).unwrap() == data);
+        let all = filter(&data, "multilingual", &[]).unwrap();
+        let (copy, subset) = read(&all).unwrap();
+        assert_eq!(copy, header);
+        assert_eq!(subset.len(), 39);
+        for item in subset {
+            let source = original.iter().find(|e| e.name == item.name).unwrap();
+            assert!(item.bytes == source.bytes, "changed {}", item.name);
+        }
+        let default = filter(&data, "zh-en", &[]).unwrap();
+        assert_eq!(default.len(), 3_005_392);
+        assert!(default == filter(&data, "custom", &["zh-Hans", "zh-Hant", "en"]).unwrap());
+        let dictionaries = |input: &[u8]| {
+            read(input)
+                .unwrap()
+                .1
+                .into_iter()
+                .filter(|e| e.name.ends_with(".dict"))
+                .map(|e| e.name.to_owned())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(dictionaries(&data), dictionaries(&all));
+        assert_eq!(
+            dictionaries(&all),
+            [
+                "brkitr/burmesedict.dict",
+                "brkitr/cjdict.dict",
+                "brkitr/khmerdict.dict",
+                "brkitr/laodict.dict",
+                "brkitr/thaidict.dict",
+            ]
+        );
+        for (tag, expected) in [
+            ("zh-Hant-HK", CJK),
+            ("ja_JP", CJK),
+            ("ko-KR", CJK),
+            ("th", "brkitr/thaidict.dict"),
+            ("lo", "brkitr/laodict.dict"),
+            ("km", "brkitr/khmerdict.dict"),
+            ("my", "brkitr/burmesedict.dict"),
+        ] {
+            assert_eq!(
+                dictionaries(&filter(&data, "custom", &[tag]).unwrap()),
+                [expected]
+            );
+        }
+        assert_eq!(
+            filter(&data, "custom", &["my-MM", "ja", "km", "lo", "th"]).unwrap(),
+            all
+        );
+    }
 }

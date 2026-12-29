@@ -71,10 +71,13 @@ engine="native"
     scenario.write_text('[{"assertVisible":"Open"},{"click":"Open"},{"assertVisible":"Opened"}]')
     normal = check("--mount")
     assert normal["checkMode"] == "mount" and not normal["requiresVm"]
-    # Both builds include SkParagraph and embedded ICU. The flag still affects the host key.
+    # Both builds include SkParagraph. The flag still affects the host key.
     enabled = check("--mount", "--complex-scripts")
     for report in (normal, enabled):
         feature = report["toolchain"]["host"]["complexScripts"]
+        if os.name == "nt":
+            data = report["toolchain"]["host"]["icuData"]
+            assert data["bytes"] > 0 and len(data["sha256"]) == 64
         assert feature["available"] is True and feature["enabled"] is True
     assert normal["hostCache"]["key"] != enabled["hostCache"]["key"]
     local = check("--scenario", scenario, "--ruvis-path", renderer)

@@ -177,6 +177,8 @@ pub const CAPABILITIES: &[(&str, u16)] = &[
     ("composition", 1),
     #[cfg(feature = "window")]
     ("frame-hook", 1),
+    #[cfg(feature = "window")]
+    ("frame-pixels", 1),
     ("layout", 1),
     ("paint", 1),
     ("batch", 1),

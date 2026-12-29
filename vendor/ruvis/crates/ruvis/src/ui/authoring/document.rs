@@ -678,6 +678,7 @@ fn base_direction(text: &str) -> tl::TextDirection {
 
 impl Layout {
     fn shape(row: &Paragraph, width: f32, fonts: &DocumentFonts) -> Result<Self, Error> {
+        crate::ui::prepare_text_data()?;
         let families = fonts.0.families(&[]);
         let mut style = tl::ParagraphStyle::new();
         style

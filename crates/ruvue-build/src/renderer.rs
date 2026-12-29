@@ -8,7 +8,7 @@ use std::{
 };
 
 pub const RUVIS_REV: &str =
-    "sha256:5176511d9c0c40eb892d9247cefb15b17f08e2e841381bd2ff00599854477f70";
+    "sha256:c7ef49cfa7148402031e9c97cb396deb9458000917491a33971263ce1c038e15";
 pub const RUVIS_GIT: &str = "https://github.com/zz-ai-creator/Ruvis.git";
 
 /// The development backend is not yet a published revision. Pin its source
@@ -289,7 +289,10 @@ mod tests {
             .parse::<toml::Table>()
             .unwrap();
         parse(&doc).unwrap();
-        assert!(doc["features"].get("gpu").is_some());
+        assert!(doc["features"].get("skia-gpu").is_some());
+        assert!(!crate::supports_hardware_reporting());
+        assert!(crate::check_hardware_request(true).is_err());
+        assert!(crate::check_hardware_request(false).is_ok());
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../vendor/ruvis");
         {
             check_snapshot(&root).unwrap();

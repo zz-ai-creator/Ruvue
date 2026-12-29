@@ -43,7 +43,7 @@ ruvue test crates/ruvue-backend-ruvis/examples/Bindings.rv --engine quickjs --sc
 
 [Ruvue language and components](language.md) · `ruvue capabilities --json` · `ruvue context FILE --json`
 
-This development checkout uses the bundled Ruvis snapshot in `vendor/ruvis` with embedded ICU data. The CLI checks its source fingerprint before generating a host. This snapshot has no published package equivalent. For an explicit Ruvis path, the CLI checks `--ruvis-path`, manifest-relative `ruvis-path` and `RUVIS_PATH` in descending priority. Use a copy that matches the development snapshot fingerprint. A first run may need network access. Build from source using `cargo build --locked -p ruvue-cli`.
+This development checkout uses the bundled Ruvis snapshot in `vendor/ruvis` with external ICU data on Windows. Keep the generated `icudtl.dat` beside the executable. The CLI checks its source fingerprint before generating a host. This snapshot has no published package equivalent. For an explicit Ruvis path, the CLI checks `--ruvis-path`, manifest-relative `ruvis-path` and `RUVIS_PATH` in descending priority. Use a copy that matches the development snapshot fingerprint. A first run may need network access. Build from source using `cargo build --locked -p ruvue-cli`.
 
 ```sh
 ruvue new Desk
@@ -57,7 +57,7 @@ ruvue tree --json
 ruvue test --scenario smoke.json --json
 ```
 
-Desktop `build` and `run` accept `--renderer software|gpu` and default to `software`. On Windows, `ruvue run --renderer gpu --release --smoke` requests acceleration through `ruvis/gpu`. Ruvis selects the graphics backend and device and handles driver access. Its current Windows GPU implementation uses Vulkan and needs a compatible driver. Omit `--host-features` when requesting the GPU renderer. The `requestedRenderer` field in `build --json` records the request. Verify the active renderer on the target machine.
+This snapshot exposes `skia-gpu` but lacks per-frame hardware evidence. Use the default `software` renderer. Strict GPU requests return an error.
 
 Rust and script-free views run natively. JS and TS run on a worker. Both `run` and `preview` open interactive windows. Add `--smoke` to exit after the first frame. Use `ruvue run --watch` for live Rust view and CSS edits.
 

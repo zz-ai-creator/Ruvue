@@ -43,7 +43,7 @@ ruvue test crates/ruvue-backend-ruvis/examples/Bindings.rv --engine quickjs --sc
 
 [Ruvue 语言与组件](language.zh-CN.md) · `ruvue capabilities --json` · `ruvue context FILE --json`
 
-当前开发版使用仓库内 `vendor/ruvis` 的 Ruvis 快照，内嵌 ICU 数据。CLI 在生成宿主前核对源码指纹。该快照尚无对应的公开发行包。 显式指定 Ruvis 路径时，CLI 依次读取 `--ruvis-path`、相对于清单的 `ruvis-path` 和 `RUVIS_PATH`。请使用与开发版指纹匹配的快照。首次运行可能需要网络。源码开发通过 `cargo build --locked -p ruvue-cli` 构建。
+当前开发版使用仓库内 `vendor/ruvis` 的 Ruvis 快照。Windows 下需将生成的 `icudtl.dat` 与可执行文件一同交付到同一目录。CLI 在生成宿主前核对源码指纹。该快照尚无对应的公开发行包。 显式指定 Ruvis 路径时，CLI 依次读取 `--ruvis-path`、相对于清单的 `ruvis-path` 和 `RUVIS_PATH`。请使用与开发版指纹匹配的快照。首次运行可能需要网络。源码开发通过 `cargo build --locked -p ruvue-cli` 构建。
 
 ```sh
 ruvue new Desk
@@ -57,7 +57,7 @@ ruvue tree --json
 ruvue test --scenario smoke.json --json
 ```
 
-桌面命令 `build` 和 `run` 接受 `--renderer software|gpu`，默认使用 `software`。Windows 上可用 `ruvue run --renderer gpu --release --smoke` 通过 `ruvis/gpu` 请求加速。Ruvis 负责选择图形后端和设备，并管理驱动接口。当前 Windows GPU 实现使用 Vulkan，需要兼容的驱动程序。使用 GPU 时请省略 `--host-features`。`build --json` 中的 `requestedRenderer` 记录请求值，实际渲染器需在目标机器上核对。
+当前快照支持 `skia-gpu`，但缺少逐帧硬件加速证明。请使用默认的 `software`。严格 GPU 请求会报错。
 
 Rust 和无脚本界面直接运行原生代码。JS 和 TS 由工作线程执行。`run` 和 `preview` 都会打开交互窗口，加 `--smoke` 在首帧后退出。使用 `ruvue run --watch` 热更新 Rust 组件的模板与 CSS。
 

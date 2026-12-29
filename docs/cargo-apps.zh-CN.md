@@ -17,17 +17,7 @@ cargo run
 
 ## 桌面渲染
 
-默认使用软件渲染。当前开发版的 Windows 应用可在 `Cargo.toml` 中合并以下配置，通过 `ruvue/gpu` 启用 `ruvis/gpu`。Ruvis 选择图形后端，管理设备和驱动接口。
-
-```toml
-[package.metadata.ruvue.renderer]
-backend = "gpu"
-
-[features]
-gpu = ["ruvue/gpu"]
-```
-
-使用 `ruvue::prepared!()` 时，修改配置后重新运行 `ruvue prepare`。执行 `cargo run --features gpu`，使应用特性与渲染配置保持一致。切回软件渲染时将 `backend` 设为 `"software"`，省略 `--features gpu`。使用 CLI 构建或运行时可通过 `--renderer gpu` 请求加速。
+当前快照支持 `skia-gpu`，但缺少逐帧硬件加速证明。请使用默认的 `software`。严格 GPU 请求会报错。
 
 ## 脚本应用
 

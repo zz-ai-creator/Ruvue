@@ -13,7 +13,7 @@ default = []
 network-images = ["ruvue-runtime/network-images"]
 quickjs = ["dep:ruvue-quickjs"]
 v8 = ["dep:ruvue-v8"]
-gpu = ["ruvis/gpu"]
+gpu = ["ruvis/skia-gpu"]
 
 [dependencies]
 ruvis = { path = "../../vendor/ruvis/crates/ruvis", version = "=0.2.6", features = ["desktop"] }

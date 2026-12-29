@@ -4,7 +4,7 @@
 
 ## Repository examples
 
-This development checkout uses the bundled Ruvis snapshot in `vendor/ruvis` with embedded ICU data. The CLI checks its source fingerprint before generating a host. This snapshot has no published package equivalent.
+This development checkout uses the bundled Ruvis snapshot in `vendor/ruvis` with external ICU data on Windows. Keep the generated `icudtl.dat` beside the executable. The CLI checks its source fingerprint before generating a host. This snapshot has no published package equivalent.
 
 Start in the repository root. Install stable Rust with Cargo and the native linker for your platform. On Windows use the MSVC toolchain and Visual Studio C++ build tools with a Windows SDK. Allow network access for the initial dependency fetch. Put the built `target/debug` directory on PATH for subsequent commands.
 

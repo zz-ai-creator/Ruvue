@@ -20,6 +20,8 @@ use std::{
     },
 };
 use taffy::{AvailableSpace, NodeId, Size, TaffyTree};
+mod icu;
+pub use icu::{TextDataError, prepare_text_data, text_data_profile};
 mod contract;
 mod forms;
 #[cfg(feature = "svg")]
@@ -264,6 +266,8 @@ pub enum Error {
     Stale,
     /// Invalid size, scale, visual or root operation.
     Invalid,
+    /// Missing or invalid data required by the text backend.
+    TextData(TextDataError),
     /// Unsupported or corrupt image.
     Image,
     /// The requested physical surface is too large.
@@ -279,24 +283,6 @@ pub struct Draw {
     /// Visible bounds after intersecting all ancestors.
     pub clip: Rect,
 }
-impl Stats {
-    /// Whether this frame completed on a confirmed hardware adapter.
-    /// A request, deferred startup or software adapter alone never counts.
-    pub fn hardware_accelerated(&self) -> bool {
-        #[cfg(feature = "vulkan")]
-        {
-            self.gpu_hardware
-                && self.gpu_fallback.is_none()
-                && !self.skia_fallback
-                && self.gpu_renderer.as_deref().is_some_and(|s| !s.is_empty())
-        }
-        #[cfg(not(feature = "vulkan"))]
-        {
-            false
-        }
-    }
-}
-
 /// Work performed in the most recent frame.
 #[cfg_attr(feature = "inspector-live", derive(Clone))]
 #[derive(Default, Debug)]
@@ -380,9 +366,6 @@ pub struct Stats {
     /// Active hardware renderer string for a successful Skia GPU presentation.
     #[cfg(feature = "vulkan")]
     pub gpu_renderer: Option<String>,
-    /// A confirmed hardware adapter submitted this frame.
-    #[cfg(feature = "vulkan")]
-    pub gpu_hardware: bool,
     /// Instanced draw calls issued by the GPU backend.
     #[cfg(feature = "vulkan")]
     pub gpu_batches: usize,
@@ -1052,6 +1035,8 @@ pub struct Scene {
     centered_rows: std::cell::RefCell<HashMap<NodeId, f32>>,
     shrink_rows: std::cell::RefCell<flex::Rows>,
     nodes: HashMap<NodeId, Node>,
+    reserved_nodes: usize,
+    mounted_peak: usize,
     #[cfg(all(windows, feature = "text-input"))]
     overlay_start: Option<(usize, Rect)>,
     #[cfg(windows)]
@@ -1085,7 +1070,9 @@ pub struct Scene {
     paint_error: Option<(Handle, &'static str)>,
     retained: skia_cpu::retained::Retained,
     gradients: skia_cpu::retained::Gradients,
-    pub(crate) direct_present: bool,
+    direct_present: bool,
+    #[cfg(feature = "window")]
+    pub(crate) capture_next: bool,
     cache_limit: usize,
     #[cfg(all(
         feature = "vulkan",
@@ -1139,6 +1126,7 @@ impl Scene {
         if nodes > 32_768 {
             return Err(Error::Invalid);
         }
+        prepare_text_data()?;
         let mut layout = if nodes == 0 {
             TaffyTree::new()
         } else {
@@ -1146,6 +1134,7 @@ impl Scene {
         };
         layout.disable_rounding();
         let root = layout.new_leaf(Style::default()).unwrap();
+        let reserved_nodes = nodes;
         let mut nodes = HashMap::with_capacity(nodes.max(1));
         nodes.insert(root, Node::new(Visual::Empty));
         let mut scene = Self {
@@ -1194,6 +1183,8 @@ impl Scene {
             centered_rows: Default::default(),
             shrink_rows: Default::default(),
             nodes,
+            reserved_nodes,
+            mounted_peak: 0,
             #[cfg(all(windows, feature = "text-input"))]
             overlay_start: None,
             #[cfg(windows)]
@@ -1227,7 +1218,9 @@ impl Scene {
             paint_error: None,
             retained: Default::default(),
             gradients: Default::default(),
-            direct_present: false,
+            direct_present: true,
+            #[cfg(feature = "window")]
+            capture_next: false,
             cache_limit: 4 * 1024 * 1024,
             #[cfg(all(
                 feature = "vulkan",
@@ -1307,7 +1300,10 @@ impl Scene {
         self.width = w;
         self.height = h;
         self.scale = scale;
-        if !self.direct_present || cfg!(feature = "vulkan") || !self.pixels.is_empty() {
+        if self.direct_present {
+            // A snapshot belongs to the old viewport. Never grow it for a window resize.
+            self.pixels = Vec::new();
+        } else {
             self.resize_backing();
         }
         self.damage
@@ -2143,7 +2139,9 @@ impl Scene {
     pub fn display_list(&self) -> &[Draw] {
         &self.list
     }
-    /// Last software-rendered pixels or explicitly requested GPU readback in row-major 0x00RRGGBB order.
+    /// The last owned frame or GPU readback in row-major 0x00RRGGBB order.
+    /// Empty before rendering and after direct CPU presentation. Use [`Scene::render`]
+    /// offscreen or [`Scene::set_direct_present`] with `false` for continuous CPU readback.
     pub fn pixels(&self) -> &[u32] {
         &self.pixels
     }
@@ -2872,6 +2870,11 @@ impl Scene {
     }
     /// Flush layout and paint once. Clean frames perform neither pass.
     pub fn render(&mut self) -> Result<Stats, Error> {
+        self.run_frames();
+        self.render_owned()
+    }
+
+    pub(crate) fn render_owned(&mut self) -> Result<Stats, Error> {
         if self.pixels.is_empty() {
             self.resize_backing();
             self.retained = Default::default();
@@ -2942,6 +2945,25 @@ impl Scene {
             size
         }
     }
+    // Virtual views retire their old cells during layout, not during resize.
+    // Track the peak across small consecutive resizes. HashMap::capacity alone
+    // can underestimate storage after many removals. Keep the caller's reserve
+    // and never renumber Taffy slots or external handles.
+    fn trim_retired_nodes(&mut self) {
+        let live = self.nodes.len();
+        self.mounted_peak = self.mounted_peak.max(live);
+        if self.mounted_peak < 512 || live > self.mounted_peak / 2 {
+            return;
+        }
+        self.mounted_peak = live;
+        self.nodes.shrink_to(self.reserved_nodes);
+        self.input.controls.shrink_to_fit();
+        self.list.shrink_to(self.list.len() + self.list.len() / 4);
+        self.navigation
+            .shrink_to(self.navigation.len() + self.navigation.len() / 4);
+        self.semantic_overflow.shrink_to_fit();
+    }
+
     fn resolve_layout(&mut self, stats: &mut Stats) -> Result<(), Error> {
         if self.dirty {
             let size = Size {
@@ -3249,9 +3271,12 @@ impl Scene {
             }
             self.layout_scale = self.scale;
             self.dirty = false;
+            self.trim_retired_nodes();
         }
         Ok(())
     }
+    // Entry points drain the current callback batch before choosing the target.
+    // Retrying a frame or switching backends must not drain the next batch.
     fn render_to(
         &mut self,
         submit: impl FnOnce(&mut Self, &[Rect], &mut Stats) -> Result<(), Error>,
@@ -3264,7 +3289,6 @@ impl Scene {
             self.redraw_all();
         }
         let mut stats = Stats::default();
-        self.run_frames();
         let start = self.render_timing.then(std::time::Instant::now);
         if self.render_timing {
             self.culled = 0;

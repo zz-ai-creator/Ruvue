@@ -596,6 +596,7 @@ fn main() {
             scene.save("target/settings.png").unwrap();
             return;
         }
+        scene.set_direct_present(false);
     }
     let mut started = false;
     let mut done = false;

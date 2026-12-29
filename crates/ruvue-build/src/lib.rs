@@ -27,6 +27,24 @@ pub fn desktop(script: bool, probe: Option<(&str, &str)>) -> String {
     out
 }
 
+/// The checked renderer must expose per-frame hardware evidence. A backend
+/// feature alone cannot distinguish a software Vulkan adapter from hardware.
+pub fn supports_hardware_reporting() -> bool {
+    include_str!("registry-ruvis.toml")
+        .parse::<toml::Table>()
+        .ok()
+        .is_some_and(|profile| profile["features"].get("gpu").is_some())
+}
+
+pub const GPU_UNVERIFIED: &str = "This Ruvis snapshot lacks the gpu hardware-frame reporting API required by --renderer gpu. Use the software renderer.";
+
+fn check_hardware_request(gpu: bool) -> Result<()> {
+    if gpu && !supports_hardware_reporting() {
+        return Err(GPU_UNVERIFIED.into());
+    }
+    Ok(())
+}
+
 fn path_text(path: &Path) -> Result<&str> {
     path.to_str()
         .filter(|s| !s.contains(['\r', '\n']))
@@ -95,6 +113,7 @@ pub fn compile() -> Result<()> {
     if gpu && env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
         return Err("GPU rendering requires a Windows desktop host".into());
     }
+    check_hardware_request(gpu)?;
     for (feature, expected) in [("gpu", gpu), ("v8", script && engine == "v8")] {
         println!("cargo::rustc-check-cfg=cfg(feature, values(\"{feature}\"))");
         let enabled = env::var_os(format!("CARGO_FEATURE_{}", feature.to_uppercase())).is_some();
@@ -377,6 +396,7 @@ fn static_application(
     renderer: &str,
     engine: &str,
 ) -> Result<String> {
+    check_hardware_request(renderer == "gpu")?;
     let module = checked_module(program, engine)?;
     let source = program.static_cargo_host(engine, renderer, &desktop(true, None));
     let host = program.ui.features.assemble(&source);
@@ -406,6 +426,7 @@ fn rust_application(
     engine: &str,
     embedded: bool,
 ) -> Result<(String, Vec<u8>)> {
+    check_hardware_request(renderer == "gpu")?;
     let module = checked_module(program, engine)?;
     let view = program.binary_view(engine, renderer, "desktop")?;
     if view.len() > 128 << 20 {

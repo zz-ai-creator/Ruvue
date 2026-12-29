@@ -51,6 +51,7 @@ fn main() {
         scene.set_skia_gpu_adapter(adapter);
         scene.set_skia_gpu_readback(true);
     }
+    scene.set_direct_present(false);
     let ids = Rc::new(Cell::new(None::<[ClockId; 4]>));
     let shared = ids.clone();
     let mut count = 0;

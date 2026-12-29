@@ -2,7 +2,7 @@
 
 [简体中文](platforms.zh-CN.md) · [Docs](../README.md)
 
-This report covers Windows desktop. Check `desktopRenderers` in `ruvue capabilities --json` for the matching CLI. Use `software` (the default) for offline assertions. On Windows, `gpu` requires `ruvis/gpu`. Ruvis manages the graphics device and driver interface. Its current Windows implementation uses Vulkan. Confirm hardware acceleration on the target machine.
+This report covers Windows desktop. Check `desktopRenderers` in `ruvue capabilities --json` for the matching CLI. Use `software` (the default) for offline assertions. This snapshot exposes `skia-gpu` but lacks per-frame hardware evidence. Use the default `software` renderer. Strict GPU requests return an error.
 
 ## Save to observed update
 
