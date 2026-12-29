@@ -609,8 +609,7 @@
       "value": "50%"
     },
     {
-      "diagnostic": "RV9001",
-      "outcome": "rejected",
+      "outcome": "accepted",
       "property": "background-repeat",
       "stageGates": {
         "cascade": null,
@@ -620,9 +619,13 @@
         "parse": "tools/css-compat/properties.py",
         "visual": null
       },
-      "state": "unsupported",
+      "state": "partial",
       "tag": "div",
-      "value": "no-repeat"
+      "value": "no-repeat",
+      "wideAccepted": [
+        "revert",
+        "revert-layer"
+      ]
     },
     {
       "diagnostic": "RV9001",
@@ -7929,8 +7932,7 @@
       ]
     },
     {
-      "diagnostic": "RV9001",
-      "outcome": "rejected",
+      "outcome": "accepted",
       "property": "text-decoration-color",
       "stageGates": {
         "cascade": null,
@@ -7940,9 +7942,13 @@
         "parse": "tools/css-compat/properties.py",
         "visual": null
       },
-      "state": "unsupported",
+      "state": "partial",
       "tag": "text",
-      "value": "red"
+      "value": "red",
+      "wideAccepted": [
+        "revert",
+        "revert-layer"
+      ]
     },
     {
       "diagnostic": "RV9001",
@@ -8970,8 +8976,7 @@
       ]
     },
     {
-      "diagnostic": "RV9001",
-      "outcome": "rejected",
+      "outcome": "accepted",
       "property": "will-change",
       "stageGates": {
         "cascade": null,
@@ -8981,9 +8986,15 @@
         "parse": "tools/css-compat/properties.py",
         "visual": null
       },
-      "state": "unsupported",
+      "state": "partial",
       "tag": "div",
-      "value": "opacity"
+      "value": "opacity",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
     },
     {
       "diagnostic": "RV9001",

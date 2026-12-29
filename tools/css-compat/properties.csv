@@ -30,7 +30,7 @@ background-origin,div,border-box,rejected,RV9001
 background-position,div,center,rejected,RV9001
 background-position-x,div,50%,rejected,RV9001
 background-position-y,div,50%,rejected,RV9001
-background-repeat,div,no-repeat,rejected,RV9001
+background-repeat,div,no-repeat,accepted,
 background-size,div,50% 50%,rejected,RV9001
 baseline-shift,div,2px,rejected,RV9001
 baseline-source,div,first,rejected,RV9001
@@ -425,7 +425,7 @@ text-box-edge,text,cap alphabetic,rejected,RV9001
 text-box-trim,text,trim-both,rejected,RV9001
 text-combine-upright,text,all,rejected,RV9001
 text-decoration,text,underline,accepted,
-text-decoration-color,text,red,rejected,RV9001
+text-decoration-color,text,red,accepted,
 text-decoration-inset,text,10px,rejected,RV9001
 text-decoration-line,text,underline,accepted,
 text-decoration-skip-ink,text,none,rejected,RV9001
@@ -485,7 +485,7 @@ white-space,text,nowrap,accepted,
 white-space-collapse,div,preserve,rejected,RV9001
 widows,div,2,rejected,RV9001
 width,div,2em,accepted,
-will-change,div,opacity,rejected,RV9001
+will-change,div,opacity,accepted,
 window-drag,div,none,rejected,RV9001
 word-break,text,break-all,accepted,
 word-spacing,text,3px,accepted,

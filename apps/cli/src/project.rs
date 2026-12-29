@@ -27,6 +27,8 @@ pub struct Options {
     pub fast: bool,
     pub strict: bool,
     pub css_reference: bool,
+    pub emit_rust: bool,
+    pub batch_renderer: Option<std::sync::Arc<ruvue_build::Renderer>>,
     pub mount: bool,
     pub ui: bool,
     pub expect_host: Option<String>,
@@ -49,6 +51,7 @@ impl Options {
             preview: json!({"command":command}),
             ..Self::default()
         };
+        let mut batch = false;
         let mut explicit = false;
         let mut target = None;
         while let Some(arg) = args.next() {
@@ -59,6 +62,9 @@ impl Options {
                 "--ui" if command == "check" && !opts.ui => opts.ui = true,
                 "--expect-host" if command == "check" && opts.expect_host.is_none() => {
                     opts.expect_host = Some(value()?);
+                }
+                "--batch" if matches!(command.as_str(), "context" | "check") && !batch => {
+                    batch = true
                 }
                 "--css-reference" if command == "check" && !opts.css_reference => {
                     opts.css_reference = true
@@ -159,6 +165,7 @@ impl Options {
                 "--smoke" if matches!(command.as_str(), "preview" | "run") => {
                     opts.preview["smoke"] = true.into()
                 }
+                "--emit-rust" if command == "check" && !opts.emit_rust => opts.emit_rust = true,
                 "--mount" if command == "check" => opts.mount = true,
                 "--matrix" if command == "test" => {
                     if opts.matrix.replace(PathBuf::from(value()?)).is_some() {
@@ -218,6 +225,28 @@ impl Options {
                 }
                 _ => return Err(USAGE.into()),
             }
+        }
+        if opts.emit_rust
+            && (!opts.json || opts.fast || opts.ui || opts.mount || opts.workspace || opts.strict)
+        {
+            return Err("Use check --emit-rust --json for a full check without --strict".into());
+        }
+        if batch {
+            if !opts.json
+                || explicit
+                || opts.workspace
+                || opts.manifest.is_some()
+                || opts.package.is_some()
+                || opts.ui
+                || opts.mount
+                || opts.css_reference
+                || (command == "check" && !opts.fast && !opts.emit_rust)
+            {
+                return Err("Use --batch --json with context, check --fast or check --emit-rust and entries on stdin".into());
+            }
+            opts.batch_renderer = Some(std::sync::Arc::new(ruvue_build::Renderer::resolve(
+                opts.ruvis_path.as_deref(),
+            )?));
         }
         if command == "render" && opts.preview["output"].is_null() {
             opts.preview["output"] = "preview.png".into();

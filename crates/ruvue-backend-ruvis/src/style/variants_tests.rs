@@ -1,0 +1,249 @@
+use super::*;
+use std::path::Path;
+
+#[test]
+fn cached_cascade_keeps_current_selector_paths_and_local_inputs() {
+    let src = r#"<template><window><div class="outer"><text class="inner">A</text></div></window></template>
+        <style>
+            .outer { color: #112233; --gap: 3px }
+            .outer:hover .inner { color: #abcdef }
+            .outer:active { padding: var(--gap) }
+            .outer.selected { color: #123456 }
+            @media (min-width: 480px) { .outer { color: #445566 } }
+            @media (prefers-color-scheme: dark) { .outer { color: #778899 } }
+        </style>"#;
+    let mut c = ruvue_compiler::compile(src, Path::new(".")).unwrap();
+    prepare(&mut c.styles);
+    let rules = c.styles.iter().collect::<Vec<_>>();
+    let node = &c.root.children[0];
+    let mut memo = CascadeMemo::for_node(node, &rules).unwrap();
+    let mut paths = Vec::new();
+    for flags in [0, 1, 0] {
+        let current = Style::lower_variant(
+            node,
+            &rules,
+            None,
+            &[],
+            flags,
+            320f32.into(),
+            Some((&mut memo, 0, 0)),
+        )
+        .unwrap();
+        paths.push(current.paths.clone());
+        let child = Style::lower(&node.children[0], &rules, Some(&current), &[], 0, 320.).unwrap();
+        assert_eq!(
+            child.svg_color(),
+            if flags == 1 { "#abcdef" } else { "#112233" }
+        );
+    }
+    assert_eq!(memo.entries.len(), 1);
+    assert_ne!(paths[0], paths[1]);
+    assert_eq!(paths[0], paths[2]);
+    for width in [479., 480., 481., 320.] {
+        for flags in [1, 0, 2, 3, 8192, 8193, 16384] {
+            for (id, selected) in [vec![], vec!["selected"], vec!["@[dir=rtl]"]]
+                .iter()
+                .enumerate()
+            {
+                let expected = Style::lower(node, &rules, None, selected, flags, width).unwrap();
+                let actual = Style::lower_variant(
+                    node,
+                    &rules,
+                    None,
+                    selected,
+                    flags,
+                    width.into(),
+                    Some((&mut memo, 0, id)),
+                )
+                .unwrap();
+                assert_eq!(actual, expected);
+            }
+        }
+    }
+}
+
+#[test]
+fn parent_and_disabled_defaults_survive_saturation() {
+    let c = ruvue_compiler::compile(
+        r#"<template><window><button>OK</button></window></template>"#,
+        Path::new("."),
+    )
+    .unwrap();
+    let node = &c.root.children[0];
+    let mut memo = CascadeMemo::for_node(node, &[]).unwrap();
+    for id in (0..530).chain([0, 512, 1]) {
+        let parent = Style {
+            language: Some(format!("lang-{id}")),
+            ..Style::default()
+        };
+        for flags in [0, 8, 1] {
+            let expected = Style::lower(node, &[], Some(&parent), &[], flags, 640.).unwrap();
+            let actual = Style::lower_variant(
+                node,
+                &[],
+                Some(&parent),
+                &[],
+                flags,
+                640f32.into(),
+                Some((&mut memo, id, 0)),
+            )
+            .unwrap();
+            assert_eq!(actual, expected);
+        }
+    }
+    assert_eq!(memo.entries.len(), 512);
+}
+
+#[test]
+fn starting_rules_and_keyframes_keep_the_full_cascade() {
+    let mut c = ruvue_compiler::compile(
+        r#"<template><window><div class="box"/></window></template>
+        <style>.box { opacity: 0.5 }</style>"#,
+        Path::new("."),
+    )
+    .unwrap();
+    let node = &c.root.children[0];
+    let rule = &mut c.styles[0];
+    assert!(CascadeMemo::for_node(node, &[rule]).is_some());
+    rule.starting = true;
+    assert!(CascadeMemo::for_node(node, &[rule]).is_none());
+    rule.starting = false;
+    rule.values[0].keyframes = Some(Default::default());
+    assert!(CascadeMemo::for_node(node, &[rule]).is_none());
+}
+
+#[test]
+fn projected_matches_follow_nested_states_paths_and_parent_changes() {
+    let mut c = ruvue_compiler::compile(
+        r#"<template><window><div class="outer"><button class="inner">OK</button></div></window></template>
+        <style>
+            .outer:hover > .inner { color: red }
+            .inner:not(:disabled):hover { background-color: blue }
+            .inner:is(:active, :focus) { padding: 4px }
+            .inner:hover > .leaf { font-weight: 600 }
+            .inner:disabled { color: green }
+            .inner.alt { margin: 2px }
+            @media (min-width: 480px) { .inner { width: 40px } }
+        </style>"#,
+        Path::new("."),
+    ).unwrap();
+    prepare(&mut c.styles);
+    let rules = c.styles.iter().collect::<Vec<_>>();
+    let outer = &c.root.children[0];
+    let node = &outer.children[0];
+    let mut memo = CascadeMemo::for_node(node, &rules).unwrap();
+    for pid in [0, 1, 0] {
+        let parent = Style::lower(outer, &rules, None, &[], pid, 320.).unwrap();
+        for (local, active) in [vec![], vec!["alt"]].iter().enumerate() {
+            for width in [320., 480., 320.] {
+                for flags in [0, 1, 3, 8, 32, 33, 0, 8] {
+                    let expected =
+                        Style::lower(node, &rules, Some(&parent), active, flags, width).unwrap();
+                    let actual = Style::lower_variant(
+                        node,
+                        &rules,
+                        Some(&parent),
+                        active,
+                        flags,
+                        width.into(),
+                        Some((&mut memo, pid, local)),
+                    )
+                    .unwrap();
+                    assert_eq!(actual, expected);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn external_rollback_replays_once_then_protects_the_failing_declaration() {
+    let mut c = ruvue_compiler::compile(
+        r#"<template><div class="box"/></template>
+        <style>
+            .box { gap: 4px 8px; gap: 12px bogus; padding: 1px 2px 3px 4px; padding: 8px 9px -1px 6px }
+            .box:hover { color: red }
+        </style>"#, Path::new(".")
+    ).unwrap();
+    for rule in &mut c.styles {
+        rule.origin = Some("external.css".into());
+        rule.css_warnings = Some(Default::default());
+    }
+    let rules = c.styles.iter().collect::<Vec<_>>();
+    let node = &c.root;
+    let mut memo = CascadeMemo::for_node(node, &rules).unwrap();
+    for flags in [0, 1, 8, 1, 0] {
+        let actual = Style::lower_variant(
+            node,
+            &rules,
+            None,
+            &[],
+            flags,
+            640f32.into(),
+            Some((&mut memo, 0, 0)),
+        )
+        .unwrap();
+        let expected = Style::lower(node, &rules, None, &[], flags, 640.).unwrap();
+        assert_eq!(actual, expected);
+        assert_eq!(actual.layout["gap.height"], "length(4.0)");
+        assert_eq!(actual.layout["padding.left"], "length(4.0)");
+    }
+    assert_eq!(memo.failures.len(), 2);
+    assert_eq!(
+        rules[0]
+            .css_warnings
+            .as_ref()
+            .unwrap()
+            .lock()
+            .unwrap()
+            .len(),
+        2
+    );
+}
+
+#[test]
+fn token_reuse_tracks_inheritance_layers_and_new_variable_rules() {
+    let mut c = ruvue_compiler::compile(
+        r#"<template><window><div class="box"/></window></template><style>
+        @layer base { .box { --w: var(--parent); width: var(--w) } }
+        @layer later { .box { --w: 42px } .box:hover { --w: revert-layer } }
+        .box:focus { color: blue }
+        .box:active { --w: 28px }
+        </style>"#,
+        Path::new("."),
+    )
+    .unwrap();
+    prepare(&mut c.styles);
+    let rules = c.styles.iter().collect::<Vec<_>>();
+    let node = &c.root.children[0];
+    let mut memo = CascadeMemo::for_node(node, &rules).unwrap();
+    for (pid, v) in ["4px", "5px"].iter().enumerate() {
+        let mut parent = Style::default();
+        Arc::make_mut(&mut parent.tokens).insert("--parent".into(), v.to_string());
+        parent.hash_tokens();
+        for flags in [0, 32, 1, 33, 2, 34, 0] {
+            let expected = Style::lower(node, &rules, Some(&parent), &[], flags, 640.)
+                .unwrap_or_else(|err| panic!("reference flags={flags} parent={pid} {err:?}"));
+            let width = if flags & 2 != 0 {
+                "28px"
+            } else if flags & 1 != 0 {
+                *v
+            } else {
+                "42px"
+            };
+            assert_eq!(expected.tokens["--w"].trim(), width);
+            let result = Style::lower_variant(
+                node,
+                &rules,
+                Some(&parent),
+                &[],
+                flags,
+                640f32.into(),
+                Some((&mut memo, pid, 0)),
+            )
+            .unwrap();
+            assert_eq!(result, expected);
+        }
+    }
+    assert!(memo.tokens.is_some());
+}

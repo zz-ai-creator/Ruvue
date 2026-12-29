@@ -16,6 +16,23 @@ Configure a [Cargo source package](source-packages.md). Inspect the program with
 
 For an optional second opinion on CSS, run `ruvue check FILE --fast --css-reference --json` with the [standalone Stylo tool](../tools/css-reference/README.md). The command checks plain stylesheets, including scoped blocks before rewriting. The tool is built separately. Regular builds and checks do not need it.
 
+### Resident compiler diagnostics
+
+`ruvue check App.rv --emit-rust --json` performs a full check and includes the desktop Rust source in `rust` on success. It uses the checked program and the normal emit generator. Use it with one application. It cannot be combined with --fast, --ui, --mount, --scenario, --workspace or --strict.
+
+`ruvue context --batch --json` and `ruvue check --fast --batch --json` read UTF-8 JSON lines on stdin. The former returns context diagnostics. The latter checks contracts and includes CSS warnings. Each request uses normal project discovery and compilation. These commands do not build applications or run full Cargo type checking.
+
+```json
+{"id":0,"entry":"src/App.rv"}
+{"id":1,"entry":"src/Other.rv"}
+```
+
+Send consecutive IDs starting at zero. Each response contains `schemaVersion`, `id`, `ok` and `diagnostics`. You may rewrite the same file after receiving its response. Close stdin, require a final `{"schemaVersion":1,"completed":2}` for these two entries and check for exit code zero before accepting results. Compilation errors set `ok:false` per entry and allow the next request. Protocol errors and failed renderer verification invalidate the batch. Keep dependencies fixed during a batch. Standalone files share a renderer profile. Cargo packages resolve their own profiles.
+
+`ruvue check --emit-rust --batch --json` accepts the same requests and requires the same final receipt and exit status. Use trusted inputs. Full checking can invoke Cargo. Read stdout in binary mode. Each entry starts with one UTF-8 JSON line containing `schemaVersion`, `id`, `check`, `rustBytes` and `rustSha256`. The nested `check` is the complete check result without source. Then read exactly `rustBytes` bytes before reading the next line. A new body contains the ordinary UTF-8 `emit` output including its final LF. Verify its SHA-256 against the lowercase hex digest. For `check.ok: true` and zero bytes, retrieve an earlier body from this batch by digest and verify it again. For `check.ok: false` the byte count is zero and the digest is null.
+
+Each entry runs full compilation and generation independently. Standalone files share a bounded index of digests for identical generated input under the fixed renderer. Packages always send their own source. To attribute stderr by entry, drain it concurrently or redirect it to a file and read through the end after each response before sending the next request.
+
 ## Ruvis
 
 Check dynamic names, hiding, unmounting, list references and styles with the bindings scenario.

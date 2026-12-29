@@ -16,6 +16,23 @@
 
 需要交叉检查 CSS 时，可单独构建 [Stylo 对照工具](../tools/css-reference/README.md)，再运行 `ruvue check FILE --fast --css-reference --json`。检查覆盖普通样式表和改写前的 scoped 样式块。常规检查和构建无需安装此工具。
 
+### 常驻编译诊断
+
+`ruvue check App.rv --emit-rust --json` 对单个应用执行完整检查，成功后使用同一份程序和常规 emit 生成器，在 `rust` 字段中返回桌面 Rust 源码。不能与 --fast、--ui、--mount、--scenario、--workspace 或 --strict 同用。
+
+`ruvue context --batch --json` 和 `ruvue check --fast --batch --json` 从标准输入按行读取 UTF-8 JSON。前者给出上下文诊断，后者执行快速契约检查，保留 CSS 警告。每次请求沿用普通命令的项目查找和编译逻辑，响应只保留诊断。它们不会构建应用或执行完整的 Cargo 类型检查。
+
+```json
+{"id":0,"entry":"src/App.rv"}
+{"id":1,"entry":"src/Other.rv"}
+```
+
+编号从 0 连续递增。每行响应包含 `schemaVersion`、`id`、`ok` 和 `diagnostics`。收到响应后可以改写同一路径。关闭标准输入后，核对末行 `{"schemaVersion":1,"completed":2}` 和进程退出码 0。两项都正确才能采纳这批结果。单项编译错误由该项 `ok:false` 表示，不会终止后续请求。格式错误、编号错误或固定渲染器校验失败会使整批失效。独立文件共享同一份渲染器配置，批次期间请保持依赖不变。项目仍各自解析配置。
+
+`ruvue check --emit-rust --batch --json` 使用相同的请求格式、末行计数和退出码要求。完整检查可能调用 Cargo，请仅传入可信输入。按二进制读取标准输出。每项以一行 UTF-8 JSON 开始，包含 `schemaVersion`、`id`、`check`、`rustBytes` 和 `rustSha256`。`check` 保存完整检查结果，不含源码。继续读取恰好 `rustBytes` 字节，再读下一行。新源码与普通 `emit` 的 UTF-8 输出一致，包含末尾换行符 LF。用小写十六进制表示的 SHA-256 核对内容。若 `check.ok` 为真且字节数为零，从本批次已收到的源码中按摘要取回并再次校验。若 `check.ok` 为假，字节数为零，摘要为 null。
+
+每项独立执行完整检查和代码生成。独立文件共用固定渲染器配置，仅对生成内容相同的输入复用源码组装结果。索引大小有上限，只保存摘要。Cargo 项目始终自行输出源码。需要区分各项的标准错误输出时，请并发读取或将其重定向至文件，每次收到响应后读至末尾再发下一项。
+
 ## Ruvis
 
 用场景测试核对动态名称、隐藏、卸载、列表引用与样式。

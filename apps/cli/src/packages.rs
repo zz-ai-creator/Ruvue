@@ -393,7 +393,7 @@ impl Commands for Project {
             }
         }
         if o.entry.as_os_str().is_empty() {
-            if o.ui || o.mount || o.complex_scripts {
+            if o.ui || o.mount || o.complex_scripts || o.emit_rust {
                 return Err("This check requires an application entry".into());
             }
             if o.command == "prepare" {

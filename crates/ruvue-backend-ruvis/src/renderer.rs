@@ -106,6 +106,92 @@ pub struct RendererFeatures {
 
 impl RendererFeatures {
     pub fn assemble(self, source: &str) -> Cow<'_, str> {
+        let mut source = self.marker_lines(source);
+        if self.standard_input {
+            source = Cow::Owned(standard_input_host(&source, self));
+        }
+        if self.element_blur {
+            source = Cow::Owned(
+                source
+                    .replace(
+                        "/* @apply_element_blur */ false",
+                        "scene.blur_if_focused(h).unwrap_or(false)",
+                    )
+                    .replace(
+                        "/* @web_element_blur */ false",
+                        "scene.blur_if_focused(h).unwrap_or(false)",
+                    ),
+            );
+        }
+        for (enabled, begin, end, replacement) in [
+            (
+                self.element_behavior,
+                "// @behavior_begin",
+                "// @behavior_end",
+                r#"
+                    let anchor=t.source_tag=="a" && d.semantics.href.is_some();
+                    scene.set_focusable(h,Some(anchor || d.semantics.index.is_some())).map_err(|e|format!("Element focus: {e:?}"))?;
+                    scene.set_keyboard_activation(h,anchor).map_err(|e|format!("Element keyboard activation: {e:?}"))?;
+            "#,
+            ),
+            (
+                self.observer_geometry,
+                "// @layout_sample_begin",
+                "// @layout_sample_end",
+                include_str!("emit/observer_geometry.inc"),
+            ),
+            (
+                self.standard_input && source.contains("mod standard_input {"),
+                "// @dom_route_sync",
+                "// @dom_route_sync_end",
+                "self.sync_standard(scene,model)?;",
+            ),
+        ] {
+            if enabled && let Some(start) = source.find(begin) {
+                let stop =
+                    start + source[start..].find(end).expect("closed host section") + end.len();
+                source.to_mut().replace_range(start..stop, replacement);
+            }
+        }
+        source
+    }
+
+    // All substitutions in replace_markers target single-line strings
+    // containing '@'. Specialize those lines together so ordered replacements
+    // (including markers introduced by earlier ones) retain their semantics.
+    // The later whole-host edits above need the complete source.
+    fn marker_lines(self, source: &str) -> Cow<'_, str> {
+        if source.len() < 8192 || source.contains('\0') {
+            return self.replace_markers(source);
+        }
+        let mut rest = source;
+        let mut gaps = Vec::new();
+        let mut markers = String::new();
+        while let Some(at) = rest.find('@') {
+            let start = rest[..at].rfind('\n').map_or(0, |i| i + 1);
+            let end = rest[at..].find('\n').map_or(rest.len(), |i| at + i + 1);
+            gaps.push(&rest[..start]);
+            markers.push_str(&rest[start..end]);
+            markers.push('\0');
+            rest = &rest[end..];
+        }
+        if gaps.is_empty() {
+            return Cow::Borrowed(source);
+        }
+        let edited = self.replace_markers(&markers);
+        let mut result =
+            String::with_capacity(source.len() + edited.len().saturating_sub(markers.len()));
+        let mut lines = edited.split_terminator('\0');
+        for gap in gaps {
+            result.push_str(gap);
+            result.push_str(lines.next().expect("host marker line"));
+        }
+        debug_assert!(lines.next().is_none());
+        result.push_str(rest);
+        Cow::Owned(result)
+    }
+
+    fn replace_markers(self, source: &str) -> Cow<'_, str> {
         let mut source = Cow::Borrowed(source);
         if self.fixed_table && source.contains("// @fixed_table_layout") {
             source=Cow::Owned(source.replace("// @fixed_table_layout", "scene.set_fixed_table(h,Some(columns)).map_err(|e|format!(\"Table layout failed: {e:?}\"))?;").replace(r#"/* @fixed_table_missing */ { let _=columns; return Err("Renderer requires fixed-table=1".into()); }"#, ""));
@@ -860,52 +946,6 @@ impl RendererFeatures {
             source =
                 Cow::Owned(source.replace("/* @web_preedit */None", "editor.preedit_offsets()"));
         }
-        if self.standard_input {
-            source = Cow::Owned(standard_input_host(&source, self));
-        }
-        if self.element_blur {
-            source = Cow::Owned(
-                source
-                    .replace(
-                        "/* @apply_element_blur */ false",
-                        "scene.blur_if_focused(h).unwrap_or(false)",
-                    )
-                    .replace(
-                        "/* @web_element_blur */ false",
-                        "scene.blur_if_focused(h).unwrap_or(false)",
-                    ),
-            );
-        }
-        for (enabled, begin, end, replacement) in [
-            (
-                self.element_behavior,
-                "// @behavior_begin",
-                "// @behavior_end",
-                r#"
-                    let anchor=t.source_tag=="a" && d.semantics.href.is_some();
-                    scene.set_focusable(h,Some(anchor || d.semantics.index.is_some())).map_err(|e|format!("Element focus: {e:?}"))?;
-                    scene.set_keyboard_activation(h,anchor).map_err(|e|format!("Element keyboard activation: {e:?}"))?;
-            "#,
-            ),
-            (
-                self.observer_geometry,
-                "// @layout_sample_begin",
-                "// @layout_sample_end",
-                include_str!("emit/observer_geometry.inc"),
-            ),
-            (
-                self.standard_input && source.contains("mod standard_input {"),
-                "// @dom_route_sync",
-                "// @dom_route_sync_end",
-                "self.sync_standard(scene,model)?;",
-            ),
-        ] {
-            if enabled && let Some(start) = source.find(begin) {
-                let stop =
-                    start + source[start..].find(end).expect("closed host section") + end.len();
-                source.to_mut().replace_range(start..stop, replacement);
-            }
-        }
         source
     }
 }
@@ -982,14 +1022,16 @@ fn standard_input_host(source: &str, features: RendererFeatures) -> String {
         .lines()
         .find(|line| line.starts_with("struct Live ") || line.starts_with("struct Live<"))
         .is_some_and(|line| line.starts_with("struct Live<"));
-    let standard = include_str!("emit/standard.inc").replace(
-        "impl Live {",
-        if scoped {
-            "impl Live<'_> {"
-        } else {
-            "impl Live {"
-        },
-    );
+    // Standard input is appended after the offline host specializes its
+    // borrowed document. Both impls must follow the host's lifetime.
+    let standard = include_str!("emit/standard.inc");
+    let standard = if scoped {
+        standard
+            .replace("impl Live {", "impl Live<'_> {")
+            .replace("impl Template {", "impl Template<'_> {")
+    } else {
+        standard.to_owned()
+    };
     let standard = if features.slider {
         format!("{}\n{}", include_str!("emit/range.inc"), standard
             .replace("// @range_state","ranges:std::rc::Rc<RangeInputs>,")
@@ -1467,6 +1509,22 @@ fn media_scale_host(source: &str) -> String {
 }
 
 #[test]
+fn standard_input_respects_borrowed_preview_templates() {
+    for (declaration, expected) in [
+        ("struct Live {}", "impl Template {"),
+        ("struct Live<'d> {}", "impl Template<'_> {"),
+    ] {
+        let host = format!("{declaration}\n// @dom_route_module\n// @standard_rust");
+        let output = standard_input_host(&host, RendererFeatures::default());
+        assert!(output.contains(expected));
+        assert_eq!(
+            output.contains("impl Template {"),
+            declaration == "struct Live {}"
+        );
+    }
+}
+
+#[test]
 fn overlay_and_escape_capabilities_are_independent() {
     let host = "/* @key_default */ self.scene.dispatch(event)
 // @overlay_tab";
@@ -1501,4 +1559,29 @@ fn empty_text_requires_renderer_opt_in() {
     assert!(code.contains("t.role.is_none()"));
     assert!(code.contains("t.image.is_none()"));
     assert!(!code.contains("\"button\""));
+}
+
+#[test]
+fn marker_runs_preserve_surrounding_source_and_replacement_order() {
+    let features = RendererFeatures {
+        run_styles: true,
+        element_blur: true,
+        overlay_tab: true,
+        overlay_pixel_snap: true,
+        editor_typography: true,
+        ..Default::default()
+    };
+    let padding = "let name = \"中🙂\";\r\n".repeat(900);
+    for host in [
+        format!("{padding}// @run_styles\r\n{padding}// @overlay_tab\n// @run_styles\n{padding}"),
+        format!("// @blur_removed_element\n{padding}// @editor_typography"),
+        format!("{padding}/* @media_scale */ None\n{padding}\0// @overlay_pixel_snap"),
+        format!("{padding}let email = \"example@host\";\n{padding}"),
+        padding,
+    ] {
+        assert_eq!(
+            features.marker_lines(&host),
+            features.replace_markers(&host)
+        );
+    }
 }

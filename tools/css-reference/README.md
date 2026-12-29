@@ -22,6 +22,8 @@ Use `ruvue check FILE --css-reference --json` for the usual check with additiona
 
 The CLI sends one batch of plain CSS from inline style blocks, including scoped styles before rewriting, and the local CSS sources resolved by a successful compilation. Stylo parses import syntax without opening URLs. Referenced files are checked separately. If compilation stops early, only the entry and available diagnostic source can be inspected. The JSON report includes `cssReference.sheets`, top-level `rules`, Stylo `issues` and `skipped` files. Diagnostic `RV9103` reports a Stylo issue at a zero-based UTF-8 byte and one-based line and character column in the original file. `RV9104` indicates an unreadable component structure or unsupported style block syntax. `RV9105` identifies a helper or transport failure. The compiler keeps its own diagnostics. For example, `supports.rv` exercises syntax accepted by Stylo and rejected by Ruvue.
 
+For batched advisory checks across the property and import suites, see [CSS regression preflight](../css-compat/README.md#optional-stylo-preflight).
+
 ## Static computed values
 
 ```powershell

@@ -1136,6 +1136,12 @@ impl StaticUi {
                     .filter_map(|&(class, mask)| (state & mask != 0).then_some(class))
                     .collect::<Vec<_>>();
                 for theme in 0..=usize::from(separate) {
+                    let mut memo = if state_mask.count_ones() > 1 || (!compact && bands > 1) {
+                        crate::style::CascadeMemo::for_node(node, &applicable)
+                    } else {
+                        None
+                    };
+                    let mut media = BTreeMap::new();
                     for index in (0..variants).step_by(if compact { bands } else { 1 }) {
                         let landscape = index % bands >= sizes;
                         let sample = |points: &[f32], band: usize| {
@@ -1162,6 +1168,24 @@ impl StaticUi {
                             ],
                         };
                         let group = (index * (1 << self.switches.len()) + state) * 2 + theme;
+                        let environment = (theme << 13)
+                            | ((index / bands) << 14)
+                            | (usize::from(landscape) << 15);
+                        // Adjacent breakpoints often leave this node's rules unchanged.
+                        // Preserve every lookup row, but reuse the already interned ID
+                        // when the parent, local flags and active media rules all agree.
+                        let representative =
+                            if memo.is_some() && !compact && bands > 1 && media.len() < 64 {
+                                let enabled: Vec<_> = applicable
+                                    .iter()
+                                    .enumerate()
+                                    .filter(|(_, r)| viewport.applies(r, environment))
+                                    .map(|(i, _)| i)
+                                    .collect();
+                                *media.entry((index / bands, enabled)).or_insert(group)
+                            } else {
+                                group
+                            };
                         let mut parents = parent_ids(group);
                         if compact
                             && multi_axis
@@ -1194,16 +1218,32 @@ impl StaticUi {
                                 })
                                 .filter(|f| f & 8 == 0 || f & 3 == 0)
                                 {
-                                    let mut style = crate::style::Style::lower(
+                                    let slot = flags | (packed << 13);
+                                    let source_slot = if node.source_tag == "$viewport" {
+                                        (flags & crate::style::DOCUMENT_ENVIRONMENT)
+                                            | (packed << 13)
+                                    } else {
+                                        slot
+                                    };
+                                    if (representative != group || source_slot != slot)
+                                        && lookup.len() < 8192
+                                        && !inherited
+                                            .as_ref()
+                                            .is_some_and(crate::style::Style::has_animation_input)
+                                        && let Some(&id) =
+                                            lookup.get(&(representative, pid, source_slot))
+                                    {
+                                        lookup.insert((group, pid, slot), id);
+                                        continue;
+                                    }
+                                    let mut style = crate::style::Style::lower_variant(
                                         node,
                                         &applicable,
                                         inherited.as_ref(),
                                         &selected,
-                                        flags
-                                            | (theme << 13)
-                                            | ((index / bands) << 14)
-                                            | (usize::from(landscape) << 15),
+                                        flags | environment,
                                         viewport,
+                                        memo.as_mut().map(|m| (m, pid, bits)),
                                     )?;
                                     if system {
                                         style.resolve_scheme(theme == 1);
@@ -1219,7 +1259,7 @@ impl StaticUi {
                                             ids.push(id);
                                             id
                                         });
-                                    lookup.insert((group, pid, flags | (packed << 13)), id);
+                                    lookup.insert((group, pid, slot), id);
                                     if lookup.len() > 8192 {
                                         return Err((
                                             node.byte,

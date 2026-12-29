@@ -132,7 +132,17 @@ fn execute_one(o: &Options, pool: Option<&mut OfflinePool>) -> Result<Value> {
         return Err("--watch requires the development host".into());
     }
     let watching = o.watch || o.ui;
-    let renderer = ruvue_build::Renderer::resolve(o.ruvis_path.as_deref())?;
+    // A package may set its own renderer. Only standalone inputs may share
+    // the immutable profile that the batch verifies again at EOF.
+    let resolved;
+    let renderer = if o.project.is_none()
+        && let Some(profile) = o.batch_renderer.as_deref()
+    {
+        profile
+    } else {
+        resolved = ruvue_build::Renderer::resolve(o.ruvis_path.as_deref())?;
+        &resolved
+    };
     let compiled = ruvue_backend_ruvis::compile_for_renderer(
         &o.entry,
         cmd == "test" && !watching,
@@ -157,7 +167,7 @@ fn execute_one(o: &Options, pool: Option<&mut OfflinePool>) -> Result<Value> {
             if o.css_reference {
                 css_reference::attach(&mut result, &o.entry, std::slice::from_ref(&e.file))?;
             }
-            if cmd == "context" {
+            if cmd == "context" && o.batch_renderer.is_none() {
                 result["capabilities"] = capabilities();
                 result["registered"] = json!(TAGS);
             }
@@ -230,6 +240,7 @@ fn execute_one(o: &Options, pool: Option<&mut OfflinePool>) -> Result<Value> {
         }
     }
     if o.json
+        && (o.batch_renderer.is_none() || o.emit_rust)
         && matches!(
             cmd,
             "context" | "check" | "run" | "preview" | "render" | "test" | "tree" | "build"
@@ -239,7 +250,9 @@ fn execute_one(o: &Options, pool: Option<&mut OfflinePool>) -> Result<Value> {
     }
     if rust {
         result["behavior"] = json!(if mixed { "mixed" } else { "rust" });
-        result["catalog"] = json!(program.behavior.as_ref().unwrap().catalog());
+        if o.batch_renderer.is_none() || o.emit_rust {
+            result["catalog"] = json!(program.behavior.as_ref().unwrap().catalog());
+        }
     }
     result["requiresVm"] = json!(engine != "native");
     result["vmSources"] = if let Some(root) = &program.behavior {
@@ -287,10 +300,11 @@ fn execute_one(o: &Options, pool: Option<&mut OfflinePool>) -> Result<Value> {
         }
     }
     let offline = matches!(cmd, "tree" | "render" | "test");
-    let assets = if matches!(
-        cmd,
-        "emit" | "build" | "tree" | "test" | "render" | "run" | "preview"
-    ) {
+    let assets = if o.emit_rust
+        || matches!(
+            cmd,
+            "emit" | "build" | "tree" | "test" | "render" | "run" | "preview"
+        ) {
         o.project
             .as_ref()
             .map(|p| p.assets())
@@ -322,7 +336,12 @@ fn execute_one(o: &Options, pool: Option<&mut OfflinePool>) -> Result<Value> {
         }
         Ok(code)
     };
+    // Both commands lower the same checked program. The desktop source differs
+    // from the offline source used by the native type check.
+    let emit_rust =
+        || -> Result<String> { Ok(renderer.features.assemble(&generate(false)?).into_owned()) };
     match cmd {
+        "context" if o.batch_renderer.is_some() => {}
         "context" => {
             result["files"] = json!(program.sources);
             result["components"] = json!(program.contracts);
@@ -406,7 +425,7 @@ fn execute_one(o: &Options, pool: Option<&mut OfflinePool>) -> Result<Value> {
                 )?;
                 let (_, report) = build(
                     o,
-                    &renderer,
+                    renderer,
                     engine,
                     &code,
                     true,
@@ -417,6 +436,14 @@ fn execute_one(o: &Options, pool: Option<&mut OfflinePool>) -> Result<Value> {
                 )?;
                 result["toolchain"]["host"] = report;
                 result["nativeChecked"] = json!(true);
+            }
+            if o.emit_rust {
+                if o.batch_renderer.is_some() && o.project.is_none() {
+                    // Only standalone requests use the batch's fixed renderer.
+                    batch::stage(&mut result, generate(false)?);
+                } else {
+                    result["rust"] = emit_rust()?.into();
+                }
             }
             if !o.json && !o.strict && !o.css_reference {
                 return Ok(Value::Null);
@@ -463,8 +490,7 @@ fn execute_one(o: &Options, pool: Option<&mut OfflinePool>) -> Result<Value> {
             }
         }
         "emit" => {
-            let code = generate(false)?;
-            let code = renderer.features.assemble(&code);
+            let code = emit_rust()?;
             let mut inputs = program.sources.clone();
             if let Some(project) = &o.project {
                 inputs.extend(project.inputs());
@@ -575,20 +601,20 @@ fn execute_one(o: &Options, pool: Option<&mut OfflinePool>) -> Result<Value> {
                             "Generated batches require compatible standalone fixtures".into()
                         );
                     }
-                    result["offline"] = pool.prepare_generated(o, &renderer, &program, &code)?;
+                    result["offline"] = pool.prepare_generated(o, renderer, &program, &code)?;
                     return Ok(result);
                 }
                 let view = document
                     .as_deref()
                     .ok_or("Batch requires a development view")?;
                 let frame =
-                    pool.prepare(o, &renderer, engine, &code, rust.then_some(&program), view)?;
+                    pool.prepare(o, renderer, engine, &code, rust.then_some(&program), view)?;
                 result["offline"] = frame;
                 return Ok(result);
             }
             let (artifact, report) = build(
                 o,
-                &renderer,
+                renderer,
                 engine,
                 &code,
                 offline,

@@ -776,6 +776,8 @@ mod typography;
 const CONTROL_SIZE: f32 = 853. / 64.;
 use ruvue_view::binary::RunPaint;
 mod values;
+#[cfg(test)]
+mod variants_tests;
 use values::Length;
 pub use values::STATIC_MATH_FUNCTIONS;
 
@@ -1082,12 +1084,117 @@ pub(super) fn inherited_ids(
         .collect()
 }
 
+// Local to one node, its fixed rule slice and one switch assignment. A
+// matched prefix may affect descendants even when this node's style is reused.
+#[derive(Default)]
+pub(super) struct CascadeMemo {
+    entries: BTreeMap<CascadeKey, Style>,
+    selectors: Vec<SelectorMatch>,
+    failures: Vec<usize>,
+    tokens: Option<LocalTokens>,
+}
+
+// The last custom-property result for this one node. Other rules do not
+// participate in variable substitution or rollback of a custom property.
+struct LocalTokens {
+    parent: usize,
+    rules: Vec<usize>,
+    values: Arc<BTreeMap<String, String>>,
+    hash: u64,
+}
+
+// Only the last evaluation of each rule. Media eligibility is always checked
+// separately. Scope boundaries (which can remove paths) never use this table.
+#[derive(Default)]
+struct SelectorMatch {
+    mask: usize,
+    inputs: Option<(usize, usize, usize)>,
+    paths: Vec<String>,
+    matched: bool,
+}
+
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+struct CascadeKey {
+    parent: usize,
+    local: usize,
+    environment: usize,
+    rules: Vec<usize>,
+}
+
+impl CascadeMemo {
+    pub(super) fn for_node(node: &UiNode, rules: &[&StyleRule]) -> Option<Self> {
+        // Synthetic document ancestors, nested text, scopes and starting
+        // styles have their own cascades. Keyframes can test the viewport
+        // independently of the rule that names them.
+        if node.source_tag == "$viewport"
+            || (node.root && node.source_tag == "window")
+            || node.inline_children.iter().any(|c| c.tag == "span")
+            || rules.iter().any(|r| {
+                r.starting
+                    || r.css_scope.is_some()
+                    || r.values.iter().any(|d| d.keyframes.is_some())
+            })
+        {
+            return None;
+        }
+        let mut memo = Self::default();
+        if rules.len() <= 512 {
+            memo.selectors = rules
+                .iter()
+                .map(|rule| {
+                    let mask = rule.class.split_whitespace().fold(0, |mask, part| {
+                        let (name, flags) = selector(part);
+                        name.split('.')
+                            .map(predicate_mask)
+                            .fold(mask | flags, |all, bit| all | bit)
+                    });
+                    SelectorMatch {
+                        mask,
+                        ..Default::default()
+                    }
+                })
+                .collect();
+        }
+        Some(memo)
+    }
+
+    fn remember(&mut self, key: CascadeKey, style: &mut Style) {
+        // Descendant paths belong to this match, not to the reusable style.
+        let paths = std::mem::take(&mut style.paths);
+        self.entries.insert(key, style.clone());
+        style.paths = paths;
+    }
+}
+
 #[derive(Clone, Copy)]
 pub(crate) struct Viewport {
     pub features: crate::RendererFeatures,
     pub width: f32,
     pub extra: [f32; 3],
 }
+// The synthetic viewport forwards environment and structural relation bits,
+// never its own interaction state, to the document roots.
+pub(super) const DOCUMENT_ENVIRONMENT: usize = 8192 | 16384 | 32768 | (1023 << 21);
+
+impl Viewport {
+    pub(super) fn applies(self, rule: &StyleRule, state: usize) -> bool {
+        rule.prefers_dark.is_none_or(|v| v == (state & 8192 != 0))
+            && rule
+                .reduced_motion
+                .is_none_or(|v| v == (state & 16384 != 0))
+            && rule.landscape.is_none_or(|v| v == (state & 32768 != 0))
+            && rule.viewport_ranges.matches(self.extra)
+            && !rule.media_upper.is_some_and(|max| self.width > max)
+            && rule.media.is_none_or(|(min, x)| {
+                if min {
+                    self.width >= x
+                } else {
+                    self.width <= x
+                }
+            })
+    }
+}
+
 impl From<f32> for Viewport {
     fn from(width: f32) -> Self {
         Self {
@@ -1099,6 +1206,10 @@ impl From<f32> for Viewport {
 }
 
 impl Style {
+    pub(super) fn has_animation_input(&self) -> bool {
+        self.animation_input.is_some()
+    }
+
     pub(super) fn retain_tokens(&mut self, reads: Option<&[String]>) {
         let Some(reads) = reads else {
             return;
@@ -1317,7 +1428,18 @@ impl Style {
         state: usize,
         viewport: impl Into<Viewport>,
     ) -> Result<Self, Error> {
-        let viewport = viewport.into();
+        Self::lower_variant(node, rules, parent, active, state, viewport.into(), None)
+    }
+
+    pub(super) fn lower_variant(
+        node: &UiNode,
+        rules: &[&StyleRule],
+        parent: Option<&Self>,
+        active: &[&str],
+        state: usize,
+        viewport: Viewport,
+        memo: Option<(&mut CascadeMemo, usize, usize)>,
+    ) -> Result<Self, Error> {
         let regular: Vec<_>;
         let has_start = rules.iter().any(|r| r.starting);
         let normal = if has_start {
@@ -1326,11 +1448,11 @@ impl Style {
         } else {
             rules
         };
-        let mut style = Self::cascade(node, normal, parent, active, state, viewport)?;
+        let mut style = Self::cascade(node, normal, parent, active, state, viewport, memo)?;
         if has_start {
             // The before-change style includes both sets of declarations, with
             // original specificity, source order, importance and layer order.
-            let initial = Self::cascade(node, rules, parent, active, state, viewport)?;
+            let initial = Self::cascade(node, rules, parent, active, state, viewport, None)?;
             if let (Some(target), Some(source)) =
                 (&mut style.effects.motion, initial.effects.motion.as_ref())
             {
@@ -1416,11 +1538,12 @@ impl Style {
         active: &[&str],
         state: usize,
         viewport: Viewport,
+        mut memo: Option<(&mut CascadeMemo, usize, usize)>,
     ) -> Result<Self, Error> {
         if node.source_tag == "$viewport" {
             let root = &node.children[0];
-            let environment = state & (8192 | 16384 | 32768 | (1023 << 21));
-            let html = Self::cascade(root, rules, None, &[], environment, viewport)?;
+            let environment = state & DOCUMENT_ENVIRONMENT;
+            let html = Self::cascade(root, rules, None, &[], environment, viewport, None)?;
             let paint = if html.transparent_background() {
                 Self::cascade(
                     &root.children[0],
@@ -1429,6 +1552,7 @@ impl Style {
                     &[],
                     environment,
                     viewport,
+                    None,
                 )?
             } else {
                 html
@@ -1465,11 +1589,19 @@ impl Style {
                 origin: None,
             };
             // Only environment flags apply to the document ancestors.
-            let environment = state & (8192 | 16384 | 32768 | (1023 << 21));
-            let html = Self::cascade(&ancestor, rules, None, &[], environment, viewport)?;
+            let environment = state & DOCUMENT_ENVIRONMENT;
+            let html = Self::cascade(&ancestor, rules, None, &[], environment, viewport, None)?;
             ancestor.source_tag = "body".into();
             ancestor.root = false;
-            document = Self::cascade(&ancestor, rules, Some(&html), &[], environment, viewport)?;
+            document = Self::cascade(
+                &ancestor,
+                rules,
+                Some(&html),
+                &[],
+                environment,
+                viewport,
+                None,
+            )?;
             Some(&document)
         } else {
             parent
@@ -1664,33 +1796,26 @@ impl Style {
         }
         // Each prefix must end on a strict ancestor of the next compound.
         let mut matched = Vec::new();
-        for rule in rules {
-            if rule
-                .prefers_dark
-                .is_some_and(|dark| dark != (state & 8192 != 0))
-            {
+        for (rule_index, rule) in rules.iter().enumerate() {
+            if !viewport.applies(rule, state) {
                 continue;
             }
-            if rule
-                .reduced_motion
-                .is_some_and(|v| v != (state & 16384 != 0))
-            {
-                continue;
-            }
-            if rule.landscape.is_some_and(|v| v != (state & 32768 != 0)) {
-                continue;
-            }
-            if !rule.viewport_ranges.matches(viewport.extra)
-                || rule.media_upper.is_some_and(|max| viewport.width > max)
-                || !rule.media.is_none_or(|(min, x)| {
-                    if min {
-                        viewport.width >= x
-                    } else {
-                        viewport.width <= x
+            let mut cached = memo.as_mut().and_then(|(m, pid, local)| {
+                let entry = m.selectors.get_mut(rule_index)?;
+                let key = (*pid, *local, state & entry.mask);
+                Some((entry, key))
+            });
+            if let Some((entry, key)) = &mut cached {
+                if entry.inputs == Some(*key) {
+                    style.paths.extend(entry.paths.iter().cloned());
+                    if entry.matched {
+                        matched.push((rule_index, 0));
                     }
-                })
-            {
-                continue;
+                    continue;
+                }
+                entry.inputs = Some(*key);
+                entry.paths.clear();
+                entry.matched = false;
             }
             let local = rule.scope.is_none_or(|id| node.scopes.contains(&id));
             let boundary = rule
@@ -1758,17 +1883,48 @@ impl Style {
                                 style.paths.retain(|p| !p.starts_with(&key_prefix));
                             }
                         } else {
-                            matched.push((rule, usize::MAX - distance));
+                            matched.push((rule_index, usize::MAX - distance));
+                            if let Some((entry, _)) = &mut cached {
+                                entry.matched = true;
+                            }
                         }
                     } else {
-                        style.paths.insert(path_key(rule, &prefix));
+                        let path = path_key(rule, &prefix);
+                        if let Some((entry, _)) = &mut cached {
+                            entry.paths.push(path.clone());
+                        }
+                        style.paths.insert(path);
                     }
                 }
             }
         }
+        // Outside matching, disabled controls have distinct browser defaults
+        // and motion and color resolution read the system preferences. Rule
+        // indices preserve identity and order, including duplicate selectors.
+        let mut pending = if let Some((memo, parent_id, local)) = memo
+            && !parent.is_some_and(Self::has_animation_input)
+        {
+            let key = CascadeKey {
+                parent: parent_id,
+                local,
+                environment: state & (8 | 8192 | 16384),
+                rules: matched.iter().map(|&(index, _)| index).collect(),
+            };
+            if let Some(saved) = memo.entries.get(&key) {
+                let mut result = saved.clone();
+                result.paths = style.paths;
+                return Ok(result);
+            }
+            // Never let a combinatorial state table retain a second full copy.
+            (memo.entries.len() < 512).then_some((memo, key))
+        } else {
+            None
+        };
         let mut cascade = Vec::new();
         let mut registrations = Registrations::new();
-        for (r, proximity) in matched {
+        let mut token_rules = Vec::new();
+        for (i, proximity) in matched {
+            let r = &rules[i];
             if node.source_tag != "select"
                 && r.values
                     .first()
@@ -1780,6 +1936,9 @@ impl Style {
                 && !matches!(node.source_tag.as_str(), "input" | "textarea")
             {
                 continue;
+            }
+            if pending.is_some() && r.values.iter().any(|d| d.name.starts_with("--")) {
+                token_rules.push(i);
             }
             let mut ids = 0;
             let mut classes = 0;
@@ -1876,13 +2035,33 @@ impl Style {
         }
         let declarations: Vec<_> = cascade.iter().filter(|v| !v.2).map(|v| v.1).collect();
 
-        if apply_tokens(
+        // Rule order and specificity are fixed here (scoped cascades do not
+        // have a memo). Include all custom-property rules, even overridden ones.
+        let reusable = pending.as_mut().filter(|_| {
+            registrations.is_empty() && !token_rules.is_empty() && token_rules.len() <= 512
+        });
+        if let Some((memo, key)) = &reusable
+            && let Some(saved) = &memo.tokens
+            && saved.parent == key.parent
+            && saved.rules == token_rules
+        {
+            style.tokens = saved.values.clone();
+            style.token_hash = saved.hash;
+        } else if apply_tokens(
             &mut style.tokens,
             parent.map(|p| p.tokens.as_ref()),
             declarations.iter().copied(),
             &registrations,
         ) {
             style.hash_tokens();
+            if let Some((memo, key)) = reusable {
+                memo.tokens = Some(LocalTokens {
+                    parent: key.parent,
+                    rules: token_rules,
+                    values: style.tokens.clone(),
+                    hash: style.token_hash,
+                });
+            }
         }
         let mut hint_tokens = style.tokens.clone();
         apply_tokens(
@@ -2025,7 +2204,7 @@ impl Style {
             let mut restore = Vec::new();
             let mut edge_restore = Vec::new();
             let mut radii_restore = Vec::new();
-            let mut active = Vec::new();
+            let mut active_fields = Vec::new();
             if !hint && !boxes.is_empty() && rollback_components(&d.name) {
                 let blocked = masks.get_or_insert_with(|| {
                     let mut origins = std::collections::BTreeSet::new();
@@ -2076,15 +2255,24 @@ impl Style {
                             path,
                         ));
                     } else {
-                        active.push(field);
+                        active_fields.push(field);
                     }
                 }
-                if active.is_empty() {
+                if active_fields.is_empty() {
                     continue;
                 }
             }
             let mut reset_warning = None;
-            let previous = origin.map(|_| style.clone());
+            // Most external declarations succeed. For a new failure, discard
+            // the partial cascade and retry with normal per-declaration rollback.
+            // A known failure still needs a fresh attempt in every environment.
+            let previous = origin
+                .filter(|_| {
+                    pending.as_ref().is_none_or(|(memo, _)| {
+                        memo.failures.len() >= 32 || memo.failures.contains(&d.byte)
+                    })
+                })
+                .map(|_| style.clone());
             let result = (|| -> Result<(), Error> {
                 if matches!(
                     d.name.as_str(),
@@ -2992,6 +3180,18 @@ impl Style {
                     .push((d.name.clone(), d.byte - owner.declaration_base));
             }
             if let Err((at, message)) = result {
+                if origin.is_some()
+                    && previous.is_none()
+                    && let Some((memo, key)) = pending.take()
+                {
+                    // No memo on retry, so recursion is bounded to one level.
+                    // External diagnostics are deduplicated at their source.
+                    memo.failures.push(d.byte);
+                    let mut restored =
+                        Self::cascade(node, rules, parent, active, state, viewport, None)?;
+                    memo.remember(key, &mut restored);
+                    return Ok(restored);
+                }
                 if let (Some((file, warnings, base)), Some(before)) = (origin, previous) {
                     style = before;
                     let at = at - base;
@@ -3029,7 +3229,7 @@ impl Style {
                     }
                 }
                 if d.important {
-                    for field in active {
+                    for field in active_fields {
                         if !style.important.iter().any(|s| s == field) {
                             style.important.push(field.into());
                         }
@@ -3453,6 +3653,9 @@ impl Style {
         }
         if style.wrap && style.ellipsis {
             return Err((node.byte, "Ellipsis requires white-space: nowrap".into()));
+        }
+        if let Some((memo, key)) = pending {
+            memo.remember(key, &mut style);
         }
         Ok(style)
     }

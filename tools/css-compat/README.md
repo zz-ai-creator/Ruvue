@@ -65,7 +65,10 @@ The lockfile pins Pure.css 3.1.0, Pico 2.1.1, Bulma 1.0.4, Bootstrap 5.3.9, Tail
 - Cases 1–6 cover the main distributions. Cases 7–11 repeat the first five with uncompressed inputs. Each must pass check and emit and add a specific generated style absent with empty CSS.
 - Cases 12–95 cover separate modules and variants. Six additional runs append the original audit's matching class to the existing div. These test import and compilation. A difference in generated output alone does not prove a particular property applied.
 - A separate malformed sheet exercises recovery, warnings and preservation of a valid background after an unsupported override.
-- See [warning categories and case counts](WARNINGS.md). The runner verifies both diagnostic streams and expands the parser totals. Reprocess an existing traced run with `python tools/css-compat/audit_warnings.py` from the repository root.
+- See [warning categories and case counts](WARNINGS.md). The runner verifies CSS diagnostics and expands the parser totals. Reprocess an existing traced run with `python tools/css-compat/audit_warnings.py` from the repository root.
+- The import runner starts one `check --emit-rust --batch --json` process. Each case receives a full check and desktop source generation. The [CLI protocol](../../docs/cli.md) sends a JSON check header and a length-delimited Rust body. Identical standalone sources can reference a verified earlier artifact from this run. The runner checks each SHA-256 and writes a separate `emit.out` for every case. Keep case directories distinct and unchanged until the run finishes.
+- `check.out` retains the full check and `compile.log` retains the actual stderr trace. Each CSS warning must agree by file, byte offset, message and multiplicity. An incomplete frame, missing reference, input change, failed check, missing receipt or nonzero worker exit prevents publication of the import summary.
+- For comparison, append `--single` to use one `check App.rv --emit-rust --json` process per case, or `--serial` for the original separate check and emit commands with matching `check.log` and `emit.log`. Use a fresh output directory for each run. Run `python tools/css-compat/test_imports.py target/debug/ruvue.exe` to compare the paths and exercise invalid input, corrupt frames and incomplete batches.
 - Inspect results/summary.json and each case's check.out, emit.out and stderr logs. The CLI writes recovery warnings to stderr separately from check JSON. Counts include grouped parser warnings and deduplicated backend warnings. Do not interpret them as the number of unsupported declarations.
 
 ## Coverage and priorities
@@ -216,6 +219,40 @@ names one tag, one value and the expected CLI context status and diagnostic code
 An accepted sample proves only the absence of a diagnostic in that fixture.
 The reset-only probes use CSS-wide keywords. Flex direction, wrapping, flow and
 line count use a flex container. Each tag has a separate empty control.
+
+The default driver uses one `context --batch --json` process and recompiles each
+fixture after rewriting its entry. Pass `--wide` to test the five CSS-wide values
+on each accepted declaration. Use `--serial` to compare with fresh CLI processes.
+After a contract change, review the implementation and negative controls before
+editing `apps/cli/src/css_contract.rs`. Regenerate the probe table with
+`tools/docs.py`. For example, support for `background-repeat: no-repeat` does not
+imply support for tiling or for every global keyword.
+
+### Optional Stylo preflight
+
+Build the [separate executable](../css-reference/README.md) and run the following
+from the repository root in PowerShell.
+
+```powershell
+$tool = (Resolve-Path tools/css-reference/target/release/css-reference.exe).Path
+python tools/css-compat/properties.py target/debug/ruvue.exe target/properties.csv --wide --check --stylo $tool
+python tools/css-compat/test_diagnostics.py --cli target/debug/ruvue.exe --stylo $tool --compare-properties
+```
+
+Supply `--stylo EXE` to `properties.py`, `run.py` or `verify.py`. For a parent
+verification driver, set `RUVUE_CSS_PREFLIGHT` to the absolute executable path
+for `verify.py`. Only the property and import gates receive the option. View
+`*.stylo.json` beside the output CSV and `stylo.json` in each import directory.
+Findings are advisory. A tool failure, incomplete output or an invalid reply
+fails the opted-in step. Browser references, rendering, warnings, check/emit
+comparisons and Ruvue outcomes still run independently.
+
+Only syntax results are cached under `target/css-stylo` or `--stylo-cache DIR`.
+The key includes the protocol version, executable digest and exact UTF-8 CSS.
+Each record has an integrity checksum. Missing and corrupt entries are recomputed,
+and a new tool invalidates old entries. Each group retains only the current
+corpus. The tool does not fetch imports. No DOM, computed values, compilation
+verdicts, Chrome captures or renderer results are reused by this cache.
 
 [Edges](edges.py), [compositing](composite.py) and [blur](blur.py) compare both
 Rust hosts with Chrome. The first two require exact RGB for all three regions
