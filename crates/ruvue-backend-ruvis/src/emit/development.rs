@@ -510,7 +510,11 @@ impl Program {
     ) -> String {
         let prepared = matches!(kind, HostKind::Prepared | HostKind::Cargo);
         let compiled = matches!(kind, HostKind::Static | HostKind::StaticCargo);
-        let mut code = runtime(&self.ui, &self.links, !compiled);
+        let pooled = !compiled
+            && self.behavior.is_some()
+            && mode == "desktop"
+            && !matches!(kind, HostKind::Development);
+        let mut code = runtime(&self.ui, &self.links, !compiled, pooled);
         let rust = self.behavior.is_some();
         if self.script.is_some() || rust {
             code.push_str(&worker_source(rust, !self.native.is_empty()));
@@ -532,8 +536,8 @@ impl Program {
                 .replace("// @graphics_remove","self.remove_graphics(scene, |k| positions.contains_key(k) && !keep.contains(k))?;")
                 .replace("// @graphics_bind","if let Some((drawing,token))=&d.graphics { self.bind_graphic(scene, model, &d.key, h, *drawing, token)?; }")
                 .replace("// @graphics_reuse","if let Some((drawing,token))=&d.graphics { self.bind_graphic(scene, model, &d.key, p.handle, *drawing, token)?; }")
-                .replace("/* @native_epoch_field */", ", u64")
-                .replace("/* @native_epoch */", r#", row.and_then(|r| r.get("rvEpoch"))
+                .replace("// @debug_epoch", "tuple.field(&self.epoch());")
+                .replace("0u64 /* @native_epoch */", r#"row.and_then(|r| r.get("rvEpoch"))
                     .map(|epoch| epoch.parse::<u64>().map_err(|_| "Invalid row epoch"))
                     .transpose()?.unwrap_or_default()"#)
                 .replace("// @native_control",r#"scene.set_editor_controlled(h,true).map_err(|e| format!("Controlled field: {e:?}"))?;
@@ -570,7 +574,7 @@ impl Program {
                 }"#);
             code.push_str(
                 &tail
-                    .replace("None::<u64> /* @probe_epoch */", "Some(k.2)")
+                    .replace("None::<u64> /* @probe_epoch */", "Some(k.epoch())")
                     .replace(
                         "Bridge::start(SCRIPT, /* @scenario */ ",
                         "Bridge::start(opts[\"command\"] == \"test\", ",
@@ -649,7 +653,13 @@ impl Program {
                     "select" | "effects" | "style" | "editor_style" | "lookup"
                 )
             {
-                writeln!(host, "{key}: Box<dyn Fn({}>,", ty.trim_end_matches(',')).unwrap();
+                let bounds = if pooled { " + Send + Sync" } else { "" };
+                writeln!(
+                    host,
+                    "{key}: Box<dyn Fn({}{bounds}>,",
+                    ty.trim_end_matches(',')
+                )
+                .unwrap();
             } else {
                 writeln!(host, "{line}").unwrap();
             }
@@ -737,6 +747,63 @@ impl Program {
                 .replace("// @startup_read", r#"startup::mark("rvui_read");"#)
                 .replace("// @startup_parse", r#"startup::mark("rvui_parse");"#)
                 .replace("// @startup_decode", r#"startup::mark("rvui_decode");"#);
+        }
+        if pooled {
+            // Only immutable RVUI rows share options. Watch and inspection
+            // sessions deserialize owned JSON with their existing lifetimes.
+            host = host
+                .replace("std::rc::Rc<ImageSpec>", "std::sync::Arc<ImageSpec>")
+                .replace("std::rc::Rc<Template", "std::sync::Arc<Template")
+                .replace(
+                    "document().nodes.iter().any(|n|n.bindings.password)",
+                    "document().tree.password",
+                )
+                .replace(
+                    "document().nodes.iter().any(|n|n.bindings.windowed)",
+                    "document().tree.windowed",
+                );
+            for (first, next, replacement) in [
+                ("let mut paints=HashMap::new();", "let blocks:Vec<_>=", ""),
+                (
+                    "let styles=table(ids.iter()",
+                    "let viewport:Vec<bool>",
+                    // Preserve decoding of hidden variants during initial projection.
+                    "for &id in &ids { with_paint(id,literal,|_,_|()); }\n        let effects=ids.clone(); let layouts=ids.clone();\n        ",
+                ),
+                (
+                    "effects: Box::new(move |i| effects[i].3",
+                    "editor_style: Box::new",
+                    r#"effects: Box::new(move |i| with_paint(effects[i],literal,|p,_|p.3.clone())),
+        style: Box::new(move |i,vp| with_paint(layouts[i],literal,|p,base|{
+            let layout=if viewport[i] {
+                decode_layout(&layout_doc.styles[layouts[i]].layout,vp,base)
+            } else { p.0.clone() };
+            (layout,p.1.clone(),p.2.clone())
+        })),
+        "#,
+                ),
+            ] {
+                let start = load.find(first).unwrap();
+                let end = start + load[start..].find(next).unwrap();
+                load.replace_range(start..end, replacement);
+            }
+            load = load
+                .replace("nodes: Vec<rvui::Node>,", "tree: TemplateTree,")
+                .replace("nodes:data.nodes,", "tree:TemplateTree::new(data.nodes),")
+                .replace("fn templates() -> ViewTable<Template> {", "fn project_templates(nodes:&[rvui::Node]) -> ViewTable<Template> {")
+                .replace("doc.nodes", "nodes")
+                .replace("rvui::Node", "rvui::SharedNode")
+                .replace("rvui::decode_measured(", "rvui::decode_shared_measured(")
+                .replace("// @binding_cache", "let mut options=HashMap::new();")
+                .replace("/* @options_arg */", ",nodes,&mut options")
+                .replace("block:std::rc::Rc<TemplateBlock>)->Template{", r#"block:std::rc::Rc<TemplateBlock>,
+    nodes:&[rvui::SharedNode],options:&mut HashMap<(*const rvui::Bindings,*const TemplateBlock,bool),std::rc::Rc<TemplateOptions>>)->Template{"#)
+                .replace("// @binding_start", r#"options: options.entry((
+            std::ptr::from_ref(&**b),std::rc::Rc::as_ptr(&block),native_choice
+        )).or_insert_with(|| std::rc::Rc::new(TemplateOptions {"#)
+                .replace("// @binding_end", "})).clone(),")
+                .replace("std::rc::Rc", "std::sync::Arc")
+                .replace("type Wire=rvui::View;", include_str!("immutable_view.inc"));
         }
         if mode == "inspect"
             && renderer == "software"

@@ -2,7 +2,7 @@ use ruvue_runtime::view::binary as rvui;
 type ViewPaint=rvui::Paint;
 type Wire=rvui::View;
 fn table<T>(it: impl Iterator<Item = T>) -> ViewTable<T> {
-    it.collect()
+    if it.size_hint().1 == Some(0) { Default::default() } else { it.collect() }
 }
 // @symbols
 trait Bind<'d> {
@@ -156,11 +156,16 @@ fn main() {
 
 fn templates() -> ViewTable<Template> {
     let doc=document();
-    let pool=ruvue_runtime::view::pool::Pool::build(doc.nodes.iter().enumerate().map(|(i,n)|
-        (n.parent,(n.style_owner.unwrap_or(i),n.literal.is_some(),n.mask))));
+    // Decoding needs the per-occurrence payload ID, not a second subtree DAG.
+    let mut ids=HashMap::new();
+    let mut payloads=Vec::new();
+    let slots=doc.nodes.iter().enumerate().map(|(i,n)|{
+        let key=(n.style_owner.unwrap_or(i),n.literal.is_some(),n.mask);
+        *ids.entry(key).or_insert_with(||{payloads.push(key);payloads.len()-1})
+    }).collect::<Vec<_>>();
     let mut paints=HashMap::new();
     let bases=std::rc::Rc::new(layout_bases(&doc.styles));
-    let blocks:Vec<_>=pool.payloads.iter().map(|&(owner,literal,mask)|{
+    let blocks:Vec<_>=payloads.iter().map(|&(owner,literal,mask)|{
         let source=&doc.nodes[owner];
         let ids=source.styles.clone();
         let data=table(ids.iter().map(|&i|&doc.styles[i]));
@@ -236,7 +241,8 @@ fn templates() -> ViewTable<Template> {
 
         })
     }).collect();
-    table(doc.nodes.iter().zip(pool.slots()).map(|(node,id)|template(node,blocks[id].clone())))
+    // @binding_cache
+    table(doc.nodes.iter().zip(slots).map(|(node,id)|template(node,blocks[id].clone() /* @options_arg */)))
 }
 fn template(node:&rvui::Node,block:std::rc::Rc<TemplateBlock>)->Template{
     let b=&node.bindings;
@@ -266,34 +272,40 @@ fn template(node:&rvui::Node,block:std::rc::Rc<TemplateBlock>)->Template{
             styles: table(variants.clone().map(image_style)),
         })
     };
-    let image=b.image.as_ref().map(image_spec);
-    let background_image=b.background_image.as_ref().map(image_spec);
+    let native_choice=matches!(node.tag.as_str(),"input" | "progress" | "select") && b.editor.is_none();
     Template {
-        background_image,
-        block,
         contents: node.tag == "contents",
         source_tag: node.source_tag.bind(),
-        authored_role: b.authored_role.bind(),
-        role_field: b.role_field.bind(),
-        image,
-        role,
-        choice_model: b.choice_model.bind(),
-        radio_group: b.radio_group.bind(),
-        native_choice: matches!(node.tag.as_str(),"input" | "progress" | "select") && b.editor.is_none(),
-        state: state.bind(),
-        checked_field:b.checked.bind(),
-        active_descendant:b.active_descendant.bind(),
-        event: b.click.bind(),
         parent: node.parent.bind(),
         switch: node.switch.bind(),
         literal_text: literal,
         text_case:table(node.text_case.iter().copied()),
         relations: table(node.relations.iter().copied()),
+        query_classes: table(node.query_classes.iter().map(|(name,g,l)|(name.bind(),*g,*l))),
+        class_fields: table(node.classes.iter().map(Bind::bind)),
+        text: b.text.bind(),
+        // @binding_start
+        background_image:b.background_image.as_ref().map(image_spec),
+        image:b.image.as_ref().map(image_spec),
+        event: b.click.bind(),
         run_ids: table(b.run_ids.iter().map(|(at,len,bound,name,parent,class)|(*at,*len,*bound,name.bind(),*parent,class.bind()))),
         runs: table(b.runs.iter().map(Bind::bind)),
         href: b.href.bind(),href_field:b.href_field.bind(),
-        query_classes: table(node.query_classes.iter().map(|(name,g,l)|(name.bind(),*g,*l))),
-        class_fields: table(node.classes.iter().map(Bind::bind)),
+        fragments: table(b.fragments.iter().map(Bind::bind)),
+        list: b.list.bind(),
+        key: b.key.bind(),
+        condition: b.condition.bind(),
+        standard: table(b.standard.iter().map(|item|item.bind())),
+        block,
+        authored_role: b.authored_role.bind(),
+        role_field: b.role_field.bind(),
+        role,
+        choice_model: b.choice_model.bind(),
+        radio_group: b.radio_group.bind(),
+        native_choice,
+        state: state.bind(),
+        checked_field:b.checked.bind(),
+        active_descendant:b.active_descendant.bind(),
         data_attrs: table(b.data_attrs.iter().map(Bind::bind)),
         inline: table(b.inline.iter().map(Bind::bind)),
         aria_sort: b.aria_sort.bind(),
@@ -360,14 +372,8 @@ fn template(node:&rvui::Node,block:std::rc::Rc<TemplateBlock>)->Template{
         button_action: b.button_action.bind(),
         popover:b.popover.bind(),
         popup: b.popup.bind(),
-        fragments: table(b.fragments.iter().map(Bind::bind)),
-        list: b.list.bind(),
-        key: b.key.bind(),
-        condition: b.condition.bind(),
-        text: b.text.bind(),
         close: b.close.bind(),
         draggable: b.draggable.0.bind(),
-        standard: table(b.standard.iter().map(|item|item.bind())),
         scrollbars:b.scrollbars,
         windowed:b.windowed,
         lazy_editor:b.lazy_editor,
@@ -379,7 +385,7 @@ fn template(node:&rvui::Node,block:std::rc::Rc<TemplateBlock>)->Template{
         popup_gap_field: b.popup_gap_field.bind(),
         slot_label: b.slot_label.bind(),
         slot_description: b.slot_description.bind(),
-
         editor_input: b.editor_input.bind(),
+        // @binding_end
     }
 }

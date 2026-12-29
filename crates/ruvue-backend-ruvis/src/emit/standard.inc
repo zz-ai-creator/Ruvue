@@ -251,6 +251,72 @@ fn dispatch_listener(router:&ruvue_runtime::events::Router,ctx:&ruvue_runtime::e
         queue.borrow_mut().push(RoutedCall::Listener(Err(ruvue_runtime::Error::Closed)));
     }
 }
+// Even elements without handlers need a stable EventTarget. Store a
+// reconciliation snapshot only for elements with declared listeners.
+struct BoundListeners {
+    names:Box<[(String,String,Option<String>)]>,
+    versions:std::rc::Rc<[Option<String>]>,
+}
+type BoundTarget = (Handle, u64, Option<Box<BoundListeners>>);
+// In a dense preorder the index recovers the entire key. Verify this on
+// every reconciliation, including the native epoch. On the first structural
+// mismatch transfer even the removed rows to the keyed path, so retain()
+// still detaches their listeners and preserves the original callback order.
+enum BoundTargets {
+    Dense(Vec<Option<BoundTarget>>),
+    Keyed(BTreeMap<Key,BoundTarget>),
+}
+impl Default for BoundTargets {
+    fn default()->Self { Self::Dense(Vec::new()) }
+}
+impl BoundTargets {
+    fn key(i:usize)->Key {
+        let mut key=Key::default();
+        key.0=i;
+        key
+    }
+    fn prepare(&mut self,order:&[Key]) {
+        let Self::Dense(rows)=self else{return};
+        if order.iter().enumerate().all(|(i,k)| *k==Self::key(i)) {
+            if order.len()>rows.len() { rows.resize_with(order.len(),||None); }
+        } else {
+            *self=Self::Keyed(std::mem::take(rows).into_iter().enumerate()
+                .filter_map(|(i,row)|Some((Self::key(i),row?))).collect());
+        }
+    }
+    fn retain(&mut self,mut keep:impl FnMut(&Key,&mut BoundTarget)->bool){
+        match self {
+            Self::Keyed(map)=>map.retain(keep),
+            Self::Dense(rows)=>for (i,row) in rows.iter_mut().enumerate(){
+                if let Some(target)=row && !keep(&Self::key(i),target) { *row=None; }
+            },
+        }
+    }
+    fn is_empty(&self)->bool {
+        match self {
+            Self::Keyed(map)=>map.is_empty(),
+            Self::Dense(rows)=>rows.iter().all(Option::is_none),
+        }
+    }
+    fn contains_key(&self,k:&Key)->bool {
+        match self {
+            Self::Keyed(map)=>map.contains_key(k),
+            Self::Dense(rows)=>rows[k.0].is_some(),
+        }
+    }
+    fn remove(&mut self,k:&Key){
+        match self {
+            Self::Keyed(map)=>{map.remove(k);}
+            Self::Dense(rows)=>rows[k.0]=None,
+        }
+    }
+    fn insert(&mut self,k:&Key,value:BoundTarget){
+        match self {
+            Self::Keyed(map)=>{map.insert(k.clone(),value);}
+            Self::Dense(rows)=>rows[k.0]=Some(value),
+        }
+    }
+}
 #[derive(Default)]
 struct NativeEvents {
     document_current:bool,
@@ -271,7 +337,7 @@ struct NativeEvents {
     dynamic:bool,
     hooks:WebHooks,
     subscriptions:std::rc::Rc<std::cell::RefCell<BTreeMap<u64,ruvue_runtime::app::Registration>>>,
-    bound:BTreeMap<Key,(Handle,u64,Vec<(String,String,Option<String>)>,std::rc::Rc<[Option<String>]>)>,
+    bound:BoundTargets,
     dynamic_names:std::collections::HashMap<(Handle,usize),(String,ruvue_runtime::events::Site)>,
     sources:std::collections::HashMap<Handle,ui::ListenerId>,
     ready:bool,
@@ -505,7 +571,12 @@ impl Live {
         state.document_current=false;
         if !patched {
         let mut rebind_drop=std::collections::HashSet::new();
-        state.bound.retain(|key,(h,id,old,versions)|{
+        state.bound.prepare(&self.order);
+        state.bound.retain(|key,(h,id,binding)|{
+            let (old,versions)=match binding.as_deref(){
+                Some(b)=>(b.names.as_ref(),b.versions.as_ref()),
+                None=>(&[][..],&[][..]),
+            };
             let same=self.mounted.get(key).filter(|m|m.instance==*id && m.versions.starts_with(versions) && self.specs[key.0].standard.iter().copied().eq(old.iter().map(|(n,e,g)|(n.as_str(),e.as_str(),g.as_deref()))));
             if same.is_some_and(|m|m.handle==*h){return true}
             if let Some(token)=state.sources.remove(h){scene.unlisten(token);tree.drag_defaults_remove(*h);}
@@ -543,18 +614,29 @@ impl Live {
             !matches!(s.source_tag,"form"|"details"|"dialog"|"a"|"label") &&
             s.popover.is_none() && s.popup.is_none() && s.href.is_none() && s.href_field.is_none());
         let mut selected=Vec::new();
+        // A mount without key reordering can visit the map sequentially
+        // during both projections. Repeats and moves retain document order.
+        let mounted=&self.mounted;
+        let order=&self.order;
+        let sequential=mounted.keys().eq(order);
+        let ordered=|| {
+            let mut values=mounted.values();
+            order.iter().filter_map(move |key| {
+                let node=if sequential { values.next() } else { mounted.get(key) }?;
+                Some((key,node))
+            })
+        };
         {
             let mut document=state.document.borrow_mut();
             let mut forms=state.forms.borrow_mut();
             forms.clear();
             let mut constrained=HashMap::<Handle,std::rc::Rc<Vec<RequiredControl>>>::new();
-            document.begin();
+            document.begin_with_capacity(self.order.len());
             let mut spins=state.spin_attrs.borrow_mut();
             spins.clear();
             state.inline_document=false;
-            for key in &self.order {
+            for (key,m) in ordered() {
                 let spec=&self.specs[key.0];
-                let Some(m)=self.mounted.get(key) else{continue};
                 let parent=m.logical_parent(&self.mounted,&self.specs)
                     .filter(|(k,_)|self.specs[k.0].source_element()).map(|(_,m)|m.instance);
                 let mut append_content=|document:&mut ruvue_runtime::app::ListenerDocument,owner:u64|{
@@ -636,8 +718,10 @@ impl Live {
         }
         // @range_cleanup
         state.disclosures.retain(|el,_| tree.router.mounted(*el));
-        for key in &self.order{
-            let Some(m)=self.mounted.get(key) else{continue};
+        let mut dynamic_targets=Vec::new();
+        let rebinding=!state.bound.is_empty();
+        if !rebinding {tree.reserve_elements(self.order.len());}
+        for (key,m) in ordered(){
             let h=m.handle;
             if self.specs[key.0].source_tag=="summary"
                 && let Some((parent,owner))=m.logical_parent(&self.mounted,&self.specs)
@@ -663,7 +747,7 @@ impl Live {
                 if radio {
                     let name=m.semantics.radio_group().ok_or("Missing radio group")?;
                     let form=Self::owner_key(&self.specs,&self.order,&self.mounted,key).map(|k|self.mounted[k].handle);
-                    let group=format!("{:?}",(name,radio_owner(name,&key.1)?,form));
+                    let group=format!("{:?}",(name,radio_owner(name,key.row())?,form));
                     tree.router.set_radio(el,group.into(),m.state)
                 } else {
                     tree.router.set_checkbox(el,ruvue_runtime::events::CheckboxState{
@@ -679,10 +763,12 @@ impl Live {
             // A capture listener needs the descendant's native notification even
             // when no handler is declared on that scroller. Recheck changing CSS axes.
             let dynamic=&m.versions[spec.standard.len()..];
+            if !dynamic.is_empty() {dynamic_targets.push((key,m));}
             let observe_scroll=dynamic.iter().any(|name|matches!(name.as_deref(),Some("scroll"|"scrollend"))) || spec.standard.iter().any(|(name,_,_)| matches!(name.split('.').next(),Some("scroll"|"scrollend")))
                 || captures_scroll && (m.css_scroll || spec.editor.is_some() || m.semantics.element_id.is_some());
             // @dialog_register
-            if state.bound.contains_key(key) && let Some(el)=tree.element(h){
+            let existing=tree.element(h);
+            if let Some(el)=existing && state.bound.contains_key(key){
                 if spec.parent.is_some_and(|i| self.specs[i].source_tag=="$teleport") {
                     let parent=m.logical_parent(&self.mounted,&self.specs).and_then(|(_,p)|tree.element(p.handle));
                     tree.router.reparent(el,parent).map_err(|e|format!("Event parent: {e:?}"))?;
@@ -696,8 +782,8 @@ impl Live {
                 if checkbox || radio {sync_choice(el)?;}
                 continue
             }
-            let fresh=tree.element(h).is_none();
-            state.bound.remove(key);
+            let fresh=existing.is_none();
+            if rebinding {state.bound.remove(key);}
             let parent=m.logical_parent(&self.mounted,&self.specs).and_then(|(_,parent)|tree.element(parent.handle));
             let el=tree.mount(h,parent).map_err(|e|format!("Event tree: {e:?}"))?;
             if spec.source_tag=="window" {
@@ -721,7 +807,7 @@ impl Live {
 
                 if state.port.is_some() {
                     let model=spec.event.map(|name|handler(name).to_string()).unwrap_or_default();
-                    state.document.borrow_mut().register_choice(m.instance,tree.router.script_choice(el,&model,&key.1).with_generation(m.generation.clone()));
+                    state.document.borrow_mut().register_choice(m.instance,tree.router.script_choice(el,&model,key.row()).with_generation(m.generation.clone()));
                 }
                 // Vue installs the choice model on change, ahead of user bubble listeners.
                 if let Some(action)=spec.event {
@@ -737,7 +823,7 @@ impl Live {
                             let checked=router.checkbox(el).is_none_or(|state|state.checked);
                             // Make the model visible to subsequent synchronous change listeners.
                             if let Some(port)=&port && resets.borrow().is_empty() {
-                                dispatch_model(router,ctx,&queue,port,&action,&at.1,version.as_deref());
+                                dispatch_model(router,ctx,&queue,port,&action,at.row(),version.as_deref());
                                 return;
                             }
                             if let Some(h)=choice_tree.upgrade().and_then(|tree|tree.current_handle(el)){
@@ -750,7 +836,7 @@ impl Live {
             if let Some([_,accept,_])=spec.selection {
                 let accept=accept.to_owned();
                 let queue=self.keys.clone();
-                let row=key.1.clone();
+                let row=key.row().clone();
                 let version=m.generation.clone();
                 let port=state.port.clone();
                 let accepted=state.accepted_select.clone();
@@ -778,7 +864,7 @@ impl Live {
                 // @check_node_parent
                 // @check_clipboard
                 drop_target |= matches!(plan.kind,Kind::Dragenter|Kind::Dragleave|Kind::Dragover|Kind::Drop);
-                let row=key.1.clone();
+                let row=key.row().clone();
                 let queue=self.keys.clone();
                 let input_tree=matches!(plan.kind,Kind::Click|Kind::Input|Kind::Change).then(||std::rc::Rc::downgrade(tree));
                 let mut site=Site::default();
@@ -826,12 +912,16 @@ impl Live {
             if fresh && spec.popup.is_some_and(|(..,anchored)|anchored) && spec.close.is_none(){
                 state.toggles.push(tree,h,true,None);
             }
-            state.bound.insert(key.clone(),(h,m.instance,spec.standard.iter().map(|&(n,e,g)|(n.to_owned(),e.to_owned(),g.map(str::to_owned))).collect(),if dynamic.is_empty(){m.versions.clone()}else{m.versions[..spec.standard.len()].into()}));
+            let binding=(!spec.standard.is_empty()).then(||Box::new(BoundListeners{
+                names:spec.standard.iter().map(|&(n,e,g)|(n.to_owned(),e.to_owned(),g.map(str::to_owned))).collect(),
+                versions:if dynamic.is_empty(){m.versions.clone()}else{m.versions[..spec.standard.len()].into()},
+            }));
+            state.bound.insert(key,(h,m.instance,binding));
         }
-        for key in &self.order{
-            let Some(m)=self.mounted.get(key) else{continue};
+        // The path is complete now. Rebind in original order without
+        // looking up every static listener a second time.
+        for (key,m) in dynamic_targets {
             let spec=&self.specs[key.0];
-            if m.versions.len()==spec.standard.len(){continue}
             let Some(el)=tree.element(m.handle) else{continue};
             let mut names=m.versions[spec.standard.len()..].iter().flatten();
             let mut drop_target=false;
@@ -851,7 +941,7 @@ impl Live {
                 let kind=Kind::parse(ty).ok_or_else(||format!("Unknown dynamic event {ty} at byte {byte}"))?;
                 if kind==Kind::Resize && spec.source_tag!="window"{return Err(format!("resize targets window only at byte {byte}"))}
                 let queue=self.keys.clone();
-                let row=key.1.clone();
+                let row=key.row().clone();
                 let version=m.versions[i].clone();
                 if matches!(kind,Kind::Change|Kind::Input) && spec.editor.is_some(){tree.watch_change(el);}
 
@@ -952,7 +1042,7 @@ impl Live {
             }
             let mut queue=self.keys.borrow_mut();
             if state.accepted_select.take()!=Some(el) {
-                queue.push(RoutedCall::DiscardSelect(discard.to_owned(),key.1.clone(),m.generation.clone()));
+                queue.push(RoutedCall::DiscardSelect(discard.to_owned(),key.row().clone(),m.generation.clone()));
             }
         }
         }

@@ -140,7 +140,18 @@ fn compact_and_debug_tables_agree() {
             serde_json::to_value(expected).unwrap()
         );
         let source = p.release_host(engine, "software", "desktop", "");
-        assert!(source.contains("rvui::decode_measured"));
+        assert!(source.contains("rvui::decode_shared_measured"));
+        assert!(source.contains("type Wire = rvui::SharedView;"));
+        assert!(source.contains("OnceLock<ViewTable<Template>>"));
+        assert!(!source.contains("document().nodes"));
+        for marker in [
+            "publish_focus",
+            "listener_eligible",
+            "can_cancel_composition",
+        ] {
+            assert!(!source.contains(&format!("/* @{marker} */")));
+        }
+        assert!(source.contains("struct TemplateOptions {"));
         assert!(!source.contains("serde_json::from_slice(&bytes)"));
         assert!(!source.contains("type Wire = serde_json::Value"));
     }

@@ -243,6 +243,14 @@ impl InputTree {
     pub fn drag_defaults_remove(&self, h: Handle) {
         self.drag_defaults.borrow_mut().remove(&h);
     }
+    pub fn reserve_elements(&self, count: usize) {
+        let mut elements = self.elements.borrow_mut();
+        let extra = count.saturating_sub(elements.len());
+        elements.reserve(extra);
+        let mut reverse = self.reverse.borrow_mut();
+        let extra = count.saturating_sub(reverse.len());
+        reverse.reserve(extra);
+    }
     pub fn mount(&self, h: Handle, parent: Option<Element>) -> Result<Element, Error> {
         if let Some(prev) = self.element(h) {
             return Ok(prev);

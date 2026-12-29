@@ -1453,7 +1453,7 @@ fn standard_input_host(source: &str, features: RendererFeatures) -> String {
 .replace("// @script_site",if source.contains("// @standard_rust"){""}else{r#"
 if !event_binding::host_action(event) || event_binding::control_steps(event).is_some() || event_binding::template_click(event,false).is_some(){
  let method=if event_binding::host_action(event){""}else{&handler(event)};
- if let Some(link)=site.script_site(&tree.router,script_binding,method,&key.1,event){
+ if let Some(link)=site.script_site(&tree.router,script_binding,method,key.row(),event){
  state.document.borrow_mut().register_script(m.instance,link.with_generation(m.versions[script_index].clone()));
  }
 }"#})

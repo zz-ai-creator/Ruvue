@@ -2,7 +2,7 @@ use ruvue_backend_ruvis::compile_program;
 use std::path::Path;
 
 #[test]
-fn shared_attributes_are_static_only() {
+fn attribute_sharing_follows_host_lifetime() {
     let entry = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/rust-tasks/App.rv");
     let program = compile_program(&entry).unwrap();
     let code = program.static_host("native", "software", "desktop", "");
@@ -17,7 +17,11 @@ fn shared_attributes_are_static_only() {
     );
     assert_eq!(blocks, code.matches("options:&OPTIONS_").count());
     let dynamic = program.release_host("native", "software", "desktop", "");
-    assert!(!dynamic.contains("struct TemplateOptions"));
+    assert!(dynamic.contains("options: std::sync::Arc<TemplateOptions>"));
+    assert!(dynamic.contains("options.entry(("));
+    let watch = program.development_host("native", "software", "desktop", "");
+    assert!(!watch.contains("struct TemplateOptions"));
+    assert!(!watch.contains("decode_shared_measured"));
     assert!(!dynamic.contains("options:&OPTIONS_"));
 }
 

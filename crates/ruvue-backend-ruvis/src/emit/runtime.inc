@@ -456,24 +456,25 @@ struct Template {
     relations: ViewTable<[usize; 4]>,
     contents: bool,
     source_tag: &'static str,
+    literal_text: Option<usize>,
+    query_classes: ViewTable<(&'static str,usize,usize)>,
+    class_fields: ViewTable<&'static str>,
+    parent: Option<usize>,
+    text: Option<&'static str>,
+    switch: Option<(usize, &'static str)>,
+    // @binding_fields
     run_ids: ViewTable<(u32,u32,bool,&'static str,u32,&'static str)>,
     runs: ViewTable<(u8, &'static str)>,
     href: Option<&'static str>,
     href_field: Option<(&'static str,Option<&'static str>)>,
     image: Option<ImageSpec>,
     background_image: Option<ImageSpec>,
-    literal_text: Option<usize>,
-    query_classes: ViewTable<(&'static str,usize,usize)>,
-    class_fields: ViewTable<&'static str>,
-    parent: Option<usize>,
     fragments: ViewTable<(usize, bool, &'static str)>,
     list: Option<&'static str>,
     key: Option<&'static str>,
     condition: Option<&'static str>,
-    text: Option<&'static str>,
     event: Option<&'static str>,
     standard: ViewTable<(&'static str,&'static str,Option<&'static str>)>,
-    switch: Option<(usize, &'static str)>,
     block: &'static TemplateBlock,
     // @instance_options
 }
@@ -481,6 +482,22 @@ struct Template {
 struct ChoiceFields {name:String,value:String,group:Option<String>}
 impl Semantics {
     fn radio_group(&self)->Option<&str>{self.choice.as_ref()?.group.as_deref()}
+    // The planner still evaluates every binding. Share only its resolved
+    // empty value, never the identity, editor state or derived table position.
+    fn shared(self, empty: &NodeSemantics) -> NodeSemantics {
+        if self == **empty { empty.clone() } else { NodeSemantics(std::rc::Rc::new(self)) }
+    }
+}
+#[derive(Clone, Default, PartialEq)]
+struct NodeSemantics(std::rc::Rc<Semantics>);
+impl std::ops::Deref for NodeSemantics {
+    type Target = Semantics;
+    fn deref(&self) -> &Semantics { &self.0 }
+}
+// References, grid positions, inherited inertness and native slider drafts
+// can still change after planning. Detach only the affected occurrence.
+impl std::ops::DerefMut for NodeSemantics {
+    fn deref_mut(&mut self) -> &mut Semantics { std::rc::Rc::make_mut(&mut self.0) }
 }
 impl Template {
     fn owns_binding(&self)->Option<(bool,&str)> {
@@ -621,8 +638,36 @@ struct TemplateBlock {
     editor_input: Option<&'static str>,
     lazy_editor: bool,
 }
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
-struct Key(usize, String /* @native_epoch_field */);
+// Most nodes are outside a repeat. None is exactly ("", 0), the
+// lowest ordered key. Nonempty rows share immutable path and epoch
+// across their children, mount metadata and event snapshots.
+#[derive(Clone, Default, PartialEq, Eq, PartialOrd, Ord)]
+struct Key(usize, Option<std::rc::Rc<(String,u64)>>);
+impl Key {
+    fn new(index:usize,row:String,epoch:u64)->Self {
+        Self(index,(!row.is_empty() || epoch!=0).then(||std::rc::Rc::new((row,epoch))))
+    }
+    fn child(index:usize,parent:Option<&Key>,epoch:u64)->Self {
+        match parent {
+            Some(p) if p.epoch()==epoch => Self(index,p.1.clone()),
+            Some(p) => Self::new(index,p.row().clone(),epoch),
+            None => Self::new(index,String::new(),epoch),
+        }
+    }
+    fn row(&self)->&String {
+        static EMPTY:String=String::new();
+        self.1.as_ref().map_or(&EMPTY,|r| &r.0)
+    }
+    fn epoch(&self)->u64 { self.1.as_ref().map_or(0,|r|r.1) }
+}
+impl std::fmt::Debug for Key {
+    fn fmt(&self,f:&mut std::fmt::Formatter<'_>)->std::fmt::Result {
+        let mut tuple=f.debug_tuple("Key");
+        tuple.field(&self.0).field(self.row());
+        // @debug_epoch
+        tuple.finish()
+    }
+}
 
 // Native radio groups carry the lexical depth of the model. Retain only
 // that many length-prefixed segments from the native view's stable row key.
@@ -722,7 +767,7 @@ struct Desired {
     classes: usize,
     generation: Option<String>,
     versions: std::rc::Rc<[Option<String>]>,
-    semantics: Semantics,
+    semantics: NodeSemantics,
     state: bool,
     value_text: Option<String>,
     readonly: bool,
@@ -775,20 +820,11 @@ impl std::ops::DerefMut for Mounted {
     fn deref_mut(&mut self) -> &mut Self::Target { &mut self.details }
 }
 struct MountedDetails {
-    semantics: Semantics,
+    semantics: NodeSemantics,
     parent: Option<Key>,
     layout_parent: Option<Key>,
-    inherited_motion: Option<std::sync::Arc<CssPlan>>,
-    spin_attr:Option<std::rc::Rc<SpinAttribute>>,
-    spans: Box<[(u64,String)]>,
     color_motion: (u64, ui::Easing),
-    sections: Vec<String>,
-    inline: Vec<Inline>,
-    generation: Option<String>,
-    versions: std::rc::Rc<[Option<String>]>,
-    value_text: Option<String>,
-    placeholder: Option<String>,
-    label: Option<String>,
+    content: std::rc::Rc<MountedContent>,
     // Keep declared dimensions separate from the sampled size.
     width: Dimension,
     height: Dimension,
@@ -803,6 +839,25 @@ struct MountedDetails {
     ancestor_hidden: bool,
     opened_without_focus: bool,
     constraint_required: bool,
+}
+// A node without inline styles, generated runs or form metadata retains
+// one shared empty record. Text, identity and editor cells stay per mount.
+#[derive(Default)]
+struct MountedContent {
+    inherited_motion: Option<std::sync::Arc<CssPlan>>,
+    spin_attr:Option<std::rc::Rc<SpinAttribute>>,
+    spans: Box<[(u64,String)]>,
+    sections: Vec<String>,
+    inline: Vec<Inline>,
+    generation: Option<String>,
+    versions: std::rc::Rc<[Option<String>]>,
+    value_text: Option<String>,
+    placeholder: Option<String>,
+    label: Option<String>,
+}
+impl std::ops::Deref for MountedDetails {
+    type Target = MountedContent;
+    fn deref(&self) -> &MountedContent { &self.content }
 }
 // Blink ClampLineWidth works in device pixels, before transforms.
 fn snap_css_border(layout: &mut Style, scale: f32, ua: u8) {
@@ -944,6 +999,8 @@ impl RowWindow {
 // @html_popovers
 // @fixed_bindings
 struct Live {
+    empty_semantics: NodeSemantics,
+    empty_content: std::rc::Rc<MountedContent>,
     fixed:Option<FixedView>,
     force_full:bool,
     light_dismiss: std::rc::Rc<std::cell::RefCell<LightDismiss>>,
@@ -1058,7 +1115,7 @@ impl Live {
     fn teleport_variant(&self, scene:&Scene, model:&Model, index:usize, row:&str)->usize {
         let t=&self.specs[index];
         let parent=t.parent.map_or(0,|i|{
-            self.mounted.iter().find(|(k,_)| k.0==i && (k.1.is_empty() || k.1==row))
+            self.mounted.iter().find(|(k,_)| k.0==i && (k.row().is_empty() || k.row()==row))
                 .map(|(_,m)|m.variant)
                 .unwrap_or_else(||self.teleport_variant(scene,model,i,row))
         });
@@ -1200,7 +1257,10 @@ impl Live {
             // controls. A group may have no accessible name, including while
             // its optional heading is not mounted.
             let has_name_ref=d.semantics.labelled_by.as_deref().is_some_and(|v|!v.trim().is_empty());
-            d.label = resolve(&mut d.semantics.labelled_by)
+            let referenced = if d.semantics.labelled_by.is_some() {
+                resolve(&mut d.semantics.labelled_by)
+            } else { None };
+            d.label = referenced
                 .or_else(|| d.label.take())
                 .or_else(|| {
                     if t.label_for.is_some() || content_label(d) {
@@ -1219,7 +1279,10 @@ impl Live {
             } else if (t.editor.is_some() || t.native_choice || (has_name_ref && !matches!(t.role,Some("group"|"toolbar"))) || (names_from_content(t.role) && t.source_tag!="td" && t.source_tag!="th" && !(t.source_tag=="div" && matches!(t.role,Some("gridcell"|"columnheader")))) || t.role == Some("img")) && d.label.is_none() {
                 return Err("Expected a mounted accessible name or an aria-label fallback".into());
             }
-            d.semantics.description = resolve(&mut d.semantics.described_by).or_else(||d.semantics.description.take());
+            if d.semantics.described_by.is_some()
+                && let Some(text) = resolve(&mut d.semantics.described_by) {
+                d.semantics.description = Some(text);
+            }
         }
         Ok(())
     }
@@ -1227,6 +1290,8 @@ impl Live {
     fn new() -> Self {Self::with_specs(templates())}
     fn with_specs(specs:ViewTable<Template>) -> Self {
         Self {
+            empty_semantics: Default::default(),
+            empty_content: Default::default(),
             // @dom_route_init
             flat:None,
             fixed:None,
@@ -1289,6 +1354,9 @@ impl Live {
         let capacity = match (changed,&self.flat) {
             (Some(rows),Some(index)) => index.base.len()+rows.indices.iter().map(|(name,selected)|
                 selected.len()*index.widths.get(name).copied().unwrap_or(0)).sum::<usize>(),
+            // Binding reads are collected only for a fixed candidate. Each
+            // declaration already represents one occurrence on first mount.
+            (None, _) if reads.is_some() && self.order.is_empty() => self.specs.len(),
             _=>local.map_or_else(||self.order.len(),|plan|plan.nodes.len()),
         };
         let mut result: Vec<Desired> = Vec::with_capacity(capacity);
@@ -1339,7 +1407,7 @@ impl Live {
             for (parent, inherited, fragment) in parents.drain(..) {
                 let mut keys = BTreeSet::new();
                 let mut visit = |row: Option<&'m Row>, pos:usize| -> Result<(), String> {
-                    let key = if let Some(field) = t.key {
+                    let path = if let Some(field) = t.key {
                         let id = row
                             .and_then(|r| r.get(field))
                             .filter(|v| !v.is_empty())
@@ -1347,11 +1415,11 @@ impl Live {
                         if !keys.insert(id) {
                             return Err(format!("Duplicate key {id}"));
                         }
-                        id.clone()
+                        Some(id.clone())
                     } else if !fragment.is_empty() {
-                        row.and_then(|r| r.get("rvKey")).cloned().ok_or("Missing fragment key")?
+                        Some(row.and_then(|r| r.get("rvKey")).cloned().ok_or("Missing fragment key")?)
                     } else {
-                        parent.as_ref().map(|p| p.1.clone()).unwrap_or_default()
+                        None
                     };
                     let direct = |path: &str| {
                         if let Some(log)=reads {log.borrow_mut().record(path,i);}
@@ -1377,7 +1445,11 @@ impl Live {
                             _ => return Err(format!("Expected boolean {condition}")),
                         }
                     }
-                    let key = Key(i, key /* @native_epoch */);
+                    let epoch = 0u64 /* @native_epoch */;
+                    let key = match path {
+                        Some(value) => Key::new(i,value,epoch),
+                        None => Key::child(i,parent.as_ref(),epoch),
+                    };
                     let modes=t.text_case.as_ref();
                     let always_pre=!modes.is_empty() && modes.iter().all(|m|m&4!=0);
                     let sections = shape_content(t.runs.as_ref(),always_pre,read)?;
@@ -1706,7 +1778,7 @@ impl Live {
                             spin: if t.role == Some("spinbutton") {
                                 Some((number(t.value_min)?, number(t.value_max)?, number(t.value_now)?))
                             } else { None },
-                        },
+                        }.shared(&self.empty_semantics),
                         state: {
                             let value=match bound_role {
                                 Some("grid"|"radiogroup"|"tree"|"group")=>false,
@@ -2248,7 +2320,7 @@ impl Live {
                 flags
             };
             let theme = usize::from(t.system && scene.appearance() == ui::Appearance::Dark);
-            let parent = if let Some(i)=t.parent.filter(|i|self.specs[*i].source_tag=="$teleport"){self.teleport_variant(scene,model,i,&k.1)}else{m.parent.as_ref().map_or(0, |k| self.mounted[k].variant)};
+            let parent = if let Some(i)=t.parent.filter(|i|self.specs[*i].source_tag=="$teleport"){self.teleport_variant(scene,model,i,k.row())}else{m.parent.as_ref().map_or(0, |k| self.mounted[k].variant)};
             m.variant
                 != (t.select)(
                     style_group(self.reduce_motion && t.motion_sensitive, t.viewport_sensitive, scene, model.switches, theme),
@@ -2327,7 +2399,7 @@ impl Live {
         let positions: BTreeMap<_, _> = self
             .order
             .iter()
-            .filter(|k| !branch || k.1.is_empty())
+            .filter(|k| !branch || k.row().is_empty())
             .enumerate()
             .map(|(i, k)| (k.clone(), i))
             .collect();
@@ -2520,7 +2592,7 @@ impl Live {
         for key in &self.order {
             if let Some(list) = scope[key.0] {
                 let position = positions.entry(key.0).or_insert(0usize);
-                if model.lists.get(list)?.get(*position)?.get(keys[key.0]?)? != &key.1 {
+                if model.lists.get(list)?.get(*position)?.get(keys[key.0]?)? != key.row() {
                     return None;
                 }
                 index
@@ -2599,7 +2671,7 @@ impl Live {
         {
             let base: BTreeSet<_> = desired
                 .iter()
-                .filter(|d| d.key.1.is_empty())
+                .filter(|d| d.key.row().is_empty())
                 .map(|d| d.key.0)
                 .collect();
             if base != flat.base {
@@ -2612,7 +2684,7 @@ impl Live {
                 } else {
                     selection = Err("condition");
                     extra = desired.len();
-                    extra_rows = desired.iter().filter(|d| !d.key.1.is_empty()).count();
+                    extra_rows = desired.iter().filter(|d| !d.key.row().is_empty()).count();
                     desired = self.plan(scene, model, None, None, None)?;
                 }
             }
@@ -2622,7 +2694,7 @@ impl Live {
         if let (Some(start), Some(p)) = (timer, &mut self.profile) {
             p.planning += start.elapsed();
             p.planned += desired.len() + extra + local.as_ref().map_or(0, |plan| plan.paint_nodes.len());
-            p.planned_rows += extra_rows + desired.iter().filter(|d| !d.key.1.is_empty()).count();
+            p.planned_rows += extra_rows + desired.iter().filter(|d| !d.key.row().is_empty()).count();
             if let Err(reason) = selection {
                 *p.fallback.entry(reason).or_default() += 1;
             } else {
@@ -2694,7 +2766,7 @@ impl Live {
             if let Some(h)=scene.focused() {
                 self.parked_focus=None; self.parked_selection=None;
                 if let Some((key,m))=self.mounted.iter().find(|(_,m)|m.handle==h)
-                    && !key.1.is_empty()
+                    && !key.row().is_empty()
                     && {
                         let mut ancestor=Some(key);
                         while let Some(k)=ancestor.filter(|k|k.0!=w.root) {
@@ -2702,9 +2774,9 @@ impl Live {
                         }
                         ancestor.is_some()
                     }
-                    && !desired.iter().any(|d|d.key.0==w.root && d.key.1==key.1)
+                    && !desired.iter().any(|d|d.key.0==w.root && d.key.row()==key.row())
                 {
-                    departing=self.order.iter().filter(|k|k.0==w.root).position(|k|k.1==key.1)
+                    departing=self.order.iter().filter(|k|k.0==w.root).position(|k|k.row()==key.row())
                         .map(|i|i+previous_window.map_or(0,|p|p.first));
                     self.parked_focus=Some((key.clone(),m.generation.clone()));
                     // Keep committed UTF-8 offsets without retaining plaintext or IME preedit.
@@ -2719,13 +2791,13 @@ impl Live {
                 let t=&self.specs[w.root];
                 let rows=model.rows(t.list.ok_or("Missing row list")?,None)?;
                 let field=t.key.ok_or("Missing row identity")?;
-                if !rows.iter().any(|r|r.get(field)==Some(&key.1)) {
+                if !rows.iter().any(|r|r.get(field)==Some(key.row())) {
                     // Fall back to the same visible ordinal only for an active
                     // deletion. Deleting a parked item must not steal focus.
                     self.parked_selection=None;
                     self.parked_focus=departing.and_then(|i|{
                         let value=rows.get(i.min(rows.len().saturating_sub(1)))?.get(field)?;
-                        let replacement=desired.iter().find(|d|d.key.0==key.0 && d.key.1==*value)?;
+                        let replacement=desired.iter().find(|d|d.key.0==key.0 && d.key.row()==value)?;
                         Some((replacement.key.clone(),replacement.generation.clone()))
                     });
                 }
@@ -2805,13 +2877,14 @@ impl Live {
         self.animations.retain(|(h,_), _| scene.properties(*h).is_ok());
         if branch || !partial {self.positions.take();}
         if branch {
-            self.listeners.retain(|_, k| !k.1.is_empty());
-            self.order.retain(|k| !k.1.is_empty());
-            self.watched.retain(|k| !k.1.is_empty());
+            self.listeners.retain(|_, k| !k.row().is_empty());
+            self.order.retain(|k| !k.row().is_empty());
+            self.watched.retain(|k| !k.row().is_empty());
             self.editors.clear(); // flat_index excludes repeated editors
         } else if !partial {
             self.listeners.clear();
             self.order.clear();
+            self.order.reserve_exact(desired.len());
             self.editors.clear();
             self.popups.clear();
             self.watched.clear();
@@ -2826,7 +2899,9 @@ impl Live {
         let mut widths = vec![];
         let mut heights = vec![];
         let mut autofocus_target=None;
-        let mut extras = vec![];
+        // Every new node contributes one deferred style record. Retained
+        // nodes may skip that work entirely, including a full no-op refresh.
+        let mut extras = Vec::with_capacity(if !partial && old.is_empty() {desired.len()} else {0});
         let specs=Clone::clone(&self.specs);
         let mut styled_text = vec![];
         for mut d in desired {
@@ -2885,7 +2960,12 @@ impl Live {
                 flags
             };
             let theme = usize::from(t.system && scene.appearance() == ui::Appearance::Dark);
-            let parent = if let Some(i)=t.parent.filter(|i|self.specs[*i].source_tag=="$teleport"){self.teleport_variant(scene,model,i,&d.key.1)}else{d.parent.as_ref().map_or(0, |k| self.mounted[k].variant)};
+            // The logical parent is stable until this occurrence is committed.
+            // A display:contents projection can still choose a different layout owner.
+            let parent_node = d.parent.as_ref().and_then(|k| self.mounted.get(k));
+            let parent = if let Some(i)=t.parent.filter(|i|self.specs[*i].source_tag=="$teleport"){
+                self.teleport_variant(scene,model,i,d.key.row())
+            }else{parent_node.map_or(0, |m| m.variant)};
             let timer = self.profile.as_ref().map(|_| std::time::Instant::now());
             let variant = (t.select)(
                 style_group(self.reduce_motion && t.motion_sensitive, t.viewport_sensitive, scene, model.switches, theme),
@@ -2950,8 +3030,10 @@ impl Live {
                 d.inline.push(color.clone());
             }
             // @provider_diff
-            d.semantics.inert |= d.parent.as_ref().and_then(|p|self.mounted.get(p)).is_some_and(|p|p.semantics.inert);
-            let ancestor_hidden = d.parent.as_ref().and_then(|p| self.mounted.get(p)).is_some_and(|p| p.hidden);
+            if !d.semantics.inert && parent_node.is_some_and(|p|p.semantics.inert) {
+                d.semantics.inert = true;
+            }
+            let ancestor_hidden = parent_node.is_some_and(|p| p.hidden);
             if !resized
                 && retained
                 && let Some(p) = &prev
@@ -3112,7 +3194,7 @@ impl Live {
                     !(t.name=="height"&&fx.height_ns>0||t.name=="width"&&fx.width_ns>0));
             }
             let parent_plan=if !t.local_colors[variant] {
-                d.parent.as_ref().and_then(|k|self.mounted[k].inherited_motion.as_deref())
+                parent_node.and_then(|m|m.inherited_motion.as_deref())
             }else{None};
             // Shorthands and logical edges can supply a computed border without
             // a border-color declaration. Preserve this endpoint for transitions.
@@ -3127,7 +3209,7 @@ impl Live {
             }
             let inherited_motion=css_foreground(&mut fx.plan,parent_plan,matches!(visual,Visual::Text(..)),fx.ink);
             let color_motion = if fx.color_ns == 0 && !t.local_colors[variant] {
-                d.parent.as_ref().map(|k|self.mounted[k].color_motion)
+                parent_node.map(|m|m.color_motion)
             } else {None}.unwrap_or((fx.color_ns,fx.easing[6]));
             let vector_ink = d.inline.iter().rev().find_map(|v| match v {
                 Inline::Paint("color", c, alpha) => Some(if *alpha {ui::Ink::Rgba(*c)} else {ui::Ink::Rgb(*c)}),
@@ -3343,7 +3425,9 @@ impl Live {
             } else {
                 scene
                     .append(
-                        if is_popover {scene.root()} else {self.mounted[d.layout_parent.as_ref().unwrap()].handle},
+                        if is_popover {scene.root()}
+                        else if d.parent==d.layout_parent {parent_node.unwrap().handle}
+                        else {self.mounted[d.layout_parent.as_ref().unwrap()].handle},
                         layout,
                         visual,
                     )
@@ -3621,7 +3705,7 @@ impl Live {
                             .clone()
                             .unwrap_or_else(|| if event=="generic" || d.semantics.table_position.is_some() || matches!(d.semantics.bound_role.or(t.role),Some("tree"|"treeitem"|"navigation"|"rowgroup"|"menu"|"list"|"listbox"|"option"|"listitem"|"group"|"note"|"dialog"|"alertdialog"|"separator")) {
                                 String::new()
-                            } else { format!("{} {}", event, d.key.1) }),
+                            } else { format!("{} {}", event, d.key.row()) }),
                         match d.semantics.bound_role.or(t.role) {
                             // @generic_owner
                             // @form_role
@@ -3823,21 +3907,31 @@ impl Live {
                     text: d.text,
                     classes: d.classes,
                     details: Box::new(MountedDetails {
-                        spin_attr,
                         opened_without_focus,
                         constraint_required:d.constraint_required,
                         reset_editor: std::cell::Cell::new(reset_editor),
                         css_scroll,
-                        inherited_motion,
                         color_motion,
                         parent: d.parent,
                         layout_parent: d.layout_parent,
-                        sections: d.sections,
-                        spans,
-                        inline: d.inline,
+                        content: if inherited_motion.is_none() && spin_attr.is_none() && d.sections.is_empty() && spans.is_empty() && d.inline.is_empty()
+                            && d.generation.is_none() && d.versions.is_empty() && d.value_text.is_none()
+                            && d.placeholder.is_none() && d.label.is_none() {
+                            self.empty_content.clone()
+                        } else {
+                            std::rc::Rc::new(MountedContent {
+                                spin_attr, inherited_motion,
+                                sections: d.sections,
+                                spans,
+                                inline: d.inline,
+                                generation: d.generation,
+                                versions: d.versions,
+                                value_text: d.value_text,
+                                placeholder: d.placeholder,
+                                label: d.label,
+                            })
+                        },
                         disabled: d.disabled,
-                        generation: d.generation,
-                        versions: d.versions,
                         width,
                         height,
                         rtl,
@@ -3845,11 +3939,8 @@ impl Live {
                         ancestor_hidden,
                         semantics: d.semantics,
                         state: d.state,
-                        value_text: d.value_text,
                         readonly: d.readonly,
                         invalid: d.invalid,
-                        placeholder: d.placeholder,
-                        label: d.label,
                     }),
                 };
             // @event_update
@@ -3967,7 +4058,7 @@ impl Live {
         }
         if let Some(w)=self.row_window && let Some((key,generation))=&self.parked_focus
             && (scene.focused().is_some() || opening.is_some() ||
-                self.mounted.keys().any(|k|k.0==w.root && k.1==key.1))
+                self.mounted.keys().any(|k|k.0==w.root && k.row()==key.row()))
         {
             if scene.focused().is_none() && opening.is_none()
                 && let Some(m)=self.mounted.get(key)
@@ -4027,7 +4118,7 @@ impl Live {
                 if active {
                     // Unnamed radios share arrow navigation within a form, but
                     // each retains its own checked state and sequential stop.
-                    let route=if name.starts_with("0:single:"){("", "",form)}else{(name,radio_owner(name,&k.1)?,form)};
+                    let route=if name.starts_with("0:single:"){("", "",form)}else{(name,radio_owner(name,k.row())?,form)};
                     radios.entry(route).or_default().push(item);
                 }
                 else { stop(scene,item.handle,false)?; }
@@ -4220,7 +4311,7 @@ impl Live {
                 let owner=self.form_owner(key);
                 for k in &self.order {
                     if self.mounted[k].semantics.radio_group()==Some(group) && self.form_owner(k)==owner
-                        && radio_owner(group,&key.1).ok()==radio_owner(group,&k.1).ok() {
+                        && radio_owner(group,key.row()).ok()==radio_owner(group,k.row()).ok() {
                         resets.remove(&self.mounted[k].handle);
                     }
                 }
@@ -4256,7 +4347,7 @@ impl Live {
             if event.contains('.') {
                 return false;
             }
-            action(model, event, &key.1)
+            action(model, event, key.row())
         }
         if spec.popover.is_some(){self.invoke_popover(key);}
         true

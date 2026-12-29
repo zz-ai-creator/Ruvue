@@ -1,36 +1,56 @@
 //! Immutable logical element attributes available during a synchronous callback.
 //! Never borrow Scene or retain a native handle across the worker boundary.
 use super::{Selector, Tree, WebError, WebOp as W, WebValue as V};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::rc::Rc;
 
-#[derive(Default)]
 struct Entry {
     element: Option<crate::events::Element>,
     focus_blocked: bool,
     disabled: bool,
     tab_index: Option<i8>,
     aria_states: [Option<bool>; 3],
-    active_descendant: Option<Box<str>>,
     aria_checked: Option<bool>,
     html_rtl: bool,
     key: u64,
     parent: Option<u64>,
     text: std::ops::Range<usize>,
     subtree_end: usize,
-    tag: String,
+    tag: Rc<str>,
+    classes: String,
+    attributes: Rc<Attributes>,
+}
+
+// Plain elements keep only the data required by traversal and updates.
+// Preserve the distinction between absent and explicitly empty attributes.
+#[derive(Clone, Default)]
+struct Attributes {
+    active_descendant: Option<Box<str>>,
     authored_role: Option<String>,
     placeholder: Option<Box<str>>,
     href: Option<Box<str>>,
     data_attrs: Option<Box<[(String, String)]>>,
     button_attrs: Option<Box<[Option<String>; 2]>>,
     id: String,
-    classes: String,
+}
+impl std::ops::Deref for Entry {
+    type Target = Attributes;
+    fn deref(&self) -> &Self::Target {
+        &self.attributes
+    }
+}
+impl std::ops::DerefMut for Entry {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        Rc::make_mut(&mut self.attributes)
+    }
 }
 
 #[derive(Default)]
 #[doc(hidden)]
 pub struct ListenerDocument {
     order: Vec<Entry>,
+    tags: HashSet<Rc<str>>,
+    empty_attributes: Rc<Attributes>,
     content: String,
     // Keep original byte offsets stable across variable-length writes.
     // Preorder, unlike a byte offset, distinguishes adjacent empty leaves.
@@ -69,7 +89,7 @@ impl Tree for ListenerDocument {
         self.get(key).is_some_and(|node| node.html_rtl)
     }
     fn tag(&self, key: &u64) -> &str {
-        self.get(key).map_or("", |n| n.tag.as_str())
+        self.get(key).map_or("", |n| n.tag.as_ref())
     }
     fn id(&self, key: &u64) -> Option<&str> {
         self.get(key)
@@ -134,9 +154,25 @@ impl ListenerDocument {
     pub fn element(&self, key: u64) -> Option<crate::events::Element> {
         self.get(&key)?.element
     }
+    // A projection usually contains thousands of repeated element names.
+    // The temporary dictionary never holds tags across begin() boundaries.
+    fn tag_name(tags: &mut HashSet<Rc<str>>, tag: &str) -> Rc<str> {
+        if let Some(stored) = tags.get(tag) {
+            return stored.clone();
+        }
+        let value: Rc<str> = tag.into();
+        tags.insert(value.clone());
+        value
+    }
+    pub fn begin_with_capacity(&mut self, count: usize) {
+        self.begin();
+        self.order
+            .reserve_exact(count.saturating_sub(self.order.len()));
+    }
     pub fn begin(&mut self) {
         self.cursor = 0;
         self.content.clear();
+        self.tags.clear();
         self.text_edits.clear();
         self.open.clear();
     }
@@ -188,14 +224,16 @@ impl ListenerDocument {
             .last_mut()
             .filter(|e| e.key == key)
         {
-            entry.active_descendant = active.map(Into::into);
+            if entry.active_descendant.as_deref() != active {
+                entry.active_descendant = active.map(Into::into);
+            }
             entry.aria_checked = checked;
         }
     }
     pub fn anchor_href(&mut self, key: u64, href: &str) {
         if let Some(entry) = self.order[..self.cursor]
             .last_mut()
-            .filter(|e| e.key == key && e.tag == "a")
+            .filter(|e| e.key == key && e.tag.as_ref() == "a")
         {
             entry.href = Some(href.into());
         }
@@ -286,35 +324,60 @@ impl ListenerDocument {
         self.cursor += 1;
         if self.order.len() == i {
             self.reindex = true;
-            self.order.push(Entry::default())
+            self.order.push(Entry {
+                element: None,
+                focus_blocked: false,
+                disabled: false,
+                tab_index: None,
+                aria_states: [None; 3],
+                aria_checked: None,
+                html_rtl: false,
+                key,
+                parent,
+                text: self.content.len()..self.content.len(),
+                subtree_end: 0,
+                tag: Self::tag_name(&mut self.tags, tag),
+                classes: String::new(),
+                attributes: self.empty_attributes.clone(),
+            })
         }
         let entry = &mut self.order[i];
         entry.html_rtl = false;
         entry.disabled = false;
         entry.tab_index = None;
         entry.aria_states = [None; 3];
-        entry.active_descendant = None;
         entry.aria_checked = None;
-        entry.href = None;
-        entry.data_attrs = None;
-        entry.button_attrs = None;
-        entry.placeholder = None;
-        if entry.authored_role.as_deref() != authored_role {
-            entry.authored_role = authored_role.map(str::to_owned);
-        }
         let id = id.unwrap_or_default();
-        if entry.key != key || entry.id != id {
+        let changed_id = entry.id != id;
+        if entry.key != key || changed_id {
             self.reindex = true;
             if entry.key != key {
                 entry.element = None;
             }
             entry.key = key;
-            id.clone_into(&mut entry.id);
+        }
+        if id.is_empty() && authored_role.is_none() {
+            if !Rc::ptr_eq(&entry.attributes, &self.empty_attributes) {
+                entry.attributes = self.empty_attributes.clone();
+            }
+        } else {
+            let attrs = Rc::make_mut(&mut entry.attributes);
+            attrs.active_descendant = None;
+            attrs.href = None;
+            attrs.data_attrs = None;
+            attrs.button_attrs = None;
+            attrs.placeholder = None;
+            if attrs.authored_role.as_deref() != authored_role {
+                attrs.authored_role = authored_role.map(str::to_owned);
+            }
+            if changed_id {
+                id.clone_into(&mut attrs.id);
+            }
         }
         entry.parent = parent;
         entry.text = self.content.len()..self.content.len();
-        if entry.tag != tag {
-            tag.clone_into(&mut entry.tag);
+        if entry.tag.as_ref() != tag {
+            entry.tag = Self::tag_name(&mut self.tags, tag);
         }
         Self::set_classes(entry, classes);
     }
@@ -362,6 +425,7 @@ impl ListenerDocument {
         }
         self.order.truncate(self.cursor);
         self.positions.clear();
+        self.positions.reserve(self.order.len());
         self.first_id.clear();
         for (i, node) in self.order.iter().enumerate() {
             self.positions.insert(node.key, i);
@@ -605,6 +669,52 @@ impl ListenerDocument {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn optional_attributes_are_isolated_and_reset_on_reprojection() {
+        let mut doc = ListenerDocument::default();
+        doc.begin();
+        doc.push(1, None, "div", None, None, [].into_iter());
+        doc.push(2, None, "a", None, None, [].into_iter());
+        doc.anchor_href(2, "");
+        doc.data_attributes(2, &[("data-test".into(), "yes".into())]);
+        doc.push(3, None, "a", None, None, [].into_iter());
+        doc.finish();
+        assert!(Rc::ptr_eq(
+            &doc.order[0].attributes,
+            &doc.order[2].attributes
+        ));
+        assert!(matches!(doc.query(2, W::Attribute("href".into())), V::Text(t) if t.is_empty()));
+        assert!(matches!(
+            doc.query(3, W::Attribute("href".into())),
+            V::Missing
+        ));
+
+        doc.begin();
+        doc.push(1, None, "a", Some("target"), Some("link"), [].into_iter());
+        doc.push(2, None, "div", None, None, [].into_iter());
+        doc.push(3, None, "a", None, None, [].into_iter());
+        doc.finish();
+        assert!(Rc::ptr_eq(
+            &doc.order[1].attributes,
+            &doc.order[2].attributes
+        ));
+        assert!(matches!(doc.query(0, W::ById("target".into())), V::Nodes(v) if v == [1]));
+        assert!(matches!(
+            doc.query(2, W::Attribute("data-test".into())),
+            V::Missing
+        ));
+        assert!(matches!(doc.query(2, W::LocalName), V::Text(t) if t == "div"));
+
+        doc.begin();
+        doc.push(1, None, "a", None, None, [].into_iter());
+        doc.finish();
+        assert!(matches!(doc.query(0, W::ById("target".into())), V::Nodes(v) if v.is_empty()));
+        assert!(matches!(
+            doc.query(1, W::Attribute("role".into())),
+            V::Missing
+        ));
+    }
 
     #[test]
     fn class_patch_updates_selectors_and_attributes_without_changing_other_nodes() {

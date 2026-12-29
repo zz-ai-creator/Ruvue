@@ -240,7 +240,7 @@ impl Bridge {
                 RoutedCall::Choice(event,key,h,version,checked)=>{
                     if !live.mounted.get(&key).is_some_and(|m|m.handle==h && m.generation==version){continue;}
                     if !live.commit_choice(&key,h,checked){continue;}
-                    (event,key.1,version)
+                    (event,key.row().clone(),version)
                 }
                 RoutedCall::DiscardSelect(event, key, version) => (event, key, version),
             };
@@ -338,8 +338,8 @@ impl Bridge {
                 if let Some(reset)=spec.reset_action {
                     let node=&live.mounted[k];
                     let args=if let Some(generation)=&node.generation {
-                        vec![Value::String(k.1.clone()),Value::String(generation.clone())]
-                    } else if !k.1.is_empty() && reset.starts_with("rvOn"){vec![Value::String(k.1.clone())]} else {vec![]};
+                        vec![Value::String(k.row().clone()),Value::String(generation.clone())]
+                    } else if !k.row().is_empty() && reset.starts_with("rvOn"){vec![Value::String(k.row().clone())]} else {vec![]};
                     self.session.worker.push(&handler(reset),args,Policy::Ordered)?;
                     continue;
                 }
@@ -349,7 +349,7 @@ impl Bridge {
                     let baseline=resets.get(&node.handle).map_or(node.state,|v|v.0);
                     let mut reset=spec.default_value==Some("checked");
                     if reset && let Some(group)=node.semantics.radio_group() {
-                        let row=radio_owner(group,&k.1).map_err(ScriptError::Script)?;
+                        let row=radio_owner(group,k.row()).map_err(ScriptError::Script)?;
                         reset=checked_groups.insert((group,row));
                     }
                     if baseline!=reset {resets.insert(node.handle,(baseline,reset));}
@@ -446,7 +446,7 @@ impl Bridge {
             {
                 updates.push(vec![
                     Value::Number(site as f64),
-                    Value::String(key.1.clone()),
+                    Value::String(key.row().clone()),
                     Value::String(version.clone()),
                     Value::String(local.into()),
                     value,
@@ -469,7 +469,7 @@ impl Bridge {
                 let args = node
                     .generation
                     .as_ref()
-                    .map(|v| vec![Value::String(key.1.clone()), Value::String(v.clone())])
+                    .map(|v| vec![Value::String(key.row().clone()), Value::String(v.clone())])
                     .unwrap_or_default();
                 closed.push((event, args));
             }
@@ -508,7 +508,7 @@ impl Bridge {
             }
             // @native_draft
             if let Some(event) = live.specs[key.0].editor_input {
-                inputs.push(vec![Value::String(event.into()),Value::String(key.1.clone()),
+                inputs.push(vec![Value::String(event.into()),Value::String(key.row().clone()),
                     Value::String(node.generation.clone().unwrap_or_default()),Value::String(text.into())]);
             } else {
                 notify(key, node, Value::String(text.into()));

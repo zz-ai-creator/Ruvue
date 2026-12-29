@@ -3105,7 +3105,7 @@ pub(super) fn standalone(ui: &StaticUi) -> String {
     code
 }
 fn generate(ui: &StaticUi, links: &[Link]) -> String {
-    let mut out = runtime(ui, links, false);
+    let mut out = runtime(ui, links, false, false);
     append_templates(&mut out, ui, links);
     out
 }
@@ -3947,7 +3947,7 @@ const INLINE_STYLE_KEYS: &[&str] = &[
     "color",
 ];
 
-fn runtime(ui: &StaticUi, links: &[Link], shared: bool) -> String {
+fn runtime(ui: &StaticUi, links: &[Link], shared: bool, pooled: bool) -> String {
     let inset = ui
         .nodes
         .iter()
@@ -4136,16 +4136,46 @@ impl Live {
         );
     }
     if shared {
-        // Dynamic bindings belong to the occurrence. Share only decoded paint
-        // and variant tables; a new document creates a new set of blocks.
+        // Binary views intern immutable binding records. The parent, source,
+        // class tables and any other row-specific fields stay on Template.
         let (head, rest) = out.split_once("// @template_options").unwrap();
         let (options, tail) = rest.split_once("\n}").unwrap();
+        // The archive identifies the entire binding record except for
+        // the occurrence's source offset and its dynamic text slot.
+        let (head, extra) = if pooled {
+            let (prefix, rest) = head.split_once("// @binding_fields").unwrap();
+            let (group, suffix) = rest.split_once("block: &'static TemplateBlock,").unwrap();
+            (format!("{prefix}{suffix}"), group)
+        } else {
+            (head.to_string(), "")
+        };
+        let fields = if pooled {
+            format!(
+                r#"options: std::rc::Rc<TemplateOptions>,
+}}
+impl std::ops::Deref for Template {{
+    type Target = TemplateOptions;
+    fn deref(&self) -> &Self::Target {{ &self.options }}
+}}
+struct TemplateOptions {{
+    block: std::rc::Rc<TemplateBlock>,
+    {extra}{options}"#
+            )
+        } else {
+            format!("block: std::rc::Rc<TemplateBlock>,{options}")
+        };
+        let head = if pooled {
+            head.replace(
+                "impl std::ops::Deref for Template {",
+                "impl std::ops::Deref for TemplateOptions {",
+            )
+        } else {
+            head
+        };
         out = format!(
             "{}}}{tail}",
-            head.replace("// @instance_options", options).replace(
-                "block: &'static TemplateBlock",
-                "block: std::rc::Rc<TemplateBlock>"
-            )
+            head.replace("block: &'static TemplateBlock,", "")
+                .replace("// @instance_options", &fields)
         );
     } else {
         out = out.replace(

@@ -81,11 +81,12 @@ impl Live {
         let mut groups = vec![false; self.order.len()];
         let mut upward = 0usize;
         let mut propagate = Vec::with_capacity(self.order.len());
-        for (i, k) in self.order.iter().enumerate() {
+        // A fixed view has one key per template, already sorted. Check
+        // lockstep identity before using a sequential scan for later passes.
+        for (i, (k, (stored, node))) in self.order.iter().zip(&self.mounted).enumerate() {
             let t = &self.specs[i];
-            let node = self.mounted.get(k)?;
-            if k.0 != i
-                || !k.1.is_empty()
+            if k != stored || k.0 != i
+                || !k.row().is_empty()
                 || node.parent.as_ref().map(|p| p.0) != t.parent
                 || node.layout_parent != node.parent
             {
@@ -143,8 +144,13 @@ impl Live {
         // Inherited inline declarations, control names and relation witnesses
         // must be resolved by the full property planner as a unit.
         let mut paint = FixedPaint::default();
+        // Variant geometry and inks are constant for one style block at the
+        // current viewport. This temporary index dies with this planning pass.
+        let mut styles = HashMap::new();
+        paint.slots.reserve_exact(self.order.len());
+        paint.variants.reserve_exact(self.order.len());
         let mut blocked_until = 0;
-        for (i, t) in self.specs.iter().enumerate() {
+        for (i, (t, mounted)) in self.specs.iter().zip(self.mounted.values()).enumerate() {
             if matches!(t.source_tag, "button" | "li") || t.role.is_some() || !t.inline.is_empty()
                 || ends[i] > i + 1 && t.local_colors.iter().enumerate().any(|(v, _)| {
                     let fx = (t.effects)(v);
@@ -157,7 +163,7 @@ impl Live {
             let mut slot = None;
             if i >= blocked_until && (scope[i].is_none() || scoped_leaf) && !reads.1.contains(&i) {
                 let start = paint.inks.len();
-                if let Some(value) = paint.record(t, self.viewport) {
+                if let Some(value) = paint.record(t, self.viewport, &mut styles) {
                     paint.properties.push(value);
                     slot = std::num::NonZeroUsize::new(paint.properties.len());
                 } else {
@@ -165,7 +171,7 @@ impl Live {
                 }
             }
             paint.slots.push(slot);
-            paint.variants.push(self.mounted.get(&self.order[i])?.variant);
+            paint.variants.push(mounted.variant);
         }
         let mut index = FixedView {
             bindings: HashMap::with_capacity(reads.0.len()),
@@ -387,7 +393,9 @@ struct PaintSlot {
 }
 
 impl FixedPaint {
-    fn record(&mut self, t: &Template, viewport: [f32; 2]) -> Option<PaintSlot> {
+    fn record(&mut self, t: &Template, viewport: [f32; 2],
+        styles: &mut HashMap<(*const (), bool, bool), Option<(usize, PaintKind)>>,
+    ) -> Option<PaintSlot> {
         if t.local_colors.is_empty() || t.system || t.viewport_sensitive || t.motion_sensitive
             || t.mask != 0 || !t.relations.is_empty() || !t.inline.is_empty()
             || !t.runs.is_empty() || !t.run_ids.is_empty() || t.text_case.iter().any(|&m| m != 0)
@@ -399,6 +407,20 @@ impl FixedPaint {
         {
             return None;
         }
+        // Test every occurrence above. Only the immutable style proof is
+        // reusable. Never share a bound path, parent index or selector state.
+        let key=(std::ptr::from_ref(&*t.block).cast::<()>(), t.text.is_some(), t.literal_text.is_some());
+        let &(offset, kind)=styles.entry(key).or_insert_with(|| self.verify_style(t, viewport)).as_ref()?;
+        Some(PaintSlot {
+            offset, kind, parent:t.parent,
+            variants: t.local_colors.len(),
+            inputs: [usize::MAX; 2],
+            class:t.class_fields.first().copied(),
+            text:t.text,
+        })
+    }
+
+    fn verify_style(&mut self, t: &Template, viewport: [f32; 2]) -> Option<(usize, PaintKind)> {
         let offset = self.inks.len();
         let mut base = None;
         for v in 0..t.local_colors.len() {
@@ -441,13 +463,7 @@ impl FixedPaint {
                 PaintKind::Text(size, weight),
             _ => return None,
         };
-        Some(PaintSlot {
-            offset, kind, parent:t.parent,
-            variants: t.local_colors.len(),
-            inputs: [usize::MAX; 2],
-            class:t.class_fields.first().copied(),
-            text:t.text,
-        })
+        Some((offset,kind))
     }
 }
 

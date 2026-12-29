@@ -3,7 +3,9 @@ pub mod motion;
 pub const MOTION_SOURCE: &str = include_str!("binary/motion.rs");
 mod codec;
 use crate::Plan;
-pub use codec::{Archive, NodeRow, StyleRow, decode, decode_measured, encode};
+pub use codec::{
+    Archive, NodeRow, StyleRow, decode, decode_measured, decode_shared_measured, encode,
+};
 use motion::CssPlan;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -29,7 +31,8 @@ pub const MAGIC: &[u8; 4] = b"RVUI";
 
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct View {
+#[cfg_attr(test, derive(Default))]
+pub struct View<B = Bindings> {
     pub version: u32,
     pub contract: u16,
     pub engine: String,
@@ -50,7 +53,7 @@ pub struct View {
     pub strings: Vec<String>,
     pub script: Option<String>,
     pub bridge: Option<Bridge>,
-    pub nodes: Vec<Node>,
+    pub nodes: Vec<Node<B>>,
     pub styles: Vec<Paint>,
 }
 
@@ -67,7 +70,8 @@ pub struct Bridge {
 
 pub type Lookup = ((usize, usize, usize), usize);
 #[derive(Serialize, Deserialize)]
-pub struct Node {
+#[cfg_attr(test, derive(Default))]
+pub struct Node<B = Bindings> {
     pub source_tag: String,
     pub tag: String,
     pub parent: Option<usize>,
@@ -82,7 +86,7 @@ pub struct Node {
     /// Bits 0..1 encode text-transform, bit 2 preserves white space.
     pub text_case: Vec<u8>,
     pub switch: Option<(usize, String)>,
-    pub bindings: Bindings,
+    pub bindings: B,
     #[serde(rename = "styleOwner")]
     pub style_owner: Option<usize>,
     #[serde(default)]
@@ -102,6 +106,7 @@ pub struct Image {
 pub struct DragMode(pub Option<(bool, String)>);
 
 #[derive(Serialize, Deserialize)]
+#[cfg_attr(test, derive(Default))]
 pub struct Bindings {
     #[serde(default)]
     pub run_ids: Vec<(u32, u32, bool, String, u32, String)>,
@@ -245,6 +250,7 @@ pub struct Bindings {
     pub popup: Option<(String, u32, u32, bool)>,
 }
 #[derive(Serialize, Deserialize)]
+#[cfg_attr(test, derive(Default))]
 pub struct Typography {
     pub spacing: f32,
     pub features: Vec<([u8; 4], u16)>,
@@ -443,6 +449,7 @@ pub fn valid_clip_polygon(points: &[[f32; 2]]) -> bool {
     sign != 0.
 }
 #[derive(Serialize, Deserialize)]
+#[cfg_attr(test, derive(Default))]
 pub struct Effects {
     #[serde(default)]
     pub clip_polygon: Vec<[f32; 2]>,
@@ -469,6 +476,7 @@ pub struct Effects {
     pub easing: [Option<[f32; 4]>; 7],
 }
 #[derive(Serialize, Deserialize)]
+#[cfg_attr(test, derive(Default))]
 pub struct Paint {
     #[serde(default)]
     pub important: Vec<String>,
@@ -552,7 +560,39 @@ fn error(e: impl std::fmt::Display) -> String {
     format!("RVUI: {e}")
 }
 
-impl View {
+/// Read-only host projection. Source positions and text paths belong to the row,
+/// while rows with identical behavior can use the same immutable payload.
+pub type SharedView = View<SharedBindings>;
+pub type SharedNode = Node<SharedBindings>;
+
+pub struct SharedBindings {
+    pub byte: usize,
+    pub text: Option<String>,
+    payload: std::sync::Arc<Bindings>,
+}
+
+impl std::ops::Deref for SharedBindings {
+    type Target = Bindings;
+    /// The shared payload excludes the source offset and text path. Read
+    /// these from the row itself before dereferencing its bindings.
+    fn deref(&self) -> &Self::Target {
+        &self.payload
+    }
+}
+
+impl AsRef<Bindings> for SharedBindings {
+    fn as_ref(&self) -> &Bindings {
+        self
+    }
+}
+
+impl AsRef<Bindings> for Bindings {
+    fn as_ref(&self) -> &Self {
+        self
+    }
+}
+
+impl<B: AsRef<Bindings>> View<B> {
     /// Check all indices used during template materialization before interning symbols.
     pub fn validate_tables(&self) -> Result<(), String> {
         let mut bands = self.breakpoints.len() * 2 + 1;
@@ -644,58 +684,57 @@ impl View {
             {
                 return Err(error("invalid query class binding"));
             }
-            if let Some([mode, target, action]) = &node.bindings.popover
+            let bindings = node.bindings.as_ref();
+            if let Some([mode, target, action]) = &bindings.popover
                 && (!matches!(mode.as_str(), "" | "manual" | "auto" | "hint")
                     || !matches!(action.as_str(), "show" | "hide" | "toggle")
                     || mode.is_empty() && target.is_empty()
                     || target.chars().any(char::is_whitespace)
                     || !target.is_empty() && node.tag != "button"
-                    || node.bindings.popup.is_some()
+                    || bindings.popup.is_some()
                     || node.parent.is_none())
             {
                 return Err(error("invalid HTML popover binding"));
             }
-            if let Some((bound, field)) = &node.bindings.popup_gap_field
+            if let Some((bound, field)) = &bindings.popup_gap_field
                 && (!bound
                     || field.is_empty()
-                    || node.bindings.popup_gap.is_some()
-                    || !matches!(node.bindings.popup, Some((_, _, _, true))))
+                    || bindings.popup_gap.is_some()
+                    || !matches!(bindings.popup, Some((_, _, _, true))))
             {
                 return Err(error("invalid overlay gap binding"));
             }
-            if node.bindings.dismiss_within && node.bindings.dismiss_clear {
+            if bindings.dismiss_within && bindings.dismiss_clear {
                 return Err(error("conflicting backdrop focus policies"));
             }
-            if node.bindings.tab_origin_end
+            if bindings.tab_origin_end
                 && !matches!(
-                    node.bindings.popup,
-                    Some((_, _, _, false)) if node.bindings.viewport_modal
+                    bindings.popup,
+                    Some((_, _, _, false)) if bindings.viewport_modal
                 )
-                && !(matches!(node.bindings.popup, Some((_, _, _, true)))
-                    && node.bindings.manual_overlay
-                    && node.bindings.overlay_trap_focus)
+                && !(matches!(bindings.popup, Some((_, _, _, true)))
+                    && bindings.manual_overlay
+                    && bindings.overlay_trap_focus)
             {
                 return Err(error(
                     "tab-origin=end requires a viewport modal or a manual focus trap",
                 ));
             }
-            if node.bindings.skip_restore
-                && (!node.bindings.viewport_modal
-                    || !matches!(node.bindings.popup, Some((_, _, _, false))))
+            if bindings.skip_restore
+                && (!bindings.viewport_modal || !matches!(bindings.popup, Some((_, _, _, false))))
             {
                 return Err(error("restore-focus requires a viewport modal dialog"));
             }
-            if (node.bindings.overlay_trap_focus || node.bindings.overlay_tab_anchor)
-                && !node.bindings.manual_overlay
+            if (bindings.overlay_trap_focus || bindings.overlay_tab_anchor)
+                && !bindings.manual_overlay
             {
                 return Err(error("anchor tab order requires manual popover"));
             }
-            if node
-                .bindings
+            if bindings
                 .popup_cross_offset
                 .as_ref()
                 .is_some_and(|(bound, value)| {
-                    !matches!(node.bindings.popup, Some((_, _, _, true)))
+                    !matches!(bindings.popup, Some((_, _, _, true)))
                         || value.is_empty()
                         || !bound
                             && !value
@@ -707,13 +746,11 @@ impl View {
             {
                 return Err(error("invalid overlay cross offset"));
             }
-            if node.bindings.overlay_pixel_snap
-                && !matches!(node.bindings.popup, Some((_, _, _, true)))
-            {
+            if bindings.overlay_pixel_snap && !matches!(bindings.popup, Some((_, _, _, true))) {
                 return Err(error("pixel snapping requires an anchored popover"));
             }
-            if node.bindings.manual_overlay
-                && (node.bindings.hint || !matches!(node.bindings.popup, Some((_, _, _, true))))
+            if bindings.manual_overlay
+                && (bindings.hint || !matches!(bindings.popup, Some((_, _, _, true))))
             {
                 return Err(error("invalid manual overlay"));
             }
