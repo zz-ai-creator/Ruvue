@@ -23,7 +23,7 @@ python tools/test_css_parity.py
 
 [CSS 批量验证](../tools/css-compat/batch/README.md)使用调试版 CLI、Chrome、Playwright、Pillow 和 psutil。用 `./tools/verify.ps1 -Level L1 -CssCase grid_lines` 复现单组，`-CssCase all` 覆盖当前批跑清单。L2 仍计算反向依赖。升级至 L3 时忽略筛选，执行完整独立门禁、批量脚本默认 V8 和独立 QuickJS。
 
-视觉组包括 inline、boxes、controls、editors、groups、vectors、edges、baselines。需 Chrome、Playwright 和 Pillow。L3/L4 另需固定且干净的 Ruvis 工作树（RUVIS_PATH）、OpenSSL、Node、TypeScript（RUVUE_TSC_JS 可指向 tsc.js）及各封版脚本原有的桌面依赖。全量验证不得使用定向选择。GPU、系统输入法和原生输入须保留专用环境验收。
+视觉组包括 inline、boxes、controls、editors、groups、vectors、edges、baselines。需 Chrome、Playwright 和 Pillow。L3/L4 另需仓库内的 Ruvis 快照（将 `RUVIS_PATH` 指向 `vendor/ruvis`）、OpenSSL、Node、TypeScript（RUVUE_TSC_JS 可指向 tsc.js）及各封版脚本原有的桌面依赖。全量验证不得使用定向选择。GPU、系统输入法和原生输入须保留专用环境验收。
 
 ## 证据与缓存
 
@@ -66,7 +66,7 @@ python tools/test_css_parity.py
 
 ### 证据与运行环境
 
-[工作流](../.github/workflows/verification.yml)在一次性托管 Windows 虚拟机取干净的固定 Ruvis 提交。使用已安装的 Chrome 并保留每次连续五帧稳定性及实时差异报告。托管 Windows 使用软件光栅化。Groups 的 18 组八点 RGB 和 Edges 的 8 组整图 RGB 使用[两份独立 Chrome 基准](../tools/ci-chrome.json)。原生输出逐字节对应原桌面封版的 Chrome 数据，托管 Chrome 对应 Windows 运行器的独立采集。两边均按 SHA-256 精确检查。两者同时漂移至相同值仍失败。其他场景的判断方式见下文。报告的 `comparison=dual` 表示双基线验收，`liveEqual` 单列实时相等性。不得将双基线通过报告为跨环境零差异。任何基准更新必须独立检查 Chrome 原始证据、夹具、浏览器及渲染路径，禁止从原生结果反推参考。记录镜像、浏览器、Rust、依赖版本和阶段耗时。不能将不同镜像和字体环境下的绝对时间当成同工况提速。真实 GPU、原生输入和系统 IME 需要专机另验，发布负责人在发布前核对，禁止把公开 PR 调度到持久化私有机器。
+[工作流](../.github/workflows/verification.yml)在一次性托管 Windows 虚拟机核对仓库内的 Ruvis 源码清单及每个输入文件的 SHA-256。使用已安装的 Chrome 并保留每次连续五帧稳定性及实时差异报告。托管 Windows 使用软件光栅化。Groups 的 18 组八点 RGB 和 Edges 的 8 组整图 RGB 使用[两份独立 Chrome 基准](../tools/ci-chrome.json)。原生输出逐字节对应原桌面封版的 Chrome 数据，托管 Chrome 对应 Windows 运行器的独立采集。两边均按 SHA-256 精确检查。两者同时漂移至相同值仍失败。其他场景的判断方式见下文。报告的 `comparison=dual` 表示双基线验收，`liveEqual` 单列实时相等性。不得将双基线通过报告为跨环境零差异。任何基准更新必须独立检查 Chrome 原始证据、夹具、浏览器及渲染路径，禁止从原生结果反推参考。记录镜像、浏览器、Rust、依赖版本和阶段耗时。不能将不同镜像和字体环境下的绝对时间当成同工况提速。真实 GPU、原生输入和系统 IME 需要专机另验，发布负责人在发布前核对，禁止把公开 PR 调度到持久化私有机器。
 
 [覆盖率基线](../tools/ci-baseline.json)记录完整验收的阶段、Rust 测试、CSS 组、批量场景和 QuickJS 子集。[证据检查](../tools/ci_evidence.py)核对本次提交、渲染器、CLI 和测试结果。新增用例可直接加入，删除或改名须审阅并同步基线。失败时先下载对应运行的 verify-desktop 及 verify-projection 产物。windows-fonts.json 记录系统字体摘要、界面语言和区域，无法证明某段文字实际使用的字形。
 

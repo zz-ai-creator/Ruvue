@@ -4,6 +4,8 @@
 
 ## Repository examples
 
+This development checkout uses the bundled Ruvis snapshot in `vendor/ruvis` with embedded ICU data. The CLI checks its source fingerprint before generating a host. This snapshot has no published package equivalent.
+
 Start in the repository root. Install stable Rust with Cargo and the native linker for your platform. On Windows use the MSVC toolchain and Visual Studio C++ build tools with a Windows SDK. Allow network access for the initial dependency fetch. Put the built `target/debug` directory on PATH for subsequent commands.
 
 ```sh
@@ -25,4 +27,4 @@ ruvue run --watch
 ```
 
 `Cargo.toml` owns dependencies and the Ruvue entry. In a workspace use `-p NAME` to disambiguate. When using `ruvue::prepared!()` directly, run `ruvue prepare` again before Cargo after edits. See the [Rust app](../../examples/rust-app) and [CLI](../cli.md).
-The default host resolves Ruvis 0.2.6 from crates.io. For local development use `--ruvis-path`, manifest-relative `ruvis-path` or `RUVIS_PATH` in descending priority. Invalid overrides fail. Neighboring repositories do not participate in resolution.
+For an explicit Ruvis path, the CLI checks `--ruvis-path`, manifest-relative `ruvis-path` and `RUVIS_PATH` in descending priority. Use a copy that matches the development snapshot fingerprint.

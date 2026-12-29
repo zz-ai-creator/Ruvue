@@ -3,6 +3,7 @@ import argparse
 from collections import Counter
 import hashlib
 import json
+import re
 from pathlib import Path
 
 
@@ -21,9 +22,12 @@ def compare(archive, folder, *, pin):
     proof = read(folder / "proof.json")
     if proof["pin"] != pin or proof["ledger"] != archive["ledger"]:
         raise ValueError("Unverified renderer revision or scenario ledger")
-    source = f"git+https://github.com/zz-ai-creator/Ruvis.git?rev={pin}#{pin}"
+    # Each resolved path package records its verified snapshot identity.
+    # A missing Cargo source is insufficient to identify a development build.
+    if not re.fullmatch(r"sha256:[0-9a-f]{64}", pin):
+        raise ValueError("Expected a verified renderer digest")
     if not proof["groups"] or any(
-        "ruvis" not in host["packages"] or set(host["packages"].values()) != {source}
+        "ruvis" not in host["packages"] or set(host["packages"].values()) != {pin}
         for host in proof["groups"].values()
     ):
         raise ValueError("Missing or mixed renderer sources")

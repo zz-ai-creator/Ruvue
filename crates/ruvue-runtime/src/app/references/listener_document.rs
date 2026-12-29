@@ -1,42 +1,210 @@
 //! Immutable logical element attributes available during a synchronous callback.
 //! Never borrow Scene or retain a native handle across the worker boundary.
 use super::{Selector, Tree, WebError, WebOp as W, WebValue as V};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::rc::Rc;
 
-#[derive(Default)]
 struct Entry {
     element: Option<crate::events::Element>,
     focus_blocked: bool,
     disabled: bool,
     tab_index: Option<i8>,
     aria_states: [Option<bool>; 3],
-    active_descendant: Option<Box<str>>,
     aria_checked: Option<bool>,
     html_rtl: bool,
     key: u64,
-    parent: Option<u64>,
+    has_parent: bool,
+    parent_key: u64,
     text: std::ops::Range<usize>,
-    tag: String,
+    subtree_end: usize,
+    tag: Rc<str>,
+    classes: ClassNames,
+    attributes: Rc<Attributes>,
+}
+
+impl Entry {
+    fn parent(&self) -> Option<&u64> {
+        self.has_parent.then_some(&self.parent_key)
+    }
+}
+
+// Most class attributes fit inside the original String header. Keep the bytes
+// with the entry so that projection and local toggles need no per-node heap.
+const INLINE_BYTES: usize = size_of::<String>() - 2;
+enum ClassNames {
+    Short { len: u8, bytes: [u8; INLINE_BYTES] },
+    Long(Box<str>),
+}
+impl Default for ClassNames {
+    fn default() -> Self {
+        Self::Short {
+            len: 0,
+            bytes: [0; INLINE_BYTES],
+        }
+    }
+}
+impl std::ops::Deref for ClassNames {
+    type Target = str;
+    fn deref(&self) -> &str {
+        match self {
+            Self::Short { len, bytes } => std::str::from_utf8(&bytes[..usize::from(*len)]).unwrap(),
+            Self::Long(value) => value,
+        }
+    }
+}
+impl ClassNames {
+    fn set<'a>(&mut self, mut classes: impl Iterator<Item = &'a str>) {
+        let mut bytes = [0; INLINE_BYTES];
+        let mut len = 0;
+        while let Some(name) = classes.next() {
+            let start = len + usize::from(len != 0);
+            let end = start + name.len();
+            if end > INLINE_BYTES {
+                let mut joined = match std::mem::take(self) {
+                    Self::Long(old) => String::from(old),
+                    Self::Short { .. } => String::with_capacity(end),
+                };
+                joined.clear();
+                joined.push_str(std::str::from_utf8(&bytes[..len]).unwrap());
+                for part in std::iter::once(name).chain(classes) {
+                    if !joined.is_empty() {
+                        joined.push(' ');
+                    }
+                    joined.push_str(part);
+                }
+                *self = Self::Long(joined.into_boxed_str());
+                return;
+            }
+            if len != 0 {
+                bytes[len] = b' ';
+            }
+            bytes[start..end].copy_from_slice(name.as_bytes());
+            len = end;
+        }
+        *self = Self::Short {
+            len: len as u8,
+            bytes,
+        };
+    }
+}
+
+// Plain elements keep only the data required by traversal and updates.
+// Preserve the distinction between absent and explicitly empty attributes.
+#[derive(Clone, Default)]
+struct Attributes {
+    active_descendant: Option<Box<str>>,
     authored_role: Option<String>,
     placeholder: Option<Box<str>>,
     href: Option<Box<str>>,
     data_attrs: Option<Box<[(String, String)]>>,
     button_attrs: Option<Box<[Option<String>; 2]>>,
     id: String,
-    classes: String,
+}
+impl std::ops::Deref for Entry {
+    type Target = Attributes;
+    fn deref(&self) -> &Self::Target {
+        &self.attributes
+    }
+}
+impl std::ops::DerefMut for Entry {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        Rc::make_mut(&mut self.attributes)
+    }
+}
+
+// Assignments follow document order, including the last occurrence of a
+// duplicate key. A few anonymous boxes can leave holes in an otherwise dense
+// range. Bound memory by the number of entries, never by arbitrary key values.
+#[derive(Default)]
+enum Positions {
+    #[default]
+    Empty,
+    Sequential {
+        first: u64,
+        len: usize,
+    },
+    Dense {
+        first: u64,
+        slots: Vec<u32>,
+    },
+    Sparse(HashMap<u64, usize>),
+}
+impl Positions {
+    fn rebuild(&mut self, order: &[Entry]) {
+        let Some(head) = order.first() else {
+            *self = Self::Empty;
+            return;
+        };
+        let mut first = head.key;
+        let mut last = first;
+        let mut sequential = true;
+        for (i, entry) in order.iter().enumerate() {
+            sequential &= entry.key.checked_sub(head.key) == Some(i as u64);
+            first = first.min(entry.key);
+            last = last.max(entry.key);
+        }
+        if sequential {
+            *self = Self::Sequential {
+                first,
+                len: order.len(),
+            };
+        } else if order.len() <= u32::MAX as usize
+            && last - first < order.len().saturating_mul(2) as u64
+        {
+            let mut slots = match std::mem::take(self) {
+                Self::Dense { slots, .. } => slots,
+                _ => Vec::new(),
+            };
+            slots.clear();
+            slots.resize((last - first) as usize + 1, u32::MAX);
+            for (i, entry) in order.iter().enumerate() {
+                slots[(entry.key - first) as usize] = i as u32;
+            }
+            *self = Self::Dense { first, slots };
+        } else {
+            let mut map = match std::mem::take(self) {
+                Self::Sparse(map) => map,
+                _ => HashMap::new(),
+            };
+            map.clear();
+            map.reserve(order.len());
+            map.extend(order.iter().enumerate().map(|(i, entry)| (entry.key, i)));
+            *self = Self::Sparse(map);
+        }
+    }
+    fn get(&self, key: u64) -> Option<usize> {
+        let offset = |first| usize::try_from(key.checked_sub(first)?).ok();
+        match self {
+            Self::Empty => None,
+            Self::Sequential { first, len } => {
+                let i = offset(*first)?;
+                (i < *len).then_some(i)
+            }
+            Self::Dense { first, slots } => {
+                let i = *slots.get(offset(*first)?)?;
+                (i != u32::MAX).then_some(i as usize)
+            }
+            Self::Sparse(map) => map.get(&key).copied(),
+        }
+    }
 }
 
 #[derive(Default)]
 #[doc(hidden)]
 pub struct ListenerDocument {
     order: Vec<Entry>,
+    tags: HashSet<Rc<str>>,
+    empty_attributes: Rc<Attributes>,
     content: String,
+    // Keep original byte offsets stable across variable-length writes.
+    // Preorder, unlike a byte offset, distinguishes adjacent empty leaves.
+    text_edits: BTreeMap<usize, String>,
     open: Vec<usize>,
     // Choices are registered on mount. A projection can move a live instance.
     choices: HashMap<u64, crate::events::ScriptChoice>,
     listeners: crate::events::ScriptListeners,
     scripts: HashMap<u64, Vec<crate::events::ScriptSite>>,
-    positions: HashMap<u64, usize>,
+    positions: Positions,
     first_id: HashMap<String, u64>,
     cursor: usize,
     reindex: bool,
@@ -45,7 +213,7 @@ pub struct ListenerDocument {
 impl Tree for ListenerDocument {
     type Key = u64;
     fn parent(&self, key: &u64) -> Option<&u64> {
-        self.get(key)?.parent.as_ref()
+        self.get(key)?.parent()
     }
     fn attribute(&self, key: &u64, name: &str) -> Option<&str> {
         let node = self.get(key)?;
@@ -65,7 +233,7 @@ impl Tree for ListenerDocument {
         self.get(key).is_some_and(|node| node.html_rtl)
     }
     fn tag(&self, key: &u64) -> &str {
-        self.get(key).map_or("", |n| n.tag.as_str())
+        self.get(key).map_or("", |n| n.tag.as_ref())
     }
     fn id(&self, key: &u64) -> Option<&str> {
         self.get(key)
@@ -79,7 +247,13 @@ impl Tree for ListenerDocument {
 }
 impl ListenerDocument {
     fn get(&self, key: &u64) -> Option<&Entry> {
-        self.order.get(*self.positions.get(key)?)
+        self.order.get(self.positions.get(*key)?)
+    }
+    fn patch_position(&self, key: u64) -> Option<usize> {
+        if self.reindex || self.cursor != self.order.len() || !self.open.is_empty() {
+            return None;
+        }
+        self.positions.get(key)
     }
     pub fn set_html_rtl(&mut self, key: u64, rtl: bool) {
         if let Some(entry) = self.order[..self.cursor]
@@ -96,10 +270,10 @@ impl ListenerDocument {
         element: crate::events::Element,
         focus_blocked: bool,
     ) {
-        if let Some(i) = self.positions.get(&key) {
+        if let Some(i) = self.positions.get(key) {
             self.listeners.attach(router);
-            self.order[*i].element = Some(element);
-            self.order[*i].focus_blocked = focus_blocked;
+            self.order[i].element = Some(element);
+            self.order[i].focus_blocked = focus_blocked;
         }
     }
     /// Reject known inert targets before exposing a pending focus to activeElement.
@@ -115,9 +289,26 @@ impl ListenerDocument {
     pub fn element(&self, key: u64) -> Option<crate::events::Element> {
         self.get(&key)?.element
     }
+    // A projection usually contains thousands of repeated element names.
+    // The temporary dictionary never holds tags across begin() boundaries.
+    fn tag_name(tags: &mut HashSet<Rc<str>>, tag: &str) -> Rc<str> {
+        if let Some(stored) = tags.get(tag) {
+            return stored.clone();
+        }
+        let value: Rc<str> = tag.into();
+        tags.insert(value.clone());
+        value
+    }
+    pub fn begin_with_capacity(&mut self, count: usize) {
+        self.begin();
+        self.order
+            .reserve_exact(count.saturating_sub(self.order.len()));
+    }
     pub fn begin(&mut self) {
         self.cursor = 0;
         self.content.clear();
+        self.tags.clear();
+        self.text_edits.clear();
         self.open.clear();
     }
     // Projection visits elements in preorder. Keep one text buffer and record
@@ -128,6 +319,7 @@ impl ListenerDocument {
                 break;
             }
             self.order[i].text.end = self.content.len();
+            self.order[i].subtree_end = self.cursor;
             self.open.pop();
         }
     }
@@ -167,14 +359,16 @@ impl ListenerDocument {
             .last_mut()
             .filter(|e| e.key == key)
         {
-            entry.active_descendant = active.map(Into::into);
+            if entry.active_descendant.as_deref() != active {
+                entry.active_descendant = active.map(Into::into);
+            }
             entry.aria_checked = checked;
         }
     }
     pub fn anchor_href(&mut self, key: u64, href: &str) {
         if let Some(entry) = self.order[..self.cursor]
             .last_mut()
-            .filter(|e| e.key == key && e.tag == "a")
+            .filter(|e| e.key == key && e.tag.as_ref() == "a")
         {
             entry.href = Some(href.into());
         }
@@ -194,6 +388,55 @@ impl ListenerDocument {
         {
             entry.button_attrs = Some(Box::new(attrs.clone()));
         }
+    }
+    /// Patch a complete text leaf in a finished snapshot. Anonymous content,
+    /// children, and stale mappings require a fresh document traversal.
+    pub fn replace_leaf_text(&mut self, key: u64, old: &str, new: &str) -> bool {
+        let Some(i) = self.patch_position(key) else {
+            return false;
+        };
+        let node = &self.order[i];
+        let range = node.text.clone();
+        let current = self
+            .text_edits
+            .get(&i)
+            .map(String::as_str)
+            .or_else(|| self.content.get(range.clone()));
+        if node.subtree_end != i + 1 || current != Some(old) {
+            return false;
+        }
+        if new.len() == range.len() {
+            if old.len() != new.len() {
+                self.text_edits.remove(&i);
+            }
+            self.content.replace_range(range, new);
+        } else {
+            new.clone_into(self.text_edits.entry(i).or_default());
+        }
+        true
+    }
+    fn text_content(&self, i: usize) -> String {
+        let node = &self.order[i];
+        if self.text_edits.is_empty() {
+            return self.content[node.text.clone()].to_owned();
+        }
+        if node.subtree_end == i + 1 {
+            return self
+                .text_edits
+                .get(&i)
+                .cloned()
+                .unwrap_or_else(|| self.content[node.text.clone()].to_owned());
+        }
+        let mut text = String::with_capacity(node.text.len());
+        let mut start = node.text.start;
+        for (&leaf, value) in self.text_edits.range(i..node.subtree_end) {
+            let range = &self.order[leaf].text;
+            text.push_str(&self.content[start..range.start]);
+            text.push_str(value);
+            start = range.end;
+        }
+        text.push_str(&self.content[start..node.text.end]);
+        text
     }
     pub fn append_text(&mut self, owner: u64, value: &str) {
         self.close_until(Some(owner));
@@ -216,46 +459,79 @@ impl ListenerDocument {
         self.cursor += 1;
         if self.order.len() == i {
             self.reindex = true;
-            self.order.push(Entry::default())
+            self.order.push(Entry {
+                element: None,
+                focus_blocked: false,
+                disabled: false,
+                tab_index: None,
+                aria_states: [None; 3],
+                aria_checked: None,
+                html_rtl: false,
+                key,
+                has_parent: parent.is_some(),
+                parent_key: parent.unwrap_or_default(),
+                text: self.content.len()..self.content.len(),
+                subtree_end: 0,
+                tag: Self::tag_name(&mut self.tags, tag),
+                classes: ClassNames::default(),
+                attributes: self.empty_attributes.clone(),
+            })
         }
         let entry = &mut self.order[i];
         entry.html_rtl = false;
         entry.disabled = false;
         entry.tab_index = None;
         entry.aria_states = [None; 3];
-        entry.active_descendant = None;
         entry.aria_checked = None;
-        entry.href = None;
-        entry.data_attrs = None;
-        entry.button_attrs = None;
-        entry.placeholder = None;
-        if entry.authored_role.as_deref() != authored_role {
-            entry.authored_role = authored_role.map(str::to_owned);
-        }
         let id = id.unwrap_or_default();
-        if entry.key != key || entry.id != id {
+        let changed_id = entry.id != id;
+        if entry.key != key || changed_id {
             self.reindex = true;
             if entry.key != key {
                 entry.element = None;
             }
             entry.key = key;
-            id.clone_into(&mut entry.id);
         }
-        entry.parent = parent;
-        entry.text = self.content.len()..self.content.len();
-        if entry.tag != tag {
-            tag.clone_into(&mut entry.tag);
-        }
-        entry.classes.clear();
-        for c in classes {
-            if !entry.classes.is_empty() {
-                entry.classes.push(' ');
+        if id.is_empty() && authored_role.is_none() {
+            if !Rc::ptr_eq(&entry.attributes, &self.empty_attributes) {
+                entry.attributes = self.empty_attributes.clone();
             }
-            entry.classes.push_str(c);
+        } else {
+            let attrs = Rc::make_mut(&mut entry.attributes);
+            attrs.active_descendant = None;
+            attrs.href = None;
+            attrs.data_attrs = None;
+            attrs.button_attrs = None;
+            attrs.placeholder = None;
+            if attrs.authored_role.as_deref() != authored_role {
+                attrs.authored_role = authored_role.map(str::to_owned);
+            }
+            if changed_id {
+                id.clone_into(&mut attrs.id);
+            }
         }
+        entry.has_parent = parent.is_some();
+        entry.parent_key = parent.unwrap_or_default();
+        entry.text = self.content.len()..self.content.len();
+        if entry.tag.as_ref() != tag {
+            entry.tag = Self::tag_name(&mut self.tags, tag);
+        }
+        entry.classes.set(classes);
+    }
+    /// Refresh selector and class attribute queries for one surviving element.
+    pub fn replace_classes<'a>(
+        &mut self,
+        key: u64,
+        classes: impl Iterator<Item = &'a str>,
+    ) -> bool {
+        let Some(index) = self.patch_position(key) else {
+            return false;
+        };
+        self.order[index].classes.set(classes);
+        true
     }
     pub fn register_choice(&mut self, key: u64, choice: crate::events::ScriptChoice) {
-        if self.positions.contains_key(&key) {
+        if self.positions.get(key).is_some() {
             self.choices.insert(key, choice);
         }
     }
@@ -276,16 +552,15 @@ impl ListenerDocument {
             return;
         }
         self.order.truncate(self.cursor);
-        self.positions.clear();
+        self.positions.rebuild(&self.order);
         self.first_id.clear();
-        for (i, node) in self.order.iter().enumerate() {
-            self.positions.insert(node.key, i);
+        for node in &self.order {
             if !node.id.is_empty() {
                 self.first_id.entry(node.id.clone()).or_insert(node.key);
             }
         }
         self.choices
-            .retain(|key, _| self.positions.contains_key(key));
+            .retain(|key, _| self.positions.get(*key).is_some());
         self.reindex = false;
     }
     fn ancestors(&self, key: u64) -> impl Iterator<Item = u64> + '_ {
@@ -327,14 +602,14 @@ impl ListenerDocument {
                     .collect(),
             );
         }
-        let Some(&index) = self.positions.get(&key) else {
+        let Some(index) = self.positions.get(key) else {
             return V::Missing;
         };
         let node = &self.order[index];
         let one = |id: Option<u64>| id.map(|v| V::Nodes(vec![v])).unwrap_or(V::Missing);
         let mut children = self.order[index + 1..]
             .iter()
-            .filter(|n| n.parent == Some(key))
+            .filter(|n| n.parent() == Some(&key))
             .map(|n| n.key);
         match op {
             W::CanUse | W::Connected => V::Bool(true),
@@ -384,7 +659,7 @@ impl ListenerDocument {
                     .collect();
                 V::event_path(path, bubbles, &name, &interface)
             }
-            W::Parent => one(node.parent),
+            W::Parent => one(node.parent().copied()),
             W::Children => V::Nodes(children.collect()),
             W::ChildCount => V::Number(children.count() as f64),
             W::ChildAt(i) => one(children.nth(i)),
@@ -392,19 +667,19 @@ impl ListenerDocument {
             W::NamedItem(id) => one(children.find(|k| self.id(k) == Some(id.as_str()))),
             W::Next => one(self.order[index + 1..]
                 .iter()
-                .find(|n| n.parent == node.parent)
+                .find(|n| n.parent() == node.parent())
                 .map(|n| n.key)),
             W::Previous => one(self.order[..index]
                 .iter()
                 .rev()
-                .find(|n| n.parent == node.parent)
+                .find(|n| n.parent() == node.parent())
                 .map(|n| n.key)),
             W::Contains(k) => V::Bool(self.ancestors(k).any(|id| id == key)),
             W::Matches(_) => V::Bool(selector.unwrap().matches(self, &key)),
             W::Closest(_) => one(self
                 .ancestors(key)
                 .find(|k| selector.as_ref().unwrap().matches(self, k))),
-            W::TextContent => V::Text(self.content[node.text.clone()].to_owned()),
+            W::TextContent => V::Text(self.text_content(index)),
             W::Disabled => V::Bool(node.disabled),
             W::Attribute(s)
                 if matches!(
@@ -495,7 +770,7 @@ impl ListenerDocument {
                 .map(|s| V::Text(s.into()))
                 .unwrap_or(V::Missing),
             W::Attribute(s) if s.eq_ignore_ascii_case("class") && !node.classes.is_empty() => {
-                V::Text(node.classes.clone())
+                V::Text(node.classes.to_owned())
             }
             W::Attribute(s) if s.eq_ignore_ascii_case("placeholder") => node
                 .placeholder
@@ -520,6 +795,168 @@ impl ListenerDocument {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn document_index_rebuilds_across_holes_duplicates_and_key_extremes() {
+        let mut doc = ListenerDocument::default();
+        let max = u64::MAX;
+        for keys in [
+            &[max - 2, max - 1, max][..],
+            &[max, max - 3, max - 2, max],
+            &[max - 2, max, max - 3],
+            &[0, max, 0, max - 1],
+            &[0, max, 0, max - 1],
+            &[max, 1, max],
+            &[0, 1, 2],
+            &[],
+        ] {
+            doc.begin();
+            for (i, &key) in keys.iter().enumerate() {
+                doc.push(key, None, "span", Some("same"), None, [].into_iter());
+                doc.append_text(key, &i.to_string());
+            }
+            doc.finish();
+            let first = keys.first().copied().into_iter().collect::<Vec<_>>();
+            assert!(matches!(doc.query(0, W::ById("same".into())), V::Nodes(v) if v == first));
+            for key in [0, 1, 2, 3, max - 3, max - 2, max - 1, max] {
+                let expected = keys.iter().rposition(|&other| other == key);
+                assert_eq!(doc.positions.get(key), expected);
+                if let Some(i) = expected {
+                    assert!(doc.replace_leaf_text(key, &i.to_string(), "edited"));
+                    assert!(doc.replace_classes(key, ["changed"].into_iter()));
+                    assert_eq!(&*doc.order[i].classes, "changed");
+                    assert!(matches!(doc.query(key, W::TextContent), V::Text(t) if t == "edited"));
+                } else {
+                    assert!(!doc.replace_leaf_text(key, "", "missing"));
+                    assert!(!doc.replace_classes(key, ["missing"].into_iter()));
+                }
+            }
+        }
+        assert!(matches!(doc.positions, Positions::Empty));
+    }
+
+    #[test]
+    fn short_classes_and_heap_fallback_preserve_separators_and_utf8() {
+        assert!(size_of::<ClassNames>() <= size_of::<String>());
+        let mut doc = ListenerDocument::default();
+        doc.begin();
+        doc.push(0, None, "div", None, None, [].into_iter());
+        doc.push(1, Some(0), "div", None, None, [].into_iter());
+        doc.finish();
+        assert_eq!(doc.parent(&1), Some(&0));
+        assert_eq!(doc.parent(&0), None);
+        assert!(matches!(doc.positions, Positions::Sequential { .. }));
+        let exact = "a".repeat(INLINE_BYTES - " 中".len());
+        let long = "字".repeat(INLINE_BYTES);
+        for names in [
+            vec![exact.as_str(), "中"],
+            vec![exact.as_str(), "中文"],
+            vec!["", &long, "", "🙂", &long],
+            vec!["short", "middle", "", "尾"],
+            vec![],
+        ] {
+            let expected = names.iter().fold(String::new(), |mut s, name| {
+                if !s.is_empty() {
+                    s.push(' ');
+                }
+                s.push_str(name);
+                s
+            });
+            assert!(doc.replace_classes(1, names.into_iter()));
+            assert_eq!(&*doc.order[1].classes, expected);
+            assert_eq!(
+                matches!(doc.order[1].classes, ClassNames::Short { .. }),
+                expected.len() <= INLINE_BYTES
+            );
+            if expected.is_empty() {
+                assert!(matches!(
+                    doc.query(1, W::Attribute("class".into())),
+                    V::Missing
+                ));
+            } else {
+                assert!(
+                    matches!(doc.query(1, W::Attribute("class".into())), V::Text(t) if t == expected)
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn optional_attributes_are_isolated_and_reset_on_reprojection() {
+        let mut doc = ListenerDocument::default();
+        doc.begin();
+        doc.push(1, None, "div", None, None, [].into_iter());
+        doc.push(2, None, "a", None, None, [].into_iter());
+        doc.anchor_href(2, "");
+        doc.data_attributes(2, &[("data-test".into(), "yes".into())]);
+        doc.push(3, None, "a", None, None, [].into_iter());
+        doc.finish();
+        assert!(Rc::ptr_eq(
+            &doc.order[0].attributes,
+            &doc.order[2].attributes
+        ));
+        assert!(matches!(doc.query(2, W::Attribute("href".into())), V::Text(t) if t.is_empty()));
+        assert!(matches!(
+            doc.query(3, W::Attribute("href".into())),
+            V::Missing
+        ));
+
+        doc.begin();
+        doc.push(1, None, "a", Some("target"), Some("link"), [].into_iter());
+        doc.push(2, None, "div", None, None, [].into_iter());
+        doc.push(3, None, "a", None, None, [].into_iter());
+        doc.finish();
+        assert!(Rc::ptr_eq(
+            &doc.order[1].attributes,
+            &doc.order[2].attributes
+        ));
+        assert!(matches!(doc.query(0, W::ById("target".into())), V::Nodes(v) if v == [1]));
+        assert!(matches!(
+            doc.query(2, W::Attribute("data-test".into())),
+            V::Missing
+        ));
+        assert!(matches!(doc.query(2, W::LocalName), V::Text(t) if t == "div"));
+
+        doc.begin();
+        doc.push(1, None, "a", None, None, [].into_iter());
+        doc.finish();
+        assert!(matches!(doc.query(0, W::ById("target".into())), V::Nodes(v) if v.is_empty()));
+        assert!(matches!(
+            doc.query(1, W::Attribute("role".into())),
+            V::Missing
+        ));
+    }
+
+    #[test]
+    fn class_patch_updates_selectors_and_attributes_without_changing_other_nodes() {
+        let mut doc = ListenerDocument::default();
+        doc.begin();
+        doc.push(1, None, "div", None, None, ["outer"].into_iter());
+        doc.push(2, Some(1), "div", None, None, ["item", "old"].into_iter());
+        doc.append_text(2, "中");
+        doc.finish();
+        assert!(!doc.replace_classes(99, ["missing"].into_iter()));
+        assert!(doc.replace_classes(2, ["item", "active"].into_iter()));
+        assert!(matches!(
+            doc.query(2, W::Matches(".active".into())),
+            V::Bool(true)
+        ));
+        assert!(matches!(
+            doc.query(2, W::Matches(".old".into())),
+            V::Bool(false)
+        ));
+        assert!(matches!(doc.query(2,W::Attribute("class".into())),V::Text(s) if s=="item active"));
+        assert!(matches!(doc.query(1,W::TextContent),V::Text(s) if s=="中"));
+        assert!(doc.replace_classes(2, std::iter::empty()));
+        assert!(matches!(
+            doc.query(2, W::Matches(".active".into())),
+            V::Bool(false)
+        ));
+        assert!(matches!(
+            doc.query(1, W::Matches(".outer".into())),
+            V::Bool(true)
+        ));
+    }
 
     #[test]
     fn script_registration_survives_only_a_same_instance_handle_rebuild() {
@@ -779,6 +1216,113 @@ mod tests {
         project(&mut doc, &[1]);
         project(&mut doc, &[1, 2]);
         assert!(matches!(doc.query(2, W::ChoiceBegin), V::Missing));
+    }
+
+    #[test]
+    fn leaf_edit_keeps_ancestor_text_and_sibling_offsets_and_rejects_stale_targets() {
+        let mut doc = ListenerDocument::default();
+        doc.begin();
+        doc.push(1, None, "div", None, None, [].into_iter());
+        doc.append_text(1, "<");
+        doc.push(2, Some(1), "span", None, None, [].into_iter());
+        doc.append_text(2, "a");
+        doc.append_text(1, ">");
+        doc.push(3, None, "button", None, None, [].into_iter());
+        doc.append_text(3, "other");
+        doc.finish();
+        assert!(!doc.replace_leaf_text(1, "<a>", "wrong"));
+        assert!(!doc.replace_leaf_text(7, "", "wrong"));
+        assert!(!doc.replace_leaf_text(2, "b", "wrong"));
+        assert!(doc.replace_leaf_text(2, "a", "你好"));
+        assert!(matches!(doc.query(1,W::TextContent),V::Text(t) if t=="<你好>"));
+        assert!(doc.replace_leaf_text(2, "你好", "😃"));
+        assert!(doc.replace_leaf_text(3, "other", "after"));
+        assert!(matches!(doc.query(1,W::TextContent),V::Text(t) if t=="<😃>"));
+        assert!(matches!(doc.query(2,W::TextContent),V::Text(t) if t=="😃"));
+        assert!(matches!(doc.query(3,W::TextContent),V::Text(t) if t=="after"));
+    }
+
+    #[test]
+    fn variable_leaf_edits_respect_empty_siblings_anonymous_text_and_separate_roots() {
+        let mut doc = ListenerDocument::default();
+        doc.begin();
+        doc.push(91, None, "div", None, None, [].into_iter());
+        doc.append_text(91, "<");
+        doc.push(92, Some(91), "span", None, None, [].into_iter());
+        doc.push(93, Some(91), "span", None, None, [].into_iter());
+        doc.push(94, Some(93), "em", None, None, [].into_iter());
+        doc.push(95, Some(93), "em", None, None, [].into_iter());
+        doc.append_text(95, "x");
+        doc.append_text(93, ">");
+        doc.push(96, Some(91), "span", None, None, [].into_iter());
+        doc.push(97, None, "div", None, None, [].into_iter());
+        doc.finish();
+
+        // 92 and 94 start at the same byte, as do 96 and the other root.
+        // A byte offset alone cannot order the edits or delimit the subtree.
+        assert!(doc.replace_leaf_text(97, "", "outside"));
+        assert!(doc.replace_leaf_text(96, "", "后"));
+        assert!(doc.replace_leaf_text(95, "x", "😃"));
+        assert!(doc.replace_leaf_text(94, "", "🙂"));
+        assert!(doc.replace_leaf_text(92, "", "前"));
+        // Variable-length updates do not move later siblings in the snapshot.
+        assert_eq!(doc.content, "<x>");
+        assert_eq!(doc.text_edits.len(), 5);
+        assert!(doc.replace_classes(95, ["changed"].into_iter()));
+        assert!(!doc.replace_leaf_text(95, "x", "stale"));
+        assert!(!doc.replace_leaf_text(93, "🙂😃>", "not a leaf"));
+        assert!(matches!(doc.query(91,W::TextContent),V::Text(t) if t=="<前🙂😃>后"));
+        assert!(matches!(doc.query(93,W::TextContent),V::Text(t) if t=="🙂😃>"));
+        assert!(matches!(doc.query(97,W::TextContent),V::Text(t) if t=="outside"));
+
+        assert!(doc.replace_leaf_text(95, "😃", "中"));
+        assert!(doc.replace_leaf_text(95, "中", "y"));
+        assert!(doc.replace_leaf_text(95, "y", "z"));
+        assert!(doc.replace_leaf_text(94, "🙂", ""));
+        assert_eq!(doc.content, "<z>");
+        assert_eq!(doc.text_edits.len(), 3);
+        assert!(matches!(
+            doc.query(95, W::Matches(".changed".into())),
+            V::Bool(true)
+        ));
+        assert!(matches!(doc.query(91,W::TextContent),V::Text(t) if t=="<前z>后"));
+        assert!(matches!(doc.query(94,W::TextContent),V::Text(t) if t.is_empty()));
+        assert!(matches!(doc.query(95,W::TextContent),V::Text(t) if t=="z"));
+    }
+
+    #[test]
+    fn sparse_keys_and_reprojection_validate_positions_and_discard_old_edits() {
+        let mut doc = ListenerDocument::default();
+        let original = [70, u64::MAX, 71, 4];
+        for keys in [original, original, [4, 71, 70, u64::MAX]] {
+            doc.begin();
+            for key in keys {
+                doc.push(key, None, "span", None, None, [].into_iter());
+                doc.append_text(key, "a");
+            }
+            assert!(!doc.replace_leaf_text(71, "a", "unfinished"));
+            doc.finish();
+            for key in keys {
+                assert!(matches!(doc.query(key,W::TextContent),V::Text(t) if t=="a"));
+            }
+            assert!(!doc.replace_leaf_text(72, "a", "missing"));
+            assert!(!doc.replace_classes(72, ["missing"].into_iter()));
+            assert!(doc.replace_classes(71, ["edited"].into_iter()));
+            assert!(doc.replace_leaf_text(71, "a", "long"));
+            assert!(doc.replace_leaf_text(u64::MAX, "a", "b"));
+            assert!(matches!(
+                doc.query(71, W::Matches(".edited".into())),
+                V::Bool(true)
+            ));
+            assert!(matches!(doc.query(71,W::TextContent),V::Text(t) if t=="long"));
+            assert!(matches!(doc.query(u64::MAX,W::TextContent),V::Text(t) if t=="b"));
+            assert!(matches!(doc.query(4,W::TextContent),V::Text(t) if t=="a"));
+        }
+        doc.begin();
+        doc.push(70, None, "span", None, None, [].into_iter());
+        doc.finish();
+        assert!(!doc.replace_leaf_text(71, "long", "gone"));
+        assert!(matches!(doc.query(71, W::TextContent), V::Missing));
     }
 
     #[test]

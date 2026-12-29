@@ -420,7 +420,7 @@ impl Preview {
                 json!({"selected":e.selected(), "caret":e.text()[..e.position()].chars().count(),
                        "composing":e.composing(), "display":e.display_text()}));
             let epoch = None::<u64> /* @probe_epoch */;
-            nodes.push(json!({"id":m.instance,"site":k.0,"path":k.1,"epoch":epoch,
+            nodes.push(json!({"id":m.instance,"site":k.0,"path":k.row(),"epoch":epoch,
                 "generation":m.generation,"clip":d.clip.edges(),"selection":selection,
                 "focusVisible":state.as_ref().map(|s|s.focus_visible),
                 "pressed":state.as_ref().map(|s|s.pressed)}));
@@ -453,7 +453,7 @@ impl Preview {
             let range=key.and_then(|(_,m)|m.semantics.range);
             let spin=self.scene.spin_value(h);
             let layout=self.scene./* @inspect_layout */layout_bounds(h).expect("valid handle").map(|[x,y,width,height]|json!({"x":x,"y":y,"width":width,"height":height}));
-            let mut result=json!({"layoutBounds":layout,"valueMin":range.map(|r|r.0),"valueMax":range.map(|r|r.1),"valueNow":range.and_then(|r|r.2),"id":key.map(|(_,m)|m.instance),"template":key.map(|(k,_)|k.0),"key":key.map(|(k,_)|&k.1),
+            let mut result=json!({"layoutBounds":layout,"valueMin":range.map(|r|r.0),"valueMax":range.map(|r|r.1),"valueNow":range.and_then(|r|r.2),"id":key.map(|(_,m)|m.instance),"template":key.map(|(k,_)|k.0),"key":key.map(|(k,_)|k.row()),
                 "type":key.map(|(k,_)|self.element_type(k.0)),"lang":key.and_then(|(k,_)|self.live.specs[k.0].language),"label":label,"text":self.inspect_text(h),"role":role,"level":level,"password":self.scene.editor(h).map(ui::Editor::is_password),"value":view.and_then(|v|v.value.as_ref()),"checked":checked,"ariaPressed":self.scene.aria_pressed(h),"expanded":expanded,"selected":selected,"orientation":self.scene.orientation_vertical(h).or_else(||key.and_then(|(_,m)|m.semantics.slider.map(|_|m.semantics.vertical))).map(|v| if v { "vertical" } else { "horizontal" }),"hasPopup":self.scene.has_popup(h),"controls":self.controlled_id(h),"disabled":/* @accessible_disabled_tree */ self.scene.control_state(h).is_ok_and(|s|s.disabled),
                 "accessibilityHidden":self.scene.accessibility_hidden(h),"required":self.scene.required(h),"description":self.scene.accessible_description(h),
                 "elementId":key.and_then(|(_,m)|m.semantics.element_id.as_deref()),

@@ -32,6 +32,11 @@ impl Writer {
         id
     }
 }
+// Text paths and source offsets are row-local in the immutable host.
+// Use slices of the validated input as keys, avoiding strings or a second
+// field-by-field representation for sharing.
+type BindingKey<'a> = (&'a [u8], &'a [u8], &'a [u8]);
+
 struct Reader<'a, 'b> {
     bytes: &'a [u8],
     archive: &'b Archive<'a>,
@@ -387,8 +392,22 @@ record!(Bridge {
     plan
 });
 record!(Image { literal, paths });
+// Keep the optional text field in its original wire order. Split at
+// the actual cursor positions so variable-width fields around it remain
+// part of the key, including the mask that distinguishes absence.
+macro_rules! binding_field {
+    ($r:ident, $prefix:ident, $start:ident, text) => {{
+        $prefix = &$start[..$start.len() - $r.bytes.len()];
+        let value = $r.get()?;
+        $start = $r.bytes;
+        value
+    }};
+    ($r:ident, $prefix:ident, $start:ident, $field:ident) => {
+        $r.get()?
+    };
+}
 // Bit 63 introduces optional event fields. Bit 62 carries the range step.
-macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($head:ident),* ; $($field:ident),*)=>{
+macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($head:ident),* ; byte ; $($tail:ident),* ; $($field:ident),*)=>{
  impl Wire for Bindings{
  fn put(&self,w:&mut Writer){
  let point=self.popup_x.is_some() || self.popup_y.is_some();
@@ -398,7 +417,7 @@ macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($head:ident),* ; $($fie
  if extra { self.gestures.put(w); (((ext!=0) as u8)<<7 | (self.aria_sort.is_some() as u8)<<6 | (self.skip_restore as u8)<<5 | (self.render_root as u8)<<4 | (self.dismiss_within as u8)<<3 | (self.overlay_pixel_snap as u8)<<2 | self.manual_overlay as u8 | (self.popup_gap_field.is_some() as u8)<<1).put(w); if ext!=0 {ext.put(w);if let Some(x)=&self.popup_cross_offset{x.put(w);}}
  if let Some(sort)=&self.aria_sort {sort.put(w);} if let Some(gap)=&self.popup_gap_field {gap.put(w);} ((self.scrollbars as u8) | ((self.windowed as u8)<<1) | ((point as u8)<<2) | ((standard as u8)<<3) | ((self.popover.is_some() as u8)<<4) | ((self.lazy_editor as u8)<<5) | ((self.reset_action.is_some() as u8)<<6) | ((self.selection.is_some() as u8)<<7)).put(w); if let Some(s)=&self.selection{s.put(w);} if let Some(reset)=&self.reset_action{reset.put(w);} if standard { self.standard.put(w); } if point {self.popup_x.put(w); self.popup_y.put(w);} if let Some(popover)=&self.popover {popover.put(w);} }
  $(if let Some(v)=&self.$opt{v.put(w)})*
- $(self.$head.put(w);)*
+ $(self.$head.put(w);)* self.byte.put(w); $(self.$tail.put(w);)*
  // Reserved bytes. Retired edge listeners are not a valid source of events.
  let bound=self.choice_name.is_some() || self.choice_value.is_some();
  if self.background_image.is_some() || !self.data_attrs.is_empty() || self.aria_autocomplete.is_some() || self.active_descendant.is_some() || self.aria_multiselectable.is_some() || self.inert.is_some() || self.aria_busy.is_some() || self.role_field.is_some() || self.authored_role.is_some() || self.vector_fields.is_some() || self.href_field.is_some() || bound || self.form_id.is_some() || self.no_validate || self.entry_name.is_some() || self.entry_value.is_some() {
@@ -429,6 +448,15 @@ macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($head:ident),* ; $($fie
  }
  }
  fn read(r:&mut Reader)->R<Self>{
+    Self::read_keyed(r).map(|(value,_)|value)
+ }
+ }
+ impl Bindings {
+ fn read_keyed<'a>(r:&mut Reader<'a,'_>)->R<(Self,BindingKey<'a>)>{
+ let mut start = r.bytes;
+ let mut prefix = &start[..0];
+ let middle;
+ let tail;
  let mask=r.get::<u64>()?;
  let extra=mask>>63 != 0;
  let mask=mask & !(1u64<<63);
@@ -457,7 +485,14 @@ macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($head:ident),* ; $($fie
  let (scrollbars,windowed)=(flags&1!=0,flags&2!=0);
  let mut background_image=None;let mut data_attrs=Vec::new();let mut aria_autocomplete=None;let mut active_descendant=None;let mut aria_multiselectable=None;let mut inert=None;let mut aria_busy=None;let mut role_field:Option<String>=None;let mut authored_role=None;let mut vector_fields=None;let mut href_field:Option<(String,Option<String>)>=None;let mut choice_name=None;let mut choice_value=None;let mut entry_name=None;let mut entry_value=None;let mut form_id=None; let mut no_validate=false;
  let popover=if flags&16!=0{Some(r.get()?)}else{None};
- let result=Self{aria_sort,skip_restore,render_root,dismiss_within,overlay_pixel_snap,manual_overlay,overlay_tab_anchor,overlay_trap_focus,tab_origin_end,popup_cross_offset,popup_gap_field,popover,selection,reset_action,lazy_editor:flags&32!=0,standard,gestures,scrollbars,windowed,popup_x,popup_y,$($opt:if mask&(1<<$bit)!=0{Some(r.get()?)}else{None},)* $($head:r.get()?,)* inert: { match r.get::<[u8;4]>()? {
+ let result=Self{aria_sort,skip_restore,render_root,dismiss_within,overlay_pixel_snap,manual_overlay,overlay_tab_anchor,overlay_trap_focus,tab_origin_end,popup_cross_offset,popup_gap_field,popover,selection,reset_action,lazy_editor:flags&32!=0,standard,gestures,scrollbars,windowed,popup_x,popup_y,$($opt:if mask&(1<<$bit)!=0{Some(binding_field!(r,prefix,start,$opt))}else{None},)* $($head:r.get()?,)*
+ byte: {
+    middle = &start[..start.len()-r.bytes.len()];
+    let byte = r.get()?;
+    tail = r.bytes;
+    byte
+ },
+ $($tail:r.get()?,)* inert: { match r.get::<[u8;4]>()? {
     [0,0,0,0]=>{},
     [tag @ 2..=129,skip @ 0..=63,owner @ 0..=1,entry @ 0..=2] if tag>=3 || skip|owner|entry!=0=>{
         if skip&32!=0{background_image=Some(r.get()?);}
@@ -505,7 +540,8 @@ macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($head:ident),* ; $($fie
  if result.editor_input.is_some()
     && result.standard.iter().any(|(name,_,_)|crate::event_binding::editor_input_listener(name)){return Err(BAD)}
  if result.gestures.is_some() || result.pick.is_some(){return Err(BAD)}
- Ok(result)
+ let suffix=&tail[..tail.len()-r.bytes.len()];
+ Ok((result,(prefix,middle,suffix)))
  }
  }
 }}
@@ -568,8 +604,8 @@ bindings!(
     62: range_step;
     run_ids,
     runs,
-    inline,
-    byte,
+    inline;
+    byte;
     fragments,
     draggable,
     hint;
@@ -895,6 +931,7 @@ record!(Event {
 /// Borrowed RVUI directory. No per-row allocation or alignment requirements.
 pub struct Archive<'a> {
     bytes: &'a [u8],
+    text: &'a str,
     nodes: usize,
     styles: usize,
     plan: usize,
@@ -931,8 +968,9 @@ impl<'a> Archive<'a> {
         if crc32fast::hash(&bytes[16..]) != word(bytes, 12) as u32 {
             return Err("checksum mismatch");
         }
-        let a = Self {
+        let mut a = Self {
             bytes,
+            text: "",
             nodes: word(bytes, 16),
             node_count: word(bytes, 20),
             styles: word(bytes, 24),
@@ -951,10 +989,16 @@ impl<'a> Archive<'a> {
         {
             return Err(BAD);
         }
-        let mut start = a.pool + a.strings * 4;
+        // Validate the pool in one pass. Every individual offset must still
+        // be ordered and lie on a UTF-8 boundary, including empty strings.
+        let base = a.pool + a.strings * 4;
+        a.text = std::str::from_utf8(&bytes[base..]).map_err(|_| BAD)?;
+        let mut start = base;
         for i in 0..a.strings {
             let end = word(bytes, a.pool + i * 4);
-            std::str::from_utf8(bytes.get(start..end).ok_or(BAD)?).map_err(|_| BAD)?;
+            if end < start || !a.text.is_char_boundary(end - base) {
+                return Err(BAD);
+            }
             start = end;
         }
         if start != bytes.len() {
@@ -1000,12 +1044,13 @@ impl<'a> Archive<'a> {
             return None;
         }
         let at = self.pool + 4 * i;
+        let base = self.pool + self.strings * 4;
         let start = if i == 0 {
-            self.pool + self.strings * 4
+            base
         } else {
             word(self.bytes, at - 4)
         };
-        std::str::from_utf8(&self.bytes[start..word(self.bytes, at)]).ok()
+        self.text.get(start - base..word(self.bytes, at) - base)
     }
     fn payload(&self, p: usize) -> &'a [u8] {
         &self.bytes[word(self.bytes, p)..word(self.bytes, p + 4)]
@@ -1045,43 +1090,45 @@ impl<'a> Archive<'a> {
     }
     /// Decode just one row and its bindings without traversing other nodes.
     pub fn read_node(&self, i: usize) -> Result<Node, String> {
-        self.node_value(i, &mut { LIMIT }).map_err(error)
+        self.node_value(i, &mut { LIMIT }, &mut |r| r.get::<Bindings>())
+            .map_err(error)
     }
     /// Decode just one paint payload from its absolute byte range.
     pub fn read_style(&self, i: usize) -> Result<Paint, String> {
         self.style_value(i, &mut { LIMIT }).map_err(error)
     }
-    fn node_value(&self, i: usize, budget: &mut usize) -> R<Node> {
+    fn node_value<B: AsRef<Bindings>>(
+        &self,
+        i: usize,
+        budget: &mut usize,
+        project: &mut impl FnMut(&mut Reader<'a, '_>) -> R<B>,
+    ) -> R<Node<B>> {
         let row = self.node(i).ok_or(BAD)?;
         let mut r = self.reader(row.payload, budget);
         r.reserve(row.source_tag.len() + row.tag.len())?;
-        let v = Node {
-            source_tag: row.source_tag.to_owned(),
-            tag: row.tag.to_owned(),
-            parent: row.parent,
-            literal: row.literal,
-            classes: r.get()?,
-            query_classes: r.get()?,
-            mask: r.get()?,
-            text_case: r.get()?,
-            relations: r.get()?,
-            switch: r.get()?,
-            bindings: r.get()?,
-            style_owner: r.get()?,
-            inherited: r.get()?,
-            lookup: r.get()?,
-            styles: r.get()?,
-        };
+        let classes = r.get()?;
+        let query_classes = r.get()?;
+        let mask = r.get()?;
+        let text_case = r.get()?;
+        let relations = r.get()?;
+        let switch = r.get()?;
+        let projected = project(&mut r)?;
+        let style_owner = r.get()?;
+        let inherited = r.get()?;
+        let lookup = r.get()?;
+        let styles = r.get()?;
         r.end()?;
-        validate_node_bindings(&v.source_tag, &v.bindings)?;
-        if let Some(mode) = &v.bindings.aria_autocomplete
+        // Tag-dependent rules apply to every occurrence, including cache hits.
+        let bindings = projected.as_ref();
+        validate_node_bindings(row.source_tag, bindings)?;
+        if let Some(mode) = &bindings.aria_autocomplete
             && !matches!(mode.as_str(), "none" | "inline" | "list" | "both")
         {
             return Err(BAD);
         }
-        if let Some((bound, token)) = &v.bindings.aria_sort
+        if let Some((bound, token)) = &bindings.aria_sort
             && (!matches!(
-                (v.source_tag.as_str(), v.bindings.role.as_deref()),
+                (row.source_tag, bindings.role.as_deref()),
                 ("th", Some("columnheader" | "rowheader")) | ("div", Some("columnheader"))
             ) || token.is_empty()
                 || !bound
@@ -1092,7 +1139,23 @@ impl<'a> Archive<'a> {
         {
             return Err(BAD);
         }
-        Ok(v)
+        Ok(Node {
+            source_tag: row.source_tag.to_owned(),
+            tag: row.tag.to_owned(),
+            parent: row.parent,
+            literal: row.literal,
+            classes,
+            query_classes,
+            mask,
+            text_case,
+            relations,
+            switch,
+            bindings: projected,
+            style_owner,
+            inherited,
+            lookup,
+            styles,
+        })
     }
     fn style_value(&self, i: usize, budget: &mut usize) -> R<Paint> {
         let row = self.style(i).ok_or(BAD)?;
@@ -1224,7 +1287,11 @@ impl<'a> Archive<'a> {
         r.end()?;
         Ok(v)
     }
-    fn materialize(&self, mut observe: impl FnMut(&'static str)) -> R<View> {
+    fn materialize<B: AsRef<Bindings>>(
+        &self,
+        mut observe: impl FnMut(&'static str),
+        mut project: impl FnMut(&mut Reader<'a, '_>) -> R<B>,
+    ) -> R<View<B>> {
         let mut budget = LIMIT * 2;
         let mut r = self.reader(&self.bytes[HEADER..self.nodes], &mut budget);
         let version = r.get()?;
@@ -1278,12 +1345,17 @@ impl<'a> Archive<'a> {
         r.reserve(self.node_count().saturating_mul(size_of::<Node>()))?;
         r.reserve(self.style_count().saturating_mul(size_of::<Paint>()))?;
         r.end()?;
-        view.nodes = (0..self.node_count())
-            .map(|i| self.node_value(i, &mut budget))
-            .collect::<R<_>>()?;
-        view.styles = (0..self.style_count())
-            .map(|i| self.style_value(i, &mut budget))
-            .collect::<R<_>>()?;
+        // Reserve only after checking the original expanded size, even when
+        // the host uses shared bindings. A fallible collect loses the length.
+        view.nodes.reserve_exact(self.node_count());
+        for i in 0..self.node_count() {
+            view.nodes
+                .push(self.node_value(i, &mut budget, &mut project)?);
+        }
+        view.styles.reserve_exact(self.style_count());
+        for i in 0..self.style_count() {
+            view.styles.push(self.style_value(i, &mut budget)?);
+        }
         if let Some(b) = view.bridge.as_mut() {
             if b.plan.is_some() {
                 return Err(BAD);
@@ -1305,7 +1377,83 @@ pub fn decode(bytes: &[u8]) -> Result<View, String> {
     decode_measured(bytes, |_| {})
 }
 pub fn decode_measured(bytes: &[u8], observe: impl FnMut(&'static str)) -> Result<View, String> {
-    Archive::open(bytes)?.materialize(observe).map_err(error)
+    Archive::open(bytes)?
+        .materialize(observe, |r| r.get::<Bindings>())
+        .map_err(error)
+}
+
+// Keep the last payload with and without a text field. The decoder records
+// exact spans on the first read. Matching these spans covers the mask and
+// every field except the text index and source offset, which vary per row.
+struct RecentBinding<'a> {
+    key: BindingKey<'a>,
+    charge: usize,
+    payload: std::sync::Arc<Bindings>,
+}
+
+impl<'a> RecentBinding<'a> {
+    fn reuse(&self, r: &mut Reader<'a, '_>) -> Option<SharedBindings> {
+        let (prefix, middle, suffix) = self.key;
+        // Speculate on an independent cursor. On any mismatch or error,
+        // the ordinary decoder reports the original error in wire order.
+        let mut budget = *r.budget;
+        let mut cursor = r.archive.reader(r.bytes.strip_prefix(prefix)?, &mut budget);
+        let text = if prefix.is_empty() {
+            None
+        } else {
+            Some(cursor.get::<u32>().ok()?)
+        };
+        cursor.bytes = cursor.bytes.strip_prefix(middle)?;
+        let byte = cursor.get().ok()?;
+        let rest = cursor.bytes.strip_prefix(suffix)?;
+        cursor.reserve(self.charge).ok()?;
+        let text = text.map(|id| cursor.string(id)).transpose().ok()?;
+        r.bytes = rest;
+        *r.budget = budget;
+        Some(SharedBindings {
+            byte,
+            text,
+            payload: self.payload.clone(),
+        })
+    }
+}
+
+/// Decode immutable host bindings. The cache belongs to this archive only,
+/// so an equal string index always identifies the same string. Preserve
+/// all per-row reference checks and allocation charges even on reuse.
+pub fn decode_shared_measured(
+    bytes: &[u8],
+    observe: impl FnMut(&'static str),
+) -> Result<SharedView, String> {
+    let mut pool = std::collections::HashMap::new();
+    let mut recent: [Option<RecentBinding<'_>>; 2] = [None, None];
+    Archive::open(bytes)?
+        .materialize(observe, |r| {
+            for entry in recent.iter().flatten() {
+                if let Some(row) = entry.reuse(r) {
+                    return Ok(row);
+                }
+            }
+            let before = *r.budget;
+            let (mut bindings, key) = Bindings::read_keyed(r)?;
+            let byte = std::mem::take(&mut bindings.byte);
+            let text = bindings.text.take();
+            let payload = pool
+                .entry(key)
+                .or_insert_with(|| std::sync::Arc::new(bindings))
+                .clone();
+            recent[usize::from(text.is_some())] = Some(RecentBinding {
+                key,
+                charge: before - *r.budget - text.as_ref().map_or(0, String::len),
+                payload: payload.clone(),
+            });
+            Ok(SharedBindings {
+                byte,
+                text,
+                payload,
+            })
+        })
+        .map_err(error)
 }
 // Dynamic roles store the compiler's fallback role, not the eventual
 // bound value. This check needs the original element tag from the node row.
@@ -1587,6 +1735,161 @@ pub fn encode(mut view: View) -> Result<Vec<u8>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn shared_fixture() -> Vec<u8> {
+        let row = |parent, byte, text: &str, hint| Node {
+            source_tag: "div".into(),
+            tag: "div".into(),
+            parent,
+            bindings: Bindings {
+                byte,
+                role: Some("dialog".into()),
+                role_field: Some("role".into()),
+                text: Some(text.into()),
+                hint,
+                ..Default::default()
+            },
+            inherited: vec![0],
+            lookup: vec![((0, 0, 0), 0)],
+            styles: vec![0],
+            ..Default::default()
+        };
+        let mut different = row(Some(0), 500, "label", false);
+        different.bindings.role = Some("listbox".into());
+        let mut unbound = row(Some(0), 500, "label", false);
+        unbound.bindings.text = None;
+        encode(View {
+            version: IR_VERSION,
+            size: (40, 20),
+            nodes: vec![
+                row(None, 4, "label", false),
+                row(Some(0), 500, "label", false),
+                row(Some(0), 500, "other", false),
+                row(Some(0), 500, "label", true),
+                different,
+                unbound,
+            ],
+            styles: vec![Paint::default()],
+            ..Default::default()
+        })
+        .unwrap()
+    }
+
+    #[test]
+    fn shared_bindings_keep_offsets_and_check_both_sides_of_the_position() {
+        let bytes = shared_fixture();
+        let owned = decode(&bytes).unwrap();
+        let shared = decode_shared_measured(&bytes, |_| {}).unwrap();
+        shared.validate_tables().unwrap();
+        assert_eq!(shared.nodes.len(), 6);
+        let rows = &shared.nodes;
+        let same = |i: usize| std::ptr::eq(&*rows[0].bindings, &*rows[i].bindings);
+        assert!(same(1));
+        assert!(same(2));
+        assert!(!same(3));
+        assert!(!same(4));
+        assert!(!same(5));
+        assert!(rows[5].bindings.text.is_none());
+        assert_eq!(rows[0].bindings.byte, 4);
+        assert_eq!(rows[1].bindings.byte, 500);
+        assert_eq!(rows[1].bindings.text.as_deref(), Some("label"));
+        assert_eq!(rows[2].bindings.text.as_deref(), Some("other"));
+        assert!(rows[3].bindings.hint);
+        assert_eq!(encode(owned).unwrap(), bytes);
+    }
+
+    #[test]
+    fn reused_payload_charges_the_current_text_and_preserves_the_cursor_on_failure() {
+        let mut view = decode(&shared_fixture()).unwrap();
+        view.nodes[1].bindings.text = Some("a.longer.key".into());
+        let bytes = encode(view).unwrap();
+        let archive = Archive::open(&bytes).unwrap();
+        // These rows encode six empty metadata fields before the bindings.
+        let first = &archive.node(0).unwrap().payload[6..];
+        let second = &archive.node(1).unwrap().payload[6..];
+        let mut budget = LIMIT;
+        let (mut payload, key) =
+            Bindings::read_keyed(&mut archive.reader(first, &mut budget)).unwrap();
+        let charge = LIMIT - budget - payload.text.take().unwrap().len();
+        payload.byte = 0;
+        let recent = RecentBinding {
+            key,
+            charge,
+            payload: std::sync::Arc::new(payload),
+        };
+        let mut normal = LIMIT;
+        let mut reader = archive.reader(second, &mut normal);
+        let expected = reader.get::<Bindings>().unwrap();
+        let rest = reader.bytes;
+        let cost = LIMIT - normal;
+        let mut tight = cost - 1;
+        let mut reader = archive.reader(second, &mut tight);
+        assert!(recent.reuse(&mut reader).is_none());
+        assert_eq!(reader.bytes, second);
+        assert_eq!(tight, cost - 1);
+        let mut exact = cost;
+        let mut reader = archive.reader(second, &mut exact);
+        let hit = recent.reuse(&mut reader).unwrap();
+        assert_eq!(hit.byte, expected.byte);
+        assert_eq!(hit.text, expected.text);
+        assert_eq!(reader.bytes, rest);
+        assert_eq!(exact, 0);
+    }
+
+    #[test]
+    fn valid_pool_bytes_cannot_split_a_utf8_character_between_entries() {
+        let mut view = decode(&shared_fixture()).unwrap();
+        view.title = "测试".into();
+        let mut bytes = encode(view).unwrap();
+        let archive = Archive::open(&bytes).unwrap();
+        let title = (0..archive.string_count())
+            .find(|&i| archive.string(i as u32) == Some("测试"))
+            .unwrap();
+        assert!(title + 1 < archive.string_count());
+        let offset = archive.pool + title * 4;
+        let bad_end = (word(&bytes, offset) - 1) as u32;
+        bytes[offset..offset + 4].copy_from_slice(&bad_end.to_le_bytes());
+        let crc = crc32fast::hash(&bytes[16..]);
+        bytes[12..16].copy_from_slice(&crc.to_le_bytes());
+        assert!(Archive::open(&bytes).is_err());
+    }
+
+    #[test]
+    fn shared_rows_reject_bad_text_references_on_a_cache_hit() {
+        let mut bytes = shared_fixture();
+        // Six empty metadata fields and the u64 presence mask precede text.
+        let second = word(&bytes, 16) + NODE;
+        let text = word(&bytes, second) + 6 + 8;
+        let archive = Archive::open(&bytes).unwrap();
+        assert_eq!(archive.string(word(&bytes, text) as u32), Some("label"));
+        bytes[text..text + 4].copy_from_slice(&u32::MAX.to_le_bytes());
+        let crc = crc32fast::hash(&bytes[16..]);
+        bytes[12..16].copy_from_slice(&crc.to_le_bytes());
+        assert!(Archive::open(&bytes).is_ok());
+        assert_eq!(
+            decode(&bytes).err().unwrap(),
+            decode_shared_measured(&bytes, |_| {}).err().unwrap()
+        );
+    }
+
+    #[test]
+    fn shared_rows_still_validate_their_own_source_tags() {
+        let mut bytes = shared_fixture();
+        // The second row shares the first row's dynamic dialog binding.
+        // Change its source tag to the empty engine name and reseal the file.
+        let second = word(&bytes, 16) + NODE;
+        bytes[second + 8..second + 12].copy_from_slice(&0u32.to_le_bytes());
+        let crc = crc32fast::hash(&bytes[16..]);
+        bytes[12..16].copy_from_slice(&crc.to_le_bytes());
+        let archive = Archive::open(&bytes).unwrap();
+        assert_eq!(archive.node(1).unwrap().source_tag, "");
+        assert!(archive.read_node(0).is_ok());
+        assert!(archive.read_node(1).is_err());
+        assert_eq!(
+            decode(&bytes).err().unwrap(),
+            decode_shared_measured(&bytes, |_| {}).err().unwrap()
+        );
+    }
+
     #[test]
     fn retired_keyboard_counts_and_form_handlers_are_rejected() {
         // The legacy empty vector was encoded as a single zero byte (Wire for usize).
@@ -1596,6 +1899,7 @@ mod tests {
         let empty = [0u8; COUNT + 1 + 8 + 3];
         let archive = Archive {
             bytes: &[],
+            text: "",
             nodes: 0,
             styles: 0,
             plan: 0,

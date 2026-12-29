@@ -8,7 +8,7 @@ use std::{
 };
 
 mod renderer;
-pub use renderer::{RUVIS_GIT, RUVIS_REV, Renderer, STANDARD_INPUT};
+pub use renderer::{RUVIS_GIT, RUVIS_REV, RUVIS_SNAPSHOT, Renderer, STANDARD_INPUT};
 
 pub mod bindings;
 pub mod host_features;
@@ -91,16 +91,11 @@ pub fn compile() -> Result<()> {
     if script && engine == "native" {
         return Err("Scripts require quickjs or v8".into());
     }
-    let gles = cfg.renderer.backend.as_deref() == Some("gles");
-    let texture = env::var_os("CARGO_FEATURE_TEXTURE_D3D11").is_some();
-    println!("cargo::rustc-check-cfg=cfg(feature, values(\"texture-d3d11\",\"texture-tree\"))");
-    if cfg.renderer.texture.is_some() && !texture {
-        return Err("Enable the texture-d3d11 application feature for renderer.texture".into());
+    let gpu = cfg.renderer.backend.as_deref() == Some("gpu");
+    if gpu && env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
+        return Err("GPU rendering requires a Windows desktop host".into());
     }
-    if texture && (!gles || env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows")) {
-        return Err("texture-d3d11 requires Windows and renderer.backend = gles".into());
-    }
-    for (feature, expected) in [("gles", gles), ("v8", script && engine == "v8")] {
+    for (feature, expected) in [("gpu", gpu), ("v8", script && engine == "v8")] {
         println!("cargo::rustc-check-cfg=cfg(feature, values(\"{feature}\"))");
         let enabled = env::var_os(format!("CARGO_FEATURE_{}", feature.to_uppercase())).is_some();
         if enabled != expected {
@@ -261,6 +256,9 @@ fn compile_entry(extra: Option<(&str, &str)>) -> Result<()> {
     }
     let engine = cfg.runtime.engine.as_deref().unwrap_or("native");
     let renderer = cfg.renderer.backend.as_deref().unwrap_or("software");
+    if renderer == "gpu" && env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
+        return Err("GPU rendering requires a Windows desktop host".into());
+    }
     println!("cargo:rerun-if-env-changed=RUVUE_DYNAMIC_VIEW");
     if extra.is_some()
         || env::var("PROFILE").as_deref() == Ok("release")

@@ -1,11 +1,66 @@
 """Integration and evidence rejection tests for the GitHub-only gate."""
+import hashlib
+import os
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from ci_batch import git, prepare
-from verify_ci import inspector_host
+from ruvis_snapshot import verify_source_set, verify_snapshot, LOCAL
+from verify_ci import inspector_host, renderer
 from ci_evidence import check, inventory, paired_pixels, visual_receipts
+
+
+class RendererSnapshot(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.inventory = self.root / "expected.sha256"
+        rows = []
+        for name in ("Cargo.toml", "crates/ruvis/src/lib.rs", "vendor/helper/Cargo.toml"):
+            file = self.root / name
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_bytes(name.encode())
+            rows.append(f"{hashlib.sha256(file.read_bytes()).hexdigest()}  {name}\n")
+        self.inventory.write_text("".join(rows), encoding="utf8")
+
+    def test_source_set_rejects_extras_modification_and_deletion(self):
+        before = verify_source_set(self.root, self.inventory)
+        self.assertTrue(before.startswith("sha256:"))
+        for name in ("build.rs", "crates/ruvis/build.rs", "vendor/helper/build.rs", ".cargo"):
+            extra = self.root / name
+            extra.touch()
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                verify_source_set(self.root, self.inventory)
+            extra.unlink()
+        source = self.root / "crates/ruvis/src/lib.rs"
+        source.write_bytes(b"changed")
+        with self.assertRaisesRegex(ValueError, "modified"):
+            verify_source_set(self.root, self.inventory)
+        source.unlink()
+        with self.assertRaisesRegex(ValueError, "Missing"):
+            verify_source_set(self.root, self.inventory)
+
+    def test_duplicate_digest_record_is_invalid(self):
+        self.inventory.write_bytes(self.inventory.read_bytes() * 2)
+        with self.assertRaisesRegex(ValueError, "Invalid"):
+            verify_source_set(self.root, self.inventory)
+
+    @patch.dict(os.environ, GITHUB_ACTIONS="true", RUVUE_PIN="different")
+    def test_bundled_snapshot_requires_matching_ci_pin(self):
+        with self.assertRaisesRegex(ValueError, "CI Ruvis digest"):
+            renderer(LOCAL)
+        with (patch.dict(os.environ, RUVUE_PIN=verify_snapshot(LOCAL)),
+              patch("verify_ci.output", return_value=" M vendor/ruvis/Cargo.toml")):
+            with self.assertRaisesRegex(ValueError, "differs from the checkout"):
+                renderer(LOCAL)
+
+    @patch.dict(os.environ, GITHUB_ACTIONS="true")
+    def test_local_snapshot_cannot_supply_a_ci_receipt(self):
+        with self.assertRaisesRegex(ValueError, "CI requires the bundled"):
+            renderer(self.root)
 
 
 class InspectorEvidence(unittest.TestCase):

@@ -73,6 +73,69 @@ pub fn validate_path(raw: &str) -> Result<(), &'static str> {
     }
     Ok(())
 }
+/// Normalize raw SVG path data into absolute cubic contours for CSS motion.
+/// The caller parses the CSS function and its quoted argument. No XML is emitted.
+pub fn motion_paths(raw: &str) -> Option<Vec<crate::binary::motion::CssPath>> {
+    use crate::binary::motion::CssPath;
+    use svgtypes::{SimplePathSegment::*, SimplifyingPathParser};
+    let mut paths: Vec<CssPath> = vec![];
+    let mut last = [0., 0.];
+    for cmd in SimplifyingPathParser::from(raw) {
+        let c = match cmd.ok()? {
+            MoveTo { x, y } => {
+                last = [x, y];
+                paths.push(CssPath {
+                    start: last.map(|n| n as f32),
+                    cubics: vec![],
+                    closed: false,
+                });
+                continue;
+            }
+            LineTo { x, y } => [
+                last[0] + (x - last[0]) / 3.,
+                last[1] + (y - last[1]) / 3.,
+                x + (last[0] - x) / 3.,
+                y + (last[1] - y) / 3.,
+                x,
+                y,
+            ],
+            Quadratic { x1, y1, x, y } => [
+                (last[0] + 2. * x1) / 3.,
+                (last[1] + 2. * y1) / 3.,
+                (x + 2. * x1) / 3.,
+                (y + 2. * y1) / 3.,
+                x,
+                y,
+            ],
+            CurveTo {
+                x1,
+                y1,
+                x2,
+                y2,
+                x,
+                y,
+            } => [x1, y1, x2, y2, x, y],
+            ClosePath => {
+                let path = paths.last_mut()?;
+                path.closed = true;
+                last = path.start.map(f64::from);
+                continue;
+            }
+        };
+        last = [c[4], c[5]];
+        paths.last_mut()?.cubics.push(c.map(|n| n as f32));
+    }
+    (!paths.is_empty()
+        && paths.iter().all(|p| {
+            !p.cubics.is_empty()
+                && p.start
+                    .iter()
+                    .chain(p.cubics.iter().flatten())
+                    .all(|v| v.is_finite())
+        }))
+    .then_some(paths)
+}
+
 pub fn template(raw: &str, d: &str) -> Result<String, &'static str> {
     let b = view_box(raw)?;
     validate_path(d)?;
@@ -84,6 +147,26 @@ pub fn template(raw: &str, d: &str) -> Result<String, &'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn motion_preserves_contours_and_normalizes_relative_segments() {
+        let paths = motion_paths("M3 6 l6 3 q3 6 9 0 Z M12 9 c3 3 6 3 9 0").unwrap();
+        assert_eq!(paths.len(), 2);
+        assert_eq!(paths[0].start, [3., 6.]);
+        assert_eq!(
+            paths[0].cubics,
+            [[5., 7., 7., 8., 9., 9.], [11., 13., 14., 13., 18., 9.]]
+        );
+        assert!(paths[0].closed);
+        assert_eq!(paths[1].start, [12., 9.]);
+        assert_eq!(paths[1].cubics, [[15., 12., 18., 12., 21., 9.]]);
+        assert!(!paths[1].closed);
+    }
+    #[test]
+    fn motion_rejects_empty_malformed_or_nonrepresentable_contours() {
+        for d in ["", "M0 0", "M0 0Z", "M0 0H1 M2 3", "M0 0 ?", "M0 0L1e100 1"] {
+            assert!(motion_paths(d).is_none(), "{d}");
+        }
+    }
     #[test]
     fn geometry_rejects_markup_and_invalid_numbers() {
         for d in [

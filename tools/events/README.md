@@ -4,7 +4,7 @@ Run the same nested custom event scenario in the Rust development and static
 hosts and in JavaScript and TypeScript on QuickJS and V8, shared and compiled.
 
 ```sh
-python tools/events/matrix.py target/debug/ruvue.exe ../Ruvis --case SyncDispatch --case SyncImplicit --case SyncRemount --case NestedDispatch
+python tools/events/matrix.py target/debug/ruvue.exe vendor/ruvis --case SyncDispatch --case SyncImplicit --case SyncRemount --case NestedDispatch
 ```
 
 The E12 behavior matrix in the desktop Web gate runs 26 scenarios across 140 host combinations.
@@ -58,7 +58,7 @@ an old call to the new node with the same ID. Keep the two traces separate.
 Run the list focus, frame attribute, announcement and timing scenarios in both native hosts.
 
 ```sh
-python tools/events/matrix.py target/debug/ruvue.exe ../Ruvis --case ListFocusdiv --case ListFocusli --case FocusCommit --case FrameAttributes --case AnnouncementQueue --case BoundDuration
+python tools/events/matrix.py target/debug/ruvue.exe vendor/ruvis --case ListFocusdiv --case ListFocusli --case FocusCommit --case FrameAttributes --case AnnouncementQueue --case BoundDuration
 ```
 
 The list cases check the same tab order and naming with div and li. FocusCommit moves focus while a child dismissal changes its own props. It requires one dismissal followed by one focus callback even when the props change hook is empty. FrameAttributes reads attributes after rendering. AnnouncementQueue checks delivery to the host at 500 ms intervals and suppresses new announcements while focus is inside the list. It cannot confirm that a screen reader spoke the messages. BoundDuration changes a running animation from 1200 ms to 500 ms after 200 ms and checks for exactly one start and one end on the ancestor.
@@ -77,12 +77,12 @@ raw-input, activation-preview, edit-preview and motion-events revision 1.
 
 ```powershell
 cargo build --locked -p ruvue-cli
-python tools/events/joint.py ../Ruvis --offline
-python tools/events/joint.py ../Ruvis --offline --drag --effects --empty --source-modifiers --selection --clipboard
-python tools/events/matrix.py target/debug/ruvue.exe ../Ruvis
-python tools/events/matrix.py target/debug/ruvue.exe ../Ruvis --case Boundary --scale 1.25
-python tools/events/matrix.py target/debug/ruvue.exe ../Ruvis --case Boundary --scale 2
-python tools/events/matrix.py target/debug/ruvue.exe ../Ruvis --case Direction
+python tools/events/joint.py vendor/ruvis --offline
+python tools/events/joint.py vendor/ruvis --offline --drag --effects --empty --source-modifiers --selection --clipboard
+python tools/events/matrix.py target/debug/ruvue.exe vendor/ruvis
+python tools/events/matrix.py target/debug/ruvue.exe vendor/ruvis --case Boundary --scale 1.25
+python tools/events/matrix.py target/debug/ruvue.exe vendor/ruvis --case Boundary --scale 2
+python tools/events/matrix.py target/debug/ruvue.exe vendor/ruvis --case Direction
 npm install --prefix target/m21/vue --ignore-scripts --no-audit --no-fund vue@3.5.22
 python tools/events/auxiliary.py --browser "C:/Program Files/Google/Chrome/Application/chrome.exe"
 python tools/events/boundary.py --browser "C:/Program Files/Google/Chrome/Application/chrome.exe"
@@ -126,8 +126,8 @@ Use a renderer with the additional `clipboard-preview = 1` capability
 (tested with `b7871b01c7e589390f48a9510fba649b94bae758`).
 
 ```powershell
-python tools/events/joint.py ../Ruvis --offline --clipboard
-python tools/events/matrix.py target/debug/ruvue.exe ../Ruvis --case Clipboard
+python tools/events/joint.py vendor/ruvis --offline --clipboard
+python tools/events/matrix.py target/debug/ruvue.exe vendor/ruvis --case Clipboard
 ```
 
 All checks use an in-memory adapter or an adapter that refuses reads and writes.
@@ -139,7 +139,7 @@ methods do not receive system clipboard access or an editable DataTransfer.
 ## Primary activation
 
 Run `python tools/events/activation.py --browser "C:/Program Files/Google/Chrome/Application/chrome.exe"`
-and `python tools/events/matrix.py target/debug/ruvue.exe ../Ruvis --case Activation`.
+and `python tools/events/matrix.py target/debug/ruvue.exe vendor/ruvis --case Activation`.
 The browser probe compares five cancellation variants on real HTML and Vue buttons.
 The native joint test checks both ordinary panels and buttons, including the
 450 ms / 4 physical pixel boundary configured for the test. The template test
@@ -156,7 +156,7 @@ through its ID using the client coordinates and reads the result after a frame.
 Use a new output directory for the Rust build trace.
 
 ```powershell
-$env:RUVIS_PATH = (Resolve-Path ../Ruvis).Path
+$env:RUVIS_PATH = (Resolve-Path vendor/ruvis).Path
 python tools/check-rust-graphics.py target/debug/ruvue.exe target/graphics-proof
 python tools/m35/pointer.py target/debug/ruvue.exe $env:RUVIS_PATH
 ```
@@ -184,8 +184,8 @@ No system menu is opened by the test driver.
 
 ```powershell
 python tools/events/toggle.py --browser "C:/Program Files/Google/Chrome/Application/chrome.exe"
-python tools/events/joint.py ../Ruvis --clipboard --selection --offline
-python tools/events/matrix.py target/debug/ruvue.exe ../Ruvis --case Toggle
+python tools/events/joint.py vendor/ruvis --clipboard --selection --offline
+python tools/events/matrix.py target/debug/ruvue.exe vendor/ruvis --case Toggle
 ```
 
 The browser trace checks Vue and HTML details and auto popovers. Details emits
@@ -202,9 +202,9 @@ an invoker. Run both through matrix.py and compare popover.py with Chrome.
 
 ```powershell
 python tools/events/selection.py --browser "C:/Program Files/Google/Chrome/Application/chrome.exe"
-python tools/events/matrix.py target/debug/ruvue.exe ../Ruvis --case Selection
-python tools/events/matrix.py target/debug/ruvue.exe ../Ruvis --case SelectionDrag
-python tools/events/joint.py ../Ruvis --clipboard --selection --offline
+python tools/events/matrix.py target/debug/ruvue.exe vendor/ruvis --case Selection
+python tools/events/matrix.py target/debug/ruvue.exe vendor/ruvis --case SelectionDrag
+python tools/events/joint.py vendor/ruvis --clipboard --selection --offline
 ```
 
 From the end of a three-character string (ASCII, one supplementary code point,
@@ -637,14 +637,14 @@ or staged selection (bit 7, Selection tag 3, SelectAction tag 8).
 
 ## Pointer capture and drag source
 
-Use the sibling Ruvis checkout with `drag-events = 1` for the combined run.
+Use the bundled Ruvis snapshot with `drag-events = 1` for the combined run.
 
 ```powershell
 python tools/events/capture.py --browser $browser
 python tools/events/transfer.py --browser $browser
 python tools/events/autodrag.py --browser $browser
-python tools/events/joint.py ../Ruvis --drag --selection --clipboard
-python tools/events/matrix.py $cli ../Ruvis --case Capture --case Transfer --scale 1.25
+python tools/events/joint.py vendor/ruvis --drag --selection --clipboard
+python tools/events/matrix.py $cli vendor/ruvis --case Capture --case Transfer --scale 1.25
 ```
 
 Capture tests both implicit release after pointerup and explicit release during
@@ -664,9 +664,9 @@ reports failure, Escape has no drop, and a source write only affects one drag.
 ### Negotiated transfers
 
 ```powershell
-python tools/events/joint.py ../Ruvis --drag --effects --selection --clipboard
-python tools/events/joint.py ../Ruvis --drag --effects --empty --selection --clipboard
-python tools/events/matrix.py $cli ../Ruvis --case AutoDrag --case Data --case Transfer --scale 1.25
+python tools/events/joint.py vendor/ruvis --drag --effects --selection --clipboard
+python tools/events/joint.py vendor/ruvis --drag --effects --empty --selection --clipboard
+python tools/events/matrix.py $cli vendor/ruvis --case AutoDrag --case Data --case Transfer --scale 1.25
 ```
 
 Ruvis d72a5d1 exposes drag-effects revision 1. The effects harness passes the
@@ -676,7 +676,7 @@ can read the two payloads. This exercises the scene API independently of
 the desktop window loop. The earlier 67bb1e0 transport can negotiate within
 one InputTree. A boolean cross-window confirmation cannot identify a move.
 
-Run `python tools/events/joint.py ../Ruvis --drag --effects --empty --source-modifiers --selection --clipboard`
+Run `python tools/events/joint.py vendor/ruvis --drag --effects --empty --source-modifiers --selection --clipboard`
 for the source modifier contract. With Ruvis a8a7fe3 (`drag-source-modifiers` 1)
 the generated host reads the native sample for each dragstart, drag and dragend.
 The joint test omits raw input hooks to rule out accidental use of a window key
@@ -1747,7 +1747,10 @@ does not fail. Preserve the archive until a separate review approves an update.
 
 The Web gate also accepts `--event-results RESULTS`. Include the verified
 `proof.json` with the ledger SHA-256, renderer pin and resolved packages
-per host. The renderer must match the current revision in tools/ci-baseline.json.
+per host. For each Ruvis path package, resolve its manifest under the
+verified snapshot and record the inventory digest (`sha256:…`) as its
+source in `packages`. A null lockfile source cannot establish that identity.
+The renderer must match the current revision in tools/ci-baseline.json.
 The archive's renderer identifies the historical evidence only. Mixed or
 missing renderer sources and unlisted reports fail.
 RESULTS contains counts.json keyed by row ID. Each row provides group, case,

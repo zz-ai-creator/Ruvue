@@ -7,41 +7,75 @@ use std::{
     path::{Path, PathBuf},
 };
 
-pub const RUVIS_REV: &str = "1e48f5220a5675af9ee790430e84cf640c16cc89";
+pub const RUVIS_REV: &str =
+    "sha256:5176511d9c0c40eb892d9247cefb15b17f08e2e841381bd2ff00599854477f70";
 pub const RUVIS_GIT: &str = "https://github.com/zz-ai-creator/Ruvis.git";
 
-fn check_checkout(dir: &Path) -> Result<()> {
-    let git = |args: &[&str]| -> Result<String> {
-        let output = std::process::Command::new("git")
-            .current_dir(dir)
-            .args(args)
-            .output()?;
-        if !output.status.success() {
-            return Err(format!("Cannot verify Ruvis checkout at {}", dir.display()).into());
+/// The development backend is not yet a published revision. Pin its source
+/// files separately from Cargo.lock (which belongs to the consuming project).
+pub const RUVIS_SNAPSHOT: &str = include_str!("ruvis-snapshot.sha256");
+
+fn check_snapshot(root: &Path) -> Result<()> {
+    use sha2::{Digest, Sha256};
+    if format!("sha256:{:x}", Sha256::digest(RUVIS_SNAPSHOT)) != RUVIS_REV {
+        return Err("Unexpected Ruvis inventory digest".into());
+    }
+    let mut expected = RUVIS_SNAPSHOT
+        .lines()
+        .map(|s| s.split_once("  ").expect("Ruvis snapshot manifest"))
+        .map(|(digest, name)| (root.join(name), digest))
+        .collect::<std::collections::BTreeMap<_, _>>();
+    let mut files = vec![
+        root.join("Cargo.toml"),
+        root.join("crates"),
+        root.join("vendor"),
+    ];
+    for input in [
+        ".cargo",
+        "build.rs",
+        "rust-toolchain",
+        "rust-toolchain.toml",
+    ] {
+        if root.join(input).symlink_metadata().is_ok() {
+            return Err(format!("Unexpected {input} in Ruvis snapshot").into());
         }
-        Ok(String::from_utf8(output.stdout)?.trim().to_owned())
-    };
-    if git(&["rev-parse", "HEAD"])? != RUVIS_REV
-        || PathBuf::from(git(&["rev-parse", "--show-toplevel"])?)
-            .join("crates/ruvis")
-            .canonicalize()?
-            != dir
-        || !git(&[
-            "status",
-            "--porcelain",
-            "--untracked-files=all",
-            "--",
-            ":(top)crates",
-            ":(top)vendor",
-            ":(top)Cargo.toml",
-            ":(top)Cargo.lock",
-            ":(top).cargo",
-        ])?
-        .is_empty()
-    {
-        return Err(format!("Expected clean Ruvis {RUVIS_REV} at {}", dir.display()).into());
+    }
+    while let Some(path) = files.pop() {
+        let metadata = path.symlink_metadata()?;
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::MetadataExt;
+            if metadata.file_attributes() & 0x400 != 0 {
+                return Err(format!("Unexpected Ruvis reparse point {}", path.display()).into());
+            }
+        }
+        let kind = metadata.file_type();
+        if kind.is_dir() {
+            for child in fs::read_dir(path)? {
+                files.push(child?.path());
+            }
+            continue;
+        }
+        let Some(digest) = expected.remove(&path) else {
+            return Err(format!("Unexpected Ruvis file {}", path.display()).into());
+        };
+        if !kind.is_file() || format!("{:x}", Sha256::digest(fs::read(&path)?)) != digest {
+            return Err(format!("Unexpected or modified Ruvis file {}", path.display()).into());
+        }
+    }
+    if let Some((missing, _)) = expected.first_key_value() {
+        return Err(format!("Missing Ruvis file {}", missing.display()).into());
     }
     Ok(())
+}
+
+fn check_checkout(dir: &Path) -> Result<()> {
+    let root = dir
+        .parent()
+        .and_then(Path::parent)
+        .filter(|root| root.join("crates/ruvis") == dir)
+        .ok_or("Expected the pinned Ruvis source tree")?;
+    check_snapshot(root)
 }
 
 /// Complete native subscription group, also consumed by CLI contract generation.
@@ -64,22 +98,16 @@ impl Renderer {
     pub fn resolve(requested: Option<&Path>) -> Result<Self> {
         let root = requested
             .map(Path::to_owned)
-            .or_else(|| env::var_os("RUVIS_PATH").map(PathBuf::from));
-        let (root, doc) = if let Some(root) = root {
-            let dir = [root.join("crates/ruvis"), root.clone()]
-                .into_iter()
-                .find(|p| p.join("Cargo.toml").is_file() && p.join("src/lib.rs").is_file())
-                .ok_or_else(|| format!("Ruvis development crate missing at {}", root.display()))?
-                .canonicalize()?;
-            check_checkout(&dir)?;
-            let doc = fs::read_to_string(dir.join("Cargo.toml"))?.parse::<toml::Table>()?;
-            (Some(dir), doc)
-        } else {
-            (
-                None,
-                include_str!("registry-ruvis.toml").parse::<toml::Table>()?,
-            )
-        };
+            .or_else(|| env::var_os("RUVIS_PATH").map(PathBuf::from))
+            .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../vendor/ruvis"));
+        let dir = [root.join("crates/ruvis"), root.clone()]
+            .into_iter()
+            .find(|p| p.join("Cargo.toml").is_file() && p.join("src/lib.rs").is_file())
+            .ok_or_else(|| format!("Ruvis development crate missing at {}", root.display()))?
+            .canonicalize()?;
+        check_checkout(&dir)?;
+        let doc = fs::read_to_string(dir.join("Cargo.toml"))?.parse::<toml::Table>()?;
+        let root = Some(dir);
         let features = parse(&doc)?;
         let cargo_features = doc
             .get("features")
@@ -254,6 +282,29 @@ fn parse(doc: &toml::Table) -> Result<RendererFeatures> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn snapshot_matches_supported_backend() {
+        let doc = include_str!("registry-ruvis.toml")
+            .parse::<toml::Table>()
+            .unwrap();
+        parse(&doc).unwrap();
+        assert!(doc["features"].get("gpu").is_some());
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../vendor/ruvis");
+        {
+            check_snapshot(&root).unwrap();
+            let backend = Renderer::resolve(Some(&root)).unwrap();
+            assert_eq!(
+                backend.cargo_features,
+                doc["features"]
+                    .as_table()
+                    .unwrap()
+                    .keys()
+                    .cloned()
+                    .collect()
+            );
+        }
+    }
 
     #[test]
     fn manifest_and_assembly_agree() {

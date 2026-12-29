@@ -1,4 +1,5 @@
 """Record actual render times and validate unwrapped angles, not a nominal 60 Hz."""
+import argparse
 import ast
 import json
 import math
@@ -6,11 +7,16 @@ import os
 from pathlib import Path
 import statistics
 import subprocess
-import sys
 
 root = Path(__file__).resolve().parents[2]
-cli = Path(sys.argv[1]).resolve()
-for renderer in ("software","gles"):
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("cli", type=Path)
+parser.add_argument("--renderer", choices=["software", "gpu"], nargs="+", default=["software"])
+args = parser.parse_args()
+if len(set(args.renderer)) != len(args.renderer) or ("gpu" in args.renderer and os.name != "nt"):
+    parser.error("select distinct renderers, with GPU available on Windows only")
+cli = args.cli.resolve()
+for renderer in args.renderer:
     folder = root / "target/motion-window" / renderer
     folder.mkdir(exist_ok=True,parents=True)
     env = dict(os.environ, RUVUE_DESKTOP_PROBE="motion", RUVUE_OUTPUT_DIR=str(folder))
@@ -19,14 +25,18 @@ for renderer in ("software","gles"):
     if job.returncode:
         raise RuntimeError((job.stdout+job.stderr).decode(errors="replace")[:1300])
     result=json.loads(job.stdout)
-    assert result["desktopProbe"] and not result["requiresVm"]
+    assert result["requestedRenderer"] == renderer and result["desktopProbe"] and not result["requiresVm"]
     with (folder/"frames.jsonl").open("wb") as log:
         subprocess.run([result["executable"],"--desktop-probe"],stdout=log,cwd=folder,env=env,timeout=60,check=True)
     frames = [json.loads(l) for l in (folder/"frames.jsonl").read_text().splitlines() if l.startswith("{")]
     assert len(frames)>=65
     elapsed=[]
     for frame in frames:
-        assert not frame["fallback"] and bool(frame["renderer"])==(renderer=="gles")
+        assert not frame["fallback"]
+        if renderer == "gpu":
+            assert isinstance(frame["renderer"], str) and frame["renderer"].strip()
+        else:
+            assert frame["renderer"] is None
         samples = {(s["name"], s["property"]): s for s in frame["samples"]}
         assert len(samples) == len(frame["samples"]) == 5
         rotation = samples["spin","Rotate"]

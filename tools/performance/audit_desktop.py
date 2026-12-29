@@ -11,7 +11,6 @@ import sys
 
 
 ROOT = Path(__file__).resolve().parents[2]
-ANGLE = {"libegl.dll", "libglesv2.dll"}
 FONT_TYPES = {".otf", ".ttf", ".ttc", ".woff", ".woff2"}
 
 
@@ -41,6 +40,7 @@ def cargo_packages(metadata):
         p = by_id[key]
         result.append(dict(name=p["name"], version=p["version"],
                            buildOnly=(key, False) not in seen,
+                           features=sorted(nodes[key]["features"]),
                            license=p.get("license"),
                            licenseFile=bool(p.get("license_file")),
                            links=p.get("links")))
@@ -83,13 +83,27 @@ def inspection(binary, renderer, engine, metadata, target, tool):
     packages, features = cargo_packages(metadata)
     normal = {p["name"] for p in packages if not p["buildOnly"]}
     problems = []
+    # Device APIs belong to the renderer. Transitive dependencies of Ruvis
+    # are expected, so check only application and Ruvue crate edges.
+    names = {p["id"]: p["name"] for p in metadata["packages"]}
+    drivers = {"ash", "ash-window", "vulkano", "skia-safe", "ruvis-skia", "ruvis-gles", "glow", "khronos-egl"}
+    for node in metadata["resolve"]["nodes"]:
+        name = names[node["id"]]
+        if node["id"] != metadata["resolve"]["root"] and name != "ruvue" and not name.startswith("ruvue-"):
+            continue
+        for dep in node["deps"]:
+            if names[dep["pkg"]] in drivers and any(k["kind"] is None for k in dep["dep_kinds"]):
+                problems.append(f"Direct graphics dependency in {name}: {names[dep['pkg']]}")
     if "ruvis" not in normal or "winit" not in normal:
         problems.append("Expected a desktop host")
     actual = normal & {"ruvue-quickjs", "ruvue-v8"}
     if actual != (set() if engine == "native" else {"ruvue-" + engine}):
         problems.append("Unexpected script engine")
-    gpu = renderer == "gles"
-    if gpu != ("gles" in features) or gpu != ("ruvis-gles" in normal):
+    gpu = renderer == "gpu"
+    ruvis_features = [p["features"] for p in packages if p["name"] == "ruvis" and not p["buildOnly"]]
+    if (renderer not in ("software", "gpu") or gpu != ("gpu" in features)
+            or len(ruvis_features) != 1 or gpu != ("gpu" in ruvis_features[0])
+            or (gpu and "windows" not in target)):
         problems.append("Unexpected renderer features")
     if any(re.fullmatch(r"(?:ruvue-backend-|i-)?slint(?:-.*)?", n) for n in normal):
         problems.append("Retired dependency detected")
@@ -100,21 +114,21 @@ def inspection(binary, renderer, engine, metadata, target, tool):
         if item.is_file() and item.name != "build.lock":
             key = item.relative_to(folder).as_posix()
             files[key] = dict(bytes=item.stat().st_size, sha256=digest(item))
-    dlls = {k.lower() for k in files if "/" not in k and k.lower().endswith(".dll")}
-    if gpu and not ANGLE <= dlls:
-        problems.append("Missing ANGLE DLL pair beside executable")
-    if any(not value["bytes"] for key, value in files.items()
-           if key == binary.name or key.lower() in ANGLE):
-        problems.append("Empty executable or ANGLE file")
-    if not gpu and ANGLE & dlls:
-        problems.append("Unexpected ANGLE sidecar in software host")
+    if not files[binary.name]["bytes"]:
+        problems.append("Empty executable")
     ruvis = next((Path(p["manifest_path"]).parent for p in metadata["packages"]
                   if p["name"] == "ruvis"), None)
-    notices = {"LICENSE-Ruvue.txt": ROOT / "LICENSE",
-               "LICENSE-Ruvis.txt": ruvis / "LICENSE" if ruvis else None}
-    for name, source in notices.items():
-        if (not source or not source.is_file() or name not in files or
-                source.read_text(encoding="utf8") != (folder / name).read_text(encoding="utf8")):
+    # builder::notices appends the backend's Chromium image notice and license.
+    chromium = ROOT / "crates/ruvue-backend-ruvis/assets/chromium"
+    notices = {
+        "LICENSE-Ruvue.txt": ((ROOT / "apps/cli/LICENSE").read_text(encoding="utf8") + "\n"
+                              + (chromium / "NOTICE").read_text(encoding="utf8")
+                              + (chromium / "LICENSE").read_text(encoding="utf8")),
+        "LICENSE-Ruvis.txt": ((ruvis / "LICENSE").read_text(encoding="utf8")
+                              if ruvis and (ruvis / "LICENSE").is_file() else None),
+    }
+    for name, expected in notices.items():
+        if expected is None or name not in files or expected != (folder / name).read_text(encoding="utf8"):
             problems.append("Missing or stale " + name)
 
     native = {}
@@ -132,7 +146,7 @@ def inspection(binary, renderer, engine, metadata, target, tool):
     if engine != "native":
         review.append("Review upstream " + engine + " binaries, bindings and embedded code")
     if gpu:
-        review.append("Verify ANGLE pair provenance, licenses and dependent libraries")
+        review.append("Verify hardware-accelerated GPU presentation on the target")
     if not tool:
         review.append("Native imports unavailable")
     return dict(version=1, target=target, renderer=renderer, engine=engine,
@@ -150,7 +164,7 @@ def main():
     parser.add_argument("--binary", type=Path, required=True)
     parser.add_argument("--target", help="Rust target triple, defaulting to the compiler host")
     parser.add_argument("--engine", choices=["native", "quickjs", "v8"], required=True)
-    parser.add_argument("--renderer", choices=["software", "gles"], required=True)
+    parser.add_argument("--renderer", choices=["software", "gpu"], default="software")
     parser.add_argument("--out", required=True, type=Path)
     args = parser.parse_args()
     binary = args.binary.resolve(strict=True)

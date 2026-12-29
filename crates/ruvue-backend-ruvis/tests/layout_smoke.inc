@@ -93,8 +93,8 @@ fn keyed_people_and_counter() {
     s.render().unwrap();
     live.sync(&mut s, &m.model).unwrap();
     assert_eq!(s.render().unwrap().painted, 0);
-    let node = |id| Key(id, String::new());
-    let row = |key: &str| Key(22, key.into());
+    let node = |id| Key::new(id, String::new(), 0);
+    let row = |key: &str| Key::new(22, key.into(), 0);
     let click = |live: &mut Live, s: &mut Scene, m: &mut Bridge, key: Key| {
         let h = live.mounted[&key].handle;
         let event = s.dispatch(ui::Input::Click(h)).unwrap();
@@ -130,7 +130,7 @@ fn keyed_people_and_counter() {
     m.model.lists.get_mut("people").unwrap()[1].insert("name".into(), "Updated".into());
     live.sync(&mut s, &m.model).unwrap();
     assert_eq!(
-        live.mounted[&Key(23, "1".into())].text.as_deref(),
+        live.mounted[&Key::new(23, "1".into(), 0)].text.as_deref(),
         Some("Updated")
     );
     let rows = m.model.lists.get_mut("people").unwrap();
@@ -145,7 +145,7 @@ fn keyed_people_and_counter() {
     click(&mut live, &mut s, &mut m, row("1"));
     assert!(!m.input(&live, current).unwrap());
     assert!(s.properties(current).is_err());
-    assert!(!live.mounted.contains_key(&Key(23, "1".into())));
+    assert!(!live.mounted.contains_key(&Key::new(23, "1".into(), 0)));
     click(&mut live, &mut s, &mut m, node(19));
     assert_ne!(detail, live.mounted[&node(21)].handle);
     for id in ["2", "0"] {
@@ -162,7 +162,7 @@ fn keyed_people_and_counter() {
 #[test]
 fn rapid_events_share_one_worker_reply() {
     let (_s, live, mut b) = setup();
-    let h = live.mounted[&Key(13, String::new())].handle;
+    let h = live.mounted[&Key::new(13, String::new(), 0)].handle;
     for _ in 0..100 {
         b.input(&live, h).unwrap();
     }
@@ -213,7 +213,7 @@ fn slow_script_does_not_block_native_frames_or_overwrite_newer_edits() {
         .unwrap();
     b.frame().unwrap();
     ready.recv_timeout(Duration::from_secs(2)).unwrap();
-    let h = live.mounted[&Key(4, String::new())].handle;
+    let h = live.mounted[&Key::new(4, String::new(), 0)].handle;
     for expected in [1, 0] {
         assert!(b.input(&live, h).unwrap());
         live.sync(&mut s, &b.model).unwrap();

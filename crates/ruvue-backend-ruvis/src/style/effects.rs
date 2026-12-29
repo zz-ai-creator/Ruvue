@@ -204,27 +204,11 @@ pub(super) fn overlay(v: &str, dark: bool) -> Option<Stops> {
         if index > 0 {
             p.expect_comma().ok()?;
         }
-        let color = if p
-            .try_parse(|q| q.expect_function_matching("light-dark"))
-            .is_ok()
-        {
-            p.parse_nested_block(|q| {
-                let a = cssparser_color::Color::parse(q)?;
-                q.expect_comma()?;
-                let b = cssparser_color::Color::parse(q)?;
-                Ok(if dark { b } else { a })
-            })
-            .ok()?
-        } else {
-            cssparser_color::Color::parse(&mut p).ok()?
-        };
-        let cssparser_color::Color::Rgba(c) = color else {
-            return None;
-        };
+        let ([r, g, b], alpha) = super::perceptual::parse_rgba_stop(&mut p, Some(dark)).ok()?;
         *stop = (
             p.try_parse(|q| q.expect_percentage())
                 .unwrap_or(index as f32 * 0.5),
-            u32::from_be_bytes([c.red, c.green, c.blue, (c.alpha * 255.).round() as u8]),
+            u32::from_be_bytes([r, g, b, (alpha * 255.).round() as u8]),
         );
     }
     (p.is_exhausted() && stops[0].0 == 0. && stops[2].0 == 1. && stops[1].0 > 0. && stops[1].0 < 1.)
@@ -335,12 +319,7 @@ pub(super) fn radial_mask(v: &str) -> Option<[[f32; 2]; 4]> {
             let mut alpha = [0.; 2];
             for i in 0..2 {
                 p.expect_comma()?;
-                let cssparser_color::Color::Rgba(color) =
-                    cssparser_color::Color::parse(p).map_err(|_| invalid())?
-                else {
-                    return Err(invalid());
-                };
-                alpha[i] = color.alpha;
+                alpha[i] = super::perceptual::parse_rgba_stop(p, None)?.1;
                 radii[i] = scalar(p, "px")?;
             }
             if radii[0] < 0. || radii[1] <= radii[0] {
@@ -540,6 +519,15 @@ pub(super) fn transform(v: &str) -> Option<Transform> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn masks_keep_fractional_alpha_and_gradients_quantize_once() {
+        let mask = radial_mask("radial-gradient(circle, rgba(1,2,3,.125) 1px, white 2px)").unwrap();
+        assert_eq!(mask[3], [0.125, 1.]);
+        let gradient = "linear-gradient(transparent, light-dark(white, rgba(1,2,3,.125)), black)";
+        assert_eq!(overlay(gradient, true).unwrap().2[1].1, 0x01020320);
+        assert_eq!(overlay(gradient, false).unwrap().2[1].1, 0xffffffff);
+    }
 
     #[test]
     fn independent_color_tracks() {

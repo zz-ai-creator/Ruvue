@@ -510,10 +510,14 @@ impl Program {
     ) -> String {
         let prepared = matches!(kind, HostKind::Prepared | HostKind::Cargo);
         let compiled = matches!(kind, HostKind::Static | HostKind::StaticCargo);
-        let mut code = runtime(&self.ui, &self.links, !compiled);
+        let pooled = !compiled
+            && self.behavior.is_some()
+            && mode == "desktop"
+            && !matches!(kind, HostKind::Development);
+        let mut code = runtime(&self.ui, &self.links, !compiled, pooled);
         let rust = self.behavior.is_some();
         if self.script.is_some() || rust {
-            code.push_str(&worker_source(rust, !self.native.is_empty()));
+            code.push_str(&worker_source_for(rust, !self.native.is_empty(), pooled));
         }
         if rust {
             code.push_str(include_str!("graphics.inc"));
@@ -532,8 +536,8 @@ impl Program {
                 .replace("// @graphics_remove","self.remove_graphics(scene, |k| positions.contains_key(k) && !keep.contains(k))?;")
                 .replace("// @graphics_bind","if let Some((drawing,token))=&d.graphics { self.bind_graphic(scene, model, &d.key, h, *drawing, token)?; }")
                 .replace("// @graphics_reuse","if let Some((drawing,token))=&d.graphics { self.bind_graphic(scene, model, &d.key, p.handle, *drawing, token)?; }")
-                .replace("/* @native_epoch_field */", ", u64")
-                .replace("/* @native_epoch */", r#", row.and_then(|r| r.get("rvEpoch"))
+                .replace("// @debug_epoch", "tuple.field(&self.epoch());")
+                .replace("0u64 /* @native_epoch */", r#"row.and_then(|r| r.get("rvEpoch"))
                     .map(|epoch| epoch.parse::<u64>().map_err(|_| "Invalid row epoch"))
                     .transpose()?.unwrap_or_default()"#)
                 .replace("// @native_control",r#"scene.set_editor_controlled(h,true).map_err(|e| format!("Controlled field: {e:?}"))?;
@@ -541,7 +545,7 @@ impl Program {
                         t.project_editor_text(&mut self.editor_sources,h,&mut d.text,editor.text(),editor.is_password());
                     }"#)
                 .replace("// @native_reconcile",r#"
-                if !keep_draft && t.editor.is_some() && keep.contains(&d.key) && let Some(p)=&prev {
+                if !keep_draft && t.editor.is_some() && retained && let Some(p)=&prev {
                     if let Some(draft)=model.drafts.get(&p.handle) {
                         t.project_editor_text(&mut self.editor_sources,p.handle,&mut d.text,draft,scene.editor(p.handle).is_none_or(|e|e.is_password()));
                     } else if let Some(value)=&d.text {
@@ -570,7 +574,7 @@ impl Program {
                 }"#);
             code.push_str(
                 &tail
-                    .replace("None::<u64> /* @probe_epoch */", "Some(k.2)")
+                    .replace("None::<u64> /* @probe_epoch */", "Some(k.epoch())")
                     .replace(
                         "Bridge::start(SCRIPT, /* @scenario */ ",
                         "Bridge::start(opts[\"command\"] == \"test\", ",
@@ -622,12 +626,7 @@ impl Program {
                     "templates().iter().any(|n|n.windowed)",
                 );
             if matches!(kind, HostKind::StaticCargo) {
-                for (name, enabled) in [
-                    ("script", true),
-                    ("gles", renderer == "gles"),
-                    ("texture-d3d11", false),
-                    ("texture-tree", false),
-                ] {
+                for (name, enabled) in [("script", true), ("gpu", renderer == "gpu")] {
                     code = code.replace(
                         &format!("feature = {name:?}"),
                         if enabled { "all()" } else { "any()" },
@@ -649,7 +648,13 @@ impl Program {
                     "select" | "effects" | "style" | "editor_style" | "lookup"
                 )
             {
-                writeln!(host, "{key}: Box<dyn Fn({}>,", ty.trim_end_matches(',')).unwrap();
+                let bounds = if pooled { " + Send + Sync" } else { "" };
+                writeln!(
+                    host,
+                    "{key}: Box<dyn Fn({}{bounds}>,",
+                    ty.trim_end_matches(',')
+                )
+                .unwrap();
             } else {
                 writeln!(host, "{line}").unwrap();
             }
@@ -738,6 +743,97 @@ impl Program {
                 .replace("// @startup_parse", r#"startup::mark("rvui_parse");"#)
                 .replace("// @startup_decode", r#"startup::mark("rvui_decode");"#);
         }
+        if pooled {
+            // Only immutable RVUI rows share options. Watch and inspection
+            // sessions deserialize owned JSON with their existing lifetimes.
+            host = host
+                .replace(
+                    "Scene::new(size.0, size.1, 1.).unwrap()",
+                    "scene_for_template(size)",
+                )
+                .replace("std::rc::Rc<ImageSpec>", "std::sync::Arc<ImageSpec>")
+                .replace("std::rc::Rc<Template", "std::sync::Arc<Template")
+                .replace(
+                    "document().nodes.iter().any(|n|n.bindings.password)",
+                    "document().tree.password",
+                )
+                .replace(
+                    "document().nodes.iter().any(|n|n.bindings.windowed)",
+                    "document().tree.windowed",
+                );
+            for (first, next, replacement) in [
+                ("let mut paints=HashMap::new();", "let blocks:Vec<_>=", ""),
+                (
+                    "let styles=table(ids.iter()",
+                    "let viewport:Vec<bool>",
+                    // Preserve decoding of hidden variants during initial projection.
+                    "for &id in &ids { with_paint(id,literal,|_,_|()); }\n        let effects=ids.clone(); let layouts=ids.clone();\n        ",
+                ),
+                (
+                    "effects: Box::new(move |i| effects[i].3",
+                    "editor_style: Box::new",
+                    r#"effects: Box::new(move |i| with_paint(effects[i],literal,|p,_|p.3.clone())),
+        style: Box::new(move |i,vp| with_paint(layouts[i],literal,|p,base|{
+            let layout=if viewport[i] {
+                decode_layout(&layout_doc.styles[layouts[i]].layout,vp,base)
+            } else { p.0.clone() };
+            (layout,p.1.clone(),p.2.clone())
+        })),
+        "#,
+                ),
+            ] {
+                let start = load.find(first).unwrap();
+                let end = start + load[start..].find(next).unwrap();
+                load.replace_range(start..end, replacement);
+            }
+            load = load
+                .replace("nodes: Vec<rvui::Node>,", "tree: TemplateTree,")
+                .replace("    tags: ViewTable<&'static str>,", "")
+                .replace("        tags:table(data.nodes.iter().map(|n|symbol(&n.tag))),", "")
+                .replace("nodes:data.nodes,", "tree:TemplateTree::new(data.nodes),")
+                .replace("fn templates() -> ViewTable<Template> {", "fn project_templates(nodes:&[rvui::Node]) -> ViewTable<Template> {")
+                .replace("doc.nodes", "nodes")
+                .replace("rvui::Node", "rvui::SharedNode")
+                .replace("rvui::decode_measured(", "rvui::decode_shared_measured(")
+                .replace("// @binding_cache", "let mut options=HashMap::new(); let mut last=vec![None;blocks.len()]; let mut queries=QueryBuilder::default(); queries.store.entries.reserve_exact(nodes.iter().map(|n|n.query_classes.len()).sum());")
+                .replace("    table(nodes.iter().zip(slots)", "    let projected=table(nodes.iter().zip(slots)")
+                .replace("/* @options_arg */)))", "/* @options_arg */)));\n    doc.tree.classes.set(queries.store).ok().expect(\"duplicate class projection\");\n    projected")
+                .replace("template(node,blocks[id].clone() /* @options_arg */)", r#"{
+        // One entry per style block. No occurrence owns another row's parent,
+        // literal, text path or reflected classes. All shared inputs are checked.
+        let slot: &mut Option<(&rvui::SharedNode, std::rc::Rc<TemplateAttrs>)>=&mut last[id];
+        let attrs=match slot {
+            Some((n,attrs)) if std::ptr::eq(&*n.bindings,&*node.bindings)
+                && n.tag==node.tag && n.source_tag==node.source_tag
+                && n.switch==node.switch && n.classes==node.classes
+                && n.relations==node.relations && n.text_case==node.text_case => attrs.clone(),
+            _=>{
+                let attrs=std::rc::Rc::new(template(node,blocks[id].clone(),nodes,&mut options));
+                *slot=Some((node,attrs.clone()));
+                attrs
+            }
+        };
+        Template {
+            parent:node.parent, text:node.bindings.text.bind(), literal_text:node.literal,
+            query_classes:queries.append(&node.query_classes),
+            attrs,
+        }
+    }"#)
+                .replace("    Template {\n        contents:", "    TemplateAttrs {\n        contents:")
+                .replace("        parent: node.parent.bind(),", "")
+                .replace("    let literal=node.literal;", "")
+                .replace("        literal_text: literal,", "")
+                .replace("        query_classes: table(node.query_classes.iter().map(|(name,g,l)|(name.bind(),*g,*l))),", "")
+                .replace("        text: b.text.bind(),", "")
+                .replace("block:std::rc::Rc<TemplateBlock>)->Template{", r#"block:std::rc::Rc<TemplateBlock>,
+    nodes:&[rvui::SharedNode],options:&mut HashMap<(*const rvui::Bindings,*const TemplateBlock,bool),std::rc::Rc<TemplateOptions>>)->TemplateAttrs{"#)
+                .replace("// @binding_start", r#"options: options.entry((
+            std::ptr::from_ref(&**b),std::rc::Rc::as_ptr(&block),native_choice
+        )).or_insert_with(|| std::rc::Rc::new(TemplateOptions {"#)
+                .replace("// @binding_end", "})).clone(),")
+                .replace("std::rc::Rc", "std::sync::Arc")
+                .replace("type Wire=rvui::View;", include_str!("immutable_view.inc"));
+        }
         if mode == "inspect"
             && renderer == "software"
             && matches!(kind, HostKind::Development)
@@ -748,12 +844,7 @@ impl Program {
         host.push_str(&load.replace("// @symbols", include_str!("symbols.inc")));
         host.push_str(include_str!("development_style.inc"));
         if prepared {
-            for (name, enabled) in [
-                ("script", true),
-                ("gles", renderer == "gles"),
-                ("texture-d3d11", false),
-                ("texture-tree", false),
-            ] {
+            for (name, enabled) in [("script", true), ("gpu", renderer == "gpu")] {
                 host = host.replace(
                     &format!("feature = {name:?}"),
                     if enabled { "all()" } else { "any()" },
@@ -765,6 +856,7 @@ impl Program {
                 host=host
                     .replace("// @revision_state","prior:HashMap<Handle,(Effects,bool)>,style_edits:BTreeMap<usize,StyleOverride>,")
                     .replace("// @revision_init","prior:Default::default(),style_edits:Default::default(),")
+                    .replace("/* @fixed_watch */","&& self.style_edits.is_empty() && self.prior.is_empty()")
                     .replace("// @watch_style","if !self.style_edits.is_empty() { self.override_style(d.key.0,variant,&mut layout,&mut visual); }")
                     .replace("/* @revision_effects */ (t.effects)(m.variant)","self.prior.get(&m.handle).map_or_else(|| (t.effects)(m.variant), |p| p.0.clone())")
                     .replace("/* @revision_shadow */ !t.inset_shadows[m.variant].is_empty()","self.prior.get(&m.handle).map_or_else(|| !t.inset_shadows[m.variant].is_empty(),|p|p.1)")
@@ -834,7 +926,13 @@ fn append_behavior(
 }
 
 pub(super) fn worker_source(rust: bool, bindings: bool) -> String {
+    worker_source_for(rust, bindings, false)
+}
+
+fn worker_source_for(rust: bool, bindings: bool, installed: bool) -> String {
     let shared = concat!(
+        include_str!("reply_gate.inc"),
+        "\n",
         include_str!("script.inc"),
         "\n",
         include_str!("script_host.inc"),
@@ -933,13 +1031,22 @@ pub(super) fn worker_source(rust: bool, bindings: bool) -> String {
         let port=tasks.clone();
         // @factory
         let demand=DEMAND_SAFE && std::env::var_os("RUVUE_WATCH_SESSION").is_none() && document().nodes.iter().any(|n|n.bindings.windowed);
-        let worker=Worker::mount(move |inputs|ruvue_runtime::native_view::NativeView::@constructor(&document().plan,FACTORIES,native_full(),port,inputs@extra),KINDS, Host.snapshot(&slots)?, move ||notifier.notify())?;
+        let worker=Worker::mount(move |inputs|ruvue_runtime::native_view::NativeView::@constructor(&document().plan,FACTORIES,native_full(),port,inputs@extra),KINDS, Host.snapshot(&slots)?, notify_reply)?;
 "#)
         .replace("// @factory", if bindings {
             "let _bindings=native.port(); let factory=engine; let create=/*ruvue-mixed-factory*/factory;"
         } else { "" })
-        .replace("@constructor", if bindings { "mount_with_engine" } else { "mount_window_worker" })
-        .replace("@extra", if bindings { ",Box::new(create)" } else { ",demand" })
+        .replace("@constructor", match (installed, bindings) {
+            (true, _) => "mount_installed",
+            (false, true) => "mount_with_engine",
+            (false, false) => "mount_window_worker",
+        })
+        .replace("@extra", match (installed, bindings) {
+            (true, true) => ",Some(Box::new(create)),false",
+            (true, false) => ",None,demand",
+            (false, true) => ",Box::new(create)",
+            (false, false) => ",demand",
+        })
         + r#"
 impl Bridge {
     fn next_task(&mut self, until:Option<std::time::Instant>)->ScriptResult<bool> {
@@ -953,6 +1060,31 @@ impl Bridge {
     } else {
         shared
 
+            .replace("// @script_array",r#"
+                if ARRAYS.contains(&SLOTS[i]) {
+                    Worker::apply_array(&mut slots.values[i],value)?;
+                } else
+            "#)
+            .replace("// @nested_lists",r#"
+                // A partial script plan requires every key to keep its position.
+                model.revisions.insert(name.into(),0);
+                let dirty=model.changes.get_mut();
+                if let Some(old)=model.lists.get(name).filter(|rows|rows.len()==list.len()) {
+                    let indices=dirty.indices.entry(name.into()).or_default();
+                    let fields=dirty.fields.entry(name.into()).or_default();
+                    for (i,(a,b)) in old.iter().zip(&list).enumerate(){
+                        if a==b {continue}
+                        indices.insert(i);
+                        for key in a.keys().chain(b.keys()){
+                            if !fields.contains(key) && a.get(key)!=b.get(key) {
+                                fields.insert(key.clone());
+                            }
+                        }
+                    }
+                }else{
+                    dirty.structural=true;
+                }
+            "#)
             .replace("// @pointer_payload",r#"
                     args.drain(..2);
                     self.session.worker.push(&handler(&event), args, Policy::Ordered)?;
@@ -1644,6 +1776,22 @@ fn component_binding(m: &ruvue_compiler::rust::Module, emitting: &BTreeSet<Strin
 }
 
 #[test]
+fn only_installed_workers_borrow_the_binding_plan() {
+    for bindings in [false, true] {
+        let fixed = worker_source_for(true, bindings, true);
+        assert!(fixed.contains("NativeView::mount_installed(&document().plan,"));
+        let transient = worker_source_for(true, bindings, false);
+        assert!(!transient.contains("NativeView::mount_installed("));
+        let original = if bindings {
+            "mount_with_engine"
+        } else {
+            "mount_window_worker"
+        };
+        assert!(transient.contains(&format!("NativeView::{original}(&document().plan,")));
+    }
+}
+
+#[test]
 fn watch_budget_falls_back_to_exact_document() {
     let path = std::env::temp_dir().join(format!("rv-budget-{}.rv", std::process::id()));
     std::fs::write(
@@ -1805,4 +1953,50 @@ fn custom_event_prelude_does_not_require_a_tasks_parameter() {
     assert!(compact.contains("events::dom::prelude::*"));
     assert!(compact.contains("super::State::__rv_live_send(&mutself.0,&mutself.2,"));
     assert_eq!(compact.matches("__rv_frame.dispatch_event(").count(), 1);
+}
+
+#[cfg(test)]
+mod reply_gate_tests {
+    include!("reply_gate.inc");
+
+    #[test]
+    fn outside_or_after_sampling_the_worker_must_wake_the_window() {
+        let gate = ReplyGate::default();
+        assert!(!gate.claim_poll());
+        assert_eq!(gate.sample(|| false), (false, false));
+        assert!(!gate.claim_poll());
+    }
+
+    #[test]
+    fn even_an_unchanged_sample_must_drain_a_claimed_reply() {
+        let gate = ReplyGate::default();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let result = gate.sample(|| {
+            std::thread::scope(|scope| {
+                scope.spawn(|| {
+                    tx.send(42).unwrap();
+                    assert!(gate.claim_poll());
+                    // Only one notification may use this polling opportunity.
+                    assert!(!gate.claim_poll());
+                });
+            });
+            false
+        });
+        assert_eq!(result, (false, true));
+        assert_eq!(rx.try_recv(), Ok(42));
+        assert!(!gate.claim_poll());
+    }
+
+    #[test]
+    fn a_race_always_delivers_exactly_one_poll_or_wake() {
+        let gate = ReplyGate::default();
+        for _ in 0..16 {
+            std::thread::scope(|scope| {
+                let worker = scope.spawn(|| !gate.claim_poll());
+                let (refresh, poll) = gate.sample(|| true);
+                assert!(refresh);
+                assert_ne!(worker.join().unwrap(), poll);
+            });
+        }
+    }
 }

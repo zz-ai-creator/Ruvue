@@ -49,7 +49,7 @@ Vue 官方参考包括[模板语法](https://cn.vuejs.org/guide/essentials/templ
 - 支持一个静态控件在挂载时请求 autofocus。hidden 移除布局盒，:hidden 接受布尔值，不与 v-show 混用。aria-hidden 保留画面并隐藏无障碍子树。aria-current 需要语义目标。aria-describedby 未解析到文本时使用 aria-description。非交互 div 的 role=heading 默认为 2 级。该角色与 h1～h6 支持字面量 aria-level 1～6，不改变标签的字形样式。
 - focus 与 blur 需要可聚焦目标，pointerenter 和 pointerleave 报告指针进出，编辑器 @input 支持受控文本。[事件宿主](../reference/events.zh-CN.md) 的 @wheel 在滚动前派发，可用 @wheel.prevent 阻止默认滚动。@scroll 在偏移实际变化后通知，祖先监听用 @scroll.capture。
 
-`div` 默认按块布局，横排可写 `display: flex; flex-direction: row`。句内混排可用 `p` 配合 `span`、`strong`、`b` 和 `br`。`canvas` 用于即时绘图，`drawing` 用于保留式图形，`surface` 承载外部窗口、位图或纹理。详见[图形](graphics.zh-CN.md)。
+`div` 默认按块布局，横排可写 `display: flex; flex-direction: row`。句内混排可用 `p` 配合 `span`、`strong`、`b` 和 `br`。`canvas` 用于即时绘图，`drawing` 用于保留式图形，`surface` 承载外部窗口或位图。详见[图形](graphics.zh-CN.md)。
 
 ### Rust 模板的 10 条指令
 

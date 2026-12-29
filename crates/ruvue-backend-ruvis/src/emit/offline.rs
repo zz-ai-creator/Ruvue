@@ -52,6 +52,32 @@ pub(super) fn specialize(mut host: String, load: &mut String) -> String {
         .replace("->&TemplateBlock {", "->&TemplateBlock<'d> {");
     host.replace_range(first..last, &template);
     host.replace("impl Template {", "impl Template<'_> {")
+        // Preview documents can be replaced between requests. Only edited
+        // keys need to survive the borrow of the document or the live tree.
+        .replace(
+            "fn set_scalar(&mut self, name: &'static str,",
+            "fn set_scalar(&mut self, name: &str,",
+        )
+        .replace("scalars: Vec<&'static str>", "scalars: Vec<String>")
+        .replace(".scalars.push(name);", ".scalars.push(name.to_owned());")
+        .replace(
+            "for &path in &changes.scalars {",
+            "for path in changes.scalars.iter().map(String::as_str) {",
+        )
+        .replace(
+            "set_scalar(document().slots[index],",
+            "set_scalar(&document().slots[index],",
+        )
+        // The preview owns borrowed class names. Share only the style proof
+        // and read the actual field from the occurrence on each paint.
+        .replace(
+            "let class=t.class_fields.first().copied();",
+            "let class=None;",
+        )
+        .replace(
+            "let classes = match slot.class {",
+            "let classes = match t.class_fields.first().copied() {",
+        )
         .replace("struct Live {", "struct Live<'d> {")
         .replace("impl Live {", "impl<'d> Live<'d> {")
         .replace("ViewTable<Template>", "ViewTable<Template<'d>>")

@@ -44,7 +44,7 @@ New here? Run the counter, change its CSS, then follow the task list from editor
 
 - [Cargo applications](cargo-apps.md) · [Source packages](source-packages.md) · [Public modules](modules.md)
 - [Shared styles and cascade](stylesheets.md) · [Images](images.md)
-- [Native bridge](native-bridge.md) · [External frames](surface.md) · [GPU textures](texture.md)
+- [Native bridge](native-bridge.md) · [External frames](surface.md)
 
 ## Maintaining Ruvue
 

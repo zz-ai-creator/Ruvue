@@ -3,6 +3,9 @@ pub mod events;
 pub use ruvue_web::range;
 #[doc(hidden)]
 pub use scoped_tls::scoped_thread_local;
+// Generated adapters and the facade must use the runtime's serialization types.
+#[doc(hidden)]
+pub use {serde, serde_json};
 #[derive(Debug, Clone, PartialEq)]
 pub enum Value {
     Undefined,

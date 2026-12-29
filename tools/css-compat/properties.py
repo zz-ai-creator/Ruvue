@@ -7,6 +7,9 @@ import tempfile
 from collections import Counter
 from pathlib import Path
 
+from diagnostics import contexts, outcome
+import stylo_preflight
+
 parser = argparse.ArgumentParser()
 parser.add_argument("cli", type=Path)
 parser.add_argument("output", type=Path)
@@ -14,6 +17,8 @@ parser.add_argument("--candidate", action="store_true")
 parser.add_argument("--check", action="store_true")
 parser.add_argument("--wide", action="store_true",
                     help="also probe CSS-wide keywords on cleanly accepted properties")
+parser.add_argument("--serial", action="store_true", help="run a fresh context process for every probe")
+stylo_preflight.options(parser)
 args = parser.parse_args()
 cli = args.cli.resolve(strict=True)
 source = Path(__file__).with_suffix(".csv")
@@ -50,23 +55,39 @@ tags = {
 }
 
 
-def check(path, tag, declaration):
-    ty = "bool" if tag == "input" else "String"
+WIDE = ("initial", "inherit", "unset", "revert", "revert-layer")
+
+
+def stylesheet(tag, declaration):
     if declaration.startswith(("flex-direction:", "flex-flow:", "flex-wrap:", "flex-line-count:")):
         declaration = "display:flex;" + declaration
+    return "@keyframes fade {from{opacity:0}to{opacity:1}}" + f"{tag}{{{declaration}}}"
+
+
+def check(path, tag, declaration):
+    ty = "bool" if tag == "input" else "String"
     path.write_text(f'<template><window>{tags[tag]}</window></template>'
                     f'<script lang="rust">type State={ty};</script>'
-                    '<style>@keyframes fade {from{opacity:0}to{opacity:1}}'
-                    f'{tag}{{{declaration}}}</style>', encoding="utf8")
-    result = subprocess.run([cli, "context", path, "--json"], capture_output=True, timeout=60)
-    data = json.loads(result.stdout)
-    if result.returncode and not data["diagnostics"]:
-        raise RuntimeError(result.stderr)
-    return ("rejected" if not data["ok"] else "warning" if data["diagnostics"] else "accepted",
-            "|".join(sorted({d["code"] for d in data["diagnostics"]})))
+                    f'<style>{stylesheet(tag, declaration)}</style>', encoding="utf8")
+    return outcome(context(path))
 
 
-with tempfile.TemporaryDirectory() as tmp:
+def probes():
+    for row in rows:
+        values = [row["value"]]
+        if args.wide and row["expected"] == "accepted":
+            values.extend(WIDE)
+        for value in values:
+            declaration = row["property"] + ":" + value
+            yield declaration, stylesheet(row["tag"], declaration)
+
+
+if args.stylo:
+    stylo_preflight.preflight(args.stylo, args.stylo_cache, "properties", probes(),
+                              args.output.with_suffix(".stylo.json"))
+
+
+with tempfile.TemporaryDirectory() as tmp, contexts(cli, args.serial) as context:
     path = Path(tmp) / "App.rv"
     for tag in sorted({r["tag"] for r in rows}):
         if check(path, tag, "")[0] != "accepted":
@@ -76,7 +97,7 @@ with tempfile.TemporaryDirectory() as tmp:
         if row["value"] in ("initial", "unset"):
             row["status"] = "reset-" + row["status"]
         if args.wide and row["status"] == "accepted":
-            for keyword in ("initial", "inherit", "unset", "revert", "revert-layer"):
+            for keyword in WIDE:
                 row[keyword], _ = check(path, row["tag"], row["property"] + ":" + keyword)
 with args.output.open("w", encoding="utf8", newline="") as f:
     writer = csv.DictWriter(f, fieldnames=list(dict.fromkeys(key for row in rows for key in row)), lineterminator="\n")
@@ -90,8 +111,12 @@ if args.check:
         for row in rows:
             if row["status"] != "accepted":
                 continue
+            # An unexpected acceptance is already a failure above. Report it
+            # by name instead of indexing a nonexistent keyword contract.
+            if row["expected"] != "accepted":
+                continue
             expected = records[row["property"]]["wideAccepted"]
-            for word in ("initial", "inherit", "unset", "revert", "revert-layer"):
+            for word in WIDE:
                 if row[word] != ("accepted" if word in expected else "rejected"):
                     differences.append(row["property"] + ":" + word)
     if differences:

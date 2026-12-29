@@ -7,6 +7,9 @@ from pathlib import Path
 from regression_delta import compare, signature
 
 
+PIN = "sha256:" + "0" * 64
+
+
 class RetainedEvents(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -14,7 +17,7 @@ class RetainedEvents(unittest.TestCase):
         self.root = Path(tmp.name)
         self.issue = ["a", "events", [["input", None]], [["input", ""]]]
         self.proof = self.root / "proof.json"
-        self.host = {"ruvis": "git+https://github.com/zz-ai-creator/Ruvis.git?rev=pin#pin"}
+        self.host = {"ruvis": PIN}
         self.write_proof()
         self.archive = dict(version=1, renderer="archived", ledger="ledger", cases=[
             dict(group="sample", case="a", input="first", issues=[signature(self.issue)])
@@ -22,8 +25,14 @@ class RetainedEvents(unittest.TestCase):
 
     def write_proof(self):
         self.proof.write_text(json.dumps(dict(
-            pin="pin", ledger="ledger", groups={"h": {"packages": self.host}}
+            pin=PIN, ledger="ledger", groups={"h": {"packages": self.host}}
         )))
+
+    def test_path_without_source_identity(self):
+        self.host["ruvis"] = None
+        self.write_proof()
+        with self.assertRaises(ValueError):
+            self.run_report([])
 
     def test_mixed_or_unknown(self):
         self.host["ruvis-core"] = "different"
@@ -50,7 +59,7 @@ class RetainedEvents(unittest.TestCase):
         (self.root / "counts.json").write_text(json.dumps({"1": row}))
         report = dict(issues=issues, cases={"a": []})
         (self.root / "sample-report.json").write_text(json.dumps(report))
-        return compare(self.archive, self.root, pin="pin")
+        return compare(self.archive, self.root, pin=PIN)
 
     def test_known_or_resolved(self):
         self.assertEqual(self.run_report([self.issue])["retained"], 1)
@@ -68,7 +77,7 @@ class RetainedEvents(unittest.TestCase):
         self.run_report([])
         (self.root / "sample-report.json").write_text('{"issues":[],"cases":{}}')
         with self.assertRaises(ValueError):
-            compare(self.archive, self.root, pin="pin")
+            compare(self.archive, self.root, pin=PIN)
 
 
 if __name__ == "__main__":

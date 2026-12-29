@@ -1103,6 +1103,6 @@ Attributes · `:source` `width` `height` `:width` `:height` `id` `class` `style`
 - layoutTag · `surface`
 - attributeAliases · `{"ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "className": "class"}`
 
-Bind a Rust SurfaceSource. Bitmap accepts packed RGBA8 and supports UI composition. Native child windows require Windows desktop and cannot composite opacity, transforms or rounded clipping. Paired dimensions override intrinsic size. D3D11 texture import requires a compatible Windows ANGLE host with --renderer gles --texture-d3d11. Offline texture trees report geometry only. No Canvas JS context.
+Bind a Rust SurfaceSource. Bitmap accepts packed RGBA8 and supports UI composition. Native child windows require Windows desktop and cannot composite opacity, transforms or rounded clipping. Paired dimensions override intrinsic size. No Canvas JS context.
 
 Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.

@@ -15,6 +15,20 @@ cargo run
 
 直接使用 Cargo 构建时，源码变更后先重新执行 `ruvue prepare`。交互开发使用 `ruvue run --watch`。若需在 Cargo 构建期生成应用，请另建工程，按照[构建脚本示例](guide/install.zh-CN.md)配对使用 `ruvue_build::compile_rust()` 和 `ruvue::app!()`。
 
+## 桌面渲染
+
+默认使用软件渲染。当前开发版的 Windows 应用可在 `Cargo.toml` 中合并以下配置，通过 `ruvue/gpu` 启用 `ruvis/gpu`。Ruvis 选择图形后端，管理设备和驱动接口。
+
+```toml
+[package.metadata.ruvue.renderer]
+backend = "gpu"
+
+[features]
+gpu = ["ruvue/gpu"]
+```
+
+使用 `ruvue::prepared!()` 时，修改配置后重新运行 `ruvue prepare`。执行 `cargo run --features gpu`，使应用特性与渲染配置保持一致。切回软件渲染时将 `backend` 设为 `"software"`，省略 `--features gpu`。使用 CLI 构建或运行时可通过 `--renderer gpu` 请求加速。
+
 ## 脚本应用
 
 [示例工程](../examples/source-packages/reader/Cargo.toml)启用 `ruvue/quickjs`，以 `kit` 为别名导入 `sample-kit`。其构建脚本调用 `ruvue_build::compile()`，程序入口调用 `ruvue::run!()`。[运行库](../crates/ruvue/Cargo.toml)默认不启用脚本引擎，手写清单时须显式选择。在仓库根目录运行示例。

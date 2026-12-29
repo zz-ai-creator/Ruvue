@@ -188,8 +188,8 @@ ruvue test examples/events/Events.rv --engine quickjs --scenario examples/events
 
 ## Specialized examples
 
-The original fixtures retain their script engines for compatibility tests. Recorder covers timers and JS imports. Settings and typography exercise script components. Native bridge, bitmap, surface and texture need their own producer or platform setup.
+The original fixtures retain their script engines for compatibility tests. Recorder covers timers and JS imports. Settings and typography exercise script components. Native bridge and surface examples need their respective producer or platform setup. The bitmap remount example submits one frame and shows it again after the surface remounts.
 
-[Recorder](recorder/Recorder.rv) · [JS](recorder-js/Recorder.rv) · [Settings](settings/Settings.rv) · [Typography](typography) · [Bridge](native-bridge) · [Bitmap](bitmap) · [Surface](surface) · [Texture](texture) · [Packages](source-packages) · [CSS UI](../docs/compatibility/libraries.md)
+[Recorder](recorder/Recorder.rv) · [JS](recorder-js/Recorder.rv) · [Settings](settings/Settings.rv) · [Typography](typography) · [Bridge](native-bridge) · [Bitmap](bitmap) · [Surface](surface) · [Bitmap remount](bitmap-toggle) · [Packages](source-packages) · [CSS UI](../docs/compatibility/libraries.md)
 
 [Distribution](../docs/licensing.md) · [MITNC-1.0](../LICENSE)

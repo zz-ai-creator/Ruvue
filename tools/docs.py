@@ -403,7 +403,7 @@ notes = {
     "dialog": "布尔模型。全屏模态宽高均设 100%，锚定弹层可使用自动尺寸。",
     "img": "提供替代文本。网络图片须显式启用。",
     "svg": "仅单条静态 path，使用 d 和 fill=currentColor。",
-    "surface": "外部帧。纹理需兼容的 Windows ANGLE 宿主，离线只验证几何。",
+    "surface": "外部帧。位图支持界面合成，原生子窗口需要 Windows 桌面。",
 }
 for tag in "canvas drawing".split():
     notes[tag] = "绑定 Rust 图形字段，或用 id 提交脚本批次。用 CSS 设置视口，不支持图形子标签。"

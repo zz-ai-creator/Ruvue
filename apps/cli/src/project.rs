@@ -10,7 +10,6 @@ pub struct Options {
     pub project: Option<packages::Project>,
     pub engine: String,
     pub renderer: String,
-    pub texture: bool,
     pub network_images: bool,
     pub complex_scripts: bool,
     pub host_features: Option<Vec<String>>,
@@ -26,6 +25,9 @@ pub struct Options {
     pub watch: bool,
     pub fast: bool,
     pub strict: bool,
+    pub css_reference: bool,
+    pub emit_rust: bool,
+    pub batch_renderer: Option<std::sync::Arc<ruvue_build::Renderer>>,
     pub mount: bool,
     pub ui: bool,
     pub expect_host: Option<String>,
@@ -48,6 +50,7 @@ impl Options {
             preview: json!({"command":command}),
             ..Self::default()
         };
+        let mut batch = false;
         let mut explicit = false;
         let mut target = None;
         while let Some(arg) = args.next() {
@@ -58,6 +61,12 @@ impl Options {
                 "--ui" if command == "check" && !opts.ui => opts.ui = true,
                 "--expect-host" if command == "check" && opts.expect_host.is_none() => {
                     opts.expect_host = Some(value()?);
+                }
+                "--batch" if matches!(command.as_str(), "context" | "check") && !batch => {
+                    batch = true
+                }
+                "--css-reference" if command == "check" && !opts.css_reference => {
+                    opts.css_reference = true
                 }
                 "--strict" if command == "check" && !opts.strict => opts.strict = true,
                 "--fast" if command == "check" && !opts.fast => opts.fast = true,
@@ -77,14 +86,6 @@ impl Options {
                 "--backend" => opts.backend = value()?,
                 "--lang" if command == "new" && opts.lang.is_none() => opts.lang = Some(value()?),
                 "--engine" => opts.engine = value()?,
-                "--texture-d3d11"
-                    if matches!(
-                        command.as_str(),
-                        "build" | "run" | "tree" | "test" | "render"
-                    ) =>
-                {
-                    opts.texture = true
-                }
                 "--host-features"
                     if matches!(
                         command.as_str(),
@@ -117,11 +118,9 @@ impl Options {
                     }
                     opts.renderer = match value()?.as_str() {
                         "software" => "software",
-                        "gles" if cfg!(windows) => "gles",
-                        "gles" => {
-                            return Err("GLES desktop rendering requires Windows ANGLE".into());
-                        }
-                        _ => return Err("Expected renderer software or gles".into()),
+                        "gpu" if cfg!(windows) => "gpu",
+                        "gpu" => return Err("GPU desktop rendering requires Windows".into()),
+                        _ => return Err("Expected renderer software or gpu".into()),
                     }
                     .into();
                 }
@@ -155,6 +154,7 @@ impl Options {
                 "--smoke" if matches!(command.as_str(), "preview" | "run") => {
                     opts.preview["smoke"] = true.into()
                 }
+                "--emit-rust" if command == "check" && !opts.emit_rust => opts.emit_rust = true,
                 "--mount" if command == "check" => opts.mount = true,
                 "--matrix" if command == "test" => {
                     if opts.matrix.replace(PathBuf::from(value()?)).is_some() {
@@ -215,6 +215,28 @@ impl Options {
                 _ => return Err(USAGE.into()),
             }
         }
+        if opts.emit_rust
+            && (!opts.json || opts.fast || opts.ui || opts.mount || opts.workspace || opts.strict)
+        {
+            return Err("Use check --emit-rust --json for a full check without --strict".into());
+        }
+        if batch {
+            if !opts.json
+                || explicit
+                || opts.workspace
+                || opts.manifest.is_some()
+                || opts.package.is_some()
+                || opts.ui
+                || opts.mount
+                || opts.css_reference
+                || (command == "check" && !opts.fast && !opts.emit_rust)
+            {
+                return Err("Use --batch --json with context, check --fast or check --emit-rust and entries on stdin".into());
+            }
+            opts.batch_renderer = Some(std::sync::Arc::new(ruvue_build::Renderer::resolve(
+                opts.ruvis_path.as_deref(),
+            )?));
+        }
         if command == "render" && opts.preview["output"].is_null() {
             opts.preview["output"] = "preview.png".into();
         }
@@ -225,8 +247,11 @@ impl Options {
             return Err("--expect-host requires check --ui".into());
         }
         if opts.ui {
-            if opts.fast || opts.release || opts.texture || opts.workspace {
-                return Err("Use check --ui on one development application without --fast, --release or textures".into());
+            if opts.fast || opts.release || opts.workspace {
+                return Err(
+                    "Use check --ui on one development application without --fast or --release"
+                        .into(),
+                );
             }
             opts.fast = true;
         }
@@ -269,13 +294,7 @@ impl Options {
             )
             .into());
         }
-        if self.texture
-            && (!cfg!(windows)
-                || (matches!(self.command.as_str(), "run" | "build") && self.renderer != "gles"))
-        {
-            return Err("D3D11 texture presentation requires Windows and --renderer gles".into());
-        }
-        if self.renderer != "software" && !(cfg!(windows) && self.renderer == "gles") {
+        if self.renderer != "software" && !(cfg!(windows) && self.renderer == "gpu") {
             return Err("Unavailable desktop renderer".into());
         }
         Ok(())

@@ -3,12 +3,6 @@ description: Prepare the pinned Windows renderer and verification tools
 runs:
   using: composite
   steps:
-    - uses: actions/checkout@v4
-      with:
-        repository: zz-ai-creator/Ruvis
-        ref: ${{ env.RUVUE_PIN }}
-        path: target/renderer
-        persist-credentials: false
     - uses: actions/setup-python@v5
       with:
         python-version: '3.12'
@@ -16,11 +10,11 @@ runs:
       with:
         node-version: '22'
     - shell: pwsh
-      run: python tools/verify_ci.py renderer target/renderer
+      run: python tools/verify_ci.py renderer vendor/ruvis
     - name: Prepare disposable desktop
       shell: pwsh
       run: |
-        $renderer = (Resolve-Path target/renderer).Path
+        $renderer = (Resolve-Path vendor/ruvis).Path
         "RUVIS_PATH=$renderer" >> $env:GITHUB_ENV
         "RUVUE_TSC_JS=$env:RUNNER_TEMP/contract/node_modules/typescript/lib/tsc.js" >> $env:GITHUB_ENV
         $chrome = (Get-Item "$env:ProgramFiles/Google/Chrome/Application/chrome.exe").VersionInfo.ProductVersion

@@ -47,7 +47,7 @@ Use the [application guide](docs/guide/start.md), [Rust views](docs/native-views
 - Follow the [UI-first workflow](docs/guide/reload.md). When testing locally, capture `hostFingerprint` with `ruvue check --ui --json` before editing and compare with `ruvue check --ui --expect-host HASH --json`. Prefer template and CSS changes in the same watch process. Aim for zero recompiles, links and restarts after startup. Explain rebuilds and measure compiler activity directly.
 - Respect [public package boundaries](docs/modules.md), explicit exports and Cargo aliases. Verify both library and consumer. Run `ruvue prepare` before Cargo for `ruvue::prepared!()` projects. Follow [shared styles](docs/stylesheets.md) and check theme overrides in both themes.
 - Use the [native bridge](docs/native-bridge.md) for explicit Rust exports. Handle errors and release subscriptions and handles on unmount. Window commands are queued after first presentation. Offline tests cannot verify a live window.
-- Use [surface](docs/surface.md) for completed frames. Keep decoding and editing in the producer. Prefer bitmaps for CPU content and snapshots. Use [texture](docs/texture.md) only on matching Windows GPU hosts with explicit opt-in. Offline trees verify layout only.
+- Use [surface](docs/surface.md) for completed frames. Keep decoding and editing in the producer. Prefer bitmaps for CPU content and snapshots. Offline trees verify layout only.
 
 ## Verification and evidence
 

@@ -1,0 +1,2 @@
+vendor/ruvis/** -text whitespace=cr-at-eol
+crates/ruvue-build/src/ruvis-snapshot.sha256 text eol=lf

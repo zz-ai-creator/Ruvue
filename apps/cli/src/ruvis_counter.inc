@@ -47,9 +47,9 @@ mod desktop_probe {
                 }
                 assert_eq!(actual, total(completed));
                 assert!(!stats.regions.is_empty());
-                #[cfg(feature = "gles")]
+                #[cfg(feature = "gpu")]
                 let gpu = (&stats.gpu_renderer, stats.gpu_readback_bytes);
-                #[cfg(not(feature = "gles"))]
+                #[cfg(not(feature = "gpu"))]
                 let gpu = (None::<String>, 0);
                 println!(
                     "{}",

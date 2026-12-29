@@ -21,7 +21,7 @@ env:
   CARGO_TERM_COLOR: never
   CARGO_INCREMENTAL: '0'
   CARGO_PROFILE_DEV_DEBUG: '0'
-  RUVUE_PIN: 1e48f5220a5675af9ee790430e84cf640c16cc89
+  RUVUE_PIN: sha256:5176511d9c0c40eb892d9247cefb15b17f08e2e841381bd2ff00599854477f70
 
 jobs:
   scope:
@@ -78,22 +78,16 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          repository: zz-ai-creator/Ruvis
-          ref: ${{ env.RUVUE_PIN }}
-          path: target/renderer
-          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: python tools/verify_ci.py renderer target/renderer
+      - run: python tools/verify_ci.py renderer vendor/ruvis
       - name: Prepare affected hosts
         run: |
-          "RUVIS_PATH=$((Resolve-Path target/renderer).Path)" >> $env:GITHUB_ENV
+          "RUVIS_PATH=$((Resolve-Path vendor/ruvis).Path)" >> $env:GITHUB_ENV
           "RUVUE_DEV_ROOT=$PWD" >> $env:GITHUB_ENV
           python -m pip install pillow playwright psutil
       - if: contains(fromJSON(env.PLAN).domains, 'web')
@@ -576,18 +570,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/checkout@v4
-        with:
-          repository: zz-ai-creator/Ruvis
-          ref: ${{ env.RUVUE_PIN }}
-          path: target/renderer
-          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python tools/verify_ci.py renderer target/renderer
+      - run: python tools/verify_ci.py renderer vendor/ruvis
       - run: |
-          $renderer = (Resolve-Path target/renderer).Path
+          $renderer = (Resolve-Path vendor/ruvis).Path
           "RUVIS_PATH=$renderer" >> $env:GITHUB_ENV
           python -m pip install pillow playwright psutil
       - id: cli

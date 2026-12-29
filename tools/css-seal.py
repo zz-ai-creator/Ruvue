@@ -11,6 +11,8 @@ import sys
 import tempfile
 import time
 
+from verify import renderer_revision
+
 ROOT = Path(__file__).resolve().parents[1]
 SUITE = ROOT / "tools/css-compat"
 OUT = ROOT / "target/css-seal"
@@ -108,7 +110,7 @@ def main():
         else:
             renderer = Path(os.environ["RUVIS_PATH"]).resolve(strict=True)
             os.environ["RUVIS_PATH"] = str(renderer)
-            evidence["renderer"] = revision(renderer)
+            evidence["renderer"] = renderer_revision(renderer)
     if not part or part == "css-core":
         run("cargo", "test", "--locked", "-p", "ruvue-css", "-p", "ruvue-compiler", "-p", "ruvue-view", "-p", "ruvue-web",
             "-p", "ruvue-backend-ruvis")
@@ -184,7 +186,7 @@ def main():
     if revision(ROOT) != head:
         raise SystemExit("Source changed during acceptance")
     if not args.core:
-        if (registry_revision() if registry else revision(renderer)) != evidence["renderer"]:
+        if (registry_revision() if registry else renderer_revision(renderer)) != evidence["renderer"]:
             raise SystemExit("Renderer changed during acceptance")
     if not args.core and part in (None, "batch", "css"):
         summary = json.loads((ROOT / "target/css-gates/summary.json").read_bytes())

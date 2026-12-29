@@ -30,7 +30,7 @@ fn unique() -> u64 {
 }
 /// Never recycled, including across trees and remounts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct Element(u64);
+pub struct Element(std::num::NonZeroU64);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Token(u64);
 impl Token {
@@ -685,6 +685,17 @@ impl ChoiceUndo {
 }
 struct Node {
     instance: Option<std::num::NonZeroU64>,
+    parent: Option<Element>,
+    properties: Rc<NodeProperties>,
+}
+
+// Every logical element has an identity and parent. Only a subset have an
+// id, listeners, scrolling or native controls. Share an immutable empty
+// record per router until the first write to one of these fields.
+#[derive(Clone, Default)]
+struct NodeProperties {
+    // Keep these flags in the property's padding instead of paying for
+    // another aligned word in every node table entry.
     disabled_control: bool,
     detached: bool,
     scroll: [f64; 2],
@@ -692,8 +703,18 @@ struct Node {
     radio: Option<Rc<str>>,
     checkbox: Option<CheckboxState>,
     choice_value: Option<Box<str>>,
-    parent: Option<Element>,
     listeners: Vec<Rc<Listener>>,
+}
+impl std::ops::Deref for Node {
+    type Target = NodeProperties;
+    fn deref(&self) -> &Self::Target {
+        &self.properties
+    }
+}
+impl std::ops::DerefMut for Node {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        Rc::make_mut(&mut self.properties)
+    }
 }
 // The logical path is frozen for a dispatch, but projected ids and mount
 // references may change between listeners. Nested dispatch gets its own cache.
@@ -714,6 +735,8 @@ enum DisabledBoundary {
 
 #[derive(Default)]
 pub struct Router {
+    empty_properties: Rc<NodeProperties>,
+    disabled_properties: std::cell::OnceCell<Rc<NodeProperties>>,
     // Separate listener lists above the element path. They are not layout nodes
     // and must never affect element queries, hit testing or logical ancestry.
     environment: Cell<Option<[Element; 2]>>,
@@ -990,20 +1013,14 @@ impl Router {
         if parent.is_some_and(|p| !nodes.contains_key(&p)) {
             return Err(Error::Unmounted);
         }
-        let id = Element(unique());
+        // NEXT starts at one and checked_add refuses wraparound.
+        let id = Element(std::num::NonZeroU64::new(unique()).unwrap());
         nodes.insert(
             id,
             Node {
                 instance: None,
-                disabled_control: false,
-                detached: false,
-                scroll: [0.; 2],
                 parent,
-                id: None,
-                checkbox: None,
-                choice_value: None,
-                radio: None,
-                listeners: Vec::new(),
+                properties: self.empty_properties.clone(),
             },
         );
         Ok(id)
@@ -1011,11 +1028,32 @@ impl Router {
     /// The authored element id. An anonymous element has an empty id.
     /// HTML disabled controls stop user clicks before capture and bubbling.
     pub fn set_disabled_control(&self, at: Element, disabled: bool) -> Result<(), Error> {
-        self.nodes
-            .borrow_mut()
-            .get_mut(&at)
-            .ok_or(Error::Unmounted)?
-            .disabled_control = disabled;
+        let mut nodes = self.nodes.borrow_mut();
+        let node = nodes.get_mut(&at).ok_or(Error::Unmounted)?;
+        // Every mount synchronizes this flag. Avoid splitting the shared
+        // record for a no-op or for an otherwise empty disabled control.
+        if node.disabled_control == disabled {
+            return Ok(());
+        }
+        if Rc::ptr_eq(&node.properties, &self.empty_properties) {
+            node.properties = self
+                .disabled_properties
+                .get_or_init(|| {
+                    Rc::new(NodeProperties {
+                        disabled_control: true,
+                        ..Default::default()
+                    })
+                })
+                .clone();
+        } else if self
+            .disabled_properties
+            .get()
+            .is_some_and(|p| Rc::ptr_eq(&node.properties, p))
+        {
+            node.properties = self.empty_properties.clone();
+        } else {
+            node.disabled_control = disabled;
+        }
         Ok(())
     }
     #[doc(hidden)]
@@ -1775,5 +1813,102 @@ struct MountKey(std::num::NonZeroU64);
 impl serde::Serialize for MountKey {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         serializer.collect_str(&self.0)
+    }
+}
+
+#[cfg(test)]
+mod node_storage_tests {
+    use super::*;
+
+    #[test]
+    fn disabled_flags_share_without_reconnecting_a_detached_target() {
+        let router = Router::default();
+        let first = router.mount(None).unwrap();
+        let second = router.mount(None).unwrap();
+        let shared =
+            |at, record: &Rc<_>| Rc::ptr_eq(&router.nodes.borrow()[&at].properties, record);
+        router.set_instance(first, u64::MAX).unwrap();
+        router.set_disabled_control(first, false).unwrap();
+        assert!(shared(first, &router.empty_properties));
+        for at in [first, second] {
+            router.set_disabled_control(at, true).unwrap();
+        }
+        let disabled = router.disabled_properties.get().unwrap();
+        assert!(shared(first, disabled) && shared(second, disabled));
+        router.set_disabled_control(second, false).unwrap();
+        assert!(shared(second, &router.empty_properties));
+        router.detach_branch(first, &[first].into_iter().collect());
+        router.set_disabled_control(first, false).unwrap();
+        assert!(!shared(first, &router.empty_properties));
+        assert_eq!(router.reparent(first, None), Err(Error::Unmounted));
+        let nodes = router.nodes.borrow();
+        assert_eq!(nodes[&first].instance.unwrap().get(), u64::MAX);
+        assert!(nodes[&first].detached && !nodes[&first].disabled_control);
+        assert!(!nodes[&second].detached && !nodes[&second].disabled_control);
+    }
+
+    #[test]
+    fn disabling_a_listener_target_preserves_registration_and_order() {
+        let router = Router::default();
+        let at = router.mount(None).unwrap();
+        router.set_disabled_control(at, true).unwrap();
+        let calls = Rc::new(RefCell::new(Vec::new()));
+        let listen = |index| {
+            let log = calls.clone();
+            router
+                .listen(at, Kind::Click, Options::default(), move |_, _| {
+                    log.borrow_mut().push(index)
+                })
+                .unwrap()
+        };
+        let token = listen(1);
+        listen(2);
+        let click =
+            || Event::new(Kind::Click, Data::Pointer(Pointer::default()), true, true).unwrap();
+        router.click(at, &click()).unwrap();
+        assert!(calls.borrow().is_empty());
+        router.dispatch(at, &click()).unwrap();
+        router.set_disabled_control(at, false).unwrap();
+        assert!(router.remove(at, token));
+        router.click(at, &click()).unwrap();
+        assert_eq!(*calls.borrow(), [1, 2, 2]);
+        assert!(router.unmount(at));
+        assert_eq!(router.set_disabled_control(at, true), Err(Error::Unmounted));
+    }
+
+    #[test]
+    fn shared_empty_nodes_split_on_first_write_without_affecting_other_targets() {
+        let router = Router::default();
+        let parent = router.mount(None).unwrap();
+        let first = router.mount(Some(parent)).unwrap();
+        let second = router.mount(Some(parent)).unwrap();
+        router.set_instance(first, 123).unwrap();
+        router.set_id(first, None).unwrap();
+        let shared = |at| {
+            Rc::ptr_eq(
+                &router.nodes.borrow()[&at].properties,
+                &router.empty_properties,
+            )
+        };
+        assert!(shared(first) && shared(second));
+        router.set_id(first, Some("first")).unwrap();
+        router.set_scroll_offset(first, [1., 2.]);
+        router.set_choice_value(first, "value").unwrap();
+        router.set_radio(first, "group".into(), true).unwrap();
+        assert!(!shared(first));
+        assert!(shared(second));
+        assert_eq!(router.id(second).as_deref(), Some(""));
+        assert_eq!(router.scroll_offset(second), Some([0., 0.]));
+        assert_eq!(router.choice_value(second), None);
+        assert_eq!(router.radio_checked(second), None);
+        let token = router
+            .listen(second, Kind::Click, Options::default(), |_, _| {})
+            .unwrap();
+        assert!(router.listens_on_path(second, &[Kind::Click]));
+        assert!(!router.listens_on_path(first, &[Kind::Click]));
+        assert!(router.remove(second, token));
+        assert!(shared(parent));
+        assert!(router.unmount(parent));
+        assert!(!router.mounted(first) && !router.mounted(second));
     }
 }

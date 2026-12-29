@@ -4,15 +4,14 @@
 
 ## Presentation boundary
 
-All three transports use the same empty `<surface :source="preview" />` element. The application or a library produces the content. It owns scene state, layer operations, hit testing, drawing, media decoding, playback, clocks, editing history and persistence. Expose those operations through ordinary [native exports](native-bridge.md). They do not belong to SurfaceSource.
+Both transports use the same empty `<surface :source="preview" />` element. The application or a library produces the content. It owns scene state, layer operations, hit testing, drawing, media decoding, playback, clocks, editing history and persistence. Expose those operations through ordinary [native exports](native-bridge.md). They do not belong to SurfaceSource.
 
 | Transport | Input | Composition |
 |---|---|---|
 | window | A third-party presenter attached to a host-owned Windows child | Independent native stacking and input |
 | bitmap | Finished straight-alpha RGBA8 frames in CPU memory | Ruvis scene composition and offline snapshots |
-| [texture](texture.md) (optional) | A compatible external GPU resource with an explicit synchronization contract | Backend-specific import and composition |
 
-Ruvue binds a session-owned source and schedules presentation. Ruvis fits, clips, composites and presents it. CSS and application events remain available to the surrounding UI. A bitmap can come from a software renderer, a decoder or GPU readback. The transport never selects a codec, changes the producer resolution or requires a graphics engine. There is no automatic fallback from a native window or texture to CPU readback.
+Ruvue binds a session-owned source and schedules presentation. Ruvis fits, clips, composites and presents it. CSS and application events remain available to the surrounding UI. A bitmap can come from a software renderer, a decoder or GPU readback. The transport never selects a codec, changes the producer resolution or requires a graphics engine. Ruvue does not read pixels back from a native child window.
 
 ## Bitmap source
 
@@ -27,7 +26,7 @@ pub fn preview() -> Result<SurfaceSource, String> {
 }
 ```
 
-Bind `const picture = preview()` to `<surface :source="picture" />`. The [bitmap example](../examples/bitmap/App.rv) stores a writer in a separate application object. A button calls a Rust function that replaces the pixels without changing the source or sending bytes through JavaScript.
+Bind `const picture = preview()` to `<surface :source="picture" />`. The [bitmap example](../examples/bitmap/App.rv) stores a writer in a separate application object. A button calls a Rust function that replaces the pixels without changing the source or sending bytes through JavaScript. The [remount example](../examples/bitmap-toggle/App.rv) submits one frame and restores it after toggling the surface.
 
 - Submit owned, tightly packed, top-to-bottom RGBA8 with straight alpha. Width and height must be positive, their product at most 32,000,000, and the buffer exactly four bytes per pixel. Invalid submissions leave the previous frame intact.
 - A source retains one latest frame. Overwriting it drops superseded data. The consumer can hold an in-flight frame and the renderer keeps a separate presentation image. This bounds queue depth, not the total process memory. No per-frame delivery or zero-copy guarantee is made.

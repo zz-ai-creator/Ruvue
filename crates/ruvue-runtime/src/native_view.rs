@@ -284,11 +284,14 @@ struct Instance {
 }
 impl Instance {
     fn get(&mut self, index: usize) -> Result<Scalar> {
+        self.cached_value(index).cloned()
+    }
+    fn cached_value(&mut self, index: usize) -> Result<&Scalar> {
         let pos = self.cache.binary_search_by_key(&index, |e| e.0);
         if let Ok(i) = pos {
             let v = &self.cache[i].1;
             self.profile.record(|p| p.cached_reads += 1);
-            return Ok(v.clone());
+            return Ok(v);
         }
         let v = self.component.read(index)?;
         if !v.finite() {
@@ -301,8 +304,9 @@ impl Instance {
         if self.cache.is_empty() {
             self.cache.reserve_exact(2);
         }
-        self.cache.insert(pos.unwrap_err(), (index, v.clone()));
-        Ok(v)
+        let i = pos.unwrap_err();
+        self.cache.insert(i, (index, v));
+        Ok(&self.cache[i].1)
     }
     fn eval(&mut self, expr: &Expr, args: &[Scalar]) -> Result<Scalar> {
         if let Expr::Select {
@@ -419,12 +423,35 @@ struct Table {
     mounted: Vec<Key>,
 }
 type Rows = BTreeMap<usize, Table>;
+// A binary desktop host installs its validated document in a process-wide
+// OnceLock. Other hosts may replace their document or pass a temporary plan,
+// so the worker and a pending reproject must retain their own snapshot.
+#[derive(Clone)]
+enum BindingPlan {
+    Installed(&'static Plan),
+    Snapshot(Rc<Plan>),
+}
+impl BindingPlan {
+    fn snapshot(plan: &Plan) -> Self {
+        Self::Snapshot(Rc::new(plan.clone()))
+    }
+}
+impl std::ops::Deref for BindingPlan {
+    type Target = Plan;
+    fn deref(&self) -> &Plan {
+        match self {
+            Self::Installed(plan) => plan,
+            Self::Snapshot(plan) => plan,
+        }
+    }
+}
+
 struct PreviousView {
     choices: BTreeMap<Key, (usize, String)>,
     disclosures: BTreeMap<Key, BTreeMap<usize, bool>>,
     hooks: BTreeSet<Key>,
     detached: BTreeMap<Key, Instance>,
-    plan: Rc<Plan>,
+    plan: BindingPlan,
     rows: Rows,
     active: BTreeSet<Key>,
     version: u64,
@@ -468,6 +495,7 @@ pub struct NativeView {
     pending: BTreeMap<usize, Option<Table>>,
     full: bool,
     deps: Vec<Dependency>,
+    root_reads: Vec<Vec<usize>>,
     dirty: Changes,
     last: Vec<Scalar>,
     serial: u64,
@@ -475,7 +503,7 @@ pub struct NativeView {
     version: u64,
     previous: Option<PreviousView>,
     profile: Profiler,
-    plan: Rc<Plan>,
+    plan: BindingPlan,
     factories: &'static [Factory],
     instances: BTreeMap<Key, Instance>,
     rows: Rows,
@@ -497,7 +525,38 @@ impl NativeView {
         full: bool,
         tasks: TaskPort,
     ) -> Result<(Self, Patch)> {
-        Self::with_mode(plan, factories, full, !full, tasks, None, None, false)
+        Self::with_mode(
+            BindingPlan::snapshot(plan),
+            factories,
+            full,
+            !full,
+            tasks,
+            None,
+            None,
+            false,
+        )
+    }
+    /// For generated desktop hosts with an immutable installed document.
+    #[doc(hidden)]
+    pub fn mount_installed(
+        plan: &'static Plan,
+        factories: &'static [Factory],
+        full: bool,
+        tasks: TaskPort,
+        inputs: crate::Inputs,
+        factory: Option<BoundEngine>,
+        window: bool,
+    ) -> Result<(Self, Patch)> {
+        Self::with_mode(
+            BindingPlan::Installed(plan),
+            factories,
+            full,
+            !full,
+            tasks,
+            Some(inputs.into_script_cancellation()),
+            factory,
+            window,
+        )
     }
     pub fn mount_window_worker(
         plan: &Plan,
@@ -508,7 +567,7 @@ impl NativeView {
         window: bool,
     ) -> Result<(Self, Patch)> {
         Self::with_mode(
-            plan,
+            BindingPlan::snapshot(plan),
             factories,
             full,
             !full,
@@ -526,7 +585,7 @@ impl NativeView {
         inputs: crate::Inputs,
     ) -> Result<(Self, Patch)> {
         Self::with_mode(
-            plan,
+            BindingPlan::snapshot(plan),
             factories,
             full,
             !full,
@@ -546,7 +605,7 @@ impl NativeView {
         factory: BoundEngine,
     ) -> Result<(Self, Patch)> {
         Self::with_mode(
-            plan,
+            BindingPlan::snapshot(plan),
             factories,
             full,
             !full,
@@ -558,7 +617,7 @@ impl NativeView {
     }
     pub fn mount(plan: &Plan, factories: &'static [Factory]) -> Result<(Self, Patch)> {
         Self::with_mode(
-            plan,
+            BindingPlan::snapshot(plan),
             factories,
             false,
             false,
@@ -571,7 +630,7 @@ impl NativeView {
     /// Full mode reevaluates every instance for differential tests.
     #[allow(clippy::too_many_arguments)]
     fn with_mode(
-        plan: &Plan,
+        plan: BindingPlan,
         factories: &'static [Factory],
         full: bool,
         deltas: bool,
@@ -598,7 +657,8 @@ impl NativeView {
             deltas,
             pending: Default::default(),
             full,
-            deps: dependencies(plan),
+            deps: dependencies(&plan),
+            root_reads: repeated_root_reads(&plan, deltas && !full),
             dirty: Changes::default(),
             last: vec![],
             serial: 0,
@@ -606,13 +666,14 @@ impl NativeView {
             version: 0,
             previous: None,
             profile: Profiler::default(),
-            plan: Rc::new(plan.clone()),
+            plan,
             factories,
             instances: Default::default(),
             rows: Default::default(),
             active: Default::default(),
         };
         view.ensure(0, &Row::default(), &[])?;
+        let plan = &view.plan;
         if window
             && !full
             && !view.audit_instances
@@ -1864,7 +1925,7 @@ impl Behavior for NativeView {
             choices,
             hooks: std::mem::take(&mut self.hooks),
             detached,
-            plan: std::mem::replace(&mut self.plan, Rc::new(plan.clone())),
+            plan: std::mem::replace(&mut self.plan, BindingPlan::snapshot(plan)),
             rows: std::mem::take(&mut self.rows),
             active: std::mem::take(&mut self.active),
             version: self.version,
@@ -2117,6 +2178,7 @@ impl NativeView {
         self.pending.clear();
         self.projections = Default::default();
         self.deps = dependencies(&self.plan);
+        self.root_reads = repeated_root_reads(&self.plan, self.deltas && !self.full);
         self.has_refs = self.plan.sites.iter().any(|s| s.reference.is_some());
         self.last.clear();
         self.dirty = Changes::default();
@@ -2175,9 +2237,55 @@ impl NativeView {
             |p, ns| p.projection_ns += ns,
         )
     }
+    // All aliases were validated by the complete first projection. Keep slot
+    // order in the patch, including intermediate settlements within a batch.
+    fn project_root_reads(&mut self) -> Result<Patch> {
+        let mut patch = Patch::default();
+        let key = self.key(0, &Row::default())?;
+        let instance = self.instances.get_mut(&key).ok_or(Error::Closed)?;
+        for aliases in &self.root_reads {
+            let first = aliases[0];
+            if !self.deps[first].source.affected(&self.dirty) {
+                continue;
+            }
+            let slot = &self.plan.slots[first];
+            let value = instance.eval(&slot.expr, &[])?;
+            if value.ty() != slot.ty {
+                return Err(error("Native projection type mismatch"));
+            }
+            let same = match (&self.last[first], &value) {
+                (Scalar::F32(a), Scalar::F32(b)) => a.to_bits() == b.to_bits(),
+                (Scalar::F64(a), Scalar::F64(b)) => a.to_bits() == b.to_bits(),
+                (a, b) => a == b,
+            };
+            if !same {
+                let v = output(value.clone())?;
+                for &index in aliases {
+                    self.last[index].clone_from(&value);
+                    patch.entries.push((index, v.clone()));
+                }
+            }
+        }
+        patch.entries.sort_unstable_by_key(|(index, _)| *index);
+        self.profile
+            .record(|p| p.instance_visits += self.dirty.instances.len());
+        self.dirty = Changes::default();
+        Ok(patch)
+    }
+
     fn project_inner(&mut self, publish: bool) -> Result<Patch> {
         self.profile.record(|p| p.settlements += 1);
         self.serial = self.serial.checked_add(1).ok_or(Error::Busy)?;
+        if !self.root_reads.is_empty()
+            && !self.last.is_empty()
+            && self.previous.is_none()
+            && !self.audit_instances
+            && self.scripts.is_none()
+            && self.hooks.is_empty()
+            && self.instances.len() == 1
+        {
+            return self.project_root_reads();
+        }
         // A clean native settlement has neither changed inputs nor a staged list.
         if !self.full
             && self.deltas
@@ -2273,4 +2381,53 @@ impl NativeView {
         self.dirty = Changes::default();
         Ok(patch)
     }
+}
+
+// A read-only root may bind the same field to many independent slots. Do
+// not fold edits, guards, special operands or component/lifetime boundaries.
+fn repeated_root_reads(plan: &Plan, enabled: bool) -> Vec<Vec<usize>> {
+    if !enabled || plan.sites.len() != 1 || plan.sites[0].reference.is_some() {
+        return Vec::new();
+    }
+    let mut positions = BTreeMap::new();
+    let mut groups: Vec<Vec<usize>> = Vec::new();
+    for (i, slot) in plan.slots.iter().enumerate() {
+        if slot.site != 0
+            || slot.guard.is_some()
+            || slot.mount.is_some()
+            || slot.each.is_some()
+            || slot.write.is_some()
+        {
+            return Vec::new();
+        }
+        let key = match &slot.expr {
+            Expr::Read(field) if *field < LOCAL => (false, *field),
+            Expr::Text(parts) => match parts.as_slice() {
+                [Expr::Read(field)] if *field < LOCAL => (true, *field),
+                _ => return Vec::new(),
+            },
+            _ => return Vec::new(),
+        };
+        let group = *positions.entry(key).or_insert_with(|| {
+            groups.push(Vec::new());
+            groups.len() - 1
+        });
+        groups[group].push(i);
+    }
+    if groups.len() < plan.slots.len() {
+        groups
+    } else {
+        Vec::new()
+    }
+}
+
+#[test]
+fn installed_plan_is_borrowed_and_reload_keeps_its_own_snapshot() {
+    static DOCUMENT: std::sync::OnceLock<Plan> = std::sync::OnceLock::new();
+    let plan = DOCUMENT.get_or_init(Plan::default);
+    let installed = BindingPlan::Installed(plan);
+    assert!(std::ptr::eq(&*installed.clone(), plan));
+    let snapshot = BindingPlan::snapshot(plan);
+    assert!(!std::ptr::eq(&*snapshot, plan));
+    assert!(std::ptr::eq(&*snapshot, &*snapshot.clone()));
 }

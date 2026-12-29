@@ -62,12 +62,30 @@ pub struct CanvasBlob {
 }
 impl CanvasBlob {
     pub fn data_url(&self) -> String {
-        use base64::Engine;
-        format!(
-            "data:{};base64,{}",
-            self.format.mime(),
-            base64::engine::general_purpose::STANDARD.encode(&self.data)
-        )
+        // Write the padded, standard alphabet directly into the final URL.
+        // No second image-sized encoded string is needed.
+        const DIGITS: &[u8; 64] =
+            b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        let mime = self.format.mime();
+        let mut url = String::with_capacity(13 + mime.len() + self.data.len().div_ceil(3) * 4);
+        url.push_str("data:");
+        url.push_str(mime);
+        url.push_str(";base64,");
+        for chunk in self.data.chunks(3) {
+            let a = chunk[0];
+            let b = chunk.get(1).copied().unwrap_or(0);
+            let c = chunk.get(2).copied().unwrap_or(0);
+            let digit = |n: u8| char::from(DIGITS[usize::from(n & 63)]);
+            url.push(digit(a >> 2));
+            url.push(digit((a << 4) | (b >> 4)));
+            url.push(if chunk.len() > 1 {
+                digit((b << 2) | (c >> 6))
+            } else {
+                '='
+            });
+            url.push(if chunk.len() > 2 { digit(c) } else { '=' });
+        }
+        url
     }
 }
 impl WebElement {
@@ -661,5 +679,36 @@ impl CanvasRenderingContext2D {
     }
     pub fn rotate(&self, radians: f32) -> bool {
         self.send(Paint::Rotate(radians))
+    }
+}
+
+#[cfg(test)]
+mod data_url_tests {
+    use super::*;
+
+    #[test]
+    fn image_bytes_use_standard_padded_base64() {
+        for (data, encoded) in [
+            (b"".as_slice(), ""),
+            (b"f", "Zg=="),
+            (b"fo", "Zm8="),
+            (b"foo", "Zm9v"),
+            (b"foob", "Zm9vYg=="),
+            (b"fooba", "Zm9vYmE="),
+            (b"foobar", "Zm9vYmFy"),
+            (&[251, 255, 255, 0], "+///AA=="),
+        ] {
+            for (format, mime) in [
+                (ImageFormat::Png, "image/png"),
+                (ImageFormat::Jpeg, "image/jpeg"),
+                (ImageFormat::WebP, "image/webp"),
+            ] {
+                let blob = CanvasBlob {
+                    format,
+                    data: data.to_vec(),
+                };
+                assert_eq!(blob.data_url(), format!("data:{mime};base64,{encoded}"));
+            }
+        }
     }
 }

@@ -96,9 +96,13 @@ pub struct InputTree {
     last_release: std::cell::Cell<Option<Pointer>>,
     mouse_hit: std::cell::Cell<Option<(Element, Pointer)>>,
     focus: std::cell::Cell<Option<Element>>,
-    // A pseudo-element has its own motion lifecycle but shares its owner's input target.
-    elements: RefCell<HashMap<Handle, (Element, Element)>>,
-    reverse: RefCell<HashMap<Element, Handle>>,
+    elements: RefCell<HashMap<Handle, Element>>,
+    // Only pseudo-elements and other retargeted nodes have a distinct input owner.
+    // Keying by Element preserves that owner across physical handle changes.
+    owners: RefCell<HashMap<Element, Element>>,
+    // Native hit testing walks handle -> element. Build the inverse only when
+    // an editor, capture or DOM operation needs it, then keep it in sync.
+    reverse: std::cell::OnceCell<RefCell<HashMap<Element, Handle>>>,
 }
 // The listener port services queries on the UI thread before this borrow ends.
 super::events::scoped_thread_local!(static INPUT_SCENE: ui::Scene);
@@ -127,7 +131,7 @@ impl InputTree {
         // A pending native edit must not apply to the old value and then
         // disappear behind this write. Only post-edit callbacks can replace it.
         if REPLACING.is_set() && REPLACING.with(|at| *at == el) {return false}
-        let Some(&h)=self.reverse.borrow().get(&el) else{return false};
+        let Some(h)=self.current_handle(el) else{return false};
         INPUT_SCENE.with(|scene| {
             let Some(editor)=scene.editor(h).filter(|e|!e.is_password()) else{return false};
             // Project the same normalized string that will be committed
@@ -194,7 +198,7 @@ impl InputTree {
     }
     pub fn editor_value(&self, el: Element) -> Option<String> {
         if let Some(value)=self.pending_value(el) {return Some(value)}
-        let h = *self.reverse.borrow().get(&el)?;
+        let h = self.current_handle(el)?;
         if !INPUT_SCENE.is_set() { return None }
         INPUT_SCENE.with(|scene| scene.editor(h).filter(|e| !e.is_password()).map(|e| e.display_text()))
     }
@@ -203,7 +207,7 @@ impl InputTree {
         if let Some(value)=self.pending_value(el) {
             return if text {V::Text(String::new())} else {V::Selection([value.encode_utf16().count();2])}
         }
-        let Some(&h) = self.reverse.borrow().get(&el) else { return V::Missing };
+        let Some(h) = self.current_handle(el) else { return V::Missing };
         if !INPUT_SCENE.is_set() { return V::Missing }
         INPUT_SCENE.with(|scene| {
             let Some(editor) = scene.editor(h).filter(|e| !e.is_password()) else { return V::Missing };
@@ -221,46 +225,63 @@ impl InputTree {
         })
     }
     pub fn box_size(&self, el: Element, client:bool) -> Option<[f32;2]> {
-        let h = *self.reverse.borrow().get(&el)?;
+        let h = self.current_handle(el)?;
         if !INPUT_SCENE.is_set() {return None}
         INPUT_SCENE.with(|scene| super::css_box_size(scene,h,client))
     }
     pub fn scroll_width(&self, el: Element) -> Option<f64> {
-        let h = *self.reverse.borrow().get(&el)?;
+        let h = self.current_handle(el)?;
         if !INPUT_SCENE.is_set() {return None}
         INPUT_SCENE.with(|scene| super::css_scroll_width(scene,h))
     }
     pub fn selected_overlay_candidate(&self, el: Element) -> Option<super::ListenerOverlaySelection> {
-        let h = *self.reverse.borrow().get(&el)?;
+        let h = self.current_handle(el)?;
         if !INPUT_SCENE.is_set() {return None}
         INPUT_SCENE.with(|scene| super::chosen_overlay(scene, h))
     }
     pub fn client_rect(&self, el: Element) -> Option<[f32;4]> {
-        let h = *self.reverse.borrow().get(&el)?;
+        let h = self.current_handle(el)?;
         if !INPUT_SCENE.is_set() {return None}
         INPUT_SCENE.with(|scene| super::client_bounds(scene, h))
     }
     pub fn drag_defaults_remove(&self, h: Handle) {
         self.drag_defaults.borrow_mut().remove(&h);
     }
+    pub fn reserve_elements(&self, count: usize) {
+        let mut elements = self.elements.borrow_mut();
+        let extra = count.saturating_sub(elements.len());
+        elements.reserve(extra);
+        if let Some(reverse) = self.reverse.get() {
+            let mut reverse = reverse.borrow_mut();
+            let extra = count.saturating_sub(reverse.len());
+            reverse.reserve(extra);
+        }
+    }
     pub fn mount(&self, h: Handle, parent: Option<Element>) -> Result<Element, Error> {
         if let Some(prev) = self.element(h) {
             return Ok(prev);
         }
         let el = self.router.mount(parent)?;
-        self.elements.borrow_mut().insert(h, (el, el));
-        self.reverse.borrow_mut().insert(el, h);
+        self.elements.borrow_mut().insert(h, el);
+        if let Some(reverse) = self.reverse.get() {
+            reverse.borrow_mut().insert(el, h);
+        }
         Ok(el)
     }
     pub fn element(&self, h: Handle) -> Option<Element> {
-        self.elements.borrow().get(&h).map(|v| v.0)
+        self.elements.borrow().get(&h).copied()
     }
     pub fn input_target(&self, h: Handle) -> Option<Element> {
-        self.elements.borrow().get(&h).map(|v| v.1)
+        let el = self.element(h)?;
+        Some(self.owners.borrow().get(&el).copied().unwrap_or(el))
     }
     pub fn retarget_input(&self, h: Handle, owner: Element) {
-        if let Some(row) = self.elements.borrow_mut().get_mut(&h) {
-            row.1 = owner;
+        if let Some(el) = self.element(h) {
+            if el == owner {
+                self.owners.borrow_mut().remove(&el);
+            } else {
+                self.owners.borrow_mut().insert(el, owner);
+            }
         }
     }
     /// Mirror only the selectable text leaves installed by the layout pass.
@@ -273,28 +294,38 @@ impl InputTree {
         }
     }
     pub fn current_handle(&self, el: Element) -> Option<Handle> {
-        self.reverse.borrow().get(&el).copied()
+        self.reverse.get_or_init(|| {
+            RefCell::new(self.elements.borrow().iter().map(|(&h, &at)| (at, h)).collect())
+        }).borrow().get(&el).copied()
     }
     pub fn rebind_handle(&self, old: Handle, new: Handle) -> Option<Element> {
         let mut elements = self.elements.borrow_mut();
-        let mut reverse = self.reverse.borrow_mut();
-        let &(el, owner) = elements.get(&old)?;
-        if elements.contains_key(&new) || reverse.get(&el) != Some(&old) || !self.router.mounted(el) {
+        let el = *elements.get(&old)?;
+        let mut reverse = self.reverse.get().map(RefCell::borrow_mut);
+        if elements.contains_key(&new)
+            || reverse.as_ref().is_some_and(|map| map.get(&el) != Some(&old))
+            || !self.router.mounted(el)
+        {
             return None;
         }
         // The layout pass recomputes eligibility for the replacement handle.
         self.selectable_text(old, false);
         elements.remove(&old);
-        elements.insert(new, (el, owner));
-        reverse.insert(el, new);
+        elements.insert(new, el);
+        if let Some(map) = &mut reverse {
+            map.insert(el, new);
+        }
         Some(el)
     }
     pub fn remove(&self, h: Handle) {
         self.selectable_text(h, false);
-        let Some((at, _)) = self.elements.borrow_mut().remove(&h) else {
+        let Some(at) = self.elements.borrow_mut().remove(&h) else {
             return;
         };
-        self.reverse.borrow_mut().remove(&at);
+        self.owners.borrow_mut().remove(&at);
+        if let Some(reverse) = self.reverse.get() {
+            reverse.borrow_mut().remove(&at);
+        }
         self.writes.borrow_mut().retain(|v| v.1 != at);
         self.router.unmount(at);
 
@@ -307,12 +338,20 @@ impl InputTree {
             .pending
             .retain(|(el, _, _)| self.router.mounted(*el));
         selections.prune(&self.router);
-        self.elements
-            .borrow_mut()
-            .retain(|_, (e, _)| self.router.mounted(*e));
-        self.reverse
-            .borrow_mut()
-            .retain(|e, _| self.router.mounted(*e));
+        // The router unmounts an entire branch at once. Retire descendants
+        // from all indexes before their physical handles can be reused.
+        let mut owners = self.owners.borrow_mut();
+        let mut reverse = self.reverse.get().map(RefCell::borrow_mut);
+        self.elements.borrow_mut().retain(|_, el| {
+            if self.router.mounted(*el) {
+                return true;
+            }
+            owners.remove(el);
+            if let Some(map) = &mut reverse {
+                map.remove(el);
+            }
+            false
+        });
     }
     pub fn unhandled_edit(&self, h: Handle) -> bool {
         self.element(h)
@@ -341,7 +380,7 @@ impl InputTree {
         if self.changes.borrow().is_empty() {
             return;
         }
-        let Some(h) = self.reverse.borrow().get(&el).copied() else {
+        let Some(h) = self.current_handle(el) else {
             return;
         };
         let Some(editor) = scene.editor(h) else {
@@ -376,7 +415,7 @@ impl InputTree {
     pub fn flush_search(&self, scene: &ui::Scene) {
         let queued = std::mem::take(&mut *self.search_tasks.borrow_mut());
         for el in queued {
-            let Some(h) = self.reverse.borrow().get(&el).copied() else { continue };
+            let Some(h) = self.current_handle(el) else { continue };
             let Some(editor) = scene.editor(h) else { continue };
             self.fire(el, Kind::Search, Data::TextCommit(editor.text().to_owned()), false);
         }
@@ -459,7 +498,7 @@ impl InputTree {
         let _reset = Reset(&self.publishing_focus);
         INPUT_SCENE.with(|scene| {
             self.drain_focus_requests(scene, pending, |scene, id, el, focus| {
-                let h = self.reverse.borrow().get(&el).copied()?;
+                let h = self.current_handle(el)?;
                 if !self.router.mounted(el) || (focus && !(/* @listener_eligible */ false)) {
                     return None;
                 }
@@ -621,15 +660,18 @@ impl InputTree {
     pub fn clear_raw_observer(&self) {
         self.raw_observer.take();
     }
+    pub fn has_mouse_target(&self) -> bool {
+        self.mouse_hit.get().is_some()
+    }
     // A layout change may move the target under a stationary mouse. Share
     // its last boundary with raw dispatch so a later move cannot enter twice.
-    pub fn reconcile_mouse(&self, scene: &ui::Scene, hit: Option<Handle>) {
+    pub fn reconcile_mouse(&self, scene: &ui::Scene, hit: impl FnOnce() -> Option<Handle>) {
         let Some((old, mut p)) = self.mouse_hit.get() else { return };
         if p.buttons != 0 || self.router.pending_capture(p.pointer_id).is_some() {
             return;
         }
         let tree = self;
-        let h = hit;
+        let h = hit();
         let next = (|| {
             // @node_parent
             h.and_then(|v| tree.input_target(v))
@@ -1030,11 +1072,15 @@ impl InputTree {
                         }
                         contacts.remove(&contact.id);
                     } else if *buttons != 0 {
-                        let dest = tree
-                            .router
-                            .pending_capture(id)
-                            .and_then(|v| tree.reverse.borrow().get(&v).copied());
-                        if scene.pointer_capture(contact.id) != dest {
+                        let active = scene.pointer_capture(contact.id);
+                        let dest = tree.router.pending_capture(id).and_then(|at| {
+                            // Implicit touch capture normally uses the current hit.
+                            // Recheck identity after dispatch, including rebinds.
+                            active.filter(|&h| tree.element(h) == Some(at))
+                                .or_else(|| hit.filter(|&h| tree.element(h) == Some(at)))
+                                .or_else(|| tree.current_handle(at))
+                        });
+                        if active != dest {
                             reply.capture = Some(dest);
                         }
                     }
@@ -1153,7 +1199,7 @@ impl InputTree {
         let mut event = Event::new(kind, data, true, cancelable).expect("input event contract");
         if matches!(kind,Kind::Compositionstart|Kind::Compositionupdate|Kind::Compositionend) && INPUT_SCENE.is_set() {
             let value=INPUT_SCENE.with(|scene| {
-                let h=*self.reverse.borrow().get(&el)?;
+                let h=self.current_handle(el)?;
                 Some(scene.editor(h).filter(|e|!e.is_password())?.display_text())
             });
             event=event.with_editor_value(value);
@@ -1403,7 +1449,7 @@ impl MotionQueue {
             .elements
             .borrow()
             .iter()
-            .filter_map(|(&h, &(el, _))| scene.properties(h).is_err().then_some(el))
+            .filter_map(|(&h, &el)| scene.properties(h).is_err().then_some(el))
             .collect();
         let mut terminal = vec![];
         self.samples.borrow_mut().retain(|e| {

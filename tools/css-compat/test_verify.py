@@ -259,6 +259,19 @@ class DiagnosticEvidence(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "2 added 1"):
             verify_diagnostics(actual, current)
 
+    def test_no_repeat_removals_are_exact_and_cannot_return(self):
+        expected = expected_diagnostics()
+        for case, offset in (("2", 26879), ("8", 29249), ("30", 24381)):
+            removed = [event for event in self.baseline[case]["events"]
+                       if event[2] == offset and event[3].endswith("background-repeat: no-repeat")]
+            self.assertEqual(len(removed), 2)
+            for event in removed:
+                self.assertNotIn(event, expected[case]["events"])
+                actual = copy.deepcopy(expected)
+                actual[case]["events"].append(event)
+                with self.assertRaisesRegex(ValueError, f"{case} added 1"):
+                    verify_diagnostics(actual, expected)
+
     def test_order_is_irrelevant(self):
         for row in self.actual.values():
             row["events"].reverse()

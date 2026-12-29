@@ -136,9 +136,9 @@ mod desktop_probe {
             self.submissions += 1;
             let worker = &view.bridge.session.worker;
             let settled = !worker.busy() && worker.queued() == 0;
-            #[cfg(feature = "gles")]
+            #[cfg(feature = "gpu")]
             let gpu = stats.gpu_renderer.clone();
-            #[cfg(not(feature = "gles"))]
+            #[cfg(not(feature = "gpu"))]
             let gpu: Option<String> = None;
             if self.phase != Start {
                 assert_eq!(self.gpu, gpu, "Renderer changed");
@@ -174,7 +174,7 @@ mod desktop_probe {
                         json!({"type":"ready","debug":cfg!(debug_assertions),
                         "readyMs":ms(end-self.origin),"width":size[0],"height":size[1],"scale":1,
                         "engine":if cfg!(feature="v8") {"v8"} else {"quickjs"},
-                        "renderer":if cfg!(feature="gles") {"gles"} else {"software"},"gpu":self.gpu})
+                        "renderer":if cfg!(feature="gpu") {"gpu"} else {"software"},"gpu":self.gpu})
                     );
                     self.phase = Idle;
                     mark("idle");

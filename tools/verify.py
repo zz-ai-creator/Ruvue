@@ -9,6 +9,8 @@ import subprocess as sp
 import sys
 import time
 
+from ruvis_snapshot import LOCAL, verify_snapshot
+
 ROOT = Path(__file__).resolve().parents[1]
 PY = [sys.executable, "-X", "utf8"]
 PURE = {"ruvue-css", "ruvue-web", "ruvue-parser", "ruvue-view"}
@@ -16,18 +18,27 @@ VISUAL = {"ruvue-css", "ruvue-compiler", "ruvue-backend-ruvis"}
 
 
 def registry_revision():
+    raise RuntimeError("The development Ruvis snapshot has no published registry equivalent")
+
+
+def renderer_revision(directory):
     import tomllib
-    if os.getenv("RUVIS_PATH"):
-        raise RuntimeError("Choose either RUVIS_PATH or RUVUE_VERIFY_REGISTRY=1")
-    pin = json.loads((ROOT / "tools/ci-baseline.json").read_bytes())["renderer"]
-    source = f"git+https://github.com/zz-ai-creator/Ruvis.git?rev={pin}#{pin}"
+    directory = directory.resolve(strict=True)
+    if directory.name == "ruvis" and directory.parent.name == "crates":
+        directory = directory.parents[1]
+    digest = verify_snapshot(directory)
+    if directory != LOCAL.resolve(strict=True):
+        verify_snapshot(LOCAL)
     packages = tomllib.loads((ROOT / "Cargo.lock").read_text())["package"]
     metadata = json.loads(output("cargo", "metadata", "--format-version", "1", "--locked"))
     for graph in (packages, metadata["packages"]):
         actual = [p for p in graph if p["name"] == "ruvis" or p["name"].startswith("ruvis-")]
-        if sum(p["name"] == "ruvis" for p in actual) != 1 or any(p.get("source") != source for p in actual):
-            raise RuntimeError("Expected a single pinned Ruvis source")
-    return pin
+        if sum(p["name"] == "ruvis" for p in actual) != 1 or any(p.get("source") for p in actual):
+            raise RuntimeError("Expected a single bundled Ruvis source")
+        for pkg in actual:
+            if "manifest_path" in pkg and not Path(pkg["manifest_path"]).resolve().is_relative_to(LOCAL.resolve()):
+                raise RuntimeError(f"Unexpected Ruvis dependency {pkg['manifest_path']}")
+    return digest
 
 
 def output(*args):
@@ -148,7 +159,7 @@ def plan(args, metadata):
               "--test", "standard_events", "--test", "native_transactions", "--", "--ignored", "--test-threads=1")
         for suffix, args_ in (("default", []), ("full", ["--drag", "--effects", "--empty",
                                                        "--source-modifiers", "--selection", "--clipboard"])):
-            add("joint-" + suffix, *PY, "tools/events/joint.py", "pinned" if os.getenv("RUVUE_VERIFY_REGISTRY") == "1" else os.getenv("RUVIS_PATH", "../Ruvis"), *args_)
+            add("joint-" + suffix, *PY, "tools/events/joint.py", "pinned" if os.getenv("RUVUE_VERIFY_REGISTRY") == "1" else os.getenv("RUVIS_PATH", "pinned"), *args_)
         flags = ["--tsc-js", os.environ["RUVUE_TSC_JS"]] if os.getenv("RUVUE_TSC_JS") else []
         if full:
             add("desktop", *PY, "tools/css-seal.py", "--browser", browser, *flags)
@@ -345,14 +356,12 @@ def main():
         if not registry and (not os.getenv("RUVIS_PATH") or not Path(os.environ["RUVIS_PATH"]).is_dir()):
             raise SystemExit("Full validation requires a pinned RUVIS_PATH. See docs/verification.zh-CN.md")
         renderer = None if registry else Path(os.environ["RUVIS_PATH"]).resolve()
-        report["renderer"] = registry_revision() if registry else output("git", "-C", str(renderer), "rev-parse", "HEAD")
+        report["renderer"] = registry_revision() if registry else renderer_revision(renderer)
         if report["renderer"] != json.loads((ROOT / "tools/ci-baseline.json").read_bytes())["renderer"]:
             raise RuntimeError("Unexpected Ruvis revision")
         report["revision_verified"] = False
         save()
         verify_revision(ROOT, report["revision"])
-        if not registry:
-            verify_revision(renderer, report["renderer"])
     prior = {}
     if level in ("L3", "L4") and os.getenv("RUVUE_FP") == "1":
         from ci_fingerprint import LOG, STATE, read
@@ -431,8 +440,8 @@ def main():
         if registry:
             if registry_revision() != report["renderer"]:
                 raise RuntimeError("Registry renderer changed")
-        else:
-            verify_revision(renderer, report["renderer"])
+        elif renderer_revision(renderer) != report["renderer"]:
+            raise RuntimeError("Bundled renderer changed")
         report["revision_verified"] = True
         save()
         if failures:

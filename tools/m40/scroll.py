@@ -1,4 +1,4 @@
-"""Windows-only generated-host wheel replay. Pass software and GLES build JSON paths."""
+"""Windows-only generated-host wheel replay. Pass software and GPU build JSON paths."""
 import ctypes as c
 from ctypes import wintypes as w
 import json
@@ -75,8 +75,10 @@ def replay(meta,mode):
     moving=[f for f in data if f["scrolls"]]
     assert len(moving)>=12 and all(f["lost"]==0 for f in data)
     assert all(f["worker"]["native"]["vmCalls"]==0 for f in data)
-    if renderer=="gles":
-        assert all(f["gpu"]["renderer"] and not f["gpu"]["fallback"] and not f["gpu"]["readbackBytes"] for f in data)
+    assert renderer in ("software", "gpu")
+    if renderer=="gpu":
+        assert all(isinstance(f["gpu"]["renderer"], str) and f["gpu"]["renderer"].strip()
+                   and not f["gpu"]["fallback"] and not f["gpu"]["readbackBytes"] for f in data)
     else:
         assert all(f["gpu"] is None for f in data)
     print(renderer,mode or "all",dpi,len(moving),sorted(set(f["mounted"] for f in data)),

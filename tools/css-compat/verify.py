@@ -8,6 +8,7 @@ import sys
 import subprocess
 import time
 
+import stylo_preflight
 from gate_metrics import counts, run_gate, rust_trace
 
 HERE = Path(__file__).resolve().parent
@@ -94,6 +95,15 @@ def expected_diagnostics():
             f"style/{name}", "backend", offset,
             f"Unsupported Ruvis CSS declaration on div: {name}: {value}",
         ])
+    # Pico's universal rule sets no-repeat on both div and text. The box
+    # media path accepts this value. Preserve every other warning, including
+    # errors for any other repetition mode or source offset.
+    for case, offset in (("2", 26879), ("8", 29249), ("30", 24381)):
+        for group, tag in (("style/background", "div"), ("style/text-box", "text")):
+            baseline[case]["events"].remove([
+                group, "backend", offset,
+                f"Unsupported Ruvis CSS declaration on {tag}: background-repeat: no-repeat",
+            ])
     return baseline
 
 
@@ -126,10 +136,14 @@ def manifest():
     return read_unique(HERE / "cases.json")
 
 
-def inventory(cli, browser, out, candidate=True):
+def inventory(cli, browser, out, candidate=True, stylo=None, stylo_cache=None):
     commands = []
 
     def run(label, *command, registry=False):
+        if stylo and label in {"properties", "candidate-properties", "imports", "candidate-imports"}:
+            command += ("--stylo", stylo)
+            if stylo_cache:
+                command += ("--stylo-cache", stylo_cache)
         commands.append((label, command, registry))
 
     python = [sys.executable, "-X", "utf8", "-u"]
@@ -277,6 +291,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cli", type=Path)
     parser.add_argument("--browser", required=True, type=Path)
+    stylo_preflight.options(parser)
+    parser.set_defaults(stylo=os.getenv("RUVUE_CSS_PREFLIGHT") or None)
     args = parser.parse_args()
     cli = args.cli.resolve(strict=True)
     browser = args.browser.resolve(strict=True)
@@ -293,7 +309,10 @@ def main():
     trace = os.getenv("RUVUE_CSS_TRACE_RUST") == "1"
     env = rust_trace(out)[0] if trace else os.environ.copy()
     candidate = None
-    gates = inventory(cli, browser, out, bool(os.getenv("RUVIS_PATH")) or os.getenv("RUVUE_VERIFY_REGISTRY") == "1")
+    candidate_enabled = bool(os.getenv("RUVIS_PATH")) or os.getenv("RUVUE_VERIFY_REGISTRY") == "1"
+    gates = inventory(cli, browser, out, candidate_enabled,
+                      args.stylo.resolve(strict=True) if args.stylo else None,
+                      args.stylo_cache.resolve() if args.stylo_cache else None)
     snapshot = out / "contracts.json"
     snapshot.write_bytes((HERE / "cases.json").read_bytes())
     contracts = read_unique(snapshot)

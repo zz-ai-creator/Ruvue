@@ -5,12 +5,14 @@ import json
 import os
 from pathlib import Path
 import re
+import runpy
 import subprocess
 import tomllib
 
 from matrix import verify_steps
 
 HERE = Path(__file__).resolve().parent
+SNAPSHOT = runpy.run_path(str(HERE.parent / "ruvis_snapshot.py"))
 RUST = """<script lang="rust">
 #[derive(Default)]
 struct State { log:String, draft:String, flipped:bool, opened:bool, source:String }
@@ -217,7 +219,10 @@ def run(cli, folder, names, engine, lang, boundary, mode, revision, verify):
     lock = exe.parent / "Cargo.lock"
     sources = {pkg.get("source") for pkg in tomllib.loads(lock.read_text("utf8"))["package"]
                if pkg["name"] == "ruvis" or pkg["name"].startswith("ruvis-")}
-    if sources != {f"git+https://github.com/zz-ai-creator/Ruvis.git?rev={revision}#{revision}"}:
+    manifest = tomllib.loads(lock.with_name("Cargo.toml").read_text("utf8"))
+    renderer = (lock.parent / manifest["dependencies"]["ruvis"]["path"]).resolve(strict=True)
+    if (sources != {None} or renderer.parts[-2:] != ("crates", "ruvis")
+            or SNAPSHOT["verify_snapshot"](renderer.parents[1]) != revision):
         raise RuntimeError(f"Wrong renderer in {lock}: {sources}")
     heard = verify_delivery(data, path, names, boundary)
     print(path.name, len(actions), "steps,", len(set(heard)), "distinct events", flush=True)
@@ -239,8 +244,7 @@ def main():
     folder = args.out.resolve()
     if not args.verify_only:
         folder.mkdir(parents=True, exist_ok=True)
-    revision = re.search(r'pub const RUVIS_REV: &str = "([a-f0-9]{40})"',
-                         (HERE.parents[1] / "crates/ruvue-build/src/renderer.rs").read_text("utf8"))[1]
+    revision = SNAPSHOT["verify_snapshot"](SNAPSHOT["LOCAL"])
     names, html, version = prepare(cli, args.typescript.resolve(), folder, args.verify_only)
     rows = []
     for boundary in (False, True):

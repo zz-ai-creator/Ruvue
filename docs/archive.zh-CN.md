@@ -6,13 +6,12 @@
 
 - [原生界面中的 CSS 库](compatibility/libraries.zh-CN.md) · `compatibility/libraries.zh-CN.md`
 
-## 原生集成 (5)
+## 原生集成 (4)
 
 - [图片与资源加载](images.zh-CN.md) · `images.zh-CN.md`
 - [Layout observations](layout-events.md) · `layout-events.md`
 - [原生桥接](native-bridge.zh-CN.md) · `native-bridge.zh-CN.md`
 - [原生渲染区域与布局](surface.zh-CN.md) · `surface.zh-CN.md`
-- [可选 GPU 纹理呈现](texture.zh-CN.md) · `texture.zh-CN.md`
 
 ## 工具与分发 (10)
 

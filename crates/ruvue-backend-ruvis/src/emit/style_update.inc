@@ -124,7 +124,7 @@ impl Live {
         let mut inks = Vec::new();
         let mut undo = Vec::new();
         let mut layout_changed = false;
-        for (key, m) in &self.mounted {
+        for (key, m) in self.mounted.iter() {
             let Some(edit) = updates.get(&paint_slot(&doc, key.0, m.variant)) else {
                 continue;
             };

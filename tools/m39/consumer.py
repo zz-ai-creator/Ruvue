@@ -71,18 +71,18 @@ engine="native"
     scenario.write_text('[{"assertVisible":"Open"},{"click":"Open"},{"assertVisible":"Opened"}]')
     normal = check("--mount")
     assert normal["checkMode"] == "mount" and not normal["requiresVm"]
-    # The pinned registry release (0.2.3) now exports complex-scripts.
+    # Both builds include SkParagraph and embedded ICU. The flag still affects the host key.
     enabled = check("--mount", "--complex-scripts")
-    for expected, report in [(False, normal), (True, enabled)]:
+    for report in (normal, enabled):
         feature = report["toolchain"]["host"]["complexScripts"]
-        assert feature["available"] is True and feature["enabled"] is expected
+        assert feature["available"] is True and feature["enabled"] is True
     assert normal["hostCache"]["key"] != enabled["hostCache"]["key"]
     local = check("--scenario", scenario, "--ruvis-path", renderer)
     active = check("--scenario", scenario, "--ruvis-path", renderer, "--complex-scripts")
-    for expected, report in [(False, local), (True, active)]:
+    for report in (local, active):
         assert report["checkMode"] == "scenario" and len(report["steps"]) == 3
         host = report["toolchain"]["host"]
-        assert host["complexScripts"]["enabled"] is expected
+        assert host["complexScripts"]["enabled"] is True
         assert host["complexScripts"]["available"] is True
         assert any(p["name"] == "ruvue_view" and p["matchesCli"] for p in host["packages"])
     assert local["hostCache"]["key"] != active["hostCache"]["key"]

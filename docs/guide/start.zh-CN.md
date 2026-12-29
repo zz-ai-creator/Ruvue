@@ -4,6 +4,8 @@
 
 ## 仓库示例
 
+当前开发版使用仓库内 `vendor/ruvis` 的 Ruvis 快照，内嵌 ICU 数据。CLI 在生成宿主前核对源码指纹。该快照尚无对应的公开发行包。
+
 在仓库根目录操作。准备稳定版 Rust、Cargo 和平台链接器。Windows 使用 MSVC 工具链，并安装带 Windows SDK 的 Visual Studio C++ 构建工具。首次拉取依赖需要联网。将构建后的 `target/debug` 目录加入 PATH，便于执行后续命令。
 
 ```sh
@@ -25,4 +27,4 @@ ruvue run --watch
 ```
 
 由 `Cargo.toml` 管理依赖和入口。工作区内用 `-p NAME` 选择包。直接使用 `ruvue::prepared!()` 时，修改源码后先运行 `ruvue prepare`，再运行 Cargo。参见 [Rust 工程](../../examples/rust-app)和 [CLI](../cli.zh-CN.md)。
-默认从 crates.io 解析 Ruvis 0.2.6。本地联调按优先级读取 `--ruvis-path`、清单相对路径 `ruvis-path`、`RUVIS_PATH`。指定错误路径会直接失败。相邻仓库不参与自动查找。
+显式指定 Ruvis 路径时，CLI 依次读取 `--ruvis-path`、相对于清单的 `ruvis-path` 和 `RUVIS_PATH`。请使用与开发版指纹匹配的快照。

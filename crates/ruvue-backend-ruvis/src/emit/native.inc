@@ -1,7 +1,7 @@
 fn native_desktop(size: (u32, u32), smoke: bool) {
     let mut scene = Scene::new(size.0, size.1, 1.).unwrap();
-    #[cfg(feature = "gles")]
-    scene.prefer_angle(true);
+    #[cfg(feature = "gpu")]
+    scene.prefer_gpu(true);
     let mut live = Live::new();
     let wake=std::sync::Arc::new(std::sync::OnceLock::<ruvis::desktop::Wake>::new());
     let endpoint=wake.clone();
@@ -30,7 +30,7 @@ fn native_desktop(size: (u32, u32), smoke: bool) {
         move |_, _stats, w| {
             let pending = presented.borrow().0.images.pending();
             if wake.get().is_none() && wake.set(w.clone()).is_ok() && pending {w.update(Vec::new);}
-            #[cfg(feature = "gles")]
+            #[cfg(feature = "gpu")]
             require_hardware(_stats);
             if smoke && !pending {
                 w.close();

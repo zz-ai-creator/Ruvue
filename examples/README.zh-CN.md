@@ -188,8 +188,8 @@ ruvue test examples/events/Events.rv --engine quickjs --scenario examples/events
 
 ## 专项示例
 
-原有回归夹具保留对应脚本引擎。录制器覆盖计时器和 JS 导入，设置和排版验证脚本组件。原生桥接、位图、外部帧和纹理示例需要相应生产者或平台环境。
+原有回归夹具保留对应脚本引擎。录制器覆盖计时器和 JS 导入，设置和排版验证脚本组件。原生桥接和外部帧示例需要相应生产者或平台环境。位图重挂示例只提交一帧，重新挂载后仍可显示该帧。
 
-[Recorder](recorder/Recorder.rv) · [JS](recorder-js/Recorder.rv) · [Settings](settings/Settings.rv) · [Typography](typography) · [Bridge](native-bridge) · [Bitmap](bitmap) · [Surface](surface) · [Texture](texture) · [Packages](source-packages) · [CSS UI](../docs/compatibility/libraries.zh-CN.md)
+[Recorder](recorder/Recorder.rv) · [JS](recorder-js/Recorder.rv) · [Settings](settings/Settings.rv) · [Typography](typography) · [Bridge](native-bridge) · [Bitmap](bitmap) · [Surface](surface) · [位图重挂](bitmap-toggle) · [Packages](source-packages) · [CSS UI](../docs/compatibility/libraries.zh-CN.md)
 
 [分发说明](../docs/licensing.zh-CN.md) · [MITNC-1.0](../LICENSE)

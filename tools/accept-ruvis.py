@@ -183,7 +183,7 @@ def sample(proc, ready, rows):
 
 
 def integration():
-    source = Path(os.environ.get("RUVIS_PATH", "../Ruvis"))
+    source = Path(os.environ.get("RUVIS_PATH", "vendor/ruvis"))
     if (source / "crates/ruvis").is_dir():
         source = source / "crates/ruvis"
     for app in ("Layout", "Settings", "Recorder"):

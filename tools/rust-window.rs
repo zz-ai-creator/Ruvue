@@ -29,9 +29,9 @@ impl Index {
             last: self.last,
             ..Self::default()
         };
-        for (Key(site, key, epoch), generation, label) in items {
-            let path = (site, key);
-            let version = (epoch, generation);
+        for (key, generation, label) in items {
+            let path = (key.0, key.row().clone());
+            let version = (key.epoch(), generation);
             let id = match self.ids.get(&path) {
                 Some((old, id)) if old == &version => *id,
                 _ => {
@@ -48,18 +48,22 @@ impl Index {
         Ok(result)
     }
 
-    fn project(&self, live: &Live, model: &Model) -> Self {
-        let plan = live.plan(model, None).unwrap();
-        self.next(plan.into_iter().filter(|d| !d.key.1.is_empty()).map(|d| {
-            assert!(d.inline.is_empty() && d.classes == 0 && d.sections.is_empty());
-            (d.key, d.generation, d.text.unwrap())
-        }))
+    fn project(&self, live: &Live, scene: &Scene, model: &Model) -> Self {
+        let plan = live.plan(scene, model, None, None, None).unwrap();
+        self.next(
+            plan.into_iter()
+                .filter(|d| !d.key.row().is_empty())
+                .map(|d| {
+                    assert!(d.inline.is_empty() && d.classes == 0 && d.sections.is_empty());
+                    (d.key, d.generation, d.text.unwrap())
+                }),
+        )
         .unwrap()
     }
 }
 
 fn check_ids() {
-    let row = |site, epoch| (Key(site, "key".into(), epoch), None, String::new());
+    let row = |site, epoch| (Key::new(site, "key".into(), epoch), None, String::new());
     let old = Index::default()
         .next([row(1, 0), row(2, 0)].into_iter())
         .unwrap();
@@ -69,9 +73,8 @@ fn check_ids() {
     );
     let next = old.next([row(2, 0), row(1, 1)].into_iter()).unwrap();
     assert_eq!(next.heights, [(2, HEIGHT), (3, HEIGHT)]);
-    let changed = old
-        .next([(Key(1, "key".into(), 0), Some("new".into()), String::new())].into_iter())
-        .unwrap();
+    let updated = (Key::new(1, "key".into(), 0), Some("new".into()), String::new());
+    let changed = old.next([updated].into_iter()).unwrap();
     assert_eq!(changed.heights, [(3, HEIGHT)]);
     let empty = next.next(std::iter::empty()).unwrap();
     assert!(empty.ids.is_empty() && empty.labels.is_empty());
@@ -100,7 +103,7 @@ fn viewport(live: &Live, scene: &Scene) -> ui::Handle {
 
 impl Window {
     fn mount(live: &mut Live, scene: &mut Scene, model: &mut Model) -> Self {
-        let index = Index::default().project(live, model);
+        let index = Index::default().project(live, scene, model);
         let sites: Vec<_> = live
             .specs
             .iter()
@@ -126,9 +129,17 @@ impl Window {
             .variant;
         let t = &live.specs[site];
         let size = scene.logical_size();
-        let variant = (t.select)(style_group(false, size, model.switches, 0), parent, 0);
+        let theme = usize::from(t.system && scene.appearance() == ui::Appearance::Dark);
+        let group = style_group(
+            live.reduce_motion && t.motion_sensitive,
+            t.viewport_sensitive,
+            scene,
+            model.switches,
+            theme,
+        );
+        let variant = (t.select)(group, parent, 0);
         let (style, text, extra) = (t.style)(variant, size);
-        let Extras::Text(font, visible) = extra else {
+        let Extras::Text(font, visible, ..) = extra else {
             panic!("expected text style")
         };
         assert_eq!(style.size.height, ui::taffy::style_helpers::length(HEIGHT));
@@ -156,10 +167,10 @@ impl Window {
         let delta = model.changes.take();
         if !delta.structural && !delta.indices.is_empty() {
             let mut updates = Vec::new();
-            let changed = live.plan(model, Some(&delta)).unwrap();
-            for d in changed.into_iter().filter(|d| !d.key.1.is_empty()) {
-                let (version, id) = &data.ids[&(d.key.0, d.key.1)];
-                assert_eq!(*version, (d.key.2, d.generation));
+            let changed = live.plan(scene, model, Some(&delta), None, None).unwrap();
+            for d in changed.into_iter().filter(|d| !d.key.row().is_empty()) {
+                let (version, id) = &data.ids[&(d.key.0, d.key.row().clone())];
+                assert_eq!(*version, (d.key.epoch(), d.generation));
                 let id = *id;
                 let value = d.text.unwrap();
                 if let Some(row) = scene.keyed_row(h, id) {
@@ -170,7 +181,7 @@ impl Window {
             scene.apply(updates).unwrap();
             return;
         }
-        let next = data.project(live, model);
+        let next = data.project(live, scene, model);
         scene.update_keyed(h, &next.heights).unwrap();
         // The mount callback is not invoked for a retained key.
         let mut changes = Vec::new();
@@ -221,8 +232,8 @@ fn report(stats: &ui::Stats) -> Json {
 // Drive each wheel event before layout. present_time ends at the desktop
 // backend's successful present, and does not include display scan-out.
 fn present(mut scene: Scene, area: ui::Handle, gpu: bool) {
-    #[cfg(feature = "angle")]
-    scene.prefer_angle(gpu);
+    #[cfg(feature = "gpu")]
+    scene.prefer_gpu(gpu);
     let count = active();
     let bottom = (count - 10) as f64 * 24.;
     let targets = [
@@ -263,8 +274,9 @@ fn present(mut scene: Scene, area: ui::Handle, gpu: bool) {
             let mut r = report(stats);
             r["top"] = json!(scene.scroll_range(area).unwrap().0);
             r["presentMs"] = json!(stats.present_time.unwrap().as_secs_f64() * 1000.);
-            #[cfg(feature = "angle")]
+            #[cfg(feature = "gpu")]
             if gpu {
+                assert!(stats.hardware_accelerated(), "GPU presentation required");
                 r["renderer"] = json!(stats.gpu_renderer);
                 r["fallback"] = json!(stats.gpu_fallback);
             }
@@ -292,16 +304,24 @@ pub(super) fn run() {
     let scale: f32 = args[2].parse().unwrap();
     let verify = args[4] == "verify";
     let start = Instant::now();
-    let mut scene = Scene::new((360. * scale) as u32, (280. * scale) as u32, scale).unwrap();
+    let size = ((360. * scale) as u32, (280. * scale) as u32);
+    let mut scene = scene_for_template(size);
+    if scale != 1. {
+        scene.resize(size.0, size.1, scale).unwrap();
+    }
     scene.set_render_timing(true);
     scene.set_appearance(if args[3] == "dark" {
         ui::Appearance::Dark
     } else {
         ui::Appearance::Light
     });
-    let mut bridge = Bridge::start(|| {}).unwrap();
-    bridge.settle().unwrap();
+    let (notify, progress) = std::sync::mpsc::sync_channel(1);
+    let mut bridge = Bridge::start(false, move || {
+        let _ = notify.try_send(());
+    })
+    .unwrap();
     let mut live = Live::new();
+    bridge.settle(&mut live, &mut scene, &progress).unwrap();
     let window = if windowed {
         Some(Window::mount(&mut live, &mut scene, &mut bridge.model))
     } else {
@@ -309,8 +329,21 @@ pub(super) fn run() {
         None
     };
     let area = viewport(&live, &scene);
-    if matches!(args[4].as_str(), "desktop" | "angle") {
-        present(scene, area, args[4] == "angle");
+    // Acknowledge only after either the full or the projected rows are in place.
+    let commit = |bridge: &mut Bridge, live: &mut Live, scene: &mut Scene| {
+        while bridge.session.worker.commit_view().unwrap() {
+            if bridge.settle(live, scene, &progress).unwrap() {
+                if let Some(w) = &window {
+                    w.update(live, &bridge.model, scene, area);
+                } else {
+                    live.sync(scene, &bridge.model).unwrap();
+                }
+            }
+        }
+    };
+    commit(&mut bridge, &mut live, &mut scene);
+    if matches!(args[4].as_str(), "software" | "gpu") {
+        present(scene, area, args[4] == "gpu");
         return;
     }
     let next = *live.listeners.keys().next().unwrap();
@@ -318,7 +351,7 @@ pub(super) fn run() {
     let fixed = live
         .order
         .iter()
-        .filter(|k| k.1.is_empty() && live.mounted[*k].handle != scene.root())
+        .filter(|k| k.row().is_empty() && live.mounted[*k].handle != scene.root())
         .count() as u64;
     let mut previous = HashMap::new();
     let mut input = std::io::stdin().lines();
@@ -389,12 +422,19 @@ pub(super) fn run() {
             let delta = to - scene.scroll_range(area).unwrap().0;
             scene.wheel((80. * scale) as i32, (120. * scale) as i32, delta);
         } else if req["change"] == true {
-            bridge.input(&live, next).unwrap();
-            bridge.settle().unwrap();
+            let action = scene.dispatch(ui::Input::Click(next));
+            bridge.keyboard(&live, &mut scene).unwrap();
+            if let Some(h) = action {
+                bridge.input(&live, h).unwrap();
+            }
+            bridge.settle(&mut live, &mut scene, &progress).unwrap();
             if let Some(w) = &window {
                 w.update(&live, &bridge.model, &mut scene, area);
             } else {
                 live.sync(&mut scene, &bridge.model).unwrap();
+            }
+            commit(&mut bridge, &mut live, &mut scene);
+            if !windowed {
                 // The ordinary list retains a numeric offset. Only the verification
                 // oracle applies the independently calculated top-key position.
                 if let Some(anchor) = req["anchor"].as_f64() {

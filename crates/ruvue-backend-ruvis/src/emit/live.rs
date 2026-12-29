@@ -3105,7 +3105,7 @@ pub(super) fn standalone(ui: &StaticUi) -> String {
     code
 }
 fn generate(ui: &StaticUi, links: &[Link]) -> String {
-    let mut out = runtime(ui, links, false);
+    let mut out = runtime(ui, links, false, false);
     append_templates(&mut out, ui, links);
     out
 }
@@ -3947,7 +3947,7 @@ const INLINE_STYLE_KEYS: &[&str] = &[
     "color",
 ];
 
-fn runtime(ui: &StaticUi, links: &[Link], shared: bool) -> String {
+fn runtime(ui: &StaticUi, links: &[Link], shared: bool, pooled: bool) -> String {
     let inset = ui
         .nodes
         .iter()
@@ -3969,7 +3969,7 @@ fn runtime(ui: &StaticUi, links: &[Link], shared: bool) -> String {
             format!(r#""{name}" => ui::OverlayCandidate {{ side: ui::OverlaySide::{side}, align: ui::OverlayAlign::{align} }},"#)
         })
         .collect::<String>();
-    let mut out = include_str!("runtime.inc").replace("// @overlay_candidates", &candidates).replace("// @client_bounds",include_str!("client_bounds.inc")).replace("// @transform_values",include_str!("../style/motion/operation.rs")).replace("// @relative_parser",ruvue_css::RELATIVE_GRADIENT_SOURCE).replace("/* @inline_style_keys */", &format!("{INLINE_STYLE_KEYS:?}")).replace("// @native_order_methods",include_str!("native_order.inc")).replace("// @html_popovers",include_str!("popover.inc")).replace("// @css_motion", &format!("{data}\n{}",include_str!("motion.inc"))).replace(
+    let mut out = include_str!("runtime.inc").replace("\r\n", "\n").replace("// @mount_table",include_str!("mount_table.inc")).replace("// @fixed_bindings",include_str!("fixed.inc")).replace("// @overlay_candidates", &candidates).replace("// @client_bounds",include_str!("client_bounds.inc")).replace("// @transform_values",include_str!("../style/motion/operation.rs")).replace("// @relative_parser",ruvue_css::RELATIVE_GRADIENT_SOURCE).replace("/* @inline_style_keys */", &format!("{INLINE_STYLE_KEYS:?}")).replace("// @native_order_methods",include_str!("native_order.inc")).replace("// @html_popovers",include_str!("popover.inc")).replace("// @css_motion", &format!("{data}\n{}",include_str!("motion.inc"))).replace(
         "// @apply_inset_outline",
         if shared || inset {
             r#"
@@ -4042,14 +4042,13 @@ fn runtime(ui: &StaticUi, links: &[Link], shared: bool) -> String {
         out.push_str(include_str!("images.inc"));
         out = out.replace(
             "// @image_sync",
-            "self.images.sync(scene, &self.mounted, self.specs)?;",
+            "if self.fixed.is_none() || !self.images.slots.is_empty() {self.images.sync(scene, &self.mounted, self.specs)?;}",
         );
     } else {
         out.push_str(include_str!("no_images.inc"));
     }
     if links.iter().any(|l| l.surface.is_some()) {
         out.push_str(include_str!("surface_target.inc"));
-        out.push_str(include_str!("surface_texture.inc"));
         let mut effects = String::new();
         for (i, node) in ui.nodes.iter().enumerate() {
             for (variant, style) in node.live_styles.iter().enumerate() {
@@ -4106,10 +4105,10 @@ impl Live {
             )
             .replace(
                 "// @surface_state",
-                "texture_keys:BTreeSet<Key>, surface_ids: BTreeMap<Key,(u64,usize)>, bitmap_readers:BTreeMap<Key,ruvue_runtime::surface::BitmapReader>,",
+                "surface_ids: BTreeMap<Key,(u64,usize)>, bitmap_readers:BTreeMap<Key,ruvue_runtime::surface::BitmapReader>,",
             )
-            .replace("// @surface_init", "texture_keys:Default::default(),surface_ids:Default::default(),bitmap_readers:Default::default(),")
-            .replace("/* @has_bitmaps */ false", "!self.bitmap_readers.is_empty() || !self.texture_keys.is_empty()")
+            .replace("// @surface_init", "surface_ids:Default::default(),bitmap_readers:Default::default(),")
+            .replace("/* @has_bitmaps */ false", "!self.bitmap_readers.is_empty()")
             .replace("// @surface_bitmaps",include_str!("surface_bitmap.inc"))
             .replace(
                 "// @surface_sync",
@@ -4120,32 +4119,86 @@ impl Live {
     if shared || styles().any(|style| style.shadows.len() > 1) {
         out = out.replace(
             "// @apply_box_shadows",
-            "scene.set_box_shadows(h, _layers).map_err(err)?;",
+            "if !fresh || !_layers.is_empty() { scene.set_box_shadows(h, _layers).map_err(err)?; }",
         );
     }
     if shared || styles().any(|style| style.has_side_colors()) {
         out = out.replace(
             "// @apply_border_colors",
-            "scene.set_border_colors(h, _colors).map_err(err)?;",
+            "if !fresh || _colors.is_some() { scene.set_border_colors(h, _colors).map_err(err)?; }",
         );
     }
     if shared || styles().any(|style| style.visible_overflow.contains(&true)) {
         out = out.replace(
             "// @apply_overflow_visible",
-            "scene.set_overflow_visible(h, _visible[0], _visible[1]).map_err(err)?;",
+            "if !fresh || _visible[0] || _visible[1] { scene.set_overflow_visible(h, _visible[0], _visible[1]).map_err(err)?; }",
         );
     }
     if shared {
-        // Dynamic bindings belong to the occurrence. Share only decoded paint
-        // and variant tables; a new document creates a new set of blocks.
+        // An immutable row keeps its parent locally and can share all
+        // remaining fields when both the binding and row metadata agree.
         let (head, rest) = out.split_once("// @template_options").unwrap();
         let (options, tail) = rest.split_once("\n}").unwrap();
+        // The archive identifies the entire binding record except for
+        // the occurrence's source offset and its dynamic text slot.
+        let (head, extra) = if pooled {
+            let (prefix, rest) = head.split_once("// @binding_fields").unwrap();
+            let (group, suffix) = rest.split_once("block: &'static TemplateBlock,").unwrap();
+            let (before, prefix) = prefix.split_once("struct Template {").unwrap();
+            let prefix = format!("struct Template {{{prefix}")
+                .replace("    parent: Option<usize>,", "")
+                .replace("    text: Option<&'static str>,", "")
+                .replace("    literal_text: Option<usize>,", "")
+                .replace(
+                    "    query_classes: ViewTable<(&'static str,usize,usize)>,",
+                    "",
+                )
+                .replace(
+                    "struct Template {",
+                    r#"struct Template {
+    parent: Option<usize>,
+    text: Option<&'static str>,
+    literal_text: Option<usize>,
+    query_classes: QueryClasses,
+    attrs: std::rc::Rc<TemplateAttrs>,
+}
+impl std::ops::Deref for Template {
+    type Target = TemplateAttrs;
+    fn deref(&self) -> &TemplateAttrs { &self.attrs }
+}
+struct TemplateAttrs {"#,
+                );
+            (format!("{before}{prefix}{suffix}"), group)
+        } else {
+            (head.to_string(), "")
+        };
+        let fields = if pooled {
+            format!(
+                r#"options: std::rc::Rc<TemplateOptions>,
+}}
+impl std::ops::Deref for TemplateAttrs {{
+    type Target = TemplateOptions;
+    fn deref(&self) -> &Self::Target {{ &self.options }}
+}}
+struct TemplateOptions {{
+    block: std::rc::Rc<TemplateBlock>,
+    {extra}{options}"#
+            )
+        } else {
+            format!("block: std::rc::Rc<TemplateBlock>,{options}")
+        };
+        let head = if pooled {
+            head.replace(
+                "impl std::ops::Deref for Template {\n    type Target=TemplateBlock;",
+                "impl std::ops::Deref for TemplateOptions {\n    type Target=TemplateBlock;",
+            )
+        } else {
+            head
+        };
         out = format!(
             "{}}}{tail}",
-            head.replace("// @instance_options", options).replace(
-                "block: &'static TemplateBlock",
-                "block: std::rc::Rc<TemplateBlock>"
-            )
+            head.replace("block: &'static TemplateBlock,", "")
+                .replace("// @instance_options", &fields)
         );
     } else {
         out = out.replace(

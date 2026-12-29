@@ -9,11 +9,24 @@ fn main() {
     };
     let size = (dim("--width", SIZE.0), dim("--height", SIZE.1));
     #[cfg(feature = "script")]
-    run_desktop(size, move |_, _, wake, view| {
-        if smoke && !view.live.images.pending() {
-            wake.close();
-        }
-    });
+    {
+        // Avoid tearing down the native target while the initial frame's
+        // observer registrations are in flight. Do not wait for animations
+        // to stop before ending a smoke run.
+        let mut first = true;
+        run_desktop(size, move |_, _, wake, view| {
+            if smoke && !view.live.images.pending() {
+                if first && (view.bridge.session.worker.busy()
+                    || view.bridge.routes.interested(view.bridge.app.pending_web_sources()))
+                {
+                    first = false;
+                    wake.update(Vec::new);
+                } else {
+                    wake.close();
+                }
+            }
+        });
+    }
     #[cfg(not(feature = "script"))]
     native_desktop(size, smoke);
 }

@@ -91,6 +91,24 @@ def backend(message):
     return "style/" + key
 
 
+def shared_trace(path):
+    """One parse has one stderr trace. Cross-check it against the structured check."""
+    if any((path / name).exists() for name in ("check.log", "emit.log")):
+        raise ValueError(f"Mixed import traces in {path}")
+    log = (path / "compile.log").read_bytes()
+    check = json.loads((path / "check.out").read_bytes())
+    if check.get("ok") is not True or check.get("checkMode") != "full":
+        raise ValueError(f"Missing full check in {path}")
+    structured = Counter(
+        f"warning: {d['file']}:{d['byte']}: {d['message']}"
+        for d in check["diagnostics"] if d["code"] == "RV9102" and d["severity"] == "warning"
+    )
+    observed = Counter(line for line in log.decode().splitlines() if line.startswith("warning:"))
+    if structured != observed:
+        raise ValueError(f"CSS trace and JSON diagnostics disagree in {path}")
+    return log
+
+
 def audit(folder, legacy=False):
     rows = json.loads((folder / "summary.json").read_bytes())
     cases = defaultdict(dict)
@@ -99,8 +117,11 @@ def audit(folder, legacy=False):
         case = row["case"]
         path = folder / case
         css = (path / "library.css").read_bytes()
-        log = (path / "emit.log").read_bytes()
-        assert log == (path / "check.log").read_bytes(), case
+        if (path / "compile.log").is_file():
+            log = shared_trace(path)
+        else:
+            log = (path / "emit.log").read_bytes()
+            assert log == (path / "check.log").read_bytes(), case
         events = []
         warnings = 0
         expected = [0, 0]

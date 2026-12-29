@@ -1,8 +1,24 @@
 """Desktop probe contract tests. No window or GPU is required."""
 import json
+from pathlib import Path
+import runpy
 import unittest
 
 from desktop import COUNTS, collect, phase_stats, summarize
+
+
+class TimelineRenderer(unittest.TestCase):
+    def test_cpu_and_gpu_frame_counters(self):
+        probe = runpy.run_path(str(Path(__file__).resolve().parents[1] / "check-timeline-window.py"))
+        device = probe["device"]
+        hardware = "Device #17"
+        self.assertEqual(device({"gpu": [None, 0, 0]}, "software"), "software")
+        self.assertEqual(device({"gpu": [hardware, 3, 0]}, "gpu"), hardware)
+        for backend, counters in [("software", [hardware, 1, 0]), ("gpu", [None, 0, 0]),
+                                  ("gpu", [hardware, 0, 0]), ("gpu", [hardware, 3, 16]),
+                                  ("gpu", ["   ", 3, 0])]:
+            with self.subTest(backend=backend, counters=counters), self.assertRaises(AssertionError):
+                device({"gpu": counters}, backend)
 
 
 def events():
@@ -64,18 +80,18 @@ class DesktopTests(unittest.TestCase):
         self.assertIsNone(summary["phases"]["recovery"]["cpuPercent"])
         self.assertEqual(summary["phases"]["recovery"]["resourceSamples"], 0)
 
-    def test_reject_fallback_or_software_emulation(self):
+    def test_gpu_name_is_opaque_but_nonempty_and_fallback_is_rejected(self):
         rows = list(events())
-        rows[0].update(renderer="gles", gpu="ANGLE (Direct3D11)")
-        self.assertEqual(replay(rows, renderer="gles")["ready"]["renderer"], "gles")
-        for gpu in ("Microsoft Basic Render Driver Direct3D11", "WARP Direct3D11", None, ""):
+        rows[0].update(renderer="gpu", gpu="Device #17")
+        self.assertEqual(replay(rows, renderer="gpu")["ready"]["renderer"], "gpu")
+        for gpu in (None, "", "   ", 3):
             rows[0]["gpu"] = gpu
             with self.assertRaises(ValueError):
-                replay(rows, renderer="gles")
-        rows[0]["gpu"] = "ANGLE (Direct3D11)"
+                replay(rows, renderer="gpu")
+        rows[0]["gpu"] = "Device #17"
         rows[3]["gpuFallback"] = "device lost"
         with self.assertRaises(ValueError):
-            replay(rows, renderer="gles")
+            replay(rows, renderer="gpu")
 
     def test_reject_bad_measurements(self):
         for index, change in [(0, {"debug": True}), (0, {"scale": 2}),

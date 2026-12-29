@@ -1,0 +1,344 @@
+[package]
+name = "ruvis"
+version = "0.2.6"
+edition.workspace = true
+rust-version.workspace = true
+license-file = "LICENSE"
+repository.workspace = true
+readme.workspace = true
+description = "Retained UI engine for Rust with layout, text, accessibility, software rendering and optional GPU backends"
+keywords = ["gui", "ui", "rendering", "geometry", "no-std"]
+categories = ["gui", "no-std"]
+include = ["src/**/*.rs", "src/api.md", "examples/**", "tests/**", "LICENSE", "LICENSE-Skia", "Cargo.toml"]
+
+[package.metadata.ruvis.capabilities]
+positioned-paint = 1
+positioned-stacking = 1
+compositing-hint = 1
+native-indicator = 1
+border-paint = 1
+unnamed-separator = 1
+separator-click = 1
+aria-owns = 1
+accessible-selected = 1
+carousel = 1
+semantic-ancestor = 1
+inspector-provider = 1
+motion-tracks = 1
+motion-translate3d-zero = 1
+listener-lifecycle = 1
+list-navigation = 1
+keyed-patches = 1
+resource-budgets = 2
+row-transactions = 1
+lazy-rows = 1
+raw-input = 1
+activation-preview = 1
+clipboard-preview = 1
+node-parent = 1
+element-behavior = 1
+popup-events = 1
+drag-events = 1
+drag-effects = 1
+drag-empty = 1
+selection-events = 1
+edit-preview = 1
+motion-events = 1
+click-settings = 1
+activation-modifiers = 1
+physical-key-listener = 1
+clip-bounds = 1
+layout-boxes = 1
+intersection-geometry = 1
+element-blur = 1
+aria-busy = 1
+aria-sort = 1
+grid-aria-sort = 1
+toolbar = 1
+list-box = 1
+active-descendant = 1
+controlled-active-descendant = 1
+editable-combobox = 1
+grid-button = 1
+data-grid = 1
+data-grid-selection = 1
+grid-zero = 1
+tree = 1
+border-pattern = 1
+background-image = 1
+note = 1
+accessible-disabled = 1
+search-box = 1
+search-clear = 1
+button-activation = 1
+link-activation = 1
+focus-eligibility = 1
+inert = 1
+motion-max-height = 1
+overlay-trap-focus = 1
+overlay-tab = 1
+overlay-tab-anchor = 1
+overlay-top-start = 1
+overlay-cross-offset = 1
+overlay-gap = 1
+backdrop-focus = 1
+tab-origin = 1
+tab-origin-before = 1
+tab-origin-end = 1
+disabled-blur = 1
+composing-key-decision = 1
+composing-key-route = 1
+composing-key-preview = 1
+composition-cancel-replacement = 1
+composition-before-focus = 1
+composition-focus-transfer = 1
+composition-start = 1
+drag-move-preview = 1
+preedit-offsets = 1
+editor-value = 1
+key-value-request = 1
+key-value-requests = 1
+scroll-navigation = 1
+scroll-width = 1
+client-size = 1
+input-columns = 1
+editor-metrics = 1
+reparent = 1
+empty-text-collapse = 1
+inline-prefix = 1
+inline-prefix-sources = 1
+paragraph-direction = 1
+fixed-table = 1
+fixed-table-widths = 1
+retained-hover = 1
+style-press = 1
+modal-restore-focus = 1
+alert-dialog = 1
+overlay-pixel-snap = 1
+clip-polygon = 1
+overlay-manual = 1
+keyboard-escape = 1
+scroll-chain-axes = 1
+visibility = 1
+inline-context = 1
+gpu-effects = 1
+gpu-startup = 2
+skia-gpu = 1
+layer-effects = 1
+relative-background = 1
+relative-mask = 1
+underline-style = 1
+top-layer = 1
+display-contents = 1
+size-containment = 1
+paragraph-style = 1
+skia-paragraph = 1
+text-language = 1
+run-styles = 1
+run-typography = 1
+inline-direction = 1
+inline-bidi = 1
+run-paragraphs = 1
+text-input = 1
+editor-window = 1
+editor-selectable = 1
+editor-typography = 1
+text-background = 1
+event-coordinates = 1
+drag-source-modifiers = 1
+file-picker = 1
+slider = 1
+text-effects = 1
+system-environment = 1
+pointer-events = 1
+pointer-group-gestures = 1
+pointer-group-drag = 1
+overlay-point = 1
+overlay-physical-placement = 1
+overlay-candidates = 1
+scroll-events = 1
+frame-callbacks = 1
+desktop-events = 1
+
+[package.metadata.docs.rs]
+all-features = true
+default-target = "x86_64-pc-windows-msvc"
+targets = ["x86_64-unknown-linux-gnu", "aarch64-apple-darwin"]
+
+[features]
+skia-cpu = ["dep:skia-safe", "dep:bytemuck"]
+skia-renderer = ["skia-glyphs"]
+skia-glyphs = ["skia-cpu"]
+inspector-live = ["inspector", "window", "dep:getrandom"]
+inspector = ["ui-core", "dep:serde_json"]
+complex-scripts = ["ui"]
+authoring = ["ui", "dep:moxcms"]
+animation = ["webp"]
+apng = ["animation", "png", "dep:image", "image/png"]
+avif = ["animation", "dep:avif-rust"]
+media = ["ui", "apng", "avif"]
+default = []
+texture = []
+# Portable request. Backend choice is private to Ruvis.
+gpu = ["skia-gpu"]
+skia-gpu = ["desktop", "vulkan"]
+vulkan = ["window", "ruvis-skia/native"]
+text-input = ["ui-core"]
+large-editor = ["text-input"]
+ui = ["text-input", "svg", "png", "jpeg", "webp"]
+ui-core = ["skia-renderer", "skia-safe/textlayout", "skia-safe/embed-icudtl", "dep:unicode-bidi", "dep:taffy", "dep:unicode-segmentation"]
+svg = ["ui-core", "dep:roxmltree", "skia-safe/svg"]
+skia-webp = ["webp"]
+skia-bundle = ["skia-webp", "svg", "skia-safe/ganesh", "skia-safe/vulkan", "skia-safe/textlayout", "skia-safe/embed-icudtl"]
+png = ["ui-core"]
+jpeg = ["ui-core", "skia-safe/jpeg"]
+webp = ["ui-core", "skia-safe/webp"]
+desktop = ["window", "ui", "clipboard-files", "clipboard-image", "accessibility"]
+window = ["ui-core", "dep:ruvis-surface-win", "dep:winit", "dep:softbuffer"]
+clipboard = ["window", "dep:arboard", "dep:clipboard-win"]
+clipboard-files = ["clipboard"]
+clipboard-image = ["clipboard", "arboard/image-data"]
+accessibility = ["window", "dep:accesskit", "dep:accesskit_winit", "dep:accesskit_windows"]
+
+[target.'cfg(not(windows))'.dependencies]
+arboard = { version = "3.7", optional = true, default-features = false }
+accesskit_winit = { version = "0.34.3", optional = true }
+
+[target.'cfg(windows)'.dependencies]
+clipboard-win = { version = "5.5", features = ["std"], optional = true }
+ruvis-surface-win = { path = "../ruvis-surface-win", version = "=0.1.2", optional = true }
+accesskit_windows = { package = "ruvis-accesskit-windows", path = "../../vendor/accesskit_windows", version = "=0.35.3", optional = true }
+[target.'cfg(any(windows, target_os = "linux", target_os = "macos"))'.dependencies]
+ruvis-skia = { path = "../ruvis-skia", version = "=0.1.0", optional = true }
+
+[target.'cfg(all(target_os = "linux", not(target_env = "ohos")))'.dependencies]
+# Resolve system Fontconfig at runtime for cross builds without a host sysroot.
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+getrandom = { version = "0.4", optional = true }
+
+[dependencies]
+skia-safe = { version = "=0.157.0", optional = true }
+bytemuck = { version = "1", optional = true }
+serde_json = { version = "1", optional = true }
+roxmltree = { version = "0.21", optional = true }
+moxcms = { version = "0.8", optional = true }
+avif-rust = { version = "0.3", optional = true }
+image = { version = "0.25", default-features = false, optional = true }
+unicode-segmentation = { version = "1.14", optional = true }
+accesskit = { version = "0.25.2", optional = true }
+taffy = { version = "0.16.1", optional = true, features = ["block_layout", "float_layout", "flexbox_balance"] }
+unicode-bidi = { version = "0.3.18", optional = true }
+winit = { version = "0.30.13", optional = true, default-features = false, features = ["rwh_06", "x11", "wayland", "wayland-dlopen"] }
+softbuffer = { version = "0.4.8", optional = true }
+
+[[example]]
+name = "paint_stress"
+required-features = ["ui"]
+
+[[example]]
+name = "paint_bench"
+required-features = ["ui"]
+
+[[example]]
+name = "path_frames"
+required-features = ["ui"]
+
+[[example]]
+name = "drawing"
+required-features = ["desktop"]
+
+[[example]]
+name = "gallery"
+required-features = ["authoring"]
+
+[[example]]
+name = "authoring"
+required-features = ["authoring"]
+
+[[example]]
+name = "window_lifecycle"
+required-features = ["desktop"]
+
+[[example]]
+name = "transfer"
+required-features = ["desktop"]
+
+[[example]]
+name = "language_layout"
+required-features = ["ui"]
+
+[[example]]
+name = "grid"
+required-features = ["desktop"]
+
+[[example]]
+name = "vectors"
+required-features = ["desktop"]
+
+[[example]]
+name = "settings"
+required-features = ["desktop"]
+[[example]]
+name = "trace"
+required-features = ["ui"]
+
+[[example]]
+name = "frame"
+required-features = ["window"]
+
+[[example]]
+name = "windows"
+required-features = ["desktop"]
+
+[[example]]
+name = "controls"
+required-features = ["ui"]
+
+[[example]]
+name = "skia_gpu"
+required-features = ["skia-gpu"]
+
+[[example]]
+name = "baseline"
+required-features = ["ui"]
+
+[[example]]
+name = "web_settings"
+required-features = ["ui"]
+
+[[example]]
+name = "effect_matrix"
+required-features = ["ui"]
+
+[[example]]
+name = "canvas_matrix"
+required-features = ["ui"]
+
+[[example]]
+name = "motion"
+required-features = ["desktop"]
+
+[[example]]
+name = "restore"
+required-features = ["desktop"]
+
+[[example]]
+name = "window_events"
+required-features = ["desktop"]
+
+[[example]]
+name = "inspector"
+required-features = ["inspector"]
+
+[[example]]
+name = "live_inspector"
+required-features = ["inspector-live"]
+
+[[example]]
+name = "editor_matrix"
+required-features = ["ui", "large-editor"]
+
+[[example]]
+name = "primitive_parity"
+required-features = ["ui"]

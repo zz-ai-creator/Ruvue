@@ -12,7 +12,7 @@ const FRAMEWORK: &[&str] = &[
     "ruvue-css",
     "ruvue-compiler",
 ];
-const TEXT: &[&str] = &["ruvis", "parley", "parley_engine", "icu_segmenter"];
+const TEXT: &[&str] = &["ruvis", "skia-safe", "skia-bindings"];
 
 pub fn application(o: &Options) -> Value {
     let lock = o.project.as_ref().map(|p| p.workspace.join("Cargo.lock"));
@@ -66,7 +66,7 @@ pub fn host(messages: impl Iterator<Item = Value>) -> Value {
             continue;
         };
         let name = target.replace('_', "-");
-        if !FRAMEWORK.contains(&name.as_str()) && !TEXT.contains(&target) {
+        if !FRAMEWORK.contains(&name.as_str()) && !TEXT.contains(&name.as_str()) {
             continue;
         }
         let Some(id) = msg["package_id"].as_str() else {
@@ -78,12 +78,13 @@ pub fn host(messages: impl Iterator<Item = Value>) -> Value {
         let source = id.split_once('+').map(|(scheme, _)| scheme);
         let mut record = json!({"name":target,"version":version,"source":source,
             "matchesCli":if FRAMEWORK.contains(&name.as_str()) {version.map(|v|v==CLI)} else {None}});
-        if matches!(target, "ruvis" | "parley" | "parley_engine") {
-            record["complexScripts"] = json!(
-                msg["features"]
-                    .as_array()
-                    .map(|fs| fs.iter().any(|v| v == "complex-scripts"))
-            );
+        if matches!(target, "skia_safe" | "skia_bindings") {
+            record["features"] = msg["features"].clone();
+            record["complexScripts"] = json!(msg["features"].as_array().map(|fs| {
+                ["textlayout", "embed-icudtl"]
+                    .iter()
+                    .all(|name| fs.iter().any(|v| v == name))
+            }));
         }
         if target == "ruvis" {
             record["features"] = msg["features"].clone();
@@ -92,8 +93,13 @@ pub fn host(messages: impl Iterator<Item = Value>) -> Value {
                 .and_then(|p| fs::read_to_string(p).ok())
                 .and_then(|s| s.parse::<toml::Table>().ok());
             record["offersComplexScripts"] = json!(manifest.map(|m| {
-                m.get("features")
-                    .is_some_and(|f| f.get("complex-scripts").is_some())
+                m.get("package")
+                    .and_then(|p| p.get("metadata"))
+                    .and_then(|m| m.get("ruvis"))
+                    .and_then(|r| r.get("capabilities"))
+                    .and_then(|c| c.get("skia-paragraph"))
+                    .and_then(toml::Value::as_integer)
+                    .is_some_and(|v| v >= 1)
             }));
         }
         packages.insert(id.to_string(), record);
@@ -109,16 +115,16 @@ pub fn host(messages: impl Iterator<Item = Value>) -> Value {
         }
     };
     let available = one("ruvis", "offersComplexScripts");
-    let enabled = one("parley_engine", "complexScripts");
-    let suggestion = match (enabled, available) {
-        (Some(true), _) => None,
-        (Some(false), Some(true)) => Some(
-            "Rebuild with --complex-scripts to include word and line segmentation dictionaries.",
+    let enabled = available
+        .zip(one("skia_safe", "complexScripts"))
+        .zip(one("skia_bindings", "complexScripts"))
+        .map(|((paragraph, safe), bindings)| paragraph && safe && bindings);
+    let suggestion = match enabled {
+        Some(true) => None,
+        Some(false) => Some(
+            "Check the Ruvis SkParagraph capability and the Skia textlayout and embed-icudtl features.",
         ),
-        (Some(false), Some(false)) => Some(
-            "Use --ruvis-path with a Ruvis checkout offering complex-scripts, then rebuild with --complex-scripts.",
-        ),
-        _ => Some("Inspect the active Ruvis and Parley dependencies with cargo tree -e features."),
+        None => Some("Inspect the active Ruvis and Skia dependencies with cargo tree -e features."),
     };
     json!({"packages":packages,"evidence":"compiler-artifact",
         "complexScripts":{"available":available,"enabled":enabled,"suggestion":suggestion,
@@ -153,11 +159,25 @@ version="0.2.2"
             json!({"reason":"compiler-artifact",
             "target":{"name":name},"features":features,"package_id":format!("registry+url#{name}@{ver}"),"fresh":true})
         };
-        let engine = artifact("parley_engine", "0.14.0", &["complex-scripts"]);
-        let v = host([artifact("ruvis", "0.2.2", &["ui"]), engine.clone()].into_iter());
-        assert_eq!(v["complexScripts"]["enabled"], true);
-        assert!(v["complexScripts"]["available"].is_null());
-        let v = host([artifact("parley_engine", "0.13.0", &[]), engine].into_iter());
-        assert!(v["complexScripts"]["enabled"].is_null());
+        let mut renderer = artifact("ruvis", "0.2.6", &["ui"]);
+        renderer["manifest_path"] = json!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../vendor/ruvis/crates/ruvis/Cargo.toml"
+        ));
+        let features = &["textlayout", "embed-icudtl"];
+        let safe = artifact("skia_safe", "0.157.0", features);
+        let bindings = artifact("skia_bindings", "0.157.0", features);
+        let report = |packages: Vec<Value>| host(packages.into_iter())["complexScripts"].clone();
+        let complete = report(vec![renderer.clone(), safe.clone(), bindings.clone()]);
+        assert_eq!(complete["enabled"], true);
+        assert_eq!(complete["runtimeVerified"], false);
+        assert!(report(vec![renderer.clone(), safe.clone()])["enabled"].is_null());
+        let external = artifact("skia_bindings", "0.157.0", &["textlayout"]);
+        assert_eq!(
+            report(vec![renderer.clone(), safe.clone(), external])["enabled"],
+            false
+        );
+        let other = artifact("skia_safe", "0.156.0", features);
+        assert!(report(vec![renderer, safe, other, bindings])["enabled"].is_null());
     }
 }

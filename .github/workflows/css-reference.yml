@@ -1,0 +1,57 @@
+name: Optional CSS reference
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/css-reference.yml'
+      - 'apps/cli/src/css_reference.rs'
+      - 'tools/css-reference/**'
+      - 'apps/cli/src/batch.rs'
+      - 'apps/cli/src/css_contract.rs'
+      - 'tools/css-compat/diagnostics.py'
+      - 'tools/css-compat/properties.*'
+      - 'tools/css-compat/run.py'
+      - 'tools/css-compat/audit_warnings.py'
+      - 'tools/css-compat/import_actions.py'
+      - 'tools/css-compat/import_batch.py'
+      - 'tools/css-compat/test_imports.py'
+      - 'apps/cli/src/ruvis.rs'
+      - 'apps/cli/src/project.rs'
+      - 'tools/css-compat/verify.py'
+      - 'tools/css-compat/stylo_preflight.py'
+      - 'tools/css-compat/test_diagnostics.py'
+
+permissions:
+  contents: read
+
+jobs:
+  stylo:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    env:
+      PYTHONUTF8: '1'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify isolation and build the CLI
+        shell: pwsh
+        run: |
+          $deps = cargo tree --locked --workspace --prefix none
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($deps -match '^stylo v') { throw 'Stylo in the core workspace' }
+          cargo build --locked -p ruvue-cli
+      - name: Compare shared compilation with independent check and emit
+        run: python tools/css-compat/test_imports.py target/debug/ruvue.exe
+      - name: Build the separate tool
+        run: cargo build --locked --release --manifest-path tools/css-reference/Cargo.toml
+      - name: Check diagnostics and computed values
+        run: python tools/css-reference/test_reference.py --cli target/debug/ruvue.exe
+      - name: Compare serial, resident and cached checks
+        run: >-
+          python tools/css-compat/test_diagnostics.py --cli target/debug/ruvue.exe
+          --stylo tools/css-reference/target/release/css-reference.exe --compare-properties

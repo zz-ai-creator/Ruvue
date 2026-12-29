@@ -30,7 +30,7 @@ Investigate common causes even within tolerance. Fix property handling, cascade,
 
 Ruvue owns single-file components, Vue-style templates, CSS Lite, static UI compilation, modules, diagnostics, CLI, engine selection and reactive script synchronization. A UI backend translates that description for its target engine.
 
-Ruvis is a standalone Rust native UI engine. It owns windows, retained nodes, live properties, layout, fonts, drawing, events, IME, accessibility, animation and damage tracking. Software and GPU rendering choices belong to Ruvis. Focus, pressed feedback, editing and scrolling run on the UI thread without waiting for JS.
+Ruvis is a standalone Rust native UI engine. It owns windows, retained nodes, live properties, layout, fonts, drawing, events, IME, accessibility, animation and damage tracking. Ruvue passes the acceleration preference through `Scene::prefer_gpu(bool)` and checks `Stats::hardware_accelerated()`. Ruvis selects the graphics backend, manages device and driver access and reports whether hardware acceleration is active. Focus, pressed feedback, editing and scrolling run on the UI thread without waiting for JS.
 
 The Ruvis adapter resolves component contracts, emits native views and maps state and events to Ruvis handles.
 
@@ -38,7 +38,7 @@ The Ruvis adapter resolves component contracts, emits native views and maps stat
 
 Define types, access, timing, layout results and failure cases before choosing syntax. Use familiar Vue or CSS forms where they fit. Isolate platform extensions and imported native components. Reject unsupported constructs at the source location.
 
-Keep the compiler and runtime cores in pure Rust. Select the UI backend, script engine and renderer independently. Ruvis will evaluate software rendering first. Add GPU support when measurements justify it.
+Keep the compiler and runtime cores in pure Rust. Select the UI backend, script engine and renderer independently. Software rendering is the default. Measure GPU performance on the target hardware.
 
 ## References and optimization
 

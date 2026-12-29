@@ -140,7 +140,18 @@ fn compact_and_debug_tables_agree() {
             serde_json::to_value(expected).unwrap()
         );
         let source = p.release_host(engine, "software", "desktop", "");
-        assert!(source.contains("rvui::decode_measured"));
+        assert!(source.contains("rvui::decode_shared_measured"));
+        assert!(source.contains("type Wire = rvui::SharedView;"));
+        assert!(source.contains("OnceLock<ViewTable<Template>>"));
+        assert!(!source.contains("document().nodes"));
+        for marker in [
+            "publish_focus",
+            "listener_eligible",
+            "can_cancel_composition",
+        ] {
+            assert!(!source.contains(&format!("/* @{marker} */")));
+        }
+        assert!(source.contains("struct TemplateOptions {"));
         assert!(!source.contains("serde_json::from_slice(&bytes)"));
         assert!(!source.contains("type Wire = serde_json::Value"));
     }
@@ -264,14 +275,20 @@ fn cargo_renderer_selects_gpu_diagnostics_without_application_feature_flags() {
     let entry = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/rust-tasks/App.rv");
     let program = compile_program(&entry).unwrap();
     let desktop = ruvue_backend_ruvis::desktop_host(true);
-    for renderer in ["software", "gles"] {
+    for renderer in ["software", "gpu"] {
         for host in [
             program.static_cargo_host("native", renderer, desktop),
             program.prepared_host_with_engine("native", renderer, desktop),
         ] {
             let gpu = host.split_once("let gpu=payload!").unwrap().0.trim_end();
-            let expected = if renderer == "gles" { "all()" } else { "any()" };
+            let expected = if renderer == "gpu" { "all()" } else { "any()" };
             assert!(gpu.ends_with(&format!("#[cfg({expected})]")));
+            let before = host
+                .split_once("scene.prefer_gpu(true)")
+                .unwrap()
+                .0
+                .trim_end();
+            assert!(before.ends_with(&format!("#[cfg({expected})]")));
         }
     }
 }

@@ -331,7 +331,7 @@ impl Live {
                 Some((key, slot))
             })
             .collect();
-        let mut retained = BTreeMap::new();
+        let mut retained = MountTable::default();
         for k in self.order.iter().rev() {
             let mut m = self.mounted.remove(k).unwrap();
             if let Some(key) = translate(k) {
@@ -345,7 +345,9 @@ impl Live {
                 );
                 m.parent = m.parent.as_ref().and_then(translate);
                 // A projected/flattened node may have distinct logical and layout parents.
-                m.layout_parent = m.layout_parent.as_ref().and_then(translate);
+                if let Some(parent) = &mut m.projected_parent {
+                    **parent = parent.as_ref().as_ref().and_then(translate);
+                }
                 retained.insert(key, m);
             } else if m.handle != scene.root() && scene.properties(m.handle).is_ok() {
                 scene
@@ -368,6 +370,7 @@ impl Live {
         // @selection_config_changed
         self.reduce_motion = next.reduce_motion;
         self.flat = None;
+        self.fixed = None;
         self.interaction = None;
         // Force a full rematch even when old and new variant indices agree.
         self.viewport = [0.; 2];

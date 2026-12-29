@@ -64,7 +64,7 @@ pub fn verify(selected: &[String], actual: &[String]) -> Result<()> {
         || actual.iter().any(|s| {
             matches!(
                 s.as_str(),
-                "ui" | "desktop" | "gles" | "webgl2" | "media" | "complex-scripts"
+                "ui" | "desktop" | "gpu" | "skia-gpu" | "vulkan" | "media" | "complex-scripts"
             ) || (COMPONENTS.contains(&s.as_str()) && !allowed(s))
         })
     {
@@ -176,7 +176,16 @@ mod tests {
         let mut actual = selected.clone();
         actual.extend(["clipboard".into(), "ui-core".into()]);
         verify(&selected, &actual).unwrap();
-        for invalid in ["desktop", "ui", "png", "accessibility", "clipboard-image"] {
+        for invalid in [
+            "desktop",
+            "ui",
+            "png",
+            "accessibility",
+            "clipboard-image",
+            "gpu",
+            "skia-gpu",
+            "vulkan",
+        ] {
             let mut expanded = actual.clone();
             expanded.push(invalid.into());
             assert!(verify(&selected, &expanded).is_err());

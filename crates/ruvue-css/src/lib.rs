@@ -7,8 +7,8 @@ pub mod relative;
 #[doc(hidden)]
 pub const RELATIVE_GRADIENT_SOURCE: &str = include_str!("relative.rs");
 pub use css::{
-    CacheStats, Recovery, bind_frames, cache_stats, layer_name, marker, parse, parse_alignment,
-    parse_flex_flow, sheet,
+    CacheStats, Recovery, SheetPrefix, bind_frames, cache_stats, layer_name, marker, parse,
+    parse_alignment, parse_flex_flow, sheet, sheet_prefix,
 };
 
 #[derive(Debug)]

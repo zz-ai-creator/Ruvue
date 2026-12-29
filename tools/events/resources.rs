@@ -12,7 +12,9 @@ use std::{
     time::Duration,
 };
 
-type Key = (usize, String);
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+struct Key(usize, Option<String>);
+include!("../../crates/ruvue-backend-ruvis/src/emit/mount_table.inc");
 type ImageEvent = (Handle, ruvue_runtime::events::Kind);
 struct Template {
     editor_style: fn(usize) -> (f32, u16, ui::TextStyle),
@@ -101,9 +103,11 @@ fn only_current_subscribers_receive_completions() {
         inline: Vec::new(),
         variant: 0,
     };
-    let ka = (0, "a".into());
-    let kb = (0, "b".into());
-    let mut rows = BTreeMap::from([(ka.clone(), row(a)), (kb.clone(), row(b))]);
+    let ka = Key(0, Some("a".into()));
+    let kb = Key(0, Some("b".into()));
+    let mut rows = MountTable::default();
+    rows.insert(ka.clone(), row(a));
+    rows.insert(kb.clone(), row(b));
     images.sync(&mut scene, &rows, &SPECS).unwrap();
     assert_eq!(next(), "demo://shared");
     assert_eq!(images.serial, 1);
@@ -139,7 +143,7 @@ fn only_current_subscribers_receive_completions() {
     assert_eq!(images.pump(&mut scene, true).unwrap(), [(b, Kind::Load)]);
     assert!(images.pump(&mut scene, false).unwrap().is_empty());
     assert!(matches!(scene.properties(b).unwrap().0, Visual::Picture(_)));
-    let new_key = (0, "replacement".into());
+    let new_key = Key(0, Some("replacement".into()));
     rows.insert(new_key.clone(), row(b));
     rows.remove(&kb);
     images.sync(&mut scene, &rows, &SPECS).unwrap();

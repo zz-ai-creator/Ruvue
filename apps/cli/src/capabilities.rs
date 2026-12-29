@@ -35,7 +35,7 @@ pub(crate) fn capabilities() -> Value {
         .collect::<Vec<_>>();
 
     let renderers: &[&str] = if cfg!(windows) {
-        &["software", "gles"]
+        &["software", "gpu"]
     } else {
         &["software"]
     };
@@ -145,11 +145,6 @@ pub(crate) fn capabilities() -> Value {
             "flag":"--network-images",
             "schemes":["http","https"],
             "maxBytes":33554432},
-        "texturePresentation":{"protocol":1,
-            "optional":true,
-            "d3d11":cfg!(windows),
-            "requiresRenderer":"gles",
-            "offlinePixels":false},
         "commands":COMMANDS,
         "starter":{"defaultLanguage":"rust",
             "languages":{"rust":["native"],
@@ -159,6 +154,10 @@ pub(crate) fn capabilities() -> Value {
         "elementContracts":elements::contracts(),
         "engines":["native","quickjs","v8"],
         "rustView":rust_view,
+        "checkEmitRust":{"command":"check --emit-rust --json","field":"rust","checkMode":"full"},
+        "batchEmission":{"command":"check --emit-rust --batch --json","request":"ndjson","firstId":0,"reply":"check","payload":"rustBytes","reuse":"rustSha256","end":"completed"},
+        "batchDiagnostics":{"commands":["context --batch --json","check --fast --batch --json"],"protocol":"ndjson","firstId":0,"reply":"diagnostics","end":"completed"},
+        "cssReference":{"command":"check --css-reference --json","executable":"RUVUE_CSS_REFERENCE","optional":true},
         "cssLite":css_contract::summary(),
         "actions":actions,
         "scenario":protocol,
@@ -249,7 +248,7 @@ pub(crate) fn capabilities() -> Value {
     capabilities["scriptHost"]["diagnostics"]["frameTrace"] = json!({
         "enable":"RUVUE_FRAME_TRACE=1","desktop":true,"output":"stderr"
     });
-    capabilities["complexScripts"] = json!({"flag":"--complex-scripts","default":false,"requires":"ruvis/complex-scripts","evidence":"toolchain.host.complexScripts"});
+    capabilities["complexScripts"] = json!({"flag":"--complex-scripts","default":true,"requires":"ruvis/skia-paragraph, skia-safe and skia-bindings with textlayout + embed-icudtl","evidence":"toolchain.host.complexScripts"});
     capabilities["tabBoundary"] = json!("exit");
     capabilities["tabBoundaries"] = json!(["exit", "stop", "cycle"]);
     capabilities["eventContract"] = event_contract::contract();

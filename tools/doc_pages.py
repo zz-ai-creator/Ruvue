@@ -45,7 +45,7 @@ def document_index(suffix, output):
                 category = sections.get(rel.split("/")[0], tr("Framework", "框架"))
             elif topic.startswith("css-") or topic == "stylesheets":
                 category = tr("Styles and layout", "样式与布局")
-            elif topic in {"images", "surface", "texture", "native-bridge", "layout-events"}:
+            elif topic in {"images", "surface", "native-bridge", "layout-events"}:
                 category = tr("Native integration", "原生集成")
             elif topic in {"cargo-apps", "source-packages", "modules", "workspace", "build-cache",
                            "licensing", "desktop-distribution", "cli", "automation", "verification"}:
@@ -109,7 +109,8 @@ def check_pages(cap, errors):
     docs = [*ROOT.glob("README*.md"), *(ROOT / "examples").glob("README*.md"), *DOC.rglob("*.md")]
     # Include tracked package, example and editor guides without walking build trees.
     tracked = subprocess.check_output(["git", "ls-files", "-z", "*.md"], cwd=ROOT).decode().split("\0")
-    docs = sorted(set(docs) | {ROOT / name for name in tracked if name})
+    # The index can still contain pages deleted or renamed in this working tree.
+    docs = sorted(set(docs) | {ROOT / name for name in tracked if name and (ROOT / name).is_file()})
     for name in ("install", "workflow", "components", "graphics", "tooling", "templates", "reload", "scripts"):
         pair = [DOC / "guide" / f"{name}{suffix}.md" for suffix in ("", ".zh-CN")]
         blocks = [re.findall(r"```.*?```", p.read_text(encoding="utf8"), re.S) for p in pair]

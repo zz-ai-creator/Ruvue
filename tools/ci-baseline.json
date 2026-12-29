@@ -1,7 +1,7 @@
 {
   "source": "d52c0ccd8317449969efa12b678718d2dc413df4",
   "sourceRenderer": "70b9703af1ec490d441c1bbc689b34bb336a166e",
-  "renderer": "1e48f5220a5675af9ee790430e84cf640c16cc89",
+  "renderer": "sha256:5176511d9c0c40eb892d9247cefb15b17f08e2e841381bd2ff00599854477f70",
   "seconds": 1497.179,
   "stages": [
     "format",
@@ -453,7 +453,7 @@
     "rust_tag_boundaries_are_checked_before_host_compilation": ["cli", "workspace"],
     "ruvis::inputs::edits_and_missing_dependencies": ["cli", "workspace"],
     "ruvis::inputs::vanished_directory_wakes_and_queued_revert_is_rechecked": ["cli", "workspace"],
-    "ruvis::tests::angle_staging_requires_both_files_before_writing": ["cli", "workspace"],
+    "ruvis::tests::renderer_features_require_the_selected_ruvis_backend": ["cli", "workspace"],
     "ruvis::tests::renderer_override_requires_a_real_crate_and_never_falls_back": ["cli", "workspace"],
     "ruvis_selection_diagnostics_and_template": ["cli", "workspace"],
     "same_batch_reinsertion_is_visible_to_the_native_scene": ["workspace"],
@@ -607,8 +607,6 @@
     "tests::float_widths_and_nonfinite_results_are_checked": ["desktop", "desktop", "workspace"],
     "tests::type_checks_both_branches_and_only_reads_the_selected_one": ["desktop", "desktop", "workspace"],
     "text_ink_follows_the_line_box_across_overflow_variants": ["desktop", "features", "workspace"],
-    "texture_offline_reports_geometry_and_refuses_blank_capture": ["hosts"],
-    "texture_selection_is_explicit": ["cli", "workspace"],
     "toggle::toggle_cancel_merge_and_remount": ["joint-default", "joint-full"],
     "toolchain::tests::distinguish_feature_unification_from_unknown_coverage": ["cli", "workspace"],
     "toolchain::tests::lock_candidates_do_not_imply_a_host_version": ["cli", "workspace"],

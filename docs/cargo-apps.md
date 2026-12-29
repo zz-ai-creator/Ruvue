@@ -15,6 +15,20 @@ cargo run
 
 Repeat `ruvue prepare` after source changes before building directly with Cargo. For interactive edits use `ruvue run --watch`. To generate the application during a Cargo build, follow the [build script example](guide/install.md) in a separate project. It combines `ruvue_build::compile_rust()` with `ruvue::app!()`.
 
+## Desktop rendering
+
+Software rendering is the default. For a Windows application on this development checkout, merge the following settings into `Cargo.toml`. The `ruvue/gpu` feature enables `ruvis/gpu`. Ruvis selects the graphics backend and manages the device and driver interface.
+
+```toml
+[package.metadata.ruvue.renderer]
+backend = "gpu"
+
+[features]
+gpu = ["ruvue/gpu"]
+```
+
+If you use `ruvue::prepared!()`, repeat `ruvue prepare` after configuration changes. Run `cargo run --features gpu` to match the renderer setting. To switch back, set `backend` to `"software"` and omit `--features gpu`. For CLI builds and runs, request acceleration with `--renderer gpu`.
+
 ## Script applications
 
 The [sample reader](../examples/source-packages/reader/Cargo.toml) enables `ruvue/quickjs` and imports `sample-kit` as `kit`. Its build script calls `ruvue_build::compile()` and its executable calls `ruvue::run!()`. The [runtime crate](../crates/ruvue/Cargo.toml) has no engine enabled by default. Choose the engine explicitly in a hand-written manifest. Run the sample from the repository root.

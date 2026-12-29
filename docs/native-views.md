@@ -256,7 +256,7 @@ Use `CanvasSource` and `DrawingSource` fields from `ruvue_runtime::graphics`.
 Size the nodes with CSS. Replace canvas frames or edit retained shapes by ID.
 The initial API supports filled rectangles and closed polygons in logical units.
 See [Timeline.rv](../examples/rust-workbench/kit/src/Timeline.rv).
-External window, bitmap and texture sources continue to use `surface`.
+External window and bitmap sources continue to use `surface`.
 
 ## Verify
 

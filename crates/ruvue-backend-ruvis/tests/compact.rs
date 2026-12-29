@@ -2,7 +2,7 @@ use ruvue_backend_ruvis::compile_program;
 use std::path::Path;
 
 #[test]
-fn shared_attributes_are_static_only() {
+fn attribute_sharing_follows_host_lifetime() {
     let entry = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/rust-tasks/App.rv");
     let program = compile_program(&entry).unwrap();
     let code = program.static_host("native", "software", "desktop", "");
@@ -16,8 +16,38 @@ fn shared_attributes_are_static_only() {
         code.matches("block:&BLOCK_").count() + code.matches("block:SUBTREE_").count()
     );
     assert_eq!(blocks, code.matches("options:&OPTIONS_").count());
-    let dynamic = program.release_host("native", "software", "desktop", "");
-    assert!(!dynamic.contains("struct TemplateOptions"));
+    let desktop = ruvue_backend_ruvis::desktop_host(true);
+    let dynamic = program.release_host("native", "software", "desktop", desktop);
+    assert!(dynamic.contains("options: std::sync::Arc<TemplateOptions>"));
+    assert!(dynamic.contains("options.entry(("));
+    assert!(dynamic.contains("attrs: std::sync::Arc<TemplateAttrs>"));
+    assert!(dynamic.contains("text:node.bindings.text.bind()"));
+    assert!(dynamic.contains("query_classes:queries.append(&node.query_classes)"));
+    assert!(dynamic.contains("map(query_class_entry)"));
+    assert!(dynamic.contains("let mut scene = scene_for_template(size);"));
+    assert!(dynamic.contains("document().tree.mount_capacity"));
+    assert!(dynamic.contains("rows.len() > 32_768"));
+    assert!(dynamic.contains("b.list.is_some() || b.condition.is_some() || b.windowed"));
+    let watch = program.development_host("native", "software", "desktop", desktop);
+    assert!(!watch.contains("scene_for_template"));
+    assert!(!watch.contains("struct TemplateOptions"));
+    assert!(!watch.contains("struct TemplateAttrs"));
+    assert!(!watch.contains("struct QueryStore"));
+    let preview = program.development_host(
+        "native",
+        "software",
+        "inspect",
+        "fn execute() -> Check<Json> {}",
+    );
+    assert!(preview.contains("struct Live<'d>"));
+    assert!(preview.contains("scalars: Vec<String>"));
+    assert!(preview.contains("scalars.push(name.to_owned())"));
+    assert!(preview.contains("set_scalar(&document().slots[index],"));
+    assert!(!preview.contains("fn set_scalar(&mut self, name: &'static str"));
+    assert!(dynamic.contains("scalars: Vec<&'static str>"));
+    assert!(!preview.contains("let class=t.class_fields.first().copied();"));
+    assert!(preview.contains("let classes = match t.class_fields.first().copied()"));
+    assert!(!watch.contains("decode_shared_measured"));
     assert!(!dynamic.contains("options:&OPTIONS_"));
 }
 

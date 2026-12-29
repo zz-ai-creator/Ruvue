@@ -21,6 +21,10 @@ def main():
     parser.add_argument("root", type=Path)
     parser.add_argument("--public", action="store_true", help="Install only an already published CLI")
     args = parser.parse_args()
+    official = next(p for p in tomllib.loads((ROOT / "Cargo.lock").read_text())["package"]
+                    if p["name"] == "ruvis")
+    check(official.get("source") == "registry+https://github.com/rust-lang/crates.io-index"
+          and official["version"] == "0.2.6", "Expected a published renderer before registry rehearsal")
     lab = args.root.resolve()
     check(not lab.is_relative_to(ROOT), "Use a fresh path outside the checkout")
     home = lab / "home"
@@ -95,10 +99,6 @@ ruvue-build = "={VERSION}"
         test(copy, "test", "App.rv", "--scenario", "test.json")
     locks = [*dest.glob("*/Cargo.lock"), *(lab / "hosts/hosts").glob("*/Cargo.lock")]
     check(len(locks) > 4, "Missing generated host locks")
-    official = next(p for p in tomllib.loads((ROOT / "Cargo.lock").read_text())["package"]
-                    if p["name"] == "ruvis")
-    check(official["source"] == "git+https://github.com/zz-ai-creator/Ruvis.git?rev=1e48f5220a5675af9ee790430e84cf640c16cc89#1e48f5220a5675af9ee790430e84cf640c16cc89" and official["version"] == "0.2.6",
-          "Expected the pinned Ruvis Git revision")
     for lock in locks:
         packages = tomllib.loads(lock.read_text())["package"]
         actual = [p for p in packages if p["name"] == "ruvis"]
