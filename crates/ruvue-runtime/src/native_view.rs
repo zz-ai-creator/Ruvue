@@ -423,12 +423,35 @@ struct Table {
     mounted: Vec<Key>,
 }
 type Rows = BTreeMap<usize, Table>;
+// A binary desktop host installs its validated document in a process-wide
+// OnceLock. Other hosts may replace their document or pass a temporary plan,
+// so the worker and a pending reproject must retain their own snapshot.
+#[derive(Clone)]
+enum BindingPlan {
+    Installed(&'static Plan),
+    Snapshot(Rc<Plan>),
+}
+impl BindingPlan {
+    fn snapshot(plan: &Plan) -> Self {
+        Self::Snapshot(Rc::new(plan.clone()))
+    }
+}
+impl std::ops::Deref for BindingPlan {
+    type Target = Plan;
+    fn deref(&self) -> &Plan {
+        match self {
+            Self::Installed(plan) => plan,
+            Self::Snapshot(plan) => plan,
+        }
+    }
+}
+
 struct PreviousView {
     choices: BTreeMap<Key, (usize, String)>,
     disclosures: BTreeMap<Key, BTreeMap<usize, bool>>,
     hooks: BTreeSet<Key>,
     detached: BTreeMap<Key, Instance>,
-    plan: Rc<Plan>,
+    plan: BindingPlan,
     rows: Rows,
     active: BTreeSet<Key>,
     version: u64,
@@ -480,7 +503,7 @@ pub struct NativeView {
     version: u64,
     previous: Option<PreviousView>,
     profile: Profiler,
-    plan: Rc<Plan>,
+    plan: BindingPlan,
     factories: &'static [Factory],
     instances: BTreeMap<Key, Instance>,
     rows: Rows,
@@ -502,7 +525,38 @@ impl NativeView {
         full: bool,
         tasks: TaskPort,
     ) -> Result<(Self, Patch)> {
-        Self::with_mode(plan, factories, full, !full, tasks, None, None, false)
+        Self::with_mode(
+            BindingPlan::snapshot(plan),
+            factories,
+            full,
+            !full,
+            tasks,
+            None,
+            None,
+            false,
+        )
+    }
+    /// For generated desktop hosts with an immutable installed document.
+    #[doc(hidden)]
+    pub fn mount_installed(
+        plan: &'static Plan,
+        factories: &'static [Factory],
+        full: bool,
+        tasks: TaskPort,
+        inputs: crate::Inputs,
+        factory: Option<BoundEngine>,
+        window: bool,
+    ) -> Result<(Self, Patch)> {
+        Self::with_mode(
+            BindingPlan::Installed(plan),
+            factories,
+            full,
+            !full,
+            tasks,
+            Some(inputs.into_script_cancellation()),
+            factory,
+            window,
+        )
     }
     pub fn mount_window_worker(
         plan: &Plan,
@@ -513,7 +567,7 @@ impl NativeView {
         window: bool,
     ) -> Result<(Self, Patch)> {
         Self::with_mode(
-            plan,
+            BindingPlan::snapshot(plan),
             factories,
             full,
             !full,
@@ -531,7 +585,7 @@ impl NativeView {
         inputs: crate::Inputs,
     ) -> Result<(Self, Patch)> {
         Self::with_mode(
-            plan,
+            BindingPlan::snapshot(plan),
             factories,
             full,
             !full,
@@ -551,7 +605,7 @@ impl NativeView {
         factory: BoundEngine,
     ) -> Result<(Self, Patch)> {
         Self::with_mode(
-            plan,
+            BindingPlan::snapshot(plan),
             factories,
             full,
             !full,
@@ -563,7 +617,7 @@ impl NativeView {
     }
     pub fn mount(plan: &Plan, factories: &'static [Factory]) -> Result<(Self, Patch)> {
         Self::with_mode(
-            plan,
+            BindingPlan::snapshot(plan),
             factories,
             false,
             false,
@@ -576,7 +630,7 @@ impl NativeView {
     /// Full mode reevaluates every instance for differential tests.
     #[allow(clippy::too_many_arguments)]
     fn with_mode(
-        plan: &Plan,
+        plan: BindingPlan,
         factories: &'static [Factory],
         full: bool,
         deltas: bool,
@@ -603,8 +657,8 @@ impl NativeView {
             deltas,
             pending: Default::default(),
             full,
-            deps: dependencies(plan),
-            root_reads: repeated_root_reads(plan, deltas && !full),
+            deps: dependencies(&plan),
+            root_reads: repeated_root_reads(&plan, deltas && !full),
             dirty: Changes::default(),
             last: vec![],
             serial: 0,
@@ -612,13 +666,14 @@ impl NativeView {
             version: 0,
             previous: None,
             profile: Profiler::default(),
-            plan: Rc::new(plan.clone()),
+            plan,
             factories,
             instances: Default::default(),
             rows: Default::default(),
             active: Default::default(),
         };
         view.ensure(0, &Row::default(), &[])?;
+        let plan = &view.plan;
         if window
             && !full
             && !view.audit_instances
@@ -1870,7 +1925,7 @@ impl Behavior for NativeView {
             choices,
             hooks: std::mem::take(&mut self.hooks),
             detached,
-            plan: std::mem::replace(&mut self.plan, Rc::new(plan.clone())),
+            plan: std::mem::replace(&mut self.plan, BindingPlan::snapshot(plan)),
             rows: std::mem::take(&mut self.rows),
             active: std::mem::take(&mut self.active),
             version: self.version,
@@ -2364,4 +2419,15 @@ fn repeated_root_reads(plan: &Plan, enabled: bool) -> Vec<Vec<usize>> {
     } else {
         Vec::new()
     }
+}
+
+#[test]
+fn installed_plan_is_borrowed_and_reload_keeps_its_own_snapshot() {
+    static DOCUMENT: std::sync::OnceLock<Plan> = std::sync::OnceLock::new();
+    let plan = DOCUMENT.get_or_init(Plan::default);
+    let installed = BindingPlan::Installed(plan);
+    assert!(std::ptr::eq(&*installed.clone(), plan));
+    let snapshot = BindingPlan::snapshot(plan);
+    assert!(!std::ptr::eq(&*snapshot, plan));
+    assert!(std::ptr::eq(&*snapshot, &*snapshot.clone()));
 }

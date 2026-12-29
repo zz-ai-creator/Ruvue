@@ -354,7 +354,7 @@ struct NativeEvents {
 }
 impl Template {
     fn document_classes(&self,switches:usize,classes:usize)->impl Iterator<Item=&str> {
-        self.query_classes.iter().filter_map(move |&(name,g,l)|
+        self.query_classes.iter().map(query_class_entry).filter_map(move |(name,g,l)|
             ((g==0 || switches & g != 0) && (l==0 || classes & l != 0)).then_some(name))
     }
 }
@@ -372,17 +372,16 @@ impl NativeEvents {
             || !p.spans.is_empty() || !m.spans.is_empty() || p.spin_attr.is_some() || m.spin_attr.is_some()
             || t.html_rtl[p.variant]!=t.html_rtl[m.variant]
             || t.interaction[p.variant].1!=t.interaction[m.variant].1 {return false}
-        self.patch_content(switches,t,p,m.classes,m.text.as_deref())
+        if p.classes==m.classes && p.text==m.text {return true}
+        t.source_element() && Self::write_content(&mut self.document.borrow_mut(),switches,t,p,m.classes,m.text.as_deref())
     }
-    fn patch_content(&mut self,switches:usize,t:&Template,p:&Mounted,classes:usize,text:Option<&str>)->bool{
-        if p.classes!=classes && (!t.source_element() ||
-            !self.document.borrow_mut().replace_classes(p.instance,t.document_classes(switches,classes))){
+    fn write_content(doc:&mut ruvue_runtime::app::ListenerDocument,switches:usize,t:&Template,p:&Mounted,classes:usize,text:Option<&str>)->bool{
+        if p.classes!=classes && !doc.replace_classes(p.instance,t.document_classes(switches,classes)){
             return false
         }
         if p.text.as_deref()==text{return true}
         let (Some(old),Some(new))=(p.text.as_deref(),text) else{return false};
-        if !t.source_element(){return false}
-        self.document.borrow_mut().replace_leaf_text(p.instance,old,new)
+        doc.replace_leaf_text(p.instance,old,new)
     }
 }
 // Template and Web listeners share one native slot per element and event group.

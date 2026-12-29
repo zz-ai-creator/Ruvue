@@ -75,7 +75,11 @@ impl Live {
         if self.order.len() != self.specs.len() || self.mounted.len() != self.order.len() {
             return None;
         }
-        let mut handles = HashMap::with_capacity(self.order.len());
+        // Without relation witnesses a handle can only contribute to a
+        // state-dependent selector on itself or its ancestors. Track their
+        // complete subtrees, including text descendants of a control.
+        let all_handles = self.specs.iter().any(|t| !t.relations.is_empty()) || self.has_transient_relations();
+        let mut handles = if all_handles { HashMap::with_capacity(self.order.len()) } else { HashMap::new() };
         let mut ends = vec![self.order.len(); self.order.len()];
         let mut open = Vec::new();
         let mut groups = vec![false; self.order.len()];
@@ -121,14 +125,18 @@ impl Live {
                     groups[i] = true;
                 }
             }
-            handles.insert(node.handle, i);
+            if all_handles { handles.insert(node.handle, i); }
         }
         // Every subject of an upward relation owns its entire subtree.
         // Include all possible witnesses even when a single one disappears.
-        let mut scope = vec![None; self.order.len()];
+        let mut scope = if upward == 0 && !groups.iter().any(|&g|g) {
+            Vec::new()
+        } else { vec![None; self.order.len()] };
         for (i, t) in self.specs.iter().enumerate() {
-            scope[i] = t.parent.and_then(|p| scope[p])
-                .or_else(|| (groups[i] || t.mask & upward != 0).then_some(i));
+            if !scope.is_empty() {
+                scope[i] = t.parent.and_then(|p| scope[p])
+                    .or_else(|| (groups[i] || t.mask & upward != 0).then_some(i));
+            }
             let non_leaf = ends[i] > i + 1;
             propagate.push(
                 non_leaf
@@ -150,7 +158,12 @@ impl Live {
         paint.slots.reserve_exact(self.order.len());
         paint.variants.reserve_exact(self.order.len());
         let mut blocked_until = 0;
+        let mut input_end = 0;
         for (i, (t, mounted)) in self.specs.iter().zip(self.mounted.values()).enumerate() {
+            if !all_handles {
+                if t.mask != 0 {input_end=input_end.max(ends[i]);}
+                if i<input_end {handles.insert(mounted.handle,i);}
+            }
             if matches!(t.source_tag, "button" | "li") || t.role.is_some() || !t.inline.is_empty()
                 || ends[i] > i + 1 && t.local_colors.iter().enumerate().any(|(v, _)| {
                     let fx = (t.effects)(v);
@@ -161,14 +174,8 @@ impl Live {
             }
             let scoped_leaf = ends[i] == i + 1 && t.text.is_some() && t.class_fields.is_empty();
             let mut slot = None;
-            if i >= blocked_until && (scope[i].is_none() || scoped_leaf) && !reads.1.contains(&i) {
-                let start = paint.inks.len();
-                if let Some(value) = paint.record(t, self.viewport, &mut styles) {
-                    paint.properties.push(value);
-                    slot = std::num::NonZeroUsize::new(paint.properties.len());
-                } else {
-                    paint.inks.truncate(start);
-                }
+            if i >= blocked_until && (scope.is_empty() || scope[i].is_none() || scoped_leaf) && !reads.1.contains(&i) {
+                slot = paint.record(t, self.viewport, &mut styles);
             }
             paint.slots.push(slot);
             paint.variants.push(mounted.variant);
@@ -192,7 +199,7 @@ impl Live {
             // Only narrow paths whose every read is a direct leaf. record()
             // rejects relationship witnesses (including :empty), editor and
             // nonvisual bindings. A class or attribute read keeps normal scope.
-            if roots.iter().any(|&i| index.scope[i].is_some())
+            if roots.iter().any(|&i| index.scope.get(i).copied().flatten().is_some())
                 && roots.iter().all(|&i| index.paint.slots[i].is_some()
                     && index.ends[i] == i + 1 && self.specs[i].class_fields.is_empty()
                     && self.specs[i].text == Some(path.as_str()))
@@ -266,7 +273,7 @@ impl Live {
         }
         let mut ranges = Vec::with_capacity(roots.len());
         for i in roots {
-            if let Some(root) = index.scope[i] {
+            if let Some(root) = index.scope.get(i).copied().flatten() {
                 ranges.push((root, index.ends[root]));
             } else if index.propagate[i] {
                 ranges.push((i, index.ends[i]));
@@ -319,35 +326,32 @@ impl Live {
             }
         }
         ranges.sort_unstable();
+        // Walk the union once, in preorder. A general node owns every
+        // selected descendant, even when another field also marks it for ink.
         let mut nodes = Vec::new();
-        let mut end = 0;
-        for (first, last) in ranges {
-            nodes.extend(first.max(end)..last);
-            end = end.max(last);
-        }
         let mut paint_nodes = Vec::new();
-        if direct {
-            // Any ordinary range wins. Its entire group must be present when
-            // evaluating ranks, ancestor predicates and transient states.
-            if !leaves.is_empty() {
-                leaves.retain(|i| nodes.binary_search(i).is_err());
-            }
-            paint_nodes.reserve(nodes.len() + leaves.len());
-            let mut blocked_until = 0;
-            nodes.retain(|&i| {
-                if i >= blocked_until && index.scope[i].is_none() && index.paint.slots[i].is_some() {
+        let capacity=ranges.len().min(self.order.len());
+        if direct {paint_nodes.reserve(capacity+leaves.len());} else {nodes.reserve(capacity);}
+        let mut end = 0;
+        let mut blocked_until = 0;
+        for (first,last) in ranges {
+            for i in first.max(end)..last {
+                if direct && i>=blocked_until && index.scope.get(i).copied().flatten().is_none()
+                    && index.paint.slots[i].is_some() {
                     paint_nodes.push(i);
-                    return false;
+                } else {
+                    blocked_until=blocked_until.max(index.ends[i]);
+                    nodes.push(i);
                 }
-                // The general planner must see a whole dependent subtree.
-                blocked_until = blocked_until.max(index.ends[i]);
-                true
-            });
-            if !leaves.is_empty() {
-                paint_nodes.extend(leaves);
-                paint_nodes.sort_unstable();
-                paint_nodes.dedup();
             }
+            end=end.max(last);
+        }
+        if !leaves.is_empty() {
+            // Scoped leaves can be direct only outside complete ordinary
+            // ranges. The merged list still needs ordered, unique updates.
+            paint_nodes.extend(leaves.into_iter().filter(|i|nodes.binary_search(i).is_err()));
+            paint_nodes.sort_unstable();
+            paint_nodes.dedup();
         }
         Some(LocalPlan {
             paint_nodes,
@@ -383,19 +387,17 @@ enum PaintKind {
 struct PaintSlot {
     offset: usize,
     kind: PaintKind,
-    parent: Option<usize>,
     variants: usize,
     // The group cannot change under local_plan. Cache one verified input
     // per output for binary variants, never guess unobserved combinations.
     inputs: [usize; 2],
     class: Option<&'static str>,
-    text: Option<&'static str>,
 }
 
 impl FixedPaint {
     fn record(&mut self, t: &Template, viewport: [f32; 2],
-        styles: &mut HashMap<(*const (), bool, bool), Option<(usize, PaintKind)>>,
-    ) -> Option<PaintSlot> {
+        styles: &mut HashMap<(*const (), bool, bool, Option<&'static str>), Option<std::num::NonZeroUsize>>,
+    ) -> Option<std::num::NonZeroUsize> {
         if t.local_colors.is_empty() || t.system || t.viewport_sensitive || t.motion_sensitive
             || t.mask != 0 || !t.relations.is_empty() || !t.inline.is_empty()
             || !t.runs.is_empty() || !t.run_ids.is_empty() || t.text_case.iter().any(|&m| m != 0)
@@ -407,21 +409,24 @@ impl FixedPaint {
         {
             return None;
         }
-        // Test every occurrence above. Only the immutable style proof is
-        // reusable. Never share a bound path, parent index or selector state.
-        let key=(std::ptr::from_ref(&*t.block).cast::<()>(), t.text.is_some(), t.literal_text.is_some());
-        let &(offset, kind)=styles.entry(key).or_insert_with(|| self.verify_style(t, viewport)).as_ref()?;
-        Some(PaintSlot {
-            offset, kind, parent:t.parent,
-            variants: t.local_colors.len(),
-            inputs: [usize::MAX; 2],
-            class:t.class_fields.first().copied(),
-            text:t.text,
+        // Verify the field as well as the style block before sharing the
+        // selector proof. Text paths and parents are occurrence-specific.
+        let class=t.class_fields.first().copied();
+        let key=(std::ptr::from_ref(&*t.block).cast::<()>(), t.text.is_some(), t.literal_text.is_some(),class);
+        *styles.entry(key).or_insert_with(|| {
+            let offset=self.inks.len();
+            let Some(kind)=self.verify_style(t, viewport) else {
+                self.inks.truncate(offset);
+                return None;
+            };
+            self.properties.push(PaintSlot {
+                offset, kind, variants: t.local_colors.len(), inputs: [usize::MAX; 2], class,
+            });
+            std::num::NonZeroUsize::new(self.properties.len())
         })
     }
 
-    fn verify_style(&mut self, t: &Template, viewport: [f32; 2]) -> Option<(usize, PaintKind)> {
-        let offset = self.inks.len();
+    fn verify_style(&mut self, t: &Template, viewport: [f32; 2]) -> Option<PaintKind> {
         let mut base = None;
         for v in 0..t.local_colors.len() {
             let fx = (t.effects)(v);
@@ -463,7 +468,7 @@ impl FixedPaint {
                 PaintKind::Text(size, weight),
             _ => return None,
         };
-        Some((offset,kind))
+        Some(kind)
     }
 }
 
@@ -475,21 +480,32 @@ impl Live {
         if nodes.is_empty() {return Ok(());}
         let paint = &mut self.fixed.as_mut().ok_or("Missing fixed index")?.paint;
         let group = style_group(false, false, scene, model.switches, 0);
+        // A single immutable model may supply many occurrences of each
+        // binding. Reuse only verified reads for this call, never across commits.
+        // @fixed_document
+        let mut last_class=None;
+        let mut last_text=None;
         let mut update = |i: usize, node: &mut Mounted| -> Result<(), String> {
             let t = &self.specs[i];
             let pos = paint.slots[i].ok_or("Missing fixed style")?;
             let slot = &mut paint.properties[pos.get()-1];
             let classes = match slot.class {
                 None => 0,
-                Some(field) => match model.fields.get(field).map(String::as_str) {
-                    Some("true") => 1 << 13,
-                    Some("false") => 0,
-                    Some(_) => return Err(format!("Expected boolean class field {field}")),
-                    None => return Err(format!("Missing state {field}")),
+                Some(field) => {
+                    if let Some((key,bits))=last_class && field==key { bits } else {
+                        let bits=match model.fields.get(field).map(String::as_str) {
+                            Some("true") => 1 << 13,
+                            Some("false") => 0,
+                            Some(_) => return Err(format!("Expected boolean class field {field}")),
+                            None => return Err(format!("Missing state {field}")),
+                        };
+                        last_class=Some((field,bits));
+                        bits
+                    }
                 }
             };
             let variant = if slot.variants == 1 { 0 } else {
-                let parent = slot.parent.map_or(0, |p| paint.variants[p]);
+                let parent = t.parent.map_or(0, |p| paint.variants[p]);
                 if slot.variants == 2 {
                     // Parent is a live slice index, and only one class bit
                     // can be present. The all-ones sentinel is unreachable.
@@ -506,8 +522,13 @@ impl Live {
                 }
             };
             paint.variants[i] = variant;
-            let text = slot.text.map(|s| model.fields.get(s).map(String::as_str)
-                .ok_or_else(||format!("Missing state {s}"))).transpose()?;
+            let text = if let Some(field)=t.text {
+                if let Some((key,value))=last_text && field==key { Some(value) } else {
+                    let value=model.fields.get(field).ok_or_else(||format!("Missing state {field}"))?.as_str();
+                    last_text=Some((field,value));
+                    Some(value)
+                }
+            } else {None};
             let text_changed = text != node.text.as_deref();
             if node.variant == variant && node.classes == classes && !text_changed {return Ok(());}
             let ink = paint.inks[slot.offset + variant];
@@ -547,7 +568,16 @@ impl Live {
         // A sparse update, including a lone node, still probes only its keys.
         let first = nodes[0];
         let last = nodes[nodes.len() - 1];
-        if nodes.len() >= 32 && last - first < nodes.len() * 12
+        if let MountTable::Indexed{slots,..}=&mut self.mounted {
+            // fixed_index checked that entry i is exactly the unkeyed
+            // template i. Verify that invariant without walking a second
+            // array of keys while patching a batch.
+            for &i in nodes {
+                let (key,value)=slots.get_mut(i).ok_or("Missing fixed entry")?;
+                if key.0!=i || !key.row().is_empty(){return Err("Stale fixed order".into());}
+                update(i,value.as_mut().ok_or("Missing fixed node")?)?;
+            }
+        } else if nodes.len() >= 32 && last - first < nodes.len() * 12
             && let MountTable::Keyed(map) = &mut self.mounted {
             let mut iter = map.range_mut(&self.order[first]..=&self.order[last]);
             let mut next = first;

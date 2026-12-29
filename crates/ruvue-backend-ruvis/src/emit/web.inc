@@ -6,7 +6,7 @@ struct WebTree<'a> {
 impl WebTree<'_> {
     fn classes<'a>(&'a self, key:&Key) -> impl Iterator<Item=&'static str> + 'a {
         let local=self.live.mounted[key].classes;
-        self.live.specs[key.0].query_classes.iter().filter_map(move |&(name,g,l)|
+        self.live.specs[key.0].query_classes.iter().map(query_class_entry).filter_map(move |(name,g,l)|
             ((g==0 || self.switches & g != 0) && (l==0 || local & l != 0)).then_some(name))
     }
     fn descendant(&self,key:&Key,root:u64)->bool{

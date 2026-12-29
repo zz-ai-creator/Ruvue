@@ -1151,9 +1151,16 @@ fn standard_input_host(source: &str, features: RendererFeatures) -> String {
         self.native_events.patch_document &= keep.is_none() && !branch
             && (local.is_some() || self.flat.as_ref().is_some_and(|f|f.switches==model.switches));
     "#)
+    .replace("// @fixed_document",r#"
+        // One borrow for the local diff. This loop has no user callbacks.
+        let mut patch_doc=self.native_events.patch_document.then(||self.native_events.document.borrow_mut());
+    "#)
     .replace("// @event_paint",r#"
-        if self.native_events.patch_document && !self.native_events.patch_content(model.switches,t,node,classes,text){
+        // FixedPaint::record only accepts actual source elements.
+        if let Some(doc)=patch_doc.as_deref_mut()
+            && !NativeEvents::write_content(doc,model.switches,t,node,classes,text) {
             self.native_events.patch_document=false;
+            patch_doc=None;
         }
     "#)
     .replace("// @event_update",r#"

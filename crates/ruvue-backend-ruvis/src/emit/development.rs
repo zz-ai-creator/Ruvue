@@ -517,7 +517,7 @@ impl Program {
         let mut code = runtime(&self.ui, &self.links, !compiled, pooled);
         let rust = self.behavior.is_some();
         if self.script.is_some() || rust {
-            code.push_str(&worker_source(rust, !self.native.is_empty()));
+            code.push_str(&worker_source_for(rust, !self.native.is_empty(), pooled));
         }
         if rust {
             code.push_str(include_str!("graphics.inc"));
@@ -788,15 +788,45 @@ impl Program {
             }
             load = load
                 .replace("nodes: Vec<rvui::Node>,", "tree: TemplateTree,")
+                .replace("    tags: ViewTable<&'static str>,", "")
+                .replace("        tags:table(data.nodes.iter().map(|n|symbol(&n.tag))),", "")
                 .replace("nodes:data.nodes,", "tree:TemplateTree::new(data.nodes),")
                 .replace("fn templates() -> ViewTable<Template> {", "fn project_templates(nodes:&[rvui::Node]) -> ViewTable<Template> {")
                 .replace("doc.nodes", "nodes")
                 .replace("rvui::Node", "rvui::SharedNode")
                 .replace("rvui::decode_measured(", "rvui::decode_shared_measured(")
-                .replace("// @binding_cache", "let mut options=HashMap::new();")
-                .replace("/* @options_arg */", ",nodes,&mut options")
+                .replace("// @binding_cache", "let mut options=HashMap::new(); let mut last=vec![None;blocks.len()]; let mut queries=QueryBuilder::default(); queries.store.entries.reserve_exact(nodes.iter().map(|n|n.query_classes.len()).sum());")
+                .replace("    table(nodes.iter().zip(slots)", "    let projected=table(nodes.iter().zip(slots)")
+                .replace("/* @options_arg */)))", "/* @options_arg */)));\n    doc.tree.classes.set(queries.store).ok().expect(\"duplicate class projection\");\n    projected")
+                .replace("template(node,blocks[id].clone() /* @options_arg */)", r#"{
+        // One entry per style block. No occurrence owns another row's parent,
+        // literal, text path or reflected classes. All shared inputs are checked.
+        let slot: &mut Option<(&rvui::SharedNode, std::rc::Rc<TemplateAttrs>)>=&mut last[id];
+        let attrs=match slot {
+            Some((n,attrs)) if std::ptr::eq(&*n.bindings,&*node.bindings)
+                && n.tag==node.tag && n.source_tag==node.source_tag
+                && n.switch==node.switch && n.classes==node.classes
+                && n.relations==node.relations && n.text_case==node.text_case => attrs.clone(),
+            _=>{
+                let attrs=std::rc::Rc::new(template(node,blocks[id].clone(),nodes,&mut options));
+                *slot=Some((node,attrs.clone()));
+                attrs
+            }
+        };
+        Template {
+            parent:node.parent, text:node.bindings.text.bind(), literal_text:node.literal,
+            query_classes:queries.append(&node.query_classes),
+            attrs,
+        }
+    }"#)
+                .replace("    Template {\n        contents:", "    TemplateAttrs {\n        contents:")
+                .replace("        parent: node.parent.bind(),", "")
+                .replace("    let literal=node.literal;", "")
+                .replace("        literal_text: literal,", "")
+                .replace("        query_classes: table(node.query_classes.iter().map(|(name,g,l)|(name.bind(),*g,*l))),", "")
+                .replace("        text: b.text.bind(),", "")
                 .replace("block:std::rc::Rc<TemplateBlock>)->Template{", r#"block:std::rc::Rc<TemplateBlock>,
-    nodes:&[rvui::SharedNode],options:&mut HashMap<(*const rvui::Bindings,*const TemplateBlock,bool),std::rc::Rc<TemplateOptions>>)->Template{"#)
+    nodes:&[rvui::SharedNode],options:&mut HashMap<(*const rvui::Bindings,*const TemplateBlock,bool),std::rc::Rc<TemplateOptions>>)->TemplateAttrs{"#)
                 .replace("// @binding_start", r#"options: options.entry((
             std::ptr::from_ref(&**b),std::rc::Rc::as_ptr(&block),native_choice
         )).or_insert_with(|| std::rc::Rc::new(TemplateOptions {"#)
@@ -896,6 +926,10 @@ fn append_behavior(
 }
 
 pub(super) fn worker_source(rust: bool, bindings: bool) -> String {
+    worker_source_for(rust, bindings, false)
+}
+
+fn worker_source_for(rust: bool, bindings: bool, installed: bool) -> String {
     let shared = concat!(
         include_str!("reply_gate.inc"),
         "\n",
@@ -1002,8 +1036,17 @@ pub(super) fn worker_source(rust: bool, bindings: bool) -> String {
         .replace("// @factory", if bindings {
             "let _bindings=native.port(); let factory=engine; let create=/*ruvue-mixed-factory*/factory;"
         } else { "" })
-        .replace("@constructor", if bindings { "mount_with_engine" } else { "mount_window_worker" })
-        .replace("@extra", if bindings { ",Box::new(create)" } else { ",demand" })
+        .replace("@constructor", match (installed, bindings) {
+            (true, _) => "mount_installed",
+            (false, true) => "mount_with_engine",
+            (false, false) => "mount_window_worker",
+        })
+        .replace("@extra", match (installed, bindings) {
+            (true, true) => ",Some(Box::new(create)),false",
+            (true, false) => ",None,demand",
+            (false, true) => ",Box::new(create)",
+            (false, false) => ",demand",
+        })
         + r#"
 impl Bridge {
     fn next_task(&mut self, until:Option<std::time::Instant>)->ScriptResult<bool> {
@@ -1730,6 +1773,22 @@ fn component_binding(m: &ruvue_compiler::rust::Module, emitting: &BTreeSet<Strin
                 "Default::default()"
             },
         )
+}
+
+#[test]
+fn only_installed_workers_borrow_the_binding_plan() {
+    for bindings in [false, true] {
+        let fixed = worker_source_for(true, bindings, true);
+        assert!(fixed.contains("NativeView::mount_installed(&document().plan,"));
+        let transient = worker_source_for(true, bindings, false);
+        assert!(!transient.contains("NativeView::mount_installed("));
+        let original = if bindings {
+            "mount_with_engine"
+        } else {
+            "mount_window_worker"
+        };
+        assert!(transient.contains(&format!("NativeView::{original}(&document().plan,")));
+    }
 }
 
 #[test]

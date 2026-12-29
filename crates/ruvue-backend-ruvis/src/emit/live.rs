@@ -3969,7 +3969,7 @@ fn runtime(ui: &StaticUi, links: &[Link], shared: bool, pooled: bool) -> String 
             format!(r#""{name}" => ui::OverlayCandidate {{ side: ui::OverlaySide::{side}, align: ui::OverlayAlign::{align} }},"#)
         })
         .collect::<String>();
-    let mut out = include_str!("runtime.inc").replace("// @mount_table",include_str!("mount_table.inc")).replace("// @fixed_bindings",include_str!("fixed.inc")).replace("// @overlay_candidates", &candidates).replace("// @client_bounds",include_str!("client_bounds.inc")).replace("// @transform_values",include_str!("../style/motion/operation.rs")).replace("// @relative_parser",ruvue_css::RELATIVE_GRADIENT_SOURCE).replace("/* @inline_style_keys */", &format!("{INLINE_STYLE_KEYS:?}")).replace("// @native_order_methods",include_str!("native_order.inc")).replace("// @html_popovers",include_str!("popover.inc")).replace("// @css_motion", &format!("{data}\n{}",include_str!("motion.inc"))).replace(
+    let mut out = include_str!("runtime.inc").replace("\r\n", "\n").replace("// @mount_table",include_str!("mount_table.inc")).replace("// @fixed_bindings",include_str!("fixed.inc")).replace("// @overlay_candidates", &candidates).replace("// @client_bounds",include_str!("client_bounds.inc")).replace("// @transform_values",include_str!("../style/motion/operation.rs")).replace("// @relative_parser",ruvue_css::RELATIVE_GRADIENT_SOURCE).replace("/* @inline_style_keys */", &format!("{INLINE_STYLE_KEYS:?}")).replace("// @native_order_methods",include_str!("native_order.inc")).replace("// @html_popovers",include_str!("popover.inc")).replace("// @css_motion", &format!("{data}\n{}",include_str!("motion.inc"))).replace(
         "// @apply_inset_outline",
         if shared || inset {
             r#"
@@ -4119,24 +4119,24 @@ impl Live {
     if shared || styles().any(|style| style.shadows.len() > 1) {
         out = out.replace(
             "// @apply_box_shadows",
-            "scene.set_box_shadows(h, _layers).map_err(err)?;",
+            "if !fresh || !_layers.is_empty() { scene.set_box_shadows(h, _layers).map_err(err)?; }",
         );
     }
     if shared || styles().any(|style| style.has_side_colors()) {
         out = out.replace(
             "// @apply_border_colors",
-            "scene.set_border_colors(h, _colors).map_err(err)?;",
+            "if !fresh || _colors.is_some() { scene.set_border_colors(h, _colors).map_err(err)?; }",
         );
     }
     if shared || styles().any(|style| style.visible_overflow.contains(&true)) {
         out = out.replace(
             "// @apply_overflow_visible",
-            "scene.set_overflow_visible(h, _visible[0], _visible[1]).map_err(err)?;",
+            "if !fresh || _visible[0] || _visible[1] { scene.set_overflow_visible(h, _visible[0], _visible[1]).map_err(err)?; }",
         );
     }
     if shared {
-        // Binary views intern immutable binding records. The parent, source,
-        // class tables and any other row-specific fields stay on Template.
+        // An immutable row keeps its parent locally and can share all
+        // remaining fields when both the binding and row metadata agree.
         let (head, rest) = out.split_once("// @template_options").unwrap();
         let (options, tail) = rest.split_once("\n}").unwrap();
         // The archive identifies the entire binding record except for
@@ -4144,7 +4144,31 @@ impl Live {
         let (head, extra) = if pooled {
             let (prefix, rest) = head.split_once("// @binding_fields").unwrap();
             let (group, suffix) = rest.split_once("block: &'static TemplateBlock,").unwrap();
-            (format!("{prefix}{suffix}"), group)
+            let (before, prefix) = prefix.split_once("struct Template {").unwrap();
+            let prefix = format!("struct Template {{{prefix}")
+                .replace("    parent: Option<usize>,", "")
+                .replace("    text: Option<&'static str>,", "")
+                .replace("    literal_text: Option<usize>,", "")
+                .replace(
+                    "    query_classes: ViewTable<(&'static str,usize,usize)>,",
+                    "",
+                )
+                .replace(
+                    "struct Template {",
+                    r#"struct Template {
+    parent: Option<usize>,
+    text: Option<&'static str>,
+    literal_text: Option<usize>,
+    query_classes: QueryClasses,
+    attrs: std::rc::Rc<TemplateAttrs>,
+}
+impl std::ops::Deref for Template {
+    type Target = TemplateAttrs;
+    fn deref(&self) -> &TemplateAttrs { &self.attrs }
+}
+struct TemplateAttrs {"#,
+                );
+            (format!("{before}{prefix}{suffix}"), group)
         } else {
             (head.to_string(), "")
         };
@@ -4152,7 +4176,7 @@ impl Live {
             format!(
                 r#"options: std::rc::Rc<TemplateOptions>,
 }}
-impl std::ops::Deref for Template {{
+impl std::ops::Deref for TemplateAttrs {{
     type Target = TemplateOptions;
     fn deref(&self) -> &Self::Target {{ &self.options }}
 }}
@@ -4165,8 +4189,8 @@ struct TemplateOptions {{
         };
         let head = if pooled {
             head.replace(
-                "impl std::ops::Deref for Template {",
-                "impl std::ops::Deref for TemplateOptions {",
+                "impl std::ops::Deref for Template {\n    type Target=TemplateBlock;",
+                "impl std::ops::Deref for TemplateOptions {\n    type Target=TemplateBlock;",
             )
         } else {
             head

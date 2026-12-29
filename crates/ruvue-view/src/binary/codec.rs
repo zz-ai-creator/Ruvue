@@ -931,6 +931,7 @@ record!(Event {
 /// Borrowed RVUI directory. No per-row allocation or alignment requirements.
 pub struct Archive<'a> {
     bytes: &'a [u8],
+    text: &'a str,
     nodes: usize,
     styles: usize,
     plan: usize,
@@ -967,8 +968,9 @@ impl<'a> Archive<'a> {
         if crc32fast::hash(&bytes[16..]) != word(bytes, 12) as u32 {
             return Err("checksum mismatch");
         }
-        let a = Self {
+        let mut a = Self {
             bytes,
+            text: "",
             nodes: word(bytes, 16),
             node_count: word(bytes, 20),
             styles: word(bytes, 24),
@@ -987,10 +989,16 @@ impl<'a> Archive<'a> {
         {
             return Err(BAD);
         }
-        let mut start = a.pool + a.strings * 4;
+        // Validate the pool in one pass. Every individual offset must still
+        // be ordered and lie on a UTF-8 boundary, including empty strings.
+        let base = a.pool + a.strings * 4;
+        a.text = std::str::from_utf8(&bytes[base..]).map_err(|_| BAD)?;
+        let mut start = base;
         for i in 0..a.strings {
             let end = word(bytes, a.pool + i * 4);
-            std::str::from_utf8(bytes.get(start..end).ok_or(BAD)?).map_err(|_| BAD)?;
+            if end < start || !a.text.is_char_boundary(end - base) {
+                return Err(BAD);
+            }
             start = end;
         }
         if start != bytes.len() {
@@ -1036,12 +1044,13 @@ impl<'a> Archive<'a> {
             return None;
         }
         let at = self.pool + 4 * i;
+        let base = self.pool + self.strings * 4;
         let start = if i == 0 {
-            self.pool + self.strings * 4
+            base
         } else {
             word(self.bytes, at - 4)
         };
-        std::str::from_utf8(&self.bytes[start..word(self.bytes, at)]).ok()
+        self.text.get(start - base..word(self.bytes, at) - base)
     }
     fn payload(&self, p: usize) -> &'a [u8] {
         &self.bytes[word(self.bytes, p)..word(self.bytes, p + 4)]
@@ -1081,18 +1090,18 @@ impl<'a> Archive<'a> {
     }
     /// Decode just one row and its bindings without traversing other nodes.
     pub fn read_node(&self, i: usize) -> Result<Node, String> {
-        self.node_value(i, &mut { LIMIT }, &mut |b, _| b)
+        self.node_value(i, &mut { LIMIT }, &mut |r| r.get::<Bindings>())
             .map_err(error)
     }
     /// Decode just one paint payload from its absolute byte range.
     pub fn read_style(&self, i: usize) -> Result<Paint, String> {
         self.style_value(i, &mut { LIMIT }).map_err(error)
     }
-    fn node_value<B>(
+    fn node_value<B: AsRef<Bindings>>(
         &self,
         i: usize,
         budget: &mut usize,
-        project: &mut impl FnMut(Bindings, BindingKey<'a>) -> B,
+        project: &mut impl FnMut(&mut Reader<'a, '_>) -> R<B>,
     ) -> R<Node<B>> {
         let row = self.node(i).ok_or(BAD)?;
         let mut r = self.reader(row.payload, budget);
@@ -1103,14 +1112,15 @@ impl<'a> Archive<'a> {
         let text_case = r.get()?;
         let relations = r.get()?;
         let switch = r.get()?;
-        let (bindings, key) = Bindings::read_keyed(&mut r)?;
+        let projected = project(&mut r)?;
         let style_owner = r.get()?;
         let inherited = r.get()?;
         let lookup = r.get()?;
         let styles = r.get()?;
         r.end()?;
-        // Check every original binding before extracting row-local fields.
-        validate_node_bindings(row.source_tag, &bindings)?;
+        // Tag-dependent rules apply to every occurrence, including cache hits.
+        let bindings = projected.as_ref();
+        validate_node_bindings(row.source_tag, bindings)?;
         if let Some(mode) = &bindings.aria_autocomplete
             && !matches!(mode.as_str(), "none" | "inline" | "list" | "both")
         {
@@ -1140,7 +1150,7 @@ impl<'a> Archive<'a> {
             text_case,
             relations,
             switch,
-            bindings: project(bindings, key),
+            bindings: projected,
             style_owner,
             inherited,
             lookup,
@@ -1277,10 +1287,10 @@ impl<'a> Archive<'a> {
         r.end()?;
         Ok(v)
     }
-    fn materialize<B>(
+    fn materialize<B: AsRef<Bindings>>(
         &self,
         mut observe: impl FnMut(&'static str),
-        mut project: impl FnMut(Bindings, BindingKey<'a>) -> B,
+        mut project: impl FnMut(&mut Reader<'a, '_>) -> R<B>,
     ) -> R<View<B>> {
         let mut budget = LIMIT * 2;
         let mut r = self.reader(&self.bytes[HEADER..self.nodes], &mut budget);
@@ -1368,31 +1378,80 @@ pub fn decode(bytes: &[u8]) -> Result<View, String> {
 }
 pub fn decode_measured(bytes: &[u8], observe: impl FnMut(&'static str)) -> Result<View, String> {
     Archive::open(bytes)?
-        .materialize(observe, |b, _| b)
+        .materialize(observe, |r| r.get::<Bindings>())
         .map_err(error)
 }
 
+// Keep the last payload with and without a text field. The decoder records
+// exact spans on the first read. Matching these spans covers the mask and
+// every field except the text index and source offset, which vary per row.
+struct RecentBinding<'a> {
+    key: BindingKey<'a>,
+    charge: usize,
+    payload: std::sync::Arc<Bindings>,
+}
+
+impl<'a> RecentBinding<'a> {
+    fn reuse(&self, r: &mut Reader<'a, '_>) -> Option<SharedBindings> {
+        let (prefix, middle, suffix) = self.key;
+        // Speculate on an independent cursor. On any mismatch or error,
+        // the ordinary decoder reports the original error in wire order.
+        let mut budget = *r.budget;
+        let mut cursor = r.archive.reader(r.bytes.strip_prefix(prefix)?, &mut budget);
+        let text = if prefix.is_empty() {
+            None
+        } else {
+            Some(cursor.get::<u32>().ok()?)
+        };
+        cursor.bytes = cursor.bytes.strip_prefix(middle)?;
+        let byte = cursor.get().ok()?;
+        let rest = cursor.bytes.strip_prefix(suffix)?;
+        cursor.reserve(self.charge).ok()?;
+        let text = text.map(|id| cursor.string(id)).transpose().ok()?;
+        r.bytes = rest;
+        *r.budget = budget;
+        Some(SharedBindings {
+            byte,
+            text,
+            payload: self.payload.clone(),
+        })
+    }
+}
+
 /// Decode immutable host bindings. The cache belongs to this archive only,
-/// so an equal string index always identifies the same string. Read and
-/// validate every row, including all references and allocation charges.
+/// so an equal string index always identifies the same string. Preserve
+/// all per-row reference checks and allocation charges even on reuse.
 pub fn decode_shared_measured(
     bytes: &[u8],
     observe: impl FnMut(&'static str),
 ) -> Result<SharedView, String> {
     let mut pool = std::collections::HashMap::new();
+    let mut recent: [Option<RecentBinding<'_>>; 2] = [None, None];
     Archive::open(bytes)?
-        .materialize(observe, |mut bindings, key| {
+        .materialize(observe, |r| {
+            for entry in recent.iter().flatten() {
+                if let Some(row) = entry.reuse(r) {
+                    return Ok(row);
+                }
+            }
+            let before = *r.budget;
+            let (mut bindings, key) = Bindings::read_keyed(r)?;
             let byte = std::mem::take(&mut bindings.byte);
             let text = bindings.text.take();
             let payload = pool
                 .entry(key)
                 .or_insert_with(|| std::sync::Arc::new(bindings))
                 .clone();
-            SharedBindings {
+            recent[usize::from(text.is_some())] = Some(RecentBinding {
+                key,
+                charge: before - *r.budget - text.as_ref().map_or(0, String::len),
+                payload: payload.clone(),
+            });
+            Ok(SharedBindings {
                 byte,
                 text,
                 payload,
-            }
+            })
         })
         .map_err(error)
 }
@@ -1739,6 +1798,62 @@ mod tests {
     }
 
     #[test]
+    fn reused_payload_charges_the_current_text_and_preserves_the_cursor_on_failure() {
+        let mut view = decode(&shared_fixture()).unwrap();
+        view.nodes[1].bindings.text = Some("a.longer.key".into());
+        let bytes = encode(view).unwrap();
+        let archive = Archive::open(&bytes).unwrap();
+        // These rows encode six empty metadata fields before the bindings.
+        let first = &archive.node(0).unwrap().payload[6..];
+        let second = &archive.node(1).unwrap().payload[6..];
+        let mut budget = LIMIT;
+        let (mut payload, key) =
+            Bindings::read_keyed(&mut archive.reader(first, &mut budget)).unwrap();
+        let charge = LIMIT - budget - payload.text.take().unwrap().len();
+        payload.byte = 0;
+        let recent = RecentBinding {
+            key,
+            charge,
+            payload: std::sync::Arc::new(payload),
+        };
+        let mut normal = LIMIT;
+        let mut reader = archive.reader(second, &mut normal);
+        let expected = reader.get::<Bindings>().unwrap();
+        let rest = reader.bytes;
+        let cost = LIMIT - normal;
+        let mut tight = cost - 1;
+        let mut reader = archive.reader(second, &mut tight);
+        assert!(recent.reuse(&mut reader).is_none());
+        assert_eq!(reader.bytes, second);
+        assert_eq!(tight, cost - 1);
+        let mut exact = cost;
+        let mut reader = archive.reader(second, &mut exact);
+        let hit = recent.reuse(&mut reader).unwrap();
+        assert_eq!(hit.byte, expected.byte);
+        assert_eq!(hit.text, expected.text);
+        assert_eq!(reader.bytes, rest);
+        assert_eq!(exact, 0);
+    }
+
+    #[test]
+    fn valid_pool_bytes_cannot_split_a_utf8_character_between_entries() {
+        let mut view = decode(&shared_fixture()).unwrap();
+        view.title = "测试".into();
+        let mut bytes = encode(view).unwrap();
+        let archive = Archive::open(&bytes).unwrap();
+        let title = (0..archive.string_count())
+            .find(|&i| archive.string(i as u32) == Some("测试"))
+            .unwrap();
+        assert!(title + 1 < archive.string_count());
+        let offset = archive.pool + title * 4;
+        let bad_end = (word(&bytes, offset) - 1) as u32;
+        bytes[offset..offset + 4].copy_from_slice(&bad_end.to_le_bytes());
+        let crc = crc32fast::hash(&bytes[16..]);
+        bytes[12..16].copy_from_slice(&crc.to_le_bytes());
+        assert!(Archive::open(&bytes).is_err());
+    }
+
+    #[test]
     fn shared_rows_reject_bad_text_references_on_a_cache_hit() {
         let mut bytes = shared_fixture();
         // Six empty metadata fields and the u64 presence mask precede text.
@@ -1784,6 +1899,7 @@ mod tests {
         let empty = [0u8; COUNT + 1 + 8 + 3];
         let archive = Archive {
             bytes: &[],
+            text: "",
             nodes: 0,
             styles: 0,
             plan: 0,

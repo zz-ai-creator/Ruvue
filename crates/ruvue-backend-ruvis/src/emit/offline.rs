@@ -52,6 +52,16 @@ pub(super) fn specialize(mut host: String, load: &mut String) -> String {
         .replace("->&TemplateBlock {", "->&TemplateBlock<'d> {");
     host.replace_range(first..last, &template);
     host.replace("impl Template {", "impl Template<'_> {")
+        // The preview owns borrowed class names. Share only the style proof
+        // and read the actual field from the occurrence on each paint.
+        .replace(
+            "let class=t.class_fields.first().copied();",
+            "let class=None;",
+        )
+        .replace(
+            "let classes = match slot.class {",
+            "let classes = match t.class_fields.first().copied() {",
+        )
         .replace("struct Live {", "struct Live<'d> {")
         .replace("impl Live {", "impl<'d> Live<'d> {")
         .replace("ViewTable<Template>", "ViewTable<Template<'d>>")

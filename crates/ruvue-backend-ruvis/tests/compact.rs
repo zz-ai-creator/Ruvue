@@ -20,6 +20,10 @@ fn attribute_sharing_follows_host_lifetime() {
     let dynamic = program.release_host("native", "software", "desktop", desktop);
     assert!(dynamic.contains("options: std::sync::Arc<TemplateOptions>"));
     assert!(dynamic.contains("options.entry(("));
+    assert!(dynamic.contains("attrs: std::sync::Arc<TemplateAttrs>"));
+    assert!(dynamic.contains("text:node.bindings.text.bind()"));
+    assert!(dynamic.contains("query_classes:queries.append(&node.query_classes)"));
+    assert!(dynamic.contains("map(query_class_entry)"));
     assert!(dynamic.contains("let mut scene = scene_for_template(size);"));
     assert!(dynamic.contains("document().tree.mount_capacity"));
     assert!(dynamic.contains("rows.len() > 32_768"));
@@ -27,6 +31,17 @@ fn attribute_sharing_follows_host_lifetime() {
     let watch = program.development_host("native", "software", "desktop", desktop);
     assert!(!watch.contains("scene_for_template"));
     assert!(!watch.contains("struct TemplateOptions"));
+    assert!(!watch.contains("struct TemplateAttrs"));
+    assert!(!watch.contains("struct QueryStore"));
+    let preview = program.development_host(
+        "native",
+        "software",
+        "inspect",
+        "fn execute() -> Check<Json> {}",
+    );
+    assert!(preview.contains("struct Live<'d>"));
+    assert!(!preview.contains("let class=t.class_fields.first().copied();"));
+    assert!(preview.contains("let classes = match t.class_fields.first().copied()"));
     assert!(!watch.contains("decode_shared_measured"));
     assert!(!dynamic.contains("options:&OPTIONS_"));
 }

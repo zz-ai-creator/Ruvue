@@ -1,4 +1,9 @@
 type ViewTable<T> = &'static [T];
+// Static tables yield references. An immutable RVUI class range expands
+// compact predicates by value. Keep the same class order for both readers.
+fn query_class_entry<'a>(entry:impl std::borrow::Borrow<(&'a str,usize,usize)>)->(&'a str,usize,usize) {
+    *entry.borrow()
+}
 use ruvis::ui::{self, Change, Handle, Role, Scene, Visual, taffy::prelude::*};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
@@ -811,18 +816,20 @@ struct Mounted {
     classes: usize,
     text: Option<String>,
     paint_targets: [Option<ui::Ink>; 2],
-    details: Box<MountedDetails>,
+    parent: Option<Key>,
+    reset_editor: std::cell::Cell<bool>,
+    details: std::rc::Rc<MountedDetails>,
 }
 impl std::ops::Deref for Mounted {
     type Target = MountedDetails;
     fn deref(&self) -> &Self::Target { &self.details }
 }
 impl std::ops::DerefMut for Mounted {
-    fn deref_mut(&mut self) -> &mut Self::Target { &mut self.details }
+    fn deref_mut(&mut self) -> &mut Self::Target { std::rc::Rc::make_mut(&mut self.details) }
 }
+#[derive(Clone)]
 struct MountedDetails {
     semantics: NodeSemantics,
-    parent: Option<Key>,
     // A projected node may have a different parent, including no parent.
     projected_parent: Option<Box<Option<Key>>>,
     color_motion: Option<Box<(u64, ui::Easing)>>,
@@ -830,7 +837,6 @@ struct MountedDetails {
     // Keep declared dimensions separate from the sampled size.
     width: Dimension,
     height: Dimension,
-    reset_editor: std::cell::Cell<bool>,
     state: bool,
     disabled: bool,
     readonly: bool,
@@ -860,6 +866,60 @@ struct MountedContent {
 impl std::ops::Deref for MountedDetails {
     type Target = MountedContent;
     fn deref(&self) -> &MountedContent { &self.content }
+}
+// Only ordinary, newly appended boxes start with Ruvis defaults. Root,
+// control and retained styles must still submit resets after Scene::apply.
+struct NativeStyle<'a> {
+    h: Handle,
+    sync_axes: bool,
+    extra: Extras,
+    disabled: bool,
+    clip_children: bool,
+    typography: &'a TypographySpec,
+    selectable: Option<bool>,
+    overscroll: [u8; 2],
+    bars: bool,
+}
+impl NativeStyle<'_> {
+    fn apply(self, scene: &mut Scene, fresh: bool) -> Result<(), String> {
+        let Self { h, sync_axes, extra, disabled, clip_children, typography, selectable, overscroll, bars } = self;
+        let err = |e| format!("Native style error: {e:?}");
+        if !fresh || disabled { scene.set_disabled(h, disabled).map_err(err)?; }
+        match extra {
+            Extras::Panel(dec, scroll, _visible, _colors, _layers, themed_button) => {
+                if !fresh || themed_button { scene.set_button_theme(h, themed_button).map_err(err)?; }
+                let rounded = dec.radii.iter().any(|radius| *radius > 0.);
+                if !fresh || dec != ui::Decoration::default() { scene.set_decoration(h, dec).map_err(err)?; }
+                let clip = clip_children && rounded;
+                if !fresh || clip { scene.set_clip_children(h, clip).map_err(err)?; }
+                // @apply_box_shadows
+                // @apply_border_colors
+                // @apply_overflow_visible
+                if sync_axes && (!fresh || scroll[0] || scroll[1]) {scene.set_scroll_axes(h, scroll[0], scroll[1], bars).map_err(err)?;}
+                if scroll[0] || scroll[1] {
+                    /* @scroll_axes */ scene.set_scroll_chain(h, if overscroll[0]!=0 { ui::ScrollChain::Contain } else { ui::ScrollChain::Edge }).map_err(err)?;
+                }
+            }
+            Extras::Text(text, _visible, border, _colors, radii) => {
+                if !fresh || border.is_some() || radii != [0.; 4] {
+                    scene.set_decoration(h, ui::Decoration { border, radii, shadow: None }).map_err(err)?;
+                }
+                // @apply_border_colors
+                if !fresh || text != ui::TextStyle::default() { scene.set_text_style(h, text).map_err(err)?; }
+                if let Some(enabled) = selectable {
+                    scene.set_selectable(h, enabled).map_err(err)?;
+                }
+                let (letter_spacing, features, variations) = typography;
+                if !fresh || *letter_spacing != 0. || !features.is_empty() || !variations.is_empty() {
+                    scene.set_typography(h, ui::Typography {
+                        letter_spacing: *letter_spacing, features: features.to_vec(), variations: variations.to_vec(),
+                    }).map_err(err)?;
+                }
+                // @apply_overflow_visible
+            }
+        }
+        Ok(())
+    }
 }
 // Blink ClampLineWidth works in device pixels, before transforms.
 fn snap_css_border(layout: &mut Style, scale: f32, ua: u8) {
@@ -1426,17 +1486,16 @@ impl Live {
                     } else {
                         None
                     };
-                    let direct = |path: &str| {
+                    let lookup = |path: &str| {
                         if let Some(log)=reads {log.borrow_mut().record(path,i);}
                         if row.is_some() && !path.starts_with('.') {self.global_in_row.set(true);}
                         let value = match path.strip_prefix('.') {
                             Some(field) => row.and_then(|r| r.get(field)),
                             None => model.fields.get(path),
                         };
-                        value
-                            .cloned()
-                            .ok_or_else(|| format!("Missing state {path}"))
+                        value.ok_or_else(|| format!("Missing state {path}"))
                     };
+                    let direct = |path: &str| lookup(path).cloned();
                     let read = |path: &str| {
                         // A field shared with an attribute, event, or any other
                         // nonvisual input must follow normal reconciliation.
@@ -1535,7 +1594,7 @@ impl Live {
                             for field in path.split('|') {log.borrow_mut().record(field,i);}
                         }
                         for field in path.split('|') {
-                        match direct(field)?.as_str() {
+                        match lookup(field)?.as_str() {
                             "true" => {classes |= 1 << (index + 13);break;},
                             "false" => {}
                             _ => return Err(format!("Expected boolean class field {field}")),
@@ -2400,6 +2459,10 @@ impl Live {
         branch: bool,
         _orders: &mut Vec<(Key, Vec<Key>)>,
     ) -> Result<(BTreeSet<Key>, MountTable<Mounted>, Option<usize>), String> {
+        // No previous handles can be retained, retired or moved on first mount.
+        if !branch && self.order.is_empty() && self.mounted.is_empty() {
+            return Ok((BTreeSet::new(), std::mem::take(&mut self.mounted), top));
+        }
         // Old positions are shared by the prefix fallback and native reorder preflight.
         let positions: BTreeMap<_, _> = self
             .order
@@ -2904,9 +2967,14 @@ impl Live {
         let mut widths = vec![];
         let mut heights = vec![];
         let mut autofocus_target=None;
-        // Every new node contributes one deferred style record. Retained
-        // nodes may skip that work entirely, including a full no-op refresh.
-        let mut extras = Vec::with_capacity(if !partial && old.is_empty() {desired.len()} else {0});
+        // No popup anchor, editor, or existing collection can observe an
+        // intermediate style during the first mount of a fixed candidate.
+        let first_mount = !partial && old.is_empty() && self.mounted.is_empty();
+        let direct_styles = first_mount && reads.is_some();
+        // A short per-pass list owns no handles or identities. Only share
+        // default metadata plus the declared size, never a mutable editor cell.
+        let mut plain_sizes:Vec<std::rc::Rc<MountedDetails>>=Vec::new();
+        let mut extras = Vec::with_capacity(if first_mount && !direct_styles {desired.len()} else {0});
         let specs=Clone::clone(&self.specs);
         if !in_place && self.mounted.is_empty() {
             self.mounted = MountTable::for_order(desired.iter().map(|d| &d.key));
@@ -3616,7 +3684,20 @@ impl Live {
             let css_scroll=matches!(&extra,Extras::Panel(_,axes,..) if axes[0]||axes[1]);
             // @bidi_base_direction
             let sync_axes=css_scroll || prev.as_ref().is_none_or(|p|p.handle!=h || p.css_scroll);
-            extras.push((h, sync_axes, extra, d.disabled, clip_children, &t.typography[variant], selectable, overscroll,t.scrollbars && !hide_scrollbars));
+            let style = NativeStyle {
+                h, sync_axes, extra, disabled: d.disabled, clip_children, typography: &t.typography[variant],
+                selectable, overscroll, bars: t.scrollbars && !hide_scrollbars,
+            };
+            // Avoid staging a second copy of every box's auxiliary style.
+            // Keep input, scroll and focus side effects in their original order.
+            if direct_styles && !retained && d.parent.is_some() && !css_scroll && !d.disabled
+                && selectable.is_none() && t.role.is_none() && t.event.is_none() && t.standard.is_empty()
+                && matches!(t.source_tag, "div" | "span" | "p" | "text")
+            {
+                style.apply(scene, true)?;
+            } else {
+                extras.push(style);
+            }
             if !d.sections.is_empty() {
                 let mut word=false;
                 let sections=d.sections.iter().map(|s|css_case(s,case,&mut word)).collect::<Vec<_>>();
@@ -3914,14 +3995,14 @@ impl Live {
                     variant,
                     text: d.text,
                     classes: d.classes,
-                    details: Box::new(MountedDetails {
+                    reset_editor: std::cell::Cell::new(reset_editor),
+                    details: {
+                    let details=MountedDetails {
                         opened_without_focus,
                         constraint_required:d.constraint_required,
-                        reset_editor: std::cell::Cell::new(reset_editor),
                         css_scroll,
                         color_motion: (!matches!(color_motion,(0,ui::Easing::Linear))).then(|| Box::new(color_motion)),
                         projected_parent: (d.layout_parent != d.parent).then(|| Box::new(d.layout_parent)),
-                        parent: d.parent,
                         content: if inherited_motion.is_none() && spin_attr.is_none() && d.sections.is_empty() && spans.is_empty() && d.inline.is_empty()
                             && d.generation.is_none() && d.versions.is_empty() && d.value_text.is_none()
                             && d.placeholder.is_none() && d.label.is_none() {
@@ -3949,7 +4030,22 @@ impl Live {
                         state: d.state,
                         readonly: d.readonly,
                         invalid: d.invalid,
-                    }),
+                    };
+                    if direct_styles && !opened_without_focus && !d.constraint_required
+                        && !css_scroll && details.color_motion.is_none() && details.projected_parent.is_none()
+                        && !d.disabled && !rtl && !hidden && !ancestor_hidden && !d.state && !d.readonly && !d.invalid
+                        && std::rc::Rc::ptr_eq(&details.semantics.0,&self.empty_semantics.0)
+                        && std::rc::Rc::ptr_eq(&details.content,&self.empty_content) {
+                        if let Some(shared)=plain_sizes.iter().find(|m|m.width==width && m.height==height) {
+                            shared.clone()
+                        } else {
+                            let fresh=std::rc::Rc::new(details);
+                            if plain_sizes.len()<32 {plain_sizes.push(fresh.clone());}
+                            fresh
+                        }
+                    } else {std::rc::Rc::new(details)}
+                    },
+                    parent: d.parent,
                 };
             // @event_update
             // @graphics_bind
@@ -3969,37 +4065,8 @@ impl Live {
         if !changes.is_empty() {
             scene.apply(changes).map_err(|e| format!("{e:?}"))?
         }
-        for (h, sync_axes, extra, disabled, clip_children, typography, selectable, overscroll,bars) in extras {
-            let err = |e| format!("Native style error: {e:?}");
-            scene.set_disabled(h, disabled).map_err(err)?;
-            match extra {
-                Extras::Panel(dec, scroll, _visible, _colors, _layers, themed_button) => {
-                    scene.set_button_theme(h, themed_button).map_err(err)?;
-                    let rounded = dec.radii.iter().any(|radius| *radius > 0.);
-                    scene.set_decoration(h, dec).map_err(err)?;
-                    scene.set_clip_children(h, clip_children && rounded).map_err(err)?;
-                    // @apply_box_shadows
-                    // @apply_border_colors
-                    // @apply_overflow_visible
-                    if sync_axes {scene.set_scroll_axes(h, scroll[0], scroll[1], bars).map_err(err)?;}
-                    if scroll[0] || scroll[1] {
-                        /* @scroll_axes */ scene.set_scroll_chain(h, if overscroll[0]!=0 { ui::ScrollChain::Contain } else { ui::ScrollChain::Edge }).map_err(err)?;
-                    }
-                }
-                Extras::Text(text, _visible, border, _colors, radii) => {
-                    scene.set_decoration(h, ui::Decoration { border, radii, shadow: None }).map_err(err)?;
-                    // @apply_border_colors
-                    scene.set_text_style(h, text).map_err(err)?;
-                    if let Some(enabled) = selectable {
-                        scene.set_selectable(h, enabled).map_err(err)?;
-                    }
-                    let (letter_spacing, features, variations) = typography;
-                    scene.set_typography(h, ui::Typography {
-                        letter_spacing: *letter_spacing, features: features.to_vec(), variations: variations.to_vec(),
-                    }).map_err(err)?;
-                    // @apply_overflow_visible
-                }
-            }
+        for style in extras {
+            style.apply(scene, false)?;
         }
         // @set_text_runs
         // Resolve relationships after mounting. A closed popup has no live target.
