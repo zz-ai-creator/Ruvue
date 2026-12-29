@@ -472,6 +472,7 @@ pub struct NativeView {
     pending: BTreeMap<usize, Option<Table>>,
     full: bool,
     deps: Vec<Dependency>,
+    root_reads: Vec<Vec<usize>>,
     dirty: Changes,
     last: Vec<Scalar>,
     serial: u64,
@@ -603,6 +604,7 @@ impl NativeView {
             pending: Default::default(),
             full,
             deps: dependencies(plan),
+            root_reads: repeated_root_reads(plan, deltas && !full),
             dirty: Changes::default(),
             last: vec![],
             serial: 0,
@@ -2121,6 +2123,7 @@ impl NativeView {
         self.pending.clear();
         self.projections = Default::default();
         self.deps = dependencies(&self.plan);
+        self.root_reads = repeated_root_reads(&self.plan, self.deltas && !self.full);
         self.has_refs = self.plan.sites.iter().any(|s| s.reference.is_some());
         self.last.clear();
         self.dirty = Changes::default();
@@ -2179,9 +2182,55 @@ impl NativeView {
             |p, ns| p.projection_ns += ns,
         )
     }
+    // All aliases were validated by the complete first projection. Keep slot
+    // order in the patch, including intermediate settlements within a batch.
+    fn project_root_reads(&mut self) -> Result<Patch> {
+        let mut patch = Patch::default();
+        let key = self.key(0, &Row::default())?;
+        let instance = self.instances.get_mut(&key).ok_or(Error::Closed)?;
+        for aliases in &self.root_reads {
+            let first = aliases[0];
+            if !self.deps[first].source.affected(&self.dirty) {
+                continue;
+            }
+            let slot = &self.plan.slots[first];
+            let value = instance.eval(&slot.expr, &[])?;
+            if value.ty() != slot.ty {
+                return Err(error("Native projection type mismatch"));
+            }
+            let same = match (&self.last[first], &value) {
+                (Scalar::F32(a), Scalar::F32(b)) => a.to_bits() == b.to_bits(),
+                (Scalar::F64(a), Scalar::F64(b)) => a.to_bits() == b.to_bits(),
+                (a, b) => a == b,
+            };
+            if !same {
+                let v = output(value.clone())?;
+                for &index in aliases {
+                    self.last[index].clone_from(&value);
+                    patch.entries.push((index, v.clone()));
+                }
+            }
+        }
+        patch.entries.sort_unstable_by_key(|(index, _)| *index);
+        self.profile
+            .record(|p| p.instance_visits += self.dirty.instances.len());
+        self.dirty = Changes::default();
+        Ok(patch)
+    }
+
     fn project_inner(&mut self, publish: bool) -> Result<Patch> {
         self.profile.record(|p| p.settlements += 1);
         self.serial = self.serial.checked_add(1).ok_or(Error::Busy)?;
+        if !self.root_reads.is_empty()
+            && !self.last.is_empty()
+            && self.previous.is_none()
+            && !self.audit_instances
+            && self.scripts.is_none()
+            && self.hooks.is_empty()
+            && self.instances.len() == 1
+        {
+            return self.project_root_reads();
+        }
         // A clean native settlement has neither changed inputs nor a staged list.
         if !self.full
             && self.deltas
@@ -2276,5 +2325,43 @@ impl NativeView {
         self.last = values;
         self.dirty = Changes::default();
         Ok(patch)
+    }
+}
+
+// A read-only root may bind the same field to many independent slots. Do
+// not fold edits, guards, special operands or component/lifetime boundaries.
+fn repeated_root_reads(plan: &Plan, enabled: bool) -> Vec<Vec<usize>> {
+    if !enabled || plan.sites.len() != 1 || plan.sites[0].reference.is_some() {
+        return Vec::new();
+    }
+    let mut positions = BTreeMap::new();
+    let mut groups: Vec<Vec<usize>> = Vec::new();
+    for (i, slot) in plan.slots.iter().enumerate() {
+        if slot.site != 0
+            || slot.guard.is_some()
+            || slot.mount.is_some()
+            || slot.each.is_some()
+            || slot.write.is_some()
+        {
+            return Vec::new();
+        }
+        let key = match &slot.expr {
+            Expr::Read(field) if *field < LOCAL => (false, *field),
+            Expr::Text(parts) => match parts.as_slice() {
+                [Expr::Read(field)] if *field < LOCAL => (true, *field),
+                _ => return Vec::new(),
+            },
+            _ => return Vec::new(),
+        };
+        let group = *positions.entry(key).or_insert_with(|| {
+            groups.push(Vec::new());
+            groups.len() - 1
+        });
+        groups[group].push(i);
+    }
+    if groups.len() < plan.slots.len() {
+        groups
+    } else {
+        Vec::new()
     }
 }

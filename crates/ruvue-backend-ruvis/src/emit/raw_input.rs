@@ -621,15 +621,18 @@ impl InputTree {
     pub fn clear_raw_observer(&self) {
         self.raw_observer.take();
     }
+    pub fn has_mouse_target(&self) -> bool {
+        self.mouse_hit.get().is_some()
+    }
     // A layout change may move the target under a stationary mouse. Share
     // its last boundary with raw dispatch so a later move cannot enter twice.
-    pub fn reconcile_mouse(&self, scene: &ui::Scene, hit: Option<Handle>) {
+    pub fn reconcile_mouse(&self, scene: &ui::Scene, hit: impl FnOnce() -> Option<Handle>) {
         let Some((old, mut p)) = self.mouse_hit.get() else { return };
         if p.buttons != 0 || self.router.pending_capture(p.pointer_id).is_some() {
             return;
         }
         let tree = self;
-        let h = hit;
+        let h = hit();
         let next = (|| {
             // @node_parent
             h.and_then(|v| tree.input_target(v))

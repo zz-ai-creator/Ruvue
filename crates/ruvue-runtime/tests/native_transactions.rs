@@ -1026,3 +1026,41 @@ fn stable_source_changes_patch_cells_and_preserve_epoch_through_structural_fallb
     let p = view.settle().unwrap();
     assert!(matches!(&p.entries[0].1,Value::String(raw) if raw.contains("rvEpoch")));
 }
+
+#[test]
+fn repeated_root_reads_publish_only_changed_slots_in_order() {
+    use ruvue_runtime::Behavior;
+    let mut p = plan();
+    p.sites.truncate(1);
+    p.events.retain(|k, _| k == "inc" || k == "hide");
+    p.events.get_mut("inc").unwrap().site = 0;
+    let label = slot(0, Type::String, Expr::Text(vec![Expr::Read(0)]));
+    let flag = slot(0, Type::Bool, Expr::Read(1));
+    p.slots = vec![label.clone(), flag.clone(), label, flag];
+    let (mut view, initial) = NativeView::mount_host(&p, &[create], false).unwrap();
+    assert_eq!(initial.entries.len(), 4);
+    assert!(view.settle().unwrap().entries.is_empty());
+    view.action("inc", &[]).unwrap();
+    assert_eq!(
+        view.settle_intermediate().unwrap().entries,
+        [
+            (0, Value::String("x".into())),
+            (2, Value::String("x".into()))
+        ]
+    );
+    view.action("hide", &[]).unwrap();
+    assert_eq!(
+        view.settle().unwrap().entries,
+        [(1, Value::Bool(false)), (3, Value::Bool(false))]
+    );
+    view.action("inc", &[]).unwrap();
+    assert_eq!(
+        view.settle().unwrap().entries,
+        [
+            (0, Value::String("xx".into())),
+            (2, Value::String("xx".into()))
+        ]
+    );
+    let (mut full, _) = NativeView::mount_host(&p, &[create], true).unwrap();
+    assert_eq!(full.settle().unwrap().entries.len(), 4);
+}

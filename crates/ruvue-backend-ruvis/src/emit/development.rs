@@ -765,6 +765,7 @@ impl Program {
                 host=host
                     .replace("// @revision_state","prior:HashMap<Handle,(Effects,bool)>,style_edits:BTreeMap<usize,StyleOverride>,")
                     .replace("// @revision_init","prior:Default::default(),style_edits:Default::default(),")
+                    .replace("/* @fixed_watch */","&& self.style_edits.is_empty() && self.prior.is_empty()")
                     .replace("// @watch_style","if !self.style_edits.is_empty() { self.override_style(d.key.0,variant,&mut layout,&mut visual); }")
                     .replace("/* @revision_effects */ (t.effects)(m.variant)","self.prior.get(&m.handle).map_or_else(|| (t.effects)(m.variant), |p| p.0.clone())")
                     .replace("/* @revision_shadow */ !t.inset_shadows[m.variant].is_empty()","self.prior.get(&m.handle).map_or_else(|| !t.inset_shadows[m.variant].is_empty(),|p|p.1)")
@@ -835,6 +836,8 @@ fn append_behavior(
 
 pub(super) fn worker_source(rust: bool, bindings: bool) -> String {
     let shared = concat!(
+        include_str!("reply_gate.inc"),
+        "\n",
         include_str!("script.inc"),
         "\n",
         include_str!("script_host.inc"),
@@ -933,7 +936,7 @@ pub(super) fn worker_source(rust: bool, bindings: bool) -> String {
         let port=tasks.clone();
         // @factory
         let demand=DEMAND_SAFE && std::env::var_os("RUVUE_WATCH_SESSION").is_none() && document().nodes.iter().any(|n|n.bindings.windowed);
-        let worker=Worker::mount(move |inputs|ruvue_runtime::native_view::NativeView::@constructor(&document().plan,FACTORIES,native_full(),port,inputs@extra),KINDS, Host.snapshot(&slots)?, move ||notifier.notify())?;
+        let worker=Worker::mount(move |inputs|ruvue_runtime::native_view::NativeView::@constructor(&document().plan,FACTORIES,native_full(),port,inputs@extra),KINDS, Host.snapshot(&slots)?, notify_reply)?;
 "#)
         .replace("// @factory", if bindings {
             "let _bindings=native.port(); let factory=engine; let create=/*ruvue-mixed-factory*/factory;"
@@ -1830,4 +1833,50 @@ fn custom_event_prelude_does_not_require_a_tasks_parameter() {
     assert!(compact.contains("events::dom::prelude::*"));
     assert!(compact.contains("super::State::__rv_live_send(&mutself.0,&mutself.2,"));
     assert_eq!(compact.matches("__rv_frame.dispatch_event(").count(), 1);
+}
+
+#[cfg(test)]
+mod reply_gate_tests {
+    include!("reply_gate.inc");
+
+    #[test]
+    fn outside_or_after_sampling_the_worker_must_wake_the_window() {
+        let gate = ReplyGate::default();
+        assert!(!gate.claim_poll());
+        assert_eq!(gate.sample(|| false), (false, false));
+        assert!(!gate.claim_poll());
+    }
+
+    #[test]
+    fn even_an_unchanged_sample_must_drain_a_claimed_reply() {
+        let gate = ReplyGate::default();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let result = gate.sample(|| {
+            std::thread::scope(|scope| {
+                scope.spawn(|| {
+                    tx.send(42).unwrap();
+                    assert!(gate.claim_poll());
+                    // Only one notification may use this polling opportunity.
+                    assert!(!gate.claim_poll());
+                });
+            });
+            false
+        });
+        assert_eq!(result, (false, true));
+        assert_eq!(rx.try_recv(), Ok(42));
+        assert!(!gate.claim_poll());
+    }
+
+    #[test]
+    fn a_race_always_delivers_exactly_one_poll_or_wake() {
+        let gate = ReplyGate::default();
+        for _ in 0..16 {
+            std::thread::scope(|scope| {
+                let worker = scope.spawn(|| !gate.claim_poll());
+                let (refresh, poll) = gate.sample(|| true);
+                assert!(refresh);
+                assert_ne!(worker.join().unwrap(), poll);
+            });
+        }
+    }
 }

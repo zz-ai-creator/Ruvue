@@ -1056,10 +1056,13 @@ fn standard_input_host(source: &str, features: RendererFeatures) -> String {
             return live.native_events.document.borrow().query(instance,op)
         }"#)
     .replace("// @reconcile_mouse", if features.retained_hover {
-        "tree.reconcile_mouse(scene,scene.retained_hovered_node());"
+        "tree.reconcile_mouse(scene,||scene.retained_hovered_node());"
+    } else { "" })
+    .replace("/* @mouse_target */", if features.retained_hover {
+        "&& !self.native_events.tree.has_mouse_target()"
     } else { "" })
     .replace("// @reconcile_stationary", if features.retained_hover {
-        "if self.native_events.ready && self.interaction.and_then(|i|i.hover)!=scene.retained_hovered_node(){return true;}"
+        "if self.native_events.ready && self.interaction.and_then(|i|i.hover)!=input.hover{return true;}"
     } else { "" })
     .replace("/* @popover_listener_body */", "$($body)*")
     .replace("// @anchored_toggle_close",r#"if self.native_events.ready && self.specs[k.0].popup.is_some_and(|(..,anchored)|anchored) && self.specs[k.0].close.is_none(){
@@ -1136,21 +1139,25 @@ fn standard_input_host(source: &str, features: RendererFeatures) -> String {
     .replace("// @dom_route_start",r#"
         if !self.native_events.ready && self.needs_standard_input(){self.native_events.motions.install(scene);}
         let state=&mut self.native_events;
-        state.shifted_text=false;
         state.patch_document=std::mem::take(&mut state.document_current)
             && state.selection_configured && !state.dynamic && !state.inline_document
-            && self.flat.is_some() && self.specs.iter().all(|t|
+            && (self.fixed.is_some() || self.flat.is_some() && self.specs.iter().all(|t|
                 t.editor.is_none() && t.selection.is_none() && t.draggable.is_none()
                 && t.href.is_none() && t.href_field.is_none() && t.image.is_none()
                 && !matches!(t.source_tag,"input"|"select"|"textarea"|"details"|"summary"|"form"|"dialog")
-                && !t.standard.iter().any(|(name,..)|name.starts_with('[')));
+                && !t.standard.iter().any(|(name,..)|name.starts_with('['))));
     "#)
     .replace("// @event_structure",r#"
         self.native_events.patch_document &= keep.is_none() && !branch
-            && self.flat.as_ref().is_some_and(|f|f.switches==model.switches);
+            && (local.is_some() || self.flat.as_ref().is_some_and(|f|f.switches==model.switches));
+    "#)
+    .replace("// @event_paint",r#"
+        if self.native_events.patch_document && !self.native_events.patch_content(model.switches,t,node,classes,text){
+            self.native_events.patch_document=false;
+        }
     "#)
     .replace("// @event_update",r#"
-        if self.native_events.patch_document && !self.native_events.patch_element(model.switches,t,prev.as_ref(),&next){
+        if self.native_events.patch_document && !self.native_events.patch_element(model.switches,t,prev,&next){
             self.native_events.patch_document=false;
         }
     "#)

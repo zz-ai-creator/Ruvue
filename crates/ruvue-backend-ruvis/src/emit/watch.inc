@@ -368,6 +368,7 @@ impl Live {
         // @selection_config_changed
         self.reduce_motion = next.reduce_motion;
         self.flat = None;
+        self.fixed = None;
         self.interaction = None;
         // Force a full rematch even when old and new variant indices agree.
         self.viewport = [0.; 2];

@@ -10,4 +10,4 @@
             let mut engine=create()?;
             port.install(engine.as_mut())?;
             Ok(engine)
-        }, script, KINDS, Host.snapshot(&slots)?, move || notifier.notify(),arrays)?;
+        }, script, KINDS, Host.snapshot(&slots)?, notify_reply,arrays)?;

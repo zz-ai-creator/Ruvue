@@ -62,6 +62,7 @@ struct Bridge {
     ports:RefCell<script_tools::Ports>,
     // @task_field
     native: ruvue_runtime::NativeHub,
+    reply_gate: Arc<ReplyGate>,
     routes: ruvue_runtime::tasks::Routes,
     due_ticks:Vec<usize>,
     pending_ticks:BTreeSet<usize>,
@@ -86,7 +87,12 @@ impl Bridge {
             dirty: BTreeSet::new(),
         });
         let native=ruvue_runtime::NativeHub::new(wake);
-        let notifier=native.port();
+        let reply_gate = Arc::new(ReplyGate::default());
+        let notifier = native.port();
+        let gate = reply_gate.clone();
+        let notify_reply = move || {
+            if !gate.claim_poll() { notifier.notify(); }
+        };
 // @mount
         let signal=native.port();
         app.wake_ui(move||signal.notify());
@@ -98,6 +104,7 @@ impl Bridge {
             ports:Default::default(),
             // @task_init
             native,
+            reply_gate,
             session: HostSession { worker, host: Host },
             routes: Default::default(),due_ticks:Vec::new(),pending_ticks:BTreeSet::new(),
             slots,
@@ -112,10 +119,16 @@ impl Bridge {
         if self.mounted && patch.is_empty() && !self.session.worker.pending_commit() {
             return Ok(false);
         }
-        let mut changed: BTreeSet<_> = patch.iter().map(|p| p.0).collect();
-        if !self.mounted {
-            changed.extend(0..KINDS.len());
-        }
+        // Apply every write in event order. Only the final projection is
+        // deduplicated and always observes slots in declaration order.
+        let changed = if self.mounted {
+            let mut indices: Vec<_> = patch.iter().map(|p| p.0).collect();
+            indices.sort_unstable();
+            indices.dedup();
+            indices
+        } else {
+            (0..KINDS.len()).collect()
+        };
         let binding_start=self.binding_ns.map(|_|std::time::Instant::now());
         self.session.publish(&self.slots, patch)?;
         let slots = self.slots.borrow();
@@ -125,7 +138,7 @@ impl Bridge {
         self.mounted = true;
         Ok(true)
     }
-    fn project(model:&mut Model,routes:&mut ruvue_runtime::tasks::Routes,slots:&Slots,changed:BTreeSet<usize>)->ScriptResult<()> {
+    fn project(model:&mut Model,routes:&mut ruvue_runtime::tasks::Routes,slots:&Slots,changed:Vec<usize>)->ScriptResult<()> {
         for i in changed {
             let name = SLOTS[i];
             let value = &slots.values[i];
@@ -173,7 +186,7 @@ impl Bridge {
                 // @nested_lists
                 model.lists.insert(name.into(), list.into());
             } else {
-                model.fields.insert(name.into(), raw);
+                model.set_scalar(name, raw);
             }
         }
         Ok(())
@@ -390,15 +403,19 @@ impl Bridge {
                     if slots.values[index] != Value::Bool(on) {
                         slots.values[index] = Value::Bool(on);
                         slots.dirty.insert(index);
-                        self.model
-                            .fields
-                            .insert(SLOTS[index].into(), on.to_string());
+                        self.model.set_scalar(SLOTS[index], on.to_string());
                     }
                 }
             }
+            // A standard button listener can queue worker work without writing
+            // any local slot. Let prepare merge its release style with an
+            // available reply. Keep the worker notification and commit barrier.
+            let interaction_only = live.fixed.is_some()
+                && self.slots.borrow().dirty.is_empty()
+                && !self.session.worker.pending_commit();
             self.session.observe(&self.slots)?;
         // @refresh
-            Ok(true)
+            Ok(!interaction_only)
         }
     }
     // A new trigger can open before the previous hide timer expires. Publish
@@ -458,7 +475,7 @@ impl Bridge {
             }
             slots.values[i] = Value::Bool(false);
             slots.dirty.insert(i);
-            self.model.fields.insert(field.into(), "false".into());
+            self.model.set_scalar(field, "false".into());
         }
         for key in &live.editors {
             let node = &live.mounted[key];
@@ -501,7 +518,7 @@ impl Bridge {
             let i = SLOTS.iter().position(|&s| s == field).unwrap();
             slots.values[i] = Value::String(text.into());
             slots.dirty.insert(i);
-            self.model.fields.insert(field.into(), text.into());
+            self.model.set_scalar(field, text.into());
         }
         let reset=live.choice_dirty.replace(false);
         if slots.dirty.is_empty() && closed.is_empty() && inputs.is_empty() {

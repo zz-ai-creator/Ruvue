@@ -67,6 +67,8 @@ struct WindowState {
     live: Live,
     clipboard: Option<desktop::SystemClipboard>,
     watchdog: Option<(std::time::Instant,ui::ClockId)>,
+    // Short visual coalescing window, independent of the worker timeout.
+    release_until: Option<std::time::Instant>,
     clocks: BTreeMap<usize, ui::ClockId>,
     failure: Option<String>,
 }
@@ -77,6 +79,9 @@ impl WindowState {
         self.bridge.session.worker.cancel();
     }
     fn sync(&mut self, scene: &mut Scene) {
+        self.sync_sampled(scene, None);
+    }
+    fn sync_sampled(&mut self, scene: &mut Scene, sampled: Option<Interaction>) {
         if let Err(e)=self.bridge.replace_hint(&self.live,scene){self.fail(e);return;}
         let start=self.frame_trace.as_ref().map(|_|std::time::Instant::now());
         match self.bridge.request_rows(&self.live,scene){
@@ -84,7 +89,8 @@ impl WindowState {
             Err(e)=>{self.fail(e);return},
             Ok(false)=>{}
         }
-        let result=self.live.sync(scene,&self.bridge.model);
+        self.release_until=None;
+        let result=self.live.sync_sampled(scene,&self.bridge.model,sampled);
         // @provider_sync
         if let (Some(start),Some(trace))=(start,self.frame_trace.as_mut()){
             trace.syncs+=1;
@@ -172,8 +178,47 @@ fn prepare(state: &Rc<RefCell<WindowState>>, scene: &mut Scene) {
         bridge.app.service_clipboard(&mut transfer);
         if bridge.apply_host(live,scene,&mut transfer){observe(&mut view,scene);}
     }
-    if view.live.needs_refresh(scene, &view.bridge.model) {
-        view.sync(scene);
+    // The worker may have published while the UI thread was handling host
+    // requests. Merge an available model patch with interaction invalidation.
+    // Never wait for script, reorder events or cross a view commit barrier.
+    let mut sampled = None;
+    let pending = view.live.fixed.is_some() && view.bridge.session.worker.busy()
+        && !view.bridge.session.worker.pending_commit();
+    let mut sample = || view.live.sample_refresh(scene, &view.bridge.model, &mut sampled);
+    let (refresh, claimed) = if pending && view.release_until.is_some() {
+        view.bridge.reply_gate.sample(sample)
+    } else {
+        (sample(), false)
+    };
+    if refresh || claimed {
+        let published = if pending {
+            match view.bridge.frame() {
+                Ok(changed) => changed,
+                Err(e) => { view.fail(e); return; }
+            }
+        } else { false };
+        // Do not paint a released button against a stale model just before
+        // its activation reply. No waiting on the UI thread. Any actual
+        // publication, later press, resize or timeout bypasses the deferral.
+        let defer = !published && pending && view.bridge.session.worker.busy()
+            && !view.bridge.session.worker.pending_commit()
+            && view.release_until.is_some_and(|end| std::time::Instant::now() < end)
+            && !view.live.viewport_changed(scene) && view.live.appearance == scene.appearance()
+            && Interaction::press(scene).is_none();
+        // frame() only polls the bridge here. Any later sync must resample.
+        if published || (refresh && !defer) { view.sync_sampled(scene, sampled); }
+        // A reply arriving during the local style update can still be drawn
+        // in this frame, without presenting the old model first.
+        if pending && view.failure.is_none() && view.bridge.session.worker.busy()
+            && !view.bridge.session.worker.pending_commit()
+        {
+            match view.bridge.frame() {
+                Ok(true) => view.sync(scene),
+                Ok(false) => {}
+                Err(e) => view.fail(e),
+            }
+        }
+        if view.failure.is_some() {return;}
     }
     if let Err(e) = view.live.present_bitmaps(scene) { view.fail(e); return; }
     match view.live.images.pump(scene,false) {
@@ -243,8 +288,11 @@ fn submit(scene:&mut Scene,state:&Rc<RefCell<WindowState>>){
 }
 fn watchdog(scene:&mut Scene,state:&Rc<RefCell<WindowState>>){
     let mut view=state.borrow_mut();
-    let deadline=view.bridge.deadline;
     let busy=view.failure.is_none()&&view.bridge.session.worker.busy();
+    if !busy || view.release_until.is_some_and(|end| std::time::Instant::now() >= end) {
+        view.release_until=None;
+    }
+    let deadline=view.release_until.map_or(view.bridge.deadline,|end|end.min(view.bridge.deadline));
     if busy && view.watchdog.is_some_and(|(d,_)|d==deadline){return}
     if let Some((_,id))=view.watchdog.take(){scene.stop(id);}
     if !busy{return}
@@ -342,6 +390,7 @@ fn desktop_parts(
         // @watch_init
         clipboard: None,
         watchdog: None,
+        release_until: None,
         clocks: BTreeMap::new(),
         failure: None,
     }));
@@ -368,6 +417,13 @@ fn desktop_parts(
         }
         let WindowState { bridge, live, .. } = &mut *view;
         if let Err(e)=bridge.keyboard(live, s) { view.fail(e); }
+        // Only an actual activation with queued work can defer release.
+        // The ordinary worker wake ends it early. The existing watchdog
+        // supplies a one-shot repaint for slow, blocked or no-op handlers.
+        view.release_until = (view.live.fixed.is_some()
+            && view.live.interaction.is_some_and(|old| old.press.is_some())
+            && view.bridge.session.worker.queued() != 0)
+            .then(|| std::time::Instant::now() + Duration::from_millis(4));
         drop(view);
         submit(s,&input);
     };

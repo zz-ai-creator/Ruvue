@@ -19,6 +19,17 @@ struct Model {
     switches: usize,
 }
 impl Model {
+    fn set_scalar(&mut self, name: &'static str, value: String) {
+        if let Some(current) = self.fields.get_mut(name) {
+            if current == &value {return;}
+            *current = value;
+        } else {
+            self.fields.insert(name.to_owned(), value);
+        }
+        // Template names outlive the model. The fixed planner merges overlapping
+        // ranges, including multiple edits of the same field in one transaction.
+        self.changes.get_mut().scalars.push(name);
+    }
     fn rows(&self, name: &str, parent: Option<&Row>) -> Result<&ListRows, String> {
         if let Some(groups) = self.nested_lists.get(name) {
             let key = parent.and_then(|p| p.get("rvKey")).ok_or("Missing list parent")?;
@@ -28,6 +39,7 @@ impl Model {
         }
     }
 }
+#[derive(PartialEq)]
 enum Extras {
     Panel(
         ui::Decoration,
@@ -70,12 +82,6 @@ enum Inline {
     Hidden,
     AutoSize(&'static str),
     Paint(&'static str, u32, bool),
-}
-fn css_background_image<'a>(items:&'a [Inline], fallback:Option<&'a str>)->Option<&'a str>{
-    items.iter().rev().find_map(|v| match v {
-        Inline::BackgroundImage(image)=>Some(image.as_deref()),
-        _=>None,
-    }).unwrap_or(fallback)
 }
 fn local_background_url(value:&str)->Option<&str>{
     let body=value.strip_prefix("url(")?.strip_suffix(')')?.trim();
@@ -750,42 +756,53 @@ impl SpinAttribute {
         self.overwritten.set(true);
     }
 }
+// The ordered map walks these fields on every fixed-tree visual update.
+// Cold metadata stays owned by this entry, outside the map's leaf pages.
 struct Mounted {
-    spin_attr:Option<std::rc::Rc<SpinAttribute>>,
-    spans: Box<[(u64,String)]>,
-    opened_without_focus: bool,
-    constraint_required: bool,
-    reset_editor: std::cell::Cell<bool>,
-    css_scroll: bool,
-    paint_targets: [Option<ui::Ink>; 2],
-    inherited_motion: Option<std::sync::Arc<CssPlan>>,
-    color_motion: (u64, ui::Easing),
-    // Keep the declared target separate from Ruvis's sampled dimensions.
-    width: Dimension,
-    height: Dimension,
-    rtl: bool,
-    // Suppression by an ancestor affects rendering, never the child's computed display.
-    hidden: bool,
-    ancestor_hidden: bool,
     handle: Handle,
     instance: u64,
+    variant: usize,
+    classes: usize,
+    text: Option<String>,
+    paint_targets: [Option<ui::Ink>; 2],
+    details: Box<MountedDetails>,
+}
+impl std::ops::Deref for Mounted {
+    type Target = MountedDetails;
+    fn deref(&self) -> &Self::Target { &self.details }
+}
+impl std::ops::DerefMut for Mounted {
+    fn deref_mut(&mut self) -> &mut Self::Target { &mut self.details }
+}
+struct MountedDetails {
+    semantics: Semantics,
     parent: Option<Key>,
     layout_parent: Option<Key>,
-    variant: usize,
-    text: Option<String>,
+    inherited_motion: Option<std::sync::Arc<CssPlan>>,
+    spin_attr:Option<std::rc::Rc<SpinAttribute>>,
+    spans: Box<[(u64,String)]>,
+    color_motion: (u64, ui::Easing),
     sections: Vec<String>,
     inline: Vec<Inline>,
-    disabled: bool,
-    classes: usize,
     generation: Option<String>,
     versions: std::rc::Rc<[Option<String>]>,
-    semantics: Semantics,
-    state: bool,
     value_text: Option<String>,
-    readonly: bool,
-    invalid: bool,
     placeholder: Option<String>,
     label: Option<String>,
+    // Keep declared dimensions separate from the sampled size.
+    width: Dimension,
+    height: Dimension,
+    reset_editor: std::cell::Cell<bool>,
+    state: bool,
+    disabled: bool,
+    readonly: bool,
+    invalid: bool,
+    css_scroll: bool,
+    rtl: bool,
+    hidden: bool,
+    ancestor_hidden: bool,
+    opened_without_focus: bool,
+    constraint_required: bool,
 }
 // Blink ClampLineWidth works in device pixels, before transforms.
 fn snap_css_border(layout: &mut Style, scale: f32, ua: u8) {
@@ -869,11 +886,18 @@ struct Interaction {
     pressed: bool,
 }
 impl Interaction {
+    fn press(scene: &Scene) -> Option<Handle> {
+        scene./* @style_press */pressed_node()
+    }
     fn read(scene: &Scene) -> Self {
+        Self::sample(scene, true)
+    }
+    fn sample(scene: &Scene, hover: bool) -> Self {
         let focus = scene.focused();
         let state = focus.and_then(|h| scene.control_state(h).ok()).unwrap_or_default();
         Self {
-            focus, hover: scene./* @style_hover */hovered_node(), press: scene./* @style_press */pressed_node(),
+            focus, press: Self::press(scene),
+            hover: if hover { scene./* @style_hover */hovered_node() } else { None },
             keyboard_navigation: scene.last_input_modality() == Some(ui::InputModality::Keyboard),
             focus_visible: state.focus_visible, pressed: state.pressed,
         }
@@ -881,6 +905,7 @@ impl Interaction {
 }
 #[derive(Default)]
 struct RowChanges {
+    scalars: Vec<&'static str>,
     indices: BTreeMap<String, BTreeSet<usize>>,
     structural: bool,
     fields: BTreeMap<String,BTreeSet<String>>,
@@ -917,7 +942,10 @@ impl RowWindow {
 }
 // @dom_route_module
 // @html_popovers
+// @fixed_bindings
 struct Live {
+    fixed:Option<FixedView>,
+    force_full:bool,
     light_dismiss: std::rc::Rc<std::cell::RefCell<LightDismiss>>,
     html_popovers: std::cell::RefCell<HtmlPopovers>,
     // A reset changes checkedness independently of the bound model.
@@ -1201,6 +1229,8 @@ impl Live {
         Self {
             // @dom_route_init
             flat:None,
+            fixed:None,
+            force_full:std::env::var_os("RUVUE_FORCE_FULL_SYNC").as_deref()==Some(std::ffi::OsStr::new("1")),
             window_parent:specs.iter().position(|t|t.windowed),
             window_id:std::env::var("RUVUE_EXPERIMENTAL_WINDOW").ok().filter(|s|!s.is_empty()),
             row_window:None,
@@ -1252,26 +1282,29 @@ impl Live {
         (node.instance==id).then_some((key,node))
     }
     // Resolve and validate all links before touching the scene.
-    fn plan<'m>(&self, scene:&Scene, model: &'m Model, changed:Option<&RowChanges>) -> Result<Vec<Desired>, String> {
+    fn plan<'m>(&self, scene:&Scene, model: &'m Model, changed:Option<&RowChanges>,
+        local:Option<&LocalPlan>, reads:Option<&std::cell::RefCell<BindingReads>>) -> Result<Vec<Desired>, String> {
         // A full refresh usually preserves the previous population. A partial
         // row update must not allocate for the entire mounted list.
         let capacity = match (changed,&self.flat) {
             (Some(rows),Some(index)) => index.base.len()+rows.indices.iter().map(|(name,selected)|
                 selected.len()*index.widths.get(name).copied().unwrap_or(0)).sum::<usize>(),
-            _=>self.order.len(),
+            _=>local.map_or_else(||self.order.len(),|plan|plan.nodes.len()),
         };
         let mut result: Vec<Desired> = Vec::with_capacity(capacity);
         // A multi-root v-for emits siblings in iteration order, even though
         // the binding table visits one physical element at a time.
-        let grouped = self.specs.iter().any(|t| t.fragments.iter().any(|f| f.1));
+        let grouped = local.is_none() && self.specs.iter().any(|t| t.fragments.iter().any(|f| f.1));
         let mut fragments=Vec::new();
         let empty_versions=std::rc::Rc::<[Option<String>]>::default();
         // Each template emits a contiguous range until the fragment reorder.
         // Borrow keys from the plan and keep only the corresponding row references.
-        let mut scopes = vec![0usize..0; self.specs.len()];
+        let mut scopes = vec![0usize..0; if local.is_some(){0}else{self.specs.len()}];
         let mut scope_rows: Vec<Option<&'m Row>> = Vec::with_capacity(capacity);
         let mut parents = Vec::new();
-        for (i, t) in self.specs.iter().enumerate() {
+        for slot in 0..local.map_or_else(||self.specs.len(), |plan|plan.nodes.len()) {
+            let i = local.map_or(slot,|plan|plan.nodes[slot]);
+            let t = &self.specs[i];
             if let Some((id, ..)) = t.popup
                 && !model.fields.get(id).is_some_and(|v| v == "true")
             {
@@ -1280,6 +1313,7 @@ impl Live {
             let start = result.len();
             match t.parent {
                 None => parents.push((None, None, Vec::new())),
+                Some(p) if local.is_some() => parents.push((Some(self.order[p].clone()),None,Vec::new())),
                 Some(p) => parents.extend(scopes[p].clone().map(|index|
                     (Some(result[index].key.clone()), scope_rows[index], Vec::new())
                 )),
@@ -1319,7 +1353,8 @@ impl Live {
                     } else {
                         parent.as_ref().map(|p| p.1.clone()).unwrap_or_default()
                     };
-                    let read = |path: &str| {
+                    let direct = |path: &str| {
+                        if let Some(log)=reads {log.borrow_mut().record(path,i);}
                         if row.is_some() && !path.starts_with('.') {self.global_in_row.set(true);}
                         let value = match path.strip_prefix('.') {
                             Some(field) => row.and_then(|r| r.get(field)),
@@ -1328,6 +1363,12 @@ impl Live {
                         value
                             .cloned()
                             .ok_or_else(|| format!("Missing state {path}"))
+                    };
+                    let read = |path: &str| {
+                        // A field shared with an attribute, event, or any other
+                        // nonvisual input must follow normal reconciliation.
+                        if let Some(log)=reads { log.borrow_mut().1.insert(i); }
+                        direct(path)
                     };
                     if let Some(condition) = t.condition {
                         match read(condition)?.as_str() {
@@ -1347,7 +1388,7 @@ impl Live {
                         if bound{read(name)}else{Ok(name.to_owned())}
                     }).collect::<Result<Vec<_>,String>>()?;
                     let text = if sections.is_empty() {
-                        t.editor.or(t.text).map(read).transpose()?
+                        t.editor.or(t.text).map(direct).transpose()?
                     } else {
                         Some(sections.concat())
                     };
@@ -1412,8 +1453,12 @@ impl Live {
                             if self.html_open(&key){classes |= 1 << (index + 13);}
                             continue;
                         }
+                        // Short-circuiting must not hide a later class dependency.
+                        if let Some(log)=reads && path.contains('|') {
+                            for field in path.split('|') {log.borrow_mut().record(field,i);}
+                        }
                         for field in path.split('|') {
-                        match read(field)?.as_str() {
+                        match direct(field)?.as_str() {
                             "true" => {classes |= 1 << (index + 13);break;},
                             "false" => {}
                             _ => return Err(format!("Expected boolean class field {field}")),
@@ -1733,7 +1778,7 @@ impl Live {
                     visit(inherited,0)?
                 }
             }
-            scopes[i] = start..result.len();
+            if local.is_none() {scopes[i] = start..result.len();}
         }
         if grouped {
             // Sort siblings locally and visit them in preorder. A node never
@@ -1809,7 +1854,7 @@ impl Live {
         }
         // Projection and row expansion are complete. Group by actual parent
         // key, not template index. Hidden elements still occupy their slot.
-        if self.specs.iter().any(|t| t.mask & 0xf80 != 0) {
+        if local.map_or_else(||self.specs.iter().any(|t| t.mask & 0xf80 != 0), |_|result.iter().any(|d| self.specs[d.key.0].mask & 0xf80 != 0)) {
             let mut edges = BTreeMap::new();
             for (i, d) in result.iter().enumerate() {
                 let tag = self.specs[d.key.0].source_tag;
@@ -1837,8 +1882,10 @@ impl Live {
         }
         // Evaluate relations on the projected tree. Template adjacency is not
         // sufficient for repeated rows, slots and conditional siblings.
-        if self.specs.iter().any(|t| !t.relations.is_empty()) {
-            let transient = if self.has_transient_relations() {
+        if result.iter().any(|d| !self.specs[d.key.0].relations.is_empty()) {
+            let transient = if let Some(plan)=local {
+                plan.states.clone()
+            } else if self.has_transient_relations() {
                 Self::style_states(scene, &self.mounted)
             } else {BTreeMap::new()};
             // Only real children affect :empty, including display:none nodes.
@@ -1904,7 +1951,7 @@ impl Live {
             let mut filtered=BTreeMap::new();
             let mut filtered_counts=BTreeMap::new();
             // Count actual element siblings, including hidden nodes, after expansion.
-            let positional = self.specs.iter().any(|t|t.relations.iter().any(|r|matches!(r[1],5..=15|18..=29)));
+            let positional = result.iter().any(|d|self.specs[d.key.0].relations.iter().any(|r|matches!(r[1],5..=15|18..=29)));
             let mut totals = BTreeMap::new();
             let mut ranks = Vec::new();
             if positional {
@@ -1936,7 +1983,7 @@ impl Live {
             let mut pending_siblings=Vec::new();
             // A following sibling contributes to earlier subjects. Keep a separate
             // adjacent and cumulative mask per parent, even across nested rows.
-            if self.specs.iter().any(|t|t.relations.iter().any(|r|matches!(r[1],16|17))) {
+            if result.iter().any(|d|self.specs[d.key.0].relations.iter().any(|r|matches!(r[1],16|17))) {
                 let mut following=BTreeMap::new();
                 for (i,d) in result.iter().enumerate().rev() {
                     let t=&self.specs[d.key.0];
@@ -2014,7 +2061,12 @@ impl Live {
                 let mut flags=sources[1]|sources[2];
                 while let Some(key)=parent {
                     if flags==0 {break;}
-                    let Some(&index)=inherited.get(key) else {return Err("Missing parent for CSS relation".into());};
+                    let Some(&index)=inherited.get(key) else {
+                        // Fixed plans include the outermost potential subject
+                        // and all witnesses. No omitted ancestor consumes flags.
+                        if local.is_some() { break; }
+                        return Err("Missing parent for CSS relation".into());
+                    };
                     bits[index]|=flags;
                     flags=sources[1];
                     let ancestor:&Desired=&result[index];
@@ -2054,7 +2106,7 @@ impl Live {
         }
         // Selector ranks and relations use the source tree. Only layout groups
         // disclosure body siblings under the generated content box.
-        if self.specs.iter().any(|t|t.source_tag=="$details-content") {
+        if local.is_none() && self.specs.iter().any(|t|t.source_tag=="$details-content") {
             let mut boxes=BTreeMap::new();
             for d in &mut result {
                 let Some(parent)=&d.parent else {continue};
@@ -2156,6 +2208,9 @@ impl Live {
         self.interaction.is_some_and(|last| last.hover != scene./* @style_hover */hovered_node())
     }
     fn needs_refresh(&self, scene: &Scene, model: &Model) -> bool {
+        self.sample_refresh(scene, model, &mut None)
+    }
+    fn sample_refresh(&self, scene: &Scene, model: &Model, sampled: &mut Option<Interaction>) -> bool {
         if let Some(w)=self.row_window
             && w.range(self.window_offset(scene,w.parent))!=(w.first,w.end) {return true}
         if !self.html_popovers.borrow().pending.is_empty() || self.light_dismiss.borrow().tab.is_some() || !self.light_dismiss.borrow().queue.is_empty(){return true;}
@@ -2164,9 +2219,20 @@ impl Live {
         }
         // All pseudo-class inputs used by style_states are unchanged. Model
         // updates, appearance and viewport changes take their own paths.
-        if self.interaction == Some(Interaction::read(scene)) {return false;}
+        let input = self.fixed.as_ref().map_or_else(|| Interaction::read(scene),
+            |index| self.fixed_input(scene, index));
+        if self.interaction == Some(input) {return false;}
+        // A fixed tree has no overlays, editors or portals. Only the immediate
+        // refresh may reuse this sample, before any changes to the scene.
+        if self.fixed.is_some() && self.html_popovers.borrow().restore.is_none() {
+            *sampled = Some(input);
+        }
         // @reconcile_stationary
         // @scroll_navigation_refresh
+        if let Some(index)=&self.fixed {
+            let states=self.fixed_states(index, input);
+            return !self.changed_states(index,&states).is_empty();
+        }
         if self.has_transient_relations() {return true;}
         if self.watched.is_empty() {
             return false;
@@ -2211,22 +2277,26 @@ impl Live {
     }
 
     fn sync(&mut self, scene: &mut Scene, model: &Model) -> Result<(), String> {
-        css_batch(scene, |scene| self.sync_batch(scene, model))
+        self.sync_sampled(scene, model, None)
     }
 
-    fn sync_batch(&mut self, scene: &mut Scene, model: &Model) -> Result<(), String> {
+    fn sync_sampled(&mut self, scene: &mut Scene, model: &Model, sampled: Option<Interaction>) -> Result<(), String> {
+        css_batch(scene, |scene| self.sync_batch(scene, model, sampled))
+    }
+
+    fn sync_batch(&mut self, scene: &mut Scene, model: &Model, sampled: Option<Interaction>) -> Result<(), String> {
         // @retained_hover_start
         // @scroll_navigation_start
         self.dismiss_popovers(scene);
         // @blur_closed_popover
         // @dom_route_start
         let focus = scene.focused();
-        self.sync_view(scene, model)?;
+        self.sync_view(scene, model, sampled.filter(|input| input.focus == focus))?;
         self.popover_autofocus(scene)?;
         // Mounting or dismissing an overlay can transfer focus after style selection.
         // Resolve the affected selectors once before presenting the same frame.
         if focus != scene.focused() && self.needs_refresh(scene, model) {
-            self.sync_view(scene, model)?;
+            self.sync_view(scene, model, None)?;
         }
         if !self.reset_choices.borrow().is_empty() {
             let mut resets=self.reset_choices.borrow_mut();
@@ -2501,7 +2571,7 @@ impl Live {
         }
         Ok(())
     }
-    fn sync_view(&mut self, scene: &mut Scene, model: &Model) -> Result<(), String> {
+    fn sync_view(&mut self, scene: &mut Scene, model: &Model, sampled: Option<Interaction>) -> Result<(), String> {
         if model.switches >= (1usize << SWITCH_COUNT) {
             return Err("Unknown switch state".into());
         }
@@ -2514,8 +2584,11 @@ impl Live {
             let parent=self.specs.iter().position(|t|t.element_id==Some((false,id))).ok_or("Window viewport ID not found")?;
             Some(self.fixed_window(scene,model,parent)?)
         } else { None };
-        let mut selection = if !self.html_popovers.borrow().pending.is_empty(){Err("popover")}else if self.row_window.is_some(){Err("window")}else{self.selection(scene, model, &mut changes)};
-        let mut desired = self.plan(scene,model, selection.is_ok().then_some(&changes))?;
+        let local = self.local_plan(scene,model,&changes,sampled);
+        let mut selection = if self.force_full {Err("forced")}else if local.is_some(){Ok(())}else if !self.html_popovers.borrow().pending.is_empty(){Err("popover")}else if self.row_window.is_some(){Err("window")}else{self.selection(scene, model, &mut changes)};
+        let reads = (selection.is_err() && !self.force_full && self.row_window.is_none()
+            && self.fixed_candidate()).then(||std::cell::RefCell::new(BindingReads::default()));
+        let mut desired = self.plan(scene,model, selection.is_ok().then_some(&changes),local.as_ref(),reads.as_ref())?;
         // Conditional content under an independent parent cannot affect the order
         // of a repeat. Reconcile that branch without expanding the repeat again.
         let mut branch = false;
@@ -2540,7 +2613,7 @@ impl Live {
                     selection = Err("condition");
                     extra = desired.len();
                     extra_rows = desired.iter().filter(|d| !d.key.1.is_empty()).count();
-                    desired = self.plan(scene, model, None)?;
+                    desired = self.plan(scene, model, None, None, None)?;
                 }
             }
         }
@@ -2548,7 +2621,7 @@ impl Live {
         // @selection_render
         if let (Some(start), Some(p)) = (timer, &mut self.profile) {
             p.planning += start.elapsed();
-            p.planned += desired.len() + extra;
+            p.planned += desired.len() + extra + local.as_ref().map_or(0, |plan| plan.paint_nodes.len());
             p.planned_rows += extra_rows + desired.iter().filter(|d| !d.key.1.is_empty()).count();
             if let Err(reason) = selection {
                 *p.fallback.entry(reason).or_default() += 1;
@@ -2658,7 +2731,13 @@ impl Live {
                 }
             }
         }
-        let (keep, mut old, opening) = if partial && desired.len()==self.mounted.len() {
+        // A fixed plan has already checked the identities and excludes editors,
+        // portals and structural changes. Read the old value in its slot and
+        // replace it only after patching. Parents are visited before children.
+        let in_place = local.is_some();
+        let (keep, mut old, opening) = if in_place {
+            (None, BTreeMap::new(), None)
+        } else if partial && desired.len()==self.mounted.len() {
             // All keys are validated and stable. Move the map once instead of
             // removing every entry and rebuilding the same temporary map.
             (None,std::mem::take(&mut self.mounted),None)
@@ -2702,8 +2781,22 @@ impl Live {
             }
         }
         // Capture before mounting: focus may move while mounting a popup.
-        self.interaction = Some(Interaction::read(scene));
-        let states = if self.watched.is_empty() {
+        self.interaction = Some(local.as_ref().map_or_else(||Interaction::read(scene),|plan|plan.input));
+        let mut changes = Vec::new();
+        let states = if let Some(plan)=local {
+            let start = self.profile.as_ref().map(|_| std::time::Instant::now());
+            if !plan.paint_nodes.is_empty() {
+                // Keep room for the normal properties in the same atomic batch.
+                changes.reserve(plan.paint_nodes.len() + desired.len());
+                self.fixed_paint(scene,model,&plan.paint_nodes,&mut changes)?;
+            }
+            if let (Some(start), Some(p)) = (start, &mut self.profile) {
+                // Include the inline diff cost. Only full style resolutions
+                // count towards styled, all visited nodes count as planned.
+                p.style += start.elapsed();
+            }
+            plan.states
+        } else if self.watched.is_empty() {
             BTreeMap::new()
         } else {
             Self::style_states(scene, &old)
@@ -2728,7 +2821,6 @@ impl Live {
         self.physical_viewport=scene.physical_size();
         self.media_scale=media_scale(scene);
         self.appearance = scene.appearance();
-        let mut changes = vec![];
         self.css_clocks.retain(|h,_|scene.properties(*h).is_ok());
         let mut css_updates = vec![];
         let mut widths = vec![];
@@ -2750,7 +2842,12 @@ impl Live {
                     self.watched.push(d.key.clone());
                 }
             }
-            let prev = old.remove(&d.key);
+            let detached = if in_place { None } else { old.remove(&d.key) };
+            let prev = if in_place {
+                Some(self.mounted.get(&d.key).ok_or("Stale fixed node index")?)
+            } else {
+                detached.as_ref()
+            };
             let retained = keep.as_ref().is_none_or(|keys| keys.contains(&d.key));
             // Script values and lazy drafts survive while their original
             // declaration is unchanged, even after single-line normalization.
@@ -2888,7 +2985,7 @@ impl Live {
                 }
                 if !partial { self.order.push(d.key.clone()); }
                 // @graphics_reuse
-                self.mounted.insert(d.key, prev.unwrap());
+                if let Some(node) = detached { self.mounted.insert(d.key, node); }
                 continue;
             }
             let (mut layout, mut visual, mut extra) = (t.style)(variant, scene.logical_size());
@@ -2996,16 +3093,8 @@ impl Live {
             }
             // The compositor draws fields behind the panel. Move the CSS
             // background color underneath the image, preserving its alpha.
-            let background=css_background_image(&d.inline,t.interaction[variant].9);
-            let url=background.and_then(local_background_url);
-            let image=background.filter(|_|url.is_none());
-            let previous=prev.as_ref().and_then(|m|
-                css_background_image(&m.inline,t.interaction.get(m.variant).and_then(|style|style.9)));
-            let had_url=previous.and_then(local_background_url).is_some();
-            let had_gradient=previous.is_some() && !had_url;
-            if (image.is_some() || fx.layers.as_ref().is_some_and(|s|!s.backgrounds.is_empty()))
+            if let Some(layers)=fx.layers.as_mut() && !layers.backgrounds.is_empty()
                 && let Visual::Panel(color,_) = &mut visual {
-                let layers=fx.layers.get_or_insert_with(Default::default);
                 layers.backgrounds.insert(0,ui::LayerFill{field:ui::Field::Solid(*color),stops:Vec::new()});
                 *color=ui::Ink::Rgba(0);
             }
@@ -3146,7 +3235,13 @@ impl Live {
                                 .height;
                         }
                     }
-                    changes.push(Change::Layout(h, Box::new(layout)))
+                    // Compare the resolved values after transitions and overrides.
+                    // The renderer remains the owner of measurement and damage.
+                    if self.fixed.is_none() || !partial
+                        || !scene.properties(h).is_ok_and(|(_,current)|*current==layout)
+                    {
+                        changes.push(Change::Layout(h, Box::new(layout)))
+                    }
                 }
                 if restyle || prev.as_ref().is_some_and(|p| p.text != d.text || p.semantics.vector_fields != d.semantics.vector_fields) {
                     let target = || match &visual {
@@ -3163,7 +3258,11 @@ impl Live {
                     {
                         visual=target().visual(ink).ok_or("Invalid transition visual")?;
                     }
-                    changes.push(Change::Visual(h, visual));
+                    if self.fixed.is_none() || !partial
+                        || !scene.properties(h).is_ok_and(|(current,_)|*current==visual)
+                    {
+                        changes.push(Change::Visual(h, visual));
+                    }
                 }
                 if let Extras::Panel(dec,..) = &mut extra {
                     if let Some(ink) = paint_clock(&mut self.animations,scene,(h,1),
@@ -3268,8 +3367,7 @@ impl Live {
                 && p.inline.iter().any(|item| matches!(item, Inline::Paint("background", ..))));
             // @empty_text_collapse
             // @clip_polygon
-            if fx.layers.is_some() || old.is_some_and(|o|o.layers.is_some()) || reset_text_bg
-                || had_gradient {
+            if fx.layers.is_some() || old.is_some_and(|o|o.layers.is_some()) || reset_text_bg {
                 let mut layers=fx.layers.clone();
                 let hard=|f:&ui::LayerFill| f.stops.windows(2).any(|w|w[0].0==w[1].0);
                 let needs_precise=|s:&ui::LayerStyle|s.backgrounds.iter().chain(&s.mask).any(hard);
@@ -3374,7 +3472,7 @@ impl Live {
                     })
                     .map_err(|e| format!("Keyboard listener: {e:?}"))?;
             }
-            let (cursor, selectable, overscroll, plain_control, hide_scrollbars, pointer_excluded, visibility, (_positioned,_compositing), _, _, _dark_scheme, _decoration) = t.interaction[variant];
+            let (cursor, selectable, overscroll, plain_control, hide_scrollbars, pointer_excluded, visibility, (_positioned,_compositing), _, image, _dark_scheme, _decoration) = t.interaction[variant];
             if _decoration.is_some() || prev.as_ref().is_some_and(|m|t.interaction[m.variant].11.is_some()){
                 // @underline_style
             }
@@ -3382,11 +3480,16 @@ impl Live {
             if media&1!=0 || prev.as_ref().is_some_and(|m|t.box_media[m.variant]&1!=0){
                 // @pattern_css
             }
-            if url.is_some() || had_url {
-                if url.is_some() && media&6!=6{return Err("Local CSS backgrounds require cover and no-repeat".into())}
-                // @image_css
-            }
-            if image.is_some() || had_gradient {
+            let relative=|variant:usize,items:&[Inline]|items.iter().rev().find_map(|v|match v{Inline::BackgroundImage(s)=>Some(s.clone()),_=>None}).unwrap_or_else(||t.interaction[variant].9.map(String::from));
+            if image.is_some() || d.inline.iter().any(|i|matches!(i,Inline::BackgroundImage(_))) ||
+                prev.as_ref().is_some_and(|m|t.interaction[m.variant].9.is_some()||m.inline.iter().any(|i|matches!(i,Inline::BackgroundImage(_)))) {
+                let image=relative(variant,&d.inline);
+                let url=image.as_deref().and_then(local_background_url);
+                if url.is_some() || prev.as_ref().is_some_and(|m|relative(m.variant,&m.inline).as_deref().and_then(local_background_url).is_some()){
+                    if url.is_some() && media&6!=6{return Err("Local CSS backgrounds require cover and no-repeat".into())}
+                    // @image_css
+                }
+                let image=image.filter(|s|local_background_url(s).is_none());
                 // @relative_fill
             }
             // @positioned_paint
@@ -3712,43 +3815,48 @@ impl Live {
                 self.listeners.insert(h, d.key.clone());
             }
             if !partial { self.order.push(d.key.clone()); }
-            // @graphics_bind
             let next = Mounted {
-                    spin_attr,
-                    opened_without_focus,
-                    constraint_required:d.constraint_required,
-                    reset_editor: std::cell::Cell::new(reset_editor),
-                    css_scroll,
                     paint_targets,
-                    inherited_motion,
-                    color_motion,
                     handle: h,
-                    parent: d.parent,
-                    layout_parent: d.layout_parent,
                     instance,
                     variant,
                     text: d.text,
-                    sections: d.sections,
-                    spans,
-                    inline: d.inline,
-                    disabled: d.disabled,
                     classes: d.classes,
-                    generation: d.generation,
-                    versions: d.versions,
-                    width,
-                    height,
-                    rtl,
-                    hidden,
-                    ancestor_hidden,
-                    semantics: d.semantics,
-                    state: d.state,
-                    value_text: d.value_text,
-                    readonly: d.readonly,
-                    invalid: d.invalid,
-                    placeholder: d.placeholder,
-                    label: d.label,
+                    details: Box::new(MountedDetails {
+                        spin_attr,
+                        opened_without_focus,
+                        constraint_required:d.constraint_required,
+                        reset_editor: std::cell::Cell::new(reset_editor),
+                        css_scroll,
+                        inherited_motion,
+                        color_motion,
+                        parent: d.parent,
+                        layout_parent: d.layout_parent,
+                        sections: d.sections,
+                        spans,
+                        inline: d.inline,
+                        disabled: d.disabled,
+                        generation: d.generation,
+                        versions: d.versions,
+                        width,
+                        height,
+                        rtl,
+                        hidden,
+                        ancestor_hidden,
+                        semantics: d.semantics,
+                        state: d.state,
+                        value_text: d.value_text,
+                        readonly: d.readonly,
+                        invalid: d.invalid,
+                        placeholder: d.placeholder,
+                        label: d.label,
+                    }),
                 };
             // @event_update
+            // @graphics_bind
+            if in_place && let Some(index) = &mut self.fixed {
+                index.paint.variants[d.key.0] = next.variant;
+            }
             self.mounted.insert(d.key, next);
         }
         if branch {
@@ -3835,7 +3943,8 @@ impl Live {
         }
         if !partial {
             self.configure_navigation(scene, opening)?;
-            self.flat = if self.row_window.is_some(){None}else{self.flat_index(model)};
+            self.fixed = reads.and_then(|log| self.fixed_index(model,log.into_inner()));
+            self.flat = if self.force_full || self.fixed.is_some() || self.row_window.is_some(){None}else{self.flat_index(model)};
         }
         let mut focused_explicitly=false;
         if let Some(key)=autofocus_target && let Some(control)=self.mounted.get(&key) {

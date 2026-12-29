@@ -255,7 +255,6 @@ fn dispatch_listener(router:&ruvue_runtime::events::Router,ctx:&ruvue_runtime::e
 struct NativeEvents {
     document_current:bool,
     patch_document:bool,
-    shifted_text:bool,
     spin_attrs:std::rc::Rc<std::cell::RefCell<HashMap<u64,std::rc::Rc<SpinAttribute>>>>,
     spin_changes:std::rc::Rc<std::cell::RefCell<std::collections::BTreeSet<u64>>>,
     inline_document:bool,
@@ -307,16 +306,17 @@ impl NativeEvents {
             || !p.spans.is_empty() || !m.spans.is_empty() || p.spin_attr.is_some() || m.spin_attr.is_some()
             || t.html_rtl[p.variant]!=t.html_rtl[m.variant]
             || t.interaction[p.variant].1!=t.interaction[m.variant].1 {return false}
-        if p.classes!=m.classes && (!t.source_element() ||
-            !self.document.borrow_mut().replace_classes(m.instance,t.document_classes(switches,m.classes))){
+        self.patch_content(switches,t,p,m.classes,m.text.as_deref())
+    }
+    fn patch_content(&mut self,switches:usize,t:&Template,p:&Mounted,classes:usize,text:Option<&str>)->bool{
+        if p.classes!=classes && (!t.source_element() ||
+            !self.document.borrow_mut().replace_classes(p.instance,t.document_classes(switches,classes))){
             return false
         }
-        if p.text==m.text{return true}
-        let (Some(old),Some(new))=(p.text.as_deref(),m.text.as_deref()) else{return false};
+        if p.text.as_deref()==text{return true}
+        let (Some(old),Some(new))=(p.text.as_deref(),text) else{return false};
         if !t.source_element(){return false}
-        // A length change shifts later ranges. Bound this to one pass per batch.
-        if old.len()!=new.len() && std::mem::replace(&mut self.shifted_text,true){return false}
-        self.document.borrow_mut().replace_leaf_text(m.instance,old,new)
+        self.document.borrow_mut().replace_leaf_text(p.instance,old,new)
     }
 }
 // Template and Web listeners share one native slot per element and event group.
@@ -438,9 +438,9 @@ impl Live {
         use ruvue_runtime::events::{Data,Handler,Kind,Site,event_binding};
         use ruvue_runtime::Value as V;
         let listeners=self.native_events.document_host.as_ref().map(|app|app.document_listeners()).unwrap_or_default();
-        let needs_input=self.needs_standard_input() || self.native_events.dynamic || !listeners.is_empty();
+        let needs_input=self.native_events.ready || self.native_events.dynamic || !listeners.is_empty() || self.needs_standard_input();
         let state=&mut self.native_events;
-        if !state.ready && !needs_input{return Ok(())}
+        if !needs_input{return Ok(())}
         let tree=&state.tree;
         if !state.ready {
             tree.install(scene);

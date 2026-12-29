@@ -1473,11 +1473,7 @@ pub fn encode(mut view: View) -> Result<Vec<u8>, String> {
             | (u8::from(v.compositing_hint) << 6)
             | (u8::from(v.relative_background.is_some()) << 2)
             | (u8::from(v.underline_style.is_some()) << 5)
-            | if v.box_media != 0
-                || v.ua_inset != 0
-                || v.editor_rows.is_some()
-                || v.input_columns.is_some()
-            {
+            | if v.box_media != 0 || v.ua_inset != 0 || v.editor_rows.is_some() || v.input_columns.is_some() {
                 24
             } else {
                 match v.scheme.as_deref() {
@@ -1487,11 +1483,7 @@ pub fn encode(mut view: View) -> Result<Vec<u8>, String> {
                 }
             })
         .put(&mut w);
-        if v.box_media != 0
-            || v.ua_inset != 0
-            || v.editor_rows.is_some()
-            || v.input_columns.is_some()
-        {
+        if v.box_media != 0 || v.ua_inset != 0 || v.editor_rows.is_some() || v.input_columns.is_some() {
             ((v.box_media << 2)
                 | (u8::from(v.input_columns.is_some()) << 5)
                 | (u8::from(v.ua_inset != 0) << 6)
