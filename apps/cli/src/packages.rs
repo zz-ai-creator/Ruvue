@@ -303,7 +303,7 @@ impl Commands for Project {
             o.engine = c.runtime.engine.clone().unwrap_or_else(|| "quickjs".into())
         }
         if o.renderer.is_empty() {
-            o.renderer = if matches!(o.command.as_str(), "build" | "run") {
+            o.renderer = if matches!(o.command.as_str(), "build" | "run" | "prepare") || o.ui {
                 c.renderer
                     .backend
                     .clone()
@@ -311,14 +311,6 @@ impl Commands for Project {
             } else {
                 "software".into()
             }
-        }
-        if o.mount
-            || matches!(
-                o.command.as_str(),
-                "run" | "build" | "tree" | "test" | "render"
-            )
-        {
-            o.texture |= c.renderer.texture.is_some();
         }
         if o.command == "prepare"
             && let Some(selected) = &o.host_features

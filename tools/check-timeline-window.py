@@ -8,20 +8,29 @@ from pathlib import Path
 import subprocess
 
 
-def report(path, count):
+def device(frame, renderer):
+    name, paths, readback = frame["gpu"]
+    assert readback == 0
+    if renderer == "software":
+        assert name is None and paths == 0
+        return "software"
+    assert renderer == "gpu" and paths > 0
+    assert isinstance(name, str) and name.strip()
+    return name
+
+
+def report(path, count, backend):
     rows = [json.loads(line) for line in path.read_text(encoding="utf-8-sig").splitlines()]
     assert len(rows) == 2 * count + 2 and rows[0]["type"] == "start"
     assert rows[-1] == {"type": "released", "moves": count}
     moves, workers = rows[1:-1:2], rows[2:-1:2]
-    renderer = rows[0]["gpu"][0]
+    renderer = device(rows[0], backend)
     for i, (move, worker) in enumerate(zip(moves, workers, strict=True)):
         assert move["type"] == "move" and worker["type"] == "worker"
         assert move["index"] == worker["index"] == i
         assert move["clip"] == min(99999, (1 + i % 100) * 1000)
         assert move["ns"] > 0 and move["submissions"] >= 1
-        assert move["gpu"][0] == renderer and move["gpu"][2] == 0
-        if renderer:
-            assert move["gpu"][1] > 0
+        assert device(move, backend) == renderer
         assert worker["entries"] == 3 and worker["bytes"] < 256, worker
         for key in ("listDeltas", "listSnapshots", "vmCalls", "encodedBytes"):
             assert worker["native"][key] == 0, (key, worker)
@@ -42,10 +51,11 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path)
     parser.add_argument("--host", type=Path)
     parser.add_argument("--moves", type=int, default=1000)
+    parser.add_argument("--renderer", choices=["software", "gpu"], default="software")
     args = parser.parse_args()
     if args.host:
         with args.output.open("xb") as out, args.output.with_suffix(".stderr").open("xb") as err:
             subprocess.run([args.host.resolve(), "--desktop-probe"], stdout=out, stderr=err,
                            env=dict(os.environ, RUVUE_TIMELINE_MOVES=str(args.moves)),
                            check=True, timeout=30+args.moves*0.25)
-    print(json.dumps(report(args.output, args.moves), indent=2))
+    print(json.dumps(report(args.output, args.moves, args.renderer), indent=2))

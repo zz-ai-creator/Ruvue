@@ -1,4 +1,4 @@
-"""Cross-check the raw GPU traces and summarize accepted timeline measurements."""
+"""Cross-check the raw desktop traces and summarize accepted timeline measurements."""
 import argparse
 from collections import Counter
 from hashlib import sha256
@@ -7,7 +7,7 @@ from pathlib import Path
 from statistics import median
 import runpy
 
-report = runpy.run_path(str(Path(__file__).with_name("check-timeline-window.py")))["report"]
+probe = runpy.run_path(str(Path(__file__).with_name("check-timeline-window.py")))
 
 
 def summarize(folder, data):
@@ -30,10 +30,10 @@ def summarize(folder, data):
                 first, = path.read_text().splitlines()
                 frame = json.loads(first)
                 assert frame["type"] == "start" and frame["ns"] / 1e6 == recorded["startMs"]
-                assert frame["gpu"][0] == recorded["renderer"] and frame["gpu"][2] == 0
+                assert probe["device"](frame, meta["requestedRenderer"]) == recorded["renderer"]
                 assert 0 < recorded["idleBytes"] <= recorded["peakBytes"]
                 continue
-            checked = report(path, recorded["count"])
+            checked = probe["report"](path, recorded["count"], meta["requestedRenderer"])
             for key, value in checked.items():
                 assert json.loads(json.dumps(value)) == recorded[key], (name, key)
             if stage == "drag":

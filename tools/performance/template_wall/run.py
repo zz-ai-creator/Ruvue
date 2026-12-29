@@ -6,6 +6,7 @@ import math
 import os
 from pathlib import Path
 import platform
+import runpy
 import statistics
 import subprocess
 import time
@@ -155,8 +156,10 @@ def main():
     parser.add_argument("--generate-only", action="store_true")
     parser.add_argument("--bin-dir", type=Path,
                         help="use an already built pair of release binaries from this checkout")
-    parser.add_argument("--ruvis", type=Path, default=os.environ.get("RUVIS_PATH"),
-                        help="clean pinned Ruvis checkout or its crates/ruvis")
+    snapshot = runpy.run_path(str(stage.REPO / "tools/ruvis_snapshot.py"))
+    default = snapshot["LOCAL"] if snapshot["LOCAL"].is_dir() else None
+    parser.add_argument("--ruvis", type=Path, default=os.environ.get("RUVIS_PATH") or default,
+                        help="verified Ruvis snapshot, pinned checkout or its crates/ruvis")
     args = parser.parse_args()
     if min(args.rows) < 1 or max(args.rows) > 128 or len(set(args.rows)) != len(args.rows):
         parser.error("expected distinct row counts in 1..128")
@@ -180,6 +183,11 @@ def main():
     ruvis = args.ruvis.resolve(strict=True)
     if (ruvis / "crates/ruvis/Cargo.toml").is_file():
         ruvis = ruvis / "crates/ruvis"
+    checkout = ruvis.parents[1]
+    if (checkout / "crates/ruvis-skia").is_dir():
+        revision = snapshot["verify_snapshot"](checkout)
+    else:
+        revision = subprocess.check_output(["git", "-C", ruvis, "rev-parse", "HEAD"], text=True).strip()
     target = Path(os.environ.get("CARGO_TARGET_DIR", out / "target")).resolve()
     env = {k: v for k, v in os.environ.items() if not k.startswith(("WALL_", "RUVUE_"))}
     env.update(RUVIS_PATH=str(ruvis), CARGO_TARGET_DIR=str(target))
@@ -190,8 +198,7 @@ def main():
         build(out, ruvis, tools, env)
     config = dict(platform=platform.platform(), samples=args.samples, runs=args.runs,
                   tools={p.name: sha(p) for p in tools}, prebuilt=bool(args.bin_dir),
-                  ruvis=subprocess.check_output(["git", "-C", ruvis, "rev-parse", "HEAD"],
-                                                text=True).strip(),
+                  ruvis=revision,
                   rustc=subprocess.check_output(["rustc", "-V"], text=True).strip())
     write(out / "config.json", config)
     start = time.perf_counter()

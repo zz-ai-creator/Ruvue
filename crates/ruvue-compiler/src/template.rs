@@ -315,6 +315,13 @@ pub(super) fn parse<'a>(arena: &'a Allocator, src: &'a str, at: usize) -> Result
         .map_err(|_| Error::new(at, "Expected one JavaScript expression"))
 }
 
+pub(super) fn surface_binding(a: &Attribute, setup: &Setup) -> Result<String> {
+    // Never evaluate a native factory on every layout update.
+    let arena = Allocator::default();
+    let expr = parse(&arena, a.value.trim(), a.byte)?;
+    surface_value(&expr, setup, a.byte)
+}
+
 fn surface_value(expr: &Expression<'_>, setup: &Setup, at: usize) -> Result<String> {
     match expr {
         Expression::Identifier(id)
@@ -2583,10 +2590,7 @@ impl Pass<'_> {
                     a.value = module.project(self.setup, value, ValueType::String, a.byte)?;
                 }
                 Role::Binding if n.tag == "surface" && a.name == "source" => {
-                    // Never evaluate a native factory on every layout update.
-                    let arena = Allocator::default();
-                    let expr = parse(&arena, a.value.trim(), a.byte)?;
-                    let source = surface_value(&expr, self.setup, a.byte)?;
+                    let source = surface_binding(a, self.setup)?;
                     self.serial += 1;
                     let key = format!("__rvSurface{}", self.serial);
                     if self.setup.interface.properties.contains_key(&key) {

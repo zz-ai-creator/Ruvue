@@ -44,6 +44,8 @@ Ruvue 是以 Rust 为核心的声明式 UI 框架。在 `.rv` 文件中描述界
 
 [0.2 安装与 Cargo 集成](docs/guide/install.zh-CN.md) · [crates.io 上的 CLI](https://crates.io/crates/ruvue-cli/0.2.0) · [Rust API](https://docs.rs/ruvue/0.2.0/ruvue/)
 
+当前开发版依赖与 Ruvue 仓库同级的 `../Ruvis-current/crates/ruvis` 本地快照。此快照尚未公开，构建时会校验输入指纹。
+
 准备稳定版 Rust、Cargo 和桌面链接器，在仓库根目录运行 Pulse。首次启动可能需要下载依赖并构建原生宿主。[安装与排错](docs/guide/start.zh-CN.md)
 
 ```sh
@@ -130,7 +132,7 @@ flowchart TD
 
 </details>
 
-当前公开的桌面实测覆盖 **Windows**，包含软件渲染和 GLES 测试。详见[平台验证与性能数据](docs/guide/platforms.zh-CN.md)。macOS 和 Linux 桌面端尚未在此验证。
+桌面构建默认使用 `--renderer software`。在 **Windows** 上，`--renderer gpu` 向 Ruvis 请求 GPU 加速，由 Ruvis 选择图形后端和设备。实测条件见[平台验证与性能数据](docs/guide/platforms.zh-CN.md)。当前报告仅覆盖 Windows。
 
 ## 组件与样式
 

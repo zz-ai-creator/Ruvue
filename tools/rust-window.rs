@@ -232,8 +232,8 @@ fn report(stats: &ui::Stats) -> Json {
 // Drive each wheel event before layout. present_time ends at the desktop
 // backend's successful present, and does not include display scan-out.
 fn present(mut scene: Scene, area: ui::Handle, gpu: bool) {
-    #[cfg(feature = "angle")]
-    scene.prefer_angle(gpu);
+    #[cfg(feature = "gpu")]
+    scene.prefer_gpu(gpu);
     let count = active();
     let bottom = (count - 10) as f64 * 24.;
     let targets = [
@@ -274,8 +274,9 @@ fn present(mut scene: Scene, area: ui::Handle, gpu: bool) {
             let mut r = report(stats);
             r["top"] = json!(scene.scroll_range(area).unwrap().0);
             r["presentMs"] = json!(stats.present_time.unwrap().as_secs_f64() * 1000.);
-            #[cfg(feature = "angle")]
+            #[cfg(feature = "gpu")]
             if gpu {
+                assert!(stats.hardware_accelerated(), "GPU presentation required");
                 r["renderer"] = json!(stats.gpu_renderer);
                 r["fallback"] = json!(stats.gpu_fallback);
             }
@@ -303,7 +304,11 @@ pub(super) fn run() {
     let scale: f32 = args[2].parse().unwrap();
     let verify = args[4] == "verify";
     let start = Instant::now();
-    let mut scene = Scene::new((360. * scale) as u32, (280. * scale) as u32, scale).unwrap();
+    let size = ((360. * scale) as u32, (280. * scale) as u32);
+    let mut scene = scene_for_template(size);
+    if scale != 1. {
+        scene.resize(size.0, size.1, scale).unwrap();
+    }
     scene.set_render_timing(true);
     scene.set_appearance(if args[3] == "dark" {
         ui::Appearance::Dark
@@ -337,8 +342,8 @@ pub(super) fn run() {
         }
     };
     commit(&mut bridge, &mut live, &mut scene);
-    if matches!(args[4].as_str(), "desktop" | "angle") {
-        present(scene, area, args[4] == "angle");
+    if matches!(args[4].as_str(), "software" | "gpu") {
+        present(scene, area, args[4] == "gpu");
         return;
     }
     let next = *live.listeners.keys().next().unwrap();

@@ -1,4 +1,4 @@
-"""Audit a complete interleaved GLES run. Retain outliers and hash every input."""
+"""Audit a complete interleaved native window run. Retain outliers and hash every input."""
 import argparse
 from hashlib import sha256
 import json
@@ -25,6 +25,8 @@ def stats(ns):
 
 def audit(root):
     manifest = json.loads((root / "hosts.json").read_bytes())
+    backend = manifest["requestedRenderer"]
+    require(backend in ("software", "gpu"), "unknown renderer")
     hosts = manifest["hosts"]
     cases = ["rust-native-native"] + [
         f"{lang}-{path}-{engine}" for lang in ("js", "ts")
@@ -46,7 +48,7 @@ def audit(root):
         if n == 0:
             build = json.loads((folder / "build.json").read_bytes())
             require(build["hostCache"]["profile"] == ("release" if manifest["release"] else "dev"), case)
-            require(build["ok"] and build["desktopProbe"] and build["requestedRenderer"] == "gles"
+            require(build["ok"] and build["desktopProbe"] and build["requestedRenderer"] == backend
                     and build["engine"] == case.split("-")[-1], case)
             lang, path, _ = case.split("-")
             expected = fixture["RUST"] if lang == "rust" else fixture["SCRIPT"].replace("LANG", lang)
@@ -76,10 +78,14 @@ def audit(root):
         group["external"].append(row["observedNs"])
         for j, frame in enumerate(frames):
             renderer, readback = frame["gpu"]
-            require(renderer and readback == 0 and frame["index"] == j
+            if backend == "gpu":
+                require(isinstance(renderer, str) and renderer.strip(), log)
+            else:
+                require(renderer is None, log)
+            require(readback == 0 and frame["index"] == j
                     and frame["total"] == 10001*(j//2) + j%2
                     and frame["ns"] >= frame["presentNs"] >= 0, (log, j))
-            gpu.add(renderer)
+            gpu.add(renderer or "software")
             label = "start" if not j else "one" if j % 2 else "many"
             group[label].append(frame["ns"])
             if j:

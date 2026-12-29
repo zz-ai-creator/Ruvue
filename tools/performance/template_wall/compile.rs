@@ -39,6 +39,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let source = program.cargo_host("native", "software", &ruvue_build::desktop(true, None));
     let host = renderer.features.assemble(&source);
     let ready = start.elapsed().as_micros();
+    if !host.contains("let mut scene = scene_for_template(size);") {
+        return Err("expected the dynamic template scene constructor".into());
+    }
     if binary.len() > 128 << 20 {
         return Err("view exceeds the Ruvue host limit".into());
     }

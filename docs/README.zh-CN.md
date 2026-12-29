@@ -44,7 +44,7 @@
 
 - [Cargo 应用](cargo-apps.zh-CN.md) · [源码包](source-packages.zh-CN.md) · [公开模块](modules.zh-CN.md)
 - [共享样式与层叠](stylesheets.zh-CN.md) · [图片加载](images.zh-CN.md)
-- [原生桥接](native-bridge.zh-CN.md) · [外部帧](surface.zh-CN.md) · [GPU 纹理](texture.zh-CN.md)
+- [原生桥接](native-bridge.zh-CN.md) · [外部帧](surface.zh-CN.md)
 
 ## 工程维护
 

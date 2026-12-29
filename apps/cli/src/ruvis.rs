@@ -120,11 +120,7 @@ fn execute_one(o: &Options, pool: Option<&mut OfflinePool>) -> Result<Value> {
     if !matches!(selection.as_str(), "auto" | "required" | "off") {
         return Err("Expected RUVUE_DEV_HOST=auto, required or off".into());
     }
-    if o.texture && selection == "required" {
-        return Err("Textures require a compiled host".into());
-    }
-    let eligible = !o.texture
-        && matches!(cmd, "run" | "preview" | "tree" | "render" | "test")
+    let eligible = matches!(cmd, "run" | "preview" | "tree" | "render" | "test")
         && !o.release
         && env::var_os("RUVUE_OUTPUT_DIR").is_none()
         && selection != "off";
@@ -229,9 +225,6 @@ fn execute_one(o: &Options, pool: Option<&mut OfflinePool>) -> Result<Value> {
     } else {
         "native"
     };
-    if o.texture && engine == "native" {
-        return Err("Texture sources require a script and a Rust adapter".into());
-    }
     let mut result = json!({"backend":"ruvis","engine":engine,"entry":o.entry,"diagnostics":[]});
     if o.css_reference {
         css_reference::attach(&mut result, &o.entry, &program.sources)?;
@@ -376,6 +369,7 @@ fn execute_one(o: &Options, pool: Option<&mut OfflinePool>) -> Result<Value> {
                 binary::IR_VERSION,
                 &renderer.root,
                 ruvue_build::RUVIS_REV,
+                ruvue_build::RUVIS_SNAPSHOT,
                 renderer.features,
             ))?);
             if let Some(request) = &o.host_features {
@@ -654,10 +648,6 @@ fn execute_one(o: &Options, pool: Option<&mut OfflinePool>) -> Result<Value> {
                 result["desktopProbe"] = true.into();
             }
             result["executable"] = json!(binary);
-            if o.texture {
-                result["textureTransport"] =
-                    json!({"protocol":1,"backend":"d3d11","offline":offline});
-            }
             result["cached"] = cached.into();
             result["hostCache"] = cache_info;
             if rust {
@@ -1144,9 +1134,6 @@ fn host_tail(p: &Program, offline: bool, probe: bool, shared: bool) -> String {
         }
         if !shared && p.ui.nodes().iter().any(|node| node.primitive == "surface") {
             out.push_str(&include_str!("ruvis_preview.inc").replace("// @surface_geometry",r#"
-            if key.is_some_and(|(k,_)|self.live.texture_keys.contains(k)){
-                result["texture"]=json!({"version":1,"pixelsAvailable":false,"reason":"offline"});
-            }
             if let Some(l)=self.scene.surface_layout(h) {
                 if let Some(d)=self.scene.surface_diagnostics(h) {
                     result["surfaceDiagnostics"]=json!({"visible":d.visible,"clipped":d.clipped,"occluded":d.occluded,"overlap":d.overlap,"transformed":d.transformed,"translucent":d.translucent,"rounded":d.rounded});
@@ -1216,27 +1203,20 @@ fn toml_path(path: &Path) -> Result<String> {
     )?)
 }
 
-// Use only an explicitly supplied pair, never ambient PATH DLLs.
-fn stage_angle(dir: &Path, host: &Path) -> Result<()> {
-    if dir.as_os_str().is_empty() {
-        return Err("RUVUE_ANGLE_DIR must name a trusted ANGLE directory".into());
-    }
-    let mut pair = Vec::new();
-    for name in ["libEGL.dll", "libGLESv2.dll"] {
-        let source = dir.join(name);
-        let bytes = fs::read(&source)
-            .map_err(|e| format!("Cannot stage ANGLE from {}: {e}", source.display()))?;
-        if bytes.is_empty() {
-            return Err(format!("Empty ANGLE library {}", source.display()).into());
+fn renderer_features(
+    requested: &str,
+    renderer: &ruvue_build::Renderer,
+    defaults: &mut Vec<&'static str>,
+) -> Result<&'static str> {
+    match requested {
+        "software" => Ok("gpu=[]"),
+        "gpu" if renderer.cargo_features.contains("gpu") => {
+            defaults.push("gpu");
+            Ok(r#"gpu=["ruvis/gpu"]"#)
         }
-        pair.push((host.join(name), bytes));
+        "gpu" => Err("Selected Ruvis lacks feature gpu required by --renderer gpu".into()),
+        _ => Err("Expected renderer software or gpu".into()),
     }
-    for (dest, bytes) in pair {
-        if fs::read(&dest).as_deref().ok() != Some(&bytes) {
-            fs::write(dest, bytes)?;
-        }
-    }
-    Ok(())
 }
 
 struct Built {
@@ -1390,7 +1370,7 @@ fn build(
     let explicit = o.host_features.is_some();
     let specialized;
     let source = if let Some(request) = &o.host_features {
-        if o.renderer == "gles" || o.texture || o.complex_scripts {
+        if o.renderer == "gpu" || o.complex_scripts {
             return Err(
                 "Explicit --host-features currently requires software without --complex-scripts"
                     .into(),
@@ -1444,8 +1424,6 @@ fn build(
             "host-v1"
         },
         o.network_images,
-        o.texture,
-        o.texture && o.command == "tree",
         engine,
         mode,
         &o.renderer,
@@ -1466,6 +1444,7 @@ fn build(
         digest.update(source.as_bytes());
     }
     digest.update(ruvue_build::RUVIS_REV.as_bytes());
+    digest.update(ruvue_build::RUVIS_SNAPSHOT.as_bytes());
     if explicit {
         digest.update(b"host-features-v1");
         digest.update(serde_json::to_vec(&api)?);
@@ -1504,15 +1483,7 @@ fn build(
     let export = env::var_os("RUVUE_OUTPUT_DIR")
         .map(|d| PathBuf::from(d).join(format!("ruvis-{mode}-{stem}-{engine}-{hash}")));
     let mut features = vec![];
-    if o.renderer == "gles" {
-        features.push("gles");
-    }
-    if o.texture {
-        features.push("texture-d3d11");
-        if o.command == "tree" {
-            features.push("texture-tree");
-        }
-    }
+    let renderer_feature = renderer_features(&o.renderer, renderer, &mut features)?;
     if o.network_images {
         features.push("network-images");
     }
@@ -1598,19 +1569,7 @@ ruvis={{{},{defaults}features={feature_list}}}
         manifest,
         "[features]\nscript=[]\nv8=[]\ndefault={features:?}"
     )?;
-    if !offline {
-        writeln!(manifest, "gles=[\"ruvis/gles\"]")?;
-    } else {
-        writeln!(manifest, "gles=[]")?;
-    }
-    if o.texture {
-        writeln!(
-            manifest,
-            "texture-d3d11=[\"ruvis/texture-d3d11\",\"ruvue-runtime/texture\"]\ntexture-tree=[]"
-        )?;
-    } else {
-        writeln!(manifest, "texture-d3d11=[]\ntexture-tree=[]")?;
-    }
+    writeln!(manifest, "{renderer_feature}")?;
     if o.network_images {
         writeln!(
             manifest,
@@ -1828,11 +1787,6 @@ ruvis={{{},{defaults}features={feature_list}}}
             fs::copy(&artifact, &binary)?;
         }
     }
-    if o.renderer == "gles"
-        && let Some(dir) = env::var_os("RUVUE_ANGLE_DIR")
-    {
-        stage_angle(Path::new(&dir), &host)?;
-    }
     let mut assets_fresh = packages::stage(&host, assets)?;
     if !shared && o.project.is_some() {
         let resources = serde_json::to_string_pretty(
@@ -1854,13 +1808,7 @@ ruvis={{{},{defaults}features={feature_list}}}
     let binary = if let Some(dest) = export {
         fs::create_dir_all(&dest)?;
         let executable = dest.join(format!("{stem}{}", env::consts::EXE_SUFFIX));
-        for file in [
-            "LICENSE-Ruvue.txt",
-            "LICENSE-Ruvis.txt",
-            "resources.json",
-            "libEGL.dll",
-            "libGLESv2.dll",
-        ] {
+        for file in ["LICENSE-Ruvue.txt", "LICENSE-Ruvis.txt", "resources.json"] {
             if host.join(file).is_file() {
                 builder::copy_changed(&host.join(file), &dest.join(file))?;
             }
@@ -1919,19 +1867,21 @@ mod tests {
     }
 
     #[test]
-    fn angle_staging_requires_both_files_before_writing() {
-        let tmp = env::temp_dir().join(format!("ruvue-angle-{}", std::process::id()));
-        fs::create_dir(&tmp).unwrap();
-        let host = tmp.join("app");
-        fs::create_dir(&host).unwrap();
-        assert!(stage_angle(Path::new(""), &host).is_err());
-        fs::write(tmp.join("libEGL.dll"), b"egl").unwrap();
-        assert!(stage_angle(&tmp, &host).is_err());
-        assert!(!host.join("libEGL.dll").exists());
-        fs::write(tmp.join("libGLESv2.dll"), b"gles").unwrap();
-        stage_angle(&tmp, &host).unwrap();
-        assert_eq!(fs::read(host.join("libEGL.dll")).unwrap(), b"egl");
-        assert_eq!(fs::read(host.join("libGLESv2.dll")).unwrap(), b"gles");
-        fs::remove_dir_all(tmp).unwrap();
+    fn renderer_features_require_the_selected_ruvis_backend() {
+        let mut renderer = ruvue_build::Renderer::default();
+        let mut defaults = Vec::new();
+        assert!(renderer_features("gpu", &renderer, &mut defaults).is_err());
+        assert!(renderer_features("auto", &renderer, &mut defaults).is_err());
+        renderer.cargo_features.insert("gpu".into());
+        assert_eq!(
+            renderer_features("software", &renderer, &mut defaults).unwrap(),
+            "gpu=[]"
+        );
+        assert!(defaults.is_empty());
+        assert_eq!(
+            renderer_features("gpu", &renderer, &mut defaults).unwrap(),
+            r#"gpu=["ruvis/gpu"]"#
+        );
+        assert_eq!(defaults, ["gpu"]);
     }
 }

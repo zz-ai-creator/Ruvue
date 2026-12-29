@@ -626,12 +626,7 @@ impl Program {
                     "templates().iter().any(|n|n.windowed)",
                 );
             if matches!(kind, HostKind::StaticCargo) {
-                for (name, enabled) in [
-                    ("script", true),
-                    ("gles", renderer == "gles"),
-                    ("texture-d3d11", false),
-                    ("texture-tree", false),
-                ] {
+                for (name, enabled) in [("script", true), ("gpu", renderer == "gpu")] {
                     code = code.replace(
                         &format!("feature = {name:?}"),
                         if enabled { "all()" } else { "any()" },
@@ -819,12 +814,7 @@ impl Program {
         host.push_str(&load.replace("// @symbols", include_str!("symbols.inc")));
         host.push_str(include_str!("development_style.inc"));
         if prepared {
-            for (name, enabled) in [
-                ("script", true),
-                ("gles", renderer == "gles"),
-                ("texture-d3d11", false),
-                ("texture-tree", false),
-            ] {
+            for (name, enabled) in [("script", true), ("gpu", renderer == "gpu")] {
                 host = host.replace(
                     &format!("feature = {name:?}"),
                     if enabled { "all()" } else { "any()" },

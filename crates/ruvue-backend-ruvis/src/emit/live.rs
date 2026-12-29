@@ -4049,7 +4049,6 @@ fn runtime(ui: &StaticUi, links: &[Link], shared: bool, pooled: bool) -> String 
     }
     if links.iter().any(|l| l.surface.is_some()) {
         out.push_str(include_str!("surface_target.inc"));
-        out.push_str(include_str!("surface_texture.inc"));
         let mut effects = String::new();
         for (i, node) in ui.nodes.iter().enumerate() {
             for (variant, style) in node.live_styles.iter().enumerate() {
@@ -4106,10 +4105,10 @@ impl Live {
             )
             .replace(
                 "// @surface_state",
-                "texture_keys:BTreeSet<Key>, surface_ids: BTreeMap<Key,(u64,usize)>, bitmap_readers:BTreeMap<Key,ruvue_runtime::surface::BitmapReader>,",
+                "surface_ids: BTreeMap<Key,(u64,usize)>, bitmap_readers:BTreeMap<Key,ruvue_runtime::surface::BitmapReader>,",
             )
-            .replace("// @surface_init", "texture_keys:Default::default(),surface_ids:Default::default(),bitmap_readers:Default::default(),")
-            .replace("/* @has_bitmaps */ false", "!self.bitmap_readers.is_empty() || !self.texture_keys.is_empty()")
+            .replace("// @surface_init", "surface_ids:Default::default(),bitmap_readers:Default::default(),")
+            .replace("/* @has_bitmaps */ false", "!self.bitmap_readers.is_empty()")
             .replace("// @surface_bitmaps",include_str!("surface_bitmap.inc"))
             .replace(
                 "// @surface_sync",

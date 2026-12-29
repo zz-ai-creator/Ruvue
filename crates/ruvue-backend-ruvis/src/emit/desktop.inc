@@ -42,10 +42,10 @@ impl FrameTrace {
             "evaluated":worker.evaluated,"reused":worker.reused,"native":worker.native,
             "ns":{"queue":ns(worker.queue),"execution":ns(worker.execution),
                 "transfer":ns(worker.transfer),"delivery":ns(worker.delivery)}});
-        #[cfg(feature = "gles")]
+        #[cfg(feature = "gpu")]
         let gpu=payload!({"renderer":stats.gpu_renderer.as_deref(),"fallback":stats.gpu_fallback.as_deref(),
             "paths":stats.gpu_paths,"readbackBytes":stats.gpu_readback_bytes,"uploadBytes":stats.gpu_upload_bytes});
-        #[cfg(not(feature = "gles"))]
+        #[cfg(not(feature = "gpu"))]
         let gpu=payload!(null);
         let entry=payload!({"kind":"ruvue.frame","elapsedMs":self.started.map(|t|t.elapsed().as_secs_f64()*1000.),"version":1,"window":self.window,"frame":self.frame,
             "transaction":self.transaction,"syncs":self.syncs,"mounted":mounted,
@@ -362,8 +362,8 @@ fn desktop_parts(
 )->(Scene,Rc<RefCell<WindowState>>,impl FnMut(&mut Scene,Handle),
     Box<dyn FnMut(&mut Scene)>,impl FnMut(&Scene,&ui::Stats,&desktop::Wake)){
     let mut scene = Scene::new(size.0, size.1, 1.).unwrap();
-    #[cfg(feature = "gles")]
-    scene.prefer_angle(true);
+    #[cfg(feature = "gpu")]
+    scene.prefer_gpu(true);
     // @startup_scene
     let wake = Arc::new(OnceLock::<desktop::Wake>::new());
     let endpoint = wake.clone();
@@ -434,7 +434,7 @@ fn desktop_parts(
     };
     let presented_frame = move |s: &Scene, stats: &ui::Stats, w: &desktop::Wake| {
         // @startup_present
-        #[cfg(feature = "gles")]
+        #[cfg(feature = "gpu")]
         require_hardware(stats);
         if wake.get().is_none() && wake.set(w.clone()).is_ok(){
             let mut host=presented.borrow_mut();
@@ -497,7 +497,7 @@ fn desktop_parts(
         if view.failure.is_some() {
             w.close();
         } else if view.bridge.mounted {
-            #[cfg(feature = "gles")]
+            #[cfg(feature = "gpu")]
             if std::env::var_os("RUVUE_GRAPHICS_TRACE").is_some() {
                 eprintln!("graphics-present paths={} readback={} uploads={} renderer={}",
                     stats.gpu_paths, stats.gpu_readback_bytes, stats.gpu_upload_bytes,

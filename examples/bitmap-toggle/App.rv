@@ -5,7 +5,7 @@ const mounted = ref(true)
 function toggle() { mounted.value = !mounted.value }
 </script>
 <template>
-  <window title="Texture output" width="400px" height="280px" class="page">
+  <window title="Bitmap remount" width="400px" height="280px" class="page">
     <surface v-if="mounted" :source="picture" class="stage" />
     <button @click="toggle">Toggle</button>
   </window>

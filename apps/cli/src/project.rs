@@ -10,7 +10,6 @@ pub struct Options {
     pub project: Option<packages::Project>,
     pub engine: String,
     pub renderer: String,
-    pub texture: bool,
     pub network_images: bool,
     pub complex_scripts: bool,
     pub host_features: Option<Vec<String>>,
@@ -87,14 +86,6 @@ impl Options {
                 "--backend" => opts.backend = value()?,
                 "--lang" if command == "new" && opts.lang.is_none() => opts.lang = Some(value()?),
                 "--engine" => opts.engine = value()?,
-                "--texture-d3d11"
-                    if matches!(
-                        command.as_str(),
-                        "build" | "run" | "tree" | "test" | "render"
-                    ) =>
-                {
-                    opts.texture = true
-                }
                 "--host-features"
                     if matches!(
                         command.as_str(),
@@ -127,11 +118,9 @@ impl Options {
                     }
                     opts.renderer = match value()?.as_str() {
                         "software" => "software",
-                        "gles" if cfg!(windows) => "gles",
-                        "gles" => {
-                            return Err("GLES desktop rendering requires Windows ANGLE".into());
-                        }
-                        _ => return Err("Expected renderer software or gles".into()),
+                        "gpu" if cfg!(windows) => "gpu",
+                        "gpu" => return Err("GPU desktop rendering requires Windows".into()),
+                        _ => return Err("Expected renderer software or gpu".into()),
                     }
                     .into();
                 }
@@ -258,8 +247,11 @@ impl Options {
             return Err("--expect-host requires check --ui".into());
         }
         if opts.ui {
-            if opts.fast || opts.release || opts.texture || opts.workspace {
-                return Err("Use check --ui on one development application without --fast, --release or textures".into());
+            if opts.fast || opts.release || opts.workspace {
+                return Err(
+                    "Use check --ui on one development application without --fast or --release"
+                        .into(),
+                );
             }
             opts.fast = true;
         }
@@ -302,13 +294,7 @@ impl Options {
             )
             .into());
         }
-        if self.texture
-            && (!cfg!(windows)
-                || (matches!(self.command.as_str(), "run" | "build") && self.renderer != "gles"))
-        {
-            return Err("D3D11 texture presentation requires Windows and --renderer gles".into());
-        }
-        if self.renderer != "software" && !(cfg!(windows) && self.renderer == "gles") {
+        if self.renderer != "software" && !(cfg!(windows) && self.renderer == "gpu") {
             return Err("Unavailable desktop renderer".into());
         }
         Ok(())

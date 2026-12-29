@@ -49,7 +49,7 @@ HTML attribute names and supported literal enumerations use ASCII case folding. 
 - A single static autofocus control requests focus on mount. Hidden removes a box from layout. A boolean :hidden updates it. Do not combine with v-show. Aria-hidden keeps the visible box and hides its accessible subtree. Aria-current requires a semantic target. Aria-description supplies a direct description when aria-describedby has no resolved text. Explicit role=heading on a noninteractive div defaults to level 2. Literal aria-level accepts 1–6 there and on h1–h6 without changing the tag's typography.
 - Focus and blur need a focusable target. Pointer enter and leave report boundary crossings. Editor @input supports controlled text. The [event host](../reference/events.md) dispatches @wheel before scrolling. Use @wheel.prevent to cancel the default scroll. @scroll reports actual offset changes. Listen on an ancestor with @scroll.capture.
 
-`div` defaults to block layout. For a row use `display: flex; flex-direction: row`. Use `p` with `span`, `strong`, `b` and `br` for inline text. Use `canvas` for immediate drawing, `drawing` for retained graphics, and `surface` for external windows, bitmaps or textures. See [graphics](graphics.md).
+`div` defaults to block layout. For a row use `display: flex; flex-direction: row`. Use `p` with `span`, `strong`, `b` and `br` for inline text. Use `canvas` for immediate drawing, `drawing` for retained graphics, and `surface` for external windows or bitmaps. See [graphics](graphics.md).
 
 ### 10 Rust template directives
 

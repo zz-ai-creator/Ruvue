@@ -63,11 +63,11 @@ Corners72.rv、Corners96.rv、Corners112.rv 各固定 10 × 10 项，边长 s �
 
 从仓库根目录执行 `target/visual-env/Scripts/python.exe tools/trace_corners.py`。脚本使用锁定的 Chrome，单独启动每个样例组和直角对照组，先绘制空白页，再用 CDP 收集 Skia 事件。圆角截图必须匹配锁文件中的 Chrome RGB 哈希。直角对照仅覆盖 CSS 圆角半径，不修改样例文件。输出位于 `target/round-traces/`，包含 summary.json 和可单独检查的跟踪文件。事件数反映批处理和分块情况，不代表样例数，不作为回归阈值。
 
-本机 Intel UHD / ANGLE D3D11 开启 GPU 光栅化，Graphite 关闭。七组圆角均观测到 FillRRectOp，七组直角对照均为零。对应的代码入口包括 [Blink 背景填充](https://github.com/chromium/chromium/blob/159.0.8154.59/third_party/blink/renderer/core/paint/box_painter_base.cc#L1094-L1103)、[GraphicsContext](https://github.com/chromium/chromium/blob/159.0.8154.59/third_party/blink/renderer/platform/graphics/graphics_context.cc#L767-L786)、[Ganesh 选择绘制操作](https://github.com/google/skia/blob/0426edc17189413179d678b2cb18ba27d97a364b/src/gpu/ganesh/SurfaceDrawContext.cpp#L1081-L1106)。
+本机 Chrome 使用 Intel UHD / ANGLE D3D11，开启 GPU 光栅化，Graphite 关闭。七组圆角均观测到 FillRRectOp，七组直角对照均为零。对应的代码入口包括 [Blink 背景填充](https://github.com/chromium/chromium/blob/159.0.8154.59/third_party/blink/renderer/core/paint/box_painter_base.cc#L1094-L1103)、[GraphicsContext](https://github.com/chromium/chromium/blob/159.0.8154.59/third_party/blink/renderer/platform/graphics/graphics_context.cc#L767-L786)、[Ganesh 选择绘制操作](https://github.com/google/skia/blob/0426edc17189413179d678b2cb18ba27d97a364b/src/gpu/ganesh/SurfaceDrawContext.cpp#L1081-L1106)。
 
 Ruvis 在每个轴上按矩形尺寸归一化半径和半像素外扩量，所有片元使用相同的重心权重平面和原始绕序。角点的隐式函数使用纵向融合乘加。网格顶点颜色使用直接除以 255 的单精度输入，片元输出先截断到混合网格，再按最近偶数转为 8 位。渐变和滤镜仍使用原来的保护位舍入。
 
-### 圆角着色器与 D3D11 字节码
+### Chrome 圆角着色器与 D3D11 字节码
 
 在 Windows 仓库根目录运行 `target/visual-env/Scripts/python.exe tools/trace_corner_shaders.py`。脚本使用独立的临时测试配置，启用 ANGLE 的 dumpShaderSource 和 dumpTranslatedShaders，核对七张 Chrome 截图哈希，用系统 D3DDisassemble 检查该次测试产生的 GrShaderCache。输出在 `target/round-traces/shaders/`。缓存布局、寄存器和指令可能因版本或硬件改变。若未找到候选程序，stages 或 dxbc 列表会为空。
 

@@ -2,7 +2,7 @@
 
 [简体中文](platforms.zh-CN.md) · [Docs](../README.md)
 
-Windows desktop is the tested environment for this report. Check `desktopRenderers` in the matching CLI for software and GLES options. Use software output for deterministic offline assertions. Verify texture presentation on a matching Windows ANGLE host. No macOS or Linux desktop result is claimed here.
+This report covers Windows desktop. Check `desktopRenderers` in `ruvue capabilities --json` for the matching CLI. Use `software` (the default) for offline assertions. On Windows, `gpu` requires `ruvis/gpu`. Ruvis manages the graphics device and driver interface. Its current Windows implementation uses Vulkan. Confirm hardware acceleration on the target machine.
 
 ## Save to observed update
 

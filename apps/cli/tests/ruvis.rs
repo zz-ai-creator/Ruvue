@@ -806,58 +806,6 @@ fn window_surface_rejects_ancestor_composition() {
 }
 
 #[test]
-fn texture_selection_is_explicit() {
-    let dir = root().join("examples/texture");
-    let c = cli(&dir, &["capabilities"], true);
-    assert_eq!(c["texturePresentation"]["optional"], true);
-    let invalid = cli(
-        &dir,
-        &[
-            "build",
-            "App.rv",
-            "--texture-d3d11",
-            "--renderer",
-            "software",
-        ],
-        false,
-    );
-    assert!(invalid.to_string().contains("requires Windows"));
-}
-
-#[cfg(windows)]
-#[test]
-#[ignore = "Requires the texture-enabled Ruvis checkout"]
-fn texture_offline_reports_geometry_and_refuses_blank_capture() {
-    let dir = root().join("examples/texture");
-    let tree = cli(&dir, &["tree", "App.rv", "--texture-d3d11"], true);
-    let surface = tree["elements"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|e| e["type"] == "surface")
-        .unwrap();
-    assert_eq!(surface["texture"]["pixelsAvailable"], false);
-    assert_eq!(
-        surface["surface"]["intrinsic"],
-        serde_json::json!([64.0, 32.0])
-    );
-    let file = root().join(format!("target/no-texture-{}.png", std::process::id()));
-    let failure = cli(
-        &dir,
-        &[
-            "render",
-            "App.rv",
-            "--texture-d3d11",
-            "--output",
-            file.to_str().unwrap(),
-        ],
-        false,
-    );
-    assert!(failure.to_string().contains("Texture pixels unavailable"));
-    assert!(!file.exists());
-}
-
-#[test]
 #[ignore = "Builds a preview host and samples its virtual clock"]
 fn motion_preference_and_sampling_time() {
     let dir = std::env::temp_dir().join(format!("ruvue-motion-{}", std::process::id()));

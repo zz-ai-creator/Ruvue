@@ -42,7 +42,7 @@ backend = "software"
 verify = ["cargo", "check", "--lib"]
 ```
 
-Supply an entry or public exports through exports, modules, scripts, styles or images. See [Public modules](modules.md) for default filenames and native imports. See [resource resolution](stylesheets.md#resource-resolution). Omit optional paths that do not exist. Use `native`, `quickjs` or `v8` for the engine. A CLI engine, renderer or Ruvis checkout overrides the corresponding manifest setting. GLES desktop builds require Windows and ANGLE. Tasks execute only via `ruvue task NAME` in the selected package directory. Each array is a program followed by literal arguments. Failures return a nonzero status. Review task programs and Cargo build scripts before running untrusted packages.
+Supply an entry or public exports through exports, modules, scripts, styles or images. See [Public modules](modules.md) for default filenames and native imports. See [resource resolution](stylesheets.md#resource-resolution). Omit optional paths that do not exist. Use `native`, `quickjs` or `v8` for the engine. A CLI engine, renderer or Ruvis checkout overrides the corresponding manifest setting. The `renderer.backend` setting defaults to `"software"`. On Windows, `"gpu"` requests acceleration through `ruvis/gpu`. Ruvis chooses the graphics backend. See [Cargo renderer selection](cargo-apps.md#desktop-rendering). Tasks execute only via `ruvue task NAME` in the selected package directory. Each array is a program followed by literal arguments. Failures return a nonzero status. Review task programs and Cargo build scripts before running untrusted packages.
 
 ## Export and consume a component
 

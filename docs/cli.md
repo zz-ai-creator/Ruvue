@@ -43,7 +43,7 @@ ruvue test crates/ruvue-backend-ruvis/examples/Bindings.rv --engine quickjs --sc
 
 [Ruvue language and components](language.md) · `ruvue capabilities --json` · `ruvue context FILE --json`
 
-The default host resolves Ruvis 0.2 from crates.io. For local development use `--ruvis-path`, manifest-relative `ruvis-path` or `RUVIS_PATH` in descending priority. Invalid overrides fail. Neighboring repositories do not participate in resolution. A first run may need network access. Build from source using `cargo build --locked -p ruvue-cli`.
+This development checkout requires the local Ruvis snapshot at `../Ruvis-current/crates/ruvis` relative to the Ruvue repository root. The snapshot is unpublished. The build verifies its input fingerprint. For an explicit Ruvis path, the CLI checks `--ruvis-path`, manifest-relative `ruvis-path` and `RUVIS_PATH` in descending priority. Use a copy that matches the development snapshot fingerprint. A first run may need network access. Build from source using `cargo build --locked -p ruvue-cli`.
 
 ```sh
 ruvue new Desk
@@ -57,7 +57,7 @@ ruvue tree --json
 ruvue test --scenario smoke.json --json
 ```
 
-Desktop `build` and `run` default to `--renderer software`. On Windows, `ruvue run --renderer gles --release --smoke` requests hardware ANGLE D3D11. Set `RUVUE_ANGLE_DIR` to a trusted directory containing an architecture-matched `libEGL.dll` and `libGLESv2.dll` pair, or place both beside the executable returned by `build --json`. Keep all applicable ANGLE and third-party notices when redistributing. The build field `requestedRenderer` records intent. The GLES application checks each presented frame and exits with an error on software fallback. Use `--renderer software` to rebuild without ANGLE.
+Desktop `build` and `run` accept `--renderer software|gpu` and default to `software`. On Windows, `ruvue run --renderer gpu --release --smoke` requests acceleration through `ruvis/gpu`. Ruvis selects the graphics backend and device and handles driver access. Its current Windows GPU implementation uses Vulkan and needs a compatible driver. Omit `--host-features` when requesting the GPU renderer. The `requestedRenderer` field in `build --json` records the request. Verify the active renderer on the target machine.
 
 Rust and script-free views run natively. JS and TS run on a worker. Both `run` and `preview` open interactive windows. Add `--smoke` to exit after the first frame. Use `ruvue run --watch` for live Rust view and CSS edits.
 

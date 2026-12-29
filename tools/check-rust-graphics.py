@@ -37,7 +37,8 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("cli", type=Path)
     parser.add_argument("output", type=Path)
-    parser.add_argument("--gles", action="store_true", help="also require native GLES window presentation")
+    parser.add_argument("--renderer", choices=["software", "gpu"], default="software",
+                        help="gpu also requires hardware presentation after the software pixel checks")
     args = parser.parse_args()
     output = args.output.resolve()
     output.mkdir(parents=True)
@@ -116,19 +117,18 @@ def main():
                 verify(case / f"{i}.png", i, scale, pad)
             print(name, scale, "16 exact crops", flush=True)
 
-    if args.gles:
+    if args.renderer == "gpu":
         result = subprocess.run([args.cli.resolve(), "run", SOURCE, "--engine", "native",
-                                 "--renderer", "gles", "--smoke", "--json"],
+                                 "--renderer", args.renderer, "--smoke", "--json"],
                                 env=dict(os.environ, RUVUE_GRAPHICS_TRACE="1"),
                                 capture_output=True, timeout=180)
-        (output / "gles.json").write_bytes(result.stdout)
-        (output / "gles.log").write_bytes(result.stderr)
+        (output / "gpu.json").write_bytes(result.stdout)
+        (output / "gpu.log").write_bytes(result.stderr)
         log = result.stderr.decode(errors="replace")
         assert result.returncode == 0 and not json.loads(result.stdout)["requiresVm"], log[-800:]
         assert "canvas Paths(1)" in log and re.search(r"drawing paths=[1-9]\d* bitmap=0", log), log
         assert "canvas Bitmap" not in log and not re.search(r"bitmap=[1-9]", log), log
-        assert re.search(r"graphics-present paths=2 readback=0 uploads=\d+ renderer=.+", log), log
-        assert not re.search(r"SwiftShader|WARP|llvmpipe|Microsoft Basic Render", log, re.I), log
+        assert re.search(r"graphics-present paths=2 readback=0 uploads=\d+ renderer=[^\r\n]*\S", log), log
         print(log)
 
 

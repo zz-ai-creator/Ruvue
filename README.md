@@ -44,6 +44,8 @@ Ruvue is a Rust-first UI framework. Describe a view in an `.rv` file, change app
 
 [Install Ruvue 0.2 and build with Cargo](docs/guide/install.md) · [CLI on crates.io](https://crates.io/crates/ruvue-cli/0.2.0) · [Rust API](https://docs.rs/ruvue/0.2.0/ruvue/)
 
+This development checkout requires the local Ruvis snapshot at `../Ruvis-current/crates/ruvis` relative to the Ruvue repository root. The snapshot is unpublished. The build verifies its input fingerprint.
+
 From the repository root, with stable Rust, Cargo and a desktop linker installed, run Pulse. The first launch may download dependencies and build the native host. [Setup and troubleshooting](docs/guide/start.md)
 
 ```sh
@@ -130,7 +132,7 @@ Changing the engine or component registry also requires a restart. [Reload and e
 
 </details>
 
-Published desktop measurements cover **Windows**, including software rendering and GLES tests. See [platform evidence and performance](docs/guide/platforms.md) for the test conditions. We do not claim verified macOS or Linux desktop support here.
+Desktop builds use `--renderer software` by default. On **Windows**, `--renderer gpu` requests acceleration from Ruvis, which selects the graphics backend and device. See [platform evidence and performance](docs/guide/platforms.md) for the test conditions. This report covers Windows only.
 
 ## Components and styles
 

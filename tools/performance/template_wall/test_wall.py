@@ -1,14 +1,36 @@
 import re
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
 
 import fixture
 import run
+import stage
 import validate
 
 
 class WallTests(unittest.TestCase):
+    def test_staged_cpu_host_uses_one_renderer_and_maps_optional_gpu(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            seed = root / "seed"
+            fixture.generate(seed, 1)
+            for skia in (False, True):
+                ruvis = root / f"renderer-{skia}"
+                ruvis.mkdir()
+                features = '[features]\ndesktop = []\n' + ('gpu = []\n' if skia else '')
+                (ruvis / "Cargo.toml").write_text(features)
+                host = root / f"host-{skia}"
+                stage.host(host, seed, ruvis, skia=skia)
+                manifest = tomllib.loads((host / "Cargo.toml").read_text(encoding="utf8"))
+                self.assertEqual(manifest["dependencies"]["ruvis"]["path"], ruvis.resolve().as_posix())
+                self.assertNotIn("ruvue", manifest["dependencies"])
+                self.assertIn("dynamic-view", manifest["features"]["default"])
+                self.assertNotIn("gpu", manifest["features"]["default"])
+                self.assertEqual(manifest["features"]["gpu"], ["ruvis/gpu"] if skia else [])
+                self.assertEqual(manifest["package"]["metadata"]["ruvue"]["renderer"]["backend"], "software")
+
     def test_literal_work_and_control(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)

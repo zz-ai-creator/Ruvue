@@ -69,6 +69,22 @@ fn reaches_native(setup: &Setup, dir: &Path, resolver: &Resolver) -> Result<bool
 }
 
 pub fn adapt_watch_root(component: &mut Component, dir: &Path, resolver: &Resolver) -> Result<()> {
+    // The scalar adapter discards setup constants. Validate a native surface
+    // before that conversion so a valid source gets the host diagnostic.
+    if !component.setup.native.is_empty()
+        && let Some(source) = component
+            .root
+            .descendants()
+            .into_iter()
+            .filter(|node| !node.imported && node.tag == "surface")
+            .find_map(|node| node.attribute_node(":source"))
+    {
+        crate::template::surface_binding(source, &component.setup)?;
+        return Err(Error::new(
+            source.byte,
+            "Native extensions require a compiled host. For surface bindings, omit --ui or --watch.",
+        ));
+    }
     adapt(component, dir, resolver, false)
 }
 

@@ -35,7 +35,7 @@ pub(crate) fn capabilities() -> Value {
         .collect::<Vec<_>>();
 
     let renderers: &[&str] = if cfg!(windows) {
-        &["software", "gles"]
+        &["software", "gpu"]
     } else {
         &["software"]
     };
@@ -145,11 +145,6 @@ pub(crate) fn capabilities() -> Value {
             "flag":"--network-images",
             "schemes":["http","https"],
             "maxBytes":33554432},
-        "texturePresentation":{"protocol":1,
-            "optional":true,
-            "d3d11":cfg!(windows),
-            "requiresRenderer":"gles",
-            "offlinePixels":false},
         "commands":COMMANDS,
         "starter":{"defaultLanguage":"rust",
             "languages":{"rust":["native"],

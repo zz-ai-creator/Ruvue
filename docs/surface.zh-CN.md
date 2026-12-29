@@ -4,15 +4,14 @@
 
 ## 呈现边界
 
-三种模式只负责最终呈现，模板统一为 `<surface :source="preview" />`。场景、图层、绘制、拾取、播放、解码、编辑历史和文件保存均由应用或第三方库实现。需要脚本调用的操作通过普通原生函数导出。Ruvue 管理来源和提交时机，Ruvis 负责布局、适配、裁剪与合成。
+两种模式只负责最终呈现，模板统一为 `<surface :source="preview" />`。场景、图层、绘制、拾取、播放、解码、编辑历史和文件保存均由应用或第三方库实现。需要脚本调用的操作通过普通原生函数导出。Ruvue 管理来源和提交时机，Ruvis 负责布局、适配、裁剪与合成。
 
 | 模式 | 输入 | 适用范围 |
 |---|---|---|
 | Window | 第三方自行绘制的 Windows 子窗口 | 独立呈现，具有原生层叠限制 |
 | Bitmap | CPU 可访问的 RGBA8 成品帧 | 与 UI 叠加、透明合成、圆角、变换和离线截图 |
-| [Texture](texture.zh-CN.md)（可选） | 具备同步及资源寿命协议的外部 GPU 纹理 | 按后端导入合成 |
 
-Bitmap 不规定媒体解码或绘制方式。框架不会自动将窗口或纹理回读为 CPU 位图。
+Bitmap 不规定媒体解码或绘制方式。框架不会自动将原生子窗口回读为 CPU 位图。
 
 ## 位图接入
 
@@ -27,7 +26,7 @@ pub fn preview() -> Result<SurfaceSource, String> {
 }
 ```
 
-使用 `const picture = preview()`，绑定 `<surface :source="picture" />`。参见[位图示例](../examples/bitmap/App.rv)和[独立生产端](../examples/bitmap/frames.rs)。
+使用 `const picture = preview()`，绑定 `<surface :source="picture" />`。参见[位图示例](../examples/bitmap/App.rv)和[独立生产端](../examples/bitmap/frames.rs)。[重挂示例](../examples/bitmap-toggle/App.rv)只提交一帧，卸载并重新挂载后仍会显示该帧。
 
 - writer 接收从上到下、紧密排列、非预乘 Alpha 的 RGBA8。宽高均为正数，总计不超过 3200 万像素，每像素四字节。错误帧不会覆盖上一帧。
 - 每个来源保留最新一帧。首次待处理时唤醒宿主，后续提交只替换待显示帧。渲染端还可能持有正在处理的帧和合成图像。此机制限制队列深度，不保证逐帧显示或零拷贝。

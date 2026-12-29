@@ -49,9 +49,9 @@ mod desktop_probe {
                         }
                     }
                 }
-                #[cfg(feature = "gles")]
+                #[cfg(feature = "gpu")]
                 let (renderer, fallback) = (&stats.gpu_renderer, &stats.gpu_fallback);
-                #[cfg(not(feature = "gles"))]
+                #[cfg(not(feature = "gpu"))]
                 let (renderer, fallback) = (None::<String>, None::<String>);
                 println!(
                     "{}",

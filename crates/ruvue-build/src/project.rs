@@ -37,7 +37,6 @@ pub struct Runtime {
 #[derive(Default, Deserialize, Serialize, Clone)]
 #[serde(default, deny_unknown_fields)]
 pub struct Renderer {
-    pub texture: Option<String>,
     pub backend: Option<String>,
 }
 #[derive(Deserialize, Serialize, Clone)]
@@ -133,6 +132,22 @@ pub fn load_package(p: &Value) -> Result<Package> {
     )
 }
 
+#[test]
+fn renderer_options_are_explicit() {
+    for (name, valid) in [("software", true), ("gpu", true), ("auto", false)] {
+        let mut config = Config {
+            entry: Some("App.rv".into()),
+            ..Default::default()
+        };
+        config.renderer.backend = Some(name.into());
+        assert_eq!(
+            package_from_config(PathBuf::new(), config, "sample".into(), "0.1.0".into()).is_ok(),
+            valid
+        );
+    }
+    assert!(toml::from_str::<Renderer>("texture = 'legacy'").is_err());
+}
+
 fn package_from_config(
     root: PathBuf,
     mut config: Config,
@@ -176,14 +191,9 @@ fn package_from_config(
         .renderer
         .backend
         .as_deref()
-        .is_some_and(|v| !matches!(v, "software" | "gles"))
+        .is_some_and(|v| !matches!(v, "software" | "gpu"))
     {
-        return Err("Expected renderer.backend software or gles".into());
-    }
-    if let Some(texture) = &config.renderer.texture
-        && (texture != "d3d11" || config.renderer.backend.as_deref() != Some("gles"))
-    {
-        return Err("renderer.texture requires d3d11 and renderer.backend = gles".into());
+        return Err("Expected renderer.backend software or gpu".into());
     }
     for dir in config.alias.values().chain([&config.assets.root]) {
         if dir.is_empty()

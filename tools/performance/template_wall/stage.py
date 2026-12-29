@@ -2,6 +2,7 @@
 from pathlib import Path
 import json
 import shutil
+import tomllib
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
@@ -40,8 +41,14 @@ def compiler(folder):
 
 
 def host(folder, seed, ruvis, *, skia=False):
+    # Link the requested snapshot directly. A path dependency of the facade
+    # cannot be redirected by a Cargo patch targeting the historical Git URL.
+    features = tomllib.loads((ruvis / "Cargo.toml").read_text(encoding="utf8"))["features"]
+    gpu = '["ruvis/gpu"]' if "gpu" in features else "[]"
     extra = f"""
-ruvis = {{ path = {path(ruvis)} }}
+ruvis = {{ path = {path(ruvis)}, features = ["desktop"] }}
+serde = {{ version = "1", features = ["derive"] }}
+serde_json = "1"
 
 [build-dependencies]
 ruvue-build = {{ path = {path(REPO / 'crates/ruvue-build')} }}
@@ -51,22 +58,18 @@ default = ["dynamic-view"]
 wall-skia = []
 dynamic-view = []
 full = []
-gles = ["ruvue/gles"]
-texture-d3d11 = []
-texture-tree = []
+gpu = {gpu}
 
 [package.metadata.ruvue]
 entry = "src/App.rv"
 runtime.engine = "native"
 renderer.backend = "software"
-
-[patch."https://github.com/zz-ai-creator/Ruvis.git"]
-ruvis = {{ path = {path(ruvis)} }}
 """
     if skia:
         extra = extra.replace('default = ["dynamic-view"]', 'default = ["dynamic-view", "wall-skia"]')
         extra = extra.replace("wall-skia = []", 'wall-skia = ["ruvis/ui", "ruvis/skia-bundle"]')
-    stage(folder, "rv-wall-host", "ruvue::app!();\n", ["ruvue", "ruvue-runtime"], extra)
+    main = 'include!(concat!(env!("OUT_DIR"), "/app.rs"));\nfn main() { run(); }\n'
+    stage(folder, "rv-wall-host", main, ["ruvue-runtime"], extra)
     for src, dst in [(seed / "src/App.rv", "src/App.rv"), (HERE / "build.rs", "build.rs"),
                      (HERE / "probe.inc", "src/probe.inc")]:
         shutil.copy2(src, folder / dst)

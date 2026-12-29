@@ -112,6 +112,50 @@ fn directives_and_errors() {
         assert!(compile(&bad, Path::new(".")).is_err());
     }
 }
+
+#[test]
+fn native_surface_watch_reports_host_requirement_after_validating_setup() {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/bitmap");
+    let resolver = Resolver::standalone(&dir);
+    let parse = |source: &str| {
+        let src = format!(
+            r#"<script setup lang="ts">
+import {{ make, preview }} from "./frames.rs"
+const feed = make()
+const picture = preview(feed)
+let variable = picture
+const visible = ref(true)
+</script>
+<template><window><surface v-bind:source="{source}"/></window></template>"#
+        );
+        let component = compile_with_resolver(&src, &dir, &resolver).unwrap();
+        (component, src.find("v-bind:source").unwrap())
+    };
+    for source in ["picture", "visible ? picture : null"] {
+        let (mut component, offset) = parse(source);
+        let mut watch = component.clone();
+        let error = rust::adapt_watch_root(&mut watch, &dir, &resolver).unwrap_err();
+        assert_eq!(error.offset, offset);
+        assert!(error.message.contains("compiled host"), "{error:?}");
+        rust::adapt_parent(&mut component, &dir, &resolver).unwrap();
+        lower_bindings(&mut component, |_, _| None).unwrap();
+        assert!(component.setup.code.contains("__rvSurfaceId("));
+    }
+    for source in [
+        "preview(feed)",
+        "variable",
+        "visible",
+        "picture ? picture : null",
+    ] {
+        let (mut component, offset) = parse(source);
+        let mut watch = component.clone();
+        let error = rust::adapt_watch_root(&mut watch, &dir, &resolver).unwrap_err();
+        let normal = lower_bindings(&mut component, |_, _| None).unwrap_err();
+        assert_eq!(error.offset, offset);
+        assert_eq!(error.message, normal.message, "{source}");
+    }
+}
+
 #[test]
 fn examples_without_backend() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../ruvue-backend-ruvis/examples");

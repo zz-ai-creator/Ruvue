@@ -454,9 +454,10 @@ fn desktop_renderer_selection_is_explicit() {
     let capabilities = cli(&dir, &["capabilities"], true);
     let names = capabilities["desktopRenderers"].as_array().unwrap();
     assert_eq!(names[0], "software");
-    assert_eq!(names.iter().any(|s| s == "gles"), cfg!(windows));
+    assert_eq!(names.len(), if cfg!(windows) { 2 } else { 1 });
+    assert_eq!(names.iter().any(|s| s == "gpu"), cfg!(windows));
     for command in ["preview", "render", "tree", "test", "check", "emit"] {
-        let result = cli(&dir, &[command, "--renderer", "gles"], false);
+        let result = cli(&dir, &[command, "--renderer", "gpu"], false);
         assert_eq!(
             result["diagnostics"][0]["message"],
             "--renderer requires build or run"
@@ -467,17 +468,17 @@ fn desktop_renderer_selection_is_explicit() {
         let result = cli(&dir, &[command, "--renderer", "auto"], false);
         assert_eq!(
             result["diagnostics"][0]["message"],
-            "Expected renderer software or gles"
+            "Expected renderer software or gpu"
         );
-        for name in ["software", "gles"] {
+        for name in ["software", "gpu"] {
             let result = cli(
                 &dir,
                 &[command, "--renderer", name, "--ruvis-path", "absent"],
                 false,
             );
             let reason = result["diagnostics"][0]["message"].as_str().unwrap();
-            if name == "gles" && !cfg!(windows) {
-                assert!(reason.contains("requires Windows ANGLE"));
+            if name == "gpu" && !cfg!(windows) {
+                assert!(reason.contains("GPU desktop rendering requires Windows"));
             } else {
                 assert!(
                     reason.contains("Ruvis development crate missing"),

@@ -13,11 +13,10 @@ default = []
 network-images = ["ruvue-runtime/network-images"]
 quickjs = ["dep:ruvue-quickjs"]
 v8 = ["dep:ruvue-v8"]
-gles = ["ruvis/gles"]
-texture-d3d11 = ["gles", "ruvue-runtime/texture"]
+gpu = ["ruvis/gpu"]
 
 [dependencies]
-ruvis = { git = "https://github.com/zz-ai-creator/Ruvis.git", rev = "1e48f5220a5675af9ee790430e84cf640c16cc89", features = ["desktop"] }
+ruvis = { path = "../../../Ruvis-current/crates/ruvis", version = "=0.2.6", features = ["desktop"] }
 ruvue-runtime.workspace = true
 ruvue-quickjs = { version = "=0.2.2", path = "../ruvue-quickjs", optional = true }
 ruvue-v8 = { version = "=0.2.2", path = "../ruvue-v8", optional = true }

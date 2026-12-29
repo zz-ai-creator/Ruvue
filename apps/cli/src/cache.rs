@@ -342,8 +342,6 @@ impl Cache {
                     | "LICENSE-Ruvue.txt"
                     | "LICENSE-Ruvis.txt"
                     | "resources.json"
-                    | "libEGL.dll"
-                    | "libGLESv2.dll"
                     | "assets"
             ) {
                 return Err("Unrecognized file in host directory".into());

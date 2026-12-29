@@ -2,7 +2,7 @@
 
 [English](platforms.md) · [文档](../README.zh-CN.md)
 
-本报告的实测环境为 Windows 桌面。通过当前 CLI 的 `desktopRenderers` 查询软件和 GLES 选项。离线断言使用软件输出。纹理呈现需在匹配的 Windows ANGLE 宿主核验。此处未给出 macOS 或 Linux 桌面验收结论。
+本报告的实测环境为 Windows 桌面。通过当前 CLI 的 `ruvue capabilities --json` 查询 `desktopRenderers`。离线断言使用默认的 `software`。Windows 上的 `gpu` 模式需要 `ruvis/gpu`。Ruvis 管理图形设备和驱动接口，当前 Windows 实现使用 Vulkan。请在目标机器上核实硬件加速是否生效。
 
 ## 从保存到观察到变化
 

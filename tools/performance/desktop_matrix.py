@@ -1,4 +1,4 @@
-"""Build and verify the eight desktop hosts before running them serially."""
+"""Build and verify selected desktop hosts before running them serially."""
 import argparse
 import hashlib
 import json
@@ -15,23 +15,44 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def build_environment(root):
+    # Export directories omit the Cargo manifest, lockfile and generated Rust.
+    # Audit and replay the same host in a fresh, private CLI cache.
+    env = dict(os.environ, RUVUE_DESKTOP_PROBE="1", RUVUE_CACHE_DIR=str(root / "cache"))
+    env.pop("RUVUE_OUTPUT_DIR", None)
+    return env
+
+
+def generated_binary(result, env):
+    exe = Path(result["executable"]).resolve(strict=True)
+    hosts = Path(env["RUVUE_CACHE_DIR"]) / "hosts"
+    if (exe.parent.parent != hosts.resolve() or exe.parent.name != result["hostCache"]["key"]
+            or not all((exe.parent / name).is_file() for name in ("Cargo.toml", "Cargo.lock", "main.rs"))):
+        raise ValueError("Expected the generated binary and its Cargo inputs in the private host cache")
+    return exe
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cli", type=Path, required=True)
     parser.add_argument("--library", type=Path, required=True, help="Component performance entry")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--runs", type=int, default=5)
+    parser.add_argument("--renderer", choices=["software", "gpu"], nargs="+", default=["software"],
+                        help="select both with --renderer software gpu on Windows")
     parser.add_argument("--build-only", action="store_true")
     args = parser.parse_args()
+    if len(set(args.renderer)) != len(args.renderer) or ("gpu" in args.renderer and os.name != "nt"):
+        parser.error("select distinct renderers, with GPU available on Windows only")
     if args.runs < 0:
         parser.error("Expected nonnegative warm run count")
     root = args.out.resolve()
     root.mkdir(parents=True, exist_ok=False)
-    env = dict(os.environ, RUVUE_DESKTOP_PROBE="1", RUVUE_OUTPUT_DIR=str(root / "hosts"))
+    env = build_environment(root)
     hosts = []
     for workload, entry in [("fluent", args.library.resolve()), ("base", HERE / "App.rv")]:
         for engine in ("quickjs", "v8"):
-            for renderer in ("software", "gles"):
+            for renderer in args.renderer:
                 name = f"{workload}-{engine}-{renderer}"
                 started = time.perf_counter()
                 proc = subprocess.run([args.cli.resolve(), "build", entry, "--json", "--engine",
@@ -41,7 +62,7 @@ def main():
                 result = json.loads(proc.stdout)
                 if proc.returncode or not result.get("ok") or not result.get("desktopProbe"):
                     raise RuntimeError(result.get("diagnostics", "Missing desktop probe"))
-                exe = Path(result["executable"]).resolve()
+                exe = generated_binary(result, env)
                 if result["engine"] != engine or result["requestedRenderer"] != renderer:
                     raise ValueError("Unexpected build configuration")
                 flags = ["--binary", exe, "--renderer", renderer, "--engine", engine]

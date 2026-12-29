@@ -69,13 +69,12 @@ Start with the [guides](README.md). Use the CLI from the same checkout as the re
 - [Performance measurement](performance.md) · `performance.md`
 - [组件与样式池化对照](template-pool.zh-CN.md) · `template-pool.zh-CN.md`
 
-## Native integration (5)
+## Native integration (4)
 
 - [Images and resource loading](images.md) · `images.md`
 - [Layout observations](layout-events.md) · `layout-events.md`
 - [Native Bridge](native-bridge.md) · `native-bridge.md`
 - [Native presentation and layout](surface.md) · `surface.md`
-- [Optional GPU texture presentation](texture.md) · `texture.md`
 
 ## Styles and layout (9)
 

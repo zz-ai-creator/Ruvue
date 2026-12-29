@@ -143,12 +143,11 @@ def validate_ready(data, engine, renderer):
             "Expected an 800 x 600 desktop window at 1x")
     require(number(data["readyMs"]), "Invalid readiness timestamp")
     gpu = data["gpu"]
-    if renderer == "gles":
-        require(isinstance(gpu, str) and "Direct3D11" in gpu
-                and not any(tag in gpu.lower() for tag in ("warp", "microsoft basic", "swiftshader")),
-                f"Expected hardware ANGLE D3D11, got {gpu!r}")
+    if renderer == "gpu":
+        # The Rust host verifies hardware acceleration through Ruvis for every frame.
+        require(isinstance(gpu, str) and gpu.strip(), "Missing GPU renderer identifier")
     else:
-        require(gpu is None, "Unexpected GPU on the software path")
+        require(renderer == "software" and gpu is None, "Unexpected renderer on the software path")
 
 
 def collect(lines, snapshot, started, engine, renderer, refresh=lambda: None):
@@ -274,7 +273,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary", type=Path, required=True)
     parser.add_argument("--engine", choices=["quickjs", "v8"], required=True)
-    parser.add_argument("--renderer", choices=["software", "gles"], required=True)
+    parser.add_argument("--renderer", choices=["software", "gpu"], default="software")
     parser.add_argument("--workload", choices=["base", "fluent"], required=True)
     parser.add_argument("--runs", type=int, default=5, help="Warm launches after the first")
     parser.add_argument("--timeout", type=float, default=120, help="Seconds per process")

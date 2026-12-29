@@ -9,7 +9,6 @@ repository.workspace = true
 publish.workspace = true
 
 [features]
-texture = []
 network-images = ["dep:reqwest", "dep:tokio"]
 
 [dependencies]

@@ -5,6 +5,7 @@ from pathlib import Path
 import sys
 
 from verify import affected, output
+from ruvis_snapshot import LOCAL, verify_snapshot
 
 GROUPS = {
     "syntax": {"ruvue-parser", "ruvue-compiler", "ruvue-css"},
@@ -31,11 +32,20 @@ def renderer(path):
     def manifest(file):
         return tomllib.loads(Path(file).read_text(encoding="utf8"))
 
-    revision = output("git", "-C", path, "rev-parse", "HEAD").strip()
-    expected = json.loads(Path("tools/ci-baseline.json").read_bytes())["renderer"]
-    if revision != expected or revision != os.environ["RUVUE_PIN"]:
-        raise ValueError("Wrong Ruvis checkout")
-    upstream = manifest(Path(path) / "crates/ruvis/Cargo.toml")
+    path = Path(path).resolve(strict=True)
+    if path == (LOCAL / "crates/ruvis").resolve():
+        path = path.parents[1]
+    local = path == LOCAL.resolve()
+    if local:
+        if os.getenv("GITHUB_ACTIONS"):
+            raise ValueError("A local Ruvis snapshot cannot authorize CI verification")
+        revision = verify_snapshot(path)
+    else:
+        revision = output("git", "-C", path, "rev-parse", "HEAD").strip()
+        expected = json.loads(Path("tools/ci-baseline.json").read_bytes())["renderer"]
+        if revision != expected or revision != os.environ["RUVUE_PIN"]:
+            raise ValueError("Wrong Ruvis checkout")
+    upstream = manifest(path / "crates/ruvis/Cargo.toml")
     if set(upstream["features"]) != set(manifest("crates/ruvue-build/src/registry-ruvis.toml")["features"]):
         raise ValueError("Ruvis feature mismatch")
     source = upstream["package"]
@@ -46,16 +56,22 @@ def renderer(path):
     if source["metadata"]["ruvis"] != registry["metadata"]["ruvis"]:
         raise ValueError("Ruvis capability mismatch")
     dep = manifest("crates/ruvue/Cargo.toml")["dependencies"]["ruvis"]
-    if dep["rev"] != revision or dep["git"] != "https://github.com/zz-ai-creator/Ruvis.git":
-        raise ValueError("Ruvis Git dependency differs from the CI checkout")
-    if output("git", "-C", path, "status", "--porcelain", "--untracked-files=all", "--",
-              "crates", "vendor", "Cargo.toml", "Cargo.lock", ".cargo").strip():
-        raise ValueError("Ruvis source tree is dirty")
-    pinned = f"git+{dep['git']}?rev={revision}#{revision}"
+    if local:
+        if (Path("crates/ruvue") / dep.get("path", "")).resolve() != path / "crates/ruvis":
+            raise ValueError("The facade does not reference the verified Ruvis snapshot")
+        pinned = None
+    else:
+        if dep.get("rev") != revision or dep.get("git") != "https://github.com/zz-ai-creator/Ruvis.git":
+            raise ValueError("Ruvis Git dependency differs from the CI checkout")
+        if output("git", "-C", path, "status", "--porcelain", "--untracked-files=all", "--",
+                  "crates", "vendor", "Cargo.toml", "Cargo.lock", ".cargo").strip():
+            raise ValueError("Ruvis source tree is dirty")
+        pinned = f"git+{dep['git']}?rev={revision}#{revision}"
     for lock in [Path("Cargo.lock"), *sorted(Path("examples").glob("*/Cargo.lock"))]:
         packages = [pkg for pkg in manifest(lock)["package"]
                     if pkg["name"] == "ruvis" or pkg["name"].startswith("ruvis-")]
-        if any(pkg.get("source") != pinned for pkg in packages):
+        if (any(pkg.get("source") != pinned for pkg in packages)
+                or any(pkg["version"] != source["version"] for pkg in packages if pkg["name"] == "ruvis")):
             raise ValueError(f"Unexpected Ruvis dependency in {lock}")
     fonts = Path(os.environ["WINDIR"]) / "Fonts"
     evidence = dict(renderer=revision, version=source["version"], image=os.getenv("ImageVersion"),

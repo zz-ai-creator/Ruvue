@@ -19,7 +19,7 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def prepare(cli, out):
+def prepare(cli, out, renderer):
     app = out / "fixture"
     src = app / "src"
     src.mkdir(parents=True, exist_ok=True)
@@ -35,14 +35,17 @@ edition = "2024"
 publish = false
 [package.metadata.ruvue]
 entry = "src/Static.rv"
+renderer.backend = "{renderer}"
 [package.metadata.ruvue.runtime]
 engine = "native"
 [features]
-angle = ["ruvue/gles"]
+default = ["dynamic-view"]
+dynamic-view = []
+gpu = ["ruvue/gpu"]
 [dependencies]
 ruvue = {{path = "{(ROOT / "crates/ruvue").as_posix()}", default-features = false}}
 ''', encoding="utf8")
-    shutil.copyfile(ROOT / "examples/rust-app/Cargo.lock", app / "Cargo.lock")
+    shutil.copyfile(ROOT / "Cargo.lock", app / "Cargo.lock")
     result = subprocess.check_output([cli, "prepare", "--manifest-path", manifest, "--json"])
     (out / "prepared.json").write_bytes(result)
     info = json.loads(result)
@@ -50,10 +53,12 @@ ruvue = {{path = "{(ROOT / "crates/ruvue").as_posix()}", default-features = fals
     assert not info["requiresVm"] and not info["diagnostics"]
     # Keep the generated worker, document validation, styles and projection intact.
     # Swap only the desktop entry point in this private copy.
-    path = app / "target/ruvue/app.rs"
+    # app.rs selects the static or dynamic source. Both profiles need the
+    # dynamic worker and document for this projection comparison.
+    path = app / "target/ruvue/dynamic.rs"
     generated = path.read_text(encoding="utf8")
     hook = "pub(super) fn run() { main() }"
-    assert generated.count(hook) == 1
+    assert generated.count(hook) == 1 and "let mut scene = scene_for_template(size);" in generated
     path.write_text(generated.replace(hook, """
 mod experiment {
     use super::*;
@@ -68,7 +73,7 @@ pub(super) fn run() { install().unwrap(); experiment::run(); }
 def build(manifest, profile, gpu=False):
     cmd = ["cargo", "build", "--manifest-path", manifest, "--locked", "--message-format=json-render-diagnostics"]
     if gpu:
-        cmd.extend(["--features", "angle"])
+        cmd.extend(["--features", "gpu"])
     if profile == "release":
         cmd.append("--release")
     output = subprocess.check_output(cmd, cwd=manifest.parent)
@@ -226,10 +231,11 @@ def desktop(exe, path, backend):
         save(path / f"{backend}-{mode}.json", rows)
         assert [r["top"] for r in rows] == expected
         frames[mode] = [r.get("frame") for r in rows]
-        if backend == "angle":
-            assert all(r["renderer"] and not r["fallback"] for r in rows)
+        if backend == "gpu":
+            assert all(isinstance(r["renderer"], str) and r["renderer"].strip()
+                       and not r["fallback"] for r in rows)
         print(backend, mode, pair([r["presentMs"] for r in rows[1:]]), flush=True)
-    if backend == "desktop":
+    if backend == "software":
         assert frames["full"] == frames["window"]
 
 
@@ -239,21 +245,24 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--profiles", nargs="+", choices=["debug", "release"], default=["debug", "release"])
     parser.add_argument("--repeat", type=int, default=5)
-    parser.add_argument("--desktop", action="store_true", help="also open automated Windows software windows")
-    parser.add_argument("--angle", type=Path, help="also test ANGLE from this directory of trusted DLLs")
+    parser.add_argument("--desktop", action="store_true", help="also exercise native window presentation")
+    parser.add_argument("--renderer", choices=["software", "gpu"], default="software",
+                        help="renderer for --desktop")
     args = parser.parse_args()
+    if args.renderer == "gpu" and (not args.desktop or os.name != "nt"):
+        parser.error("GPU presentation requires --desktop on Windows")
     if not __debug__ or args.repeat < 0:
         parser.error("requires Python assertions and a non-negative repeat count")
     out = args.output.resolve()
     out.mkdir(parents=True, exist_ok=True)
     cli = args.cli.resolve()
-    manifest = prepare(cli, out)
+    manifest = prepare(cli, out, args.renderer)
     for profile in args.profiles:
         path = out / profile
         path.mkdir(exist_ok=True)
-        exe = build(manifest, profile, bool(args.angle))
-        save(path / "identity.json", dict(cli=digest(cli), host=digest(exe), profile=profile,
-             lock=digest(manifest.with_name("Cargo.lock")), source=digest(manifest.parent / "target/ruvue/app.rs"),
+        exe = build(manifest, profile, args.renderer == "gpu")
+        save(path / "identity.json", dict(cli=digest(cli), host=digest(exe), profile=profile, renderer=args.renderer,
+             lock=digest(manifest.with_name("Cargo.lock")), source=digest(manifest.parent / "target/ruvue/dynamic.rs"),
              rustc=subprocess.check_output(["rustc", "-Vv"], text=True)))
         for size in (0, 10, 1000, 10000):
             for scale, theme in ((1, "light"), (2, "dark")):
@@ -264,16 +273,7 @@ def main():
                 measure(exe, path, size, args.repeat)
                 print(profile, size, "measured", flush=True)
         if args.desktop:
-            desktop(exe, path, "desktop")
-        if args.angle:
-            dest = path / "angle"
-            dest.mkdir(exist_ok=True)
-            dlls = ("libEGL.dll", "libGLESv2.dll")
-            for dll in dlls:
-                shutil.copyfile(args.angle / dll, dest / dll)
-            save(dest / "dlls.json", {dll: digest(dest / dll) for dll in dlls})
-            shutil.copyfile(exe, dest / exe.name)
-            desktop(dest / exe.name, path, "angle")
+            desktop(exe, path, args.renderer)
 
 
 if __name__ == "__main__":

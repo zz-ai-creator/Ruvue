@@ -4,12 +4,12 @@
 
 ## 运行
 
-使用 Python 3.10+、本仓库的 Rust 工具链及与 `ruvue-build` 版本匹配的干净 Ruvis 检出。参数可以指向该仓库根目录或其中的 `crates/ruvis`。在 Ruvue 仓库根目录运行以下命令，各次使用新的输出目录。
+使用 Python 3.11+、本仓库的 Rust 工具链及与 `ruvue-build` 版本匹配的 Ruvis 源码。开发版使用相邻的 `../Ruvis-current`，运行前校验快照文件清单并记录清单摘要。参数可以指向该仓库根目录或其中的 `crates/ruvis`。在 Ruvue 仓库根目录运行以下命令，各次使用新的输出目录。
 
 ```powershell
 python -B tools/performance/template_wall/test_wall.py
 python -B tools/performance/template_wall/run.py --generate-only --out target/wall-source
-python -B tools/performance/template_wall/run.py --out target/wall-run --ruvis ../Ruvis
+python -B tools/performance/template_wall/run.py --out target/wall-run --ruvis ../Ruvis-current
 ```
 
 工具只使用 Python 标准库。默认以 Release 单任务编译两个独立 Cargo 包，使用输出目录下的 `target` 或环境变量 `CARGO_TARGET_DIR`。宿主仅在自己的 Cargo 构建目录插入计时和离屏入口，生成代码的锚点变化会使构建失败。框架和产品宿主保持原样。

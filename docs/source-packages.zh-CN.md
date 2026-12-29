@@ -42,7 +42,7 @@ backend = "software"
 verify = ["cargo", "check", "--lib"]
 ```
 
-提供 entry 或至少一项公开导出（exports、modules、scripts、styles、images）。默认文件名与原生导入见 [公开模块](modules.zh-CN.md)。参见[统一资源解析](stylesheets.zh-CN.md#统一资源解析)。未使用的可选路径可以省略。引擎可选 native、quickjs 或 v8。CLI 参数优先于清单的引擎、渲染器和 Ruvis 路径设置。GLES 桌面构建需要 Windows 和 ANGLE。仅通过 `ruvue task NAME` 显式启动任务。程序在包根目录运行，数组首项是程序，其余是独立参数。失败时退出码非零。运行第三方工程前应检查任务与 Cargo 构建脚本。
+提供 entry 或至少一项公开导出（exports、modules、scripts、styles、images）。默认文件名与原生导入见 [公开模块](modules.zh-CN.md)。参见[统一资源解析](stylesheets.zh-CN.md#统一资源解析)。未使用的可选路径可以省略。引擎可选 native、quickjs 或 v8。CLI 参数优先于清单的引擎、渲染器和 Ruvis 路径设置。`renderer.backend` 默认值为 `"software"`。Windows 桌面可用 `"gpu"` 通过 `ruvis/gpu` 请求加速，由 Ruvis 选择图形后端。参见 [Cargo 渲染器配置](cargo-apps.zh-CN.md#桌面渲染)。仅通过 `ruvue task NAME` 显式启动任务。程序在包根目录运行，数组首项是程序，其余是独立参数。失败时退出码非零。运行第三方工程前应检查任务与 Cargo 构建脚本。
 
 ## 导出和引用组件
 

@@ -72,13 +72,13 @@ mod desktop_probe {
             |s, stats, wake, view| {
                 let end = Instant::now();
                 assert_eq!(s.physical_size(), [720, 420]);
-                #[cfg(feature = "gles")]
+                #[cfg(feature = "gpu")]
                 let gpu = (
                     &stats.gpu_renderer,
                     stats.gpu_paths,
                     stats.gpu_readback_bytes,
                 );
-                #[cfg(not(feature = "gles"))]
+                #[cfg(not(feature = "gpu"))]
                 let gpu = (None::<String>, 0, 0);
                 if n == count {
                     if request.borrow().is_none()

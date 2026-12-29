@@ -1,4 +1,4 @@
-"""Measure interleaved timeline launches, idle memory and sustained GPU drag."""
+"""Measure interleaved timeline launches, idle memory and sustained drag."""
 import argparse
 import hashlib
 import json
@@ -11,7 +11,7 @@ import time
 
 import psutil
 
-report = runpy.run_path(str(Path(__file__).with_name("check-timeline-window.py")))["report"]
+probe = runpy.run_path(str(Path(__file__).with_name("check-timeline-window.py")))
 
 
 def measure(host, base, moves, idle):
@@ -52,10 +52,11 @@ def measure(host, base, moves, idle):
     if idle:
         first, = log.read_text().splitlines()
         first = json.loads(first)
-        assert first["type"] == "start" and first["gpu"][1] and not first["gpu"][2] and len(quiet) >= 10
-        result = dict(renderer=first["gpu"][0], idleBytes=median(quiet), startMs=first["ns"]/1e6)
+        assert first["type"] == "start" and len(quiet) >= 10
+        result = dict(renderer=probe["device"](first, meta["requestedRenderer"]),
+                      idleBytes=median(quiet), startMs=first["ns"]/1e6)
     else:
-        result = report(log, moves)
+        result = probe["report"](log, moves, meta["requestedRenderer"])
         for line in log.read_text().splitlines():
             row = json.loads(line)
             if row["type"] == "worker":
@@ -83,6 +84,7 @@ def main():
         folder.mkdir()
         (folder / "meta.json").write_bytes(file.read_bytes())
         groups[folder.name] = dict(meta=meta, starts=[], idle=[])
+    assert len({v["meta"]["requestedRenderer"] for v in groups.values()}) == 1
     assert len(groups) == 10 and len({v["meta"]["cli"] for v in groups.values()}) == 1
     pairs = sorted(name[:-4] for name in groups if name.endswith("-dev"))
     assert len(pairs) == 5

@@ -1,4 +1,4 @@
-"""Windows integration test. Exercise the actual visible Window and Texture examples."""
+"""Windows integration test. Exercise the actual visible native child window in the Surface example."""
 import argparse
 import ctypes
 from ctypes import wintypes
@@ -29,17 +29,16 @@ def close_window(child):
     user.EnumWindows(visit, 0)
 
 
-def verify(cli, folder, example, engine):
-    texture = example == "texture"
-    options = ["--renderer", "gles", "--texture-d3d11"] if texture else []
-    stem = folder / f"{example}-{engine}"
-    build = subprocess.run([cli, "build", f"examples/{example}/App.rv", "--engine", engine,
-                            *options, "--json"], cwd=ROOT, capture_output=True, timeout=600)
+def verify(cli, folder, renderer, engine):
+    stem = folder / f"surface-{renderer}-{engine}"
+    build = subprocess.run([cli, "build", "examples/surface/App.rv", "--engine", engine,
+                            "--renderer", renderer, "--json"], cwd=ROOT, capture_output=True, timeout=600)
     stem.with_suffix(".json").write_bytes(build.stdout)
     build.check_returncode()
     info = json.loads(build.stdout)
     assert info["engine"] == engine and info["ok"]
-    ready = rb"Texture generation \d+ device \d+ Copied" if texture else rb"Attached at \[.+\]"
+    assert info["requestedRenderer"] == renderer
+    ready = rb"Attached at \[.+\]"
     log = stem.with_suffix(".log")
     with log.open("xb") as err, subprocess.Popen([info["executable"]], stderr=err) as child:
         try:
@@ -54,9 +53,8 @@ def verify(cli, folder, example, engine):
             if child.poll() is None:
                 child.kill()
     data = log.read_bytes()
-    if not texture:
-        assert data.count(b"Detached") == 1 and data.index(b"Attached") < data.index(b"Detached")
-    assert b"Texture:" not in data and b"presentation failed" not in data
+    assert data.count(b"Detached") == 1 and data.index(b"Attached") < data.index(b"Detached")
+    assert b"presentation failed" not in data
     print(stem.name, data[:150])
 
 
@@ -64,8 +62,8 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("cli", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--renderer", choices=["software", "gpu"], default="software")
     args = parser.parse_args()
     args.output.mkdir(parents=True)
-    for mode in ("surface", "texture"):
-        for vm in ("quickjs", "v8"):
-            verify(args.cli.resolve(), args.output, mode, vm)
+    for vm in ("quickjs", "v8"):
+        verify(args.cli.resolve(), args.output, args.renderer, vm)
