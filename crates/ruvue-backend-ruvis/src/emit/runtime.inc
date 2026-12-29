@@ -883,12 +883,14 @@ impl Interaction {
 struct RowChanges {
     indices: BTreeMap<String, BTreeSet<usize>>,
     structural: bool,
+    fields: BTreeMap<String,BTreeSet<String>>,
 }
 // Only an independent flat repeat can be narrowed. The index is rebuilt after
 // any structural sync. Handles identify old as well as new pseudo-class targets.
 #[derive(Default)]
 struct FlatRows {
     handles: HashMap<Handle, (&'static str, usize)>,
+    widths: BTreeMap<String,usize>,
     base: BTreeSet<usize>,
     containers: BTreeSet<Option<usize>>,
     switches: usize,
@@ -1251,26 +1253,37 @@ impl Live {
     }
     // Resolve and validate all links before touching the scene.
     fn plan<'m>(&self, scene:&Scene, model: &'m Model, changed:Option<&RowChanges>) -> Result<Vec<Desired>, String> {
-        let mut result = vec![];
+        // A full refresh usually preserves the previous population. A partial
+        // row update must not allocate for the entire mounted list.
+        let capacity = match (changed,&self.flat) {
+            (Some(rows),Some(index)) => index.base.len()+rows.indices.iter().map(|(name,selected)|
+                selected.len()*index.widths.get(name).copied().unwrap_or(0)).sum::<usize>(),
+            _=>self.order.len(),
+        };
+        let mut result: Vec<Desired> = Vec::with_capacity(capacity);
         // A multi-root v-for emits siblings in iteration order, even though
         // the binding table visits one physical element at a time.
         let grouped = self.specs.iter().any(|t| t.fragments.iter().any(|f| f.1));
         let mut fragments=Vec::new();
         let empty_versions=std::rc::Rc::<[Option<String>]>::default();
-        let mut scopes: Vec<Vec<(Key, Option<&'m Row>)>> = vec![vec![]; self.specs.len()];
+        // Each template emits a contiguous range until the fragment reorder.
+        // Borrow keys from the plan and keep only the corresponding row references.
+        let mut scopes = vec![0usize..0; self.specs.len()];
+        let mut scope_rows: Vec<Option<&'m Row>> = Vec::with_capacity(capacity);
+        let mut parents = Vec::new();
         for (i, t) in self.specs.iter().enumerate() {
             if let Some((id, ..)) = t.popup
                 && !model.fields.get(id).is_some_and(|v| v == "true")
             {
                 continue;
             }
-            let mut parents = match t.parent {
-                None => vec![(None, None, Vec::new())],
-                Some(p) => scopes[p]
-                    .iter()
-                    .map(|(k, r)| (Some(k.clone()), *r, Vec::new()))
-                    .collect(),
-            };
+            let start = result.len();
+            match t.parent {
+                None => parents.push((None, None, Vec::new())),
+                Some(p) => parents.extend(scopes[p].clone().map(|index|
+                    (Some(result[index].key.clone()), scope_rows[index], Vec::new())
+                )),
+            }
             for &(start, repeat, field) in t.fragments.iter() {
                 if repeat {
                     let mut next = vec![];
@@ -1289,7 +1302,7 @@ impl Live {
                     }.is_some_and(|v| v == "true"));
                 }
             }
-            for (parent, inherited, fragment) in parents {
+            for (parent, inherited, fragment) in parents.drain(..) {
                 let mut keys = BTreeSet::new();
                 let mut visit = |row: Option<&'m Row>, pos:usize| -> Result<(), String> {
                     let key = if let Some(field) = t.key {
@@ -1410,7 +1423,6 @@ impl Live {
                     if grouped {
                         fragments.push(fragment.clone());
                     }
-                    scopes[i].push((key.clone(), row));
                     let resolve = |(dynamic, raw): (bool, &str)| {
                         if dynamic {
                             read(raw)
@@ -1528,6 +1540,7 @@ impl Live {
                         if pos==w.first && pos>0 {inline.push(Inline::Measure("$window-top",pos as f32*w.height,false));}
                         if pos+1==w.end && w.end<w.len {inline.push(Inline::Measure("$window-bottom",(w.len-w.end) as f32*w.height,false));}
                     }
+                    scope_rows.push(row);
                     result.push(Desired {
                         preserved,
                         graphics: t.graphics.map(|(drawing, path)| read(path).map(|key| (drawing, key))).transpose()?,
@@ -1720,6 +1733,7 @@ impl Live {
                     visit(inherited,0)?
                 }
             }
+            scopes[i] = start..result.len();
         }
         if grouped {
             // Sort siblings locally and visit them in preorder. A node never
@@ -2365,12 +2379,10 @@ impl Live {
             ..Default::default()
         };
         let mut scope: Vec<Option<&'static str>> = Vec::new();
+        let mut keys = Vec::with_capacity(self.specs.len());
         for t in self.specs.iter() {
-            // Relationships, composite navigation, grouped fragments and ordinal
-            // selectors can influence nodes outside a changed row.
+            // Composite navigation and grouped fragments may cross row boundaries.
             if !t.fragments.is_empty()
-                || !t.relations.is_empty()
-                || t.mask & 0xf80 != 0
                 || t.element_id.is_some()
                 || t.active_descendant.is_some() || t.controls.is_some() || t.owns_binding().is_some()
                 || t.labelled_by.is_some()
@@ -2388,7 +2400,7 @@ impl Live {
             }
             let parent = t.parent.and_then(|p| scope[p]);
             if t.list.is_some() {
-                if parent.is_some() || t.key != Some("rvKey") {
+                if parent.is_some() || t.key.is_none() {
                     return None;
                 }
                 let mut ancestor = t.parent;
@@ -2412,13 +2424,33 @@ impl Live {
             {
                 return None;
             }
+            if let Some(list)=name {
+                *index.widths.entry(list.to_owned()).or_default()+=1;
+            }
+            keys.push(t.key.or_else(||t.parent.and_then(|p|keys[p])));
             scope.push(name);
+        }
+        // The partial plan contains every non-row node. Removing unchanged rows
+        // can affect sibling order at the repeat parent, and can remove evidence
+        // for :has() from any row descendant. Keep both boundaries complete.
+        // Relations in other branches still see their entire projected tree.
+        let parents:BTreeSet<_>=self.specs.iter().filter(|t|t.list.is_some()).map(|t|t.parent).collect();
+        // Unfiltered ordinal predicates are emitted on every template so the
+        // planner can count siblings. Their result is local and discarded on
+        // nodes without that mask bit. Path dependencies may still consume it.
+        let path_bits=self.specs.iter().flat_map(|t|t.relations.iter())
+            .filter(|r|r[1]==30).fold(0usize,|bits,r|bits|r[2]);
+        if self.specs.iter().zip(&scope).any(|(t, row)|
+            (row.is_some() || parents.contains(&t.parent))
+                && (t.mask & 0xf80 != 0 || t.relations.iter().any(|&[bit,kind,_,_]|
+                    !matches!(kind,5..=10) || (t.mask|path_bits)&bit!=0))) {
+            return None;
         }
         let mut positions = BTreeMap::new();
         for key in &self.order {
             if let Some(list) = scope[key.0] {
                 let position = positions.entry(key.0).or_insert(0usize);
-                if model.lists.get(list)?.get(*position)?.get("rvKey")? != &key.1 {
+                if model.lists.get(list)?.get(*position)?.get(keys[key.0]?)? != &key.1 {
                     return None;
                 }
                 index
@@ -2444,6 +2476,10 @@ impl Live {
         let Some(index) = &self.flat else {
             return Err("scope");
         };
+        if !changes.fields.is_empty() && self.specs.iter().any(|t|
+            t.list.zip(t.key).is_some_and(|(name,key)|changes.fields.get(name).is_some_and(|fields|fields.contains(key)))) {
+            return Err("key");
+        }
         if index.switches != model.switches
             || self.viewport_changed(scene)
             || self.appearance != scene.appearance()
@@ -2622,7 +2658,11 @@ impl Live {
                 }
             }
         }
-        let (keep, mut old, opening) = if partial {
+        let (keep, mut old, opening) = if partial && desired.len()==self.mounted.len() {
+            // All keys are validated and stable. Move the map once instead of
+            // removing every entry and rebuilding the same temporary map.
+            (None,std::mem::take(&mut self.mounted),None)
+        } else if partial {
             // All ancestor and base nodes are present. Leave unrelated rows,
             // callbacks, navigation order and editor handles in place.
             let mut old = BTreeMap::new();
@@ -2630,10 +2670,21 @@ impl Live {
                 let mounted = self.mounted.remove(&d.key).ok_or("Stale row index")?;
                 old.insert(d.key.clone(), mounted);
             }
-            (old.keys().cloned().collect::<BTreeSet<_>>(), old, None)
+            (None, old, None)
+        } else if !branch && self.order.len() == desired.len()
+            && self.order.iter().zip(&desired).all(|(key, d)| {
+                key == &d.key && self.mounted.get(key).is_some_and(|m|
+                    m.layout_parent == d.layout_parent && m.generation == d.generation)
+            })
+        {
+            // All handles survive in place. No sibling permutation, detach or
+            // overlay opening is possible. Still diff styles, content and listeners.
+            (None, std::mem::take(&mut self.mounted), None)
         } else {
-            self.reconcile_order(scene, &desired, top, branch, &mut orders)?
+            let (keep, old, opening) = self.reconcile_order(scene, &desired, top, branch, &mut orders)?;
+            (Some(keep), old, opening)
         };
+        // @event_structure
         // Reset leaves models intact. A subsequent model patch in the same
         // form projects them again, except for a focused lazy draft.
         if self.editors.iter().any(|k|old.get(k).is_some_and(|m|m.reset_editor.get())) {
@@ -2700,11 +2751,12 @@ impl Live {
                 }
             }
             let prev = old.remove(&d.key);
+            let retained = keep.as_ref().is_none_or(|keys| keys.contains(&d.key));
             // Script values and lazy drafts survive while their original
             // declaration is unchanged, even after single-line normalization.
             let assigned=false /* @assigned_editor */;
             let retains_value=assigned || t.lazy_editor;
-            let same_model=keep.contains(&d.key) && prev.as_ref().is_some_and(|p|{
+            let same_model=retained && prev.as_ref().is_some_and(|p|{
                 let source=if retains_value {self.editor_sources.get(&p.handle).or(p.text.as_ref())}
                     else {p.text.as_ref()};
                 p.generation==d.generation && source==d.text.as_ref()
@@ -2717,7 +2769,7 @@ impl Live {
             }
             let keep_draft=same_model && (retains_value || reset_editor || false /* @unhandled_edit */);
             // Preserve IME ownership when a controlled editor echoes its transient DOM value.
-            let keep_draft=keep_draft || (t.editor.is_some() && keep.contains(&d.key)
+            let keep_draft=keep_draft || (t.editor.is_some() && retained
                 && prev.as_ref().is_some_and(|p|p.generation==d.generation
                     && scene.editor(p.handle).is_some_and(|e|e.composing() && !e.is_password()
                         && d.text.as_deref()==Some(e.display_text().as_str()))));
@@ -2804,7 +2856,7 @@ impl Live {
             d.semantics.inert |= d.parent.as_ref().and_then(|p|self.mounted.get(p)).is_some_and(|p|p.semantics.inert);
             let ancestor_hidden = d.parent.as_ref().and_then(|p| self.mounted.get(p)).is_some_and(|p| p.hidden);
             if !resized
-                && keep.contains(&d.key)
+                && retained
                 && let Some(p) = &prev
                 && p.parent == d.parent && p.layout_parent == d.layout_parent
                 && p.variant == variant
@@ -3038,7 +3090,7 @@ impl Live {
             let opened_without_focus = (t.viewport_modal || (t.manual_overlay && t.overlay_trap_focus))
                 && prev.as_ref().map_or_else(
                 || scene.focused().is_none(), |m| m.opened_without_focus);
-            let h = if keep.contains(&d.key) || d.parent.is_none() {
+            let h = if retained || d.parent.is_none() {
                 let h = prev.as_ref().map_or(scene.root(), |p| p.handle);
                 if let Some(placement) = d.semantics.popup_placement {
                     scene.set_overlay_placement(h,placement).map_err(|e|format!("Popover placement: {e:?}"))?;
@@ -3661,9 +3713,7 @@ impl Live {
             }
             if !partial { self.order.push(d.key.clone()); }
             // @graphics_bind
-            self.mounted.insert(
-                d.key,
-                Mounted {
+            let next = Mounted {
                     spin_attr,
                     opened_without_focus,
                     constraint_required:d.constraint_required,
@@ -3697,8 +3747,9 @@ impl Live {
                     invalid: d.invalid,
                     placeholder: d.placeholder,
                     label: d.label,
-                },
-            );
+                };
+            // @event_update
+            self.mounted.insert(d.key, next);
         }
         if branch {
             // Flat, single-root repeats are already ordered within each template.

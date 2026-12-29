@@ -1,0 +1,16 @@
+{
+  "html": "<div class=\"chip\"></div>",
+  "css": ".chip {color: no-such-color; padding: 4px; definitely-no-such-property: 5px}",
+  "viewport": [
+    800,
+    600
+  ],
+  "queries": [
+    {
+      "selector": ".chip",
+      "properties": [
+        "color"
+      ]
+    }
+  ]
+}

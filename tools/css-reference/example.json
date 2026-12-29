@@ -1,0 +1,19 @@
+{
+  "html": "<div class=\"stack\"><div class=\"chip\"></div></div>",
+  "css": ".stack:has(> .chip){--c:#315faa}.chip{background-color:var(--c);opacity:.75;color:#123456;font-size:16px}",
+  "viewport": [
+    800,
+    600
+  ],
+  "queries": [
+    {
+      "selector": ".chip",
+      "properties": [
+        "background-color",
+        "color",
+        "font-size",
+        "opacity"
+      ]
+    }
+  ]
+}

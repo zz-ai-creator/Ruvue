@@ -159,6 +159,7 @@ pub(crate) fn capabilities() -> Value {
         "elementContracts":elements::contracts(),
         "engines":["native","quickjs","v8"],
         "rustView":rust_view,
+        "cssReference":{"command":"check --css-reference --json","executable":"RUVUE_CSS_REFERENCE","optional":true},
         "cssLite":css_contract::summary(),
         "actions":actions,
         "scenario":protocol,

@@ -14,6 +14,8 @@ Configure a [Cargo source package](source-packages.md). Inspect the program with
 
 [Interaction and automation protocol](automation.md)
 
+For an optional second opinion on CSS, run `ruvue check FILE --fast --css-reference --json` with the [standalone Stylo tool](../tools/css-reference/README.md). The command checks plain stylesheets, including scoped blocks before rewriting. The tool is built separately. Regular builds and checks do not need it.
+
 ## Ruvis
 
 Check dynamic names, hiding, unmounting, list references and styles with the bindings scenario.

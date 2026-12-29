@@ -143,7 +143,7 @@ fn execute_one(o: &Options, pool: Option<&mut OfflinePool>) -> Result<Value> {
     );
     let program = match compiled {
         Ok(p) => p,
-        Err(e) if o.json => {
+        Err(e) if o.json || o.css_reference => {
             let mut diagnostic = json!({
                 "code":"RV9001","severity":"error","file":e.file,"byte":e.byte,
                 "line":e.line,"column":e.column,"message":e.message,"rendered":e.to_string()
@@ -154,6 +154,9 @@ fn execute_one(o: &Options, pool: Option<&mut OfflinePool>) -> Result<Value> {
                 diagnostic["suggestion"] = "Check ruvue list --json for built-in tags or import a component. Run ruvue inspect TAG --json for content rules.".into();
             }
             let mut result = json!({"ok":false,"backend":"ruvis","diagnostics":[diagnostic]});
+            if o.css_reference {
+                css_reference::attach(&mut result, &o.entry, std::slice::from_ref(&e.file))?;
+            }
             if cmd == "context" {
                 result["capabilities"] = capabilities();
                 result["registered"] = json!(TAGS);
@@ -220,6 +223,12 @@ fn execute_one(o: &Options, pool: Option<&mut OfflinePool>) -> Result<Value> {
         return Err("Texture sources require a script and a Rust adapter".into());
     }
     let mut result = json!({"backend":"ruvis","engine":engine,"entry":o.entry,"diagnostics":[]});
+    if o.css_reference {
+        css_reference::attach(&mut result, &o.entry, &program.sources)?;
+        if result["ok"] == false {
+            return Ok(result);
+        }
+    }
     if o.json
         && matches!(
             cmd,
@@ -409,7 +418,7 @@ fn execute_one(o: &Options, pool: Option<&mut OfflinePool>) -> Result<Value> {
                 result["toolchain"]["host"] = report;
                 result["nativeChecked"] = json!(true);
             }
-            if !o.json && !o.strict {
+            if !o.json && !o.strict && !o.css_reference {
                 return Ok(Value::Null);
             }
         }

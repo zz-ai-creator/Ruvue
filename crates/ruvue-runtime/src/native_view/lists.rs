@@ -361,6 +361,229 @@ impl Table {
     }
 }
 impl NativeView {
+    // A bare string field and its single-part interpolation have identical
+    // text. Guarded, computed and non-string outputs still use evaluate().
+    fn string_locals(slots: &[Slot]) -> Option<Vec<usize>> {
+        slots
+            .iter()
+            .map(|slot| {
+                if slot.guard.is_some() || slot.ty != Type::String {
+                    return None;
+                }
+                let expr = match &slot.expr {
+                    Expr::Text(parts) if parts.len() == 1 => &parts[0],
+                    expr => expr,
+                };
+                match expr {
+                    Expr::Local(index, Type::String) => Some(*index),
+                    _ => None,
+                }
+            })
+            .collect()
+    }
+
+    // A root Vec may be mutated anywhere in user code. Check every key and
+    // local against the last publication, but keep the table and unchanged
+    // rows in place. Structural edits still go through the normal reconciler.
+    fn stable_source_patch(&mut self, list: usize, publish: bool) -> Result<Option<Patch>> {
+        let plan = self.plan.clone();
+        let slot = &plan.slots[list];
+        let Some(each) = &slot.each else {
+            return Ok(None);
+        };
+        let ListSource::Field(field) = each.source else {
+            return Ok(None);
+        };
+        if slot.site != 0
+            || slot.guard.is_some()
+            || each.parent.is_some()
+            || each.parent_guard.is_some()
+            || self.demand.is_some()
+            || (!publish
+                && (plan.events.values().any(|e| e.list == Some(list))
+                    || each.columns.iter().any(|c| c.write.is_some())))
+            || each
+                .columns
+                .iter()
+                .any(|c| c.site != 0 || c.mount.is_some() || c.each.is_some())
+            || plan
+                .slots
+                .iter()
+                .any(|s| s.each.as_ref().is_some_and(|e| e.parent == Some(list)))
+        {
+            return Ok(None);
+        }
+        let Some(table) = self.rows.get(&list) else {
+            return Ok(None);
+        };
+        let root = self.key(0, &Row::default())?;
+        let instance = self.instances.get_mut(&root).ok_or(Error::Closed)?;
+        let Scalar::Rows(source) = instance.cached_value(field)? else {
+            return Ok(None);
+        };
+        if table.page.is_some() || table.order.len() != source.len() {
+            return Ok(None);
+        }
+        let mut edits = Vec::new();
+        for (i, (columns, key)) in source.iter().zip(&table.order).enumerate() {
+            let prev = &table.keyed[key];
+            let Some(id) = columns.get(each.key) else {
+                return Ok(None);
+            };
+            if prev.locals.len() != columns.len() + 1
+                || prev.locals.get(each.key) != Some(id)
+                || matches!(id, Scalar::F32(_) | Scalar::F64(_))
+                || prev.recreated
+            {
+                return Ok(None);
+            }
+            if publish && prev.locals[..columns.len()] != columns[..] {
+                edits.push(i);
+            }
+        }
+        // Intermediate settlements still check removals, moves and key reuse.
+        // Without row-scoped actions there is no reader of the new locals until
+        // publication. Keep the dirty source and only project the last write.
+        if !publish {
+            return Ok(Some(Patch::default()));
+        }
+        let mut delta = Delta {
+            base: table.revision,
+            revision: self.serial,
+            len: source.len(),
+            ..Default::default()
+        };
+        let mut bytes = table.snapshot_bytes;
+        let mut evaluated = 0;
+        if edits.is_empty() {
+            self.profile.record(|p| {
+                p.instance_visits += 1;
+                p.reused_rows += delta.len;
+            });
+            self.dirty = Changes::default();
+            return Ok(Some(Patch::default()));
+        }
+        let names = (0..each.columns.len())
+            .map(|j| format!("v{j}"))
+            .collect::<Vec<_>>();
+        let mut record = |i: usize, key: &String, row: &mut Row, changed: Cells| -> Result<()> {
+            if !changed.is_empty() {
+                let size = row_bytes(&row.cells)?;
+                bytes = bytes - row.bytes + size;
+                row.bytes = size;
+                delta.columns.push((i, key.clone(), changed));
+            }
+            Ok(())
+        };
+        if let Some(locals) = Self::string_locals(&each.columns) {
+            // Check the complete batch before mutating retained rows. An absent
+            // value or an index local must take the normal expression path.
+            if edits.iter().any(|&i| {
+                locals
+                    .iter()
+                    .any(|&k| !matches!(source[i].get(k), Some(Scalar::String(_))))
+            }) {
+                return Ok(None);
+            }
+            let table = self.rows.get_mut(&list).unwrap();
+            for i in edits {
+                let key = &table.order[i];
+                let row = Arc::make_mut(table.keyed.get_mut(key).unwrap());
+                let input = &source[i];
+                let project = !self.deps[list].columns.same_inputs(&row.locals, input);
+                for (prev, next) in row.locals.iter_mut().zip(input) {
+                    if prev != next {
+                        match (prev, next) {
+                            (Scalar::String(old), Scalar::String(new)) => old.clone_from(new),
+                            (old, new) => old.clone_from(new),
+                        }
+                    }
+                }
+                if !project {
+                    continue;
+                }
+                evaluated += 1;
+                let mut changed = Cells::new();
+                for (&k, name) in locals.iter().zip(&names) {
+                    let Scalar::String(text) = &input[k] else {
+                        unreachable!()
+                    };
+                    if row.cells.get(name) != Some(text) {
+                        let cells = Arc::make_mut(&mut row.cells);
+                        cells.get_mut(name).ok_or(Error::Closed)?.clone_from(text);
+                        changed.insert(name.clone(), text.clone());
+                    }
+                }
+                record(i, key, row, changed)?;
+            }
+        } else {
+            let pending = edits
+                .into_iter()
+                .map(|i| {
+                    let mut locals = Vec::with_capacity(source[i].len() + 1);
+                    locals.extend_from_slice(&source[i]);
+                    locals.push(Scalar::Int(i as i32));
+                    (i, locals)
+                })
+                .collect::<Vec<_>>();
+            for (i, locals) in pending {
+                let table = &self.rows[&list];
+                let key = &table.order[i];
+                let prev = &table.keyed[key];
+                let values = if self.deps[list].columns.same_inputs(&prev.locals, &locals) {
+                    None
+                } else {
+                    let row = prev.clone();
+                    Some(self.evaluate(&each.columns, &row, &locals)?)
+                };
+                let table = self.rows.get_mut(&list).unwrap();
+                let key = &table.order[i];
+                let row = Arc::make_mut(table.keyed.get_mut(key).unwrap());
+                row.locals = locals;
+                let Some(values) = values else { continue };
+                evaluated += 1;
+                let mut changed = Cells::new();
+                for (j, v) in values.into_iter().enumerate() {
+                    row.flags[j] = matches!(v, Scalar::Bool(true));
+                    let name = &names[j];
+                    let text = v.text();
+                    if row.cells.get(name) != Some(&text) {
+                        Arc::make_mut(&mut row.cells).insert(name.clone(), text.clone());
+                        changed.insert(name.clone(), text);
+                    }
+                }
+                record(i, key, row, changed)?;
+            }
+        }
+        let mut patch = Patch::default();
+        if !delta.columns.is_empty() {
+            let table = self.rows.get_mut(&list).unwrap();
+            let raw = json(&delta)?;
+            let raw = if bytes <= crate::MAX_BYTES && raw.len() < bytes {
+                table.revision = self.serial;
+                table.snapshot_bytes = bytes;
+                raw
+            } else {
+                table
+                    .encode(None, self.serial, false, true)?
+                    .ok_or(Error::Closed)?
+            };
+            self.profile.record(|p| {
+                p.encoded_bytes += raw.len();
+                p.list_deltas += usize::from(raw.starts_with('{'));
+                p.list_snapshots += usize::from(!raw.starts_with('{'));
+            });
+            patch.entries.push((list, Value::String(raw)));
+        }
+        self.profile.record(|p| {
+            p.instance_visits += 1;
+            p.rows += evaluated;
+            p.reused_rows += delta.len - evaluated;
+        });
+        self.dirty = Changes::default();
+        Ok(Some(patch))
+    }
+
     // A leaf component with unchanged inputs cannot change its siblings or the
     // list order. Keep the committed active set and update its row in place.
     // Structural dependencies, references and speculative revisions use project().
@@ -387,8 +610,14 @@ impl NativeView {
         let Some((list, dependency)) = affected.next() else {
             return Ok(None);
         };
-        if affected.next().is_some() || dependency.source.affected(&self.dirty) {
+        if affected.next().is_some() {
             return Ok(None);
+        }
+        if dependency.source.affected(&self.dirty) {
+            if dependency.columns.affected(&self.dirty) {
+                return Ok(None);
+            }
+            return self.stable_source_patch(list, publish);
         }
         let slot = &plan.slots[list];
         let Some(each) = &slot.each else {
@@ -569,11 +798,13 @@ fn validate_columns<'a>(
     delta: &Delta,
     get: impl Fn(usize) -> Option<&'a Cells>,
 ) -> Result<Vec<usize>> {
-    let mut changed = BTreeSet::new();
+    // Worker deltas normally arrive in row order. Keep validation atomic
+    // for arbitrary callers, without allocating a tree node for each update.
+    let mut changed = Vec::with_capacity(delta.columns.len());
     for (i, key, values) in &delta.columns {
         let row = get(*i).ok_or(Error::Closed)?;
-        if !changed.insert(*i)
-            || row.get("rvKey") != Some(key)
+        changed.push(*i);
+        if row.get("rvKey") != Some(key)
             || values
                 .keys()
                 .any(|k| !k.starts_with('v') || !row.contains_key(k))
@@ -581,7 +812,13 @@ fn validate_columns<'a>(
             return Err(error("Invalid list column update"));
         }
     }
-    Ok(changed.into_iter().collect())
+    if !changed.is_sorted() {
+        changed.sort_unstable();
+    }
+    if changed.windows(2).any(|w| w[0] == w[1]) {
+        return Err(error("Invalid list column update"));
+    }
+    Ok(changed)
 }
 /// A changed order requires structural planning. Otherwise the returned indices
 /// identify the only rows whose columns changed. Validate before mutating.
@@ -611,6 +848,30 @@ pub fn apply(raw: &str, revision: &mut u64, rows: &mut Vec<Cells>) -> Result<Opt
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn column_changes_validate_before_mutation_and_return_sorted_indices() {
+        let mut rows = vec![
+            Cells::from([("rvKey".into(), "a".into()), ("v0".into(), "A".into())]),
+            Cells::from([("rvKey".into(), "b".into()), ("v0".into(), "B".into())]),
+        ];
+        let initial = rows.clone();
+        let mut rev = 0;
+        for invalid in [
+            r#"[[1,"b",{"v0":"x"}],[0,"a",{"v0":"y"}],[1,"b",{"v0":"z"}]]"#,
+            r#"[[0,"a",{"v0":"x"}],[1,"wrong",{"v0":"y"}]]"#,
+            r#"[[0,"a",{"v0":"x"}],[1,"b",{"v1":"y"}]]"#,
+        ] {
+            let raw = format!(r#"{{"base":0,"revision":1,"len":2,"columns":{invalid}}}"#);
+            assert!(apply(&raw, &mut rev, &mut rows).is_err());
+            assert_eq!(rev, 0);
+            assert_eq!(rows, initial);
+        }
+        let raw =
+            r#"{"base":0,"revision":1,"len":2,"columns":[[1,"b",{"v0":"新"}],[0,"a",{"v0":"A"}]]}"#;
+        assert_eq!(apply(raw, &mut rev, &mut rows).unwrap(), Some(vec![0, 1]));
+        assert_eq!(rows[1]["v0"], "新");
+        assert_eq!(rev, 1);
+    }
     #[test]
     fn page_changes_use_absolute_scene_indices() {
         let mut rows = ListRows::page(r#"[999999,1000000,[{"rvKey":"a","v0":"0"}]]"#).unwrap();

@@ -322,6 +322,8 @@ struct Mirror {
     values: Rc<RefCell<Vec<Value>>>,
     revisions: Vec<u64>,
     changed: Vec<bool>,
+    // Only opted-in script array slots retain their pre-batch value.
+    array_bases: std::collections::BTreeMap<usize, Option<String>>,
 }
 impl Mirror {
     fn accept(&mut self, patch: Patch, initial: bool) -> Result<()> {
@@ -344,6 +346,18 @@ impl Mirror {
             {
                 continue;
             }
+            if let Some(base) = self.array_bases.get_mut(&i) {
+                if matches!(&v,Value::String(s) if s.starts_with('\0')) {
+                    return Err(Error::Type("Invalid serialized array".into()));
+                }
+                if !initial
+                    && !self.changed[i]
+                    && self.revisions[i] == 0
+                    && let Value::String(old) = &mut values[i]
+                {
+                    *base = Some(std::mem::take(old));
+                }
+            }
             values[i] = v;
             self.changed[i] = true;
         }
@@ -364,14 +378,8 @@ impl Mirror {
             }
             return Err(Error::Busy);
         }
-        Ok(self
-            .changed
-            .iter_mut()
-            .enumerate()
-            .filter_map(|(i, b)| {
-                std::mem::take(b).then(|| (i, self.revisions[i], values[i].clone()))
-            })
-            .collect())
+        drop(values);
+        Ok(self.take_output())
     }
     fn flush(
         &mut self,
@@ -413,6 +421,9 @@ impl Mirror {
                 let mut values = self.values.borrow_mut();
                 for (i, revision, v) in event.inputs {
                     values[i] = v;
+                    if let Some(base) = self.array_bases.get_mut(&i) {
+                        *base = None
+                    }
                     self.revisions[i] = revision;
                     self.changed[i] = false;
                 }
@@ -473,6 +484,7 @@ pub struct Worker {
 // Answer bounded document queries while the UI waits for a synchronous listener.
 // No Scene crosses threads and no nested dispatch can run through this channel.
 use crate::app::{WebOp, WebValue};
+mod arrays;
 mod nested;
 pub use nested::ListenerDispatch;
 enum ListenerReply {
@@ -628,6 +640,21 @@ impl Worker {
         initial: Vec<Value>,
         wake: impl Fn() + Send + 'static,
     ) -> Result<Self> {
+        Self::mount_arrays(factory, types, initial, wake, Vec::new())
+    }
+    pub(crate) fn mount_arrays<B: Behavior + 'static>(
+        factory: impl FnOnce(Inputs) -> Result<(B, Patch)> + Send + 'static,
+        types: &[Kind],
+        initial: Vec<Value>,
+        wake: impl Fn() + Send + 'static,
+        arrays: Vec<usize>,
+    ) -> Result<Self> {
+        if arrays
+            .iter()
+            .any(|&i| !matches!(types.get(i), Some(Kind::String)))
+        {
+            return Err(Error::Closed);
+        }
         if initial.iter().map(size).sum::<usize>() > MAX_BYTES {
             return Err(Error::Busy);
         }
@@ -667,6 +694,7 @@ impl Worker {
                         values: Rc::new(RefCell::new(initial)),
                         revisions: vec![0; types.len()],
                         changed: vec![false; types.len()],
+                        array_bases: arrays.into_iter().map(|i| (i, None)).collect(),
                     };
                     let (behavior, patch) = factory(Inputs {
                         values: mirror.values.clone(),
@@ -722,6 +750,7 @@ impl Worker {
                                         ])),
                                         revisions: vec![0; types.len()],
                                         changed: vec![false; types.len()],
+                                        array_bases: Default::default(),
                                     };
                                     next.accept(patch, true)?;
                                     let output = next.output()?;

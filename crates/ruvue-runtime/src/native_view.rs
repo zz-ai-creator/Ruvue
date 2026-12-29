@@ -284,11 +284,14 @@ struct Instance {
 }
 impl Instance {
     fn get(&mut self, index: usize) -> Result<Scalar> {
+        self.cached_value(index).cloned()
+    }
+    fn cached_value(&mut self, index: usize) -> Result<&Scalar> {
         let pos = self.cache.binary_search_by_key(&index, |e| e.0);
         if let Ok(i) = pos {
             let v = &self.cache[i].1;
             self.profile.record(|p| p.cached_reads += 1);
-            return Ok(v.clone());
+            return Ok(v);
         }
         let v = self.component.read(index)?;
         if !v.finite() {
@@ -301,8 +304,9 @@ impl Instance {
         if self.cache.is_empty() {
             self.cache.reserve_exact(2);
         }
-        self.cache.insert(pos.unwrap_err(), (index, v.clone()));
-        Ok(v)
+        let i = pos.unwrap_err();
+        self.cache.insert(i, (index, v));
+        Ok(&self.cache[i].1)
     }
     fn eval(&mut self, expr: &Expr, args: &[Scalar]) -> Result<Scalar> {
         if let Expr::Select {

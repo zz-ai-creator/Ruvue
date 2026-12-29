@@ -60,6 +60,7 @@ struct State {
     tasks: Option<Tasks<String>>,
     value: String,
     items: Vec<String>,
+    titles: bool,
     hidden: bool,
 }
 thread_local! {
@@ -114,7 +115,17 @@ impl Component for State {
             2 => Scalar::Rows(
                 self.items
                     .iter()
-                    .map(|s| vec![Scalar::String(s.clone())])
+                    .map(|s| {
+                        let mut cols = vec![Scalar::String(s.clone())];
+                        if self.titles {
+                            cols.push(Scalar::String(if s == "a" {
+                                self.value.clone()
+                            } else {
+                                s.clone()
+                            }));
+                        }
+                        cols
+                    })
                     .collect(),
             ),
             _ => return Err(Error::Closed),
@@ -942,4 +953,76 @@ fn scenario_trace_captures_unobserved_emissions_without_changing_delivery() {
         rows[0].args,
         [Scalar::Absent(ruvue_runtime::view::Type::String)]
     );
+}
+
+#[test]
+fn stable_source_changes_patch_cells_and_preserve_epoch_through_structural_fallback() {
+    use ruvue_runtime::{Behavior, native_view::lists};
+    fn records(_: &[Scalar]) -> Result<Box<dyn Component>> {
+        Ok(Box::new(State {
+            items: (b'a'..=b'z').map(|b| char::from(b).to_string()).collect(),
+            titles: true,
+            ..Default::default()
+        }))
+    }
+    let mut p = plan();
+    let mut list = p.slots.remove(3);
+    list.each.as_mut().unwrap().columns = vec![slot(0, Type::String, Expr::Local(1, Type::String))];
+    p.slots = vec![list];
+    p.events.get_mut("inc").unwrap().site = 0;
+    p.events.retain(|_, e| e.list.is_none());
+    let (mut view, initial) =
+        NativeView::mount_host(&p, &[records, create, create], false).unwrap();
+    let Value::String(raw) = &initial.entries[0].1 else {
+        panic!()
+    };
+    let mut rows = serde_json::from_str(raw).unwrap();
+    let mut revision = 0;
+    for (event, index, title) in [
+        ("inc", 0, "x"),
+        ("inc", 0, "xx"),
+        ("reverse", 25, "xx"),
+        ("inc", 25, "xxx"),
+    ] {
+        view.action(event, &[]).unwrap();
+        let patch = view.settle().unwrap();
+        let Value::String(raw) = &patch.entries[0].1 else {
+            panic!()
+        };
+        if raw.starts_with('{') {
+            let changed = lists::apply(raw, &mut revision, &mut rows).unwrap();
+            if event == "inc" {
+                assert_eq!(changed, Some(vec![index]));
+            }
+        } else {
+            assert_eq!(event, "reverse");
+            rows = serde_json::from_str(raw).unwrap();
+            revision = 0;
+        }
+        assert_eq!(rows[index]["v0"], title);
+        assert_eq!(rows[index]["rvKey"], "1:a");
+        assert_eq!(rows.len(), 26);
+    }
+    // No row-scoped handler can observe intermediate values on this view.
+    view.begin_profile().unwrap();
+    for _ in 0..2 {
+        view.action("inc", &[]).unwrap();
+        assert!(view.settle_intermediate().unwrap().entries.is_empty());
+    }
+    let patch = view.settle().unwrap();
+    let Value::String(raw) = &patch.entries[0].1 else {
+        panic!()
+    };
+    assert_eq!(
+        lists::apply(raw, &mut revision, &mut rows).unwrap(),
+        Some(vec![25])
+    );
+    assert_eq!(rows[25]["v0"], "xxxxx");
+    assert_eq!(view.native_profile().rows, 1);
+
+    view.action("remove", &[]).unwrap();
+    view.settle_intermediate().unwrap();
+    view.action("add", &[]).unwrap();
+    let p = view.settle().unwrap();
+    assert!(matches!(&p.entries[0].1,Value::String(raw) if raw.contains("rvEpoch")));
 }

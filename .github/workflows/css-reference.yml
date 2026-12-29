@@ -1,0 +1,37 @@
+name: Optional CSS reference
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/css-reference.yml'
+      - 'apps/cli/src/css_reference.rs'
+      - 'tools/css-reference/**'
+
+permissions:
+  contents: read
+
+jobs:
+  stylo:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    env:
+      PYTHONUTF8: '1'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify isolation and build the CLI
+        shell: pwsh
+        run: |
+          $deps = cargo tree --locked --workspace --prefix none
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($deps -match '^stylo v') { throw 'Stylo in the core workspace' }
+          cargo build --locked -p ruvue-cli
+      - name: Build the separate tool
+        run: cargo build --locked --release --manifest-path tools/css-reference/Cargo.toml
+      - name: Check diagnostics and computed values
+        run: python tools/css-reference/test_reference.py --cli target/debug/ruvue.exe

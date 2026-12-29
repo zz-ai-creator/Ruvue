@@ -357,9 +357,21 @@ impl crate::Worker {
         initial: Vec<Value>,
         wake: impl Fn() + Send + 'static,
     ) -> Result<Self> {
+        Self::spawn_with_arrays(factory, source, types, initial, wake, vec![])
+    }
+    /// Generated hosts opt in only for JSON array slots they own.
+    #[doc(hidden)]
+    pub fn spawn_with_arrays(
+        factory: impl FnOnce() -> Result<Box<dyn ScriptEngine>> + Send + 'static,
+        source: impl Into<std::sync::Arc<str>>,
+        types: &[Kind],
+        initial: Vec<Value>,
+        wake: impl Fn() + Send + 'static,
+        arrays: Vec<usize>,
+    ) -> Result<Self> {
         let source = source.into();
         let kinds = types.to_vec();
-        Self::mount(
+        Self::mount_arrays(
             move |inputs| {
                 let engine = factory()?;
                 if let Some(f) = engine.interrupt() {
@@ -373,6 +385,7 @@ impl crate::Worker {
             types,
             initial,
             wake,
+            arrays,
         )
     }
 }

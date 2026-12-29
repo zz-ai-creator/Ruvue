@@ -1086,12 +1086,32 @@ fn standard_input_host(source: &str, features: RendererFeatures) -> String {
         }
     "#}else{""})
     .replace("// @range_restore",if features.slider {r#"
-        if let Some((limits,_))=d.semantics.slider && !matches!(t.value_now,Some((true,_))) && let Some(old)=prev.as_ref() && keep.contains(&d.key) && old.generation==d.generation
+        if let Some((limits,_))=d.semantics.slider && !matches!(t.value_now,Some((true,_))) && let Some(old)=prev.as_ref() && retained && old.generation==d.generation
             && let Some(value)=self.native_events.ranges.draft(old.handle) {
             d.semantics.slider=Some((limits,limits.value(&value.to_string())));
         }
     "#}else{""})
-    .replace("// @dom_route_start","if !self.native_events.ready && self.needs_standard_input(){self.native_events.motions.install(scene);}")
+    .replace("// @dom_route_start",r#"
+        if !self.native_events.ready && self.needs_standard_input(){self.native_events.motions.install(scene);}
+        let state=&mut self.native_events;
+        state.shifted_text=false;
+        state.patch_document=std::mem::take(&mut state.document_current)
+            && state.selection_configured && !state.dynamic && !state.inline_document
+            && self.flat.is_some() && self.specs.iter().all(|t|
+                t.editor.is_none() && t.selection.is_none() && t.draggable.is_none()
+                && t.href.is_none() && t.href_field.is_none() && t.image.is_none()
+                && !matches!(t.source_tag,"input"|"select"|"textarea"|"details"|"summary"|"form"|"dialog")
+                && !t.standard.iter().any(|(name,..)|name.starts_with('[')));
+    "#)
+    .replace("// @event_structure",r#"
+        self.native_events.patch_document &= keep.is_none() && !branch
+            && self.flat.as_ref().is_some_and(|f|f.switches==model.switches);
+    "#)
+    .replace("// @event_update",r#"
+        if self.native_events.patch_document && !self.native_events.patch_element(model.switches,t,prev.as_ref(),&next){
+            self.native_events.patch_document=false;
+        }
+    "#)
     .replace("// @resource_events",r#"if self.native_events.ready {
             self.native_events.tree.image_events(&events);
         }"#)

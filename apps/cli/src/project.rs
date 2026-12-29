@@ -26,6 +26,7 @@ pub struct Options {
     pub watch: bool,
     pub fast: bool,
     pub strict: bool,
+    pub css_reference: bool,
     pub mount: bool,
     pub ui: bool,
     pub expect_host: Option<String>,
@@ -58,6 +59,9 @@ impl Options {
                 "--ui" if command == "check" && !opts.ui => opts.ui = true,
                 "--expect-host" if command == "check" && opts.expect_host.is_none() => {
                     opts.expect_host = Some(value()?);
+                }
+                "--css-reference" if command == "check" && !opts.css_reference => {
+                    opts.css_reference = true
                 }
                 "--strict" if command == "check" && !opts.strict => opts.strict = true,
                 "--fast" if command == "check" && !opts.fast => opts.fast = true,

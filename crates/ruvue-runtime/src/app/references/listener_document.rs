@@ -195,6 +195,41 @@ impl ListenerDocument {
             entry.button_attrs = Some(Box::new(attrs.clone()));
         }
     }
+    /// Patch a complete text leaf in a finished snapshot. Anonymous content,
+    /// children, and stale mappings require a fresh document traversal.
+    pub fn replace_leaf_text(&mut self, key: u64, old: &str, new: &str) -> bool {
+        let Some(&i) = self.positions.get(&key) else {
+            return false;
+        };
+        let range = self.order[i].text.clone();
+        if self
+            .order
+            .get(i + 1)
+            .is_some_and(|child| child.parent == Some(key))
+            || self.content.get(range.clone()) != Some(old)
+        {
+            return false;
+        }
+        self.content.replace_range(range, new);
+        if old.len() != new.len() {
+            // Preorder separates earlier siblings from the following subtrees.
+            // Walk the parent chain even when an adjacent empty node shares an offset.
+            let shift = |pos: usize| pos - old.len() + new.len();
+            let mut cursor = Some(i);
+            while let Some(index) = cursor {
+                let node = &mut self.order[index];
+                node.text.end = shift(node.text.end);
+                cursor = node
+                    .parent
+                    .and_then(|p| self.positions.get(&p).copied())
+                    .filter(|&p| p < index);
+            }
+            for node in &mut self.order[i + 1..] {
+                node.text = shift(node.text.start)..shift(node.text.end);
+            }
+        }
+        true
+    }
     pub fn append_text(&mut self, owner: u64, value: &str) {
         self.close_until(Some(owner));
         if !self.open.is_empty() {
@@ -246,6 +281,21 @@ impl ListenerDocument {
         if entry.tag != tag {
             tag.clone_into(&mut entry.tag);
         }
+        Self::set_classes(entry, classes);
+    }
+    /// Refresh selector and class attribute queries for one surviving element.
+    pub fn replace_classes<'a>(
+        &mut self,
+        key: u64,
+        classes: impl Iterator<Item = &'a str>,
+    ) -> bool {
+        let Some(&index) = self.positions.get(&key) else {
+            return false;
+        };
+        Self::set_classes(&mut self.order[index], classes);
+        true
+    }
+    fn set_classes<'a>(entry: &mut Entry, classes: impl Iterator<Item = &'a str>) {
         entry.classes.clear();
         for c in classes {
             if !entry.classes.is_empty() {
@@ -522,6 +572,37 @@ mod tests {
     use super::*;
 
     #[test]
+    fn class_patch_updates_selectors_and_attributes_without_changing_other_nodes() {
+        let mut doc = ListenerDocument::default();
+        doc.begin();
+        doc.push(1, None, "div", None, None, ["outer"].into_iter());
+        doc.push(2, Some(1), "div", None, None, ["item", "old"].into_iter());
+        doc.append_text(2, "中");
+        doc.finish();
+        assert!(!doc.replace_classes(99, ["missing"].into_iter()));
+        assert!(doc.replace_classes(2, ["item", "active"].into_iter()));
+        assert!(matches!(
+            doc.query(2, W::Matches(".active".into())),
+            V::Bool(true)
+        ));
+        assert!(matches!(
+            doc.query(2, W::Matches(".old".into())),
+            V::Bool(false)
+        ));
+        assert!(matches!(doc.query(2,W::Attribute("class".into())),V::Text(s) if s=="item active"));
+        assert!(matches!(doc.query(1,W::TextContent),V::Text(s) if s=="中"));
+        assert!(doc.replace_classes(2, std::iter::empty()));
+        assert!(matches!(
+            doc.query(2, W::Matches(".active".into())),
+            V::Bool(false)
+        ));
+        assert!(matches!(
+            doc.query(1, W::Matches(".outer".into())),
+            V::Bool(true)
+        ));
+    }
+
+    #[test]
     fn script_registration_survives_only_a_same_instance_handle_rebuild() {
         use crate::events::{Options, Router};
         let host = crate::app::Host::default();
@@ -779,6 +860,30 @@ mod tests {
         project(&mut doc, &[1]);
         project(&mut doc, &[1, 2]);
         assert!(matches!(doc.query(2, W::ChoiceBegin), V::Missing));
+    }
+
+    #[test]
+    fn leaf_edit_keeps_ancestor_text_and_sibling_offsets_and_rejects_stale_targets() {
+        let mut doc = ListenerDocument::default();
+        doc.begin();
+        doc.push(1, None, "div", None, None, [].into_iter());
+        doc.append_text(1, "<");
+        doc.push(2, Some(1), "span", None, None, [].into_iter());
+        doc.append_text(2, "a");
+        doc.append_text(1, ">");
+        doc.push(3, None, "button", None, None, [].into_iter());
+        doc.append_text(3, "other");
+        doc.finish();
+        assert!(!doc.replace_leaf_text(1, "<a>", "wrong"));
+        assert!(!doc.replace_leaf_text(7, "", "wrong"));
+        assert!(!doc.replace_leaf_text(2, "b", "wrong"));
+        assert!(doc.replace_leaf_text(2, "a", "你好"));
+        assert!(matches!(doc.query(1,W::TextContent),V::Text(t) if t=="<你好>"));
+        assert!(doc.replace_leaf_text(2, "你好", "😃"));
+        assert!(doc.replace_leaf_text(3, "other", "after"));
+        assert!(matches!(doc.query(1,W::TextContent),V::Text(t) if t=="<😃>"));
+        assert!(matches!(doc.query(2,W::TextContent),V::Text(t) if t=="😃"));
+        assert!(matches!(doc.query(3,W::TextContent),V::Text(t) if t=="after"));
     }
 
     #[test]

@@ -4,8 +4,10 @@
         // @ix_enable_boxes
         let port=app.clone();
         let create=/*ruvue-native-factory*/factory;
-        let worker = Worker::spawn(move || {
+        let arrays = SLOTS.iter().enumerate()
+            .filter_map(|(i,name)| ARRAYS.contains(name).then_some(i)).collect();
+        let worker = Worker::spawn_with_arrays(move || {
             let mut engine=create()?;
             port.install(engine.as_mut())?;
             Ok(engine)
-        }, script, KINDS, Host.snapshot(&slots)?, move || notifier.notify())?;
+        }, script, KINDS, Host.snapshot(&slots)?, move || notifier.notify(),arrays)?;

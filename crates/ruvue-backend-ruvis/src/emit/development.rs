@@ -541,7 +541,7 @@ impl Program {
                         t.project_editor_text(&mut self.editor_sources,h,&mut d.text,editor.text(),editor.is_password());
                     }"#)
                 .replace("// @native_reconcile",r#"
-                if !keep_draft && t.editor.is_some() && keep.contains(&d.key) && let Some(p)=&prev {
+                if !keep_draft && t.editor.is_some() && retained && let Some(p)=&prev {
                     if let Some(draft)=model.drafts.get(&p.handle) {
                         t.project_editor_text(&mut self.editor_sources,p.handle,&mut d.text,draft,scene.editor(p.handle).is_none_or(|e|e.is_password()));
                     } else if let Some(value)=&d.text {
@@ -953,6 +953,31 @@ impl Bridge {
     } else {
         shared
 
+            .replace("// @script_array",r#"
+                if ARRAYS.contains(&SLOTS[i]) {
+                    Worker::apply_array(&mut slots.values[i],value)?;
+                } else
+            "#)
+            .replace("// @nested_lists",r#"
+                // A partial script plan requires every key to keep its position.
+                model.revisions.insert(name.into(),0);
+                let dirty=model.changes.get_mut();
+                if let Some(old)=model.lists.get(name).filter(|rows|rows.len()==list.len()) {
+                    let indices=dirty.indices.entry(name.into()).or_default();
+                    let fields=dirty.fields.entry(name.into()).or_default();
+                    for (i,(a,b)) in old.iter().zip(&list).enumerate(){
+                        if a==b {continue}
+                        indices.insert(i);
+                        for key in a.keys().chain(b.keys()){
+                            if !fields.contains(key) && a.get(key)!=b.get(key) {
+                                fields.insert(key.clone());
+                            }
+                        }
+                    }
+                }else{
+                    dirty.structural=true;
+                }
+            "#)
             .replace("// @pointer_payload",r#"
                     args.drain(..2);
                     self.session.worker.push(&handler(&event), args, Policy::Ordered)?;

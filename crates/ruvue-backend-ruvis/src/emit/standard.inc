@@ -253,6 +253,9 @@ fn dispatch_listener(router:&ruvue_runtime::events::Router,ctx:&ruvue_runtime::e
 }
 #[derive(Default)]
 struct NativeEvents {
+    document_current:bool,
+    patch_document:bool,
+    shifted_text:bool,
     spin_attrs:std::rc::Rc<std::cell::RefCell<HashMap<u64,std::rc::Rc<SpinAttribute>>>>,
     spin_changes:std::rc::Rc<std::cell::RefCell<std::collections::BTreeSet<u64>>>,
     inline_document:bool,
@@ -283,6 +286,38 @@ struct NativeEvents {
     pseudo_origins:std::collections::HashMap<Handle,(ruvue_runtime::events::Element,&'static str)>,
     toggles:standard_input::ToggleQueue,
     disclosures:std::collections::HashMap<ruvue_runtime::events::Element,bool>,
+}
+impl Template {
+    fn document_classes(&self,switches:usize,classes:usize)->impl Iterator<Item=&str> {
+        self.query_classes.iter().filter_map(move |&(name,g,l)|
+            ((g==0 || switches & g != 0) && (l==0 || classes & l != 0)).then_some(name))
+    }
+}
+impl NativeEvents {
+    // Only patch data that does not change the event tree, control state or
+    // listener bindings. A later mismatch still rebuilds the complete snapshot.
+    fn patch_element(&mut self,switches:usize,t:&Template,prev:Option<&Mounted>,m:&Mounted)->bool{
+        let Some(p)=prev else{return false};
+        if p.handle!=m.handle || p.instance!=m.instance || p.parent!=m.parent
+            || p.versions!=m.versions || p.generation!=m.generation
+            || p.semantics!=m.semantics || p.state!=m.state || p.disabled!=m.disabled
+            || p.hidden!=m.hidden || p.ancestor_hidden!=m.ancestor_hidden || p.css_scroll!=m.css_scroll
+            || p.readonly!=m.readonly || p.invalid!=m.invalid || p.placeholder!=m.placeholder
+            || p.value_text!=m.value_text || p.label!=m.label || p.sections!=m.sections
+            || !p.spans.is_empty() || !m.spans.is_empty() || p.spin_attr.is_some() || m.spin_attr.is_some()
+            || t.html_rtl[p.variant]!=t.html_rtl[m.variant]
+            || t.interaction[p.variant].1!=t.interaction[m.variant].1 {return false}
+        if p.classes!=m.classes && (!t.source_element() ||
+            !self.document.borrow_mut().replace_classes(m.instance,t.document_classes(switches,m.classes))){
+            return false
+        }
+        if p.text==m.text{return true}
+        let (Some(old),Some(new))=(p.text.as_deref(),m.text.as_deref()) else{return false};
+        if !t.source_element(){return false}
+        // A length change shifts later ranges. Bound this to one pass per batch.
+        if old.len()!=new.len() && std::mem::replace(&mut self.shifted_text,true){return false}
+        self.document.borrow_mut().replace_leaf_text(m.instance,old,new)
+    }
 }
 // Template and Web listeners share one native slot per element and event group.
 #[derive(Default)]
@@ -464,6 +499,11 @@ impl Live {
             state.selection_configured=true;
         }
         state.motions.flush_removed(tree,scene);
+        let patched=std::mem::take(&mut state.patch_document)
+            && listeners.is_empty() && state.document_actions.is_empty()
+            && state.subscriptions.borrow().is_empty() && state.hooks.0.is_empty();
+        state.document_current=false;
+        if !patched {
         let mut rebind_drop=std::collections::HashSet::new();
         state.bound.retain(|key,(h,id,old,versions)|{
             let same=self.mounted.get(key).filter(|m|m.instance==*id && m.versions.starts_with(versions) && self.specs[key.0].standard.iter().copied().eq(old.iter().map(|(n,e,g)|(n.as_str(),e.as_str(),g.as_deref()))));
@@ -566,8 +606,7 @@ impl Live {
                     }
                 }
                 document.push(m.instance,parent,spec.source_tag,m.semantics.element_id.as_deref(),m.semantics.bound_role.or(spec.authored_role),
-                    spec.query_classes.iter().filter_map(|&(name,g,l)|
-                        ((g==0 || switches & g != 0) && (l==0 || m.classes & l != 0)).then_some(name)));
+                    spec.document_classes(switches,m.classes));
                 document.set_html_rtl(m.instance,spec.html_rtl[m.variant]);
                 document.control_attributes(m.instance,m.html_disabled(spec.source_tag),m.semantics.index);
                 let selected=m.aria_selected(spec);
@@ -916,6 +955,7 @@ impl Live {
                 queue.push(RoutedCall::DiscardSelect(discard.to_owned(),key.1.clone(),m.generation.clone()));
             }
         }
+        }
         for (&h,clocks) in &self.css_clocks{
             let (Some(el),Some(plan))=(tree.element(h),&clocks.previous) else{continue};
             let origin=state.pseudo_origins.get(&h).copied();
@@ -960,6 +1000,7 @@ impl Live {
         state.motions.flush(tree);
         // @reconcile_mouse
         tree.sync_focus(scene);
+        state.document_current=true;
         Ok(())
     }
 }

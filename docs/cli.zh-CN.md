@@ -14,6 +14,8 @@
 
 [交互与自动化测试协议](automation.zh-CN.md)
 
+需要交叉检查 CSS 时，可单独构建 [Stylo 对照工具](../tools/css-reference/README.md)，再运行 `ruvue check FILE --fast --css-reference --json`。检查覆盖普通样式表和改写前的 scoped 样式块。常规检查和构建无需安装此工具。
+
 ## Ruvis
 
 用场景测试核对动态名称、隐藏、卸载、列表引用与样式。

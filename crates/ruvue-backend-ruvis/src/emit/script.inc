@@ -46,7 +46,8 @@ impl UiHost for Host {
     }
     fn apply(&self, v: &Self::View, i: usize, value: Value) -> ScriptResult<()> {
         let mut slots = v.borrow_mut();
-        slots.values[i] = value;
+        // @script_array
+        { slots.values[i] = value; }
         slots.dirty.remove(&i);
         Ok(())
     }
