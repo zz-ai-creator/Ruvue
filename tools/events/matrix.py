@@ -30,6 +30,7 @@ ADAPTER_CASES = {
 
 
 NATIVE_SCENARIOS = {
+    "TimeoutAction": "timeoutaction.json",
     "OverlayChoice": "overlaychoice.json",
     "EmptyClip": "emptyclip.json",
     "ValueProperty": "valueproperty.json",

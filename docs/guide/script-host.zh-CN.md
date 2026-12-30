@@ -89,6 +89,7 @@ function schedule() {
 
 - Rust 使用 `app::{PLATFORM, ARCH, FAMILY, DEBUG}`。JS/TS 从 `ruvue/host` 导入 `platform, arch, family, debug`。调试标志反映 Rust 调试断言是否启用。
 - Rust 使用 after、every，JS 和 TS 使用 setTimeout、setInterval。延迟范围为 1 至 2147483647 毫秒。
+- Rust 的 `tasks.set_timeout_action(key, ms, action)` 按 HTML 嵌套规则安排一次组件动作。0 毫秒延迟取宿主最小正值 1 毫秒。连续嵌套的第七次及以后至少等待 4 毫秒。用 `tasks.cancel(key)` 取消。
 - `debounce` 覆盖同键待执行回调并重置期限。`throttle` 保留首次回调，在期限到达时执行，期间再次提交返回 false。Rust 参数顺序为 `(key, ms, callback)`，JS/TS 从 `ruvue/timers` 导入，参数为 `(key, callback, ms)`。跨语言使用 1～2147483647 整数毫秒。不同任务使用不同键，组件卸载时清理。
 
 ## 桌面命令

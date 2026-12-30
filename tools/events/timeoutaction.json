@@ -1,0 +1,11 @@
+[
+    {"click":"Start"},{"assertVisible":"Count 0!"},
+    {"advanceMs":6},{"assertVisible":"Count 6!"},
+    {"advanceMs":3},{"assertVisible":"Count 6!"},
+    {"advanceMs":1},{"assertVisible":"Count 7!"},
+    {"advanceMs":3},{"assertVisible":"Count 7!"},
+    {"advanceMs":1},{"assertVisible":"Count 8!"},
+    {"click":"Stop"},{"advanceMs":10},{"assertVisible":"Count 8!"},
+    {"click":"Start"},{"advanceMs":1},{"assertVisible":"Count 1!"},
+    {"advanceMs":17},{"assertVisible":"Count 9!"}
+]

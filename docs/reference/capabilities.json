@@ -14493,6 +14493,7 @@
       "after_frame",
       "on_notify",
       "after_action",
+      "set_timeout_action",
       "watch_host",
       "on_web_ready",
       "listen_document",

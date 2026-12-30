@@ -2087,13 +2087,14 @@ impl Behavior for NativeView {
                 // Never resolve a late completion by a row's current position. Each
                 // mounted scope owns distinct IDs until the view actually commits.
                 let owner = if frame {
-                    self.tasks.frame_owner(id)
+                    self.tasks.frame_owner(id).map(|owner| (owner, 0))
                 } else {
                     self.tasks.owner(id, clock)
                 };
-                if let Some(key) = owner
+                if let Some((key, level)) = owner
                     && let Some(instance) = self.instances.get_mut(key.as_ref())
                 {
+                    let _timer = (level != 0).then(|| self.tasks.enter_timer(level));
                     let events = if clock
                         && !frame
                         && sources.is_none()

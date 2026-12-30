@@ -214,7 +214,7 @@ pub(crate) fn capabilities() -> Value {
         "input":{"listeners":["shortcut","clearShortcuts","gesture","contact","touch","dragSource","drop","events","unlisten"],"unlistenRequires":"listener-lifecycle 1","eventCapacity":128,"testActions":["contact","dragOverText","dropText"],"scope":"mounted node"},
         "graphics":{"batchLimit":4096,"canvas":"full frame","drawing":"retained","export":"png up to 512x512","units":"logical px"},
         "motion":{"layer":2147483648u32,"tracks":["opacity","translate","rotate","scale"],"rotate":"radians","time":"ms","controls":["play","update","pause","resume","sample","presented","cancel","freeze"],"requires":"motion-tracks 1"},"runtime":["native","quickjs","v8"],
-        "rustTasks":["after","every","debounce","throttle","cancel","pending","after_frame","on_notify","after_action","watch_host","on_web_ready","listen_document","click","dispatch_event","latest","ordered"],
+        "rustTasks":["after","every","debounce","throttle","cancel","pending","after_frame","on_notify","after_action","set_timeout_action","watch_host","on_web_ready","listen_document","click","dispatch_event","latest","ordered"],
         "window":{"desktopOnly":true,"returns":"queued","commands":["title","minimize","maximize","restore","visible","focus","close","fullscreen","decorations","resizable","resize","limits","monitor","drag","redraw","updateInterval"]},
         "clipboard":{"methods":["readText","writeText"],"desktopOnly":true,"format":"text/plain","maxBytes":1048576,"explicit":true},
         "collection":{"target":"empty div","key":"u32","range":"zero-based half-open","maxRows":100000,"maxCells":65536},

@@ -89,6 +89,7 @@ function schedule() {
 
 - Rust exposes `app::{PLATFORM, ARCH, FAMILY, DEBUG}`. Import `platform, arch, family, debug` from `ruvue/host` in JS/TS. Debug reports Rust debug assertions.
 - Rust uses after and every. JS and TS use setTimeout and setInterval. Delays range from 1 to 2147483647 ms.
+- In Rust, `tasks.set_timeout_action(key, ms, action)` schedules a one-shot component action with HTML timer nesting. Zero uses the host minimum of 1 ms. The seventh and subsequent timers in a nested chain wait at least 4 ms. Cancel with `tasks.cancel(key)`.
 - `debounce` replaces the pending callback. `throttle` schedules the first callback at the trailing edge and returns false for subsequent requests before that deadline. Rust takes `(key, ms, callback)`, JS/TS takes `(key, callback, ms)` from `ruvue/timers`. Use positive integer milliseconds up to 2147483647 across languages. Use distinct keys per operation. Timers belong to their component and are cancelled on unmount.
 
 ## Desktop commands

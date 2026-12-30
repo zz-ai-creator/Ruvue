@@ -11,6 +11,71 @@ fn scope<S>(port: &TaskPort) -> Tasks<S> {
 }
 
 #[test]
+fn timeout_actions_follow_the_delivering_task_not_the_key() {
+    let port = TaskPort::default();
+    let mut a = scope::<()>(&port).with_actions(&["tick"]);
+    let mut b = Tasks::<()>::attach(&port, &("other".into(), "2:y".into())).with_actions(&["tick"]);
+    let mut routes = Routes::default();
+    a.set_timeout_action("first", 0, "tick").unwrap();
+    for (index, expected) in [1, 1, 1, 1, 1, 1, 4, 4, 4].into_iter().enumerate() {
+        port.update_routes(&mut routes);
+        assert_eq!(routes.deadlines.len(), 1);
+        let (&id, &deadline) = routes.deadlines.first_key_value().unwrap();
+        assert_eq!(deadline, (expected, false));
+        let (sender, receiver) = if index % 2 == 0 {
+            (&mut a, &mut b)
+        } else {
+            (&mut b, &mut a)
+        };
+        let (_, level) = port.owner(id, true).unwrap();
+        let _scope = port.enter_timer(level);
+        assert_eq!(sender.take_action(id), Some("tick"));
+        assert_eq!(sender.take_action(id), None);
+        receiver.set_timeout_action("next", 1, "tick").unwrap();
+        assert_eq!(
+            receiver.set_timeout_action("next", 0, "missing"),
+            Err(TaskError::Unavailable)
+        );
+        assert_eq!(
+            receiver.set_timeout_action("next", u64::MAX, "tick"),
+            Err(TaskError::InvalidDelay)
+        );
+    }
+    // Unrelated actions and new input run outside the previous timer.
+    b.cancel("next");
+    b.set_timeout_action("next", 2, "tick").unwrap();
+    a.after_action("other", 1, "tick").unwrap();
+    port.update_routes(&mut routes);
+    assert_eq!(
+        routes.deadlines.values().copied().collect::<Vec<_>>(),
+        [(2, false), (1, false)]
+    );
+    assert_eq!(
+        a.after_action("other", 0, "tick"),
+        Err(TaskError::InvalidDelay)
+    );
+}
+
+#[test]
+fn web_timeout_floor_does_not_affect_regular_action_deadlines() {
+    let port = TaskPort::default();
+    let mut tasks = scope::<()>(&port).with_actions(&["callback"]);
+    let _scope = port.enter_timer(6);
+    tasks.after_action("plain", 1, "callback").unwrap();
+    tasks.set_timeout_action("short", 0, "callback").unwrap();
+    tasks.set_timeout_action("long", 12, "callback").unwrap();
+    let mut routes = Routes::default();
+    port.update_routes(&mut routes);
+    assert_eq!(
+        routes.deadlines.values().copied().collect::<Vec<_>>(),
+        [(1, false), (4, false), (12, false)]
+    );
+    drop(tasks);
+    port.update_routes(&mut routes);
+    assert!(routes.deadlines.is_empty());
+}
+
+#[test]
 fn ordered_jobs_complete_backwards_but_apply_on_the_owner_in_order() {
     let port = TaskPort::default();
     let mut tasks = scope::<Vec<i32>>(&port);

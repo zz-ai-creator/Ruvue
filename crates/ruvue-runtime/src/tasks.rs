@@ -4,7 +4,7 @@ use std::{
     collections::{BTreeMap, VecDeque},
     sync::{
         Arc, Condvar, Mutex,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicU8, Ordering},
         mpsc,
     },
     time::Instant,
@@ -58,6 +58,7 @@ pub enum WebSource {
 #[derive(Clone, Copy)]
 enum Schedule {
     Deadline(u64, bool),
+    Timeout(u64, u8),
     Web(u8),
 }
 
@@ -112,6 +113,9 @@ struct Shared {
     app: crate::app::Host,
     graphics: crate::graphics::GraphicsPort,
     registry: Mutex<Registry>,
+    // Only the component worker enters a timer task. Synchronous component
+    // events share its nesting level even when they reach another instance.
+    timer_level: AtomicU8,
     dirty: AtomicBool,
     available: Condvar,
     wake: Box<dyn Fn() + Send + Sync>,
@@ -123,6 +127,19 @@ struct Shared {
 #[doc(hidden)]
 #[derive(Clone)]
 pub struct TaskPort(Arc<Shared>);
+
+pub(crate) struct TimerScope {
+    port: TaskPort,
+    previous: u8,
+}
+impl Drop for TimerScope {
+    fn drop(&mut self) {
+        self.port
+            .0
+            .timer_level
+            .store(self.previous, Ordering::Relaxed);
+    }
+}
 impl Default for TaskPort {
     fn default() -> Self {
         Self::new(|| {})
@@ -170,6 +187,7 @@ impl TaskPort {
             graphics: Default::default(),
             app: Default::default(),
             registry: Mutex::default(),
+            timer_level: AtomicU8::new(0),
             dirty: AtomicBool::new(false),
             available: Condvar::new(),
             wake: Box::new(wake),
@@ -259,15 +277,25 @@ impl TaskPort {
             (self.0.wake)();
         }
     }
-    pub(crate) fn owner(&self, id: usize, scheduled: bool) -> Option<Arc<Key>> {
+    pub(crate) fn enter_timer(&self, level: u8) -> TimerScope {
+        TimerScope {
+            port: self.clone(),
+            previous: self.0.timer_level.swap(level, Ordering::Relaxed),
+        }
+    }
+    pub(crate) fn owner(&self, id: usize, scheduled: bool) -> Option<(Arc<Key>, u8)> {
         let r = self.0.registry.lock().unwrap();
         let route = r.slots.get(&id)?;
+        let level = match route.schedule {
+            Some(Schedule::Timeout(_, level)) => level,
+            _ => 0,
+        };
         (if scheduled {
             route.schedule.is_some()
         } else {
             route.waiting || route.notification == Some(true)
         })
-        .then(|| route.owner.clone())
+        .then(|| (route.owner.clone(), level))
     }
     // An ordered job can be complete but still blocked by a preceding job.
     // Keep it charged to the slot limit until its callback has actually run.
@@ -291,6 +319,9 @@ impl TaskPort {
                 match route.schedule {
                     Some(Schedule::Deadline(ms, repeat)) => {
                         routes.deadlines.insert(id, (ms, repeat));
+                    }
+                    Some(Schedule::Timeout(ms, _)) => {
+                        routes.deadlines.insert(id, (ms, false));
                     }
                     Some(Schedule::Web(mask)) => {
                         routes.web.insert(id, mask);
@@ -701,6 +732,27 @@ impl<S> Tasks<S> {
         self.register_schedule(
             key,
             Schedule::Deadline(delay(ms)?, false),
+            Callback::Action(action),
+        )
+    }
+
+    /// One-shot component action with HTML timer nesting. A zero delay uses
+    /// the host's first positive tick. From the seventh nested timer the
+    /// minimum is 4 ms. Regular task deadlines keep their requested delays.
+    pub fn set_timeout_action(
+        &mut self,
+        key: &'static str,
+        ms: u64,
+        action: &'static str,
+    ) -> Outcome<()> {
+        if !self.actions.contains(&action) {
+            return Err(TaskError::Unavailable);
+        }
+        let level = self.port.0.timer_level.load(Ordering::Relaxed);
+        let ms = delay(ms.max(if level > 5 { 4 } else { 1 }))?;
+        self.register_schedule(
+            key,
+            Schedule::Timeout(ms, level.saturating_add(1)),
             Callback::Action(action),
         )
     }

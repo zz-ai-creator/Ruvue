@@ -1086,6 +1086,8 @@ collapsed end by selecting one character in the opposite direction.
 ## Component timer actions
 
 Run the matrix with `--case TaskParent` for rust-view and static-rust.
+Use `--case TimeoutAction --require-parity` to check the HTML timer nesting
+floor, cancellation and a new input starting a fresh chain in both Rust hosts.
 `tasks.after_action("spin", 100, "repeat")` schedules a one-shot action on
 the mounted instance. The action takes no caller-supplied arguments. It can
 read current props, emit to the parent and schedule itself again. Unknown or

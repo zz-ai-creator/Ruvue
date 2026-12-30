@@ -1,0 +1,26 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { count: i32 }
+impl State {
+    fn start(&mut self, tasks: &mut Tasks<Self>) {
+        self.count = 0;
+        tasks.set_timeout_action("next", 1, "tick").unwrap();
+    }
+    fn tick(&mut self, tasks: &mut Tasks<Self>) {
+        self.count += 1;
+        if self.count < 9 {
+            tasks.set_timeout_action("next", 1, "tick").unwrap();
+        }
+    }
+    fn stop(&mut self, tasks: &mut Tasks<Self>) {
+        tasks.cancel("next");
+    }
+}
+</script>
+<template>
+  <window width="320px" height="240px">
+    <button @click="start()">Start</button>
+    <button @click="stop()">Stop</button>
+    <div>Count {{ count }}!</div>
+  </window>
+</template>

@@ -672,6 +672,14 @@ Worker 传播或原生 WebElement 订阅的同步取消。
 `TaskError::Unavailable`，保留原定时器。定时动作不创建 DOM 事件，也不能延长
 原事件的取消期限。双宿主用例见 `tools/events/TaskParent.rv`。
 
+需要 [HTML 计时器嵌套规则](https://html.spec.whatwg.org/multipage/timers-and-user-prompts.html#timer-initialisation-steps)
+时，Rust 组件可用 `tasks.set_timeout_action("next", ms, "repeat")`。
+它沿用上述替换、取消和动作校验。参数为 0 至 2147483647 的整数毫秒，
+零延迟使用宿主最小正时长 1 毫秒。当前计时任务的嵌套层级超过 5 时，
+新计时器至少等待 4 毫秒。一个连续链中第七次调度开始受此限制。
+层级随当前任务传递，包括同步调用其他实例的情形。新的用户操作从头计数。
+`after_action`、`after` 和 `every` 仍使用原来的正整数延迟。
+
 ### 同一阶段的混合监听
 
 脚本主动派发时，模板监听和程序监听共用 Rust Router 分配的注册序号。
