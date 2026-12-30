@@ -65,6 +65,8 @@ def syntax(stage, text):
 
 
 def backend(message):
+    if message == "Unsupported vertical-align: top":
+        return "style/vertical-align"
     if message == "Text backgrounds require a rectangular, clipped text box":
         return "style/text-box"
     if message == "Expected a keyframes name in the same style scope":

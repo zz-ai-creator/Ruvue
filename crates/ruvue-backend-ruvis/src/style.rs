@@ -2320,6 +2320,7 @@ impl Style {
         let mut scale_source = None;
         let mut field_sources = [None, None];
         let mut text_fill_source = None;
+        let mut clip_source = None;
         let mut motion = motion::Cascade::default();
         let mut motion_at = None;
         let mut project_transitions = false;
@@ -3052,6 +3053,22 @@ impl Style {
                     }
                     v = if use_dark { dark.trim() } else { light.trim() };
                 }
+                if d.name == "background-clip" && viewport.features.background_color_clip {
+                    use ruvue_view::binary::BackgroundClip;
+                    style.effects.background_clip = match v {
+                        "padding-box" => Some(BackgroundClip::Padding),
+                        "content-box" => Some(BackgroundClip::Content),
+                        "border-box" | "initial" | "unset" => None,
+                        _ => {
+                            return Err((
+                                d.byte,
+                                "Expected border-box, padding-box or content-box".into(),
+                            ));
+                        }
+                    };
+                    clip_source = Some(d.byte);
+                    return Ok(());
+                }
                 if d.name == "clip-path" && viewport.features.clip_polygon {
                     layers::set_clip_path(
                         &mut style.effects,
@@ -3437,6 +3454,12 @@ impl Style {
                     continue;
                 }
             }
+            if !hint
+                && d.name == "background"
+                && !style.important.iter().any(|k| k == "background-clip")
+            {
+                style.effects.background_clip = None;
+            }
             if !hint && matches!(d.name.as_str(), "background" | "background-color") {
                 text_fill_source = Some((d.byte, origin));
             }
@@ -3695,6 +3718,17 @@ impl Style {
             if project_transitions {
                 style.transition = style.effects.project_transitions(node.tag != "text");
             }
+        }
+        if style.effects.background_clip.is_some()
+            && (style.effects.gradient.is_some()
+                || style.effects.overlay.is_some()
+                || style.effects.layer_background.is_some()
+                || style.relative_background.is_some())
+        {
+            return Err((
+                clip_source.unwrap_or(node.byte),
+                "Inner background clipping requires a solid background".into(),
+            ));
         }
         style.themed_button &= native_appearance;
         if style
@@ -6662,6 +6696,32 @@ mod selector_list_tests {
             viewport,
         )
     }
+    #[test]
+    fn inner_background_clip_requires_solid_fill_and_renderer_support() {
+        assert!(css_box("background-clip:content-box").is_err());
+        let mut viewport: Viewport = 800.0.into();
+        viewport.features.background_color_clip = true;
+        let parse = |css: &str| css_box_viewport(css, viewport);
+        assert!(parse("background-clip:text").is_err());
+        assert!(
+            parse(
+                "background-clip:content-box;background-image:linear-gradient(to right,red,blue)"
+            )
+            .is_err()
+        );
+        for reset in ["initial", "unset", "border-box"] {
+            assert!(
+                parse(&format!(
+                    "background-clip:content-box;background-clip:{reset}"
+                ))
+                .unwrap()
+                .effects
+                .background_clip
+                .is_none()
+            );
+        }
+    }
+
     #[test]
     fn static_math_reaches_layout_after_substitution() {
         let style = css_box("--step:3px; padding:hypot(var(--step),4px) abs(-6px);margin-left:calc(sin(90deg) * pow(2,3) * 1px);margin-top:mod(-5px,4px)").unwrap();

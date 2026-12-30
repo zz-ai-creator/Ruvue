@@ -23,7 +23,7 @@ backface-visibility,div,hidden,rejected,RV9001
 background,div,#123456,accepted,
 background-attachment,div,fixed,rejected,RV9001
 background-blend-mode,div,multiply,rejected,RV9001
-background-clip,div,content-box,rejected,RV9001
+background-clip,div,content-box,accepted,
 background-color,div,"rgba(0,0,0,0.5)",accepted,
 background-image,div,"linear-gradient(to right, red, transparent, blue)",accepted,
 background-origin,div,border-box,rejected,RV9001
@@ -110,7 +110,7 @@ caret-animation,text,manual,rejected,RV9001
 caret-color,textarea,red,rejected,RV9001
 caret-shape,text,block,rejected,RV9001
 clear,div,both,accepted,
-clip-path,div,inset(2px),rejected,RV9001
+clip-path,div,inset(2px),accepted,
 clip-rule,div,evenodd,rejected,RV9001
 color,text,#123456,accepted,
 color-interpolation,div,sRGB,rejected,RV9001
@@ -475,7 +475,7 @@ trigger-scope,div,--trigger,rejected,RV9001
 unicode-bidi,div,isolate,rejected,RV9001
 user-select,text,text,accepted,
 vector-effect,div,non-scaling-stroke,rejected,RV9001
-vertical-align,text,middle,rejected,RV9001
+vertical-align,text,middle,accepted,
 view-transition-class,div,sample,rejected,RV9001
 view-transition-group,div,nearest,rejected,RV9001
 view-transition-name,div,sample,rejected,RV9001

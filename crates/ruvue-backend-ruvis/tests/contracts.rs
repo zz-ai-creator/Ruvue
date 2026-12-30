@@ -195,6 +195,59 @@ fn linear_gradient_boundary_round_trips_in_the_view() {
 }
 
 #[test]
+fn background_clip_round_trips_without_clipping_descendants() {
+    use ruvue_backend_ruvis::{RendererFeatures, compile_for_renderer};
+    use ruvue_view::binary::{BackgroundClip, decode};
+    let p = Project::new("background-clip");
+    p.write("App.rv",r#"<template><window><div class="content"><div/></div><div class="padding"/><div class="reset"/></window></template>
+    <script lang="rust">#[derive(Default)] struct State {}</script>
+    <style>.content {background:red; background-clip:content-box; background-color:blue}
+    .padding {background-clip:padding-box;clip-path:inset(4px)}
+    .reset {background-clip:content-box; background:red}</style>"#);
+    let program = compile_for_renderer(
+        &p.0.join("App.rv"),
+        false,
+        None,
+        false,
+        false,
+        RendererFeatures {
+            clip_polygon: true,
+            clip_inset: true,
+            background_color_clip: true,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let bytes = program
+        .binary_view("native", "software", "desktop")
+        .unwrap();
+    let view = decode(&bytes).unwrap();
+    let effects: Vec<_> = view
+        .nodes
+        .iter()
+        .filter(|n| n.source_tag == "div")
+        .map(|node| {
+            let owner = node.style_owner.map_or(node, |i| &view.nodes[i]);
+            &view.styles[owner.styles[0]].effects
+        })
+        .collect();
+    assert_eq!(
+        effects
+            .iter()
+            .map(|fx| fx.background_clip)
+            .collect::<Vec<_>>(),
+        [
+            Some(BackgroundClip::Content),
+            None,
+            Some(BackgroundClip::Padding),
+            None
+        ]
+    );
+    assert!(effects[0].clip_inset.is_none());
+    assert!(effects[2].clip_inset.is_some());
+}
+
+#[test]
 fn mixed_clip_insets_round_trip_separately_from_mask_and_empty() {
     let p = Project::new("mixed-inset");
     p.write("App.rv",r#"<template><window><div class="mixed"/><div class="empty"/><div class="relative"/></window></template>

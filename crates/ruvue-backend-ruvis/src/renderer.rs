@@ -74,6 +74,7 @@ pub struct RendererFeatures {
     pub focus_eligibility: bool,
     pub clip_polygon: bool,
     pub clip_inset: bool,
+    pub background_color_clip: bool,
     pub empty_clip: bool,
     pub compositing_hint: bool,
     pub native_indicator: bool,
@@ -256,6 +257,19 @@ impl RendererFeatures {
         }
         if self.text_language {
             source=Cow::Owned(source.replace("// @text_language",r#"if is_text_visual || t.editor.is_some(){scene.set_text_language(h,t.language.filter(|s|!s.is_empty())).map_err(|e|format!("Text language: {e:?}"))?;}"#));
+        }
+        if self.background_color_clip {
+            source = Cow::Owned(source.replace(
+                "// @background_color_clip",
+                r#"if fx.background_clip != old.and_then(|o|o.background_clip) {
+                let area=match fx.background_clip {
+                    Some(true)=>ui::BackgroundClip::ContentBox,
+                    Some(false)=>ui::BackgroundClip::PaddingBox,
+                    None=>ui::BackgroundClip::BorderBox,
+                };
+                scene.set_background_clip(h,area).map_err(|e|format!("Background clip: {e:?}"))?;
+            }"#,
+            ));
         }
         if self.clip_polygon {
             let empty = if self.empty_clip {

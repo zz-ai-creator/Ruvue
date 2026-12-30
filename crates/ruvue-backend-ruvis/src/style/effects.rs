@@ -19,6 +19,8 @@ pub(super) struct Transform {
 #[derive(Debug, Default, Serialize, Clone, PartialEq)]
 pub(super) struct Effects {
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub background_clip: Option<ruvue_view::binary::BackgroundClip>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub motion: Option<Box<super::motion::data::CssPlan>>,
     pub overlay: Option<Stops>,
     pub mask: Option<[[f32; 2]; 4]>,
@@ -68,7 +70,12 @@ impl Effects {
             })
             .join(",");
         format!(
-            "Effects{{clip_polygon:vec!{:?},empty_clip:{},clip_inset:{:?},text_fill:None,layers:css_layers({},{},{}),plan:{},ink:{ink},border_ns:{},color_ns:{},overlay:{:?},mask:{:?},easing:[{curves}],opacity:{:?},z:{:?},gradient:{gradient},transform:{transform},opacity_ns:{},transform_ns:{},height_ns:{},width_ns:{}}}",
+            "Effects{{background_clip:{},clip_polygon:vec!{:?},empty_clip:{},clip_inset:{:?},text_fill:None,layers:css_layers({},{},{}),plan:{},ink:{ink},border_ns:{},color_ns:{},overlay:{:?},mask:{:?},easing:[{curves}],opacity:{:?},z:{:?},gradient:{gradient},transform:{transform},opacity_ns:{},transform_ns:{},height_ns:{},width_ns:{}}}",
+            match self.background_clip {
+                None => "None",
+                Some(ruvue_view::binary::BackgroundClip::Padding) => "Some(false)",
+                Some(ruvue_view::binary::BackgroundClip::Content) => "Some(true)",
+            },
             self.clip_polygon,
             self.empty_clip,
             self.clip_inset,

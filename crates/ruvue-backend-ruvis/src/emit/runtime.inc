@@ -270,6 +270,7 @@ fn css_layers(background:Vec<ui::LayerFill>,mask:Option<ui::LayerFill>,filters:V
 struct Effects {
     clip_polygon:Vec<[f32;2]>,
     empty_clip:bool,
+    background_clip:Option<bool>,
     clip_inset:Option<[[f32;2];4]>,
     text_fill: Option<ui::Ink>,
     layers: Option<ui::LayerStyle>,
@@ -3541,6 +3542,7 @@ impl Live {
                 && is_text_visual
                 && p.inline.iter().any(|item| matches!(item, Inline::Paint("background", ..))));
             // @empty_text_collapse
+            // @background_color_clip
             // @clip_polygon
             if fx.layers.is_some() || old.is_some_and(|o|o.layers.is_some()) || reset_text_bg {
                 let mut layers=fx.layers.clone();

@@ -659,6 +659,13 @@ impl Wire for Effects {
         self.mask.put(w);
         self.opacity.put(w);
         self.z.put(w);
+        if let Some(clip) = self.background_clip {
+            match clip {
+                super::BackgroundClip::Padding => 8u8,
+                super::BackgroundClip::Content => 9u8,
+            }
+            .put(w);
+        }
         if let Some(sides) = self.clip_inset {
             7u8.put(w);
             sides.put(w);
@@ -708,6 +715,14 @@ impl Wire for Effects {
         let mut composite = Composite::default();
         let mut underlays: Vec<LayerFill> = Vec::new();
         let mut tag = r.get::<u8>()?;
+        let background_clip = match tag {
+            8 => Some(super::BackgroundClip::Padding),
+            9 => Some(super::BackgroundClip::Content),
+            _ => None,
+        };
+        if background_clip.is_some() {
+            tag = r.get()?;
+        }
         let mut clip_polygon: Vec<[f32; 2]> = Vec::new();
         let empty_clip = tag == 6;
         let mut clip_inset = None;
@@ -760,6 +775,7 @@ impl Wire for Effects {
             _ => return Err(BAD),
         };
         let value = Self {
+            background_clip,
             clip_polygon,
             clip_inset,
             empty_clip,
