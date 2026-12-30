@@ -2092,6 +2092,16 @@ function toggle() {{ opened.value = !opened.value }}
         let item = compile(&format!(
             r#"<div role="listitem" tabindex="{index}" aria-labelledby="title" aria-describedby="body" @keydown.enter="toggle"><div id="title">Saved</div><div id="body">Document</div></div>"#
         )).unwrap();
+        for role in ["none", "presentation"] {
+            let sentinel = compile(&format!(
+                r#"<div role="{role}" tabindex="{index}" aria-hidden="true"/>"#
+            ))
+            .unwrap();
+            assert_eq!(
+                serde_json::to_value(sentinel).unwrap()["links"][1]["role"],
+                role
+            );
+        }
         let value = serde_json::to_value(&item).unwrap();
         let link = &value["links"][1];
         assert_eq!(link["role"], "listitem");

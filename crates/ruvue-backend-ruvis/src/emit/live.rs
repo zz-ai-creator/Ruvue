@@ -1473,6 +1473,8 @@ impl Pass<'_> {
                         && matches!(
                             a.value.as_str(),
                             "combobox"
+                                | "none"
+                                | "presentation"
                                 | "heading"
                                 | "option"
                                 | "button"
@@ -2070,6 +2072,13 @@ impl Pass<'_> {
                 n.byte,
                 "Use a div for a data cell or a button for an actionable gridcell".into(),
             ));
+        } else if matches!(role, Some("none" | "presentation")) {
+            if n.source_tag != "div" || activation || !unnamed {
+                return Err(error(
+                    n.byte,
+                    "Presentational roles require an unnamed div without activation".into(),
+                ));
+            }
         } else if role == Some("group") {
             if activation && (n.source_tag != "div" || link.aria_disabled.is_some()) {
                 return Err(error(
@@ -2168,6 +2177,8 @@ impl Pass<'_> {
                         | "gridcell"
                         | "columnheader"
                         | "group"
+                        | "none"
+                        | "presentation"
                         | "note"
                         | "dialog"
                         | "alertdialog"

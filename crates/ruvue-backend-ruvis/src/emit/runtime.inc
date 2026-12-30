@@ -3806,7 +3806,7 @@ impl Live {
                         h,
                         d.label
                             .clone()
-                            .unwrap_or_else(|| if event=="generic" || d.semantics.table_position.is_some() || matches!(d.semantics.bound_role.or(t.role),Some("tree"|"treeitem"|"navigation"|"rowgroup"|"menu"|"list"|"listbox"|"option"|"listitem"|"group"|"note"|"dialog"|"alertdialog"|"separator")) {
+                            .unwrap_or_else(|| if event=="generic" || d.semantics.table_position.is_some() || matches!(d.semantics.bound_role.or(t.role),Some("none"|"presentation"|"tree"|"treeitem"|"navigation"|"rowgroup"|"menu"|"list"|"listbox"|"option"|"listitem"|"group"|"note"|"dialog"|"alertdialog"|"separator")) {
                                 String::new()
                             } else { format!("{} {}", event, d.key.row()) }),
                         match d.semantics.bound_role.or(t.role) {

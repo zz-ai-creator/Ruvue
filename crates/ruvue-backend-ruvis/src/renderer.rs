@@ -366,12 +366,16 @@ impl RendererFeatures {
                 r#"result["accessibleSelected"]=json!(self.scene.accessible_selected(h));"#,
             ));
         }
+        if !self.aria_owns {
+            source = Cow::Owned(source.replace("// @generic_owner", r#"Some("none" | "presentation") => return Err("Generic containers require aria-owns=1".into()),"#));
+        }
         if self.aria_owns {
             source = Cow::Owned(
                 source
                     .replace(
                         "// @generic_owner",
-                        r#"None if t.owns_binding().is_some()=>Role::Generic,"#,
+                        r#"Some("none" | "presentation") => Role::Generic,
+                        None if t.owns_binding().is_some()=>Role::Generic,"#,
                     )
                     .replace(
                         "// @inspect_list_box",
