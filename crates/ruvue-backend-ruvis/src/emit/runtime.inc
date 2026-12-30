@@ -879,13 +879,13 @@ struct NativeStyle<'a> {
     disabled: bool,
     clip_children: bool,
     typography: &'a TypographySpec,
-    selectable: Option<bool>,
+    document_text: Option<ui::DocumentText>,
     overscroll: [u8; 2],
     bars: bool,
 }
 impl NativeStyle<'_> {
     fn apply(self, scene: &mut Scene, fresh: bool) -> Result<(), String> {
-        let Self { h, sync_axes, extra, disabled, clip_children, typography, selectable, overscroll, bars } = self;
+        let Self { h, sync_axes, extra, disabled, clip_children, typography, document_text, overscroll, bars } = self;
         let err = |e| format!("Native style error: {e:?}");
         if !fresh || disabled { scene.set_disabled(h, disabled).map_err(err)?; }
         match extra {
@@ -909,8 +909,8 @@ impl NativeStyle<'_> {
                 }
                 // @apply_border_colors
                 if !fresh || text != ui::TextStyle::default() { scene.set_text_style(h, text).map_err(err)?; }
-                if let Some(enabled) = selectable {
-                    scene.set_selectable(h, enabled).map_err(err)?;
+                if !fresh || document_text.is_some() {
+                    scene.set_document_text(h, document_text).map_err(err)?;
                 }
                 let (letter_spacing, features, variations) = typography;
                 if !fresh || *letter_spacing != 0. || !features.is_empty() || !variations.is_empty() {
@@ -3692,7 +3692,26 @@ impl Live {
                 };
                 scene.set_cursor(h, cursor).map_err(|e|format!("Cursor: {e:?}"))?;
             }
-            let selectable = selectable.or_else(|| prev.as_ref().and_then(|m| t.interaction.get(m.variant)?.1.map(|_|false)));
+            // Control labels participate in a range crossing them but do not
+            // initiate a drag. Anonymous flex/grid items have no element box.
+            let document_text = if matches!(&extra, Extras::Text(..)) && t.editor.is_none()
+                && selectable != Some(false) && !d.semantics.inert && !hidden && !d.disabled
+            {
+                let mut control=t.source_tag=="button";
+                let mut owner=d.parent.as_ref();
+                while let Some(k)=owner {
+                    if self.specs[k.0].source_tag=="button" { control=true; break; }
+                    owner=self.mounted[k].parent.as_ref();
+                }
+                Some(if control && selectable.is_none() {
+                    ui::DocumentText::Control
+                } else if t.source_tag.is_empty() && d.layout_parent.as_ref().is_some_and(|k|
+                    scene.properties(self.mounted[k].handle).is_ok_and(|(_,s)|
+                        matches!(s.display, ui::taffy::Display::Flex | ui::taffy::Display::Grid)))
+                {
+                    ui::DocumentText::Anonymous
+                } else { ui::DocumentText::Element })
+            } else { None };
             // Native collections own their axes after mounting. An unchanged
             // non-scroll CSS box must not disable an attached keyed list or grid.
             let css_scroll=matches!(&extra,Extras::Panel(_,axes,..) if axes[0]||axes[1]);
@@ -3700,7 +3719,7 @@ impl Live {
             let sync_axes=css_scroll || prev.as_ref().is_none_or(|p|p.handle!=h || p.css_scroll);
             let style = NativeStyle {
                 h, sync_axes, extra, disabled: d.disabled, clip_children, typography: &t.typography[variant],
-                selectable, overscroll, bars: t.scrollbars && !hide_scrollbars,
+                document_text, overscroll, bars: t.scrollbars && !hide_scrollbars,
             };
             // Avoid staging a second copy of every box's auxiliary style.
             // Keep input, scroll and focus side effects in their original order.

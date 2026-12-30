@@ -118,7 +118,7 @@ ruvue test crates/ruvue-backend-ruvis/examples/Styles.rv --backend ruvis --scena
 
 - **解析**。普通属性名忽略 ASCII 大小写，自定义属性保留原名。grid-gap、grid-row-gap、grid-column-gap 归一为对应 gap 属性。支持已映射的 WebKit Flex、变换、盒模型、appearance 和 user-select 等别名。别名仍经过标准属性校验。固定长度按每英寸 96 个 CSS px 换算 in、cm、mm、q、pt、pc。角度支持 deg、rad、grad、turn。命名颜色沿用现有颜色解析器。outline 单独的零宽度关闭轮廓，Flex 与 Grid 的 normal 间隔为零。
 - **样式计算**。变量替换后按级联顺序处理 flex-flow、place-items、place-content、place-self。单值 place 简写限两轴均合法的值。静态 calc、min、max、clamp 支持数值和可直接比较的长度，比较时相对项须相同。百分比与固定长度需要布局后才能决定大小关系的表达式尚未实现。二维独立属性按 translate、rotate、scale、transform 的顺序合成。位移支持固定长度，缩放支持数值和百分比，旋转限平面内。普通 transform 列表沿用有序子集。
-- **原生映射**。cursor 支持原生光标集合，auto 恢复平台选择。user-select 的 text、none、auto 作用于普通场景文字，未声明时保留原生默认策略。检测到 `editor-selectable` 修订 1 后，编辑器也支持这些值。禁选仍可移动插入点和输入，旧渲染器对显式编辑器规则保留诊断。overscroll-behavior 支持两个轴相同的滚轮传播策略，auto 采用 Edge，contain 和 none 采用 Contain。appearance 控制按钮主题、单选和复选控件、进度条原生绘制及单选下拉指示器。控件语义、可访问性和作者绘制仍保留。
+- **原生映射**。cursor 支持原生光标集合，auto 恢复平台选择。普通文档文字默认可选。拖选可经过按钮标签，默认不能从标签起拖。Flex 和 Grid 中相邻的直接文字组成匿名布局项。可用 user-select 控制选择。检测到 `editor-selectable` 修订 1 后，编辑器也支持这些值。禁选仍可移动插入点和输入，旧渲染器对显式编辑器规则保留诊断。overscroll-behavior 支持两个轴相同的滚轮传播策略，auto 采用 Edge，contain 和 none 采用 Contain。appearance 控制按钮主题、单选和复选控件、进度条原生绘制及单选下拉指示器。控件语义、可访问性和作者绘制仍保留。
 - **底层缺口**。原生居中变换只表达正交列矩阵。非均匀缩放叠加任意角度可能产生剪切。另有以左上角为原点的 set_matrix，若用于 CSS 居中变换还需取得布局后的尺寸并处理后续尺寸变化，此项留在映射层跟进。滚动链不能分别选择水平、垂直策略，也不区分边缘回弹效果。原生光标枚举未覆盖等待、帮助等全部平台光标。上述缺口保留诊断或明确的范围限制。动画时间轴另行规划。
 
 [独立用例](../tools/css-compat/README.md)同时覆盖生成代码的运行时行为与浏览器画面对照。解析成功不会自动计入行为验收。

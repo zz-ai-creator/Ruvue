@@ -50,14 +50,10 @@ pub(super) fn prepare(
     if span_box {
         n.tag = "div".into();
     }
-    let layout_items = explicit_runs
-        && n.children.iter().all(|c| match &c.content {
-            Some(Content::Literal(s)) => s.trim().is_empty(),
-            Some(_) => false,
-            None => true,
-        })
+    let mixed = matches!(n.tag.as_str(), "div" | "button" | "label" | "a")
+        && n.children.iter().any(|c| c.content.is_some());
+    let layout_items = (explicit_runs || mixed)
         && matches!(n.tag.as_str(), "div" | "button" | "label" | "a")
-        && !display_rules.is_empty()
         && crate::style::Style::lower(
             n,
             &display_rules.iter().collect::<Vec<_>>(),
@@ -144,7 +140,28 @@ pub(super) fn prepare(
         || lone_span
         || (tag == "div" || tag == "label" && explicit_runs)
             && n.children.iter().any(|c| !phrasing(c));
-    if separate {
+    if layout_items && mixed {
+        // CSS Flexbox / Grid: consecutive text nodes form one anonymous item.
+        // Keep inter-word spaces within it, discard whitespace-only items.
+        let mut children = std::mem::take(&mut n.children).into_iter().peekable();
+        while let Some(child) = children.next() {
+            if child.content.is_none() {
+                n.children.push(child);
+                continue;
+            }
+            let mut run = vec![child];
+            while let Some(next) = children.next_if(|c| c.content.is_some()) {
+                run.push(next);
+            }
+            if !run
+                .iter()
+                .all(|c| matches!(&c.content,Some(Content::Literal(v)) if v.trim().is_empty()))
+            {
+                n.children
+                    .push(anonymous(run[0].byte, run[0].conditional, run));
+            }
+        }
+    } else if separate || mixed && !explicit_runs && !anchor {
         n.children
             .retain(|c| !matches!(&c.content,Some(Content::Literal(v)) if v.trim().is_empty()));
         if let Some(run) = n.children.iter().find(|c| c.content.is_some()) {

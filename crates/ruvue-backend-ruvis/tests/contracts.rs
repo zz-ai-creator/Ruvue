@@ -124,6 +124,53 @@ fn flex_warnings_follow_the_effective_declaration_across_matches() {
 }
 
 #[test]
+fn anonymous_layout_items_preserve_adjacent_controls_and_selection() {
+    let p = Project::new("document-text");
+    p.write(
+        "App.rv",
+        r#"<template><window>
+          <div class="row" @selectstart.prevent="block()"><span>A</span>Today <span>B</span></div>
+          <div class="grid"><div/>Tomorrow<button>Next</button></div>
+        </window></template>
+        <script lang="rust">#[derive(Default)] struct State {}
+        impl State { fn block(&mut self) {} }</script>
+        <style>.row {display:flex} .grid {display:grid}</style>"#,
+    );
+    let features = ruvue_backend_ruvis::RendererFeatures {
+        raw_input: true,
+        standard_input: true,
+        selection: true,
+        ..Default::default()
+    };
+    let program = ruvue_backend_ruvis::compile_for_renderer(
+        &p.0.join("App.rv"),
+        false,
+        None,
+        false,
+        false,
+        features,
+    )
+    .unwrap();
+    let bytes = program
+        .binary_view("native", "software", "desktop")
+        .unwrap();
+    let view = ruvue_view::binary::decode(&bytes).unwrap();
+    let tags = view
+        .nodes
+        .iter()
+        .map(|n| n.source_tag.as_str())
+        .collect::<Vec<_>>();
+    assert_eq!(
+        &tags[1..],
+        &["div", "span", "", "span", "div", "div", "", "button", ""]
+    );
+    let code = program.static_host("native", "software", "desktop", "");
+    let code = features.assemble(&code);
+    assert!(code.contains("scene.set_document_text("));
+    assert!(code.contains("scene.document_selection_target("));
+}
+
+#[test]
 fn positioned_stacking_keeps_auto_distinct_from_explicit_zero() {
     let p = Project::new("positioned-stacking");
     p.write(

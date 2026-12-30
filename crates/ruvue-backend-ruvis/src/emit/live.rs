@@ -304,7 +304,7 @@ fn read_source(
     classify(&mut c.root);
     // A single text run becomes an anonymous text leaf. Preserve the
     // original interpolation and source location through component expansion.
-    fn text_runs(n: &mut UiNode) -> Result<(), (usize, &'static str)> {
+    fn text_runs(n: &mut UiNode) {
         if !n.imported
             && matches!(n.tag.as_str(), "div" | "label" | "button")
             && !n
@@ -315,13 +315,8 @@ fn read_source(
             n.children.retain(
                 |c| !matches!(&c.content, Some(Content::Literal(v)) if v.trim().is_empty()),
             );
-            if let Some(run) = n.children.iter().find(|c| c.content.is_some()) {
-                if n.children.len() != 1 {
-                    return Err((
-                        run.byte,
-                        "Mixed inline content with independent controls requires a layout container and explicit <text> children. Use span or br for phrasing content.",
-                    ));
-                }
+            // Mixed children need the container's computed display first.
+            if n.children.len() == 1 && n.children[0].content.is_some() {
                 let mut child = n.children.pop().unwrap();
                 if let Some(Content::Literal(v)) = &mut child.content {
                     *v = v.split_ascii_whitespace().collect::<Vec<_>>().join(" ");
@@ -346,11 +341,10 @@ fn read_source(
             }
         }
         for child in &mut n.children {
-            text_runs(child)?;
+            text_runs(child);
         }
-        Ok(())
     }
-    text_runs(&mut c.root).map_err(|(at, msg)| Diagnostic::new(path, &src, at, msg.into()))?;
+    text_runs(&mut c.root);
     fn normalize(n: &mut UiNode) -> Result<(), (usize, &'static str)> {
         let invalid = (
             n.byte,

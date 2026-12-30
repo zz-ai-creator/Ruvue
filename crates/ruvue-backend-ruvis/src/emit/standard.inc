@@ -770,10 +770,6 @@ impl Live {
                     })
                 }.map_err(|e|format!("Choice state: {e:?}"))
             };
-            // Plain text can be selectable without being a focusable control.
-            tree.selectable_text(h, !m.semantics.inert && !m.hidden && !m.ancestor_hidden
-                && !m.html_disabled(spec.source_tag) && spec.interaction[m.variant].1==Some(true)
-                && spec.editor.is_none() && matches!(scene.properties(h),Ok((ui::Visual::Text(..),_))));
             // @drag_source
             // A capture listener needs the descendant's native notification even
             // when no handler is declared on that scroller. Recheck changing CSS axes.

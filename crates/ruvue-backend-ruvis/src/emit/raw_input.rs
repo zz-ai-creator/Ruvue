@@ -87,7 +87,6 @@ pub struct InputTree {
     // Handle identity also survives physical reparenting.
     assigned_values: RefCell<HashMap<Handle, String>>,
     selections: RefCell<Selections>,
-    selectable_text: RefCell<std::collections::HashSet<Handle>>,
     selection_observed: std::cell::Cell<bool>,
     activations: Activations,
     drag_source: RefCell<Option<(ui::DragOffer, Rc<DragSession>)>>,
@@ -295,15 +294,6 @@ impl InputTree {
             }
         }
     }
-    /// Mirror only the selectable text leaves installed by the layout pass.
-    pub fn selectable_text(&self, h: Handle, enabled: bool) {
-        let mut leaves = self.selectable_text.borrow_mut();
-        if enabled {
-            leaves.insert(h);
-        } else {
-            leaves.remove(&h);
-        }
-    }
     pub fn current_handle(&self, el: Element) -> Option<Handle> {
         self.reverse.get_or_init(|| {
             RefCell::new(self.elements.borrow().iter().map(|(&h, &at)| (at, h)).collect())
@@ -320,7 +310,6 @@ impl InputTree {
             return None;
         }
         // The layout pass recomputes eligibility for the replacement handle.
-        self.selectable_text(old, false);
         elements.remove(&old);
         elements.insert(new, el);
         if let Some(map) = &mut reverse {
@@ -329,7 +318,6 @@ impl InputTree {
         Some(el)
     }
     pub fn remove(&self, h: Handle) {
-        self.selectable_text(h, false);
         let Some(at) = self.elements.borrow_mut().remove(&h) else {
             return;
         };
@@ -959,7 +947,7 @@ impl InputTree {
                         matches!(contact.phase, Edge::Start)
                             && *is_primary
                             && (!mouse || *button == 0)
-                            && hit.is_some_and(|h| tree.selectable_text.borrow().contains(&h))
+                            && hit.and_then(|h| scene.document_selection_target(h, contact.position)).is_some()
                             && scene.text_selection().is_none_or(|s| s.anchor == s.caret)
                             && tree.fire(el, Kind::Selectstart, Data::Base, true)
                     };
