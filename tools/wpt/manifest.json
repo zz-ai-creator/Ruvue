@@ -3,8 +3,9 @@
   "files": [
     {
       "path": "css/cssom-view/cssom-getBoundingClientRect-001.html",
-      "mode": "blocked",
-      "sha256": "04e89e24b880e9bdb50c1f9f7833a7c8522f035eb1a2df322b4d8b31d4fe1f63"
+      "mode": "element",
+      "sha256": "04e89e24b880e9bdb50c1f9f7833a7c8522f035eb1a2df322b4d8b31d4fe1f63",
+      "tests": 2
     },
     {
       "path": "css/geometry/DOMPoint-001.html",
@@ -103,8 +104,9 @@
     },
     {
       "path": "dom/nodes/Element-querySelectorAll-context-element.html",
-      "mode": "blocked",
-      "sha256": "dfad68e18f20a546fbff4a3e1d8ba08729b3fe19a0949bd4e9525ffe33a4a463"
+      "mode": "element",
+      "sha256": "dfad68e18f20a546fbff4a3e1d8ba08729b3fe19a0949bd4e9525ffe33a4a463",
+      "tests": 3
     },
     {
       "path": "html/canvas/element/pixel-manipulation/2d.imageData.create1.basic.html",

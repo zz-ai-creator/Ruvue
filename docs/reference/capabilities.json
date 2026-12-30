@@ -13067,6 +13067,7 @@
         "hasPointerCapture",
         "releasePointerCapture",
         "focus",
+        "blur",
         "scrollTo",
         "scrollBy",
         "scrollIntoView",

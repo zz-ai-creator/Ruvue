@@ -352,7 +352,9 @@ impl Bridge {
                 W::OverlayGeometry=>return placed_overlay(scene,h).map_or(V::Missing,V::Geometry),
                 W::SelectedOverlayCandidate=>return chosen_overlay(scene,h).map_or(V::Missing,V::Overlay),
                 W::Rect=>{
-                    let Some(bounds)=client_bounds(scene,h) else{return V::Missing};
+                    // Mounted elements without a CSS box have an empty rect.
+                    // Retired instances and pending layout keep Missing.
+                    let Some(bounds)=client_bounds(scene,h,node.hidden || live.specs[key.0].contents) else{return V::Missing};
                     let [x,y,w,height]=bounds.map(f64::from);
                     return V::Rect(DomRect::new(x,y,w,height))
                 }
@@ -376,7 +378,9 @@ impl Bridge {
                 }
                 _=>{}
             }
-            if Self::host_flags(live,node)!=(false,false)||scene.editor(h).is_some_and(ui::Editor::composing){return V::Bool(false)}
+            // Blur is owner-checked by Scene and cancels preedit. Other
+            // mutations must not displace the IME-owned selection.
+            if !matches!(op,W::Blur) && (Self::host_flags(live,node)!=(false,false)||scene.editor(h).is_some_and(ui::Editor::composing)){return V::Bool(false)}
             let applied=match op {
                 W::CanUse=>return V::Bool(true),
                 W::Blur=>/* @web_element_blur */ false,

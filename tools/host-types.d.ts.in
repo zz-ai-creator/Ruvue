@@ -338,6 +338,7 @@ declare module "ruvue/host" {
     selectedOverlayCandidate():{index:number; side:"top"|"right"|"bottom"|"left"; align:"min"|"center"|"max"} | null
     getBoundingClientRect():DOMRect | null
     focus():boolean
+    blur():boolean
     scrollTo(x:number,y:number):boolean
     scrollTo(options:ScrollOptions):boolean
     scrollBy(x:number,y:number):boolean

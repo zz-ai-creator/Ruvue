@@ -20,12 +20,14 @@
 | `overlay_geometry` | `overlayGeometry` | 返回最近可见布局的有效锚点、移位后的弹层框和物理侧。两框均使用像素吸附前的视口 CSS 坐标，未布局或已关闭时为空。 |
 | scroll_width | scrollWidth | 只读，按最近布局返回整数 CSS 像素，包含内边距与横向溢出。已挂载但无布局盒时为 0，渲染器无法提供测量时为 None 或 null。 |
 | scroll_height | scrollHeight | 只读，按最近布局返回整数 CSS 像素，包含内边距与纵向溢出。已挂载但无布局盒时为 0，渲染器无法提供测量时为 None 或 null。 |
-| focus、active_element | focus、activeElement | UI 线程执行后返回布尔值，焦点从 Scene 读取 |
+| focus、blur、active_element | focus、blur、activeElement | 焦点操作返回布尔值。只有当前焦点控件可以释放焦点。 |
 | scroll_to、scroll_by、scroll_into_view | scrollTo、scrollBy、scrollIntoView | 逻辑像素，位置用 scrollLeft 和 scrollTop，支持 block、inline、behavior，默认 start、nearest、auto。同帧重复操作按当前偏移校正已呈现的几何。完全裁剪时默认调用回退到逐层显示最近边缘，无法保证 start 对齐，平滑或需要其他精确对齐时可能返回 false |
 | set_selection_range、selection、select | setSelectionRange、selectionStart / End、select | UTF-16，脚本设置的方向保留至选区端点发生可观察变化，密码输入限制读取 |
 | selected_text、insert_text、undo | selectedText、insertText、undo | 编辑器扩展 |
 | class_list、computed_style | classList、getComputedStyle | 只读列表与 opacity、zIndex 子集。Rust 的 `computed_style()` 另提供 `width`、`height`（`Option<f32>`），按 `box-sizing` 读取最近提交布局中变换前的 CSS 像素尺寸。没有布局盒时为 `None`，建议在 `after_frame` 中读取。 |
 | add_event_listener、remove_event_listener | addEventListener、removeEventListener | Rust 订阅读取事后通知，脚本监听器同步参与派发，见[事件](#事件) |
+
+失焦会取消尚未提交的输入法预编辑。选区使用 UTF-16 偏移，并受原生字素边界约束。非有限滚动坐标按零处理。已挂载但没有 CSS 盒的元素返回零矩形。
 
 选择器支持 ASCII 标签、星号、#id、.class、[id]、空格、子代与逗号，最多 4096 UTF-8 字节。超出子集时 Rust 返回 UnsupportedSelector，JS 抛出 RangeError，诊断 RUVUE-DOM-0012。
 

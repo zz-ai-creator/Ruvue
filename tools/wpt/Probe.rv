@@ -1,5 +1,6 @@
 <script setup lang="js">
 const result = ref("pending")
+const field = ref("A\u{1F600}BC")
 const payload = "__WPT_INPUT__"
 function run() {
   if (!payload.startsWith("[")) return
@@ -36,11 +37,17 @@ function run() {
 }
 </script>
 <template>
-  <window width="500px" height="240px">
+  <window width="500px" height="800px">
     <button @click="run">Run</button>
     <canvas id="c" class="plot"/>
     <div id="target">Target</div>
+    <input id="field" aria-label="Field" v-model="field"/>
+    <div id="test-container"><div class="root" id="root"><table><tbody><tr id="row"></tr></tbody></table></div></div>
+    <div id="testItem">test item</div>
+    <div id="log"></div>
+    <div id="off" v-show="false">Off</div>
+    <div id="scroll" class="scroller"><div class="tall"></div></div>
     <input aria-label="Report" v-model="result"/>
   </window>
 </template>
-<style>.plot { width:100px; height:50px; }</style>
+<style>.plot { width:100px; height:50px; }#testItem {width:279px;height:188px;margin:100px 0 0 178px;background-color:purple;font-size:26px;font-weight:bold;text-align:center;line-height:188px;}table {width:100px;table-layout:fixed;border-collapse:collapse}.scroller { width:80px;height:40px;overflow-y:scroll }.tall {height:160px;flex-shrink:0}</style>

@@ -290,3 +290,21 @@ fn canvas_packet_moves_once_and_invalid_suffix_never_wakes_ui() {
     });
     assert!(recv.try_recv().is_err());
 }
+
+#[test]
+fn scroll_coordinates_preserve_missing_axes_and_normalize_nonfinite_values() {
+    let options = super::ScrollOptions {
+        left: Some(f64::NAN),
+        top: None,
+        ..Default::default()
+    }
+    .normalized();
+    assert_eq!((options.left, options.top), (Some(0.), None));
+    let options = super::ScrollOptions {
+        left: Some(-1.5),
+        top: Some(f64::INFINITY),
+        ..Default::default()
+    }
+    .normalized();
+    assert_eq!((options.left, options.top), (Some(-1.5), Some(0.)));
+}

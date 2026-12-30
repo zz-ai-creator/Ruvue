@@ -1370,8 +1370,9 @@ fn standard_input_host(source: &str, features: RendererFeatures) -> String {
                 W::SelectedOverlayCandidate=>document.borrow().element(target)
                     .and_then(|el|tree.upgrade()?.selected_overlay_candidate(el)).map_or(V::Missing,V::Overlay),
                 W::Rect=>{
-                    let Some([x,y,w,h])=document.borrow().element(target)
-                        .and_then(|el|tree.upgrade()?.client_rect(el)) else {return V::Missing};
+                    let doc=document.borrow();
+                    let Some([x,y,w,h])=doc.element(target)
+                        .and_then(|el|tree.upgrade()?.client_rect(el,doc.boxless(target))) else {return V::Missing};
                     V::Rect(ruvue_runtime::app::DomRect::new(x.into(),y.into(),w.into(),h.into()))
                 }
                 W::Dispatch(name,detail,bubbles,cancelable,composed)=>{

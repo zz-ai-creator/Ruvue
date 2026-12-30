@@ -15,11 +15,11 @@ class Observer {
     }
     observe(target,options){
         if(!nodes.has(target))throw TypeError("Expected a local element");
-        const box=options?.box??"content-box";
-        const resize={"content-box":"resize","border-box":"borderBox","device-pixel-content-box":"devicePixelContentBox"}[box];
-        if(typeof resize!=="string")throw TypeError("Invalid observed box");
-        target=reference(tokenOf(target));
         const state=observation.get(this);
+        const box=state.kind==="resize"?(options?.box??"content-box"):undefined;
+        const resize={"content-box":"resize","border-box":"borderBox","device-pixel-content-box":"devicePixelContentBox"}[box];
+        if(state.kind==="resize" && typeof resize!=="string")throw TypeError("Invalid observed box");
+        target=reference(tokenOf(target));
         if(state.targets.has(tokenOf(target))){
             if(state.kind!=="resize" || layouts.get(state.targets.get(tokenOf(target))).box===box)return;
             state.remove(target)
@@ -31,7 +31,10 @@ class Observer {
         layouts.set(id,{target,observer:this,box});
 
     }
-    unobserve(target){observation.get(this).remove(target)}
+    unobserve(target){
+        if(!nodes.has(target))throw TypeError("Expected a local element");
+        observation.get(this).remove(target)
+    }
     disconnect(){observation.get(this).disconnect()}
 }
 class ResizeObserver extends Observer{constructor(fn){super("resize",fn)}}

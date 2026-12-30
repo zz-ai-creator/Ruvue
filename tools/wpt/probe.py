@@ -1,4 +1,4 @@
-"""Opt-in WPT feasibility probe. Execute only the reviewed, hash-pinned inputs."""
+"""Incremental WPT compatibility gate. Execute only the reviewed, hash-pinned inputs."""
 import argparse
 import hashlib
 import io
@@ -63,10 +63,23 @@ def main():
     parser.add_argument("--rounds", type=int, default=5)
     parser.add_argument("--engine", choices=["v8", "quickjs"], default="v8")
     parser.add_argument("--fresh", action="store_true", help="also time one process per input")
+    parser.add_argument("--group", choices=("events", "element", "inline", "canvas"),
+                        action="append", help="Limit upstream files. Always run host and lifecycle controls.")
     args = parser.parse_args()
     require(args.rounds >= 1, "positive rounds required")
     OUT.mkdir(parents=True, exist_ok=True)
-    inputs = {e["path"]: load(e, args.fetch) for e in LOCK["files"]}
+    totals = {"events": 41, "element": 6, "inline": 126, "canvas": 30}
+    groups = sorted(set(args.group or totals))
+    files = LOCK["files"]
+    require(len({e["path"] for e in files}) == len(files), "duplicate WPT path")
+    require(all(e["mode"] in (*totals, "helper", "harness", "blocked") for e in files),
+            "unknown WPT group")
+    for group, minimum in totals.items():
+        require(sum(e["tests"] for e in files if e["mode"] == group) >= minimum,
+                ("WPT baseline reduced", group))
+    inputs = {e["path"]: load(e, args.fetch) for e in files
+              if e["mode"] in groups or e["mode"] == "harness"
+              or (e["mode"] == "helper" and "canvas" in groups)}
     cli = args.cli.resolve()
     data, setup = capture(cli, args.engine, HERE / "Probe.rv")
     for fixture, scenario in [("GlobalsTS.rv", "globals.json"), ("Scopes.rv", "scopes.json")]:
@@ -83,7 +96,7 @@ def main():
         if kind == "blocked":
             blocked.append(name)
             continue
-        if kind in ("harness", "helper"):
+        if kind not in groups:
             continue
         source = inputs[name]
         if kind in ("inline", "canvas", "element"):
@@ -93,7 +106,7 @@ def main():
         helper = inputs["html/canvas/resources/canvas-tests.js"] if kind == "canvas" else ""
         frames[name] = frame(data["offline"], harness, source, helper)
         expected[name] = entry["tests"]
-    for name, count in [("globals.js", 4), ("image-data.js", 3), ("canvas-batch.js", 4)]:
+    for name, count in [("globals.js", 4), ("image-data.js", 3), ("canvas-batch.js", 4), ("interaction.js", 7)]:
         frames[name] = frame(data["offline"], harness, (HERE / name).read_text(encoding="utf8"))
         expected[name] = count
     caps = json.loads(run([cli, "capabilities", "--json"])[0])
@@ -103,6 +116,8 @@ def main():
     expected["surface"] = 1
     frames["timeout"] = frame(data["offline"], harness, "async_test('never finishes')")
     report = dict(revision=LOCK["revision"], host=data["hostCache"], setupSeconds=setup,
+                  groups=groups, engine=args.engine, rounds=args.rounds,
+                  skipped=[e["path"] for e in files if e["mode"] in totals and e["mode"] not in groups],
                   blocked=blocked, results={}, runs=[])
     results = report["results"]
 
@@ -138,12 +153,13 @@ def main():
             or timeout["tests"][0][1] != "never finishes"):
         failures.append("timeout")
         print("timeout", timeout)
-    for mode in ("events", "element", "inline", "canvas"):
+    for mode in groups:
         group = [e["path"] for e in LOCK["files"] if e["mode"] == mode]
         tests = [t for k in group for t in results[k].get("tests", [])]
         print(mode, "subtests passed / total", sum(t[0] == 0 for t in tests), len(tests))
     report["failures"] = failures
-    (OUT / f"report-{args.engine}.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+    suffix = "-" + "-".join(groups) if args.group else ""
+    (OUT / f"report-{args.engine}{suffix}.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     require(not failures, failures)
 
 

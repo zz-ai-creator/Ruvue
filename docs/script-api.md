@@ -23,10 +23,12 @@ Use `ruvue capabilities --json` → `scriptHost.webGlobals` for the supported na
 | `overlay_geometry` | `overlayGeometry` | Optional effective anchor, shifted bounds and physical side of the most recent visible layout. Both rectangles use viewport CSS pixels before pixel snapping. |
 | `scroll_width` | `scrollWidth` | Read-only integer CSS pixels from the last layout, including padding and horizontal overflow. A mounted element without a box returns 0. An unavailable renderer measurement returns None or null. |
 | `scroll_height` | `scrollHeight` | Read-only integer CSS pixels from the last layout, including padding and vertical overflow. A mounted element without a box returns 0. An unavailable renderer measurement returns None or null. |
-| `focus`, `active_element` | `focus`, `activeElement` | Check the operation result and the window's actual focus. |
+| `focus`, `blur`, `active_element` | `focus`, `blur`, `activeElement` | Focus operations return a boolean. Only the focused control can release focus. |
 | `scroll_to`, `scroll_by`, `scroll_into_view` | `scrollTo`, `scrollBy`, `scrollIntoView` | Logical pixels. Fully clipped targets can limit precise alignment. |
 | `set_selection_range` | `setSelectionRange` | UTF-16 offsets. A boundary inside a grapheme may fail. Password fields restrict reads. |
 | `class_list`, `computed_style` | `classList`, `getComputedStyle` | Read-only class view and a limited set of computed properties. |
+
+Blur cancels provisional IME text. Selection offsets use UTF-16 and respect native grapheme boundaries. Non-finite scroll coordinates become zero. Mounted elements without a CSS box return an empty rectangle.
 
 For example, try `button.primary` before composing a longer selector. Unsupported selectors produce `UnsupportedSelector` in Rust or `RangeError` in script. Distinguish this from a valid query with no matches. A successful UI command does not guarantee that the next frame has painted.
 

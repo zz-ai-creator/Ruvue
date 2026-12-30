@@ -11,6 +11,13 @@ from verify_ci import build_identity
 
 
 class ScopeTests(unittest.TestCase):
+    def test_wpt_fixture_selection(self):
+        for name in ("interaction.js", "manifest.json", "Probe.rv"):
+            plan = ci.select(["tools/wpt/" + name])
+            self.assertIn("affected", plan["jobs"])
+            self.assertIn("web", plan["domains"])
+        self.assertIn("desktop", ci.select(["tools/wpt/probe.py"])["jobs"])
+
     def test_application_inventory(self):
         inventory = []
         for name, source, fixture, count, engines in cases.CASES:

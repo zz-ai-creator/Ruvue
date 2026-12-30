@@ -175,6 +175,7 @@ if (editor) {
   const width: number | undefined = editor.getBoundingClientRect()?.width
   const layout = new document.defaultView.IntersectionObserver(([value]) => {
     if (value?.isIntersecting && !focused) editor.focus()
+    if (!value?.isIntersecting) editor.blur()
   })
   layout.observe(editor)
   const stop = () => layout.disconnect()

@@ -113,6 +113,17 @@ impl Host {
     }
 }
 
+impl ScrollOptions {
+    fn normalized(mut self) -> Self {
+        for axis in [&mut self.left, &mut self.top].into_iter().flatten() {
+            if !axis.is_finite() {
+                *axis = 0.;
+            }
+        }
+        self
+    }
+}
+
 impl Document {
     pub fn get_element_by_id(&self, id: &str) -> Option<WebElement> {
         self.0.find(0, WebOp::ById(id.into())).ok()?.pop()
@@ -217,10 +228,10 @@ impl WebElement {
         self.test(WebOp::Focus)
     }
     pub fn scroll_to(&self, options: ScrollOptions) -> bool {
-        self.test(WebOp::ScrollTo(options))
+        self.test(WebOp::ScrollTo(options.normalized()))
     }
     pub fn scroll_by(&self, options: ScrollOptions) -> bool {
-        self.test(WebOp::ScrollBy(options))
+        self.test(WebOp::ScrollBy(options.normalized()))
     }
     pub fn scroll_into_view(&self, options: ScrollIntoViewOptions) -> bool {
         self.test(WebOp::ScrollIntoView(options))

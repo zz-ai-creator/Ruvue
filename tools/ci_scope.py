@@ -52,6 +52,10 @@ def select(files, metadata=None):
         elif path in {"README.md", "README.zh-CN.md", "AGENTS.md"} or (
                 path.startswith(("docs/", "examples/", "tools/")) and path.endswith(".md")):
             jobs.add("markdown")
+        elif path in {"tools/wpt/" + name for name in (
+                "Probe.rv", "GlobalsTS.rv", "Scopes.rv", "globals.json", "scopes.json",
+                "globals.js", "image-data.js", "canvas-batch.js", "interaction.js", "manifest.json")}:
+            domains.add("web")
         elif path.startswith("types/") and path.endswith(".d.ts"):
             domains.add("web")
         elif match := re.fullmatch(r"crates/([^/]+)/(src|tests)/.+\.(rs|js|inc)", path):

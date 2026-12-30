@@ -57,7 +57,7 @@ for name, required in {
 # EventTarget and its use in event fields. Normalize CRLF before comparison.
 for name, digest in {
     # Window scope, Event legacy members, 2D matrix projections and ImageData overload.
-    "ruvue": "4c61837ae45018cd2365553d98271de589177055e7127e637f25a782e54de756",
+    "ruvue": "94a9a4035d3a59a0f71abff31a7d77758ed779c880e9efb12232b07a2e269d6f",
     "dispatch": "64f22892a23ad3fdba1c9b64ea6c24ab427d50e8d2ac94f5ac93a8eb737c1a69",
     "events": "f44447f548405bd52614fc4c160f42de7dfe751518fd3772970ba9f6756dab33",
 }.items():
@@ -122,5 +122,11 @@ for engine in ("quickjs", "v8"):
     assert len(samples) == len(steps) and samples[1]["workerStalled"] is True, samples
 for suite in ("host-api", "web-pressure", "web-idle", "host-studio", "host-listeners"):
     run(py, f"tools/{suite}.py", cli)
+
+# Reuse the existing affected-web and full desktop jobs. Both engines
+# execute the same pinned inputs. A failed fetch or digest mismatch fails CI.
+if os.getenv("GITHUB_ACTIONS") == "true":
+    for engine in ("v8", "quickjs"):
+        run(py, "-B", "tools/wpt/probe.py", cli, "--engine", engine, "--rounds", "3", "--fetch")
 
 print("Frozen Web API acceptance passed")

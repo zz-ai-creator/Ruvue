@@ -1,8 +1,13 @@
 function scroll(token,key,x,y){
     const options=typeof x==="object"&&x!==null?x:{left:x,top:y};
-    const {left,top,behavior="auto"}=options;
-    if((left!==undefined&&!Number.isFinite(left))||(top!==undefined&&!Number.isFinite(top))||
-       !["instant","auto","smooth"].includes(behavior))return false;
+    const {behavior="auto",left:rawLeft,top:rawTop}=options;
+    const coordinate=v=>{
+        if(v===undefined)return undefined;
+        const n=+v;
+        return Number.isFinite(n)?n:0
+    };
+    const left=coordinate(rawLeft),top=coordinate(rawTop);
+    if(!["instant","auto","smooth"].includes(behavior))return false;
     return !!web(token,{[key]:{left,top,behavior}})
 }
 class WebElement {
@@ -119,6 +124,7 @@ class WebElement {
     selectedOverlayCandidate(){return web(tokenOf(this),"selectedOverlayCandidate") ?? null}
     getBoundingClientRect(){return rectangle(web(tokenOf(this),"rect"))}
     focus(){return !!web(tokenOf(this),"focus")}
+    blur(){return !!web(tokenOf(this),"blur")}
     scrollTo(x,y){return scroll(tokenOf(this),"scrollTo",x,y)}
     scrollBy(x,y){return scroll(tokenOf(this),"scrollBy",x,y)}
     scrollIntoView(options={}){
@@ -128,7 +134,13 @@ class WebElement {
         if(![block,inline].every(v=>["start","center","end","nearest"].includes(v))||!["auto","instant","smooth"].includes(behavior))throw TypeError("Invalid scroll alignment");
         return !!web(tokenOf(this),{scrollIntoView:{block,inline,behavior}})
     }
-    setSelectionRange(a,b,direction="none"){return !!web(tokenOf(this),{setSelectionRange:[a,b,direction]})}
+    setSelectionRange(a,b,direction="none"){
+        const token=tokenOf(this);
+        if(arguments.length<2)throw TypeError("Expected start and end");
+        const start=a>>>0,end=b>>>0;
+        const value=`${direction}`;
+        return !!web(token,{setSelectionRange:[start,end,value==="forward"||value==="backward"?value:"none"]})
+    }
     select(){return !!web(tokenOf(this),"select")}
     insertText(insertText){return !!web(tokenOf(this),{insertText})}
     undo(){return !!web(tokenOf(this),"undo")}

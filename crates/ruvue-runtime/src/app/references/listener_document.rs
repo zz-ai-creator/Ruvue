@@ -12,6 +12,7 @@ struct Entry {
     aria_states: [Option<bool>; 3],
     aria_checked: Option<bool>,
     html_rtl: bool,
+    boxless: bool,
     key: u64,
     has_parent: bool,
     parent_key: u64,
@@ -255,13 +256,17 @@ impl ListenerDocument {
         }
         self.positions.get(key)
     }
-    pub fn set_html_rtl(&mut self, key: u64, rtl: bool) {
+    pub fn set_layout_flags(&mut self, key: u64, rtl: bool, boxless: bool) {
         if let Some(entry) = self.order[..self.cursor]
             .last_mut()
             .filter(|entry| entry.key == key)
         {
             entry.html_rtl = rtl;
+            entry.boxless = boxless;
         }
+    }
+    pub fn boxless(&self, key: u64) -> bool {
+        self.get(&key).is_some_and(|entry| entry.boxless)
     }
     pub fn associate(
         &mut self,
@@ -467,6 +472,7 @@ impl ListenerDocument {
                 aria_states: [None; 3],
                 aria_checked: None,
                 html_rtl: false,
+                boxless: false,
                 key,
                 has_parent: parent.is_some(),
                 parent_key: parent.unwrap_or_default(),
@@ -479,6 +485,7 @@ impl ListenerDocument {
         }
         let entry = &mut self.order[i];
         entry.html_rtl = false;
+        entry.boxless = false;
         entry.disabled = false;
         entry.tab_index = None;
         entry.aria_states = [None; 3];

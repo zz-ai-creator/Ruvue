@@ -21,7 +21,7 @@ env:
   CARGO_TERM_COLOR: never
   CARGO_INCREMENTAL: '0'
   CARGO_PROFILE_DEV_DEBUG: '0'
-  RUVUE_PIN: sha256:391bd6b7d75dd041d6b91ad20226684c66a30cbd7efe10bb4614051cb76ed57f
+  RUVUE_PIN: sha256:59f1540062cddeab535c57424c553470082f0fec7a5c087394600e92a8ca66c1
 
 jobs:
   scope:
@@ -107,6 +107,7 @@ jobs:
           name: verify-affected
           path: |
             target/verification/*.json
+            target/wpt/report-*.json
             target/css-parity/report.json
             target/css-parity/*.png
             target/css-batch/run-*/report.json
@@ -313,6 +314,7 @@ jobs:
           if-no-files-found: warn
           path: |
             target/part/report.json
+            target/wpt/report-*.json
             target/css-seal/desktop.json
             target/css-seal/timings.jsonl
             target/css-parity/report.json

@@ -1009,7 +1009,7 @@ function batch(){
     const op=JSON.parse(raw)
     if(op.byId)return [op.byId]
     if(op.media)return media
-    if(op.scrollBy){assert.deepEqual(op.scrollBy,{top:10,behavior:"smooth"});return true}
+    if(op.scrollBy){assert.deepEqual(op.scrollBy,op.scrollBy.behavior==="smooth"?{top:10,behavior:"smooth"}:{top:0,behavior:"auto"});return true}
     if(op==="choiceState")return choiceState
     if(op==="checked")return false
     if(op==="indeterminate")return true
@@ -1039,7 +1039,7 @@ function batch(){
   }
   choiceState=null
   assert(canvas.scrollBy({top:10,behavior:"smooth"}))
-  assert.equal(canvas.scrollBy({top:Infinity}),false)
+  assert.equal(canvas.scrollBy({top:Infinity}),true)
   const io=new w.IntersectionObserver(()=>{},{threshold:[1,0.5,0]})
   assert.deepEqual(Array.from(io.thresholds),[0,0.5,1])
   assert.throws(()=>new w.IntersectionObserver(()=>{},{threshold:1.1}),/threshold/)

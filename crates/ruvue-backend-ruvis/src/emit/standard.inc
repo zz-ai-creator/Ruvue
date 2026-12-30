@@ -669,7 +669,7 @@ impl Live {
                             let (key,id)=&m.spans[next];
                             let parent=if parent_index==0{owner}else{m.spans[parent_index as usize-1].0};
                             document.push(*key,Some(parent),"span",(!id.is_empty()).then_some(id.as_str()),None,classes.split_whitespace());
-                            document.set_html_rtl(*key,spec.html_rtl[m.variant]);
+                            document.set_layout_flags(*key,spec.html_rtl[m.variant],m.hidden);
                             if len>0 {stack.push((*key,pos+len as usize));}
                             next+=1;
                         }
@@ -704,7 +704,7 @@ impl Live {
                 }
                 document.push(m.instance,parent,spec.source_tag,m.semantics.element_id.as_deref(),m.semantics.bound_role.or(spec.authored_role),
                     spec.document_classes(switches,m.classes));
-                document.set_html_rtl(m.instance,spec.html_rtl[m.variant]);
+                document.set_layout_flags(m.instance,spec.html_rtl[m.variant],m.hidden || spec.contents);
                 document.control_attributes(m.instance,m.html_disabled(spec.source_tag),m.semantics.index);
                 let selected=m.aria_selected(spec);
                 if spec.active_descendant.is_some() || spec.checked_field.is_some(){

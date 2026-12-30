@@ -249,10 +249,10 @@ impl InputTree {
         if !INPUT_SCENE.is_set() {return None}
         INPUT_SCENE.with(|scene| super::chosen_overlay(scene, h))
     }
-    pub fn client_rect(&self, el: Element) -> Option<[f32;4]> {
+    pub fn client_rect(&self, el: Element, boxless: bool) -> Option<[f32;4]> {
         let h = self.current_handle(el)?;
         if !INPUT_SCENE.is_set() {return None}
-        INPUT_SCENE.with(|scene| super::client_bounds(scene, h))
+        INPUT_SCENE.with(|scene| super::client_bounds(scene, h, boxless))
     }
     pub fn drag_defaults_remove(&self, h: Handle) {
         self.drag_defaults.borrow_mut().remove(&h);

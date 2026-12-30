@@ -25,5 +25,11 @@ test(() => {
   const a = ctx.createImageData(100,50)
   for (let i=0; i<a.data.length; i+=4) a.data.set([i&255,i>>8,128,255],i)
   ctx.putImageData(a,0,0)
-  assert_array_equals(ctx.getImageData(0,0,100,50).data,a.data)
+  // Avoid formatting 20,000 successful assertions in the script action budget.
+  const actual = ctx.getImageData(0,0,100,50).data
+  assert_equals(actual.length,20000)
+  assert_equals(a.data.length,20000)
+  for (let i=0; i<20000; i++) {
+    if (actual[i] !== a.data[i]) assert_equals(actual[i],a.data[i],"RGBA byte "+i)
+  }
 }, "Exact opaque RGBA round trip, 20000 bytes")
