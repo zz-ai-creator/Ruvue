@@ -512,6 +512,7 @@ pub struct Paint {
     #[serde(default)]
     pub editor_rows: Option<(u16, bool)>,
     #[serde(default)]
+    /// UA border edges (low four bits), editor metrics (bit 4), explicit auto outline (bit 5).
     pub ua_inset: u8,
     #[serde(default)]
     pub input_columns: Option<u16>,

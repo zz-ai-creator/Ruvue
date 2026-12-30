@@ -3905,6 +3905,7 @@ impl Live {
                 scene
                     .set_focus_ring(h, t.outlines[variant])
                     .map_err(|e| format!("Focus outline: {e:?}"))?;
+                // @web_focus_ring
             }
             if t.aria_disabled.is_some() || prev.as_ref().is_some_and(|p|p.handle==h && p.semantics.accessible_disabled.is_some()) {
                 // @accessible_disabled

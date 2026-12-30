@@ -3526,6 +3526,9 @@ impl Style {
         }
         if let Some(line) = style.outline.line {
             style.hide_outline = line != OutlineLine::Auto;
+            if line == OutlineLine::Auto {
+                style.ua_inset |= 32;
+            }
             let width = style.outline.width.unwrap_or(3.);
             if line == OutlineLine::Solid && width > 0. {
                 style.outer_outline = Some((
@@ -6257,6 +6260,19 @@ mod selector_list_tests {
         ] {
             let style = css_box(&format!("transition:width 200ms linear;{suffix}")).unwrap();
             assert_eq!(style.effects.width_ns, ns, "{suffix}");
+        }
+    }
+
+    #[test]
+    fn only_explicit_automatic_outlines_request_the_web_focus_ring() {
+        for (css, expected) in [
+            ("outline:auto", true),
+            ("outline:none", false),
+            ("outline:auto;outline:none", false),
+            ("outline:1px solid red", false),
+            ("display:block", false),
+        ] {
+            assert_eq!(css_box(css).unwrap().ua_inset & 32 != 0, expected, "{css}");
         }
     }
 

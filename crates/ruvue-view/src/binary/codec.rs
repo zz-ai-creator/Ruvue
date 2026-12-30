@@ -1224,7 +1224,7 @@ impl<'a> Archive<'a> {
             },
             ua_inset: if media & 64 != 0 {
                 let mask = r.get::<u8>()?;
-                if !(1..=31).contains(&mask) {
+                if !(1..=63).contains(&mask) {
                     return Err(BAD);
                 }
                 mask
