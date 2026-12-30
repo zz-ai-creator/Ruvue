@@ -81,17 +81,6 @@ impl<'a> QueryBuilder<'a> {
         QueryClasses(start as u32..u32::try_from(self.store.entries.len()).expect("class list overflow"))
     }
 }
-// Older pinned renderers expose only Scene::new. Rust resolves an inherent
-// constructor first when the renderer supports layout preallocation.
-#[allow(dead_code)]
-trait SceneCapacity: Sized {
-    fn with_capacity(width: u32, height: u32, scale: f32, nodes: usize) -> Result<Self, ui::Error>;
-}
-impl SceneCapacity for Scene {
-    fn with_capacity(width: u32, height: u32, scale: f32, _: usize) -> Result<Self, ui::Error> {
-        Self::new(width, height, scale)
-    }
-}
 fn scene_for_template(size: (u32, u32)) -> Scene {
     Scene::with_capacity(size.0, size.1, 1., document().tree.mount_capacity).unwrap()
 }

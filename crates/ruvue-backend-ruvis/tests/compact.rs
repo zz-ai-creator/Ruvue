@@ -25,6 +25,8 @@ fn attribute_sharing_follows_host_lifetime() {
     assert!(dynamic.contains("query_classes:queries.append(&node.query_classes)"));
     assert!(dynamic.contains("map(query_class_entry)"));
     assert!(dynamic.contains("let mut scene = scene_for_template(size);"));
+    assert!(dynamic.contains("Scene::with_capacity("));
+    assert!(!dynamic.contains("trait SceneCapacity"));
     assert!(dynamic.contains("document().tree.mount_capacity"));
     assert!(dynamic.contains("rows.len() > 32_768"));
     assert!(dynamic.contains("b.list.is_some() || b.condition.is_some() || b.windowed"));
