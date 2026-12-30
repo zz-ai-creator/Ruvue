@@ -160,6 +160,39 @@ fn anonymous_items_wrap_normally_and_inherit_explicit_white_space() {
 }
 
 #[test]
+fn linear_gradient_boundary_round_trips_in_the_view() {
+    let p = Project::new("linear-hard-stop");
+    p.write("App.rv",r#"<template><window><div/></window></template>
+    <script lang="rust">#[derive(Default)] struct State {}</script>
+    <style>div {color-scheme:dark; --ink:light-dark(red,blue);
+        background-image:linear-gradient(0deg,var(--ink) 0%,var(--ink) 50%,transparent 50%,transparent 100%)}</style>"#);
+    let program = ruvue_backend_ruvis::compile_for_renderer(
+        &p.0.join("App.rv"),
+        false,
+        None,
+        false,
+        false,
+        ruvue_backend_ruvis::RendererFeatures {
+            precise_layers: true,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let bytes = program
+        .binary_view("native", "software", "desktop")
+        .unwrap();
+    let mut view = ruvue_view::binary::decode(&bytes).unwrap();
+    let fill = view
+        .styles
+        .iter_mut()
+        .find_map(|s| s.effects.layer_background.as_mut())
+        .unwrap();
+    assert_eq!(fill.stops, [(0., 0xffff), (0.5, 0xffff), (0.5, 0), (1., 0)]);
+    fill.stops[2].0 = 0.25;
+    assert!(view.validate_tables().is_err());
+}
+
+#[test]
 fn mixed_clip_insets_round_trip_separately_from_mask_and_empty() {
     let p = Project::new("mixed-inset");
     p.write("App.rv",r#"<template><window><div class="mixed"/><div class="empty"/><div class="relative"/></window></template>

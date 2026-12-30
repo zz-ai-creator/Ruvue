@@ -386,7 +386,9 @@ impl LayerFill {
             && (2..=256).contains(&self.stops.len())
             && self.stops.iter().all(|(pos, _)| (0.0..=1.).contains(pos))
             && self.stops.windows(2).all(|w| {
-                w[0].0 < w[1].0 || (matches!(self.field, LayerField::Conic(..)) && w[0].0 == w[1].0)
+                w[0].0 < w[1].0
+                    || (matches!(self.field, LayerField::Conic(..) | LayerField::Linear(..))
+                        && w[0].0 == w[1].0)
             })
     }
 }

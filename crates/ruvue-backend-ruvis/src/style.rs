@@ -2392,6 +2392,10 @@ impl Style {
                     Some("light") => false,
                     _ => state & 8192 != 0,
                 };
+                let mode = layers::Mode {
+                    dark: use_dark,
+                    precise: viewport.features.precise_layers,
+                };
                 if d.name == "content" && matches!(node.source_tag.as_str(), "$before" | "$after") {
                     generated = match v.as_str() {
                         _ if node.raw_text.as_deref() == Some(d.source.as_str()) => true,
@@ -2999,10 +3003,10 @@ impl Style {
                     )
                     .map_err(|_| bad())?;
                     style
-                        .set(d, "font-size", &size, node, use_dark)
+                        .set(d, "font-size", &size, node, mode)
                         .ok_or_else(bad)?;
                     style
-                        .set(d, "line-height", &line, node, use_dark)
+                        .set(d, "line-height", &line, node, mode)
                         .ok_or_else(bad)?;
                     style.weight = Some(font.weight);
                     style.italic = font.italic;
@@ -3118,13 +3122,7 @@ impl Style {
                         };
                         let computed = parent.and_then(|p| p.computed_lengths.get(key));
                         style
-                            .set(
-                                d,
-                                key,
-                                computed.map_or(initial, String::as_str),
-                                node,
-                                use_dark,
-                            )
+                            .set(d, key, computed.map_or(initial, String::as_str), node, mode)
                             .ok_or_else(bad)?;
                         // Defaults from the element or host may have no author token.
                         if computed.is_none()
@@ -3160,8 +3158,8 @@ impl Style {
                 }
                 if let Some(end) = second {
                     let (a, b) = logical_pair(v).ok_or_else(bad)?;
-                    style.set(d, first, a, node, use_dark).ok_or_else(bad)?;
-                    style.set(d, end, b, node, use_dark).ok_or_else(bad)?;
+                    style.set(d, first, a, node, mode).ok_or_else(bad)?;
+                    style.set(d, end, b, node, mode).ok_or_else(bad)?;
                 } else {
                     if first == "height"
                         && !v.eq_ignore_ascii_case("stretch")
@@ -3175,7 +3173,7 @@ impl Style {
                         // Block height supports stretch, but has no content measurement path.
                         return Err(bad());
                     }
-                    style.set(d, first, v, node, use_dark).ok_or_else(bad)?;
+                    style.set(d, first, v, node, mode).ok_or_else(bad)?;
                     if inherit_layout {
                         for &field in fields {
                             if let Some(value) = parent.and_then(|p| p.layout.get(field)) {
@@ -3802,8 +3800,9 @@ impl Style {
         key: &str,
         v: &str,
         node: &UiNode,
-        dark: bool,
+        mode: layers::Mode,
     ) -> Option<()> {
+        let dark = mode.dark;
         let panel = node.tag != "text";
         if key.starts_with("background") || key.starts_with("border") {
             self.themed_button = false;
@@ -3870,7 +3869,7 @@ impl Style {
                         .layout
                         .get("size.width")
                         .and_then(|s| s.strip_prefix("length(")?.strip_suffix(')')?.parse().ok());
-                    Some(layers::parse_mask(v, current, width)?)
+                    Some(layers::parse_mask(v, current, width, mode)?)
                 } else {
                     None
                 };
@@ -3932,7 +3931,7 @@ impl Style {
                 let current = self
                     .text_alpha
                     .map_or((self.color.unwrap_or(0), 255), |c| (c >> 8, c as u8));
-                let stack = layers::stack(v, current, key == "background")?;
+                let stack = layers::stack(v, current, key == "background", mode)?;
                 let mut images = stack.images.into_iter();
                 self.effects.layer_background = images.next();
                 self.effects.underlays = images.collect();
@@ -4328,14 +4327,14 @@ impl Style {
             .into(),
             "flex-flow" if panel => {
                 let (direction, wrap) = ruvue_css::parse_flex_flow(v)?;
-                self.set(d, "flex-direction", direction, node, dark)?;
-                return self.set(d, "flex-wrap", wrap, node, dark);
+                self.set(d, "flex-direction", direction, node, mode)?;
+                return self.set(d, "flex-wrap", wrap, node, mode);
             }
             "place-items" | "place-content" | "place-self" => {
                 let (align, justify) = ruvue_css::parse_alignment(key, v)?;
                 let suffix = key.strip_prefix("place-")?;
-                self.set(d, &format!("align-{suffix}"), &align, node, dark)?;
-                return self.set(d, &format!("justify-{suffix}"), &justify, node, dark);
+                self.set(d, &format!("align-{suffix}"), &align, node, mode)?;
+                return self.set(d, &format!("justify-{suffix}"), &justify, node, mode);
             }
             "flex-direction" if panel => format!(
                 "FlexDirection::{}",
@@ -4469,9 +4468,9 @@ impl Style {
                 }
                 for (side, val) in ["top", "right", "bottom", "left"].into_iter().zip(sides) {
                     if key == "inset" {
-                        self.set(d, side, val, node, dark)?;
+                        self.set(d, side, val, node, mode)?;
                     } else {
-                        self.set(d, &format!("{key}-{side}"), val, node, dark)?;
+                        self.set(d, &format!("{key}-{side}"), val, node, mode)?;
                     }
                 }
                 return Some(());

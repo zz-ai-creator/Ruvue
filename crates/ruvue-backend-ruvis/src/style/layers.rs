@@ -287,14 +287,51 @@ fn field(p: &mut Parser<'_>, conic: bool) -> Parsed<LayerField> {
     })
 }
 
-pub(super) fn parse(value: &str, current: (u32, u8)) -> Option<LayerFill> {
-    parse_mask(value, current, None)
+#[derive(Clone, Copy, Default)]
+pub(super) struct Mode {
+    pub dark: bool,
+    pub precise: bool,
 }
-pub(super) fn parse_mask(value: &str, current: (u32, u8), width: Option<f32>) -> Option<LayerFill> {
+
+fn stop_color(q: &mut Parser<'_>, current: (u32, u8), dark: bool) -> Parsed<(u32, u8)> {
+    let read = |q: &mut Parser<'_>| -> Parsed<_> {
+        q.skip_whitespace();
+        let start = q.position();
+        if matches!(q.next()?, Token::Function(_)) {
+            q.parse_nested_block(|inner| -> Parsed<()> {
+                while inner.next().is_ok() {}
+                Ok(())
+            })?;
+        }
+        super::perceptual::parse_with_current(q.slice_from(start), current)
+            .ok_or_else(ParseError::unexpected_token)
+    };
+    if q.try_parse(|p| p.expect_function_matching("light-dark"))
+        .is_ok()
+    {
+        q.parse_nested_block(|p| {
+            let pair = p.parse_comma_separated(read)?;
+            if pair.len() != 2 {
+                return Err(ParseError::unexpected_token());
+            }
+            Ok(pair[usize::from(dark)])
+        })
+    } else {
+        read(q)
+    }
+}
+
+#[cfg(test)]
+fn parse(value: &str, current: (u32, u8)) -> Option<LayerFill> {
+    parse_mask(value, current, None, Mode::default())
+}
+pub(super) fn parse_mask(
+    value: &str,
+    current: (u32, u8),
+    width: Option<f32>,
+    mode: Mode,
+) -> Option<LayerFill> {
     let mut parser = Parser::new(value);
-    parse_one(&mut parser, current, width)
-}
-fn parse_one(parser: &mut Parser<'_>, current: (u32, u8), width: Option<f32>) -> Option<LayerFill> {
     let name = parser.expect_function().ok()?.to_ascii_lowercase();
     let conic = match name.as_str() {
         "linear-gradient" => false,
@@ -310,17 +347,7 @@ fn parse_one(parser: &mut Parser<'_>, current: (u32, u8), width: Option<f32>) ->
                 field(p, conic)?
             };
             let stops = p.parse_comma_separated(|q| -> Parsed<_> {
-                q.skip_whitespace();
-                let start = q.position();
-                if matches!(q.next()?, Token::Function(_)) {
-                    q.parse_nested_block(|inner| -> Parsed<()> {
-                        while inner.next().is_ok() {}
-                        Ok(())
-                    })?;
-                }
-                let (color, alpha) =
-                    super::perceptual::parse_with_current(q.slice_from(start), current)
-                        .ok_or_else(ParseError::unexpected_token)?;
+                let (color, alpha) = stop_color(q, current, mode.dark)?;
                 let position = |q: &mut Parser<'_>| -> Parsed<Option<f32>> {
                     if q.is_exhausted() {
                         return Ok(None);
@@ -405,6 +432,13 @@ fn parse_one(parser: &mut Parser<'_>, current: (u32, u8), width: Option<f32>) ->
             })
         })
         .ok()?;
+    // Coincident linear stops require set_precise_layers on the target.
+    if !mode.precise
+        && matches!(fill.field, LayerField::Linear(..))
+        && fill.stops.windows(2).any(|w| w[0].0 == w[1].0)
+    {
+        return None;
+    }
     (parser.is_exhausted() && fill.valid()).then_some(fill)
 }
 
@@ -419,7 +453,12 @@ pub(super) struct Background {
     pub color: Option<(u32, u8)>,
 }
 
-pub(super) fn stack(value: &str, current: (u32, u8), shorthand: bool) -> Option<Background> {
+pub(super) fn stack(
+    value: &str,
+    current: (u32, u8),
+    shorthand: bool,
+    mode: Mode,
+) -> Option<Background> {
     let mut result = Background::default();
     let mut parser = Parser::new(value);
     parser
@@ -458,7 +497,7 @@ pub(super) fn stack(value: &str, current: (u32, u8), shorthand: bool) -> Option<
                         return Err(error());
                     }
                     image = true;
-                } else if let Some(fill) = parse(part, current) {
+                } else if let Some(fill) = parse_mask(part, current, None, mode) {
                     if image || result.images.len() == 15 {
                         return Err(error());
                     }
@@ -582,7 +621,9 @@ fn image_lists_are_atomic_and_keep_css_order() {
     assert!(!multiple(ramp));
     let text = format!("{ramp}, radial-gradient(white, black)");
     assert!(multiple(&text));
-    let layers = stack(&text, current, false).unwrap().images;
+    let layers = stack(&text, current, false, Mode::default())
+        .unwrap()
+        .images;
     assert_eq!(layers[0].field, LayerField::Linear([1., 0.], [0., 0.]));
     assert_eq!(layers[0].stops, vec![(0., 0xff0000ff), (1., 0x123456ff)]);
     assert!(matches!(layers[1].field, LayerField::Radial(..)));
@@ -592,10 +633,18 @@ fn image_lists_are_atomic_and_keep_css_order() {
         "radial-gradient(red,blue 0%)",
         "",
     ] {
-        assert!(stack(&format!("{ramp},{invalid}"), current, false).is_none());
+        assert!(
+            stack(
+                &format!("{ramp},{invalid}"),
+                current,
+                false,
+                Mode::default()
+            )
+            .is_none()
+        );
     }
-    assert!(stack(&[ramp; 15].join(","), current, false).is_some());
-    assert!(stack(&[ramp; 16].join(","), current, false).is_none());
+    assert!(stack(&[ramp; 15].join(","), current, false, Mode::default()).is_some());
+    assert!(stack(&[ramp; 16].join(","), current, false, Mode::default()).is_none());
 }
 
 #[test]
@@ -632,7 +681,13 @@ fn linear_directions_are_relative_to_the_box() {
 fn transparent_slots_last_color_and_stop_pairs() {
     let current = (0x112233, 255);
     let ramp = "linear-gradient(red 0 25%,blue 75% 100%)";
-    let layers = stack(&format!("none,{ramp},none,currentColor"), current, true).unwrap();
+    let layers = stack(
+        &format!("none,{ramp},none,currentColor"),
+        current,
+        true,
+        Mode::default(),
+    )
+    .unwrap();
     assert_eq!(layers.color, Some(current));
     assert_eq!(layers.images.len(), 1);
     assert_eq!(
@@ -645,7 +700,7 @@ fn transparent_slots_last_color_and_stop_pairs() {
         ]
     );
     assert!(
-        stack("none,none", current, false)
+        stack("none,none", current, false, Mode::default())
             .unwrap()
             .images
             .is_empty()
@@ -659,9 +714,12 @@ fn transparent_slots_last_color_and_stop_pairs() {
         "linear-gradient(red 0% 20% 40%,blue)",
         "none,linear-gradient(red 0% 50%,blue 50% 100%)",
     ] {
-        assert!(stack(css, current, true).is_none(), "{css}");
+        assert!(
+            stack(css, current, true, Mode::default()).is_none(),
+            "{css}"
+        );
     }
-    assert!(stack("none,red", current, false).is_none());
+    assert!(stack("none,red", current, false, Mode::default()).is_none());
     assert!(parse("conic-gradient(red 0deg 30deg,blue 180deg 360deg)", current).is_some());
 }
 
@@ -672,14 +730,15 @@ fn whole_tile_shorthands_reset_images_and_validate_each_layer() {
         "no-repeat linear-gradient(red,red) scroll, scroll blue none repeat",
         current,
         true,
+        Mode::default(),
     )
     .unwrap();
     assert_eq!(value.images.len(), 1);
     assert_eq!(value.color, Some((0xff, 255)));
     for raw in ["scroll", "no-repeat", "scroll repeat", "repeat no-repeat"] {
-        let empty = stack(raw, current, true).unwrap();
+        let empty = stack(raw, current, true, Mode::default()).unwrap();
         assert!(empty.images.is_empty() && empty.color.is_none());
-        assert!(stack(raw, current, false).is_none());
+        assert!(stack(raw, current, false, Mode::default()).is_none());
     }
     for raw in [
         "red scroll, none",
@@ -690,24 +749,55 @@ fn whole_tile_shorthands_reset_images_and_validate_each_layer() {
         "local",
         "red no-repeat blue",
     ] {
-        assert!(stack(raw, current, true).is_none(), "{raw}");
+        assert!(
+            stack(raw, current, true, Mode::default()).is_none(),
+            "{raw}"
+        );
+    }
+}
+
+#[test]
+fn hard_linear_stops_require_precise_layers_and_use_the_local_scheme() {
+    let css = "linear-gradient(0deg, light-dark(currentColor, rgb(10,20,30)) 0% 50%, transparent 50% 100%)";
+    let current = (0xfedcba, 255);
+    assert!(stack(css, current, false, Mode::default()).is_none());
+    for (dark, color) in [(false, 0xfedcbaff), (true, 0x0a141eff)] {
+        let mode = Mode {
+            dark,
+            precise: true,
+        };
+        let layers = stack(css, current, false, mode).unwrap();
+        assert_eq!(
+            layers.images[0].stops,
+            [(0., color), (0.5, color), (0.5, 0), (1., 0)]
+        );
+        for invalid in [
+            "red 75%,blue 50%",
+            "light-dark(red),blue",
+            "light-dark(red,green,blue),white",
+        ] {
+            assert!(
+                parse_mask(&format!("linear-gradient({invalid})"), current, None, mode).is_none()
+            );
+        }
     }
 }
 
 #[test]
 fn radial_stop_lengths_use_horizontal_ending_radius() {
     let css = "radial-gradient(closest-side,transparent calc(100% - 3px - 1px),white calc(100% - 3px) calc(100% - 1px),transparent 100%)";
-    let fill = parse_mask(css, (0, 255), Some(32.)).unwrap();
+    let fill = parse_mask(css, (0, 255), Some(32.), Mode::default()).unwrap();
     assert_eq!(
         fill.stops.iter().map(|s| s.0).collect::<Vec<_>>(),
         [0.75, 0.8125, 0.9375, 1.]
     );
-    assert!(parse_mask(css, (0, 255), None).is_none());
-    assert!(parse_mask(css, (0, 255), Some(0.)).is_none());
+    assert!(parse_mask(css, (0, 255), None, Mode::default()).is_none());
+    assert!(parse_mask(css, (0, 255), Some(0.), Mode::default()).is_none());
     let fill = parse_mask(
         "radial-gradient(closest-side at 25% 50%,red 2px,blue 75%)",
         (0, 255),
         Some(32.),
+        Mode::default(),
     )
     .unwrap();
     assert_eq!(fill.stops[0].0, 0.25);
