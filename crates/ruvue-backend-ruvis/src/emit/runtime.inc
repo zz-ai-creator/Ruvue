@@ -3181,8 +3181,8 @@ impl Live {
                     _ => None,
                 })
             {
-                let fill = if alpha { format!("#{color:08x}") } else { format!("#{color:06x}") };
-                let data = svg.replace("currentColor", &fill);
+                let rgba = if alpha { color } else { (color << 8) | 255 };
+                let data = ruvue_runtime::view::svg::painted(svg, rgba);
                 visual = Visual::Picture(ui::Image::svg(data.as_bytes())
                     .map_err(|e| format!("SVG color: {e:?}"))?);
             }
@@ -3293,8 +3293,8 @@ impl Live {
             }).unwrap_or(fx.ink);
             let resolved_svg=if let Some(fields)=&d.semantics.vector_fields {
                 let svg=ruvue_runtime::view::svg::template(&fields[0],&fields[1])?;
-                let fill=format!("#{:08x}",channels(vector_ink).unwrap_or(255));
-                visual=Visual::Picture(ui::Image::svg(svg.replace("currentColor",&fill).as_bytes()).map_err(|e|format!("SVG geometry: {e:?}"))?);
+                let data=ruvue_runtime::view::svg::painted(&svg,channels(vector_ink).unwrap_or(255));
+                visual=Visual::Picture(ui::Image::svg(data.as_bytes()).map_err(|e|format!("SVG geometry: {e:?}"))?);
                 Some(svg)
             }else{None};
             let vector_template=resolved_svg.as_deref().or(t.vector);

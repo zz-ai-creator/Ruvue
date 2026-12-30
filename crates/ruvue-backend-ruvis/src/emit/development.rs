@@ -383,7 +383,7 @@ impl Program {
                     );
                 }
                 if let Some(svg) = &link.vector {
-                    style["svg"] = json!(svg.replace("currentColor", &s.svg_color()));
+                    style["svg"] = json!(s.paint_svg(svg));
                 }
                 let bytes: Arc<str> = serde_json::to_string(&style)
                     .map_err(|e| e.to_string())?

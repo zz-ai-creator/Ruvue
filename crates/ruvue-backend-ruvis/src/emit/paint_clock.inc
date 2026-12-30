@@ -45,8 +45,8 @@ impl PaintTarget {
             Self::Panel(r) => Some(Visual::Panel(ink, *r)),
             Self::Text(text, size, weight) => Some(Visual::Text(text.clone(), *size, *weight, ink)),
             Self::Vector(svg) => {
-                let fill = format!("#{:08x}", channels(ink)?);
-                ui::Image::svg(svg.replace("currentColor", &fill).as_bytes())
+                let data = ruvue_runtime::view::svg::painted(svg, channels(ink)?);
+                ui::Image::svg(data.as_bytes())
                     .ok()
                     .map(Visual::Picture)
             }

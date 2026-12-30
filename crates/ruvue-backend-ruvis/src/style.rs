@@ -4685,11 +4685,21 @@ impl Style {
             .clone()
             .unwrap_or_else(|| "ui::Ink::Rgb(0x757575)".to_owned())
     }
+    fn svg_rgba(&self) -> u32 {
+        self.text_alpha
+            .unwrap_or_else(|| (self.color.unwrap_or(0) << 8) | 255)
+    }
+    pub(crate) fn paint_svg(&self, template: &str) -> String {
+        ruvue_view::svg::painted(template, self.svg_rgba())
+    }
+    #[cfg(test)]
     pub(crate) fn svg_color(&self) -> String {
-        self.text_alpha.map_or_else(
-            || format!("#{:06x}", self.color.unwrap_or(0x000000)),
-            |v| format!("#{v:08x}"),
-        )
+        let rgba = self.svg_rgba();
+        if self.text_alpha.is_some() {
+            format!("#{rgba:08x}")
+        } else {
+            format!("#{:06x}", rgba >> 8)
+        }
     }
     pub fn text_ink(&self) -> String {
         self.text_alpha.map_or_else(

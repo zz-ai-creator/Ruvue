@@ -78,6 +78,19 @@ pub fn host(messages: impl Iterator<Item = Value>) -> Value {
         let source = id.split_once('+').map(|(scheme, _)| scheme);
         let mut record = json!({"name":target,"version":version,"source":source,
             "matchesCli":if FRAMEWORK.contains(&name.as_str()) {version.map(|v|v==CLI)} else {None}});
+        // Generated hosts publish their local API as a library named
+        // "ruvue". Its package version belongs to the executable.
+        if target == "ruvue"
+            && msg["target"]["src_path"]
+                .as_str()
+                .is_some_and(|path| path.rsplit(['/', '\\']).next() == Some("ruvue_api.rs"))
+            && id.rsplit_once('#').is_some_and(|(_, tail)| {
+                tail.split_once('@').is_some_and(|(pkg, _)| pkg != "ruvue")
+            })
+        {
+            record["kind"] = json!("generated-facade");
+            record["matchesCli"] = Value::Null;
+        }
         if matches!(target, "skia_safe" | "skia_bindings") {
             record["features"] = msg["features"].clone();
             record["complexScripts"] = json!(msg["features"].as_array().map(|fs| {
@@ -137,6 +150,23 @@ pub fn host(messages: impl Iterator<Item = Value>) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn generated_api_is_not_a_framework_version() {
+        let sample = |pkg: &str, path: &str| {
+            let msg = json!({"reason":"compiler-artifact",
+                "package_id":format!("path+file:///tmp/host#{pkg}@0.0.0"),
+                "target":{"name":"ruvue","src_path":path}});
+            host([msg].into_iter())["packages"][0].clone()
+        };
+        for path in ["host/ruvue_api.rs", "host\\ruvue_api.rs"] {
+            let api = sample("ruvue-host", path);
+            assert_eq!(api["kind"], "generated-facade");
+            assert!(api["matchesCli"].is_null());
+            assert_eq!(api["version"], "0.0.0");
+            assert_eq!(sample("ruvue", path)["matchesCli"], false);
+        }
+        assert_eq!(sample("ruvue", "src/lib.rs")["matchesCli"], false);
+    }
     #[test]
     fn lock_candidates_do_not_imply_a_host_version() {
         let doc = r#"[[package]]

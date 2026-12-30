@@ -144,9 +144,40 @@ pub fn template(raw: &str, d: &str) -> Result<String, &'static str> {
         b.x, b.y, b.w, b.h
     ))
 }
+/// Apply a packed RGBA value to the canonical single-path template.
+/// SVG 1.1 readers accept RGB paint and a separate fill opacity. Passing
+/// CSS eight-digit hex to those readers can silently select black.
+pub fn painted(template: &str, rgba: u32) -> String {
+    let rgb = rgba >> 8;
+    let a = rgba as u8;
+    if a == 255 {
+        template.replace("currentColor", &format!("#{rgb:06x}"))
+    } else {
+        let opacity = f32::from(a) / 255.;
+        template.replace(
+            r#"fill="currentColor""#,
+            &format!(r##"fill="#{rgb:06x}" fill-opacity="{opacity}""##),
+        )
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn vector_paint_round_trips_all_alpha_values() {
+        let svg = template("0 0 16 16", "M0 0H16V16Z").unwrap();
+        for a in 0..=255 {
+            let painted = painted(&svg, 0x03a8ef00 | a);
+            assert!(painted.contains(r##"fill="#03a8ef""##));
+            assert!(!painted.contains("currentColor"));
+            let opacity = painted
+                .split_once("fill-opacity=\"")
+                .map(|(_, v)| v.split('"').next().unwrap().parse::<f32>().unwrap());
+            assert_eq!(opacity.is_none(), a == 255);
+            assert_eq!((opacity.unwrap_or(1.) * 255.).round() as u32, a);
+        }
+    }
     #[test]
     fn motion_preserves_contours_and_normalizes_relative_segments() {
         let paths = motion_paths("M3 6 l6 3 q3 6 9 0 Z M12 9 c3 3 6 3 9 0").unwrap();

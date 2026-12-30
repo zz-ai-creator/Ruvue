@@ -3605,7 +3605,7 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
                 node.visual(style)
             };
             if let Some(svg) = &link.vector {
-                let data = svg.replace("currentColor", &style.svg_color());
+                let data = style.paint_svg(svg);
                 visual = format!(
                     "{{static IMAGE:std::sync::OnceLock<ui::Image>=std::sync::OnceLock::new(); Visual::Picture(IMAGE.get_or_init(||ui::Image::svg({data:?}.as_bytes()).expect(\"validated vector\")).clone())}}"
                 );
