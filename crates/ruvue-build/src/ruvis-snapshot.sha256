@@ -92,7 +92,7 @@ efed0828853222d8e0535be8b2dd177b6193273c907c24310208a60d8b485b02  crates/ruvis/s
 5d845778a50d235bceb43493a9ff7fee489f4c243480e78123821dbba19ad96c  crates/ruvis/src/ui/command.rs
 ab744dea47ac92239fac459b4cfce17481b2a6eed1ffd2d36182a54a88cad3d0  crates/ruvis/src/ui/composition.rs
 94b6726f6d55f5691da2405063058eb260e2d21b0560ecde53a88cacd33e0d23  crates/ruvis/src/ui/contract.rs
-72c3f761415bdbf58eb88b430365924e0b5e642e93ce76462b379cfe679d777d  crates/ruvis/src/ui/devices.rs
+16477a9da03a3a941d42c318012a35a81e763d1642188761464f17a54affcbe9  crates/ruvis/src/ui/devices.rs
 7481cbec3978c73b4f2d36c1f706a6e9e4fd69b7cf20e2a621fad9d9c0399b28  crates/ruvis/src/ui/drag_effects.rs
 99625b0d327a184549823adf9f8c8eeb892dd5b4a789b667dd3012692f11cdfc  crates/ruvis/src/ui/drawing.rs
 df04e9249a318ab51c6cc2b0d4b4325d1d5c80c750c0d5335b3218c81e63531a  crates/ruvis/src/ui/drawing/effects.rs
@@ -145,7 +145,7 @@ a6b205029002d86a210903c6658529b2d04ac3b8f388f6cccbf7d82302af9c7b  crates/ruvis/s
 2bbad8ea0e9acbf82c96c637b026af4d0952f847c742ca26a224cce7118c0995  crates/ruvis/src/ui/rows/patches.rs
 d1c231fe340fa783698a0d09b93115d316d47046acf41f4dad6829715fd8a560  crates/ruvis/src/ui/runs.rs
 0c183853b52309b1e8bcffffe963fd88696b1874528eeac2b09cbfbd89f26b7a  crates/ruvis/src/ui/scroll.rs
-a2fc2f275dd093136c8449e441e4d5b1dafe4181f8a27578f82ab413d4d2542e  crates/ruvis/src/ui/selection.rs
+10f86dfa1769fcfb25b8b291ec923d247bebb015fd6ec44cf5ea4658236cada6  crates/ruvis/src/ui/selection.rs
 029cfee30126c0f4de00c9c91a91c715062e5a2edb9adcd488566dfaf1b8d802  crates/ruvis/src/ui/skia_cpu.rs
 b9755ec4121ee00fbba86b08f495a732519ca8b0a0553a8f46d73c3611864bb4  crates/ruvis/src/ui/skia_cpu/chord.rs
 42ac9ae7c6b873666e434d699ab0a6056ec2e6f48e876c1af7bb19747ca057cd  crates/ruvis/src/ui/skia_cpu/contour.rs
