@@ -65,6 +65,7 @@ pub struct RendererFeatures {
     pub backdrop_focus: bool,
     pub overlay_pixel_snap: bool,
     pub device_pixel_grid: bool,
+    pub page_pixel_grid: bool,
     pub overlay_gap: bool,
     pub focus_eligibility: bool,
     pub clip_polygon: bool,
@@ -386,6 +387,10 @@ impl RendererFeatures {
                 r#"/* @device_grid */ return Err("Renderer does not support device-pixel-grid".into())"#,
                 "Scene::with_device_grid",
             ));
+        }
+        if self.page_pixel_grid && source.contains("/* @page_grid */") {
+            source =
+                Cow::Owned(source.replace("/* @page_grid */ Scene::new", "Scene::with_page_grid"));
         }
         if source.contains("@max_height_channel") && self.motion_max_height {
             source = Cow::Owned(
@@ -1562,6 +1567,29 @@ fn standard_input_respects_borrowed_preview_templates() {
             output.contains("impl Template {"),
             declaration == "struct Live {}"
         );
+    }
+}
+
+#[test]
+fn preview_grid_capabilities_are_independent() {
+    let host = r#"if device {
+        /* @device_grid */ return Err("Renderer does not support device-pixel-grid".into())
+    } else {
+        /* @page_grid */ Scene::new
+    }"#;
+    for device_pixel_grid in [false, true] {
+        for page_pixel_grid in [false, true] {
+            let features = RendererFeatures {
+                device_pixel_grid,
+                page_pixel_grid,
+                ..Default::default()
+            };
+            let code = features.assemble(host);
+            assert_eq!(code.contains("Scene::with_device_grid"), device_pixel_grid);
+            assert_eq!(code.contains("Scene::with_page_grid"), page_pixel_grid);
+            assert_eq!(code.contains("Scene::new"), !page_pixel_grid);
+            assert_eq!(code.contains("return Err"), !device_pixel_grid);
+        }
     }
 }
 

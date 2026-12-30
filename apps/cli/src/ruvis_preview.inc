@@ -79,7 +79,7 @@ impl Preview {
         let create = if device_grid {
             /* @device_grid */ return Err("Renderer does not support device-pixel-grid".into())
         } else {
-            Scene::new
+            /* @page_grid */ Scene::new
         };
         let scene = create(dim("width", SIZE.0), dim("height", SIZE.1), scale)
             .map_err(|e| format!("Invalid surface: {e:?}"))?;

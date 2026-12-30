@@ -89,7 +89,10 @@ For DPI comparisons, record the browser setup and select the corresponding
 label baselines use the logical pixel grid, as with page-only DPR emulation
 at 100% system scale. With `"device"`, borders, snapped viewports and painted
 label metrics use the display grid. This requires Ruvis `device-pixel-grid=1`.
-Neither option changes the surface size, media queries or editor metrics.
+With Ruvis `page-pixel-grid=1`, logical previews also measure web editor
+columns, line metrics and horizontal scrolling while typing on the page grid.
+Glyphs still render at the target resolution. Neither option changes the
+surface size or media queries.
 The headless preview defaults to the logical grid. Older previews combined
 device-width borders with logical label metrics. Keep their results separate,
 especially at fractional scale. This choice does not change desktop windows.
