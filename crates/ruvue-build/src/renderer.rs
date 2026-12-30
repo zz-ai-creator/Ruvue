@@ -8,7 +8,7 @@ use std::{
 };
 
 pub const RUVIS_REV: &str =
-    "sha256:c3e41b7bacfd37be392d5559c3870eccc0509dd24f4fda26ab1f7e614cc5a052";
+    "sha256:2be5b422371c1a89bf51298e0b98eafc689c80f86cfcc8d4b72919b7ffb5eee8";
 pub const RUVIS_GIT: &str = "https://github.com/zz-ai-creator/Ruvis.git";
 
 /// The development backend is not yet a published revision. Pin its source
