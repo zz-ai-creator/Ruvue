@@ -10,6 +10,14 @@ fn web_intersection(scene:&Scene,h:Handle,rect:ruvue_runtime::app::DomRect,root:
     record.root_bounds=root;
     record
 }
+struct ElementAnimation {
+    instance:u64,
+    scope:u64,
+    clock:ui::ClockId,
+    paused:bool,
+    // Handles from the options API stay readable and replayable after completion.
+    replay:Option<(ui::MotionTrack,ui::MotionTiming)>,
+}
 #[derive(Default)]
 struct WebEffects {
     paths:BTreeMap<u32,ui::canvas::PathBuilder>,
@@ -19,7 +27,7 @@ struct WebEffects {
     scroll_origins:BTreeMap<u64,[f64;2]>,
     directions:BTreeMap<u64,([usize;2],ruvue_runtime::app::SelectionDirection)>,
     observations:BTreeMap<u32,(u64,ruvue_runtime::app::LayoutSubscription)>,
-    animations:BTreeMap<u32,(u64,ui::ClockId,u64,bool)>,
+    animations:BTreeMap<u32,ElementAnimation>,
 }
 impl WebEffects {
     fn presented(&mut self,live:&Live,scene:&Scene,app:&ruvue_runtime::app::Host)->bool{
@@ -95,38 +103,66 @@ impl WebEffects {
     }
     fn apply(&mut self,instance:u64,h:Handle,scene:&mut Scene,op:ruvue_runtime::app::WebOp)->ruvue_runtime::app::WebValue{
         use ruvue_runtime::app::{WebOp as W,WebValue as V,WebError};
-        if matches!(op,W::Animate(..)){
+        use ruvue_runtime::app::{AnimationFrames as Frames,AnimationFill};
+        if matches!(op,W::Animate(..)|W::AnimateWithOptions(..)){
             if self.observations.len()+self.animations.len()>=512||self.serial==u32::MAX{return V::Failure(WebError::ResourceLimit)}
             self.serial+=1;
         }
         match op{
             W::Observe(..)|W::ReadObservation(_)=>self.observation(instance,op),
-            W::Animate(frames,duration,scope)=>{
-                if !(2..=128).contains(&frames.len()){return V::Missing}
-                let segments=(frames.len()-1) as f64;
-                if frames.iter().any(|k|!(0.0..=1.0).contains(&k.opacity)){return V::Missing}
-                let track=ui::MotionTrack{property:ui::MotionProperty::Opacity,frames:frames.into_iter().enumerate().map(|(i,k)|
-                    ui::MotionKey{offset:i as f64/segments,value:ui::MotionValue::Scalar(k.opacity),easing:ui::Easing::Linear}).collect()};
-                let timing=ui::MotionTiming{duration:std::time::Duration::from_millis(duration.into()),fill:ui::MotionFill::None,layer:(1<<31)+1+self.serial%0x3fff_ffff,..Default::default()};
-                let Ok(clock)=scene.play_motion(h,&[track],timing) else{return V::Missing};
-                self.animations.insert(self.serial,(instance,clock,scope,false));
+            W::Animate(..)|W::AnimateWithOptions(..)=>{
+                let (frames,duration,fill,scope,managed)=match op{
+                    W::Animate(f,d,s)=>(Frames::Opacity(f),d,AnimationFill::None,s,false),
+                    W::AnimateWithOptions(f,o)=>(f,o.duration_ms,o.fill,0,true),
+                    _=>unreachable!()
+                };
+                let (property,values):(_,Vec<_>)=match frames{
+                    Frames::Opacity(f)=>{
+                        if !(2..=128).contains(&f.len())||f.iter().any(|k|!(0.0..=1.0).contains(&k.opacity)){return V::Missing}
+                        (ui::MotionProperty::Opacity,f.into_iter().map(|k|ui::MotionValue::Scalar(k.opacity)).collect())
+                    }
+                    Frames::RotateDegrees(f)=>{
+                        if !(2..=128).contains(&f.len())||f.iter().any(|v|!v.is_finite()){return V::Missing}
+                        (ui::MotionProperty::Transform,f.into_iter().map(|v|ui::MotionValue::Transform(vec![ui::MotionTransform::Rotate(v.to_radians())])).collect())
+                    }
+                };
+                let segments=(values.len()-1) as f64;
+                let track=ui::MotionTrack{property,frames:values.into_iter().enumerate().map(|(i,value)|
+                    ui::MotionKey{offset:i as f64/segments,value,easing:ui::Easing::Linear}).collect()};
+                let fill=match fill{AnimationFill::None=>ui::MotionFill::None,AnimationFill::Forwards=>ui::MotionFill::Forwards};
+                let timing=ui::MotionTiming{duration:std::time::Duration::from_millis(duration.into()),fill,layer:(1<<31)+1+self.serial%0x3fff_ffff,..Default::default()};
+                let Ok(clock)=scene.play_motion(h,std::slice::from_ref(&track),timing) else{return V::Missing};
+                self.animations.insert(self.serial,ElementAnimation{instance,clock,scope,paused:false,replay:managed.then_some((track,timing))});
                 V::Number(self.serial.into())
             }
-            W::AnimationTime(id)|W::AnimationPaused(id)=>{
-                let Some(&(owner,clock,_,paused))=self.animations.get(&id) else{return V::Missing};
-                if owner!=instance{return V::Missing}
-                if matches!(op,W::AnimationPaused(_)){return V::Bool(paused)}
-                scene.sample_motion(clock).map(|m|V::Number(m.elapsed.as_secs_f64()*1000.)).unwrap_or(V::Missing)
+            W::AnimationTime(id)|W::AnimationPaused(id)|W::AnimationState(id)=>{
+                let Some(a)=self.animations.get(&id).filter(|a|a.instance==instance) else{return V::Missing};
+                let Some(m)=scene.sample_motion(a.clock) else{return V::Missing};
+                if matches!(op,W::AnimationPaused(_)){return V::Bool(a.paused)}
+                if matches!(op,W::AnimationState(_)){
+                    return V::Text(if m.phase==ui::MotionPhase::After{"finished"}else if a.paused{"paused"}else{"running"}.into())
+                }
+                let time=a.replay.as_ref().map_or(m.elapsed,|(_,t)|m.elapsed.min(t.duration));
+                V::Number(time.as_secs_f64()*1000.)
+            }
+            W::FinishAnimation(id)=>{
+                let Some(a)=self.animations.get_mut(&id).filter(|a|a.instance==instance) else{return V::Bool(false)};
+                V::Bool(scene.finish_motion(a.clock).is_ok())
             }
             W::PauseAnimation(id,paused)=>{
-                let Some((owner,clock,_,state))=self.animations.get_mut(&id) else{return V::Bool(false)};
-                if *owner!=instance||scene.pause_motion(*clock,paused).is_err(){return V::Bool(false)}
-                *state=paused;
+                let Some(a)=self.animations.get_mut(&id).filter(|a|a.instance==instance) else{return V::Bool(false)};
+                if !paused&&scene.sample_motion(a.clock).is_some_and(|m|m.phase==ui::MotionPhase::After){
+                    let Some((track,timing))=&a.replay else{return V::Bool(false)};
+                    let Ok(clock)=scene.play_motion(h,std::slice::from_ref(track),*timing) else{return V::Bool(false)};
+                    scene.cancel_motion(a.clock,ui::MotionCancel::Restore);
+                    a.clock=clock;
+                }else if scene.pause_motion(a.clock,paused).is_err(){return V::Bool(false)}
+                a.paused=paused;
                 V::Bool(true)
             }
             W::CancelAnimation(id)=>{
-                let Some(&(owner,clock,_,_))=self.animations.get(&id) else{return V::Bool(false)};
-                if owner!=instance{return V::Bool(false)}
+                let Some(a)=self.animations.get(&id).filter(|a|a.instance==instance) else{return V::Bool(false)};
+                let clock=a.clock;
                 self.animations.remove(&id);
                 V::Bool(scene.cancel_motion(clock,ui::MotionCancel::Restore))
             }

@@ -57,9 +57,9 @@ fn web_preedit_selection(editor:&ui::Editor)->Option<[usize;2]> {
 impl Bridge {
     // @editor_assign_api
     fn service_web(&self,live:&mut Live,scene:&mut Scene)->bool{
-        self.effects.borrow_mut().animations.retain(|_,(instance,id,_,_)|{
-            if live.by_instance(*instance).is_none()||scene.sample_motion(*id).is_none_or(|s|s.phase==ui::MotionPhase::After){
-                scene.cancel_motion(*id,ui::MotionCancel::Restore);
+        self.effects.borrow_mut().animations.retain(|_,a|{
+            if live.by_instance(a.instance).is_none()||scene.sample_motion(a.clock).is_none_or(|s|a.replay.is_none()&&s.phase==ui::MotionPhase::After){
+                scene.cancel_motion(a.clock,ui::MotionCancel::Restore);
                 return false
             }
             true
@@ -111,9 +111,9 @@ impl Bridge {
                     return V::Bool(true)
                 }
                 W::ReleaseAnimations(owner)=>{
-                    self.effects.borrow_mut().animations.retain(|_,(_,clock,scope,_)|{
-                        if *scope!=*owner||*owner==0{return true}
-                        scene.cancel_motion(*clock,ui::MotionCancel::Restore);
+                    self.effects.borrow_mut().animations.retain(|_,a|{
+                        if a.scope!=*owner||*owner==0{return true}
+                        scene.cancel_motion(a.clock,ui::MotionCancel::Restore);
                         self.web_dirty.set(true);
                         false
                     });
@@ -225,8 +225,8 @@ impl Bridge {
                 if ok{self.web_dirty.set(true)}
                 return V::Bool(ok)
             }
-            if matches!(op,W::Observe(..)|W::ReadObservation(_)|W::AnimationTime(_)|W::AnimationPaused(_)|W::Animate(..)|W::PauseAnimation(..)|W::CancelAnimation(_)){
-                let read=matches!(op,W::AnimationTime(_)|W::AnimationPaused(_)|W::ReadObservation(_));
+            if matches!(op,W::Observe(..)|W::ReadObservation(_)|W::AnimationTime(_)|W::AnimationPaused(_)|W::AnimationState(_)|W::Animate(..)|W::AnimateWithOptions(..)|W::FinishAnimation(_)|W::PauseAnimation(..)|W::CancelAnimation(_)){
+                let read=matches!(op,W::AnimationTime(_)|W::AnimationPaused(_)|W::AnimationState(_)|W::ReadObservation(_));
                 let result=self.effects.borrow_mut().apply(instance,h,scene,op);
                 if !read&&matches!(result,V::Number(_)|V::Bool(true)){self.web_dirty.set(true)}
                 return result

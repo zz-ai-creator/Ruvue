@@ -50,6 +50,10 @@ pub enum WebOp {
     Unobserve(u32),
     ReadObservation(u32),
     Animate(Vec<OpacityKeyframe>, u32, u64),
+    #[serde(skip_deserializing)]
+    AnimateWithOptions(AnimationFrames, AnimationOptions),
+    FinishAnimation(u32),
+    AnimationState(u32),
     AnimationTime(u32),
     AnimationPaused(u32),
     ReleaseAnimations(u64),

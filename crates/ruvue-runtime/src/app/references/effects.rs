@@ -269,6 +269,24 @@ impl Drop for LayoutObserver {
 pub struct OpacityKeyframe {
     pub opacity: f32,
 }
+/// A single property track, with equally spaced, linear keyframes.
+#[derive(Debug)]
+pub enum AnimationFrames {
+    Opacity(Vec<OpacityKeyframe>),
+    /// CSS transform: rotate(angle), in degrees. Replaces the transform list.
+    RotateDegrees(Vec<f32>),
+}
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub enum AnimationFill {
+    #[default]
+    None,
+    Forwards,
+}
+#[derive(Debug, Default, Clone, Copy)]
+pub struct AnimationOptions {
+    pub duration_ms: u32,
+    pub fill: AnimationFill,
+}
 pub struct WebAnimation {
     target: WebElement,
     id: u32,
@@ -284,6 +302,7 @@ impl Drop for WebAnimation {
 pub enum PlaybackState {
     Running,
     Paused,
+    Finished,
 }
 impl WebAnimation {
     pub fn current_time(&self) -> Option<f64> {
@@ -294,15 +313,19 @@ impl WebAnimation {
         }
     }
     pub fn play_state(&self) -> Option<PlaybackState> {
-        if let WebValue::Bool(paused) = self.target.call(WebOp::AnimationPaused(self.id)) {
-            Some(if paused {
-                PlaybackState::Paused
-            } else {
-                PlaybackState::Running
-            })
-        } else {
-            None
+        match self.target.call(WebOp::AnimationState(self.id)) {
+            WebValue::Text(state) => match state.as_str() {
+                "finished" => Some(PlaybackState::Finished),
+                "paused" => Some(PlaybackState::Paused),
+                "running" => Some(PlaybackState::Running),
+                _ => None,
+            },
+            _ => None,
         }
+    }
+    /// Hold the clock at its end. Only forwards fill keeps the final style.
+    pub fn finish(&self) -> bool {
+        self.target.test(WebOp::FinishAnimation(self.id))
     }
     pub fn pause(&self) -> bool {
         self.target.test(WebOp::PauseAnimation(self.id, true))
@@ -369,7 +392,18 @@ impl WebElement {
         frames: impl Into<Vec<OpacityKeyframe>>,
         duration_ms: u32,
     ) -> Option<WebAnimation> {
-        if let WebValue::Number(n) = self.call(WebOp::Animate(frames.into(), duration_ms, 0)) {
+        self.start_animation(WebOp::Animate(frames.into(), duration_ms, 0))
+    }
+    /// Play 2–128 finite values. Dropping or cancelling the handle restores the base style.
+    pub fn animate_with_options(
+        &self,
+        frames: AnimationFrames,
+        options: AnimationOptions,
+    ) -> Option<WebAnimation> {
+        self.start_animation(WebOp::AnimateWithOptions(frames, options))
+    }
+    fn start_animation(&self, op: WebOp) -> Option<WebAnimation> {
+        if let WebValue::Number(n) = self.call(op) {
             Some(WebAnimation {
                 target: self.clone(),
                 id: n as u32,

@@ -53,6 +53,69 @@ fn invoke(dir: &Path, args: &[&str], success: bool) -> Value {
 }
 
 #[test]
+fn native_finish_holds_only_the_selected_transform_until_cancel() {
+    use serde_json::json;
+    let f = Fixture::new();
+    fs::write(
+        f.0.join("Counter.rv"),
+        r#"<template><window width="320px" height="220px">
+        <button id="box" style="width:80px;height:40px" :data-state="result">Box</button>
+        <button @click="finish()">Finish</button>
+        <button @click="restore()">Restore</button>
+        </window></template>
+<script lang="rust">
+#[derive(Default)]
+struct State { job: Option<app::WebAnimation>, result: String }
+impl State {
+    fn finish(&mut self, tasks:&mut Tasks<Self>) {
+        use app::{AnimationFrames::RotateDegrees, AnimationFill, AnimationOptions, PlaybackState};
+        let el = tasks.host().document().get_element_by_id("box").unwrap();
+        let opts = AnimationOptions { duration_ms: 150, fill: AnimationFill::Forwards };
+        assert!(el.animate_with_options(RotateDegrees(vec![0.]), opts).is_none());
+        assert!(el.animate_with_options(RotateDegrees(vec![0., f32::NAN]), opts).is_none());
+        let fade = el.animate([app::OpacityKeyframe{opacity:1.},app::OpacityKeyframe{opacity:0.8}],1000).unwrap();
+        assert!(fade.pause());
+        let job = el.animate_with_options(RotateDegrees(vec![0.,90.]), opts).unwrap();
+        assert!(job.finish());
+        assert_eq!(job.play_state(), Some(PlaybackState::Finished));
+        assert_eq!(job.current_time(), Some(150.));
+        assert_eq!(fade.play_state(), Some(PlaybackState::Paused));
+        assert!(fade.cancel());
+        self.job = Some(job);
+        self.result = "held".into();
+    }
+    fn restore(&mut self) {
+        let job = self.job.take().unwrap();
+        assert_eq!(job.current_time(), Some(150.));
+        assert!(job.play());
+        assert_eq!(job.play_state(), Some(app::PlaybackState::Running));
+        assert!(job.finish() && job.cancel());
+        assert!(!job.finish());
+        self.result = "restored".into();
+    }
+}
+</script>"#,
+    )
+    .unwrap();
+    let steps = json!([
+        {"assertBounds":{"label":"Box","width":80,"height":40}},
+        {"click":"Finish"},
+        {"assertDataAttribute":{"id":"box","name":"data-state","value":"held"}},
+        {"advanceMs":500},
+        {"assertBounds":{"label":"Box","width":40,"height":80}},
+        {"click":"Restore"},
+        {"assertDataAttribute":{"id":"box","name":"data-state","value":"restored"}},
+        {"assertBounds":{"label":"Box","width":80,"height":40}}
+    ]);
+    fs::write(f.0.join("steps.json"), steps.to_string()).unwrap();
+    invoke(
+        &f.0,
+        &["test", "Counter.rv", "--scenario", "steps.json"],
+        true,
+    );
+}
+
+#[test]
 fn native_data_attribute_observes_callback_state_without_visible_text() {
     let f = Fixture::new();
     fs::write(

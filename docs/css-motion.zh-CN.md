@@ -1,5 +1,11 @@
 # CSS 动画与过渡
 
+在 Rust 中可调用 `element.animate_with_options`，传入 `app::AnimationFrames::RotateDegrees(vec![0., 90.])`
+或 `app::AnimationFrames::Opacity(frames)`，以及 `app::AnimationOptions { duration_ms: 150, fill: app::AnimationFill::Forwards }`。
+旋转替换 CSS 变换列表。两种轨道都接收 2 至 128 个等距有限数值，采用线性插值，透明度限定为 0 至 1。
+保留返回的句柄就能控制该动画。`finish()` 仅将当前时钟移到终点，`play()` 可从头播放已结束的动画。
+取消或丢弃句柄会恢复基础样式。默认填充为 `None`，依赖 Ruvis 的 `motion-finish` 第 1 版。
+
 将状态留在组件，时长和中间帧交给 CSS。点一次按钮再于 80ms 反向，方块从 8px 返回，耗时 80ms。第二段可以替换第一段的脚本，模板和样式共用。
 
 ```html

@@ -1,5 +1,13 @@
 # CSS animation and transitions
 
+For an imperative Rust effect, pass `app::AnimationFrames::RotateDegrees(vec![0., 90.])` or
+`app::AnimationFrames::Opacity(frames)` and `app::AnimationOptions { duration_ms: 150, fill: app::AnimationFill::Forwards }`
+to `element.animate_with_options`. Rotation replaces the CSS transform list. Both tracks take
+2–128 equally spaced finite values with linear interpolation. Opacity must be in 0–1.
+Keep the returned handle while the effect is needed. `finish()` seeks just that clock to its end,
+`play()` restarts a finished effect, and cancellation or dropping the handle restores the base style.
+The default fill is `None`. This API requires Ruvis `motion-finish` revision 1.
+
 Keep state in the component and express timing in CSS. Reverse at 80ms and the tile returns from 8px in 80ms. To use TypeScript, replace only the Rust script with the second block.
 
 ```html
