@@ -27,8 +27,57 @@ pub fn contract(mut e: Box<dyn ScriptEngine>) {
             .contains("broken")
     );
     assert_eq!(e.eval("1+2").unwrap(), 3.encode());
+    pixel_contract(e.as_mut());
     projection_contract(e.as_mut());
     setup_contract(e);
+}
+
+fn pixel_contract(engine: &mut dyn ScriptEngine) {
+    use ruvue_runtime::app::{Host, Viewport, WebOp, WebValue};
+    let host = Host::default();
+    host.present(Viewport::default());
+    host.install(engine).unwrap();
+    let (tx, rx) = std::sync::mpsc::channel();
+    host.wake_ui(move || {
+        let _ = tx.send(());
+    });
+    let ui = std::thread::spawn(move || {
+        let mut saved = None;
+        for _ in 0..4 {
+            rx.recv_timeout(Duration::from_secs(3)).unwrap();
+            assert!(host.service_web(|id, op| {
+                assert_eq!(id, 7);
+                match op {
+                    WebOp::PutImageData(image, [-1, 0]) => {
+                        assert_eq!(image.data, [255, 129, 33, 255]);
+                        saved = Some(image);
+                        WebValue::Bool(true)
+                    }
+                    WebOp::GetImageData([-1, 0], [1, 1]) => WebValue::Pixels(saved.take().unwrap()),
+                    _ => panic!("unexpected pixel request"),
+                }
+            }));
+        }
+    });
+    engine.eval(r#"
+        (() => {
+            const p = __rvPixels, args = ["7",-1,0,1,1];
+            if (p(...args,new Uint8Array(3)) || p("7",0,0,1024,1024)) throw Error("bounds");
+            let last;
+            for (const offset of [1,4]) {
+                const bytes = new Uint8Array(12);
+                bytes.set([255,129,33,255],offset);
+                const view = offset === 4 ? new Uint32Array(bytes.buffer,offset,1) : bytes.subarray(offset,offset+4);
+                if (!p(...args,view)) throw Error("upload");
+                bytes.fill(0);
+                const read = new Uint8Array(p(...args));
+                if (read.join() !== "255,129,33,255" || (last && last[0] !== 9)) throw Error("ownership");
+                read[0] = 9;
+                last = read;
+            }
+        })()
+    "#).unwrap();
+    ui.join().unwrap();
 }
 
 fn setup_contract(mut engine: Box<dyn ScriptEngine>) {

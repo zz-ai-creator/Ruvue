@@ -16,7 +16,18 @@ class Path2D{
     bezierCurveTo(x,y,u,v,a,b){return finite(x,y,u,v,a,b)&&this.#command({cubic:[[x,y],[u,v],[a,b]]})}
     closePath(){return this.#command("close")}
 }
+const windowFunctions={
+    getComputedStyle: el => web(tokenOf(el),"style"),
+    setTimeout: (fn, ms) => timer(fn, ms, false),
+    setInterval: (fn, ms) => timer(fn, ms, true),
+    clearTimeout: clearPublic,
+    clearInterval: clearPublic
+};
 const defaultView=Object.freeze({
+    ...windowFunctions,
+    get document(){return document},
+    get self(){return defaultView},
+    get window(){return defaultView},
     ...environmentEvents(["resize","focus","blur"],()=>{
         const v=call("viewport"),focused=environment()?.focused;
         return {resize:v?.logical.join(","),focus:focused,blur:focused==null?null:!focused}

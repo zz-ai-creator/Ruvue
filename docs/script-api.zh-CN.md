@@ -2,7 +2,11 @@
 
 [English](script-api.md) · [文档](README.zh-CN.md) · [宿主操作示例](guide/script-host.zh-CN.md)
 
-使用 `ruvue api --json` 或 `ruvue api querySelector --json` 查看能力级别。对照 [CLI 清单](reference/capabilities.json) 和 [TypeScript 声明](../types/ruvue.d.ts) 核对可用成员。纯 Rust 无需 VM。JS 和 TS 从 `ruvue/host` 显式导入 document 和 getComputedStyle。
+使用 `ruvue api --json` 或 `ruvue api querySelector --json` 查看能力级别。对照 [CLI 清单](reference/capabilities.json) 和 [TypeScript 声明](../types/ruvue.d.ts) 核对可用成员。纯 Rust 无需 VM。JS 和 TS 的 setup 可直接使用 `document`、`window`、`EventTarget`、几何构造器及计时器。显式导入的宿主接口使用同一作用域。
+
+通过 `ruvue capabilities --json` 中的 `scriptHost.webGlobals` 查询支持的名称。TypeScript 浏览器类型库覆盖的范围更广，需要精确类型时可使用 `import type { WebGlobals } from "ruvue/host"`。组件内的裸名称与作用域内的 `globalThis` 共享本组件的监听器和计时器。满足 `self === window` 和 `window === document.defaultView`。VM 全局对象和窗口对象各自独立。原生操作继续通过模块导入。
+
+`Event.srcElement` 跟随 `target`。`returnValue = false` 与 `preventDefault()` 遵循同一取消规则。派发期间忽略 `initEvent()` 重置。m11 至 m44 只读展示二维变换的 4×4 表示。Canvas 纯色填充和描边支持 #rgb、#rrggbb 以及逗号分隔、整数颜色通道的 rgba。`createImageData(existing)` 分配相同尺寸的空白像素。参见 [WPT 验收范围](../tools/wpt/README.md)。
 
 | Rust | JS / TS | 结果与边界 |
 |---|---|---|

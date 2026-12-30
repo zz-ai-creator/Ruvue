@@ -710,6 +710,9 @@ fn failed_budget_and_unowned_trial_release_cannot_leak_across_revisions() {
         fn set(&mut self, _: &str, _: Value) -> Result<()> {
             unreachable!()
         }
+        fn register_pixels(&mut self, _: crate::app::PixelPort) -> Result<()> {
+            unreachable!()
+        }
         fn register(&mut self, _: &str, _: crate::HostFunction) -> Result<()> {
             unreachable!()
         }

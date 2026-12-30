@@ -57,7 +57,7 @@ impl ImageFormat {
 #[derive(Debug, Serialize)]
 pub struct CanvasBlob {
     pub format: ImageFormat,
-    #[serde(serialize_with = "rgba::serialize")]
+    #[serde(serialize_with = "blob_hex::serialize")]
     pub data: Vec<u8>,
 }
 impl CanvasBlob {
@@ -178,12 +178,11 @@ pub struct TextMetrics {
     pub actual_bounding_box_ascent: f32,
     pub actual_bounding_box_descent: f32,
 }
-/// Straight RGBA8. The script bridge uses a packed string, never a JSON number array.
-#[derive(Debug, Serialize, Deserialize)]
+/// Straight RGBA8. The binary bridge owns each upload snapshot and each readback.
+#[derive(Debug)]
 pub struct ImageData {
     pub width: u32,
     pub height: u32,
-    #[serde(with = "rgba")]
     pub data: Vec<u8>,
 }
 impl ImageData {
@@ -204,8 +203,8 @@ impl ImageData {
         Self::byte_len([self.width, self.height]) == Some(self.data.len())
     }
 }
-mod rgba {
-    use serde::{Deserialize, Deserializer, Serializer};
+mod blob_hex {
+    use serde::Serializer;
     const HEX: &[u8] = b"0123456789abcdef";
     pub fn serialize<S: Serializer>(data: &[u8], s: S) -> Result<S::Ok, S::Error> {
         let mut hex = String::with_capacity(data.len() * 2);
@@ -215,20 +214,62 @@ mod rgba {
         }
         s.serialize_str(&hex)
     }
-    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<u8>, D::Error> {
-        let text = String::deserialize(d)?;
-        if text.len() > super::WebChanges::MAX_PIXELS as usize * 8
-            || !text.len().is_multiple_of(2)
-            || !text.is_ascii()
-        {
-            return Err(serde::de::Error::custom("Invalid RGBA length"));
+}
+
+/// Dedicated ImageData transport. Only owned bytes cross the worker boundary.
+/// Trial revisions cannot read or mutate the live canvas.
+#[doc(hidden)]
+pub struct PixelPort {
+    pub(crate) host: Host,
+    pub(crate) trial: std::rc::Rc<std::cell::Cell<bool>>,
+}
+
+impl PixelPort {
+    pub fn transfer(
+        &self,
+        token: &str,
+        args: [f64; 4],
+        upload: bool,
+        snapshot: impl FnOnce(usize) -> Option<Vec<u8>>,
+    ) -> Option<Vec<u8>> {
+        if self.trial.get() || args.iter().any(|&n| n != f64::from(n as i32)) {
+            return None;
         }
-        (0..text.len())
-            .step_by(2)
-            .map(|i| u8::from_str_radix(&text[i..i + 2], 16).map_err(serde::de::Error::custom))
-            .collect()
+        let target = token.parse::<u64>().ok()?;
+        if target == 0 {
+            return None;
+        }
+        let [x, y, w, h] = args.map(|v| v as i32);
+        let size = [u32::try_from(w).ok()?, u32::try_from(h).ok()?];
+        let len = ImageData::byte_len(size)?;
+        let op = if upload {
+            let data = snapshot(len)?;
+            if data.len() != len {
+                return None;
+            }
+            WebOp::PutImageData(
+                ImageData {
+                    width: size[0],
+                    height: size[1],
+                    data,
+                },
+                [x, y],
+            )
+        } else {
+            WebOp::GetImageData([x, y], size)
+        };
+        match self.host.invoke(target, op) {
+            WebValue::Bool(true) if upload => Some(Vec::new()),
+            WebValue::Pixels(image)
+                if !upload && [image.width, image.height] == size && image.valid() =>
+            {
+                Some(image.data)
+            }
+            _ => None,
+        }
     }
 }
+
 pub struct CanvasRenderingContext2D(WebElement);
 
 /// Reusable window-local path. Geometry stays in the Ruvis path builder.

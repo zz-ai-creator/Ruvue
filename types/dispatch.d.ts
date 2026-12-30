@@ -20,6 +20,9 @@ declare module "ruvue/host" {
     readonly BUBBLING_PHASE: 3
     readonly type: string
     readonly target: EventTarget | null
+    readonly srcElement: EventTarget | null
+    returnValue: boolean
+    initEvent(type: string, bubbles?: boolean, cancelable?: boolean): void
     readonly currentTarget: EventTarget | null
     readonly bubbles: boolean
     readonly cancelable: boolean

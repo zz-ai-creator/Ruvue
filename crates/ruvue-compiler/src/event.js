@@ -48,8 +48,9 @@ function receiver(event,required){
     }
     return state;
 }
+function isTrusted(){return !!eventState(this).trusted}
 function trust(event){
-    Object.defineProperty(event,"isTrusted",{get(){return !!eventState(this).trusted},enumerable:true});
+    Object.defineProperty(event,"isTrusted",{get:isTrusted,enumerable:true});
 }
 function platform(name){
     const Ctor=Object.hasOwn(interfaces,name)?interfaces[name]:Event;
@@ -77,7 +78,21 @@ class Event {
     get cancelable(){return eventState(this).cancelable}
     get composed(){return eventState(this).composed}
     get target(){return eventState(this).target}
+    get srcElement(){return eventState(this).target}
     get currentTarget(){return eventState(this).currentTarget}
+    get returnValue(){return !eventState(this).canceled}
+    set returnValue(value){
+        const s=eventState(this);
+        if(!value)control(s,0,"preventDefault");
+    }
+    initEvent(type,bubbles=false,cancelable=false){
+        const s=eventState(this);
+        if(!arguments.length)throw TypeError("Missing event type");
+        const name=`${type}`;
+        if(s.path||s.control)return;
+        Object.assign(s,{type:name,bubbles:!!bubbles,cancelable:!!cancelable,
+            target:null,trusted:false,canceled:false,stopped:false,immediate:false});
+    }
     get eventPhase(){return eventState(this).phase}
     get timeStamp(){return eventState(this).timeStamp}
     get defaultPrevented(){return eventState(this).canceled}

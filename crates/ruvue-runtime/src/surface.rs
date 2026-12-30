@@ -3,7 +3,7 @@
 use std::sync::{Arc, Mutex, Weak};
 mod bitmap;
 use bitmap::Mailbox;
-pub use bitmap::{BitmapFrame, BitmapReader, BitmapWriter};
+pub use bitmap::{BitmapReader, BitmapWriter};
 
 type Callback = Box<dyn FnMut(Option<SurfaceTarget>) + Send>;
 

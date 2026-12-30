@@ -1473,6 +1473,25 @@ async function lifecycleContract(){
   writable.width=7
   assert.equal(writable.width,7)
   assert(Number.isFinite(new second.DOMMatrix().rotate(1e308).a))
+  {
+  const makeClock=vm.runInNewContext(source+"\n__newTimers", {__rvHost(){return "0"}})
+  const otherClock=makeClock()
+  let release, hits=0
+  const childGlobals=otherClock.scope(fn=>{release=fn}).globals
+  childGlobals.globalThis.addEventListener("probe",()=>hits++)
+  childGlobals.globalThis.setInterval(()=>{},50)
+  childGlobals.dispatchEvent(new childGlobals.Event("probe"))
+  assert.equal(hits,1)
+  release()
+  childGlobals.dispatchEvent(new childGlobals.Event("probe"))
+  assert.equal(hits,1)
+  assert.equal(otherClock.entries()[0].length,0)
+  const sibling=otherClock.scope().document.defaultView
+  const sibling2=makeClock().scope().document.defaultView
+  assert.equal(sibling.DOMMatrix.fromMatrix(new sibling2.DOMMatrix().translate(3,4)).e,3)
+  const invalid=Object.defineProperty(new second.DOMMatrix(),"m33",{value:2})
+  assert.throws(()=>second.DOMMatrix.fromMatrix(invalid),/2D/)
+  }
   const extended={a:2,label:"zoom"}
   assert.equal(new second.DOMMatrix().multiply(extended).a,2)
   assert.throws(()=>second.DOMMatrix.fromMatrix(Object.create({m13:2})),/Only a/)

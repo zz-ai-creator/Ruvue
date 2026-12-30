@@ -10,7 +10,7 @@ publish.workspace = true
 
 [dependencies]
 ruvue-runtime.workspace = true
-rquickjs = "=0.15.0"
+rquickjs = { version = "=0.15.0", features = ["array-buffer"] }
 
 [lints]
 workspace = true

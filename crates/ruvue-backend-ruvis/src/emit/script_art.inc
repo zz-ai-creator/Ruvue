@@ -372,7 +372,10 @@ impl Ports{
             W::StrokeStyle=>&state.stroke,
             _=>return None
         };
-        if let ui::canvas::Brush::Solid([r,g,b,_])=brush{Some(V::Text(format!("#{r:02x}{g:02x}{b:02x}")))}else{None}
+        if let ui::canvas::Brush::Solid([r,g,b,a])=brush{
+            Some(V::Text(if *a==255 {format!("#{r:02x}{g:02x}{b:02x}")}
+                else {format!("rgba({r}, {g}, {b}, {:.3})", f64::from(*a)/255.)}))
+        }else{None}
     }
     pub(super) fn context(&mut self,s:&mut Scene,h:Handle,instance:u64,cmd:Option<app::Paint>)->Option<()>{
         let slot=self.slots.entry(instance).or_default();

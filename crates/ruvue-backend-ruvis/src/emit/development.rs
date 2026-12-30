@@ -140,7 +140,8 @@ fn script_factory(m: &ruvue_compiler::rust::Module, exposed: &str) -> Option<Str
             )
         })
         .collect::<BTreeMap<_, _>>();
-    let timers = if m.script_timers.is_empty() {
+    let scoped = !m.script_timers.is_empty() || super::components::uses_web_globals(setup);
+    let timers = if !scoped {
         "const __rvclock = null;".to_string()
     } else {
         let imports = m
@@ -150,7 +151,8 @@ fn script_factory(m: &ruvue_compiler::rust::Module, exposed: &str) -> Option<Str
             .collect::<Vec<_>>()
             .join(",");
         format!(
-            "const __rvclock = __rvTimers(__rvobserve); const {{document:__rvScopeDocument,{imports}}} = __rvclock.scope(fn=>__rvNativeScope.listeners.add(fn));"
+            "const __rvclock = __rvTimers(__rvobserve); const __rvWeb=__rvclock.scope(fn=>__rvNativeScope.listeners.add(fn));const {{globalThis,{}}}=__rvWeb.globals;return (()=>{{const {{document:__rvScopeDocument,{imports}}}=__rvWeb;",
+            super::components::global_names()
         )
     };
     let references = if m.script_refs.is_empty() {
@@ -161,6 +163,7 @@ fn script_factory(m: &ruvue_compiler::rust::Module, exposed: &str) -> Option<Str
     let adapter = include_str!("script_root.js")
         .replace("/* @references */", &references)
         .replace("/* @timers */", &timers)
+        .replace("/* @end_scope */", if scoped { "})();" } else { "" })
         .replace(
             "/* @events */",
             &json!(m.emits.keys().collect::<Vec<_>>()).to_string(),

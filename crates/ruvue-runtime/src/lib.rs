@@ -61,6 +61,9 @@ pub trait ScriptEngine {
     fn get(&mut self, name: &str) -> Result<Value>;
     fn set(&mut self, name: &str, value: Value) -> Result<()>;
     fn register(&mut self, name: &str, f: HostFunction) -> Result<()>;
+    /// Worker-local binary channel. Never expose VM storage to the UI queue.
+    #[doc(hidden)]
+    fn register_pixels(&mut self, port: app::PixelPort) -> Result<()>;
     fn jobs(&mut self) -> Result<()> {
         Ok(())
     }

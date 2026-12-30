@@ -178,4 +178,5 @@
             if (failed) throw first;
         }
     };
+    /* @end_scope */
 }

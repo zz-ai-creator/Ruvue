@@ -99,7 +99,9 @@ pub enum WebOp {
     GetLineDash,
     LineDashOffset,
     SetLineDashOffset(f32),
+    #[serde(skip)]
     GetImageData([i32; 2], [u32; 2]),
+    #[serde(skip)]
     PutImageData(ImageData, [i32; 2]),
     DrawImage(
         #[serde(deserialize_with = "instance_id")] u64,
@@ -188,6 +190,7 @@ pub enum WebValue {
     Baseline(TextBaseline),
     Gradient(u32),
     Blob(CanvasBlob),
+    #[serde(skip)]
     Pixels(ImageData),
     LineCap(LineCap),
     LineJoin(LineJoin),

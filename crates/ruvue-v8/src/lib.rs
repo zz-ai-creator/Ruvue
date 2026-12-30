@@ -74,6 +74,53 @@ fn host(scope: &mut v8::PinScope, args: v8::FunctionCallbackArguments, mut ret: 
         scope.throw_exception(e);
     }
 }
+// The only upload copy is an owned snapshot. Never keep an isolate handle,
+// a borrowed JS slice or a mutable backing store across Host::invoke.
+fn pixels(scope: &mut v8::PinScope, args: v8::FunctionCallbackArguments, mut ret: v8::ReturnValue) {
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        if !matches!(args.length(), 5 | 6) || !args.get(0).is_string() {
+            return None;
+        }
+        let token = args.get(0).to_rust_string_lossy(scope);
+        let port = scope
+            .get_current_context()
+            .get_slot::<ruvue_runtime::app::PixelPort>()?;
+        let mut coords = [0.; 4];
+        for (i, slot) in coords.iter_mut().enumerate() {
+            let value = args.get(i as i32 + 1);
+            if !value.is_number() {
+                return None;
+            }
+            *slot = value.number_value(scope)?;
+        }
+        port.transfer(&token, coords, args.length() == 6, |len| {
+            let value = args.get(5);
+            if !value.is_uint32_array() && !value.is_uint8_array() {
+                return None;
+            }
+            let view = v8::Local::<v8::ArrayBufferView>::try_from(value).ok()?;
+            if view.byte_length() != len {
+                return None;
+            }
+            let mut bytes = vec![0; len];
+            (view.copy_contents(&mut bytes) == len).then_some(bytes)
+        })
+    }));
+    match result {
+        Ok(Some(bytes)) if args.length() == 5 => {
+            let store = v8::ArrayBuffer::new_backing_store_from_vec(bytes).make_shared();
+            ret.set(v8::ArrayBuffer::with_backing_store(scope, &store).into());
+        }
+        Ok(Some(_)) => ret.set_bool(true),
+        Ok(None) => ret.set_null(),
+        Err(_) => {
+            if let Some(msg) = v8::String::new(scope, "Pixel callback panicked") {
+                let error = v8::Exception::error(scope, msg);
+                scope.throw_exception(error);
+            }
+        }
+    }
+}
 impl V8 {
     pub fn new() -> Result<Self> {
         static INIT: Once = Once::new();
@@ -200,6 +247,17 @@ impl ScriptEngine for V8 {
             s.get_current_context()
                 .global(s)
                 .set(s, key.into(), value)?
+                .then_some(Ok(()))
+        })
+    }
+    fn register_pixels(&mut self, port: ruvue_runtime::app::PixelPort) -> Result<()> {
+        self.run(|s| {
+            let ctx = s.get_current_context();
+            ctx.set_slot(Rc::new(port));
+            let fun = v8::Function::new(s, pixels)?;
+            let key = v8::String::new(s, "__rvPixels")?;
+            ctx.global(s)
+                .set(s, key.into(), fun.into())?
                 .then_some(Ok(()))
         })
     }

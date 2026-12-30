@@ -2,6 +2,54 @@
 pub use ruvue_view::web;
 pub use ruvue_web::events;
 pub mod event_binding;
+
+/// Names resolved by the JS/TS Web scope. Native host operations stay opt-in.
+pub fn web_globals() -> &'static std::collections::BTreeSet<&'static str> {
+    static NAMES: std::sync::LazyLock<std::collections::BTreeSet<&str>> =
+        std::sync::LazyLock::new(|| {
+            events::ALL
+                .iter()
+                .flat_map(|spec| spec.interface.split('|'))
+                .chain([
+                    "Event",
+                    "CustomEvent",
+                    "UIEvent",
+                    "MediaQueryListEvent",
+                    "Touch",
+                    "TouchList",
+                    "window",
+                    "self",
+                    "document",
+                    "EventTarget",
+                    "Path2D",
+                    "DOMRect",
+                    "DOMRectReadOnly",
+                    "DOMPoint",
+                    "DOMPointReadOnly",
+                    "DOMMatrix",
+                    "DOMMatrixReadOnly",
+                    "AbortController",
+                    "AbortSignal",
+                    "ResizeObserver",
+                    "IntersectionObserver",
+                    "PerformanceObserver",
+                    "requestAnimationFrame",
+                    "cancelAnimationFrame",
+                    "performance",
+                    "matchMedia",
+                    "addEventListener",
+                    "removeEventListener",
+                    "dispatchEvent",
+                    "getComputedStyle",
+                    "setTimeout",
+                    "clearTimeout",
+                    "setInterval",
+                    "clearInterval",
+                ])
+                .collect()
+        });
+    &NAMES
+}
 pub const HOST_EXPORTS: &[&str] = &[
     "platform",
     "arch",

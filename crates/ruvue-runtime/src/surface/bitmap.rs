@@ -7,16 +7,16 @@ type Wake = dyn Fn() + Send + Sync;
 #[derive(Clone)]
 pub struct BitmapWriter(Weak<Mailbox>);
 
-#[doc(hidden)]
-pub struct BitmapFrame {
-    pub width: u32,
-    pub height: u32,
-    pub rgba: Box<[u8]>,
+// The mailbox retains either straight RGBA or the backend's immutable frame,
+// never both. Keep renderer types out of the runtime and VM.
+enum Frame {
+    Raw(u32, u32, Vec<u8>),
+    Ready(Box<dyn std::any::Any + Send>),
 }
 
 #[derive(Default)]
 struct State {
-    frame: Option<Arc<BitmapFrame>>,
+    frame: Option<Frame>,
     pending: bool,
     wake: Option<Weak<Wake>>,
 }
@@ -80,11 +80,7 @@ impl BitmapWriter {
             return Err("Expected packed RGBA8, 1 to 32000000 pixels".into());
         }
         let mailbox = self.0.upgrade().ok_or("Bitmap source released")?;
-        let frame = Arc::new(BitmapFrame {
-            width,
-            height,
-            rgba: rgba.into_boxed_slice(),
-        });
+        let frame = Frame::Raw(width, height, rgba);
         let (previous, wake) = {
             let mut state = mailbox.0.lock().unwrap();
             let wake = if state.pending {
@@ -104,14 +100,41 @@ impl BitmapWriter {
     }
 }
 impl BitmapReader {
-    pub fn latest(&self) -> Option<Arc<BitmapFrame>> {
-        let mailbox = self.mailbox.upgrade()?;
+    /// Take a pending frame for the sole reader. T is a shared renderer handle.
+    /// Never block submit on conversion, cloning or release of a native image.
+    pub fn latest<T: Clone + Send + 'static>(
+        &mut self,
+        prepare: impl FnOnce(u32, u32, Vec<u8>) -> Result<T, String>,
+    ) -> Result<Option<T>, String> {
+        let Some(mailbox) = self.mailbox.upgrade() else {
+            return Ok(None);
+        };
+        let frame = {
+            let mut state = mailbox.0.lock().unwrap();
+            if !state.pending {
+                return Ok(None);
+            }
+            state.pending = false;
+            state.frame.take()
+        };
+        let ready = match frame {
+            Some(Frame::Raw(w, h, rgba)) => {
+                Box::new(prepare(w, h, rgba)?) as Box<dyn std::any::Any + Send>
+            }
+            Some(Frame::Ready(value)) => value,
+            None => return Ok(None),
+        };
+        let output = ready.downcast_ref::<T>().cloned();
+        // A concurrent submit has priority. On remount reuse the handle without
+        // premultiplying the same pixels twice.
         let mut state = mailbox.0.lock().unwrap();
-        if !state.pending {
-            return None;
+        if state.frame.is_none() {
+            state.frame = Some(Frame::Ready(ready));
         }
-        state.pending = false;
-        state.frame.clone()
+        drop(state);
+        output
+            .map(Some)
+            .ok_or_else(|| "Bitmap renderer type changed".into())
     }
 }
 impl Drop for BitmapReader {
@@ -133,19 +156,53 @@ impl Drop for BitmapReader {
 mod tests {
     use super::*;
     use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
+    type Image = Arc<(u32, u32, Vec<u8>)>;
+    fn prepare(w: u32, h: u32, bytes: Vec<u8>) -> Result<Image, String> {
+        Ok(Arc::new((w, h, bytes)))
+    }
+
+    #[test]
+    fn moves_once_and_retains_ready_handle() {
+        let (source, writer) = SurfaceSource::bitmap();
+        let mut bytes = Vec::with_capacity(4096);
+        bytes.extend([23, 42, 57, 128]);
+        let original = bytes.as_ptr();
+        writer.submit(1, 1, bytes).unwrap();
+        let mut reader = source.subscribe(|| {}).unwrap();
+        let first = reader.latest(prepare).unwrap().unwrap();
+        assert_eq!(first.2.as_ptr(), original);
+        drop(reader);
+        let mut next = source.subscribe(|| {}).unwrap();
+        let again = next
+            .latest::<Image>(|_, _, _| panic!("already prepared"))
+            .unwrap()
+            .unwrap();
+        assert!(Arc::ptr_eq(&first, &again));
+        writer.submit(1, 1, vec![3; 4]).unwrap();
+        let old = next
+            .latest(|w, h, b| {
+                writer.submit(1, 1, vec![4; 4]).unwrap();
+                prepare(w, h, b)
+            })
+            .unwrap()
+            .unwrap();
+        assert_eq!(old.2, [3; 4]);
+        assert_eq!(next.latest(prepare).unwrap().unwrap().2, [4; 4]);
+    }
+
     #[test]
     fn bounded_delivery_and_remount() {
         let (source, writer) = SurfaceSource::bitmap();
         writer.submit(1, 1, vec![1; 4]).unwrap();
         let calls = Arc::new(AtomicUsize::new(0));
         let count = calls.clone();
-        let reader = source
+        let mut reader = source
             .subscribe(move || {
                 count.fetch_add(1, SeqCst);
             })
             .unwrap();
         assert!(source.subscribe(|| {}).is_err());
-        let old = Arc::downgrade(&reader.latest().unwrap());
+        let old = Arc::downgrade(&reader.latest(prepare).unwrap().unwrap());
         let producer = writer.clone();
         std::thread::spawn(move || {
             for n in 0..=255 {
@@ -156,13 +213,16 @@ mod tests {
         .unwrap();
         assert!(old.upgrade().is_none());
         assert_eq!(calls.load(SeqCst), 1);
-        assert_eq!(reader.latest().unwrap().rgba.as_ref(), &[255; 4]);
-        assert!(reader.latest().is_none());
+        assert_eq!(
+            reader.latest(prepare).unwrap().unwrap().2.as_slice(),
+            &[255; 4]
+        );
+        assert!(reader.latest(prepare).unwrap().is_none());
         writer.submit(2, 1, vec![1; 8]).unwrap();
         assert_eq!(calls.load(SeqCst), 2);
         drop(reader);
-        let next = source.subscribe(|| {}).unwrap();
-        assert_eq!(next.latest().unwrap().width, 2);
+        let mut next = source.subscribe(|| {}).unwrap();
+        assert_eq!(next.latest(prepare).unwrap().unwrap().0, 2);
         drop(source);
         assert!(writer.submit(1, 1, vec![1; 4]).is_err());
     }
@@ -177,10 +237,11 @@ mod tests {
             source
                 .subscribe(|| {})
                 .unwrap()
-                .latest()
+                .latest(prepare)
                 .unwrap()
-                .rgba
-                .as_ref(),
+                .unwrap()
+                .2
+                .as_slice(),
             &[42; 4]
         );
     }

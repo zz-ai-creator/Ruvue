@@ -312,3 +312,15 @@ function listenOnMixedTarget(target: import("ruvue/host").EventTarget) {
 for (const target of [local, standalone, signalTarget, document, document.defaultView, document.defaultView.matchMedia("all")!]) {
     listenOnMixedTarget(target)
 }
+
+// Built-in lib.dom globals are broader than the Ruvue implementation.
+declare const scope: import("ruvue/host").WebGlobals
+const localProbe = new scope.Event("probe", {cancelable:true})
+localProbe.initEvent("next")
+localProbe.returnValue = false
+const sourceProbe: import("ruvue/host").EventTarget | null = localProbe.srcElement
+const projection: number = new scope.DOMMatrix().m11
+scope.removeEventListener("probe", null)
+const imageProbe = scope.document.getElementById("c")?.getContext("2d")
+const dataProbe = imageProbe?.createImageData(1, 1)
+if (dataProbe) imageProbe?.createImageData(dataProbe)

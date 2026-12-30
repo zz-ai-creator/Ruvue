@@ -6,7 +6,11 @@ Use `ruvue api --json` for the inventory and `ruvue api querySelector --json` fo
 
 ## Find and update an element
 
-Rust starts at `tasks.host().document()` without a VM. Scripts import `document` from `ruvue/host` and access its window through `document.defaultView`. Query after mounting and check for missing elements.
+Rust starts at `tasks.host().document()` without a VM. JS and TS setup scripts can use `document`, `window`, `EventTarget`, geometry constructors and timers directly. Explicit host imports still use the same scope. Query after mounting and check for missing elements.
+
+Use `ruvue capabilities --json` → `scriptHost.webGlobals` for the supported names. TypeScript's browser library declares additional APIs. For the Ruvue subset use `import type { WebGlobals } from "ruvue/host"`. In a component, the bare bindings and its scoped `globalThis` route to the component's own listeners and timers. `self === window` and `window === document.defaultView`. The VM global object is separate from the window. Native commands still require their module.
+
+`Event.srcElement` follows `target`. Setting `returnValue` to false uses the same cancellation rules as `preventDefault()`. `initEvent()` ignores reinitialization during dispatch. Matrix entries m11 through m44 expose the read-only 4×4 representation of a 2D transform. Canvas accepts #rgb, #rrggbb and comma-separated rgba with integer channels for solid fills and strokes. `createImageData(existing)` allocates blank pixels of the same size. See the [pinned WPT subset](../tools/wpt/README.md).
 
 | Rust | JS / TS | Contract |
 | --- | --- | --- |

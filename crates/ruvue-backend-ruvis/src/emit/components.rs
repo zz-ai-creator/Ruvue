@@ -308,6 +308,22 @@ pub(super) struct Graph {
     pub lists: Map<String>,
     serial: usize,
 }
+// Conservative activation only. The inner lexical block keeps application
+// declarations and explicit imports free to shadow any global.
+pub(super) fn uses_web_globals(source: &str) -> bool {
+    source
+        .split(|c: char| !(c.is_alphanumeric() || c == '_' || c == '$'))
+        .any(|word| word == "globalThis" || ruvue_compiler::web_globals().contains(word))
+}
+
+pub(super) fn global_names() -> String {
+    ruvue_compiler::web_globals()
+        .iter()
+        .copied()
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
 impl Graph {
     pub fn expand(path: &Path, src: &str, c: &mut Component, resolver: Resolver) -> ResultAt<Self> {
         let mut g = Self {
@@ -388,7 +404,9 @@ impl Graph {
                 .any(|a| a.role == Role::NativeListener)
                 || node.children.iter().any(needs_event_nodes)
         }
-        g.timers |= !c.setup.timers.is_empty() || needs_event_nodes(&c.root);
+        g.timers |= !c.setup.timers.is_empty()
+            || uses_web_globals(&c.setup.code)
+            || needs_event_nodes(&c.root);
         if g.timers {
             g.properties.insert(
                 "__rvSchedule".into(),
@@ -1292,11 +1310,13 @@ impl Graph {
         let mut types = Map::new();
         let mut fields = Map::new();
         let mut before = String::new();
-        if !child.setup.timers.is_empty() {
+        let scoped = !child.setup.timers.is_empty() || uses_web_globals(&child.setup.code);
+        if scoped {
             self.timers = true;
             writeln!(
                 before,
-                "const {{document:__rvScopeDocument,{}}}=__clock.scope(onUnmounted);",
+                "const __rvWeb=__clock.scope(onUnmounted);const {{globalThis,{}}}=__rvWeb.globals;return (()=>{{const {{document:__rvScopeDocument,{}}}=__rvWeb;",
+                global_names(),
                 child
                     .setup
                     .timers
@@ -1446,7 +1466,7 @@ impl Graph {
             {
                 spec["propDependencies"] = json!(child.setup.prop_dependencies);
             }
-            self.pending.insert(id, (spec, format!("setup(__rv,onUnmounted,__refs,__ctx,__rvNativeScope){{\n\"use strict\";\nconst {{provide,inject}}=__ctx;\n{before}\n{}\n;return {{{}}};}}",child.setup.code,callbacks.join(","))));
+            self.pending.insert(id, (spec, format!("setup(__rv,onUnmounted,__refs,__ctx,__rvNativeScope){{\n\"use strict\";\nconst {{provide,inject}}=__ctx;\n{before}\n{}\n;return {{{}}};{}}}",child.setup.code,callbacks.join(","),if scoped { "})();" } else { "" })));
         }
         if !child.styles.is_empty() {
             self.style_sources

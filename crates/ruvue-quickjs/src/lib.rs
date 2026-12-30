@@ -87,6 +87,64 @@ fn install<'a>(c: Ctx<'a>, name: &str, f: HostFunction) -> Result<()> {
     .map_err(error)?;
     c.globals().set(name, fun).catch(&c).map_err(error)
 }
+// rquickjs 0.15 only offers unsafe borrowed byte slices. Use checked numeric
+// reads directly into the one queue-owned snapshot (native-endian RGBA words).
+fn snapshot(input: &Js<'_>, len: usize) -> Option<Vec<u8>> {
+    let object = input.as_object()?;
+    let words = object.as_typed_array::<u32>();
+    let count = if let Some(view) = words {
+        if view.as_raw()?.len() != len {
+            return None;
+        }
+        len / 4
+    } else {
+        if object.as_typed_array::<u8>()?.as_raw()?.len() != len {
+            return None;
+        }
+        len
+    };
+    let mut data = Vec::with_capacity(len);
+    for i in 0..count {
+        let n = object.get::<_, f64>(i as u32).ok()?;
+        if words.is_some() {
+            data.extend_from_slice(&(n as u32).to_ne_bytes())
+        } else {
+            data.push(n as u8)
+        }
+    }
+    Some(data)
+}
+
+fn pixel_request(port: &ruvue_runtime::app::PixelPort, args: &[Js<'_>]) -> Option<Vec<u8>> {
+    if !matches!(args.len(), 5 | 6) {
+        return None;
+    }
+    let token = args[0].as_string()?.to_string().ok()?;
+    let mut coords = [0.; 4];
+    for (slot, v) in coords.iter_mut().zip(&args[1..5]) {
+        *slot = v.as_number()?;
+    }
+    port.transfer(&token, coords, args.len() == 6, |len| {
+        snapshot(&args[5], len)
+    })
+}
+
+fn install_pixels<'js>(c: Ctx<'js>, port: ruvue_runtime::app::PixelPort) -> Result<()> {
+    let fun = Function::new(c.clone(), move |ctx: Ctx<'js>, args: Rest<Js<'js>>| {
+        match pixel_request(&port, &args.0) {
+            // Keep the VM's 32 MiB allocation limit effective. External
+            // Rust buffers are not charged to the QuickJS heap.
+            Some(bytes) if args.0.len() == 5 => {
+                rquickjs::ArrayBuffer::new_copy::<u8>(ctx, bytes).map(|b| b.into_value())
+            }
+            Some(_) => true.into_js(&ctx),
+            None => Ok(Js::new_null(ctx)),
+        }
+    })
+    .map_err(error)?;
+    c.globals().set("__rvPixels", fun).catch(&c).map_err(error)
+}
+
 impl ScriptEngine for QuickJs {
     fn set_action_start(&mut self, start: Option<Instant>) {
         self.action_start = start;
@@ -118,6 +176,9 @@ impl ScriptEngine for QuickJs {
                 .catch(&c)
                 .map_err(error)
         })
+    }
+    fn register_pixels(&mut self, port: ruvue_runtime::app::PixelPort) -> Result<()> {
+        self.with(|c| install_pixels(c, port))
     }
     fn register(&mut self, name: &str, f: HostFunction) -> Result<()> {
         self.with(|c| install(c, name, f))

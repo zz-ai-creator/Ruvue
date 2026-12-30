@@ -102,6 +102,7 @@ declare module "ruvue/host" {
   }
   export interface DOMMatrixReadOnly {
     @fields(DOMMatrixReadOnly:a,b,c,d,e,f)@
+    readonly m11:number;readonly m12:number;readonly m13:number;readonly m14:number;readonly m21:number;readonly m22:number;readonly m23:number;readonly m24:number;readonly m31:number;readonly m32:number;readonly m33:number;readonly m34:number;readonly m41:number;readonly m42:number;readonly m43:number;readonly m44:number
     readonly is2D:true;readonly isIdentity:boolean
     multiply(other?:MatrixInit):DOMMatrix
     translate(x?:number,y?:number):DOMMatrix
@@ -225,6 +226,7 @@ declare module "ruvue/host" {
     get lineDashOffset():number|null
     set lineDashOffset(offset:number)
     createImageData(width:number,height:number):ImageData|null
+    createImageData(image:ImageData):ImageData|null
     getImageData(x:number,y:number,width:number,height:number):ImageData|null
     putImageData(data:ImageData,x:number,y:number):boolean
     drawImage(canvas:WebElement,x:number,y:number):boolean
@@ -381,7 +383,12 @@ declare module "ruvue/host" {
     readonly matches:boolean|null
   }
   export interface Document extends Queries,EnvironmentEvents<"visibilitychange",{},keyof PlatformMap> {
-    readonly defaultView:EventConstructors & EnvironmentEvents<"resize",{},keyof PlatformMap> & {
+    readonly defaultView:EventConstructors & EnvironmentEvents<"resize",{},keyof PlatformMap> &
+      Pick<typeof import("ruvue/timers"),"setTimeout"|"clearTimeout"|"setInterval"|"clearInterval"> & {
+      readonly getComputedStyle:typeof getComputedStyle
+      readonly document:Document
+      readonly window:Document["defaultView"]
+      readonly self:Document["defaultView"]
       Path2D:new()=>Path2D
       DOMRectReadOnly:{new(x?:number,y?:number,width?:number,height?:number):DOMRectReadOnly;fromRect(rect?:Partial<Pick<DOMRect,"x"|"y"|"width"|"height">>):DOMRectReadOnly}
       DOMPointReadOnly:{new(x?:number,y?:number,z?:number,w?:number):DOMPointReadOnly;fromPoint(point?:Partial<PointValues>):DOMPointReadOnly}
@@ -405,6 +412,8 @@ declare module "ruvue/host" {
     readonly fullscreenElement:WebElement | null
     getElementById(id:string):WebElement | null
   }
+  /** Exact Ruvue subset for application code using lib.dom. */
+  export type WebGlobals = Omit<Document["defaultView"],"innerWidth"|"innerHeight"|"devicePixelRatio">
   export const document:Document
   export function getComputedStyle(element:WebElement):{opacity:number,zIndex:number,zIndexAuto:boolean} | null
   export function takeWebError():"callbackException"|"queueFull"|"expired"|"disconnected"|"unsupportedEvent"|"listenerLimit"|"unsupportedMedia"|"frameLimit"|"resourceLimit"|null

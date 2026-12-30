@@ -1,0 +1,46 @@
+# WPT 兼容性探针
+
+固定 [WPT 版本](https://github.com/web-platform-tests/wpt/tree/70b4854e7f37705a169be05bd59b816d4fc5aeaa)，使用上游原始 testharness.js 的 ShellTestEnvironment。manifest.json 固定每个文件的 SHA-256。仅在审查文件后更新清单，脚本会在真实宿主内执行。上游文件只下载至工作树的 target/wpt/upstream，遵循[上游许可](https://github.com/web-platform-tests/wpt/blob/70b4854e7f37705a169be05bd59b816d4fc5aeaa/LICENSE.md)。
+
+## 复现
+
+在仓库根目录使用 Python 3.12、psutil、curl 和现有桌面 V8 开发环境。Windows x64 的 Cargo home 与 V8 构建目录需同盘。以下示例使用仓库 CI 校验的 Skia SDK。如已配置对应 SDK 可跳过下载。
+
+~~~powershell
+$env:RUVUE_CACHE_DIR = "$pwd/target/wpt/cache"
+$env:RUVUE_V8_TARGET_DIR = "$env:LOCALAPPDATA/Ruvue/wp-standard-api-bceb9d05"
+$env:RUNNER_OS = "Windows"
+$env:RUNNER_ARCH = "X64"
+$env:RUNNER_TEMP = "$pwd/target/wpt"
+$env:GITHUB_ENV = "$env:RUNNER_TEMP/skia.env"
+New-Item -ItemType Directory -Force $env:RUNNER_TEMP | Out-Null
+python tools/ci_skia.py
+if ($LASTEXITCODE) { throw "Skia SDK validation failed" }
+$env:SKIA_BINARIES_URL = "file://" + ($env:RUNNER_TEMP -replace '\\','/') + "/ruvue-skia.tar.gz"
+cargo build --locked -p ruvue-cli
+python -B tools/wpt/probe.py target/debug/ruvue.exe --fetch --rounds 3 --fresh
+python -B tools/wpt/probe.py target/debug/ruvue.exe --engine quickjs --rounds 3
+~~~
+
+缓存存在时省略 --fetch。默认使用 V8。--rounds 默认 5，--fresh 额外跑相同顺序的独立进程。报告位于 target/wpt/report-v8.json 和 target/wpt/report-quickjs.json。报告包含逐项断言、失败列表、宿主信息和计时。此工具独立运行，不修改现有 CI 门禁。
+
+## 运行边界
+
+- 使用匹配的 CLI 生成软件 Preview 和离线帧，只替换 Probe.rv 的输入字符串。复用 offline_batch.py 检查进程、代号、关闭及 VM 创建与回收。每个文件独立一代，重复批次交替正反序。另跑无导入 TS、双实例卸载和重挂载夹具。
+- 仅给官方 harness 一个没有 document 的导出对象，使其进入 ShellTestEnvironment，并提供真实计时器。将其断言函数导出到当前 VM。测试脚本使用产品暴露的全局对象，测试夹具不提供事件或几何构造器。没有额外 DOM 实现。通过点击挂载后的按钮启动测试。Canvas 样本使用原始 canvas-tests.js，确认 100×50 画布并手动派发 load。
+- 完成回调收集 harness 及所有子项状态。场景推进 20 和 300 ms 虚拟时间，250 ms 定时器调用官方 timeout()。单独的未完成反例必须报告超时。未回调、非通过状态、数量偏差、执行异常、跨轮不稳定均失败。外层进程另有真实时间看门狗。超出预算或依赖真实浏览器导航的测试需单独设计。
+- 固定清单包括 33 份上游文件。9 份 dom/events 顶层 .any.js 全部原样执行。另 19 份 HTML 只提取唯一内联脚本，使用现有模板及模块，未运行整页。3 份阻塞样本分别依赖 Web IDL、表格文档和 CSSOM 页面布局，另外 2 份为辅助脚本。
+- 不覆盖 3D 矩阵、任意 HTML 加载、真实浏览器 Window 与 Worker 组合。额外探索的 DOMMatrix-001 依赖独立辅助函数，DOMMatrix-attributes 需要可写的 3D 矩阵，DOMPoint-matrixTransform-translation-w 需要三维平移。它们未纳入通过清单。
+
+## 优化前基线
+
+| 组别 | 文件 | 子测试 |
+| --- | ---: | ---: |
+| DOM 事件原始脚本 | 9 | 41 |
+| 元素 srcElement 夹具 | 1 | 1 |
+| DOMRect 与 DOMPoint 内联脚本 | 5 | 126 |
+| ImageData 内联脚本 | 13 | 13 |
+
+两引擎分别检查以上 181 项。独立本地断言覆盖全局名称、事件重置、有效接收者、异步完成及微任务。image-data.js 锁定输入与回读隔离、空白分配、钳位、负尺寸、画布外透明区域、20,000 字节逐字节往返。像素通道仍沿用 Hex/JSON。此处测量行为与整批耗时，不衡量零拷贝收益。
+
+升级时逐项审查 revision、文件哈希、脚本依赖、预期子项数量及排除原因。应先在两引擎运行，并单列新失败。不要通过削减清单解决回归。

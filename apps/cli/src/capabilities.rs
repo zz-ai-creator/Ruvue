@@ -239,6 +239,7 @@ pub(crate) fn capabilities() -> Value {
     capabilities["keyboard"]["code"] = json!({"requires":"physical-key-listener 1","fallback":""});
     capabilities["keyboard"]["location"] =
         json!({"source":"physical code","fallback":0,"left":1,"right":2,"numpad":3});
+    capabilities["scriptHost"]["webGlobals"] = json!(ruvue_compiler::web_globals());
     capabilities["scriptHost"]["document"]["clipboard"] =
         capabilities["scriptHost"]["clipboard"].clone();
     capabilities["scriptHost"]["collection"]["navigation"] = json!({

@@ -1,0 +1,198 @@
+{
+  "revision": "70b4854e7f37705a169be05bd59b816d4fc5aeaa",
+  "files": [
+    {
+      "path": "css/cssom-view/cssom-getBoundingClientRect-001.html",
+      "mode": "blocked",
+      "sha256": "04e89e24b880e9bdb50c1f9f7833a7c8522f035eb1a2df322b4d8b31d4fe1f63"
+    },
+    {
+      "path": "css/geometry/DOMPoint-001.html",
+      "mode": "inline",
+      "sha256": "9f2896c8577500c06f38e23f01bd0f116fc49fd775b51c7ae74b9f30625c3fd8",
+      "tests": 16
+    },
+    {
+      "path": "css/geometry/DOMPoint-002.html",
+      "mode": "inline",
+      "sha256": "9efec09737466aac22140415cd4d1e9dfd306c709d765504e95f2668fadcd7cb",
+      "tests": 40
+    },
+    {
+      "path": "css/geometry/DOMRect-001.html",
+      "mode": "inline",
+      "sha256": "e3d5121dfd4f9265fadca5ee6da9220efc389aa82add4be58ab13aff082a2f17",
+      "tests": 30
+    },
+    {
+      "path": "css/geometry/DOMRect-002.html",
+      "mode": "inline",
+      "sha256": "a673319911b9b9c0a8845a31d8a6c7f758a2b67b8b964b16c34c4336fb6302bd",
+      "tests": 32
+    },
+    {
+      "path": "css/geometry/DOMRect-nan.html",
+      "mode": "inline",
+      "sha256": "188d529c552f49786df30c4b7ea2f03171583a964c13cf9a4c8b5595e40c57fb",
+      "tests": 8
+    },
+    {
+      "path": "css/geometry/idlharness.any.js",
+      "mode": "blocked",
+      "sha256": "346b9197dfc68defd2823a9f7c1180557807720736cb2f7d3440eee06561f9e3"
+    },
+    {
+      "path": "dom/events/AddEventListenerOptions-once.any.js",
+      "mode": "events",
+      "sha256": "9446ac20ed90dba10bb2cad56ae9fb67e57677b8930ce1703218564e172cd302",
+      "tests": 4
+    },
+    {
+      "path": "dom/events/AddEventListenerOptions-passive.any.js",
+      "mode": "events",
+      "sha256": "521c3c08a44b4aaab640dc5fdd0140afed0b9d3f5c290327aeed8824f4482e3c",
+      "tests": 5
+    },
+    {
+      "path": "dom/events/AddEventListenerOptions-signal.any.js",
+      "mode": "events",
+      "sha256": "26d439086c069f05f930ee3a3fda181e0034b489a89a7031696106cbdd97bc4c",
+      "tests": 11
+    },
+    {
+      "path": "dom/events/Event-constructors.any.js",
+      "mode": "events",
+      "sha256": "860c64f2813cc3e31547aeb49f0a56ec9dde1e1bdfe0a4be7d94155bfbc1028b",
+      "tests": 14
+    },
+    {
+      "path": "dom/events/Event-isTrusted.any.js",
+      "mode": "events",
+      "sha256": "73925cca5b100206b4070406e0666fa8516373af4a0285132af1fc40d5880084",
+      "tests": 1
+    },
+    {
+      "path": "dom/events/EventTarget-add-remove-listener.any.js",
+      "mode": "events",
+      "sha256": "f1c1c806afb2a3fa88e8fc8e8c1fbbe2c1c9d3d5b7a5cc0df96680717f46f830",
+      "tests": 1
+    },
+    {
+      "path": "dom/events/EventTarget-addEventListener.any.js",
+      "mode": "events",
+      "sha256": "7045782f35952ce90ee537a23a8e19b8623c03c2e42714c2097102b2a029783e",
+      "tests": 1
+    },
+    {
+      "path": "dom/events/EventTarget-constructible.any.js",
+      "mode": "events",
+      "sha256": "f345e70db0bfcfe8a6a5e0ba4251ad55c79ce6955998991243d6e3277b80ae0e",
+      "tests": 3
+    },
+    {
+      "path": "dom/events/EventTarget-removeEventListener.any.js",
+      "mode": "events",
+      "sha256": "5575deb3d90c09224a002a78fa398c0b16ca3ec856348467b642bb45bcefd384",
+      "tests": 1
+    },
+    {
+      "path": "dom/events/event-src-element-nullable.html",
+      "mode": "element",
+      "sha256": "53c49fef294af5ed509b47a3848808fd3a8442d8c7911567b8e925d724af7575",
+      "tests": 1
+    },
+    {
+      "path": "dom/nodes/Element-querySelectorAll-context-element.html",
+      "mode": "blocked",
+      "sha256": "dfad68e18f20a546fbff4a3e1d8ba08729b3fe19a0949bd4e9525ffe33a4a463"
+    },
+    {
+      "path": "html/canvas/element/pixel-manipulation/2d.imageData.create1.basic.html",
+      "mode": "canvas",
+      "sha256": "5dacf9a6951ad6e2dade101752a4e41baae43b175eb06d0d4c214bcb404bf200",
+      "tests": 1
+    },
+    {
+      "path": "html/canvas/element/pixel-manipulation/2d.imageData.get.basic.html",
+      "mode": "canvas",
+      "sha256": "7851b2589bf0d328cbf03d3a110a7a58d8253e1f846f4e726907c302a2bf078c",
+      "tests": 1
+    },
+    {
+      "path": "html/canvas/element/pixel-manipulation/2d.imageData.get.nonpremul.html",
+      "mode": "canvas",
+      "sha256": "5208025e2ea0f62e90fed1601e3145801bb1a569f193ddd8394b839e6f1b8f60",
+      "tests": 1
+    },
+    {
+      "path": "html/canvas/element/pixel-manipulation/2d.imageData.get.order.alpha.html",
+      "mode": "canvas",
+      "sha256": "2621e71dd9cb86ee72aa83fcc67649180460ded42bdd7a953217dc3386271bd3",
+      "tests": 1
+    },
+    {
+      "path": "html/canvas/element/pixel-manipulation/2d.imageData.get.order.cols.html",
+      "mode": "canvas",
+      "sha256": "3f3975017dc28cd428a76de9be603359486b40c86109053aeeda1a698b0a60f4",
+      "tests": 1
+    },
+    {
+      "path": "html/canvas/element/pixel-manipulation/2d.imageData.get.order.rgb.html",
+      "mode": "canvas",
+      "sha256": "c299d7ac5e5e401f383c741682e778695caf6eafa130a45fde4b189967eb9d2d",
+      "tests": 1
+    },
+    {
+      "path": "html/canvas/element/pixel-manipulation/2d.imageData.get.order.rows.html",
+      "mode": "canvas",
+      "sha256": "ef7ead564fc1279d3ecc8e100a7377edb8b29bd77ef229a9f028adc8e1bbb558",
+      "tests": 1
+    },
+    {
+      "path": "html/canvas/element/pixel-manipulation/2d.imageData.get.source.negative.html",
+      "mode": "canvas",
+      "sha256": "c757e0d15d6b8e82e1a688a9bf2cc4a4dcc2fc6a329ed3e0c426dfdcf49ba529",
+      "tests": 1
+    },
+    {
+      "path": "html/canvas/element/pixel-manipulation/2d.imageData.get.source.outside.html",
+      "mode": "canvas",
+      "sha256": "53ea7968d0472350ae3911e0dd7fcd901bb6b1c1e7501469eacd777bdebe4473",
+      "tests": 1
+    },
+    {
+      "path": "html/canvas/element/pixel-manipulation/2d.imageData.get.source.size.html",
+      "mode": "canvas",
+      "sha256": "5c1f84170229df6a440ada7e70fddc8d59f9a48afe0343e073711497be1851a2",
+      "tests": 1
+    },
+    {
+      "path": "html/canvas/element/pixel-manipulation/2d.imageData.get.unaffected.html",
+      "mode": "canvas",
+      "sha256": "ab7fe9f5b8bcd7f58425c333360527f3f00c61adcb05d3904e37b1dee972108b",
+      "tests": 1
+    },
+    {
+      "path": "html/canvas/element/pixel-manipulation/2d.imageData.put.alpha.html",
+      "mode": "canvas",
+      "sha256": "d22c87f26f967d4f35f0b9ec4f34529e8b3df201a377f91e072dd4964c5f5bd9",
+      "tests": 1
+    },
+    {
+      "path": "html/canvas/element/pixel-manipulation/2d.imageData.put.basic.html",
+      "mode": "canvas",
+      "sha256": "0d13add3b0fb58103d249d1191b5668a215d87f2dfc9d1e67e1b941af3c0f0a5",
+      "tests": 1
+    },
+    {
+      "path": "html/canvas/resources/canvas-tests.js",
+      "mode": "helper",
+      "sha256": "5e0b9852d7661acc64bd32390498e0510d56cea75f6395ea402e5c8daeea0988"
+    },
+    {
+      "path": "resources/testharness.js",
+      "mode": "harness",
+      "sha256": "7a108d7cfa98ac413ddb38f82fd509fb2037dfcc25ccf466567520cbb6bdf1fa"
+    }
+  ]
+}

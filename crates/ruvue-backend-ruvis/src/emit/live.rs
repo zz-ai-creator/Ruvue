@@ -3862,7 +3862,7 @@ fn script_module(
         bootstrap.push_str(&web_binding());
         let imports = c.setup.timers.iter().cloned().collect::<Vec<_>>().join(",");
         init = format!(
-            "const __clock=__newTimers(),__plan=__rv.ref('__rvSchedule','[[],0]');const {{{imports}}}=__clock.scope();"
+            "const __clock=__newTimers(),__plan=__rv.ref('__rvSchedule','[[],0]');const {{{imports}}}=__clock.rootScope();"
         );
         exports.push_str("\n;__derivations.push(()=>{__plan.value=__clock.snapshot()});");
     }

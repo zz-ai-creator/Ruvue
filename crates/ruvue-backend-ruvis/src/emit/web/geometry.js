@@ -36,10 +36,21 @@ class DOMMatrixReadOnly{
         if(typeof init!=="object"&&typeof init!=="function")throw TypeError("Expected a matrix dictionary");
         // Ignore unrelated application fields, but never silently flatten a matrix.
         if(init.is2D===false)throw TypeError("Only 2D matrices are supported");
-        for(const key of matrixFields)if(key in init)throw TypeError("Only a..f are supported");
         const {a=1,b=0,c=0,d=1,e=0,f=0}=init;
+        if(init instanceof DOMMatrixReadOnly){
+            const expected=[a,b,0,0,c,d,0,0,0,0,1,0,e,f,0,1];
+            if(matrixFields.some((key,i)=>!Object.is(init[key],expected[i])))
+                throw TypeError("Inconsistent 2D matrix");
+        }else{
+            for(const key of matrixFields)if(key in init)throw TypeError("Only a..f are supported");
+        }
         return new this([a,b,c,d,e,f])
     }
+    // The 4x4 embedding of a 2D transform. Never discard non-2D inputs.
+    get m11(){return this.a} get m12(){return this.b} get m13(){return 0} get m14(){return 0}
+    get m21(){return this.c} get m22(){return this.d} get m23(){return 0} get m24(){return 0}
+    get m31(){return 0} get m32(){return 0} get m33(){return 1} get m34(){return 0}
+    get m41(){return this.e} get m42(){return this.f} get m43(){return 0} get m44(){return 1}
     get is2D(){return true}
     get isIdentity(){const {a,b,c,d,e,f}=this;return a===1&&d===1&&b===0&&c===0&&e===0&&f===0}
     multiply(other={}){

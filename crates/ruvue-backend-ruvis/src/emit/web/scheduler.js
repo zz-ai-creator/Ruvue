@@ -25,6 +25,7 @@ const __newTimers=(()=>{
     globalThis.__rvWebEvent=(id,...payload)=>__rvCallPlatform(id,...payload);
     let abortOrder=0,signalOrder=0;
     const hex=Array.from({length:256},(_,n)=>n.toString(16).padStart(2,"0"));
+/*WEB:geometry*/
     return function(observe) {
     const tasks = new Map();
     const tokenOf=node=>{if(!nodes.has(node))throw TypeError("Expected a local element");return nodes.get(node)};
@@ -61,7 +62,6 @@ const __newTimers=(()=>{
 /*WEB:signals*/
     let serial=0, owner;
     const route=()=>owner??=call("subscription");
-/*WEB:geometry*/
 /*WEB:gradient*/
     function flush(mask){
         if((mask&VIEWPORT)&&initialFrames.size){
@@ -129,6 +129,11 @@ const __newTimers=(()=>{
                 cachedSnapshot=JSON.stringify(plan)
             }
             return cachedSnapshot
+        },
+        rootScope(){
+            const host=this.scope();
+            Object.assign(globalThis,host.globals);
+            return host;
         },
         scope(dispose) {
             const owned = new Set();
@@ -248,10 +253,10 @@ const __newTimers=(()=>{
                 __rvEventScopes.set(document,projection);
                 if(!dispose)__rvEventScopes.root=projection;
             }
-            return {
+            const host = {
                 takeWebError: () => live ? call("takeWebError") : null,
                 document, Event, CustomEvent,
-                getComputedStyle: el => web(tokenOf(el),"style"),
+                ...windowFunctions,
                 watchHost: watch,
                 takeResult: ticket => live ? call("takeResult", ticket) : null,
                 get platform(){return call("env").platform}, get arch(){return call("env").arch},
@@ -274,11 +279,24 @@ const __newTimers=(()=>{
                 debounce: (key,fn,ms) => schedule(key,fn,ms,false),
                 throttle: (key,fn,ms) => schedule(key,fn,ms,true),
                 cancel: key => { if (typeof key==="string") {clear(keyed.get(key)); keyed.delete(key);} else clearPublic(key); },
-                setTimeout: (fn, ms) => timer(fn, ms, false),
-                setInterval: (fn, ms) => timer(fn, ms, true),
-                clearTimeout: clearPublic,
-                clearInterval: clearPublic
             };
+            // Bind methods once to the actual Window. Component scopes own their
+            // listeners and deadlines even when a method is used unqualified.
+            const globals={window:defaultView,self:defaultView,document};
+            for(const key of Object.keys(defaultView)){
+                const d=Object.getOwnPropertyDescriptor(defaultView,key);
+                if(d.get)continue;
+                globals[key]=["addEventListener","removeEventListener","dispatchEvent"].includes(key)
+                    ? d.value.bind(defaultView) : d.value;
+            }
+            // A component must never register globalThis listeners on a
+            // longer-lived root. Preserve access to worker primitives via prototype.
+            if(dispose){
+                Object.setPrototypeOf(globals,globalThis);
+                globals.globalThis=globals;
+            }
+            host.globals=globals;
+            return host;
         }
     };
 }

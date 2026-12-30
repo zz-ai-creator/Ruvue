@@ -2,8 +2,7 @@ const contexts=new WeakMap();
 const integer=n=>Number.isInteger(n)&&n>=-2147483648&&n<=2147483647;
 function imageData(w,h,data){
     if(!integer(w)||!integer(h)||w<=0||h<=0||w*h>MAX_PIXELS)return null;
-    const bytes=new Uint8ClampedArray(w*h*4);
-    if(data)for(let i=0;i<bytes.length;i++)bytes[i]=parseInt(data.slice(i*2,i*2+2),16);
+    const bytes=new Uint8ClampedArray(data ?? w*h*4);
     return Object.freeze({width:w,height:h,data:bytes})
 }
 class CanvasBlob{
@@ -83,21 +82,29 @@ class CanvasRenderingContext2D{
     }
     get lineDashOffset(){return web(tokenOf(this.canvas),"lineDashOffset")}
     set lineDashOffset(offset){if(finite(offset))web(tokenOf(this.canvas),{setLineDashOffset:offset})}
-    createImageData(w,h){return live?imageData(Math.abs(w),Math.abs(h)):null}
+    createImageData(w,h){
+        if(arguments.length===1 && w?.data instanceof Uint8ClampedArray){
+            h=w.height;w=w.width;
+        }
+        return live?imageData(Math.abs(w),Math.abs(h)):null
+    }
     getImageData(x,y,w,h){
         if(![x,y,w,h].every(integer)||!w||!h||Math.abs(w*h)>MAX_PIXELS)return null;
         if(w<0){x+=w;w=-w}if(h<0){y+=h;h=-h}
         if(!integer(x)||!integer(y))return null;
-        const result=web(tokenOf(this.canvas),{getImageData:[[x,y],[w,h]]});
-        return result?imageData(w,h,result.data):null
+        const buffer=live && __rvPixels(tokenOf(this.canvas),x,y,w,h);
+        return buffer?imageData(w,h,buffer):null
     }
     putImageData(image,x,y){
         const {width,height,data}=image;
         if(![width,height,x,y].every(integer)||width<=0||height<=0||width*height>MAX_PIXELS||
             !(data instanceof Uint8ClampedArray)||data.length!==width*height*4)return false;
-        let packed="";
-        for(let i=0;i<data.length;i++)packed+=hex[data[i]];
-        return !!web(tokenOf(this.canvas),{putImageData:[{width,height,data:packed},[x,y]]})
+        if(!live || !(data.buffer instanceof ArrayBuffer))return false;
+        // Both views share the caller's storage. Unaligned subarrays use bytes.
+        const view=data.byteOffset%4===0
+            ? new Uint32Array(data.buffer,data.byteOffset,width*height)
+            : new Uint8Array(data.buffer,data.byteOffset,data.byteLength);
+        return !!__rvPixels(tokenOf(this.canvas),x,y,width,height,view)
     }
     drawImage(source,...args){
         if(!nodes.has(source)||![2,4,8].includes(args.length)||!finite(...args))return false;
@@ -119,8 +126,17 @@ class CanvasRenderingContext2D{
             if(web(tokenOf(this.canvas),{setGradient:[id,key==="strokeColor"]}))this.#gradients.set(id,value);
             return
         }
-        if(typeof value!=="string"||!/^#[0-9a-f]{6}$/i.test(value))throw TypeError("Expected #rrggbb");
-        web(tokenOf(this.canvas),{context:{[key]:[...value.slice(1).match(/../g).map(x=>parseInt(x,16)),255]}});
+        if(typeof value!=="string")throw TypeError("Expected a canvas color");
+        const rgba=/^rgba\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d+(?:\.\d+)?|\.\d+)\s*\)$/i.exec(value);
+        let channels;
+        if(rgba){
+            channels=rgba.slice(1).map((x,i)=>Math.min(255,Math.round(Number(x)*(i===3?255:1))));
+        }else{
+            if(/^#[0-9a-f]{3}$/i.test(value))value="#"+value.slice(1).replace(/./g,"$&$&");
+            if(!/^#[0-9a-f]{6}$/i.test(value))throw TypeError("Expected #rgb, #rrggbb or rgba()");
+            channels=[...value.slice(1).match(/../g).map(x=>parseInt(x,16)),255];
+        }
+        web(tokenOf(this.canvas),{context:{[key]:channels}});
     }
     get lineWidth(){return web(tokenOf(this.canvas),"lineWidth")}
     set lineWidth(value){if(finite(value))web(tokenOf(this.canvas),{context:{lineWidth:value}})}
