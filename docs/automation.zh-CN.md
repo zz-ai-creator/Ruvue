@@ -39,6 +39,11 @@ ruvue test crates/ruvue-backend-ruvis/examples/Automation.rv --backend ruvis --e
 
 ## 观察与断言
 
+用 `{"assertDataAttribute":{"id":"editor","name":"data-state","value":"saved"}}`
+检查监听器写入元素的值，无需在界面上显示日志。id 必须唯一匹配一个已挂载的元素。
+属性名忽略 ASCII 大小写，字符串值须完全一致，空字符串也参与比较。
+要求属性不存在时使用 JSON `null`。
+
 - inspect 通过唯一标签查询 bounds、layoutBounds、style、semantics、selection 和 text。bounds 是像素对齐后换算的逻辑框，layoutBounds 与 tree 一致，保留变换和像素取整前的逻辑坐标。优先使用显式控件名称。assertFocused 接受名称或 null。标签与控件同名时，inspect 和 assertFocused 均可用 `{"label":"Summary","role":"TextInput"}` 限定角色。角色取 semantics.role 的精确值，同名同角色仍报歧义。assertVisible、assertHidden、assertDisabled 使用标签。
 - 使用 label 搭配预期字段。assertBounds 支持 x、y、width、height 和可选逻辑容差 tolerance。assertStyle 支持 width、height、background、color、fontSize、fontWeight、borderRadius。assertSemantics 支持 name、role、focused、focusVisible、disabled、hover、pressed、checked、expanded、hasPopup、controls、selected、value、valueMin、valueMax、valueNow。assertValue 使用 value。assertSelection 支持 text、caret、composing、display。仅提供适用字段。几何默认容差为 0.51 物理像素。样式反映布局和绘制属性，最终合成像素需另行验证。
 - assertSemantics 可检查 readOnly、placeholder 和 invalid，assertStyle 可检查 placeholderColor。参见[输入框场景](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/fields.json)。

@@ -107,6 +107,11 @@
       "role": "Button",
       "disabled": false
     },
+    "assertDataAttribute": {
+      "id": "editor",
+      "name": "data-state",
+      "value": "saved"
+    },
     "assertValue": {
       "label": "User name",
       "value": "Ada"

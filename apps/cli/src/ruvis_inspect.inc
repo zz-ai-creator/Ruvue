@@ -332,6 +332,33 @@ impl Preview {
 
     fn inspect_step(&self, op: &str, arg: &Json) -> Check<Option<Json>> {
         let pass = || Ok(Some(json!({"action": op, "ok": true})));
+        if op == "assertDataAttribute" {
+            let id = arg["id"].as_str().filter(|v| !v.is_empty()).ok_or("Expected a nonempty element id")?;
+            let name = arg["name"].as_str().ok_or("Expected a data-* attribute")?.to_ascii_lowercase();
+            let expected = match arg.get("value") {
+                Some(Json::String(value)) => Some(value.as_str()),
+                Some(Json::Null) => None,
+                _ => return Err("Expected a string or null attribute value".into()),
+            };
+            if arg.as_object().map(|m| m.len()) != Some(3)
+                || !name.starts_with("data-") || name.len() == 5
+                || name.chars().any(|c| c.is_ascii_whitespace() || matches!(c, '\0' | '/' | '>' | '='))
+            {
+                return Err("Expected {id,name,value} with a data-* attribute".into());
+            }
+            let mut matches = self.live.mounted.values()
+                .filter(|m| m.semantics.element_id.as_deref() == Some(id));
+            let node = matches.next().ok_or_else(|| format!("Missing element id {id:?}"))?;
+            if matches.next().is_some() {
+                return Err(format!("Ambiguous element id {id:?}"));
+            }
+            let actual = node.semantics.data_attrs.as_deref().unwrap_or_default().iter()
+                .find(|(key, _)| key == &name).map(|(_, value)| value.as_str());
+            if actual != expected {
+                return Err(format!("Element {id:?} attribute {name} expected {expected:?}, got {actual:?}"));
+            }
+            return pass();
+        }
         if op == "assertFocused" && arg.is_null() {
             if self.scene.focused().is_some() {
                 return Err("Expected no focused element".into());

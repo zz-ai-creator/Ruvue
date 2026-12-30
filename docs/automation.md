@@ -39,6 +39,12 @@ Read `scenario.examples` from capabilities or context for a sample argument per 
 
 ## Observations
 
+Use `{"assertDataAttribute":{"id":"editor","name":"data-state","value":"saved"}}`
+to check a listener's effect on a mounted element without drawing a log.
+The id must identify exactly one mounted element. Attribute names ignore
+ASCII case. The string value must match exactly, including an empty string.
+Use JSON `null` to require that the attribute is absent.
+
 - Inspect a unique label with inspect. Read bounds, style, semantics, selection and text. Prefer explicit control labels. AssertFocused accepts a label or null. Use assertVisible, assertHidden and assertDisabled with labels.
 - Use a label plus expected fields with assertBounds (x, y, width, height, optional logical tolerance), assertStyle (width, height, background, color, fontSize, fontWeight, borderRadius), assertSemantics (name, role, focused, focusVisible, disabled, hover, pressed, checked, expanded, hasPopup, controls, selected, value, valueMin, valueMax, valueNow), assertValue (value) and assertSelection (text, caret, composing, display). Only applicable fields are available. Default geometry tolerance is 0.51 physical pixels. Styles describe resolved visual and layout fields, not composited pixels.
 - Use assertSemantics fields readOnly, placeholder and invalid, and assertStyle field placeholderColor. See the [field scenario](../crates/ruvue-backend-ruvis/tests/fixtures/key-route/fields.json).

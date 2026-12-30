@@ -53,6 +53,56 @@ fn invoke(dir: &Path, args: &[&str], success: bool) -> Value {
 }
 
 #[test]
+fn native_data_attribute_observes_callback_state_without_visible_text() {
+    let f = Fixture::new();
+    fs::write(
+        f.0.join("Counter.rv"),
+        r#"<template><window><div id="panel" :data-changes="changes">
+    <button @click="add()">Add</button><span data-state="ready" id="info">Status</span>
+    </div></window></template>
+<script lang="rust">
+#[derive(Default)]
+struct State { changes: String }
+impl State { fn add(&mut self) { self.changes.push('A'); } }
+</script>"#,
+    )
+    .unwrap();
+    let run = |steps: Value, ok| {
+        fs::write(f.0.join("steps.json"), steps.to_string()).unwrap();
+        invoke(
+            &f.0,
+            &["test", "Counter.rv", "--scenario", "steps.json"],
+            ok,
+        )
+    };
+    use serde_json::json;
+    run(
+        json!([
+            {"assertDataAttribute":{"id":"panel","name":"data-changes","value":""}},
+            {"assertDataAttribute":{"id":"panel","name":"data-state","value":null}},
+            {"assertDataAttribute":{"id":"info","name":"DATA-STATE","value":"ready"}},
+            {"click":"Add"},
+            {"assertDataAttribute":{"id":"panel","name":"data-changes","value":"A"}}
+        ]),
+        true,
+    );
+    for spec in [
+        json!({"id":"panel","name":"data-changes","value":null}),
+        json!({"id":"panel","name":"data-state","value":""}),
+        json!({"id":"other","name":"data-state","value":null}),
+        json!({"id":"info","name":"data-state","value":"READY"}),
+        json!({"id":"panel","name":"aria-label","value":null}),
+        json!({"id":"panel","name":"data-bad name","value":null}),
+        json!({"id":"panel","name":"data-state","value":null,"extra":true}),
+        json!({"id":"panel","name":"data-state"}),
+        json!({"id":"panel","name":"data-state","value":1}),
+    ] {
+        let failed = run(json!([{"assertDataAttribute":spec}]), false);
+        assert_eq!(failed["diagnostics"][0]["action"], "assertDataAttribute");
+    }
+}
+
+#[test]
 fn editor_maps_incomplete_rust_and_rejects_script_language_mismatch() {
     let f = Fixture::new();
     let prefix = "<template><window>🖌</window></template><script lang=\"rust\">";
