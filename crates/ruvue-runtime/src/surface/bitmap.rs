@@ -227,6 +227,22 @@ mod tests {
         assert!(writer.submit(1, 1, vec![1; 4]).is_err());
     }
     #[test]
+    fn release_invalidates_weak_endpoints_and_drops_retained_pixels() {
+        let (source, writer) = SurfaceSource::bitmap();
+        let mut reader = source.subscribe(|| {}).unwrap();
+        assert!(source.subscribe(|| {}).is_err());
+        writer.submit(1, 1, vec![17; 4]).unwrap();
+        let pixels = Arc::downgrade(&reader.latest(prepare).unwrap().unwrap());
+        drop(reader);
+        assert!(pixels.upgrade().is_some());
+        let mut remounted = source.subscribe(|| {}).unwrap();
+        drop(source);
+        assert!(pixels.upgrade().is_none());
+        assert!(remounted.latest(prepare).unwrap().is_none());
+        assert!(writer.submit(1, 1, vec![18; 4]).is_err());
+    }
+
+    #[test]
     fn invalid_submission_keeps_last_frame() {
         let (source, writer) = SurfaceSource::bitmap();
         writer.submit(1, 1, vec![42; 4]).unwrap();

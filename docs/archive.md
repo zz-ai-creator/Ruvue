@@ -26,8 +26,9 @@ Start with the [guides](README.md). Use the CLI from the same checkout as the re
 - [Preview .rv in VS Code](guide/vscode.md) · `guide/vscode.md`
 - [Build and test a task list](guide/workflow.md) · `guide/workflow.md`
 
-## Architecture (4)
+## Architecture (5)
 
+- [原生能力与 Web 脚本契约](architecture/api-contract.zh-CN.md) · `architecture/api-contract.zh-CN.md`
 - [DOM 事件与组件通信复审](architecture/events-review.zh-CN.md) · `architecture/events-review.zh-CN.md`
 - [并行开发与合入](architecture/integration.zh-CN.md) · `architecture/integration.zh-CN.md`
 - [离线宿主验证](architecture/offline-shell.zh-CN.md) · `architecture/offline-shell.zh-CN.md`

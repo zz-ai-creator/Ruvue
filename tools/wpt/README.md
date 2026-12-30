@@ -41,6 +41,20 @@ python -B tools/wpt/probe.py target/debug/ruvue.exe --engine quickjs --rounds 3
 | DOMRect 与 DOMPoint 内联脚本 | 5 | 126 |
 | ImageData 内联脚本 | 13 | 13 |
 
-两引擎分别检查以上 181 项。独立本地断言覆盖全局名称、事件重置、有效接收者、异步完成及微任务。image-data.js 锁定输入与回读隔离、空白分配、钳位、负尺寸、画布外透明区域、20,000 字节逐字节往返。像素通道仍沿用 Hex/JSON。此处测量行为与整批耗时，不衡量零拷贝收益。
+两引擎分别检查以上 181 项。独立本地断言覆盖全局名称、事件重置、有效接收者、异步完成及微任务。image-data.js 锁定输入与回读隔离、空白分配、钳位、负尺寸、画布外透明区域、20,000 字节逐字节往返。像素通道使用二进制缓冲区。此处测量行为与整批耗时，不衡量零拷贝收益。
 
 升级时逐项审查 revision、文件哈希、脚本依赖、预期子项数量及排除原因。应先在两引擎运行，并单列新失败。不要通过削减清单解决回归。
+
+## 像素传输基准
+
+沿用上方 SDK 与缓存设置，在仓库根目录执行。独立采样时关闭其他编译任务，保持相同构建配置。
+
+~~~powershell
+cargo build --locked -p ruvue-cli
+cargo build --locked -p ruvue --example bitmap_transfer
+python -B tools/wpt/pixels.py target/debug/ruvue.exe target/debug/examples/bitmap_transfer.exe
+~~~
+
+输出 target/wpt/pixels.json。Surface 用 5 个进程，每进程预热 3 帧、计时 30 帧，报告 1920×1080 提交到转换完成的每帧均值中位数，排除生产者分配。地址检查截止到 Ruvis 接收 Vec，分块预乘仍有内部复制。
+
+双引擎分别使用 3 个进程。每进程预热 2 轮、计时 6 轮，末轮独立计数。每轮执行 3 次 100×50 上传和读回。报告各进程每次往返中位耗时的中位数。计数要求 0 次大字符串、6 次二进制调用、6 次 JS 缓冲区身份一致。它们不代表 VM 内部 memcpy 次数。Windows 记录进程峰值工作集，其他平台采样 RSS。记录构建文件哈希用于区分旧产物。仅校验行为和复制边界，不把机器相关的毫秒数作为硬门禁。

@@ -44,11 +44,17 @@ impl ImageWorker {
                             return Err(String::from("Cancelled"));
                         }
                         if let Some((key, get)) = job.file {
+                            if let Some(image) = cache.get(key.as_ref()) {
+                                return Ok(image);
+                            }
                             let bytes = get().map_err(|_| String::from("Image resource unavailable"))?;
                             if bytes.len() > 32 * 1024 * 1024 {
                                 return Err(String::from("Image too large"));
                             }
-                            cache.load(key, &bytes).map_err(|_|String::from("Invalid image"))
+                            if job.cancelled.is_cancelled() {
+                                return Err(String::from("Cancelled"));
+                            }
+                            cache.load(key.as_ref(), &bytes).map_err(|_|String::from("Invalid image"))
                         } else if job.src.contains("://") && !job.src.to_ascii_lowercase().starts_with("file:") {
                             transport.decode(&job.src, &job.cancelled, |bytes| ui::Image::decode(bytes).ok())
                         } else {
@@ -106,9 +112,11 @@ struct Images {
 impl Images {
     fn background(&mut self,t:&Template,name:&str)->Result<ui::Image,String>{
         let (key,get)=t.background_image.as_ref().and_then(|spec|(spec.lookup)(name)).ok_or("Unknown CSS image resource")?;
+        let cache=self.backgrounds.get_or_insert_with(||ui::ImageCache::new(32*1024*1024));
+        if let Some(image)=cache.get(key.as_ref()){return Ok(image)}
         let data=get()?;
         if data.len()>32*1024*1024{return Err("Image too large".into())}
-        self.backgrounds.get_or_insert_with(||ui::ImageCache::new(32*1024*1024)).load(key.as_ref(),&data).map_err(|_|"Invalid CSS image".into())
+        cache.load(key.as_ref(),&data).map_err(|_|"Invalid CSS image".into())
     }
     fn failure(&self, key:&Key)->Option<&str>{
         self.slots.get(key)?.failure.as_deref()

@@ -693,6 +693,14 @@ impl Program {
                 "                spec,",
                 "                spec: spec.clone(),",
             )
+            .replace(
+                "type ImageFile = (&'static str,",
+                "type ImageFile = (String,",
+            )
+            .replace(
+                "slot.src.as_str(), |p| p.0)",
+                "slot.src.as_str(), |p| p.0.as_str())",
+            )
             .replace("file.map_or(slot.src", "file.as_ref().map_or(slot.src")
             .replace(
                 "&self.mounted, self.specs)?",

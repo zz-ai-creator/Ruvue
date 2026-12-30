@@ -28,7 +28,6 @@ pub(super) fn specialize(mut host: String, load: &mut String) -> String {
         .replace("template(node,blocks", "template(doc,node,blocks")
         .replace("fn template(node:&rvui::Node,block:std::rc::Rc<TemplateBlock>)->Template{","fn template<'d>(doc:&'d Document,node:&'d rvui::Node,block:std::rc::Rc<TemplateBlock<'d>>)->Template<'d>{")
         .replace("    let doc=document();\n    let source=node.", "    let source=node.")
-        .replace("let key=symbol(key);","let key=key.clone();")
         .replace("src: image.literal.bind()", "src: image.literal.clone()");
     // Borrow all template strings from the input, including nested binding tables.
     let first = host.find("struct Template {").unwrap();
@@ -142,20 +141,11 @@ pub(super) fn specialize(mut host: String, load: &mut String) -> String {
             "let owner=document(); let worker=Worker::mount(move |inputs|",
         )
         .replace("&document().plan,", "&owner.plan,")
-        .replace(
-            "type ImageFile = (&'static str,",
-            "type ImageFile = (String,",
-        )
         .replace("src: Option<&'static str>", "src: Option<String>")
-        .replace("cache.load(key, &bytes)", "cache.load(&key, &bytes)")
         .replace("spec.src.or(", "spec.src.as_deref().or(")
         .replace(
             "fn drag_image_uri<'a>(spec: &Template,",
             "fn drag_image_uri<'a>(spec: &'a Template,",
         )
         .replace("image.src.or(", "image.src.as_deref().or(")
-        .replace(
-            "slot.src.as_str(), |p| p.0)",
-            "slot.src.as_str(), |p| p.0.as_str())",
-        )
 }

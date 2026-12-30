@@ -73,6 +73,7 @@ else:
 run(py, "-B", "tools/events/test_regression_delta.py")
 if args.event_results:
     run(py, "-B", "tools/events/regression_delta.py", "tools/events/retained/desktop-943.json", args.event_results)
+run(py, "-B", "tools/ruvis-inventory.py")
 run(py, "tools/web-no-poll.py")
 run(py, "tools/docs.py", cli, "--check")
 run("node", "--expose-gc", "tools/web-bindings.cjs")

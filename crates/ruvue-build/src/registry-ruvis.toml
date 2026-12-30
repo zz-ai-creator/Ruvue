@@ -2,7 +2,10 @@
 [package]
 name="ruvis"
 version="0.2.6"
+[package.metadata.ruvis]
+contract = 1
 [package.metadata.ruvis.capabilities]
+image-cache-lookup = 1
 positioned-paint = 1
 positioned-stacking = 1
 web-box-sizes = 1
@@ -157,6 +160,15 @@ web-svg = 1
 scroll-events = 1
 frame-callbacks = 1
 desktop-events = 1
+
+automatic-outline = 1
+clip-inset = 1
+device-pixel-grid = 1
+empty-clip = 1
+inline-middle = 1
+navigation-order = 1
+page-pixel-grid = 1
+web-focus-ring = 1
 
 [features]
 accessibility = []

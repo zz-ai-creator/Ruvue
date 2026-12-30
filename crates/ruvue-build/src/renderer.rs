@@ -8,7 +8,7 @@ use std::{
 };
 
 pub const RUVIS_REV: &str =
-    "sha256:a7f662163ce0ac2795c68c4cb2373844a774e1f0fcc38b406f2bd11216904db3";
+    "sha256:45c362c2299bce92f429672b1c51afe6558cf58cc00d7db467148ca1c7519af2";
 pub const RUVIS_GIT: &str = "https://github.com/zz-ai-creator/Ruvis.git";
 
 /// The development backend is not yet a published revision. Pin its source
@@ -146,10 +146,15 @@ fn parse(doc: &toml::Table) -> Result<RendererFeatures> {
     {
         return Err("Expected Ruvis 0.2.6".into());
     }
-    let caps = package
+    let meta = package
         .get("metadata")
         .and_then(|m| m.get("ruvis"))
-        .and_then(|m| m.get("capabilities"))
+        .ok_or("Missing Ruvis metadata")?;
+    if meta.get("contract").and_then(|v| v.as_integer()) != Some(1) {
+        return Err("Expected Ruvis UI contract 1".into());
+    }
+    let caps = meta
+        .get("capabilities")
         .ok_or("Missing Ruvis capabilities")?;
     let supports = |name: &str| {
         caps.get(name)
@@ -157,6 +162,7 @@ fn parse(doc: &toml::Table) -> Result<RendererFeatures> {
             .is_some_and(|n| n >= 1)
     };
     for cap in [
+        "image-cache-lookup",
         "physical-key-listener",
         "activation-modifiers",
         "overlay-point",
@@ -314,6 +320,14 @@ mod tests {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../vendor/ruvis");
         {
             check_snapshot(&root).unwrap();
+            let local = fs::read_to_string(root.join("crates/ruvis/Cargo.toml"))
+                .unwrap()
+                .parse::<toml::Table>()
+                .unwrap();
+            assert_eq!(
+                local["package"]["metadata"]["ruvis"],
+                doc["package"]["metadata"]["ruvis"]
+            );
             let backend = Renderer::resolve(Some(&root)).unwrap();
             assert_eq!(
                 backend.cargo_features,
@@ -332,7 +346,10 @@ mod tests {
         let mut doc = r#"[package]
 name="ruvis"
 version="0.2.6"
+[package.metadata.ruvis]
+contract = 1
 [package.metadata.ruvis.capabilities]
+image-cache-lookup = 1
 physical-key-listener=1
 activation-modifiers=1
 overlay-point=1
@@ -388,6 +405,13 @@ layout-boxes=1
             .unwrap()
             .remove("motion-finish");
         assert!(parse(&without_finish).is_err());
+        let mut incompatible = doc.clone();
+        incompatible["package"]["metadata"]["ruvis"]["contract"] = 2.into();
+        assert!(parse(&incompatible).is_err());
+        incompatible = doc.clone();
+        incompatible["package"]["metadata"]["ruvis"]["capabilities"]["image-cache-lookup"] =
+            0.into();
+        assert!(parse(&incompatible).is_err());
         let partial = parse(&doc).unwrap();
         assert!(!partial.standard_input && !partial.observer_geometry);
         let stage = "// @slider_role\n/* @media_scale */ None";

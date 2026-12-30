@@ -1,0 +1,65 @@
+{
+  "declarations": {
+    "ruvis": {
+      "count": 1413,
+      "sha256": "67e638db5203bd53bd0c850fbbb772b942fb88ae9f2c080a20487cc4908cffc4"
+    },
+    "ruvue": {
+      "count": 14,
+      "sha256": "0069b9f2b6970bda990fe914187cfd58ff29b65708f1c3afaaf7f14529b0f3cb"
+    },
+    "ruvue-quickjs": {
+      "count": 13,
+      "sha256": "9c4d979d99a2277111fb4f0af66e33b1e96554be0181af9565d4c9cf2f0944fd"
+    },
+    "ruvue-runtime": {
+      "count": 1133,
+      "sha256": "bd9390e92489db34455e5a980ce81800707cf92dae9d97567fa6d422d406da01"
+    },
+    "ruvue-v8": {
+      "count": 16,
+      "sha256": "f42241d8c0f6dd6c6c6fa49789a5c01dae66747a715b9900d0f06eebc721b0a9"
+    },
+    "ruvue-web": {
+      "count": 71,
+      "sha256": "6c6330afb42d28a5bcb1470ecc4a24c61de78fbc6b39f571475edf50108b34b0"
+    }
+  },
+  "features": [
+    "accessibility",
+    "animation",
+    "apng",
+    "authoring",
+    "avif",
+    "clipboard",
+    "clipboard-files",
+    "clipboard-image",
+    "complex-scripts",
+    "default",
+    "desktop",
+    "inspector",
+    "inspector-live",
+    "jpeg",
+    "large-editor",
+    "media",
+    "png",
+    "skia-bundle",
+    "skia-cpu",
+    "skia-glyphs",
+    "skia-gpu",
+    "skia-renderer",
+    "skia-webp",
+    "svg",
+    "text-input",
+    "texture",
+    "ui",
+    "ui-core",
+    "vulkan",
+    "webp",
+    "window"
+  ],
+  "protocol": 1,
+  "renderer": "sha256:45c362c2299bce92f429672b1c51afe6558cf58cc00d7db467148ca1c7519af2",
+  "revision": "93cef830bf38dd19888d41d15f626351ab4d4065",
+  "version": "0.2.6"
+}

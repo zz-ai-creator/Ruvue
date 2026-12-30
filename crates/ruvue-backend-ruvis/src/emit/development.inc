@@ -257,7 +257,7 @@ fn template(node:&rvui::Node,block:std::rc::Rc<TemplateBlock>)->Template{
     let image_spec=|image:&rvui::Image| {
         let mut files=BTreeMap::new();
         for (name,(key,path)) in &image.paths {
-            let key=symbol(key);
+            let key=key.clone();
             let path=path.clone();
             let load: std::sync::Arc<dyn Fn() -> ImageBytes + Send + Sync> =
                 std::sync::Arc::new(move || {

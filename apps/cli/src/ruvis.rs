@@ -998,6 +998,7 @@ fn watch(
                 }
             }
             let prepared = start.elapsed();
+            tracked.stage_images(&p.sources);
             let frame_data = match p.watch_frame(engine, &o.renderer, &mut next) {
                 Ok(v) => v,
                 Err(e) => {
@@ -1007,15 +1008,21 @@ fn watch(
                 }
             };
             let built = start.elapsed();
-            let direct = frame_data.changes(&accepted);
+            let direct = if tracked.images_pending {
+                None
+            } else {
+                frame_data.changes(&accepted)
+            };
             let compared = start.elapsed();
             let mut snapshot = None;
             let size;
             let mut patch;
             let encode = || -> std::result::Result<Vec<u8>, String> {
-                let view = frame_data
-                    .program()
-                    .development_ir(engine, &o.renderer, "desktop")?;
+                let mut view =
+                    frame_data
+                        .program()
+                        .development_ir(engine, &o.renderer, "desktop")?;
+                tracked.version_images(&mut view);
                 serde_json::to_vec(&view).map_err(|e| e.to_string())
             };
             if let Some((payload, full_size)) = direct {

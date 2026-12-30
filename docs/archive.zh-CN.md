@@ -57,8 +57,9 @@
 - [css-probes.json](reference/css-probes.json) · `reference/css-probes.json`
 - [ruvue.schema.json](ruvue.schema.json) · `ruvue.schema.json`
 
-## 架构 (4)
+## 架构 (5)
 
+- [原生能力与 Web 脚本契约](architecture/api-contract.zh-CN.md) · `architecture/api-contract.zh-CN.md`
 - [DOM 事件与组件通信复审](architecture/events-review.zh-CN.md) · `architecture/events-review.zh-CN.md`
 - [并行开发与合入](architecture/integration.zh-CN.md) · `architecture/integration.zh-CN.md`
 - [离线宿主验证](architecture/offline-shell.zh-CN.md) · `architecture/offline-shell.zh-CN.md`

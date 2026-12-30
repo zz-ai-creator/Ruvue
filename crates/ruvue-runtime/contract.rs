@@ -27,18 +27,22 @@ pub fn contract(mut e: Box<dyn ScriptEngine>) {
             .contains("broken")
     );
     assert_eq!(e.eval("1+2").unwrap(), 3.encode());
-    pixel_contract(e.as_mut());
+    let lifetime = pixel_contract(e.as_mut());
     projection_contract(e.as_mut());
     setup_contract(e);
+    assert!(lifetime.upgrade().is_none(), "VM retained the pixel host");
 }
 
-fn pixel_contract(engine: &mut dyn ScriptEngine) {
+fn pixel_contract(engine: &mut dyn ScriptEngine) -> std::sync::Weak<()> {
     use ruvue_runtime::app::{Host, Viewport, WebOp, WebValue};
     let host = Host::default();
     host.present(Viewport::default());
     host.install(engine).unwrap();
     let (tx, rx) = std::sync::mpsc::channel();
+    let owner = std::sync::Arc::new(());
+    let lifetime = std::sync::Arc::downgrade(&owner);
     host.wake_ui(move || {
+        let _keep = &owner;
         let _ = tx.send(());
     });
     let ui = std::thread::spawn(move || {
@@ -78,6 +82,8 @@ fn pixel_contract(engine: &mut dyn ScriptEngine) {
         })()
     "#).unwrap();
     ui.join().unwrap();
+    assert!(lifetime.upgrade().is_some());
+    lifetime
 }
 
 fn setup_contract(mut engine: Box<dyn ScriptEngine>) {
