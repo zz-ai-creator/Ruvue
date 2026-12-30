@@ -943,7 +943,7 @@ fn can_match_here(node: &UiNode, compound: &str, scope: Option<usize>) -> bool {
         })
 }
 
-fn can_continue(node: &UiNode, compound: &str, scope: Option<usize>) -> bool {
+pub(super) fn can_continue(node: &UiNode, compound: &str, scope: Option<usize>) -> bool {
     can_match_here(node, compound, scope)
         || node
             .children

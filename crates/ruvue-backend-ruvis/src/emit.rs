@@ -24,6 +24,10 @@ struct StyleInputs<'a> {
     literals: Vec<(&'a str, &'a str)>,
     switches: Vec<(&'a str, usize)>,
     classes: Vec<&'a str>,
+    // Identical siblings can have different descendant selector targets.
+    // Revision reuse already compares the selected rule list separately.
+    #[serde(skip)]
+    unreachable: Vec<usize>,
 }
 type Lookup = BTreeMap<(usize, usize, usize), usize>;
 
@@ -850,6 +854,7 @@ impl StaticUi {
         // text and line breaks use the enclosing style directly.
         let nested_styles = node.inline_children.iter().any(|child| child.tag == "span");
         let mut selected_rules = Vec::new();
+        let mut unreachable = Vec::new();
         let mut predicates = std::collections::BTreeSet::new();
         let applicable: Vec<_> = rules
             .iter()
@@ -896,8 +901,8 @@ impl StaticUi {
                 }
                 let mut matched = false;
                 let local_scope = rule.scope.is_none_or(|id| node.scopes.contains(&id));
-                for (index, part) in rule.class.split_whitespace().enumerate() {
-                    if !local_scope && rule.local_prefix.is_none_or(|count| index < count) {
+                for (part_index, part) in rule.class.split_whitespace().enumerate() {
+                    if !local_scope && rule.local_prefix.is_none_or(|count| part_index < count) {
                         continue;
                     }
                     let (name, flag) = crate::style::selector(part);
@@ -905,6 +910,20 @@ impl StaticUi {
                         .split('.')
                         .all(|atom| crate::style::matches_atom(node, atom, |v| classes.contains(v)))
                     {
+                        // A prefix in a different branch must not introduce state
+                        // or media variants here. Include dynamic and inline targets
+                        // and leave scoped boundaries and logical paths intact.
+                        if !matched
+                            && !nested_styles
+                            && rule.css_scope.is_none()
+                            && rule.scope_boundary.is_none()
+                            && !rule.class.contains("@via(")
+                            && let Some((_, last)) = rule.class.rsplit_once(' ')
+                            && !crate::style::can_continue(node, last, None)
+                        {
+                            unreachable.push(*index);
+                            return false;
+                        }
                         // Collect comparisons only on a matching compound in
                         // the correct scope. Another component can bind the
                         // same ARIA attribute with a different value type.
@@ -1028,6 +1047,7 @@ impl StaticUi {
                     .collect(),
                 switches: bindings.clone(),
                 classes: local.iter().map(|x| x.0).collect(),
+                unreachable,
             };
             let entry = cache.entry(key);
             // The viewport consults its child directly. Inline runs have
@@ -2170,6 +2190,79 @@ mod reuse_tests {
                     assert_eq!(id(0) == id(flag), bits & 1 == 0);
                 }
                 assert_ne!(id(0), id(8));
+            }
+        }
+    }
+
+    #[test]
+    fn descendant_rules_only_split_branches_with_reachable_targets() {
+        let src = r#"<template><window width="320px" height="200px">
+          <div class="panel"><div class="other"/></div>
+          <div class="panel"><div><div :class="{ target: .shown }"/></div></div>
+          <div class="panel"><div class="unrelated"/></div>
+        </window></template><style>
+          @media (min-width: 200px) { .panel:hover .target { color: #123456; } }
+        </style>"#;
+        let mut component = ruvue_compiler::compile(src, Path::new(".")).unwrap();
+        crate::style::prepare(&mut component.styles);
+        let ui = lower(&component, &[], |at, m| panic!("{at}: {m}")).unwrap();
+        let n = &ui.nodes;
+        assert_eq!(n[1].lookup.len(), 1);
+        assert!(!n[1].viewport_sensitive);
+        assert_ne!(n[1].style_owner, n[3].style_owner);
+        assert_eq!(n[1].style_owner, n[6].style_owner);
+        let row = |index: usize, band: usize, parent: usize, slot: usize| {
+            let node = &n[index];
+            let group = if node.viewport_sensitive { band * 2 } else { 0 };
+            node.lookup[&(group, node.inherited_ids[parent], slot)]
+        };
+        for band in 0..3 {
+            for hovered in 0..2 {
+                let panel = row(3, band, 0, hovered);
+                let middle = row(4, band, panel, 0);
+                for enabled in 0..2 {
+                    let child = row(5, band, middle, enabled << 13);
+                    assert_eq!(
+                        n[5].live_styles[child].svg_color() == "#123456",
+                        band >= 1 && hovered == 1 && enabled == 1
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn sibling_branches_keep_distinct_paths_even_with_the_same_mask() {
+        for (left, right) in [("a", "b"), ("b", "a")] {
+            let src = format!(
+                r#"<template><window width="320px" height="200px">
+                  <div class="panel"><div class="{left}"/></div>
+                  <div class="panel"><div class="{right}"/></div>
+                </window></template><style>
+                  .panel:hover .a {{ color: #123456; }}
+                  .panel:active .b {{ color: #abcdef; }}
+                  .panel:hover {{ padding: 1px; }}
+                  .panel:active {{ padding: 2px; }}
+                </style>"#
+            );
+            let mut component = ruvue_compiler::compile(&src, Path::new(".")).unwrap();
+            crate::style::prepare(&mut component.styles);
+            let ui = lower(&component, &[], |at, m| panic!("{at}: {m}")).unwrap();
+            let n = &ui.nodes;
+            assert_eq!(n[1].state_mask, n[3].state_mask);
+            for (index, class) in [(1, left), (3, right)] {
+                let parent = &n[index];
+                let child = &n[index + 1];
+                let (mask, ink) = if class == "a" {
+                    (1, "#123456")
+                } else {
+                    (2, "#abcdef")
+                };
+                for slot in 0..4 {
+                    let pid = parent.lookup[&(0, 0, slot)];
+                    let id = child.lookup[&(0, child.inherited_ids[pid], 0)];
+                    assert_eq!(child.live_styles[id].svg_color() == ink, slot & mask != 0);
+                }
             }
         }
     }
