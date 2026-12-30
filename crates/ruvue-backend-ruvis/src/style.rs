@@ -943,7 +943,7 @@ fn can_match_here(node: &UiNode, compound: &str, scope: Option<usize>) -> bool {
         })
 }
 
-fn can_continue(node: &UiNode, compound: &str, scope: Option<usize>) -> bool {
+pub(super) fn can_continue(node: &UiNode, compound: &str, scope: Option<usize>) -> bool {
     can_match_here(node, compound, scope)
         || node
             .children
@@ -1215,15 +1215,44 @@ pub(super) fn project_parents(
     }
 }
 
+fn track_sources() -> bool {
+    std::env::var("RUVUE_INSPECTOR_BUILD").as_deref() == Ok("1")
+        && std::env::var_os("RUVUE_INSPECTOR_SOURCE_ROOT").is_some()
+}
+
+fn rule_specificity(r: &StyleRule) -> (usize, usize, usize) {
+    let mut ids = 0;
+    let mut classes = 0;
+    let mut tags = 0;
+    for part in r.class.split_whitespace() {
+        for atom in selector(part).0.split('.') {
+            let (id, class, tag) = specificity(atom);
+            ids += id;
+            classes += class + usize::from(r.css_scope.is_some() && atom == "@scope");
+            tags += tag;
+        }
+        if part.contains("::") {
+            tags += 1;
+        }
+        if selector(part).1 != 0 {
+            classes += 1 + usize::from(part.contains(":input-modality("));
+        }
+    }
+    (ids, classes, tags)
+}
+
 // Local to one node, its fixed rule slice and one switch assignment. A
 // matched prefix may affect descendants even when this node's style is reused.
 #[derive(Default)]
 pub(super) struct CascadeMemo {
+    pub(super) base_parent: Option<usize>,
+    pub(super) conditional_reads: Vec<bool>,
     entries: BTreeMap<CascadeKey, Style>,
     pub(super) hits: usize,
     pub(super) resolved_parent: Option<usize>,
     pub(super) passive: Passive,
     selectors: Vec<SelectorMatch>,
+    outlines: Vec<(usize, bool)>,
     failures: Vec<usize>,
     tokens: Option<LocalTokens>,
 }
@@ -1249,6 +1278,8 @@ struct SelectorMatch {
 
 #[derive(PartialEq, Eq, PartialOrd, Ord)]
 struct CascadeKey {
+    // Under pressure evict entries specific to a single parent first.
+    shared: bool,
     parent: usize,
     direction: Option<bool>,
     environment: usize,
@@ -1256,6 +1287,40 @@ struct CascadeKey {
 }
 
 impl CascadeMemo {
+    // When state rules are dormant, only the remaining declarations
+    // can observe inherited variables. Never reuse across token writers:
+    // descendants must receive the complete environment for this parent.
+    pub(super) fn base_reads(rules: &[&StyleRule]) -> Option<(Vec<String>, Vec<bool>)> {
+        let mut reads = Vec::new();
+        let mut conditional_reads = Vec::new();
+        for rule in rules {
+            let conditional = rule
+                .class
+                .split_whitespace()
+                .any(|part| selector(part).1 != 0);
+            let start = reads.len();
+            for d in &rule.values {
+                if d.name.starts_with("--")
+                    || d.registration.is_some()
+                    || d.keyframes.is_some()
+                    || d.name.starts_with("animation")
+                    || !values::token_reads(&d.source, &mut reads)
+                {
+                    return None;
+                }
+            }
+            conditional_reads.push(conditional && reads.len() > start);
+            if conditional {
+                reads.truncate(start);
+            }
+        }
+        reads.sort_unstable();
+        reads.dedup();
+        conditional_reads
+            .contains(&true)
+            .then_some((reads, conditional_reads))
+    }
+
     pub(super) fn simple_context(node: &UiNode, rules: &[&StyleRule]) -> bool {
         // Synthetic ancestors, nested text, scopes and starting styles have
         // their own cascades and must keep the full environment.
@@ -1290,8 +1355,63 @@ impl CascadeMemo {
                     }
                 })
                 .collect();
+            if node.tag != "span" && !track_sources() {
+                memo.outlines = Self::outline_order(rules);
+            }
         }
         Some(memo)
+    }
+
+    // A validated literal outline completely replaces the previous outline.
+    // Compute its cascade order once, including source order on ties. Keep the
+    // full key for rollback, invalid values, pseudo-elements and dynamic reads.
+    fn outline_order(rules: &[&StyleRule]) -> Vec<(usize, bool)> {
+        let mut order = Vec::new();
+        for (i, r) in rules.iter().enumerate() {
+            for d in &r.values {
+                if d.name != "outline" {
+                    continue;
+                }
+                if d.important
+                    || r.class.contains("::")
+                    || d.source.contains('(')
+                    || Outline::parse(&d.source, false).is_none()
+                {
+                    return Vec::new();
+                }
+                let rank = (
+                    !r.default_rule,
+                    r.class.starts_with('!'),
+                    r.layer_rank,
+                    rule_specificity(r),
+                    i,
+                );
+                order.push((rank, r.values.len() == 1));
+            }
+        }
+        order.sort_unstable_by_key(|(rank, _)| *rank);
+        order
+            .into_iter()
+            .map(|(rank, only)| (rank.4, only))
+            .collect()
+    }
+
+    fn rule_key(&self, matched: &[(usize, usize)]) -> Vec<usize> {
+        let mut key: Vec<_> = matched.iter().map(|&(i, _)| i).collect();
+        // A rule with other declarations remains part of the key even when
+        // its outline loses. The original cascade and selector paths are intact.
+        if self.outlines.len() > 1 {
+            let mut winner = false;
+            for &(i, only) in self.outlines.iter().rev() {
+                if let Ok(pos) = key.binary_search(&i) {
+                    if winner && only {
+                        key.remove(pos);
+                    }
+                    winner = true;
+                }
+            }
+        }
+        key
     }
 
     fn remember(&mut self, key: CascadeKey, style: &mut Style) {
@@ -2067,16 +2187,24 @@ impl Style {
         let mut pending = if let Some((memo, parent_id, _)) = memo
             && !parent.is_some_and(Self::has_animation_input)
         {
+            let shared = memo
+                .base_parent
+                .filter(|_| !matched.iter().any(|&(i, _)| memo.conditional_reads[i]));
             let key = CascadeKey {
-                parent: memo.resolved_parent.unwrap_or(parent_id),
+                shared: shared.is_some(),
+                parent: shared.or(memo.resolved_parent).unwrap_or(parent_id),
                 direction: bound_direction,
                 environment: state & (8 | 8192 | 16384),
-                rules: matched.iter().map(|&(index, _)| index).collect(),
+                rules: memo.rule_key(&matched),
             };
             if let Some(saved) = memo.entries.get(&key) {
                 memo.hits += 1;
                 let mut result = saved.clone();
                 result.paths = style.paths;
+                if shared.is_some() {
+                    result.tokens = style.tokens;
+                    result.token_hash = style.token_hash;
+                }
                 if memo.passive.pointer {
                     result.pointer_excluded = style.pointer_excluded;
                 }
@@ -2110,23 +2238,7 @@ impl Style {
             if pending.is_some() && r.values.iter().any(|d| d.name.starts_with("--")) {
                 token_rules.push(i);
             }
-            let mut ids = 0;
-            let mut classes = 0;
-            let mut tags = 0;
-            for part in r.class.split_whitespace() {
-                for atom in selector(part).0.split('.') {
-                    let (id, class, tag) = specificity(atom);
-                    ids += id;
-                    classes += class + usize::from(r.css_scope.is_some() && atom == "@scope");
-                    tags += tag;
-                }
-                if part.contains("::") {
-                    tags += 1;
-                }
-                if selector(part).1 != 0 {
-                    classes += 1 + usize::from(part.contains(":input-modality("));
-                }
-            }
+            let (ids, classes, tags) = rule_specificity(r);
             for d in &r.values {
                 if let Some(reg) = &d.registration {
                     registrations.insert(&d.name, reg);
@@ -2320,6 +2432,7 @@ impl Style {
         let mut scale_source = None;
         let mut field_sources = [None, None];
         let mut text_fill_source = None;
+        let mut clip_source = None;
         let mut motion = motion::Cascade::default();
         let mut motion_at = None;
         let mut project_transitions = false;
@@ -2342,8 +2455,7 @@ impl Style {
         let mut hide_indicator = false;
         let mut generated = false;
         let mut masks = None;
-        let track_sources = std::env::var("RUVUE_INSPECTOR_BUILD").as_deref() == Ok("1")
-            && std::env::var_os("RUVUE_INSPECTOR_SOURCE_ROOT").is_some();
+        let track_sources = track_sources();
         for &(priority, d, hint, origin) in cascade
             .iter()
             // Direction is a computed input to logical properties regardless of source order.
@@ -3052,6 +3164,22 @@ impl Style {
                     }
                     v = if use_dark { dark.trim() } else { light.trim() };
                 }
+                if d.name == "background-clip" && viewport.features.background_color_clip {
+                    use ruvue_view::binary::BackgroundClip;
+                    style.effects.background_clip = match v {
+                        "padding-box" => Some(BackgroundClip::Padding),
+                        "content-box" => Some(BackgroundClip::Content),
+                        "border-box" | "initial" | "unset" => None,
+                        _ => {
+                            return Err((
+                                d.byte,
+                                "Expected border-box, padding-box or content-box".into(),
+                            ));
+                        }
+                    };
+                    clip_source = Some(d.byte);
+                    return Ok(());
+                }
                 if d.name == "clip-path" && viewport.features.clip_polygon {
                     layers::set_clip_path(
                         &mut style.effects,
@@ -3437,6 +3565,12 @@ impl Style {
                     continue;
                 }
             }
+            if !hint
+                && d.name == "background"
+                && !style.important.iter().any(|k| k == "background-clip")
+            {
+                style.effects.background_clip = None;
+            }
             if !hint && matches!(d.name.as_str(), "background" | "background-color") {
                 text_fill_source = Some((d.byte, origin));
             }
@@ -3695,6 +3829,17 @@ impl Style {
             if project_transitions {
                 style.transition = style.effects.project_transitions(node.tag != "text");
             }
+        }
+        if style.effects.background_clip.is_some()
+            && (style.effects.gradient.is_some()
+                || style.effects.overlay.is_some()
+                || style.effects.layer_background.is_some()
+                || style.relative_background.is_some())
+        {
+            return Err((
+                clip_source.unwrap_or(node.byte),
+                "Inner background clipping requires a solid background".into(),
+            ));
         }
         style.themed_button &= native_appearance;
         if style
@@ -6662,6 +6807,32 @@ mod selector_list_tests {
             viewport,
         )
     }
+    #[test]
+    fn inner_background_clip_requires_solid_fill_and_renderer_support() {
+        assert!(css_box("background-clip:content-box").is_err());
+        let mut viewport: Viewport = 800.0.into();
+        viewport.features.background_color_clip = true;
+        let parse = |css: &str| css_box_viewport(css, viewport);
+        assert!(parse("background-clip:text").is_err());
+        assert!(
+            parse(
+                "background-clip:content-box;background-image:linear-gradient(to right,red,blue)"
+            )
+            .is_err()
+        );
+        for reset in ["initial", "unset", "border-box"] {
+            assert!(
+                parse(&format!(
+                    "background-clip:content-box;background-clip:{reset}"
+                ))
+                .unwrap()
+                .effects
+                .background_clip
+                .is_none()
+            );
+        }
+    }
+
     #[test]
     fn static_math_reaches_layout_after_substitution() {
         let style = css_box("--step:3px; padding:hypot(var(--step),4px) abs(-6px);margin-left:calc(sin(90deg) * pow(2,3) * 1px);margin-top:mod(-5px,4px)").unwrap();

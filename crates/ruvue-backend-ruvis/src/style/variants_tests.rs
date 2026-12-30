@@ -259,6 +259,127 @@ fn external_rollback_replays_once_then_protects_the_failing_declaration() {
 }
 
 #[test]
+fn overwritten_outlines_share_only_the_cascade_and_preserve_selector_paths() {
+    for (css, reusable) in [
+        (
+            ".a:hover {outline: 1px solid red} .a:focus {outline:none; color:blue}",
+            true,
+        ),
+        (
+            ".a:focus:input-modality(keyboard) {outline:none} .a:hover {outline: auto}",
+            true,
+        ),
+        (
+            "@layer low,high; @layer high {.a:focus {outline:none}} @layer low {.a:hover {outline:solid red}}",
+            true,
+        ),
+        (".a:focus {outline:none} .a:hover {outline: auto}", false),
+        (
+            ".a:focus {outline:none} .a:hover {outline:solid red!important}",
+            false,
+        ),
+        (
+            ".a:hover {outline:auto; color:red} .a:focus {outline: none}",
+            false,
+        ),
+        (
+            ".a:hover {outline:auto} .a:focus {outline:var(--ring, none)}",
+            false,
+        ),
+        (
+            ".a:hover {outline:auto} .a:focus {outline:revert-layer}",
+            false,
+        ),
+        (
+            ".a:hover {outline:auto} .a:focus {outline-width: 2px}",
+            false,
+        ),
+        (".a:hover {outline:broken} .a:focus {outline:none}", false),
+    ] {
+        let src = format!(
+            r#"<template><window><button class="a"><span class="b">X</span></button></window></template>
+            <style>{css} .a:hover .b {{color:blue}}</style>"#
+        );
+        let mut c = ruvue_compiler::compile(&src, Path::new(".")).unwrap();
+        prepare(&mut c.styles);
+        let rules: Vec<_> = c.styles.iter().collect();
+        let node = &c.root.children[0];
+        for order in [[96, 97], [97, 96]] {
+            let mut memo = CascadeMemo::for_node(node, &rules).unwrap();
+            for flags in order {
+                let expected = Style::lower(node, &rules, None, &[], flags, 640.);
+                let actual = Style::lower_variant(
+                    node,
+                    &rules,
+                    None,
+                    &[],
+                    flags,
+                    640f32.into(),
+                    Some((&mut memo, 0, 0)),
+                );
+                assert_eq!(actual, expected, "{css} {flags}");
+            }
+            assert_eq!(
+                memo.hits,
+                usize::from(reusable && !track_sources()),
+                "{css}"
+            );
+        }
+    }
+}
+
+#[test]
+fn dormant_token_reads_preserve_descendant_values_and_active_fallbacks() {
+    let mut component = ruvue_compiler::compile(
+        r#"<template><window><button class="item">Label</button></window></template>
+        <style>
+          .item { padding: var(--gap, 1px) }
+          .item:hover { opacity: .8 }
+          .item:focus-visible { color: var(--missing, var(--ring, red)) }
+        </style>"#,
+        Path::new("."),
+    )
+    .unwrap();
+    prepare(&mut component.styles);
+    let rules: Vec<_> = component.styles.iter().collect();
+    let node = &component.root.children[0];
+    let (keys, conditional) = CascadeMemo::base_reads(&rules).unwrap();
+    assert_eq!(keys, ["--gap"]);
+    let mut memo = CascadeMemo::for_node(node, &rules).unwrap();
+    memo.conditional_reads = conditional;
+    let mut parents = Vec::new();
+    for (ring, gap) in [("#123456", "3px"), ("#654321", "3px"), ("#123456", "4px")] {
+        let mut parent = Style::default();
+        let tokens = Arc::make_mut(&mut parent.tokens);
+        tokens.insert("--ring".into(), ring.into());
+        tokens.insert("--gap".into(), gap.into());
+        parent.hash_tokens();
+        parents.push(parent);
+    }
+    let base = project_parents(node, &component.styles, &parents, Some(&keys), &rules);
+    assert_eq!(base.ids, [0, 0, 2]);
+    for (pid, parent) in parents.iter().enumerate() {
+        memo.base_parent = Some(base.ids[pid]);
+        for flags in [0, 1, 4, 5, 8] {
+            let expected = Style::lower(node, &rules, Some(parent), &[], flags, 640.).unwrap();
+            let actual = Style::lower_variant(
+                node,
+                &rules,
+                Some(parent),
+                &[],
+                flags,
+                640f32.into(),
+                Some((&mut memo, pid, 0)),
+            )
+            .unwrap();
+            assert_eq!(actual, expected);
+            assert_eq!(actual.tokens["--ring"], parent.tokens["--ring"]);
+        }
+    }
+    assert_eq!(memo.hits, 3);
+}
+
+#[test]
 fn token_reuse_tracks_inheritance_layers_and_new_variable_rules() {
     let mut c = ruvue_compiler::compile(
         r#"<template><window><div class="box"/></window></template><style>
@@ -274,6 +395,7 @@ fn token_reuse_tracks_inheritance_layers_and_new_variable_rules() {
     let rules = c.styles.iter().collect::<Vec<_>>();
     let node = &c.root.children[0];
     let mut memo = CascadeMemo::for_node(node, &rules).unwrap();
+    assert!(CascadeMemo::base_reads(&rules).is_none());
     for (pid, v) in ["4px", "5px"].iter().enumerate() {
         let mut parent = Style::default();
         Arc::make_mut(&mut parent.tokens).insert("--parent".into(), v.to_string());

@@ -1,8 +1,8 @@
 {
   "declarations": {
     "ruvis": {
-      "count": 1420,
-      "sha256": "3b21d080517d2f83ea119295baf462f6d198612ad44354da8aff99461a737c64"
+      "count": 1422,
+      "sha256": "7c2a0f0e71ef9031e7993dcfc5ee3082ea474bd8cceadc365f95f3c1978379c9"
     },
     "ruvue": {
       "count": 15,
@@ -59,7 +59,7 @@
     "window"
   ],
   "protocol": 1,
-  "renderer": "sha256:59f1540062cddeab535c57424c553470082f0fec7a5c087394600e92a8ca66c1",
-  "revision": "e172665953128e501fb7274771c64b67f29a135e",
+  "renderer": "sha256:725a49c3d277ef64f735ab8b132d72cdc1eec52ad5c3d7701f1c6b722dca8124",
+  "revision": "6cea2bcc54d5a05a8cdb92ac7229ef2fa12076b2",
   "version": "0.2.6"
 }

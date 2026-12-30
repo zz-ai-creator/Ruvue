@@ -42,7 +42,7 @@ def run(worker, name, source, app):
 
 # Each token must be new relative to the identical template with an empty sheet.
 effects = [
-    b"ui::Ink::Rgb(30951)", b"ui::TextAlign::Center", b"s.flex_grow = 1.0;",
+    b"ui::Ink::Rgb(30951)", b"line_height:Some(24.0),align:ui::TextAlign::Center", b"s.flex_grow = 1.0;",
     b"ui::Ink::Rgb(880381)", b"ui::Ink::Rgb(16777215)",
     b"s.flex_direction = FlexDirection::Column;",
 ]
@@ -73,6 +73,11 @@ with nullcontext() if options.serial or options.single else import_batch(cli) as
                 if index <= 11:
                     token = effects[(index - 1) % 6]
                     expected = [token]
+                    if index in (2, 8):
+                        # Native button labels already center in the empty control.
+                        # Pico must add centered labels at each responsive line height.
+                        expected.extend(f"line_height:Some({height}),align:ui::TextAlign::Center".encode()
+                                        for height in (25.5, 27.0, 28.5, 30.0, 31.5))
                     if index in (5, 11):
                         expected.extend([b"Rgb(1400316)", b"s.padding.left = length(16.0)",
                                          b"s.padding.top = length(8.0)", b"line_height:Some(20.0)"])

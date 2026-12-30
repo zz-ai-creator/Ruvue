@@ -104,6 +104,33 @@ def expected_diagnostics():
                 group, "backend", offset,
                 f"Unsupported Ruvis CSS declaration on {tag}: background-repeat: no-repeat",
             ])
+    # A solid border-box fill is now supported. Keep the original log and
+    # account for exactly these two declarations, including their offsets.
+    for case, offset in (("4", 87348), ("10", 103827)):
+        baseline[case]["events"].remove([
+            "style/background", "backend", offset,
+            "Unsupported Ruvis CSS declaration on div: background-clip: border-box",
+        ])
+    # Inline alignment now accepts middle and baseline. Unsupported top
+    # still diagnoses at the same four offsets, with the new parser wording.
+    for case, offset, tag, value in (
+        ("1", 4071, "div", "middle"), ("3", 186963, "div", "top"),
+        ("4", 53698, "div", "middle"), ("4", 100458, "text", "baseline"),
+        ("6", 333838, "div", "middle"), ("6", 901611, "text", "middle"),
+        ("7", 9562, "div", "middle"), ("9", 205524, "div", "top"),
+        ("10", 64855, "div", "middle"), ("10", 118510, "text", "baseline"),
+        ("14", 196, "div", "middle"), ("15", 196, "div", "middle"),
+        ("21-matched", 781, "div", "top"), ("28", 4071, "div", "middle"),
+        ("31", 186963, "div", "top"), ("38", 125, "text", "middle"),
+        ("40", 375, "div", "middle"),
+    ):
+        events = baseline[case]["events"]
+        event = ["style/vertical-align", "backend", offset,
+                 f"Unsupported Ruvis CSS declaration on {tag}: vertical-align: {value}"]
+        if value == "top":
+            events[events.index(event)][3] = "Unsupported vertical-align: top"
+        else:
+            events.remove(event)
     return baseline
 
 

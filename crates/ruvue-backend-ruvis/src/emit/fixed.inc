@@ -432,6 +432,7 @@ impl FixedPaint {
             let fx = (t.effects)(v);
             if fx.plan.is_some() || fx.layers.is_some() || fx.gradient.is_some()
                 || fx.mask.is_some() || fx.overlay.is_some() || fx.text_fill.is_some()
+                || fx.background_clip.is_some()
                 || fx.clip_inset.is_some() || fx.empty_clip || !fx.clip_polygon.is_empty() || fx.z.is_some() || fx.opacity != 1.
                 || fx.transform != ui::Affine::default()
                 || [fx.opacity_ns, fx.transform_ns, fx.height_ns, fx.width_ns, fx.color_ns,

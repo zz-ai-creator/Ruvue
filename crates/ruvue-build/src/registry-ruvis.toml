@@ -165,6 +165,7 @@ desktop-events = 1
 
 automatic-outline = 1
 clip-inset = 1
+background-color-clip = 1
 device-pixel-grid = 1
 empty-clip = 1
 inline-middle = 1

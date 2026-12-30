@@ -8,7 +8,7 @@ use std::{
 };
 
 pub const RUVIS_REV: &str =
-    "sha256:59f1540062cddeab535c57424c553470082f0fec7a5c087394600e92a8ca66c1";
+    "sha256:725a49c3d277ef64f735ab8b132d72cdc1eec52ad5c3d7701f1c6b722dca8124";
 pub const RUVIS_GIT: &str = "https://github.com/zz-ai-creator/Ruvis.git";
 
 /// The development backend is not yet a published revision. Pin its source
@@ -264,6 +264,7 @@ fn parse(doc: &toml::Table) -> Result<RendererFeatures> {
         focus_eligibility: supports("focus-eligibility"),
         clip_polygon: supports("clip-polygon"),
         clip_inset: supports("clip-inset"),
+        background_color_clip: supports("background-color-clip"),
         empty_clip: supports("empty-clip"),
         compositing_hint: supports("compositing-hint"),
         native_indicator: supports("native-indicator"),

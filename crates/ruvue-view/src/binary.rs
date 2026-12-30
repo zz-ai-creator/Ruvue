@@ -458,9 +458,18 @@ pub fn valid_clip_polygon(points: &[[f32; 2]]) -> bool {
     }
     sign != 0.
 }
+/// An inner painting edge for solid backgrounds. An absent value uses the border box.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub enum BackgroundClip {
+    Padding,
+    Content,
+}
+
 #[derive(Serialize, Deserialize)]
 #[cfg_attr(test, derive(Default))]
 pub struct Effects {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub background_clip: Option<BackgroundClip>,
     #[serde(default)]
     pub clip_polygon: Vec<[f32; 2]>,
     #[serde(default)]

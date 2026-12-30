@@ -486,8 +486,7 @@
       "value": "multiply"
     },
     {
-      "diagnostic": "RV9001",
-      "outcome": "rejected",
+      "outcome": "accepted",
       "property": "background-clip",
       "stageGates": {
         "cascade": null,
@@ -497,9 +496,15 @@
         "parse": "tools/css-compat/properties.py",
         "visual": null
       },
-      "state": "unsupported",
+      "state": "partial",
       "tag": "div",
-      "value": "content-box"
+      "value": "content-box",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
     },
     {
       "outcome": "accepted",
@@ -2183,8 +2188,7 @@
       ]
     },
     {
-      "diagnostic": "RV9001",
-      "outcome": "rejected",
+      "outcome": "accepted",
       "property": "clip-path",
       "stageGates": {
         "cascade": null,
@@ -2194,9 +2198,15 @@
         "parse": "tools/css-compat/properties.py",
         "visual": null
       },
-      "state": "unsupported",
+      "state": "partial",
       "tag": "div",
-      "value": "inset(2px)"
+      "value": "inset(2px)",
+      "wideAccepted": [
+        "initial",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
     },
     {
       "diagnostic": "RV9001",
@@ -8801,8 +8811,7 @@
       "value": "non-scaling-stroke"
     },
     {
-      "diagnostic": "RV9001",
-      "outcome": "rejected",
+      "outcome": "accepted",
       "property": "vertical-align",
       "stageGates": {
         "cascade": null,
@@ -8812,9 +8821,16 @@
         "parse": "tools/css-compat/properties.py",
         "visual": null
       },
-      "state": "unsupported",
+      "state": "partial",
       "tag": "text",
-      "value": "middle"
+      "value": "middle",
+      "wideAccepted": [
+        "initial",
+        "inherit",
+        "unset",
+        "revert",
+        "revert-layer"
+      ]
     },
     {
       "diagnostic": "RV9001",

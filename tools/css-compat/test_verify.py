@@ -259,6 +259,16 @@ class DiagnosticEvidence(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "2 added 1"):
             verify_diagnostics(actual, current)
 
+    def test_border_box_clip_diagnostics_cannot_return(self):
+        expected = expected_diagnostics()
+        for case, offset in (("4", 87348), ("10", 103827)):
+            event, = (v for v in self.baseline[case]["events"] if v[2] == offset
+                      and v[3].endswith("background-clip: border-box"))
+            actual = copy.deepcopy(expected)
+            actual[case]["events"].append(event)
+            with self.assertRaisesRegex(ValueError, f"{case} added 1"):
+                verify_diagnostics(actual, expected)
+
     def test_no_repeat_removals_are_exact_and_cannot_return(self):
         expected = expected_diagnostics()
         for case, offset in (("2", 26879), ("8", 29249), ("30", 24381)):
