@@ -3668,10 +3668,16 @@ impl Style {
                             }))
                 {
                     "conic-gradient requires equal definite dimensions"
+                } else if index == 0 && !style.shadows.is_empty() {
+                    "layer backgrounds require boxes without outer shadows"
                 } else if index == 0
-                    && (style.radii.iter().any(|v| *v != 0.) || !style.shadows.is_empty())
+                    && style.radii.iter().any(|v| *v != 0.)
+                    && !(viewport.features.precise_layers
+                        && std::iter::once(&*fill)
+                            .chain(&style.effects.underlays)
+                            .all(|f| matches!(f.field, ruvue_view::binary::LayerField::Linear(..))))
                 {
-                    "layer backgrounds require rectangular boxes without outer shadows"
+                    "rounded layer backgrounds require linear gradients and layer-effects=1"
                 } else {
                     continue;
                 };

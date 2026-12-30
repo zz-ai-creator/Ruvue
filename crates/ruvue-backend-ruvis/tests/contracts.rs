@@ -164,7 +164,7 @@ fn linear_gradient_boundary_round_trips_in_the_view() {
     let p = Project::new("linear-hard-stop");
     p.write("App.rv",r#"<template><window><div/></window></template>
     <script lang="rust">#[derive(Default)] struct State {}</script>
-    <style>div {color-scheme:dark; --ink:light-dark(red,blue);
+    <style>div {color-scheme:dark; --ink:light-dark(red,blue); border-radius:0 0 4px 4px;
         background-image:linear-gradient(0deg,var(--ink) 0%,var(--ink) 50%,transparent 50%,transparent 100%)}</style>"#);
     let program = ruvue_backend_ruvis::compile_for_renderer(
         &p.0.join("App.rv"),
@@ -182,11 +182,13 @@ fn linear_gradient_boundary_round_trips_in_the_view() {
         .binary_view("native", "software", "desktop")
         .unwrap();
     let mut view = ruvue_view::binary::decode(&bytes).unwrap();
-    let fill = view
+    let style = view
         .styles
         .iter_mut()
-        .find_map(|s| s.effects.layer_background.as_mut())
+        .find(|s| s.effects.layer_background.is_some())
         .unwrap();
+    assert_eq!(style.radii, [0., 0., 4., 4.]);
+    let fill = style.effects.layer_background.as_mut().unwrap();
     assert_eq!(fill.stops, [(0., 0xffff), (0.5, 0xffff), (0.5, 0), (1., 0)]);
     fill.stops[2].0 = 0.25;
     assert!(view.validate_tables().is_err());
