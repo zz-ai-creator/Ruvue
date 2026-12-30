@@ -947,7 +947,14 @@ impl InputTree {
                         matches!(contact.phase, Edge::Start)
                             && *is_primary
                             && (!mouse || *button == 0)
-                            && hit.and_then(|h| scene.document_selection_target(h, contact.position)).is_some()
+                            && hit
+                                .and_then(|h| {
+                                    scene.document_selection_target(
+                                        h,
+                                        contact.position.map(|v| v.floor() as i32),
+                                    )
+                                })
+                                .is_some()
                             && scene.text_selection().is_none_or(|s| s.anchor == s.caret)
                             && tree.fire(el, Kind::Selectstart, Data::Base, true)
                     };
