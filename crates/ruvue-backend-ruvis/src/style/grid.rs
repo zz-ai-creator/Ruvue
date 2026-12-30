@@ -10,6 +10,10 @@ fn metadata(value: GridValue) -> String {
 }
 
 pub(crate) fn rust(value: &str) -> std::borrow::Cow<'_, str> {
+    // Attachment to the viewport happens in the host, before Taffy layout.
+    if value == "Position::Fixed" {
+        return "Position::Absolute".into();
+    }
     let Some(raw) = value.strip_prefix('@') else {
         return value.into();
     };

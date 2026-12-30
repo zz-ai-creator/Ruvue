@@ -564,9 +564,9 @@ impl StaticUi {
                 if s.layout
                     .get("display")
                     .is_some_and(|d| d == "Display::None")
-                    || s.layout
-                        .get("position")
-                        .is_some_and(|v| v == "Position::Absolute")
+                    || s.layout.get("position").is_some_and(|v| {
+                        matches!(v.as_str(), "Position::Absolute" | "Position::Fixed")
+                    })
                 {
                     continue;
                 }
@@ -1365,6 +1365,32 @@ impl StaticUi {
             );
         }
         let contents = live_styles.iter().any(|style| style.contents);
+        let viewport_fixed = live_styles.iter().any(|s| {
+            s.layout
+                .get("position")
+                .is_some_and(|p| p == "Position::Fixed")
+        });
+        if viewport_fixed && !self.features.navigation_order {
+            return Err((node.byte, "Fixed layout requires navigation-order=1".into()));
+        }
+        if viewport_fixed
+            && (contents
+                || parents.is_none()
+                || live_styles.iter().any(|s| {
+                    s.layout
+                        .get("position")
+                        .is_none_or(|p| p != "Position::Fixed")
+                        || [["inset.left", "inset.right"], ["inset.top", "inset.bottom"]]
+                            .iter()
+                            .any(|axis| {
+                                !axis
+                                    .iter()
+                                    .any(|&edge| s.layout.get(edge).is_some_and(|v| v != "auto()"))
+                            })
+                }))
+        {
+            return Err((node.byte,"Fixed layout requires a non-root box with fixed positioning and explicit offsets on both axes in every state".into()));
+        }
         if contents && live_styles.iter().any(|style| !style.contents) {
             return Err((
                 node.byte,
@@ -1788,6 +1814,37 @@ mod reuse_tests {
             assert!(seen.insert(packed));
         }
         assert_eq!(seen.len(), 4 * 8 * 8 * 8);
+    }
+
+    #[test]
+    fn viewport_boxes_require_explicit_offsets_and_stable_attachment() {
+        let compile = |rules: &str| {
+            let src = format!(
+                r#"<template><window><div><div class="note"/></div></window></template><style>{rules}</style>"#
+            );
+            let mut c = ruvue_compiler::compile(&src, Path::new(".")).unwrap();
+            crate::style::prepare(&mut c.styles);
+            lower_with_features(
+                &c,
+                &[],
+                |at, m| Diagnostic::new(Path::new("Fixed.rv"), &src, at, m),
+                RendererFeatures {
+                    navigation_order: true,
+                    ..Default::default()
+                },
+                None,
+            )
+        };
+        let ui = compile(".note{position:fixed;right:2px;bottom:0}").unwrap();
+        assert_eq!(
+            ui.nodes[2].live_styles[0].layout["position"],
+            "Position::Fixed"
+        );
+        assert!(!ui.rust().contains("Position::Fixed"));
+        assert!(compile(".note{position:fixed;left:0}").is_err());
+        assert!(
+            compile(".note{position:fixed;top:0;left:0}.note:hover{position:absolute}").is_err()
+        );
     }
 
     #[test]

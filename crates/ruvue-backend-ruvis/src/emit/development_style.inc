@@ -328,6 +328,7 @@ fn patch_layout<'a>(mut s:Style,input:impl Iterator<Item=(&'a String,&'a rvui::L
                 s.flex_direction = choice!(v, FlexDirection, Row, Column, RowReverse, ColumnReverse)
             }
             "display" => s.display = choice!(v, Display, Flex, Block, None, Grid),
+            "position" if v == "Fixed" => s.position = Position::Absolute,
             "position" => s.position = choice!(v, Position, Absolute, Relative),
             "flex_wrap" => {
                 s.flex_wrap = choice!(

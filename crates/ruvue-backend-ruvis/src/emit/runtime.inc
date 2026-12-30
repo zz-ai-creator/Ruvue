@@ -461,6 +461,7 @@ struct Template {
     text_case: ViewTable<u8>,
     relations: ViewTable<[usize; 4]>,
     contents: bool,
+    fixed: bool,
     source_tag: &'static str,
     literal_text: Option<usize>,
     query_classes: ViewTable<(&'static str,usize,usize)>,
@@ -2260,8 +2261,12 @@ impl Live {
         // Preserve logical parentage for cascade, events and focus. Only native
         // sibling order and scene attachment use the flattened layout tree.
         let mut projections = BTreeMap::new();
+        let viewport = result.first().map(|d|d.key.clone());
         for d in &mut result {
             d.layout_parent = d.parent.as_ref().map(|p|projections.get(p).unwrap_or(p).clone());
+            if self.specs[d.key.0].fixed {
+                d.layout_parent = viewport.clone();
+            }
             if self.specs[d.key.0].contents {
                 let owner = d.layout_parent.clone().ok_or("Root cannot have display:contents")?;
                 projections.insert(d.key.clone(), owner);
@@ -3660,6 +3665,8 @@ impl Live {
                 // @relative_fill
             }
             // @positioned_paint
+            // Viewport-attached content moves independently of document scrolling.
+            let _compositing = _compositing || t.fixed;
             // @compositing_hint
             // @border_paint
             // @apply_visibility
@@ -4067,6 +4074,7 @@ impl Live {
             self.watched.sort_by_key(|k| k.0);
         }
         self.apply_child_order(scene, orders)?;
+        // @navigation_order
         // Preserve the original keyed editor notification order, independently of layout order.
         self.editors.sort_unstable();
         if !changes.is_empty() {

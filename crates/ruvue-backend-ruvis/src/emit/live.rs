@@ -3273,9 +3273,13 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         let row_start = out.len();
         writeln!(
             out,
-            "Template{{source_tag:{:?},contents:{},",
+            "Template{{source_tag:{:?},contents:{},fixed:{},",
             node.source_tag,
-            node.primitive == "contents"
+            node.primitive == "contents",
+            node.live_styles.iter().any(|s| s
+                .layout
+                .get("position")
+                .is_some_and(|p| p == "Position::Fixed"))
         )
         .unwrap();
         let mut attrs = String::new();

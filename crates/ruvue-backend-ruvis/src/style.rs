@@ -1330,7 +1330,7 @@ impl Style {
             || self
                 .layout
                 .get("position")
-                .is_some_and(|v| v == "Position::Absolute")
+                .is_some_and(|v| matches!(v.as_str(), "Position::Absolute" | "Position::Fixed"))
         {
             return;
         }
@@ -3369,10 +3369,9 @@ impl Style {
                         .get("align_self")
                         .map_or(default, |a| a == "Some(AlignSelf::STRETCH)")
                 })
-                && !style
-                    .layout
-                    .get("position")
-                    .is_some_and(|p| p == "Position::Absolute");
+                && !style.layout.get("position").is_some_and(|p| {
+                    matches!(p.as_str(), "Position::Absolute" | "Position::Fixed")
+                });
             if viewport.features.editor_metrics {
                 let gutter = multiline
                     && style
@@ -3433,7 +3432,7 @@ impl Style {
             && !style
                 .layout
                 .get("position")
-                .is_some_and(|x| x == "Position::Absolute")
+                .is_some_and(|x| matches!(x.as_str(), "Position::Absolute" | "Position::Fixed"))
             && !["min_size.width", "max_size.width", "aspect_ratio"]
                 .iter()
                 .any(|k| style.layout.contains_key(*k));
@@ -3548,7 +3547,7 @@ impl Style {
             && !style
                 .layout
                 .get("position")
-                .is_some_and(|v| v == "Position::Absolute")
+                .is_some_and(|v| matches!(v.as_str(), "Position::Absolute" | "Position::Fixed"))
             && style
                 .layout
                 .get("float")
@@ -4357,6 +4356,7 @@ impl Style {
             }
             "position" => match v {
                 "absolute" => "Position::Absolute",
+                "fixed" => "Position::Fixed",
                 "relative" => "Position::Relative",
                 _ => return None,
             }
@@ -4732,6 +4732,10 @@ impl Style {
     }
     pub fn needs_scene_style(&self) -> bool {
         self.cursor.is_some()
+            || self
+                .layout
+                .get("position")
+                .is_some_and(|p| p == "Position::Fixed")
             || self.selectable.is_some()
             || self.pointer_excluded
             || self.hide_scrollbars
@@ -6262,6 +6266,7 @@ mod selector_list_tests {
             ("display:flex", false),
             ("position:relative;display:flex", true),
             ("position:absolute", true),
+            ("position:fixed;top:0;left:0", true),
             ("position:relative;position:static", false),
         ] {
             assert_eq!(

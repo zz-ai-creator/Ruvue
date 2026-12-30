@@ -14,6 +14,7 @@ pub struct RendererFeatures {
     pub run_paragraphs: bool,
     pub text_language: bool,
     pub positioned_paint: bool,
+    pub navigation_order: bool,
     pub keyboard_escape: bool,
     pub overlay_tab: bool,
     pub overlay_tab_anchor: bool,
@@ -261,6 +262,14 @@ impl RendererFeatures {
         }
         if self.compositing_hint {
             source = Cow::Owned(source.replace("// @compositing_hint", r#"scene.set_compositing_hint(h,_compositing).map_err(|e|format!("Compositing hint: {e:?}"))?;"#));
+        }
+        if self.navigation_order {
+            source = Cow::Owned(source.replace("// @navigation_order", r#"
+            if (!partial || branch) && self.specs.iter().any(|t|t.fixed) {
+                let document: Vec<_> = self.order.iter().filter_map(|k|self.mounted.get(k).map(|m|m.handle)).collect();
+                scene.set_navigation_order(&document).map_err(|e|format!("Document order: {e:?}"))?;
+            }
+            "#));
         }
         if self.positioned_paint {
             source = Cow::Owned(source.replace("// @positioned_paint",r#"scene.set_positioned_paint(h,_positioned).map_err(|e|format!("Positioned paint: {e:?}"))?;"#));

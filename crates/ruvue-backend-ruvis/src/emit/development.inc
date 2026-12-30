@@ -275,6 +275,7 @@ fn template(node:&rvui::Node,block:std::rc::Rc<TemplateBlock>)->Template{
     let native_choice=matches!(node.tag.as_str(),"input" | "progress" | "select") && b.editor.is_none();
     Template {
         contents: node.tag == "contents",
+        fixed: variants.clone().any(|v| matches!(v.layout.get("position"),Some(rvui::LayoutValue::Literal(p)) if p=="Fixed")),
         source_tag: node.source_tag.bind(),
         parent: node.parent.bind(),
         switch: node.switch.bind(),
