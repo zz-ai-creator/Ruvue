@@ -934,6 +934,84 @@ fn tab_order_survives_raising_focused_subtree() {
 }
 
 #[test]
+fn automatic_outline_offset_uses_the_resolved_border_radius() {
+    for scale in [1, 2] {
+        let render = |pad: f32, radius: f32, offset: f32| {
+            let mut scene = Scene::new(64 * scale, 64 * scale, scale as f32).unwrap();
+            let size = 32. + 2. * pad;
+            let h = scene
+                .append(
+                    scene.root(),
+                    at(16. - pad, 16. - pad, size, size),
+                    Visual::Panel(Ink::Rgb(0xffffff), radius),
+                )
+                .unwrap();
+            scene.set_outline_offset(h, offset).unwrap();
+            scene
+                .set_automatic_outline(h, Some(Ink::Rgb(0x101010)))
+                .unwrap();
+            scene.render().unwrap();
+            scene.pixels().to_vec()
+        };
+        for (base, offset, resolved) in [
+            (0., 5., 3.),
+            (4., -2., 3.),
+            (4., 2., 6.),
+            (160., 0., 16.),
+            (160., 2., 18.),
+        ] {
+            let a = render(0., base, offset);
+            let b = render(offset, resolved, 0.);
+            assert!(a == b, "{scale}x at radius {base}, offset {offset}");
+        }
+    }
+}
+
+#[test]
+fn automatic_outline_respects_resolved_style_outside_keyboard_focus() {
+    for scale in [1, 2] {
+        let mut s = Scene::new(96 * scale, 68 * scale, scale as f32).unwrap();
+        s.append(
+            s.root(),
+            at(0., 0., 96., 68.),
+            Visual::Panel(Ink::Rgb(0x1f1f1f), 0.),
+        )
+        .unwrap();
+        let mut style = at(16., 12., 64., 44.);
+        style.border = Rect::length(1.);
+        let h = s
+            .append(s.root(), style, Visual::Panel(Ink::Rgb(0x292929), 4.))
+            .unwrap();
+        s.control(h, "Target", Role::Button).unwrap();
+        s.set_focus_ring(h, false).unwrap();
+        s.render().unwrap();
+        let initial = s.pixels().to_vec();
+        let bounds = s.bounds(h).unwrap();
+        let sample = |s: &Scene, x: u32| s.pixels()[((32 * scale * 96 + x) * scale) as usize];
+        let ink = Ink::Rgb(0x5082dc);
+        for offset in [0, 2, -2] {
+            s.set_outline_offset(h, offset as f32).unwrap();
+            s.set_automatic_outline(h, Some(ink)).unwrap();
+            s.render().unwrap();
+            let x = (16 - offset) as u32;
+            assert_eq!(sample(&s, x - 1), 0xffffff);
+            assert_eq!(sample(&s, x), 0x5082dc);
+            assert_eq!(sample(&s, x + 1), 0x5082dc);
+            assert_eq!(sample(&s, x + 2), 0x292929);
+            assert_eq!(s.focused(), None);
+            assert_eq!(s.bounds(h).unwrap(), bounds);
+            assert_eq!(s.hit_test(15 * scale as i32, 32 * scale as i32), None);
+            s.set_outer_outline(h, Some((2., ink))).unwrap();
+            s.render().unwrap();
+            assert_eq!(sample(&s, x - 1), 0x5082dc);
+            s.set_automatic_outline(h, None).unwrap();
+            s.render().unwrap();
+            assert_eq!(s.pixels(), initial);
+        }
+    }
+}
+
+#[test]
 fn automatic_web_outline_tracks_the_border_and_retires_focus_ink() {
     for scale in [1, 2] {
         for border in [0, 1] {

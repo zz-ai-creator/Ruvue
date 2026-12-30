@@ -4026,9 +4026,13 @@ fn runtime(ui: &StaticUi, links: &[Link], shared: bool, pooled: bool) -> String 
                     .as_ref()
                     .is_some_and(|m| t.outer_outlines[m.variant].is_some())
             {
-                scene
-                    .set_outer_outline(h, t.outer_outlines[variant])
-                    .map_err(|e| format!("Outer outline: {e:?}"))?;
+                if t.ua_inset[variant] & 32 != 0 {
+                    // @automatic_outline
+                } else {
+                    scene
+                        .set_outer_outline(h, t.outer_outlines[variant])
+                        .map_err(|e| format!("Outer outline: {e:?}"))?;
+                }
                 let offset = if t.outer_outlines[variant].is_some() { t.outline_offsets[variant] } else { 0. };
                 scene.set_outline_offset(h, offset)
                     .map_err(|e| format!("Outline offset: {e:?}"))?;

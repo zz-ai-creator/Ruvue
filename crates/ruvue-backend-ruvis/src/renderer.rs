@@ -17,6 +17,7 @@ pub struct RendererFeatures {
     pub positioned_paint: bool,
     pub navigation_order: bool,
     pub web_focus_ring: bool,
+    pub automatic_outline: bool,
     pub keyboard_escape: bool,
     pub overlay_tab: bool,
     pub overlay_tab_anchor: bool,
@@ -280,8 +281,14 @@ impl RendererFeatures {
             source = Cow::Owned(source.replace("// @compositing_hint", r#"scene.set_compositing_hint(h,_compositing).map_err(|e|format!("Compositing hint: {e:?}"))?;"#));
         }
         if self.web_focus_ring {
-            source = Cow::Owned(source.replace("// @web_focus_ring", r#"scene.set_web_focus_ring(h,t.ua_inset[variant]&32!=0).map_err(|e|format!("Web focus outline: {e:?}"))?;"#));
+            source = Cow::Owned(source.replace("// @web_focus_ring", r#"scene.set_web_focus_ring(h,t.outlines[variant] && t.ua_inset[variant]&32!=0).map_err(|e|format!("Web focus outline: {e:?}"))?;"#));
         }
+        let automatic = if self.automatic_outline {
+            r#"scene.set_automatic_outline(h, t.outer_outlines[variant].map(|(_, ink)| ink)).map_err(|e| format!("Automatic outline: {e:?}"))?;"#
+        } else {
+            r#"return Err("Renderer lacks automatic-outline".into());"#
+        };
+        source = Cow::Owned(source.replace("// @automatic_outline", automatic));
         if self.navigation_order {
             source = Cow::Owned(source.replace("// @navigation_order", r#"
             if (!partial || branch) && self.specs.iter().any(|t|t.fixed) {

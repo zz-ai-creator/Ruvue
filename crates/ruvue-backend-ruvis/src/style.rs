@@ -220,9 +220,6 @@ impl Outline {
                 _ => return None,
             }
         }
-        if result.line == Some(OutlineLine::Auto) && (color || result.width.is_some()) {
-            return None;
-        }
         result.line.get_or_insert(OutlineLine::None);
         Some(result)
     }
@@ -3724,12 +3721,13 @@ impl Style {
             }
         }
         if let Some(line) = style.outline.line {
-            style.hide_outline = line != OutlineLine::Auto;
+            // A declared outline replaces the default keyboard focus decoration.
+            style.hide_outline = true;
             if line == OutlineLine::Auto {
                 style.ua_inset |= 32;
             }
             let width = style.outline.width.unwrap_or(3.);
-            if line == OutlineLine::Solid && width > 0. {
+            if line == OutlineLine::Auto || (line == OutlineLine::Solid && width > 0.) {
                 style.outer_outline = Some((
                     width,
                     style
@@ -5581,7 +5579,7 @@ mod selector_list_tests {
             "red blue",
             "solid -1px",
             "dotted",
-            "auto 3px",
+            "auto 3px auto",
         ] {
             assert!(css_box(&format!("outline:{value}")).is_err(), "{value}");
         }
@@ -6470,7 +6468,22 @@ mod selector_list_tests {
     }
 
     #[test]
-    fn only_explicit_automatic_outlines_request_the_web_focus_ring() {
+    fn automatic_outline_resolves_ink_independently_of_focus_and_width() {
+        for (css, width, rgb) in [
+            ("outline:auto", 3., 255),
+            ("outline:auto 3px", 3., 255),
+            ("outline:0 auto #101010", 0., 0x101010),
+            ("outline:auto red;outline-color:currentColor", 3., 255),
+            ("outline:1px solid red;outline-style:auto", 1., 0xff0000),
+        ] {
+            let style = css_box(&format!("{css};color:blue")).unwrap();
+            assert_eq!(
+                style.outer_outline,
+                Some((width, format!("ui::Ink::Rgb({rgb})"))),
+                "{css}"
+            );
+            assert!(style.hide_outline && style.ua_inset & 32 != 0);
+        }
         for (css, expected) in [
             ("outline:auto", true),
             ("outline:none", false),
