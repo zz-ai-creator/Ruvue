@@ -1176,6 +1176,28 @@ impl StaticUi {
             // the expanded table separately even when all bands are equivalent.
             const COMBINATIONS: usize = 8192;
             const ROWS: usize = COMBINATIONS * 4;
+            // Keep all runtime lookup IDs. Only share the work of cascading
+            // the same rule set when the full variant space is expensive.
+            let base = parent
+                .filter(|_| {
+                    !disclosure
+                        && !nested_styles
+                        && reads.is_some()
+                        && local_bits.len() * (1 << state_mask.count_ones()) * inherited_ids.len()
+                            > COMBINATIONS
+                })
+                .and_then(|i| {
+                    let (keys, conditional) = crate::style::CascadeMemo::base_reads(&applicable)?;
+                    let ids = crate::style::project_parents(
+                        node,
+                        rules,
+                        &self.nodes[i].live_styles,
+                        Some(&keys),
+                        &applicable,
+                    )
+                    .ids;
+                    (ids != inherited_ids).then_some((ids, conditional))
+                });
             // Local keyframes may prevent memoizing individual declarations,
             // yet whole groups remain identical if no frame selects by viewport.
             // Theme and reduced motion are already separate media keys.
@@ -1218,6 +1240,9 @@ impl StaticUi {
                     } else {
                         None
                     };
+                    if let (Some(m), Some((_, conditional))) = (&mut memo, &base) {
+                        m.conditional_reads.clone_from(conditional);
+                    }
                     let mut media = BTreeMap::new();
                     let mut representatives = BTreeMap::new();
                     for index in (0..variants).step_by(if compact { bands } else { 1 }) {
@@ -1274,7 +1299,9 @@ impl StaticUi {
                         }
                         let mut blocks = BTreeMap::new();
                         let mut parents = Vec::from_iter(parents);
-                        if groups == 1 && memo.is_some() && !values.is_empty() {
+                        if let Some((base, _)) = &base {
+                            parents.sort_by_key(|&id| base[id]);
+                        } else if groups == 1 && memo.is_some() && !values.is_empty() {
                             parents.sort_by_key(|&id| values[id]);
                         }
                         for pid in parents {
@@ -1325,6 +1352,9 @@ impl StaticUi {
                                 m.resolved_parent = values.get(pid).copied();
                             }
                             slots.clear();
+                            if let Some(memo) = &mut memo {
+                                memo.base_parent = base.as_ref().map(|(ids, _)| ids[pid]);
+                            }
                             for &bits in &local_bits {
                                 let packed = codes
                                     .iter()

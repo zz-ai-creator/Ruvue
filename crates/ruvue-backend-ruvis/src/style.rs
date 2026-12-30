@@ -1219,6 +1219,8 @@ pub(super) fn project_parents(
 // matched prefix may affect descendants even when this node's style is reused.
 #[derive(Default)]
 pub(super) struct CascadeMemo {
+    pub(super) base_parent: Option<usize>,
+    pub(super) conditional_reads: Vec<bool>,
     entries: BTreeMap<CascadeKey, Style>,
     pub(super) hits: usize,
     pub(super) resolved_parent: Option<usize>,
@@ -1249,6 +1251,8 @@ struct SelectorMatch {
 
 #[derive(PartialEq, Eq, PartialOrd, Ord)]
 struct CascadeKey {
+    // Under pressure evict entries specific to a single parent first.
+    shared: bool,
     parent: usize,
     direction: Option<bool>,
     environment: usize,
@@ -1256,6 +1260,40 @@ struct CascadeKey {
 }
 
 impl CascadeMemo {
+    // When state rules are dormant, only the remaining declarations
+    // can observe inherited variables. Never reuse across token writers:
+    // descendants must receive the complete environment for this parent.
+    pub(super) fn base_reads(rules: &[&StyleRule]) -> Option<(Vec<String>, Vec<bool>)> {
+        let mut reads = Vec::new();
+        let mut conditional_reads = Vec::new();
+        for rule in rules {
+            let conditional = rule
+                .class
+                .split_whitespace()
+                .any(|part| selector(part).1 != 0);
+            let start = reads.len();
+            for d in &rule.values {
+                if d.name.starts_with("--")
+                    || d.registration.is_some()
+                    || d.keyframes.is_some()
+                    || d.name.starts_with("animation")
+                    || !values::token_reads(&d.source, &mut reads)
+                {
+                    return None;
+                }
+            }
+            conditional_reads.push(conditional && reads.len() > start);
+            if conditional {
+                reads.truncate(start);
+            }
+        }
+        reads.sort_unstable();
+        reads.dedup();
+        conditional_reads
+            .contains(&true)
+            .then_some((reads, conditional_reads))
+    }
+
     pub(super) fn simple_context(node: &UiNode, rules: &[&StyleRule]) -> bool {
         // Synthetic ancestors, nested text, scopes and starting styles have
         // their own cascades and must keep the full environment.
@@ -2067,8 +2105,12 @@ impl Style {
         let mut pending = if let Some((memo, parent_id, _)) = memo
             && !parent.is_some_and(Self::has_animation_input)
         {
+            let shared = memo
+                .base_parent
+                .filter(|_| !matched.iter().any(|&(i, _)| memo.conditional_reads[i]));
             let key = CascadeKey {
-                parent: memo.resolved_parent.unwrap_or(parent_id),
+                shared: shared.is_some(),
+                parent: shared.or(memo.resolved_parent).unwrap_or(parent_id),
                 direction: bound_direction,
                 environment: state & (8 | 8192 | 16384),
                 rules: matched.iter().map(|&(index, _)| index).collect(),
@@ -2077,6 +2119,10 @@ impl Style {
                 memo.hits += 1;
                 let mut result = saved.clone();
                 result.paths = style.paths;
+                if shared.is_some() {
+                    result.tokens = style.tokens;
+                    result.token_hash = style.token_hash;
+                }
                 if memo.passive.pointer {
                     result.pointer_excluded = style.pointer_excluded;
                 }
