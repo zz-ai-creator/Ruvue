@@ -60,6 +60,53 @@ def check(cli, browser, out, name, pad, margin, gap, color):
     print(name, "Chrome test/reference and Ruvue RGB exact")
 
 
+
+def canvas_frames(cli, browser, out):
+    out.mkdir(parents=True, exist_ok=True)
+    commands = [
+        'c.fillStyle="#123456"; c.fillRect(0,0,160,96)',
+        'c.fillStyle="#ee3366"; c.fillRect(0,0,16,16); c.fillRect(160,96,-16,-16)',
+        'c.save(); c.translate(64,48); c.scale(-2,-1); c.clearRect(4,5,16,13); c.restore()',
+        'c.clearRect(0,0,160,96); c.fillStyle="#008040"; c.fillRect(10,12,7,9)',
+    ]
+    with page_for(browser, 160, 96) as page:
+        page.set_content('<body style="margin:0;background:white"><canvas width="160" height="96"></canvas>')
+        for i, cmd in enumerate(commands):
+            page.evaluate("() => {const c=document.querySelector('canvas').getContext('2d');" + cmd + "}")
+            page.screenshot(path=out / f"reference-{i}.png")
+    cases = "\n".join(f"if(step.value==={i}){{{cmd}}}" for i, cmd in enumerate(commands))
+    for lang, engine in [("ts", "v8"), ("js", "quickjs")]:
+        source = out / f"Draw{lang}.rv"
+        source.write_text(f"""<script setup lang="{lang}">
+const step=ref(0)
+function draw(){{
+ const c=document.getElementById("c").getContext("2d")
+ {cases}
+ step.value+=1
+}}
+</script>
+<template><window width="160px" height="144px"><div class="panel"><canvas id="c" class="plot"/></div><button @click="draw">Draw</button></window></template>
+<style>.panel {{ width:160px; height:96px; background-color:#ffffff }} .plot {{ width:160px; height:96px }}</style>
+""", encoding="utf8")
+        steps = []
+        for i in range(len(commands)):
+            target = out / f"{engine}-{i}.png"
+            target.unlink(missing_ok=True)
+            steps.extend([{"click": "Draw"}, {"screenshot": str(target)}])
+        scenario = out / f"{engine}.json"
+        scenario.write_text(json.dumps(steps), encoding="utf8")
+        raw, _, _ = run([cli, "test", source, "--scenario", scenario, "--engine", engine, "--json"], timeout=900)
+        report = json.loads(raw)
+        require(report["ok"] and report["engine"] == engine and not report["diagnostics"], report)
+        for i in range(len(commands)):
+            expected = Image.open(out / f"reference-{i}.png").convert("RGB")
+            actual = Image.open(out / f"{engine}-{i}.png").convert("RGB")
+            require(actual.size == (160, 144) and expected.size == (160, 96), actual.size)
+            diff = ImageChops.difference(actual.crop((0, 0, 160, 96)), expected).getbbox()
+            require(diff is None, (lang, engine, i, diff))
+        print(lang, engine, "four Canvas frames match Chrome RGB")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("cli", type=Path)
@@ -68,3 +115,4 @@ if __name__ == "__main__":
     with chrome(args.browser) as browser:
         for case in CASES:
             check(args.cli.resolve(), browser, ROOT / "target/wpt/css" / case[0], *case)
+        canvas_frames(args.cli.resolve(), browser, ROOT / "target/wpt/canvas-scene")
