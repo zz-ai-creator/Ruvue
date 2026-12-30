@@ -3302,13 +3302,13 @@ impl Live {
             let color_motion = if fx.color_ns == 0 && !t.local_colors[variant] {
                 parent_node.map(|m|m.color_motion.as_deref().copied().unwrap_or((0,ui::Easing::Linear)))
             } else {None}.unwrap_or((fx.color_ns,fx.easing[6]));
-            let vector_ink = d.inline.iter().rev().find_map(|v| match v {
+            let current_ink = d.inline.iter().rev().find_map(|v| match v {
                 Inline::Paint("color", c, alpha) => Some(if *alpha {ui::Ink::Rgba(*c)} else {ui::Ink::Rgb(*c)}),
                 _ => None,
             }).unwrap_or(fx.ink);
             let resolved_svg=if let Some(fields)=&d.semantics.vector_fields {
                 let svg=ruvue_runtime::view::svg::template(&fields[0],&fields[1])?;
-                let data=ruvue_runtime::view::svg::painted(&svg,channels(vector_ink).unwrap_or(255));
+                let data=ruvue_runtime::view::svg::painted(&svg,channels(current_ink).unwrap_or(255));
                 visual=Visual::Picture(ui::Image::svg_for_web(data.as_bytes()).map_err(|e|format!("SVG geometry: {e:?}"))?);
                 Some(svg)
             }else{None};
@@ -3316,7 +3316,7 @@ impl Live {
             let paint_targets = [
                 match &visual {
                     Visual::Panel(c,_) | Visual::Text(_,_,_,c) => Some(*c),
-                    Visual::Picture(_) if vector_template.is_some() => Some(vector_ink),
+                    Visual::Picture(_) if vector_template.is_some() => Some(current_ink),
                     Visual::Empty if t.transition[variant]>0 => Some(ui::Ink::Rgba(0)),
                     _ => None,
                 },

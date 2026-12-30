@@ -7,8 +7,9 @@ pub struct Gradient {
     pub end: [f32; 2],
     pub stops: Vec<([f32; 2], [f32; 4])>,
 }
-fn color(s: &str) -> Option<[f32; 4]> {
+fn color(s: &str, current: [u8; 4]) -> Option<[f32; 4]> {
     let hex = match s {
+        "currentcolor" => return Some(current.map(|c| f32::from(c) / 255.)),
         "transparent" => return Some([0.; 4]),
         "white" => "ffffff",
         "black" => "000000",
@@ -66,6 +67,11 @@ pub fn parse(value: &str) -> Option<Gradient> {
     parse_scheme(value, false)
 }
 pub fn parse_scheme(value: &str, dark: bool) -> Option<Gradient> {
+    parse_with_color(value, dark, [0, 0, 0, 255])
+}
+
+/// Resolve currentColor at used-value time, including bound gradient stops.
+pub fn parse_with_color(value: &str, dark: bool, current: [u8; 4]) -> Option<Gradient> {
     let mut lower = value.trim().to_ascii_lowercase();
     let repeat = lower.starts_with("repeating-linear-gradient(");
     if !repeat && !lower.starts_with("linear-gradient(") {
@@ -77,8 +83,8 @@ pub fn parse_scheme(value: &str, dark: bool) -> Option<Gradient> {
         let rest = &lower[pos + 11..];
         let close = rest.find(')')?;
         let (light, night) = rest[..close].split_once(',')?;
-        color(light.trim())?;
-        color(night.trim())?;
+        color(light.trim(), current)?;
+        color(night.trim(), current)?;
         let selected = if dark { night } else { light }.trim().to_owned();
         lower.replace_range(pos..pos + 12 + close, &selected);
         from = pos + selected.len();
@@ -126,7 +132,7 @@ pub fn parse_scheme(value: &str, dark: bool) -> Option<Gradient> {
             None if !repeat => (part, None),
             _ => return None,
         };
-        stops.push((pos, color(ink)?));
+        stops.push((pos, color(ink, current)?));
     }
     if stops.len() < 2 {
         return None;

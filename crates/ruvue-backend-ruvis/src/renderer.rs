@@ -901,7 +901,7 @@ impl RendererFeatures {
                 scene.set_underline_style(h,if double {ui::UnderlineStyle::Double}else{ui::UnderlineStyle::Solid},color.map(ui::Ink::Rgba)).map_err(|e|format!("Underline style: {e:?}"))?;
             "#}else{r#"return Err("Decorated underline requires underline-style=1".into());"#}));
             source=Cow::Owned(source.replace("// @relative_fill",if self.relative_background {r#"
-                let fill=image.as_deref().map(|raw|relative_gradient::parse_scheme(raw,_dark_scheme).ok_or("Invalid gradient")).transpose()?.map(|g|ui::RelativeFill{field:ui::Field::Linear{start:g.start,end:g.end},stops:g.stops,repeat:g.repeat});
+                let fill=image.as_deref().map(|raw|relative_gradient::parse_with_color(raw,_dark_scheme,channels(current_ink).unwrap_or(255).to_be_bytes()).ok_or("Invalid gradient")).transpose()?.map(|g|ui::RelativeFill{field:ui::Field::Linear{start:g.start,end:g.end},stops:g.stops,repeat:g.repeat});
                 scene.set_relative_background(h,fill).map_err(|e|format!("Background image: {e:?}"))?;
             "#}else{r#"if image.is_some(){return Err("Repeating gradients require relative-background=1".into());}"#}));
         }

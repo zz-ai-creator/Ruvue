@@ -1,4 +1,23 @@
 use ruvue_css::relative::parse;
+
+#[test]
+fn current_color_resolves_per_element_without_changing_literal_stops() {
+    use ruvue_css::relative::parse_with_color;
+
+    let css = "repeating-linear-gradient(to right, CurrentColor 0%, light-dark(white,currentcolor) 50%, transparent 100%)";
+    for rgba in [[255, 0, 0, 128], [0, 50, 236, 255]] {
+        let ink = rgba.map(|v| f32::from(v) / 255.);
+        for dark in [true, false] {
+            let g = parse_with_color(css, dark, rgba).unwrap();
+            assert_eq!(g.stops[0].1, ink);
+            assert_eq!(g.stops[1].1, if dark { ink } else { [1.; 4] });
+            assert_eq!(g.stops[2].1, [0.; 4]);
+        }
+    }
+    assert!(parse(&css.replace("CurrentColor", "currentcolorx")).is_none());
+    assert!(parse(&css.replace(",currentcolor", ",invalid")).is_none());
+}
+
 #[test]
 fn bound_linear_stops() {
     let g = parse(
