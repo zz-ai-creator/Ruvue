@@ -24,6 +24,13 @@ pub struct OverlaySelection {
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StyleSnapshot {
+    /// Used CSS width before transforms, in logical pixels. No value without
+    /// a committed layout box. The script host keeps its existing subset.
+    #[serde(skip)]
+    pub width: Option<f32>,
+    /// Used CSS height in the same box sizing as width.
+    #[serde(skip)]
+    pub height: Option<f32>,
     pub opacity: f32,
     /// Numeric fallback retained for existing callers. Use z_index_auto to
     /// distinguish the initial value from an explicit stacking context at 0.

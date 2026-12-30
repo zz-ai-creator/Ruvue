@@ -3217,6 +3217,7 @@ impl Live {
             }
             let clip_children = layout.overflow.x != ui::taffy::Overflow::Visible
                 && layout.overflow.y != ui::taffy::Overflow::Visible;
+            ui::resolve_web_box_sizes(&mut layout);
             let width = layout.size.width;
             let height = layout.size.height;
             let mut fx = (t.effects)(variant);

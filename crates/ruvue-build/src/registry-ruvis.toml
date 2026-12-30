@@ -5,6 +5,7 @@ version="0.2.6"
 [package.metadata.ruvis.capabilities]
 positioned-paint = 1
 positioned-stacking = 1
+web-box-sizes = 1
 document-text = 1
 compositing-hint = 1
 native-indicator = 1

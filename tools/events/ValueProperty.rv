@@ -32,6 +32,8 @@ impl State {
         tasks.after_frame("geometry",move |s| {
             let node=doc.get_element_by_id("overflowing").unwrap();
             let style=node.computed_style().unwrap();
+            assert_eq!(style.width, Some(28.));
+            assert_eq!(style.height, Some(32.));
             assert_eq!(style.z_index, 0);
             assert_eq!(style.z_index_auto, !s.explicit);
             assert!(node.scroll_width().unwrap() > node.offset_width().unwrap()+1);

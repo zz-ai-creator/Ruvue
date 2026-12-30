@@ -333,7 +333,16 @@ impl Bridge {
                 }
                 W::Style=>{
                     let fx=(live.specs[key.0].effects)(node.variant);
-                    return V::Style(StyleSnapshot{opacity:fx.opacity,z_index:fx.z.unwrap_or_default(),z_index_auto:fx.z.is_none()})
+                    let size=scene.layout_boxes(h).ok().flatten().and_then(|b| {
+                        let (_,style)=scene.properties(h).ok()?;
+                        Some(if style.box_sizing==ui::taffy::BoxSizing::ContentBox {
+                            [b.content_rect[2],b.content_rect[3]]
+                        } else { b.border_size })
+                    });
+                    return V::Style(StyleSnapshot{
+                        width:size.map(|v|v[0]),height:size.map(|v|v[1]),
+                        opacity:fx.opacity,z_index:fx.z.unwrap_or_default(),z_index_auto:fx.z.is_none()
+                    })
                 }
                 W::ClientWidth|W::ClientHeight|W::OffsetWidth|W::OffsetHeight=>{
                     let Some(size)=css_box_size(scene,h,matches!(op,W::ClientWidth|W::ClientHeight)) else{return V::Missing};
