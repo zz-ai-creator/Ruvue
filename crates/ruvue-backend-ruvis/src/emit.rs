@@ -1973,6 +1973,27 @@ mod reuse_tests {
     }
 
     #[test]
+    fn button_generated_boxes_preserve_the_authored_children() {
+        let src = r#"<template><window><button class="trigger"><span>Open</span><span>!</span></button><input/></window></template>
+            <style>.trigger::before,.trigger:focus:input-modality(keyboard)::after,input::after {
+                content:""; position:absolute; pointer-events:none;
+            }</style>"#;
+        let mut component = ruvue_compiler::compile(src, Path::new(".")).unwrap();
+        crate::style::prepare(&mut component.styles);
+        document_boxes(&mut component);
+        let children = &component.root.children;
+        assert_eq!(
+            children[0]
+                .children
+                .iter()
+                .map(|c| c.source_tag.as_str())
+                .collect::<Vec<_>>(),
+            ["$before", "span", "span", "$after"]
+        );
+        assert!(children[1].children.is_empty());
+    }
+
+    #[test]
     fn document_canvas_retains_both_body_paint_variants() {
         let src = r#"<template><window width="320px" title="Canvas" class="app"><div/></window></template>
         <style>body {background:#123456}

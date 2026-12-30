@@ -244,7 +244,7 @@ pub(super) fn expand(c: &mut Component) {
             }) {
                 continue;
             }
-            if node.tag == "div"
+            if matches!(node.tag.as_str(), "div" | "button")
                 && node.inline_children.is_empty()
                 && node.children.iter().all(|c| c.content.is_none())
             {
