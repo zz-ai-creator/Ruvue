@@ -1739,7 +1739,16 @@ impl Style {
                 style.wrap = style.white_space.unwrap_or(true);
                 style.resize = 3;
             }
-            "" if node.tag == "text" && parent.is_some_and(Self::block_container) => {
+            // Anonymous text in an authored formatting context inherits
+            // white-space. Its initial value is normal, including flex/grid.
+            "" if node.tag == "text"
+                && parent.is_some_and(|p| {
+                    matches!(
+                        p.layout.get("display").map(String::as_str),
+                        Some("Display::Block" | "Display::Flex" | "Display::Grid")
+                    )
+                }) =>
+            {
                 style.wrap = style.white_space.unwrap_or(true);
             }
             _ => {}

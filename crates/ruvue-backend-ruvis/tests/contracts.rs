@@ -124,6 +124,42 @@ fn flex_warnings_follow_the_effective_declaration_across_matches() {
 }
 
 #[test]
+fn anonymous_items_wrap_normally_and_inherit_explicit_white_space() {
+    let p = Project::new("anonymous-white-space");
+    p.write("App.rv", r#"<template><window>
+      <div class="row"><span/>Long caption</div>
+      <div class="row nowrap"><span/>Long caption</div>
+      <div class="grid"><span/>Long caption</div>
+      <div class="grid pre"><span/>Long caption</div>
+    </window></template>
+    <script lang="rust">#[derive(Default)] struct State {}</script>
+    <style>.row{display:flex}.grid{display:grid}.nowrap{white-space:nowrap}.pre{white-space:pre}</style>"#);
+    let program = ruvue_backend_ruvis::compile_for_renderer(
+        &p.0.join("App.rv"),
+        false,
+        None,
+        false,
+        false,
+        Default::default(),
+    )
+    .unwrap();
+    let bytes = program
+        .binary_view("native", "software", "desktop")
+        .unwrap();
+    let view = ruvue_view::binary::decode(&bytes).unwrap();
+    let wrapping = view
+        .nodes
+        .iter()
+        .filter(|n| n.source_tag.is_empty())
+        .map(|node| {
+            let owner = node.style_owner.map_or(node, |i| &view.nodes[i]);
+            view.styles[owner.styles[0]].wrap
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(wrapping, [true, false, true, false]);
+}
+
+#[test]
 fn anonymous_layout_items_preserve_adjacent_controls_and_selection() {
     let p = Project::new("document-text");
     p.write(
