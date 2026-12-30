@@ -515,6 +515,18 @@ fn package_default_scenario_does_not_conflict_with_matrix() {
     let args = ["test", "-p", "matrix-fixture", "--matrix", "cases.json"];
     let report = cli(&dir, &args, false);
     assert_eq!(report["diagnostics"][0]["message"], "Empty test matrix");
+    for invalid in ["0", "true", "null", "\"auto\""] {
+        fs::write(
+            dir.join("cases.json"),
+            format!(r#"[{{"id":"page","scenario":"default.json","pixelGrid":"logical"}},{{"id":"os","scenario":"default.json","pixelGrid":"device"}},{{"id":"invalid","scenario":"default.json","pixelGrid":{invalid}}}]"#),
+        )
+        .unwrap();
+        assert_eq!(
+            cli(&dir, &args, false)["diagnostics"][0]["message"],
+            "Invalid test option pixelGrid in invalid"
+        );
+    }
+    fs::write(dir.join("cases.json"), "[]").unwrap();
     let mut explicit = args.to_vec();
     explicit.extend(["--scenario", "default.json"]);
     let report = cli(&dir, &explicit, false);

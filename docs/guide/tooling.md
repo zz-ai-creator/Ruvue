@@ -83,3 +83,12 @@ retain each case. The CLI validates the matrix before compiling. A failed
 case leaves later cases runnable. Each item in `cases` contains its `id`,
 `exitCode` and single-test `result`. Any failed case fails the command.
 A package default scenario is ignored when using `--matrix`. Each case supplies its own scenario.
+
+For DPI comparisons, record the browser setup and select the corresponding
+`pixelGrid` in a separate matrix case. With `"logical"`, CSS borders and
+label baselines use the logical pixel grid, as with page-only DPR emulation
+at 100% system scale. With `"device"`, borders, snapped viewports and painted
+label metrics use the display grid. This requires Ruvis `device-pixel-grid=1`.
+Neither option changes the surface size, media queries or editor metrics.
+Omitting the option preserves existing runs with device-width borders and
+logical label metrics. Keep the original results when adding comparisons.

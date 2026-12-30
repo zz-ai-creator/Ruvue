@@ -64,6 +64,7 @@ pub struct RendererFeatures {
     pub pointer_tab_origin: bool,
     pub backdrop_focus: bool,
     pub overlay_pixel_snap: bool,
+    pub device_pixel_grid: bool,
     pub overlay_gap: bool,
     pub focus_eligibility: bool,
     pub clip_polygon: bool,
@@ -379,6 +380,12 @@ impl RendererFeatures {
         }
         if self.raw_input {
             source = Cow::Owned(media_scale_host(&source));
+        }
+        if self.device_pixel_grid && source.contains("/* @device_grid */") {
+            source = Cow::Owned(source.replace(
+                r#"/* @device_grid */ return Err("Renderer does not support device-pixel-grid".into())"#,
+                "Scene::with_device_grid",
+            ));
         }
         if source.contains("@max_height_channel") && self.motion_max_height {
             source = Cow::Owned(

@@ -1096,6 +1096,7 @@ struct Live {
     viewport: [f32; 2],
     physical_viewport: [u32;2],
     media_scale: Option<f32>,
+    logical_border_grid: bool,
     appearance: ui::Appearance,
     watched: Vec<Key>,
     specs: ViewTable<Template>,
@@ -1384,6 +1385,7 @@ impl Live {
             viewport: [0.; 2],
             physical_viewport: [0;2],
             media_scale: None,
+            logical_border_grid: false,
             appearance: ui::Appearance::Light,
             watched: vec![],
             // @provider_default
@@ -3159,7 +3161,10 @@ impl Live {
                     binding.apply(&mut layout, &mut visual, important)
                 }
             }
-            snap_css_border(&mut layout, self.media_scale.unwrap_or(1.), t.ua_inset[variant]);
+            // Page emulation changes the output DPR without changing the
+            // process grid on which the browser resolves CSS border widths.
+            let grid = if self.logical_border_grid { 1. } else { self.media_scale.unwrap_or(1.) };
+            snap_css_border(&mut layout, grid, t.ua_inset[variant]);
             if let Some(radius) = bound_radius {
                 let radii = match &mut extra {
                     Extras::Panel(dec, ..) => &mut dec.radii,

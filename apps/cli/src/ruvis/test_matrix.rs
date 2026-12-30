@@ -21,6 +21,7 @@ pub(super) fn read(path: &Path, defaults: &Value) -> Result<Vec<(String, Value)>
                 "id" => continue,
                 "theme" if matches!(v.as_str(), Some("light" | "dark" | "system")) => {}
                 "motion" if matches!(v.as_str(), Some("reduce" | "no-preference" | "system")) => {}
+                "pixelGrid" if matches!(v.as_str(), Some("logical" | "device")) => {}
                 "width" | "height" | "scale"
                     if v.as_f64().is_some_and(|n| {
                         n > 0. && n <= if key == "scale" { 8. } else { 16384. }

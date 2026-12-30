@@ -81,3 +81,9 @@ ruvue check tools/m35/Viewport.rv --scenario tools/m35/viewport.json --engine na
 某项失败后仍会运行后续场景。`cases` 内每项包含 `id`、`exitCode` 和原单场景报告 `result`。
 任意一项失败时，整个命令返回失败。
 使用 `--matrix` 时忽略包清单中的默认场景，每项单独指定场景。
+
+核对 DPI 时，请记录浏览器设置，并另建矩阵项指定 `pixelGrid`。
+`"logical"` 在逻辑像素网格上计算 CSS 边框和标签基线，对应系统 100% 下只模拟页面倍率。
+`"device"` 按显示设备网格计算边框、视口吸附和标签绘制度量，需要 Ruvis `device-pixel-grid=1`。
+两者均不改变画面尺寸、媒体查询和编辑框度量。省略此项时保留原来按设备计算边框、按逻辑像素计算标签的行为。
+补充对照应与原始结果分列。
