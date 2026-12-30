@@ -160,6 +160,53 @@ fn anonymous_items_wrap_normally_and_inherit_explicit_white_space() {
 }
 
 #[test]
+fn mixed_clip_insets_round_trip_separately_from_mask_and_empty() {
+    let p = Project::new("mixed-inset");
+    p.write("App.rv",r#"<template><window><div class="mixed"/><div class="empty"/><div class="relative"/></window></template>
+    <script lang="rust">#[derive(Default)] struct State {}</script>
+    <style>.mixed { --line:4px; clip-path:inset(calc(100% - var(--line) / 2) -1px 0 10%) }
+    .empty{clip-path:inset(50%)}.relative{clip-path:inset(25% 0)}</style>"#);
+    let program = ruvue_backend_ruvis::compile_for_renderer(
+        &p.0.join("App.rv"),
+        false,
+        None,
+        false,
+        false,
+        ruvue_backend_ruvis::RendererFeatures {
+            clip_polygon: true,
+            clip_inset: true,
+            empty_clip: true,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let bytes = program
+        .binary_view("native", "software", "desktop")
+        .unwrap();
+    let mut view = ruvue_view::binary::decode(&bytes).unwrap();
+    assert!(view.styles.iter().any(|s| s.effects.empty_clip));
+    assert!(
+        view.styles
+            .iter()
+            .any(|s| s.effects.clip_polygon.len() == 4)
+    );
+    let i = view
+        .styles
+        .iter()
+        .position(|s| s.effects.clip_inset.is_some())
+        .unwrap();
+    assert_eq!(
+        view.styles[i].effects.clip_inset,
+        Some([[-2., 1.], [-1., 0.], [0., 0.], [0., 0.1]])
+    );
+    view.styles[i].effects.empty_clip = true;
+    assert!(view.validate_tables().is_err());
+    view.styles[i].effects.empty_clip = false;
+    view.styles[i].effects.clip_inset.as_mut().unwrap()[0][1] = f32::INFINITY;
+    assert!(view.validate_tables().is_err());
+}
+
+#[test]
 fn grid_and_flex_spans_wrap_and_middle_activates_only_inline_layout() {
     let p = Project::new("middle-spans");
     p.write(

@@ -2891,14 +2891,19 @@ impl Style {
                     v = if use_dark { dark.trim() } else { light.trim() };
                 }
                 if d.name == "clip-path" && viewport.features.clip_polygon {
-                    let (polygon, empty) = layers::clip_path(v, viewport.features.empty_clip)
-                        .ok_or((
+                    layers::set_clip_path(
+                        &mut style.effects,
+                        v,
+                        viewport.features.empty_clip,
+                        viewport.features.clip_inset,
+                    )
+                    .ok_or_else(|| {
+                        (
                             d.byte,
-                            "Expected a convex polygon or inset with percentage coordinates"
+                            "Expected a convex percentage polygon or a supported rectangular inset"
                                 .to_owned(),
-                        ))?;
-                    style.effects.clip_polygon = polygon;
-                    style.effects.empty_clip = empty;
+                        )
+                    })?;
                     return Ok(());
                 }
                 if d.name == "will-change" && viewport.features.compositing_hint {

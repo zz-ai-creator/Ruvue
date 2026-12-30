@@ -420,6 +420,12 @@ impl Composite {
     }
 }
 
+pub fn valid_clip_inset(sides: &[[f32; 2]; 4]) -> bool {
+    sides
+        .iter()
+        .all(|[px, fraction]| px.is_finite() && fraction.is_finite() && fraction.abs() <= 4096.)
+}
+
 pub fn valid_clip_polygon(points: &[[f32; 2]]) -> bool {
     if !(3..=32).contains(&points.len())
         || !points
@@ -457,6 +463,9 @@ pub struct Effects {
     pub clip_polygon: Vec<[f32; 2]>,
     #[serde(default)]
     pub empty_clip: bool,
+    /// Top, right, bottom and left as [logical px, fraction of the local axis].
+    #[serde(default)]
+    pub clip_inset: Option<[[f32; 2]; 4]>,
     pub motion: Option<CssPlan>,
     pub overlay: Option<Stops>,
     pub mask: Option<[[f32; 2]; 4]>,
@@ -656,6 +665,9 @@ impl<B: AsRef<Bindings>> View<B> {
             let fx = &paint.effects;
             if (!fx.clip_polygon.is_empty()
                 && (fx.empty_clip || !valid_clip_polygon(&fx.clip_polygon)))
+                || fx.clip_inset.as_ref().is_some_and(|s| {
+                    fx.empty_clip || !fx.clip_polygon.is_empty() || !valid_clip_inset(s)
+                })
                 || fx.underlays.len() > 14
                 || (!fx.underlays.is_empty() && fx.layer_background.is_none())
                 || !fx.composite.valid()

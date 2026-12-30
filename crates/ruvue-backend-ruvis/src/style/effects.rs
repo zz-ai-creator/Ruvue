@@ -31,6 +31,8 @@ pub(super) struct Effects {
     pub clip_polygon: Vec<[f32; 2]>,
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub empty_clip: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub clip_inset: Option<[[f32; 2]; 4]>,
     pub layer_mask: Option<ruvue_view::binary::LayerFill>,
     pub transform: Option<Transform>,
     pub opacity_ns: u64,
@@ -66,9 +68,10 @@ impl Effects {
             })
             .join(",");
         format!(
-            "Effects{{clip_polygon:vec!{:?},empty_clip:{},text_fill:None,layers:css_layers({},{},{}),plan:{},ink:{ink},border_ns:{},color_ns:{},overlay:{:?},mask:{:?},easing:[{curves}],opacity:{:?},z:{:?},gradient:{gradient},transform:{transform},opacity_ns:{},transform_ns:{},height_ns:{},width_ns:{}}}",
+            "Effects{{clip_polygon:vec!{:?},empty_clip:{},clip_inset:{:?},text_fill:None,layers:css_layers({},{},{}),plan:{},ink:{ink},border_ns:{},color_ns:{},overlay:{:?},mask:{:?},easing:[{curves}],opacity:{:?},z:{:?},gradient:{gradient},transform:{transform},opacity_ns:{},transform_ns:{},height_ns:{},width_ns:{}}}",
             self.clip_polygon,
             self.empty_clip,
+            self.clip_inset,
             super::layers::backgrounds(&self.layer_background, &self.underlays),
             super::layers::emit(&self.layer_mask),
             super::composite::emit(&self.composite),

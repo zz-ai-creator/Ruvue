@@ -278,6 +278,14 @@ fn sum(p: &mut Parser, depth: u8) -> Parsed<Term> {
     }
     Ok(value)
 }
+pub(super) fn length_percentage(p: &mut Parser) -> Parsed<[f32; 2]> {
+    match term(p, 0)? {
+        Term::Length(l) if l.vw == 0. && l.vh == 0. => Ok([l.px, l.percent]),
+        Term::Number(0.) => Ok([0.; 2]),
+        _ => Err(ParseError::unexpected_token()),
+    }
+}
+
 fn numeric(s: &str) -> Option<Term> {
     let mut p = Parser::new(s);
     let result = term(&mut p, 0).ok()?;

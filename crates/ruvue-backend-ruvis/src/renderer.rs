@@ -72,6 +72,7 @@ pub struct RendererFeatures {
     pub overlay_gap: bool,
     pub focus_eligibility: bool,
     pub clip_polygon: bool,
+    pub clip_inset: bool,
     pub empty_clip: bool,
     pub compositing_hint: bool,
     pub native_indicator: bool,
@@ -261,11 +262,18 @@ impl RendererFeatures {
             } else {
                 r#"return Err("Renderer lacks empty-clip".into());"#
             };
-            let apply = r#"if fx.empty_clip {
+            let inset = if self.clip_inset {
+                r#"scene.set_clip_inset(h,Some(_sides.map(|[px,fraction]|ui::MotionLength{px,fraction}))).map_err(|e|format!("CSS clip inset: {e:?}"))?;"#
+            } else {
+                r#"return Err("Renderer lacks clip-inset".into());"#
+            };
+            let apply = r#"if let Some(_sides)=fx.clip_inset {
+                /* @inset */
+            } else if fx.empty_clip {
                 /* @empty */
-            } else if !fx.clip_polygon.is_empty() || old.is_some_and(|o|o.empty_clip || !o.clip_polygon.is_empty()) {
+            } else if !fx.clip_polygon.is_empty() || old.is_some_and(|o|o.clip_inset.is_some() || o.empty_clip || !o.clip_polygon.is_empty()) {
                 scene.set_clip_polygon(h,(!fx.clip_polygon.is_empty()).then(||fx.clip_polygon.clone())).map_err(|e|format!("CSS clip polygon: {e:?}"))?;
-            }"#.replace("/* @empty */",empty);
+            }"#.replace("/* @empty */",empty).replace("/* @inset */",inset);
             source = Cow::Owned(source.replace("// @clip_polygon", &apply));
         }
         if self.compositing_hint {

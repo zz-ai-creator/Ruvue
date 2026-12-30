@@ -27,29 +27,38 @@ pub(super) fn polygon(value: &str) -> Option<Vec<[f32; 2]>> {
     (parser.is_exhausted() && ruvue_view::binary::valid_clip_polygon(&points)).then_some(points)
 }
 
-/// Resolve relative insets against the local border box. An empty
-/// intersection must not clear the clip as "none" would.
-pub(super) fn clip_path(value: &str, empty_clip: bool) -> Option<(Vec<[f32; 2]>, bool)> {
-    if let Some(poly) = polygon(value) {
-        return Some((poly, false));
+pub(super) fn set_clip_path(
+    fx: &mut super::effects::Effects,
+    value: &str,
+    empty_clip: bool,
+    clip_inset: bool,
+) -> Option<()> {
+    if let Some(points) = polygon(value) {
+        (fx.clip_polygon, fx.empty_clip, fx.clip_inset) = (points, false, None);
+    } else {
+        let sides = inset(value)?;
+        if sides.iter().any(|[px, _]| *px != 0.) {
+            if !clip_inset {
+                return None;
+            }
+            (fx.clip_polygon, fx.empty_clip, fx.clip_inset) = (Vec::new(), false, Some(sides));
+        } else {
+            let (points, empty) = relative_clip(sides, empty_clip)?;
+            (fx.clip_polygon, fx.empty_clip, fx.clip_inset) = (points, empty, None);
+        }
     }
+    Some(())
+}
+
+fn inset(value: &str) -> Option<[[f32; 2]; 4]> {
     let mut parser = Parser::new(value);
     parser.expect_function_matching("inset").ok()?;
-    let [top, right, bottom, left] = parser
+    let sides = parser
         .parse_nested_block(|p| -> Parsed<_> {
-            let mut input = [0.; 4];
+            let mut input = [[0.; 2]; 4];
             let mut n = 0;
             while !p.is_exhausted() && n < 4 {
-                input[n] = match p.next()? {
-                    Token::Percentage { unit_value, .. } if unit_value.abs() <= 4096. => {
-                        *unit_value
-                    }
-                    Token::Number { value: 0., .. } => 0.,
-                    Token::Dimension {
-                        value: 0., unit, ..
-                    } if unit.eq_ignore_ascii_case("px") => 0.,
-                    _ => return Err(ParseError::unexpected_token()),
-                };
+                input[n] = super::values::length_percentage(p)?;
                 n += 1;
             }
             let [a, b, c, d] = input;
@@ -62,9 +71,12 @@ pub(super) fn clip_path(value: &str, empty_clip: bool) -> Option<(Vec<[f32; 2]>,
             })
         })
         .ok()?;
-    if !parser.is_exhausted() {
-        return None;
-    }
+    (parser.is_exhausted() && ruvue_view::binary::valid_clip_inset(&sides)).then_some(sides)
+}
+
+/// Percentages alone have known intersections even before layout.
+fn relative_clip(sides: [[f32; 2]; 4], empty_clip: bool) -> Option<(Vec<[f32; 2]>, bool)> {
+    let [top, right, bottom, left] = sides.map(|[_, fraction]| fraction);
     if top + bottom >= 1. || left + right >= 1. {
         return empty_clip.then(|| (Vec::new(), true));
     }
@@ -74,7 +86,44 @@ pub(super) fn clip_path(value: &str, empty_clip: bool) -> Option<(Vec<[f32; 2]>,
 }
 
 #[test]
+fn mixed_insets_replace_previous_clips_only_when_supported() {
+    let mut fx = super::effects::Effects::default();
+    set_clip_path(&mut fx, "inset(10%)", true, false).unwrap();
+    assert_eq!(fx.clip_polygon.len(), 4);
+    let css = "inset(calc(100% - 2px) -1px 0)";
+    assert_eq!(set_clip_path(&mut fx, css, true, false), None);
+    for bad in [
+        "inset(1px 2px round 3px)",
+        "inset(4px,2px)",
+        "inset(4px 2)",
+        "inset(4vw)",
+        "inset(1s)",
+        "inset(10px 20px 0 0 1px)",
+    ] {
+        assert_eq!(set_clip_path(&mut fx, bad, true, true), None);
+    }
+    assert_eq!(fx.clip_polygon.len(), 4);
+    set_clip_path(&mut fx, css, true, true).unwrap();
+    assert_eq!(
+        fx.clip_inset,
+        Some([[-2., 1.], [-1., 0.], [0., 0.], [-1., 0.]])
+    );
+    assert!(fx.clip_polygon.is_empty() && !fx.empty_clip);
+    set_clip_path(&mut fx, "inset(50%)", true, true).unwrap();
+    assert!(fx.empty_clip && fx.clip_inset.is_none());
+    set_clip_path(&mut fx, "inset(2px)", true, true).unwrap();
+    assert!(!fx.empty_clip && fx.clip_inset.is_some());
+    set_clip_path(&mut fx, "none", true, true).unwrap();
+    assert!(fx.clip_polygon.is_empty() && fx.clip_inset.is_none() && !fx.empty_clip);
+}
+
+#[test]
 fn relative_insets_distinguish_empty_and_none() {
+    let clip_path = |s, empty| {
+        let mut fx = super::effects::Effects::default();
+        set_clip_path(&mut fx, s, empty, false)?;
+        Some((fx.clip_polygon, fx.empty_clip))
+    };
     for css in [
         "inset(50%)",
         "inset(0 51%)",

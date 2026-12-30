@@ -71,6 +71,7 @@ fn decode_style(v: &ViewPaint, literal: bool, style:Style) -> (Style, Visual, Ex
     let effects=Effects{
         clip_polygon:fx.clip_polygon.clone(),
         empty_clip:fx.empty_clip,
+        clip_inset:fx.clip_inset,
         text_fill:None,
         layers:css_layers(fx.underlays.iter().rev().chain(&fx.layer_background).map(layer).collect(),fx.layer_mask.as_ref().map(layer),
             fx.composite.filters.iter().map(|f|match f{
