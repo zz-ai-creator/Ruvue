@@ -192,7 +192,7 @@ impl Preview {
         style["height"]=json!(height);
         // Keep the container's geometry and role, but inspect the actual glyph
         // style only when one visible descendant renders the requested text.
-        if matches!(self.scene.semantics(h), Some((_, Role::Label | Role::Separator | Role::Alert | Role::Heading(_) | Role::Tooltip))) {
+        if matches!(self.scene.semantics(h), Some((_, Role::Label | Role::Button | Role::Separator | Role::Alert | Role::Heading(_) | Role::Tooltip))) {
             let mut leaves = self.live.mounted.values().filter_map(|m| {
                 if self.text(m.handle) != Some(label)
                     || self.scene.accessibility_hidden(m.handle)

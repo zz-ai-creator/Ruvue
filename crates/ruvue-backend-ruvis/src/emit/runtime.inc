@@ -269,6 +269,7 @@ fn css_layers(background:Vec<ui::LayerFill>,mask:Option<ui::LayerFill>,filters:V
 #[derive(Clone)]
 struct Effects {
     clip_polygon:Vec<[f32;2]>,
+    empty_clip:bool,
     text_fill: Option<ui::Ink>,
     layers: Option<ui::LayerStyle>,
     plan: Option<std::sync::Arc<CssPlan>>,

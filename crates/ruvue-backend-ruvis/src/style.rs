@@ -2867,10 +2867,14 @@ impl Style {
                     v = if use_dark { dark.trim() } else { light.trim() };
                 }
                 if d.name == "clip-path" && viewport.features.clip_polygon {
-                    style.effects.clip_polygon = layers::polygon(v).ok_or((
-                        d.byte,
-                        "Expected a convex polygon with percentage coordinates".to_owned(),
-                    ))?;
+                    let (polygon, empty) = layers::clip_path(v, viewport.features.empty_clip)
+                        .ok_or((
+                            d.byte,
+                            "Expected a convex polygon or inset with percentage coordinates"
+                                .to_owned(),
+                        ))?;
+                    style.effects.clip_polygon = polygon;
+                    style.effects.empty_clip = empty;
                     return Ok(());
                 }
                 if d.name == "will-change" && viewport.features.compositing_hint {

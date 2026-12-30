@@ -27,6 +27,82 @@ pub(super) fn polygon(value: &str) -> Option<Vec<[f32; 2]>> {
     (parser.is_exhausted() && ruvue_view::binary::valid_clip_polygon(&points)).then_some(points)
 }
 
+/// Resolve relative insets against the local border box. An empty
+/// intersection must not clear the clip as "none" would.
+pub(super) fn clip_path(value: &str, empty_clip: bool) -> Option<(Vec<[f32; 2]>, bool)> {
+    if let Some(poly) = polygon(value) {
+        return Some((poly, false));
+    }
+    let mut parser = Parser::new(value);
+    parser.expect_function_matching("inset").ok()?;
+    let [top, right, bottom, left] = parser
+        .parse_nested_block(|p| -> Parsed<_> {
+            let mut input = [0.; 4];
+            let mut n = 0;
+            while !p.is_exhausted() && n < 4 {
+                input[n] = match p.next()? {
+                    Token::Percentage { unit_value, .. } if unit_value.abs() <= 4096. => {
+                        *unit_value
+                    }
+                    Token::Number { value: 0., .. } => 0.,
+                    Token::Dimension {
+                        value: 0., unit, ..
+                    } if unit.eq_ignore_ascii_case("px") => 0.,
+                    _ => return Err(ParseError::unexpected_token()),
+                };
+                n += 1;
+            }
+            let [a, b, c, d] = input;
+            Ok(match n {
+                1 => [a; 4],
+                2 => [a, b, a, b],
+                3 => [a, b, c, b],
+                4 => [a, b, c, d],
+                _ => return Err(ParseError::unexpected_token()),
+            })
+        })
+        .ok()?;
+    if !parser.is_exhausted() {
+        return None;
+    }
+    if top + bottom >= 1. || left + right >= 1. {
+        return empty_clip.then(|| (Vec::new(), true));
+    }
+    let (r, b) = (1. - right, 1. - bottom);
+    let points = vec![[left, top], [r, top], [r, b], [left, b]];
+    ruvue_view::binary::valid_clip_polygon(&points).then_some((points, false))
+}
+
+#[test]
+fn relative_insets_distinguish_empty_and_none() {
+    for css in [
+        "inset(50%)",
+        "inset(0 51%)",
+        "inset(40% 0px 60%)",
+        "inset(0 90% -1% 20%)",
+    ] {
+        assert_eq!(clip_path(css, true), Some((vec![], true)));
+        assert_eq!(clip_path(css, false), None);
+    }
+    assert_eq!(clip_path("none", true), Some((vec![], false)));
+    assert_eq!(
+        clip_path("inset(-25% 25% 0)", false),
+        Some((
+            vec![[0.25, -0.25], [0.75, -0.25], [0.75, 1.], [0.25, 1.]],
+            false
+        ))
+    );
+    for css in [
+        "inset()",
+        "inset(10% round 10%)",
+        "inset(1px)",
+        "inset(0 0 0 0 0)",
+        "inset(50%) x",
+    ] {
+        assert_eq!(clip_path(css, true), None);
+    }
+}
+
 #[test]
 fn polygon_requires_convex_relative_coordinates() {
     assert_eq!(

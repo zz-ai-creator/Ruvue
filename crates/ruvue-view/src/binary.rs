@@ -455,6 +455,8 @@ pub fn valid_clip_polygon(points: &[[f32; 2]]) -> bool {
 pub struct Effects {
     #[serde(default)]
     pub clip_polygon: Vec<[f32; 2]>,
+    #[serde(default)]
+    pub empty_clip: bool,
     pub motion: Option<CssPlan>,
     pub overlay: Option<Stops>,
     pub mask: Option<[[f32; 2]; 4]>,
@@ -649,7 +651,8 @@ impl<B: AsRef<Bindings>> View<B> {
                 return Err("Invalid scroll policy".into());
             }
             let fx = &paint.effects;
-            if (!fx.clip_polygon.is_empty() && !valid_clip_polygon(&fx.clip_polygon))
+            if (!fx.clip_polygon.is_empty()
+                && (fx.empty_clip || !valid_clip_polygon(&fx.clip_polygon)))
                 || fx.underlays.len() > 14
                 || (!fx.underlays.is_empty() && fx.layer_background.is_none())
                 || !fx.composite.valid()

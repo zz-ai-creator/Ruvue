@@ -129,6 +129,8 @@ Use `:value.prop` on a text input or textarea to assign the DOM value explicitly
 
 When a non-composing keydown handler changes a directly bound scalar, the editor publishes the changed value and bound numeric ARIA state before the default key action. Row-local bindings use the normal update cycle.
 
+The native renderer supports percentage offsets and zero in `clip-path: inset()` with one to four sides. When opposite sides consume the box, the empty clip suppresses drawing and pointer hits for the subtree while preserving layout and keyboard navigation. Use `clip-path: none` to remove the clip. Rounded insets and mixed lengths are unsupported.
+
 The running editor preserves normal history when confirmed. Corrections map the selection to grapheme boundaries. Rejection restores the selection and both history stacks from before the local batch. A different external value starts a fresh history when there is no pending edit. IME preedit stays local. See the [working fixture](../apps/cli/tests/fixtures/rust/controlled/App.rv).
 
 ## Rust component roots

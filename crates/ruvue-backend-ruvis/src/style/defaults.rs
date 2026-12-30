@@ -44,7 +44,7 @@ impl Style {
         self.line = None;
         self.weight = Some(400);
         self.italic = false;
-        self.align = None;
+        self.align = (tag == "button").then(|| "Center".to_owned());
         self.color = Some(0);
         self.text_alpha = None;
         self.white_space = None;
@@ -230,6 +230,16 @@ mod tests {
             0,
         );
         assert!(!overridden.ellipsis);
+    }
+
+    #[test]
+    fn buttons_center_text_unless_the_author_sets_alignment() {
+        assert_eq!(style("button", "", 0).align.as_deref(), Some("Center"));
+        assert_eq!(
+            style("button", "text-align:start", 0).align.as_deref(),
+            Some("Start")
+        );
+        assert_eq!(style("input", "", 0).align, None);
     }
 
     #[test]

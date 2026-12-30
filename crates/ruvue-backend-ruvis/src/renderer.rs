@@ -67,6 +67,7 @@ pub struct RendererFeatures {
     pub overlay_gap: bool,
     pub focus_eligibility: bool,
     pub clip_polygon: bool,
+    pub empty_clip: bool,
     pub compositing_hint: bool,
     pub native_indicator: bool,
     pub border_paint: bool,
@@ -244,9 +245,17 @@ impl RendererFeatures {
             source=Cow::Owned(source.replace("// @text_language",r#"if is_text_visual || t.editor.is_some(){scene.set_text_language(h,t.language.filter(|s|!s.is_empty())).map_err(|e|format!("Text language: {e:?}"))?;}"#));
         }
         if self.clip_polygon {
-            source=Cow::Owned(source.replace("// @clip_polygon",r#"if !fx.clip_polygon.is_empty() || old.is_some_and(|o|!o.clip_polygon.is_empty()) {
+            let empty = if self.empty_clip {
+                r#"scene.set_empty_clip(h).map_err(|e|format!("Empty CSS clip: {e:?}"))?;"#
+            } else {
+                r#"return Err("Renderer lacks empty-clip".into());"#
+            };
+            let apply = r#"if fx.empty_clip {
+                /* @empty */
+            } else if !fx.clip_polygon.is_empty() || old.is_some_and(|o|o.empty_clip || !o.clip_polygon.is_empty()) {
                 scene.set_clip_polygon(h,(!fx.clip_polygon.is_empty()).then(||fx.clip_polygon.clone())).map_err(|e|format!("CSS clip polygon: {e:?}"))?;
-            }"#));
+            }"#.replace("/* @empty */",empty);
+            source = Cow::Owned(source.replace("// @clip_polygon", &apply));
         }
         if self.compositing_hint {
             source = Cow::Owned(source.replace("// @compositing_hint", r#"scene.set_compositing_hint(h,_compositing).map_err(|e|format!("Compositing hint: {e:?}"))?;"#));

@@ -659,7 +659,9 @@ impl Wire for Effects {
         self.mask.put(w);
         self.opacity.put(w);
         self.z.put(w);
-        if !self.clip_polygon.is_empty() {
+        if self.empty_clip {
+            6u8.put(w);
+        } else if !self.clip_polygon.is_empty() {
             5u8.put(w);
             self.clip_polygon.put(w);
         }
@@ -704,7 +706,10 @@ impl Wire for Effects {
         let mut underlays: Vec<LayerFill> = Vec::new();
         let mut tag = r.get::<u8>()?;
         let mut clip_polygon: Vec<[f32; 2]> = Vec::new();
-        if tag == 5 {
+        let empty_clip = tag == 6;
+        if empty_clip {
+            tag = r.get()?;
+        } else if tag == 5 {
             clip_polygon = r.get()?;
             if !super::valid_clip_polygon(&clip_polygon) {
                 return Err(BAD);
@@ -745,6 +750,7 @@ impl Wire for Effects {
         };
         let value = Self {
             clip_polygon,
+            empty_clip,
             motion,
             overlay,
             mask,

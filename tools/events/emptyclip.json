@@ -1,0 +1,6 @@
+[
+  {"key":"Tab"},{"assertFocused":"Target"},{"key":"Enter"},{"assertVisible":"Hits 1"},
+  {"pointerDown":[20,20]},{"pointerUp":[20,20]},{"assertVisible":"Hits 1"},
+  {"click":"Toggle clip"},{"pointerDown":[20,20]},{"pointerUp":[20,20]},{"assertVisible":"Hits 2"},
+  {"click":"Toggle clip"},{"pointerDown":[20,20]},{"pointerUp":[20,20]},{"assertVisible":"Hits 2"}
+]
