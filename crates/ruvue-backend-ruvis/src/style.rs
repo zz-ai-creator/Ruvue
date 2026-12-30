@@ -1215,6 +1215,32 @@ pub(super) fn project_parents(
     }
 }
 
+fn track_sources() -> bool {
+    std::env::var("RUVUE_INSPECTOR_BUILD").as_deref() == Ok("1")
+        && std::env::var_os("RUVUE_INSPECTOR_SOURCE_ROOT").is_some()
+}
+
+fn rule_specificity(r: &StyleRule) -> (usize, usize, usize) {
+    let mut ids = 0;
+    let mut classes = 0;
+    let mut tags = 0;
+    for part in r.class.split_whitespace() {
+        for atom in selector(part).0.split('.') {
+            let (id, class, tag) = specificity(atom);
+            ids += id;
+            classes += class + usize::from(r.css_scope.is_some() && atom == "@scope");
+            tags += tag;
+        }
+        if part.contains("::") {
+            tags += 1;
+        }
+        if selector(part).1 != 0 {
+            classes += 1 + usize::from(part.contains(":input-modality("));
+        }
+    }
+    (ids, classes, tags)
+}
+
 // Local to one node, its fixed rule slice and one switch assignment. A
 // matched prefix may affect descendants even when this node's style is reused.
 #[derive(Default)]
@@ -1226,6 +1252,7 @@ pub(super) struct CascadeMemo {
     pub(super) resolved_parent: Option<usize>,
     pub(super) passive: Passive,
     selectors: Vec<SelectorMatch>,
+    outlines: Vec<(usize, bool)>,
     failures: Vec<usize>,
     tokens: Option<LocalTokens>,
 }
@@ -1328,8 +1355,63 @@ impl CascadeMemo {
                     }
                 })
                 .collect();
+            if node.tag != "span" && !track_sources() {
+                memo.outlines = Self::outline_order(rules);
+            }
         }
         Some(memo)
+    }
+
+    // A validated literal outline completely replaces the previous outline.
+    // Compute its cascade order once, including source order on ties. Keep the
+    // full key for rollback, invalid values, pseudo-elements and dynamic reads.
+    fn outline_order(rules: &[&StyleRule]) -> Vec<(usize, bool)> {
+        let mut order = Vec::new();
+        for (i, r) in rules.iter().enumerate() {
+            for d in &r.values {
+                if d.name != "outline" {
+                    continue;
+                }
+                if d.important
+                    || r.class.contains("::")
+                    || d.source.contains('(')
+                    || Outline::parse(&d.source, false).is_none()
+                {
+                    return Vec::new();
+                }
+                let rank = (
+                    !r.default_rule,
+                    r.class.starts_with('!'),
+                    r.layer_rank,
+                    rule_specificity(r),
+                    i,
+                );
+                order.push((rank, r.values.len() == 1));
+            }
+        }
+        order.sort_unstable_by_key(|(rank, _)| *rank);
+        order
+            .into_iter()
+            .map(|(rank, only)| (rank.4, only))
+            .collect()
+    }
+
+    fn rule_key(&self, matched: &[(usize, usize)]) -> Vec<usize> {
+        let mut key: Vec<_> = matched.iter().map(|&(i, _)| i).collect();
+        // A rule with other declarations remains part of the key even when
+        // its outline loses. The original cascade and selector paths are intact.
+        if self.outlines.len() > 1 {
+            let mut winner = false;
+            for &(i, only) in self.outlines.iter().rev() {
+                if let Ok(pos) = key.binary_search(&i) {
+                    if winner && only {
+                        key.remove(pos);
+                    }
+                    winner = true;
+                }
+            }
+        }
+        key
     }
 
     fn remember(&mut self, key: CascadeKey, style: &mut Style) {
@@ -2113,7 +2195,7 @@ impl Style {
                 parent: shared.or(memo.resolved_parent).unwrap_or(parent_id),
                 direction: bound_direction,
                 environment: state & (8 | 8192 | 16384),
-                rules: matched.iter().map(|&(index, _)| index).collect(),
+                rules: memo.rule_key(&matched),
             };
             if let Some(saved) = memo.entries.get(&key) {
                 memo.hits += 1;
@@ -2156,23 +2238,7 @@ impl Style {
             if pending.is_some() && r.values.iter().any(|d| d.name.starts_with("--")) {
                 token_rules.push(i);
             }
-            let mut ids = 0;
-            let mut classes = 0;
-            let mut tags = 0;
-            for part in r.class.split_whitespace() {
-                for atom in selector(part).0.split('.') {
-                    let (id, class, tag) = specificity(atom);
-                    ids += id;
-                    classes += class + usize::from(r.css_scope.is_some() && atom == "@scope");
-                    tags += tag;
-                }
-                if part.contains("::") {
-                    tags += 1;
-                }
-                if selector(part).1 != 0 {
-                    classes += 1 + usize::from(part.contains(":input-modality("));
-                }
-            }
+            let (ids, classes, tags) = rule_specificity(r);
             for d in &r.values {
                 if let Some(reg) = &d.registration {
                     registrations.insert(&d.name, reg);
@@ -2389,8 +2455,7 @@ impl Style {
         let mut hide_indicator = false;
         let mut generated = false;
         let mut masks = None;
-        let track_sources = std::env::var("RUVUE_INSPECTOR_BUILD").as_deref() == Ok("1")
-            && std::env::var_os("RUVUE_INSPECTOR_SOURCE_ROOT").is_some();
+        let track_sources = track_sources();
         for &(priority, d, hint, origin) in cascade
             .iter()
             // Direction is a computed input to logical properties regardless of source order.
