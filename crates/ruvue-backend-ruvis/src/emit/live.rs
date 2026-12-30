@@ -3519,6 +3519,11 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
             .iter()
             .map(|s| s.inline_direction)
             .collect::<Vec<_>>();
+        let middle = node
+            .live_styles
+            .iter()
+            .map(|s| s.inline_middle)
+            .collect::<Vec<_>>();
         let bidi = node
             .live_styles
             .iter()
@@ -3526,7 +3531,7 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
             .collect::<Vec<_>>();
         write!(
             out,
-            "],inline_direction:&{rtl:?},inline_bidi:&{bidi:?},paragraph:&["
+            "],inline_direction:&{rtl:?},inline_middle:&{middle:?},inline_bidi:&{bidi:?},paragraph:&["
         )
         .unwrap();
         for style in node.live_styles.iter() {

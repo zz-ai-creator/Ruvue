@@ -173,7 +173,7 @@ fn reject_stale_ir_and_short_or_foreign_prefixes() {
 #[test]
 fn indexed_rows_borrow_a_single_utf8_pool() {
     let bytes = example();
-    assert_eq!(&bytes[..8], b"RVUI\x08\0\0\0");
+    assert_eq!(&bytes[..8], b"RVUI\x09\0\0\0");
     let a = binary::Archive::open(&bytes).unwrap();
     let view = binary::decode(&bytes).unwrap();
     let unique: std::collections::BTreeSet<_> = (0..a.string_count())
@@ -234,7 +234,7 @@ fn query_classes_round_trip_with_fractional_viewports() {
 
 #[test]
 fn only_current_format_with_or_without_query_classes() {
-    for version in [0u32, 1, 2, 3, 4, 5, 6, 7, 9, u32::MAX] {
+    for version in (0..binary::FORMAT as u32).chain([binary::FORMAT as u32 + 1, u32::MAX]) {
         let mut bytes = example();
         bytes[4..8].copy_from_slice(&version.to_le_bytes());
         assert!(binary::Archive::open(&bytes).is_err());

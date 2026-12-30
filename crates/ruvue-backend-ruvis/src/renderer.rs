@@ -10,6 +10,7 @@ pub struct RendererFeatures {
     pub editor_selectable: bool,
     pub editor_typography: bool,
     pub inline_direction: bool,
+    pub inline_middle: bool,
     pub inline_bidi: bool,
     pub run_paragraphs: bool,
     pub text_language: bool,
@@ -235,6 +236,11 @@ impl RendererFeatures {
                 "// @run_paragraphs",
                 include_str!("emit/run_paragraphs.inc"),
             ));
+        }
+        if self.inline_middle {
+            source = Cow::Owned(
+                source.replace("// @inline_middle", include_str!("emit/inline_middle.inc")),
+            );
         }
         if self.inline_bidi {
             source =

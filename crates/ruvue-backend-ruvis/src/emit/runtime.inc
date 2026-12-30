@@ -527,6 +527,7 @@ struct TemplateBlock {
     input_columns: ViewTable<Option<u16>>,
     interaction: ViewTable<(Option<&'static str>, Option<bool>, [u8;2], bool, bool, bool, Option<bool>, (bool,bool), bool,Option<&'static str>,bool,Option<(bool,Option<u32>)>)>,
     inline_direction:ViewTable<Option<bool>>,
+    inline_middle:ViewTable<bool>,
     inline_bidi:ViewTable<u8>,
     paragraph:ViewTable<Option<(f32,u8,u8,u8)>>,
     typography: ViewTable<TypographySpec>,
@@ -3619,6 +3620,7 @@ impl Live {
                 css_updates.push((h,fx.plan.clone(),hidden,entering,paint_targets[0]));
             }
             // @inline_bidi
+            // @inline_middle
             // @inline_direction
             // @text_language
             // @paragraph

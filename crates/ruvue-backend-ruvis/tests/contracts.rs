@@ -160,6 +160,59 @@ fn anonymous_items_wrap_normally_and_inherit_explicit_white_space() {
 }
 
 #[test]
+fn grid_and_flex_spans_wrap_and_middle_activates_only_inline_layout() {
+    let p = Project::new("middle-spans");
+    p.write(
+        "App.rv",
+        r#"<template><window>
+      <div class="row"><span>Long caption</span><span class="nowrap">Long caption</span></div>
+      <div class="grid"><span>Long caption</span></div>
+      <div class="grid nowrap"><span>Long caption</span></div>
+      <div><div class="icon"/></div>
+      <div class="rtl"><div class="icon"/></div>
+      <div class="row"><div class="icon"/></div>
+    </window></template>
+    <script lang="rust">#[derive(Default)] struct State {}</script>
+    <style>.row{display:flex}.grid{display:grid}.nowrap{white-space:nowrap}
+    .icon{display:inline-block;vertical-align:middle;width:32px;height:32px}
+    .rtl{direction:rtl}</style>"#,
+    );
+    let program = ruvue_backend_ruvis::compile_for_renderer(
+        &p.0.join("App.rv"),
+        false,
+        None,
+        false,
+        false,
+        ruvue_backend_ruvis::RendererFeatures {
+            inline_direction: true,
+            inline_middle: true,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let bytes = program
+        .binary_view("native", "software", "desktop")
+        .unwrap();
+    let view = ruvue_view::binary::decode(&bytes).unwrap();
+    let mut wrap = Vec::new();
+    let mut lines = Vec::new();
+    for node in &view.nodes {
+        let owner = node.style_owner.map_or(node, |i| &view.nodes[i]);
+        let style = &view.styles[owner.styles[0]];
+        if node.source_tag == "span" {
+            wrap.push(style.wrap);
+        }
+        if style.inline_middle {
+            let parent = &view.nodes[node.parent.unwrap()];
+            let owner = parent.style_owner.map_or(parent, |i| &view.nodes[i]);
+            lines.push(view.styles[owner.styles[0]].inline_direction);
+        }
+    }
+    assert_eq!(wrap, [true, false, true, false]);
+    assert_eq!(lines, [Some(false), Some(true), None]);
+}
+
+#[test]
 fn anonymous_layout_items_preserve_adjacent_controls_and_selection() {
     let p = Project::new("document-text");
     p.write(

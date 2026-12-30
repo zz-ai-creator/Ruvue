@@ -91,6 +91,7 @@ pub(crate) struct Style {
     strike: bool,
     overline: bool,
     pub(crate) inline_direction: Option<bool>,
+    pub(crate) inline_middle: bool,
     // 0 normal, then LTR/RTL pairs for isolate, override and isolate-override.
     pub(crate) inline_bidi: u8,
     pub(crate) paragraph: Option<ruvue_view::binary::Paragraph>,
@@ -1739,15 +1740,17 @@ impl Style {
                 style.wrap = style.white_space.unwrap_or(true);
                 style.resize = 3;
             }
-            // Anonymous text in an authored formatting context inherits
-            // white-space. Its initial value is normal, including flex/grid.
-            "" if node.tag == "text"
-                && parent.is_some_and(|p| {
-                    matches!(
-                        p.layout.get("display").map(String::as_str),
-                        Some("Display::Block" | "Display::Flex" | "Display::Grid")
-                    )
-                }) =>
+            // Anonymous text and text spans blockified as flex/grid items
+            // inherit white-space, whose initial value is normal.
+            "" | "span"
+                if node.tag == "text"
+                    && parent.is_some_and(|p| {
+                        match p.layout.get("display").map(String::as_str) {
+                            Some("Display::Block") => node.source_tag.is_empty(),
+                            Some("Display::Flex" | "Display::Grid") => true,
+                            _ => false,
+                        }
+                    }) =>
             {
                 style.wrap = style.white_space.unwrap_or(true);
             }
@@ -2617,6 +2620,18 @@ impl Style {
                         "inherit" | "unset" => parent.and_then(|p| p.cursor.clone()),
                         "initial" | "auto" => None,
                         _ => Some(v.into()),
+                    };
+                    return Ok(());
+                }
+                if d.name == "vertical-align"
+                    && viewport.features.inline_middle
+                    && !matches!(node.source_tag.as_str(), "table" | "td" | "th")
+                {
+                    style.inline_middle = match v {
+                        "middle" => true,
+                        "baseline" | "unset" | "initial" => false,
+                        "inherit" => parent.is_some_and(|p| p.inline_middle),
+                        _ => return Err((d.byte, format!("Unsupported vertical-align: {v}"))),
                     };
                     return Ok(());
                 }

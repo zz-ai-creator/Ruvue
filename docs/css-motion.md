@@ -52,7 +52,7 @@ ruvue render examples/motion/Tracks.rv --advance-ms 500 --output tracks.png
 
 ## Position and motion on the same element
 
-Use `transform: translate3d(12px, 0, 0)` for the base position and animate `translate` independently. The first two coordinates accept the same lengths and percentages as `translate()`. The third accepts zero or a zero length. Percentages and nonzero depth are unsupported. The operation remains distinct even at the identity. A transform on the parent belongs to that parent. `will-change` remains a separate hint. No particular raster cache or GPU layer is guaranteed. Regenerate the host and view together for RVUI v8.
+Use `transform: translate3d(12px, 0, 0)` for the base position and animate `translate` independently. The first two coordinates accept the same lengths and percentages as `translate()`. The third accepts zero or a zero length. Percentages and nonzero depth are unsupported. The operation remains distinct even at the identity. A transform on the parent belongs to that parent. `will-change` remains a separate hint. No particular raster cache or GPU layer is guaranteed. Regenerate the host and view together for RVUI v9.
 
 ```css
 .panel {

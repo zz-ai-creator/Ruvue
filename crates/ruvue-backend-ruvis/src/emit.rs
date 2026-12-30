@@ -556,7 +556,7 @@ fn local_variants(local: &[(&str, String)], mask: usize) -> Result<Vec<usize>, S
 impl StaticUi {
     fn inline_lines(&mut self, native_direction: bool) -> Result<(), (usize, &'static str)> {
         let mut bidi = vec![false; self.nodes.len()];
-        let mut replaced = vec![false; self.nodes.len()];
+        let mut needs_line_metrics = vec![false; self.nodes.len()];
         let mut groups = vec![(false, true); self.nodes.len()];
         for child in &self.nodes {
             let Some(parent) = child.parent else { continue };
@@ -570,7 +570,8 @@ impl StaticUi {
                 {
                     continue;
                 }
-                replaced[parent] |= s.atomic_inline && child.source_tag == "svg";
+                needs_line_metrics[parent] |=
+                    s.atomic_inline && (child.source_tag == "svg" || s.inline_middle);
                 groups[parent].0 |= s.atomic_inline;
                 groups[parent].1 &= s.atomic_inline;
             }
@@ -608,7 +609,13 @@ impl StaticUi {
         for (n, &line) in self.nodes.iter_mut().zip(&lines) {
             let item = n.parent.is_some_and(|id| lines[id]);
             n.style_owner = *owners
-                .entry((n.style_owner, line, item, bidi[n.id], replaced[n.id]))
+                .entry((
+                    n.style_owner,
+                    line,
+                    item,
+                    bidi[n.id],
+                    needs_line_metrics[n.id],
+                ))
                 .or_insert(n.id);
             if line || item {
                 for s in Arc::make_mut(&mut n.styles)
@@ -625,7 +632,7 @@ impl StaticUi {
                             .is_some_and(|v| v.ends_with("::Rtl"));
                         if native_direction
                             && s.block_container()
-                            && (rtl || bidi[n.id] || replaced[n.id])
+                            && (rtl || bidi[n.id] || needs_line_metrics[n.id])
                         {
                             s.inline_direction = Some(rtl);
                         }
