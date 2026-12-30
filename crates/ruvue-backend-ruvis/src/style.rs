@@ -4130,12 +4130,12 @@ impl Style {
                 let (line, factor) = if v == "normal" {
                     (None, None)
                 } else if let Ok(n) = v.parse::<f32>() {
-                    if !n.is_finite() || n <= 0. {
+                    if !n.is_finite() || n < 0. {
                         return None;
                     }
                     (None, Some(n))
                 } else {
-                    (Some(px(v).filter(|v| *v > 0.)?), None)
+                    (Some(px(v).filter(|v| *v >= 0.)?), None)
                 };
                 self.line = line;
                 self.line_factor = factor;

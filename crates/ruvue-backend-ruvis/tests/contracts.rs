@@ -852,7 +852,9 @@ fn style_profile_expands_shorthands_and_validates_states() {
         "box-shadow: 0 1px #000,",
         "box-shadow: 0 1px #000, inset 0 2px #fff",
         "border: 1px dashed #fff",
-        "line-height: 0",
+        "line-height: -1",
+        "line-height: -1px",
+        "line-height: -1%",
         "color-scheme: sepia",
         "flex: 1 -2 auto",
         "--a: var(--b); --b: var(--a); color: var(--a)",
@@ -3764,6 +3766,31 @@ fn sole_span_keeps_its_line_metrics_and_interpolation() {
         nodes[2]["bindings"]["runs"],
         serde_json::json!([[1, "title"]])
     );
+}
+
+#[test]
+fn zero_line_height_is_inherited_without_falling_back_to_normal() {
+    let project = Project::new("zero-line-height");
+    for height in ["0", "0px", "0%"] {
+        project.write(
+            "App.rv",
+            &format!(
+                r#"<template><window><div><text>Sample</text></div></window></template>
+<style>div {{ line-height:{height} }} text {{ font-size:24px }}</style>"#
+            ),
+        );
+        let app = ruvue_backend_ruvis::compile_program(&project.0.join("App.rv")).unwrap();
+        assert!(app.rust.contains("line_height:Some(0.0)"), "{height}");
+        let ir = app
+            .development_ir("quickjs", "software", "inspect")
+            .unwrap();
+        let nodes = ir["nodes"].as_array().unwrap();
+        assert_eq!(nodes.len(), 3);
+        for node in &nodes[1..] {
+            let id = node["styles"][0].as_u64().unwrap() as usize;
+            assert_eq!(ir["styles"][id]["line"], 0.0, "{height}");
+        }
+    }
 }
 
 #[test]
