@@ -153,7 +153,7 @@ e218822f2932c5a3446eb3a1607ce88ce5268a55668bab4f8be6b6fa46eda1f2  crates/ruvis/s
 3b94c96fa3b87ddf08895e99c2e2e7f5de78c3510cc45674cb4e7ae5209969f3  crates/ruvis/src/ui/skia_cpu/indicator.rs
 4147855b628e35c1547c9960a0ffb6def44d207df2f6152cb834f318e9506008  crates/ruvis/src/ui/skia_cpu/retained.rs
 0893235a2075dd1df7e993b6ee5a1b839af4874361d53299e268a92eacc3d0a4  crates/ruvis/src/ui/skia_cpu/retained/bands.rs
-4516449e7417bb74deb896e75504057f884a0bccd92eaf862a8f6a7afd242e90  crates/ruvis/src/ui/skia_cpu/retained/composite.rs
+8e416d05401879155dd2f667bc4277e8506eff97aa441a02607bf63247ff3b4d  crates/ruvis/src/ui/skia_cpu/retained/composite.rs
 1d1d4e3dbc32ddebfea92d5246494a296d0864654a7a63cc1eaae3303c38ea61  crates/ruvis/src/ui/skia_cpu/retained/fan.rs
 1ef8dfe6bf765675c7fb2d72591dd776f3e10054fb1541d16c6666563d853800  crates/ruvis/src/ui/skia_cpu/retained/labels.rs
 0d7deb465d342d42e6fabf0d6e57b14e7451499ffd74f04ff9a53b2f96729769  crates/ruvis/src/ui/skia_cpu/retained/sampling.rs
