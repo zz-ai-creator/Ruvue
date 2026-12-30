@@ -1085,6 +1085,7 @@ pub(super) fn inherited_ids(
 #[derive(Default)]
 pub(super) struct CascadeMemo {
     entries: BTreeMap<CascadeKey, Style>,
+    pub(super) hits: usize,
     selectors: Vec<SelectorMatch>,
     failures: Vec<usize>,
     tokens: Option<LocalTokens>,
@@ -1159,6 +1160,11 @@ impl CascadeMemo {
     fn remember(&mut self, key: CascadeKey, style: &mut Style) {
         // Descendant paths belong to this match, not to the reusable style.
         let paths = std::mem::take(&mut style.paths);
+        // The emitter visits parent IDs and local classes in ascending order.
+        // Keep a bounded window for later combinations after saturation.
+        if self.entries.len() == 512 {
+            self.entries.pop_first();
+        }
         self.entries.insert(key, style.clone());
         style.paths = paths;
     }
@@ -1923,12 +1929,12 @@ impl Style {
                 rules: matched.iter().map(|&(index, _)| index).collect(),
             };
             if let Some(saved) = memo.entries.get(&key) {
+                memo.hits += 1;
                 let mut result = saved.clone();
                 result.paths = style.paths;
                 return Ok(result);
             }
-            // Never let a combinatorial state table retain a second full copy.
-            (memo.entries.len() < 512).then_some((memo, key))
+            Some((memo, key))
         } else {
             None
         };

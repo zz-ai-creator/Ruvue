@@ -1301,6 +1301,11 @@ impl StaticUi {
                                         viewport,
                                         memo.as_mut().map(|m| (m, pid, bits)),
                                     )?;
+                                    // Count only an actual cascade cache hit. Different
+                                    // descendant paths still require their own lookup rows.
+                                    if let Some(m) = &mut memo {
+                                        aliases += std::mem::take(&mut m.hits);
+                                    }
                                     if system {
                                         style.resolve_scheme(theme == 1);
                                     }
@@ -2024,6 +2029,43 @@ mod reuse_tests {
                 nodes[4].live_styles[next(4, parent)].svg_color(),
                 if bits & 2 != 0 { "#00ff00" } else { "#000000" }
             );
+        }
+    }
+
+    #[test]
+    fn cached_pseudo_states_keep_all_slots_and_charge_only_real_cascades() {
+        let src = r#"<template><window width="320px" height="200px">
+          <div :class="{ big: .big, bold: .bold }">
+            <div class="x" :class="{ hot: .hot, a: .a, b: .b, c: .c, d: .d, e: .e, f: .f, g: .g }"/>
+          </div>
+        </window></template><style>
+          .big { font-size: 24px; }
+          .bold { font-weight: 700; }
+          .a, .b, .c, .d, .e, .f, .g { padding: 1px; }
+          .x { color: #123456; }
+          .hot:hover { color: #abcdef; }
+          .hot:active { opacity: 0.5; }
+          .hot:focus-within { margin: 2px; }
+          .x:disabled { padding: 3px; }
+        </style>"#;
+        let mut component = ruvue_compiler::compile(src, Path::new(".")).unwrap();
+        crate::style::prepare(&mut component.styles);
+        let ui = lower(&component, &[], |at, m| panic!("{at}: {m}")).unwrap();
+        let x = &ui.nodes[2];
+        assert_eq!(x.lookup.len(), 1024 * 10);
+        for parent in 0..4 {
+            for bits in 0usize..256 {
+                let base = bits << 13;
+                let id = |flags: usize| x.lookup[&(0, parent, base | flags)];
+                assert_eq!(
+                    x.live_styles[id(1)].svg_color(),
+                    if bits & 1 == 0 { "#123456" } else { "#abcdef" }
+                );
+                for flag in [1, 2, 16] {
+                    assert_eq!(id(0) == id(flag), bits & 1 == 0);
+                }
+                assert_ne!(id(0), id(8));
+            }
         }
     }
 
