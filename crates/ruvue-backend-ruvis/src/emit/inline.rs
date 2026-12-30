@@ -40,6 +40,18 @@ pub(super) fn prepare(
     binding: &impl Fn(&str, usize) -> Result<String, Diagnostic>,
     error: &impl Fn(usize, String) -> Diagnostic,
 ) -> Result<(), Diagnostic> {
+    // Decoration is not authored content. Keep it out of line grouping so
+    // whitespace between spans still follows the container's display mode.
+    let before = n
+        .children
+        .first()
+        .is_some_and(|c| c.source_tag == "$before")
+        .then(|| n.children.remove(0));
+    let after = n
+        .children
+        .last()
+        .is_some_and(|c| c.source_tag == "$after")
+        .then(|| n.children.pop().unwrap());
     let explicit_runs = n
         .children
         .iter()
@@ -205,6 +217,10 @@ pub(super) fn prepare(
         n.inline_children.push(br);
         n.tag = "text".into();
     }
+    if let Some(child) = before {
+        n.children.insert(0, child);
+    }
+    n.children.extend(after);
     if !n.inline_children.is_empty()
         || n.tag == "text" && ruvue_compiler::elements::layout_tag(&n.source_tag) == "span"
     {

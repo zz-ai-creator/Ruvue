@@ -246,7 +246,10 @@ pub(super) fn expand(c: &mut Component) {
             }
             if matches!(node.tag.as_str(), "div" | "button")
                 && node.inline_children.is_empty()
-                && node.children.iter().all(|c| c.content.is_none())
+                && node.children.iter().all(|c| {
+                    c.content.is_none()
+                        || matches!(&c.content, Some(Content::Literal(s)) if s.trim().is_empty())
+                })
             {
                 let slot = &mut sides[usize::from(*side == "after")];
                 let text = static_content(raw, node);

@@ -1974,7 +1974,9 @@ mod reuse_tests {
 
     #[test]
     fn button_generated_boxes_preserve_the_authored_children() {
-        let src = r#"<template><window><button class="trigger"><span>Open</span><span>!</span></button><input/></window></template>
+        let src = r#"<template><window><button class="trigger">
+            <span>Open</span> <span>now</span>
+        </button><input/></window></template>
             <style>.trigger::before,.trigger:focus:input-modality(keyboard)::after,input::after {
                 content:""; position:absolute; pointer-events:none;
             }</style>"#;
@@ -1986,6 +1988,7 @@ mod reuse_tests {
             children[0]
                 .children
                 .iter()
+                .filter(|c| c.content.is_none())
                 .map(|c| c.source_tag.as_str())
                 .collect::<Vec<_>>(),
             ["$before", "span", "span", "$after"]
