@@ -122,12 +122,12 @@ f9651ed8bec9732e5758fa54fa5c7080fbff39671a467d899a42c83be19b3296  crates/ruvis/s
 bcc34093d87cb9034e36fb46ca3c1134932863a24379522e45655e523d00b0ad  crates/ruvis/src/ui/live/patch.rs
 ece49522dce977d5e651d801322b1982edaaa57e07fcaf929ca44965442e4f25  crates/ruvis/src/ui/live/provider.rs
 bdf931da3571fcb7c0c299974deda7f1300772e3a6e8bd15ab1ce152000aaec7  crates/ruvis/src/ui/media.rs
-e527c78aa36acbbefb2cb4be428d0314cfdc7fa34c1f1b34e9816a4ecdae08e4  crates/ruvis/src/ui/motion.rs
+42b21cab249d1e503d5d2172b3c92088862622f52ccc082e22cc44b4a1b31093  crates/ruvis/src/ui/motion.rs
 8a2143cb607e69ffeb46601d049412fb8dbddf24dfec88b3f417a65207f2b098  crates/ruvis/src/ui/paint.rs
 04e976373a43260fab122d18200b23e9f72bd782703ae4e883c346ea840b02f5  crates/ruvis/src/ui/paint/rotation.rs
 fc001ec0e1eea30c98cbf406326dd6be3949f69fdfbeec7f4aef7542e76b3e8c  crates/ruvis/src/ui/paint/scrolling.rs
 c8fea6aa73219c2ca750cb87fb5bf8637a1ae79576311eab962e42a521a041b2  crates/ruvis/src/ui/paint/timed.rs
-71687d9dfa50b230708be3bf11c626c14c758fb1de494f15c1e3efdef762aee7  crates/ruvis/src/ui/paint/timed/tests.rs
+04026e552f2bdb8fd80c70d19db55257004049b58f455fe6df4f5bbeef3af339  crates/ruvis/src/ui/paint/timed/tests.rs
 3bdf9d7383530aac88c2da50cc3b3dfbba5678b50895cd1855370a840efe3c88  crates/ruvis/src/ui/polygon.rs
 8b4a3235f875989959b2789db18b45bfeed9d3a1944f3806b431093ede7bcd35  crates/ruvis/src/ui/popup.rs
 b5773a9b7463b898e2e7aad9c60f48bba0fe710d0d6a470b74f09759a05f72ab  crates/ruvis/src/ui/preview.rs
@@ -162,7 +162,7 @@ d0e0bbb9471835892964cd18c7553a32190d28d9877e94a11c72b967403e5ec9  crates/ruvis/s
 a7fba88bd171c10447f0fbdc99d0e89a2ddba4275fde6e74b7d0490f1318b7cb  crates/ruvis/src/ui/skia_cpu/strikes.rs
 b9ec9b811f7ecdf23e203fcff6c273a2067b06f583803491739db68cef84c695  crates/ruvis/src/ui/skia_cpu/tests.rs
 e60aad4a7a3ceb5d1c0e550e0c75fa2c0cd2f982a7006e30a8367c97e565c86a  crates/ruvis/src/ui/skia_cpu/triangle.rs
-51181ea8e9b7b329a9f5051ffb83dd9624abb61ee306395e53a32e9199bf72ae  crates/ruvis/src/ui/stacking.rs
+8f836c48f6f3070d4f4b9b7949de6e04aebbc4411735f09082008de2ab6158a6  crates/ruvis/src/ui/stacking.rs
 259391e061563a8fbf43a948c24fdeaa016c37aa47891b4020f41f2ecdbb4c27  crates/ruvis/src/ui/style.rs
 d529b51a00340d0ab6f8b539dea1db31f744d8e320f113525b5011cd424f3856  crates/ruvis/src/ui/surface.rs
 59fa37d4999ac4864d8ffcecddadd2b5e30c5475fd363e5f30ebeebf3f2ab24b  crates/ruvis/src/ui/svg_image.rs
