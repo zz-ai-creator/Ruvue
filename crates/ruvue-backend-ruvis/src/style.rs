@@ -3433,6 +3433,17 @@ impl Style {
         if node.tag == "text" && style.ellipsis && !style.layout.contains_key("overflow.x") {
             style.visible_overflow[0] = true;
         }
+        // Single-line select clips its closed face on both axes even with
+        // appearance:none. The option list has a separate scrolling box.
+        if node.source_tag == "select" {
+            style.visible_overflow = [false; 2];
+            style.scroll = [false; 2];
+            for axis in ["overflow.x", "overflow.y"] {
+                style
+                    .layout
+                    .insert(axis.into(), "ui::taffy::Overflow::Clip".into());
+            }
+        }
         style.resolve_overflow_axes();
         if style.visible_overflow[0] {
             style.ellipsis = false;

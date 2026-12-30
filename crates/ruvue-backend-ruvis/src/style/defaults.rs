@@ -193,6 +193,32 @@ mod tests {
     }
 
     #[test]
+    fn closed_single_select_clips_its_display_value_without_a_scrollport() {
+        for css in [
+            "",
+            "appearance:none",
+            "overflow:visible!important",
+            "overflow:auto",
+            "overflow-y:scroll",
+        ] {
+            let field = style("select", css, 0);
+            assert_eq!(field.visible_overflow, [false; 2], "{css}");
+            assert_eq!(field.scroll, [false; 2], "{css}");
+            for axis in ["overflow.x", "overflow.y"] {
+                assert_eq!(
+                    field.layout.get(axis).map(String::as_str),
+                    Some("ui::taffy::Overflow::Clip"),
+                    "{css} {axis}"
+                );
+            }
+        }
+        assert_eq!(
+            style("button", "overflow:visible", 0).visible_overflow,
+            [true; 2]
+        );
+    }
+
+    #[test]
     fn inline_svg_uses_a_clipped_viewport_unless_overridden() {
         let svg = style("svg", "width:16px;height:16px", 0);
         for axis in ["overflow.x", "overflow.y"] {
