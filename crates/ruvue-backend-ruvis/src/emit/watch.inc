@@ -99,7 +99,7 @@ impl WindowState {
         }
         let result = if expected == frame {
             if let Some(delta) = input.strip_prefix('!') {
-                if watch.snapshot_required || !self.live.apply_style_edits(scene,delta) {
+                if watch.snapshot_required || !self.live.apply_style_edits(scene,delta,32_000_000.) {
                     // A timeout duplicate must not commit after fallback was requested.
                     watch.snapshot_required = true;
                     // Refusal is side-effect free. Retry this same revision as a snapshot.

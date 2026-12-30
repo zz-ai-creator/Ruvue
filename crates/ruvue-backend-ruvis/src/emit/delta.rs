@@ -1,13 +1,79 @@
 //! Watch retains the compiler's own binding table and compact equivalence data.
 //! A style-only revision never builds binding JSON or an RVUI node array.
-use super::{Link, Program, WatchRevision};
+use super::{Link, Program, WatchRevision, development::NodeFields};
 use crate::watch_wire::StyleEdit;
 use serde_json::value::RawValue;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+// Exact, ordered runs of the same fields used to write RVUI. No hash equality,
+// no second DOM. Links and resource strings move from Program on acceptance.
+#[derive(Default)]
+pub(in crate::emit) struct Structure {
+    header: serde_json::Value,
+    runs: Vec<(usize, Arc<NodeFields<'static>>)>,
+}
+
+// Keep wire-size accounting exact even for signed zero and ordered maps.
+fn same_header(a: &serde_json::Value, b: &serde_json::Value) -> bool {
+    use serde_json::Value::*;
+    match (a, b) {
+        (Object(x), Object(y)) => {
+            x.len() == y.len()
+                && x.iter()
+                    .zip(y)
+                    .all(|((k, v), (l, w))| k == l && same_header(v, w))
+        }
+        (Array(x), Array(y)) => {
+            x.len() == y.len() && x.iter().zip(y).all(|(v, w)| same_header(v, w))
+        }
+        (Number(x), Number(y)) => {
+            x == y && x.as_f64().map(f64::to_bits) == y.as_f64().map(f64::to_bits)
+        }
+        _ => a == b,
+    }
+}
+
+impl PartialEq for Structure {
+    fn eq(&self, other: &Self) -> bool {
+        self.runs == other.runs && same_header(&self.header, &other.header)
+    }
+}
+
+impl Structure {
+    fn push(&mut self, row: NodeFields<'_>, prior: &Self) {
+        if let Some((count, last)) = self.runs.last_mut()
+            && **last == row
+        {
+            *count += 1;
+            return;
+        }
+        let shared = prior
+            .runs
+            .get(self.runs.len())
+            .filter(|(_, old)| **old == row)
+            // Repeated components often interleave several different rows.
+            // Bound the search on a cold revision or a structural miss.
+            .or_else(|| {
+                self.runs
+                    .iter()
+                    .rev()
+                    .skip(1)
+                    .take(8)
+                    .find(|(_, old)| **old == row)
+            });
+        let fields = match shared {
+            Some((_, old)) => old.clone(),
+            None => Arc::new(row.retain()),
+        };
+        self.runs.push((1, fields));
+    }
+}
+
 pub struct WatchState {
-    structure: Vec<u8>,
+    resources: Vec<String>,
+    script: Option<String>,
+    structure: Arc<Structure>,
     links: Vec<Link>,
     paints: Vec<Arc<str>>,
     size: usize,
@@ -15,7 +81,7 @@ pub struct WatchState {
 
 pub struct WatchFrame {
     program: Program,
-    structure: Vec<u8>,
+    structure: Arc<Structure>,
     paints: Vec<Arc<str>>,
 }
 impl Program {
@@ -25,12 +91,22 @@ impl Program {
         renderer: &str,
         revision: &mut WatchRevision,
     ) -> Result<WatchFrame, String> {
-        let mut structure = serde_json::to_vec(&self.document_header(engine, renderer, "desktop"))
-            .map_err(|e| e.to_string())?;
+        let prior = revision.structure.clone();
+        let mut candidate = Structure {
+            header: self.document_header(engine, renderer, "desktop", &[], None),
+            runs: Vec::with_capacity(prior.runs.len()),
+        };
         let mut paints = Vec::new();
         self.walk_paints(8 * 1024 * 1024, Some((revision, &mut paints)), |row, _| {
-            serde_json::to_writer(&mut structure, &row).map_err(|e| e.to_string())
+            candidate.push(row, &prior);
+            Ok(())
         })?;
+        let structure = if candidate == *prior {
+            prior
+        } else {
+            Arc::new(candidate)
+        };
+        revision.structure = structure.clone();
         Ok(WatchFrame {
             program: self,
             structure,
@@ -46,6 +122,8 @@ impl WatchFrame {
     pub fn accept(self, size: usize) -> WatchState {
         WatchState {
             structure: self.structure,
+            resources: self.program.ui.resources,
+            script: self.program.script,
             links: self.program.links,
             paints: self.paints,
             size,
@@ -53,7 +131,9 @@ impl WatchFrame {
     }
     /// None requires the original snapshot transaction. Empty means no wire change.
     pub fn changes(&self, old: &WatchState) -> Option<(Vec<u8>, usize)> {
-        if old.structure != self.structure
+        if !Arc::ptr_eq(&old.structure, &self.structure) && *old.structure != *self.structure
+            || old.resources != self.program.ui.resources
+            || old.script != self.program.script
             || old.links != self.program.links
             || old.paints.len() != self.paints.len()
         {
@@ -220,6 +300,88 @@ mod tests {
         }
     }
     #[test]
+    fn header_keeps_wire_distinctions() {
+        assert!(!same_header(&json!({"a":[0.0]}), &json!({"a":[-0.0]})));
+        assert!(!same_header(&json!({"a":1}), &json!({"a":1.0})));
+    }
+
+    #[test]
+    #[ignore = "run with tools/watch-increment.py"]
+    fn watch_increment_benchmark() {
+        use std::{fs, time::Instant};
+        let count = std::env::var("RUVUE_BENCH_NODES")
+            .unwrap()
+            .parse::<usize>()
+            .unwrap();
+        let root = std::env::temp_dir().join(format!("ruvue-watch-{}", std::process::id()));
+        fs::create_dir_all(&root).unwrap();
+        let path = root.join("App.rv");
+        let css = root.join("style.css");
+        let alternating = std::env::var_os("RUVUE_BENCH_ALTERNATE").is_some();
+        let siblings = (1..count)
+            .map(|i| {
+                if alternating && i % 2 == 0 {
+                    r#"<div class="other"></div>"#
+                } else {
+                    r#"<div class="cold"></div>"#
+                }
+            })
+            .collect::<String>();
+        fs::write(&path,format!(r#"<template><window width="800px" height="600px"><div class="hot"></div>{}</window></template>
+<script setup lang="ts">const n=ref(0)</script>
+<style src="./style.css"></style>"#,siblings)).unwrap();
+        let mut prior = WatchRevision::default();
+        let mut state = None;
+        for i in 0..9 {
+            let color = if i % 2 == 0 { "#123456" } else { "#654321" };
+            fs::write(&css,format!(".cold{{width:4px;height:4px}}.other{{width:5px;height:6px}}.hot{{width:8px;height:8px;background-color:{color}}}")).unwrap();
+            super::super::development::NODE_ENCODINGS.with(|n| n.set(0));
+            let start = Instant::now();
+            let (program, mut next) = prior.compile(&path, None, Default::default()).unwrap();
+            let compiled = start.elapsed();
+            let frame = program.watch_frame("v8", "software", &mut next).unwrap();
+            let prepared = start.elapsed();
+            if alternating && count >= 10 {
+                let runs = &frame.structure.runs;
+                let end = runs.len();
+                assert!(Arc::ptr_eq(&runs[end - 1].1, &runs[end - 3].1));
+            }
+            let size = if let Some(base) = &state {
+                let (bytes, size) = frame.changes(base).expect("expected local patch");
+                let elapsed = start.elapsed();
+                assert_eq!(bytes.first(), Some(&b'!'));
+                let encoded = super::super::development::NODE_ENCODINGS.with(|n| n.get());
+                assert_eq!(encoded, 0);
+                assert!(Arc::ptr_eq(&prior.structure, &frame.structure));
+                if i >= 2 {
+                    println!(
+                        "BENCH2 {} {} {} {} {} {}",
+                        compiled.as_micros(),
+                        (prepared - compiled).as_micros(),
+                        elapsed.as_micros(),
+                        bytes.len(),
+                        encoded,
+                        next.timings.reused_paints
+                    );
+                }
+                size
+            } else {
+                serde_json::to_vec(
+                    &frame
+                        .program()
+                        .development_ir("v8", "software", "desktop")
+                        .unwrap(),
+                )
+                .unwrap()
+                .len()
+            };
+            state = Some(frame.accept(size));
+            prior = next;
+        }
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn compiler_changes_agree_with_full_wire_across_accept_and_reject() {
         use std::fs;
         let root = std::env::temp_dir().join(format!("watch-direct-{}", std::process::id()));
@@ -283,7 +445,15 @@ function step(){n.value+=1}</script>
                     assert!(&generated == body);
                 }
                 host = Some((behavior, generated));
+                super::super::development::NODE_ENCODINGS.with(|n| n.set(0));
                 let frame = program.watch_frame(engine, "software", &mut next).unwrap();
+                assert_eq!(
+                    super::super::development::NODE_ENCODINGS.with(|n| n.get()),
+                    0
+                );
+                if i == 1 {
+                    assert!(Arc::ptr_eq(&prior.structure, &next.structure));
+                }
                 next.assert_canonical_paints(&frame.paints);
                 reused += next.timings.reused_paints;
                 if let Some(base) = &state {

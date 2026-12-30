@@ -194,30 +194,67 @@ enum HostKind {
     Prepared,
     Cargo,
 }
-type LookupRow<'a> = (&'a (usize, usize, usize), &'a usize);
+use std::borrow::Cow;
+type LookupRow = ((usize, usize, usize), usize);
 // One borrowed projection for both complete RVUI and watch equivalence.
 // Bindings are retained by move and compared directly by the watch session.
-#[derive(Serialize)]
+#[derive(Serialize, PartialEq, Eq)]
 pub(super) struct NodeFields<'a> {
-    source_tag: &'a str,
-    tag: &'a str,
+    #[cfg_attr(test, serde(serialize_with = "count_node_encoding"))]
+    source_tag: Cow<'a, str>,
+    tag: Cow<'a, str>,
     parent: Option<usize>,
     literal: Option<usize>,
-    classes: &'a [String],
-    query_classes: &'a [(String, usize, usize)],
+    classes: Cow<'a, [String]>,
+    query_classes: Cow<'a, [(String, usize, usize)]>,
     mask: usize,
-    relations: &'a [[usize; 4]],
-    switch: Option<(usize, &'a String)>,
+    relations: Cow<'a, [[usize; 4]]>,
+    switch: Option<(usize, Cow<'a, str>)>,
     #[serde(skip_serializing_if = "Option::is_none")]
     text_case: Option<Vec<u8>>,
     #[serde(rename = "styleOwner", skip_serializing_if = "Option::is_none")]
     style_owner: Option<usize>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    inherited: Option<&'a [usize]>,
+    inherited: Option<Cow<'a, [usize]>>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    lookup: Option<Vec<LookupRow<'a>>>,
+    lookup: Option<Vec<LookupRow>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     styles: Option<Vec<usize>>,
+}
+
+#[cfg(test)]
+thread_local! {
+    pub(super) static NODE_ENCODINGS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
+fn count_node_encoding<S: serde::Serializer>(tag: &str, serializer: S) -> Result<S::Ok, S::Error> {
+    NODE_ENCODINGS.with(|n| n.set(n.get() + 1));
+    serializer.serialize_str(tag)
+}
+
+impl NodeFields<'_> {
+    // Persist only a new run. Paint indices and lookup rows move without a second allocation.
+    pub(super) fn retain(self) -> NodeFields<'static> {
+        NodeFields {
+            source_tag: Cow::Owned(self.source_tag.into_owned()),
+            tag: Cow::Owned(self.tag.into_owned()),
+            parent: self.parent,
+            literal: self.literal,
+            classes: Cow::Owned(self.classes.into_owned()),
+            query_classes: Cow::Owned(self.query_classes.into_owned()),
+            mask: self.mask,
+            relations: Cow::Owned(self.relations.into_owned()),
+            switch: self
+                .switch
+                .map(|(id, name)| (id, Cow::Owned(name.into_owned()))),
+            text_case: self.text_case,
+            style_owner: self.style_owner,
+            inherited: self.inherited.map(|ids| Cow::Owned(ids.into_owned())),
+            lookup: self.lookup,
+            styles: self.styles,
+        }
+    }
 }
 impl Program {
     pub const DEVELOPMENT_IR_VERSION: u32 = VERSION;
@@ -263,12 +300,25 @@ impl Program {
             nodes.push(record);
             Ok(())
         })?;
-        let mut document = self.document_header(engine, renderer, mode);
+        let mut document = self.document_header(
+            engine,
+            renderer,
+            mode,
+            &self.ui.resources,
+            self.script.as_deref(),
+        );
         document["styles"] = Json::Array(pool);
         document["nodes"] = Json::Array(nodes);
         Ok(document)
     }
-    pub(super) fn document_header(&self, engine: &str, renderer: &str, mode: &str) -> Json {
+    pub(super) fn document_header(
+        &self,
+        engine: &str,
+        renderer: &str,
+        mode: &str,
+        strings: &[String],
+        script: Option<&str>,
+    ) -> Json {
         let ui = &self.ui;
         let root = &ui.nodes[0];
         let mut document = json!({
@@ -276,8 +326,8 @@ impl Program {
             "tabBoundary":ui.tab_boundary(),
             "title":root.resource("title").map_or("Ruvue",|i|&ui.resources[i]),
             "size":[root.px("width",480.) as u32,root.px("height",240.) as u32],
-            "strings":ui.resources,"motionMedia":ui.motion_media,"orientationMedia":ui.orientation_media,"extraAxes":&ui.extra_axes[..2],"resolution":ui.extra_axes[2],"breakpoints":ui.breakpoints,"switches":ui.switches.len(),
-            "script":self.script,"bridge":self.script_data
+            "strings":strings,"motionMedia":ui.motion_media,"orientationMedia":ui.orientation_media,"extraAxes":&ui.extra_axes[..2],"resolution":ui.extra_axes[2],"breakpoints":ui.breakpoints,"switches":ui.switches.len(),
+            "script":script,"bridge":self.script_data
         });
         if matches!(mode, "desktop" | "inspect")
             && let Some(root) = &self.behavior
@@ -413,10 +463,9 @@ impl Program {
             if reusable && let Some((revision, paints)) = watch.as_mut() {
                 revision.remember(node, cached, &styles, paints);
             }
-            let switch = ui
-                .controls
-                .iter()
-                .find_map(|(&index, &id)| (node.id == id).then(|| (index, &ui.switches[index])));
+            let switch = ui.controls.iter().find_map(|(&index, &id)| {
+                (node.id == id).then(|| (index, Cow::Borrowed(ui.switches[index].as_str())))
+            });
             let canonical = if shared {
                 owners[owner]
             } else {
@@ -428,14 +477,14 @@ impl Program {
             let own = canonical == node.id;
             visit(
                 NodeFields {
-                    source_tag: &node.source_tag,
-                    tag: &node.primitive,
+                    source_tag: Cow::Borrowed(&node.source_tag),
+                    tag: Cow::Borrowed(&node.primitive),
                     parent: node.parent,
                     literal: node.resource("text"),
-                    classes: &node.class_fields,
-                    query_classes: &node.query_classes,
+                    classes: Cow::Borrowed(&node.class_fields),
+                    query_classes: Cow::Borrowed(&node.query_classes),
                     mask: node.state_mask,
-                    relations: &node.relations,
+                    relations: Cow::Borrowed(&node.relations),
                     switch,
                     text_case: node
                         .live_styles
@@ -448,8 +497,13 @@ impl Program {
                                 .collect()
                         }),
                     style_owner: (!own).then_some(canonical),
-                    inherited: own.then_some(&node.inherited_ids),
-                    lookup: own.then(|| node.lookup.iter().collect()),
+                    inherited: own.then_some(Cow::Borrowed(&node.inherited_ids)),
+                    lookup: own.then(|| {
+                        node.lookup
+                            .iter()
+                            .map(|(&key, &value)| (key, value))
+                            .collect()
+                    }),
                     styles: own.then_some(styles),
                 },
                 link,

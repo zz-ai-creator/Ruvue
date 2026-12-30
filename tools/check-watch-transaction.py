@@ -16,8 +16,8 @@ fn revision_transaction(){
     let (tx,rx)=std::sync::mpsc::channel();
     let mut state=WindowState{
         watch:Some(ViewUpdates{pending:pending.clone(),revisions:0,snapshot_required:false,last:None,session:"test".into()}),
-        bridge:Bridge::start(move||{let _=tx.send(());}).unwrap(), live:Live::new(),
-        frame_trace:None,clipboard:None,watchdog:None,
+        bridge:Bridge::start(false, move||{let _=tx.send(());}).unwrap(), live:Live::new(),
+        frame_trace:None,clipboard:None,watchdog:None,release_until:Default::default(),
         clocks:Default::default(),failure:None,
     };
     let flush=|state:&mut WindowState,scene:&mut Scene|{
@@ -51,7 +51,29 @@ fn revision_transaction(){
     let button_handle=b.handle;
     let message=|base,body:&str| *pending.lock().unwrap()=Some(format!("{} {body}",watch_wire::header("test",base,base+1,body.as_bytes())));
     let delta=|px:u32|format!("!{}",serde_json::json!([{"slot":id,"edges":{"gap.height":format!("length({px})")}},{"slot":color_id,"edges":{},"background":1193046}]));
+    scene.render().unwrap();
     let initial_pixels=scene.pixels().to_vec();
+    // A valid edit can still exceed the raster budget after layout. Exercise
+    // rollback of all three edge groups and a simultaneous visual change.
+    let oversize=serde_json::json!([
+        {"slot":id,"edges":{"padding.left":"length(4096)","padding.right":"length(4096)",
+         "padding.top":"length(4096)","padding.bottom":"length(4096)",
+         "margin.top":"length(3)","gap.height":"length(23)"}},
+        {"slot":color_id,"edges":{},"background":1193046}
+    ]);
+    let before=scene.properties(stack).unwrap().1.clone();
+    assert!(!state.live.apply_style_edits(&mut scene,&oversize.to_string(),32_000_000.));
+    // A lower test budget permits the padding itself but rejects the resolved
+    // layout. Check that a real post-apply failure reverses every edge group.
+    let small=oversize.to_string().replace("length(4096)","length(4)");
+    assert!(!state.live.apply_style_edits(&mut scene,&small,1024.));
+    assert_eq!(scene.properties(stack).unwrap().1,&before);
+    assert_eq!(scene.focused(),Some(h));
+    assert_eq!(scene.editor(h).unwrap().selected(),"c");
+    assert!(state.live.style_edits.is_empty());
+    scene.render().unwrap();
+    assert!(scene.pixels()==initial_pixels, "rollback changed pixels");
+
     for _ in 0..2 {
         message(0,&delta(14));
         state.reload(&mut scene).unwrap();
@@ -75,7 +97,7 @@ fn revision_transaction(){
     flush(&mut state,&mut scene);
     assert!(state.live.style_edits.is_empty());
     assert_eq!(local,scene.pixels());
-    assert!(!state.live.apply_style_edits(&mut scene,&delta(500000)[1..]));
+    assert!(!state.live.apply_style_edits(&mut scene,&delta(500000)[1..],32_000_000.));
     scene.set_scroll_y(stack,true).unwrap();
     message(2,&delta(16));
     state.reload(&mut scene).unwrap();

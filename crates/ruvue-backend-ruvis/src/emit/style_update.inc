@@ -30,7 +30,7 @@ impl Live {
         }
     }
 
-    fn layout_fits(&self, scene: &mut Scene) -> bool {
+    fn layout_fits(&self, scene: &mut Scene, pixel_limit: f64) -> bool {
         if scene.resolved_width(scene.root()).is_err() {
             return false;
         }
@@ -40,14 +40,14 @@ impl Live {
             .all(|m| match scene.layout_boxes(m.handle) {
                 Ok(Some(b)) => {
                     let [w, h] = b.border_size.map(|d| (f64::from(d) * scale).ceil() + 2.);
-                    w >= 2. && h >= 2. && w * h <= 32_000_000.
+                    w >= 2. && h >= 2. && w * h <= pixel_limit
                 }
                 Ok(None) => true,
                 Err(_) => false,
             })
     }
 
-    fn apply_style_edits(&mut self, scene: &mut Scene, body: &str) -> bool {
+    fn apply_style_edits(&mut self, scene: &mut Scene, body: &str, pixel_limit: f64) -> bool {
         let start = std::time::Instant::now();
         if body.len() > 1 << 20 || self.window_parent.is_some() || self.window_id.is_some() {
             return false;
@@ -123,7 +123,10 @@ impl Live {
         let mut changes = Vec::new();
         let mut inks = Vec::new();
         let mut undo = Vec::new();
-        let mut layout_changed = false;
+        // StyleEdit::valid only admits margin, padding and gap. Keep these
+        // Copy fields for rollback; clone the complete Taffy style once on
+        // success, and reconstruct it from the committed state on failure.
+        let mut old_edges = Vec::new();
         for (key, m) in self.mounted.iter() {
             let Some(edit) = updates.get(&paint_slot(&doc, key.0, m.variant)) else {
                 continue;
@@ -139,9 +142,21 @@ impl Live {
                 return false;
             };
             if !edit.edges.is_empty() {
-                layout_changed = true;
-                undo.push(Change::Layout(m.handle, Box::new(layout.clone())));
+                old_edges.push((m.handle, layout.margin, layout.padding, layout.gap));
                 let layout = patch_layout(layout.clone(), edit.edges.iter(), [0.; 2]);
+                // Padding alone can exceed the surface budget. Reject before
+                // asking flex layout to resolve a negative inner viewport.
+                let pixels = |v: ui::taffy::style::LengthPercentage| match v.expand() {
+                    ui::taffy::style::ExpandedLengthPercentage::Length(px) => f64::from(px),
+                    _ => 0.,
+                };
+                let pad = layout.padding;
+                let scale = f64::from(scene.scale_factor());
+                let width = (pixels(pad.left) + pixels(pad.right)) * scale;
+                let height = (pixels(pad.top) + pixels(pad.bottom)) * scale;
+                if (width.ceil()+2.) * (height.ceil()+2.) > pixel_limit {
+                    return false;
+                }
                 changes.push(Change::Layout(m.handle, Box::new(layout)));
             }
             if let Some(rgb) = edit.background {
@@ -158,7 +173,7 @@ impl Live {
         }
         // Resolving a candidate can clamp either axis. Undoing a layout does
         // not restore scroll state, so keep those trials in the isolated scene.
-        if layout_changed
+        if !old_edges.is_empty()
             && self
                 .mounted
                 .values()
@@ -167,6 +182,7 @@ impl Live {
             return false;
         }
         let writes = changes.len();
+        let focused = scene.focused();
         let checked = start.elapsed();
         // Ruvis validates the entire batch before its first write. Commit the
         // future-mount state only after the native transaction succeeds.
@@ -175,11 +191,27 @@ impl Live {
         }
         // Batch validation does not check raster sizes. Resolve without consuming
         // paint damage. Even an untouched descendant may now exceed a surface limit.
-        if layout_changed && !self.layout_fits(scene) {
+        if !old_edges.is_empty() && !self.layout_fits(scene, pixel_limit) {
+            for (handle, margin, padding, gap) in old_edges {
+                let mut layout = scene.properties(handle).expect("synchronous layout undo").1.clone();
+                layout.margin = margin;
+                layout.padding = padding;
+                layout.gap = gap;
+                undo.push(Change::Layout(handle, Box::new(layout)));
+            }
             scene
                 .apply(undo)
                 .expect("only validated handles in synchronous undo");
             let _ = scene.resolved_width(scene.root());
+            // Resolving an oversized candidate can move focus away from a
+            // clipped editor. Restore it after its original geometry is valid.
+            if scene.focused() != focused {
+                if let Some(handle) = focused {
+                    let _ = scene.focus_preserving_modality(handle);
+                } else if let Some(handle) = scene.focused() {
+                    let _ = scene.blur_if_focused(handle);
+                }
+            }
             return false;
         }
         for (key, rgb) in inks {

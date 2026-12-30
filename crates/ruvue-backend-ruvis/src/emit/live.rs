@@ -3921,7 +3921,7 @@ fn handler(name:&str)->&'static str{{match name{{{events}_=>unreachable!()}}}}
 }
 
 #[path = "delta.rs"]
-mod delta;
+pub(super) mod delta;
 #[path = "development.rs"]
 mod development;
 pub use delta::{WatchFrame, WatchState};

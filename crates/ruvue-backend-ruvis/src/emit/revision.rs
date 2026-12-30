@@ -9,6 +9,7 @@ pub struct WatchRevision {
     environment: Option<Environment>,
     rows: BTreeMap<usize, Row>,
     pub timings: WatchTimings,
+    pub(super) structure: Arc<live::delta::Structure>,
 }
 
 #[derive(Default, Debug, Serialize)]
@@ -156,7 +157,10 @@ impl<'a> Pass<'a> {
     pub fn new(previous: &'a WatchRevision) -> Self {
         Self {
             previous,
-            next: WatchRevision::default(),
+            next: WatchRevision {
+                structure: previous.structure.clone(),
+                ..Default::default()
+            },
             same: vec![],
             stable: BTreeSet::new(),
             remaining: 8 * 1024 * 1024,

@@ -67,3 +67,19 @@ python -B tools/wpt/pixels.py target/debug/ruvue.exe target/debug/examples/bitma
 输出 target/wpt/commands.json。samples 依次是毫秒、跨 VM 的矩形 JSON 字符串数、数字入口调用数、JSON 的 ASCII 字节数。旧绑定每次把命令字符串转为 Rust String。统计不含实例令牌、VM 内部复制、数值转换或 Skia 像素操作。复现旧数据时，在旧工作树放入相同的 Commands.rv 和 commands.py，使用对应 CLI 和宿主并加 --baseline 写入 commands-before.json。两个工作树各用独立宿主缓存。
 
 canvas-batch.js 覆盖混合命令、顺序、非法尾部和数量限制。扩展断言不计入上游 WPT 数量。
+
+## CSS 等价测试和增量基准
+
+运行 `python -B tools/wpt/css-reftest.py target/debug/ruvue.exe --browser <Chrome路径>`。安装 Pillow、Playwright 和 psutil 后使用已有开发宿主配置。脚本在 target/wpt/css 生成四组独立的 HTML 匹配测试、参考页及 App.rv，覆盖颜色、间距、外边距、内边距和重置。Chrome 复用一个进程，每页独立创建。参考页使用绝对定位，测试页使用 Flex。两页与 Ruvue 的 160×96 RGB 必须逐像素相同。这些本地用例不计入上游 WPT。实际增量事务与完整重载的像素等价、拒绝回滚及焦点由 tools/check-watch-transaction.py 单独验证。
+
+在 PowerShell 中构建测试程序后，把 Cargo 输出的测试可执行文件路径传给驱动。不同版本应分别使用独立的 Cargo 构建目录，并确认测试程序的计数断言。
+
+```powershell
+$env:CARGO_PROFILE_TEST_OPT_LEVEL = '2'
+cargo test --locked -p ruvue-backend-ruvis --lib --no-run
+python -B tools/watch-increment.py <测试可执行文件> target/watch-increment.json
+```
+
+每种规模分别生成连续重复和交错两种模板，仅切换一个节点的背景色。每组运行三个进程，各预热两次、计时七次，报告进程内中位数的中位数。compile_us 包含源码读取和编译，prepare_us 是 watch_frame 结构检查与绘制表准备，total_us 从编译到生成差量，均不含写文件、宿主应用、重绘或首次完整快照编码。peak_bytes 包含冷启动和首次快照，Windows 读取峰值工作集，其他平台采样 RSS。
+
+node_encodings 在序列化节点字段时逐行计数，包含窗口根节点，不代表任意内存复制。稳定改色必须得到非空局部补丁、共享结构修订且节点编码为零。重放旧版时使用同一测试及计数器，将共享断言换为旧版的根节点加子节点计数。计时用于同机比较，不设置跨机器绝对耗时门槛。
