@@ -1,9 +1,8 @@
 fn web_intersection(scene:&Scene,h:Handle,rect:ruvue_runtime::app::DomRect,root:ruvue_runtime::app::DomRect,time:f64)->ruvue_runtime::app::LayoutObservation{
-    let [w,height]=scene.logical_size().map(f64::from);
-    let [pw,ph]=scene.physical_size().map(f64::from);
-    let bounds=if let Ok(Some(clip))=scene.clip_bounds(h) && pw>0. && ph>0.{
+    let scale=f64::from(scene.scale_factor());
+    let bounds=if let Ok(Some(clip))=scene.clip_bounds(h){
         let [l,t,r,b]=clip.edges().map(f64::from);
-        [(l*w/pw).max(root.left),(t*height/ph).max(root.top),(r*w/pw).min(root.right),(b*height/ph).min(root.bottom)]
+        [(l/scale).max(root.left),(t/scale).max(root.top),(r/scale).min(root.right),(b/scale).min(root.bottom)]
     }else{[root.left,root.top,root.right,root.bottom]};
     let mut record=ruvue_runtime::app::LayoutObservation::intersect(rect,bounds);
     record.time=time;

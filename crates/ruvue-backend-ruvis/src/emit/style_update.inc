@@ -34,7 +34,7 @@ impl Live {
         if scene.resolved_width(scene.root()).is_err() {
             return false;
         }
-        let scale = scene.physical_size()[0] as f64 / scene.logical_size()[0] as f64;
+        let scale = f64::from(scene.scale_factor());
         self.mounted
             .values()
             .all(|m| match scene.layout_boxes(m.handle) {

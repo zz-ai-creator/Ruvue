@@ -57,7 +57,7 @@ for name, required in {
 # EventTarget and its use in event fields. Normalize CRLF before comparison.
 for name, digest in {
     # Window scope, Event legacy members, 2D matrix projections and ImageData overload.
-    "ruvue": "2a7ad4dace94551baa7cbc24a42ea649c56756c595ae14521af3f8158381df2a",
+    "ruvue": "4c61837ae45018cd2365553d98271de589177055e7127e637f25a782e54de756",
     "dispatch": "64f22892a23ad3fdba1c9b64ea6c24ab427d50e8d2ac94f5ac93a8eb737c1a69",
     "events": "f44447f548405bd52614fc4c160f42de7dfe751518fd3772970ba9f6756dab33",
 }.items():

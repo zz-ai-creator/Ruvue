@@ -6,6 +6,8 @@ version="0.2.6"
 contract = 1
 [package.metadata.ruvis.capabilities]
 image-cache-lookup = 1
+canvas-affine-array = 1
+canvas-rect-runs = 1
 positioned-paint = 1
 positioned-stacking = 1
 web-box-sizes = 1

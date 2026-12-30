@@ -8,7 +8,7 @@ use std::{
 };
 
 pub const RUVIS_REV: &str =
-    "sha256:45c362c2299bce92f429672b1c51afe6558cf58cc00d7db467148ca1c7519af2";
+    "sha256:72705ca003096b1ab8ea6e4ac83f3cea4f3494eac990c31a5e3ae5721e8b0bc1";
 pub const RUVIS_GIT: &str = "https://github.com/zz-ai-creator/Ruvis.git";
 
 /// The development backend is not yet a published revision. Pin its source
@@ -163,6 +163,8 @@ fn parse(doc: &toml::Table) -> Result<RendererFeatures> {
     };
     for cap in [
         "image-cache-lookup",
+        "canvas-affine-array",
+        "canvas-rect-runs",
         "physical-key-listener",
         "activation-modifiers",
         "overlay-point",
@@ -350,6 +352,8 @@ version="0.2.6"
 contract = 1
 [package.metadata.ruvis.capabilities]
 image-cache-lookup = 1
+canvas-affine-array = 1
+canvas-rect-runs = 1
 physical-key-listener=1
 activation-modifiers=1
 overlay-point=1

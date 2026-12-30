@@ -82,7 +82,7 @@ impl Live {
     fn sync_graphics(&mut self, scene: &mut Scene) -> Result<(), String> {
         use ruvue_runtime::graphics::Frame;
         if self.graphics.is_empty() { return Ok(()); }
-        let scale = scene.physical_size()[0] as f32 / scene.logical_size()[0];
+        let scale = scene.scale_factor();
         for g in self.graphics.values_mut() {
             // Layout can advance independently of model patches (CSS transitions,
             // native resize or a scale change at constant logical size).
@@ -98,8 +98,7 @@ impl Live {
                 if frame.is_some() { g.submitted = Some(viewport); }
                 continue;
             }
-            let size = [w,h].map(|s| (s * scale).ceil() as u32);
-            if size.contains(&0) { continue; }
+            let Some(size)=ui::Canvas2D::covering_size([w,h],scale) else {continue};
             let Frame::Canvas(paths) = &g.frame else { unreachable!() };
             let mut c = ui::Canvas2D::recording(size[0],size[1]).map_err(graphic_error)?;
             c.scale(scale, scale);

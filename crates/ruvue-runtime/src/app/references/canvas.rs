@@ -632,10 +632,10 @@ impl CanvasRenderingContext2D {
     pub fn set_transform(&self, matrix: DomMatrix) -> bool {
         let DomMatrix { a, b, c, d, e, f } = matrix;
         let m = [a, b, c, d, e, f].map(|n| n as f32);
-        self.send(Paint::SetTransform(m))
+        m.iter().all(|v| v.is_finite()) && self.send(Paint::SetTransform(m))
     }
     pub fn transform(&self, m: [f32; 6]) -> bool {
-        self.send(Paint::Transform(m))
+        m.iter().all(|v| v.is_finite()) && self.send(Paint::Transform(m))
     }
     pub fn set_line_dash(&self, d: &[f32]) -> bool {
         d.len() <= WebChanges::MAX_DASH && self.send(Paint::SetLineDash(d.to_vec()))

@@ -157,3 +157,9 @@ if (canvas?.getContext("2d")) {
 命令范围见 CanvasStep。批次按顺序使用当前路径、样式和变换，绘制后至多同步场景一次。空批次、超限、非有限坐标或非法命令返回 false，在绘制前拒绝整批。成功后可立即读回。已有的 native.canvas 提交独立完整帧，返回异步票据，两种模式不能混用。
 
 Rust 的 WebElement::submit_canvas 接管 Vec<Paint>，一次跨线程请求。持有本地 Ruvis Canvas2D 的代码可用 ruvue::paint_canvas(&mut canvas, &commands) 借用切片，无需 VM、队列或复制命令。调用方负责同步到场景。
+
+## Canvas 坐标与绘制
+
+`viewport()?.scale` 表示每个场景逻辑单位对应的物理像素数。坐标换算保留亚像素，窗口的 `devicePixelRatio` 用于读取显示信息。原生绘制表面的逻辑尺寸乘以场景缩放后向上取整。Web Canvas 在首次创建上下文时对未变换的逻辑尺寸四舍五入。ImageData 使用位图像素坐标，不受 DPI 和当前变换影响。
+
+Rust 与 JS/TS 的 `[a,b,c,d,e,f]` 将点映射为 `(ax + cy + e, bx + dy + f)`。Canvas 按调用顺序右乘变换矩阵，旋转使用弧度。DOMMatrix 旋转使用角度。批内符合条件的连续不透明整像素矩形共用一次 Skia 表面包装。状态变更保持原有顺序。录制、裁剪、阴影及小数边缘沿用路径绘制。

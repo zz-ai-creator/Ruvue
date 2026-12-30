@@ -93,7 +93,7 @@ def main():
         helper = inputs["html/canvas/resources/canvas-tests.js"] if kind == "canvas" else ""
         frames[name] = frame(data["offline"], harness, source, helper)
         expected[name] = entry["tests"]
-    for name, count in [("globals.js", 4), ("image-data.js", 3), ("canvas-batch.js", 3)]:
+    for name, count in [("globals.js", 4), ("image-data.js", 3), ("canvas-batch.js", 4)]:
         frames[name] = frame(data["offline"], harness, (HERE / name).read_text(encoding="utf8"))
         expected[name] = count
     caps = json.loads(run([cli, "capabilities", "--json"])[0])

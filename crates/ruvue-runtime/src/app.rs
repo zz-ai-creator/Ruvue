@@ -69,26 +69,30 @@ pub enum NativeOp {
 pub struct Viewport {
     pub logical: [f32; 2],
     pub physical: [u32; 2],
+    /// Physical client pixels per logical layout unit at presentation.
+    pub scale: f32,
     pub dark: bool,
     pub reduced_motion: bool,
     pub mounted: usize,
 }
 impl Viewport {
-    pub fn physical_point(&self, p: [f32; 2]) -> Option<[f32; 2]> {
-        if self.logical.iter().any(|v| *v <= 0.) {
+    fn convert(&self, p: [f32; 2], map: impl Fn(f32) -> f32) -> Option<[f32; 2]> {
+        if self.physical.contains(&0)
+            || !self.scale.is_finite()
+            || self.scale <= 0.
+            || self.logical.iter().any(|v| !v.is_finite() || *v <= 0.)
+        {
             return None;
         }
-        Some(std::array::from_fn(|i| {
-            p[i] * self.physical[i] as f32 / self.logical[i]
-        }))
+        let point = p.map(map);
+        point.iter().all(|v| v.is_finite()).then_some(point)
+    }
+    /// Preserve subpixel positions. Rounding belongs to the raster boundary.
+    pub fn physical_point(&self, p: [f32; 2]) -> Option<[f32; 2]> {
+        self.convert(p, |v| v * self.scale)
     }
     pub fn logical_point(&self, p: [f32; 2]) -> Option<[f32; 2]> {
-        if self.physical.contains(&0) {
-            return None;
-        }
-        Some(std::array::from_fn(|i| {
-            p[i] * self.logical[i] / self.physical[i] as f32
-        }))
+        self.convert(p, |v| v / self.scale)
     }
 }
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -532,9 +536,20 @@ mod tests {
         let v = Viewport {
             logical: [80., 40.],
             physical: [160, 80],
+            scale: 2.,
             ..Default::default()
         };
         assert_eq!(v.logical_point([10., 20.]), Some([5., 10.]));
+        let fractional = Viewport {
+            physical: [125, 103],
+            logical: [100., 82.4],
+            scale: 1.25,
+            ..v
+        };
+        assert_eq!(fractional.physical_point([-2., 0.5]), Some([-2.5, 0.625]));
+        assert_eq!(fractional.logical_point([-2.5, 0.625]), Some([-2., 0.5]));
+        assert_eq!(fractional.physical_point([f32::MAX, 1.]), None);
+        assert_eq!(fractional.logical_point([f32::NAN, 1.]), None);
     }
     #[test]
     fn desktop_requests_and_stale_ids() {

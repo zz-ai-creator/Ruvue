@@ -243,7 +243,34 @@ impl Motion {
 #[doc(hidden)]
 #[macro_export]
 macro_rules! canvas_painter {
-    ($name:ident, $ui:ident) => {
+    ($name:ident, $batch:ident, $ui:ident) => {
+        // The caller has already validated the whole geometry packet. Group only
+        // adjacent fills, so path and transform changes remain ordering barriers.
+        fn $batch(
+            c: &mut $ui::Canvas2D,
+            mut commands: &[$crate::app::Paint],
+        ) -> Result<bool, $ui::Error> {
+            use $crate::app::Paint::*;
+            let mut dirty = false;
+            while let Some((cmd, tail)) = commands.split_first() {
+                if matches!(cmd, FillRect(_)) {
+                    let n = 1 + tail.iter().take_while(|p| matches!(p, FillRect(_))).count();
+                    let (run, rest) = commands.split_at(n);
+                    c.fill_rects(run.iter().map(|p| match p {
+                        FillRect(r) => *r,
+                        _ => unreachable!(),
+                    }));
+                    commands = rest;
+                    dirty = true;
+                } else {
+                    $name(c, cmd, 1.)?;
+                    dirty |= matches!(cmd, StrokeRect(_) | ClearRect(_) | Fill | Stroke);
+                    commands = tail;
+                }
+            }
+            Ok(dirty)
+        }
+
         fn $name(
             c: &mut $ui::Canvas2D,
             cmd: &$crate::app::Paint,
@@ -265,8 +292,7 @@ macro_rules! canvas_painter {
                         c.reset_transform();
                         c.scale(scale, scale);
                     }
-                    let [a, b, d, e, x, y] = *m;
-                    c.transform($ui::Matrix::from_row(a, b, d, e, x, y))
+                    c.transform($ui::Matrix::from(*m))
                 }
                 SetLineDash(d) => c.set_line_dash(d, 0.)?,
                 ArcTo(a, b, r) => c.arc_to(*a, *b, *r)?,

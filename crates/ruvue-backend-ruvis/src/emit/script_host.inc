@@ -8,6 +8,7 @@ impl Bridge {
             Viewport {
                 logical: scene.logical_size(),
                 physical: scene.physical_size(),
+                scale: scene.scale_factor(),
                 dark: scene.appearance() == ui::Appearance::Dark,
                 reduced_motion: live.reduce_motion,
                 mounted: live.mounted.len(),

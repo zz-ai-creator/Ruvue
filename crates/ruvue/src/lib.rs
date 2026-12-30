@@ -5,8 +5,8 @@ pub use ruvis;
 /// Does not queue work, clone the commands or publish the canvas to a scene.
 pub fn paint_canvas(canvas: &mut ruvis::ui::Canvas2D, commands: &[app::Paint]) -> bool {
     use ruvis::ui;
-    ruvue_runtime::canvas_painter!(paint, ui);
-    app::CanvasBatch::valid(commands) && commands.iter().all(|cmd| paint(canvas, cmd, 1.).is_ok())
+    ruvue_runtime::canvas_painter!(paint, paint_batch, ui);
+    app::CanvasBatch::valid(commands) && paint_batch(canvas, commands).is_ok()
 }
 
 #[cfg(feature = "quickjs")]
@@ -57,6 +57,29 @@ macro_rules! app {
 mod canvas_tests {
     use super::*;
     use app::Paint::*;
+    #[test]
+    fn rectangle_runs_observe_transform_and_clear_barriers() {
+        let mut c = ruvis::ui::Canvas2D::new(5, 1).unwrap();
+        let rect = || FillRect([0., 0., 1., 1.]);
+        let commands = [
+            rect(),
+            rect(),
+            Translate([3., 0.]),
+            rect(),
+            FillRect([2., 1., -1., -1.]),
+            ClearRect([0., 0., 1., 1.]),
+        ];
+        assert!(paint_canvas(&mut c, &commands));
+        let alpha: Vec<_> = c
+            .premultiplied_pixels()
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|p| p[3])
+            .collect();
+        assert_eq!(alpha, [255, 0, 0, 0, 255]);
+    }
+
     #[test]
     fn borrowed_commands_are_reusable_and_reject_invalid_suffixes() {
         let mut c = ruvis::ui::Canvas2D::new(2, 1).unwrap();

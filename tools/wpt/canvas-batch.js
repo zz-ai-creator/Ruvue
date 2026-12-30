@@ -52,3 +52,18 @@ test(() => {
   assert_false(document.getElementById("target").native.submitCanvas(["begin"]))
   assert_false(submit([{line:[1e200,0]}]))
 }, "Batch size, finite float and element checks")
+test(() => {
+  ctx.resetTransform()
+  ctx.clearRect(0,0,100,50)
+  ctx.setTransform(1,2,3,4,5,6)
+  const m = ctx.getTransform()
+  assert_array_equals([m.a,m.b,m.c,m.d,m.e,m.f],[1,2,3,4,5,6])
+  ctx.resetTransform()
+  ctx.translate(4,1)
+  ctx.scale(2,3)
+  ctx.fillStyle = "#00ff00"
+  assert_true(submit([{fillRect:[1,1,2,2]},{fillRect:[4,4,-1,-1]}]))
+  assert_array_equals(Array.from(ctx.getImageData(5,4,2,1).data),[0,0,0,0,0,255,0,255])
+  assert_equals(ctx.getImageData(10,10,1,1).data[3],255)
+  ctx.resetTransform()
+}, "Affine order, signed rectangle runs and backing pixel coordinates")

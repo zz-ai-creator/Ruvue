@@ -2,7 +2,8 @@
 /// <reference path="./web-api-members.ts" />
 /// <reference path="../types/dispatch.d.ts" />
 // Positive and negative API probes for editors and code generation.
-import { document, takeResult, type EventListener } from "ruvue/host"
+import { document, viewport, takeResult, type EventListener } from "ruvue/host"
+const sceneScale: number | undefined = viewport()?.scale
 // @ts-expect-error Removed aliases.
 import { once, delay } from "ruvue/timers"
 import { setTimeout, clearTimeout } from "ruvue/timers"

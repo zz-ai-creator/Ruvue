@@ -60,3 +60,9 @@ For detailed limits on matrices, observers, animation and canvas operations see 
 Standard calls remain synchronous. After acquiring a 2D context, JS and TS can call canvas.native.submitCanvas(["begin", {move:[0,0]}, {line:[10,10]}, "stroke"]). The extension accepts 1 to 128 CanvasStep entries. Commands share the current state and path, execute in order and synchronize the scene at most once. Invalid commands, nonfinite coordinates and invalid counts return false before drawing. A successful call allows immediate readback. The separate native.canvas full-frame ticket API cannot be mixed with a 2D context.
 
 Rust WebElement::submit_canvas moves a Vec<Paint> in one request. For a caller-owned Ruvis Canvas2D, ruvue::paint_canvas borrows a slice and draws directly without a VM or queue. The caller controls scene synchronization.
+
+## Canvas coordinates and drawing
+
+`viewport()?.scale` gives physical pixels per logical scene unit. Use the scene scale for subpixel point conversion and the window's `devicePixelRatio` for display information. Native drawing surfaces round logical extents multiplied by scale up to whole pixels. Web Canvas rounds its untransformed logical size once at context creation. ImageData addresses backing pixels independently of DPI and the current transform.
+
+Rust and JS/TS use `[a,b,c,d,e,f]` for `(ax + cy + e, bx + dy + f)`. Canvas postmultiplies transforms and rotates in radians. DOMMatrix rotation uses degrees. Eligible consecutive opaque, pixel-aligned fills share a Skia surface wrap within a batch. State changes preserve order. Recording, clipping, shadows and fractional edges retain path rendering.

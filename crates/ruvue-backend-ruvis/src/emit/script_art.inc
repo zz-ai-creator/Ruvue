@@ -18,7 +18,7 @@ fn canvas(size: [u32; 2], scale: f32, commands: &[app::Paint]) -> Result<ui::Can
     for cmd in commands {paint(&mut c,cmd,scale)?}
     Ok(c)
 }
-ruvue_runtime::canvas_painter!(paint,ui);
+ruvue_runtime::canvas_painter!(paint,paint_batch,ui);
 impl Art {
     fn sync(&mut self, s: &mut Scene) -> Result<Option<Data>, String> {
         let err = |e| format!("{e:?}");
@@ -30,9 +30,9 @@ impl Art {
         let Some([_, _, w, h]) = s.layout_bounds(self.host).map_err(err)? else {
             return Ok(None);
         };
-        let scale = s.physical_size()[0] as f32 / s.logical_size()[0];
-        let size = [w, h].map(|n| (n * scale).ceil() as u32);
-        if size.contains(&0) || self.viewport == Some((size, scale)) {
+        let scale = s.scale_factor();
+        let Some(size) = ui::Canvas2D::covering_size([w,h],scale) else {return Ok(None)};
+        if self.viewport == Some((size, scale)) {
             return Ok(None);
         }
         let data = if let Some(world) = &mut self.world {
@@ -277,7 +277,7 @@ impl Ports{
                 let blob=app::CanvasBlob{format,data:c.encode(encoding).ok()?};
                 if url{V::Text(blob.data_url())}else{V::Blob(blob)}
             }
-            W::GetTransform=>{let m=c.state.transform;V::Matrix([m.sx,m.ky,m.kx,m.sy,m.tx,m.ty])}
+            W::GetTransform=>V::Matrix(c.state.transform.into()),
             W::MeasureText(t) if t.len()<=65536=>{
                 let m=c.measure_text(&t);
                 let [x,y,w,h]=m.ink.unwrap_or_default();
@@ -333,19 +333,29 @@ impl Ports{
                 else {format!("rgba({r}, {g}, {b}, {:.3})", f64::from(*a)/255.)}))
         }else{None}
     }
-    pub(super) fn context(&mut self,s:&mut Scene,h:Handle,instance:u64,commands:impl IntoIterator<Item=app::Paint>)->Option<()>{
+    pub(super) fn context(&mut self,s:&mut Scene,h:Handle,instance:u64,op:app::WebOp)->Option<()>{
         let slot=self.slots.entry(instance).or_default();
         if slot.art.is_none(){
             let [_,_,w,height]=s.layout_bounds(h).ok()??;
+            // Script ImageData indexes the logical backing grid, not the DPI-scaled
+            // native surface. Round the untransformed box once at first acquisition.
+            if !w.is_finite() || !height.is_finite() || w<=0. || height<=0. {return None}
             let canvas=ui::Canvas2D::new(w.round() as u32,height.round() as u32).ok()?;
             art_slot(s,h,slot,false)?.context=Some(canvas);
         }
         let a=slot.art.as_mut()?;
         let c=a.context.as_mut()?;
-        let mut dirty=false;
-        for cmd in commands{
+        let cmd=match op {
+            app::WebOp::ContextBatch(batch)=>{
+                if paint_batch(c,&batch.into_commands()).ok()? { c.sync(s,a.host).ok()?; }
+                return Some(())
+            }
+            app::WebOp::Context(cmd)=>cmd,
+            _=>return None,
+        };
+        if let Some(cmd)=cmd{
             let mut depth=a.saved.len() as i32;
-            if matches!(cmd,app::Paint::Restore)&&depth==0{continue}
+            if matches!(cmd,app::Paint::Restore)&&depth==0{return Some(())}
             if !cmd.validate(&mut depth,&mut 0){return None}
             if let app::Paint::SetLineDash(d)=&cmd{
                 c.set_line_dash(d,a.dash.1).ok()?;
@@ -365,10 +375,9 @@ impl Ports{
                 }
             }
             if matches!(cmd,app::Paint::Reset|app::Paint::FillRect(_)|app::Paint::StrokeRect(_)|app::Paint::ClearRect(_)|app::Paint::Fill|app::Paint::FillEvenOdd|app::Paint::Stroke|app::Paint::FillText(..)|app::Paint::StrokeText(..)){
-                dirty=true;
+                c.sync(s,a.host).ok()?;
             }
         }
-        if dirty{c.sync(s,a.host).ok()?;}
         Some(())
     }
 }

@@ -222,11 +222,7 @@ impl Bridge {
                 let spec=&live.specs[key.0];
                 if spec.source_tag!="canvas"||spec.graphics.is_some(){return V::Bool(false)}
                 let mut ports=self.ports.borrow_mut();
-                let ok=match op {
-                    W::Context(cmd)=>ports.context(scene,h,instance,cmd),
-                    W::ContextBatch(batch)=>ports.context(scene,h,instance,batch.into_commands()),
-                    _=>unreachable!(),
-                }.is_some();
+                let ok=ports.context(scene,h,instance,op).is_some();
                 if ok{self.web_dirty.set(true)}
                 return V::Bool(ok)
             }

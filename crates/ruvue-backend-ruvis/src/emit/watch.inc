@@ -175,7 +175,7 @@ impl WindowState {
                         (0..doc.kinds.len()).collect(),
                     )?;
                     let [w, h] = scene.physical_size();
-                    let scale = w as f32 / scene.logical_size()[0];
+                    let scale = scene.scale_factor();
                     let mut probe = Scene::new(w, h, scale)
                         .map_err(|e| ScriptError::Script(format!("Candidate scene: {e:?}")))?;
                     probe.set_appearance(scene.appearance());

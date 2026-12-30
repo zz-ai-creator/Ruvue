@@ -40,6 +40,7 @@ declare module "ruvue/host" {
   export interface Viewport {
     logical: Pair
     physical: Pair
+    scale: number
     dark: boolean
     reducedMotion: boolean
     mounted: number
