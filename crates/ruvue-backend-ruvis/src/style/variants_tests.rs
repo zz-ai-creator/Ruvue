@@ -63,6 +63,63 @@ fn cached_cascade_keeps_current_selector_paths_and_local_inputs() {
 }
 
 #[test]
+fn projected_cascades_restore_passive_values_and_guard_parent_reads() {
+    let source = r#"<template><window><div class="x"><div/></div></window></template>
+        <style>.x { line-height: 1; text-align: center; }
+               .x:hover { color: #123456; }
+        </style>"#;
+    let mut c = ruvue_compiler::compile(source, Path::new(".")).unwrap();
+    prepare(&mut c.styles);
+    let node = &c.root.children[0];
+    let parents = [false, true].map(|on| Style {
+        line: Some(if on { 22. } else { 18. }),
+        align: Some(if on { "Left" } else { "Right" }.into()),
+        color: Some(if on { 0x222222 } else { 0xee0000 }),
+        pointer_excluded: on,
+        ..Default::default()
+    });
+    let rules = c.styles.iter().collect::<Vec<_>>();
+    let inputs = project_parents(node, &c.styles, &parents, None, &rules);
+    assert_eq!(inputs.ids, [0, 1]);
+    assert_eq!(inputs.values, [0, 0]);
+    let mut memo = CascadeMemo::for_node(node, &rules).unwrap();
+    memo.passive = inputs.passive;
+    for id in [0, 1, 0] {
+        memo.resolved_parent = Some(inputs.values[id]);
+        for flags in [0, 1] {
+            let parent = Some(&parents[id]);
+            let expected = Style::lower(node, &rules, parent, &[], flags, 320.).unwrap();
+            let actual = Style::lower_variant(
+                node,
+                &rules,
+                parent,
+                &[],
+                flags,
+                320f32.into(),
+                Some((&mut memo, id, 0)),
+            )
+            .unwrap();
+            assert_eq!(actual, expected);
+        }
+    }
+    assert_eq!(memo.hits, 4);
+    for extra in [
+        ".x:hover { text-align: inherit; }",
+        ".x { line-height: var(--lh, inherit); }",
+        ".x { outline: 1px solid; }",
+        ".x { background-color: currentColor; }",
+        ".x { pointer-events: auto; }",
+    ] {
+        let src = source.replace("</style>", &format!("{extra}</style>"));
+        let mut c = ruvue_compiler::compile(&src, Path::new(".")).unwrap();
+        prepare(&mut c.styles);
+        let rules = c.styles.iter().collect::<Vec<_>>();
+        let guarded = project_parents(node, &c.styles, &parents, None, &rules);
+        assert_eq!(guarded.values, [0, 1], "{extra}");
+    }
+}
+
+#[test]
 fn parent_and_disabled_defaults_survive_saturation() {
     let c = ruvue_compiler::compile(
         r#"<template><window><button>OK</button></window></template>"#,

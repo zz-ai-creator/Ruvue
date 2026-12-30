@@ -87,6 +87,7 @@ pub(super) struct Tables {
     pub styles: Arc<[crate::style::Style]>,
     pub live: Arc<[crate::style::Style]>,
     pub lookup: Arc<Lookup>,
+    pub inherited: Vec<usize>,
 }
 
 struct Row {
@@ -240,6 +241,7 @@ impl<'a> Pass<'a> {
             + rules.capacity() * size_of::<usize>()
             + size_of::<Row>()
             + 2 * size_of::<usize>()
+            + tables.inherited.len() * size_of::<usize>()
             + tables.live.len() * size_of::<Arc<str>>();
         let Some(left) = self.remaining.checked_sub(cost) else {
             self.disable();

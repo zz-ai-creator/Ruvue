@@ -979,14 +979,119 @@ pub(super) fn subtree_tokens(node: &UiNode, rules: &[StyleRule]) -> Option<Vec<S
 // A parent's paint and selectors that cannot continue anywhere in this
 // subtree have no effect on the child's inherited style. Keep the original
 // variant index as the representative so the runtime needs only one lookup.
-pub(super) fn inherited_ids(
+#[cfg(test)]
+fn inherited_ids(
     node: &UiNode,
     rules: &[StyleRule],
     parents: &[Style],
     reads: Option<&[String]>,
 ) -> Vec<usize> {
+    project_parents(
+        node,
+        rules,
+        parents,
+        reads,
+        &rules.iter().collect::<Vec<_>>(),
+    )
+    .ids
+}
+
+#[derive(Default)]
+pub(super) struct ParentInputs {
+    pub ids: Vec<usize>,
+    pub paths: Option<std::collections::BTreeSet<String>>,
+    // After selector matching, parent paths are replaced on every cache hit.
+    pub values: Vec<usize>,
+    pub passive: Passive,
+}
+
+#[derive(Default, Copy, Clone)]
+pub(super) struct Passive {
+    pointer: bool,
+    color: bool,
+}
+
+fn parent_fields(node: &UiNode, rules: &[&StyleRule]) -> (bool, bool, Passive) {
+    if !matches!(node.source_tag.as_str(), "div" | "span" | "img" | "label")
+        || !node.inline_children.is_empty()
+        || !CascadeMemo::simple_context(node, rules)
+        || rules.iter().any(|r| {
+            r.values
+                .iter()
+                .any(|d| d.keyframes.is_some() || d.name.starts_with("animation"))
+        })
+    {
+        return Default::default();
+    }
+    // Eliminate a value from the input only for an unconditional literal
+    // reset with no competing declaration or for a replaced image leaf.
+    let image = node.source_tag == "img" && node.children.is_empty();
+    let fixed = |field: &str, valid: fn(&str) -> bool| {
+        let mut reset = false;
+        for r in rules {
+            for d in &r.values {
+                if d.name == "font" && field == "line-height" {
+                    return false;
+                }
+                if d.name != field {
+                    continue;
+                }
+                if !valid(&d.source) {
+                    return false;
+                }
+                reset |= r.media.is_none()
+                    && r.media_upper.is_none()
+                    && r.prefers_dark.is_none()
+                    && r.reduced_motion.is_none()
+                    && r.landscape.is_none()
+                    && r.viewport_ranges.empty()
+                    && r.scope.is_none_or(|id| node.scopes.contains(&id))
+                    && node
+                        .attribute("class")
+                        .is_some_and(|a| a.split_whitespace().any(|c| c == r.class));
+            }
+        }
+        reset
+    };
+    let declarations = || rules.iter().flat_map(|r| &r.values);
+    let pointer = declarations().all(|d| d.name != "pointer-events");
+    // Preserve a parent's ink on a hit only when the cascade cannot bake
+    // it into a shadow, outline, background, inline run or motion track.
+    let color = matches!(node.tag.as_str(), "div" | "img")
+        && declarations().all(|d| match d.name.as_str() {
+            "color" | "background-color" | "background" => {
+                edge_color(&d.source, false).flatten().is_some()
+            }
+            "box-shadow"
+            | "filter"
+            | "backdrop-filter"
+            | "background-image"
+            | "background-blend-mode" => false,
+            name if name.starts_with("outline") || name.starts_with("transition") => false,
+            _ => true,
+        });
+    (
+        image
+            || fixed("line-height", |v| {
+                v.parse::<f32>().is_ok_and(|x| x.is_finite() && x > 0.)
+            }),
+        image || fixed("text-align", |v| matches!(v, "left" | "right" | "center")),
+        Passive { pointer, color },
+    )
+}
+
+pub(super) fn project_parents(
+    node: &UiNode,
+    rules: &[StyleRule],
+    parents: &[Style],
+    reads: Option<&[String]>,
+    applicable: &[&StyleRule],
+) -> ParentInputs {
     if parents.len() < 2 {
-        return vec![0];
+        return ParentInputs {
+            ids: vec![0],
+            ..Default::default()
+        };
     }
     let mut paths = std::collections::BTreeSet::new();
     if parents.iter().any(|s| !s.paths.is_empty()) {
@@ -1044,19 +1149,43 @@ pub(super) fn inherited_ids(
                 && (d.source.eq_ignore_ascii_case("inherit") || d.source.contains("var("))
         }) && matches_node(rule)
     });
+    // Logical paths consult ancestors independently of descendant combinators.
+    let project = !rules.iter().any(|rule| rule.class.contains("@via("));
     let mut buckets = BTreeMap::new();
-    parents
+    let (reset_line, reset_align, passive) = parent_fields(node, applicable);
+    let mut variants = BTreeMap::new();
+    let mut values = Vec::with_capacity(parents.len());
+    let ids = parents
         .iter()
         .enumerate()
         .map(|(id, style)| {
             let mut key = Style::inherited(Some(style));
             key.propagate_body = node.source_tag == "body" && style.propagate_body;
             key.retain_tokens(reads);
-            key.paths.retain(|p| paths.contains(p.as_str()));
+            if project {
+                key.retain_paths(&paths);
+            }
             // A block parent changes the formatting context of wrapping text.
             let line_context = (node.tag == "text" || node.source_tag == "button")
                 .then(|| (style.block_container(), style.visible_overflow));
             let editor_context = (style.block_container(), style.column_alignment());
+            if reset_line {
+                key.line = None;
+                key.line_factor = None;
+            }
+            if reset_align {
+                key.align = None;
+                key.layout.remove("text_align");
+            }
+            let prefixes = (
+                std::mem::take(&mut key.paths),
+                passive
+                    .pointer
+                    .then(|| std::mem::take(&mut key.pointer_excluded)),
+                passive
+                    .color
+                    .then(|| (key.color.take(), key.text_alpha.take())),
+            );
             let key = (
                 key,
                 line_context,
@@ -1071,13 +1200,22 @@ pub(super) fn inherited_ids(
                 )),
             );
             let representatives = buckets.entry(key.0.bucket()).or_insert_with(Vec::new);
-            if let Some((first, _)) = representatives.iter().find(|(_, k)| k == &key) {
-                return *first;
-            }
-            representatives.push((id, key));
-            id
+            let value = if let Some((first, _)) = representatives.iter().find(|(_, k)| k == &key) {
+                *first
+            } else {
+                representatives.push((id, key));
+                id
+            };
+            values.push(value);
+            *variants.entry((value, prefixes)).or_insert(id)
         })
-        .collect()
+        .collect();
+    ParentInputs {
+        ids,
+        paths: project.then_some(paths),
+        passive,
+        values,
+    }
 }
 
 // Local to one node, its fixed rule slice and one switch assignment. A
@@ -1086,6 +1224,8 @@ pub(super) fn inherited_ids(
 pub(super) struct CascadeMemo {
     entries: BTreeMap<CascadeKey, Style>,
     pub(super) hits: usize,
+    pub(super) resolved_parent: Option<usize>,
+    pub(super) passive: Passive,
     selectors: Vec<SelectorMatch>,
     failures: Vec<usize>,
     tokens: Option<LocalTokens>,
@@ -1113,7 +1253,7 @@ struct SelectorMatch {
 #[derive(PartialEq, Eq, PartialOrd, Ord)]
 struct CascadeKey {
     parent: usize,
-    local: usize,
+    direction: Option<bool>,
     environment: usize,
     rules: Vec<usize>,
 }
@@ -1160,7 +1300,7 @@ impl CascadeMemo {
     fn remember(&mut self, key: CascadeKey, style: &mut Style) {
         // Descendant paths belong to this match, not to the reusable style.
         let paths = std::mem::take(&mut style.paths);
-        // The emitter visits parent IDs and local classes in ascending order.
+        // The emitter visits parent IDs in ascending order.
         // Keep a bounded window for later combinations after saturation.
         if self.entries.len() == 512 {
             self.entries.pop_first();
@@ -1376,6 +1516,10 @@ impl Style {
                 .get("align_items")
                 .is_none_or(|a| a == "AlignItems::STRETCH")
         })
+    }
+
+    pub(super) fn retain_paths(&mut self, paths: &std::collections::BTreeSet<String>) {
+        self.paths.retain(|p| paths.contains(p));
     }
 
     fn inherited(parent: Option<&Self>) -> Self {
@@ -1794,9 +1938,11 @@ impl Style {
                 _ => {}
             }
         }
+        let mut bound_direction = None;
         for (token, value) in [("@[dir=ltr]", "ltr"), ("@[dir=rtl]", "rtl")] {
             if active.contains(&token) {
                 style.html_rtl = value == "rtl";
+                bound_direction = Some(style.html_rtl);
                 style
                     .layout
                     .insert("direction".into(), direction(value).unwrap());
@@ -1919,12 +2065,14 @@ impl Style {
         // Outside matching, disabled controls have distinct browser defaults
         // and motion and color resolution read the system preferences. Rule
         // indices preserve identity and order, including duplicate selectors.
-        let mut pending = if let Some((memo, parent_id, local)) = memo
+        // Bound direction changes the HTML defaults directly. Other class
+        // bits affect only the matched rules and the freshly computed paths.
+        let mut pending = if let Some((memo, parent_id, _)) = memo
             && !parent.is_some_and(Self::has_animation_input)
         {
             let key = CascadeKey {
-                parent: parent_id,
-                local,
+                parent: memo.resolved_parent.unwrap_or(parent_id),
+                direction: bound_direction,
                 environment: state & (8 | 8192 | 16384),
                 rules: matched.iter().map(|&(index, _)| index).collect(),
             };
@@ -1932,6 +2080,13 @@ impl Style {
                 memo.hits += 1;
                 let mut result = saved.clone();
                 result.paths = style.paths;
+                if memo.passive.pointer {
+                    result.pointer_excluded = style.pointer_excluded;
+                }
+                if memo.passive.color && !result.local_color {
+                    result.color = style.color;
+                    result.text_alpha = style.text_alpha;
+                }
                 return Ok(result);
             }
             Some((memo, key))

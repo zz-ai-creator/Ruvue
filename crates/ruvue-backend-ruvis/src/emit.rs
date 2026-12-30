@@ -15,6 +15,7 @@ use std::sync::Arc;
 struct StyleInputs<'a> {
     parent: Option<usize>,
     inherited: Vec<usize>,
+    paths: Option<std::collections::BTreeSet<String>>,
     reads: Option<Vec<String>>,
     tag: &'a str,
     source: &'a str,
@@ -980,19 +981,31 @@ impl StaticUi {
         } else {
             crate::style::subtree_tokens(node, rules)
         };
-        let inherited_ids = if let Some(i) = parent {
+        let crate::style::ParentInputs {
+            ids: mut inherited_ids,
+            paths,
+            values,
+            passive,
+        } = if let Some(i) = parent {
             if disclosure {
-                (0..self.nodes[i].live_styles.len()).collect()
+                crate::style::ParentInputs {
+                    ids: (0..self.nodes[i].live_styles.len()).collect(),
+                    ..Default::default()
+                }
             } else {
-                crate::style::inherited_ids(
+                crate::style::project_parents(
                     node,
                     rules,
                     &self.nodes[i].live_styles,
                     reads.as_deref(),
+                    &applicable,
                 )
             }
         } else {
-            vec![0]
+            crate::style::ParentInputs {
+                ids: vec![0],
+                ..Default::default()
+            }
         };
         // Keep class bit order but exclude the instance-specific script paths.
         // Inline runs carry their own selector trees and cannot use this key.
@@ -1001,6 +1014,7 @@ impl StaticUi {
             let key = StyleInputs {
                 parent: parent.map(|i| self.nodes[i].style_owner),
                 inherited: inherited_ids.clone(),
+                paths: paths.clone(),
                 reads: reads.clone(),
                 tag: &node.tag,
                 source: &node.source_tag,
@@ -1056,9 +1070,11 @@ impl StaticUi {
         });
         let hit = prior.is_some();
         let (styles, live_styles, lookup) = if let Some(t) = prior {
+            inherited_ids = t.inherited;
             (t.styles, t.live, t.lookup)
         } else if owner != id {
             let old = &self.nodes[owner];
+            inherited_ids.clone_from(&old.inherited_ids);
             (
                 old.styles.clone(),
                 old.live_styles.clone(),
@@ -1141,7 +1157,7 @@ impl StaticUi {
                 && bands > 1
                 && crate::style::CascadeMemo::simple_context(node, &applicable)
                 && !applicable.iter().any(|r| viewport_sensitive_keyframes(r));
-            let mut aliases = 0;
+            let mut work = 0;
             let mut slots = Vec::new();
             // If both appearances reach the same resolved parent styles and
             // no local declaration resets the scheme, the parent ID alone
@@ -1154,13 +1170,24 @@ impl StaticUi {
                     })
                     || parent.is_some_and(|i| self.nodes[i].themed)
                         && (0..groups).any(|g| parent_ids(g * 2) != parent_ids(g * 2 + 1)));
+            // An inherited ID can be redirected only if all of its reachable
+            // slots agree. With one band and disjoint appearances we see every
+            // slot for a parent together, including descendant selector paths.
+            let fold = groups == 1
+                && local_bits.len() * (1 << state_mask.count_ones()) * inherited_ids.len() > ROWS
+                && (!separate || parent_ids(0).is_disjoint(&parent_ids(1)));
+            let mut redirects = BTreeMap::new();
             for state in 0..(1usize << self.switches.len()) {
                 let active = bindings
                     .iter()
                     .filter_map(|&(class, mask)| (state & mask != 0).then_some(class))
                     .collect::<Vec<_>>();
                 for theme in 0..=usize::from(separate) {
-                    let mut memo = if state_mask.count_ones() > 1 || (!compact && bands > 1) {
+                    let mut memo = if state_mask.count_ones() > 1
+                        || (!compact && bands > 1)
+                        || local_bits.len() > 1
+                            && inherited_ids.len() * local_bits.len() > COMBINATIONS
+                    {
                         crate::style::CascadeMemo::for_node(node, &applicable)
                     } else {
                         None
@@ -1219,6 +1246,11 @@ impl StaticUi {
                                 parents.extend(parent_ids(group + band * stride));
                             }
                         }
+                        let mut blocks = BTreeMap::new();
+                        let mut parents = Vec::from_iter(parents);
+                        if groups == 1 && memo.is_some() && !values.is_empty() {
+                            parents.sort_by_key(|&id| values[id]);
+                        }
                         for pid in parents {
                             // Parent IDs may first appear in a later band. Reuse only a
                             // complete block with this same resolved parent and enabled
@@ -1246,7 +1278,6 @@ impl StaticUi {
                                             ),
                                         ));
                                     }
-                                    aliases += slots.len();
                                     for &(slot, id) in &slots {
                                         lookup.insert((group, pid, slot), id);
                                     }
@@ -1256,8 +1287,18 @@ impl StaticUi {
                             let inherited = parent.map(|i| {
                                 let mut style = self.nodes[i].live_styles[pid].clone();
                                 style.retain_tokens(reads.as_deref());
+                                if let Some(paths) = &paths {
+                                    style.retain_paths(paths);
+                                }
                                 style
                             });
+                            if groups == 1
+                                && let Some(m) = &mut memo
+                            {
+                                m.passive = passive;
+                                m.resolved_parent = values.get(pid).copied();
+                            }
+                            slots.clear();
                             for &bits in &local_bits {
                                 let packed = codes
                                     .iter()
@@ -1283,6 +1324,7 @@ impl StaticUi {
                                         slot
                                     };
                                     if source_slot != slot
+                                        && !fold
                                         && lookup.len() < COMBINATIONS
                                         && !inherited
                                             .as_ref()
@@ -1290,6 +1332,7 @@ impl StaticUi {
                                         && let Some(&id) = lookup.get(&(group, pid, source_slot))
                                     {
                                         lookup.insert((group, pid, slot), id);
+                                        work += 1;
                                         continue;
                                     }
                                     let mut style = crate::style::Style::lower_variant(
@@ -1303,8 +1346,9 @@ impl StaticUi {
                                     )?;
                                     // Count only an actual cascade cache hit. Different
                                     // descendant paths still require their own lookup rows.
+                                    work += 1;
                                     if let Some(m) = &mut memo {
-                                        aliases += std::mem::take(&mut m.hits);
+                                        work -= std::mem::take(&mut m.hits);
                                     }
                                     if system {
                                         style.resolve_scheme(theme == 1);
@@ -1320,8 +1364,12 @@ impl StaticUi {
                                             ids.push(id);
                                             id
                                         });
-                                    lookup.insert((group, pid, slot), id);
-                                    if lookup.len() > ROWS {
+                                    if fold {
+                                        slots.push((slot, id));
+                                    } else {
+                                        lookup.insert((group, pid, slot), id);
+                                    }
+                                    if lookup.len() > ROWS || slots.len() > ROWS {
                                         return Err((
                                             node.byte,
                                             format!(
@@ -1329,7 +1377,7 @@ impl StaticUi {
                                             ),
                                         ));
                                     }
-                                    if lookup.len() - aliases > COMBINATIONS {
+                                    if work > COMBINATIONS {
                                         return Err((
                                             node.byte,
                                             format!(
@@ -1342,6 +1390,24 @@ impl StaticUi {
                                             ),
                                         ));
                                     }
+                                }
+                            }
+                            if fold {
+                                if let Some(&first) = blocks.get(&slots) {
+                                    redirects.insert(pid, first);
+                                } else {
+                                    if slots.len() > ROWS - lookup.len() {
+                                        return Err((
+                                            node.byte,
+                                            format!(
+                                                "Too many inherited style lookup rows (limit {ROWS})"
+                                            ),
+                                        ));
+                                    }
+                                    for &(slot, id) in &slots {
+                                        lookup.insert((group, pid, slot), id);
+                                    }
+                                    blocks.insert(std::mem::take(&mut slots), pid);
                                 }
                             }
                         }
@@ -1359,6 +1425,11 @@ impl StaticUi {
                     },
                 )?);
             }
+            for id in &mut inherited_ids {
+                if let Some(&first) = redirects.get(id) {
+                    *id = first;
+                }
+            }
             (Arc::from(styles), Arc::from(live_styles), Arc::new(lookup))
         };
         if owner == id
@@ -1372,6 +1443,7 @@ impl StaticUi {
                     styles: styles.clone(),
                     live: live_styles.clone(),
                     lookup: lookup.clone(),
+                    inherited: inherited_ids.clone(),
                 },
                 hit,
             );
@@ -2067,6 +2139,99 @@ mod reuse_tests {
                 assert_ne!(id(0), id(8));
             }
         }
+    }
+
+    #[test]
+    fn descendant_class_paths_share_only_the_local_cascade() {
+        let src = r#"<template><window width="320px" height="200px">
+          <div :class="{ big: .big, bold: .bold }">
+            <div class="x" :class="{ a: .a, b: .b, c: .c, d: .d, e: .e, f: .f, g: .g, h: .h }">
+              <div class="tail"/>
+            </div>
+          </div>
+        </window></template><style>
+          .big { font-size: 24px; }
+          .bold { font-weight: 700; }
+          .x:hover { opacity: 0.75; }
+          .x:active { margin: 2px; }
+          .x:focus-within { padding: 1px; }
+          .x:disabled { margin: 3px; }
+          .a .tail { color: #123456; }
+          .b .tail, .c .tail, .d .tail, .e .tail, .f .tail, .g .tail { padding: 1px; }
+          .h .tail { color: #abcdef; }
+        </style>"#;
+        let mut c = ruvue_compiler::compile(src, Path::new(".")).unwrap();
+        crate::style::prepare(&mut c.styles);
+        let ui = lower(&c, &[], |at, m| panic!("{at}: {m}")).unwrap();
+        let x = &ui.nodes[2];
+        let tail = &ui.nodes[3];
+        assert_eq!(x.lookup.len(), 4 * 256 * 10);
+        for parent in 0..4 {
+            for bits in 0usize..256 {
+                let base = bits << 13;
+                let id = x.lookup[&(0, parent, base)];
+                assert_ne!(id, x.lookup[&(0, parent, base | 1)]);
+                let child = tail.lookup[&(0, tail.inherited_ids[id], 0)];
+                let color = tail.live_styles[child].svg_color();
+                if bits & 128 != 0 {
+                    assert_eq!(color, "#abcdef");
+                } else if bits & 1 != 0 {
+                    assert_eq!(color, "#123456");
+                } else {
+                    assert_eq!(color, x.live_styles[id].svg_color());
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn large_parent_blocks_require_every_slot_to_agree() {
+        let src = r#"<template><window width="320px" height="200px">
+          <div :class="{ big: .big, bold: .bold, red: .red, off: .off }">
+            <div class="x" :class="{ a: .a, b: .b, c: .c, d: .d, e: .e, f: .f, g: .g, h: .h }"/>
+          </div>
+        </window></template><style>
+          .big { font-size: 24px; }
+          .bold { font-weight: 700; }
+          .red { color: #dd0000; }
+          .off { pointer-events: none; }
+          .x { color: #123456; }
+          .x:hover { opacity: 0.75; }
+          .x:active { margin: 2px; }
+          .x:focus-within { padding: 1px; }
+          .x:disabled { margin: 3px; }
+          .a.b.c.d.e.f.g.h:disabled { padding: 4px; }
+        </style>"#;
+        let check = |src: &str| {
+            let mut c = ruvue_compiler::compile(src, Path::new(".")).unwrap();
+            crate::style::prepare(&mut c.styles);
+            lower_with_features(
+                &c,
+                &[],
+                |at, m| Diagnostic::new(Path::new("Blocks.rv"), src, at, m),
+                RendererFeatures {
+                    pointer_events: true,
+                    ..Default::default()
+                },
+                None,
+            )
+        };
+        let ui = check(src).unwrap();
+        let x = &ui.nodes[2];
+        assert_eq!(x.lookup.len(), 8 * 256 * 10);
+        let pid = |bits| x.inherited_ids[ui.nodes[1].lookup[&(0, 0, bits << 13)]];
+        for bits in 0usize..16 {
+            assert_eq!(pid(bits), pid(bits ^ 4));
+            let last = x.lookup[&(0, pid(bits), (255 << 13) | 8 | 16)];
+            assert_eq!(x.live_styles[last].pointer_excluded, bits & 8 != 0);
+        }
+        let read = src.replace("padding: 4px;", "padding: 4px; color: inherit;");
+        assert!(
+            check(&read)
+                .unwrap_err()
+                .to_string()
+                .contains("Too many inherited style lookup rows")
+        );
     }
 
     #[test]
