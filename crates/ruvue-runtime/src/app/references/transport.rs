@@ -60,6 +60,8 @@ pub enum WebOp {
     PauseAnimation(u32, bool),
     CancelAnimation(u32),
     Context(Option<Paint>),
+    #[serde(skip)]
+    ContextBatch(CanvasBatch),
     LineCap,
     SetLineCap(LineCap),
     LineJoin,

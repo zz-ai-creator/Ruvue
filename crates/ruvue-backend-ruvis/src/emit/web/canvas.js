@@ -166,25 +166,27 @@ class CanvasRenderingContext2D{
     }
     save(){return !!web(tokenOf(this.canvas),{context:"save"})}
     restore(){return !!web(tokenOf(this.canvas),{context:"restore"})}
-    beginPath(){return !!web(tokenOf(this.canvas),{context:"begin"})}
-    closePath(){return !!web(tokenOf(this.canvas),{context:"close"})}
+    beginPath(){return live && __rvPaint(tokenOf(this.canvas),1,10)}
+    closePath(){return live && __rvPaint(tokenOf(this.canvas),1,11)}
     #paint(kind,path,rule="nonzero"){
         if(typeof path==="string"&&kind!=="stroke"){rule=path;path=undefined}
         if(!["nonzero","evenodd"].includes(rule))throw TypeError("Invalid fill rule");
         if(path!==undefined&&!paths.has(path))throw TypeError("Expected local Path2D");
         const cmd=kind+(rule==="evenodd"?"EvenOdd":"");
+        if(path===undefined && (cmd==="fill" || cmd==="stroke"))
+            return live && __rvPaint(tokenOf(this.canvas),1,cmd==="fill"?12:13)
         return !!web(tokenOf(this.canvas),path?{paintPath:[paths.get(path),cmd]}:{context:cmd})
     }
     fill(path,rule){return this.#paint("fill",path,rule)}
     stroke(path){return this.#paint("stroke",path)}
     clip(path,rule){return this.#paint("clip",path,rule)}
-    fillRect(x,y,width,height){return finite(x,y,width,height) && !!web(tokenOf(this.canvas),{context:{fillRect:[x,y,width,height]}})}
-    strokeRect(x,y,width,height){return finite(x,y,width,height) && !!web(tokenOf(this.canvas),{context:{strokeRect:[x,y,width,height]}})}
-    clearRect(x,y,width,height){return finite(x,y,width,height) && !!web(tokenOf(this.canvas),{context:{clearRect:[x,y,width,height]}})}
-    rect(x,y,width,height){return finite(x,y,width,height) && !!web(tokenOf(this.canvas),{context:{rect:[x,y,width,height]}})}
-    moveTo(x,y){return finite(x,y) && !!web(tokenOf(this.canvas),{context:{move:[x,y]}})}
-    lineTo(x,y){return finite(x,y) && !!web(tokenOf(this.canvas),{context:{line:[x,y]}})}
-    translate(x,y){return finite(x,y) && !!web(tokenOf(this.canvas),{context:{translate:[x,y]}})}
-    scale(x,y){return finite(x,y) && !!web(tokenOf(this.canvas),{context:{scale:[x,y]}})}
-    rotate(radians){return finite(radians) && !!web(tokenOf(this.canvas),{context:{rotate:radians}})}
+    fillRect(x,y,width,height){return finite(x,y,width,height) && live && __rvPaint(tokenOf(this.canvas),1,1,x,y,width,height)}
+    strokeRect(x,y,width,height){return finite(x,y,width,height) && live && __rvPaint(tokenOf(this.canvas),1,2,x,y,width,height)}
+    clearRect(x,y,width,height){return finite(x,y,width,height) && live && __rvPaint(tokenOf(this.canvas),1,3,x,y,width,height)}
+    rect(x,y,width,height){return finite(x,y,width,height) && live && __rvPaint(tokenOf(this.canvas),1,4,x,y,width,height)}
+    moveTo(x,y){return finite(x,y) && live && __rvPaint(tokenOf(this.canvas),1,5,x,y)}
+    lineTo(x,y){return finite(x,y) && live && __rvPaint(tokenOf(this.canvas),1,6,x,y)}
+    translate(x,y){return finite(x,y) && live && __rvPaint(tokenOf(this.canvas),1,7,x,y)}
+    scale(x,y){return finite(x,y) && live && __rvPaint(tokenOf(this.canvas),1,8,x,y)}
+    rotate(radians){return finite(radians) && live && __rvPaint(tokenOf(this.canvas),1,9,radians)}
 }

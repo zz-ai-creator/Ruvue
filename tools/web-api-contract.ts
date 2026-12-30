@@ -33,6 +33,9 @@ if (editor) {
   // @ts-expect-error The vertical scrolling area is also read-only.
   editor.scrollHeight = 80
   editor.scrollBy({left:1,behavior:"smooth"})
+  const drawn:boolean = editor.native.submitCanvas(["begin", {move:[1,2]}, {line:[3,4]}, "stroke"])
+  // @ts-expect-error A retained-frame save is not a geometry step.
+  editor.native.submitCanvas(["save"])
   const ctx=editor.getContext("2d")
   ctx?.arc(5,5,2,0,Math.PI)
   const readOnly=new view.DOMMatrixReadOnly()

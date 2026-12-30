@@ -1,5 +1,14 @@
 #![doc = include_str!("../README.md")]
 pub use ruvis;
+
+/// Draw a validated geometry batch directly on a caller-owned Ruvis context.
+/// Does not queue work, clone the commands or publish the canvas to a scene.
+pub fn paint_canvas(canvas: &mut ruvis::ui::Canvas2D, commands: &[app::Paint]) -> bool {
+    use ruvis::ui;
+    ruvue_runtime::canvas_painter!(paint, ui);
+    app::CanvasBatch::valid(commands) && commands.iter().all(|cmd| paint(canvas, cmd, 1.).is_ok())
+}
+
 #[cfg(feature = "quickjs")]
 pub use ruvue_quickjs;
 pub use ruvue_runtime;
@@ -42,4 +51,21 @@ macro_rules! app {
             run();
         }
     };
+}
+
+#[cfg(test)]
+mod canvas_tests {
+    use super::*;
+    use app::Paint::*;
+    #[test]
+    fn borrowed_commands_are_reusable_and_reject_invalid_suffixes() {
+        let mut c = ruvis::ui::Canvas2D::new(2, 1).unwrap();
+        let commands = [FillRect([0., 0., 2., 1.]), ClearRect([1., 0., 1., 1.])];
+        assert!(!paint_canvas(&mut c, &[commands[0].clone(), Save]));
+        assert!(c.premultiplied_pixels().iter().all(|v| *v == 0));
+        for _ in 0..2 {
+            assert!(paint_canvas(&mut c, &commands));
+            assert_eq!(c.premultiplied_pixels(), [0, 0, 0, 255, 0, 0, 0, 0]);
+        }
+    }
 }

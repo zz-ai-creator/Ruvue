@@ -4,7 +4,42 @@ const references = new Map();
 const weak = typeof WeakRef === "function";
 let sweepAt = 128;
 const nativeOwners=new WeakMap();
+// One bounded packet per explicit submission. Standard methods remain synchronous.
+const geometryOps = new Map([
+    ["fillRect",[1,4]],["strokeRect",[2,4]],["clearRect",[3,4]],["rect",[4,4]],
+    ["move",[5,2]],["line",[6,2]],["translate",[7,2]],["scale",[8,2]],["rotate",[9,1]],
+    ["begin",[10,0]],["close",[11,0]],["fill",[12,0]],["stroke",[13,0]]
+]);
 class NativeElement {
+    submitCanvas(commands) {
+        if(!live || !Array.isArray(commands)) return false;
+        const n=commands.length;
+        if(!Number.isInteger(n) || n<1 || n>128) return false;
+        const words=[];
+        for(let i=0;i<n;i++){
+            const row=commands[i], bare=typeof row==="string";
+            if(!bare && (!row || typeof row!=="object" || Array.isArray(row))) return false;
+            const keys=bare?[row]:Object.keys(row);
+            const spec=keys.length===1 && geometryOps.get(keys[0]);
+            if(!spec || bare!==(spec[1]===0)) return false;
+            const [op,size]=spec;
+            words.push(op);
+            if(!size) continue;
+            const data=row[keys[0]];
+            if(size===1){
+                if(!finite(data)) return false;
+                words.push(data);
+            }else{
+                if(!Array.isArray(data) || data.length!==size) return false;
+                for(let j=0;j<size;j++){
+                    const v=data[j];
+                    if(!finite(v)) return false;
+                    words.push(v);
+                }
+            }
+        }
+        return live && __rvPaint(tokenOf(nativeOwners.get(this)),n,...words)
+    }
     constructor(element){nativeOwners.set(this,element)}
 }
 for (const key of ["collection","listen","canvas","drawing","profile","motion","measure","announce","pick"]) {

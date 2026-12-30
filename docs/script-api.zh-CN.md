@@ -142,3 +142,18 @@ if (ctx && el) {
 查询构造器时使用 `ruvue api DOMMatrix --json`。kind 为 constructor 时在 jsTs 指定路径上使用 new。static 为静态成员，method 和 property 需在对应 owner 实例上调用或读取。rust 为空代表没有直接等价的 Rust 成员。类型和绑定测试按 CLI 的 members 逐项核对。
 
 桌面合并 Worker 忙碌期间的待交付时钟。单次任务在调用前删除，同一周期任务最多保留一次待交付通知。混合组件同一快照内同延时的任务共用时钟，按注册顺序检查回调是否仍有效。离线预览通过有界通知通道等待 Worker 回复及同步 Web 请求，保留结算截止时间。取消信号可跨组件用于监听，组合信号只在有消费者时反向订阅源。卸载释放无消费者的超时，仍被其他监听器使用的信号继续传播。
+
+## Canvas 原生批量绘制
+
+标准方法仍同步返回。已取得 2D 上下文后，JS 和 TS 可通过原生扩展一次提交 1 至 128 条几何命令。
+
+~~~ts
+const canvas = document.getElementById("plot")
+if (canvas?.getContext("2d")) {
+  const ok = canvas.native.submitCanvas(["begin", {move:[0,0]}, {line:[10,10]}, "stroke"])
+}
+~~~
+
+命令范围见 CanvasStep。批次按顺序使用当前路径、样式和变换，绘制后至多同步场景一次。空批次、超限、非有限坐标或非法命令返回 false，在绘制前拒绝整批。成功后可立即读回。已有的 native.canvas 提交独立完整帧，返回异步票据，两种模式不能混用。
+
+Rust 的 WebElement::submit_canvas 接管 Vec<Paint>，一次跨线程请求。持有本地 Ruvis Canvas2D 的代码可用 ruvue::paint_canvas(&mut canvas, &commands) 借用切片，无需 VM、队列或复制命令。调用方负责同步到场景。

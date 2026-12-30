@@ -76,6 +76,29 @@ fn host(scope: &mut v8::PinScope, args: v8::FunctionCallbackArguments, mut ret: 
 }
 // The only upload copy is an owned snapshot. Never keep an isolate handle,
 // a borrowed JS slice or a mutable backing store across Host::invoke.
+fn paint(scope: &mut v8::PinScope, args: v8::FunctionCallbackArguments, mut ret: v8::ReturnValue) {
+    let ok = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        if args.length() < 3 || !args.get(0).is_string() {
+            return false;
+        }
+        let token = args.get(0).to_rust_string_lossy(scope);
+        let Some(port) = scope
+            .get_current_context()
+            .get_slot::<ruvue_runtime::app::CanvasPort>()
+        else {
+            return false;
+        };
+        port.paint(&token, args.length() as usize - 1, |i| {
+            let v = args.get(i as i32 + 1);
+            if !v.is_number() {
+                return None;
+            }
+            v.number_value(scope)
+        })
+    }))
+    .unwrap_or(false);
+    ret.set_bool(ok);
+}
 fn pixels(scope: &mut v8::PinScope, args: v8::FunctionCallbackArguments, mut ret: v8::ReturnValue) {
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         if !matches!(args.length(), 5 | 6) || !args.get(0).is_string() {
@@ -84,7 +107,7 @@ fn pixels(scope: &mut v8::PinScope, args: v8::FunctionCallbackArguments, mut ret
         let token = args.get(0).to_rust_string_lossy(scope);
         let port = scope
             .get_current_context()
-            .get_slot::<ruvue_runtime::app::PixelPort>()?;
+            .get_slot::<ruvue_runtime::app::CanvasPort>()?;
         let mut coords = [0.; 4];
         for (i, slot) in coords.iter_mut().enumerate() {
             let value = args.get(i as i32 + 1);
@@ -250,10 +273,15 @@ impl ScriptEngine for V8 {
                 .then_some(Ok(()))
         })
     }
-    fn register_pixels(&mut self, port: ruvue_runtime::app::PixelPort) -> Result<()> {
+    fn register_canvas(&mut self, port: ruvue_runtime::app::CanvasPort) -> Result<()> {
         self.run(|s| {
             let ctx = s.get_current_context();
             ctx.set_slot(Rc::new(port));
+            let draw = v8::Function::new(s, paint)?;
+            let name = v8::String::new(s, "__rvPaint")?;
+            if !ctx.global(s).set(s, name.into(), draw.into())? {
+                return None;
+            }
             let fun = v8::Function::new(s, pixels)?;
             let key = v8::String::new(s, "__rvPixels")?;
             ctx.global(s)

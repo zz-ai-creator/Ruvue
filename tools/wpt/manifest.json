@@ -193,6 +193,108 @@
       "path": "resources/testharness.js",
       "mode": "harness",
       "sha256": "7a108d7cfa98ac413ddb38f82fd509fb2037dfcc25ccf466567520cbb6bdf1fa"
+    },
+    {
+      "path": "html/canvas/element/drawing-rectangles-to-the-canvas/2d.clearRect.basic.html",
+      "mode": "canvas",
+      "sha256": "4d08dc4de3b128c14453f11784c54c6cfac14cb03e4ac20c23d35a7b3eece955",
+      "tests": 1
+    },
+    {
+      "path": "html/canvas/element/drawing-rectangles-to-the-canvas/2d.clearRect.negative.html",
+      "mode": "canvas",
+      "sha256": "d22c7ab44f43a825c64359827fb1b899afccb1ee1d16efc7be20d932a8296751",
+      "tests": 1
+    },
+    {
+      "path": "html/canvas/element/drawing-rectangles-to-the-canvas/2d.clearRect.nonfinite.html",
+      "mode": "canvas",
+      "sha256": "4be8158f9fc25c2b05d82223cc80ef056d52f7f63f734c35d6f8707b9f9a07e8",
+      "tests": 1
+    },
+    {
+      "path": "html/canvas/element/drawing-rectangles-to-the-canvas/2d.clearRect.path.html",
+      "mode": "canvas",
+      "sha256": "c6531a50687115a06a44bcc3d5912a0509c38c44e52edabddfaa7e36b55d60fe",
+      "tests": 1
+    },
+    {
+      "path": "html/canvas/element/drawing-rectangles-to-the-canvas/2d.clearRect.transform.html",
+      "mode": "canvas",
+      "sha256": "3a9aec047ea3bf10ccf79573c2941a9d8a47775b742c5af0cf4f3dcd4b33e0a7",
+      "tests": 1
+    },
+    {
+      "path": "html/canvas/element/drawing-rectangles-to-the-canvas/2d.clearRect.zero.html",
+      "mode": "canvas",
+      "sha256": "dcae0bbfa9699bde03ffc8722ca47dd9672729ec5be261af44e5a1ed12f521a2",
+      "tests": 1
+    },
+    {
+      "path": "html/canvas/element/drawing-rectangles-to-the-canvas/2d.fillRect.basic.html",
+      "mode": "canvas",
+      "sha256": "9a19f59d4992ea01014fd1eec471e66cbf293f57b07f34570e5af69a5f888273",
+      "tests": 1
+    },
+    {
+      "path": "html/canvas/element/drawing-rectangles-to-the-canvas/2d.fillRect.negative.html",
+      "mode": "canvas",
+      "sha256": "7a3422534cdb3ad6064fee7c373fa71b745c2f9b41d1670cfa1de3ba52fa4c75",
+      "tests": 1
+    },
+    {
+      "path": "html/canvas/element/drawing-rectangles-to-the-canvas/2d.fillRect.nonfinite.html",
+      "mode": "canvas",
+      "sha256": "85f1c066af65da06500376a7aaad06fc21dbc79db4dd234a9f4bbdd79619d9af",
+      "tests": 1
+    },
+    {
+      "path": "html/canvas/element/drawing-rectangles-to-the-canvas/2d.fillRect.path.html",
+      "mode": "canvas",
+      "sha256": "a1f228d7d14b9df4b5517da882bb956521afd66a0a10446bd90b265e80c52be5",
+      "tests": 1
+    },
+    {
+      "path": "html/canvas/element/drawing-rectangles-to-the-canvas/2d.fillRect.transform.html",
+      "mode": "canvas",
+      "sha256": "a8f6812e93236cf146c837358c57d8a6a5e3c0df9d96aef14075b875a18fa861",
+      "tests": 1
+    },
+    {
+      "path": "html/canvas/element/drawing-rectangles-to-the-canvas/2d.fillRect.zero.html",
+      "mode": "canvas",
+      "sha256": "1dc0e74bb9fa730cb78513ceecb074ab2349b29b0edd1338ff07a4e9d2253bca",
+      "tests": 1
+    },
+    {
+      "path": "html/canvas/element/drawing-rectangles-to-the-canvas/2d.strokeRect.basic.html",
+      "mode": "canvas",
+      "sha256": "2c2d28ccb9b64ea53b72867e1f97a9dc2c41b4a76c777302358f9d8cfdbbcbee",
+      "tests": 1
+    },
+    {
+      "path": "html/canvas/element/drawing-rectangles-to-the-canvas/2d.strokeRect.negative.html",
+      "mode": "canvas",
+      "sha256": "fc078df4072d6c59f4317a044a5e914a90b39cce0f448abda5a88ba20c97fbe4",
+      "tests": 1
+    },
+    {
+      "path": "html/canvas/element/drawing-rectangles-to-the-canvas/2d.strokeRect.nonfinite.html",
+      "mode": "canvas",
+      "sha256": "6d40425e244a1173c98390613e3657d4d83f1121d89f3562e72b173356998fc7",
+      "tests": 1
+    },
+    {
+      "path": "html/canvas/element/drawing-rectangles-to-the-canvas/2d.strokeRect.path.html",
+      "mode": "canvas",
+      "sha256": "4d0249046855d2d04bb97d87654f1c1250f9885d530c5322f47b844c6ba18e02",
+      "tests": 1
+    },
+    {
+      "path": "html/canvas/element/drawing-rectangles-to-the-canvas/2d.strokeRect.transform.html",
+      "mode": "canvas",
+      "sha256": "e11813cc4be4bbf8972d32e0f659f6b620ccd690d168941db285b230f6af404f",
+      "tests": 1
     }
   ]
 }

@@ -261,3 +261,32 @@ fn unsubscribe_cancels_a_pending_once_delivery() {
     assert!(!host.unsubscribe(9));
     assert!(host.take_events(&[9]).0.is_empty());
 }
+
+#[test]
+fn canvas_packet_moves_once_and_invalid_suffix_never_wakes_ui() {
+    let host = Host::default();
+    host.present(Viewport::default());
+    let element = host.node(7);
+    let (send, recv) = std::sync::mpsc::channel();
+    host.wake_ui(move || send.send(()).unwrap());
+    let batch = vec![Paint::FillRect([0., 0., 1., 1.]); 128];
+    let address = batch.as_ptr();
+    assert!(!element.submit_canvas(vec![Paint::Begin, Paint::Rotate(f32::NAN)]));
+    assert!(recv.try_recv().is_err());
+    std::thread::scope(|scope| {
+        scope.spawn(move || assert!(element.submit_canvas(batch)));
+        recv.recv_timeout(std::time::Duration::from_secs(2))
+            .unwrap();
+        assert!(host.service_web(|id, op| {
+            assert_eq!(id, 7);
+            let WebOp::ContextBatch(batch) = op else {
+                panic!("expected one geometry packet")
+            };
+            let commands = batch.into_commands();
+            assert_eq!(commands.len(), 128);
+            assert_eq!(commands.as_ptr(), address);
+            WebValue::Bool(true)
+        }));
+    });
+    assert!(recv.try_recv().is_err());
+}

@@ -216,15 +216,32 @@ mod blob_hex {
     }
 }
 
-/// Dedicated ImageData transport. Only owned bytes cross the worker boundary.
+/// Numeric commands and ImageData. Only owned Rust values cross the worker boundary.
 /// Trial revisions cannot read or mutate the live canvas.
 #[doc(hidden)]
-pub struct PixelPort {
+pub struct CanvasPort {
     pub(crate) host: Host,
     pub(crate) trial: std::rc::Rc<std::cell::Cell<bool>>,
 }
 
-impl PixelPort {
+impl CanvasPort {
+    /// Read only primitive numbers. Never retain VM views across a UI request.
+    pub fn paint(&self, token: &str, len: usize, read: impl FnMut(usize) -> Option<f64>) -> bool {
+        if self.trial.get() {
+            return false;
+        }
+        let Ok(target) = token.parse::<u64>() else {
+            return false;
+        };
+        if target == 0 {
+            return false;
+        }
+        let Some(op) = decode_paint(len, read) else {
+            return false;
+        };
+        matches!(self.host.invoke(target, op), WebValue::Bool(true))
+    }
+
     pub fn transfer(
         &self,
         token: &str,

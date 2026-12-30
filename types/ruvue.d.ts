@@ -79,7 +79,11 @@ declare module "ruvue/host" {
   export type HostData = FrameReport | {key:number,index:number,offset:number,height:number,mounted:boolean}
     | {address:Pair,label:string,mounted:boolean,selection:[Pair,Pair]|null,frozen:Pair,tracks:Pair}
     | {hit:Pair|null} | MotionSample | InputEvent[] | DrawingResult | {frame:number}
+  export type CanvasStep = Extract<Paint, "begin" | "close" | "fill" | "stroke"
+    | {fillRect:Rect} | {strokeRect:Rect} | {clearRect:Rect} | {rect:Rect}
+    | {move:Pair} | {line:Pair} | {translate:Pair} | {scale:Pair} | {rotate:number}>
   export interface NativeElement {
+    submitCanvas(commands: readonly CanvasStep[]): boolean
     announce(value: [string,boolean]): string | null
     canvas(value: Paint[]): string | null
     collection(value: Collection): string | null

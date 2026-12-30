@@ -18,51 +18,7 @@ fn canvas(size: [u32; 2], scale: f32, commands: &[app::Paint]) -> Result<ui::Can
     for cmd in commands {paint(&mut c,cmd,scale)?}
     Ok(c)
 }
-fn paint(c:&mut ui::Canvas2D,cmd:&app::Paint,scale:f32)->Result<(),ui::Error>{
-    use app::Paint::*;
-    use ui::canvas::{Brush, FillRule};
-        match cmd {
-            Reset => {c.reset();c.scale(scale,scale);}
-            ResetTransform => {c.reset_transform();c.scale(scale,scale);}
-            SetTransform(m)|Transform(m)=>{
-                if matches!(cmd,SetTransform(_)){c.reset_transform();c.scale(scale,scale);}
-                let [a,b,d,e,x,y]=*m;
-                c.transform(ui::Matrix::from_row(a,b,d,e,x,y))
-            }
-            SetLineDash(d)=>c.set_line_dash(d,0.)?,
-            ArcTo(a,b,r)=>c.arc_to(*a,*b,*r)?,
-            Ellipse(p,r,t,a,b,ccw)=>c.ellipse(*p,*r,*t,*a,*b,*ccw)?,
-            RoundRect(b,r)=>c.round_rect(*b,*r)?,
-            Save => c.save(),
-            Restore => c.restore(),
-            Translate([x, y]) => c.translate(*x, *y),
-            Scale([x, y]) => c.scale(*x, *y),
-            Rotate(r) => c.rotate(*r),
-            Alpha(a) => c.state.alpha = *a,
-            FillColor(rgba) => c.state.fill = Brush::Solid(*rgba),
-            StrokeColor(rgba) => c.state.stroke = Brush::Solid(*rgba),
-            LineWidth(w) => c.state.line.width = *w,
-            FillRect(r) => c.fill_rect(*r),
-            StrokeRect(r) => c.stroke_rect(*r),
-            ClearRect(r) => c.clear_rect(*r),
-            Begin => c.begin_path(),
-            Close => c.close_path(),
-            Move([x, y]) => c.move_to(*x, *y),
-            Line([x, y]) => c.line_to(*x, *y),
-            Rect(r) => c.rect(*r),
-            Arc(p, r, a, b, ccw) => c.arc(*p, *r, *a, *b, *ccw)?,
-            Quadratic(a, b) => c.quadratic_curve_to(*a, *b),
-            Cubic(a, b, d) => c.bezier_curve_to(*a, *b, *d),
-            Fill => c.fill(FillRule::Winding),
-            FillEvenOdd => c.fill(FillRule::EvenOdd),
-            ClipEvenOdd => c.clip(FillRule::EvenOdd),
-            Stroke => c.stroke(),
-            Clip => c.clip(FillRule::Winding),
-            FillText(t, p) => c.fill_text(t, *p),
-            StrokeText(t, p) => c.stroke_text(t, *p),
-        }
-    Ok(())
-}
+ruvue_runtime::canvas_painter!(paint,ui);
 impl Art {
     fn sync(&mut self, s: &mut Scene) -> Result<Option<Data>, String> {
         let err = |e| format!("{e:?}");
@@ -377,7 +333,7 @@ impl Ports{
                 else {format!("rgba({r}, {g}, {b}, {:.3})", f64::from(*a)/255.)}))
         }else{None}
     }
-    pub(super) fn context(&mut self,s:&mut Scene,h:Handle,instance:u64,cmd:Option<app::Paint>)->Option<()>{
+    pub(super) fn context(&mut self,s:&mut Scene,h:Handle,instance:u64,commands:impl IntoIterator<Item=app::Paint>)->Option<()>{
         let slot=self.slots.entry(instance).or_default();
         if slot.art.is_none(){
             let [_,_,w,height]=s.layout_bounds(h).ok()??;
@@ -386,9 +342,10 @@ impl Ports{
         }
         let a=slot.art.as_mut()?;
         let c=a.context.as_mut()?;
-        if let Some(cmd)=cmd{
+        let mut dirty=false;
+        for cmd in commands{
             let mut depth=a.saved.len() as i32;
-            if matches!(cmd,app::Paint::Restore)&&depth==0{return Some(())}
+            if matches!(cmd,app::Paint::Restore)&&depth==0{continue}
             if !cmd.validate(&mut depth,&mut 0){return None}
             if let app::Paint::SetLineDash(d)=&cmd{
                 c.set_line_dash(d,a.dash.1).ok()?;
@@ -408,9 +365,10 @@ impl Ports{
                 }
             }
             if matches!(cmd,app::Paint::Reset|app::Paint::FillRect(_)|app::Paint::StrokeRect(_)|app::Paint::ClearRect(_)|app::Paint::Fill|app::Paint::FillEvenOdd|app::Paint::Stroke|app::Paint::FillText(..)|app::Paint::StrokeText(..)){
-                c.sync(s,a.host).ok()?;
+                dirty=true;
             }
         }
+        if dirty{c.sync(s,a.host).ok()?;}
         Some(())
     }
 }

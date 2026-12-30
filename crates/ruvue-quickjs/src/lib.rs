@@ -115,7 +115,7 @@ fn snapshot(input: &Js<'_>, len: usize) -> Option<Vec<u8>> {
     Some(data)
 }
 
-fn pixel_request(port: &ruvue_runtime::app::PixelPort, args: &[Js<'_>]) -> Option<Vec<u8>> {
+fn pixel_request(port: &ruvue_runtime::app::CanvasPort, args: &[Js<'_>]) -> Option<Vec<u8>> {
     if !matches!(args.len(), 5 | 6) {
         return None;
     }
@@ -129,7 +129,25 @@ fn pixel_request(port: &ruvue_runtime::app::PixelPort, args: &[Js<'_>]) -> Optio
     })
 }
 
-fn install_pixels<'js>(c: Ctx<'js>, port: ruvue_runtime::app::PixelPort) -> Result<()> {
+fn install_canvas<'js>(c: Ctx<'js>, port: ruvue_runtime::app::CanvasPort) -> Result<()> {
+    let port = std::rc::Rc::new(port);
+    let drawing = port.clone();
+    let paint = Function::new(c.clone(), move |args: Rest<Js<'js>>| {
+        let Some(token) = args
+            .0
+            .first()
+            .and_then(|v| v.as_string())
+            .and_then(|s| s.to_string().ok())
+        else {
+            return false;
+        };
+        drawing.paint(&token, args.0.len() - 1, |i| args.0[i + 1].as_number())
+    })
+    .map_err(error)?;
+    c.globals()
+        .set("__rvPaint", paint)
+        .catch(&c)
+        .map_err(error)?;
     let fun = Function::new(c.clone(), move |ctx: Ctx<'js>, args: Rest<Js<'js>>| {
         match pixel_request(&port, &args.0) {
             // Keep the VM's 32 MiB allocation limit effective. External
@@ -177,8 +195,8 @@ impl ScriptEngine for QuickJs {
                 .map_err(error)
         })
     }
-    fn register_pixels(&mut self, port: ruvue_runtime::app::PixelPort) -> Result<()> {
-        self.with(|c| install_pixels(c, port))
+    fn register_canvas(&mut self, port: ruvue_runtime::app::CanvasPort) -> Result<()> {
+        self.with(|c| install_canvas(c, port))
     }
     fn register(&mut self, name: &str, f: HostFunction) -> Result<()> {
         self.with(|c| install(c, name, f))

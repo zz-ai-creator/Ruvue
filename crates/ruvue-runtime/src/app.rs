@@ -340,7 +340,7 @@ impl Host {
         engine: &mut dyn crate::ScriptEngine,
         trial: std::rc::Rc<std::cell::Cell<bool>>,
     ) -> crate::Result<()> {
-        engine.register_pixels(PixelPort {
+        engine.register_canvas(CanvasPort {
             host: self.clone(),
             trial: trial.clone(),
         })?;

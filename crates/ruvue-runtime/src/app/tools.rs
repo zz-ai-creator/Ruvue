@@ -238,6 +238,73 @@ impl Motion {
     }
 }
 
+// The facade and generated hosts share one Ruvis dispatcher. The runtime
+// itself stays independent of the renderer and its feature graph.
+#[doc(hidden)]
+#[macro_export]
+macro_rules! canvas_painter {
+    ($name:ident, $ui:ident) => {
+        fn $name(
+            c: &mut $ui::Canvas2D,
+            cmd: &$crate::app::Paint,
+            scale: f32,
+        ) -> Result<(), $ui::Error> {
+            use $crate::app::Paint::*;
+            use $ui::canvas::{Brush, FillRule};
+            match cmd {
+                Reset => {
+                    c.reset();
+                    c.scale(scale, scale);
+                }
+                ResetTransform => {
+                    c.reset_transform();
+                    c.scale(scale, scale);
+                }
+                SetTransform(m) | Transform(m) => {
+                    if matches!(cmd, SetTransform(_)) {
+                        c.reset_transform();
+                        c.scale(scale, scale);
+                    }
+                    let [a, b, d, e, x, y] = *m;
+                    c.transform($ui::Matrix::from_row(a, b, d, e, x, y))
+                }
+                SetLineDash(d) => c.set_line_dash(d, 0.)?,
+                ArcTo(a, b, r) => c.arc_to(*a, *b, *r)?,
+                Ellipse(p, r, t, a, b, ccw) => c.ellipse(*p, *r, *t, *a, *b, *ccw)?,
+                RoundRect(b, r) => c.round_rect(*b, *r)?,
+                Save => c.save(),
+                Restore => c.restore(),
+                Translate([x, y]) => c.translate(*x, *y),
+                Scale([x, y]) => c.scale(*x, *y),
+                Rotate(r) => c.rotate(*r),
+                Alpha(a) => c.state.alpha = *a,
+                FillColor(rgba) => c.state.fill = Brush::Solid(*rgba),
+                StrokeColor(rgba) => c.state.stroke = Brush::Solid(*rgba),
+                LineWidth(w) => c.state.line.width = *w,
+                FillRect(r) => c.fill_rect(*r),
+                StrokeRect(r) => c.stroke_rect(*r),
+                ClearRect(r) => c.clear_rect(*r),
+                Begin => c.begin_path(),
+                Close => c.close_path(),
+                Move([x, y]) => c.move_to(*x, *y),
+                Line([x, y]) => c.line_to(*x, *y),
+                Rect(r) => c.rect(*r),
+                Arc(p, r, a, b, ccw) => c.arc(*p, *r, *a, *b, *ccw)?,
+                Quadratic(a, b) => c.quadratic_curve_to(*a, *b),
+                Cubic(a, b, d) => c.bezier_curve_to(*a, *b, *d),
+                Fill => c.fill(FillRule::Winding),
+                FillEvenOdd => c.fill(FillRule::EvenOdd),
+                ClipEvenOdd => c.clip(FillRule::EvenOdd),
+                Stroke => c.stroke(),
+                Clip => c.clip(FillRule::Winding),
+                FillText(t, p) => c.fill_text(t, *p),
+                StrokeText(t, p) => c.stroke_text(t, *p),
+            }
+            Ok(())
+        }
+    };
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

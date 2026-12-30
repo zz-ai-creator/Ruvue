@@ -13,6 +13,9 @@ mod tests;
 pub use listeners::*;
 mod canvas;
 pub use canvas::*;
+mod canvas_batch;
+pub use canvas_batch::CanvasBatch;
+use canvas_batch::decode_paint;
 mod effects;
 mod observation;
 pub use effects::*;
@@ -293,6 +296,10 @@ impl WebElement {
     }
     pub fn draw(&self, batch: Vec<Draw>) -> Option<u64> {
         self.native(NativeOp::Drawing(batch))
+    }
+    /// Synchronously append validated geometry to the current 2D context.
+    pub fn submit_canvas(&self, batch: Vec<Paint>) -> bool {
+        CanvasBatch::new(batch).is_some_and(|batch| self.test(WebOp::ContextBatch(batch)))
     }
     pub fn paint(&self, batch: Vec<Paint>) -> Option<u64> {
         self.native(NativeOp::Canvas(batch))

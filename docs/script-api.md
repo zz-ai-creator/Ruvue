@@ -54,3 +54,9 @@ During a synchronous listener, `getAttribute` and `hasAttribute` read the latest
 [Layout observations](layout-events.md) covers JavaScript and TypeScript. Both can select content, border or device-pixel content boxes, use a local element as an intersection root and apply positive or negative margins. Check for optional measurements before using them.
 
 For detailed limits on matrices, observers, animation and canvas operations see the [implementation notes in Chinese](script-api.zh-CN.md).
+
+## Native Canvas batches
+
+Standard calls remain synchronous. After acquiring a 2D context, JS and TS can call canvas.native.submitCanvas(["begin", {move:[0,0]}, {line:[10,10]}, "stroke"]). The extension accepts 1 to 128 CanvasStep entries. Commands share the current state and path, execute in order and synchronize the scene at most once. Invalid commands, nonfinite coordinates and invalid counts return false before drawing. A successful call allows immediate readback. The separate native.canvas full-frame ticket API cannot be mixed with a 2D context.
+
+Rust WebElement::submit_canvas moves a Vec<Paint> in one request. For a caller-owned Ruvis Canvas2D, ruvue::paint_canvas borrows a slice and draws directly without a VM or queue. The caller controls scene synchronization.
