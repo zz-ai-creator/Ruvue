@@ -127,6 +127,8 @@ Even if the parent declines the update, `changed` receives the requested value. 
 
 Use `:value.prop` on a text input or textarea to assign the DOM value explicitly after input listeners have run. A different value places the caret at the end. Echoes keep the current selection. Preedit remains local. Use `:value` or `v-model` for native reconciliation.
 
+When a non-composing keydown handler changes a directly bound scalar, the editor publishes the changed value and bound numeric ARIA state before the default key action. Row-local bindings use the normal update cycle.
+
 The running editor preserves normal history when confirmed. Corrections map the selection to grapheme boundaries. Rejection restores the selection and both history stacks from before the local batch. A different external value starts a fresh history when there is no pending edit. IME preedit stays local. See the [working fixture](../apps/cli/tests/fixtures/rust/controlled/App.rv).
 
 ## Rust component roots

@@ -15,6 +15,7 @@
 | `selected_overlay_candidate` | `selectedOverlayCandidate` | Ruvue 宿主扩展。布局后返回最近可见的有序候选，读取从零开始的索引、物理侧和移动前的对齐方式。可为空。见[弹层定位](language.zh-CN.md)。 |
 | `overlay_geometry` | `overlayGeometry` | 返回最近可见布局的有效锚点、移位后的弹层框和物理侧。两框均使用像素吸附前的视口 CSS 坐标，未布局或已关闭时为空。 |
 | scroll_width | scrollWidth | 只读，按最近布局返回整数 CSS 像素，包含内边距与横向溢出。已挂载但无布局盒时为 0，渲染器无法提供测量时为 None 或 null。 |
+| scroll_height | scrollHeight | 只读，按最近布局返回整数 CSS 像素，包含内边距与纵向溢出。已挂载但无布局盒时为 0，渲染器无法提供测量时为 None 或 null。 |
 | focus、active_element | focus、activeElement | UI 线程执行后返回布尔值，焦点从 Scene 读取 |
 | scroll_to、scroll_by、scroll_into_view | scrollTo、scrollBy、scrollIntoView | 逻辑像素，位置用 scrollLeft 和 scrollTop，支持 block、inline、behavior，默认 start、nearest、auto。同帧重复操作按当前偏移校正已呈现的几何。完全裁剪时默认调用回退到逐层显示最近边缘，无法保证 start 对齐，平滑或需要其他精确对齐时可能返回 false |
 | set_selection_range、selection、select | setSelectionRange、selectionStart / End、select | UTF-16，脚本设置的方向保留至选区端点发生可观察变化，密码输入限制读取 |

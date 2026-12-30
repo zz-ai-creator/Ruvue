@@ -56,8 +56,8 @@ for name, required in {
 # Lock the complete transitive declaration surface, including standalone
 # EventTarget and its use in event fields. Normalize CRLF before comparison.
 for name, digest in {
-    # E12, ordered placement, resolved popup geometry and zIndexAuto.
-    "ruvue": "229dc98c09b52aec5e53e3f0fa99dca5728cbfda2762e96fab5a4ed76fe051e3",
+    # E12, ordered placement, resolved popup geometry, zIndexAuto and read-only scrollHeight.
+    "ruvue": "97bc98be04b198f9f4f410aa307cda374a55af3209a89ce7b6a946ec591ae5a1",
     "dispatch": "a14ed294a32c713c0de7e3ab43f43ec7feda1e58b4ea406360def452428196a3",
     "events": "f44447f548405bd52614fc4c160f42de7dfe751518fd3772970ba9f6756dab33",
 }.items():

@@ -105,6 +105,7 @@ enum Payload {
 }
 #[doc(hidden)]
 pub struct Frame {
+    pub(crate) editor_slots: Option<(u64, usize, Option<usize>)>,
     pub(crate) render_slots: Option<(std::sync::Arc<[usize]>, usize)>,
     pub(crate) identity: u64,
     payload: Payload,
@@ -288,6 +289,7 @@ impl Router {
             _ => Payload::None,
         };
         Frame {
+            editor_slots: None,
             render_slots: e
                 .select_render
                 .as_ref()
@@ -337,6 +339,13 @@ impl Drop for Scope {
     }
 }
 impl Frame {
+    /// Track explicit live properties of the dispatch target. Only the host
+    /// knows which scalar bindings belong to this mounted editor.
+    #[doc(hidden)]
+    pub fn watch_editor(&mut self, target: u64, value: usize, now: Option<usize>) {
+        self.editor_slots = Some((target, value, now));
+    }
+
     // Only terminal click and input notifications can enter the ordered worker queue.
     pub(crate) fn notification_bytes(&self) -> Option<usize> {
         if !matches!(

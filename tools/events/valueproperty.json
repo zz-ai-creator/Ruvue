@@ -33,5 +33,14 @@
   {"key":"Shift+ArrowRight"},
   {"type":"z"},
   {"assertVisible":"Input AzCD"},
-  {"assertSelection":{"label":"Rewrite","display":"AZCD","caret":4}}
+  {"assertSelection":{"label":"Rewrite","display":"AZCD","caret":4}},
+  {"click":"Step"},
+  {"key":"Home"},
+  {"key":"Shift+ArrowRight"},
+  {"key":"PageDown"},
+  {"assertVisible":"Key AZCD 0 1"},
+  {"assertSelection":{"label":"Step","display":"AZCD","text":"A"}},
+  {"key":"ArrowUp"},
+  {"assertVisible":"Key changed 7 7"},
+  {"assertSelection":{"label":"Step","display":"changed","caret":0}}
 ]

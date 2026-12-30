@@ -51,6 +51,7 @@ pub struct RendererFeatures {
     pub inline_prefix_sources: bool,
     pub client_size: bool,
     pub scroll_width: bool,
+    pub scroll_height: bool,
     pub scroll_navigation: bool,
     pub modal_restore_focus: bool,
     pub tab_origin: bool,
@@ -930,6 +931,12 @@ impl RendererFeatures {
                 "scene.scroll_width(h).ok().map(|width| width.unwrap_or(0.).round() as f64)",
             ));
         }
+        if self.scroll_height && source.contains("/* @scroll_height */ { let _=(scene,h); None }") {
+            source = Cow::Owned(source.replace(
+                "/* @scroll_height */ { let _=(scene,h); None }",
+                "scene.scroll_height(h).ok().map(|height| height.unwrap_or(0.).round() as f64)",
+            ));
+        }
         if self.composing_key_decision && source.contains("/* @composing_key_decision */") {
             source = Cow::Owned(source.replace(
                 "/* @composing_key_decision */ !self.scene.route_key(event)",
@@ -1296,6 +1303,8 @@ fn standard_input_host(source: &str, features: RendererFeatures) -> String {
                     .map_or(V::Missing,|size|V::Number(size[usize::from(matches!(op,W::ClientHeight|W::OffsetHeight))].round().into())),
                 W::ScrollWidth=>document.borrow().element(target)
                     .and_then(|el|tree.upgrade()?.scroll_width(el)).map_or(V::Missing,V::Number),
+                W::ScrollHeight=>document.borrow().element(target)
+                    .and_then(|el|tree.upgrade()?.scroll_height(el)).map_or(V::Missing,V::Number),
                 W::OverlayGeometry=>document.borrow().element(target)
                     .and_then(|el|tree.upgrade()?.overlay_geometry(el)).map_or(V::Missing,V::Geometry),
                 W::SelectedOverlayCandidate=>document.borrow().element(target)

@@ -102,6 +102,7 @@ class WebElement {
     set scrollTop(value){this.scrollTo({top:value})}
     set scrollLeft(value){this.scrollTo({left:value})}
     get scrollWidth(){return web(tokenOf(this),"scrollWidth")}
+    get scrollHeight(){return web(tokenOf(this),"scrollHeight")}
     get offsetWidth(){return web(tokenOf(this),"offsetWidth")}
     get offsetHeight(){return web(tokenOf(this),"offsetHeight")}
     get scrollTop(){return this.#eventField("scrollTop",()=>web(tokenOf(this),"scrollTop"))}

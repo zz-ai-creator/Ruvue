@@ -226,7 +226,17 @@ fn activate_form_button(forms:&FormTargets,id:u64,tree:&standard_input::InputTre
     };
     nav.borrow_mut().pending.push(Route::Form(target.button,accepted));
 }
-fn dispatch_listener(router:&ruvue_runtime::events::Router,ctx:&ruvue_runtime::events::Context<'_>,queue:&std::cell::RefCell<Vec<RoutedCall>>,port:Option<&ruvue_runtime::ListenerPort>,event:&str,row:&str,notification:bool,mut values:Vec<ruvue_runtime::Value>){
+fn editor_projection(spec:&Template,instance:u64)->Option<(u64,usize,Option<usize>)>{
+    if !spec.value_property{return None}
+    // Only direct bindings have a scalar slot. Row-local fields follow the
+    // ordinary list publication and keep their identity checks.
+    let bindings=&/* @projection_slots */SLOTS;
+    let slot=|name:&str| bindings.iter().position(|n| *n==name);
+    let value=slot(spec.editor?)?;
+    let now=spec.value_now.and_then(|(dynamic,name)| if dynamic{slot(name)}else{None});
+    Some((instance,value,now))
+}
+fn dispatch_listener(router:&ruvue_runtime::events::Router,ctx:&ruvue_runtime::events::Context<'_>,queue:&std::cell::RefCell<Vec<RoutedCall>>,port:Option<&ruvue_runtime::ListenerPort>,event:&str,row:&str,notification:bool,mut values:Vec<ruvue_runtime::Value>,editor:Option<(u64,usize,Option<usize>)>){
     use ruvue_runtime::Value as V;
     let active=event.starts_with("rvOnLive");
     // A script parent in a Rust host resolves the same mounted elements as
@@ -244,7 +254,13 @@ fn dispatch_listener(router:&ruvue_runtime::events::Router,ctx:&ruvue_runtime::e
             queue.borrow_mut().push(RoutedCall::Notification(method.into(),args,Box::new(router.listener_frame(ctx))));
             return;
         }
-        let result=port.invoke(router.listener_frame(ctx),method,args);
+        let mut frame=router.listener_frame(ctx);
+        if ctx.current_target==ctx.target() && ctx.event.kind()==ruvue_runtime::events::Kind::Keydown
+            && matches!(ctx.event.data(),ruvue_runtime::events::Data::Keyboard(k) if !k.is_composing)
+            && let Some((id,slot,now))=editor {
+            frame.watch_editor(id,slot,now);
+        }
+        let result=port.invoke(frame,method,args);
         if let Ok(decision)=&result {decision.apply(ctx);}
         queue.borrow_mut().push(RoutedCall::Listener(result.map(|_|())));
     } else {
@@ -848,6 +864,7 @@ impl Live {
                     }
                 }).map_err(|e|format!("Select model: {e:?}"))?;
             }
+            let editor_slots=editor_projection(spec,m.instance);
             // @seed_selection
             state.hooks.template(tree,scene,m,el,true,observe_scroll)?;
             let mut drop_target=false;
@@ -902,7 +919,7 @@ impl Live {
                     if let Some(version)=&version{values.extend([V::String(version.clone()),V::String(row.clone())]);}
                     if !project_native_fields(router,ctx,Some(event),&mut values){return}
                     if ctx.target()==el && ctx.event.kind()==Kind::Input && let Some(tree)=input_tree.as_ref().and_then(|t|t.upgrade()){tree.handled_edit(ctx.target());}
-                    dispatch_listener(router,ctx,&queue,port.as_ref(),event,&row,notification,values);
+                    dispatch_listener(router,ctx,&queue,port.as_ref(),event,&row,notification,values,editor_slots);
                     if let Some(tree)=focus_tree.upgrade(){tree.publish_focus(&pending_focus,ctx.event.kind());}
                 }).map_err(|e|format!("Listener: {e:?}"))?;
                 // @script_site
@@ -922,6 +939,7 @@ impl Live {
         for (key,m) in dynamic_targets {
             let spec=&self.specs[key.0];
             let Some(el)=tree.element(m.handle) else{continue};
+            let editor_slots=editor_projection(spec,m.instance);
             let mut names=m.versions[spec.standard.len()..].iter().flatten();
             let mut drop_target=false;
             for (i,&(name,event,_)) in spec.standard.iter().enumerate(){
@@ -957,7 +975,7 @@ impl Live {
                     if let Some(version)=&version{values.extend([V::String(version.clone()),V::String(row.clone())]);}
                     if (/* @script_payload */true || event.starts_with("rvOnScriptDynamic"))
                         && !project_native_fields(router,ctx,Some(event),&mut values){return}
-                    dispatch_listener(router,ctx,&queue,port.as_ref(),event,&row,false,values);
+                    dispatch_listener(router,ctx,&queue,port.as_ref(),event,&row,false,values,editor_slots);
                     if let Some(tree)=focus_tree.upgrade(){tree.publish_focus(&pending_focus,ctx.event.kind());}
                 }).map_err(|e|format!("Dynamic listener at byte {}: {}",e.byte,e.reason))?;
                 if kind==Kind::Resize && state.resize.is_none(){state.resize=Some((el,None));}

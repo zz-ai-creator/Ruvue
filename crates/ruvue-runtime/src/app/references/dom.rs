@@ -93,6 +93,14 @@ impl WebElement {
             None
         }
     }
+    /// CSSOM View scrolling area height in whole CSS pixels.
+    pub fn scroll_height(&self) -> Option<u32> {
+        if let WebValue::Number(n) = self.call(WebOp::ScrollHeight) {
+            Some(n as u32)
+        } else {
+            None
+        }
+    }
     pub fn client_width(&self) -> Option<u32> {
         if let WebValue::Number(n) = self.call(WebOp::ClientWidth) {
             Some(n as u32)

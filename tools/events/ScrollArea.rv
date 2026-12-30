@@ -1,0 +1,32 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { status: String, large: bool }
+impl State {
+    fn measure(&mut self, tasks: &mut Tasks<Self>) {
+        let doc = tasks.host().document();
+        let area = doc.get_element_by_id("box").unwrap();
+        let hidden = doc.get_element_by_id("hidden").unwrap();
+        self.status = format!("{}/{}/{}/{}", area.scroll_width().unwrap(),
+            area.scroll_height().unwrap(), hidden.scroll_width().unwrap(),
+            hidden.scroll_height().unwrap());
+    }
+    fn change(&mut self) { self.large = !self.large; }
+}
+</script>
+<template>
+  <window width="400px" height="300px">
+    <div id="box" class="sample" :class="{ large:large }">
+      <div class="tile"/>
+    </div>
+    <div id="hidden" class="hidden"><div class="tile"/></div>
+    <button @click="measure()">Measure</button>
+    <button @click="change()">Change</button>
+    <text>Size {{ status }}!</text>
+  </window>
+</template>
+<style>
+.sample { display:flex; flex-direction:column; width:80px; height:32px; padding:0; border:2px solid black; box-sizing:border-box; overflow:hidden; }
+.sample.large { width:180px; height:102px; }
+.tile { width:128px; height:64px; flex-shrink:0; }
+.hidden { display:none; }
+</style>

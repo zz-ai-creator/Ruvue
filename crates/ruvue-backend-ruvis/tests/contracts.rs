@@ -3785,6 +3785,64 @@ fn nested_flex_span_preserves_conditional_text_items() {
 }
 
 #[test]
+fn nested_grid_span_preserves_conditional_text_items() {
+    use ruvue_backend_ruvis::{RendererFeatures, compile_for_renderer};
+    let project = Project::new("nested-grid-span");
+    let source = r#"<script setup>const show = ref(true); const title = ref("Title")</script>
+<template><window><button><span class="stack"><span class="label">{{ title }}</span><span class="reserve" v-if="show" aria-hidden="true" :inert="true">{{ title }}</span></span></button></window></template>
+<style scoped>
+button { display:flex }
+.stack { display:grid;grid-template-columns:auto;grid-template-rows:auto }
+.label, .reserve { grid-column:1;grid-row:1 }
+.reserve { visibility:hidden;font-weight:600 }
+</style>"#;
+    let entry = project.0.join("App.rv");
+    let compile = || {
+        compile_for_renderer(
+            &entry,
+            false,
+            None,
+            false,
+            false,
+            RendererFeatures {
+                visibility: true,
+                ..Default::default()
+            },
+        )
+    };
+    for display in ["grid", "inline-grid"] {
+        project.write(
+            "App.rv",
+            &source.replace("display:grid", &format!("display:{display}")),
+        );
+        let app = compile().unwrap();
+        let ir = app
+            .development_ir("quickjs", "software", "inspect")
+            .unwrap();
+        let nodes = ir["nodes"].as_array().unwrap();
+        assert_eq!(nodes.len(), 5);
+        let style = |i: usize| &ir["styles"][nodes[i]["styles"][0].as_u64().unwrap() as usize];
+        assert_eq!(style(2)["layout"]["display"], "Grid");
+        for i in [3, 4] {
+            assert_eq!(style(i)["layout"]["grid_column.start"], "line(1)");
+            assert_eq!(style(i)["layout"]["grid_row.start"], "line(1)");
+            assert_eq!(
+                nodes[i]["bindings"]["runs"],
+                serde_json::json!([[1, "title"]])
+            );
+        }
+    }
+    // A nested phrasing run still cannot own independent element attributes.
+    project.write("App.rv", &source.replace("display:grid", "display:inline"));
+    let error = compile().err().unwrap();
+    assert!(
+        error.message.contains("static classes"),
+        "{}",
+        error.message
+    );
+}
+
+#[test]
 fn scoped_slot_binding_preserves_lexical_ownership() {
     let p = Project::new("rust-scoped-slot");
     p.write(

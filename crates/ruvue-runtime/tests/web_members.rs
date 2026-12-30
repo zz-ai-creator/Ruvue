@@ -158,6 +158,7 @@ fn registered_members() {
     let _ = WebElement::remove_event_listener;
     let _ = WebElement::required;
     let _ = WebElement::scroll_by;
+    let _ = WebElement::scroll_height;
     let _ = WebElement::scroll_into_view;
     let _ = WebElement::scroll_left;
     let _ = WebElement::scroll_to;

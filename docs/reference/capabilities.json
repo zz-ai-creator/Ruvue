@@ -14279,6 +14279,7 @@
       },
       "properties": [
         "scrollWidth",
+        "scrollHeight",
         "scrollTop",
         "scrollLeft",
         "readOnly",
@@ -14354,7 +14355,6 @@
         "blur",
         "clientWidth",
         "clientHeight",
-        "scrollHeight",
         "createElement",
         "appendChild",
         "removeChild",

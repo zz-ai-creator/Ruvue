@@ -158,7 +158,8 @@ fn intern(queries: &mut Vec<Query>, q: Query, byte: usize) -> Result<usize, (usi
 }
 fn bind_chain(
     root: &UiNode,
-    rule: &StyleRule,
+    byte: usize,
+    scope: Option<usize>,
     path: &str,
     queries: &mut Vec<Query>,
 ) -> Result<String, (usize, String)> {
@@ -169,12 +170,12 @@ fn bind_chain(
             .next()
             .and_then(|v| v.parse::<usize>().ok())
             .filter(|kind| (18..=29).contains(kind))
-            .ok_or_else(|| (rule.byte, "Invalid relative path".into()))?;
+            .ok_or_else(|| (byte, "Invalid relative path".into()))?;
         let q = Query {
             kind,
             dependency: 0,
             source: normalize(&step.replacen(",*,", ",1,", 1)),
-            scope: rule.scope,
+            scope,
         };
         if !available(root, &q) {
             return Ok(format!("@absent(@chain({path}))"));
@@ -186,7 +187,7 @@ fn bind_chain(
         if let Some(id) = index {
             link.dependency = 1usize << (21 + id);
         }
-        index = Some(intern(queries, link, rule.byte)?);
+        index = Some(intern(queries, link, byte)?);
     }
     Ok(format!("@rel{}(@chain({path}))", index.unwrap()))
 }
@@ -218,7 +219,18 @@ pub(super) fn bind(root: &UiNode, rules: &[StyleRule]) -> Bound {
             bound.push(r);
             continue;
         }
-        for part in rule.class.split_whitespace() {
+        if !rule.class.contains('(') {
+            bound.push(r);
+            continue;
+        }
+        let mut resolved = String::with_capacity(rule.class.len());
+        for (index, part) in rule.class.split_whitespace().enumerate() {
+            // A relative selector shares the scope of its subject. The same
+            // atom can occur on both sides of :deep(), with different scopes.
+            let scope = rule
+                .scope
+                .filter(|_| rule.local_prefix.is_none_or(|n| index < n));
+            let mut compound = part.to_owned();
             let mut atoms = Vec::new();
             for atom in crate::style::selector(part).0.split('.') {
                 collect_atoms(atom, &mut atoms);
@@ -230,11 +242,12 @@ pub(super) fn bind(root: &UiNode, rules: &[StyleRule]) -> Bound {
                 if op == "@chain" {
                     let replacement = bind_chain(
                         root,
-                        rule,
+                        rule.byte,
+                        scope,
                         arg.strip_suffix(')').unwrap_or_default(),
                         &mut queries,
                     )?;
-                    r.class = r.class.replace(atom, &replacement);
+                    compound = compound.replace(atom, &replacement);
                     continue;
                 }
                 let kind = match op {
@@ -283,7 +296,7 @@ pub(super) fn bind(root: &UiNode, rules: &[StyleRule]) -> Bound {
                             kind,
                             dependency: 0,
                             source: format!("@not({name})"),
-                            scope: rule.scope,
+                            scope,
                         };
                         if available(root, &q) {
                             let id = intern(&mut queries, q, r.byte)?;
@@ -301,13 +314,11 @@ pub(super) fn bind(root: &UiNode, rules: &[StyleRule]) -> Bound {
                         kind,
                         dependency,
                         source: "@*".into(),
-                        scope: rule.scope,
+                        scope,
                     };
                     let id = intern(&mut queries, q, r.byte)?;
                     alternatives.push(format!("@rel{id}({source})"));
-                    r.class = r
-                        .class
-                        .replace(atom, &format!("@is({})", alternatives.join(",")));
+                    compound = compound.replace(atom, &format!("@is({})", alternatives.join(",")));
                     continue;
                 }
                 let mut dependency = None;
@@ -326,7 +337,7 @@ pub(super) fn bind(root: &UiNode, rules: &[StyleRule]) -> Bound {
                             kind: axis.unwrap(),
                             dependency: 0,
                             source: normalize(rank),
-                            scope: rule.scope,
+                            scope,
                         });
                     } else if matches!(kind, 1 | 2)
                         && let Some((op @ ("@prev" | "@earlier"), arg)) = part.split_once('(')
@@ -335,7 +346,7 @@ pub(super) fn bind(root: &UiNode, rules: &[StyleRule]) -> Bound {
                             kind: if op == "@prev" { 3 } else { 4 },
                             dependency: 0,
                             source: arg.trim_end_matches(')').to_owned(),
-                            scope: rule.scope,
+                            scope,
                         });
                     } else if matches!(kind, 3 | 4)
                         && let Some(rank) = part
@@ -366,7 +377,7 @@ pub(super) fn bind(root: &UiNode, rules: &[StyleRule]) -> Bound {
                             kind: if op == "@has" { 1 } else { 2 },
                             dependency: 0,
                             source: normalize(arg.strip_suffix(')').unwrap_or(arg)),
-                            scope: rule.scope,
+                            scope,
                         });
                     } else {
                         own.push(part);
@@ -383,7 +394,7 @@ pub(super) fn bind(root: &UiNode, rules: &[StyleRule]) -> Bound {
                     scope: if (5..=12).contains(&kind) {
                         None
                     } else {
-                        rule.scope
+                        scope
                     },
                 };
                 if !available(root, &q)
@@ -393,16 +404,21 @@ pub(super) fn bind(root: &UiNode, rules: &[StyleRule]) -> Bound {
                 {
                     // An impossible branch is false. Its siblings can still match,
                     // and inside :not() that false result must be inverted.
-                    r.class = r.class.replace(atom, &format!("@absent({source})"));
+                    compound = compound.replace(atom, &format!("@absent({source})"));
                     continue;
                 }
                 if let Some(inner) = dependency {
                     q.dependency = 1 << (21 + intern(&mut queries, inner, r.byte)?);
                 }
                 let id = intern(&mut queries, q, r.byte)?;
-                r.class = r.class.replace(atom, &format!("@rel{id}({source})"));
+                compound = compound.replace(atom, &format!("@rel{id}({source})"));
             }
+            if index != 0 {
+                resolved.push(' ');
+            }
+            resolved.push_str(&compound);
         }
+        r.class = resolved;
         // Reuse ordinary path propagation, including expiration of direct
         // edges. An empty rule records a prefix without contributing values.
         if r.class.contains("@via(") {
@@ -551,4 +567,99 @@ fn condition(
         flags |= 1 << 29;
     }
     Some([bit, kind, flags, required])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn scoped_list() -> UiNode {
+        let doc = ruvue_compiler::compile(
+            r#"<template><ul class="group"><li><div class="flag"/></li></ul></template>"#,
+            std::path::Path::new("."),
+        )
+        .unwrap();
+        let mut root = doc
+            .root
+            .descendants()
+            .into_iter()
+            .find(|node| node.attribute("class") == Some("group"))
+            .unwrap()
+            .clone();
+        root.scopes = vec![7];
+        let item = &mut root.children[0];
+        item.scopes = vec![8];
+        let flag = &mut item.children[0];
+        flag.scopes = vec![9];
+        let class = flag
+            .attributes
+            .iter_mut()
+            .find(|a| a.name == "class")
+            .unwrap();
+        class.role = Role::Class;
+        class.value = "{ flag: leaving }".into();
+        root
+    }
+
+    fn resolve(root: &UiNode, selector: &str) -> (StyleRule, Vec<Query>) {
+        let mut rules = ruvue_css::parse(&format!("{selector} {{ opacity: 0; }}"), 0).unwrap();
+        assert_eq!(rules.len(), 1);
+        rules[0].scope = Some(7);
+        let (mut rules, queries) = bind(root, &rules).unwrap();
+        (rules.pop().unwrap(), queries)
+    }
+
+    #[test]
+    fn deep_child_predicate_reads_the_descendant_local_class_bit() {
+        let root = scoped_list();
+        let item = &root.children[0];
+        let flag = &item.children[0];
+        let (deep, queries) = resolve(&root, ".group > :deep(li:has(> .flag))");
+        assert_eq!(deep.local_prefix, Some(1));
+        assert_eq!(deep.class, "group> @li.@rel0(flag)");
+        assert_eq!(queries.len(), 1);
+        assert_eq!(queries[0].scope, None);
+        assert!(sources(item, &queries, &[]).is_empty());
+        assert!(sources(flag, &queries, &[]).is_empty());
+        assert_eq!(
+            sources(flag, &queries, &[("flag", "leaving".into())]),
+            [[1 << 21, 2, 0, 1 << 13]]
+        );
+
+        let (local, queries) = resolve(&root, ".group > li:has(> .flag)");
+        assert!(local.class.contains("@absent(flag)"));
+        assert!(queries.is_empty());
+        let (missing, queries) = resolve(&root, ".group > :deep(li:has(> .missing))");
+        assert!(missing.class.contains("@absent(missing)"));
+        assert!(queries.is_empty());
+    }
+
+    #[test]
+    fn deep_does_not_unbind_a_matching_local_predicate() {
+        let mut root = scoped_list();
+        let selector = ".group:has(> .flag) > :deep(li:has(> .flag))";
+        let (rule, queries) = resolve(&root, selector);
+        assert_eq!(rule.class, "group.@absent(flag)> @li.@rel0(flag)");
+        assert_eq!(queries.len(), 1);
+
+        root.children[0].children[0].scopes.push(7);
+        let (rule, queries) = resolve(&root, selector);
+        assert_eq!(rule.class, "group.@rel0(flag)> @li.@rel1(flag)");
+        assert_eq!(queries.len(), 2);
+        assert_eq!(queries[0].scope, Some(7));
+        assert_eq!(queries[1].scope, None);
+    }
+
+    #[test]
+    fn deep_chains_escape_only_inside_the_subject() {
+        let root = scoped_list();
+        let (deep, queries) = resolve(&root, ".group :deep(div:has(> li > .flag))");
+        assert!(deep.class.contains("@rel1(@chain("));
+        assert_eq!(queries.len(), 2);
+        assert!(queries.iter().all(|q| q.scope.is_none()));
+        assert_eq!(queries[1].dependency, 1 << 21);
+        let (local, queries) = resolve(&root, ".group div:has(> li > .flag)");
+        assert!(local.class.contains("@absent(@chain("));
+        assert!(queries.is_empty());
+    }
 }

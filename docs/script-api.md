@@ -18,6 +18,7 @@ Rust starts at `tasks.host().document()` without a VM. Scripts import `document`
 | `selected_overlay_candidate` | `selectedOverlayCandidate` | Ruvue host extension. Returns the last visible ordered placement after layout, or null. Read the zero-based index, physical side and alignment before shifting. See [placement](language.md). |
 | `overlay_geometry` | `overlayGeometry` | Optional effective anchor, shifted bounds and physical side of the most recent visible layout. Both rectangles use viewport CSS pixels before pixel snapping. |
 | `scroll_width` | `scrollWidth` | Read-only integer CSS pixels from the last layout, including padding and horizontal overflow. A mounted element without a box returns 0. An unavailable renderer measurement returns None or null. |
+| `scroll_height` | `scrollHeight` | Read-only integer CSS pixels from the last layout, including padding and vertical overflow. A mounted element without a box returns 0. An unavailable renderer measurement returns None or null. |
 | `focus`, `active_element` | `focus`, `activeElement` | Check the operation result and the window's actual focus. |
 | `scroll_to`, `scroll_by`, `scroll_into_view` | `scrollTo`, `scrollBy`, `scrollIntoView` | Logical pixels. Fully clipped targets can limit precise alignment. |
 | `set_selection_range` | `setSelectionRange` | UTF-16 offsets. A boundary inside a grapheme may fail. Password fields restrict reads. |

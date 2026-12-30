@@ -29,6 +29,9 @@ if (editor) {
   const scrollingArea: number | null = editor.scrollWidth
   // @ts-expect-error The scrolling area is a read-only layout measurement.
   editor.scrollWidth = 120
+  const scrollingHeight: number | null = editor.scrollHeight
+  // @ts-expect-error The vertical scrolling area is also read-only.
+  editor.scrollHeight = 80
   editor.scrollBy({left:1,behavior:"smooth"})
   const ctx=editor.getContext("2d")
   ctx?.arc(5,5,2,0,Math.PI)

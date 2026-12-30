@@ -7,6 +7,10 @@ fn css_box_size(scene:&Scene,h:Handle,client:bool)->Option<[f32;2]>{
 fn css_scroll_width(scene:&Scene,h:Handle)->Option<f64> {
     /* @scroll_width */ { let _=(scene,h); None }
 }
+#[allow(dead_code)]
+fn css_scroll_height(scene:&Scene,h:Handle)->Option<f64> {
+    /* @scroll_height */ { let _=(scene,h); None }
+}
 // Client rectangles include transforms and scrolling, independent of clipping.
 // Read only the last committed layout, including during listener dispatch.
 #[allow(dead_code)]

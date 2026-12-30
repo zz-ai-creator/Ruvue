@@ -149,6 +149,7 @@ pub enum WebOp {
     ScrollIntoView(ScrollIntoViewOptions),
     ScrollTop,
     ScrollWidth,
+    ScrollHeight,
     ScrollLeft,
     Selection,
     SetSelectionRange(usize, usize, SelectionDirection),

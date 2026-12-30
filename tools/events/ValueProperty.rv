@@ -3,6 +3,19 @@
 struct State { value: String, result: String, explicit: bool }
 fn init() -> State { State { value: "ABCD".into(), ..Default::default() } }
 impl State {
+    fn replace_key(&mut self, event: KeyboardEvent) {
+        if event.keyboard().key == "PageDown" {
+            event.prevent_default();
+        } else if event.keyboard().key == "ArrowUp" {
+            self.value = "changed".into();
+        }
+    }
+    fn read_key(&mut self, event: KeyboardEvent) {
+        let Some(field) = event.target().as_element() else { return; };
+        if let Some([start,end]) = field.selection() {
+            self.result = format!("Key {} {start} {end}", field.value().unwrap());
+        }
+    }
     fn ignore(&mut self, _event: InputEvent) {}
     fn accept(&mut self, event: InputEvent) {
         if !event.is_composing() { self.value = event.target().value.clone().unwrap(); }
@@ -30,11 +43,12 @@ impl State {
 </script>
 <template>
   <window width="500px" height="460px">
-    <div @input="bubble">
+    <div @input="bubble" @keydown="read_key">
       <input aria-label="Reject" :value.prop="value" @input="ignore"/>
       <input aria-label="Native" :value="value" @input="ignore"/>
       <input aria-label="Accept" :value.prop="value" @input="accept"/>
       <input aria-label="Rewrite" v-bind:value.prop="value" @input="rewrite"/>
+      <input aria-label="Step" :value.prop="value" @keydown="replace_key" @input="ignore"/>
     </div>
     <input aria-label="Long" id="overflowing" :class="{ zero: explicit }" :value.prop="value" @input="ignore"/>
     <button @click="sample">Sample</button>

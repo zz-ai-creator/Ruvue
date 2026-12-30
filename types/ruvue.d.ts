@@ -331,6 +331,7 @@ declare module "ruvue/host" {
     hasPointerCapture(id:number):boolean
     releasePointerCapture(id:number):boolean
     readonly scrollWidth:number|null
+    readonly scrollHeight:number|null
     readonly offsetWidth:number|null
     readonly offsetHeight:number|null
     get scrollTop():number | null

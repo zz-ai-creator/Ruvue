@@ -347,6 +347,7 @@ impl Bridge {
                     return V::Rect(DomRect::new(x,y,w,height))
                 }
                 W::ScrollWidth=>return css_scroll_width(scene,h).map_or(V::Missing,V::Number),
+                W::ScrollHeight=>return css_scroll_height(scene,h).map_or(V::Missing,V::Number),
                 W::ScrollTop=>return V::Number(scene.scroll_range(h).map_or(0.,|r|r.0)),
                 W::ScrollLeft=>return V::Number(scene.horizontal_range(h).map_or(0.,|r|r.0)),
                 W::ReadOnly=>return V::Bool(scene.editor(h).is_some_and(ui::Editor::is_read_only)),

@@ -93,6 +93,7 @@ pub(super) fn lookup(name: Option<&str>, api: &Value) -> Result<Value> {
             "ResizeObserver" | "IntersectionObserver" => "presented layout, coalesced delivery",
             "readText" | "writeText" => "desktop asynchronous",
             "scrollWidth" => "scrolling area in whole CSS pixels (scroll-width=1)",
+            "scrollHeight" => "scrolling area in whole CSS pixels (scroll-height=1)",
             "getBoundingClientRect"
             | "overlayGeometry"
             | "selectedOverlayCandidate"
@@ -109,6 +110,7 @@ pub(super) fn lookup(name: Option<&str>, api: &Value) -> Result<Value> {
                 | "scrollLeft"
                 | "scrollTop"
                 | "scrollWidth"
+                | "scrollHeight"
                 | "offsetWidth"
                 | "offsetHeight"
                 | "getBoundingClientRect"
@@ -346,7 +348,7 @@ pub(crate) fn document() -> Value {
         "queries":["getElementById","querySelector","querySelectorAll","activeElement","fullscreenElement","defaultView","hasFocus","hidden","visibilityState"],
         "window":{"properties":["innerWidth","innerHeight","devicePixelRatio","performance.timeOrigin"],"events":["resize","focus","blur"],"documentEvents":["visibilitychange"],"mediaEvents":["change"],"methods":["performance.now","performance.mark","performance.measure","performance.clearMarks","performance.clearMeasures","performance.getEntries","performance.getEntriesByName","performance.getEntriesByType","requestAnimationFrame","cancelAnimationFrame","matchMedia"],"frames":"Scene before layout, asynchronous worker delivery, 256 pending","media":"single width/height in px, orientation, prefers-color-scheme, prefers-reduced-motion; change on presented transitions"},
         "elementQueries":["querySelector","querySelectorAll","matches","closest","parentElement","isConnected","children","childElementCount","firstElementChild","lastElementChild","previousElementSibling","nextElementSibling","ownerDocument","isSameNode","contains","nodeType","textContent","localName","tagName","nodeName","getAttribute","hasAttribute"],
-        "properties":["scrollWidth","scrollTop","scrollLeft","readOnly","selectionStart","selectionEnd","selectedText","id","className","type","disabled","placeholder","value","textLength","selectionDirection","offsetWidth","offsetHeight","checked","indeterminate","required"],
+        "properties":["scrollWidth","scrollHeight","scrollTop","scrollLeft","readOnly","selectionStart","selectionEnd","selectedText","id","className","type","disabled","placeholder","value","textLength","selectionDirection","offsetWidth","offsetHeight","checked","indeterminate","required"],
         "selectors":"ASCII tag, *, #id, .class, [id], space, >, comma. 4096 UTF-8 bytes max",
         "selectorError":"Rust UnsupportedSelector / JS RangeError RUVUE-DOM-0012",
         "geometry":{"overlayGeometry":"Ruvue only, nullable, physical side and logical viewport boxes for anchor and popup after shifting and before pixel snapping","selectedOverlayCandidate":"Ruvue only, nullable, zero-based index and physical side and alignment of the last visible ordered placement","getBoundingClientRect":"logical viewport, pre-transform, nullable"},
@@ -363,7 +365,7 @@ pub(crate) fn document() -> Value {
         "transport":{"error":"takeWebError","errors":["callbackException","queueFull","expired","disconnected","unsupportedEvent","listenerLimit","unsupportedMedia","resourceLimit","frameLimit"],"queueCapacity":256,"acceptanceDeadlineMs":1000,"afterAcceptance":"wait for UI result"},
         "identity":"window + mount id; scope-owned wrappers","delivery":"window readiness notification, batched frames and observations by owner, no periodic Web timer",
         "events":{"rust":"WebElement::add_event_listener / Subscription::drain","requires":ruvue_build::STANDARD_INPUT,"registryAvailable":false,"methods":["addEventListener","removeEventListener","click","dispatchEvent"],"nativeInput":"synchronous script listeners on the Rust Router; passive only when requested"},
-        "unsupported":["dataset","getAttributeNames","MutationObserver","innerHTML","blur","clientWidth","clientHeight","scrollHeight","createElement","appendChild","removeChild","setAttribute","removeAttribute","elementFromPoint"],
+        "unsupported":["dataset","getAttributeNames","MutationObserver","innerHTML","blur","clientWidth","clientHeight","createElement","appendChild","removeChild","setAttribute","removeAttribute","elementFromPoint"],
         "limitations":["live CSSOM"],
         "collections":"live read-only children with id-only namedItem, static NodeList.item, NodeList.forEach, NodeList.entries, NodeList.keys, NodeList.values, iteration snapshots membership",
         "eventFields":["type","currentTarget","target","eventPhase","bubbles","cancelable","timeStamp","isTrusted","defaultPrevented","composed"]

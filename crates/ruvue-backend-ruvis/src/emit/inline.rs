@@ -44,13 +44,13 @@ pub(super) fn prepare(
         .children
         .iter()
         .any(|c| matches!(c.tag.as_str(), "span" | "br"));
-    // A flex item has its own text metrics. Do not flatten it into the
+    // A flex or grid item has its own text metrics. Do not flatten it into the
     // parent's shaped run before the normal style pass sees its selector.
     let span_box = n.tag == "span" && explicit_runs;
     if span_box {
         n.tag = "div".into();
     }
-    let flex_items = explicit_runs
+    let layout_items = explicit_runs
         && n.children.iter().all(|c| match &c.content {
             Some(Content::Literal(s)) => s.trim().is_empty(),
             Some(_) => false,
@@ -66,10 +66,15 @@ pub(super) fn prepare(
             0,
             0.,
         )
-        .is_ok_and(|s| s.explicit_flex());
+        .is_ok_and(|s| {
+            matches!(
+                s.layout.get("display").map(String::as_str),
+                Some("Display::Flex" | "Display::Grid")
+            )
+        });
     // Keep the source span for selector matching, but give an explicit
-    // flex container its own layout box before shaping its child spans.
-    if span_box && !flex_items {
+    // flex or grid container its own layout box before shaping its child spans.
+    if span_box && !layout_items {
         n.tag = "span".into();
     }
     if span_container(n) {
@@ -135,7 +140,7 @@ pub(super) fn prepare(
             .is_some_and(|c| c.tag == "span" && !c.children.is_empty())
             && items.next().is_none()
     };
-    let separate = flex_items
+    let separate = layout_items
         || lone_span
         || (tag == "div" || tag == "label" && explicit_runs)
             && n.children.iter().any(|c| !phrasing(c));
@@ -149,7 +154,7 @@ pub(super) fn prepare(
             ));
         }
     }
-    if anchor && flex_items {
+    if anchor && layout_items {
         n.tag = "div".into();
     } else if paragraph
         || anchor

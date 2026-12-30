@@ -171,6 +171,8 @@ pub(super) fn run<B: Behavior>(root: &mut B, mirror: &mut Mirror, message: Messa
     );
     root.set_origin(origin);
     let watch = frame.render_slots.take();
+    let editor = frame.editor_slots.take();
+    let identity = frame.identity;
     let result = frame
         .run(|| {
             root.action(&name, &args)?;
@@ -190,6 +192,35 @@ pub(super) fn run<B: Behavior>(root: &mut B, mirror: &mut Mirror, message: Messa
                     && let Some(Value::String(state)) = mirror.values.borrow().get(selection)
                 {
                     decision.selection = state.strip_prefix('~').map(str::to_owned);
+                }
+            }
+            if let Some((target, value, now)) = editor
+                && let Some(node) = listener_element(target, identity)
+            {
+                // Resolve parent acceptance before document listeners and key
+                // defaults. Reuse the regular web writes and keep the patch for
+                // normal publication. Equal bindings preserve native selection.
+                let patch = root.settle_intermediate()?;
+                let changed = |slot| {
+                    patch.entries.iter().find_map(|(i, next)| {
+                        if *i != slot || mirror.values.borrow().get(*i) == Some(next) {
+                            return None;
+                        }
+                        match next {
+                            Value::String(s) => Some(s.clone()),
+                            Value::Number(n) => Some(n.to_string()),
+                            _ => None,
+                        }
+                    })
+                };
+                let text = changed(value);
+                let attr = now.and_then(changed);
+                mirror.accept(patch, false)?;
+                if let Some(text) = text {
+                    node.set_value(&text);
+                }
+                if let Some(attr) = attr {
+                    node.set_aria_value_now((!attr.is_empty()).then_some(&attr));
                 }
             }
             Ok(decision)
