@@ -47,6 +47,7 @@ impl Activations {
 /// One binding per window. Keep the map independent from the native scene borrow.
 #[derive(Default)]
 struct TextChanges {
+    eager_model: bool,
     baseline: String,
     dirty: bool,
     // A consumed once listener (or a stopped event) did not submit a value
@@ -380,11 +381,34 @@ impl InputTree {
         if let Some(el) = self.element(h)
             && let Some(state) = self.changes.borrow_mut().get_mut(&el)
         {
-            *state = TextChanges::default();
+            *state = TextChanges { eager_model: state.eager_model, ..TextChanges::default() };
         }
     }
-    pub fn watch_change(&self, el: Element) {
-        self.changes.borrow_mut().entry(el).or_default();
+    pub fn watch_change(&self, el: Element, eager_model: bool) {
+        self.changes.borrow_mut().entry(el).or_default().eager_model |= eager_model;
+    }
+    // A focus transfer commits the existing preedit without inserting it again.
+    // Only Vue's eager text model requests an input notification on compositionend.
+    fn transfer_composition(&self, scene: &ui::Scene, h: Handle, data: &str, changed: bool, prior: &str) {
+        let (Some(el), Some(editor)) = (self.element(h), scene.editor(h)) else { return };
+        let text = editor.text();
+        let eager_model = self.changes.borrow_mut().get_mut(&el).is_some_and(|state| {
+            state.preview(prior);
+            state.edited(text, changed);
+            state.eager_model
+        });
+        if changed {
+            self.discard_assignment(h);
+        }
+        self.fire(el, Kind::Compositionend, Data::Composition(data.into()), false);
+        if eager_model && self.router.mounted(el) {
+            self.fire(el, Kind::Input, Data::Input {
+                target_value: Some(self.pending_value(el).as_deref().unwrap_or(text).into()),
+                input_type: String::new(),
+                is_composing: false,
+                data: None,
+            }, false);
+        }
     }
     fn commit_text(&self, scene: &ui::Scene, el: Element, enter: bool) {
         if self.changes.borrow().is_empty() {
@@ -507,6 +531,10 @@ impl InputTree {
         }
         let _reset = Reset(&self.publishing_focus);
         INPUT_SCENE.with(|scene| {
+            // Finish composition with a mutable Scene before publishing blur.
+            if scene.focused().and_then(|h| scene.editor(h)).is_some_and(|e| e.composing()) {
+                return;
+            }
             self.drain_focus_requests(scene, pending, |scene, id, el, focus| {
                 let h = self.current_handle(el)?;
                 if !self.router.mounted(el) || (focus && !(/* @listener_eligible */ false)) {
@@ -1233,6 +1261,7 @@ impl InputTree {
         let before = pending.clone();
         // @key_value_hook
         // @composition_start_hook
+        // @composition_transfer_hook
         scene.on_edit_preview(move |s, h, cmd| INPUT_SCENE.set(s, || {
             *before.borrow_mut() = None;
             let (Some(el), Some(editor)) = (tree.element(h), s.editor(h)) else {
@@ -1311,7 +1340,7 @@ impl InputTree {
                     .router
                     .listens_on_path(el, &[Kind::Input, Kind::Change])
             {
-                tree.watch_change(el);
+                tree.watch_change(el, false);
             }
             if !redacted
                 && let Some(state) = tree.changes.borrow_mut().get_mut(&el)

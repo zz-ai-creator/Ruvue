@@ -412,7 +412,7 @@ impl WebHooks {
         spec:&Template,kind:ruvue_runtime::events::Kind)->Result<(),String>{
         use ruvue_runtime::events::Kind;
         let el=tree.element(m.handle).ok_or("Missing Router element")?;
-        if kind==Kind::Change && spec.editor.is_some(){tree.watch_change(el);}
+        if kind==Kind::Change && spec.editor.is_some(){tree.watch_change(el,false);}
         let Some(scroll)=Self::group(kind) else{return Ok(())};
         self.attach(tree,scene,m,el,scroll,false)
     }
@@ -872,7 +872,9 @@ impl Live {
                 if name.starts_with('['){continue}
                 let version=m.versions[index].clone();
                 let plan=event_binding::lower(&format!("@{name}"),Handler::Any,0).map_err(|e|e.reason.to_string())?;
-                if matches!(plan.kind,Kind::Change|Kind::Input) && spec.editor.is_some(){tree.watch_change(el);}
+                if matches!(plan.kind,Kind::Change|Kind::Input) && spec.editor.is_some(){
+                    tree.watch_change(el,plan.kind==Kind::Input && event.starts_with("__rvTextModel"));
+                }
                 if plan.kind==Kind::Resize {
                     if spec.source_tag!="window"{return Err("resize targets window only".into())}
                     state.resize=Some((el,None));
@@ -960,7 +962,7 @@ impl Live {
                 let queue=self.keys.clone();
                 let row=key.row().clone();
                 let version=m.versions[i].clone();
-                if matches!(kind,Kind::Change|Kind::Input) && spec.editor.is_some(){tree.watch_change(el);}
+                if matches!(kind,Kind::Change|Kind::Input) && spec.editor.is_some(){tree.watch_change(el,false);}
 
                 let action=event.to_owned();
                 let port=state.port.clone();

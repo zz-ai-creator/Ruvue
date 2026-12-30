@@ -1,0 +1,13 @@
+[
+  {"focus":"Plain"}, {"ime":{"preedit":"a"}}, {"focus":"Plain"},
+  {"assertVisible":"Trace P!"},
+  {"focus":"After"}, {"assertVisible":"Trace PaCB!"},
+  {"focus":"Model"}, {"ime":{"preedit":"b"}}, {"assertVisible":"Model [] []"},
+  {"focus":"After"}, {"assertVisible":"Trace PaCBPbICB!"}, {"assertVisible":"Model [b] []"},
+  {"focus":"Lazy"}, {"ime":{"preedit":"c"}}, {"assertVisible":"Model [b] []"},
+  {"focus":"After"}, {"assertVisible":"Trace PaCBPbICBPcCB!"}, {"assertVisible":"Model [b] [c]"},
+  {"focus":"Model"}, {"ime":{"preedit":"d"}},
+  {"key":"ArrowLeft"}, {"assertVisible":"Trace PaCBPbICBPcCBP!"},
+  {"key":"ArrowRight"}, {"assertVisible":"Trace PaCBPbICBPcCBPdICB!"},
+  {"assertVisible":"Model [bd] [c]"}
+]

@@ -282,6 +282,7 @@ fn parse(doc: &toml::Table) -> Result<RendererFeatures> {
         drag_modifiers: supports("drag-source-modifiers"),
         drag_move_preview: supports("drag-move-preview"),
         composition_start: supports("composition-start"),
+        composition_focus_transfer: supports("composition-focus-transfer"),
         composition_cancel_replacement: supports("composition-cancel-replacement"),
         standard_input: STANDARD_INPUT.iter().all(|cap| supports(cap)),
         observer_geometry: supports("layout-boxes") && supports("intersection-geometry"),

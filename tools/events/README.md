@@ -1,5 +1,13 @@
 # Event integration checks
 
+Use `--case CompositionTransfer --case PreeditModel --require-parity` to check
+explicit focus changes during IME preedit. Moving to another eligible control
+commits the pending text and sends compositionend before change and blur.
+The text model sends its own input after compositionend. Lazy models wait for
+change. Focusing the same control or a disabled target keeps preedit active.
+PreeditModel covers explicit cancellation, normal commit and password privacy.
+These scenarios exercise host input commands, not a system candidate window.
+
 Run the same nested custom event scenario in the Rust development and static
 hosts and in JavaScript and TypeScript on QuickJS and V8, shared and compiled.
 

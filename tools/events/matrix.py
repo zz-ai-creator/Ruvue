@@ -62,6 +62,7 @@ NATIVE_SCENARIOS = {
     "CurrentClick": "directclick.json",
     "LookupClick": "directclick.json",
     "PreeditModel": "preeditmodel.json",
+    "CompositionTransfer": "compositiontransfer.json",
     "ActiveClick": "treeclick.json",
     "FocusOrder": "focusorder.json",
     "TagKeyClick": "tagkeyclick.json",

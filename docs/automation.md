@@ -36,6 +36,7 @@ Read `scenario.examples` from capabilities or context for a sample argument per 
 - Use `{"setMotion":"reduce"}` or `{"setMotion":"no-preference"}` to change the motion preference in a running test. The action refreshes affected styles at the current virtual time. Use `advanceMs` separately to sample later frames.
 - Type commits a string in one edit. Select accepts [start,end] in Unicode scalar positions from 0 through 10000, respecting grapheme boundaries. Control or Meta with A/C/X/V/Z/Y selects all, copies, cuts, pastes, undoes or redoes. Shift+Control+Z also redoes. Clipboard state is private to this scenario. Use clipboard to set it and assertClipboard to compare it.
 - Send ime with one of `{"preedit":"ni"}`, `{"cancel":true}` or `{"commit":"你"}`. AssertComposition compares the complete displayed string while composing, or null when inactive. Real candidate placement and system clipboard integration require desktop tests.
+- With `composition-focus-transfer`, explicitly focusing a different eligible control commits a regular editor's preedit. Observe compositionend, then change if the value changed, then blur. An eager text v-model also dispatches input after compositionend. Explicit cancellation, pointer defaults and Tab keep their own behavior.
 
 ## Observations
 

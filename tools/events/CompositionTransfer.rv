@@ -1,0 +1,37 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { plain: String, model: String, lazy: String, log: String }
+impl State {
+    fn edit(&mut self, e: InputEvent) { self.plain = e.target().value.clone().unwrap_or_default(); }
+    fn input(&mut self, event: InputEvent) {
+        self.log.push(if event.is_composing() { 'P' } else { 'I' });
+    }
+    fn end(&mut self, event: CompositionEvent) {
+        self.log.push_str(event.data());
+    }
+    fn transfer(&mut self, e: KeyboardEvent, tasks: &mut Tasks<Self>) {
+        let target = match e.keyboard().key.as_str() {
+            "ArrowLeft" => "blocked",
+            "ArrowRight" => "after",
+            _ => return,
+        };
+        e.prevent_default();
+        tasks.host().document().get_element_by_id(target).unwrap().focus();
+    }
+    fn change(&mut self, _event: Event) { self.log.push('C'); }
+    fn blur(&mut self, _event: FocusEvent) { self.log.push('B'); }
+}
+</script>
+<template>
+  <window width="500px" height="320px">
+    <div @input.capture="input" @compositionend.capture="end" @change.capture="change">
+      <input aria-label="Plain" :value="plain" @input="edit" @blur="blur"/>
+      <input aria-label="Model" @keydown="transfer" v-model="model" @blur="blur"/>
+      <textarea aria-label="Lazy" v-model.lazy="lazy" @blur="blur"/>
+      <button id="blocked" disabled>Blocked</button>
+      <button id="after">After</button>
+      <text>Trace {{ log }}!</text>
+      <text>Model [{{ model }}] [{{ lazy }}]</text>
+    </div>
+  </window>
+</template>

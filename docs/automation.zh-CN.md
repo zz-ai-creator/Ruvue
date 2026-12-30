@@ -36,6 +36,7 @@ ruvue test crates/ruvue-backend-ruvis/examples/Automation.rv --backend ruvis --e
 - 在运行中的测试里用 `{"setMotion":"reduce"}` 或 `{"setMotion":"no-preference"}` 更改动态偏好。该操作在当前虚拟时刻刷新相关样式。另用 `advanceMs` 采样后续帧。
 - type 模拟键入一段文本，连续键入可合并为一次撤销。剪切、粘贴及每次 IME 提交各自独立。select 接受 [start,end]，位置按 Unicode 标量计数，范围 0 至 10000，不能拆分字素。Control 或 Meta 配合 A/C/X/V/Z/Y 可全选、复制、剪切、粘贴、撤销或重做。Shift+Control+Z 也可重做。场景独享剪贴板，clipboard 设置文本，assertClipboard 比较文本。
 - ime 每次传入 `{"preedit":"ni"}`、`{"cancel":true}` 或 `{"commit":"你"}` 之一。assertComposition 比较预编辑时完整显示的文字，未组合时使用 null。真实候选窗位置和系统剪贴板集成需要桌面测试。
+- 支持 `composition-focus-transfer` 时，显式聚焦另一个可聚焦控件会提交普通编辑框的预编辑文本。先触发 compositionend，若文本改变再发 change，随后触发 blur。即时文本 v-model 还会在 compositionend 后派发 input。显式取消、指针默认行为和 Tab 仍各自处理。
 
 ## 观察与断言
 

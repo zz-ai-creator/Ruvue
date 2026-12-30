@@ -105,6 +105,7 @@ pub struct RendererFeatures {
     pub drag_modifiers: bool,
     pub drag_move_preview: bool,
     pub composition_start: bool,
+    pub composition_focus_transfer: bool,
     pub composition_cancel_replacement: bool,
     pub standard_input: bool,
     pub observer_geometry: bool,
@@ -1423,7 +1424,7 @@ fn standard_input_host(source: &str, features: RendererFeatures) -> String {
     } else { "" })
     .replace("// @search_preview", if features.search_clear {
         r#"ClearSearch => {
-            tree.watch_change(el);
+            tree.watch_change(el,false);
             if let Some(state)=tree.changes.borrow_mut().get_mut(&el) {
                 state.preview(editor.text());
             }
@@ -1463,6 +1464,12 @@ fn standard_input_host(source: &str, features: RendererFeatures) -> String {
     .replace("/* @preedit_offsets */None", if features.preedit_offsets {"editor.preedit_offsets()"} else {"None"})
     .replace("// @key_value_hook", if features.editor_value {
         "let owner=self.clone();scene.on_key_value_requests(move |_,h|owner.key_writes(h));"
+    } else {""})
+    .replace("// @composition_transfer_hook", if features.composition_focus_transfer {
+        r#"let owner=self.clone();
+        scene.on_composition_focus_transfer(move |s,h,data,changed,prior| {
+            INPUT_SCENE.set(s,||owner.transfer_composition(s,h,data,changed,prior));
+        });"#
     } else {""})
     .replace("// @composition_start_hook", if features.composition_start {
         r#"let owner=self.clone();
