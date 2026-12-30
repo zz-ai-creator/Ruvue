@@ -36,6 +36,15 @@ impl Style {
         if (ordinary && tag != "text") || tag == "button" {
             self.visible_overflow = [true; 2];
         }
+        // Non-root SVG uses a clipped viewport in HTML. This also lets
+        // the flex algorithm shrink it below its intrinsic width.
+        if !node.root && tag == "svg" {
+            self.visible_overflow = [false; 2];
+            for axis in ["overflow.x", "overflow.y"] {
+                self.layout
+                    .insert(axis.into(), "ui::taffy::Overflow::Hidden".into());
+            }
+        }
         if !(editor || matches!(tag, "button" | "select")) {
             return;
         }
@@ -180,6 +189,23 @@ mod tests {
         assert_eq!(
             style("input", "border:2px solid transparent", 0).ua_inset,
             0
+        );
+    }
+
+    #[test]
+    fn inline_svg_uses_a_clipped_viewport_unless_overridden() {
+        let svg = style("svg", "width:16px;height:16px", 0);
+        for axis in ["overflow.x", "overflow.y"] {
+            assert_eq!(
+                svg.layout.get(axis).map(String::as_str),
+                Some("ui::taffy::Overflow::Hidden")
+            );
+        }
+        let visible = style("svg", "overflow:visible", 0);
+        assert_eq!(visible.visible_overflow, [true; 2]);
+        assert_ne!(
+            visible.layout.get("overflow.x"),
+            svg.layout.get("overflow.x")
         );
     }
 
