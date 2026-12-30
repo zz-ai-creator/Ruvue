@@ -575,8 +575,14 @@ impl StaticUi {
                 {
                     continue;
                 }
-                needs_line_metrics[parent] |=
-                    s.atomic_inline && (child.source_tag == "svg" || s.inline_middle);
+                // A flex item's first baseline can leave room below the box
+                // even when it is the only item in a left-to-right line.
+                needs_line_metrics[parent] |= s.atomic_inline
+                    && (child.source_tag == "svg"
+                        || s.inline_middle
+                        || s.layout
+                            .get("display")
+                            .is_some_and(|d| d == "Display::Flex"));
                 groups[parent].0 |= s.atomic_inline;
                 groups[parent].1 &= s.atomic_inline;
             }

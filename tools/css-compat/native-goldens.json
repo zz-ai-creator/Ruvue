@@ -96,7 +96,7 @@
   "chromeVersion": "159.0.8154.59",
   "profile": "windows-warp-v1",
   "capturedRenderer": "ba032ecf143abca12459cae38510c52974174f34",
-  "renderer": "sha256:2a707155893a2e81b420a0b311b0b2ee9f8ac6b691143e51914d240648112bbf",
+  "renderer": "sha256:397d358ad2861af9a66f0b7984d3316e8c3f85e5af292c8135568ae58142a62b",
   "run": 50972006221,
   "source": "63fe6188dbe7b1fe7d769e4bd8452db0ecd0adde"
 }

@@ -3857,6 +3857,45 @@ fn renderer_capabilities_gate_independent_paint_and_scroll_requests() {
 }
 
 #[test]
+fn inline_flex_uses_parent_strut_only_in_block_flow() {
+    use ruvue_backend_ruvis::{RendererFeatures, compile_for_renderer};
+    let project = Project::new("inline-flex-strut");
+    for (container, item, expected) in [
+        ("block", "inline-flex", true),
+        ("flex", "inline-flex", false),
+        ("grid", "inline-flex", false),
+        ("block", "flex", false),
+        ("block", "none", false),
+        ("block", "inline-flex;position:absolute", false),
+    ] {
+        project.write("App.rv", &format!(r#"<template><window><div style="display:{container};font-size:14px;line-height:20px"><div style="display:{item}"><div style="width:20px;height:20px"/></div></div></window></template>"#));
+        let ir = compile_for_renderer(
+            &project.0.join("App.rv"),
+            false,
+            None,
+            false,
+            false,
+            RendererFeatures {
+                inline_direction: true,
+                ..Default::default()
+            },
+        )
+        .unwrap()
+        .development_ir("quickjs", "software", "test")
+        .unwrap();
+        assert_eq!(
+            ir["styles"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|s| s["inline_direction"] == false),
+            expected,
+            "{container} {item}"
+        );
+    }
+}
+
+#[test]
 fn inline_svg_uses_parent_strut_only_in_block_flow() {
     use ruvue_backend_ruvis::{RendererFeatures, compile_for_renderer};
     let project = Project::new("svg-strut");
