@@ -58,9 +58,10 @@ def fingerprints():
     tools = dict(visual=visual, toolchain=command("rustc", "-vV"), cargo=command("cargo", "-Vv"),
                  node=command("node", "-v"), npm=command("npm.cmd", "-v"),
                  typescript=digest(Path(env["RUVUE_TSC_JS"]).read_bytes()),
-                 root=str(ROOT), arch=env["RUNNER_ARCH"], renderer=env["RUVUE_PIN"],
+                 root=str(ROOT), arch=env["RUNNER_ARCH"], renderer=env["RUVUE_PIN"], skia=env["RUVUE_SKIA_SHA256"],
                  settings={k: env.get(k) for k in ("CARGO_INCREMENTAL", "CARGO_PROFILE_DEV_DEBUG",
                            "RUSTFLAGS", "RUSTC_WRAPPER", "CARGO_BUILD_TARGET", "CARGO_ENCODED_RUSTFLAGS",
+                           "RUVIS_ICU_PROFILE", "RUVIS_ICU_LANGUAGES",
                            "RUVUE_CI_CHROME", "RUVUE_VERIFY_REGISTRY", "RUVIS_PATH")})
     # Include all tracked build inputs, even emit templates and build scripts.
     tree = command("git", "ls-files", "-s", "-z", "--", ".", ":(exclude)docs/media",

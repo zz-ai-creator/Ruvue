@@ -153,8 +153,14 @@ if (editor) {
   editor.classList.includes("editor")
   const parent = editor.closest(".panel")
   const focused: boolean = editor.isSameNode(document.activeElement)
-  const placement: "top" | "right" | "bottom" | "left" | undefined = editor.selectedOverlayCandidate()?.side
-  void placement
+  const choice = editor.selectedOverlayCandidate()
+  const placement: "top" | "right" | "bottom" | "left" | undefined = choice?.side
+  const alignment: "min" | "center" | "max" | undefined = choice?.align
+  const index: number | undefined = choice?.index
+  // @ts-expect-error An element can have no visible placement.
+  const requiredIndex: number = choice.index
+  // @ts-expect-error Query the last layout without passing a placement.
+  editor.selectedOverlayCandidate("left-start")
   const width: number | undefined = editor.getBoundingClientRect()?.width
   const layout = new document.defaultView.IntersectionObserver(([value]) => {
     if (value?.isIntersecting && !focused) editor.focus()

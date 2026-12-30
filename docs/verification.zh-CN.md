@@ -36,6 +36,10 @@ python tools/test_css_parity.py
 
 ## GitHub Actions
 
+Windows x64 的桌面、投影和受影响模块作业通过 [ci_skia.py](../tools/ci_skia.py) 核对锁文件中的 `skia-bindings` 版本，下载包含 SVG、文字布局和 WebP 的 rust-skia SDK。只有归档 SHA-256 匹配后才向后续 Cargo 步骤设置 `SKIA_BINARIES_URL`。每个宿主仍按自己的 Cargo 特性选择渲染路径。升级 SDK 时一起检查版本、下载地址、归档摘要与 Ruvis 要求的 ICU 数据。
+
+CSS 批次在运行前后核对 Ruvis 源文件清单，单独记录 Ruvue 提交号。跨作业传递宿主时，每个分包携带一份 `icudtl.dat`，收集端核对文件摘要、每个宿主的索引和所有分包的一致性。
+
 ### 桌面指纹与复用
 
 [指纹检查](../tools/ci_fingerprint.py)只信任本仓库主线或发布分支成功推送产生的 Verification 归档。通过运行编号、尝试次数、来源提交、必需作业、归档摘要和逐文件摘要核对身份。最长有效期 72 小时，部分复用沿用原到期时间。缓存缺失、损坏或无法确定来源时冷跑。

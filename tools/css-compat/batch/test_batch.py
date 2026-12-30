@@ -2,6 +2,7 @@
 import io
 import json
 import os
+import runpy
 import subprocess
 from pathlib import Path
 import sys
@@ -18,6 +19,38 @@ from verify import inventory, manifest, ROOT
 
 
 class BatchTests(unittest.TestCase):
+    def test_seed_loads_seal_with_css_inventory_already_imported(self):
+        # pool.snapshot loads fixtures in this process, where verify is the CSS suite.
+        from ruvis_snapshot import renderer_revision
+        seal = runpy.run_path(str(run.HERE.parent / "css-seal.py"))
+        self.assertIs(seal["renderer_revision"], renderer_revision)
+        self.assertTrue(callable(seal["fixtures"]))
+
+    def test_pack_requires_the_same_icu_for_each_host_and_producer(self):
+        from pool import check_pack, digest
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            keys = ["1" * 32, "2" * 32]
+            icu = digest(b"icu")
+            for key in keys:
+                (root / (key + ".exe")).write_bytes(b"exe")
+                (root / (key + ".json")).write_text(json.dumps({"icudtl.dat": icu}))
+            data = root / "icudtl.dat"
+            data.write_bytes(b"icu")
+            files = {p.name: digest(p.read_bytes()) for p in root.iterdir()}
+            self.assertEqual(check_pack(root, keys, files, None), icu)
+            self.assertEqual(check_pack(root, keys, files, icu), icu)
+            with self.assertRaisesRegex(ValueError, "mixed ICU"):
+                check_pack(root, keys, files, digest(b"other profile"))
+            with self.assertRaisesRegex(ValueError, "Incomplete pack"):
+                check_pack(root, keys, {k: v for k, v in files.items() if k != data.name}, None)
+            (root / (keys[1] + ".json")).write_text("{}")
+            with self.assertRaisesRegex(ValueError, "Host index"):
+                check_pack(root, keys, files, None)
+            data.write_bytes(b"corrupt")
+            with self.assertRaisesRegex(ValueError, "Changed"):
+                check_pack(root, keys, files, None)
+
     def test_compile_partitions(self):
         from pool import assignments
         cases, _ = run.plan([])

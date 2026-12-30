@@ -1,6 +1,7 @@
 """Build the same offline packs on independent Windows jobs. Never issue test results here."""
 import os
 from pathlib import Path
+import re
 import runpy
 import sys
 import time
@@ -86,6 +87,19 @@ def compile_part(name):
          units=units, seconds=time.monotonic()-start, files={p.name: digest(p.read_bytes()) for p in BUILT.iterdir()}))
 
 
+def check_pack(directory, keys, expected, prior_icu):
+    require(all(re.fullmatch(r"[0-9a-f]{32}", k) for k in keys), "Invalid host key")
+    names = {k + suffix for k in keys for suffix in (".exe", ".json")}
+    require(set(expected) == names | {"icudtl.dat"}, "Incomplete pack")
+    icu = digest((directory / "icudtl.dat").read_bytes())
+    require(icu == expected["icudtl.dat"] and prior_icu in (None, icu),
+            "Changed or mixed ICU data across host packs")
+    for key in keys:
+        require(read(directory / (key + ".json")).get("icudtl.dat") == icu,
+                "Host index does not match shared ICU data")
+    return icu
+
+
 def collect():
     # Hosted Windows images can share a computer name. Require independent jobs
     # and a clean runner workspace, then verify Worker IDs in the Actions logs.
@@ -97,6 +111,7 @@ def collect():
         require(not POOL.exists(), "Unidentified host pool")
         print("::warning::Missing environment fingerprint, recompiling all hosts on the replay runner")
     receipts = {}
+    icu = None
     for name in BINS:
         directory = OUT / "incoming" / ("css-pack-" + name)
         receipt = read(directory / "receipt.json")
@@ -106,7 +121,7 @@ def collect():
         keys = [u["key"] for u in receipt["units"]]
         require(keys and len(set(keys)) == len(keys) and not seen.intersection(keys), "Overlapping host packs")
         expected = receipt.pop("files")
-        require(set(expected) == {k + suffix for k in keys for suffix in (".exe", ".json")}, "Incomplete pack")
+        icu = check_pack(directory, keys, expected, icu)
         if keys_expected:
             restore_pool({p.name: p.read_bytes() for p in directory.iterdir() if p.name != "receipt.json"}, expected)
         seen.update(keys)

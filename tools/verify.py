@@ -9,36 +9,12 @@ import subprocess as sp
 import sys
 import time
 
-from ruvis_snapshot import LOCAL, verify_snapshot
+from ruvis_snapshot import registry_revision, renderer_revision
 
 ROOT = Path(__file__).resolve().parents[1]
 PY = [sys.executable, "-X", "utf8"]
 PURE = {"ruvue-css", "ruvue-web", "ruvue-parser", "ruvue-view"}
 VISUAL = {"ruvue-css", "ruvue-compiler", "ruvue-backend-ruvis"}
-
-
-def registry_revision():
-    raise RuntimeError("The development Ruvis snapshot has no published registry equivalent")
-
-
-def renderer_revision(directory):
-    import tomllib
-    directory = directory.resolve(strict=True)
-    if directory.name == "ruvis" and directory.parent.name == "crates":
-        directory = directory.parents[1]
-    digest = verify_snapshot(directory)
-    if directory != LOCAL.resolve(strict=True):
-        verify_snapshot(LOCAL)
-    packages = tomllib.loads((ROOT / "Cargo.lock").read_text())["package"]
-    metadata = json.loads(output("cargo", "metadata", "--format-version", "1", "--locked"))
-    for graph in (packages, metadata["packages"]):
-        actual = [p for p in graph if p["name"] == "ruvis" or p["name"].startswith("ruvis-")]
-        if sum(p["name"] == "ruvis" for p in actual) != 1 or any(p.get("source") for p in actual):
-            raise RuntimeError("Expected a single bundled Ruvis source")
-        for pkg in actual:
-            if "manifest_path" in pkg and not Path(pkg["manifest_path"]).resolve().is_relative_to(LOCAL.resolve()):
-                raise RuntimeError(f"Unexpected Ruvis dependency {pkg['manifest_path']}")
-    return digest
 
 
 def output(*args):

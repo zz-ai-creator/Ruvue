@@ -11,6 +11,9 @@ runs:
         node-version: '22'
     - shell: pwsh
       run: python tools/verify_ci.py renderer vendor/ruvis
+    - name: Verify Windows Skia SDK
+      shell: pwsh
+      run: python tools/ci_skia.py
     - name: Prepare disposable desktop
       shell: pwsh
       run: |

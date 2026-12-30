@@ -11,7 +11,7 @@ import sys
 import tempfile
 import time
 
-from verify import renderer_revision
+from ruvis_snapshot import registry_revision, renderer_revision
 
 ROOT = Path(__file__).resolve().parents[1]
 SUITE = ROOT / "tools/css-compat"
@@ -104,7 +104,6 @@ def main():
             parser.error("Full acceptance requires --browser and RUVIS_PATH")
         browser = args.browser.resolve(strict=True)
         if registry:
-            from verify import registry_revision
             renderer = "crates.io"
             evidence["renderer"] = registry_revision()
         else:

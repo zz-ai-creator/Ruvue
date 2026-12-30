@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import re
 import stat
+import subprocess
 
 
 REPO = Path(__file__).resolve().parents[1]
@@ -47,3 +48,35 @@ def verify_snapshot(root):
     if digest != json.loads((REPO / "tools/ci-baseline.json").read_bytes())["renderer"]:
         raise ValueError("Ruvis inventory differs from the pinned digest")
     return digest
+
+
+def source_revision(directory):
+    """Identify the actual renderer files for either accepted RUVIS_PATH form."""
+    directory = directory.resolve(strict=True)
+    if directory.name == "ruvis" and directory.parent.name == "crates":
+        directory = directory.parents[1]
+    digest = verify_snapshot(directory)
+    if directory != LOCAL.resolve(strict=True):
+        verify_snapshot(LOCAL)
+    return digest
+
+
+def renderer_revision(directory):
+    """Additionally verify that both Cargo graphs resolve the bundled renderer."""
+    import tomllib
+    digest = source_revision(directory)
+    packages = tomllib.loads((REPO / "Cargo.lock").read_text(encoding="utf8"))["package"]
+    metadata = json.loads(subprocess.check_output(
+        ["cargo", "metadata", "--format-version", "1", "--locked"], cwd=REPO))
+    for graph in (packages, metadata["packages"]):
+        actual = [p for p in graph if p["name"] == "ruvis" or p["name"].startswith("ruvis-")]
+        if sum(p["name"] == "ruvis" for p in actual) != 1 or any(p.get("source") for p in actual):
+            raise RuntimeError("Expected a single bundled Ruvis source")
+        for pkg in actual:
+            if "manifest_path" in pkg and not Path(pkg["manifest_path"]).resolve().is_relative_to(LOCAL.resolve()):
+                raise RuntimeError(f"Unexpected Ruvis dependency {pkg['manifest_path']}")
+    return digest
+
+
+def registry_revision():
+    raise RuntimeError("The development Ruvis snapshot has no published registry equivalent")

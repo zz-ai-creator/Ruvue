@@ -19,6 +19,7 @@ from browser_case import chrome
 from prime_fonts import prime_editor_font
 from native_hosts import verify_actions, verify_steps
 from offline_batch import batch, digest, encode, require
+from ruvis_snapshot import LOCAL, source_revision
 from verify import ROOT, inventory, manifest
 from functools import cache, partial
 import computed
@@ -627,10 +628,8 @@ def main():
     out = args.out.resolve()
     out.mkdir(exist_ok=True, parents=True)
     work = Path(tempfile.mkdtemp(dir=out, prefix="run-"))
-    renderer = os.getenv("RUVIS_PATH")
-    renderer = (subprocess.check_output(["git","rev-parse","HEAD"],cwd=renderer,text=True).strip()
-                if renderer else "registry")
-    report = dict(platform=sys.platform, renderer=renderer, lock=digest((ROOT / "Cargo.lock").read_bytes()),
+    renderer = Path(os.environ.get("RUVIS_PATH", LOCAL))
+    report = dict(platform=sys.platform, renderer=source_revision(renderer), lock=digest((ROOT / "Cargo.lock").read_bytes()),
                   dirty=bool(subprocess.check_output(["git","status","--porcelain"], cwd=ROOT)),
                   status="failed", engine="native" if args.static_rust else args.engine, inputs={}, hosts=[], isolated=isolated,
                   mode="static-rust" if args.static_rust else "individual" if args.individual else "batch", cli=digest(cli.read_bytes()),
@@ -649,6 +648,7 @@ def main():
         else:
             replay(cli, inputs, cases, args.engine, out / "slot", work, paints, report)
         require(digest(cli.read_bytes()) == report["cli"], "CLI changed during batch")
+        require(source_revision(renderer) == report["renderer"], "Ruvis changed during batch")
         report.pop("active")
         report["status"] = "passed"
         report["steps"] = sum(row["steps"] for row in report["inputs"].values())

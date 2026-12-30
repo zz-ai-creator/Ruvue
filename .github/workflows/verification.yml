@@ -21,7 +21,7 @@ env:
   CARGO_TERM_COLOR: never
   CARGO_INCREMENTAL: '0'
   CARGO_PROFILE_DEV_DEBUG: '0'
-  RUVUE_PIN: sha256:f1f3a3937dc94047409992449a3829ff9d0a43556311789dca5666f1d40d4937
+  RUVUE_PIN: sha256:3c4c8913dfa27227b1d0c0cd9e18587c9c11c591ae7c7e3471fa67dc16403678
 
 jobs:
   scope:
@@ -85,6 +85,8 @@ jobs:
         with:
           node-version: '22'
       - run: python tools/verify_ci.py renderer vendor/ruvis
+      - name: Verify Windows Skia SDK
+        run: python tools/ci_skia.py
       - name: Prepare affected hosts
         run: |
           "RUVIS_PATH=$((Resolve-Path vendor/ruvis).Path)" >> $env:GITHUB_ENV
@@ -574,6 +576,8 @@ jobs:
         with:
           python-version: '3.12'
       - run: python tools/verify_ci.py renderer vendor/ruvis
+      - name: Verify Windows Skia SDK
+        run: python tools/ci_skia.py
       - run: |
           $renderer = (Resolve-Path vendor/ruvis).Path
           "RUVIS_PATH=$renderer" >> $env:GITHUB_ENV

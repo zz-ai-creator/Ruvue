@@ -4694,12 +4694,7 @@ impl Style {
     }
     #[cfg(test)]
     pub(crate) fn svg_color(&self) -> String {
-        let rgba = self.svg_rgba();
-        if self.text_alpha.is_some() {
-            format!("#{rgba:08x}")
-        } else {
-            format!("#{:06x}", rgba >> 8)
-        }
+        self.paint_svg("currentColor")
     }
     pub fn text_ink(&self) -> String {
         self.text_alpha.map_or_else(

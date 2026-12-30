@@ -1,5 +1,6 @@
 """Integration and evidence rejection tests for the GitHub-only gate."""
 import hashlib
+import json
 import os
 from pathlib import Path
 import tempfile
@@ -7,7 +8,8 @@ import unittest
 from unittest.mock import patch
 
 from ci_batch import git, prepare
-from ruvis_snapshot import verify_source_set, verify_snapshot, LOCAL
+import ci_skia
+from ruvis_snapshot import renderer_revision, source_revision, verify_source_set, verify_snapshot, LOCAL
 from verify_ci import inspector_host, renderer
 from ci_evidence import check, inventory, paired_pixels, visual_receipts
 
@@ -47,6 +49,34 @@ class RendererSnapshot(unittest.TestCase):
         self.inventory.write_bytes(self.inventory.read_bytes() * 2)
         with self.assertRaisesRegex(ValueError, "Invalid"):
             verify_source_set(self.root, self.inventory)
+
+    def test_renderer_identity_for_both_host_path_forms(self):
+        pin = verify_snapshot(LOCAL)
+        for path in (LOCAL, LOCAL / "crates/ruvis"):
+            with self.subTest(path=path):
+                self.assertEqual(source_revision(path), pin)
+
+    def test_only_verified_skia_archive_is_exported(self):
+        env = self.root / "job.env"
+        archive = self.root / "sdk.tar.gz"
+        archive.write_bytes(b"bad")
+        with self.assertRaisesRegex(ValueError, "Skia SDK SHA-256"):
+            ci_skia.install(archive, env)
+        self.assertFalse(env.exists())
+        archive.write_bytes(b"reviewed")
+        digest = hashlib.sha256(b"reviewed").hexdigest()
+        with patch.object(ci_skia, "SHA256", digest):
+            ci_skia.install(archive, env)
+        self.assertEqual(env.read_text().splitlines(), [
+            "SKIA_BINARIES_URL=file://" + archive.resolve().as_posix(),
+            "RUVUE_SKIA_SHA256=" + digest,
+        ])
+
+    def test_renderer_rejects_unrelated_cargo_source(self):
+        pkg = dict(name="ruvis", manifest_path=str(self.root / "crates/ruvis/Cargo.toml"))
+        with patch("ruvis_snapshot.subprocess.check_output", return_value=json.dumps(dict(packages=[pkg]))):
+            with self.assertRaisesRegex(RuntimeError, "Unexpected Ruvis dependency"):
+                renderer_revision(LOCAL)
 
     @patch.dict(os.environ, GITHUB_ACTIONS="true", RUVUE_PIN="different")
     def test_bundled_snapshot_requires_matching_ci_pin(self):
