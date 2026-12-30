@@ -57,7 +57,8 @@ def select(files, metadata=None):
             jobs.add("markdown")
         elif path in {"tools/wpt/" + name for name in (
                 "Probe.rv", "GlobalsTS.rv", "Scopes.rv", "globals.json", "scopes.json",
-                "globals.js", "image-data.js", "canvas-batch.js", "interaction.js", "manifest.json")}:
+                "globals.js", "image-data.js", "canvas-batch.js", "interaction.js", "manifest.json",
+                "differences.json", "Commands.rv", "Pixels.rv")}:
             domains.add("web")
         elif path.startswith("types/") and path.endswith(".d.ts"):
             domains.add("web")

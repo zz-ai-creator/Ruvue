@@ -108,6 +108,12 @@ jobs:
           path: |
             target/verification/*.json
             target/wpt/report-*.json
+            target/web-trend/history.json
+            target/wpt/trend.md
+            target/wpt/scene.json
+            target/wpt/watch.json
+            target/wpt/commands.json
+            target/wpt/pixels.json
             target/css-parity/report.json
             target/css-parity/*.png
             target/css-batch/run-*/report.json
@@ -299,7 +305,18 @@ jobs:
         with:
           name: desktop-release
           path: target
+      - uses: actions/cache/restore@v4
+        if: matrix.group == 'web' && github.event_name == 'schedule'
+        with:
+          path: target/web-trend
+          key: web-trend-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: web-trend-v1-
       - run: python tools/ci_desktop.py ${{ matrix.group }}
+      - uses: actions/cache/save@v4
+        if: matrix.group == 'web' && github.event_name == 'schedule'
+        with:
+          path: target/web-trend
+          key: web-trend-v1-${{ github.run_id }}-${{ github.run_attempt }}
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-group-${{ matrix.group }}
@@ -315,6 +332,12 @@ jobs:
           path: |
             target/part/report.json
             target/wpt/report-*.json
+            target/web-trend/history.json
+            target/wpt/trend.md
+            target/wpt/scene.json
+            target/wpt/watch.json
+            target/wpt/commands.json
+            target/wpt/pixels.json
             target/css-seal/desktop.json
             target/css-seal/timings.jsonl
             target/css-parity/report.json

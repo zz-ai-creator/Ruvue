@@ -71,6 +71,7 @@ else:
     cli = Path(os.environ.get("CARGO_TARGET_DIR", "target")).resolve() / "debug" / ("ruvue.exe" if os.name == "nt" else "ruvue")
 
 run(py, "-B", "tools/events/test_regression_delta.py")
+run(py, "-B", "tools/wpt/test_gates.py")
 if args.event_results:
     run(py, "-B", "tools/events/regression_delta.py", "tools/events/retained/desktop-943.json", args.event_results)
 run(py, "-B", "tools/ruvis-inventory.py")
@@ -128,5 +129,8 @@ for suite in ("host-api", "web-pressure", "web-idle", "host-studio", "host-liste
 if os.getenv("GITHUB_ACTIONS") == "true":
     for engine in ("v8", "quickjs"):
         run(py, "-B", "tools/wpt/probe.py", cli, "--engine", engine, "--rounds", "3", "--fetch")
+
+    extended = os.getenv("GITHUB_EVENT_NAME") in ("schedule", "workflow_dispatch") or os.getenv("GITHUB_REF","").startswith("refs/tags/v")
+    run(py, "-B", "tools/wpt/performance.py", cli, *(["--extended"] if extended else []))
 
 print("Frozen Web API acceptance passed")

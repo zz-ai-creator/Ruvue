@@ -7,8 +7,6 @@ import tempfile
 import threading
 import time
 
-import psutil
-
 
 def encode(data):
     return json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode()
@@ -63,6 +61,7 @@ def thread_growth(samples):
 
 
 def batch(exe, frames, oracle, sequence, traces, label, *, validate=None):
+    import psutil  # Only live host sampling needs the desktop dependency.
     samples = []
     start = time.perf_counter()
     expected_err = bytearray()

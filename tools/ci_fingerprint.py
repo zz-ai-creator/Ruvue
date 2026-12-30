@@ -183,6 +183,11 @@ def restore(state, source, files):
     state.update(matches=sorted(matches), source=source["html_url"], cli=digest(files["cli.bin"]))
 
 
+def reuse_desktop(event, ref):
+    # L3 push receipts do not contain the release-only extended copy counters.
+    return event == "push" and ref.startswith("refs/heads/")
+
+
 def prepare():
     start = time.monotonic()
     env = os.environ
@@ -191,10 +196,11 @@ def prepare():
     try:
         state["keys"] = fingerprints()
         state["expires"] = int(time.time()) + 3 * 86400
-        if env["GITHUB_EVENT_NAME"] in ("push", "schedule"):
+        reuse = reuse_desktop(env["GITHUB_EVENT_NAME"], env.get("GITHUB_REF",""))
+        if reuse or env["GITHUB_EVENT_NAME"] == "schedule":
             env["GH_TOKEN"] = token
             found = candidate()
-            if found and env["GITHUB_EVENT_NAME"] == "push":
+            if found and reuse:
                 restore(state, *found)
             elif found and "desktop" in validate(found[1], state, found[0]):
                 save(LOG / "expected.json", snapshot(found[1]))

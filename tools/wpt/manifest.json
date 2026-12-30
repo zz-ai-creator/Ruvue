@@ -5,186 +5,308 @@
       "path": "css/cssom-view/cssom-getBoundingClientRect-001.html",
       "mode": "element",
       "sha256": "04e89e24b880e9bdb50c1f9f7833a7c8522f035eb1a2df322b4d8b31d4fe1f63",
-      "tests": 2
+      "tests": 2,
+      "apis": [
+        "Element.getBoundingClientRect"
+      ],
+      "namesSha256": "6b33b81ba93e5284ff63de7f841c84676a036945d26a5072a9ede54e82e7d75e"
     },
     {
       "path": "css/geometry/DOMPoint-001.html",
       "mode": "inline",
       "sha256": "9f2896c8577500c06f38e23f01bd0f116fc49fd775b51c7ae74b9f30625c3fd8",
-      "tests": 16
+      "tests": 16,
+      "apis": [
+        "DOMPoint"
+      ],
+      "namesSha256": "93967b984286b73cf43fa5814321958cafac356cf526ae0ac7ebf168d510f8c2"
     },
     {
       "path": "css/geometry/DOMPoint-002.html",
       "mode": "inline",
       "sha256": "9efec09737466aac22140415cd4d1e9dfd306c709d765504e95f2668fadcd7cb",
-      "tests": 40
+      "tests": 40,
+      "apis": [
+        "DOMPoint"
+      ],
+      "namesSha256": "0b37662c7d0d9b301c82417f48d01e264f498cb068b244102696a40c2e46dec9"
     },
     {
       "path": "css/geometry/DOMRect-001.html",
       "mode": "inline",
       "sha256": "e3d5121dfd4f9265fadca5ee6da9220efc389aa82add4be58ab13aff082a2f17",
-      "tests": 30
+      "tests": 30,
+      "apis": [
+        "DOMRect"
+      ],
+      "namesSha256": "671223c9dc56e1c12081267a5c7a20135264bafdf97c948f1911298441f5138a"
     },
     {
       "path": "css/geometry/DOMRect-002.html",
       "mode": "inline",
       "sha256": "a673319911b9b9c0a8845a31d8a6c7f758a2b67b8b964b16c34c4336fb6302bd",
-      "tests": 32
+      "tests": 32,
+      "apis": [
+        "DOMRect"
+      ],
+      "namesSha256": "00f4ad7a45724421bf7fd08ea5b7006e145a47f99cb4f400f732369fe01c3eae"
     },
     {
       "path": "css/geometry/DOMRect-nan.html",
       "mode": "inline",
       "sha256": "188d529c552f49786df30c4b7ea2f03171583a964c13cf9a4c8b5595e40c57fb",
-      "tests": 8
+      "tests": 8,
+      "apis": [
+        "DOMRect"
+      ],
+      "namesSha256": "14a7b4aea73ef9f1265554f8563bf25c5b556b92ae31b017e3f7294ccff58adb"
     },
     {
       "path": "css/geometry/idlharness.any.js",
       "mode": "blocked",
-      "sha256": "346b9197dfc68defd2823a9f7c1180557807720736cb2f7d3440eee06561f9e3"
+      "sha256": "346b9197dfc68defd2823a9f7c1180557807720736cb2f7d3440eee06561f9e3",
+      "reason": "Needs Web IDL harness and a browser document"
     },
     {
       "path": "dom/events/AddEventListenerOptions-once.any.js",
       "mode": "events",
       "sha256": "9446ac20ed90dba10bb2cad56ae9fb67e57677b8930ce1703218564e172cd302",
-      "tests": 4
+      "tests": 4,
+      "apis": [
+        "EventTarget"
+      ],
+      "namesSha256": "91a9425b252e58daec0f4a39c4d24872027ac44a2697831cfe4641f96cc0c690"
     },
     {
       "path": "dom/events/AddEventListenerOptions-passive.any.js",
       "mode": "events",
       "sha256": "521c3c08a44b4aaab640dc5fdd0140afed0b9d3f5c290327aeed8824f4482e3c",
-      "tests": 5
+      "tests": 5,
+      "apis": [
+        "EventTarget"
+      ],
+      "namesSha256": "f0a41aac2fb32f06228a962d0ab63da675b1883384b307f3f357335b9df1de8a"
     },
     {
       "path": "dom/events/AddEventListenerOptions-signal.any.js",
       "mode": "events",
       "sha256": "26d439086c069f05f930ee3a3fda181e0034b489a89a7031696106cbdd97bc4c",
-      "tests": 11
+      "tests": 11,
+      "apis": [
+        "EventTarget"
+      ],
+      "namesSha256": "724daccc09de2110f08953ab43d050716456d1b83bf499c8147090998e63f4b0"
     },
     {
       "path": "dom/events/Event-constructors.any.js",
       "mode": "events",
       "sha256": "860c64f2813cc3e31547aeb49f0a56ec9dde1e1bdfe0a4be7d94155bfbc1028b",
-      "tests": 14
+      "tests": 14,
+      "apis": [
+        "Event"
+      ],
+      "namesSha256": "fe2d9a594a2b9cf3b0db123b428355394f2e17f3be468892bf79553942098716"
     },
     {
       "path": "dom/events/Event-isTrusted.any.js",
       "mode": "events",
       "sha256": "73925cca5b100206b4070406e0666fa8516373af4a0285132af1fc40d5880084",
-      "tests": 1
+      "tests": 1,
+      "apis": [
+        "Event"
+      ],
+      "namesSha256": "e8652c12b6ef9cb1a1948f5b6d26adc900e5138f7a586ce852f42f2a018cd040"
     },
     {
       "path": "dom/events/EventTarget-add-remove-listener.any.js",
       "mode": "events",
       "sha256": "f1c1c806afb2a3fa88e8fc8e8c1fbbe2c1c9d3d5b7a5cc0df96680717f46f830",
-      "tests": 1
+      "tests": 1,
+      "apis": [
+        "EventTarget"
+      ],
+      "namesSha256": "86f7fdeda742f1dcc2de9c3a151d29e90a9f13d5696588af96af9955cc8a916d"
     },
     {
       "path": "dom/events/EventTarget-addEventListener.any.js",
       "mode": "events",
       "sha256": "7045782f35952ce90ee537a23a8e19b8623c03c2e42714c2097102b2a029783e",
-      "tests": 1
+      "tests": 1,
+      "apis": [
+        "EventTarget"
+      ],
+      "namesSha256": "60fb194480dad46b21656cb46c9d54223c9db094c5ac4571c173c321e2833780"
     },
     {
       "path": "dom/events/EventTarget-constructible.any.js",
       "mode": "events",
       "sha256": "f345e70db0bfcfe8a6a5e0ba4251ad55c79ce6955998991243d6e3277b80ae0e",
-      "tests": 3
+      "tests": 3,
+      "apis": [
+        "EventTarget"
+      ],
+      "namesSha256": "71a8d7481d0a18b39406fb54c5ec707a95af03a65ca9aca966f1432cb5134443"
     },
     {
       "path": "dom/events/EventTarget-removeEventListener.any.js",
       "mode": "events",
       "sha256": "5575deb3d90c09224a002a78fa398c0b16ca3ec856348467b642bb45bcefd384",
-      "tests": 1
+      "tests": 1,
+      "apis": [
+        "EventTarget"
+      ],
+      "namesSha256": "0fd564ca3228d72cb578f09c8cad22d7bc102767fc9edcd250b81c3600b00099"
     },
     {
       "path": "dom/events/event-src-element-nullable.html",
       "mode": "element",
       "sha256": "53c49fef294af5ed509b47a3848808fd3a8442d8c7911567b8e925d724af7575",
-      "tests": 1
+      "tests": 1,
+      "apis": [
+        "Event.srcElement"
+      ],
+      "namesSha256": "7ac51c8112b61ebb99e35370bc500b798eee5940ce3be525c7314cfda783c89f"
     },
     {
       "path": "dom/nodes/Element-querySelectorAll-context-element.html",
       "mode": "element",
       "sha256": "dfad68e18f20a546fbff4a3e1d8ba08729b3fe19a0949bd4e9525ffe33a4a463",
-      "tests": 3
+      "tests": 3,
+      "apis": [
+        "Document.querySelectorAll",
+        "Element.querySelectorAll"
+      ],
+      "namesSha256": "d98653cf17661af5adff563899195d4130d55d2ba5c9db26fc0d48e7733a8b20"
     },
     {
       "path": "html/canvas/element/pixel-manipulation/2d.imageData.create1.basic.html",
       "mode": "canvas",
       "sha256": "5dacf9a6951ad6e2dade101752a4e41baae43b175eb06d0d4c214bcb404bf200",
-      "tests": 1
+      "tests": 1,
+      "apis": [
+        "CanvasRenderingContext2D.createImageData"
+      ],
+      "namesSha256": "4a36d553f6a6672b0d07b32df3b824e8c400bc7f4b07a6b0cb3c4e1b79384491"
     },
     {
       "path": "html/canvas/element/pixel-manipulation/2d.imageData.get.basic.html",
       "mode": "canvas",
       "sha256": "7851b2589bf0d328cbf03d3a110a7a58d8253e1f846f4e726907c302a2bf078c",
-      "tests": 1
+      "tests": 1,
+      "apis": [
+        "CanvasRenderingContext2D.getImageData"
+      ],
+      "namesSha256": "77b3d4b4307c94a1ada4654ac1df3da7d6a68081c70f00a9b565ccea22fdcf34"
     },
     {
       "path": "html/canvas/element/pixel-manipulation/2d.imageData.get.nonpremul.html",
       "mode": "canvas",
       "sha256": "5208025e2ea0f62e90fed1601e3145801bb1a569f193ddd8394b839e6f1b8f60",
-      "tests": 1
+      "tests": 1,
+      "apis": [
+        "CanvasRenderingContext2D.getImageData"
+      ],
+      "namesSha256": "da7efabb138f3f98f51aedeabf6ad3f2867d7ee750ff184aa413889de363597b"
     },
     {
       "path": "html/canvas/element/pixel-manipulation/2d.imageData.get.order.alpha.html",
       "mode": "canvas",
       "sha256": "2621e71dd9cb86ee72aa83fcc67649180460ded42bdd7a953217dc3386271bd3",
-      "tests": 1
+      "tests": 1,
+      "apis": [
+        "CanvasRenderingContext2D.getImageData"
+      ],
+      "namesSha256": "bacef209550a70b7fb34177a626d102f7bc082dc0d101482a7b8c92cea8645e0"
     },
     {
       "path": "html/canvas/element/pixel-manipulation/2d.imageData.get.order.cols.html",
       "mode": "canvas",
       "sha256": "3f3975017dc28cd428a76de9be603359486b40c86109053aeeda1a698b0a60f4",
-      "tests": 1
+      "tests": 1,
+      "apis": [
+        "CanvasRenderingContext2D.getImageData"
+      ],
+      "namesSha256": "d029a5fa66879b45dd4ae2bce382e2642e643ac915e46914b9e1cf135c26dcd0"
     },
     {
       "path": "html/canvas/element/pixel-manipulation/2d.imageData.get.order.rgb.html",
       "mode": "canvas",
       "sha256": "c299d7ac5e5e401f383c741682e778695caf6eafa130a45fde4b189967eb9d2d",
-      "tests": 1
+      "tests": 1,
+      "apis": [
+        "CanvasRenderingContext2D.getImageData"
+      ],
+      "namesSha256": "893621c2b46b3d9c896031bc3195d68bfd5b87a3cc93b0bf49a91ccc5575ddae"
     },
     {
       "path": "html/canvas/element/pixel-manipulation/2d.imageData.get.order.rows.html",
       "mode": "canvas",
       "sha256": "ef7ead564fc1279d3ecc8e100a7377edb8b29bd77ef229a9f028adc8e1bbb558",
-      "tests": 1
+      "tests": 1,
+      "apis": [
+        "CanvasRenderingContext2D.getImageData"
+      ],
+      "namesSha256": "5919108bbc8ade5949812f21f70967d1af5977a9d4610eda0b35d94591af5b75"
     },
     {
       "path": "html/canvas/element/pixel-manipulation/2d.imageData.get.source.negative.html",
       "mode": "canvas",
       "sha256": "c757e0d15d6b8e82e1a688a9bf2cc4a4dcc2fc6a329ed3e0c426dfdcf49ba529",
-      "tests": 1
+      "tests": 1,
+      "apis": [
+        "CanvasRenderingContext2D.getImageData"
+      ],
+      "namesSha256": "72aba0feddbcbabe2e669dd9a61bf1306203a74e2dea476dc90f3f5eb210f0af"
     },
     {
       "path": "html/canvas/element/pixel-manipulation/2d.imageData.get.source.outside.html",
       "mode": "canvas",
       "sha256": "53ea7968d0472350ae3911e0dd7fcd901bb6b1c1e7501469eacd777bdebe4473",
-      "tests": 1
+      "tests": 1,
+      "apis": [
+        "CanvasRenderingContext2D.getImageData"
+      ],
+      "namesSha256": "92e55de70e4847e014b3ec9a478d0f40787f0e421610e2cae818d0fc6d6c2b95"
     },
     {
       "path": "html/canvas/element/pixel-manipulation/2d.imageData.get.source.size.html",
       "mode": "canvas",
       "sha256": "5c1f84170229df6a440ada7e70fddc8d59f9a48afe0343e073711497be1851a2",
-      "tests": 1
+      "tests": 1,
+      "apis": [
+        "CanvasRenderingContext2D.getImageData"
+      ],
+      "namesSha256": "e9356a61ca648ffda08a33a81f8ca35c0f663a92a885a9c9c1fcf9e6221c6019"
     },
     {
       "path": "html/canvas/element/pixel-manipulation/2d.imageData.get.unaffected.html",
       "mode": "canvas",
       "sha256": "ab7fe9f5b8bcd7f58425c333360527f3f00c61adcb05d3904e37b1dee972108b",
-      "tests": 1
+      "tests": 1,
+      "apis": [
+        "CanvasRenderingContext2D.getImageData"
+      ],
+      "namesSha256": "70a5b2b8eb6a4e6d315a6ba10f5b5fa8ec4efe347e3bde9b658c2159ece743ed"
     },
     {
       "path": "html/canvas/element/pixel-manipulation/2d.imageData.put.alpha.html",
       "mode": "canvas",
       "sha256": "d22c87f26f967d4f35f0b9ec4f34529e8b3df201a377f91e072dd4964c5f5bd9",
-      "tests": 1
+      "tests": 1,
+      "apis": [
+        "CanvasRenderingContext2D.putImageData"
+      ],
+      "namesSha256": "b3e620e7d5c47d48d50c81ba07c54b084b8dd83cd4bec68a6e3fa2837d9741e7"
     },
     {
       "path": "html/canvas/element/pixel-manipulation/2d.imageData.put.basic.html",
       "mode": "canvas",
       "sha256": "0d13add3b0fb58103d249d1191b5668a215d87f2dfc9d1e67e1b941af3c0f0a5",
-      "tests": 1
+      "tests": 1,
+      "apis": [
+        "CanvasRenderingContext2D.putImageData"
+      ],
+      "namesSha256": "da3eff714aad54374df31aa25a87971ad3c776ea3597532ad34fec621f998b42"
     },
     {
       "path": "html/canvas/resources/canvas-tests.js",
@@ -200,103 +322,183 @@
       "path": "html/canvas/element/drawing-rectangles-to-the-canvas/2d.clearRect.basic.html",
       "mode": "canvas",
       "sha256": "4d08dc4de3b128c14453f11784c54c6cfac14cb03e4ac20c23d35a7b3eece955",
-      "tests": 1
+      "tests": 1,
+      "apis": [
+        "CanvasRenderingContext2D.clearRect"
+      ],
+      "namesSha256": "f07390cc98ed75ce135a8d9c3a0f2bf5474ac0d6290a66438b2fd5b7c973975f"
     },
     {
       "path": "html/canvas/element/drawing-rectangles-to-the-canvas/2d.clearRect.negative.html",
       "mode": "canvas",
       "sha256": "d22c7ab44f43a825c64359827fb1b899afccb1ee1d16efc7be20d932a8296751",
-      "tests": 1
+      "tests": 1,
+      "apis": [
+        "CanvasRenderingContext2D.clearRect"
+      ],
+      "namesSha256": "d3894f87adad7727c21535a1f9d7c17f0b4cb4ebe4893c4c55e5d15eb5fe8369"
     },
     {
       "path": "html/canvas/element/drawing-rectangles-to-the-canvas/2d.clearRect.nonfinite.html",
       "mode": "canvas",
       "sha256": "4be8158f9fc25c2b05d82223cc80ef056d52f7f63f734c35d6f8707b9f9a07e8",
-      "tests": 1
+      "tests": 1,
+      "apis": [
+        "CanvasRenderingContext2D.clearRect"
+      ],
+      "namesSha256": "5ef87bd53e5bf220557472d27478198cbbb32e910c39a488c3a78d46d87f38e6"
     },
     {
       "path": "html/canvas/element/drawing-rectangles-to-the-canvas/2d.clearRect.path.html",
       "mode": "canvas",
       "sha256": "c6531a50687115a06a44bcc3d5912a0509c38c44e52edabddfaa7e36b55d60fe",
-      "tests": 1
+      "tests": 1,
+      "apis": [
+        "CanvasRenderingContext2D.clearRect"
+      ],
+      "namesSha256": "02aafda3297f5af5363fca8e781b62febab978b94af3496d600fb798d2cf21c8"
     },
     {
       "path": "html/canvas/element/drawing-rectangles-to-the-canvas/2d.clearRect.transform.html",
       "mode": "canvas",
       "sha256": "3a9aec047ea3bf10ccf79573c2941a9d8a47775b742c5af0cf4f3dcd4b33e0a7",
-      "tests": 1
+      "tests": 1,
+      "apis": [
+        "CanvasRenderingContext2D.clearRect"
+      ],
+      "namesSha256": "34f60c1cf2506b5f6ee180ee3a1189e4f6fb53d7b6c047875869022ef48b74ce"
     },
     {
       "path": "html/canvas/element/drawing-rectangles-to-the-canvas/2d.clearRect.zero.html",
       "mode": "canvas",
       "sha256": "dcae0bbfa9699bde03ffc8722ca47dd9672729ec5be261af44e5a1ed12f521a2",
-      "tests": 1
+      "tests": 1,
+      "apis": [
+        "CanvasRenderingContext2D.clearRect"
+      ],
+      "namesSha256": "583a8d91113f81e74af48d4cb4931ce52f90044eb2808f28aaf64436a5a07dc7"
     },
     {
       "path": "html/canvas/element/drawing-rectangles-to-the-canvas/2d.fillRect.basic.html",
       "mode": "canvas",
       "sha256": "9a19f59d4992ea01014fd1eec471e66cbf293f57b07f34570e5af69a5f888273",
-      "tests": 1
+      "tests": 1,
+      "apis": [
+        "CanvasRenderingContext2D.fillRect"
+      ],
+      "namesSha256": "7df410f0629d359bad177d507cdb7f21c6c94ba4ecadbfd7a57192d9ccc67291"
     },
     {
       "path": "html/canvas/element/drawing-rectangles-to-the-canvas/2d.fillRect.negative.html",
       "mode": "canvas",
       "sha256": "7a3422534cdb3ad6064fee7c373fa71b745c2f9b41d1670cfa1de3ba52fa4c75",
-      "tests": 1
+      "tests": 1,
+      "apis": [
+        "CanvasRenderingContext2D.fillRect"
+      ],
+      "namesSha256": "9e40963359a4479d5ced7dfb7131a78cca8d5b7559163a36074da848d34bbe02"
     },
     {
       "path": "html/canvas/element/drawing-rectangles-to-the-canvas/2d.fillRect.nonfinite.html",
       "mode": "canvas",
       "sha256": "85f1c066af65da06500376a7aaad06fc21dbc79db4dd234a9f4bbdd79619d9af",
-      "tests": 1
+      "tests": 1,
+      "apis": [
+        "CanvasRenderingContext2D.fillRect"
+      ],
+      "namesSha256": "2f9f4ace60ead46f08303c3e934f58174850a09407b6b75679855db33ab841a1"
     },
     {
       "path": "html/canvas/element/drawing-rectangles-to-the-canvas/2d.fillRect.path.html",
       "mode": "canvas",
       "sha256": "a1f228d7d14b9df4b5517da882bb956521afd66a0a10446bd90b265e80c52be5",
-      "tests": 1
+      "tests": 1,
+      "apis": [
+        "CanvasRenderingContext2D.fillRect"
+      ],
+      "namesSha256": "b1c93616e78ac3a5ed0d51fc5c04758df9454d74365855c20d3a5a677e72425d"
     },
     {
       "path": "html/canvas/element/drawing-rectangles-to-the-canvas/2d.fillRect.transform.html",
       "mode": "canvas",
       "sha256": "a8f6812e93236cf146c837358c57d8a6a5e3c0df9d96aef14075b875a18fa861",
-      "tests": 1
+      "tests": 1,
+      "apis": [
+        "CanvasRenderingContext2D.fillRect"
+      ],
+      "namesSha256": "676fe493113910e2c8fc6531ddc73d2d45a05b9695fa554d8aebfabc493a0eac"
     },
     {
       "path": "html/canvas/element/drawing-rectangles-to-the-canvas/2d.fillRect.zero.html",
       "mode": "canvas",
       "sha256": "1dc0e74bb9fa730cb78513ceecb074ab2349b29b0edd1338ff07a4e9d2253bca",
-      "tests": 1
+      "tests": 1,
+      "apis": [
+        "CanvasRenderingContext2D.fillRect"
+      ],
+      "namesSha256": "e623a1b6605dbd63d7cfdfa7e97641246e08bb31abc9f244c9b6700085694afc"
     },
     {
       "path": "html/canvas/element/drawing-rectangles-to-the-canvas/2d.strokeRect.basic.html",
       "mode": "canvas",
       "sha256": "2c2d28ccb9b64ea53b72867e1f97a9dc2c41b4a76c777302358f9d8cfdbbcbee",
-      "tests": 1
+      "tests": 1,
+      "apis": [
+        "CanvasRenderingContext2D.strokeRect"
+      ],
+      "namesSha256": "c641a8f51de56cdcc148a23332cee712c48b6f3f45ee68337dbfef8793e9b22f"
     },
     {
       "path": "html/canvas/element/drawing-rectangles-to-the-canvas/2d.strokeRect.negative.html",
       "mode": "canvas",
       "sha256": "fc078df4072d6c59f4317a044a5e914a90b39cce0f448abda5a88ba20c97fbe4",
-      "tests": 1
+      "tests": 1,
+      "apis": [
+        "CanvasRenderingContext2D.strokeRect"
+      ],
+      "namesSha256": "ea07700344059d2c625d507b67c071c05ffbca6dc20d4d0b40a586a4bf2c2b05"
     },
     {
       "path": "html/canvas/element/drawing-rectangles-to-the-canvas/2d.strokeRect.nonfinite.html",
       "mode": "canvas",
       "sha256": "6d40425e244a1173c98390613e3657d4d83f1121d89f3562e72b173356998fc7",
-      "tests": 1
+      "tests": 1,
+      "apis": [
+        "CanvasRenderingContext2D.strokeRect"
+      ],
+      "namesSha256": "9f3c956778bbea2ceb50a5ccbab31ce127486c85cc12b08202db0ca802f1246c"
     },
     {
       "path": "html/canvas/element/drawing-rectangles-to-the-canvas/2d.strokeRect.path.html",
       "mode": "canvas",
       "sha256": "4d0249046855d2d04bb97d87654f1c1250f9885d530c5322f47b844c6ba18e02",
-      "tests": 1
+      "tests": 1,
+      "apis": [
+        "CanvasRenderingContext2D.strokeRect"
+      ],
+      "namesSha256": "8a587d88b4e02ea6943fcbe1e8c41af6f790775697e02bb145d91f86eb4235f4"
     },
     {
       "path": "html/canvas/element/drawing-rectangles-to-the-canvas/2d.strokeRect.transform.html",
       "mode": "canvas",
       "sha256": "e11813cc4be4bbf8972d32e0f659f6b620ccd690d168941db285b230f6af404f",
-      "tests": 1
+      "tests": 1,
+      "apis": [
+        "CanvasRenderingContext2D.strokeRect"
+      ],
+      "namesSha256": "676fe493113910e2c8fc6531ddc73d2d45a05b9695fa554d8aebfabc493a0eac"
+    },
+    {
+      "path": "dom/abort/event.any.js",
+      "mode": "events",
+      "sha256": "d67dcb62c7959d541ab6fe9fd3e2bfe1fb9ffcb27290f8c51d37a32074d844c5",
+      "tests": 16,
+      "apis": [
+        "AbortController.abort",
+        "AbortSignal.reason",
+        "AbortSignal.abort"
+      ],
+      "namesSha256": "4c1d76fcd356a7b3d3a0556d9261f1777123d423b2f63186e289a02b4b36149b"
     }
   ]
 }

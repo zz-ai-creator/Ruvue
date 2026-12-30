@@ -60,3 +60,43 @@ test(() => {
   el.scrollTop=Infinity
   assert_equals(el.scrollTop,0)
 }, "Logical scroll positions are immediate and nonfinite coordinates reset to zero")
+
+test(() => {
+  const root=document.getElementById("root"), row=document.getElementById("row")
+  assert_true(root.contains(row))
+  assert_false(row.contains(root))
+  assert_equals(row.closest(".root"),root)
+  assert_true(row.matches("#row"))
+  assert_equals(root.querySelector("tr"),row)
+  assert_equals(root.querySelector("#field"),null)
+}, "Mounted queries respect ancestry and scope")
+test(() => {
+  const el=document.getElementById("target"), calls=[]
+  const visit=e=>calls.push(e.eventPhase)
+  el.addEventListener("probe",visit,true)
+  el.addEventListener("probe",visit)
+  el.removeEventListener("probe",visit,true)
+  el.dispatchEvent(new Event("probe"))
+  el.removeEventListener("probe",visit)
+  el.dispatchEvent(new Event("probe"))
+  assert_array_equals(calls,[2])
+}, "Removal distinguishes the capture flag")
+test(() => {
+  const first=document.getElementById("field"), next=document.querySelector("button")
+  first.focus()
+  next.focus()
+  first.blur()
+  assert_equals(document.activeElement,next)
+  next.blur()
+  assert_not_equals(document.activeElement,next)
+}, "Focus transfer invalidates the old blur owner")
+test(() => {
+  const el=document.getElementById("scroll")
+  el.scrollTo({top:7})
+  el.scrollTo({left:1})
+  assert_equals(el.scrollTop,7)
+  el.scrollBy({top:-100})
+  assert_equals(el.scrollTop,0)
+  el.scrollTo({top:10000})
+  assert_equals(el.scrollTop,el.scrollHeight-el.offsetHeight)
+}, "Scroll clamps both edges and preserves the omitted axis")

@@ -11,6 +11,9 @@ import psutil
 
 def measure(exe, width, mode):
     env = dict(os.environ, CANVAS_WIDTH=str(width), CANVAS_MODE=mode)
+    # Direct invocation of a Cargo test artifact needs Cargo's manifest
+    # context so Ruvis can locate and verify the profile ICU data.
+    env["CARGO_MANIFEST_DIR"] = str(Path(__file__).resolve().parents[2] / "vendor/ruvis/crates/ruvis")
     peak = 0
     with tempfile.TemporaryFile() as log:
         p = psutil.Popen([exe, "canvas_scene_benchmark", "--ignored", "--nocapture"],

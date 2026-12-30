@@ -9,6 +9,13 @@ import ci_fingerprint as fp
 
 
 class Fingerprints(unittest.TestCase):
+    def test_release_cannot_reuse_ordinary_desktop(self):
+        self.assertTrue(fp.reuse_desktop("push", "refs/heads/main"))
+        self.assertFalse(fp.reuse_desktop("push", "refs/tags/v0.2.3"))
+        self.assertFalse(fp.reuse_desktop("schedule", "refs/heads/main"))
+        self.assertFalse(fp.reuse_desktop("workflow_dispatch", "refs/heads/main"))
+        self.assertFalse(fp.reuse_desktop("push", ""))
+
     def setUp(self):
         self.now = dt.datetime.now(dt.timezone.utc)
         self.run = dict(id=12, run_attempt=1, head_sha="sha", head_branch="release/0.2",

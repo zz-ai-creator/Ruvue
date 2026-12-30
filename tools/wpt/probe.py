@@ -1,5 +1,6 @@
 """Incremental WPT compatibility gate. Execute only the reviewed, hash-pinned inputs."""
 import argparse
+from evidence import assess
 import hashlib
 import io
 import json
@@ -68,7 +69,7 @@ def main():
     args = parser.parse_args()
     require(args.rounds >= 1, "positive rounds required")
     OUT.mkdir(parents=True, exist_ok=True)
-    totals = {"events": 41, "element": 6, "inline": 126, "canvas": 30}
+    totals = {"events": 57, "element": 6, "inline": 126, "canvas": 30}
     groups = sorted(set(args.group or totals))
     files = LOCK["files"]
     require(len({e["path"] for e in files}) == len(files), "duplicate WPT path")
@@ -106,7 +107,7 @@ def main():
         helper = inputs["html/canvas/resources/canvas-tests.js"] if kind == "canvas" else ""
         frames[name] = frame(data["offline"], harness, source, helper)
         expected[name] = entry["tests"]
-    for name, count in [("globals.js", 4), ("image-data.js", 3), ("canvas-batch.js", 4), ("interaction.js", 7)]:
+    for name, count in [("globals.js", 4), ("image-data.js", 3), ("canvas-batch.js", 4), ("interaction.js", 11)]:
         frames[name] = frame(data["offline"], harness, (HERE / name).read_text(encoding="utf8"))
         expected[name] = count
     caps = json.loads(run([cli, "capabilities", "--json"])[0])
@@ -141,8 +142,14 @@ def main():
         for key in order:
             measure([key], "single-" + key)
     measure(order, "paired-batch")
-    failures = []
+    require(set(results)==set(keys), "Incomplete batch")
+    inventory = json.loads(run([cli, "api", "--json"])[0])["contracts"]
+    failures = assess(report, files, inventory, json.loads((HERE/"differences.json").read_bytes()))
+    for difference in report["knownDifferences"]:
+        print("Tracked discrepancy", difference["path"], len(difference["failures"]), difference["reason"])
     for key, count in expected.items():
+        if key in inputs:
+            continue  # upstream status, identity, count and exact differences checked by assess
         result = results[key]
         tests = result.get("tests", [])
         if result.get("status") != 0 or len(tests) != count or any(t[0] != 0 for t in tests):
@@ -160,6 +167,15 @@ def main():
     report["failures"] = failures
     suffix = "-" + "-".join(groups) if args.group else ""
     (OUT / f"report-{args.engine}{suffix}.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
+    summary = report["coverage"]
+    line = (f"WPT {args.engine} ({', '.join(groups)}): {summary['upstreamPassed']}/{summary['upstreamTotal']} "
+            f"upstream passed, {summary['localPassed']} local passed, "
+            f"{sum(len(d['failures']) for d in report['knownDifferences'])} known differences, "
+            f"{len(blocked)} blocked, {summary['mapped']}/{summary['contracts']} contracts linked to cases")
+    print(line)
+    if os.getenv("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"],"a",encoding="utf8") as output:
+            print(line + "\n", file=output)
     require(not failures, failures)
 
 

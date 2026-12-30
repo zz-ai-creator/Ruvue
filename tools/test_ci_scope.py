@@ -12,7 +12,7 @@ from verify_ci import build_identity
 
 class ScopeTests(unittest.TestCase):
     def test_wpt_fixture_selection(self):
-        for name in ("interaction.js", "manifest.json", "Probe.rv"):
+        for name in ("interaction.js", "manifest.json", "Probe.rv", "differences.json", "Pixels.rv", "Commands.rv"):
             plan = ci.select(["tools/wpt/" + name])
             self.assertIn("affected", plan["jobs"])
             self.assertIn("web", plan["domains"])
