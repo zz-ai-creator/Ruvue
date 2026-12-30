@@ -90,5 +90,6 @@ label baselines use the logical pixel grid, as with page-only DPR emulation
 at 100% system scale. With `"device"`, borders, snapped viewports and painted
 label metrics use the display grid. This requires Ruvis `device-pixel-grid=1`.
 Neither option changes the surface size, media queries or editor metrics.
-Omitting the option preserves existing runs with device-width borders and
-logical label metrics. Keep the original results when adding comparisons.
+The headless preview defaults to the logical grid. Older previews combined
+device-width borders with logical label metrics. Keep their results separate,
+especially at fractional scale. This choice does not change desktop windows.

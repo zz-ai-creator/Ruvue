@@ -73,8 +73,10 @@ impl Preview {
         let scale = opts["scale"].as_f64().unwrap_or(1.) as f32;
         let dim =
             |k: &str, d: u32| (opts[k].as_f64().unwrap_or(d as f64) * scale as f64).round() as u32;
-        let grid = opts["pixelGrid"].as_str();
-        let create = if grid == Some("device") {
+        // A headless scale changes output resolution. Choose one grid for
+        // both the scene and CSS widths, including when the option is absent.
+        let device_grid = opts["pixelGrid"].as_str() == Some("device");
+        let create = if device_grid {
             /* @device_grid */ return Err("Renderer does not support device-pixel-grid".into())
         } else {
             Scene::new
@@ -106,7 +108,7 @@ impl Preview {
             now: 0,
             due: BTreeMap::new(),
         };
-        p.live.logical_border_grid = grid == Some("logical");
+        p.live.logical_border_grid = !device_grid;
         if opts["command"] == "measure" && std::env::var("RUVUE_TRACE").as_deref() == Ok("1") {
             p.trace = Some(Trace::default());
             p.live.profile = Some(SyncProfile::default());
