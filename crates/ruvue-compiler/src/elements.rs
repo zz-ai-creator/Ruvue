@@ -182,6 +182,16 @@ pub(crate) fn normalize_builtins(n: &mut UiNode, imported: &impl Fn(&str) -> boo
                 continue;
             }
             a.name.make_ascii_lowercase();
+            // Property assignment and normal model reconciliation share the
+            // value binding, but the renderer needs the assignment mode too.
+            if a.role == Role::Binding
+                && matches!(n.tag.as_str(), "input" | "textarea")
+                && (a.name == "value.prop" || a.spelling == ":value.prop")
+            {
+                a.name = "value".into();
+                a.spelling = ":value.prop".into();
+                continue;
+            }
             if let Some((_, canonical)) =
                 attribute_aliases(&n.tag).find(|(alias, _)| a.name.eq_ignore_ascii_case(alias))
             {

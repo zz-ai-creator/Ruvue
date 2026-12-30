@@ -111,6 +111,10 @@ class WebElement {
     get selectedText(){return web(tokenOf(this),"selectedText")}
     matches(matches){return !!web(tokenOf(this),{matches})}
     closest(closest){return reference(web(tokenOf(this),{closest})?.[0])}
+    overlayGeometry(){
+      const data=web(tokenOf(this),"overlayGeometry")
+      return data?{side:data.side,anchor:rectangle(data.anchor),bounds:rectangle(data.bounds)}:null
+    }
     selectedOverlayCandidate(){return web(tokenOf(this),"selectedOverlayCandidate") ?? null}
     getBoundingClientRect(){return rectangle(web(tokenOf(this),"rect"))}
     focus(){return !!web(tokenOf(this),"focus")}

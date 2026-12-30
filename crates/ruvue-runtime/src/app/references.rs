@@ -18,8 +18,8 @@ mod observation;
 pub use effects::*;
 mod transport;
 pub use observation::{
-    LayoutObservation, OverlaySelection, ScrollAlignment, ScrollBehavior, ScrollIntoViewOptions,
-    ScrollOptions, StyleSnapshot,
+    LayoutObservation, OverlayGeometry, OverlaySelection, ScrollAlignment, ScrollBehavior,
+    ScrollIntoViewOptions, ScrollOptions, StyleSnapshot,
 };
 pub use ruvue_web::{DomMatrix, DomPoint, DomRect, Selector, Tree, UnsupportedSelector};
 pub(super) use transport::Call;
@@ -166,6 +166,16 @@ impl WebElement {
     /// Ruvue host extension. Returns the last visible choice without forcing layout.
     pub fn selected_overlay_candidate(&self) -> Option<OverlaySelection> {
         if let WebValue::Overlay(value) = self.call(WebOp::SelectedOverlayCandidate) {
+            Some(value)
+        } else {
+            None
+        }
+    }
+
+    /// Resolved side, effective anchor, and shifted box for any anchored popup.
+    /// Never requests layout. Returns None before placement and after dismissal.
+    pub fn overlay_geometry(&self) -> Option<OverlayGeometry> {
+        if let WebValue::Geometry(value) = self.call(WebOp::OverlayGeometry) {
             Some(value)
         } else {
             None

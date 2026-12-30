@@ -16,15 +16,32 @@ fn client_bounds(scene:&Scene, h:Handle)->Option<[f32;4]> {
 }
 
 #[allow(dead_code)]
+fn overlay_side(side: ruvis::ui::OverlaySide) -> &'static str {
+    use ruvis::ui::OverlaySide;
+    match side {
+        OverlaySide::Top => "top",
+        OverlaySide::Right => "right",
+        OverlaySide::Bottom => "bottom",
+        OverlaySide::Left => "left",
+    }
+}
+
+#[allow(dead_code)]
+fn placed_overlay(scene: &Scene, h: Handle) -> Option<ruvue_runtime::app::OverlayGeometry> {
+    let geometry = scene.overlay_geometry(h).ok()??;
+    let rect = |[x,y,w,h]: [f32;4]| ruvue_runtime::app::DomRect::new(x.into(),y.into(),w.into(),h.into());
+    Some(ruvue_runtime::app::OverlayGeometry {
+        side: overlay_side(geometry.side),
+        anchor: rect(geometry.anchor),
+        bounds: rect(geometry.bounds),
+    })
+}
+
+#[allow(dead_code)]
 fn chosen_overlay(scene: &Scene, h: Handle) -> Option<ruvue_runtime::app::OverlaySelection> {
     use ruvis::ui;
     let (index, candidate) = scene.selected_overlay_candidate(h).ok()??;
-    let side = match candidate.side {
-        ui::OverlaySide::Top => "top",
-        ui::OverlaySide::Right => "right",
-        ui::OverlaySide::Bottom => "bottom",
-        ui::OverlaySide::Left => "left",
-    };
+    let side = overlay_side(candidate.side);
     let align = match candidate.align {
         ui::OverlayAlign::Min => "min",
         ui::OverlayAlign::Center => "center",

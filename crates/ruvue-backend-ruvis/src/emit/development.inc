@@ -377,6 +377,7 @@ fn template(node:&rvui::Node,block:std::rc::Rc<TemplateBlock>)->Template{
         scrollbars:b.scrollbars,
         windowed:b.windowed,
         lazy_editor:b.lazy_editor,
+        value_property:b.value_property,
         graphics: b.graphics.bind(),
         hint: b.hint.bind(),
         manual_overlay: b.manual_overlay.bind(),

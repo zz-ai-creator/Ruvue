@@ -153,6 +153,10 @@ if (editor) {
   editor.classList.includes("editor")
   const parent = editor.closest(".panel")
   const focused: boolean = editor.isSameNode(document.activeElement)
+  const placed = editor.overlayGeometry()
+  if (placed) Math.max(placed.bounds.width, placed.anchor.x)
+  // @ts-expect-error read-only placement query has no arguments
+  editor.overlayGeometry("right")
   const choice = editor.selectedOverlayCandidate()
   const placement: "top" | "right" | "bottom" | "left" | undefined = choice?.side
   const alignment: "min" | "center" | "max" | undefined = choice?.align

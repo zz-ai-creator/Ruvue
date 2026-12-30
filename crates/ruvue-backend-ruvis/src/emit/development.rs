@@ -549,8 +549,15 @@ impl Program {
                     if let Some(draft)=model.drafts.get(&p.handle) {
                         t.project_editor_text(&mut self.editor_sources,p.handle,&mut d.text,draft,scene.editor(p.handle).is_none_or(|e|e.is_password()));
                     } else if let Some(value)=&d.text {
-                        let corrected=scene.reconcile_editor(p.handle,value)
-                            .map_err(|e|format!("Reconcile editor: {e:?}"))?;
+                        // Explicit property bindings assign after listener dispatch.
+                        // Acknowledging an echo still consumes the pending native batch.
+                        let assign=t.value_property && scene.editor(p.handle)
+                            .is_some_and(|e|!e.composing() && e.text()!=value);
+                        let corrected=if assign {
+                            scene.set_editor_value(p.handle,value)
+                        } else {
+                            scene.reconcile_editor(p.handle,value)
+                        }.map_err(|e|format!("Reconcile editor: {e:?}"))?;
                         if corrected && let Some(profile)=&mut self.profile {profile.corrections+=1;}
                         // A single-line field can share a model with a multiline editor.
                         // Its normalized display must not echo as another input.

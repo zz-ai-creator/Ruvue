@@ -56,8 +56,8 @@ for name, required in {
 # Lock the complete transitive declaration surface, including standalone
 # EventTarget and its use in event fields. Normalize CRLF before comparison.
 for name, digest in {
-    # E12 plus WebElement.selectedOverlayCandidate() from 84ae040b.
-    "ruvue": "623ef5c3825c77be09d8060917c867538048b8b478c0d077b76daaa2796163f8",
+    # E12, ordered placement, resolved popup geometry and zIndexAuto.
+    "ruvue": "229dc98c09b52aec5e53e3f0fa99dca5728cbfda2762e96fab5a4ed76fe051e3",
     "dispatch": "a14ed294a32c713c0de7e3ab43f43ec7feda1e58b4ea406360def452428196a3",
     "events": "f44447f548405bd52614fc4c160f42de7dfe751518fd3772970ba9f6756dab33",
 }.items():

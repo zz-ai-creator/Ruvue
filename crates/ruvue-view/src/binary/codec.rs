@@ -411,7 +411,7 @@ macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($head:ident),* ; byte ;
  impl Wire for Bindings{
  fn put(&self,w:&mut Writer){
  let point=self.popup_x.is_some() || self.popup_y.is_some();
- let standard=!self.standard.is_empty(); let ext=((self.tab_origin_end as u8)<<3) | self.overlay_tab_anchor as u8 | ((self.overlay_trap_focus as u8)<<2) | ((self.popup_cross_offset.is_some() as u8)<<1); let extra=ext!=0 || self.aria_sort.is_some() || self.skip_restore || self.render_root || self.dismiss_within || self.overlay_pixel_snap || self.popup_gap_field.is_some() || self.manual_overlay || self.popover.is_some() || self.selection.is_some() || self.reset_action.is_some() || self.lazy_editor || standard || point || self.windowed || self.scrollbars || self.gestures.is_some();
+ let standard=!self.standard.is_empty(); let ext=((self.value_property as u8)<<4) | ((self.tab_origin_end as u8)<<3) | self.overlay_tab_anchor as u8 | ((self.overlay_trap_focus as u8)<<2) | ((self.popup_cross_offset.is_some() as u8)<<1); let extra=ext!=0 || self.aria_sort.is_some() || self.skip_restore || self.render_root || self.dismiss_within || self.overlay_pixel_snap || self.popup_gap_field.is_some() || self.manual_overlay || self.popover.is_some() || self.selection.is_some() || self.reset_action.is_some() || self.lazy_editor || standard || point || self.windowed || self.scrollbars || self.gestures.is_some();
  let mask=((extra as u64)<<63) $(| ((self.$opt.is_some() as u64)<<$bit))*;
  mask.put(w);
  if extra { self.gestures.put(w); (((ext!=0) as u8)<<7 | (self.aria_sort.is_some() as u8)<<6 | (self.skip_restore as u8)<<5 | (self.render_root as u8)<<4 | (self.dismiss_within as u8)<<3 | (self.overlay_pixel_snap as u8)<<2 | self.manual_overlay as u8 | (self.popup_gap_field.is_some() as u8)<<1).put(w); if ext!=0 {ext.put(w);if let Some(x)=&self.popup_cross_offset{x.put(w);}}
@@ -461,14 +461,14 @@ macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($head:ident),* ; byte ;
  let extra=mask>>63 != 0;
  let mask=mask & !(1u64<<63);
  if mask & !(0u64 $(| (1u64<<$bit))*) !=0{return Err(BAD)}
- let (gestures,aria_sort,skip_restore,render_root,dismiss_within,overlay_pixel_snap,manual_overlay,overlay_tab_anchor,overlay_trap_focus,tab_origin_end,popup_cross_offset,popup_gap_field,flags)=if extra {
+ let (gestures,aria_sort,skip_restore,render_root,dismiss_within,overlay_pixel_snap,manual_overlay,overlay_tab_anchor,overlay_trap_focus,tab_origin_end,value_property,popup_cross_offset,popup_gap_field,flags)=if extra {
  let gestures=r.get()?;
  let overlay=r.get::<u8>()?;
- let ext=if overlay&128!=0{let x=r.get::<u8>()?;if !(1..=15).contains(&x){return Err(BAD)} x}else{0}; let cross=if ext&2!=0{Some(r.get()?)}else{None};
+ let ext=if overlay&128!=0{let x=r.get::<u8>()?;if !(1..=31).contains(&x){return Err(BAD)} x}else{0}; let cross=if ext&2!=0{Some(r.get()?)}else{None};
  let sort=if overlay&64!=0{Some(r.get()?)}else{None};
  let gap=if overlay&2!=0{Some(r.get()?)}else{None};
- (gestures,sort,overlay&32!=0,overlay&16!=0,overlay&8!=0,overlay&4!=0,overlay&1!=0,ext&1!=0,ext&4!=0,ext&8!=0,cross,gap,r.get::<u8>()?)
- } else {(None,None,false,false,false,false,false,false,false,false,None,None,0)};
+ (gestures,sort,overlay&32!=0,overlay&16!=0,overlay&8!=0,overlay&4!=0,overlay&1!=0,ext&1!=0,ext&4!=0,ext&8!=0,ext&16!=0,cross,gap,r.get::<u8>()?)
+ } else {(None,None,false,false,false,false,false,false,false,false,false,None,None,0)};
 
  let selection=if flags&128!=0{Some(r.get::<[String;3]>()?)}else{None};
  let reset_action=if flags&64!=0{Some(r.get::<String>()?)}else{None};
@@ -485,7 +485,7 @@ macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($head:ident),* ; byte ;
  let (scrollbars,windowed)=(flags&1!=0,flags&2!=0);
  let mut background_image=None;let mut data_attrs=Vec::new();let mut aria_autocomplete=None;let mut active_descendant=None;let mut aria_multiselectable=None;let mut inert=None;let mut aria_busy=None;let mut role_field:Option<String>=None;let mut authored_role=None;let mut vector_fields=None;let mut href_field:Option<(String,Option<String>)>=None;let mut choice_name=None;let mut choice_value=None;let mut entry_name=None;let mut entry_value=None;let mut form_id=None; let mut no_validate=false;
  let popover=if flags&16!=0{Some(r.get()?)}else{None};
- let result=Self{aria_sort,skip_restore,render_root,dismiss_within,overlay_pixel_snap,manual_overlay,overlay_tab_anchor,overlay_trap_focus,tab_origin_end,popup_cross_offset,popup_gap_field,popover,selection,reset_action,lazy_editor:flags&32!=0,standard,gestures,scrollbars,windowed,popup_x,popup_y,$($opt:if mask&(1<<$bit)!=0{Some(binding_field!(r,prefix,start,$opt))}else{None},)* $($head:r.get()?,)*
+ let result=Self{aria_sort,skip_restore,render_root,dismiss_within,overlay_pixel_snap,manual_overlay,overlay_tab_anchor,overlay_trap_focus,tab_origin_end,value_property,popup_cross_offset,popup_gap_field,popover,selection,reset_action,lazy_editor:flags&32!=0,standard,gestures,scrollbars,windowed,popup_x,popup_y,$($opt:if mask&(1<<$bit)!=0{Some(binding_field!(r,prefix,start,$opt))}else{None},)* $($head:r.get()?,)*
  byte: {
     middle = &start[..start.len()-r.bytes.len()];
     let byte = r.get()?;
@@ -535,6 +535,7 @@ macro_rules! bindings {($($bit:literal:$opt:ident),* ; $($head:ident),* ; byte ;
  if result.reset_action.as_ref().is_some_and(|key|key.is_empty() || result.role.as_deref()!=Some("combobox") || result.choice_model.is_none()){return Err(BAD)}
  if result.default_value.is_some() && result.editor.is_none() &&
     !(matches!(result.role.as_deref(),Some("checkbox"|"radio")) && result.default_value.as_deref()==Some("checked")){return Err(BAD)}
+ if result.value_property && (result.editor.is_none() || result.password || result.lazy_editor){return Err(BAD)}
  if result.lazy_editor && (result.editor.is_none() || !result.standard.iter().any(|(name,_,_)|name=="change")){return Err(BAD)}
  // A controlled editor may have only a capture/once listener. Never poll it as well.
  if result.editor_input.is_some()

@@ -126,7 +126,7 @@ for owner, names in (
         ("Document",document["queries"]),
         ("WebElement",document["elementQueries"] + document["properties"] +
          document["style"] + document["events"]["methods"] + document["commands"] +
-         ["getBoundingClientRect","selectedOverlayCandidate","getContext","animate"] + document["canvasExport"]),
+         ["getBoundingClientRect","overlayGeometry","selectedOverlayCandidate","getContext","animate"] + document["canvasExport"]),
         ("CanvasRenderingContext2D",document["canvas"]["methods"] + document["canvas"]["state"]),
         ("WebWindow",document["window"]["methods"] + document["window"]["properties"])):
     for name in sorted(set(names)):

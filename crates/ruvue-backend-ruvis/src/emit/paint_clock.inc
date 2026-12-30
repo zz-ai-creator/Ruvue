@@ -46,7 +46,7 @@ impl PaintTarget {
             Self::Text(text, size, weight) => Some(Visual::Text(text.clone(), *size, *weight, ink)),
             Self::Vector(svg) => {
                 let data = ruvue_runtime::view::svg::painted(svg, channels(ink)?);
-                ui::Image::svg(data.as_bytes())
+                ui::Image::svg_for_web(data.as_bytes())
                     .ok()
                     .map(Visual::Picture)
             }

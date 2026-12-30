@@ -20,10 +20,10 @@
     "test"
   ],
   "complexScripts": {
-    "default": false,
+    "default": true,
     "evidence": "toolchain.host.complexScripts",
     "flag": "--complex-scripts",
-    "requires": "ruvis/complex-scripts"
+    "requires": "Ruvis skia-paragraph and skia-icu-data, Skia textlayout, matching icudtl.dat on Windows"
   },
   "contract": 1,
   "cssContract": {
@@ -13235,6 +13235,7 @@
           "y"
         ],
         "getBoundingClientRect": "logical viewport, pre-transform, nullable",
+        "overlayGeometry": "Ruvue only, nullable, physical side and logical viewport boxes for anchor and popup after shifting and before pixel snapping",
         "selectedOverlayCandidate": "Ruvue only, nullable, zero-based index and physical side and alignment of the last visible ordered placement"
       },
       "identity": "window + mount id; scope-owned wrappers",

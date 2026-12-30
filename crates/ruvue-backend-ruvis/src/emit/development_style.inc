@@ -139,7 +139,7 @@ fn decode_style(v: &ViewPaint, literal: bool, style:Style) -> (Style, Visual, Ex
         0.
     };
     let visual = if let Some(svg) = v.svg.as_deref() {
-        Visual::Picture(ui::Image::svg(svg.as_bytes()).expect("validated vector"))
+        Visual::Picture(ui::Image::svg_for_web(svg.as_bytes()).expect("validated vector"))
     } else if let Some(color) = background(v) {
         Visual::Panel(color, radius)
     } else if gradient.is_some() || fx.layer_background.is_some()

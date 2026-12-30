@@ -94,6 +94,7 @@ pub(super) fn lookup(name: Option<&str>, api: &Value) -> Result<Value> {
             "readText" | "writeText" => "desktop asynchronous",
             "scrollWidth" => "scrolling area in whole CSS pixels (scroll-width=1)",
             "getBoundingClientRect"
+            | "overlayGeometry"
             | "selectedOverlayCandidate"
             | "offsetWidth"
             | "offsetHeight" => "last visible layout",
@@ -181,7 +182,9 @@ fn describe(name: &str, api: &Value) -> Result<Value> {
         _ if listed(&api["queries"]) => {
             ("partial", "tasks.host().document()", "document", "queries")
         }
-        "selectedOverlayCandidate" => ("native", "WebElement", "WebElement", "geometry"),
+        "overlayGeometry" | "selectedOverlayCandidate" => {
+            ("native", "WebElement", "WebElement", "geometry")
+        }
         "getBoundingClientRect" => ("partial", "WebElement", "WebElement", "geometry"),
         _ if listed(&api["events"]["methods"]) => ("partial", "WebElement", "WebElement", "events"),
         "watchHost" => {
@@ -346,7 +349,7 @@ pub(crate) fn document() -> Value {
         "properties":["scrollWidth","scrollTop","scrollLeft","readOnly","selectionStart","selectionEnd","selectedText","id","className","type","disabled","placeholder","value","textLength","selectionDirection","offsetWidth","offsetHeight","checked","indeterminate","required"],
         "selectors":"ASCII tag, *, #id, .class, [id], space, >, comma. 4096 UTF-8 bytes max",
         "selectorError":"Rust UnsupportedSelector / JS RangeError RUVUE-DOM-0012",
-        "geometry":{"selectedOverlayCandidate":"Ruvue only, nullable, zero-based index and physical side and alignment of the last visible ordered placement","getBoundingClientRect":"logical viewport, pre-transform, nullable"},
+        "geometry":{"overlayGeometry":"Ruvue only, nullable, physical side and logical viewport boxes for anchor and popup after shifting and before pixel snapping","selectedOverlayCandidate":"Ruvue only, nullable, zero-based index and physical side and alignment of the last visible ordered placement","getBoundingClientRect":"logical viewport, pre-transform, nullable"},
         "style":["classList","getComputedStyle"],
         "timers":{"rust":["Tasks::after","Tasks::every","Tasks::cancel","Tasks::after_frame","Tasks::on_web_ready"],"jsTs":"ruvue/timers"},
         "compatibility":{"query":"partial","eventTarget":"partial","layout":"native","style":"native","animation":"partial","observer":"partial"},

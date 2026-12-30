@@ -234,6 +234,11 @@ impl InputTree {
         if !INPUT_SCENE.is_set() {return None}
         INPUT_SCENE.with(|scene| super::css_scroll_width(scene,h))
     }
+    pub fn overlay_geometry(&self, el: Element) -> Option<ruvue_runtime::app::OverlayGeometry> {
+        let h = self.current_handle(el)?;
+        if !INPUT_SCENE.is_set() {return None}
+        INPUT_SCENE.with(|scene| super::placed_overlay(scene,h))
+    }
     pub fn selected_overlay_candidate(&self, el: Element) -> Option<super::ListenerOverlaySelection> {
         let h = self.current_handle(el)?;
         if !INPUT_SCENE.is_set() {return None}

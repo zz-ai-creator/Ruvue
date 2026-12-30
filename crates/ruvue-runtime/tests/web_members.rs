@@ -146,6 +146,7 @@ fn registered_members() {
     let _ = WebElement::node_type;
     let _ = WebElement::offset_height;
     let _ = WebElement::offset_width;
+    let _ = WebElement::overlay_geometry;
     let _ = WebElement::owner_document;
     let _ = WebElement::parent_element;
     let _ = WebElement::placeholder;

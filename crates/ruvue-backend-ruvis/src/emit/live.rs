@@ -78,6 +78,7 @@ struct Link {
     scrollbars: bool,
     windowed: bool,
     lazy_editor: bool,
+    value_property: bool,
     hint: bool,
     manual_overlay: bool,
     overlay_pixel_snap: bool,
@@ -1760,6 +1761,13 @@ impl Pass<'_> {
                     *dest = Some(binding(&a.value, a.byte)?);
                 }
                 Role::Binding if field && a.name == "value" && (name(&a.value) || self.native) => {
+                    link.value_property = a.spelling == ":value.prop";
+                    if link.value_property && link.password {
+                        return Err(error(
+                            a.byte,
+                            "Protected fields do not allow value property writes".into(),
+                        ));
+                    }
                     if link.editor.replace(binding(&a.value, a.byte)?).is_some() {
                         return Err(error(a.byte, "Duplicate editor value".into()));
                     }
@@ -3307,12 +3315,12 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
         .unwrap();
         writeln!(
             attrs,
-            "graphics:{:?},draggable:{:?},scrollbars:{:?},windowed:{:?},hint:{:?},manual_overlay:{:?},overlay_pixel_snap:{:?},overlay_tab_anchor:{:?},overlay_trap_focus:{:?},popup_cross_offset:{:?},popup_gap_field:{:?},slot_label:{:?},slot_description:{:?},model_owner:{:?},editor:{:?},label:{:?},popup:{:?},close:{:?},editor_input:{:?},lazy_editor:{},",
+            "graphics:{:?},draggable:{:?},scrollbars:{:?},windowed:{:?},hint:{:?},manual_overlay:{:?},overlay_pixel_snap:{:?},overlay_tab_anchor:{:?},overlay_trap_focus:{:?},popup_cross_offset:{:?},popup_gap_field:{:?},slot_label:{:?},slot_description:{:?},model_owner:{:?},editor:{:?},label:{:?},popup:{:?},close:{:?},editor_input:{:?},lazy_editor:{},value_property:{},",
             link.graphics,
             link.draggable,
             link.scrollbars,
             link.windowed,
-            link.hint,link.manual_overlay,link.overlay_pixel_snap,link.overlay_tab_anchor,link.overlay_trap_focus,link.popup_cross_offset,link.popup_gap_field,link.slot_label,link.slot_description,link.model_owner, link.editor, link.label, link.popup, link.close,   link.editor_input,link.lazy_editor
+            link.hint,link.manual_overlay,link.overlay_pixel_snap,link.overlay_tab_anchor,link.overlay_trap_focus,link.popup_cross_offset,link.popup_gap_field,link.slot_label,link.slot_description,link.model_owner, link.editor, link.label, link.popup, link.close,   link.editor_input,link.lazy_editor,link.value_property
         )
         .unwrap();
         writeln!(
@@ -3607,7 +3615,7 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
             if let Some(svg) = &link.vector {
                 let data = style.paint_svg(svg);
                 visual = format!(
-                    "{{static IMAGE:std::sync::OnceLock<ui::Image>=std::sync::OnceLock::new(); Visual::Picture(IMAGE.get_or_init(||ui::Image::svg({data:?}.as_bytes()).expect(\"validated vector\")).clone())}}"
+                    "{{static IMAGE:std::sync::OnceLock<ui::Image>=std::sync::OnceLock::new(); Visual::Picture(IMAGE.get_or_init(||ui::Image::svg_for_web({data:?}.as_bytes()).expect(\"validated vector\")).clone())}}"
                 );
             }
             let extra = style.extra(matches!(node.primitive.as_str(), "text" | "span" | "br"));

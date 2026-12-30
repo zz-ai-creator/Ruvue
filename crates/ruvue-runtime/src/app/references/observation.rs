@@ -1,6 +1,15 @@
 //! On-demand geometry and style results from the UI thread.
 use super::*;
 
+/// Resolved physical placement in logical viewport units. Both boxes belong
+/// to the last visible layout, before device-pixel snapping.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize)]
+pub struct OverlayGeometry {
+    pub side: &'static str,
+    pub anchor: DomRect,
+    pub bounds: DomRect,
+}
+
 /// Last visible placement of an anchored overlay with an ordered candidate list.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 pub struct OverlaySelection {
@@ -16,7 +25,10 @@ pub struct OverlaySelection {
 #[serde(rename_all = "camelCase")]
 pub struct StyleSnapshot {
     pub opacity: f32,
+    /// Numeric fallback retained for existing callers. Use z_index_auto to
+    /// distinguish the initial value from an explicit stacking context at 0.
     pub z_index: i32,
+    pub z_index_auto: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize)]

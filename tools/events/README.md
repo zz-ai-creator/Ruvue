@@ -385,7 +385,13 @@ popup chooses the seventh entry when neither horizontal side fits. Widening
 the viewport selects the first entry. Narrowing it restores the seventh.
 Switching to a single placement clears the choice, and replacing the list
 updates the physical alignment. Both native modes check the returned index,
-side, alignment and client origin.
+side, alignment and client origin. The geometry query also returns the
+effective anchor and the shifted pre-snap rectangle for a single placement.
+
+Use `--case ValueProperty` to compare explicit `:value.prop` assignment
+with native reconciliation after input bubbles. Check refusal, acceptance,
+rewriting, hidden line overflow and the distinction between an automatic
+stack level and an explicit zero.
 
 Run `dialog.py` as above and use
 `--case AnchorToggle --case Submenu --case Overlay --case Hint` in the matrix.

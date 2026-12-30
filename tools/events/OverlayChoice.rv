@@ -25,6 +25,10 @@ impl State {
         let el = doc.get_element_by_id("layer").unwrap();
         assert!(doc.get_element_by_id("trigger").unwrap().selected_overlay_candidate().is_none());
         let rect = el.get_bounding_client_rect().unwrap();
+        let geometry = el.overlay_geometry().unwrap();
+        assert_eq!([geometry.anchor.x, geometry.anchor.y], [252., 109.]);
+        assert_eq!([geometry.bounds.x, geometry.bounds.y], [rect.x, rect.y]);
+        assert_eq!(geometry.side, el.selected_overlay_candidate().map_or("bottom", |c| c.side));
         self.status = match el.selected_overlay_candidate() {
             Some(c) => format!("Choice {} {} {} {} {}", c.index, c.side, c.align, rect.x, rect.y),
             None => format!("Single {} {}", rect.x, rect.y),

@@ -125,6 +125,8 @@ fn edit(value: String) -> Vec<Emit> {
 
 Even if the parent declines the update, `changed` receives the requested value. A direct `v-model` updates its target before notifying an optional update listener. A bound value alone initializes local state. Changing that value replaces local edits. Updating unrelated props preserves them. A named field such as `checked: bool` supports `v-model:checked` or `:checked` with `@update:checked`. An update takes one matching scalar.
 
+Use `:value.prop` on a text input or textarea to assign the DOM value explicitly after input listeners have run. A different value places the caret at the end. Echoes keep the current selection. Preedit remains local. Use `:value` or `v-model` for native reconciliation.
+
 The running editor preserves normal history when confirmed. Corrections map the selection to grapheme boundaries. Rejection restores the selection and both history stacks from before the local batch. A different external value starts a fresh history when there is no pending edit. IME preedit stays local. See the [working fixture](../apps/cli/tests/fixtures/rust/controlled/App.rv).
 
 ## Rust component roots

@@ -339,6 +339,7 @@ declare module "ruvue/host" {
     set scrollLeft(value:number)
     matches(selector:string):boolean
     closest(selector:string):WebElement | null
+    overlayGeometry():{side:"top"|"right"|"bottom"|"left"; anchor:DOMRect; bounds:DOMRect} | null
     selectedOverlayCandidate():{index:number; side:"top"|"right"|"bottom"|"left"; align:"min"|"center"|"max"} | null
     getBoundingClientRect():DOMRect | null
     focus():boolean
@@ -417,7 +418,7 @@ declare module "ruvue/host" {
     getElementById(id:string):WebElement | null
   }
   export const document:Document
-  export function getComputedStyle(element:WebElement):{opacity:number,zIndex:number} | null
+  export function getComputedStyle(element:WebElement):{opacity:number,zIndex:number,zIndexAuto:boolean} | null
   export function takeWebError():"callbackException"|"queueFull"|"expired"|"disconnected"|"unsupportedEvent"|"listenerLimit"|"unsupportedMedia"|"frameLimit"|"resourceLimit"|null
   export function takeResult(ticket:string): Reply | null
 }

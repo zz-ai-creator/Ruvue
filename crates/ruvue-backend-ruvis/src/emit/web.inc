@@ -333,12 +333,13 @@ impl Bridge {
                 }
                 W::Style=>{
                     let fx=(live.specs[key.0].effects)(node.variant);
-                    return V::Style(StyleSnapshot{opacity:fx.opacity,z_index:fx.z.unwrap_or_default()})
+                    return V::Style(StyleSnapshot{opacity:fx.opacity,z_index:fx.z.unwrap_or_default(),z_index_auto:fx.z.is_none()})
                 }
                 W::ClientWidth|W::ClientHeight|W::OffsetWidth|W::OffsetHeight=>{
                     let Some(size)=css_box_size(scene,h,matches!(op,W::ClientWidth|W::ClientHeight)) else{return V::Missing};
                     return V::Number(size[usize::from(matches!(op,W::ClientHeight|W::OffsetHeight))].round().into())
                 }
+                W::OverlayGeometry=>return placed_overlay(scene,h).map_or(V::Missing,V::Geometry),
                 W::SelectedOverlayCandidate=>return chosen_overlay(scene,h).map_or(V::Missing,V::Overlay),
                 W::Rect=>{
                     let Some(bounds)=client_bounds(scene,h) else{return V::Missing};

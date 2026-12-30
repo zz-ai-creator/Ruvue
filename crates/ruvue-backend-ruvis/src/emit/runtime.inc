@@ -642,6 +642,7 @@ struct TemplateBlock {
     slot_description: Option<(bool,&'static str)>,
     editor_input: Option<&'static str>,
     lazy_editor: bool,
+    value_property: bool,
 }
 // Most nodes are outside a repeat. None is exactly ("", 0), the
 // lowest ordered key. Nonempty rows share immutable path and epoch
@@ -3183,7 +3184,7 @@ impl Live {
             {
                 let rgba = if alpha { color } else { (color << 8) | 255 };
                 let data = ruvue_runtime::view::svg::painted(svg, rgba);
-                visual = Visual::Picture(ui::Image::svg(data.as_bytes())
+                visual = Visual::Picture(ui::Image::svg_for_web(data.as_bytes())
                     .map_err(|e| format!("SVG color: {e:?}"))?);
             }
             if let (Some(start), Some(p)) = (timer, &mut self.profile) {
@@ -3294,7 +3295,7 @@ impl Live {
             let resolved_svg=if let Some(fields)=&d.semantics.vector_fields {
                 let svg=ruvue_runtime::view::svg::template(&fields[0],&fields[1])?;
                 let data=ruvue_runtime::view::svg::painted(&svg,channels(vector_ink).unwrap_or(255));
-                visual=Visual::Picture(ui::Image::svg(data.as_bytes()).map_err(|e|format!("SVG geometry: {e:?}"))?);
+                visual=Visual::Picture(ui::Image::svg_for_web(data.as_bytes()).map_err(|e|format!("SVG geometry: {e:?}"))?);
                 Some(svg)
             }else{None};
             let vector_template=resolved_svg.as_deref().or(t.vector);

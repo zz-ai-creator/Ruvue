@@ -1,0 +1,50 @@
+<script lang="rust">
+#[derive(Default)]
+struct State { value: String, result: String, explicit: bool }
+fn init() -> State { State { value: "ABCD".into(), ..Default::default() } }
+impl State {
+    fn ignore(&mut self, _event: InputEvent) {}
+    fn accept(&mut self, event: InputEvent) {
+        if !event.is_composing() { self.value = event.target().value.clone().unwrap(); }
+    }
+    fn rewrite(&mut self, event: InputEvent) {
+        if !event.is_composing() { self.value = event.target().value.clone().unwrap().to_uppercase(); }
+    }
+    fn bubble(&mut self, event: InputEvent) {
+        self.result = format!("Input {}", event.target().value.clone().unwrap());
+    }
+    fn sample(&mut self, _event: PointerEvent, tasks: &mut Tasks<Self>) {
+        let doc=tasks.host().document();
+        self.explicit=!self.explicit;
+        tasks.after_frame("geometry",move |s| {
+            let node=doc.get_element_by_id("overflowing").unwrap();
+            let style=node.computed_style().unwrap();
+            assert_eq!(style.z_index, 0);
+            assert_eq!(style.z_index_auto, !s.explicit);
+            assert!(node.scroll_width().unwrap() > node.offset_width().unwrap()+1);
+            assert!(node.overlay_geometry().is_none());
+            s.result = (if s.explicit {"Zero"} else {"Auto"}).into();
+        }).unwrap();
+    }
+}
+</script>
+<template>
+  <window width="500px" height="460px">
+    <div @input="bubble">
+      <input aria-label="Reject" :value.prop="value" @input="ignore"/>
+      <input aria-label="Native" :value="value" @input="ignore"/>
+      <input aria-label="Accept" :value.prop="value" @input="accept"/>
+      <input aria-label="Rewrite" v-bind:value.prop="value" @input="rewrite"/>
+    </div>
+    <input aria-label="Long" id="overflowing" :class="{ zero: explicit }" :value.prop="value" @input="ignore"/>
+    <button @click="sample">Sample</button>
+    <text>{{ result }}</text>
+  </window>
+</template>
+<style scoped>
+div { display:flex; flex-direction:column; }
+input { width: 164px; height:32px; }
+#overflowing { width:28px; position:relative; }
+.zero { z-index: 0; }
+button { width:108px; height:32px; }
+</style>

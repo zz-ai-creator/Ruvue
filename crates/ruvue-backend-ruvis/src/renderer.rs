@@ -1296,6 +1296,8 @@ fn standard_input_host(source: &str, features: RendererFeatures) -> String {
                     .map_or(V::Missing,|size|V::Number(size[usize::from(matches!(op,W::ClientHeight|W::OffsetHeight))].round().into())),
                 W::ScrollWidth=>document.borrow().element(target)
                     .and_then(|el|tree.upgrade()?.scroll_width(el)).map_or(V::Missing,V::Number),
+                W::OverlayGeometry=>document.borrow().element(target)
+                    .and_then(|el|tree.upgrade()?.overlay_geometry(el)).map_or(V::Missing,V::Geometry),
                 W::SelectedOverlayCandidate=>document.borrow().element(target)
                     .and_then(|el|tree.upgrade()?.selected_overlay_candidate(el)).map_or(V::Missing,V::Overlay),
                 W::Rect=>{
