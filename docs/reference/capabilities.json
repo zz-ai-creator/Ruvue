@@ -13084,6 +13084,12 @@
         "query": "partial",
         "style": "native"
       },
+      "contractLevels": {
+        "native": "Host extension",
+        "partial": "Only the documented subset",
+        "unsupported": "Unavailable"
+      },
+      "contractVersion": 1,
       "delivery": "window readiness notification, batched frames and observations by owner, no periodic Web timer",
       "elementQueries": [
         "querySelector",
@@ -14353,7 +14359,6 @@
         "getAttributeNames",
         "MutationObserver",
         "innerHTML",
-        "blur",
         "clientWidth",
         "clientHeight",
         "createElement",

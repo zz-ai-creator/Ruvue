@@ -2,13 +2,122 @@
 use super::*;
 
 pub(super) fn lookup(name: Option<&str>, api: &Value) -> Result<Value> {
-    let Some(name) = name else {
-        return Ok(api.clone());
+    if let Some(key) = name
+        && (!key.contains('.') || api["members"].get(key).is_some())
+    {
+        return resolve(key, api, false);
+    }
+    let mut index = serde_json::Map::new();
+    let mut add = |key: String, record: Value| -> Result<()> {
+        if index.insert(key.clone(), record).is_some() {
+            return Err(format!("Duplicate mounted API {key}").into());
+        }
+        Ok(())
     };
-    let mut entry = describe(name, api)?;
+    for (owner, path) in [
+        ("Document", "document"),
+        ("Window", "document.defaultView"),
+        ("MediaQueryList", "MediaQueryList"),
+    ] {
+        for method in api["events"]["methods"].as_array().unwrap() {
+            let leaf = method.as_str().unwrap();
+            if leaf == "click" {
+                continue;
+            }
+            let key = format!("{owner}.{leaf}");
+            if name.is_some_and(|n| n != key) {
+                continue;
+            }
+            let record = json!({"name":leaf,"owner":owner,"kind":"method","level":"partial",
+                "module":"ruvue/host","jsTs":format!("{path}.{leaf}"),"rust":null,
+                "requiresVm":{"jsTs":true,"rust":null},"timing":"synchronous script event target",
+                "reference":"docs/event-dispatch.zh-CN.md"});
+            add(key, record)?;
+        }
+    }
+    for key in api["members"]
+        .as_object()
+        .unwrap()
+        .keys()
+        .filter(|_| name.is_none())
+    {
+        add(key.clone(), resolve(key, api, false)?)?;
+    }
+    for (owner, group) in [
+        ("Document", &api["queries"]),
+        ("Element", &api["elementQueries"]),
+        ("Element", &api["properties"]),
+        ("Element", &api["commands"]),
+        ("Element", &api["style"]),
+        ("Element", &api["events"]["methods"]),
+        ("Element", &api["canvasExport"]),
+        ("CanvasRenderingContext2D", &api["canvas"]["methods"]),
+        ("CanvasRenderingContext2D", &api["canvas"]["state"]),
+        ("Window", &api["window"]["methods"]),
+        ("Window", &api["window"]["properties"]),
+    ] {
+        for item in group.as_array().unwrap() {
+            let leaf = item.as_str().unwrap();
+            let key = if let Some(method) = leaf.strip_prefix("performance.") {
+                format!("Performance.{method}")
+            } else if leaf == "getComputedStyle" {
+                "Window.getComputedStyle".to_owned()
+            } else {
+                format!("{owner}.{leaf}")
+            };
+            if name.is_none_or(|n| n == key) {
+                add(key, resolve(leaf, api, owner == "Element")?)?;
+            }
+        }
+    }
+    for key in [
+        "document",
+        "takeWebError",
+        "watchHost",
+        "getBoundingClientRect",
+        "overlayGeometry",
+        "selectedOverlayCandidate",
+        "getContext",
+        "animate",
+        "PerformanceObserver",
+        "ResizeObserver",
+        "IntersectionObserver",
+        "readText",
+        "writeText",
+        "setTimeout",
+        "setInterval",
+        "clearTimeout",
+        "clearInterval",
+    ] {
+        if name.is_some_and(|n| n.rsplit('.').next() != Some(key)) {
+            continue;
+        }
+        let record = resolve(key, api, false)?;
+        let qualified = match record["owner"].as_str().unwrap() {
+            owner @ ("Element" | "Clipboard") => format!("{owner}.{key}"),
+            "Window" if record["kind"] == "function" => format!("Window.{key}"),
+            _ => key.to_owned(),
+        };
+        add(qualified, record)?;
+    }
+    if let Some(name) = name {
+        if let Some(record) = index.remove(name) {
+            return Ok(record);
+        }
+        return resolve(name, api, false);
+    }
+    let mut inventory = api.clone();
+    inventory["contracts"] = Value::Object(index);
+    Ok(inventory)
+}
+
+fn resolve(name: &str, api: &Value, element: bool) -> Result<Value> {
+    let mut entry = describe(name, api, element)?;
     if entry["level"] != "unsupported" {
         let path = entry["jsTs"].as_str().unwrap_or_default();
-        let owner = if path.starts_with("document.defaultView.performance") {
+        let owner = if name == "getComputedStyle" {
+            "Window"
+        } else if path.starts_with("document.defaultView.performance") {
             "Performance"
         } else if path.starts_with("CanvasRenderingContext2D.") {
             "CanvasRenderingContext2D"
@@ -94,11 +203,9 @@ pub(super) fn lookup(name: Option<&str>, api: &Value) -> Result<Value> {
             "readText" | "writeText" => "desktop asynchronous",
             "scrollWidth" => "scrolling area in whole CSS pixels (scroll-width=1)",
             "scrollHeight" => "scrolling area in whole CSS pixels (scroll-height=1)",
-            "getBoundingClientRect"
-            | "overlayGeometry"
-            | "selectedOverlayCandidate"
-            | "offsetWidth"
-            | "offsetHeight" => "last visible layout",
+            "getBoundingClientRect" => "last committed layout",
+            "overlayGeometry" | "selectedOverlayCandidate" | "offsetWidth" | "offsetHeight" =>
+                "last visible layout",
             "watchHost" => "explicit sampling interval",
             "setTimeout" | "setInterval" => "worker deadline",
             _ => "synchronous",
@@ -131,7 +238,18 @@ pub(super) fn lookup(name: Option<&str>, api: &Value) -> Result<Value> {
             entry["parameters"] = json!(["x,y", "{left?,top?,behavior?}"]);
             entry["behavior"] = json!(["auto", "instant", "smooth"]);
         }
-        if owner == "Element" {
+        if name == "getBoundingClientRect" {
+            entry["standard"] = json!("CSSOM View");
+            entry["coordinateSpace"] = json!("viewport");
+            entry["unit"] = json!("css-pixel");
+            entry["forcesLayout"] = json!(false);
+            entry["limitations"] = json!([
+                "Pending layout changes may not be reflected",
+                "Mounted elements without a CSS box return an empty rectangle"
+            ]);
+            entry["returns"] = json!({"rust":"Option<DomRect>","jsTs":"DOMRect | null"});
+        }
+        if entry["owner"] == "Element" {
             entry["lifetime"] = json!("mounted instance")
         }
         if entry.get("module").is_none() {
@@ -143,7 +261,7 @@ pub(super) fn lookup(name: Option<&str>, api: &Value) -> Result<Value> {
     }
     Ok(entry)
 }
-fn describe(name: &str, api: &Value) -> Result<Value> {
+fn describe(name: &str, api: &Value, element: bool) -> Result<Value> {
     if let Some(member) = api["members"].get(name) {
         return Ok(member.clone());
     }
@@ -181,7 +299,7 @@ fn describe(name: &str, api: &Value) -> Result<Value> {
                 json!({"name":name,"level":"partial","rust":"tasks.host().document()","jsTs":"document","kind":"object","module":"ruvue/host"}),
             );
         }
-        _ if listed(&api["queries"]) => {
+        _ if !element && listed(&api["queries"]) => {
             ("partial", "tasks.host().document()", "document", "queries")
         }
         "overlayGeometry" | "selectedOverlayCandidate" => {
@@ -365,11 +483,13 @@ pub(crate) fn document() -> Value {
         "transport":{"error":"takeWebError","errors":["callbackException","queueFull","expired","disconnected","unsupportedEvent","listenerLimit","unsupportedMedia","resourceLimit","frameLimit"],"queueCapacity":256,"acceptanceDeadlineMs":1000,"afterAcceptance":"wait for UI result"},
         "identity":"window + mount id; scope-owned wrappers","delivery":"window readiness notification, batched frames and observations by owner, no periodic Web timer",
         "events":{"rust":"WebElement::add_event_listener / Subscription::drain","requires":ruvue_build::STANDARD_INPUT,"registryAvailable":false,"methods":["addEventListener","removeEventListener","click","dispatchEvent"],"nativeInput":"synchronous script listeners on the Rust Router; passive only when requested"},
-        "unsupported":["dataset","getAttributeNames","MutationObserver","innerHTML","blur","clientWidth","clientHeight","createElement","appendChild","removeChild","setAttribute","removeAttribute","elementFromPoint"],
+        "unsupported":["dataset","getAttributeNames","MutationObserver","innerHTML","clientWidth","clientHeight","createElement","appendChild","removeChild","setAttribute","removeAttribute","elementFromPoint"],
         "limitations":["live CSSOM"],
         "collections":"live read-only children with id-only namedItem, static NodeList.item, NodeList.forEach, NodeList.entries, NodeList.keys, NodeList.values, iteration snapshots membership",
         "eventFields":["type","currentTarget","target","eventPhase","bubbles","cancelable","timeStamp","isTrusted","defaultPrevented","composed"]
     });
+    doc["contractVersion"] = json!(1);
+    doc["contractLevels"] = json!({"partial":"Only the documented subset","native":"Host extension","unsupported":"Unavailable"});
     register(&mut doc);
     doc
 }

@@ -270,3 +270,29 @@ type Check268 = View["performance"]["measure"]
 type Check269 = View["performance"]["now"]
 type Check270 = View["performance"]["timeOrigin"]
 type Check271 = View["requestAnimationFrame"]
+type Check272 = typeof API.navigator["clipboard"]["readText"]
+type Check273 = typeof API.navigator["clipboard"]["writeText"]
+type Check274 = API.Document["addEventListener"]
+type Check275 = API.Document["dispatchEvent"]
+type Check276 = API.Document["removeEventListener"]
+type Check277 = View["IntersectionObserver"]
+type Check278 = API.MediaQueryList["addEventListener"]
+type Check279 = API.MediaQueryList["dispatchEvent"]
+type Check280 = API.MediaQueryList["removeEventListener"]
+type Check281 = View["PerformanceObserver"]
+type Check282 = View["ResizeObserver"]
+type Check283 = View["addEventListener"]
+type Check284 = View["clearInterval"]
+type Check285 = View["clearTimeout"]
+type Check286 = View["dispatchEvent"]
+type Check287 = View["getComputedStyle"]
+type Check288 = View["removeEventListener"]
+type Check289 = View["setInterval"]
+type Check290 = View["setTimeout"]
+type Check291 = typeof API.document
+type Check292 = typeof API.takeWebError
+type Check293 = typeof import("ruvue/timers").watchHost
+import type { WebElement } from "ruvue/host"
+function measuredWidth(element: WebElement): number | undefined {
+  return element.getBoundingClientRect()?.width
+}

@@ -8,6 +8,40 @@ use std::{
 fn mounted_api_is_project_independent() {
     let dir = fixture("api");
     let api = cli(&dir, &["api"], true);
+    assert_eq!(api["contractVersion"], 1);
+    let records = &api["contracts"];
+    for key in [
+        "Document.querySelector",
+        "Document.addEventListener",
+        "Window.dispatchEvent",
+        "MediaQueryList.removeEventListener",
+        "Element.querySelector",
+        "Element.blur",
+        "Element.getBoundingClientRect",
+        "Performance.now",
+        "Window.getComputedStyle",
+        "CanvasRenderingContext2D.fillRect",
+        "DOMRect.fromRect",
+    ] {
+        let mut result = cli(&dir, &["api", key], true);
+        let envelope = result.as_object_mut().unwrap();
+        assert_eq!(envelope.remove("ok"), Some(Value::Bool(true)));
+        assert_eq!(
+            envelope.remove("schemaVersion"),
+            Some(api["schemaVersion"].clone())
+        );
+        assert_eq!(result, records[key], "{key}");
+    }
+    assert_eq!(
+        records["Element.querySelector"]["rust"],
+        "WebElement.query_selector"
+    );
+    assert_eq!(
+        records["Element.getBoundingClientRect"]["forcesLayout"],
+        false
+    );
+    assert_eq!(records["Element.blur"]["returns"], "synchronous boolean");
+    cli(&dir, &["api", "Document.blur"], false);
     for key in [
         "queries",
         "elementQueries",

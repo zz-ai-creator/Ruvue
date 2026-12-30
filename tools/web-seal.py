@@ -76,7 +76,7 @@ if args.event_results:
 run(py, "-B", "tools/ruvis-inventory.py")
 run(py, "tools/web-no-poll.py")
 run(py, "tools/docs.py", cli, "--check")
-run("node", "--expose-gc", "tools/web-bindings.cjs")
+run("node", "--expose-gc", "tools/web-bindings.cjs", cli)
 tsc = ["node", args.tsc_js] if args.tsc_js else [shutil.which("tsc") or "tsc"]
 run(*tsc, "--strict", "--noEmit", "--target", "ES2022", "tools/web-api-contract.ts")
 run(py, "tools/events/field_types.py", args.tsc_js or "-", cli)

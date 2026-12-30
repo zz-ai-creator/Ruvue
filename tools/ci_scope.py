@@ -43,7 +43,10 @@ def select(files, metadata=None):
         return full("No trustworthy changed paths")
     jobs, domains, examples, sources = set(), set(), set(), set()
     for path in sorted(files):
-        if path.startswith("docs/reference/") or path in {"docs/guide/templates.md", "docs/guide/templates.zh-CN.md"} or path in {"tools/docs.py", "tools/doc_query.py"}:
+        if path.startswith("docs/reference/") or path in {
+                "docs/guide/templates.md", "docs/guide/templates.zh-CN.md",
+                "docs/script-api.md", "docs/script-api.zh-CN.md",
+                "tools/docs.py", "tools/doc_query.py"}:
             jobs.add("generated")
         elif path.startswith("docs/media/") and Path(path).suffix.lower() in MEDIA_SUFFIXES:
             jobs.add("markdown")

@@ -4,6 +4,23 @@
 
 Use `ruvue api --json` for the inventory and `ruvue api querySelector --json` for one member. Check the owner, timing, VM requirement and limitations before using a browser interface. A missing Rust mapping means there is no direct Rust member. See the [TypeScript declarations](../types/ruvue.d.ts) and [event types](reference/events.md).
 
+Use `ruvue api Element.getBoundingClientRect --json` to inspect one entry in the `contracts` map. Use `Document.querySelector` or `Element.querySelector` to select the search root. Check `contractVersion`, `contractLevels` and the separate `unsupported` list. The examples below read the last committed layout in a Rust callback or a TypeScript setup script.
+
+<!-- mounted-example -->
+```rust
+fn measured_width(element: &WebElement) -> Option<f64> {
+    element.get_bounding_client_rect().map(|rect| rect.width)
+}
+```
+
+```ts
+import type { WebElement } from "ruvue/host"
+function measuredWidth(element: WebElement): number | undefined {
+  return element.getBoundingClientRect()?.width
+}
+```
+<!-- mounted-example -->
+
 ## Find and update an element
 
 Rust starts at `tasks.host().document()` without a VM. JS and TS setup scripts can use `document`, `window`, `EventTarget`, geometry constructors and timers directly. Explicit host imports still use the same scope. Query after mounting and check for missing elements.

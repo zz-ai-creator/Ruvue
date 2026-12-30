@@ -53,7 +53,8 @@ class ScopeTests(unittest.TestCase):
         docs = ["README.md", "README.zh-CN.md", "docs/guide/install.md", "docs/media/demo.png"]
         self.assertEqual(ci.select(docs)["jobs"], ["markdown"])
         self.assertEqual(ci.select(docs + ["editors/vscode/src/index.ts"])["jobs"], ["editor", "markdown"])
-        for path in ("tools/docs.py", "docs/reference/elements.md", "docs/guide/templates.md"):
+        for path in ("tools/docs.py", "docs/reference/elements.md", "docs/guide/templates.md",
+                     "docs/script-api.md", "docs/script-api.zh-CN.md"):
             self.assertEqual(ci.select(docs + [path])["jobs"], ["generated"])
 
     def test_published_assets_are_not_test_inputs(self):

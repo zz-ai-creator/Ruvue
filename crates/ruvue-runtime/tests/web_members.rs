@@ -103,6 +103,10 @@ fn registered_members() {
     let _ = DomPoint::matrix_transform;
     let _ = DomPoint::new;
     let _ = DomRect::new;
+    let _ = Host::document;
+    let _ = Host::read_text;
+    let _ = Host::take_web_error;
+    let _ = Host::write_text;
     let _ = HtmlCollection::named_item;
     let _ = LayoutObserver::take_record;
     let _ = Path2D::bezier_curve_to;
@@ -111,11 +115,18 @@ fn registered_members() {
     let _ = Path2D::move_to;
     let _ = Path2D::quadratic_curve_to;
     let _ = Path2D::rect;
+    let _ = |tasks: &mut ruvue_runtime::tasks::Tasks<()>| tasks.after("probe", 10, |_| {});
+    let _ = |tasks: &mut ruvue_runtime::tasks::Tasks<()>| tasks.cancel("probe");
     let _ = |tasks: &mut ruvue_runtime::tasks::Tasks<()>, el: &WebElement| {
         tasks.dispatch_event(el, "notice", String::new(), Default::default(), |_, _| {})
     };
+    let _ = |tasks: &mut ruvue_runtime::tasks::Tasks<()>| tasks.every("probe", 10, |_| {});
+    let _ = |tasks: &mut ruvue_runtime::tasks::Tasks<()>| {
+        tasks.watch_host("probe", 10, |_| Some(0), |_, _| {})
+    };
     let _ = WebElement::add_event_listener;
     let _ = |el: &WebElement| el.animate(Vec::<OpacityKeyframe>::new(), 1);
+    let _ = WebElement::blur;
     let _ = WebElement::checked;
     let _ = WebElement::child_element_count;
     let _ = WebElement::children;
@@ -144,6 +155,7 @@ fn registered_members() {
     let _ = WebElement::next_element_sibling;
     let _ = WebElement::node_name;
     let _ = WebElement::node_type;
+    let _ = WebElement::observe;
     let _ = WebElement::offset_height;
     let _ = WebElement::offset_width;
     let _ = WebElement::overlay_geometry;
@@ -213,4 +225,9 @@ fn registered_members() {
     let _ = |value: DomRect| value.width;
     let _ = |value: DomRect| value.x;
     let _ = |value: DomRect| value.y;
+}
+
+#[allow(dead_code)]
+fn measured_width(element: &WebElement) -> Option<f64> {
+    element.get_bounding_client_rect().map(|rect| rect.width)
 }

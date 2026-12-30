@@ -1605,7 +1605,7 @@ signalRetention().catch(e=>{console.error(e);process.exitCode=1})
     if(op==="childCount")return "0"
     return "true"
   }})
-  const document=clock.scope().document,w=document.defaultView
+  const scope=clock.scope(),document=scope.document,w=document.defaultView
   const el=document.getElementById("plot"),ctx=el.getContext("2d")
   assert.equal(ctx.setTransform(undefined),true)
   for(const [init,[x,y,ox,oy],expected] of require("../crates/ruvue-runtime/tests/matrix.json")){
@@ -1617,6 +1617,20 @@ signalRetention().catch(e=>{console.error(e);process.exitCode=1})
   }
   const instances={NodeList:document.querySelectorAll("div"),HTMLCollection:el.children,
       CanvasGradient:ctx.createLinearGradient(0,0,10,0),AbortController:new w.AbortController()}
+  if(process.argv[2]){
+    const {contracts}=JSON.parse(require("node:child_process").execFileSync(
+      process.argv[2],["api","--json"],{encoding:"utf8",maxBuffer:8*1024*1024}))
+    const owners={Document:document,Element:el,Window:w,Clipboard:scope.navigator.clipboard,
+      CanvasRenderingContext2D:ctx,Performance:w.performance,Host:scope,Tasks:scope,
+      MediaQueryList:w.matchMedia("all")}
+    for(const [name,record] of Object.entries(contracts)){
+      if(Object.hasOwn(api.members,name))continue // checked below, including prototype and setter behavior
+      const owner=name==="document"?scope:owners[record.owner]
+      const key=name.split(".").pop()
+      assert(owner && key in owner,"Missing JS binding "+name)
+      if(["method","function","constructor"].includes(record.kind))assert.equal(typeof owner[key],"function",name)
+    }
+  }
   for(const [name,record] of Object.entries(api.members)){
     const [owner,key]=name.split(".")
     if(!key){assert.equal(typeof w[owner],"function",name);continue}
