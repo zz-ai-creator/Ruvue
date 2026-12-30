@@ -127,6 +127,8 @@ for suite in ("host-api", "web-pressure", "web-idle", "host-studio", "host-liste
 # Reuse the existing affected-web and full desktop jobs. Both engines
 # execute the same pinned inputs. A failed fetch or digest mismatch fails CI.
 if os.getenv("GITHUB_ACTIONS") == "true":
+    browser = os.getenv("RUVUE_BROWSER") or str(Path(os.environ["ProgramFiles"]) / "Google/Chrome/Application/chrome.exe")
+    run(py, "-B", "tools/wpt/css-reftest.py", cli, "--browser", browser)
     for engine in ("v8", "quickjs"):
         run(py, "-B", "tools/wpt/probe.py", cli, "--engine", engine, "--rounds", "3", "--fetch")
 

@@ -108,6 +108,8 @@ jobs:
           path: |
             target/verification/*.json
             target/wpt/report-*.json
+            target/wpt/css/
+            target/wpt/canvas-scene/
             target/web-trend/history.json
             target/wpt/trend.md
             target/wpt/scene.json
@@ -332,6 +334,8 @@ jobs:
           path: |
             target/part/report.json
             target/wpt/report-*.json
+            target/wpt/css/
+            target/wpt/canvas-scene/
             target/web-trend/history.json
             target/wpt/trend.md
             target/wpt/scene.json
