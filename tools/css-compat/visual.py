@@ -4,6 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 import subprocess
+import shutil
 import browser_case
 
 from PIL import Image, ImageChops, ImageStat, ImageDraw
@@ -198,6 +199,9 @@ def capture(cli, browser, name, theme, disabled):
     page = browser_case.configure(browser.new_page(viewport=dict(width=size[0], height=size[1]), device_scale_factor=1))
     page.goto((folder / "reference.html").as_uri())
     page.evaluate("document.fonts.ready")
+    native_folder = folder
+    if browser_case.local_warp() and name == "Font" and theme in ("system", "semibold", "fallback"):
+        native_folder = compare_local_fonts(page, cli, folder, theme)
     results = []
     if name == "Theme":
         # Mirror the fixture's Rust click action in the browser harness.
@@ -224,7 +228,7 @@ def capture(cli, browser, name, theme, disabled):
         if state == "next":
             selector = ".next"
         box = page.locator(selector).bounding_box()
-        native = Image.open(folder / f"native-{state}.png").convert("RGB")
+        native = Image.open(native_folder / f"native-{state}.png").convert("RGB")
         chrome = Image.open(path).convert("RGB")
         if native.size != size or chrome.size != size:
             raise ValueError("Viewport mismatch")
@@ -262,7 +266,7 @@ def capture(cli, browser, name, theme, disabled):
             row["computed"] = page.locator(selector).evaluate("e => getComputedStyle(e).backgroundColor")
             row["reference"] = expected
             fill_ok = (list(row["native_fill"]) == expected["desktop"]
-                       and list(row["browser_fill"]) == expected["hosted"]
+                       and list(row["browser_fill"]) == expected["desktop" if browser_case.local_warp() else "hosted"]
                        and row["native_bounds"] == row["browser_bounds"] == tuple(expected["bounds"]))
         row["pass"] = bool(
             row.get("ring_cleared", True)
@@ -304,11 +308,65 @@ def capture(cli, browser, name, theme, disabled):
     return results
 
 
+def compare_local_fonts(page, cli, folder, theme):
+    # Keep both unmodified frames. Check the Rust mapping with an explicit
+    # second native render before normalizing the browser's system UI font.
+    session = page.context.new_cdp_session(page)
+    session.send("DOM.enable")
+    session.send("CSS.enable")
+    root = session.send("DOM.getDocument")["root"]["nodeId"]
+    node = session.send("DOM.querySelector", {"nodeId": root, "selector": ".sample"})["nodeId"]
+
+    def families():
+        return {font["familyName"] for font in
+                session.send("CSS.getPlatformFontsForNode", {"nodeId": node})["fonts"]}
+
+    original = families()
+    expected = {"Segoe UI" if FONTS[theme][1] == 400 else "Segoe UI Semibold"}
+    if original not in ({"Microsoft YaHei UI"}, expected):
+        raise RuntimeError(f"Unexpected system-ui font: {original}")
+    raw = folder / "browser-system.png"
+    page.screenshot(path=raw, animations="disabled")
+    explicit = folder / "explicit"
+    explicit.mkdir(exist_ok=True)
+    for file in ("App.rv", "scenario.json"):
+        shutil.copyfile(folder / file, explicit / file)
+    css = (folder / "library.css").read_text(encoding="utf8")
+    family = FONTS[theme][0]
+    if css.count(family) != 1:
+        raise RuntimeError("Missing system-ui font fixture")
+    (explicit / "library.css").write_text(css.replace(family, '"Segoe UI"'), encoding="utf8")
+    frame = explicit / "native-base.png"
+    frame.unlink(missing_ok=True)
+    subprocess.run([cli, "test", "App.rv", "--engine", "native", "--scenario", "scenario.json",
+                    "--json"], cwd=explicit, check=True, capture_output=True, timeout=480)
+    native = Image.open(folder / "native-base.png").convert("RGB")
+    if frame.read_bytes() != (folder / "native-base.png").read_bytes():
+        raise RuntimeError("Native system-ui differs from explicit Segoe UI")
+    diff = ImageChops.difference(native, Image.open(raw).convert("RGB"))
+    print("system-ui", theme, original, "raw RGB delta bounds", diff.getbbox())
+    page.locator(".target").evaluate('el => el.style.fontFamily = "Segoe UI"')
+    page.evaluate("document.fonts.ready")
+    if families() != expected:
+        raise RuntimeError("Expected Segoe UI in normalized comparison")
+    return explicit
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("cli", type=Path)
     parser.add_argument("--browser", type=Path)
+    parser.add_argument("--font-preflight", action="store_true")
     args = parser.parse_args()
+    if args.font_preflight:
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(executable_path=args.browser)
+            for theme in FONTS:
+                rows = capture(args.cli.resolve(), browser, "Font", theme, False)
+                if not rows or not all(row["pass"] for row in rows):
+                    raise SystemExit(f"Font preflight failed: {theme}")
+            browser.close()
+        return
     rows = []
     OUT.mkdir(parents=True, exist_ok=True)
     # Never leave an older green summary visible after an interrupted run.

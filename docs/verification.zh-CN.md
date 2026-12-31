@@ -101,6 +101,8 @@ CSS 批次在运行前后核对 Ruvis 源文件清单，单独记录 Ruvue 提�
 
 ## 视觉验收
 
+对照图及被测图生成前，双方必须显式指定同一字体族、字号、字重、字形和行高，控件也需显式指定。先核验字体文件、实际字面和字符覆盖，不能依赖系统默认值。系统映射和回退测试单独保留原图，像素对照另用两端显式匹配的字体。Windows 本机指定 WARP 配置下，先验证 Segoe UI 常规体和半粗体映射，再执行完整批次。
+
 主线和开发分支的 Scoped feedback 仅表示局部反馈。完整验收以对应提交的 Ruvue Gate 和 reference 为准。
 
 - 本地 Windows 复验时，将 `RUVUE_BROWSER` 指向 `native-goldens.json` 指定版本的 Chrome，并设置 `RUVUE_VISUAL_PROFILE=windows-warp-v1`。完整批次复用 CI 的双宿主凭据核验。未设置配置时仍逐像素比较。

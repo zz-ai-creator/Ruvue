@@ -136,6 +136,8 @@ def main():
     # separately exercise the additional capabilities in the specified tree.
     if not part or part == "css-core":
         run(*PYTHON, ROOT / "tools/docs.py", cli, "--check")
+    if not args.core and not part and os.getenv("RUVUE_LOCAL_WARP") and os.getenv("GITHUB_ACTIONS") != "true":
+        run(*PYTHON, SUITE / "visual.py", cli, "--browser", browser, "--font-preflight")
     if not args.core and part in (None, "web"):
         from application_cases import acceptance
         lifecycle(cli, args)

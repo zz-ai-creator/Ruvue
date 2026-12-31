@@ -8,3 +8,4 @@
 .exhibit-body { display: flex; flex-direction: column; padding: 24px 32px; gap: 12px; }
 .exhibit-row { display: flex; align-items: center; height: 98px; gap: 16px; padding: 0 24px; background-color: #ffffff; border: 1px solid #dce3ed; border-radius: 12px; }
 .exhibit-label { width: 152px; font-family: Arial; font-size: 15px; font-weight: 700; color: #47576c; }
+.exhibit, .exhibit .exhibit-row button, .exhibit .exhibit-row .badge { font-family: Arial; }
