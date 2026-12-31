@@ -249,7 +249,9 @@ its position in the run tables. Available axes and glyphs depend on the font.
 `paragraph-style` enables word-spacing lengths, word-break (normal, break-all,
 keep-all), overflow-wrap and word-wrap (normal, anywhere, break-word), and
 line-break (auto, normal, loose, strict, anywhere). White-space still controls
-soft wrapping. The renderer uses normal strictness for auto.
+soft wrapping. Wrapping text defaults to `overflow-wrap: normal`. Long
+words can overflow the line unless a break policy allows splitting them.
+The renderer uses normal strictness for auto.
 `text-language` passes the inherited language to shaping.
 `inline-direction` with `inline-context` enables explicit RTL ordering for
 block lines made of atomic inline boxes. With `inline-bidi`, atomic children

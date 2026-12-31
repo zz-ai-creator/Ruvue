@@ -4111,16 +4111,19 @@ impl Style {
                 &mut paints,
                 false,
             )?;
-            // A run with an explicit break policy needs a CSS paragraph
-            // baseline. Without it SkParagraph may split even a normal word.
-            if paints.iter().any(|run| (run.8).1.is_some()) {
-                style.paragraph.get_or_insert_with(Default::default);
-            }
             style.runs = paints;
         } else if node.tag == "text"
             && (style.italic || style.underline || style.strike || style.overline)
         {
             style.runs.push(style.run_paint(false));
+        }
+        // An unset Ruvis paragraph enables emergency breaks. Wrapping CSS
+        // text starts at overflow-wrap: normal, even without a declaration.
+        if viewport.features.paragraph_style
+            && ((node.tag == "text" && style.wrap)
+                || style.runs.iter().any(|run| (run.8).1.is_some()))
+        {
+            style.paragraph.get_or_insert_with(Default::default);
         }
         // A software fill covers the draw clip in Ruvis 0.2.3 (CSS-43).
         // Never change overflow to make it match a background rectangle.

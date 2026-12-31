@@ -4078,6 +4078,48 @@ fn renderer_capabilities_gate_independent_paint_and_scroll_requests() {
 }
 
 #[test]
+fn wrapping_text_uses_css_initial_and_inherited_break_policies() {
+    use ruvue_backend_ruvis::{RendererFeatures, compile_for_renderer};
+    let project = Project::new("css-wrap");
+    for (parent, child, expected) in [
+        ("", "", Some(0)),
+        ("", "overflow-wrap:normal", Some(0)),
+        ("", "overflow-wrap:anywhere", Some(1)),
+        ("overflow-wrap:break-word", "", Some(2)),
+        ("overflow-wrap:anywhere", "overflow-wrap:initial", Some(0)),
+        ("", "white-space:nowrap", None),
+    ] {
+        project.write(
+            "App.rv",
+            &format!(
+                r#"<template><window><div style="display:flex;{parent}"><span style="width:52px;{child}">Document</span></div></window></template>"#
+            ),
+        );
+        let ir = compile_for_renderer(
+            &project.0.join("App.rv"),
+            false,
+            None,
+            false,
+            false,
+            RendererFeatures {
+                paragraph_style: true,
+                ..Default::default()
+            },
+        )
+        .unwrap()
+        .development_ir("rust", "software", "test")
+        .unwrap();
+        let styles = ir["styles"].as_array().unwrap();
+        let text = styles.last().unwrap();
+        assert_eq!(
+            text["paragraph"][2].as_u64(),
+            expected,
+            "{parent} / {child}"
+        );
+    }
+}
+
+#[test]
 fn default_button_uses_inline_metrics_only_in_normal_block_flow() {
     use ruvue_backend_ruvis::{RendererFeatures, compile_for_renderer};
     let project = Project::new("button-inline");

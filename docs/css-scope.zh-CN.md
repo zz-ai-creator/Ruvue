@@ -240,7 +240,7 @@ disclosure.py 核对两个独立折叠区的键盘和鼠标操作、焦点顺序
 
 检测到 `run-styles` 后，嵌套 span 支持字体栈、纯色背景、下划线、上划线和删除线。`run-typography` 进一步支持逐段字距、OpenType 特性和可变轴。空绑定在样式表中保留对应位置，字形和可用轴取决于实际字体。
 
-`paragraph-style` 支持 word-spacing 长度、word-break（normal、break-all、keep-all）、overflow-wrap 和 word-wrap（normal、anywhere、break-word）、line-break（auto、normal、loose、strict、anywhere）。white-space 仍决定是否允许软换行。auto 使用 normal 的断行强度。
+`paragraph-style` 支持 word-spacing 长度、word-break（normal、break-all、keep-all）、overflow-wrap 和 word-wrap（normal、anywhere、break-word）、line-break（auto、normal、loose、strict、anywhere）。white-space 仍决定是否允许软换行。允许换行时，文字默认采用 `overflow-wrap: normal`，没有断行机会的长词会溢出行框。line-break 的 auto 使用 normal 的断行强度。
 当 `div` 内只有一个非空 `span`，且两侧只有可折叠的空白时，该 `span` 保留自己的文字布局节点，可独立设置 `line-height`。例如父级行高为 18px，唯一的 `span` 可设置为 24px。与其他文本片段混排时仍共享段落，暂不支持在同一行内为各片段分别设置行高。
 
 `text-language` 将继承的语言传给文字整形。`inline-direction` 与 `inline-context` 同时存在时，由原子行内盒组成的块容器可按 RTL 排序。具备 `inline-bidi` 时，原子子项可结合 LTR 或 RTL 使用 isolate、bidi-override 和 isolate-override。排序只作用于盒之间，不反转单个文字叶内部的字形，也不覆盖文字与独立控件混排。具备 `run-paragraphs` 和 `paragraph-style` 时，嵌套 span 可指定词距及断行规则。逐段 lang 还需要 `text-language`。无法映射的写法保留诊断。
