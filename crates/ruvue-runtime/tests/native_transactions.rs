@@ -866,6 +866,12 @@ fn moves_recompute_columns_that_interpolate_the_index() {
     let p = w.take_profile().native;
     assert_eq!((p.rows, p.reused_rows, p.moved_rows), (2, 0, 2));
     assert!(matches!(entry(&out,3), Value::String(value) if value.contains("v2")));
+    queue(&mut w, "index");
+    assert_eq!(entry(&flush(&mut w), 4), &text("1"));
+    queue(&mut w, "reverse");
+    flush(&mut w);
+    queue(&mut w, "index");
+    assert_eq!(entry(&flush(&mut w), 4), &text("0"));
 }
 
 #[test]

@@ -2493,10 +2493,10 @@ impl Live {
         top: Option<usize>,
         branch: bool,
         _orders: &mut Vec<(Key, Vec<Key>)>,
-    ) -> Result<(std::collections::HashSet<Key>, MountTable<Mounted>, Option<usize>), String> {
+    ) -> Result<(Vec<bool>, MountTable<Mounted>, Option<usize>), String> {
         // No previous handles can be retained, retired or moved on first mount.
         if !branch && self.order.is_empty() && self.mounted.is_empty() {
-            return Ok((Default::default(), std::mem::take(&mut self.mounted), top));
+            return Ok((vec![false;desired.len()], std::mem::take(&mut self.mounted), top));
         }
         // Old positions are shared by the prefix fallback and native reorder preflight.
         let positions: std::collections::HashMap<_, _> = self
@@ -2560,7 +2560,7 @@ impl Live {
         let mut keep = std::collections::HashSet::with_capacity(positions.len().min(desired.len()));
         for d in desired {
             if batch {
-                if positions.contains_key(&d.key) { keep.insert(d.key.clone()); }
+                if positions.contains_key(&d.key) { keep.insert(&d.key); }
                 continue;
             }
             // Prefix fallback for partial branches and independent floating roots.
@@ -2568,7 +2568,7 @@ impl Live {
             if d.layout_parent.as_ref().is_none_or(|k| keep.contains(k))
                 && let Some(pos) = positions.get(&d.key).filter(|pos| **pos >= *start)
             {
-                keep.insert(d.key.clone());
+                keep.insert(&d.key);
                 *start = pos + 1;
             } else {
                 *start = usize::MAX
@@ -2612,7 +2612,10 @@ impl Live {
                 }
             }
         }
-        Ok((keep, old, opening))
+        // Retain borrowed keys only for retirement. Mount in desired order
+        // with a compact positional mask, without holding another owned key set.
+        let retained=desired.iter().map(|d|keep.contains(&d.key)).collect();
+        Ok((retained, old, opening))
     }
 
     fn flat_index(&self, model: &Model) -> Option<FlatRows> {
@@ -3016,7 +3019,7 @@ impl Live {
             self.mounted = MountTable::for_order(desired.iter().map(|d| &d.key));
         }
         let mut styled_text = vec![];
-        for mut d in desired {
+        for (ordinal,mut d) in desired.into_iter().enumerate() {
             let t = &specs[d.key.0];
             if !partial {
                 if t.editor.is_some() {
@@ -3035,7 +3038,7 @@ impl Live {
             } else {
                 detached.as_ref()
             };
-            let retained = keep.as_ref().is_none_or(|keys| keys.contains(&d.key));
+            let retained = keep.as_ref().is_none_or(|mask| mask[ordinal]);
             // Script values and lazy drafts survive while their original
             // declaration is unchanged, even after single-line normalization.
             let assigned=false /* @assigned_editor */;

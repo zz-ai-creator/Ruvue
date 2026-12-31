@@ -1321,9 +1321,10 @@ impl NativeView {
                 .collect(),
             None => vec![Arc::new(Row::default())],
         };
-        let previous = self.rows.remove(&index);
-        let empty = Table::default();
-        let old = previous.as_ref().unwrap_or(&empty);
+        let mut previous = self.rows.remove(&index);
+        let mut empty = Table::default();
+        let validate = previous.is_none();
+        let old = previous.as_mut().unwrap_or(&mut empty);
         let mut table = Table::default();
         let mut retained = 0;
         for parent in parents {
@@ -1338,7 +1339,6 @@ impl NativeView {
                     let slice = if let Some((_slot, range)) =
                         self.demand.clone().filter(|(slot, _)| *slot == index)
                     {
-                        let validate = previous.is_none();
                         let res = self.instance(site, &parent)?.component.window_rows(
                             *id,
                             each.key,
@@ -1400,6 +1400,24 @@ impl NativeView {
                 if id.is_empty() || table.keyed.contains_key(&key) {
                     return Err(Error::Type(format!("Missing or duplicate key {id}")));
                 }
+                // Publication compares the old cells, generation and order, never locals.
+                // Move the uniquely owned buffer for a pure flat move. A dependency
+                // on the missing final index deliberately fails same_inputs below.
+                let ordinal = Scalar::Int(i32::try_from(i).map_err(|_| Error::Busy)?);
+                let moved = if parent.locals.is_empty()
+                    && let Some(prev) = old.keyed.get_mut(&key).and_then(Arc::get_mut)
+                    && prev.locals.len() == columns.len() + 1
+                    && prev.locals.last() != Some(&ordinal)
+                    && columns
+                        .iter()
+                        .all(|v| matches!(v, Scalar::Int(_) | Scalar::String(_) | Scalar::Bool(_)))
+                    && prev.locals[..columns.len()] == columns[..]
+                {
+                    let same = self.deps[index].columns.same_inputs(&prev.locals, columns);
+                    Some((std::mem::take(&mut prev.locals), same))
+                } else {
+                    None
+                };
                 let previous_row = old.keyed.get(&key);
                 let born = previous_row.map_or(self.serial, |prev| prev.born.max(parent.born));
                 // Intermediate projections may retire and recreate a key before
@@ -1416,15 +1434,23 @@ impl NativeView {
                     born,
                     recreated,
                     levels: Vec::with_capacity(parent.levels.len() + 1),
-                    locals: Vec::with_capacity(parent.locals.len() + columns.len() + 1),
+                    locals: Vec::new(),
                     flags: Vec::with_capacity(each.columns.len()),
                     ..Row::default()
                 };
                 row.levels.extend_from_slice(&parent.levels);
-                row.locals.extend_from_slice(&parent.locals);
-                row.locals.extend_from_slice(columns);
-                row.locals
-                    .push(Scalar::Int(i32::try_from(i).map_err(|_| Error::Busy)?));
+                let moved_inputs = if let Some((mut locals, same)) = moved {
+                    *locals.last_mut().unwrap() = ordinal;
+                    row.locals = locals;
+                    Some(same)
+                } else {
+                    row.locals
+                        .reserve_exact(parent.locals.len() + columns.len() + 1);
+                    row.locals.extend_from_slice(&parent.locals);
+                    row.locals.extend_from_slice(columns);
+                    row.locals.push(ordinal);
+                    None
+                };
                 row.levels.push(Level {
                     list: index,
                     id,
@@ -1450,9 +1476,11 @@ impl NativeView {
                             .in_row(&self.dirty, &self.plan, &row))
                     && let Some(prev) = previous_row
                     && prev.born == row.born
-                    && self.deps[index]
-                        .columns
-                        .same_inputs(&prev.locals, &row.locals)
+                    && moved_inputs.unwrap_or_else(|| {
+                        self.deps[index]
+                            .columns
+                            .same_inputs(&prev.locals, &row.locals)
+                    })
                 {
                     self.active.extend(prev.mounted.iter().cloned());
                     table.mounted.extend(prev.mounted.iter().cloned());

@@ -267,6 +267,21 @@ def baseline():
                 productionDiff=hashlib.sha256(changes).hexdigest())
 
 
+def check_reference(reference):
+    manifest = subprocess.check_output(
+        ["git", "show", f"{BASE}:crates/ruvue-build/src/ruvis-snapshot.sha256"], cwd=ROOT)
+    expected = "sha256:" + hashlib.sha256(manifest).hexdigest()
+    before = json.loads((reference / "summary.json").read_text(encoding="utf8"))
+    require(before["base"] == BASE and before["renderer"] == expected and
+            before.get("productionDiff", hashlib.sha256(b"").hexdigest()) == hashlib.sha256(b"").hexdigest()
+            and "head" in before, "wrong reference")
+    subprocess.run(["git", "diff", "--quiet", BASE, before["head"], "--", "apps", "crates",
+                    "Cargo.toml", "Cargo.lock", ".cargo", "rust-toolchain.toml"], cwd=ROOT, check=True)
+    for p in (HERE/"Runtime.rv", HERE/"runtime.json", reference/"frames.json"):
+        require(before["hashes"][p.name] == sha(p), f"reference drift: {p.name}")
+    return expected
+
+
 def finish(cli, out, build, probe, reference):
     import platform
     revision = baseline()
@@ -275,14 +290,7 @@ def finish(cli, out, build, probe, reference):
             and build["hostCache"]["profile"] == "release", "release host required")
     frames = json.loads((out/"frames.json").read_text(encoding="utf8"))
     require(all(len(frames[str(n)]) == len(CASES)*2 for n in SIZES), "missing frames")
-    before = json.loads((reference / "summary.json").read_text(encoding="utf8"))
-    require(before["base"] == BASE and before["renderer"] == revision["renderer"] and
-            before.get("productionDiff", hashlib.sha256(b"").hexdigest()) == hashlib.sha256(b"").hexdigest()
-            and "head" in before, "wrong reference")
-    subprocess.run(["git", "diff", "--quiet", BASE, before["head"], "--", "apps", "crates",
-                    "Cargo.toml", "Cargo.lock", ".cargo", "rust-toolchain.toml"], cwd=ROOT, check=True)
-    for p in (HERE/"Runtime.rv", HERE/"runtime.json", reference/"frames.json"):
-        require(before["hashes"][p.name] == sha(p), f"reference drift: {p.name}")
+    reference_renderer = check_reference(reference)
     require(frames == json.loads((reference/"frames.json").read_text(encoding="utf8")), "frame regression")
     paths = [out/"frames.json", out/"build.json", exe.parent/"main.rs", exe.parent/"Cargo.lock",
              HERE/"Runtime.rv", HERE/"runtime.json", HERE/"runtime_profile.py", HERE/"native_dispatch.py",
@@ -290,6 +298,7 @@ def finish(cli, out, build, probe, reference):
     save(out/"summary.json", dict(base=BASE, platform=platform.platform(), cpu=platform.processor(),
          rustc=subprocess.check_output(["rustc", "-Vv"], text=True), host=build["hostCache"]["key"],
          hashes=dict({p.name: sha(p) for p in paths}, cli=sha(cli), host=sha(exe), probe=sha(probe)),
+         referenceRenderer=reference_renderer,
          reference=sha(reference/"summary.json"), groups=summary(out), **revision))
 
 
@@ -300,6 +309,7 @@ def main():
     parser.add_argument("--reference", type=Path, required=True, help="4104d206 measurement directory")
     args = parser.parse_args()
     start = baseline()
+    check_reference(args.reference)
     out = args.out.resolve()
     out.mkdir(parents=True)
     build = json.loads(subprocess.check_output([args.cli.resolve(), "test", HERE/"Runtime.rv", "--release",

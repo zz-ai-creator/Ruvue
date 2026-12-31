@@ -44,7 +44,7 @@ PINS = {
     SCENARIO: "13eacc2fc44e3af5a3d4596a70a6d49f84df3b083d583bbd9162426c3247cc69",
     "Cargo.lock": "14b7df17fe820a959312e311a2fba9b06e7e3f5db99313a6b597773a7da19626",
 }
-RENDERER = "sha256:9dbb86418457c832fefd6d32d86757d010a08ef30c89bd5b039642ba3d7bde32"
+B_RENDERER = "sha256:9dbb86418457c832fefd6d32d86757d010a08ef30c89bd5b039642ba3d7bde32"
 
 
 def check_build(cold, warm):
@@ -105,7 +105,10 @@ def main():
     os.environ.update(RUVIS_PATH=str(LOCAL), RUVUE_DEV_ROOT=str(ROOT), RUVUE_CACHE_DIR=str(out / "offline-cache"))
     preflight()
     start = fingerprint()
-    require(start["renderer"] == RENDERER, "Renderer differs from B")
+    # source_revision already verifies the candidate against its own pinned
+    # manifest. Keep the historical identity separate in the measurement.
+    if start["revision"] == B:
+        require(start["renderer"] == B_RENDERER, "Renderer differs from B")
     for name, pin in PINS.items():
         require(hashlib.sha256((ROOT / name).read_text(encoding="utf8").encode()).hexdigest() == pin,
                 f"B input changed: {name}")
@@ -113,7 +116,7 @@ def main():
     target = Path(os.environ.get("CARGO_TARGET_DIR","target")).resolve()
     suffix = ".exe" if os.name == "nt" else ""
     cli = target / "debug" / ("ruvue"+suffix)
-    summary = dict(reference=B, pins=PINS, source=start, cli=digest(cli), counter=counter(cli, out))
+    summary = dict(reference=B, referenceRenderer=B_RENDERER, pins=PINS, source=start, cli=digest(cli), counter=counter(cli, out))
     subprocess.run([sys.executable,"tools/web-seal.py","--core","--cli",cli], check=True)
     subprocess.run([sys.executable,"tools/offline-shell.py",cli,"--out",out,"--count","1000"], check=True)
     replay = json.loads((out/"rust/report.json").read_bytes())

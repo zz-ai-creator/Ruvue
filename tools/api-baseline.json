@@ -10,7 +10,7 @@
     },
     "ruvue-runtime": {
       "count": 1080,
-      "sha256": "0c484c343d7552f035695e5b9b2a2bcc9905160e2d7d0951fe4efb75c6b1405e"
+      "sha256": "bf1cb3baa6f0f8724566b62459ffaefe89720a781aff5065b5201f1c3bad1c5a"
     },
     "ruvue-web": {
       "count": 83,
@@ -51,7 +51,7 @@
     "window"
   ],
   "protocol": 1,
-  "renderer": "sha256:9dbb86418457c832fefd6d32d86757d010a08ef30c89bd5b039642ba3d7bde32",
-  "revision": "b911b2d6e03f0648097ebb18bd59c67f62cfce37",
+  "renderer": "sha256:f3149656584348d7135fca69a719555822b975140851db2cffafbf99c0cdd9af",
+  "revision": "bd069cad4072c48a3890092c25a2aa034d70ed54",
   "version": "0.2.6"
 }
