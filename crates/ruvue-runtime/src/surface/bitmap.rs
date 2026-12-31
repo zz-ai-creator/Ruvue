@@ -36,15 +36,10 @@ impl SurfaceSource {
     pub fn bitmap() -> (Self, BitmapWriter) {
         let mailbox = Arc::new(Mailbox::default());
         let writer = BitmapWriter(Arc::downgrade(&mailbox));
-        (
-            Self {
-                source: Source::Bitmap(mailbox),
-                intrinsic: None,
-            },
-            writer,
-        )
+        (Self::new(Source::Bitmap(mailbox)), writer)
     }
-
+}
+impl super::SurfaceResource {
     #[doc(hidden)]
     pub fn is_bitmap(&self) -> bool {
         matches!(self.source, Source::Bitmap(_))

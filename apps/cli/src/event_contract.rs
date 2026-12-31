@@ -107,7 +107,7 @@ pub(crate) fn contract() -> Value {
         "defaultPassiveTypes":ruvue_compiler::events::DEFAULT_PASSIVE_TYPES,
         "documentOnlyEvent":ruvue_compiler::events::DOCUMENT_ONLY_EVENT,
         "candidateRequires":ruvue_build::STANDARD_INPUT.iter().map(|&key|(key,1)).collect::<std::collections::BTreeMap<_,_>>(),
-        "engines": {"rust":"partial","quickjs":"partial","v8":"partial"},
+        "engines": {"rust":"partial"},
         "nativeRouting": false, "templateReady": false, "events": events
     })
 }

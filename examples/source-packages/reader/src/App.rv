@@ -1,15 +1,15 @@
-<script setup lang="ts">
-import { Greeting as Message, twice, label } from "kit"
-import { initial } from "kit/options"
-import { decimal } from "./format.rs"
-
-const result = ref<string>(label(decimal(twice(initial()))))
+<script lang="rust">
+use kit::views::Greeting;
+struct State { result: String }
+fn init() -> State {
+    State { result: kit::label(sample_reader::decimal(kit::twice(kit::initial()))) }
+}
 </script>
 
 <template>
   <window title="Reader" width="320px" height="180px">
     <div class="stack">
-      <Message />
+      <Greeting />
       <text>Reader application</text>
       <text>{{ result }}</text>
     </div>

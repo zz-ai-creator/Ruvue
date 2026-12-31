@@ -1297,8 +1297,6 @@ fn standard_input_host(source: &str, features: RendererFeatures) -> String {
         let form_nav=std::rc::Rc::downgrade(&live.navigation);
         let document=live.native_events.document.clone();
         let subscriptions=live.native_events.subscriptions.clone();
-        let bridge=std::rc::Rc::downgrade(&live.native_events.web_port);
-        let calls=std::rc::Rc::downgrade(&live.keys);
         let tree=std::rc::Rc::downgrade(&live.native_events.tree);
         let app=self.app.clone();
         let effects=self.effects.clone();
@@ -1306,10 +1304,6 @@ fn standard_input_host(source: &str, features: RendererFeatures) -> String {
         live.native_events.port=Some(self.session.worker.listener_port().with_document(self.app.clone(),move|target,op|{
             use ruvue_runtime::app::{WebOp as W,WebValue as V,WebError};
             match op{
-                W::EnvironmentPhase(name,capture,window)=>{
-                    let Some(tree)=tree.upgrade() else{return V::Missing};
-                    V::Classes(tree.router.script_environment_phase(&name,capture,window))
-                }
                 W::FormActivation|W::FormFinish(_)|W::FormReport(_)=>{
                     let Some(nav)=form_nav.upgrade() else{return V::Missing};
                     script_form_action(&forms,&nav,target,&op)
@@ -1319,25 +1313,16 @@ fn standard_input_host(source: &str, features: RendererFeatures) -> String {
                     let Some(el)=document.borrow().element(target) else{return V::Bool(false)};
                     V::Bool(pointer_capture_action(&tree.router,el,&op))
                 }
-                W::Subscribe(ref name,capture,once,id)|W::SubscribeScript(ref name,capture,once,id,_)|W::SubscribeEnvironment(ref name,capture,once,id,_,_)=>{
+                W::Subscribe(ref name,capture,once,id)=>{
                     let Some(tree)=tree.upgrade() else{return V::Bool(false)};
-                    let el=if let W::SubscribeEnvironment(_,_,_,_,_,window)=op {
-                        tree.router.environment_target(window)
-                    } else {
-                        let Some(el)=document.borrow().element(target) else{return V::Bool(false)};
-                        el
-                    };
+                    let Some(el)=document.borrow().element(target) else{return V::Bool(false)};
                     let Ok(mut entries)=subscriptions.try_borrow_mut() else{return V::Failure(WebError::CallbackException)};
                     if entries.len()>=256 || entries.contains_key(&id){return V::Failure(WebError::ListenerLimit)}
                     let mut reg=app.registration(id,target,name.as_str(),capture,once);
-                    if let W::SubscribeScript(_,_,_,_,passive)|W::SubscribeEnvironment(_,_,_,_,passive,_)=op{
-                        register_script(&mut reg,passive,id,bridge.clone(),calls.clone());
-                    }
                     if !reg.bind(&tree.router,Some(el)){return V::Bool(false)}
-                    let result=if matches!(op,W::SubscribeScript(..)|W::SubscribeEnvironment(..)){V::Text(reg.script_order())}else{V::Bool(true)};
                     entries.insert(id,reg);
                     dirty.set(true);
-                    result
+                    V::Bool(true)
                 }
                 W::Observe(..)|W::ReadObservation(_)=>{
                     let write=matches!(op,W::Observe(..));
@@ -1543,19 +1528,9 @@ fn standard_input_host(source: &str, features: RendererFeatures) -> String {
                     else{return None};
                     Some((name.to_owned(),value))
                 });
-                tree.router.construct_form_data(el,entries).map_err(|e|ScriptError::Script(format!("Form data: {e:?}")))?;
+                tree.router.construct_form_data(el,entries).map_err(|e|WorkerError::Script(format!("Form data: {e:?}")))?;
             }
         }"#)
-    // Rust projects optional target IDs as strings. Script listeners keep the nullable object.
-    .replace("// @static_script_binding",if source.contains("// @standard_rust"){""}else{"let script_index=index;let script_binding=plan.binding.clone();"})
-.replace("// @dynamic_script_binding",if source.contains("// @standard_rust"){""}else{r#"let script_index=i;let script_binding=event_binding::lower(&format!("@{ty}{mods}"),Handler::Any,byte).map_err(|e|e.reason.to_string())?.binding;"#})
-.replace("// @script_site",if source.contains("// @standard_rust"){""}else{r#"
-if !event_binding::host_action(event) || event_binding::control_steps(event).is_some() || event_binding::template_click(event,false).is_some(){
- let method=if event_binding::host_action(event){""}else{&handler(event)};
- if let Some(link)=site.script_site(&tree.router,script_binding,method,key.row(),event){
- state.document.borrow_mut().register_script(m.instance,link.with_generation(m.versions[script_index].clone()));
- }
-}"#})
 .replace("/* @script_payload */true",if source.contains("// @standard_rust"){"false"}else{"true"})
     .replace("/* @missing_target */V::Null",if source.contains("// @standard_rust"){"V::String(String::new())"}else{"V::Null"})
     .replace(if source.contains("// @standard_rust"){"// @standard_rust"}else{"// @dom_route_dispatch"},r#"RoutedCall::Notification(name,args,frame)=>{self.session.worker.push_notification(&name,args,frame)?;continue;} RoutedCall::Listener(result)=>{result?;self.session.worker.push("__rvEdited",vec![],Policy::Latest)?;continue;}"#)

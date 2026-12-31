@@ -1,62 +1,71 @@
 <template>
   <window title="Inspect notes" width="420px" height="460px">
-    <div id="panel" class="panel">
+    <div id="panel" @scroll="scrolled($event.target.scrollTop)" class="panel">
       <text id="caption">Notes</text>
       <div id="marker" style="height: 12px; flex-shrink: 0;"/>
       <div class="gap"/>
-      <button id="end" @click="read">Last</button>
+      <button id="end" @click="read()">Last</button>
     </div>
     <input id="field" v-model="value" aria-label="Value"/>
-    <button @click="probe">Probe</button>
-    <button @click="read">Inspect</button>
-    <button @click="copy">Cut offline</button>
-    <button @click="verify">Check text</button>
+    <button @click="probe()">Probe</button>
+    <button @click="read()">Inspect</button>
+    <button @click="copy()">Cut offline</button>
+    <button @click="verify()">Check text</button>
     <text>{{ status }}</text>
   </window>
 </template>
-<script setup lang="ts">
-import { document, takeResult } from "ruvue/host"
-const value = ref("xy")
-const status = ref("Ready")
-const measure = ref("")
-const cut = ref("")
-const selected = ref("")
-const reveal = ref("")
-function probe() {
-  const field = document.getElementById("field")
-  const caption = document.getElementById("caption")
-  measure.value = caption.native.measure(null) || ""
-  const panel = document.getElementById("panel")
-  const marker = document.getElementById("marker")
-  if (!marker.scrollIntoView()) return
-  const first = panel.scrollTop
-  if (!(first > 0) || !marker.scrollIntoView() || panel.scrollTop !== first) return
-  if (!marker.scrollIntoView({block:"nearest"}) || panel.scrollTop !== first) return
-  panel.scrollTo({top:0})
-  panel.addEventListener("scroll", event => {
-    if (event.currentTarget === panel && panel.scrollTop > 0) status.value = "Scrolled"
-  }, {once:true})
-  if (!panel.scrollBy({top:1,behavior:"smooth"})) return
-  reveal.value = document.getElementById("end").scrollIntoView() ? "applied" : ""
-  field.focus()
-  field.setSelectionRange(1,2)
-  selected.value = field.selectedText || ""
-  caption.native.announce(["Notes",false])
+<script lang="rust">
+use app::{Reply, ScrollAlignment, ScrollBehavior, ScrollIntoViewOptions, ScrollOptions};
+#[derive(Default)]
+struct State {
+    value: String, status: String, selected: String, measure: u64, cut: u64, revealed: bool,
 }
-function read() {
-  const metric = takeResult(measure.value)
-  if (metric?.status === "metrics" && metric.value[0] > 0 && selected.value) {
-    status.value = metric.status + " " + selected.value + " " + reveal.value
-  }
-}
-function copy() {
-  const field = document.getElementById("field")
-  field.focus()
-  field.select()
-  cut.value = field.native.cut() || ""
-}
-function verify() {
-  status.value = takeResult(cut.value)?.status + " " + value.value
+fn init() -> State { State { value: "xy".into(), status: "Ready".into(), ..Default::default() } }
+impl State {
+    fn probe(&mut self, tasks: &mut Tasks<Self>) {
+        tasks.set_timeout_action("scroll", 1, "measure_panel").unwrap();
+    }
+    fn measure_panel(&mut self, tasks: &mut Tasks<Self>) {
+        let doc = tasks.host().document();
+        let field = doc.get_element_by_id("field").unwrap();
+        let caption = doc.get_element_by_id("caption").unwrap();
+        self.measure = caption.measure(None).unwrap();
+        let panel = doc.get_element_by_id("panel").unwrap();
+        let marker = doc.get_element_by_id("marker").unwrap();
+        assert!(marker.scroll_into_view(Default::default()));
+        let first = panel.scroll_top().unwrap();
+        assert!(first > 0. && marker.scroll_into_view(Default::default()));
+        assert_eq!(panel.scroll_top(), Some(first));
+        assert!(marker.scroll_into_view(ScrollIntoViewOptions { block: ScrollAlignment::Nearest, ..Default::default() }));
+        assert_eq!(panel.scroll_top(), Some(first));
+        panel.scroll_to(ScrollOptions { top: Some(0.), ..Default::default() });
+        assert!(panel.scroll_by(ScrollOptions { top: Some(1.), behavior: ScrollBehavior::Smooth, ..Default::default() }));
+        self.revealed = doc.get_element_by_id("end").unwrap().scroll_into_view(Default::default());
+        field.focus();
+        field.set_selection_range(1, 2, app::SelectionDirection::Forward);
+        self.selected = field.selected_text().unwrap();
+        caption.announce("Notes".into(), false);
+    }
+    fn scrolled(&mut self, top: f64) {
+        if top > 0. { self.status = "Scrolled".into() }
+    }
+    fn read(&mut self, tasks: &mut Tasks<Self>) {
+        if let Some(Reply::Metrics(metric)) = tasks.host().take_result(self.measure) {
+            assert!(metric[0] > 0. && self.revealed);
+            self.status = format!("metrics {} applied", self.selected);
+        }
+    }
+    fn copy(&mut self, tasks: &mut Tasks<Self>) {
+        let field = tasks.host().document().get_element_by_id("field").unwrap();
+        field.focus();
+        field.select();
+        self.cut = field.cut().unwrap();
+    }
+    fn verify(&mut self, tasks: &mut Tasks<Self>) {
+        if let Some(reply) = tasks.host().take_result(self.cut) {
+            self.status = format!("{reply:?}").to_lowercase() + " " + &self.value;
+        }
+    }
 }
 </script>
 <style>

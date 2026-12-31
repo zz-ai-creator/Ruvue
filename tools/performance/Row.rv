@@ -1,11 +1,11 @@
-<script setup lang="ts">
-const props = defineProps<{ label: string }>()
-const emit = defineEmits<{ pressed: [label: string] }>()
-function activate() { emit('pressed', props.label) }
+<script lang="rust">
+struct Props { label: String }
+enum Emit { Pressed(String) }
+fn activate(props: &Props) -> Emit { Emit::Pressed(props.label.clone()) }
 </script>
 <template>
-  <div class="button" role="button" :aria-label="props.label" @click="activate">
-    <text>{{ props.label }}</text>
+  <div class="button" role="button" :aria-label="label" @click="activate()">
+    <text>{{ label }}</text>
   </div>
 </template>
 <style scoped>

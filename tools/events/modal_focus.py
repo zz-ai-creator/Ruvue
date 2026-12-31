@@ -8,8 +8,8 @@ from boundary import OUT, sync_playwright
 parser = argparse.ArgumentParser()
 parser.add_argument("--browser", required=True)
 args = parser.parse_args()
-fixture = Path(__file__).with_name("ModalFocusJS.rv").read_text(encoding="utf8")
-probe = fixture.split('from "ruvue/host"', 1)[1].split("const opened", 1)[0]
+fixture = Path(__file__).with_name("ModalFocus.browser.html").read_text(encoding="utf8")
+probe = fixture.split('<script>', 1)[1].split("const opened", 1)[0]
 OUT.mkdir(exist_ok=True, parents=True)
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=args.browser)

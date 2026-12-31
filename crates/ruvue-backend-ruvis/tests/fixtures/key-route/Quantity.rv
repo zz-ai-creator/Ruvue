@@ -1,11 +1,15 @@
-<script setup lang="ts">
-const props = defineProps<{ min?: number; max?: number }>()
-const amount = defineModel<number>()
-const display = computed<string>(() => String(amount.value))
-function edit(text: string) { amount.value = Number(text) }
-function increment() { amount.value += 0.25 }
+<script lang="rust">
+struct Props { min: Option<f64>, max: Option<f64> }
+struct Models { model_value: f64 }
+enum Emit { UpdateModelValue(f64) }
+fn display(models: &Models) -> String { models.model_value.to_string() }
+fn edit(event: InputEvent) -> Emit {
+    let value = event.target().value.as_deref().unwrap_or_default().parse().unwrap_or_default();
+    Emit::UpdateModelValue(value)
+}
+fn increment(models: &Models) -> Emit { Emit::UpdateModelValue(models.model_value + 0.25) }
 </script>
 <template>
   <input role="spinbutton" aria-label="Amount" :aria-valuemin="min" :aria-valuemax="max"
-         :aria-valuenow="amount" :value="display" @input="edit($event.target.value)" @keydown.arrow-up="increment"/>
+         :aria-valuenow="model_value" :value="display" @input="edit" @keydown.arrow-up="increment()"/>
 </template>

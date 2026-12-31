@@ -1,22 +1,20 @@
-<script setup lang="ts">
-const text = ref("2")
-const value = ref(2)
-const other = ref("1")
-const commits = ref(0)
-const result = ref("Waiting")
-function commit() {
-  value.value = Number(text.value)
-  commits.value++
+<script lang="rust">
+struct State { text: String, value: f64, other: String, commits: u32, result: String }
+fn init() -> State {
+    State { text: "2".into(), value: 2.0, other: "1".into(), commits: 0, result: "Waiting".into() }
 }
-function read() { result.value = String(value.value) + "/" + String(commits.value) }
+impl State {
+    fn commit(&mut self) { self.value = self.text.parse().unwrap_or_default(); self.commits += 1 }
+    fn read(&mut self) { self.result = format!("{}/{}", self.value, self.commits) }
+}
 </script>
 <template>
   <window width="240px" height="220px">
     <div class="form">
       <input role="spinbutton" aria-label="Count" v-model="text" aria-valuemin="0" aria-valuemax="10"
-             :aria-valuenow="value" :aria-valuetext="text" @blur="commit"/>
+             :aria-valuenow="value" :aria-valuetext="text" @blur="commit()"/>
       <input role="spinbutton" aria-label="Other" v-model="other"/>
-      <button aria-label="After" @click="read"><text>After</text></button>
+      <button aria-label="After" @click="read()"><text>After</text></button>
       <text>{{ result }}</text>
     </div>
   </window>

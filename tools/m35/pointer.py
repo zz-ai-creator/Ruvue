@@ -1,4 +1,4 @@
-"""Replay the same logical coordinates across five script configurations."""
+"""Replay the same logical coordinates across native development and release hosts."""
 import json
 import os
 from pathlib import Path
@@ -21,20 +21,18 @@ def run(cli, renderer=None):
                 coords = " ".join(str(int(v)) if v.is_integer() else str(v) for v in actual)
                 steps["steps"][index + 1]["assertVisible"] = f"{label} {coords}"
             scenario.write_text(json.dumps(steps))
-            for engine, suffix in [("native", "")] + [
-                (e, s) for e in ("quickjs", "v8") for s in ("-ts", "-js")
-            ]:
-                entry = folder / f"Pointer{suffix}.rv"
-                args = [cli, "test", entry, "--engine", engine, "--scenario", scenario,
+            for flags in ([], ["--release"]):
+                entry = folder / "Pointer.rv"
+                args = [cli, "test", entry, *flags, "--scenario", scenario,
                         "--scale", str(scale), "--json"]
                 if renderer:
                     args.extend(["--ruvis-path", renderer])
                 proc = subprocess.run(args, stdout=subprocess.PIPE)
                 result = json.loads(proc.stdout)
-                print(scale, engine, suffix, result.get("ok"), result.get("diagnostics"), flush=True)
+                print(scale, flags, result.get("ok"), result.get("diagnostics"), flush=True)
                 if proc.returncode or not result["ok"] or len(result["steps"]) != len(steps["steps"]):
                     raise RuntimeError(result)
-                if engine == "native" and result["requiresVm"]:
+                if result["engine"] != "native" or result["requiresVm"]:
                     raise RuntimeError("unexpected script VM")
 
 

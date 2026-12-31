@@ -49,23 +49,23 @@ struct Document {
     switches: usize,
     nodes: Vec<rvui::Node>,
     styles: Vec<ViewPaint>,
-    #[cfg(feature = "script")]
+    #[cfg(feature = "native-view")]
     // @behavior_field
-    #[cfg(feature = "script")]
+    #[cfg(feature = "native-view")]
     slots: ViewTable<&'static str>,
-    #[cfg(feature = "script")]
+    #[cfg(feature = "native-view")]
     arrays: ViewTable<&'static str>,
-    #[cfg(feature = "script")]
+    #[cfg(feature = "native-view")]
     flags: ViewTable<usize>,
-    #[cfg(feature = "script")]
+    #[cfg(feature = "native-view")]
     kinds: ViewTable<Kind>,
-    #[cfg(feature = "script")]
+    #[cfg(feature = "native-view")]
     handlers: HashMap<&'static str, &'static str>,
 }
 // @document_store
 // Drop the document guard before entering the blocking desktop loop.
 fn development_title()->&'static str {document().title}
-#[cfg(feature = "script")]
+#[cfg(feature = "native-view")]
 fn handler(name: &str) -> &'static str {
     document().handlers[name]
 }
@@ -92,11 +92,11 @@ fn decode_document(data:Wire)->Result<Document,String>{
         return Err("Incompatible development IR behavior contract. Restore the matching executable and view.".into());
     }
     data.validate_tables()?;
-    #[cfg(feature = "script")]
-    let bridge=data.bridge.ok_or("Missing script bridge")?;
-    #[cfg(feature = "script")]
+    #[cfg(feature = "native-view")]
+    let bridge=data.bridge.ok_or("Missing native binding plan")?;
+    #[cfg(feature = "native-view")]
     let mut handlers = HashMap::new();
-    #[cfg(feature = "script")]
+    #[cfg(feature = "native-view")]
     for n in &data.nodes {
         let b=&n.bindings;
         for s in [&b.click,&b.close,&b.reset_action]
@@ -125,21 +125,21 @@ fn decode_document(data:Wire)->Result<Document,String>{
         motion_media:data.motion_media,
         breakpoints:data.breakpoints.into(),
         extra_axes:{let [height,ratio]=data.extra_axes;[height,ratio,data.resolution]},
-        #[cfg(feature = "script")]
+        #[cfg(feature = "native-view")]
         // @behavior_init
-        #[cfg(feature = "script")]
+        #[cfg(feature = "native-view")]
         slots:table(bridge.slots.iter().map(Bind::bind)),
-        #[cfg(feature = "script")]
+        #[cfg(feature = "native-view")]
         arrays:table(bridge.arrays.iter().map(Bind::bind)),
-        #[cfg(feature = "script")]
+        #[cfg(feature = "native-view")]
         flags:bridge.flags.into(),
-        #[cfg(feature = "script")]
+        #[cfg(feature = "native-view")]
         kinds:bridge.kinds.iter().map(|k|match k.as_str(){
             "Float"|"F32"|"F64"=>Ok(Kind::Float), "Int"=>Ok(Kind::Int),
             "String"=>Ok(Kind::String),"Bool"=>Ok(Kind::Bool),
             _=>Err("Invalid slot type")
         }).collect::<Result<Vec<_>,_>>()?.into(),
-        #[cfg(feature = "script")]
+        #[cfg(feature = "native-view")]
         handlers,
     };
     // @validate_plan

@@ -32,7 +32,6 @@ for run, mode in enumerate((0, 1, 1, 0), 1):
         submitted = worker["submittedThrough"]
         completed += worker["count"]
         assert completed == worker["completedThrough"] <= submitted
-        assert worker["native"]["vmCalls"] == 0
         if worker["events"]:
             assert inputs and worker["patchEntries"] and frame["syncs"]
             assert worker["native"]["projectionNs"] <= worker["ns"]["execution"]

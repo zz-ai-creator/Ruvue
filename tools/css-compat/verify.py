@@ -305,8 +305,7 @@ def validate_coverage(report, selected):
             for group, proof in (("text_case", "literalComparison"), ("placeholder", "aliasComparison")):
                 if group in selected and suite.get(proof) is not True:
                     raise ValueError(f"Missing {group} comparisons")
-    for suite, scope in ((report, expected), (report["generated"], expected),
-                         (report["quickjs"], {k: v for k, v in expected.items() if v[1] == "script"})):
+    for suite, scope in ((report, expected), (report["generated"], expected)):
         observed = {k: (len(v["results"]), v["behavior"]) for k, v in suite["inputs"].items()}
         if observed != scope:
             raise ValueError("Batch coverage mismatch")

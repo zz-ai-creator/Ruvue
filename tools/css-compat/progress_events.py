@@ -7,10 +7,7 @@ from native_hosts import NativeHosts
 cli, ruvis = (Path(arg).resolve() for arg in sys.argv[1:])
 out = Path(__file__).resolve().parents[2]/"target/css-progress-events"
 out.mkdir(parents=True,exist_ok=True)
-(out/"App.rv").write_text("""<script setup lang="ts">
-const log = ref("Log")
-function record(){log.value += " S"}
-</script>
+(out/"App.rv").write_text("""<script lang="rust">struct State {log:String} fn init()->State {State{log:"Log".into()}} impl State {fn record(&mut self){self.log += " S";}}</script>
 <template><window width="320px" height="240px">
 <progress aria-label="Load" value="0.5" @pointerdown.self="record()"></progress>
 <text>{{ log }}</text></window></template>

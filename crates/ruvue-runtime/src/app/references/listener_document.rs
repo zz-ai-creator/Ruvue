@@ -202,9 +202,6 @@ pub struct ListenerDocument {
     text_edits: BTreeMap<usize, String>,
     open: Vec<usize>,
     // Choices are registered on mount. A projection can move a live instance.
-    choices: HashMap<u64, crate::events::ScriptChoice>,
-    listeners: crate::events::ScriptListeners,
-    scripts: HashMap<u64, Vec<crate::events::ScriptSite>>,
     positions: Positions,
     first_id: HashMap<String, u64>,
     cursor: usize,
@@ -268,15 +265,8 @@ impl ListenerDocument {
     pub fn boxless(&self, key: u64) -> bool {
         self.get(&key).is_some_and(|entry| entry.boxless)
     }
-    pub fn associate(
-        &mut self,
-        router: &crate::events::Router,
-        key: u64,
-        element: crate::events::Element,
-        focus_blocked: bool,
-    ) {
+    pub fn associate(&mut self, key: u64, element: crate::events::Element, focus_blocked: bool) {
         if let Some(i) = self.positions.get(key) {
-            self.listeners.attach(router);
             self.order[i].element = Some(element);
             self.order[i].focus_blocked = focus_blocked;
         }
@@ -537,22 +527,8 @@ impl ListenerDocument {
         self.order[index].classes.set(classes);
         true
     }
-    pub fn register_choice(&mut self, key: u64, choice: crate::events::ScriptChoice) {
-        if self.positions.get(key).is_some() {
-            self.choices.insert(key, choice);
-        }
-    }
-    pub fn register_script(&mut self, key: u64, site: crate::events::ScriptSite) {
-        let group = self.scripts.entry(key).or_default();
-        group.retain(|s| s.alive());
-        group.push(site);
-    }
     pub fn finish(&mut self) {
         self.close_until(None);
-        self.scripts.retain(|_, group| {
-            group.retain(|s| s.alive());
-            !group.is_empty()
-        });
         // Attribute-only updates preserve both indexes. Reordering can change
         // the first match for duplicate IDs even when all keys survive.
         if !self.reindex && self.cursor == self.order.len() {
@@ -566,8 +542,6 @@ impl ListenerDocument {
                 self.first_id.entry(node.id.clone()).or_insert(node.key);
             }
         }
-        self.choices
-            .retain(|key, _| self.positions.get(*key).is_some());
         self.reindex = false;
     }
     fn ancestors(&self, key: u64) -> impl Iterator<Item = u64> + '_ {
@@ -620,46 +594,6 @@ impl ListenerDocument {
             .map(|n| n.key);
         match op {
             W::CanUse | W::Connected => V::Bool(true),
-            W::ChoiceBegin => self
-                .choices
-                .get(&key)
-                .and_then(|c| c.begin())
-                .map_or(V::Missing, V::Classes),
-            W::ChoiceFinish(cancel) => V::Bool(
-                self.choices
-                    .get(&key)
-                    .and_then(|c| c.finish(cancel))
-                    .unwrap_or(false),
-            ),
-            W::ChoiceState => self
-                .choices
-                .get(&key)
-                .and_then(|c| c.state())
-                .map_or(V::Missing, |s| {
-                    V::Number((u8::from(s.checked) + 2 * u8::from(s.indeterminate)).into())
-                }),
-            W::ScriptPhase(name, capture) => V::Classes(
-                node.element
-                    .map(|el| self.listeners.phase(el, &name, capture))
-                    .unwrap_or_default(),
-            ),
-            W::TemplateClaim(id, target, flags, guards) => {
-                let Some(target) = target.parse().ok().and_then(|key| self.element(key)) else {
-                    return V::Missing;
-                };
-                let Some(id) = id.parse().ok() else {
-                    return V::Missing;
-                };
-                self.scripts
-                    .get(&key)
-                    .into_iter()
-                    .flatten()
-                    .find_map(|s| {
-                        let (method, row, effects) = s.claim(id, target, flags, &guards)?;
-                        Some(V::TemplateCall(method, row, effects, s.generation.clone()))
-                    })
-                    .unwrap_or(V::Missing)
-            }
             W::EventPath(bubbles, name, interface) => {
                 let path = std::iter::successors(Some(key), |k| self.parent(k).copied())
                     .take(self.order.len())
@@ -966,127 +900,41 @@ mod tests {
     }
 
     #[test]
-    fn script_registration_survives_only_a_same_instance_handle_rebuild() {
-        use crate::events::{Options, Router};
-        let host = crate::app::Host::default();
-        let tree = Router::default();
-        let mut doc = ListenerDocument::default();
-        let mount = |doc: &mut ListenerDocument, instance| {
-            let el = tree.mount(None).unwrap();
-            doc.begin();
-            doc.push(instance, None, "button", None, None, [].into_iter());
-            doc.finish();
-            doc.associate(&tree, instance, el, false);
-            el
-        };
-        let phase = |doc: &ListenerDocument, instance| {
-            let V::Classes(tokens) = doc.query(instance, W::ScriptPhase("notify".into(), false))
-            else {
-                panic!("missing phase");
-            };
-            tokens
-        };
-        let first = mount(&mut doc, 1);
-        let mut reg = host.registration(7, 1, "notify", false, false);
-        reg.script_listener(false, |_, _| {});
-        assert!(reg.bind(&tree, Some(first)));
-        let vm_key = reg.script_order();
-        assert_eq!(phase(&doc, 1), std::slice::from_ref(&vm_key));
-        assert!(tree.unmount(first));
-        let replacement = mount(&mut doc, 1);
-        let template = tree
-            .listen(replacement, "notify", Options::default(), |_, _| {})
-            .unwrap();
-        assert!(reg.bind(&tree, Some(replacement)));
-        assert_eq!(phase(&doc, 1), [template.sequence().to_string(), vm_key]);
-        assert!(tree.unmount(replacement));
-        assert!(!reg.bind(&tree, None));
-        let _new_instance = mount(&mut doc, 2);
-        assert!(phase(&doc, 2).is_empty());
-    }
-
-    #[test]
-    fn rebuilding_a_handle_cannot_revive_a_removed_or_consumed_script_listener() {
+    fn native_subscriptions_follow_rebuilt_handles_but_not_consumed_or_removed_ones() {
         use crate::events::{Event, EventInit, Router};
-        use std::{cell::Cell, rc::Rc};
         let host = crate::app::Host::default();
         let tree = Router::default();
-        let hits = Rc::new(Cell::new(0));
         let mut once = host.registration(1, 7, "ready", true, true);
         let mut removed = host.registration(2, 7, "ready", false, false);
-        let count = hits.clone();
-        once.script_listener(false, move |_, _| count.set(count.get() + 1));
-        removed.script_listener(false, |_, _| panic!("retired subscription"));
         let mut node = tree.mount(None).unwrap();
         assert!(once.bind(&tree, Some(node)));
         assert!(removed.bind(&tree, Some(node)));
-        let key = once.script_order();
-        assert_ne!(key, removed.script_order());
         assert!(host.unsubscribe(2));
         for _ in 0..2 {
             assert!(tree.unmount(node));
             node = tree.mount(None).unwrap();
             assert!(!removed.bind(&tree, Some(node)));
             assert!(once.bind(&tree, Some(node)));
-            assert_eq!(once.script_order(), key);
         }
-        let fire = |target| {
-            tree.dispatch(target, &Event::custom("ready", (), EventInit::default()))
+        let fire = |target, name| {
+            tree.dispatch(target, &Event::custom(name, (), EventInit::default()))
                 .unwrap();
         };
-        fire(node);
-        assert_eq!(hits.get(), 1);
+        fire(node, "Ready");
+        assert!(once.active());
+        fire(node, "ready");
         assert!(!once.active());
         assert!(tree.unmount(node));
         let target = tree.mount(None).unwrap();
         assert!(!once.bind(&tree, Some(target)));
-        fire(target);
-        assert_eq!(hits.get(), 1);
+        fire(target, "ready");
+        let (notices, _) = host.take_events(&[1, 2]);
+        assert_eq!(notices.len(), 1);
+        assert_eq!(notices[0].subscription, 1);
         let mut fresh = host.registration(3, 8, "ready", true, true);
-        fresh.script_listener(false, |_, _| {});
         assert!(fresh.bind(&tree, Some(target)));
-        assert_ne!(key, fresh.script_order());
-    }
-
-    #[test]
-    fn script_phase_uses_router_order_and_exact_name_per_mount() {
-        use crate::events::{Options, Router};
-        let host = crate::app::Host::default();
-        let tree = Router::default();
-        let el = tree.mount(None).unwrap();
-        let mut doc = ListenerDocument::default();
-        doc.begin();
-        doc.push(1, None, "button", None, None, [].into_iter());
-        doc.finish();
-        doc.associate(&tree, 1, el, false);
-        let phase = |name: &str, capture| {
-            let V::Classes(tokens) = doc.query(1, W::ScriptPhase(name.into(), capture)) else {
-                panic!("missing listener snapshot");
-            };
-            tokens
-        };
-        let first = tree
-            .listen(el, "notify", Options::default(), |_, _| {})
-            .unwrap();
-        let mut reg = host.registration(7, 1, "notify", false, false);
-        reg.script_listener(false, |_, _| {});
-        assert!(reg.bind(&tree, Some(el)));
-        let id = reg.script_order();
-        assert!(reg.bind(&tree, Some(el)));
-        let snapshot = phase("notify", false);
-        assert_eq!(snapshot, [first.sequence().to_string(), id.clone()]);
-        assert!(phase("Notify", false).is_empty());
-        assert!(phase("notify", true).is_empty());
-        let last = tree
-            .listen(el, "notify", Options::default(), |_, _| {})
-            .unwrap();
-        assert!(tree.remove(el, first));
-        assert_eq!(snapshot.len(), 2);
-        assert_eq!(phase("notify", false), [id, last.sequence().to_string()]);
-        assert!(tree.unmount(el));
-        let other = tree.mount(None).unwrap();
-        assert!(reg.bind(&tree, Some(other)));
-        assert!(phase("notify", false).is_empty());
+        fire(target, "ready");
+        assert_eq!(host.take_events(&[3]).0.len(), 1);
     }
 
     #[test]
@@ -1193,36 +1041,6 @@ mod tests {
                 _ => panic!("unexpected tabindex"),
             }
         }
-    }
-
-    #[test]
-    fn choice_routes_follow_instances_across_reordering_and_expire_on_removal() {
-        let mut doc = ListenerDocument::default();
-        let router = crate::events::Router::default();
-        let project = |doc: &mut ListenerDocument, keys: &[u64]| {
-            doc.begin();
-            for &key in keys {
-                doc.push(key, None, "input", None, None, [].into_iter());
-            }
-            doc.finish();
-        };
-        project(&mut doc, &[1, 2]);
-        for key in [1, 2] {
-            let el = router.mount(None).unwrap();
-            router.set_radio(el, "group".into(), key == 1).unwrap();
-            doc.register_choice(key, router.script_choice(el, "select", &key.to_string()));
-        }
-        project(&mut doc, &[2, 1]);
-        assert!(matches!(doc.query(2, W::ChoiceBegin), V::Classes(m) if m == ["select", "2"]));
-        assert!(matches!(doc.query(1, W::ChoiceState), V::Number(0.0)));
-        assert!(matches!(
-            doc.query(2, W::ChoiceFinish(true)),
-            V::Bool(false)
-        ));
-        assert!(matches!(doc.query(1, W::ChoiceState), V::Number(1.0)));
-        project(&mut doc, &[1]);
-        project(&mut doc, &[1, 2]);
-        assert!(matches!(doc.query(2, W::ChoiceBegin), V::Missing));
     }
 
     #[test]

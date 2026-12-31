@@ -1,6 +1,6 @@
-<script setup lang="ts">
-const name = ref("")
-const notes = ref("")
+<script lang="rust">
+struct State { name: String, notes: String }
+fn init() -> State { State { name: "".into(), notes: "".into() } }
 </script>
 <template>
   <window class="page" width="300px" height="196px">

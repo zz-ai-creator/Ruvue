@@ -1,24 +1,25 @@
-<script setup lang="ts">
-import { document } from "ruvue/host"
-import { create_preview } from "./preview.rs"
-
-const preview = create_preview()
-const wide = ref(true)
-const width = ref(1920)
-const height = ref(1080)
-const status = ref("Waiting for layout")
-function change() {
-    wide.value = !wide.value
-    width.value = wide.value ? 1920 : 1080
+<script lang="rust">
+use ruvue_runtime::surface::SurfaceSource;
+struct State { preview:SurfaceSource, width:i32, height:i32, status:String }
+fn init()->State {
+ let preview=SurfaceSource::window(|target|match target{
+    Some(target)=>eprintln!("Attached at {:?}",target.layout().pixels),
+    None=>eprintln!("Detached"),
+ });
+ State{preview,width:1920,height:1080,status:"Waiting for layout".into()}
 }
-const observer = new document.defaultView.ResizeObserver(([entry]) => {
-    const box = entry.borderBoxSize[0]
-    status.value = box.inlineSize + " x " + box.blockSize
-})
-document.defaultView.requestAnimationFrame(() => {
-    const stage = document.getElementById("stage")
-    if (stage) observer.observe(stage)
-})
+impl State {
+ fn change(&mut self){self.width=if self.width==1920 {1080}else{1920};}
+ fn start(&mut self,tasks:&mut Tasks<Self>){
+    let node=tasks.host().document().get_element_by_id("stage").unwrap();
+    let observer=node.observe(app::ObservationKind::BorderBox).unwrap();
+    tasks.on_web_ready("sizes",&[ruvue_runtime::tasks::WebSource::Layout],move |s|{
+        if let Some(rect)=observer.take_record().and_then(|b|b.rect){
+            s.status=format!("{} x {}",rect.width,rect.height);
+        }
+    }).unwrap();
+ }
+}
 </script>
 
 <template>

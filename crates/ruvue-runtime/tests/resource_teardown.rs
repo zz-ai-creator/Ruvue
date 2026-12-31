@@ -239,7 +239,7 @@ fn offline_fence_waits_for_detached_jobs_and_rejects_stale_ports() {
         Ok(())
     })
     .unwrap();
-    assert_eq!((stats.vm_created, stats.vm_dropped, stats.jobs), (0, 0, 0));
+    assert_eq!(stats.jobs, 0);
 }
 
 struct RejectCleanup;

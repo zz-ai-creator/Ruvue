@@ -1,14 +1,18 @@
-<script setup lang="ts">
-const model = defineModel<string[]>({ default: [] })
-const emit = defineEmits<{ changed: [values: string[]] }>()
-const size = computed<string>(() => "Count " + model.value.length)
-function add() {
-  model.value = [...model.value, "b"]
-  emit("changed", model.value)
+<script lang="rust">
+struct Models { choices: Vec<String> }
+enum Emit { UpdateChoices(Vec<String>), Changed(Vec<String>) }
+#[derive(Default)] struct State {}
+impl State {
+ fn size(&self, models:&Models)->String {format!("Count {}", models.choices.len())}
+ fn add(&mut self, models:&Models)->Vec<Emit> {
+    let mut v = models.choices.clone();
+    v.push("b".into());
+    vec![Emit::UpdateChoices(v.clone()), Emit::Changed(v)]
+ }
 }
 </script>
 <template>
-  <button class="flexLayout" @click="add" aria-label="Add">{{ size }}</button>
+  <button class="flexLayout" @click="add()" aria-label="Add">{{ size }}</button>
 </template>
 
 <style scoped>

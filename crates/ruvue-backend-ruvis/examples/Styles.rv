@@ -1,10 +1,9 @@
-<script setup>
-const progress = ref(96)
-const locked = ref(false)
-const compact = ref(false)
-const status = computed<string>(() => "Progress " + progress.value)
-function advance() { progress.value += 48 }
-function lock() { locked.value = !locked.value }
+<script lang="rust">
+struct State {progress:i32,locked:bool,compact:bool}
+fn init()->State{State{progress:96,locked:false,compact:false}}
+fn status(s:&State)->String{format!("Progress {}",s.progress)}
+fn advance(s:&mut State){s.progress+=48}
+fn lock(s:&mut State){s.locked=!s.locked}
 </script>
 <template>
   <window title="Style gallery" width="640px" height="360px" class="page">
@@ -13,9 +12,9 @@ function lock() { locked.value = !locked.value }
       <text class="summary">Select a mode and adjust the progress. Long descriptions are truncated to fit the available width.</text>
       <div class="meter"><div accessible-label="Progress bar" class="bar" :style="{ width: progress + 'px' }"/></div>
       <div class="actions">
-        <button class="button flexLayout" @click="advance" :disabled="locked" aria-label="Advance">Advance</button>
-        <button class="button flexLayout" @click="lock" aria-label="Lock">Lock</button>
-        <switch class="button" v-model="compact"><text>Compact</text></switch>
+        <button class="button flexLayout" @click="advance()" :disabled="locked" aria-label="Advance">Advance</button>
+        <button class="button flexLayout" @click="lock()" aria-label="Lock">Lock</button>
+        <switch aria-label="Compact" class="button" v-model="compact"><text>Compact</text></switch>
       </div>
       <div class="details flexLayout" :class="{ hidden: compact }"><text :text="status"/></div>
     </div>

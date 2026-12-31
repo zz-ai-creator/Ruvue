@@ -52,11 +52,9 @@ def expected_host(source, index, behavior=None):
     rust = script and re.search(rb"""\blang\s*=\s*['"]rust['"]""", script[1], re.I)
     if rust:
         return "native", ("rust-view", "static-rust")[index]
-    # Scriptless templates may synthesize a model for unbound inputs.
-    # Lock that decision to the compiler context, independent of the test report.
-    if not script and behavior not in ("static", "script"):
-        raise ValueError("Expected a compiler profile for a scriptless template")
-    return ("quickjs" if script or behavior == "script" else "native"), ("shared", "compiled")[index]
+    if script or behavior != "static":
+        raise ValueError("Expected native Rust or a static template")
+    return "native", ("shared","compiled")[index]
 
 
 class NativeHosts:

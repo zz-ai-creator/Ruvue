@@ -1,13 +1,18 @@
-<script setup>
-const opened = ref(false)
-function show() { opened.value = true }
-function close() { opened.value = false }
+<script lang="rust">
+struct State {
+    opened: bool,
+}
+fn init() -> State { State {
+    opened: false,
+} }
+fn show(s:&mut State){ s.opened=true; }
+fn close(s:&mut State){s.opened=false;}
 </script>
 <template>
   <window width="400px" height="240px">
-    <button @click="show">Open</button>
+    <button @click="show()">Open</button>
     <dialog v-model="opened" width="260px" height="120px">
-      <div><button @click="close">Close</button></div>
+      <div><button @click="close()">Close</button></div>
     </dialog>
   </window>
 </template>

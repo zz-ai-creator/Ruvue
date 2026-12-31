@@ -7,17 +7,11 @@ from native_hosts import NativeHosts
 
 
 def prepare(browser, out, options):
-    (out / "App.rv").write_text("""<script setup lang="ts">
-const locked=ref(false)
-const inactive=ref(false)
-const text=ref("")
-function lock() { locked.value=!locked.value }
-function disable() { inactive.value=!inactive.value }
-</script>
+    (out / "App.rv").write_text("""<script lang="rust">struct State {locked:bool,inactive:bool,text:String} fn init()->State {State{locked:false,inactive:false,text:"".into()}} impl State {fn lock(&mut self){ self.locked=!self.locked ;} fn disable(&mut self){ self.inactive=!self.inactive ;}}</script>
 <template><window width="400px" height="300px">
 <input aria-label="Field" v-model="text" :readonly="locked" :disabled="inactive"/>
-<button @click="lock">Lock</button>
-<button @click="disable">Disable</button>
+<button @click="lock()">Lock</button>
+<button @click="disable()">Disable</button>
 </window></template>
 <style>
 input,button {box-sizing:border-box;width:120px;height:36px}

@@ -1,0 +1,20 @@
+<script lang="rust">
+use crate::views::Emitter;
+#[derive(Default)]
+struct State { log: String, reverse: bool }
+impl State {
+    fn selected(&mut self, id: i32, flag: bool) {
+        if self.reverse { self.log.push_str(&format!(" {flag}/{id}")) }
+        else { self.clicked(id, flag) }
+    }
+    fn clicked(&mut self, id: i32, flag: bool) { self.log.push_str(&format!(" {id}/{flag}")) }
+    fn reset(&mut self) { self.log.clear(); self.reverse = true; }
+}
+</script>
+<template>
+  <window width="420px" height="200px">
+    <Emitter @select="selected" @click="clicked"/>
+    <button @click="reset()">Clear</button>
+    <text>Log{{ log }}</text>
+  </window>
+</template>

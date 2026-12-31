@@ -14,20 +14,17 @@
 |---|---|---|
 | Cargo 库 | `import { Tile as Card } from "kit"` | exports 指定的静态组件索引 |
 | 组件 | `import Local from "@/Local.vue"` | .rv 或 .vue 文件，跨包使用具名组件 |
-| 脚本 | `import { label } from "kit/labels.ts"` | scripts，支持 .ts 和 .js |
 | 样式 | `import "kit/theme.css"` 或 `@import "kit/theme.css";` | styles，支持 .css |
 
 库的 Cargo.toml 可以声明以下公开入口和本地别名。
 
 ```toml
 [package.metadata.ruvue]
-exports = "src/index.ts"
 
 [package.metadata.ruvue.alias]
 ui = "src/components"
 
 [package.metadata.ruvue.scripts]
-"labels.ts" = "src/labels.ts"
 
 [package.metadata.ruvue.styles]
 "theme.css" = "src/theme.css"
@@ -87,7 +84,7 @@ button { height: 32px; }
 
 ## 字体预设验收
 
-[独立示例](../examples/typography/App.rv)由一个 TypeLine 模板统一处理布局和插槽。17 个薄封装绑定预设类，index.ts 保留具名导出。类型化变体会改变具名导入契约，单纯重导出别名无法绑定不同默认类。薄封装复用现有语法和根节点透传，不增加布局盒。实例可通过 text-align 与 white-space 调整对齐和换行。[One.rv](../examples/typography/One.rv) 验证只引用一个预设。[Overrides.rv](../examples/typography/Overrides.rv) 在双引擎及两档缩放下验证换行、禁止换行、右对齐和相邻实例隔离。
+[独立示例](../examples/typography/App.rv)由一个 TypeLine 模板统一处理布局和插槽。类型化变体会改变具名导入契约，单纯重导出别名无法绑定不同默认类。薄封装复用现有语法和根节点透传，不增加布局盒。实例可通过 text-align 与 white-space 调整对齐和换行。[One.rv](../examples/typography/One.rv) 验证只引用一个预设。
 
 参见[命令及性能表](stylesheets.md#typography-verification)。本地路径、打包和临时 Git 依赖，分别搭配两种引擎和两种宿主，12 组全部通过，包含重要声明失效后恢复动态宽度。
 

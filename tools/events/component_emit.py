@@ -143,7 +143,7 @@ with sync_playwright() as pw:
     assert len({row[-1] for row in trace}) == 1 and trace[0][-1] >= 0
     # Run the identical template and action assertions through Vue.
     for case in ["Controls","Guard"]:
-        source = Path(__file__).with_name(case+"JS.rv").read_text()
+        source = Path(__file__).with_name(case+".browser.html").read_text()
         script = source.split("</script>")[0].split(">",1)[1]
         exports = "log,name,start,here,outer"
         if case=="Guard":
@@ -164,7 +164,7 @@ with sync_playwright() as pw:
                 assert node.count()==1 and node.is_visible()==(op=="assertVisible"), (action,controls.inner_text())
             trace.append(controls.inner_text())
         (OUT / f"vue-{case.lower()}.json").write_text(json.dumps(trace))
-    source = Path(__file__).with_name("PathJS.rv").read_text()
+    source = Path(__file__).with_name("Path.browser.html").read_text()
     page.evaluate("""template=>{
         window.routeTrace=[]
         Vue.createApp({
@@ -195,7 +195,7 @@ with sync_playwright() as pw:
         page = browser.new_page()
         page.set_content("<style>body{margin:0}window,button{display:block}</style><main></main>")
         page.add_script_tag(path=str(VUE))
-        source = Path(__file__).with_name(fixture+"JS.rv").read_text()
+        source = Path(__file__).with_name(fixture+".browser.html").read_text()
         setup = source.split("</script>")[0].split(">", 1)[1]
         template = source.split("<template>")[1].split("</template>")[0]
         exports = {"DynamicOn":"name,log,toggle,record,once", "Middle":"count,press",

@@ -25,8 +25,7 @@ def inventory(report, suite, batch):
     return dict(stages=[s["name"] for s in report["stages"]],
                 tests={k: sorted(v) for k, v in sorted(tests.items())},
                 css=sorted(suite["passed"]), groups=sorted(suite["batch"]["groups"]),
-                cases={k: [v["behavior"], len(v["results"]), v["scenario"]] for k, v in sorted(batch["inputs"].items())},
-                quickjs=sorted(batch["quickjs"]["inputs"]))
+                cases={k: [v["behavior"], len(v["results"]), v["scenario"]] for k, v in sorted(batch["inputs"].items())})
 
 
 def require(condition, message):
@@ -74,8 +73,6 @@ def check_plan(baseline, plan):
     groups = {name.split("/", 1)[0] for name in cases}
     require(set(baseline["css"]) <= groups.union(plan["isolated"]), "Missing frozen CSS group")
     require(set(baseline["groups"]) <= groups, "Missing frozen batch group")
-    require(set(baseline["quickjs"]) == {name for name, spec in baseline["cases"].items()
-                                       if spec[0] == "script"}, "QuickJS inventory drift")
     for name, (behavior, steps, digest) in baseline["cases"].items():
         item = cases.get(name)
         require(item and item["behavior"] == behavior and item["steps"] >= steps > 0
@@ -108,7 +105,7 @@ def check(report, desktop, batch, baseline, revision, level):
     require(desktop["lifecycle"] == baseline["lifecycle"] and desktop["probes"] == baseline["probes"],
             "Incomplete independent desktop probes")
     require(batch["dirty"] is False, "Dirty batch")
-    require(batch["mode"] == "seal" and batch["engine"] == "v8" and batch["status"] == "passed",
+    require(batch["mode"] == "seal" and batch["engine"] == "native" and batch["status"] == "passed",
             "Incomplete batch")
     actual = inventory(report, suite, batch)
     stages = baseline["stages"].copy()
@@ -127,11 +124,11 @@ def check(report, desktop, batch, baseline, revision, level):
             reuse = True
         else:
             require(row["status"] == "passed", f"Incomplete {row['name']}")
-    for name in ("css", "groups", "quickjs"):
+    for name in ("css", "groups"):
         missing = set(baseline[name]) - set(actual[name])
         require(not missing, f"Missing {name} {sorted(missing)}")
     for case, (behavior, steps, scenario) in baseline["cases"].items():
-        for run in [batch, batch["generated"]] + ([batch["quickjs"]] if behavior == "script" else []):
+        for run in [batch, batch["generated"]]:
             data = run["inputs"][case]
             require(data["scenario"] == scenario and data["behavior"] == behavior and len(data["results"]) >= steps and
                     all(step["ok"] is True for step in data["results"]), f"Reduced batch case {case}")
@@ -153,7 +150,7 @@ def visual_receipts(batch, goldens):
             and batch["chrome"] == goldens["chromeVersion"], "Wrong visual environment")
     require(len(goldens["cases"]) >= 5, "Missing visual references")
     for name, expected in goldens["cases"].items():
-        for run in [batch, batch["generated"]] + ([batch["quickjs"]] if name in batch["quickjs"]["inputs"] else []):
+        for run in [batch, batch["generated"]]:
             record = run["inputs"][name]
             for key in ("files", "scenario", "pixels", "chrome"):
                 require(record[key] and record[key] == expected[key], f"Visual drift in {name} {key}")
@@ -170,8 +167,6 @@ def paired_pixels(batch):
                 f"Missing or invalid screenshot evidence in {name}")
         if record["pixels"] != expected:
             mismatches.append(f"IR/generated screenshot mismatch in {name}")
-        if record["behavior"] == "script" and batch["quickjs"]["inputs"][name]["pixels"] != expected:
-            mismatches.append(f"QuickJS/generated screenshot mismatch in {name}")
     require(not mismatches, "\n".join(mismatches))
 
 

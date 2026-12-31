@@ -32,8 +32,7 @@ Requires pointer-group-gestures revision 1 for div. The tests feed logical clien
 ## Viewport and clipping
 
 Run `python tools/m35/clip.py target/debug/ruvue.exe <renderer>` with
-intersection-geometry revision 1. The 9 checks run in Rust and both JS
-and TS on each VM at 1x, 1.25x and 2x. The parent scrolls while its child
+intersection-geometry revision 1. The 9 checks run in Rust at 1x, 1.25x and 2x. The parent scrolls while its child
 retains its size. IntersectionObserver reports logical rectangles and a
 threshold crossing at half visibility. The probes convert the edges to
 physical pixels for comparison. They do not test paint occlusion.

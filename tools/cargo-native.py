@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def run(base, *args, reject=None):
     result = subprocess.run(
         ["cargo", *args], cwd=base, text=True, encoding="utf-8", errors="replace",
-        capture_output=True, env=dict(os.environ, RUVUE_CLI="unavailable", RUVIS_PATH="unavailable"),
+        capture_output=True, env=dict(os.environ, RUVUE_CLI="unavailable"),
     )
     if reject:
         if not result.returncode or reject not in result.stderr:
@@ -29,7 +29,7 @@ def generated(base):
                and "sample-reader" in r["package_id"]]
     if len(matches) != 1:
         raise RuntimeError("Expected the application build script")
-    return Path(matches[0]["out_dir"]) / "ruvue.rs"
+    return Path(matches[0]["out_dir"]) / "app.rvui"
 
 
 def main():
@@ -46,21 +46,21 @@ def main():
         asset.parent.mkdir(exist_ok=True)
         asset.write_text("first", encoding="utf-8")
         output = generated(base)
-        first = output.read_text(encoding="utf-8")
-        if "Shared greeting" not in first or "sample-base@0.1.0/@assets/sample.txt" not in first:
+        first = output.read_bytes()
+        if b"Shared greeting" not in first or b"sample-base@0.1.0/@assets/sample.txt" not in output.with_name("app.rs").read_bytes():
             raise RuntimeError("Missing transitive source or asset")
         stamp = output.stat().st_mtime_ns
         if generated(base).stat().st_mtime_ns != stamp:
             raise RuntimeError("Unchanged output was rewritten")
         leaf.write_text("<template><text>Changed greeting</text></template>", encoding="utf-8")
-        if "Changed greeting" not in generated(base).read_text(encoding="utf-8"):
+        if b"Changed greeting" not in generated(base).read_bytes():
             raise RuntimeError("Stale transitive source")
         asset.rename(asset.with_name("new.txt"))
-        if "assets/new.txt" not in generated(base).read_text(encoding="utf-8"):
+        if b"assets/new.txt" not in generated(base).with_name("app.rs").read_bytes():
             raise RuntimeError("Stale transitive asset")
         for bad, error in [
-            (original.replace("Greeting as Message", "Private as Message"), "does not export"),
-            (original.replace("Greeting as Message", "Caption as Message").replace('"kit"', '"base"'), "No direct UI dependency"),
+            (original.replace("Greeting", "Private"), "does not export"),
+            (original.replace("kit::views::Greeting", "base::views::Caption").replace("<Greeting", "<Caption"), "No direct UI dependency"),
             ("<template><Window/></template>", "built-in <window>"),
         ]:
             app.write_text(bad, encoding="utf-8")

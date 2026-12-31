@@ -2,7 +2,7 @@
 
 [English](reference.md) · [文档](../README.zh-CN.md)
 
-使用同一份源码构建的 CLI。[生成脚本](../../tools/docs.py)读取 CLI 元数据，输出机器能力清单、双语参考页和文档索引。生成内容有误时修改契约来源或生成脚本。Rust 与 TypeScript 示例须和仓库中的应用保持一致。
+使用同一份源码构建的 CLI。[生成脚本](../../tools/docs.py)读取 CLI 元数据，输出机器能力清单、双语参考页和文档索引。生成内容有误时修改契约来源或生成脚本。
 
 ~~~sh
 cargo build --locked -p ruvue-cli
@@ -16,7 +16,7 @@ Windows 下使用 .exe 后缀。[文档 CI](../../.github/workflows/documentatio
 | 读者的问题 | 维护入口 | 核对依据 |
 |---|---|---|
 | 如何实现一个交互 | [应用指南](../guide/workflow.zh-CN.md) | 可运行的 `.rv` 和场景 |
-| 接口、语法和时序 | [Web API](../script-api.zh-CN.md)、[语言](../language.zh-CN.md)、[Rust 组件](../native-views.zh-CN.md) | 同版本 CLI、类型声明与行为测试 |
+| 接口、语法和时序 | [Web API](../web-api.zh-CN.md)、[语言](../language.zh-CN.md)、[Rust 组件](../native-views.zh-CN.md) | 同版本 CLI、类型声明与行为测试 |
 | 元素、事件和样式支持哪些值 | [元素](../reference/elements.zh-CN.md)、[事件](../reference/events.zh-CN.md)、[CSS](../reference/css.zh-CN.md) | 从能力清单生成，修改源契约后重新生成 |
 | 谁实现、谁验收 | [架构所有权](../architecture/ownership.zh-CN.md)、[验证指南](../verification.zh-CN.md) | 模块边界和 CI 工作流 |
 | 与浏览器有何差异 | [兼容性](../compatibility/libraries.zh-CN.md) | 保留同一批次的数据、环境及原图 |

@@ -111,7 +111,7 @@ fn doubled(n: &State) -> i32 {
 </details>
 
 <details>
-<summary>Rust and TypeScript · Compare two implementations of the same button</summary>
+<summary>Rust · Button action</summary>
 
 [**Rust**](languages/Rust.rv)
 
@@ -135,23 +135,7 @@ impl State {
 </script>
 ```
 
-[**TypeScript**](languages/TypeScript.rv)
-
-```vue
-<template>
-  <window title="Counter" width="320px" height="180px">
-    <button @click="add">Count {{ count }}</button>
-  </window>
-</template>
-<script setup lang="ts">
-const count = ref(0)
-function add(): void {
-    count.value++
-}
-</script>
-```
-
-Both run the [same test](languages/test.json). [More syntax pairs](../docs/reference/syntax.md)
+[Run the scenario](languages/test.json)
 
 </details>
 
@@ -159,28 +143,27 @@ Both run the [same test](languages/test.json). [More syntax pairs](../docs/refer
 
 [CSS Gallery](css-gallery/README.md) compares six separate native style examples with Chrome.
 
-Run from the repository root. Start with Rust. For a script comparison use the same scenario and specify QuickJS or V8.
+Run from the repository root.
 
 ```sh
 ruvue run examples/hello-world/Rust.rv --watch
 ruvue test examples/events/Rust.rv --scenario examples/events/smoke.json
-ruvue test examples/events/Events.rv --engine quickjs --scenario examples/events/smoke.json
 ```
 
-| Task | Rust | Script comparison | Test |
-|---|---|---|---|
-| Pulse music dashboard | [App.rv](dashboard/App.rv) | Rust + daisyUI | [JSON](dashboard/test.json) |
-| Forma Studio vector poster editor | [App.rv](studio/App.rv) | Rust + Drawing | [JSON](studio/test.json) |
-| Still focus timer | [App.rv](focus/App.rv) | Rust only | [JSON](focus/test.json) |
-| First click | [Rust.rv](languages/Rust.rv) | [TypeScript.rv](languages/TypeScript.rv) | [JSON](languages/test.json) |
-| Edit and reset | [Rust.rv](hello-world/Rust.rv) | [App.rv](hello-world/App.rv) | [JSON](hello-world/smoke.json) |
-| Switch and derived label | [Rust.rv](counter/Rust.rv) | [Counter.rv](counter/Counter.rv) | [JSON](counter/smoke.json) |
-| Two editors, one field | [Rust.rv](bindings/Rust.rv) | [Bindings.rv](bindings/Bindings.rv) | [JSON](bindings/smoke.json) |
-| Child events | [Rust.rv](events/Rust.rv) | [Events.rv](events/Events.rv) | [JSON](events/smoke.json) |
-| Component slots | [Rust.rv](registry/Rust.rv) | [RegistryDemo.rv](registry/RegistryDemo.rv) | [JSON](registry/smoke.json) |
-| Search and filter | [Rust.rv](people/Rust.rv) | [People.rv](people/People.rv) | [JSON](people/smoke.json) |
-| Keyed rows | [Rust.rv](layouts/Rust.rv) | [LayoutDemo.rv](layouts/LayoutDemo.rv) | [JSON](layouts/smoke.json) |
-| Image load and error | [Rust.rv](images/Rust.rv) | [App.rv](images/App.rv) | [JSON](images/smoke.json) |
+| Task | Rust | Test |
+|---|---|---|
+| Pulse music dashboard | [App.rv](dashboard/App.rv) | [JSON](dashboard/test.json) |
+| Forma Studio vector poster editor | [App.rv](studio/App.rv) | [JSON](studio/test.json) |
+| Still focus timer | [App.rv](focus/App.rv) | [JSON](focus/test.json) |
+| First click | [Rust.rv](languages/Rust.rv) | [JSON](languages/test.json) |
+| Edit and reset | [Rust.rv](hello-world/Rust.rv) | [JSON](hello-world/smoke.json) |
+| Switch and derived label | [Rust.rv](counter/Rust.rv) | [JSON](counter/smoke.json) |
+| Two editors, one field | [Rust.rv](bindings/Rust.rv) | [JSON](bindings/smoke.json) |
+| Child events | [Rust.rv](events/Rust.rv) | [JSON](events/smoke.json) |
+| Component slots | [Rust.rv](registry/Rust.rv) | [JSON](registry/smoke.json) |
+| Search and filter | [Rust.rv](people/Rust.rv) | [JSON](people/smoke.json) |
+| Keyed rows | [Rust.rv](layouts/Rust.rv) | [JSON](layouts/smoke.json) |
+| Image load and error | [Rust.rv](images/Rust.rv) | [JSON](images/smoke.json) |
 
 ## Continue in Rust
 
@@ -188,8 +171,8 @@ ruvue test examples/events/Events.rv --engine quickjs --scenario examples/events
 
 ## Specialized examples
 
-The original fixtures retain their script engines for compatibility tests. Recorder covers timers and JS imports. Settings and typography exercise script components. Native bridge and surface examples need their respective producer or platform setup. The bitmap remount example submits one frame and shows it again after the surface remounts.
+See [native host examples](../docs/guide/native-host.md) for input, drawing and window commands.
 
-[Recorder](recorder/Recorder.rv) · [JS](recorder-js/Recorder.rv) · [Settings](settings/Settings.rv) · [Typography](typography) · [Bridge](native-bridge) · [Bitmap](bitmap) · [Surface](surface) · [Bitmap remount](bitmap-toggle) · [Packages](source-packages) · [CSS UI](../docs/compatibility/libraries.md)
+[Recorder](recorder/Recorder.rv) · [Settings](settings/Settings.rv) · [Typography](typography) · [Window title](window-title) · [Bitmap](bitmap) · [Surface](surface) · [Bitmap remount](bitmap-toggle) · [Packages](source-packages) · [CSS UI](../docs/compatibility/libraries.md)
 
 [Distribution](../docs/licensing.md) · [MITNC-1.0](../LICENSE)

@@ -6,11 +6,10 @@
 
 - [原生界面中的 CSS 库](compatibility/libraries.zh-CN.md) · `compatibility/libraries.zh-CN.md`
 
-## 原生集成 (4)
+## 原生集成 (3)
 
 - [图片与资源加载](images.zh-CN.md) · `images.zh-CN.md`
 - [Layout observations](layout-events.md) · `layout-events.md`
-- [原生桥接](native-bridge.zh-CN.md) · `native-bridge.zh-CN.md`
 - [原生渲染区域与布局](surface.zh-CN.md) · `surface.zh-CN.md`
 
 ## 工具与分发 (10)
@@ -21,7 +20,7 @@
 - [命令行工作流](cli.zh-CN.md) · `cli.zh-CN.md`
 - [Desktop distribution inventory](desktop-distribution.md) · `desktop-distribution.md`
 - [许可与分发](licensing.zh-CN.md) · `licensing.zh-CN.md`
-- [统一模块与公开接口](modules.zh-CN.md) · `modules.zh-CN.md`
+- [Rust 模块和组件导出](modules.zh-CN.md) · `modules.zh-CN.md`
 - [Cargo 源码包](source-packages.zh-CN.md) · `source-packages.zh-CN.md`
 - [Ruvue 验证分级与复验](verification.zh-CN.md) · `verification.zh-CN.md`
 - [工程目录与构建](workspace.zh-CN.md) · `workspace.zh-CN.md`
@@ -31,11 +30,11 @@
 - [组件、事件与生命周期](guide/components.zh-CN.md) · `guide/components.zh-CN.md`
 - [原生绘图](guide/graphics.zh-CN.md) · `guide/graphics.zh-CN.md`
 - [安装并运行 Ruvue 0.2](guide/install.zh-CN.md) · `guide/install.zh-CN.md`
+- [原生宿主 API](guide/native-host.zh-CN.md) · `guide/native-host.zh-CN.md`
 - [平台与实测](guide/platforms.zh-CN.md) · `guide/platforms.zh-CN.md`
 - [热更新与恢复](guide/reload.zh-CN.md) · `guide/reload.zh-CN.md`
-- [脚本宿主 API](guide/script-host.zh-CN.md) · `guide/script-host.zh-CN.md`
-- [选择 Rust、TS 或 JS](guide/scripts.zh-CN.md) · `guide/scripts.zh-CN.md`
 - [运行第一个组件](guide/start.zh-CN.md) · `guide/start.zh-CN.md`
+- [Rust 组件状态](guide/state.zh-CN.md) · `guide/state.zh-CN.md`
 - [模板与响应式数据](guide/templates.zh-CN.md) · `guide/templates.zh-CN.md`
 - [输入与无障碍](guide/testing.zh-CN.md) · `guide/testing.zh-CN.md`
 - [CLI 与 AI 开发](guide/tooling.zh-CN.md) · `guide/tooling.zh-CN.md`
@@ -48,7 +47,7 @@
 - [标签参考](reference/elements.zh-CN.md) · `reference/elements.zh-CN.md`
 - [DOM 事件与组件通信](reference/events.zh-CN.md) · `reference/events.zh-CN.md`
 - [解析器 API](reference/parser.zh-CN.md) · `reference/parser.zh-CN.md`
-- [Rust 与 TypeScript 语法对照](reference/syntax.zh-CN.md) · `reference/syntax.zh-CN.md`
+- [Rust 组件语法](reference/syntax.zh-CN.md) · `reference/syntax.zh-CN.md`
 
 ## 数据与结构定义 (4)
 
@@ -62,7 +61,7 @@
 - [原生能力与 Web 脚本契约](architecture/api-contract.zh-CN.md) · `architecture/api-contract.zh-CN.md`
 - [DOM 事件与组件通信复审](architecture/events-review.zh-CN.md) · `architecture/events-review.zh-CN.md`
 - [并行开发与合入](architecture/integration.zh-CN.md) · `architecture/integration.zh-CN.md`
-- [离线宿主验证](architecture/offline-shell.zh-CN.md) · `architecture/offline-shell.zh-CN.md`
+- [原生离线验收](architecture/offline-shell.zh-CN.md) · `architecture/offline-shell.zh-CN.md`
 - [模块、状态与标准所有权](architecture/ownership.zh-CN.md) · `architecture/ownership.zh-CN.md`
 
 ## 样式与布局 (9)
@@ -83,7 +82,7 @@
 - [性能基准](performance.zh-CN.md) · `performance.zh-CN.md`
 - [组件与样式池化对照](template-pool.zh-CN.md) · `template-pool.zh-CN.md`
 
-## 组件与运行时 (12)
+## 组件与运行时 (16)
 
 - [Ruvue 文档](README.zh-CN.md) · `README.zh-CN.md`
 - [仓库内应用场景验收](application-acceptance.zh-CN.md) · `application-acceptance.zh-CN.md`
@@ -91,12 +90,16 @@
 - [DOM 事件与 Vue 组件通信](event-dispatch.zh-CN.md) · `event-dispatch.zh-CN.md`
 - [Ruvue 元素与事件标准](events-standard.zh-CN.md) · `events-standard.zh-CN.md`
 - [Ruvue 语言与组件](language.zh-CN.md) · `language.zh-CN.md`
+- [RN5–RN7 原生派发、状态差量与布局实验](native-dispatch-experiment.zh-CN.md) · `native-dispatch-experiment.zh-CN.md`
 - [原生 Rust 视图](native-views.zh-CN.md) · `native-views.zh-CN.md`
-- [Rust 组件与脚本宿主](rust-first.zh-CN.md) · `rust-first.zh-CN.md`
+- [Rust 组件与原生宿主](rust-first.zh-CN.md) · `rust-first.zh-CN.md`
 - [Rust 组件迁移与回退](rust-migration.zh-CN.md) · `rust-migration.zh-CN.md`
-- [Web API 与原生扩展](script-api.zh-CN.md) · `script-api.zh-CN.md`
+- [Rust 原生化影响审计](rust-native-audit.zh-CN.md) · `rust-native-audit.zh-CN.md`
+- [Rust 原生执行基线](rust-native-baseline.zh-CN.md) · `rust-native-baseline.zh-CN.md`
+- [RO0–RO12　移除脚本运行时后的优化机会](rust-native-opportunities.zh-CN.md) · `rust-native-opportunities.zh-CN.md`
 - [subtree-observation.zh-CN.md](subtree-observation.zh-CN.md) · `subtree-observation.zh-CN.md`
 - [Ruvue Web API 标准化规范](web-api-standard.zh-CN.md) · `web-api-standard.zh-CN.md`
+- [Web API 与原生扩展](web-api.zh-CN.md) · `web-api.zh-CN.md`
 
 ## 维护 (1)
 

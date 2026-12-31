@@ -7,51 +7,6 @@ use std::fmt::Write;
 use crate::capabilities::{COMMANDS, capabilities};
 use ruvue_compiler::elements::TAGS;
 
-fn reject_vm(o: &Options, chain: Vec<PathBuf>, mixed: bool) -> Result<Value> {
-    let file = chain.last().unwrap_or(&o.entry);
-    let source = fs::read_to_string(file)?;
-    let offset = ruvue_parser::parse(&source)
-        .ok()
-        .and_then(|s| s.script)
-        .map_or(0, |s| s.body.as_ptr() as usize - source.as_ptr() as usize);
-    let prefix = &source[..offset];
-    let line = prefix.matches('\n').count() + 1;
-    let column = prefix
-        .rsplit('\n')
-        .next()
-        .unwrap_or_default()
-        .chars()
-        .count()
-        + 1;
-    let path = chain
-        .iter()
-        .map(|p| p.display().to_string())
-        .collect::<Vec<_>>()
-        .join(" -> ");
-    let message = if mixed {
-        format!(
-            "Mixed component {} requires quickjs or v8: {path}",
-            file.display()
-        )
-    } else {
-        format!("A Ruvis script requires quickjs or v8: {path}")
-    };
-    let suggestion = "Migrate the reachable script components to Rust or select --engine quickjs or --engine v8.";
-    let rendered = format!(
-        "{}:{line}:{column}: RV9003 {message}\n{suggestion}",
-        file.display()
-    );
-    if !o.json {
-        return Err(rendered.into());
-    }
-    let pos = editor::position(prefix);
-    Ok(json!({"ok":false,"backend":"ruvis","diagnostics":[{
-        "code":"RV9003","severity":"error","file":file,"byte":offset,
-        "line":line,"column":column,"range":{"start":pos,"end":pos},
-        "chain":chain,"message":message,"suggestion":suggestion,"rendered":rendered
-    }]}))
-}
-
 #[cfg(windows)]
 mod icu;
 mod inputs;
@@ -97,7 +52,7 @@ fn execute_one(o: &Options, pool: Option<&mut OfflinePool>) -> Result<Value> {
             return Ok(data);
         }
         "api" => {
-            return web_api::lookup(o.tag.as_deref(), &capabilities()["scriptHost"]["document"]);
+            return web_api::lookup(o.tag.as_deref(), &capabilities()["nativeHost"]["document"]);
         }
         "list" => {
             return Ok(if o.json {
@@ -180,53 +135,7 @@ fn execute_one(o: &Options, pool: Option<&mut OfflinePool>) -> Result<Value> {
         return Err("Rust modules require a compiled host".into());
     }
     let eligible = eligible && !has_rs;
-    let script_component = program.behavior.as_ref().and_then(|root| {
-        root.declarations()
-            .position(|d| d.adapter.is_some())
-            .map(|id| (root, id))
-    });
-    let mixed = script_component.is_some();
-    let engine = if let Some((root, module)) = script_component {
-        if !matches!(o.engine.as_str(), "quickjs" | "v8") {
-            let declarations = root.declarations().collect::<Vec<_>>();
-            let sites = &root.plan.sites;
-            let mut chain = Vec::new();
-            if let Some(mut i) = sites.iter().position(|s| s.module == module) {
-                while i != 0 {
-                    chain.push(declarations[sites[i].module].path.clone());
-                    i = sites[i].parent;
-                }
-            } else if module != 0 {
-                chain.push(declarations[module].path.clone());
-            }
-            chain.push(o.entry.clone());
-            chain.reverse();
-            return reject_vm(o, chain, true);
-        }
-        &o.engine[..]
-    } else if let Some(js) = &program.script {
-        if o.engine == "native" {
-            let path = if program.script_chain.is_empty() {
-                vec![o.entry.clone()]
-            } else {
-                program.script_chain.clone()
-            };
-            return reject_vm(o, path, false);
-        }
-        if !eligible
-            && !o.fast
-            && !has_rs
-            && matches!(
-                cmd,
-                "check" | "build" | "run" | "preview" | "render" | "tree" | "test"
-            )
-        {
-            dynamic::check(&o.entry, js, &o.engine)?
-        }
-        &o.engine[..]
-    } else {
-        "native"
-    };
+    let engine = "native";
     let mut result = json!({"backend":"ruvis","engine":engine,"entry":o.entry,"diagnostics":[]});
     if o.css_reference {
         css_reference::attach(&mut result, &o.entry, &program.sources)?;
@@ -244,38 +153,14 @@ fn execute_one(o: &Options, pool: Option<&mut OfflinePool>) -> Result<Value> {
         result["toolchain"] = toolchain::application(o);
     }
     if rust {
-        result["behavior"] = json!(if mixed { "mixed" } else { "rust" });
+        result["behavior"] = json!("rust");
         if o.batch_renderer.is_none() || o.emit_rust {
             result["catalog"] = json!(program.behavior.as_ref().unwrap().catalog());
         }
     }
-    result["requiresVm"] = json!(engine != "native");
-    result["vmSources"] = if let Some(root) = &program.behavior {
-        json!(
-            root.declarations()
-                .filter(|m| m.adapter.is_some())
-                .map(|m| if m.path.as_os_str().is_empty() {
-                    &o.entry
-                } else {
-                    &m.path
-                })
-                .collect::<Vec<_>>()
-        )
-    } else if program.script.is_some() {
-        if program.script_chain.is_empty() {
-            json!([o.entry])
-        } else {
-            json!(program.script_chain)
-        }
-    } else {
-        json!([])
-    };
+    result["requiresVm"] = json!(false);
     if !rust {
-        result["behavior"] = json!(if program.script.is_some() {
-            "script"
-        } else {
-            "static"
-        });
+        result["behavior"] = json!("static");
     }
     for warning in &program.layout_warnings {
         let mut d = json!(warning);
@@ -315,14 +200,12 @@ fn execute_one(o: &Options, pool: Option<&mut OfflinePool>) -> Result<Value> {
             offline,
             probe,
             &o.renderer,
-            engine,
             o.release || (o.dynamic_view && !o.watch),
             compiled,
         );
         if o.release && !offline && !o.console {
             code.insert_str(0, "#![cfg_attr(windows, windows_subsystem=\"windows\")]\n");
         }
-        ruvue_build::bindings::install(o.project.as_ref(), &program.native, &mut code, true)?;
         if rust {
             return Ok(code);
         }
@@ -355,15 +238,14 @@ fn execute_one(o: &Options, pool: Option<&mut OfflinePool>) -> Result<Value> {
             {
                 return Err("Native extensions require a compiled host".into());
             }
-            let view =
-                serde_json::to_vec(&program.development_ir(engine, &o.renderer, "desktop")?)?;
+            let view = serde_json::to_vec(&program.development_ir(&o.renderer, "desktop")?)?;
             if view.len() > 128 << 20 {
                 return Err("Development document exceeds 128 MiB".into());
             }
             let host = if rust {
                 generate(false)?
             } else {
-                desktop_script_host(&program, engine, &o.renderer)
+                static_desktop_host(&program, &o.renderer)
             };
             let mut hash = Sha256::new();
             hash.update(serde_json::to_vec(&(
@@ -407,18 +289,12 @@ fn execute_one(o: &Options, pool: Option<&mut OfflinePool>) -> Result<Value> {
         }
         "check" => {
             if rust {
-                program.development_ir(engine, "software", "inspect")?;
+                program.development_ir("software", "inspect")?;
             }
             result["checkMode"] = json!(if o.fast { "contracts" } else { "full" });
             result["nativeChecked"] = json!(false);
             if !o.fast && (rust || has_rs || o.complex_scripts || o.host_features.is_some()) {
-                let mut code = source(&program, true, false, "software", engine, o.release, false);
-                ruvue_build::bindings::install(
-                    o.project.as_ref(),
-                    &program.native,
-                    &mut code,
-                    true,
-                )?;
+                let code = source(&program, true, false, "software", o.release, false);
                 let (_, report) = build(
                     o,
                     renderer,
@@ -498,17 +374,15 @@ fn execute_one(o: &Options, pool: Option<&mut OfflinePool>) -> Result<Value> {
             }
             result["rust"] = code.into();
             if rust && !compiled {
-                result["view"] = program.development_ir(engine, &o.renderer, "desktop")?;
+                result["view"] = program.development_ir(&o.renderer, "desktop")?;
             }
-            result["javascript"] = json!(program.script);
         }
         _ => {
             let probe = !offline
                 && cmd == "build"
                 && match env::var("RUVUE_DESKTOP_PROBE").as_deref() {
                     Ok("motion" | "timeline") => program.behavior.is_some(),
-                    Ok("counter") => program.behavior.is_some() || program.script.is_some(),
-                    Ok("1") => program.script.is_some() && program.behavior.is_none(),
+                    Ok("counter") => program.behavior.is_some(),
                     _ => false,
                 };
             let mode = if offline { "inspect" } else { "desktop" };
@@ -517,12 +391,12 @@ fn execute_one(o: &Options, pool: Option<&mut OfflinePool>) -> Result<Value> {
                 let renderer = if offline { "software" } else { &o.renderer };
                 // Watch uses line-framed JSON. Packaged views never pass through UTF-8.
                 let bytes = if !o.watch && o.dynamic_view {
-                    let bytes = program.binary_view(engine, renderer, mode)?;
+                    let bytes = program.binary_view(renderer, mode)?;
                     binary::check_prefix(&bytes)?;
                     result["viewFormat"] = json!(binary::format_name());
                     bytes
                 } else {
-                    serde_json::to_vec(&program.development_ir(engine, renderer, mode)?)?
+                    serde_json::to_vec(&program.development_ir(renderer, mode)?)?
                 };
                 if bytes.len() > 128 << 20 {
                     return Err("Rust view exceeds 128 MiB".into());
@@ -538,7 +412,7 @@ fn execute_one(o: &Options, pool: Option<&mut OfflinePool>) -> Result<Value> {
                 let ir = if native.is_some() {
                     Err("Native extensions require a compiled host".to_owned())
                 } else {
-                    program.development_ir(engine, &o.renderer, mode)
+                    program.development_ir(&o.renderer, mode)
                 };
                 match ir {
                     Ok(value) => {
@@ -556,21 +430,15 @@ fn execute_one(o: &Options, pool: Option<&mut OfflinePool>) -> Result<Value> {
                 }
             }
             let shared = document.is_some();
-            if eligible
-                && !shared
-                && let Some(js) = &program.script
-            {
-                dynamic::check(&o.entry, js, engine)?;
-            }
             let code = if rust {
                 generate(probe)?
             } else if shared && !offline {
-                desktop_script_host(&program, engine, &o.renderer)
+                static_desktop_host(&program, &o.renderer)
             } else if shared {
                 let tail = host_tail(&program, offline, false, true);
                 format!(
                     "#![allow(dead_code, unused_imports)]\n{}",
-                    program.development_host(engine, &o.renderer, mode, &tail)
+                    program.development_host(&o.renderer, mode, &tail)
                 )
             } else {
                 generate(probe)?
@@ -589,7 +457,6 @@ fn execute_one(o: &Options, pool: Option<&mut OfflinePool>) -> Result<Value> {
                                     .iter()
                                     .any(|node| node.primitive == "img")
                         }
-                        Target::Script => !rust && engine == "quickjs",
                         Target::View => unreachable!(),
                     };
                     if !compatible || has_rs || !assets.is_empty() || shared {
@@ -733,14 +600,7 @@ fn execute_one(o: &Options, pool: Option<&mut OfflinePool>) -> Result<Value> {
                         }
                     }
                     let status = if o.watch {
-                        watch(
-                            o,
-                            &mut child,
-                            program,
-                            &code,
-                            engine,
-                            document.as_ref().unwrap(),
-                        )?
+                        watch(o, &mut child, program, &code, document.as_ref().unwrap())?
                     } else {
                         execute_host(&mut child, document.as_deref(), false)?.status
                     };
@@ -757,7 +617,7 @@ fn execute_one(o: &Options, pool: Option<&mut OfflinePool>) -> Result<Value> {
     Ok(result)
 }
 
-fn rust_api(desktop: bool, engine: &str) -> String {
+fn rust_api(desktop: bool, _engine: &str) -> String {
     let mut api = String::from(
         "pub use ruvis;\npub use ruvue_runtime;\n\
          pub use ruvue_runtime::{Handle, app, events, graphics, serde, serde_json, surface};\n\
@@ -765,9 +625,6 @@ fn rust_api(desktop: bool, engine: &str) -> String {
     );
     if desktop {
         api.push_str("pub type Context = ruvue_runtime::NativeContext<ruvis::desktop::Wake>;\n");
-    }
-    if matches!(engine, "quickjs" | "v8") {
-        writeln!(api, "pub use ruvue_{engine};").unwrap();
     }
     api
 }
@@ -777,7 +634,6 @@ fn source(
     offline: bool,
     probe: bool,
     renderer: &str,
-    engine: &str,
     release: bool,
     compiled: bool,
 ) -> String {
@@ -795,7 +651,6 @@ fn source(
         };
         out.push_str(&host(
             p,
-            engine,
             if offline { "software" } else { renderer },
             if offline { "inspect" } else { "desktop" },
             &tail,
@@ -811,7 +666,6 @@ fn watch(
     cmd: &mut Command,
     program: Program,
     code: &str,
-    engine: &str,
     initial: &[u8],
 ) -> Result<std::process::ExitStatus> {
     use ruvue_backend_ruvis::WatchRevision;
@@ -827,9 +681,9 @@ fn watch(
     let mut project = o.project.clone();
     let mut tracked = inputs::Inputs::new(&program.sources, &indexes);
     let features = program.ui.features;
-    let behavior = program.watch_behavior(engine);
+    let behavior = program.watch_behavior();
     let mut accepted = program
-        .watch_frame(engine, &o.renderer, &mut styles)?
+        .watch_frame(&o.renderer, &mut styles)?
         .accept(initial.len());
     let session = format!(
         "{}-{:x}-{:x}",
@@ -977,18 +831,8 @@ fn watch(
                 };
             invalid.clear();
             let compiled = start.elapsed();
-            if behavior.is_none() || behavior != p.watch_behavior(engine) {
-                let mut candidate = source(&p, false, false, &o.renderer, engine, false, false);
-                if let Err(e) = ruvue_build::bindings::install(
-                    o.project.as_ref(),
-                    &p.native,
-                    &mut candidate,
-                    true,
-                ) {
-                    eprintln!("{e}");
-                    failed("bindings");
-                    continue;
-                }
+            if behavior.is_none() || behavior != p.watch_behavior() {
+                let candidate = source(&p, false, false, &o.renderer, false, false);
                 if p.behavior.is_none() || candidate != code {
                     eprintln!(
                         "Rust declarations or implementation changed. Restart to rebuild the application."
@@ -999,7 +843,7 @@ fn watch(
             }
             let prepared = start.elapsed();
             tracked.stage_images(&p.sources);
-            let frame_data = match p.watch_frame(engine, &o.renderer, &mut next) {
+            let frame_data = match p.watch_frame(&o.renderer, &mut next) {
                 Ok(v) => v,
                 Err(e) => {
                     eprintln!("{e}");
@@ -1018,10 +862,9 @@ fn watch(
             let size;
             let mut patch;
             let encode = || -> std::result::Result<Vec<u8>, String> {
-                let mut view =
-                    frame_data
-                        .program()
-                        .development_ir(engine, &o.renderer, "desktop")?;
+                let mut view = frame_data
+                    .program()
+                    .development_ir(&o.renderer, "desktop")?;
                 tracked.version_images(&mut view);
                 serde_json::to_vec(&view).map_err(|e| e.to_string())
             };
@@ -1149,11 +992,11 @@ fn execute_host(
     }
     Ok(child.wait_with_output()?)
 }
-fn desktop_script_host(program: &Program, engine: &str, renderer: &str) -> String {
+fn static_desktop_host(program: &Program, renderer: &str) -> String {
     let tail = host_tail(program, false, false, true);
     format!(
         "#![allow(dead_code, unused_imports)]\n{}",
-        program.development_host(engine, renderer, "desktop", &tail)
+        program.development_host(renderer, "desktop", &tail)
     )
 }
 
@@ -1165,17 +1008,7 @@ fn host_tail(p: &Program, offline: bool, probe: bool, shared: bool) -> String {
             let tags: Vec<_> = p.ui.nodes().iter().map(|n| n.primitive.as_str()).collect();
             writeln!(out, "const TAGS:&[&str]=&{tags:?};").unwrap();
         }
-        if !shared && p.ui.nodes().iter().any(|node| node.primitive == "surface") {
-            out.push_str(&include_str!("ruvis_preview.inc").replace("// @surface_geometry",r#"
-            if let Some(l)=self.scene.surface_layout(h) {
-                if let Some(d)=self.scene.surface_diagnostics(h) {
-                    result["surfaceDiagnostics"]=json!({"visible":d.visible,"clipped":d.clipped,"occluded":d.occluded,"overlap":d.overlap,"transformed":d.transformed,"translucent":d.translucent,"rounded":d.rounded});
-                }
-                result["surface"]=json!({"content":l.content,"fitted":l.fitted,"clip":l.clip,"scale":l.scale,"visible":l.visible,"intrinsic":l.intrinsic,"pixels":l.pixels(),"localClip":l.local_clip()});
-            }"#));
-        } else {
-            out.push_str(include_str!("ruvis_preview.inc"));
-        }
+        out.push_str(include_str!("ruvis_preview.inc"));
         if let Some(root) = &p.behavior {
             let mut names = String::new();
             let mut public = String::new();
@@ -1204,7 +1037,7 @@ fn host_tail(p: &Program, offline: bool, probe: bool, shared: bool) -> String {
                     .replace("// @emitted_name", &public),
             );
         } else {
-            out.push_str(include_str!("ruvis_script_events.inc"));
+            out.push_str("impl Preview { fn collect_events(&mut self) -> Check<()> { Ok(()) } }\n");
         }
         out.push_str(include_str!("ruvis_events.inc"));
         out.push_str(include_str!("ruvis_inspect.inc"));
@@ -1212,7 +1045,7 @@ fn host_tail(p: &Program, offline: bool, probe: bool, shared: bool) -> String {
         out.push_str(include_str!("ruvis_input.inc"));
     } else {
         out.push_str(&ruvue_build::desktop(
-            p.script.is_some() || p.behavior.is_some(),
+            p.behavior.is_some(),
             probe.then_some((
                 if env::var("RUVUE_DESKTOP_PROBE").as_deref() == Ok("motion") {
                     include_str!("ruvis_motion.inc")
@@ -1455,11 +1288,7 @@ fn build(
     // Identical generated programs share a Cargo unit regardless of their source directory.
     let mut digest = Sha256::new();
     digest.update(serde_json::to_vec(&(
-        if engine == "quickjs" && !o.release {
-            "host-v2-qjs"
-        } else {
-            "host-v1"
-        },
+        "host-native-v1",
         o.network_images,
         engine,
         mode,
@@ -1587,27 +1416,10 @@ ruvis={{path={},{defaults}features={feature_list}}}
         )?;
     }
     if rust.is_some() && engine == "native" {
-        features.push("script");
+        features.push("native-view");
         manifest = manifest.replace("incremental=false", "incremental=true");
     }
-    if engine != "native" {
-        features.push("script");
-        if engine == "v8" {
-            features.push("v8")
-        }
-        for name in ["runtime", engine] {
-            let (key, value) = dynamic::dependency(&format!("ruvue-{name}"))?;
-            writeln!(
-                manifest,
-                "ruvue-{name}={{{key}={}}}",
-                toml::Value::String(value)
-            )?;
-        }
-    }
-    writeln!(
-        manifest,
-        "[features]\nscript=[]\nv8=[]\ndefault={features:?}"
-    )?;
+    writeln!(manifest, "[features]\nnative-view=[]\ndefault={features:?}")?;
     writeln!(manifest, "{renderer_feature}")?;
     if o.network_images {
         writeln!(
@@ -1629,10 +1441,6 @@ ruvis={{path={},{defaults}features={feature_list}}}
     }
     if o.size {
         manifest.push_str(include_str!("../size-profile.toml"));
-    }
-    // Give debug QuickJS the same interpreter budget as a release host.
-    if engine == "quickjs" && !o.release {
-        writeln!(manifest, "[profile.dev.package.rquickjs-sys]\nopt-level=2")?;
     }
     builder::notices(&host)?;
     let notice = if let Some(path) = &ruvis {

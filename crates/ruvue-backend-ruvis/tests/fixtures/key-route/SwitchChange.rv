@@ -1,17 +1,16 @@
-<script setup lang="ts">
-import ControlledSwitch from './ControlledSwitch.rv'
-const enabled = ref(false)
-const locked = ref(false)
-const status = ref("Ready")
-function changed(e: Event) {
-  if (e.target && "checked" in e.target) status.value = e.target.checked ? "On" : "Off"
+<script lang="rust">
+use crate::views::ControlledSwitch;
+struct State { enabled: bool, locked: bool, status: String }
+fn init() -> State { State { enabled: false, locked: false, status: "Ready".into() } }
+impl State {
+    fn changed(&mut self) { self.status = if self.enabled { "On" } else { "Off" }.into() }
+    fn reject(&mut self, _value: bool) {}
 }
-function reject(value: boolean) {}
 </script>
 <template>
   <window class="page">
-    <input type="checkbox" role="switch" v-model="enabled" aria-label="Local" @change="changed"/>
-    <ControlledSwitch :modelValue="locked" @update:modelValue="reject"/>
+    <input type="checkbox" role="switch" v-model="enabled" aria-label="Local" @change="changed()"/>
+    <ControlledSwitch :model-value="locked" @update:model-value="reject"/>
     <text>{{ status }}</text>
   </window>
 </template>

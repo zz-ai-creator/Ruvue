@@ -3,119 +3,6 @@ pub use ruvue_view::web;
 pub use ruvue_web::events;
 pub mod event_binding;
 
-/// Names resolved by the JS/TS Web scope. Native host operations stay opt-in.
-pub fn web_globals() -> &'static std::collections::BTreeSet<&'static str> {
-    static NAMES: std::sync::LazyLock<std::collections::BTreeSet<&str>> =
-        std::sync::LazyLock::new(|| {
-            events::ALL
-                .iter()
-                .flat_map(|spec| spec.interface.split('|'))
-                .chain([
-                    "Event",
-                    "CustomEvent",
-                    "UIEvent",
-                    "MediaQueryListEvent",
-                    "Touch",
-                    "TouchList",
-                    "window",
-                    "self",
-                    "document",
-                    "EventTarget",
-                    "Path2D",
-                    "DOMRect",
-                    "DOMRectReadOnly",
-                    "DOMPoint",
-                    "DOMPointReadOnly",
-                    "DOMMatrix",
-                    "DOMMatrixReadOnly",
-                    "DOMException",
-                    "AbortController",
-                    "AbortSignal",
-                    "ResizeObserver",
-                    "IntersectionObserver",
-                    "PerformanceObserver",
-                    "requestAnimationFrame",
-                    "cancelAnimationFrame",
-                    "performance",
-                    "matchMedia",
-                    "addEventListener",
-                    "removeEventListener",
-                    "dispatchEvent",
-                    "getComputedStyle",
-                    "setTimeout",
-                    "clearTimeout",
-                    "setInterval",
-                    "clearInterval",
-                ])
-                .collect()
-        });
-    &NAMES
-}
-pub const HOST_EXPORTS: &[&str] = &[
-    "platform",
-    "arch",
-    "family",
-    "debug",
-    "currentWindow",
-    "windowInfo",
-    "windowState",
-    "queryWindow",
-    "requestClose",
-    "resolveClose",
-    "guardClose",
-    "openWindow",
-    "takeWindowEvents",
-    "postWindow",
-    "viewport",
-    "document",
-    "getComputedStyle",
-    "Event",
-    "CustomEvent",
-    "navigator",
-    "takeWebError",
-    "takeResult",
-];
-// Verify the standalone JS projection as part of every compiler build.
-// Local dispatch must not synchronously cross a worker boundary per call.
-const _: () = {
-    use events::Control;
-    let source = include_bytes!("event.js");
-    let marker = b"const effects=\"";
-    let mut offset = 0;
-    let mut i = 0;
-    while i < marker.len() {
-        assert!(offset + i < source.len(), "missing VM event controls");
-        if source[offset + i] == marker[i] {
-            i += 1;
-        } else {
-            offset += 1;
-            i = 0;
-        }
-    }
-    assert!(Control::CANCELED == 1 && Control::STOPPED == 2 && Control::IMMEDIATE == 4);
-    let actions = [
-        Control::PreventDefault,
-        Control::StopPropagation,
-        Control::StopImmediatePropagation,
-    ];
-    let mut j = 0;
-    while j < 12 {
-        let effect = actions[j / 4].effects(j & 2 != 0, j & 1 != 0);
-        assert!(source[offset + i + j] == b'0' + effect);
-        j += 1;
-    }
-    assert!(source[offset + i + j] == b'"');
-};
-
-pub const SETUP_RUNTIME: &str = concat!(
-    include_str!("setup.js"),
-    "\n",
-    include_str!("bridge.js"),
-    "\n",
-    include_str!("event.js"),
-    "\n",
-    include_str!("listener.js")
-);
 /// Public element vocabulary for native templates and tooling.
 pub mod elements;
 mod flow;
@@ -139,19 +26,13 @@ mod setup;
 mod template;
 pub use primitive::primitive;
 use serde::Serialize;
-pub use setup::{
-    ComponentImport, Setup, public_exports, script_api, script_dependencies, validate_symbol,
-};
+pub use setup::{ComponentImport, Setup};
 use std::{
     collections::{BTreeMap, BTreeSet},
     path::Path,
 };
 #[doc(hidden)]
-pub use template::lower_delegated_bindings;
-#[doc(hidden)]
 pub use template::slot_condition;
-#[doc(hidden)]
-pub use template::web_event_adapter;
 pub use template::{lower_bindings, lower_component_bindings};
 
 #[derive(Debug)]
@@ -785,23 +666,10 @@ pub fn compile_with_resolver(src: &str, dir: &Path, resolver: &Resolver) -> Resu
         rust = Some(module);
         (setup, Default::default(), at)
     } else if let Some(script) = file.script {
-        if !matches!(
-            script.attributes,
-            "setup"
-                | "setup lang=\"ts\""
-                | "setup lang='ts'"
-                | "setup lang=\"js\""
-                | "setup lang='js'"
-        ) || script.body.trim().is_empty()
-        {
-            return Err(Error::new(
-                offset(script.body),
-                "Expected a nonempty script setup block",
-            ));
-        }
-        let at = offset(script.body);
-        let (setup, decl) = Setup::parse(script.body, at, dir, resolver)?;
-        (setup, decl, at)
+        return Err(Error::new(
+            offset(script.body),
+            "Only <script lang=\"rust\"> is supported. Use Rust component state and actions.",
+        ));
     } else {
         Default::default()
     };

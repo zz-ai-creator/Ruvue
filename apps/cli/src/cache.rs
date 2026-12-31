@@ -169,37 +169,7 @@ impl Cache {
             auto: settings.auto_prune.unwrap_or(true),
         })
     }
-    pub fn target(&self, engine: &str) -> PathBuf {
-        if engine == "v8" {
-            if let Some(path) = env::var_os("RUVUE_V8_TARGET_DIR") {
-                return PathBuf::from(path);
-            }
-            // rusty_v8 creates gn_root with symlink_dir across drives. On
-            // Windows this can require privileges that CLI builds should not need.
-            #[cfg(windows)]
-            {
-                let cargo = env::var_os("CARGO_HOME").map(PathBuf::from);
-                let registry = cargo
-                    .clone()
-                    .or_else(|| env::var_os("USERPROFILE").map(PathBuf::from));
-                if let Some(registry) = registry
-                    && registry.components().next() != self.root.components().next()
-                {
-                    // Cargo injects CARGO_HOME for child commands even when it
-                    // is the default. Use the same pool for direct invocations.
-                    if let Some(local) = env::var_os("LOCALAPPDATA").map(PathBuf::from)
-                        && local.components().next() == registry.components().next()
-                    {
-                        return local.join("Ruvue/v8-cargo");
-                    }
-                    if let Some(home) = cargo {
-                        return home.join("ruvue-v8-target");
-                    }
-                    return registry.join(".cargo/ruvue-v8-target");
-                }
-            }
-            return self.root.join("v8-cargo");
-        }
+    pub fn target(&self, _engine: &str) -> PathBuf {
         self.root.join("ruvis/cargo")
     }
     pub fn host(&self, id: &str) -> PathBuf {
@@ -264,7 +234,7 @@ impl Cache {
                 && let Ok(e) = serde_json::from_slice::<Entry>(&bytes)
                 && valid_id(&e.id)
                 && dir == self.host(&e.id)
-                && matches!(e.engine.as_str(), "quickjs" | "v8" | "native")
+                && e.engine == "native"
             {
                 all.push(e)
             }
@@ -321,11 +291,7 @@ impl Cache {
         let profile = target.join(if e.release { "release" } else { "debug" });
         let mut paths = vec![];
         // Never sweep arbitrary Cargo projects or a separately configured external target.
-        if regular_dir(&target)
-            && regular_dir(&profile)
-            && !(e.engine == "v8" && env::var_os("RUVUE_V8_TARGET_DIR").is_some())
-            && (e.engine == "v8" || regular_dir(&self.root.join("ruvis")))
-        {
+        if regular_dir(&target) && regular_dir(&profile) && regular_dir(&self.root.join("ruvis")) {
             paths = units(&profile, &name)?;
         }
         for p in children(&host)? {
@@ -439,15 +405,11 @@ fn check_tree(p: &Path) -> Result<()> {
 pub fn command(args: &[String]) -> Result<Value> {
     let cache = Cache::load()?;
     let cmd = args.get(1).map(String::as_str).unwrap_or("info");
-    let legacy = args.iter().any(|s| s == "--legacy");
-    if legacy && cmd != "prune" {
-        return Err(USAGE.into());
-    }
     let dry = args.iter().any(|x| x == "--dry-run");
     if args
         .iter()
         .skip(2)
-        .any(|x| x != "--json" && x != "--dry-run" && x != "--legacy")
+        .any(|x| x != "--json" && x != "--dry-run")
     {
         return Err(USAGE.into());
     }
@@ -457,7 +419,7 @@ pub fn command(args: &[String]) -> Result<Value> {
             lock.lock_shared()?;
             let entries = cache.entries()?;
             let bytes = entries.iter().fold(0u64, |s, e| s.saturating_add(e.bytes));
-            let mut v = json!({"count":entries.len(),"managedBytes":bytes,"maxBytes":cache.max_size,"maxAgeSeconds":cache.max_age,"autoPrune":cache.auto,"config":cache.config,"cargo":cache.target("native"),"v8":cache.target("v8")});
+            let mut v = json!({"count":entries.len(),"managedBytes":bytes,"maxBytes":cache.max_size,"maxAgeSeconds":cache.max_age,"autoPrune":cache.auto,"config":cache.config,"cargo":cache.target("native")});
             if cmd == "list" {
                 v["entries"] = json!(entries)
             } else {
@@ -468,107 +430,10 @@ pub fn command(args: &[String]) -> Result<Value> {
         "clean" | "prune" => {
             lock.try_lock()
                 .map_err(|_| "Cache busy, retry when active applications exit")?;
-            if legacy {
-                legacy_v8(&cache.root, dry)?
-            } else {
-                cache.sweep(cmd == "clean", dry, None)?
-            }
+            cache.sweep(cmd == "clean", dry, None)?
         }
         _ => return Err(USAGE.into()),
     };
     result["directory"] = json!(cache.root);
     Ok(result)
-}
-
-// Older Windows V8 hosts predate the index. Require both the Cargo unit identity
-// and a matching generated host in its dep-info. Never delete the source host.
-fn legacy_v8(root: &Path, dry: bool) -> Result<Value> {
-    let target = root.join("v8-cargo");
-    if !regular_dir(&target) {
-        return Err("No legacy V8 cache under this root".into());
-    }
-    let mut locks = vec![];
-    let mut selected = vec![];
-    let mut skipped = vec![];
-    let mut bytes = 0u64;
-    for profile in ["debug", "release"] {
-        let dir = target.join(profile);
-        if !regular_dir(&dir) {
-            continue;
-        }
-        for name in [".cargo-lock", ".cargo-build-lock", ".cargo-artifact-lock"] {
-            let p = dir.join(name);
-            if p.is_file() {
-                let file = fs::OpenOptions::new().read(true).write(true).open(p)?;
-                file.try_lock().map_err(|_| "Cargo is using the V8 cache")?;
-                locks.push(file);
-            }
-        }
-    }
-    for profile in ["debug", "release"] {
-        let dir = target.join(profile);
-        for dep in children(&dir)? {
-            let Some(name) = dep.file_stem().and_then(|n| n.to_str()) else {
-                continue;
-            };
-            let Some(id) = name.strip_prefix("ruvue-") else {
-                continue;
-            };
-            if id.len() != 16
-                || !id.bytes().all(|x| x.is_ascii_hexdigit())
-                || dep.extension().is_none_or(|s| s != "d")
-            {
-                continue;
-            }
-            // Older CLIs have no shared session lease. A recent dep-info stamp
-            // also protects the gap between successive commands in a test run.
-            if !dep
-                .metadata()?
-                .modified()?
-                .elapsed()
-                .is_ok_and(|age| age.as_secs() >= 600)
-            {
-                skipped.push(name.to_owned());
-                continue;
-            }
-            let source = fs::read_to_string(&dep)?.replace('\\', "/");
-            let proof = format!("-v8-{id}/main.rs");
-            if !source.lines().next().is_some_and(|line| {
-                line.contains(&format!("/{name}{}: ", env::consts::EXE_SUFFIX))
-                    && line.split("/ruvis-").skip(1).any(|tail| {
-                        ["app-", "preview-", "probe-"]
-                            .iter()
-                            .any(|m| tail.starts_with(m))
-                            && tail.contains(&proof)
-                    })
-            }) {
-                skipped.push(name.to_owned());
-                continue;
-            }
-            let paths = units(&dir, name)?;
-            if paths.iter().any(|p| check_tree(p).is_err()) {
-                skipped.push(name.to_owned());
-                continue;
-            }
-            for p in &paths {
-                // Top-level Cargo outputs are also linked from build or deps.
-                if p.parent() == Some(dir.as_path()) || p.starts_with(dir.join("incremental")) {
-                    bytes += size(p)?;
-                }
-            }
-            selected.push(format!("{profile}/{name}"));
-            if !dry {
-                for p in paths {
-                    if p.is_dir() {
-                        fs::remove_dir_all(p)?
-                    } else {
-                        fs::remove_file(p)?
-                    }
-                }
-            }
-        }
-    }
-    Ok(
-        json!({"legacy":true,"dryRun":dry,"selected":selected,"skipped":skipped,"estimatedBytes":bytes}),
-    )
 }

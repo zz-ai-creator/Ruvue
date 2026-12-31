@@ -1,4 +1,4 @@
-"""Compare component trees and native renders across script engines."""
+"""Compare component trees and native renders across development and release builds."""
 import argparse
 import hashlib
 import json
@@ -19,24 +19,24 @@ def fingerprint(source, watched):
     return {p: hashlib.sha256(p.read_bytes()).hexdigest() for p in paths}
 
 
-def run(cli, source, output, theme, scale, engine):
+def run(cli, source, output, theme, scale, mode):
     def invoke(action, *extra):
-        args = [cli, action, source, "--backend", "ruvis", "--engine", engine,
+        args = [cli, action, source, "--backend", "ruvis", "--engine", "native", *(["--release"] if mode=="release" else []),
                 "--theme", theme, "--scale", str(scale), "--json", *extra]
         proc = subprocess.run(args, capture_output=True, encoding="utf8", timeout=300)
-        (output / f"{engine}-{action}.json").write_text(proc.stdout, encoding="utf8")
+        (output / f"{mode}-{action}.json").write_text(proc.stdout, encoding="utf8")
         if proc.returncode:
             raise RuntimeError(proc.stdout or proc.stderr)
         data = json.loads(proc.stdout)
-        if not data["ok"] or data["engine"] != engine:
-            raise RuntimeError(f"{action} must use {engine} for a scripted component")
+        if not data["ok"] or data["engine"] != "native":
+            raise RuntimeError(f"{action} must use {mode} for a native component")
         return data
 
     snapshot = invoke("tree")
     tree = snapshot["elements"]
     if len(tree) < 2:
         raise RuntimeError("Expected a mounted component")
-    image = output / f"{engine}.png"
+    image = output / f"{mode}.png"
     render = invoke("render", "--output", image)
     if render["executable"] != snapshot["executable"]:
         raise RuntimeError("Preview changed between tree and render")
@@ -65,7 +65,7 @@ def main():
                 output = root / f"{index}-{theme}-{scale}"
                 output.mkdir()
                 engines = [run(args.cli, source.resolve(), output, theme, scale, e)
-                           for e in ("quickjs", "v8")]
+                           for e in ("dev", "release")]
                 if fingerprint(source, args.watch) != inputs:
                     raise RuntimeError(f"Source changed during capture for {source}")
                 (tree, image), (other, reference) = engines

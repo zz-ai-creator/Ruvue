@@ -1,0 +1,21 @@
+<script lang="rust">
+use crate::views::Description;
+struct Props { caption: String, note: String }
+struct Models { enabled: bool }
+enum Emit { UpdateEnabled(bool), Changed(String) }
+fn toggle(props: &Props, models: &Models) -> Vec<Emit> {
+    vec![Emit::UpdateEnabled(!models.enabled), Emit::Changed(props.caption.clone())]
+}
+</script>
+<template>
+  <div class="row" role="checkbox" :aria-checked="enabled" :aria-label="caption" @click="toggle()">
+    <div class="mark" :class="{ active: enabled }"/>
+    <div class="labels"><text>{{ caption }}</text><Description :note="note"/></div>
+  </div>
+</template>
+<style scoped>
+.row { display: flex; gap: 10px; align-items: center; height: 56px; }
+.mark { display: flex; width: 18px; height: 18px; border-radius: 4px; background: #ccd0dd; }
+.active { background: #087862; }
+.labels { display: flex; flex-direction: column; gap: 3px; }
+</style>

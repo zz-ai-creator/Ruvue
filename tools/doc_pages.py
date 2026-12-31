@@ -45,7 +45,7 @@ def document_index(suffix, output):
                 category = sections.get(rel.split("/")[0], tr("Framework", "框架"))
             elif topic.startswith("css-") or topic == "stylesheets":
                 category = tr("Styles and layout", "样式与布局")
-            elif topic in {"images", "surface", "native-bridge", "layout-events"}:
+            elif topic in {"images", "surface", "layout-events"}:
                 category = tr("Native integration", "原生集成")
             elif topic in {"cargo-apps", "source-packages", "modules", "workspace", "build-cache",
                            "licensing", "desktop-distribution", "cli", "automation", "verification"}:
@@ -111,7 +111,7 @@ def check_pages(cap, errors):
     tracked = subprocess.check_output(["git", "ls-files", "-z", "*.md"], cwd=ROOT).decode().split("\0")
     # The index can still contain pages deleted or renamed in this working tree.
     docs = sorted(set(docs) | {ROOT / name for name in tracked if name and (ROOT / name).is_file()})
-    for name in ("install", "workflow", "components", "graphics", "tooling", "templates", "reload", "scripts"):
+    for name in ("install", "workflow", "components", "graphics", "tooling", "templates", "reload", "state"):
         pair = [DOC / "guide" / f"{name}{suffix}.md" for suffix in ("", ".zh-CN")]
         blocks = [re.findall(r"```.*?```", p.read_text(encoding="utf8"), re.S) for p in pair]
         if blocks[0] != blocks[1]:
@@ -146,15 +146,15 @@ def check_pages(cap, errors):
             if sorted(targets) != sorted(contracts):
                 errors.append(f"Element navigation out of sync: {path}")
         if path.parent == DOC / "guide" and path.name.startswith("templates."):
-            for file in ("Rust.rv", "Counter.rv"):
+            for file in ("Rust.rv",):
                 example = (ROOT / "examples/counter" / file).read_text(encoding="utf8")
                 for section in ("script", "template"):
                     snippet = re.search(fr"<{section}\b.*?</{section}>", example, re.S)
                     if not snippet or snippet[0] not in text:
                         errors.append(f"{file} {section} out of sync: {path}")
-        if path.parent == ROOT / "examples" or (path.parent == DOC / "guide" and path.name.startswith("scripts.")) or (
+        if path.parent == ROOT / "examples" or (path.parent == DOC / "guide" and path.name.startswith("state.")) or (
                 path.parent == DOC and path.name.startswith("language.")):
-            for lang in ("Rust", "TypeScript"):
+            for lang in ("Rust",):
                 if (ROOT / f"examples/languages/{lang}.rv").read_text(encoding="utf8").strip() not in text:
                     errors.append(f"{lang} example out of sync: {path}")
         clean = re.sub(r"```.*?```", "", text, flags=re.S)

@@ -103,19 +103,17 @@ The [responsive example](../crates/ruvue-backend-ruvis/examples/Responsive.rv) u
 
 ## Acceptance
 
-For each addition, test valid and invalid source, inspect `tree` at widths 640 and 840, compare `render` at 1× and 2× and replay relevant `test` interactions. For dynamic values compare QuickJS and V8 final states. Reject unsupported combinations explicitly.
+For each addition, test valid and invalid source, inspect `tree` at widths 640 and 840, compare `render` at 1× and 2× and replay relevant `test` interactions. Reject unsupported combinations explicitly.
 
 ### Keyboard navigation
 
 Use `.action:focus:input-modality(keyboard)` to style the focused element while the window is in keyboard navigation mode. The Ruvue extension `.action:focus-visible:input-modality(keyboard)` also requires `:focus-visible`. A pointer press exits keyboard mode even if the focused element keeps matching `:focus-visible`. Hover and explicit focus alone do not switch modes. A navigation key can restore the style without moving focus. Keep a visible focus indicator for keyboard users.
-
 
 Direct `<style src="...">` imports can recover from unsupported selector branches, rules and declarations with warnings on stderr. Inline styles and nested `@import` retain strict checks. See [compatibility priorities, regression steps and coverage](../tools/css-compat/README.md).
 
 Static utility classes such as `sm:px-8` match escaped CSS selectors such as `.sm\:px-8`. A binding such as `:data-theme="dark ? 'dark' : 'light'"` selects matching stylesheet equality rules at runtime. Ruvis currently draws a solid outer outline flush with the border. Positive outline offsets are unsupported. Direct external CSS warns and skips the offset. Strict CSS reports an error. Neither path synthesizes shadows.
 
 Logical padding and margin pairs use the computed direction after variable substitution in horizontal writing mode. Two-stop `color-mix()` supports sRGB, linear sRGB, OKLab and OKLCH with shorter hue interpolation. See the [observed differences and reproductions](../tools/css-compat/DIFFERENCES.md).
-
 
 ## Stylesheet calculation and native input
 

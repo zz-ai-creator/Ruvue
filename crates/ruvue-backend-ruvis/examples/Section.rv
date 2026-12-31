@@ -1,0 +1,24 @@
+<script lang="rust">
+use crate::views::CountButton;
+struct Props { heading:String }
+struct State { visible:bool }
+fn init()->State{State{visible:true}}
+struct Snapshot { count:i32 }
+struct Refs { inner:Option<Snapshot> }
+enum Emit { Changed(String) }
+fn report(p:&Props,r:&Refs)->String {
+    format!("{} has {}", p.heading, r.inner.as_ref().map_or("none".into(),|v|v.count.to_string()))
+}
+fn toggle(s:&mut State,p:&Props)->Emit { s.visible=!s.visible; Emit::Changed(p.heading.clone()) }
+</script>
+<template>
+ <div class="flexLayout">
+ <CountButton v-if="visible" ref="inner" :label="heading"/>
+ <button class="flexLayout" @click="toggle()" :aria-label="'Hide ' + heading">Toggle</button>
+ <text>{{ report }}</text>
+ </div>
+</template>
+
+<style scoped>
+.flexLayout { display: flex; }
+</style>

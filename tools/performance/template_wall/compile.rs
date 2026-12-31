@@ -34,9 +34,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Err("expected a native Rust model".into());
     }
     let lower = start.elapsed().as_micros();
-    let binary = program.binary_view("native", "software", "desktop")?;
+    let binary = program.binary_view("software", "desktop")?;
     let encoded = start.elapsed().as_micros();
-    let source = program.cargo_host("native", "software", &ruvue_build::desktop(true, None));
+    let source = program.cargo_host("software", &ruvue_build::desktop(true, None));
     let host = renderer.features.assemble(&source);
     let ready = start.elapsed().as_micros();
     if !host.contains("let mut scene = scene_for_template(size);") {

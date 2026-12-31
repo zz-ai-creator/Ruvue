@@ -1,20 +1,21 @@
-<script setup>
-const fill = ref("20%")
-const reset = ref(false)
-const large = ref(false)
-function grow() { fill.value = "80%" }
-function resize() { large.value = true }
-function reverse() { fill.value = "30%" }
-function cancel() { reset.value = true; fill.value = "10%" }
+<script lang="rust">
+struct State { fill: String, reset: bool, large: bool }
+fn init() -> State { State { fill: "20%".into(), reset: false, large: false } }
+impl State {
+    fn grow(&mut self) { self.fill = "80%".into() }
+    fn resize(&mut self) { self.large = true }
+    fn reverse(&mut self) { self.fill = "30%".into() }
+    fn cancel(&mut self) { self.reset = true; self.fill = "10%".into() }
+}
 </script>
 <template><window width="420px" height="300px">
 <div class="rail" :class="{ large: large }">
 <div role="progressbar" aria-label="Fill" class="fill" :class="{ reset: reset }" :style="{width:fill}"/>
 </div>
-<button @click="grow">Grow</button>
-<button @click="resize">Resize</button>
-<button @click="reverse">Reverse</button>
-<button @click="cancel">Cancel</button>
+<button @click="grow()">Grow</button>
+<button @click="resize()">Resize</button>
+<button @click="reverse()">Reverse</button>
+<button @click="cancel()">Cancel</button>
 </window></template>
 <style scoped>
 .rail { width:200px; height:20px; }

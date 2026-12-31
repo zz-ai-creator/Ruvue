@@ -43,18 +43,10 @@ with sync_playwright() as pw:
     browser.close()
 
 reference = {}
-for engine, lang, mode in [
-    ("native", "rust", "auto"), ("quickjs", "ts", "required"),
-    ("quickjs", "js", "off"), ("v8", "js", "required"), ("v8", "ts", "off")
-]:
+for engine, lang, mode in [("native", "rust", "auto"), ("native","rust","off")]:
+
     name = f"{engine}-{lang}-{mode}"
     entry = Path("examples/motion/App.rv")
-    if lang != "rust":
-        entry = out / f"{name}.rv"
-        entry.write_text(f"""<script setup lang="{lang}">
-const active = ref(false)
-function toggle() {{ active.value = !active.value }}
-</script>""" + source.split("</script>", 1)[1])
     for opacity_mode in ("native", "css"):
         name = f"{engine}-{lang}-{mode}-{opacity_mode}"
         env = dict(os.environ, RUVUE_DEV_HOST=mode)

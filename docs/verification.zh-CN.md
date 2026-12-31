@@ -8,10 +8,10 @@
 | 开发 | `./tools/verify.ps1 -Level L1 -Base main` | Git 直接改动的包 |
 | 独立模块复验 | `./tools/verify.ps1 -Level L2 -Base origin/main` | 反向依赖闭包、严格检查、适用的视觉验证 |
 | 主线和开发分支推送 | `tools/ci_scope.py` | 按变更合并选测，查看 Actions 摘要中的任务与跳过项 |
-| 每日及强制完整回归 | `./tools/verify.ps1 -Level L3` | Core、默认特性 Clippy、所有 CLI 忽略项、Chrome、独立 V8、网络图片、运行时探针、事件联编、CSS 与 Web 封版、Rust 热构建 |
+| 每日及强制完整回归 | `./tools/verify.ps1 -Level L3` | Core、默认特性 Clippy、所有 CLI 忽略项、Chrome、网络图片、运行时探针、事件联编、CSS 与 Web 封版、Rust 热构建 |
 | GitHub 发布 | `./tools/verify.ps1 -Level L4` | L3、离线打包演练、release 工作区测试。另附跨平台与真机证据 |
 
-`-Base` 应指定任务起始提交。计算合并基点到工作树的差异，包括暂存、删除、移动两端和未跟踪文件。省略基点只看本地未提交差异。本地 L1 遇到未知影响、空集合、清单和共享边界时停止并要求显式选择包或用例。L2 独立命令遇到这些情况会升级 L3，只在完整环境执行。独立 V8 工程依赖 runtime 与 QuickJS，L2 闭包触及任一即升级。`-Package` 和单独指定的 `-Case` 用于定向复现，交付时由 CI 按基点重选。
+`-Base` 应指定任务起始提交。计算合并基点到工作树的差异，包括暂存、删除、移动两端和未跟踪文件。省略基点只看本地未提交差异。本地 L1 遇到未知影响、空集合、清单和共享边界时停止并要求显式选择包或用例。L2 独立命令遇到这些情况会升级 L3，只在完整环境执行。`-Package` 和单独指定的 `-Case` 用于定向复现，交付时由 CI 按基点重选。
 
 ```powershell
 ./tools/verify.ps1 -Level L1 -Package ruvue-web -Reuse
@@ -21,9 +21,9 @@ python tools/test_verify.py
 python tools/test_css_parity.py
 ```
 
-[CSS 批量验证](../tools/css-compat/batch/README.md)使用调试版 CLI、Chrome、Playwright、Pillow 和 psutil。用 `./tools/verify.ps1 -Level L1 -CssCase grid_lines` 复现单组，`-CssCase all` 覆盖当前批跑清单。L2 仍计算反向依赖。升级至 L3 时忽略筛选，执行完整独立门禁、批量脚本默认 V8 和独立 QuickJS。
+[CSS 批量验证](../tools/css-compat/batch/README.md)使用调试版 CLI、Chrome、Playwright、Pillow 和 psutil。用 `./tools/verify.ps1 -Level L1 -CssCase grid_lines` 复现单组，`-CssCase all` 覆盖当前批跑清单。L2 仍计算反向依赖。升级至 L3 时忽略筛选，执行完整独立门禁、批量 Rust 宿主验证。
 
-视觉组包括 inline、boxes、controls、editors、groups、vectors、edges、baselines。需 Chrome、Playwright 和 Pillow。L3/L4 另需仓库内的 Ruvis 快照（将 `RUVIS_PATH` 指向 `vendor/ruvis`）、OpenSSL、Node、TypeScript（RUVUE_TSC_JS 可指向 tsc.js）及各封版脚本原有的桌面依赖。全量验证不得使用定向选择。GPU、系统输入法和原生输入须保留专用环境验收。
+视觉组包括 inline、boxes、controls、editors、groups、vectors、edges、baselines。需 Chrome、Playwright 和 Pillow。L3/L4 另需仓库内的 Ruvis 快照（将 `RUVIS_PATH` 指向 `vendor/ruvis`）、OpenSSL、Node及各封版脚本原有的桌面依赖。全量验证不得使用定向选择。GPU、系统输入法和原生输入须保留专用环境验收。
 
 ## 证据与缓存
 
@@ -48,7 +48,7 @@ CSS 批次在运行前后核对 Ruvis 源文件清单，单独记录 Ruvue 提�
 - 部分命中时，静态 Boxes 可复用五帧一致的 Chrome 参考。离线批量宿主还要逐项匹配生成源码、清单、实际锁文件和可执行文件摘要。每个场景照常生成新文档、执行和比对，生成式 Rust 和预览宿主分别校验并独立执行。
 - 每日、手动和 PR 完整验收不读复用结果来跳过测试。每日另核对可用的同提交历史清单和像素。独立探针在隔离作业中对照冷、热和损坏回退，不签发发布凭证。
 - desktop-build 准备共享调试版 CLI。desktop-release 构建或复用发布版 CLI，同时启动 rust、hosts、runtime 和离线宿主编译。各组任务独立上传报告，rust 负责基础检查，hosts 负责真实宿主，runtime 负责引擎、网络图片、运行时探针、事件联编和视图检查，web 使用发布版执行 Web 生命周期和热更新检查，css-core 负责核心检查和像素对照，geometry 负责裁剪与移动，css 执行独立场景，interaction 检查指针与弹出层，batch 负责批量场景。失败时可单独重跑失败作业及其下游。desktop 检查运行编号、版本、CLI 摘要、阶段归属和 CSS 分组并集后，再核对原始基线。
-- CSS 批量验收由 css-compile 并行准备宿主。7 个 Rust 任务按原有分组分配构建，另两个任务准备预览宿主和静态及脚本宿主。desktop-batch 在另一台 Runner 上重新生成 Chrome 对照和宿主源码，核对环境、源码、依赖锁文件及可执行文件后再运行全部用例。环境指纹缺失时在验收机重新编译。构建成功不能替代用例通过。
+- CSS 批量验收由 css-compile 并行准备宿主。7 个 Rust 任务按原有分组分配构建，另两个任务准备预览宿主和静态宿主。desktop-batch 在另一台 Runner 上重新生成 Chrome 对照和宿主源码，核对环境、源码、依赖锁文件及可执行文件后再运行全部用例。环境指纹缺失时在验收机重新编译。构建成功不能替代用例通过。
 - 环境指纹可用时，desktop-build 在调试版 CLI 的构建目录中使用 Cargo 一次性生成测试程序。消费端核对工作目录和摘要，恢复编译时指定的 CLI，实际运行所有分配的测试。缺少指纹时各组仍执行 Cargo。report.json 中的 testBuild 与 hosts.testCommands 分别记录构建和实际执行命令。
 - Web 工作区测试与 CSS 核心检查共用同机 Cargo 产物，Web 生命周期和热更新在另一台机器上共用作业内构建目录。批量字体预热使用独立进程回放字母表，仍验证截图尺寸、颜色和摘要。
 - hosts、views、native 三组按 Cargo 测试目标分配真实宿主，逐组单线程执行。runtime、images、warm 分别负责引擎与事件、网络图片、视图检查。新增 CLI 测试目标未分配时阻断汇总。
@@ -72,13 +72,13 @@ CSS 批次在运行前后核对 Ruvis 源文件清单，单独记录 Ruvue 提�
 
 [工作流](../.github/workflows/verification.yml)在一次性托管 Windows 虚拟机核对仓库内的 Ruvis 源码清单及每个输入文件的 SHA-256。使用已安装的 Chrome 并保留每次连续五帧稳定性及实时差异报告。托管 Windows 使用软件光栅化。Groups 的 18 组八点 RGB 和 Edges 的 8 组整图 RGB 使用[两份独立 Chrome 基准](../tools/ci-chrome.json)。原生输出逐字节对应原桌面封版的 Chrome 数据，托管 Chrome 对应 Windows 运行器的独立采集。两边均按 SHA-256 精确检查。两者同时漂移至相同值仍失败。其他场景的判断方式见下文。报告的 `comparison=dual` 表示双基线验收，`liveEqual` 单列实时相等性。不得将双基线通过报告为跨环境零差异。任何基准更新必须独立检查 Chrome 原始证据、夹具、浏览器及渲染路径，禁止从原生结果反推参考。记录镜像、浏览器、Rust、依赖版本和阶段耗时。不能将不同镜像和字体环境下的绝对时间当成同工况提速。真实 GPU、原生输入和系统 IME 需要专机另验，发布负责人在发布前核对，禁止把公开 PR 调度到持久化私有机器。
 
-完整验收和受影响模块验收在 scope 阶段运行 `python tools/ci_evidence.py --preflight`。它检查冻结测试的函数名或文档路径、阶段引用、CSS 批量计划和 QuickJS 清单。静态扫描只检查函数短名，不能证明模块路径、条件编译和重复执行次数正确。批量宿主完成后立即校验截图，最终汇总仍按完整测试名、阶段和次数核验实际结果。
+完整验收和受影响模块验收在 scope 阶段运行 `python tools/ci_evidence.py --preflight`。它检查冻结测试的函数名或文档路径、阶段引用、CSS 批量计划。静态扫描只检查函数短名，不能证明模块路径、条件编译和重复执行次数正确。批量宿主完成后立即校验截图，最终汇总仍按完整测试名、阶段和次数核验实际结果。
 
-[覆盖率基线](../tools/ci-baseline.json)记录完整验收的阶段、Rust 测试、CSS 组、批量场景和 QuickJS 子集。[证据检查](../tools/ci_evidence.py)核对本次提交、渲染器、CLI 和测试结果。新增用例可直接加入，删除或改名须审阅并同步基线。失败时先下载对应运行的 verify-desktop 及 verify-projection 产物。windows-fonts.json 记录系统字体摘要、界面语言和区域，无法证明某段文字实际使用的字形。
+[证据检查](../tools/ci_evidence.py)核对本次提交、渲染器、CLI 和测试结果。新增用例可直接加入，删除或改名须审阅并同步基线。失败时先下载对应运行的 verify-desktop 及 verify-projection 产物。windows-fonts.json 记录系统字体摘要、界面语言和区域，无法证明某段文字实际使用的字形。
 
 主线和开发分支由选测计划决定是否执行桌面及跨平台任务。每日 UTC 02:27 和手动 Verification 执行完整回归。发布分支日常推送默认执行 Windows 和 Linux 完整回归。只有同一提交在 72 小时内由本仓库主线推送触发、首次运行通过完整 L3，且能核实全部必需任务时，才复用该运行并复查 Markdown、链接与文档索引。发布分支报告记录原运行编号。主线仍在排队、仅通过局部检查或缺少证据时，发布分支执行全量。趋势图只复用上次成功运行的阶段耗时。版本标签附加 L4 打包和 release 测试。桌面批量验收和投影作业均在独立进程中预热系统字体。保留预热图片，实际场景只执行一次验收。列表投影分别以默认字体和 Calibri 在 1×、1.25×、2× 比例下比较全量与虚拟列表，90 对画面要求逐像素相等。独立重采样只用于诊断。
 
-投影作业复用同一份 CLI，另行验证编辑器声明和诊断、选区、千行导航、行内双向排版及段落换行，并构建 Rust 和 QuickJS 两个 Inspector 调试宿主。检查独立报告失败，截图与构建记录归入 `verify-projection`。真实 Inspector 连接、原生输入、IME 和 GPU 仍需专用环境。浏览器默认样例在范围检查中核对当前元素契约、封版样例及像素判定逻辑。锁定字体、语言和 VS Code 的 815 项实际画面比较另在专用 Windows 环境运行。
+检查独立报告失败，截图与构建记录归入 `verify-projection`。真实 Inspector 连接、原生输入、IME 和 GPU 仍需专用环境。浏览器默认样例在范围检查中核对当前元素契约、封版样例及像素判定逻辑。锁定字体、语言和 VS Code 的 815 项实际画面比较另在专用 Windows 环境运行。
 
 ## Windows 本地实测
 
@@ -107,7 +107,7 @@ CSS 批次在运行前后核对 Ruvis 源文件清单，单独记录 Ruvue 提�
 - 计算值、布局、交互和状态断言继续独立执行。响应式六个宽度使用[两套 Chrome 记录](../tools/css-compat/responsive-colors.json)精确检查填充与边界。原生对应桌面 Chrome，托管 Chrome 对应托管参考。1024 宽度的 OKLCH 绿色通道分别为 73 和 74，记录实时相等性。Gallery 仍检查 12 帧及 6 个稳定帧，平均绝对误差上限为 1.5。
 - [16 对参考帧](../tools/css-compat/native-goldens.json)取自[同版本现场采集](https://github.com/zz-ai-creator/Ruvue/actions/runs/52884247894)。采集作业提供原始数据，不作为封版成功凭证。每次实时渲染，并分别核对源文件、场景、原生 PNG 和 Chrome PNG 的 SHA-256。Chrome 版本与采集记录不符或任一侧摘要变化均阻断。无基准时保留原有逐像素断言。
 - 同时检查文字范围、墨迹位置与颜色、控件共同边缘和阴影衰减，保留每帧差异范围、像素数与误差。文字以实际 DOM Range 为准，允许四分之一字号的位置差，其他区域严格比较。控件边缘通道峰值上限 64、平均上限 8。中性阴影峰值上限 4、平均上限 0.5，彩色前景保持相同。通过这些检查不代表 Chrome 与原生逐像素相等。
-- 核对所有批量场景的 IR 与生成宿主截图。脚本分别检查 V8 和 QuickJS 的每张截图与生成宿主一致。改动基准须核对原始图片、依赖及独立采集记录，单独评审。环境漂移须明确失败，禁止自动写回。
+- 核对所有批量场景的 IR 与生成宿主截图。改动基准须核对原始图片、依赖及独立采集记录，单独评审。环境漂移须明确失败，禁止自动写回。
 
 ### 参考帧复核
 

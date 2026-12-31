@@ -14,8 +14,6 @@ pub(super) fn instance_id<'de, D: serde::Deserializer<'de>>(d: D) -> Result<u64,
 #[doc(hidden)]
 pub enum WebOp {
     Subscribe(String, bool, bool, u64),
-    SubscribeScript(String, bool, bool, u64, bool),
-    SubscribeEnvironment(String, bool, bool, u64, bool, bool),
     Disconnected(Vec<String>),
     ById(String),
     First(String),
@@ -26,12 +24,6 @@ pub enum WebOp {
     FormActivation,
     FormFinish(String),
     FormReport(String),
-    ChoiceBegin,
-    ChoiceFinish(bool),
-    ChoiceState,
-    ScriptPhase(String, bool),
-    EnvironmentPhase(String, bool, bool),
-    TemplateClaim(String, String, [bool; 4], crate::events::ScriptGuards),
     Closest(String),
     Matches(String),
     Connected,
@@ -383,27 +375,6 @@ impl Host {
         }
         serviced
     }
-    pub(crate) fn script_web(&self, token: &str, raw: &str) -> crate::Result<serde_json::Value> {
-        let target = token
-            .parse()
-            .map_err(|_| crate::Error::Type("Invalid element token".into()))?;
-        let op = serde_json::from_str(raw).map_err(|e| crate::Error::Type(e.to_string()))?;
-        // Script cancellation has no return value. It must survive a saturated call queue.
-        if matches!(op, WebOp::CancelFrame(_)) {
-            self.release(0, op);
-            return Ok(serde_json::Value::Null);
-        }
-        Ok(match self.invoke(target, op) {
-            WebValue::Nodes(ids) => {
-                serde_json::json!(ids.into_iter().map(|id| id.to_string()).collect::<Vec<_>>())
-            }
-            WebValue::InvalidSelector => {
-                serde_json::json!({"error":"RUVUE-DOM-0012 UnsupportedSelector"})
-            }
-            WebValue::Failure(_) => serde_json::Value::Null,
-            v => serde_json::json!(v),
-        })
-    }
 }
 
 impl WebValue {
@@ -437,15 +408,14 @@ mod tests {
         }
         assert!(!h.node(9).undo());
         assert_eq!(h.take_web_error(), Some(WebError::QueueFull));
-        assert!(h.script_web("9", r#""undo""#).unwrap().is_null());
+        assert!(matches!(
+            h.invoke(9, WebOp::Undo),
+            WebValue::Failure(WebError::QueueFull)
+        ));
         assert_eq!(h.take_web_error(), Some(WebError::QueueFull));
         assert!(h.unsubscribe(1));
         assert!(!guard.active());
-        assert!(
-            h.script_web("0", r#"{"cancelFrame":27}"#)
-                .unwrap()
-                .is_null()
-        );
+        h.release(0, WebOp::CancelFrame(27));
         let mut cancelled = false;
         h.service_web(|target, op| {
             assert!(matches!((target, op), (0, WebOp::CancelFrame(27))));

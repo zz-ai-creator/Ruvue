@@ -19,9 +19,9 @@ cargo run
 
 当前快照支持 `skia-gpu`，但缺少逐帧硬件加速证明。请使用默认的 `software`。严格 GPU 请求会报错。
 
-## 脚本应用
+## 原生应用示例
 
-[示例工程](../examples/source-packages/reader/Cargo.toml)启用 `ruvue/quickjs`，以 `kit` 为别名导入 `sample-kit`。其构建脚本调用 `ruvue_build::compile()`，程序入口调用 `ruvue::run!()`。[运行库](../crates/ruvue/Cargo.toml)默认不启用脚本引擎，手写清单时须显式选择。在仓库根目录运行示例。
+构建脚本调用 `ruvue_build::compile_rust()`，入口使用 `ruvue::app!()`。
 
 ```sh
 cargo run --locked --manifest-path examples/source-packages/Cargo.toml -p sample-reader -- --smoke

@@ -1,30 +1,30 @@
-<script setup>
-const open = ref(false)
-const flag = ref(false)
-const picked = ref(false)
-const calls = ref(0)
-function show() { open.value = true }
-function close() { open.value = false }
-function forbidden() { calls.value++ }
-function toggle() { flag.value = !flag.value }
-function choose() { picked.value = true }
+<script lang="rust">
+#[derive(Default)]
+struct State { open: bool, flag: bool, picked: bool, calls: i32 }
+impl State {
+    fn show(&mut self) { self.open = true }
+    fn close(&mut self) { self.open = false }
+    fn forbidden(&mut self) { self.calls += 1 }
+    fn toggle(&mut self) { self.flag = !self.flag }
+    fn choose(&mut self) { self.picked = true }
+}
 </script>
 <template>
   <window width="320px" height="240px">
     <div class="row">
-      <button class="trigger" aria-label="Actions" aria-haspopup="menu" :aria-expanded="open" aria-controls="commands" @click="show">Actions</button>
+      <button class="trigger" aria-label="Actions" aria-haspopup="menu" :aria-expanded="open" aria-controls="commands" @click="show()">Actions</button>
       <dialog class="host" popover="auto" width="138px" gap="0px" height="130px" v-model="open">
         <div role="menu" id="commands" aria-label="Commands" class="menu">
-          <div tabindex="-1" class="item" role="menuitem" aria-label="Copy" @keydown.enter.prevent="close" @keydown.space.prevent="close" @click="close"><text>Copy</text></div>
-          <div tabindex="-1" class="item muted" role="menuitem" aria-label="Paste" aria-disabled="true" @click="forbidden"><text>Paste</text></div>
+          <div tabindex="-1" class="item" role="menuitem" aria-label="Copy" @keydown.enter.prevent="close()" @keydown.space.prevent="close()" @click="close()"><text>Copy</text></div>
+          <div tabindex="-1" class="item muted" role="menuitem" aria-label="Paste" aria-disabled="true" @click="forbidden()"><text>Paste</text></div>
           <div class="line" role="separator" aria-label="Divider"/>
           <div class="group" role="group" aria-label="Options">
-            <div tabindex="-1" class="item" role="menuitemcheckbox" aria-label="Wrap" :aria-checked="flag" @keydown.enter.prevent="toggle" @keydown.space.prevent="toggle" @click="toggle"><text>Wrap</text></div>
-            <div tabindex="-1" class="item" role="menuitemradio" aria-label="Sort" :aria-checked="picked" @keydown.enter.prevent="choose" @keydown.space.prevent="choose" @click="choose"><text>Sort</text></div>
+            <div tabindex="-1" class="item" role="menuitemcheckbox" aria-label="Wrap" :aria-checked="flag" @keydown.enter.prevent="toggle()" @keydown.space.prevent="toggle()" @click="toggle()"><text>Wrap</text></div>
+            <div tabindex="-1" class="item" role="menuitemradio" aria-label="Sort" :aria-checked="picked" @keydown.enter.prevent="choose()" @keydown.space.prevent="choose()" @click="choose()"><text>Sort</text></div>
           </div>
         </div>
       </dialog>
-      <div tabindex="0" class="trigger" aria-label="After" @click="close"><text>After</text></div>
+      <div tabindex="0" class="trigger" aria-label="After" @click="close()"><text>After</text></div>
     </div>
     <text>{{ calls }}</text>
   </window>

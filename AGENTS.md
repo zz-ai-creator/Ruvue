@@ -10,7 +10,7 @@ This file governs work on the Ruvue framework, its tooling, documentation and ex
 
 ## Framework development
 
-- Use Rust as the behavioral reference. Pure Rust views run without a VM. Keep observable semantics consistent across Rust, JS and TypeScript. Keep engine-specific code in its adapter.
+- Use native Rust for component behavior. Prefer typed Rust ownership and direct calls. Keep the development view and generated Rust host consistent.
 - Locate the owning package, its dependencies and tests before editing. Reuse existing mechanisms and keep a single owner for each contract. Avoid duplicate structures and unnecessary forwarding layers.
 - Check the matching CLI's `capabilities --json`, `inspect` and `rustView` data before assuming support. For a versioned lookup use `python tools/doc_query.py native input`. Update discovery, documentation and focused tests together when behavior changes.
 - When a local CLI build is needed, use `cargo build --locked -p ruvue-cli` and `target/debug/ruvue` (`ruvue.exe` on Windows). CLI hosts default to crates.io Ruvis unless explicitly overridden. Cargo desktop builds follow the Cargo graph.
@@ -41,12 +41,12 @@ Follow the [ownership and dependency rules](docs/architecture/ownership.zh-CN.md
 
 ## Application and example work
 
-Use the [application guide](docs/guide/start.md), [Rust views](docs/native-views.md), [templates](docs/guide/templates.md) and [script guide](docs/guide/scripts.md) for authoring details. Apply these rules to examples and generated projects too.
+Use the [application guide](docs/guide/start.md), [Rust views](docs/native-views.md), [templates](docs/guide/templates.md) and [state guide](docs/guide/state.md) for authoring details. Apply these rules to examples and generated projects too.
 
-- Start with the smallest usable screen and interaction. Preserve the project's engine, script language, component library, aliases and generated Cargo hooks. Keep `.rv` scripts focused on reactivity and presentation. Put business decisions, authorization, storage and networking in testable Rust modules.
+- Start with the smallest usable screen and interaction. Preserve the project's component library, aliases and generated Cargo hooks. Keep `.rv` scripts focused on reactivity and presentation. Put business decisions, authorization, storage and networking in testable Rust modules.
 - Follow the [UI-first workflow](docs/guide/reload.md). When testing locally, capture `hostFingerprint` with `ruvue check --ui --json` before editing and compare with `ruvue check --ui --expect-host HASH --json`. Prefer template and CSS changes in the same watch process. Aim for zero recompiles, links and restarts after startup. Explain rebuilds and measure compiler activity directly.
 - Respect [public package boundaries](docs/modules.md), explicit exports and Cargo aliases. Verify both library and consumer. Run `ruvue prepare` before Cargo for `ruvue::prepared!()` projects. Follow [shared styles](docs/stylesheets.md) and check theme overrides in both themes.
-- Use the [native bridge](docs/native-bridge.md) for explicit Rust exports. Handle errors and release subscriptions and handles on unmount. Window commands are queued after first presentation. Offline tests cannot verify a live window.
+- Use [Cargo dependencies](docs/modules.md) for shared code and [native host commands](docs/guide/native-host.md) for desktop operations. Handle errors and release subscriptions and handles on unmount. Window commands are queued after first presentation. Offline tests cannot verify a live window.
 - Use [surface](docs/surface.md) for completed frames. Keep decoding and editing in the producer. Prefer bitmaps for CPU content and snapshots. Offline trees verify layout only.
 
 ## Verification and evidence
@@ -64,10 +64,10 @@ Follow the [verification guide](docs/verification.zh-CN.md). Honor cloud-only re
 | Full L3 | Unknown impact, missing history, shared contracts, dependency or CI changes, release branches, PRs, merge groups, manual Verification and daily runs. |
 | Release L4 | Version tags require full verification, packaging and release tests. Retain platform CI and dedicated GPU, native input and IME checks. |
 
-- For [application scenarios](docs/guide/testing.md), inspect diagnostics, test invalid inputs and private exports, and confirm live interactions in the same OS window. Repeat engine-independent bridge scenarios with V8. Report unobserved behavior as pending.
-- Baseline template evaluation with Rust parents and children, `--engine native` and `requiresVm: false`. Retain JS/TS and Vue comparisons. For view-only changes verify warm updates with `python tools/check-rust-view.py <CLI> --cargo` and a Rust script edit as a positive control.
-- Preserve workspace tests, strict Clippy, all ignored CLI host tests, standalone V8, event and browser checks. Keep browser-default tests in scope and editor, bidi, paragraph and Inspector build checks in projection. Report pinned Windows Gallery and live Inspector evidence separately from hosted builds.
-- Follow the [CSS batch scope](tools/css-compat/batch/README.md). Use a debug CLI and fresh app state for focused cases. Report cases and isolated gates separately. L3/L4 run the grouped CSS seal once inside desktop. Preserve all six libraries, Chrome, separate V8 and QuickJS results, generated Rust, compiled templates, CLI diagnostics and packaging. Check manifests and both baseline host traces before replacing any gate.
+- For [application scenarios](docs/guide/testing.md), inspect diagnostics, test invalid inputs and private exports, and confirm live interactions in the same OS window. Compare development and generated Rust hosts. Report unobserved behavior as pending.
+- Baseline template evaluation with Rust parents and children, `--engine native` and `requiresVm: false`. Use native Rust fixtures for Ruvue behavior. Keep browser and Vue references independent of the product runtime. Remove obsolete execution paths, examples, tests, documentation and CI entries together. For view-only changes verify warm updates with `python tools/check-rust-view.py <CLI> --cargo` and a Rust script edit as a positive control.
+- Preserve workspace tests, strict Clippy, all ignored CLI host tests, event and browser checks. Keep browser-default tests in scope and editor, bidi, paragraph and Inspector build checks in projection. Report pinned Windows Gallery and live Inspector evidence separately from hosted builds.
+- Follow the [CSS batch scope](tools/css-compat/batch/README.md). Use a debug CLI and fresh app state for focused cases. Report cases and isolated gates separately. L3/L4 run the grouped CSS seal once inside desktop. Preserve all six libraries, Chrome, Rust development and generated hosts, compiled templates, CLI diagnostics and packaging. Check manifests and both baseline host traces before replacing any gate.
 - Follow the [visual acceptance policy](docs/verification.zh-CN.md#视觉验收). Check original CSS, layout, solid colors and unchanged host pairs independently. Separate importability, applied styles and visual parity. Distinguish exact equality from passing against two fixed images. Archive raw deltas and unresolved reproductions. Never refresh baselines from failing candidates or retry until green.
 - Isolate writable build directories per worktree. Reuse only proven results with matching inputs and settings. Follow the fingerprint rules below. Retain machine-readable evidence and report the revision, checks run, reused, skipped or pending, elapsed time, warnings and failures.
 

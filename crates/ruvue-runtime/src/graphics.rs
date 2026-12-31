@@ -39,6 +39,10 @@ impl Path {
 #[doc(hidden)]
 #[derive(Clone)]
 pub enum Frame {
+    Surface {
+        resource: Arc<crate::surface::SurfaceResource>,
+        intrinsic: Option<[f32; 2]>,
+    },
     Canvas(Arc<[Path]>),
     Drawing {
         shapes: Arc<BTreeMap<u64, Path>>,
@@ -47,13 +51,13 @@ pub enum Frame {
     },
 }
 
-struct Revision {
+pub(crate) struct Revision {
     id: u64,
     frame: Frame,
 }
 
 impl Revision {
-    fn new(frame: Frame) -> Arc<Self> {
+    pub(crate) fn new(frame: Frame) -> Arc<Self> {
         static NEXT: AtomicU64 = AtomicU64::new(1);
         let id = NEXT
             .try_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
@@ -187,8 +191,30 @@ pub struct GraphicsPort {
     _run: crate::teardown::Ticket,
 }
 
+/// A mounted surface keeps the published revision live while the worker prepares its replacement.
+#[doc(hidden)]
+pub struct SurfaceLease(Arc<Revision>);
+impl SurfaceLease {
+    pub fn resource(&self) -> (&Arc<crate::surface::SurfaceResource>, Option<[f32; 2]>) {
+        let Frame::Surface {
+            resource,
+            intrinsic,
+        } = &self.0.frame
+        else {
+            unreachable!()
+        };
+        (resource, *intrinsic)
+    }
+}
+
 impl GraphicsPort {
-    fn publish(&self, revision: &Arc<Revision>) -> String {
+    #[doc(hidden)]
+    pub fn surface(&self, id: u64) -> Option<SurfaceLease> {
+        let revision = self.entries.lock().ok()?.get(&id)?.upgrade()?;
+        matches!(revision.frame, Frame::Surface { .. }).then_some(SurfaceLease(revision))
+    }
+
+    pub(crate) fn publish(&self, revision: &Arc<Revision>) -> String {
         let mut entries = self.entries.lock().unwrap();
         if entries.len() >= 256 && entries.len().is_power_of_two() {
             entries.retain(|_, v| v.strong_count() != 0);

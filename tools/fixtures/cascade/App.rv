@@ -1,7 +1,8 @@
-<script setup>
-import Card from './Card.rv'
-const active = ref(false)
-function toggle() { active.value = !active.value }
+<script lang="rust">
+use crate::views::Card;
+struct State { active: bool }
+fn init() -> State { State { active: false } }
+fn toggle(s:&mut State) { s.active = !s.active; }
 </script>
 <template>
   <window class="page" width="320px" height="280px">
@@ -9,7 +10,7 @@ function toggle() { active.value = !active.value }
       <div class="shared" id="slot"></div>
     </Card>
     <div class="shared" id="sibling"></div>
-    <button id="toggle" aria-label="Toggle" @click="toggle"></button>
+    <button id="toggle" aria-label="Toggle" @click="toggle()"></button>
   </window>
 </template>
 <style src="./global.css"></style>

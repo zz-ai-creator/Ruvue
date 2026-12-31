@@ -1,8 +1,8 @@
 # Ruvue documentation
 
-[简体中文](README.zh-CN.md) · [Home](../README.md) · [Examples](../examples/README.md) · [JSON](reference/capabilities.json) · [Script host API](guide/script-host.md)
+[简体中文](README.zh-CN.md) · [Home](../README.md) · [Examples](../examples/README.md) · [JSON](reference/capabilities.json) · [Native host API](guide/native-host.md)
 
-New here? Run the counter, change its CSS, then follow the task list from editor to event handler. Prefer the Rust example first. The syntax guide keeps a TypeScript equivalent next to each Rust script.
+New here? Run the counter, change its CSS, then follow the task list from editor to event handler.
 
 **Use this checkout.** Start with the [task walkthrough](guide/workflow.md). For generated code, check the installed CLI, then the matching JSON and runtime scenarios.
 
@@ -11,8 +11,8 @@ New here? Run the counter, change its CSS, then follow the task list from editor
 - [Install the CLI or integrate with Cargo](guide/install.md)
 - [Run a repository example](guide/start.md)
 - [VS Code design preview](guide/vscode.md)
-- [Choose Rust, TS or JS](guide/scripts.md)
-- [Rust and TS side by side](reference/syntax.md)
+- [Rust component state](guide/state.md)
+- [Rust component syntax](reference/syntax.md)
 
 ## Build an app
 
@@ -27,7 +27,7 @@ New here? Run the counter, change its CSS, then follow the task list from editor
 
 ## Look up a feature
 
-- [Web APIs and native extensions](script-api.md) · [Host examples](guide/script-host.md)
+- [Web APIs and native extensions](web-api.md) · [Host examples](guide/native-host.md)
 - [Compatibility and troubleshooting](guide/tooling.md#compatibility-and-troubleshooting) · [What changes on save](guide/reload.md#what-changes-on-save)
 
 - [DOM events, default actions and component communication](reference/events.md)
@@ -35,7 +35,7 @@ New here? Run the counter, change its CSS, then follow the task list from editor
 - [CSS declaration matrix](reference/css.md)
 - [Six libraries compared with Chrome](compatibility/libraries.md)
 - [Rust component API](native-views.md)
-- [Language and script contracts](language.md)
+- [Component contracts](language.md)
 - [CSS values and constraints](css-scope.md)
 - [CLI manual](cli.md)
 - [Test protocol](automation.md)
@@ -44,7 +44,7 @@ New here? Run the counter, change its CSS, then follow the task list from editor
 
 - [Cargo applications](cargo-apps.md) · [Source packages](source-packages.md) · [Public modules](modules.md)
 - [Shared styles and cascade](stylesheets.md) · [Images](images.md)
-- [Native bridge](native-bridge.md) · [External frames](surface.md)
+- [Window titles](../examples/window-title/App.rv) · [External frames](surface.md)
 
 ## Maintaining Ruvue
 

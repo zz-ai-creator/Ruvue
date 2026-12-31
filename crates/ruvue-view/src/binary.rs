@@ -10,8 +10,8 @@ use motion::CssPlan;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-pub const FORMAT: usize = 9;
-pub const IR_VERSION: u32 = 42;
+pub const FORMAT: usize = 10;
+pub const IR_VERSION: u32 = 43;
 
 pub fn format_name() -> String {
     format!("rvui-binary-v{FORMAT}")
@@ -51,7 +51,6 @@ pub struct View<B = Bindings> {
     #[serde(default)]
     pub resolution: Vec<f32>,
     pub strings: Vec<String>,
-    pub script: Option<String>,
     pub bridge: Option<Bridge>,
     pub nodes: Vec<Node<B>>,
     pub styles: Vec<Paint>,
@@ -64,7 +63,6 @@ pub struct Bridge {
     pub flags: Vec<usize>,
     pub kinds: Vec<String>,
     pub catalog: Option<String>,
-    pub adapter: Option<String>,
     pub plan: Option<Plan>,
 }
 
@@ -622,6 +620,9 @@ impl AsRef<Bindings> for Bindings {
 impl<B: AsRef<Bindings>> View<B> {
     /// Check all indices used during template materialization before interning symbols.
     pub fn validate_tables(&self) -> Result<(), String> {
+        if self.engine != "native" {
+            return Err("RVUI requires native execution".into());
+        }
         let mut bands = self.breakpoints.len() * 2 + 1;
         for axis in self.extra_axes.iter().chain([&self.resolution]) {
             if axis.len() > 32

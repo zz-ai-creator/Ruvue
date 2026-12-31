@@ -1,41 +1,38 @@
-<script setup>
-import { setInterval, clearInterval } from 'ruvue/timers'
-let clock
-const info = ref(false)
-function openDetails() { info.value = true }
-function closeDetails() { info.value = false }
-const running = ref(false)
-const ticks = ref(0)
-const elapsed = computed<string>(() => String(Math.floor(ticks.value / 60)).padStart(2, "0") + ":" + String(ticks.value % 60).padStart(2, "0"))
-const status = computed<string>(() => running.value ? "Recording" : "Paused")
-const action = computed<string>(() => running.value ? "Pause" : "Start")
-function tick() { if (running.value) ticks.value++ }
-function toggle() {
-  running.value = !running.value
-  if (running.value) clock = setInterval(tick, 1000)
-  else clearInterval(clock)
+<script lang="rust">
+#[derive(Default)]
+struct State { info:bool,running:bool,ticks:u64 }
+impl State {
+    fn open_details(&mut self){self.info=true}
+    fn close_details(&mut self){self.info=false}
+    fn elapsed(&self)->String{ format!("{:02}:{:02}",self.ticks/60,self.ticks%60) }
+    fn status(&self)->String{if self.running{"Recording"}else{"Paused"}.into()}
+    fn action(&self)->String{if self.running{"Pause"}else{"Start"}.into()}
+    fn reset(&mut self){self.ticks=0}
+    fn toggle(&mut self,tasks:&mut Tasks<Self>){
+        self.running=!self.running;
+        if self.running { tasks.every("clock",1000,|s|s.ticks+=1).unwrap(); }else{tasks.cancel("clock");}
+    }
 }
-function reset() { ticks.value = 0 }
 </script>
 <template>
   <window title="Ruvue Recorder" width="540px" height="364px" class="app">
     <div class="card">
       <div class="header">
         <text class="title">Session timer</text>
-        <button class="secondary flexLayout" @click="openDetails" aria-label="Session details">Details</button>
+        <button class="secondary flexLayout" @click="open_details()" aria-label="Session details">Details</button>
       </div>
       <text class="time">{{ elapsed }}</text>
       <text class="status">{{ status }}</text>
       <div class="row">
-        <button class="primary flexLayout" @click="toggle" aria-label="Start or pause">{{ action }}</button>
-        <button class="secondary flexLayout" @click="reset" aria-label="Reset timer">Reset</button>
+        <button class="primary flexLayout" @click="toggle()" aria-label="Start or pause">{{ action }}</button>
+        <button class="secondary flexLayout" @click="reset()" aria-label="Reset timer">Reset</button>
       </div>
     </div>
     <dialog v-model="info" width="312px" height="158px" class="overlay">
       <div class="details">
         <text class="heading">Session details</text>
         <text>Elapsed time excludes pauses.</text>
-        <button class="primary flexLayout" @click="closeDetails" aria-label="Close details">Close</button>
+        <button class="primary flexLayout" @click="close_details()" aria-label="Close details">Close</button>
       </div>
     </dialog>
   </window>

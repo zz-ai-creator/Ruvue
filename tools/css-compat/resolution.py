@@ -25,7 +25,7 @@ markup = '<div class="panel"><div class="child"></div></div>'
 def prepare(browser, out, options):
     (out/"App.rv").write_text(
         f'<template><window width="320px" height="240px">{markup}</window></template>'
-        '<script setup lang="ts">const mounted=ref(true)</script><style>'+css+'</style>',encoding="utf8")
+        '<script lang="rust">struct State {mounted:bool} fn init()->State {State{mounted:true}} impl State {}</script><style>'+css+'</style>',encoding="utf8")
     sizes = [(320, 240, s) for s in (1, 1.25, 1.5, 2, 1.25, 1)]
     return live(browser, out, "<!doctype html><style>" + css + "</style>" + markup, sizes)
 
@@ -64,7 +64,7 @@ if __name__ == "__main__":
         assert f32(453/a) == f32(453/b)
         (out/"App.rv").write_text(
             '<template><window width="240px" height="240px"><div class="probe"></div></window></template>'
-            '<script setup lang="ts">const mounted=ref(true)</script>'
+            '<script lang="rust">struct State {mounted:bool} fn init()->State {State{mounted:true}} impl State {}</script>'
             '<style>.probe{width:100px;height:100px;background:red}'
             f'@media (min-resolution:{b}dppx){{.probe{{background:blue}}}}</style>',encoding="utf8")
         for mode in ("required","off"):

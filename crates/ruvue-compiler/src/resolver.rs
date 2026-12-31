@@ -9,7 +9,6 @@ use std::{
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum ResourceKind {
     Component,
-    Script,
     Native,
     Style,
     Image,
@@ -22,7 +21,6 @@ impl ResourceKind {
             .unwrap_or_default();
         match self {
             Self::Component => matches!(ext, "rv" | "vue" | "ruvue"),
-            Self::Script => matches!(ext, "js" | "ts"),
             Self::Native => ext == "rs",
             Self::Style => ext == "css",
             Self::Image => matches!(
@@ -43,7 +41,6 @@ pub struct PackagePaths {
     pub dependencies: BTreeMap<String, String>,
     pub rust_identity: String,
     pub rust_names: BTreeMap<String, String>,
-    pub symbols: BTreeMap<String, (PathBuf, String)>,
     pub exports: BTreeMap<ResourceKind, BTreeMap<String, PathBuf>>,
 }
 impl PackagePaths {
@@ -111,59 +108,6 @@ impl Resolver {
             }
         }
         names
-    }
-    pub fn symbol(
-        &self,
-        dir: &Path,
-        source: &str,
-        key: &str,
-    ) -> Result<Option<(PathBuf, String)>, String> {
-        let owner = self.package(dir)?;
-        if source.starts_with("./") || source.starts_with("../") {
-            return Ok(None);
-        }
-        if source.split('/').any(|s| matches!(s, "" | "." | "..")) {
-            return Err(format!("Invalid public module {source}"));
-        }
-        let (dep, sub) = source.split_once('/').unwrap_or((source, ""));
-        if owner.aliases.contains_key(dep) && owner.dependencies.contains_key(dep) {
-            return Err(format!("Ambiguous alias and dependency {dep}"));
-        }
-        let Some(package) = owner.dependencies.get(dep).and_then(|id| self.0.get(id)) else {
-            return Ok(None);
-        };
-        let public = if sub.is_empty() {
-            key.to_owned()
-        } else {
-            format!("{sub}/{key}")
-        };
-        if let Some(pair) = package.symbols.get(&public) {
-            return Ok(Some(pair.clone()));
-        }
-        if package
-            .exports
-            .get(&ResourceKind::Component)
-            .is_some_and(|m| m.contains_key(&public))
-        {
-            return Ok(None);
-        }
-        let names = package
-            .symbols
-            .keys()
-            .chain(
-                package
-                    .exports
-                    .get(&ResourceKind::Component)
-                    .into_iter()
-                    .flat_map(|m| m.keys()),
-            )
-            .filter(|n| n.rsplit_once('/').map_or("", |x| x.0) == sub)
-            .map(|n| n.rsplit('/').next().unwrap())
-            .collect::<Vec<_>>();
-        Err(format!(
-            "'{source}' does not export '{key}'. Public names: {}",
-            names.join(", ")
-        ))
     }
     pub fn component(&self, dir: &Path, site: &ComponentImport) -> Result<PathBuf, String> {
         if let Some(name) = &site.imported {

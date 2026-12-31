@@ -33,7 +33,6 @@ class Planner(unittest.TestCase):
             self.assertEqual(level, "L3")
             self.assertNotIn("css-batch", commands)
             self.assertIn("desktop", commands)
-            self.assertNotIn("css-batch-quickjs", commands)
             self.assertIn("css-batch-contract", commands)
 
     def test_cross_crate(self):
@@ -44,7 +43,7 @@ class Planner(unittest.TestCase):
 
     def test_shared_and_unknown(self):
         for paths in [[], ["Cargo.lock"], ["apps/cli/Cargo.toml"], ["tools/verify.py"],
-                      ["crates/ruvue-view/src/web.rs"], ["crates/ruvue-v8/src/lib.rs"]]:
+                      ["crates/ruvue-view/src/web.rs"]]:
             with patch.object(v, "changed", return_value=paths):
                 with self.assertRaises(ValueError):
                     self.plan("L1", case="boxes")
@@ -85,9 +84,11 @@ class Planner(unittest.TestCase):
         self.assertNotIn("--include-ignored", core["hosts"])
 
     def test_external_and_native(self):
-        for name in ("ruvue-web", "ruvue-quickjs"):
-            self.assertEqual(self.plan("L2", [name])[0], "L3")
-            self.assertEqual(ci.matrix(self.meta, [f"crates/{name}/src/lib.rs"]), ci.matrix(self.meta))
+        for name in ("ruvue-web", "ruvue-runtime"):
+            level, stages = self.plan("L2", [name])
+            self.assertEqual(level, "L2")
+            self.assertIn(name, str(stages))
+
         for flag in ("native", "web_parity"):
             hosts = dict(self.plan("L1", ["ruvue-parser"], **{flag: True})[1])["hosts"]
             self.assertIn("--include-ignored", hosts)
@@ -108,7 +109,8 @@ class Planner(unittest.TestCase):
         self.assertIn("backend-json", m)
         self.assertIn("parity", m)
         l3 = dict(self.plan("L3")[1])
-        self.assertIn("v8", l3)
+        self.assertIn("workspace", l3)
+
         self.assertIn("warm-view", l3)
         self.assertNotIn("--test", l3["hosts"])
         self.assertTrue(l3.keys() <= dict(self.plan("L4")[1]).keys())

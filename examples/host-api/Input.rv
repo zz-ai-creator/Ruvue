@@ -1,33 +1,35 @@
 <template>
   <window title="Input lab" width="320px" height="300px">
-    <button id="pad" class="pad" @click="noop">Surface</button>
-    <button @click="bind">Bind</button>
-    <button @click="drain">Read</button>
-    <button @click="show">Show</button>
+    <button id="pad" class="pad" @click="noop()">Surface</button>
+    <button @click="bind()">Bind</button>
+    <button @click="drain()">Read</button>
+    <button @click="show()">Show</button>
     <text>{{ status }}</text>
   </window>
 </template>
-<script setup lang="ts">
-import { document, takeResult } from "ruvue/host"
-const status = ref("Ready")
-const ticket = ref("")
-function noop() {}
-function bind() {
-  const pad = document.getElementById("pad")
-  pad.native.listen("contact")
-  pad.native.listen({touch:[2,250]})
-  pad.native.listen({drop:true})
-  pad.native.listen("gesture")
-}
-function drain() {
-  ticket.value = document.getElementById("pad").native.listen("events") || ""
-}
-function show() {
-  const reply = takeResult(ticket.value)
-  if (reply?.status === "data" && Array.isArray(reply.value)) {
-    const values = reply.value
-    status.value = values.map(event => event.text || event.phase || event.kind).join("/")
-  }
+<script lang="rust">
+use app::{Listener, Reply};
+struct State { status: String, ticket: u64 }
+fn init() -> State { State { status: "Ready".into(), ticket: 0 } }
+impl State {
+    fn noop(&mut self) {}
+    fn bind(&mut self, tasks: &mut Tasks<Self>) {
+        let pad = tasks.host().document().get_element_by_id("pad").unwrap();
+        for listener in [Listener::Contact, Listener::Touch(2., 250), Listener::Drop(true), Listener::Gesture] {
+            pad.listen(listener).unwrap();
+        }
+    }
+    fn drain(&mut self, tasks: &mut Tasks<Self>) {
+        let pad = tasks.host().document().get_element_by_id("pad").unwrap();
+        self.ticket = pad.listen(Listener::Events).unwrap();
+    }
+    fn show(&mut self, tasks: &mut Tasks<Self>) {
+        if let Some(Reply::Data(data)) = tasks.host().take_result(self.ticket) {
+            self.status = data.as_array().unwrap().iter().map(|e| {
+                e["text"].as_str().or_else(|| e["phase"].as_str()).or_else(|| e["kind"].as_str()).unwrap()
+            }).collect::<Vec<_>>().join("/");
+        }
+    }
 }
 </script>
 <style>

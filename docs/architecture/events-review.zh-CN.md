@@ -9,17 +9,15 @@
 | EventTarget | 在派发入口区分激活与普通派发，将取消状态映射到返回值 | [event_target.rs](../../crates/ruvue-runtime/src/events/event_target.rs) |
 | Vue 模板 | 编译监听描述、模型赋值与修饰符，组件通知遵循组件关系 | [编译器](../../crates/ruvue-compiler/src/template.rs) |
 | Rust 监听器 | 在嵌套激活前交还 State 和 Tasks，派发结束后恢复调用点 | [调用转换](../../crates/ruvue-compiler/src/rust/listener.rs) 和 [监听帧](../../crates/ruvue-runtime/src/tasks/listener.rs) |
-| 脚本与类型 | 将同一次派发映射为脚本可见对象，按清单验证声明 | [事件类型](../../types/events.d.ts) 和 [字段核对](../../tools/events/field_types.py) |
 
 原生事件按输入来源选择激活与禁用边界。Rust 监听器的自定义事件经
 [宿主派发分支](../../crates/ruvue-backend-ruvis/src/renderer.rs) 的 W::Dispatch
 按挂载编号重新定位元素，随后调用 Router::dispatch_event。检查同一事件的重派时，
 Router 先判断活动派发，再检查挂载状态。默认动作依赖本轮结果。
 
-[脚本派发适配器](../../crates/ruvue-backend-ruvis/src/emit/web/events.js) 调用
 [宿主查询](../../crates/ruvue-runtime/src/app/references/listener_document.rs)
 取得事件路径和阶段序列。进入元素的每个阶段时，Rust Router 按注册顺序为模板和脚本监听器生成同一份令牌快照。
-自定义事件按原始名称和捕获标志精确匹配。VM 按十进制字符串令牌查找回调，避免将 u64 转成浮点数。
+自定义事件按原始名称和捕获标志精确匹配。
 脚本回调执行前检查订阅是否仍有效，模板回调执行前通过 templateClaim 核实原实例。
 [CustomOrder](../../tools/events/customorder.json) 先注册模板监听，随后两次添加同一脚本监听并派发 notify。
 两次都应按模板、脚本的顺序执行一次，取消结果分别记录为 TP- 和 TP-TP-。
@@ -31,7 +29,6 @@ Router 先判断活动派发，再检查挂载状态。默认动作依赖本轮�
 [RebindDialog](../../tools/events/rebinddialog.json) 在弹窗前插入兄弟节点后核对弹窗身份。
 第一次 Escape 触发一次性取消监听，弹窗继续持焦。第二次 Escape 关闭弹窗且只通知一次。
 上述五项纳入 Web 桌面验收。脚本场景逐帧检查目标身份、兄弟节点和监听日志，覆盖未设置可见性断言的中间状态。
-若绑定版本变化需要重新注册，仍存活的脚本订阅保留 VM 令牌，旧监听记录失效。
 分发顺序取自列表，不能按令牌数值排序。移除后再次注册会分配新令牌。真正卸载时释放订阅，
 后来使用同一字符串 ID 的节点不会继承旧回调。
 脚本从元素派发事件时，已向宿主注册的 document 和 window 监听同样按阶段读取 Router 快照。
@@ -39,7 +36,6 @@ Router 先判断活动派发，再检查挂载状态。默认动作依赖本轮�
 同阶段新注册的监听留待下一次派发，嵌套派发重新取快照。组件卸载时释放令牌和回调。
 Rust 调用脚本监听器前先撤销一次性订阅。若脚本尚未收到该次调用，重复注册判定仍按 Rust 的活动订阅表执行。
 同一回调可以取得新令牌。已在途的旧调用只释放自己的令牌，后续派发只运行新注册一次。
-[脚本绑定测试](../../tools/web-bindings.cjs) 用受控交付顺序分别覆盖 document 和 window 的捕获与非捕获注册、
 直接派发、从元素冒泡、显式移除与 AbortSignal。该测试不测量实际窗口线程调度。
 直接向局部 EventTarget 派发，以及未注册到宿主的自定义环境监听，仍由脚本侧维护监听列表。
 [Rust 控制规则](../../crates/ruvue-web/src/events.rs) 决定三种控制操作对取消和传播标记的影响。
@@ -52,7 +48,6 @@ Chrome 159 在独立 EventTarget 和 window 上再次派发同一对象时仍可
 [移除](https://dom.spec.whatwg.org/#remove-an-event-listener)的是原注册记录。
 显式移除或 [once 消费](https://dom.spec.whatwg.org/#concept-event-listener-inner-invoke)后，
 同一回调以新信号重新注册，取消旧信号应保留新记录。重复注册未生效时，取消第二个信号也应保留原记录。
-[绑定测试](../../tools/web-bindings.cjs) 覆盖五种目标、捕获开关、三种注册方式和有无 WeakRef。
 Chrome 159.0.8154.113 在同窗口和跨窗口各 30 例中，前两种情形共 20 例会移除新记录，
 后者 10 例与标准一致。此处保留标准断言，浏览器差异单列。
 根据 [Web IDL 回调接口调用规则](https://webidl.spec.whatwg.org/#call-a-user-objects-operation)，
@@ -93,7 +88,7 @@ Chrome 159.0.8154.113 在 handleEvent 为 null 的 16 组中没有报告异常�
 
 - 重新生成消费包。二进制绑定中的旧键盘计数必须为零，旧表单监听标志不得重新启用。对旧文件的拒绝必须伴随合法空绑定的正例。
 - 用独立 Cargo 构建目录验证生成器与消费端。检查真实 prepare 输出，避免旧字段因复用另一份源码的构建产物而重新出现。
-- [事件矩阵](../../tools/events/matrix.py) 检查真实引擎、执行模式和每一步结果。枚举夹具只能证明路径存在。对照 Rust 开发与静态宿主、JS 和 TS 的 QuickJS 与 V8 宿主。保留浏览器原始差异，单独报告规范断言。
+- [事件矩阵](../../tools/events/matrix.py) 检查真实引擎、执行模式和每一步结果。枚举夹具只能证明路径存在。保留浏览器原始差异，单独报告规范断言。
 - [原生联验](../../tools/events/joint.py) 的直接包含路径须提供与生成宿主相同的监听返回类型。测试替身需保留图片背景字段。预编辑时分别断言输入事件、提交状态、取消后的选区和失焦 change 次数。
 - 性能检查使用 release 下的 standard_events、native_transactions 及运行时探针。比较前后版本时保持工具链、特性、负载与硬件相同，不从调试构建或场景总耗时推算单事件成本。
 
@@ -139,10 +134,7 @@ let accepted = port.dispatch_event(event);
 
 ### 同场景跨语言验收
 
-[Rust](../../tools/events/SyncDispatch.rv)、[JS](../../tools/events/SyncDispatchJS.rv) 和
-[TS](../../tools/events/SyncDispatchTS.rv) 读取同一份 [操作序列](../../tools/events/syncdispatch.json)。
 执行 `python -B tools/events/matrix.py CLI RUVIS --case SyncDispatch`。
-应逐一得到 Rust 开发与静态两个结果，以及 JS、TS 分别在 QuickJS、V8 的共享与独立宿主中的八个结果。
 每轮按顺序核对 probe、notify、probe、notify 的返回值为 false、false、false、true。
 内层监听的取消不可泄漏到外层 click。脚本派发结束后检查 currentTarget 回到 null、eventPhase 回到 0。
 检查物理输入的可信标记时，使用浏览器专项独立记录，不能将 CLI 点击改标为可信。
@@ -165,15 +157,8 @@ let accepted = port.dispatch_event(event);
 
 一次宿主派发沿冻结路径依次进入捕获、目标和冒泡监听器。在同一脚本环境中，只要前一个监听器保留了引用，后续监听器就必须收到同一个事件对象。下一次点击创建新对象。运行时保存内部字段，在各个阶段更新 currentTarget、eventPhase 和取消状态。它不能依靠应用保留原型，也不能在每个监听器入口重新定义事件属性。
 
-[JavaScript 用例](../../tools/events/WrapperJS.rv) 和 [TypeScript 用例](../../tools/events/WrapperTS.rv) 依次让捕获监听器清除原型、冻结对象、换上带读取与成员检查陷阱的原型。后续监听器借用 Event 原型访问器核对目标与阶段。换上新原型后，业务代码直接读取继承属性仍然受新原型影响。派发结束后保留的对象应当返回空的 currentTarget、阶段 0 和空路径。连续三次点击和检查应依次留下 123/、123/123/、123/123/123/。检查工具分别运行两个引擎的共享和编译模式，沿用同一份[操作序列](../../tools/events/wrapper.json)。
-
 ### 移除旧入口时的反例
 
 七参数键盘方法监听器在模板检查时即失败。迁移到一个 KeyboardEvent，或使用显式调用选择字段。对于接收任意 Rust 表达式的方法体，快速检查无法证明旧 WebElement 三参数派发已经移除。验收时还要执行完整 Rust 检查，单独保留三参数调用，确认唯一错误为 WebElement 找不到 dispatch_event 的 E0599，避免由无关导入错误造成假通过。另用一个 CustomEvent 的模板调用和 Tasks 回调作正向对照。普通 Rust 库代码不能调用模板编译器专用的同步表达式。
 
-
 ### 监听器内再次派发
-
-[Web 绑定测试](../../tools/web-bindings.cjs) 用模拟宿主启动一次外层点击。目标监听器向元素同步派发新事件，文档监听器分别尝试重新派发内层与外层事件，两次都必须抛出 InvalidStateError。随后文档监听器取消内层事件并抛出异常。异常只报告一次，内层派发返回 false，外层仍按原路径冒泡，保留原事件对象和取消状态。两次派发结束后，各自的阶段均应归零。测试分别覆盖提供和缺少 WeakRef 的环境。
-
-运行 `node --expose-gc tools/web-bindings.cjs` 可独立检查这段行为。外层的信任标志由测试宿主注入，不能据此推断真实设备输入来源。原生路由和两种脚本引擎仍须另行联验。

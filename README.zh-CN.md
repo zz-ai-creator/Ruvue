@@ -7,17 +7,17 @@
 <sub>由 OpenAI Codex 实现。</sub>
 
 > [!TIP]
-> **用原生 Rust 或 TypeScript 脚本开发桌面应用，也可以在同一项目中混用两种组件。**
+> **用 Rust、Vue 风格模板和 CSS 构建原生桌面应用。**
 >
 > **Rufluent** 是用 **Rust** 实现的 Ruvue 原生组件库，致力于在原生界面中还原 **Fluent UI React v9** 的视觉与交互。以按钮和输入框为例，除了字号、间距、圆角和主题配色，还会逐项对照悬停、按下、键盘聚焦和禁用时的表现。
 >
-> **更喜欢纯 CSS？** 试试 [daisyUI](examples/css-gallery/Daisy.rv) 和 [Tailwind CSS](examples/css-gallery/Tailwind.rv)。下方的 [Pulse 看板](examples/dashboard/App.rv)用 Rust 处理交互，用本地 daisyUI 样式表提供主题、按钮和徽章，运行时无需 JavaScript 引擎。
+> **更喜欢纯 CSS？** 试试 [daisyUI](examples/css-gallery/Daisy.rv) 和 [Tailwind CSS](examples/css-gallery/Tailwind.rv)。下方的 [Pulse 看板](examples/dashboard/App.rv)用 Rust 处理交互，用本地 daisyUI 样式表提供主题、按钮和徽章。
 >
 > [选择组件与样式 →](#组件与样式)
 
 Ruvue 是以 Rust 为核心的声明式 UI 框架。在 `.rv` 文件中描述界面，用 Rust 改变应用状态，Ruvue 自动更新绑定的内容。[Ruvis](https://github.com/zz-ai-creator/Ruvis) 直接渲染原生窗口，无需 WebView。
 
-**原生 Rust** 将组件逻辑编译为本机代码，纯 Rust 应用无需 JavaScript 引擎。**TypeScript 脚本**通过 QuickJS 或 V8 执行，支持可擦除的类型语法。两种方式共用 Vue 风格模板、CSS 和原生渲染，也支持 JavaScript。
+**原生 Rust** 组件编译为本机代码，组件属性、状态和事件都由 Rust 类型定义。
 
 [English](README.md) · [快速开始](#快速开始) · [示例](examples/README.zh-CN.md) · [VS Code](#vs-code) · [架构](#架构) · [文档](docs/README.zh-CN.md) · [组件与样式](#组件与样式)
 
@@ -35,7 +35,7 @@ Ruvue 是以 Rust 为核心的声明式 UI 框架。在 `.rv` 文件中描述界
 |---|---|
 | 组件复用 | 用 Rust 结构体和方法定义行为，通过[类型化属性、模型、插槽与事件](docs/guide/components.zh-CN.md)组合组件，跨 Cargo 包复用。 |
 | 原生交互 | [表单与对话框](docs/guide/testing.zh-CN.md)支持文本编辑、选区、键盘焦点、无障碍名称和模态交互。 |
-| 事件与 Web API | 处理[捕获、冒泡与取消](docs/reference/events.zh-CN.md)，通过[宿主 API](docs/guide/script-host.zh-CN.md)查询元素、移动焦点和读取布局。 |
+| 事件与 Web API | 处理[捕获、冒泡与取消](docs/reference/events.zh-CN.md)，通过[宿主 API](docs/guide/native-host.zh-CN.md)查询元素、移动焦点和读取布局。 |
 | 自定义图形 | 用 [`canvas`、`drawing` 和 `surface`](docs/guide/graphics.zh-CN.md)分别承载即时绘图、可命中测试的保留式图形对象和外部渲染帧。 |
 | 样式设计 | 组合使用作用域 CSS、共享样式表和[第三方 CSS 库](docs/compatibility/libraries.zh-CN.md)。 |
 | 自动化与 AI 编程 | [通过 CLI](docs/guide/tooling.zh-CN.md)查询能力、读取 JSON 诊断、重放交互、断言焦点和值，并采集截图。 |
@@ -65,11 +65,11 @@ ruvue run --watch
 
 ## 单文件组件
 
-`.rv` 将模板、脚本与样式放在同一个文件中。默认使用 `<script lang="rust">`，也可以选择 `<script setup lang="ts">` 或 JavaScript。[查看 Rust 与 TypeScript 对照](examples/README.zh-CN.md#组件写法) · [模板与响应式数据](docs/guide/templates.zh-CN.md)
+`.rv` 文件把模板和样式放在一起，需要交互时可用 `<script lang="rust">` 编写组件逻辑。[模板与响应式数据](docs/guide/templates.zh-CN.md)
 
 **事件处理。** `@click="save"` 将事件传给方法。调用无参方法时写 `@click="save()"`。组件声明的自定义事件将参数传给直接父组件。
 
-**混合模式。** [TypeScript 父组件](apps/cli/tests/fixtures/rust/mixed/App.rv)向 [Rust 编辑器](apps/cli/tests/fixtures/rust/mixed/ClearField.rv)传入标签。用户点击 Clear 后，编辑器通过事件传回清空前的值，由父组件显示。[脚本支持范围](docs/guide/scripts.zh-CN.md)
+**组件事件。** [父组件](apps/cli/tests/fixtures/rust/component/App.rv)向[编辑器](apps/cli/tests/fixtures/rust/component/ClearField.rv)传入标签。用户清空输入框时，编辑器将原值发送给父组件。
 
 ## CSS 生态
 
@@ -83,23 +83,20 @@ ruvue run --watch
 
 使用 [Ruvue 插件](editors/vscode/README.md)在 VS Code 中高亮显示并直接预览 `.rv` 文件。[安装 VSIX](docs/guide/vscode.zh-CN.md) 后打开文件，点击预览图标或执行 **Ruvue: Open Design Preview to the Side**。
 
-静态 HTML 预览可显示尚未保存的模板和本地 CSS 修改，不执行工程脚本。使用 `ruvue run --watch` 验证原生渲染、输入和应用行为。
+静态 HTML 预览可显示尚未保存的模板和本地 CSS 修改，不执行Rust 代码。使用 `ruvue run --watch` 验证原生渲染、输入和应用行为。
 
 ## 架构
 
-视图文档与编译后的 Rust 逻辑分离。Rust 事件处理函数直接执行，只有脚本组件需要 QuickJS 或 V8。两条路径共用组件模型和 Ruvis 渲染引擎。
+编译后的视图文档描述界面。Rust 事件处理函数直接执行并更新组件状态。
 
 ```mermaid
 flowchart TD
     RV[".rv 单文件组件"] --> View["模板与 CSS"]
-    RV --> Rust["Rust · 默认"]
-    RV --> Script["TS / JS · 可选"]
+    RV --> Rust["Rust"]
     View --> Doc["编译生成的视图文档"]
     Rust --> Native["编译后的 Rust 函数"]
-    Script --> VM["QuickJS / V8"]
     Doc --> Runtime["Ruvue · 响应式绑定与组件"]
     Native --> Runtime
-    VM --> Runtime
     Runtime --> Ruvis["Ruvis · 布局、文字、绘制与输入"]
 ```
 
@@ -110,10 +107,9 @@ flowchart TD
 | 改动 | Rust 编译与链接 | 宿主重启 | 状态 |
 |---|---|---|---|
 | 模板或 CSS | 无需 | 无需 | 组件身份兼容时保留状态。 |
-| 受支持的 TS / JS setup 逻辑 | 无需 | 无需 | 受影响的实例重新挂载，修改根脚本会重置根状态。 |
 | Rust 逻辑或原生依赖 | 按需重新构建 | 需要 | 开启新会话。 |
 
-切换引擎或修改组件注册表也需要重启。[热更新与错误恢复](docs/guide/reload.zh-CN.md)
+修改组件注册表也需要重启。[热更新与错误恢复](docs/guide/reload.zh-CN.md)
 
 ## 文档与平台支持
 

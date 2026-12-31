@@ -18,12 +18,7 @@ button{box-sizing:border-box;width:60px;height:40px}
 """
     if ("--boxed" in options):
         css = css.replace("display:contents", "display:flex")
-    script = """<script setup lang="ts">
-const rows = ref([{id:"Alpha"}, {id:"Beta"}])
-function reverse(){rows.value = [...rows.value].reverse()}
-</script>"""
-    if ("--rust" in options):
-        script = """<script lang="rust">
+    script = """<script lang="rust">
 struct Row { id: String }
 struct State { rows: Vec<Row> }
 fn init() -> State {

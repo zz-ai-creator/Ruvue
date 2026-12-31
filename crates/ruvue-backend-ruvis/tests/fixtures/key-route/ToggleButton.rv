@@ -1,10 +1,13 @@
-<script setup>
-const pinned = ref(false)
-function toggle() { pinned.value = !pinned.value }
+<script lang="rust">
+struct State { pinned: bool }
+fn init() -> State { State { pinned: false } }
+impl State {
+    fn toggle(&mut self) { self.pinned = !self.pinned }
+}
 </script>
 <template>
   <window width="240px" height="120px">
-    <button :aria-pressed="pinned" @click="toggle">Pin</button>
+    <button :aria-pressed="pinned" @click="toggle()">Pin</button>
     <button>Plain</button>
     <button aria-pressed="true" disabled>Fixed</button>
   </window>

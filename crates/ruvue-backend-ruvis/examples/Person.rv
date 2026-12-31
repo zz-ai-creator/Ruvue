@@ -1,5 +1,4 @@
-<script setup lang="ts">
-defineProps<{ label: string }>()
+<script lang="rust">struct Props {label:String}
 </script>
 <template>
   <div class="person">

@@ -1,8 +1,4 @@
-static INITIAL: OnceLock<Option<String>> = OnceLock::new();
 static DOCUMENT: OnceLock<std::sync::RwLock<Arc<Document>>> = OnceLock::new();
-fn initial_adapter() -> Option<&'static str> {
-    INITIAL.get().unwrap().as_deref()
-}
 thread_local! {static CANDIDATE:std::cell::RefCell<Option<Arc<Document>>>=const{std::cell::RefCell::new(None)};}
 fn document() -> Arc<Document> {
     CANDIDATE
@@ -22,7 +18,6 @@ fn candidate<T>(doc: Arc<Document>, read: impl FnOnce() -> T) -> T {
 }
 fn store_document(doc: Document) -> Result<(), ()> {
     let doc = Arc::new(doc);
-    INITIAL.set(doc.adapter.clone()).map_err(|_| ())?;
     DOCUMENT.set(std::sync::RwLock::new(doc)).map_err(|_| ())
 }
 // One newline-delimited document per save. Only the development CLI enables
@@ -145,9 +140,6 @@ impl WindowState {
             Ok((doc, live))
         })
         .map_err(|_| "Invalid view data or binding symbol budget exceeded".to_string())??;
-        if doc.adapter.is_some() != document().adapter.is_some() {
-            return Err("Component script changed. Restart the development host.".into());
-        }
         // Check the same slots, native bindings and layout in an isolated scene.
         // Keep both the old handles and the worker's old instances until it succeeds.
         let mut slots = Slots {
@@ -177,14 +169,14 @@ impl WindowState {
                     let [w, h] = scene.physical_size();
                     let scale = scene.scale_factor();
                     let mut probe = Scene::new(w, h, scale)
-                        .map_err(|e| ScriptError::Script(format!("Candidate scene: {e:?}")))?;
+                        .map_err(|e| WorkerError::Script(format!("Candidate scene: {e:?}")))?;
                     probe.set_appearance(scene.appearance());
                     Live::with_specs(next.specs.clone())
                         .sync(&mut probe, &model)
-                        .map_err(ScriptError::Script)?;
+                        .map_err(WorkerError::Script)?;
                     probe
                         .render()
-                        .map_err(|e| ScriptError::Script(format!("Candidate render: {e:?}")))?;
+                        .map_err(|e| WorkerError::Script(format!("Candidate render: {e:?}")))?;
                     Ok(())
                 })
             })
@@ -199,6 +191,7 @@ impl WindowState {
         let mapping = template_mapping(&old, &doc);
         *DOCUMENT.get().unwrap().write().unwrap() = doc;
         self.bridge.slots = RefCell::new(slots);
+        // @surface_commit
         self.bridge.model = model;
         self.bridge.tasks.update_routes(&mut self.bridge.routes);
         self.bridge.mounted = true;

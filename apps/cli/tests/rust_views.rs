@@ -611,32 +611,30 @@ const caption = ref("Hi")
     }
     let result = invoke(&f.0, &["context", "App.rv"], false);
     let d = &result["diagnostics"][0];
-    let chain = d["chain"].as_array().unwrap_or_else(|| panic!("{d}"));
-    assert_eq!(chain.len(), 3);
-    for (file, name) in chain.iter().zip(["App.rv", "Shell.rv", "Panel.rv"]) {
-        assert!(file.as_str().unwrap().ends_with(name));
-    }
-    assert_eq!(d["code"], "RV9003");
+    let chain = d["message"].as_str().unwrap();
+    assert!(chain.contains("Only <script"));
+    let app = chain.find("App.rv").unwrap();
+    let shell = chain.find("Shell.rv").unwrap();
+    let panel = chain.find("Panel.rv").unwrap();
+    assert!(app < shell && shell < panel);
+    assert_eq!(d["code"], "RV9001");
     assert!(d["file"].as_str().unwrap().ends_with("Panel.rv"));
     assert_eq!(d["line"], 2);
-    assert!(d["suggestion"].as_str().unwrap().contains("Rust"));
 }
 
 #[test]
 fn native_rejection_includes_the_import_chain() {
-    let value = invoke(
-        &root(),
-        &[
-            "check",
-            "crates/ruvue-backend-ruvis/tests/fixtures/controlled/Locked.rv",
-        ],
-        false,
-    );
-    let msg = value["diagnostics"][0]["message"].as_str().unwrap();
-    assert!(
-        msg.contains("Locked.rv -> ") && msg.ends_with("LockedField.rv"),
-        "{msg}"
-    );
+    let f = Fixture::new();
+    fs::write(f.0.join("App.rv"),r#"<script lang="rust">use crate::views::Child;type State=i32;</script><template><window><Child/></window></template>"#).unwrap();
+    fs::write(
+        f.0.join("Child.rv"),
+        r#"<script lang="rust">struct State {</script><template><text/></template>"#,
+    )
+    .unwrap();
+    let data = invoke(&f.0, &["check", "App.rv", "--fast"], false);
+    let d = &data["diagnostics"][0];
+    assert!(d["file"].as_str().unwrap().ends_with("Child.rv"));
+    assert!(d["message"].as_str().unwrap().contains("App.rv -> "));
 }
 
 fn runtime_project(alias: &str) -> Fixture {
@@ -1089,11 +1087,7 @@ fn native_template_capabilities_match_the_binding_contract() {
     );
     assert_eq!(view["classBindings"]["scopedStringTokens"], true);
     assert_eq!(view["limits"]["automaticUpdateEvents"], true);
-    let adapter = &view["scriptAdapter"];
-    assert_eq!(adapter["pureRustRequiresVm"], false);
-    assert_eq!(adapter["engines"], serde_json::json!(["quickjs", "v8"]));
-    assert_eq!(adapter["componentRefs"], "scalarSnapshots");
-    assert_eq!(adapter["mixedPrepare"], true);
+    assert!(view.get("scriptAdapter").is_none());
     assert_eq!(view["viewEdits"]["requiresRegisteredBehavior"], true);
     assert_eq!(view["viewEdits"]["rustCompilation"], false);
     assert_eq!(view["viewEdits"]["linking"], false);

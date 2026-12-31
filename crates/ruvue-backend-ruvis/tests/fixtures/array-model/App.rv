@@ -1,21 +1,19 @@
-<script setup lang="ts">
-import Local from './Local.rv'
-import Picker from './Picker.rv'
-import Numbers from './Numbers.rv'
-const choices = ref(["a"])
-const numbers = ref<number[]>([])
-const initial = ref([])
-const result = ref("None")
-const summary = computed<string>(() => "Selected " + choices.value.join("/"))
-const count = computed<string>(() => "Numbers " + numbers.value.length)
-function reset() { choices.value = [] }
-function picked(values: string[]) { result.value = "Changed " + values.join("/") }
+<script lang="rust">
+use crate::views::{Local,Picker,Numbers};
+#[derive(Default)]
+struct State {choices:Vec<String>,numbers:f64,initial:bool,result:String}
+fn init()->State {State{choices:vec!["a".into()],result:"None".into(),..Default::default()}}
+fn summary(s:&State)->String{format!("Selected {}",s.choices.join("/"))}
+fn count(s:&State)->String{format!("Numbers {}",i32::from(s.numbers==1.25 && s.initial))}
+fn update(s:&mut State,next:Vec<String>){s.choices=next}
+fn reset(s:&mut State){s.choices.clear()}
+fn picked(s:&mut State,values:Vec<String>){s.result=format!("Changed {}",values.join("/"))}
 </script>
 <template>
   <window width="380px" height="340px">
-    <Picker v-model="choices" @changed="picked"/>
+    <Picker :choices="choices" @update:choices="update" @changed="picked"/>
     <Numbers v-model:values="numbers" v-model:flags="initial"/>
-    <div class="flexLayout" @click="reset"><text>Reset</text></div>
+    <div class="flexLayout" @click="reset()"><text>Reset</text></div>
     <text>{{ summary }}</text>
     <text>{{ result }}</text>
     <text>{{ count }}</text>

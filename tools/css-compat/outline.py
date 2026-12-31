@@ -20,7 +20,7 @@ body {margin:0}
 .stage:has(:checked) div {outline:solid;outline-width:2px;color:#d40042;outline-offset:-2px}
 """
     template = markup.replace('<input ', '<input v-model="state" ')
-    script = ('<script setup lang="ts">const state = ref(false)</script>' if ("--script" in options)
+    script = ('<script lang="rust">struct State {state:bool} fn init()->State {State{state:false}} impl State {}</script>' if ("--script" in options)
               else '<script lang="rust">type State=bool;</script>')
     (out / "App.rv").write_text(
         '<template><window width="200px" height="180px">' + template +

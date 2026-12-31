@@ -1,5 +1,5 @@
 // One presenter for the legacy, mixed and native counter fixtures.
-#[cfg(feature = "script")]
+#[cfg(feature = "native-view")]
 mod desktop_probe {
     use super::*;
     use serde_json::json;

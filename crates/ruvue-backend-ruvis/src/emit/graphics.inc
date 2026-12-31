@@ -30,7 +30,7 @@ impl Live {
         // A faster worker may already have retired this publication. Never
         // substitute an unrelated frame for a dropped revision.
         let Some(frame) = model.graphics.resolve(revision) else { return Ok(()) };
-        if drawing != matches!(frame, Frame::Drawing { .. }) {
+        if matches!(frame,Frame::Surface{..}) || drawing != matches!(frame, Frame::Drawing { .. }) {
             return Err("Mismatched graphics source".into());
         }
         let graphic = match self.graphics.entry(key.clone()) {

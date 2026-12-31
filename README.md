@@ -7,17 +7,17 @@
 <sub>Implemented by OpenAI Codex.</sub>
 
 > [!TIP]
-> **Build desktop apps with native Rust or TypeScript scripts, or mix both kinds of components in one project.**
+> **Build native desktop apps with Rust, Vue-style templates and CSS.**
 >
 > **Rufluent** is a native Ruvue component library written in **Rust** that aims to reproduce the look and behavior of **Fluent UI React v9** in native windows. For buttons and text inputs, that means comparing typography, spacing, corner radii and theme colors as well as hover, pressed, keyboard focus and disabled states.
 >
-> **Prefer plain CSS?** Try [daisyUI](examples/css-gallery/Daisy.rv) or [Tailwind CSS](examples/css-gallery/Tailwind.rv). In [Pulse](examples/dashboard/App.rv), Rust handles the interactions and local daisyUI stylesheets provide themes, buttons and badges. No JavaScript engine is needed to run it.
+> **Prefer plain CSS?** Try [daisyUI](examples/css-gallery/Daisy.rv) or [Tailwind CSS](examples/css-gallery/Tailwind.rv). In [Pulse](examples/dashboard/App.rv), Rust handles the interactions and local daisyUI stylesheets provide themes, buttons and badges.
 >
 > [Choose components and styles →](#components-and-styles)
 
 Ruvue is a Rust-first UI framework. Describe a view in an `.rv` file, change application state in Rust and let Ruvue update the bindings. [Ruvis](https://github.com/zz-ai-creator/Ruvis) renders the window directly, without a WebView.
 
-**Native Rust** components compile to machine code. A pure Rust app needs no JavaScript engine. **TypeScript** components use erasable type syntax and run on QuickJS or V8. Both paths share Vue-style templates, CSS and native rendering. JavaScript is also supported.
+**Native Rust** components compile to machine code. Rust types define component properties, state and events.
 
 [简体中文](README.zh-CN.md) · [Quick start](#quick-start) · [Examples](examples/README.md) · [VS Code](#vs-code) · [Architecture](#architecture) · [Docs](docs/README.md) · [Components and styles](#components-and-styles)
 
@@ -35,7 +35,7 @@ Ruvue is a Rust-first UI framework. Describe a view in an `.rv` file, change app
 |---|---|
 | Reusable components | Use Rust structs and methods with [typed props, models, slots and events](docs/guide/components.md). Share components across Cargo packages. |
 | Native interaction | Build [editable forms](docs/guide/testing.md) with selection, keyboard focus, accessible labels and modal dialogs. |
-| Events and Web APIs | Handle [capture, bubbling and cancellation](docs/reference/events.md). Use the [host API](docs/guide/script-host.md) to query elements, move focus and read layout. |
+| Events and Web APIs | Handle [capture, bubbling and cancellation](docs/reference/events.md). Use the [host API](docs/guide/native-host.md) to query elements, move focus and read layout. |
 | Custom graphics | Use [`canvas`, `drawing` and `surface`](docs/guide/graphics.md) for immediate drawing, retained objects with hit testing, or frames from an external renderer. |
 | Styling | Combine scoped CSS, shared stylesheets and [CSS libraries](docs/compatibility/libraries.md). |
 | Automation and AI tools | Query [CLI capabilities](docs/guide/tooling.md), read JSON diagnostics and replay interactions with assertions on focus, values and screenshots. |
@@ -65,11 +65,11 @@ ruvue run --watch
 
 ## Single-file components
 
-An `.rv` file combines a template, script and styles. Start with `<script lang="rust">` or choose `<script setup lang="ts">` or JavaScript. [Compare Rust and TypeScript](examples/README.md#component-syntax) · [Templates and reactivity](docs/guide/templates.md)
+An `.rv` file combines a template, styles and optional Rust logic in `<script lang="rust">`. [Templates and reactivity](docs/guide/templates.md)
 
 **Event handlers.** A method reference such as `@click="save"` receives the event. Write `@click="save()"` to call a zero-argument action. A declared component event delivers its arguments to the direct parent.
 
-**Mixed mode.** A [TypeScript parent](apps/cli/tests/fixtures/rust/mixed/App.rv) passes a label to a [Rust editor](apps/cli/tests/fixtures/rust/mixed/ClearField.rv). When the user clicks Clear, the editor emits the previous value and the parent displays it. [Supported script features](docs/guide/scripts.md)
+**Component events.** The [parent](apps/cli/tests/fixtures/rust/component/App.rv) passes a label to the [editor](apps/cli/tests/fixtures/rust/component/ClearField.rv). Clearing the field sends its previous value back to the parent.
 
 ## CSS libraries
 
@@ -83,23 +83,20 @@ Load the resulting local file with `<style src="./app.css"></style>`. Ruvue rend
 
 The [Ruvue extension](editors/vscode/README.md) highlights `.rv` syntax and previews your design alongside the editor. [Install the VSIX](docs/guide/vscode.md), open an `.rv` file and click the preview icon or run **Ruvue: Open Design Preview to the Side**.
 
-The static HTML preview shows unsaved template and local CSS edits. It does not execute project scripts. Use `ruvue run --watch` for native rendering, input and application behavior.
+The static HTML preview shows unsaved template and local CSS edits. It does not execute Rust code. Use `ruvue run --watch` for native rendering, input and application behavior.
 
 ## Architecture
 
-The view document is separate from compiled Rust behavior. Rust actions run directly. Only script components need QuickJS or V8. Both paths share the component model and the Ruvis renderer.
+The compiled view describes the UI. Rust handlers run directly and update the component state.
 
 ```mermaid
 flowchart TD
     RV[".rv component"] --> View["Template + CSS"]
-    RV --> Rust["Rust · default"]
-    RV --> Script["TS / JS · optional"]
+    RV --> Rust["Rust"]
     View --> Doc["Compiled view document"]
     Rust --> Native["Compiled Rust actions"]
-    Script --> VM["QuickJS / V8"]
     Doc --> Runtime["Ruvue · reactive bindings and components"]
     Native --> Runtime
-    VM --> Runtime
     Runtime --> Ruvis["Ruvis · layout, text, drawing and input"]
 ```
 
@@ -110,10 +107,9 @@ In a compatible `--watch` session, the initial build prepares the native host. S
 | Change | Rust compilation and linking | Host restart | State |
 |---|---|---|---|
 | Template or CSS | None | No | Compatible component identities keep their state. |
-| Supported TS / JS setup code | None | No | Changed instances remount. Editing the root script resets root state. |
 | Rust logic or native dependencies | Rebuild affected code | Yes | Start a new session. |
 
-Changing the engine or component registry also requires a restart. [Reload and error recovery](docs/guide/reload.md)
+Changing the component registry also requires a restart. [Reload and error recovery](docs/guide/reload.md)
 
 ## Documentation and platform support
 

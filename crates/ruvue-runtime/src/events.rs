@@ -34,11 +34,6 @@ fn unique() -> u64 {
 pub struct Element(std::num::NonZeroU64);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Token(u64);
-impl Token {
-    pub(crate) fn sequence(self) -> u64 {
-        self.0
-    }
-}
 #[derive(Default, Clone, Copy, Debug)]
 pub struct Options {
     pub capture: bool,
@@ -1733,9 +1728,6 @@ fn passes(c: &Context<'_>, b: &Binding) -> bool {
     }
     true
 }
-mod script_site;
-pub(crate) use script_site::ScriptListeners;
-pub use script_site::{ScriptChoice, ScriptGuards, ScriptSite};
 /// Own one subscription per template site. The owner explicitly clears it on teardown.
 #[derive(Default)]
 pub struct Site(Option<(Element, Token)>);
@@ -1808,7 +1800,7 @@ where
     }
 }
 
-// JavaScript numbers cannot represent all mount identities exactly.
+// Preserve the full mount identity across event serialization.
 struct MountKey(std::num::NonZeroU64);
 
 impl serde::Serialize for MountKey {

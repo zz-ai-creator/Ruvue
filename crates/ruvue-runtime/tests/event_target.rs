@@ -654,3 +654,113 @@ fn abort_preserves_first_dom_exception() {
     assert_eq!(DomException::default().name(), "Error");
     assert_eq!(DomException::new("", "Custom").code(), 0);
 }
+
+#[test]
+fn ordered_listeners_follow_the_mounted_target_through_reordering() {
+    use std::cell::RefCell;
+    let router = Router::default();
+    let parent = router.mount(None).unwrap();
+    let target = router.mount(Some(parent)).unwrap();
+    let trace = Rc::new(RefCell::new(String::new()));
+    let log = trace.clone();
+    let template = EventListener::new(move |_, ctx| {
+        assert_eq!(ctx.target(), target);
+        log.borrow_mut().push('T');
+        ctx.prevent_default();
+    });
+    let log = trace.clone();
+    let program = EventListener::new(move |_, _| log.borrow_mut().push('P'));
+    let add = |listener: &EventListener| {
+        router
+            .add_event_listener(target, "notify", listener, Options::default())
+            .unwrap()
+    };
+    let fire = || {
+        let event = Event::custom(
+            "notify",
+            (),
+            EventInit {
+                cancelable: true,
+                ..Default::default()
+            },
+        );
+        let accepted = router.dispatch_event(target, &event).unwrap();
+        trace.borrow_mut().push(if accepted { '+' } else { '-' });
+        trace.take()
+    };
+    add(&template);
+    let token = add(&program);
+    assert_eq!(fire(), "TP-");
+    let sibling = router.mount(Some(parent)).unwrap();
+    router.reparent(target, Some(sibling)).unwrap();
+    assert_eq!(add(&program), token);
+    assert_eq!(fire(), "TP-");
+    assert!(router.remove_event_listener(target, "notify", &template, false));
+    assert_eq!(fire(), "P+");
+    add(&template);
+    assert_eq!(fire(), "PT-");
+    router.reparent(target, Some(parent)).unwrap();
+    assert!(router.unmount(sibling));
+    assert_eq!(fire(), "PT-");
+    assert!(router.remove_event_listener(target, "notify", &program, false));
+    assert_eq!(fire(), "T-");
+}
+
+#[test]
+fn global_listener_phases_keep_one_event_and_abort_across_targets() {
+    use std::cell::RefCell;
+    let router = Router::default();
+    let window = router.environment_target(true);
+    let document = router.environment_target(false);
+    let leaf = router.mount(None).unwrap();
+    let owner = AbortController::new();
+    let log = Rc::new(RefCell::new(String::new()));
+    let event = Rc::new(click());
+    for (target, capture, phase, mark) in [
+        (window, true, 1, 'W'),
+        (document, true, 1, 'D'),
+        (leaf, true, 2, 'T'),
+        (leaf, false, 2, 't'),
+        (document, false, 3, 'd'),
+        (window, false, 3, 'w'),
+    ] {
+        let trace = log.clone();
+        let expected = event.clone();
+        let listener = EventListener::new(move |_, ctx| {
+            assert!(std::ptr::eq(ctx.event, expected.as_ref()));
+            assert_eq!(ctx.event.current_target(), Some(target));
+            assert_eq!(ctx.target(), leaf);
+            assert_eq!(ctx.event.event_phase(), phase);
+            // The low-level router keeps environment targets separate from the element path.
+            assert_eq!(ctx.composed_path(), [leaf]);
+            if mark == 'T' {
+                ctx.prevent_default();
+            }
+            assert_eq!(
+                ctx.event.default_prevented(),
+                matches!(mark, 'T' | 't' | 'd' | 'w')
+            );
+            trace.borrow_mut().push(mark);
+        });
+        router
+            .add_event_listener_with_signal(
+                target,
+                Kind::Click,
+                &listener,
+                Options {
+                    capture,
+                    ..Default::default()
+                },
+                &owner.signal(),
+            )
+            .unwrap()
+            .unwrap();
+    }
+    assert!(!router.dispatch_event(leaf, &event).unwrap());
+    assert_eq!(log.take(), "WDTtdw");
+    assert_eq!(event.current_target(), None);
+    assert_eq!(event.event_phase(), 0);
+    owner.abort();
+    assert!(router.dispatch_event(leaf, &click()).unwrap());
+    assert!(log.borrow().is_empty());
+}

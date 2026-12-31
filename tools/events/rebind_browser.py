@@ -176,9 +176,9 @@ def main():
         browser = pw.chromium.launch(executable_path=args.browser)
         results = {}
         for name in ("Rebind", "RebindDynamic"):
-            fixture = (here / f"{name}JS.rv").read_text(encoding="utf8")
+            fixture = (here / f"{name}.browser.html").read_text(encoding="utf8")
             template = fixture.split("<window", 1)[1].split(">", 1)[1].split("<text>", 1)[0]
-            script = fixture.split('from "ruvue/host"', 1)[1].split("</script>", 1)[0]
+            script = fixture.split('<script>', 1)[1].split("</script>", 1)[0]
             steps = json.loads((here / f"{name.lower()}.json").read_bytes())
             _, html = replay(browser, False, template, script, steps)
             vue, trace = replay(browser, True, template, script, steps)

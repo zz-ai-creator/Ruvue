@@ -1,6 +1,6 @@
-<script setup lang="ts">
-const value = defineModel<boolean>()
+<script lang="rust">
+struct Models { model_value: bool }
 </script>
 <template>
-  <switch v-model="value" aria-label="Notify"><text>Notify</text></switch>
+  <switch v-model="model_value" aria-label="Notify"><text>Notify</text></switch>
 </template>

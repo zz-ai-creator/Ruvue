@@ -22,7 +22,7 @@ class TimelineRenderer(unittest.TestCase):
 
 
 def events():
-    yield dict(type="ready", debug=False, engine="quickjs", renderer="software", gpu=None,
+    yield dict(type="ready", debug=False, engine="native", renderer="software", gpu=None,
                width=800, height=600, scale=1, readyMs=9)
     clock = 10
     for name, count in COUNTS.items():
@@ -48,7 +48,7 @@ def replay(data, *, renderer="software", exited=False):
         return mark, dict(cpu=mark / 2, privateBytes=400, rssBytes=500,
                           peakPrivateBytes=600, peakRssBytes=800)
 
-    return collect(map(json.dumps, data), snapshot, 0, "quickjs", renderer)
+    return collect(map(json.dumps, data), snapshot, 0, "native", renderer)
 
 
 class DesktopTests(unittest.TestCase):

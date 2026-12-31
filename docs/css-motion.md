@@ -8,7 +8,7 @@ Keep the returned handle while the effect is needed. `finish()` seeks just that 
 `play()` restarts a finished effect, and cancellation or dropping the handle restores the base style.
 The default fill is `None`. This API requires Ruvis `motion-finish` revision 1.
 
-Keep state in the component and express timing in CSS. Reverse at 80ms and the tile returns from 8px in 80ms. To use TypeScript, replace only the Rust script with the second block.
+Keep state in the component and express timing in CSS. Reverse at 80ms and the tile returns from 8px in 80ms.
 
 ```html
 <script lang="rust">
@@ -34,12 +34,6 @@ impl State {
 </style>
 ```
 
-```html
-<script setup lang="ts">
-const active = ref(false)
-function toggle() { active.value = !active.value }
-</script>
-```
 
 ## Requirements
 

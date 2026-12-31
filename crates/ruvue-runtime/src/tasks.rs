@@ -17,7 +17,7 @@ mod tests;
 
 const MAX_SLOTS: usize = 1024;
 const MAX_RUNNING: usize = 16;
-// The script binding uses an exactly representable f64 integer.
+// Keep numeric task IDs exactly representable in the binding protocol.
 const MAX_ID: u64 = (1 << 53) - 1;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -221,18 +221,6 @@ impl TaskPort {
             self.0.dirty.store(true, Ordering::Release);
         }
         Ok(id)
-    }
-    pub(crate) fn register_clock(&self, owner: &Arc<Key>, ms: u64, repeat: bool) -> Outcome<usize> {
-        self.register(owner, Some(Schedule::Deadline(delay(ms)?, repeat)), false)
-    }
-    pub(crate) fn register_web(&self, owner: &Arc<Key>, sources: u8) -> Outcome<usize> {
-        self.register(owner, Some(Schedule::Web(sources)), false)
-    }
-    pub(crate) fn update_web(&self, id: usize, sources: u8) {
-        if let Some(slot) = self.0.registry.lock().unwrap().slots.get_mut(&id) {
-            slot.schedule = Some(Schedule::Web(sources));
-            self.0.dirty.store(true, Ordering::Release);
-        }
     }
     pub(crate) fn remove(&self, id: usize) {
         let mut r = self.0.registry.lock().unwrap();

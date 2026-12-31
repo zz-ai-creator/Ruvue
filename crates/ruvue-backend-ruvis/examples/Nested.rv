@@ -1,0 +1,11 @@
+<script lang="rust">
+use crate::views::Section;
+struct State {last:String}
+fn init()->State{State{last:"none".into()}}
+fn changed(s:&mut State,name:String){s.last=name}
+</script><template>
+<window width="700px" height="300px">
+<Section heading="A" @changed="changed"/>
+<Section heading="B" @changed="changed"/>
+<text>Last {{ last }}</text>
+</window></template>

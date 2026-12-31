@@ -1,15 +1,8 @@
-<script setup>
-const username = ref("Alex")
-const email = ref("lin@example.com")
-const autosave = ref(false)
-const resets = ref(0)
-const status = computed<string>(() => username.value + "   /   " + (autosave.value ? "Autosave on" : "Manual save"))
-function reset() {
-    username.value = "Alex"
-    email.value = "lin@example.com"
-    autosave.value = false
-    resets.value++
-}
+<script lang="rust">
+struct State {username:String,email:String,autosave:bool,resets:i32}
+fn init()->State{State{username:"Alex".into(),email:"lin@example.com".into(),autosave:false,resets:0}}
+fn status(s:&State)->String{format!("{}   /   {}",s.username,if s.autosave{"Autosave on"}else{"Manual save"})}
+fn reset(s:&mut State){*s=State{resets:s.resets+1,..init()}}
 </script>
 <template>
   <window title="Ruvue Settings" width="520px" height="474px" class="app">
@@ -21,7 +14,7 @@ function reset() {
       <input v-model="email" accessible-label="Email address" class="field"/>
       <div class="row">
         <switch v-model="autosave" accessible-label="Autosave" class="button" :class="{ enabled: autosave }"><text>Autosave</text></switch>
-        <button class="button flexLayout" aria-label="Reset profile" @click="reset">Reset</button>
+        <button class="button flexLayout" aria-label="Reset profile" @click="reset()">Reset</button>
       </div>
       <text class="status">{{ status }}</text>
     </div>

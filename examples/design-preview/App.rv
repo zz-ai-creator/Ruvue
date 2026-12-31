@@ -1,5 +1,7 @@
-<script setup>
-import Ticket from "./components/Ticket.rv"
+<script lang="rust">
+use crate::views::Ticket;
+#[derive(Default)]
+struct State {}
 </script>
 
 <template>

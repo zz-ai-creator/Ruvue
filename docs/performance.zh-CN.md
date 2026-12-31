@@ -8,10 +8,8 @@
 
 ```sh
 cargo build --locked -p ruvue-cli
-for engine in quickjs v8; do
-  python tools/performance/measure.py --cli target/debug/ruvue --engine "$engine" --out "target/base-$engine.json"
-  python tools/performance/measure.py --cli target/debug/ruvue --engine "$engine" --entry "$COMPONENT_ENTRY" --out "target/library-$engine.json"
-done
+  python tools/performance/measure.py --cli target/debug/ruvue --engine "native" --out "target/base-native.json"
+  python tools/performance/measure.py --cli target/debug/ruvue --engine "native" --entry "$COMPONENT_ENTRY" --out "target/library-native.json"
 ```
 
 CLI 生成优化后的软件预览程序。每轮启动独立进程。构建命令也会运行预览，因此系统文件缓存可能已预热。单独记录程序哈希、体积、缓存状态和检查、构建及生成元素树的总耗时。`launchMs` 包含创建进程和接收首帧通知，`readyMs` 从初始化计到软件首帧。重新挂载包括销毁前一个视图。
@@ -28,15 +26,15 @@ CLI 生成优化后的软件预览程序。每轮启动独立进程。构建命�
 
 ## 配对验收
 
-每次 Release tree 构建后单独保存其返回的可执行文件。两版保持相同的工况、主题、缩放、功能开关和引擎。BEFORE 和 AFTER 指向两份副本，CLI 指向当前命令行工具，COMPONENT_ENTRY 指向组件库入口。分别复测 V8 和基础工况，各自使用独立输出文件。配对测试交替启动，前后校验哈希，关闭计时插桩和主动阻塞探针。
+每次 Release tree 构建后单独保存其返回的可执行文件。两版保持相同的工况、主题、缩放、功能开关和引擎。BEFORE 和 AFTER 指向两份副本，CLI 指向当前命令行工具，COMPONENT_ENTRY 指向组件库入口。配对测试交替启动，前后校验哈希，关闭计时插桩和主动阻塞探针。
 
 ```sh
-python tools/performance/measure.py --baseline "$BEFORE" --candidate "$AFTER" --engine quickjs --workload fluent --runs 5 --out target/pair.json
-python tools/performance/measure.py --candidate "$AFTER" --engine quickjs --workload fluent --trace --out target/profile.json
-python tools/performance/measure.py --candidate "$AFTER" --engine quickjs --workload fluent --stall-probe --out target/stall.json
+python tools/performance/measure.py --baseline "$BEFORE" --candidate "$AFTER" --engine native --workload fluent --runs 5 --out target/pair.json
+python tools/performance/measure.py --candidate "$AFTER" --engine native --workload fluent --trace --out target/profile.json
+python tools/performance/measure.py --candidate "$AFTER" --engine native --workload fluent --stall-probe --out target/stall.json
 python tools/performance/check_sync.py "$AFTER" tools/performance/interaction.json
 python tools/performance/fixture.py --entry "$COMPONENT_ENTRY" --rows 1000 --changed 10 --out target/scale/App.rv
-python tools/performance/measure.py --cli "$CLI" --engine quickjs --entry target/scale/App.rv --rows 1000 --changed 10 --trace --out target/scale/trace.json
+python tools/performance/measure.py --cli "$CLI" --engine native --entry target/scale/App.rv --rows 1000 --changed 10 --trace --out target/scale/trace.json
 ```
 
 - 测量模式下，`RUVUE_TRACE=1` 启用逐步计数。一个动作内累计所有 flush 的桥接、同步和渲染时间。同步包含规划、样式选择、比较与构建。布局和绘制分别包含文字布局和文字绘制。工作线程排队、执行、传输和交付可能与 UI 阶段重叠，不能直接相加。工作线程计数排除首次挂载。重挂载耗时包含销毁和新建。

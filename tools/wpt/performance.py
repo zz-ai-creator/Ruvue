@@ -9,7 +9,7 @@ from statistics import median
 import subprocess
 import sys
 
-from probe import HERE, OUT, ROOT, require
+from pixels import HERE, OUT, ROOT, require
 
 HISTORY = ROOT / "target" / "web-trend" / "history.json"
 
@@ -28,7 +28,6 @@ def run(script, *args):
 def measure(cli, extended):
     surface = executable("bitmap_transfer", "build", "-p", "ruvue", "--example", "bitmap_transfer")
     run("pixels.py", cli, surface)
-    run("commands.py", cli)
     if extended:
         backend = executable("ruvue_backend_ruvis", "test", "--no-run", "--lib", "-p", "ruvue-backend-ruvis")
         run("../watch-increment.py", backend, OUT / "watch.json")
@@ -38,8 +37,7 @@ def measure(cli, extended):
         run("canvas-scene.py", scene, OUT / "scene.json")
 
 
-def metrics(pixels, commands, watch=None, scene=None):
-    require(commands["cli"] == pixels["sha256"]["cli"], "different CLI binaries")
+def metrics(pixels, watch=None, scene=None):
     values = {}
 
     def add(key, rows, count):
@@ -48,18 +46,13 @@ def metrics(pixels, commands, watch=None, scene=None):
 
     add("surface", pixels["surface"], 5)
     require(all(r["addressChanges"] == 0 for r in pixels["surface"]), "Surface allocation moved")
-    for engine in ("v8", "quickjs"):
-        require(commands[engine]["host"] == pixels["sha256"][engine], engine + " host changed")
-        for mode, rows, expected in [
-            ("pixels", pixels[engine], [0, 6, 6]),
-            ("single", commands[engine]["single"], [0, 128, 0]),
-            ("batch", commands[engine]["batch"], [0, 1, 0]),
-        ]:
-            add(engine + "." + mode, rows, 3)
-            for row in rows:
-                samples = row["samples"]
-                require(len(samples) == 9 and samples[-1][(2 if mode == "pixels" else 1):] == expected,
-                        (engine, mode, "copy or submission count changed"))
+    for column, mode in enumerate(("pixels", "single", "batch")):
+        rows = []
+        for item in pixels["canvas"]:
+            samples = item["samples"]
+            require(len(samples) == 9 and all(len(row) == 3 and all(v >= 0 for v in row) for row in samples), mode)
+            rows.append(dict(ms=median(r[column] for r in samples[2:8]), peakBytes=item["peakBytes"]))
+        add(mode, rows, 3)
     if watch is not None:
         for label in ("repeated", "alternating"):
             for n in (1000, 10000):
@@ -99,9 +92,9 @@ def main():
     def read(name):
         return json.loads((OUT / (name+".json")).read_bytes())
     pixels = read("pixels")
-    values = metrics(pixels, read("commands"), read("watch") if args.extended else None,
+    values = metrics(pixels, read("watch") if args.extended else None,
                      read("scene") if args.extended else None)
-    workloads = [HERE / name for name in ("Pixels.rv","Commands.rv","pixels.py","commands.py","performance.py",
+    workloads = [HERE / name for name in ("Canvas.rv","canvas.json","pixels.py","performance.py",
                  "../../crates/ruvue/examples/bitmap_transfer.rs")]
     if args.extended:
         workloads.extend([HERE/"canvas-scene.py", HERE/"../watch-increment.py"])

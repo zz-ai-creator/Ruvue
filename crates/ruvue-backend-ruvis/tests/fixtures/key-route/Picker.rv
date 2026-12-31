@@ -1,21 +1,24 @@
-<script setup>
-const opened = ref(false)
-const selected = ref("One")
-const pending = ref("One")
-function toggle() { opened.value = !opened.value }
-function next() { pending.value = "Two" }
-function commit() { selected.value = pending.value; opened.value = false }
-function toggled(event) { if (event.newState === "closed") commit() }
-function choose() { pending.value = "Two"; commit() }
+<script lang="rust">
+struct State { opened: bool, selected: String, pending: String }
+fn init() -> State {
+    State { opened: false, selected: "One".into(), pending: "One".into() }
+}
+impl State {
+    fn toggle(&mut self) { self.opened = !self.opened }
+    fn next(&mut self) { self.pending = "Two".into() }
+    fn commit(&mut self) { self.selected.clone_from(&self.pending); self.opened = false }
+    fn toggled(&mut self) { if !self.opened { self.commit() } }
+    fn choose(&mut self) { self.next(); self.commit() }
+}
 </script>
 <template>
   <div class="anchor">
     <div role="combobox" tabindex="0" aria-label="Pick" :aria-expanded="opened" :aria-valuetext="selected"
-         @click="toggle" @keydown.down.prevent="next" @keydown.escape.prevent="commit" class="target">
+         @click="toggle()" @keydown.down.prevent="next()" @keydown.escape.prevent="commit()" class="target">
       <text>{{ selected }}</text>
     </div>
-    <dialog popover="auto" v-model="opened" width="100%" height="48px" @toggle="toggled">
-      <div role="option" aria-label="Two" @click="choose" class="target"><text>Two</text></div>
+    <dialog popover="auto" v-model="opened" width="100%" height="48px" @toggle="toggled()">
+      <div role="option" aria-label="Two" @click="choose()" class="target"><text>Two</text></div>
     </dialog>
   </div>
 </template>

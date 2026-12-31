@@ -8,7 +8,7 @@ The literal `window` attribute `tab-boundary` controls non-modal Tab and Shift+T
 
 ## Template reference and Vue comparison
 
-See Vue’s [template syntax](https://vuejs.org/guide/essentials/template-syntax.html), [built-in directives](https://vuejs.org/api/built-in-directives.html), [special elements](https://vuejs.org/api/built-in-special-elements.html) and [special attributes](https://vuejs.org/api/built-in-special-attributes.html). The tables describe Ruvue components with `lang="rust"`. Files ending in `.vue` follow the same native template rules. Choosing TS does not add a browser DOM.
+See Vue’s [template syntax](https://vuejs.org/guide/essentials/template-syntax.html), [built-in directives](https://vuejs.org/api/built-in-directives.html), [special elements](https://vuejs.org/api/built-in-special-elements.html) and [special attributes](https://vuejs.org/api/built-in-special-attributes.html). The tables describe Ruvue components with `lang="rust"`. Files ending in `.vue` follow the same native template rules.
 
 | Vue pattern | Native Ruvue support | Migration |
 | --- | --- | --- |
@@ -63,9 +63,10 @@ ruvue test examples/template-syntax/Rust.rv --engine native --scenario examples/
 | --- | --- | --- |
 | `v-text` | `<text v-text="summary"/>` | Display a value on an empty text-bearing element. Use `<text>Total {{ count }}</text>` for mixed text. |
 | `v-bind` | `v-bind:disabled="busy"` or `:disabled="busy"` | Use `:disabled` for a field of the same name. Object syntax such as `v-bind="{ disabled: busy }"` needs static keys. |
-| Dynamic native event | Rust `v-on:[name].once="record($event.type)"`, TS `@[name].once="record"` | A string field selects a registered event. An empty string removes the listener. Changing the name resets this listener’s `.once` only. Use `Event` in TS. Dynamic and static standard listeners share the fields described below. |
-| `v-on` | `v-on:click="save()"` or `@click="save()"` | Accepts action arguments and `v-on="{ click: () => save() }"`. Rust, TS and JS accept literal maps with static keys. In `<Emitter v-on="{ select: both, click: both }"/>`, both declared events forward all arguments. Use a zero-argument arrow to discard them. TS and JS also accept `v-on="listeners"` with `const listeners = { select: both }`. Keys are fixed at compile time. The current function is read on each call. Rust uses the inline map. Computed keys and spreads are unsupported. |
-| `v-model.lazy` | `<input aria-label="Title" v-model.lazy="title"/>` | On the event-capable host, text inputs commit on Enter or blur. Textareas commit on blur. Use `@input="observe($event.target.value)"` for the draft. [Rust](../../tools/events/Lazy.rv) · [TS](../../tools/events/LazyTS.rv) |
+| Dynamic event | `@[name].once="record($event.type)"` | A string field selects the event. An empty name removes the listener. |
+| `v-on` | `@click="save()"` | Use method references or inline maps with static keys. |
+| `v-model.lazy` | `<input aria-label="Title" v-model.lazy="title"/>` | Inputs commit on Enter or blur. Textareas commit on blur. |
+
 | `v-model` | `<input v-model="draft"/>` or `<Editor v-model:title="title"/>` | Bind a writable target of the expected type. The default child model maps to `Models.model_value`. Declare named models on the child. |
 | `v-if` | `<template v-if="ready">…</template>` | Requires a boolean. Leaving the branch unmounts its children. Keep `v-for` on a separate node. |
 | `v-else-if` | `<text v-else-if="busy">Loading</text>` | Place immediately after `v-if` or `v-else-if`. |
@@ -76,11 +77,7 @@ ruvue test examples/template-syntax/Rust.rv --engine native --scenario examples/
 
 ### Native event snapshots
 
-Rust can pass `record($event.type, $event.target.id, $event.currentTarget.id, $event.eventPhase)`. TS and JS methods read these fields on the event argument. Both paths also project `timeStamp` (milliseconds from the first router mount), `bubbles`, `cancelable`, `defaultPrevented`, `composed` and `isTrusted`. Rust receives both numbers as `f64`. Anonymous targets have an empty ID.
-
-The UI thread samples cancellation at each listener after its modifiers. An earlier capture listener can see `false` and a later bubble listener `true` for the same click. The script callback receives a queued snapshot. Use `.prevent` or a standalone `@click="$event.preventDefault()"` for synchronous cancellation. Rust, TS and JS templates can also call `$event.stopPropagation()` or `$event.stopImmediatePropagation()`. Join control calls with semicolons. The first stop method allows other listeners on the same target and phase. The second stops them too. Passive listeners cannot cancel. To combine cancellation with a queued method, write `@click.prevent="save()"`. Calls inside worker methods cannot control the completed dispatch. On return, the script snapshot clears `currentTarget` and resets `eventPhase` to zero. The current router marks events as untrusted. See [Rust](../../tools/events/Common.rv) and [TypeScript](../../tools/events/CommonTS.rv).
-
-For a logical path, use `@click="record($event.composedPath())"` with `fn record(&mut self, path: EventPath)` in [Rust](../../tools/events/Path.rv). `path.ids()` runs from target to root. `path.current_index()` identifies the current listener even when IDs are empty or repeated. Rust handlers without an `EventPath` argument skip path serialization. [TypeScript](../../tools/events/PathTS.rv) and JS receive a fresh array on each `e.composedPath()` call. Its entries are snapshots with IDs. The target and current entries share identity with `e.target` and `e.currentTarget` within that callback. After return the method yields an empty array. Browser document nodes and shadow roots are outside this native path.
+Use `$event.target.id` and `$event.currentTarget.id` to distinguish the target from the current listener. Read the logical path with `$event.composedPath()`. See [event dispatch](../reference/events.md).
 
 ### Expressions, special attributes and Vue differences
 
@@ -92,11 +89,6 @@ For a logical path, use `@click="record($event.composedPath())"` with `fn record
 | List identity | In `v-for="(n, i) of count" :key="n"`, `n` starts at 1 and `i` at 0. Each range declaration allows 65,536 rows per update across all parents. Negative counts, object iteration, destructuring and index keys are unsupported. |
 | Components | `ref="panel"` references a component and reads committed snapshots. Use `Props` for inputs, `Models` for writes and `Emit` for events. See [components and slots](components.md). |
 | Unsupported | `v-html`, `v-pre`, `v-once`, `v-memo`, `v-cloak`, custom directives, dynamic arguments other than supported event listeners, model modifiers other than text `.lazy`, dynamic slot names, nested destructuring and slot parameter defaults, DOM element references and `<component :is="…">`. |
-| Alternatives | Keep optional chaining, nullish coalescing, arbitrary calls and assignments in scripts. Derive display values with a Rust getter or TS `computed`. Convert input through `:value` and `@input`. Select statically imported components with branches. |
-
-### Choosing a script
-
-Pure Rust components need no JS engine. TS and JS use QuickJS or V8. Both paths support interpolation, bindings, events and models. The CLI lists `v-bind`, `v-on`, `v-model`, `v-if`, `v-for` and `v-show` for the general script path. Check the script contract before using other Rust features in TS. Extract a child for nested TS lists and derive conditions with `computed`. See [paired examples](../reference/syntax.md) and [Rust template constraints](../native-views.md).
 
 Run `ruvue capabilities --json` to inspect `rustView` and `ruvue inspect input --json` for an individual control. Run `ruvue check` followed by `ruvue test` with an interaction scenario.
 
@@ -106,9 +98,9 @@ Click **Increment**. The `@click` binding calls `increment`, which changes `coun
 
 Runtime binding works without a watcher. CSS media queries respond to viewport changes, while [`--watch` hot reload](reload.md) applies compatible source edits. Test these three behaviors separately.
 
-### One template, two scripts
+### Native counter
 
-These excerpts come from the [Rust](../../examples/counter/Rust.rv) and [TypeScript](../../examples/counter/Counter.rv) components. Pair the template with one script. The complete files also include scoped CSS.
+The [counter](../../examples/counter/Rust.rv) also includes scoped CSS.
 
 ```vue
 <template>
@@ -148,33 +140,12 @@ impl State {
 </script>
 ```
 
-In TypeScript, use `ref` for mutable values and `computed` for derived values. Access refs through `.value` in the script and by name in the template.
-
-```vue
-<script setup lang="ts">
-const count = ref(0)
-const enabled = ref(false)
-const history = []
-const doubled = computed<number>(() => count.value * 2)
-const summary = computed<string>(() => {
-  const value = enabled.value ? doubled.value : count.value
-  return `Value: ${value}`
-})
-function increment() {
-  history.push(1)
-  count.value = history.reduce((a, b) => a + b, 0)
-}
-</script>
-```
-
 ### Verify the update
 
-Run the [same scenario](../../examples/counter/smoke.json) from the repository root. Both implementations should display `Value: 0` → `Value: 1` → `Value: 2` → `Value: 4`. The final step checks that another increment still updates the derived value after the switch changes.
+Run the [scenario](../../examples/counter/smoke.json) and check the values 0 → 1 → 2 → 4.
 
 ```sh
 ruvue test examples/counter/Rust.rv --engine native --scenario examples/counter/smoke.json
-ruvue test examples/counter/Counter.rv --engine quickjs --scenario examples/counter/smoke.json
-ruvue test examples/counter/Counter.rv --engine v8 --scenario examples/counter/smoke.json
 ```
 
 ## Choosing a Rust template binding
@@ -188,11 +159,11 @@ ruvue test examples/counter/Counter.rv --engine v8 --scenario examples/counter/s
 | Invoke an action | `@click="toggle(task.id)"` | Match declared argument types. Keep assignments, function calls and complex calculations in the script. |
 | Read the first row | `v-if="tasks.length > 0"` | Read `tasks[0].title` inside the guarded branch to handle an empty list. |
 
-Display expressions support fields, integer arithmetic, same-type comparisons, boolean short-circuiting, string concatenation and ternaries. Integer division truncates toward zero. Avoid arbitrary JS, optional chaining and nullish coalescing in interpolation. See the [Rust view contract](../native-views.md).
+Display expressions support fields, integer arithmetic, same-type comparisons, boolean short-circuiting, string concatenation and ternaries. Integer division truncates toward zero. See the [Rust view contract](../native-views.md).
 
 ## List identity and conditional branches
 
-Rust supports nested keyed loops. Keys must be stable integers or nonempty strings unique among siblings. Index keys and two-way edits of key fields are rejected. Child state follows keys on reorder. For nested repetition in JS/TS, extract a child component.
+Rust supports nested keyed loops. Keys must be stable integers or nonempty strings unique among siblings. Index keys and two-way edits of key fields are rejected. Child state follows keys on reorder.
 
 ```vue
 <div v-for="(task, index) in tasks" :key="task.id">

@@ -1,17 +1,20 @@
-<script setup lang="ts">
-const props=defineProps<{ label:string }>()
-const n=ref(0)
-const active=computed<boolean>(()=>n.value>0)
-const status=computed<string>(()=>props.label+" "+n.value)
-function next(){ n.value++ }
-function prev(){ n.value-- }
-function reset(){ n.value=0 }
-function last(){ n.value=9 }
+<script lang="rust">
+struct Props { label: String }
+#[derive(Default)]
+struct State { n: i32 }
+impl State {
+    fn active(&self) -> bool { self.n > 0 }
+    fn status(&self, props: &Props) -> String { format!("{} {}", props.label, self.n) }
+    fn next(&mut self) { self.n += 1 }
+    fn prev(&mut self) { self.n -= 1 }
+    fn reset(&mut self) { self.n = 0 }
+    fn last(&mut self) { self.n = 9 }
+}
 </script>
 <template>
-  <div role="combobox" tabindex="0" :aria-expanded="active" :aria-valuetext="status" :aria-label="label" @click="next" @keydown.arrow-down.prevent="next"
-    @keydown.tab="reset" @keydown.up.prevent="prev" @keydown.escape.prevent="reset" @keydown.end.prevent="last"
-    @keyup.home.prevent="reset" class="choice">
+  <div role="combobox" tabindex="0" :aria-expanded="active" :aria-valuetext="status" :aria-label="label" @click="next()" @keydown.arrow-down.prevent="next()"
+    @keydown.tab="reset()" @keydown.up.prevent="prev()" @keydown.escape.prevent="reset()" @keydown.end.prevent="last()"
+    @keyup.home.prevent="reset()" class="choice">
     <text>{{ status }}</text>
   </div>
 </template>

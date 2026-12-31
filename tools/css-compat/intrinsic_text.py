@@ -16,7 +16,7 @@ def prepare(browser, out, options):
 <div class="row"><text class="full">Measure</text></div>
 <div class="block"><div class="space"></div></div>
 </div></window></template>
-<script lang="rust">type State=();</script>
+<script lang="rust">type State=bool;</script>
 <style>
 body {margin:0}
 .stage {display:flex;flex-direction:column;width:320px;height:180px;background:white}

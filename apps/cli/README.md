@@ -52,7 +52,6 @@ ruvue::app!();
 
 ## Choose the script engine
 
-The default Rust library has neither JS engine enabled. For TS try `ruvue new notes --lang ts --engine quickjs`. For JS try `ruvue new notes-js --lang js --engine v8`. Both need a native toolchain. V8 can download platform-specific binaries. On Windows keep Cargo home and the V8 target on the same drive. Script-only applications use `ruvue_build::compile()` and `ruvue::run!()`. Mixed Rust entries need the matching engine feature and runtime metadata. See [engine boundaries](https://github.com/zz-ai-creator/Ruvue/blob/main/docs/guide/reload.md).
 
 Ruvis 0.2 resolves from the registry. Use local overrides only for development. An installed CLI caches generated hosts independently of the source project. Run `ruvue cache info --json` to locate them.
 

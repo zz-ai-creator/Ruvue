@@ -1,13 +1,13 @@
 # Images and resource loading
 
-[简体中文](images.zh-CN.md) · [Cargo builds](cargo-apps.md) · [Runnable example](../examples/images/App.rv)
+[简体中文](images.zh-CN.md) · [Cargo builds](cargo-apps.md) · [Runnable example](../examples/images/Rust.rv)
 
 ## Loading and events
 
 1. **Ruvue compiler** validates empty `<img>` nodes, resolves package resources and emits a finite lookup table. A missing literal file is a build error. Use `src="./mark.svg"`, `src="@assets/logo.png"` or `:src="source"`. Provide `alt` or `:alt` for meaningful images. Empty or omitted text makes the image decorative.
 2. **Ruvue runtime** starts one lazy worker per image-bearing scene. The UI thread schedules work without waiting. Two bounded channels carry up to two queued jobs and two results. Concurrent references to one active resource share a ticket. Removal, replacement and generation changes invalidate old deliveries. Successful decoding installs a picture and dispatches `@load`. Missing dynamic names, unavailable loaders and invalid bytes dispatch `@error`. A loader that cancels the current transfer through its cancellation flag dispatches `@abort` instead. All three events support capture and target listeners, do not bubble and cannot be canceled. Use an explicit call such as `@load="loaded($event.target.id)"` to read the authored image ID. Replacing a pending source discards stale deliveries without synthesizing `abort`. Standard event routing requires the event-enabled Ruvis host. Offline inspection waits for delivery and event updates, with a 15-second receive timeout and a 64-round settlement limit.
 3. **Ruvis** decodes PNG, JPEG, WebP and SVG, measures intrinsic dimensions and paints the result. A single explicit dimension preserves aspect ratio subject to layout constraints. Use lengths such as `width="80px"` or scoped class styles. `object-fit` accepts fill (default), contain, cover, none and scale-down. `object-position` accepts keywords and percentages, defaulting to center. Borders, background, opacity and a uniform clipping radius apply to the box. A percentage radius is relative to the shorter side, so 50% on a rectangle yields a capsule. Set a positioned ancestor for absolute children.
-4. **Rufluent** implements `RImage` and `RAvatar` as Rust components. To exercise Ruvue’s image primitive independently, run the [image scenario](../examples/images/smoke.json) with `ruvue test examples/images/App.rv --scenario examples/images/smoke.json --engine quickjs` and repeat with `v8`.
+4. **Rufluent** implements `RImage` and `RAvatar` as Rust components.
 
 ## Resource ownership
 
@@ -27,7 +27,7 @@ The built-in worker accepts HTTP 200 responses up to 32 MiB. It checks MIME type
 
 Each worker caches successfully decoded response bytes in memory (128 entries, 32 MiB). Reuse requires explicit max-age, reduced by Age and capped at five minutes. Redirects, private, no-store, no-cache, Vary, Set-Cookie and Pragma bypass storage. Removing the last subscriber cancels a built-in transfer. Stale results never fire events. Failures trigger `@error` and visible failed images expose `imageError` in tree output.
 
-A custom loader registered once before `ruvue::run!()` takes precedence, even on failure.
+A custom loader registered once before `run()` takes precedence, even on failure.
 
 ```rust
 struct Resources;
@@ -39,9 +39,10 @@ impl ruvue::ImageLoader for Resources {
         }
     }
 }
+include!(concat!(env!("OUT_DIR"), "/app.rs"));
 fn main() {
     ruvue::set_image_loader(Resources).unwrap();
-    ruvue::run!();
+    run();
 }
 ```
 

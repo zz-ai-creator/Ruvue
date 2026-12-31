@@ -12,18 +12,16 @@ from ci_fingerprint import BUILT, OUT, POOL, digest, read, require, restore_pool
 
 SEED = OUT / "css-seed"
 WORK = OUT / "css-batch" / "prepare"
-BINS = ("preview", "scripts", *(f"rust-{n}" for n in range(7)))
+BINS = ("preview", "static", *(f"rust-{n}" for n in range(7)))
 
 
 def assignments(inputs, cases):
     jobs = {name: [] for name in BINS}
-    jobs["preview"].append(("v8", None, inputs))
+    jobs["preview"].append(("native", None, inputs))
     for target, selected in cohorts(inputs, cases):
-        if target == "script":
-            jobs["preview"].append(("quickjs", None, selected))
         for index, (_, chunk) in enumerate(chunks(selected)):
-            name = f"rust-{index % 7}" if target == "rust" else "scripts"
-            jobs[name].append(("quickjs" if target == "script" else "v8", target, chunk))
+            name = f"rust-{index % 7}" if target == "rust" else "static"
+            jobs[name].append(("native", target, chunk))
     return jobs
 
 

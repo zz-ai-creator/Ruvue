@@ -1,8 +1,9 @@
 # Run in Windows PowerShell 5.1. Only interact with the window created by this CLI.
-param([Parameter(Mandatory)][string]$Binary, [switch]$Pure, [switch]$RootScript, [switch]$Components, [switch]$Jobs, [switch]$Viewport, [switch]$Editing, [switch]$Lifecycle, [ValidateSet('quickjs','v8')][string]$Mixed, [ValidateSet('ts','js')][string]$Language='ts', [switch]$Modules, [switch]$ScriptParent, [switch]$Context, [switch]$EventBinding, [switch]$ModelBinding, [switch]$Projection, [switch]$Preview, [switch]$Graphics, [switch]$Dialogs, [ValidateSet(0,256,1024)][int]$StyleNodes=0, [int]$Payload=0, [int]$Saves=0, [switch]$Tags)
+param([Parameter(Mandatory)][string]$Binary, [switch]$Components, [switch]$Jobs, [switch]$Viewport, [switch]$Editing, [switch]$Lifecycle, [switch]$Preview, [switch]$Graphics, [switch]$Dialogs, [int]$Payload=0, [int]$Saves=0, [switch]$Tags)
+
 $ErrorActionPreference = 'Stop'
-if ($StyleNodes -and !$RootScript) {throw 'Use -StyleNodes with -RootScript'}
-if ($Tags -and ($Mixed -or $Saves -lt 1)) { throw "Use -Tags with native -Saves" }
+if ($Tags -and $Saves -lt 1) { throw "Use -Tags with native -Saves" }
+
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
 
@@ -12,129 +13,8 @@ New-Item -Path $folder -ItemType Directory -Force | Out-Null
 $log = Join-Path $folder 'watch.log'
 $extra = ''
 $env:RUVUE_WATCH_AUDIT='1'
-$env:RUVUE_VM_AUDIT='1'
-if ($Pure -or $RootScript) { $env:RUVUE_INSTANCE_AUDIT='1' }
-if ($RootScript) {
-    if (!$Mixed -or $Saves -lt 1) {throw 'Specify an engine with -Mixed and a positive -Saves count'}
-    . (Join-Path $PSScriptRoot 'watch-root.ps1')
-    . New-RootFixture
-} elseif ($Modules) {
-    . (Join-Path $PSScriptRoot 'watch-modules.ps1')
-    . New-ModuleFixture
-} elseif ($Projection) {
-    if (!$Mixed) { throw 'Specify -Mixed quickjs or -Mixed v8' }
-    $extra = ' --engine ' + $Mixed
-    $source = Join-Path $folder 'App.rv'
-    $outer = '<template><window width="380px" height="320px"><Panel/></window></template><script lang="rust">use crate::views::Panel; #[derive(Default)] struct State { n:i32 }</script>'
-    $panel = @'
-<template><div><button @click="step">Step {{ n }}</button><button>History {{ history }}</button></div></template>
-<script setup lang="ts">
-const n = ref(0)
-const history = computed<string>((previous = "") => [previous, n.value].join("/"))
-function step() { n.value++ }
-</script>
-'@
-    $edit = Join-Path $folder 'Panel.rv'
-    if ($ScriptParent) {
-        [IO.File]::WriteAllText($edit, '<template><text>Native</text></template><script lang="rust">#[derive(Default)] struct State { n:i32 }</script>')
-        $edit = $source
-        $panel = $panel.Replace('<template><div>', '<template><window width="380px" height="320px"><div><Panel/>').Replace('</div></template>', '</div></window></template>').Replace('const n =', "import Panel from './Panel.rv'`nconst n =")
-    } else {
-        [IO.File]::WriteAllText($source, $outer)
-    }
-    [IO.File]::WriteAllText($edit, $panel)
-} elseif ($ModelBinding) {
-    if (!$Mixed) { throw 'Specify -Mixed quickjs or -Mixed v8' }
-    $extra = ' --engine ' + $Mixed
-    $source = Join-Path $folder 'App.rv'
-    $init = @'
-<template><window width="360px" height="260px"><Field label="Seed" :model-value="fixed"/></window></template>
-<script lang="rust">
-use crate::views::Field;
-struct State { fixed:String }
-fn init()->State { State { fixed:"B".into() } }
-</script>
-'@
-    [IO.File]::WriteAllText($source, $init)
-    $field = [IO.File]::ReadAllText((Join-Path $root 'apps/cli/tests/fixtures/rust/mixed/model-sync/Field.rv'))
-    [IO.File]::WriteAllText((Join-Path $folder 'Field.rv'), $field.Replace('{{ label }} {{ draft }}', '{{ label }} {{ mode }} {{ draft }}'))
-} elseif ($EventBinding) {
-    if (!$Mixed) { throw 'Specify -Mixed quickjs or -Mixed v8' }
-    $extra = ' --engine ' + $Mixed
-    $source = Join-Path $folder 'App.rv'
-    $init = @'
-<template><window width="360px" height="260px"><div>
-  <Sender @sent="record"/>
-  <button>Received {{ total }}</button>
-</div></window></template>
-<script lang="rust">
-use crate::views::Sender;
-#[derive(Default)]
-struct State { total: i32 }
-impl State { fn record(&mut self, n: i32) { self.total += n; } }
-</script>
-'@
-    [IO.File]::WriteAllText($source, $init)
-    [IO.File]::WriteAllText((Join-Path $folder 'Sender.rv'), @'
-<template><button @click="send">Send {{ count }}</button></template>
-<script setup lang="js">
-const emit = defineEmits(["sent"])
-const count = ref(0)
-function send() { count.value++; emit("sent", count.value) }
-</script>
-'@)
-} elseif ($Context) {
-    if (!$Mixed) { throw 'Specify -Mixed quickjs or -Mixed v8' }
-    $extra = ' --engine ' + $Mixed
-    $fixture = Join-Path $root 'apps/cli/tests/fixtures/rust/mixed/native-context'
-    $source = Join-Path $folder 'App.rv'
-    $init = [IO.File]::ReadAllText((Join-Path $fixture 'App.rv')).Replace('      <Reader/>','')
-    $reader = [IO.File]::ReadAllText((Join-Path $fixture 'Reader.rv')).Replace('<text>', '<button>').Replace('</text>', '</button>')
-    [IO.File]::WriteAllText($source, $init)
-    [IO.File]::WriteAllText((Join-Path $folder 'Reader.rv'), $reader)
-    foreach ($file in 'Native.rv','Panel.rv') {
-        Copy-Item -LiteralPath (Join-Path $fixture $file) -Destination $folder
-    }
-} elseif ($ScriptParent) {
-    if (!$Mixed) { throw 'Specify -Mixed quickjs or -Mixed v8' }
-    $extra = ' --engine ' + $Mixed
-    $fixture = Join-Path $root 'apps/cli/tests/fixtures/rust/mixed'
-    $source = Join-Path $folder 'App.rv'
-    $component = Join-Path $folder 'ClearField.rv'
-    $init = [IO.File]::ReadAllText((Join-Path $fixture 'App.rv')).Replace('<text>{{ caption }}</text>', '<button>{{ caption }}</button>')
-    $init=$init.Replace('<button>{{ caption }}','<button @click="advance">{{ caption }}').Replace('const previous', "const count = ref(0)`nfunction advance() { count.value++ }`nconst previous").Replace(' + previous.value',' + previous.value + "/" + count.value')
-    if ($Language -eq 'js') { $init=$init.Replace('lang="ts"','lang="js"').Replace('<string>','').Replace('value: string','value').Replace('computed(() => "Previous " + previous.value + "/" + count.value)','computed(() => String("Previous " + previous.value + "/" + count.value))').Replace('"x".repeat(4096)','"x"') }
-    $field = [IO.File]::ReadAllText((Join-Path $fixture 'ClearField.rv')).Replace('enum Emit', 'fn init() -> State { State { name: "Ada".into() } } enum Emit')
-    [IO.File]::WriteAllText($source, $init)
-    $field=$field.Replace('<text>Hello {{ name }}</text>','<button>Hello {{ name }}</button>')
-    [IO.File]::WriteAllText($component, $field)
-} elseif ($Mixed) {
-    $extra = ' --engine ' + $Mixed
-    $fixture = Join-Path $root 'apps/cli/tests/fixtures/rust/mixed/reverse'
-    $source = Join-Path $folder 'App.rv'
-    $component = Join-Path $folder 'Counter.rv'
-    $init = [IO.File]::ReadAllText((Join-Path $fixture 'App.rv')).Replace('<Counter label="Second"/>','')
-    if ($Pure) {
-        $init = $init -replace '(?s)<script lang="rust">.*', @"
-<script setup lang="$Language">
-import Counter from './Counter.rv'
-const label = ref("First")
-const visible = ref(true)
-function rename(){label.value="Changed"}
-function toggle(){visible.value=!visible.value}
-</script>
-"@
-    }
-    if ($Pure -and $Payload) {
-        $init=$init.Replace('</window>',('<text v-show="false">'+('z' * $Payload)+'</text></window>'))
-    }
-    $counter = [IO.File]::ReadAllText((Join-Path $fixture 'Counter.rv')).Replace('label:string','label?:string').Replace('defineProps<{label?:string}>()', 'withDefaults(defineProps<{label?:string}>(), {label:"Fallback"})')
-    [IO.File]::WriteAllText($source, $init)
-    if ($Language -eq 'js') {
-        $counter=$counter.Replace('lang="ts"','lang="js"').Replace('withDefaults(defineProps<{label?:string}>(), {label:"Fallback"})','defineProps({ label: { type:String, default:"Fallback" } })')
-    }
-    [IO.File]::WriteAllText($component,$counter)
-} elseif ($Lifecycle) {
+if ($Lifecycle) {
+
     $fixture = Join-Path $root 'apps/cli/tests/fixtures/rust/lifecycle'
     $source = Join-Path $folder 'App.rv'
     $init = [IO.File]::ReadAllText((Join-Path $fixture 'App.rv'))
@@ -271,7 +151,8 @@ function Wait-WatchMessage([string]$Pattern) {
 }
 
 $action=if ($Preview) { 'preview' } else { 'run' }
-$entry=if ($Modules -or $RootScript){' --manifest-path "'+(Join-Path $folder 'Cargo.toml')+'"'}else{' "'+$source+'"'}
+$entry=' "'+$source+'"'
+
 $cliProcess = Start-Process -FilePath (Resolve-Path -LiteralPath $Binary).Path -WindowStyle Hidden `
     -ArgumentList ($action + $entry + ' --watch' + $extra) -PassThru -RedirectStandardError $log
 $process = $null
@@ -295,15 +176,8 @@ try {
     $job.Attach($cliProcess)
     $job.Attach($process)
     $identity = Get-WatchIdentity
-    if ($RootScript) {
-        $before=$process.MainWindowHandle
-        Test-RootRevision
-        $final=if ($StyleNodes) {'Local CSS updates'} else {'Pure script root, external CSS and rollback'}
-    } elseif ($Modules) {
-        $before=$process.MainWindowHandle
-        Test-ModuleRevision
-        $final='Updated modules and recovered'
-    } elseif ($Saves -gt 0 -and !$Mixed) {
+    if ($Saves -gt 0) {
+
         $before=$process.MainWindowHandle
         $null=Wait-WatchControl 'Count 0'
         if ($Payload -gt 0) {
@@ -326,120 +200,6 @@ try {
         Invoke-WatchAction (Wait-WatchControl 'Increment')
         $null=Wait-WatchControl "Revision $Saves 1"
         $final="p50=$($sorted[[Math]::Ceiling($Saves*.5)-1]) p95=$p95 max=$($sorted[-1])"
-    } elseif ($Projection) {
-        $null = Wait-WatchControl 'History /0'
-        $before = $process.MainWindowHandle
-        [IO.File]::WriteAllText($edit, $panel.Replace('History {{ history }}', 'Hidden'))
-        Wait-WatchMessage 'applied view revision 1'
-        $null = Wait-WatchControl 'Hidden'
-        Invoke-WatchAction (Wait-WatchControl 'Step 0')
-        Invoke-WatchAction (Wait-WatchControl 'Step 1')
-        $null = Wait-WatchControl 'Step 2'
-        [IO.File]::WriteAllText($edit, $panel)
-        Wait-WatchMessage 'applied view revision 2'
-        $final = 'History /0/2'
-        $null = Wait-WatchControl $final
-    } elseif ($ModelBinding) {
-        $null = Wait-WatchControl 'Seed bound B'
-        $before = $process.MainWindowHandle
-        $local = $init.Replace(' :model-value="fixed"', '')
-        [IO.File]::WriteAllText($source, $local)
-        Wait-WatchMessage 'applied view revision 1'
-        Invoke-WatchAction (Wait-WatchControl 'Seed absent Z')
-        $null = Wait-WatchControl 'Seed absent Zxy'
-        [IO.File]::WriteAllText($source, $local.Replace('Seed','Local'))
-        Wait-WatchMessage 'applied view revision 2'
-        $null = Wait-WatchControl 'Local absent Zxy'
-        [IO.File]::WriteAllText($source, $init)
-        Wait-WatchMessage 'applied view revision 3'
-        $final = 'Seed bound B'
-        $null = Wait-WatchControl $final
-    } elseif ($EventBinding) {
-        Invoke-WatchAction (Wait-WatchControl 'Send 0')
-        $null = Wait-WatchControl 'Received 1'
-        $before = $process.MainWindowHandle
-        [IO.File]::WriteAllText($source, $init.Replace(' @sent="record"', ''))
-        Wait-WatchMessage 'applied view revision 1'
-        Invoke-WatchAction (Wait-WatchControl 'Send 1')
-        $null = Wait-WatchControl 'Send 2'
-        $null = Wait-WatchControl 'Received 1'
-        [IO.File]::WriteAllText($source, $init)
-        Wait-WatchMessage 'applied view revision 2'
-        Invoke-WatchAction (Wait-WatchControl 'Send 2')
-        $null = Wait-WatchControl 'Received 4'
-        $null = Wait-WatchControl 'Send 3'
-        $final = 'Send 3, Received 4'
-    } elseif ($Context) {
-        $null = Wait-WatchControl 'Inside normal'
-        $before = $process.MainWindowHandle
-        Invoke-WatchAction (Wait-WatchControl 'Change')
-        $null = Wait-WatchControl 'Local normal'
-        Invoke-WatchAction (Wait-WatchControl 'Rename')
-        $null = Wait-WatchControl 'Local bold'
-        $moved = $init.Replace('<Reader/><Native/></Panel>', '<Native/></Panel><Reader/>')
-        [IO.File]::WriteAllText($source, $moved)
-        $null = Wait-WatchControl 'Updated bold'
-        [IO.File]::WriteAllText($source, $init)
-        $null = Wait-WatchControl 'Local bold'
-        $final = 'Local bold'
-    } elseif ($ScriptParent) {
-        Invoke-WatchAction (Wait-WatchControl 'Clear')
-        $button = Wait-WatchControl 'Previous Ada/0'
-        $before = $process.MainWindowHandle
-        [IO.File]::WriteAllText($source, $init.Replace('{{ caption }}','Saved {{ caption }}'))
-        $null = Wait-WatchControl 'Saved Previous Ada/0'
-        $height = (Wait-WatchControl 'Clear').Current.BoundingRectangle.Height
-        [IO.File]::WriteAllText($component, $field.Replace('button { height: 32px;', 'button { height: 48px;'))
-        Wait-WatchMessage 'applied view revision 2'
-        $button = Wait-WatchControl 'Clear'
-        if ($button.Current.BoundingRectangle.Height -le $height) { throw 'Rust child CSS not applied' }
-        Invoke-WatchAction $button
-        Invoke-WatchAction (Wait-WatchControl 'Saved Previous /0')
-        $null=Wait-WatchControl 'Saved Previous /1'
-        $editor=(Wait-WatchControl 'Name').GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern)
-        $editor.SetValue('Grace')
-        # SetValue returns before worker publication. Observe the Rust field first.
-        $null=Wait-WatchControl 'Hello Grace'
-        foreach ($step in 5,1) {
-            $next=$init.Replace('count.value++',"count.value += $step")
-            [IO.File]::WriteAllText($source,$next)
-            $null=Wait-WatchControl 'Previous /0'
-            $expected=if ($step -eq 5){'Grace'}else{''}
-            if ($step -eq 5) { $null=Wait-WatchControl 'Hello Grace' }
-            Invoke-WatchAction (Wait-WatchControl 'Clear')
-            Invoke-WatchAction (Wait-WatchControl "Previous $expected/0")
-            $null=Wait-WatchControl "Previous $expected/$step"
-        }
-        $final = 'script parent 1-5-1'
-    } elseif ($Mixed) {
-        Invoke-WatchAction (Wait-WatchControl 'First 0')
-        $null = Wait-WatchControl 'First 1'
-        $before = $process.MainWindowHandle
-        Invoke-WatchAction (Wait-WatchControl 'Rename')
-        $button = Wait-WatchControl 'Changed 1'
-        $left = $button.Current.BoundingRectangle.Left
-        [IO.File]::WriteAllText($source, $init.Replace(':label="label"', ''))
-        $null = Wait-WatchControl 'Fallback 1'
-        $styled = $counter + "`n<style scoped>button { margin-left: 24px; }</style>"
-        [IO.File]::WriteAllText($component, $styled)
-        Wait-WatchMessage 'applied view revision 2'
-        $button = Wait-WatchControl 'Fallback 1'
-        if ($button.Current.BoundingRectangle.Left -le $left) { throw 'Mixed CSS not applied' }
-        [IO.File]::WriteAllText($component, $styled.Replace('count.value++','count.value += 5'))
-        Invoke-WatchAction (Wait-WatchControl 'Fallback 0')
-        $null = Wait-WatchControl 'Fallback 5'
-        [IO.File]::WriteAllText($component, $styled)
-        [IO.File]::WriteAllText($source, $init)
-        Invoke-WatchAction (Wait-WatchControl 'Changed 0')
-        $null = Wait-WatchControl 'Changed 1'
-        if ($Language -eq 'ts') {
-            [IO.File]::WriteAllText($component,$styled.Replace('advance() {','advance(): void {'))
-            Start-Sleep -Milliseconds 650
-            Invoke-WatchAction (Wait-WatchControl 'Changed 1')
-            $null=Wait-WatchControl 'Changed 2'
-        }
-        if (Select-String -LiteralPath $log -Pattern 'Restart|rejected|error|Expected' -Quiet) {throw "Rejected script edit in $log"}
-        $final = 'script 1-5-1'
     } elseif ($Lifecycle) {
         $null = Wait-WatchControl 'Root ready'
         $before = $process.MainWindowHandle
@@ -681,29 +441,6 @@ try {
         $null = Wait-WatchControl 'Double 4'
         $final = 'Current 2, Double 4'
     }
-    if ($Mixed -and !$RootScript -and $Saves -gt 0) {
-        $baseText,$file,$prefix=if($ScriptParent){$init,$source,'Previous /'}else{$styled,$component,'Changed '}
-        $measurements=foreach ($i in 2..($Saves+1)) {
-            $delta=if ($Pure) {2+(($i-2)%10)} else {$i}
-            $next=$baseText.Replace('count.value++',"count.value += $delta")
-            $timer.Restart()
-            [IO.File]::WriteAllText($file,$next)
-            Invoke-WatchAction (Wait-WatchControl "${prefix}0")
-            $null=Wait-WatchControl "$prefix$delta"
-            $process.Refresh()
-            $cliProcess.Refresh()
-            [pscustomobject]@{ revision=$i;ms=$timer.ElapsedMilliseconds;private=$process.PrivateMemorySize64;handles=$process.HandleCount;cli=$cliProcess.PrivateMemorySize64;rss=$process.WorkingSet64 }
-        }
-        $measurements | Export-Csv (Join-Path $folder 'samples.csv')
-        if ($Pure) {
-            Start-Sleep -Seconds 3
-            $process.Refresh()
-            $cliProcess.Refresh()
-            [pscustomobject]@{private=$process.PrivateMemorySize64;cli=$cliProcess.PrivateMemorySize64;handles=$process.HandleCount} | ConvertTo-Json | Set-Content (Join-Path $folder 'idle.json')
-        }
-        if (Select-String -LiteralPath $log -Pattern 'Restart|rejected|error|Expected|prior_refs=[1-9]' -Quiet) {throw "Rejected script or retained document in $log"}
-    }
-    if ($Mixed -and @(Select-String -LiteralPath $log -Pattern '^ruvue-vm create$').Count -ne 1) {throw "Unexpected VM creation count in $log"}
     $process.Refresh()
     if ($before -ne $process.MainWindowHandle) { throw 'Window replaced' }
     if ($identity -cne (Get-WatchIdentity)) { throw "Changed process, window, binary or compiler log: $identity -> $(Get-WatchIdentity)" }

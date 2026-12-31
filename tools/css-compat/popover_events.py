@@ -7,12 +7,7 @@ from native_hosts import NativeHosts
 cli, ruvis = (Path(arg).resolve() for arg in sys.argv[1:])
 out = Path(__file__).resolve().parents[2]/"target/css-popover-events"
 out.mkdir(parents=True,exist_ok=True)
-(out/"App.rv").write_text("""<script setup lang="ts">
-const message = ref("Log")
-function before(){message.value += " B"}
-function change(old,current){message.value += " " + old + "-" + current}
-function stop(){message.value += " X"}
-</script>
+(out/"App.rv").write_text("""<script lang="rust">struct State {message:String} fn init()->State {State{message:"Log".into()}} impl State {fn before(&mut self){self.message += " B";} fn change(&mut self, old:String,current:String){self.message.push_str(&format!(" {}-{}", old,current));} fn stop(&mut self){self.message += " X";}}</script>
 <template><window width="480px" height="320px">
 <button type="button" popovertarget="p" @click.prevent.once="stop()">Open</button>
 <section id="p" popover="auto" @beforetoggle.prevent.once="stop()" @beforetoggle="before()" @toggle="change($event.oldState,$event.newState)">

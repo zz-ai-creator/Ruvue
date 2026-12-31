@@ -14,7 +14,10 @@ with sync_playwright() as pw:
     for direction in ("ltr", "rtl"):
         suffix = "" if direction == "ltr" else "rtl"
         steps = json.loads(Path(__file__).with_name(f"radioorder{suffix}.json").read_bytes())
-        delegated = json.loads(Path(__file__).with_name("adapterorder.json").read_bytes())[-1]["assertVisible"]
+        log = steps[-1]["assertVisible"]
+        assert log.startswith("Log") and log.endswith("!") and len(log[3:-1]) % 2 == 0
+        values = [log[i:i+2] for i in range(3, len(log) - 1, 2)]
+        delegated = "Observed" + "".join(f"I{v}C{v}" for v in values) + "!"
         page = browser.new_page()
         page.set_content(f'<div role="radiogroup" dir="{direction}"></div><output>Log!</output><output id="events">Observed!</output>')
         page.evaluate("""()=>{

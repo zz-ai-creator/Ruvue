@@ -14,17 +14,42 @@ enum Source {
 
 /// Bind one source per live element. Some attaches, None releases the target.
 pub struct SurfaceSource {
-    source: Source,
+    resource: Arc<SurfaceResource>,
+    revision: std::sync::OnceLock<Arc<crate::graphics::Revision>>,
     intrinsic: Option<[f32; 2]>,
 }
+#[doc(hidden)]
+pub struct SurfaceResource {
+    source: Source,
+}
+impl std::ops::Deref for SurfaceSource {
+    type Target = SurfaceResource;
+    fn deref(&self) -> &Self::Target {
+        &self.resource
+    }
+}
 impl SurfaceSource {
-    pub fn window(callback: impl FnMut(Option<SurfaceTarget>) + Send + 'static) -> Self {
+    fn new(source: Source) -> Self {
         Self {
-            source: Source::Window(Mutex::new(Box::new(callback))),
+            resource: Arc::new(SurfaceResource { source }),
             intrinsic: None,
+            revision: Default::default(),
         }
     }
+    #[doc(hidden)]
+    pub fn publish(&self, port: &crate::graphics::GraphicsPort) -> String {
+        port.publish(self.revision.get_or_init(|| {
+            crate::graphics::Revision::new(crate::graphics::Frame::Surface {
+                resource: self.resource.clone(),
+                intrinsic: self.intrinsic,
+            })
+        }))
+    }
+    pub fn window(callback: impl FnMut(Option<SurfaceTarget>) + Send + 'static) -> Self {
+        Self::new(Source::Window(Mutex::new(Box::new(callback))))
+    }
     pub fn with_intrinsic_size(mut self, width: u32, height: u32) -> Self {
+        self.revision.take();
         self.intrinsic = Some([width as f32, height as f32]);
         self
     }
@@ -32,6 +57,8 @@ impl SurfaceSource {
     pub fn intrinsic(&self) -> Option<[f32; 2]> {
         self.intrinsic
     }
+}
+impl SurfaceResource {
     #[doc(hidden)]
     pub fn dispatch(&self, target: Option<SurfaceTarget>) {
         let Source::Window(callback) = &self.source else {
@@ -91,4 +118,48 @@ pub trait Presentation: Send + Sync {
     fn is_alive(&self) -> bool;
     fn host_to_source(&self, point: [f32; 2]) -> Option<[f32; 2]>;
     fn source_to_host(&self, point: [f32; 2]) -> Option<[f32; 2]>;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::graphics::{Frame, GraphicsPort};
+    #[test]
+    fn source_revisions_belong_to_the_publishing_host() {
+        let port = GraphicsPort::default();
+        let (first, writer) = SurfaceSource::bitmap();
+        let token = first.publish(&port);
+        assert_eq!(first.publish(&port), token);
+        assert!(GraphicsPort::default().resolve(&token).is_none());
+        let Some(Frame::Surface { resource, .. }) = port.resolve(&token) else {
+            panic!()
+        };
+        let reader = resource.subscribe(|| {}).unwrap();
+        assert!(resource.subscribe(|| {}).is_err());
+        drop(reader);
+        let next = resource.subscribe(|| {}).unwrap();
+        let second =
+            SurfaceSource::window(|target| assert!(target.is_none())).with_intrinsic_size(20, 10);
+        let other = second.publish(&port);
+        assert_ne!(token, other);
+        let Some(Frame::Surface {
+            resource: window,
+            intrinsic,
+        }) = port.resolve(&other)
+        else {
+            panic!()
+        };
+        assert_eq!(intrinsic, Some([20., 10.]));
+        window.dispatch(None);
+        assert!(!window.is_bitmap());
+        let mounted = port.surface(token.parse().unwrap()).unwrap();
+        drop(first);
+        assert!(port.resolve(&token).is_some());
+        drop(mounted);
+        assert!(port.resolve(&token).is_none());
+        assert!(writer.submit(1, 1, vec![0; 4]).is_ok());
+        drop(next);
+        drop(resource);
+        assert!(writer.submit(1, 1, vec![0; 4]).is_err());
+    }
 }

@@ -1,27 +1,28 @@
-<script setup lang="ts">
-import CountButton from './parts/CountButton.rv'
-const active = ref(false)
-const visible = ref(true)
-const mounted = ref(true)
-const n = ref(1)
-const rows = ref([{ id: "a", title: "Alpha" }, { id: "b", title: "Beta" }])
-const current = useTemplateRef("current")
-const counters = useTemplateRef("counters")
-const info = computed<string>(() => "Current " + (current.value?.count ?? "none"))
-const first = computed<string>(() => "First " + (counters.value?.[0]?.label ?? "none"))
-function removeFirst() { rows.value = rows.value.slice(1) }
-function reverse() { rows.value = [...rows.value].reverse() }
-function change(amount: number) { n.value += amount }
+<script lang="rust">
+use crate::views::CountButton;
+struct State {active:bool,visible:bool,live:bool,n:i32,rows:Vec<String>}
+struct Snapshot { count:i32 }
+struct Refs {current:Option<Snapshot>}
+fn init()->State {State{active:false,visible:true,live:true,n:1,rows:vec!["Alpha".into(),"Beta".into()]}}
+fn info(r:&Refs)->String{format!("Current {}",r.current.as_ref().map_or("none".into(),|v|v.count.to_string()))}
+fn first(s:&State)->String{format!("First {}",s.rows.first().map_or("none",String::as_str))}
+fn items(s:&State)->i32{s.rows.len() as i32}
+fn remove_first(s:&mut State){s.rows.remove(0);}
+fn reverse(s:&mut State){s.rows.reverse()}
+fn change(s:&mut State,n:i32){s.n+=n}
+fn appearance(s:&mut State){s.active=!s.active}
+fn visibility(s:&mut State){s.visible=!s.visible}
+fn toggle_mount(s:&mut State){s.live=!s.live}
 </script>
 <template>
   <window title="Bindings" width="680px" height="560px" class="page">
     <div class="row">
-      <div class="flexLayout" v-on:click="active = !active" aria-label="Appearance"><text>Appearance</text></div>
+      <div class="flexLayout" v-on:click="appearance()" aria-label="Appearance"><text>Appearance</text></div>
       <button class="flexLayout" @click="change(2)" v-bind:aria-label="'Add ' + n">Value {{ n }}</button>
-      <div class="flexLayout" @click="visible = !visible"><text>Visibility</text></div>
-      <div class="flexLayout" @click="mounted = !mounted"><text>Mount</text></div>
+      <div class="flexLayout" @click="visibility()"><text>Visibility</text></div>
+      <div class="flexLayout" @click="toggle_mount()"><text>Mount</text></div>
       <div class="flexLayout" @click="reverse()"><text>Reverse</text></div>
-      <div class="flexLayout" @click="removeFirst()"><text>Remove</text></div>
+      <div class="flexLayout" @click="remove_first()"><text>Remove</text></div>
     </div>
     <div class="flexLayout" aria-label="Meter" v-bind:class="['meter', { active }]"
       :style="[{ width: '90px', flexGrow: 0 }, { width: active ? (n * 40) + 'px' : '', backgroundColor: active ? '#206090' : null }]"/>
@@ -30,11 +31,11 @@ function change(amount: number) { n.value += amount }
       <text aria-label="Tint">Accent</text>
     </div>
     <div class="flexLayout">
-      <CountButton v-show="visible" v-if="mounted" :label="'Loc' + 'al'" ref="current"/>
+      <CountButton v-show="visible" v-if="live" :label="'Loc' + 'al'" ref="current"/>
     </div>
     <text>{{ info }}</text>
-    <text>{{ 'Items ' + (counters?.length ?? 0) }}</text>
-    <CountButton v-for="row in rows" :key="row.id" ref="counters" :label="row.title"/>
+    <text>{{ 'Items ' + items }}</text>
+    <CountButton v-for="row in rows" :key="row" :label="row"/>
     <text>{{ first }}</text>
     <text v-if="n > 1 && n < 10">Updated</text>
   </window>

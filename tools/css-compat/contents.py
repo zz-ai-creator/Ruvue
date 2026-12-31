@@ -28,10 +28,7 @@ section + button{width:60px}
                           "@supports (display:contents){.group,section{display:contents;width:300px;padding:20px;background:red}}")
     native = html.replace('class="group"', 'class="group" v-show="shown"').replace(
         '<button>Toggle', '<button @click="toggle()">Toggle')
-    source = """<script setup lang="ts">
-const shown=ref(true)
-function toggle(){shown.value=!shown.value}
-</script>""" + f'<template><window width="320px" height="180px">{native}</window></template><style>{css}</style>'
+    source = """<script lang="rust">struct State {shown:bool} fn init()->State {State{shown:true}} impl State {fn toggle(&mut self){self.shown=!self.shown;}}</script>""" + f'<template><window width="320px" height="180px">{native}</window></template><style>{css}</style>'
     (out / "App.rv").write_text(source, encoding="utf8")
     steps = []
     with page_for(browser, 320, 180) as page:

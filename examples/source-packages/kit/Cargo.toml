@@ -9,12 +9,15 @@ links = "ruvue_sample_kit"
 ruvue-build = { path = "../../../crates/ruvue-build" }
 
 [dependencies]
+ruvue-runtime = { path = "../../../crates/ruvue-runtime" }
 base = { package = "sample-base", path = "../base" }
 
 [package.metadata.ruvue]
 entry = "src/App.rv"
-modules = { options = "src/options.ts" }
 scenario = "smoke.json"
 
 [package.metadata.ruvue.styles]
 "theme.css" = "src/theme.css"
+
+[package.metadata.ruvue.components]
+Greeting = "src/Greeting.rv"

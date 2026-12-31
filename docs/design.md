@@ -2,7 +2,7 @@
 
 English · [Chinese (Simplified)](design.zh-CN.md)
 
-Ruvue defines native UI semantics for components, layout, properties, interaction and lifecycle. Vue-style templates and CSS Lite describe statically compiled UI. JavaScript executes user logic.
+Ruvue defines native UI semantics for components, layout, properties, interaction and lifecycle. Vue-style templates and CSS Lite describe statically compiled UI.
 
 Application requirements determine scope, priorities and acceptance criteria. Specify observable behavior first, prefer standard CSS and Vue semantics, then choose a Ruvis implementation. Document missing engine capabilities and diagnose unsupported inputs while preserving the intended semantics.
 
@@ -15,7 +15,7 @@ Application requirements determine scope, priorities and acceptance criteria. Sp
 1. Start with Vue 3 syntax and observable behavior for templates, component contracts, reactivity and lifecycle. Reuse an existing form whenever it expresses the requirement. Check defaults, ownership, timing, errors and cleanup before describing compatibility.
 2. Prefer standard CSS property names, values, units, inheritance and cascade. CSS Lite may implement a subset. Document unsupported cases and diagnose them at the source. A familiar name should carry its familiar meaning.
 3. Design controls around native behavior, accessibility and established component libraries. Agree on the implementation layer for a demonstrated gap before adding an extension.
-4. Keep native architecture independent. Ruvue compiles UI and coordinates bindings. Ruvis owns rendering and native interaction. The selected JS worker runs user logic. Expose host services through explicit modules. Vue syntax implies no dependency on Vue, a browser or a DOM.
+4. Keep native architecture independent. Ruvue compiles UI and coordinates bindings. Ruvis owns rendering and native interaction. Expose host services through explicit modules. Vue syntax implies no dependency on Vue, a browser or a DOM.
 5. Favor predictable code for authors and coding tools. Give each feature one recommended spelling, a runnable example, CLI capability information and an actionable diagnostic. Justify new syntax with a use case that existing forms cannot cover.
 
 Use the [language guide](language.md) for template, component and script syntax and the [CSS reference](reference/css.md) for declarations.
@@ -30,7 +30,7 @@ Investigate common causes even within tolerance. Fix property handling, cascade,
 
 Ruvue owns single-file components, Vue-style templates, CSS Lite, static UI compilation, modules, diagnostics, CLI, engine selection and reactive script synchronization. A UI backend translates that description for its target engine.
 
-Ruvis is a standalone Rust native UI engine. It owns windows, retained nodes, live properties, layout, fonts, drawing, events, IME, accessibility, animation and damage tracking. Ruvue passes the acceleration preference through `Scene::prefer_gpu(bool)` and checks `Stats::hardware_accelerated()`. Ruvis selects the graphics backend, manages device and driver access and reports whether hardware acceleration is active. Focus, pressed feedback, editing and scrolling run on the UI thread without waiting for JS.
+Ruvis is a standalone Rust native UI engine. It owns windows, retained nodes, live properties, layout, fonts, drawing, events, IME, accessibility, animation and damage tracking. Ruvue passes the acceleration preference through `Scene::prefer_gpu(bool)` and checks `Stats::hardware_accelerated()`. Ruvis selects the graphics backend, manages device and driver access and reports whether hardware acceleration is active.
 
 The Ruvis adapter resolves component contracts, emits native views and maps state and events to Ruvis handles.
 
@@ -38,13 +38,12 @@ The Ruvis adapter resolves component contracts, emits native views and maps stat
 
 Define types, access, timing, layout results and failure cases before choosing syntax. Use familiar Vue or CSS forms where they fit. Isolate platform extensions and imported native components. Reject unsupported constructs at the source location.
 
-Keep the compiler and runtime cores in pure Rust. Select the UI backend, script engine and renderer independently. Software rendering is the default. Measure GPU performance on the target hardware.
 
 ## References and optimization
 
 Script uses .value to separate references from reads and writes. Value positions in templates unwrap top-level references. A compiler optimization must preserve identity, permissions, evaluation count, ordering and effects. Preserve reference semantics when passing a handle across a boundary unless value semantics are provably equivalent.
 
-Portable UI expressions follow Ruvue rules. Script code follows the selected engine's supported JS semantics. Precision, range, string conversion and side effects can differ. Reject code outside the native contract in a native-only build.
+Portable UI expressions follow Ruvue rules. Precision, range, string conversion and side effects can differ. Reject code outside the native contract in a native-only build.
 
 ## Build and runtime roles
 
@@ -58,7 +57,6 @@ Portable UI expressions follow Ruvue rules. Script code follows the selected eng
                |                     |
         UI backend            optional host bindings
                |                     |
-           native UI          selected script engine
 ```
 
 The Rust toolchain owns template semantics, CSS mapping, checked representations, diagnostics and code generation. Reuse mature parsers where appropriate. Oxc parses script setup. The Vue compiler can provide comparison data. Normal builds do not require Node.js.
@@ -71,7 +69,7 @@ The Rust toolchain owns template semantics, CSS mapping, checked representations
 | Engine adapter | Translate engine-specific values, errors and callback handles at the host boundary. Keep each optional dependency isolated. |
 | Application and libraries | Provide business modules, resource ownership and platform services through explicit interfaces. |
 
-QuickJS or V8 runs user logic on a worker. Script-free applications run natively.
+Script-free applications run natively.
 
 ## CLI and project discovery
 
@@ -81,7 +79,7 @@ Optimize for correct first edits by AI coding tools. Measure first-pass correctn
 
 ## Native concepts and library boundaries
 
-Templates describe native views. Ruvue defines component contracts. Use CSS Lite for layout, props, events and models for interaction, and script functions for application logic. Import host services explicitly. For example, import timers from `ruvue/timers`. Ruvis schedules deadlines, the JS worker executes callbacks and unmounting cancels pending work. [Ruvue language and components](language.md)
+Templates describe native views. Ruvue defines component contracts. Use CSS Lite for layout, props, events and models for interaction, and script functions for application logic. Import host services explicitly. For example, import timers from `ruvue/timers`. [Ruvue language and components](language.md)
 
 ## Static compilation boundary
 
@@ -89,15 +87,15 @@ Static compilation determines structure, bindings and styles. Runtime changes up
 
 ### Execution and state ownership
 
-Ruvis owns editing and composition in Settings. Ruvue writes committed text to the model. Script computes derived state.
+Ruvis owns editing and composition in Settings. Ruvue writes committed text to the model. Rust computes derived state.
 
 ## Native integration
 
-The host selects a backend explicitly. An adapter registers application modules through the chosen engine's embedding API. Ruvue maintains the QuickJS adapter. Dynamic TypeScript transformation remains deferred.
+The native host calls Rust modules directly.
 
-For a synchronous module call, validate the arguments, invoke the Rust function, convert its return value or exception and update the relevant UI state. Keep application modules independently testable without a window. Component code should not depend on VM object layouts.
+For a synchronous module call, validate the arguments, invoke the Rust function, convert its return value or exception and update the relevant UI state. Keep application modules independently testable without a window.
 
-- Dispatch expensive work to worker threads. Deliver completion on the correct script thread and post UI mutations to the event loop.
+- Dispatch expensive work to worker threads. Deliver completion on the UI thread and post UI mutations to the event loop.
 - Give subscriptions, pending work and resource handles explicit owners. Prevent stale callbacks after unmount, report errors and make repeated disposal safe.
 - Ruvue coordinates native view bounds, input, visibility and teardown. A renderer owns frame data. Validate GPU sharing and composition with Ruvis.
 - Compare synchronous arguments, results and errors across future adapters. Exercise success, failure, repeated release and late completion for asynchronous resources.
@@ -106,7 +104,7 @@ For a synchronous module call, validate the arguments, invoke the Rust function,
 
 1. Classify every matrix entry as supported, pending, delegated or explicitly deferred. Separate native feasibility from verified compiler behavior.
 2. For each included capability, record a positive case, generated result, negative case and expected diagnostic. Compare types, permissions, update order, layout, models and events against application requirements and the corresponding Ruvis scene.
-3. Run the [regression suite](workspace.md) and the [interaction checklist](automation.md). Confirm the native build has no JS engine dependency. Independent engine availability is not a prerequisite.
+3. Run the [regression suite](workspace.md) and the [interaction checklist](automation.md). Independent engine availability is not a prerequisite.
 4. Resolve or document all outstanding items. Publish versions, coverage, limitations and evidence before freezing. Continue bug fixes, tools, diagnostics and optimization afterward. Review new semantics for compatibility and scope before adding them.
 
 [Images](images.md)

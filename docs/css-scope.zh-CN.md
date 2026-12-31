@@ -99,19 +99,17 @@ ruvue test crates/ruvue-backend-ruvis/examples/Styles.rv --backend ruvis --scena
 
 ## 验收
 
-每项新增能力都要覆盖正反编译用例，在 640 和 840 两种宽度检查 `tree`，在 1× 和 2× 对比 `render`，通过 `test` 回放相关交互。动态值比较 QuickJS 和 V8 的最终状态。明确诊断不支持的组合。
+每项新增能力都要覆盖正反编译用例，在 640 和 840 两种宽度检查 `tree`，在 1× 和 2× 对比 `render`，通过 `test` 回放相关交互。明确诊断不支持的组合。
 
 ### 键盘导航
 
 使用 `.action:focus:input-modality(keyboard)` 在窗口处于键盘导航模式时设置焦点元素的样式。Ruvue 扩展选择器 `.action:focus-visible:input-modality(keyboard)` 还要求匹配 `:focus-visible`。按下指针会退出键盘模式，即使同一元素仍匹配 `:focus-visible`。悬停和显式聚焦本身不改变导航模式。导航键可在焦点不变时恢复样式。请保留清晰可见的键盘焦点提示。
-
 
 直接通过 `<style src="...">` 引入的 CSS 遇到不支持的选择器分支、规则或声明时可局部恢复，警告输出到标准错误。内联样式和嵌套 `@import` 保持严格检查。参见[六库兼容目标、回归步骤与验收范围](../tools/css-compat/README.md)。
 
 静态工具类 `sm:px-8` 可匹配 CSS 转义选择器 `.sm\:px-8`。通过 `:data-theme="dark ? 'dark' : 'light'"` 可在运行时切换样式表中的属性等值规则。Ruvis 的实线外描边紧贴边框，尚不支持正偏移。直接引入外部 CSS 时会警告并跳过正偏移声明，严格模式会报错。两种路径均不生成补偿阴影。
 
 水平书写模式下，逻辑内外边距在变量替换后按计算出的方向映射到物理边。双颜色 `color-mix()` 支持 sRGB、线性 sRGB、OKLab 和默认短色相路径的 OKLCH。详见[已知差异和复现步骤](../tools/css-compat/DIFFERENCES.md)。
-
 
 ## 解析、计算与原生交互的支持边界
 

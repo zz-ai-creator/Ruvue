@@ -1,11 +1,16 @@
-<script setup lang="ts">
-import { make, preview, publish } from "./frames.rs"
-
-const feed = make()
-const picture = preview(feed)
-const visible = ref(true)
-function replace() { publish(feed) }
-function toggle() { visible.value = !visible.value }
+<script lang="rust">
+use ruvue_runtime::surface::SurfaceSource;
+use ruvue_runtime::surface::BitmapWriter;
+struct State {picture:SurfaceSource,writer:BitmapWriter,visible:bool}
+fn init()->State {
+ let (picture,writer)=SurfaceSource::bitmap();
+ writer.submit(64,36,[16,128,192,255].repeat(64*36)).unwrap();
+ State{picture,writer,visible:true}
+}
+impl State {
+ fn replace(&mut self){self.writer.submit(32,32,[255,0,0,128].repeat(32*32)).unwrap();}
+ fn toggle(&mut self){self.visible=!self.visible;}
+}
 </script>
 
 <template>
@@ -15,8 +20,8 @@ function toggle() { visible.value = !visible.value }
       <div class="overlay" />
     </div>
     <div class="bar">
-      <button @click="replace">Publish</button>
-      <button @click="toggle">Toggle</button>
+      <button @click="replace()">Publish</button>
+      <button @click="toggle()">Toggle</button>
     </div>
   </window>
 </template>

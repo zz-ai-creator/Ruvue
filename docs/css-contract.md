@@ -13,7 +13,7 @@ Check the [declaration matrix](reference/css.md) for accepted inputs and the [CS
 
 Track parsing, cascade, layout, paint, interaction and browser comparison separately. A clean compile or a single accepted value proves none of the later stages. A comparison within tolerance does not imply pixel identity. A renderer capability is a prerequisite, never a substitute for a behavior test.
 
-Use the same computed values and logical ancestry across Rust, JavaScript, TypeScript and both execution paths. A detached overlay retains its logical event target. Changes to a class, state or theme must remove stale effects. Host code and RVUI use the current contract only.
+A detached overlay retains its logical event target. Changes to a class, state or theme must remove stale effects. Host code and RVUI use the current contract only.
 
 ## Change policy
 

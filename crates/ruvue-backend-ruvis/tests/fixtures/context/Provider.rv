@@ -1,18 +1,8 @@
-<script setup lang="ts">
-const props = defineProps<{ name: string }>()
-const count = ref(0)
-const members = computed<string>(() => props.name + ' members ' + count.value)
-function register() { count.value++ }
-function unregister() { count.value-- }
-const selected = defineModel<string>()
-const cleanup = inject(Symbol.for('cleanup'))
-const parentChoice = inject('choice')
-function select() { selected.value = props.name + ' checked' }
-provide('choice', { selected, select, props, register, unregister })
-if (inject('choice') !== parentChoice) throw Error('A provider should not shadow its own parent')
-onUnmounted(() => cleanup('[' + props.name + ']'))
+<script lang="rust">
+struct Props {name:String}
+fn provide_choice(p:&Props)->String{p.name.clone()}
 </script>
-<template><div class="flexLayout"><text :text="members"/><slot/></div></template>
+<template><div class="flexLayout"><text>Provider {{ name }}</text><slot/></div></template>
 
 <style scoped>
 .flexLayout { display: flex; }

@@ -1,8 +1,8 @@
-<script setup lang="ts">
-const props = defineProps<{ title: string }>()
-const emit = defineEmits<{ picked: [string] }>()
-function pick() { emit('picked', ' selected') }
+<script lang="rust">
+struct Props {title:String}
+enum Emit {Picked(String)}
+fn pick()->Emit { Emit::Picked(" selected".into()) }
 </script>
 <template>
-  <div :aria-label="title" @click="pick"><text>{{ title }}</text></div>
+  <div :aria-label="title" @click="pick()"><text>{{ title }}</text></div>
 </template>

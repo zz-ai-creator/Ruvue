@@ -1,4 +1,4 @@
-"""Run the same script-host contract in Rust, TypeScript and JavaScript."""
+"""Run native Rust host contracts and check each scenario action."""
 from pathlib import Path
 import json
 import subprocess
@@ -59,24 +59,11 @@ with tempfile.TemporaryDirectory() as folder:
         }
     }
     </script>"""
-    script = """<script setup lang="ts">
-    import {document} from "ruvue/host"
-    const status=ref("")
-    function check(){
-        const empty=document.getElementById("empty"), child=document.getElementById("child")
-        if(empty.children.length===0 && empty.querySelectorAll("*").length===0
-           && child.childElementCount===0 && child.parentElement.children.length===2
-           && child.parentElement.localName==="details"
-           && document.querySelectorAll("details > button").length===1
-           && child.previousElementSibling.localName==="summary")status.value="passed"
-    }
-    </script>"""
     scenario=path / "probe.json"
     scenario.write_text('[{"click":"Probe"},{"assertVisible":"passed"}]',encoding="utf8")
-    for engine in ("native","quickjs","v8"):
-        entry=path / "ElementTree.rv"
-        entry.write_text(markup + (native if engine=="native" else script),encoding="utf8")
-        exercise(entry,engine,scenario)
+    entry = path / "ElementTree.rv"
+    entry.write_text(markup + native, encoding="utf8")
+    exercise(entry, "native", scenario)
 
     # A generated CSS box cannot own a pointer hit. The native viewport
     # still owns the window's key listener when CSS inserts html/body.
@@ -95,39 +82,22 @@ with tempfile.TemporaryDirectory() as folder:
         fn key(&mut self,code:String){self.message=code}
     }
     </script>"""
-    event_script="""<script setup lang="ts">
-    const message=ref("")
-    function hit(){message.value="owner"}
-    function key(code:string){message.value=code}
-    </script>"""
     scenario.write_text(json.dumps([
         {"pointerDown":[20,20]},{"pointerUp":[20,20]},{"assertVisible":"Log owner"},
         {"focus":"Test"},{"keyEdge":{"key":"A","code":"KeyA","pressed":True,"shift":True}},
         {"assertVisible":"Log KeyA"}]),encoding="utf8")
-    for engine in ("native","quickjs","v8"):
-        entry=path / "ElementEvents.rv"
-        entry.write_text(event_markup+(event_rust if engine=="native" else event_script),encoding="utf8")
-        exercise(entry,engine,scenario)
+    entry = path / "ElementEvents.rv"
+    entry.write_text(event_markup + event_rust, encoding="utf8")
+    exercise(entry, "native", scenario)
 
 cap = run("capabilities")
-assert cap["scriptHost"]["window"]["returns"] == "queued"
-types = (example.parents[1] / "types/ruvue.d.ts").read_text(encoding="utf-8")
-dispatch = (example.parents[1] / "types/dispatch.d.ts").read_text(encoding="utf-8")
-assert cap["scriptHost"]["scriptDispatch"]["constructors"] == ["Event","CustomEvent"]
-for mod in ("ruvue/host", "ruvue/timers"):
-    for name in cap["modules"][mod]:
-        if mod == "ruvue/host" and name in ("Event", "CustomEvent"):
-            assert f"export class {name}" in dispatch, name
-        else:
-            assert name in types, name
+assert cap["nativeHost"]["window"]["returns"] == "queued"
 exercise(example / "App.rv", "native", example / "smoke.json")
 exercise(example / "Drawing.rv", "native", example / "drawing.json")
 exercise(example / "Scoped.rv", "native", example / "scoped.json")
 fixtures = example.parents[1] / "apps/cli/tests/fixtures"
 exercise(fixtures / "WebReady.rv","native",fixtures / "web-frame.json")
-for engine in ("quickjs","v8"):
-    exercise(fixtures / "WebFrame.rv",engine,fixtures / "web-frame.json")
-    exercise(fixtures / "NestedReveal.rv",engine,fixtures / "nested-reveal.json")
+exercise(fixtures / "NestedReveal.rv", "native", fixtures / "nested-reveal.json")
 for scale in ("1","2"):
     checked = run("test", fixtures / "CollectionEdges.rv", "--engine", "native", "--scale", scale,
                   "--scenario", fixtures / "collection-edges.json")
@@ -136,30 +106,18 @@ for scale in ("1","2"):
 exercise(example / "Collections.rv", "native", example / "collections.json")
 exercise(example / "Rows.rv", "native", example / "rows.json")
 with tempfile.TemporaryDirectory() as temp:
-    component = (fixtures / "WebFrame.rv").read_text(encoding="utf-8")
-    (Path(temp) / "Panel.rv").write_text(component.replace('<window title="Frame contracts" width="320px" height="240px">','<div>').replace('</window>', '</div>'),encoding="utf-8")
-    mixed = Path(temp) / "Mixed.rv"
-    mixed.write_text('''<template><window width="320px" height="240px"><Panel/></window></template>
+    component = (fixtures / "WebReady.rv").read_text(encoding="utf-8")
+    (Path(temp) / "Panel.rv").write_text(component.replace('<window title="Web readiness" width="320px" height="240px">','<div>').replace('</window>', '</div>'),encoding="utf-8")
+    composed = Path(temp) / "Composed.rv"
+    composed.write_text('''<template><window width="320px" height="240px"><Panel/></window></template>
 <script lang="rust">
 use crate::views::Panel;
 #[derive(Default)]
 struct State {}
 </script>''',encoding="utf-8")
-    for engine in ("quickjs","v8"):
-        exercise(mixed,engine,fixtures / "web-frame.json")
-    js = Path(temp) / "JavaScript.rv"
-    ts = example / "Script.rv"
-    js.write_text(ts.read_text(encoding="utf-8").replace('lang="ts"', 'lang="js"'), encoding="utf-8")
-    for engine in ("quickjs", "v8"):
-        exercise(fixtures / "EventIdentity.rv", engine, fixtures / "event-identity.json")
-        exercise(example / "Limits.rv", engine, example / "limits.json")
-        for name, scenario in (("CollectionsScript", "collections"), ("ScopedScript", "scoped"), ("Inspect", "inspect")):
-            source = example / (name + ".rv")
-            converted = Path(temp) / (name + ".rv")
-            converted.write_text(source.read_text(encoding="utf-8").replace('lang="ts"', 'lang="js"'), encoding="utf-8")
-            for script in (source, converted):
-                exercise(script, engine, example / (scenario + ".json"))
-        steps = exercise(example / "Controlled.rv", engine, example / "controlled.json")
-        assert steps[-1]["semantics"]["value"] == "Ada", steps
-        for path in (ts, js):
-            exercise(path, engine, example / "smoke.json")
+    exercise(composed, "native", fixtures / "web-frame.json")
+exercise(fixtures / "EventIdentity.rv", "native", fixtures / "event-identity.json")
+for name in ("Limits", "Inspect"):
+    exercise(example / (name + ".rv"), "native", example / (name.lower() + ".json"))
+steps = exercise(example / "Controlled.rv", "native", example / "controlled.json")
+assert steps[-1]["semantics"]["value"] == "Ada", steps

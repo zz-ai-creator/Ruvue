@@ -1,6 +1,6 @@
 // Opt-in desktop workload for examples/rust-workbench/timeline.
 // Only accept the presentation carrying the expected clip after each move.
-#[cfg(feature = "script")]
+#[cfg(feature = "native-view")]
 mod desktop_probe {
     use super::*;
     use serde_json::json;

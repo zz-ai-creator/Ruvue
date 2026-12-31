@@ -42,14 +42,14 @@ def compare(baseline, run, labels=None):
         raise ValueError("Expected a complete batch seal")
     names = set(report["inputs"])
     scripts = {k for k, v in report["inputs"].items() if v["behavior"] == "script"}
-    if set(report["generated"]["inputs"]) != names or set(report["quickjs"]["inputs"]) != scripts:
+    if set(report["generated"]["inputs"]) != names:
         raise ValueError("Inconsistent engine coverage")
     grouped = {}
     for key, info in report["inputs"].items():
         group = key.partition("/")[0]
         grouped.setdefault(group, Counter())[workload(run / key, info)] += 1
         steps = json.loads((run / key / "steps.json").read_bytes())
-        for suite in [report, report["generated"]] + ([report["quickjs"]] if key in scripts else []):
+        for suite in [report, report["generated"]]:
             verify_actions({"steps": suite["inputs"][key]["results"]}, steps)
     if set(grouped) != set(contracts):
         raise ValueError("Incomplete comparison")

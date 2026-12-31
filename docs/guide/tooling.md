@@ -22,14 +22,14 @@ Use `check --strict --json` to return a nonzero exit status on reported layout (
 
 [CLI manual](../cli.md) · [Agent instructions](../../AGENTS.md) · [Reference maintenance](../development/reference.md)
 
-## Choose the contract by engine
+## Query the native contract
 
-This query reads the checked-in snapshot. The top-level `directives` inventory has six entries. For a Rust component query all ten entries in `rustView.directives`, including conditional siblings, text and slots. Use `rustView.scriptAdapter` for mixed boundaries. Check a TS or JS entry with its chosen engine before reusing a Rust example.
+This query reads the checked-in snapshot. The top-level `directives` inventory has six entries. For a Rust component query all ten entries in `rustView.directives`, including conditional siblings, text and slots.
 
 ```sh
 python tools/doc_query.py native input --property display
-python tools/doc_query.py quickjs button
-python tools/doc_query.py v8 select
+python tools/doc_query.py native button
+python tools/doc_query.py native select
 ```
 
 Read required attributes, model types, events in the attribute list, defaults and limitations. An empty CSS sample list means untested for this pair. A warning may skip a declaration. Verify computed style and geometry in the scenario, then compare rendered pixels independently. Preserve the source library and failures. See the [tag reference](../reference/elements.md), [CSS probes](../reference/css.md) and [library measurements](../compatibility/libraries.md).
@@ -61,7 +61,7 @@ Start with `ruvue capabilities --json` from the matching CLI. A browser comparis
 | HTML attribute or Vue directive rejected | Check the [element](../reference/elements.md), then the [template rules](templates.md) and `rustView` for the language. Check declared props and root fallthrough on components. |
 | CSS loads but looks wrong | Check the [declaration matrix](../reference/css.md), [value limits](../css-scope.md), selector, cascade, inheritance and layout. Successful import alone cannot establish visual parity. |
 | Click ignored or cancellation ineffective | Check the [event interface](../reference/events.md), handler signature, disabled state and propagation phase. A notification received after dispatch cannot undo the action. |
-| Element or geometry missing | Distinguish an unmounted node, an empty query and layout that has not arrived. Check [Web API timing](../script-api.md) and engine support. |
+| Element or geometry missing | Distinguish an unmounted node, an empty query and layout that has not arrived. Check [Web API timing](../web-api.md) and engine support. |
 | Saving has no visible effect | Confirm `--watch`, then check [reload diagnostics](reload.md) and the host fingerprint before restarting. |
 
 ### Running multiple scenarios

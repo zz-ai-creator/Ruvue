@@ -1,8 +1,8 @@
-# Rust components and script hosts
+# Rust components and native hosts
 
 [简体中文](rust-first.zh-CN.md) · [Workspace](workspace.md)
 
-Start with [the counter](../examples/rust-counter/Counter.rv). The template reads fields and getters. Rust actions update state. A pure Rust component runs without a JavaScript VM. For a Cargo project using prepared views, run `ruvue prepare` before Cargo and repeat after changing the source.
+Start with [the counter](../examples/rust-counter/Counter.rv). The template reads fields and getters. Rust actions update state. For a Cargo project using prepared views, run `ruvue prepare` before Cargo and repeat after changing the source.
 
 ## What changes at runtime
 
@@ -14,4 +14,4 @@ On an element, a method reference receives an event. Use `@click="increment()"` 
 
 ## Choosing a host
 
-QuickJS and V8 run JS or erasable TypeScript on a worker. Before mixing components, check `rustView.scriptAdapter` in [the capability manifest](reference/capabilities.json). See [Rust views](native-views.md) for supported values and [the host API](guide/script-host.md) for asynchronous commands. Check each API's timing before reading geometry after a state change.
+See [Rust views](native-views.md) for supported values and [the host API](guide/native-host.md) for asynchronous commands. Check each API's timing before reading geometry after a state change.

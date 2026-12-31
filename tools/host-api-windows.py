@@ -28,14 +28,6 @@ fn activate(state: &mut State, tasks: &mut Tasks<State>) {
 }
 </script>
 """
-ts = """<script setup lang="ts">
-import { currentWindow } from "ruvue/host"
-function activate() {
-  currentWindow({ resize: [400, 240] })
-  currentWindow({ title: "Window confirmed" })
-}
-</script>
-"""
 
 
 def probe(exe, name="Window probe", expected="Window confirmed", logical=(400, 240), buttons=None, titles=None):
@@ -113,10 +105,11 @@ $node.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
 
 with tempfile.TemporaryDirectory() as directory:
     buttons = ("Play", "Pause", "Inspect")
-    for engine in ("native", "quickjs", "v8"):
+    for engine in ("native",):
+
         if "--collections" in sys.argv:
             folder = Path("examples/host-api")
-            src = folder / ("Collections.rv" if engine == "native" else "CollectionsScript.rv")
+            src = folder / "Collections.rv"
             text = src.read_text(encoding="utf8")
             if engine == "native":
                 text = text.replace('d["ns"]["layout"].is_number()', 'd["ns"]["layout"].is_number() && d["ns"]["present"].is_number()')
@@ -125,13 +118,6 @@ with tempfile.TemporaryDirectory() as directory:
                     at = text.index("\n    }", text.index(marker))
                     value = "self.status.clone()" if title is None else json.dumps(title)+".into()"
                     text = text[:at]+"\n        h.window(app::Window::Title("+value+"));"+text[at:]
-            else:
-                text = text.replace("import { elements", "import { currentWindow, elements")
-                text = text.replace("d.value.frame>0", "d.value.frame>0 && typeof d.value.ns.present===\"number\"")
-                for name, title in (("populate","Loaded"),("locate","Located"),("inspect","Inspected"),("report",None)):
-                    at = text.index("\n}", text.index("function "+name+"()"))
-                    value = "status.value" if title is None else json.dumps(title)
-                    text = text[:at]+"\n  currentWindow({title:"+value+"})"+text[at:]
             app = Path(directory) / "CollectionProbe.rv"
             app.write_text(text, encoding="utf8")
             result = json.loads(subprocess.check_output([cli, "build", app, "--engine", engine, "--json"]))
@@ -141,7 +127,7 @@ with tempfile.TemporaryDirectory() as directory:
             continue
         if "--studio" not in sys.argv:
             app = Path(directory) / "App.rv"
-            app.write_text(template + (rust if engine == "native" else ts), encoding="utf-8")
+            app.write_text(template + rust, encoding="utf-8")
             output = subprocess.check_output([cli, "build", app, "--engine", engine, "--json"])
             print(engine, probe(json.loads(output)["executable"]))
 
@@ -152,19 +138,11 @@ with tempfile.TemporaryDirectory() as directory:
             text = (source / "Studio.rv").read_text(encoding="utf-8").replace(
                 'e[0]["kind"].as_str().unwrap_or_default());',
                 'e[0]["kind"].as_str().unwrap_or("none")); h.window(app::Window::Title(self.status.clone()));')
-        else:
-            text = (source / "StudioScript.rv").read_text(encoding="utf-8").replace(
-                "import { elements", "import { currentWindow, elements").replace(
-                'e.value[0]?.kind].join("/")',
-                'e.value[0]?.kind || "none"].join("/"); currentWindow({title:status.value})')
         # Synchronize each real activation before advancing to the next focus target.
         for action, title in (("start", "Playing"), ("sample", "Paused")):
             if engine == "native":
                 marker = "fn " + action + "(&mut self, tasks: &mut Tasks<Self>) {"
                 command = 'tasks.host().window(app::Window::Title("' + title + '".into()));'
-            else:
-                marker = "function " + action + "() {"
-                command = 'currentWindow({title:"' + title + '"})'
             assert marker in text, marker
             text = text.replace(marker, marker + "\n    " + command)
         app = Path(directory) / "Studio.rv"

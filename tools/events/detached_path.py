@@ -7,7 +7,7 @@ from boundary import OUT, VUE, sync_playwright
 
 def run(browser, vue):
     page = browser.new_page()
-    source = Path(__file__).with_name("DetachedPathJS.rv").read_text(encoding="utf8")
+    source = Path(__file__).with_name("DetachedPath.browser.html").read_text(encoding="utf8")
     setup = source.split("</script>")[0].split(">", 1)[1]
     template = source.split("<template>")[1].split("</template>")[0]
     style = source.split("<style>")[1].split("</style>")[0]

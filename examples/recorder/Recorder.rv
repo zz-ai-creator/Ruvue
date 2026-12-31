@@ -1,42 +1,45 @@
-<script setup>
-import Confirm from './Confirm.rv'
-import { setInterval, clearInterval } from 'ruvue/timers'
-let clock
-const info = ref(false)
-function openDetails() { info.value = true }
-function closeDetails() { info.value = false }
-const running = ref(false)
-const ticks = ref(0)
-const elapsed = computed<string>(() => ticks.value + (ticks.value === 1 ? ' second' : ' seconds'))
-const status = computed<string>(() => running.value ? "Running" : "Paused")
-const action = computed<string>(() => running.value ? "Pause" : "Start")
-function tick() { if (running.value) ticks.value++ }
-function toggle() {
-  running.value = !running.value
-  if (running.value) clock = setInterval(tick, 1000)
-  else clearInterval(clock)
+<script lang="rust">
+use crate::views::Confirm;
+#[derive(Default)]
+struct State { info: bool, running: bool, ticks: u64 }
+impl State {
+    fn show_details(&mut self) { self.info = true }
+    fn close_details(&mut self) { self.info = false }
+    fn elapsed(&self) -> String {
+        format!("{} second{}", self.ticks, if self.ticks == 1 { "" } else { "s" })
+    }
+    fn status(&self) -> String { if self.running { "Running" } else { "Paused" }.into() }
+    fn action(&self) -> String { if self.running { "Pause" } else { "Start" }.into() }
+    fn toggle(&mut self, tasks: &mut Tasks<Self>) {
+        self.running = !self.running;
+        if self.running {
+            tasks.every("clock", 1000, |s| s.ticks += 1).unwrap();
+        } else {
+            tasks.cancel("clock");
+        }
+    }
+    fn reset(&mut self) { self.ticks = 0 }
 }
-function reset() { ticks.value = 0 }
 </script>
 <template>
   <window title="Ruvue Recorder" width="540px" height="364px" class="app">
     <div class="card">
       <div class="header">
         <text class="title">Session timer</text>
-        <div class="secondary flexLayout" @click="openDetails" accessible-label="Details"><text>Details</text></div>
+        <div class="secondary flexLayout" @click="show_details()" accessible-label="Details"><text>Details</text></div>
       </div>
       <text class="time">{{ elapsed }}</text>
       <text class="status">{{ status }}</text>
       <div class="row">
-        <div class="primary flexLayout" @click="toggle" accessible-label="Start or pause"><text>{{ action }}</text></div>
-        <div class="secondary flexLayout" @click="reset" accessible-label="Reset"><text>Reset</text></div>
+        <div class="primary flexLayout" @click="toggle()" accessible-label="Start or pause"><text>{{ action }}</text></div>
+        <div class="secondary flexLayout" @click="reset()" accessible-label="Reset"><text>Reset</text></div>
       </div>
     </div>
     <dialog v-model="info" width="312px" height="158px" class="overlay">
       <div class="details">
         <text class="heading">Session details</text>
         <text>Elapsed time excludes pauses.</text>
-        <Confirm @accepted="closeDetails"/>
+        <Confirm @accepted="close_details()"/>
       </div>
     </dialog>
   </window>

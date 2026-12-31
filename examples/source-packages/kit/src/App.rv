@@ -1,5 +1,7 @@
-<script setup>
-import Greeting from "@/Greeting.rv"
+<script lang="rust">
+use crate::views::Greeting;
+#[derive(Default)]
+struct State {}
 </script>
 
 <template>

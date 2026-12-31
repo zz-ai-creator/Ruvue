@@ -7,11 +7,7 @@ from native_hosts import NativeHosts
 cli, ruvis = (Path(arg).resolve() for arg in sys.argv[1:])
 out = Path(__file__).resolve().parents[2]/"target/css-details-events"
 out.mkdir(parents=True,exist_ok=True)
-(out/"App.rv").write_text("""<script setup lang="ts">
-const log = ref("Log")
-function record(){log.value += " S"}
-function child(){log.value += " C"}
-</script>
+(out/"App.rv").write_text("""<script lang="rust">struct State {log:String} fn init()->State {State{log:"Log".into()}} impl State {fn record(&mut self){self.log += " S";} fn child(&mut self){self.log += " C";}}</script>
 <template><window width="320px" height="240px">
 <details open @pointerdown.self="record()"><summary>Toggle</summary><button @pointerdown="child()">Child</button></details>
 <text>{{ log }}</text></window></template>

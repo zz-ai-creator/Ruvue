@@ -5,8 +5,11 @@ edition = "2024"
 publish = false
 links = "ruvue_sample_base"
 
-[package.metadata.ruvue]
-exports = "src/index.ts"
-
 [build-dependencies]
 ruvue-build = { path = "../../../crates/ruvue-build" }
+
+[package.metadata.ruvue.components]
+Caption = "src/Caption.rv"
+
+[dependencies]
+ruvue-runtime = { path = "../../../crates/ruvue-runtime" }

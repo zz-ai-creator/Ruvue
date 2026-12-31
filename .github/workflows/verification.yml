@@ -93,10 +93,6 @@ jobs:
           "RUVIS_PATH=$((Resolve-Path vendor/ruvis).Path)" >> $env:GITHUB_ENV
           "RUVUE_DEV_ROOT=$PWD" >> $env:GITHUB_ENV
           python -m pip install pillow playwright psutil
-      - if: contains(fromJSON(env.PLAN).domains, 'web')
-        run: |
-          "RUVUE_TSC_JS=$env:RUNNER_TEMP/contract/node_modules/typescript/lib/tsc.js" >> $env:GITHUB_ENV
-          npm install --prefix "$env:RUNNER_TEMP/contract" --no-audit --no-fund --ignore-scripts typescript@5.9.3
       - if: contains(fromJSON(env.PLAN).domains, 'css')
         working-directory: tools/css-compat
         run: npm ci --no-audit --no-fund
@@ -108,14 +104,12 @@ jobs:
           name: verify-affected
           path: |
             target/verification/*.json
-            target/wpt/report-*.json
             target/wpt/css/
             target/wpt/canvas-scene/
             target/web-trend/history.json
             target/wpt/trend.md
             target/wpt/scene.json
             target/wpt/watch.json
-            target/wpt/commands.json
             target/wpt/pixels.json
             target/css-parity/report.json
             target/css-parity/*.png
@@ -334,14 +328,12 @@ jobs:
           if-no-files-found: warn
           path: |
             target/part/report.json
-            target/wpt/report-*.json
             target/wpt/css/
             target/wpt/canvas-scene/
             target/web-trend/history.json
             target/wpt/trend.md
             target/wpt/scene.json
             target/wpt/watch.json
-            target/wpt/commands.json
             target/wpt/pixels.json
             target/css-seal/desktop.json
             target/css-seal/timings.jsonl
@@ -361,7 +353,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        unit: [preview, scripts, rust-0, rust-1, rust-2, rust-3, rust-4, rust-5, rust-6]
+        unit: [preview, static, rust-0, rust-1, rust-2, rust-3, rust-4, rust-5, rust-6]
     runs-on: windows-2025
     timeout-minutes: 240
     env:
@@ -640,7 +632,7 @@ jobs:
       - name: Compare paragraph wrapping against Chrome
         if: ${{ !cancelled() && steps.cli.outcome == 'success' }}
         run: python tools/css-compat/run_paragraphs.py target/debug/ruvue.exe --browser "$env:ProgramFiles/Google/Chrome/Application/chrome.exe"
-      - name: Build instrumented Rust and QuickJS Inspector hosts
+      - name: Build instrumented Rust Inspector hosts
         if: ${{ !cancelled() && steps.cli.outcome == 'success' }}
         env:
           RUVUE_INSPECTOR_BUILD: '1'
@@ -652,8 +644,6 @@ jobs:
             Set-Content target/live/Window.rv -Encoding utf8NoBOM
           target/debug/ruvue.exe build target/live/Window.rv --engine native --json >target/live/build.json
           if ($LASTEXITCODE) { throw 'Inspector Rust build failed' }
-          target/debug/ruvue.exe build examples/counter/Counter.rv --engine quickjs --json >target/live/ts.json
-          if ($LASTEXITCODE) { throw 'Inspector QuickJS build failed' }
           python tools/verify_ci.py inspector target/live
       - name: Exercise Chrome and host reuse and corruption fallback
         if: github.ref == 'refs/heads/codex/fp-verification' || github.event_name == 'schedule'

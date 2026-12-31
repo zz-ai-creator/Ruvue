@@ -72,7 +72,6 @@ impl Structure {
 
 pub struct WatchState {
     resources: Vec<String>,
-    script: Option<String>,
     structure: Arc<Structure>,
     links: Vec<Link>,
     paints: Vec<Arc<str>>,
@@ -87,13 +86,12 @@ pub struct WatchFrame {
 impl Program {
     pub fn watch_frame(
         self,
-        engine: &str,
         renderer: &str,
         revision: &mut WatchRevision,
     ) -> Result<WatchFrame, String> {
         let prior = revision.structure.clone();
         let mut candidate = Structure {
-            header: self.document_header(engine, renderer, "desktop", &[], None),
+            header: self.document_header(renderer, "desktop", &[]),
             runs: Vec::with_capacity(prior.runs.len()),
         };
         let mut paints = Vec::new();
@@ -123,7 +121,6 @@ impl WatchFrame {
         WatchState {
             structure: self.structure,
             resources: self.program.ui.resources,
-            script: self.program.script,
             links: self.program.links,
             paints: self.paints,
             size,
@@ -133,7 +130,6 @@ impl WatchFrame {
     pub fn changes(&self, old: &WatchState) -> Option<(Vec<u8>, usize)> {
         if !Arc::ptr_eq(&old.structure, &self.structure) && *old.structure != *self.structure
             || old.resources != self.program.ui.resources
-            || old.script != self.program.script
             || old.links != self.program.links
             || old.paints.len() != self.paints.len()
         {
@@ -328,7 +324,7 @@ mod tests {
             })
             .collect::<String>();
         fs::write(&path,format!(r#"<template><window width="800px" height="600px"><div class="hot"></div>{}</window></template>
-<script setup lang="ts">const n=ref(0)</script>
+<script lang="rust">type State=i32;</script>
 <style src="./style.css"></style>"#,siblings)).unwrap();
         let mut prior = WatchRevision::default();
         let mut state = None;
@@ -339,7 +335,7 @@ mod tests {
             let start = Instant::now();
             let (program, mut next) = prior.compile(&path, None, Default::default()).unwrap();
             let compiled = start.elapsed();
-            let frame = program.watch_frame("v8", "software", &mut next).unwrap();
+            let frame = program.watch_frame("software", &mut next).unwrap();
             let prepared = start.elapsed();
             if alternating && count >= 10 {
                 let runs = &frame.structure.runs;
@@ -369,7 +365,7 @@ mod tests {
                 serde_json::to_vec(
                     &frame
                         .program()
-                        .development_ir("v8", "software", "desktop")
+                        .development_ir("software", "desktop")
                         .unwrap(),
                 )
                 .unwrap()
@@ -388,11 +384,11 @@ mod tests {
         fs::create_dir_all(&root).unwrap();
         let path = root.join("App.rv");
         let css = root.join("style.css");
-        let source = r#"<template><window width="300px" height="260px"><div class="row"><button class="a" @click="step">A {{ n }}</button><button class="b">B</button><span>Other</span></div></window></template>
-<script setup lang="ts">const n=ref(0)
-function step(){n.value+=1}</script>
+        let source = r#"<template><window width="300px" height="260px"><div class="row"><button class="a" @click="step()">A {{ state }}</button><button class="b">B</button><span>Other</span></div></window></template>
+<script lang="rust">type State=i32;
+fn step(n:&mut State){*n+=1;}</script>
 <style src="./style.css"></style>"#;
-        for engine in ["quickjs", "v8"] {
+        {
             let mut prior = WatchRevision::default();
             let mut state = None;
             let mut old = Vec::new();
@@ -425,7 +421,7 @@ function step(){n.value+=1}</script>
             {
                 let app = match i {
                     12 => source.replace("Other", "Changed"),
-                    13 => source.replace("n.value+=1", "n.value+=2"),
+                    13 => source.replace("*n+=1", "*n+=2"),
                     14 => source.replace("class=\"a\"", "class=\"b\""),
                     _ => source.to_owned(),
                 };
@@ -433,12 +429,11 @@ function step(){n.value+=1}</script>
                 fs::write(&css, style).unwrap();
                 let (program, mut next) = prior.compile(&path, None, Default::default()).unwrap();
                 let full = crate::compile_watch(&path, None).unwrap();
-                let bytes = serde_json::to_vec(
-                    &full.development_ir(engine, "software", "desktop").unwrap(),
-                )
-                .unwrap();
-                let behavior = program.watch_behavior(engine).unwrap();
-                let generated = program.development_host(engine, "software", "desktop", "");
+                let bytes =
+                    serde_json::to_vec(&full.development_ir("software", "desktop").unwrap())
+                        .unwrap();
+                let behavior = program.watch_behavior().unwrap();
+                let generated = program.development_host("software", "desktop", "");
                 if let Some((key, body)) = &host
                     && key == &behavior
                 {
@@ -446,7 +441,7 @@ function step(){n.value+=1}</script>
                 }
                 host = Some((behavior, generated));
                 super::super::development::NODE_ENCODINGS.with(|n| n.set(0));
-                let frame = program.watch_frame(engine, "software", &mut next).unwrap();
+                let frame = program.watch_frame("software", &mut next).unwrap();
                 assert_eq!(
                     super::super::development::NODE_ENCODINGS.with(|n| n.get()),
                     0

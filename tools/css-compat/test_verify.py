@@ -26,7 +26,7 @@ class StaticGates(unittest.TestCase):
             folder = Path(tmp)
             path = folder / "report.json"
             report = dict(status="passed", mode="seal", inputs={}, generated={"inputs": {}},
-                          quickjs={"inputs": {}}, steps=999)
+                          steps=999)
             path.write_text(json.dumps(report))
             with self.assertRaises(ValueError):
                 compare(folder, folder)
@@ -50,13 +50,13 @@ class StaticGates(unittest.TestCase):
     def test_inventory_rejects_partial_batch_even_with_matching_receipt(self):
         with TemporaryDirectory() as tmp:
             folder = Path(tmp)
-            scope = dict(one=dict(runner="pixels", steps=1, behavior="script"),
-                         two=dict(runner="pixels", steps=1, behavior="script"))
+            scope = dict(one=dict(runner="pixels", steps=1, behavior="rust"),
+                         two=dict(runner="pixels", steps=1, behavior="rust"))
             contracts = json.dumps(scope).encode()
             (folder / "contracts.json").write_bytes(contracts)
-            inputs = dict(one=dict(behavior="script", results=[{}]))
+            inputs = dict(one=dict(behavior="rust", results=[{}]))
             report = json.dumps(dict(status="passed", mode="seal", steps=1, inputs=inputs,
-                                     generated=dict(inputs=inputs), quickjs=dict(inputs=inputs))).encode()
+                                     generated=dict(inputs=inputs))).encode()
             (folder / "report.json").write_bytes(report)
             seal = dict(directory=str(folder), groups=list(scope), report_sha256=hashlib.sha256(report).hexdigest())
             (folder / "summary.json").write_text(json.dumps(dict(passed=list(scope), batch=seal,
@@ -68,15 +68,15 @@ class StaticGates(unittest.TestCase):
                 audit(folder)
 
     def test_batch_requires_both_engines_and_generated_steps(self):
-        selected = {"paint": dict(runner="paint", steps=2, behavior="script")}
+        selected = {"paint": dict(runner="paint", steps=2, behavior="rust")}
         with TemporaryDirectory() as tmp:
             out = Path(tmp)
             cli = out / "cli"
             cli.write_bytes(b"test")
             sha = hashlib.sha256(b"test").hexdigest()
-            scope = dict(paint=dict(behavior="script", results=[{}, {}]))
+            scope = dict(paint=dict(behavior="rust", results=[{}, {}]))
             report = dict(status="passed", mode="seal", cli=sha, releaseCli=sha, steps=2,
-                          inputs=scope, quickjs=dict(inputs=scope), generated=dict(inputs=scope))
+                          inputs=scope, generated=dict(inputs=scope))
 
             def simulate(*args):
                 folder = out / "target/css-batch/run"
@@ -89,7 +89,7 @@ class StaticGates(unittest.TestCase):
                 def run():
                     return seal_batch(out, cli, None, {}, False, selected)
                 self.assertEqual(run()["groups"], ["paint"])
-                for path in ("quickjs", "generated"):
+                for path in ("generated",):
                     report[path]["inputs"] = {}
                     with self.assertRaisesRegex(ValueError, "coverage"):
                         run()
@@ -187,7 +187,7 @@ class RelationGates(unittest.TestCase):
                     focus = relations.fixture_roots(out, seen, name, source, True)
                     self.assertEqual(dev, focus[0])
                     self.assertNotIn(focus[1], static)
-            self.assertEqual((len(static), len(set(dev_by_model.values()))), (19, 8))
+            self.assertEqual((len(static), len(set(dev_by_model.values()))), (20, 8))
 
     def test_relation_measurement_rejects_changed_work(self):
         cases = list(relations.fixtures())
@@ -221,26 +221,25 @@ class HostEvidence(unittest.TestCase):
     def test_host_profiles(self):
         for body, engine, modes in [
                 (b"<template><button>One</button></template>", "native", ("shared", "compiled")),
-                (b"<script setup lang='ts'>", "quickjs", ("shared", "compiled")),
                 (b'<script lang="rust">', "native", ("rust-view", "static-rust"))]:
             for index, mode in enumerate(modes):
                 self.assertEqual(expected_host(body, index, "static"), (engine, mode))
         with self.assertRaises(ValueError):
             expected_host(b"<template/>", 0)
-        self.assertEqual(expected_host(b"<template><input/></template>", 1, "script"),
-                         ("quickjs", "compiled"))
+        with self.assertRaises(ValueError):
+            expected_host(b"<script setup/>", 1, "static")
 
     def test_step_identity_and_execution(self):
         scenario = [{"click": "Open"}, {"assertFocused": "Child"}]
         steps = [{"action": name, "ok": True} for name in ("click", "assertFocused")]
-        report = dict(ok=True, engine="quickjs", execution="shared", requiresVm=True, steps=steps)
+        report = dict(ok=True, engine="native", execution="shared", requiresVm=False, steps=steps)
         for fixture in (scenario, {"version": 1, "steps": scenario}):
-            verify_steps(report, fixture, "quickjs", "shared")
+            verify_steps(report, fixture, "native", "shared")
             for change in (dict(steps=[]), dict(steps=steps[:-1]), dict(steps=steps[::-1]),
-                           dict(steps=steps + steps), dict(engine="v8"), dict(requiresVm=False),
+                           dict(steps=steps + steps), dict(engine="v8"), dict(requiresVm=True),
                            dict(execution="compiled"), dict(steps=[steps[0], dict(steps[1], ok=False)])):
                 with self.assertRaises(RuntimeError):
-                    verify_steps({**report, **change}, fixture, "quickjs", "shared")
+                    verify_steps({**report, **change}, fixture, "native", "shared")
 
 
 class DiagnosticEvidence(unittest.TestCase):

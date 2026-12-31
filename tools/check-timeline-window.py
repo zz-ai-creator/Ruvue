@@ -32,7 +32,7 @@ def report(path, count, backend):
         assert move["ns"] > 0 and move["submissions"] >= 1
         assert device(move, backend) == renderer
         assert worker["entries"] == 3 and worker["bytes"] < 256, worker
-        for key in ("listDeltas", "listSnapshots", "vmCalls", "encodedBytes"):
+        for key in ("listDeltas", "listSnapshots", "encodedBytes"):
             assert worker["native"][key] == 0, (key, worker)
     result = dict(renderer=renderer, count=count, startMs=rows[0]["ns"]/1e6,
                   submissions=Counter(m["submissions"] for m in moves))

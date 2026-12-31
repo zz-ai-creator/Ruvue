@@ -1,17 +1,18 @@
-<script setup lang="ts">
-import Quantity from "./Quantity.rv"
-const amount = ref<number>(2)
-const locked = ref("Fixed")
-const attempt = ref("")
-function reject(text: string) { attempt.value = text }
-function restore() { amount.value = 3 }
+<script lang="rust">
+use crate::views::Quantity;
+struct State { amount: f64, locked: String, attempt: String }
+fn init() -> State { State { amount: 2.0, locked: "Fixed".into(), attempt: "".into() } }
+impl State {
+    fn reject(&mut self, event: InputEvent) { self.attempt = event.target().value.clone().unwrap_or_default() }
+    fn restore(&mut self) { self.amount = 3.0 }
+}
 </script>
 <template>
   <window width="320px" height="240px">
     <div>
       <Quantity v-model="amount" :min="0"/>
-      <input aria-label="Locked" :value="locked" @input="reject($event.target.value)"/>
-      <button aria-label="Restore" @click="restore">Restore</button>
+      <input aria-label="Locked" :value="locked" @input="reject"/>
+      <button aria-label="Restore" @click="restore()">Restore</button>
       <text>{{ attempt }}</text>
     </div>
   </window>

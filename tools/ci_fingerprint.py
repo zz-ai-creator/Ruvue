@@ -57,7 +57,6 @@ def fingerprints():
     require(visual["dpi"] and visual["image"] and visual["version"] and fonts["fonts"], "Unknown desktop")
     tools = dict(visual=visual, toolchain=command("rustc", "-vV"), cargo=command("cargo", "-Vv"),
                  node=command("node", "-v"), npm=command("npm.cmd", "-v"),
-                 typescript=digest(Path(env["RUVUE_TSC_JS"]).read_bytes()),
                  root=str(ROOT), arch=env["RUNNER_ARCH"], renderer=env["RUVUE_PIN"], skia=env["RUVUE_SKIA_SHA256"],
                  settings={k: env.get(k) for k in ("CARGO_INCREMENTAL", "CARGO_PROFILE_DEV_DEBUG",
                            "RUSTFLAGS", "RUSTC_WRAPPER", "CARGO_BUILD_TARGET", "CARGO_ENCODED_RUSTFLAGS",
@@ -237,7 +236,7 @@ def restore_pool(files, expected):
 
 
 def pooled(batch):
-    for run in (batch, batch["quickjs"], batch["generated"]):
+    for run in (batch, batch["generated"]):
         yield from run["hosts"]
 
 
@@ -277,7 +276,7 @@ def seal():
                  source=state.get("source"), seconds=report["seconds"], cases=len(batch["inputs"]),
                  hosts=sum(1 for _ in pooled(batch)),
                  buildSeconds={name: sum(h["buildUs"] for h in run["hosts"]) / 1e6
-                               for name, run in (("preview", batch), ("quickjs", batch["quickjs"]),
+                               for name, run in (("preview", batch),
                                                  ("generated", batch["generated"]))},
                  rebuilt=sum(len(h["rebuilt"]) for h in pooled(batch)),
                  referenceSeconds=batch["referenceSeconds"], batchSeconds=batch["seconds"])

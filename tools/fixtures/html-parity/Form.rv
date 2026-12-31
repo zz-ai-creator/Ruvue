@@ -1,13 +1,12 @@
-<script setup>
-const title = ref("")
-const submits = ref(0)
-const resets = ref(0)
-function submit() { submits.value++ }
-function reset() { resets.value++ }
+<script lang="rust">
+struct State { title: String, submits: i32, resets: i32 }
+fn init() -> State { State { title: "".into(), submits: 0, resets: 0 } }
+fn submit(s:&mut State) { s.submits += 1; }
+fn reset(s:&mut State) { s.resets += 1; }
 </script>
 <template>
   <window class="page" width="214px" height="234px">
-    <form id="details" class="form" aria-label="Details" @submit.prevent="submit" @reset="reset">
+    <form id="details" class="form" aria-label="Details" @submit.prevent="submit()" @reset="reset()">
       <input id="title" class="field" aria-label="Title" v-model="title" required />
       <button id="submit" class="action" type="submit">Save</button>
       <button id="reset" class="action" type="reset">Reset</button>

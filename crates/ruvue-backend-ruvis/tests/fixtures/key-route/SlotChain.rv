@@ -1,11 +1,16 @@
-<script setup>
-import SlotChoice from './SlotChoice.rv'
-const label = ref("")
-function toggle() { label.value = label.value ? "" : "Open" }
+<script lang="rust">
+use crate::views::SlotChoice;
+#[derive(Default)]
+struct State { label: String }
+impl State {
+    fn toggle(&mut self) {
+        self.label = if self.label.is_empty() { "Open" } else { "" }.into()
+    }
+}
 </script>
 <template>
   <window width="320px" height="480px">
-    <button @click="toggle">Toggle</button>
+    <button @click="toggle()">Toggle</button>
     <SlotChoice marker="A" name="Neither" :label="label"/>
     <SlotChoice marker="B" name="Icon" :label="label">
       <template #icon><text>Icon art</text></template>

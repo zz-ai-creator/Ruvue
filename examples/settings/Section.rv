@@ -1,0 +1,10 @@
+<script lang="rust">
+struct Props { heading: String }
+</script>
+<template>
+  <div class="section"><text class="heading">{{ heading }}</text><slot/></div>
+</template>
+<style scoped>
+.section { display: flex; flex-direction: column; gap: 8px; }
+.heading { color: #4741a2; font-weight: 600; }
+</style>

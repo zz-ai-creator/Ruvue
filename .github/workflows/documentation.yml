@@ -40,12 +40,9 @@ jobs:
         if: contains(fromJSON(env.PLAN).jobs, 'contracts') || contains(fromJSON(env.PLAN).jobs, 'editor')
         with:
           node-version: '22'
-      - name: Install contract compiler
-        if: contains(fromJSON(env.PLAN).jobs, 'contracts')
-        run: npm install --prefix "$env:RUNNER_TEMP/contract" --no-audit --no-fund --ignore-scripts typescript@5.9.3
       - name: Check frozen Web API, bilingual references and local links
         if: contains(fromJSON(env.PLAN).jobs, 'contracts')
-        run: python tools/web-seal.py --core --tsc-js "$env:RUNNER_TEMP/contract/node_modules/typescript/lib/tsc.js"
+        run: python tools/web-seal.py --core
       - name: Check frozen CSS inputs and Rust contracts
         if: contains(fromJSON(env.PLAN).jobs, 'contracts')
         run: python tools/css-seal.py --core

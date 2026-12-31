@@ -9,7 +9,7 @@ from browser_case import chrome, page_for
 
 
 def prepare(browser, out, options):
-    script = ('<script setup lang="ts">const field=ref("")</script>' if ("--script" in options)
+    script = ('<script lang="rust">struct State {field:String} fn init()->State {State{field:"".into()}} impl State {}</script>' if ("--script" in options)
               else '<script lang="rust">type State=String;</script>')
     markup = '<input class="field" aria-label="Field" placeholder="Hint"/>'
     native = markup.replace("<input ", '<input v-model="' + ("field" if ("--script" in options) else "state") + '" ')

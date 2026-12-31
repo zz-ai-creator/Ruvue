@@ -11,7 +11,7 @@ import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGES = ["ruvue-parser", "ruvue-web", "ruvue-view", "ruvue-runtime", "ruvue-css", "ruvue-compiler",
-            "ruvue-backend-ruvis", "ruvue-build", "ruvue-quickjs", "ruvue-v8",
+            "ruvue-backend-ruvis", "ruvue-build",
             "ruvue", "ruvue-cli"]
 
 
@@ -71,11 +71,23 @@ def register(archive, registry):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path, help="New directory outside the source trees")
+    parser.add_argument("--prime-renderer", action="store_true", help="Fetch published renderer before offline rehearsal")
     args = parser.parse_args()
     dest = args.directory.resolve()
     if dest.is_relative_to(ROOT):
         parser.error("Use an independent directory")
     dest.mkdir(parents=True, exist_ok=False)
+    if args.prime_renderer:
+        manifest = tomllib.loads((ROOT / "crates/ruvue/Cargo.toml").read_text(encoding="utf8"))
+        dep = manifest["dependencies"]["ruvis"]
+        probe = dest / "renderer"
+        (probe / "src").mkdir(parents=True)
+        (probe / "src/lib.rs").touch()
+        (probe / "Cargo.toml").write_text(
+            '[workspace]\n[package]\nname="renderer-probe"\nversion="0.0.0"\nedition="2021"\n'
+            '[dependencies.ruvis]\nversion=' + json.dumps(dep["version"])
+            + '\nfeatures=' + json.dumps(dep["features"]) + '\n', encoding="utf8")
+        subprocess.run(["cargo", "fetch"], cwd=probe, check=True)
     registry = dest / "registry"
     registry.mkdir()
     mirror(Path(os.environ.get("CARGO_HOME", Path.home() / ".cargo")), registry)

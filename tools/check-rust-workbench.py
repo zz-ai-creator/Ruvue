@@ -1,4 +1,4 @@
-"""Compare a public Rust workbench under native, TypeScript and JavaScript parents."""
+"""Validate native workbench interactions, screenshots and projection counts."""
 import argparse
 import json
 import os
@@ -8,16 +8,6 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPT = """<script setup lang="ts">
-import { Counter, Field, Review, Board } from "kit";
-const title = ref("");
-const rejected = ref(0);
-const shown = ref(true);
-function toggle() { shown.value = !shown.value; }
-function reject(value: string) { rejected.value++; }
-</script>"""
-
-
 def profile(cli, desk, engine, executable, folder, timeline):
     # The parent owns shown and title. Rows, timers and review state live in Rust.
     actions = [{"click": "Add A"}, {"click": "Toggle B"}, {"click": "Name"},
@@ -54,7 +44,7 @@ def profile(cli, desk, engine, executable, folder, timeline):
                 assert line.endswith(" bitmap=0") and not line.startswith("drawing paths=0 "), line
         validate_timeline(rows)
         return
-    validate_profile(actions, rows, engine)
+    validate_profile(actions, rows)
 
 
 def validate_timeline(rows):
@@ -62,96 +52,77 @@ def validate_timeline(rows):
     for index, row in enumerate(rows):
         worker = row["trace"]["worker"]
         stats = worker["native"]
-        for field in ("vmCalls", "vmPackets", "vmArgumentBytes", "vmResponseBytes",
-                      "listSnapshots", "listDeltas", "rows", "encodedBytes"):
+        for field in ("listSnapshots", "listDeltas", "rows", "encodedBytes"):
             assert stats[field] == 0, (index, stats)
         if index < 100 or 105 <= index < 205:
             # Selection, retained geometry revision and canvas revision.
             assert worker["patchEntries"] == 3 and 0 < worker["patchBytes"] <= 256, worker
 
 
-def validate_profile(actions, rows, engine):
+def validate_profile(actions, rows):
     for index, (action, row) in enumerate(zip(actions, rows, strict=True)):
         stats = row["trace"]["worker"]["native"]
-        expected = int(engine != "native" and index in (1, 3))
-        assert stats["vmCalls"] == stats["vmPackets"] == expected, (action, stats)
         assert stats["listSnapshots"] == 0, (action, stats)
         if index in (6, 9):  # One local row change and one delayed task after reverse.
             assert (stats["rows"], stats["reusedRows"], stats["listDeltas"]) == (1, 99, 1), stats
-        if not expected:
-            assert stats["vmArgumentBytes"] == stats["vmResponseBytes"] == 0
 
 
 def check(cli, output, root, timeline):
     desk = root / ("timeline" if timeline else "desk")
-    parent = SCRIPT
-    if timeline:
-        parent = """<script setup lang="ts">
-import { Timeline } from "kit";
-const shown = ref(true);
-function toggle() { shown.value = !shown.value; }
-</script>"""
-    entry = desk / "src/App.rv"
-    template, tail = entry.read_text().split('<script lang="rust">')
-    style = tail.split("</script>")[1]
     scenario = desk / "test.json"
     original = json.loads(scenario.read_text())
     report = []
-    for lang, vm in [("rust", "native"), ("ts", "quickjs"), ("js", "quickjs"),
-                     ("ts", "v8"), ("js", "v8")]:
-        if lang != "rust":
-            script = parent if lang == "ts" else parent.replace('"ts"', '"js"').replace(": string", "")
-            entry.write_text(template + script + style, encoding="utf-8")
-        for theme in ("light", "dark"):
-            for scale in (1, 2):
-                case = f"{lang}-{vm}-{theme}-{scale}"
-                folder = output / case
-                folder.mkdir()
-                ref = output / f"rust-native-{theme}-{scale}"
-                steps = []
-                frames = []
-                for i, step in enumerate(original):
-                    steps.append(step)
-                    capture = (0, 7, 15, 25, 28, 32, 37, 45, 48) if timeline else (0, 28, len(original)-1)
-                    if step.get("assertFocused") == "Done" or i in capture:
-                        frames.append(f"{i}.png")
-                        steps.append({"screenshot": str(folder / frames[-1])})
-                scenario.write_text(json.dumps(steps))
-                checks = {}
-                for action in ("tree", "test"):
-                    p = subprocess.run([cli, action, "--json", "--engine", vm, "--theme", theme,
-                                        "--scale", str(scale)], cwd=desk, capture_output=True)
-                    (folder / f"{action}.json").write_bytes(p.stdout)
-                    if p.returncode:
-                        raise RuntimeError((case, action, p.stderr[-800:], p.stdout[-800:]))
-                    data = json.loads(p.stdout)
-                    assert data["engine"] == vm and data["requiresVm"] == (lang != "rust")
-                    baseline = json.loads((ref / f"{action}.json").read_bytes())
-                    if action == "tree":
-                        checks["tree"] = data["elements"] == baseline["elements"]
-                    else:
-                        assert len(data["steps"]) == len(steps)
-                        checks["events"] = data["events"] == baseline["events"]
-                        checks["steps"] = [s for s in data["steps"] if s["action"] != "screenshot"] == [
-                            s for s in baseline["steps"] if s["action"] != "screenshot"]
-                for frame in frames:
-                    checks[frame] = (folder / frame).read_bytes() == (ref / frame).read_bytes()
-                if timeline:
-                    from PIL import Image
-                    with Image.open(folder / "0.png") as start, Image.open(folder / "7.png") as end, Image.open(folder / "32.png") as restored:
-                        left, right = (26 * scale, 360 * scale), (661 * scale, 360 * scale)
-                        ink = (8, 84, 72)
-                        checks["meter"] = (start.getpixel(left)[:3] == end.getpixel(right)[:3] == ink
-                                           and start.getpixel(right)[:3] == end.getpixel(left)[:3] != ink)
-                        region = tuple(v * scale for v in (24, 296, 664, 340))
-                        checks["waveform"] = start.crop(region).tobytes() != end.crop(region).tobytes()
-                        checks["remount"] = start.tobytes() == restored.tobytes()
-                if theme == "light" and scale == 1:
-                    profile(cli, desk, vm, data["executable"], folder, timeline)
-                print(case, len(steps), [key for key in checks if not checks[key]], flush=True)
-                report.append(dict(case=case, checks=checks, steps=len(steps)))
-                (output / "report.json").write_text(json.dumps(report, indent=2))
-    assert len(report) == 20 and all(all(row["checks"].values()) for row in report)
+    lang, engine = "rust", "native"
+
+    for theme in ("light", "dark"):
+        for scale in (1, 2):
+            case = f"{lang}-{engine}-{theme}-{scale}"
+            folder = output / case
+            folder.mkdir()
+            steps = []
+            frames = []
+            for i, step in enumerate(original):
+                steps.append(step)
+                capture = (0, 7, 15, 25, 28, 32, 37, 45, 48) if timeline else (0, 28, len(original)-1)
+                if step.get("assertFocused") == "Done" or i in capture:
+                    frames.append(f"{i}.png")
+                    steps.append({"screenshot": str(folder / frames[-1])})
+            scenario.write_text(json.dumps(steps))
+            checks = {}
+            for action in ("tree", "test"):
+                p = subprocess.run([cli, action, "--json", "--engine", engine, "--theme", theme,
+                                    "--scale", str(scale)], cwd=desk, capture_output=True)
+                (folder / f"{action}.json").write_bytes(p.stdout)
+                if p.returncode:
+                    raise RuntimeError((case, action, p.stderr[-800:], p.stdout[-800:]))
+                data = json.loads(p.stdout)
+                assert data["engine"] == engine and data["requiresVm"] == (lang != "rust")
+                if action == "tree":
+                    checks["tree"] = bool(data["elements"])
+                else:
+                    checks["steps"] = len(data["steps"]) == len(steps) and all(s["ok"] for s in data["steps"])
+                    checks["events"] = isinstance(data["events"], list)
+            from PIL import Image
+            for frame in frames:
+                with Image.open(folder / frame) as image:
+                    checks[frame] = image.width > 0 and image.height > 0
+                    image.verify()
+            if timeline:
+                from PIL import Image
+                with Image.open(folder / "0.png") as start, Image.open(folder / "7.png") as end, Image.open(folder / "32.png") as restored:
+                    left, right = (26 * scale, 360 * scale), (661 * scale, 360 * scale)
+                    ink = (8, 84, 72)
+                    checks["meter"] = (start.getpixel(left)[:3] == end.getpixel(right)[:3] == ink
+                                       and start.getpixel(right)[:3] == end.getpixel(left)[:3] != ink)
+                    region = tuple(v * scale for v in (24, 296, 664, 340))
+                    checks["waveform"] = start.crop(region).tobytes() != end.crop(region).tobytes()
+                    checks["remount"] = start.tobytes() == restored.tobytes()
+            if theme == "light" and scale == 1:
+                profile(cli, desk, engine, data["executable"], folder, timeline)
+            print(case, len(steps), [key for key in checks if not checks[key]], flush=True)
+            report.append(dict(case=case, checks=checks, steps=len(steps)))
+            (output / "report.json").write_text(json.dumps(report, indent=2))
+    assert len(report) == 4 and all(all(row["checks"].values()) for row in report)
 
 
 if __name__ == "__main__":

@@ -146,19 +146,6 @@ fn dispatch_model(router:&ruvue_runtime::events::Router,ctx:&ruvue_runtime::even
     let result=port.invoke(router.listener_frame(ctx),handler(event),args);
     queue.borrow_mut().push(RoutedCall::Listener(result.map(|_|())));
 }
-fn register_script(reg:&mut ruvue_runtime::app::Registration,passive:bool,id:u64,
-    bridge:std::rc::Weak<std::cell::RefCell<Option<ruvue_runtime::ListenerPort>>>,
-    queue:std::rc::Weak<std::cell::RefCell<Vec<RoutedCall>>>) {
-    reg.script_listener(passive,move|router,ctx|{
-        let (Some(port),Some(queue))=(bridge.upgrade().and_then(|p|p.borrow().clone()),queue.upgrade()) else{return};
-        let mut args=vec![ruvue_runtime::Value::String(id.to_string())];
-        if !project_native_fields(router,ctx,None,&mut args){return}
-        router.project_script_listener(ctx,&mut args,true);
-        let result=port.invoke(router.listener_frame(ctx),"__rvWebEvent",args);
-        if let Ok(decision)=&result{decision.apply(ctx);}
-        queue.borrow_mut().push(RoutedCall::Listener(result.map(|_|())));
-    });
-}
 struct RequiredControl {
     handle:Handle, instance:u64, editor:bool, missing:bool,
 }
@@ -753,7 +740,7 @@ impl Live {
             let radio=spec.source_tag=="input" && spec.role==Some("radio");
             let blocked=m.semantics.inert || m.hidden || (m.disabled && !m.semantics.focusable_disabled) || /* @focus_blocked */ false;
             let associate=|el|{
-                state.document.borrow_mut().associate(&tree.router,m.instance,el,blocked);
+                state.document.borrow_mut().associate(m.instance,el,blocked);
             };
             let sync_disabled=|el|tree.router.set_disabled_control(el,m.html_disabled(spec.source_tag)).map_err(|e|format!("Disabled state: {e:?}"));
             let sync_choice=|el|->Result<(),String>{
@@ -816,10 +803,6 @@ impl Live {
             if checkbox || radio {
                 sync_choice(el)?;
 
-                if state.port.is_some() {
-                    let model=spec.event.map(|name|handler(name).to_string()).unwrap_or_default();
-                    state.document.borrow_mut().register_choice(m.instance,tree.router.script_choice(el,&model,key.row()).with_generation(m.generation.clone()));
-                }
                 // Vue installs the choice model on change, ahead of user bubble listeners.
                 if let Some(action)=spec.event {
                     let action=action.to_owned();
@@ -891,7 +874,6 @@ impl Live {
                 let form_click=template_form_click(spec,m.instance,&state.forms,tree,&self.navigation,&action);
                 let focus_tree=std::rc::Rc::downgrade(tree);
                 let pending_focus=state.focus_requests.clone();
-                // @static_script_binding
                 site.install(&tree.router,el,plan,move|router,ctx|{
                     let event=action.as_str();
                     if event.starts_with("__rvTextModel") && standard_input::provisional(ctx.event){return}
@@ -920,7 +902,6 @@ impl Live {
                     dispatch_listener(router,ctx,&queue,port.as_ref(),event,&row,notification,values,editor_slots);
                     if let Some(tree)=focus_tree.upgrade(){tree.publish_focus(&pending_focus,ctx.event.kind());}
                 }).map_err(|e|format!("Listener: {e:?}"))?;
-                // @script_site
             }
             state.hooks.template(tree,scene,m,el,false,drop_target)?;
             if fresh && spec.popup.is_some_and(|(..,anchored)|anchored) && spec.close.is_none(){
@@ -977,8 +958,6 @@ impl Live {
                     if let Some(tree)=focus_tree.upgrade(){tree.publish_focus(&pending_focus,ctx.event.kind());}
                 }).map_err(|e|format!("Dynamic listener at byte {}: {}",e.byte,e.reason))?;
                 if kind==Kind::Resize && state.resize.is_none(){state.resize=Some((el,None));}
-                // @dynamic_script_binding
-                // @script_site
                 previous.clone_from(ty);
             }
             state.hooks.template(tree,scene,m,el,false,drop_target)?;

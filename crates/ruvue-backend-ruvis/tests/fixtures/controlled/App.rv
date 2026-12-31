@@ -1,26 +1,22 @@
-<script setup lang="ts">
-import Editor from "./Editor.rv"
-import Pick from "./Pick.rv"
-const initial = ref<string[]>(["A"])
-const accepted = ref<string[]>(["B"])
-const status = ref("Start")
-const id = useId()
-const term = ref("")
-function edit(next: string) { term.value = next.toUpperCase() }
-const result = computed<string>(() => "Owner " + initial.value.join() + "/" + accepted.value.join())
-function decline(values: string[]) { status.value = "Declined " + values.join() }
-function accept(values: string[]) { accepted.value = values }
-function after() { status.value = status.value + " after" }
-function reset() { initial.value = ["C"] }
+<script lang="rust">
+use crate::views::{Editor,Pick};
+struct State {initial:Vec<String>,accepted:Vec<String>,status:String,term:String}
+fn init()->State{State{initial:vec!["A".into()],accepted:vec!["B".into()],status:"Start".into(),term:String::new()}}
+fn edit(s:&mut State,next:String){s.term=next.to_uppercase()}
+fn result(s:&State)->String{format!("Owner {}/{}",s.initial.join(","),s.accepted.join(","))}
+fn decline(s:&mut State,v:Vec<String>){s.status=format!("Declined {}",v.join(","))}
+fn accept(s:&mut State,v:Vec<String>){s.accepted=v}
+fn after(s:&mut State){s.status.push_str(" after")}
+fn reset(s:&mut State){s.initial=vec!["C".into()]}
 </script>
 <template>
   <window width="380px" height="340px">
-    <Pick :id="id" aria-label="Controlled" :checkedItems="initial" @update:checkedItems="decline"
-          @click="after" @keydown.arrow-down="after"/>
+    <Pick id="controlled" aria-label="Controlled" :checkedItems="initial" @update:checkedItems="decline"
+          @click="after()" @keydown.arrow-down="after()"/>
     <Pick aria-label="Accepted" :checkedItems="accepted" @update:checkedItems="accept"/>
     <Pick aria-label="Seeded" :checkedItems="initial"/>
     <Pick aria-label="Local"/>
-    <div class="flexLayout" @click="reset"><text>Reset</text></div>
+    <div class="flexLayout" @click="reset()"><text>Reset</text></div>
     <text>{{ status }}</text>
     <text>{{ result }}</text>
     <Editor :modelValue="term" @update:modelValue="edit" aria-label="Edit"/>

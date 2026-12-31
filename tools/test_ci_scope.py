@@ -12,11 +12,11 @@ from verify_ci import build_identity
 
 class ScopeTests(unittest.TestCase):
     def test_wpt_fixture_selection(self):
-        for name in ("interaction.js", "manifest.json", "Probe.rv", "differences.json", "Pixels.rv", "Commands.rv"):
+        for name in ("Canvas.rv", "canvas.json"):
             plan = ci.select(["tools/wpt/" + name])
             self.assertIn("affected", plan["jobs"])
             self.assertIn("web", plan["domains"])
-        self.assertIn("desktop", ci.select(["tools/wpt/probe.py"])["jobs"])
+        self.assertIn("desktop", ci.select(["tools/wpt/performance.py"])["jobs"])
 
     def test_application_inventory(self):
         inventory = []
@@ -52,9 +52,9 @@ class ScopeTests(unittest.TestCase):
     def test_reference_union(self):
         docs = ["README.md", "README.zh-CN.md", "docs/guide/install.md", "docs/media/demo.png"]
         self.assertEqual(ci.select(docs)["jobs"], ["markdown"])
-        self.assertEqual(ci.select(docs + ["editors/vscode/src/index.ts"])["jobs"], ["editor", "markdown"])
+        self.assertEqual(ci.select(docs + ["editors/vscode/extension.cjs"])["jobs"], ["editor", "markdown"])
         for path in ("tools/docs.py", "docs/reference/elements.md", "docs/guide/templates.md",
-                     "docs/script-api.md", "docs/script-api.zh-CN.md"):
+                     "docs/web-api.md", "docs/web-api.zh-CN.md"):
             self.assertEqual(ci.select(docs + [path])["jobs"], ["generated"])
 
     def test_published_assets_are_not_test_inputs(self):
@@ -151,7 +151,7 @@ class ScopeTests(unittest.TestCase):
         meta = {"packages": [dict(name=name, manifest_path=str(verify.ROOT / "crates" / name / "Cargo.toml"),
                                   dependencies=[{"name": names[i-1]}] if i else [])
                              for i, name in enumerate(names)]}
-        files = ["crates/ruvue-css/src/lib.rs", "examples/counter/Counter.rv", "examples/counter/smoke.json"]
+        files = ["crates/ruvue-css/src/lib.rs", "examples/counter/Rust.rv", "examples/counter/smoke.json"]
         result = ci.select(files, meta)
         self.assertEqual(result["packages"], sorted(names))
         self.assertEqual(result["examples"], ["counter"])

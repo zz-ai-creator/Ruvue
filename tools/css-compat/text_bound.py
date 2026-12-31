@@ -8,18 +8,14 @@ from native_hosts import NativeHosts
 
 
 def prepare(browser, out, options):
-    (out / "App.rv").write_text("""<script setup lang="ts">
-const color=ref("#ff0000")
-function clearFill(){color.value="transparent"}
-function paint(){color.value="#008000"}
-</script>
+    (out / "App.rv").write_text("""<script lang="rust">struct State {color:String} fn init()->State {State{color:"#ff0000".into()}} impl State {fn clearFill(&mut self){self.color="transparent".into();} fn paint(&mut self){self.color="#008000".into();}}</script>
 <template><window width="320px" height="240px">
 <div class="stage">
 <text :style="{background:color}">Ink</text>
 <text class="base" :style="{background:color}">Ink</text>
 <text class="fixed" :style="{background:color}">Ink</text>
-<button @click="clearFill">Clear</button>
-<button @click="paint">Paint</button>
+<button @click="clearFill()">Clear</button>
+<button @click="paint()">Paint</button>
 </div></window></template>
 <style>
 body {margin:0}

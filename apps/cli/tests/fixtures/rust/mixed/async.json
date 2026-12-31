@@ -1,5 +1,0 @@
-[
- {"assertVisible":"Status idle"},{"key":"Tab"},{"type":"Ada"},{"key":"Tab"},{"key":"Enter"},
- {"assertVisible":"Status loading"},{"advanceMs":24},{"assertVisible":"Status loading"},
- {"advanceMs":1},{"assertVisible":"Status Ada"}
-]

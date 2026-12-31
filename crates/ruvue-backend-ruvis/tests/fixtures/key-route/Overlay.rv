@@ -1,12 +1,15 @@
-<script setup>
-import Picker from './Picker.rv'
-const count = ref(0)
-function add() { count.value++ }
+<script lang="rust">
+use crate::views::Picker;
+struct State { count: i32 }
+fn init() -> State { State { count: 0 } }
+impl State {
+    fn add(&mut self) { self.count += 1 }
+}
 </script>
 <template>
   <window width="360px" height="180px" class="root">
     <Picker/>
-    <button class="other" aria-label="Outside" @click="add"><text>{{ count }}</text></button>
+    <button class="other" aria-label="Outside" @click="add()"><text>{{ count }}</text></button>
   </window>
 </template>
 <style scoped>

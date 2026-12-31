@@ -56,7 +56,7 @@
 
 - `grid-template` 支持显式行列轨道，保留隐式设置。`grid` 同时重置隐式轨道，支持一侧 auto-flow 与 dense。命名区域字符串简写不在本次范围内。
 - `atomic.py` 原样比较行内独立盒、Grid 和语言继承。后两区双宿主与 Chrome 一致。首区空行内盒换行缺少父字体基线下方的空间，初始和恢复各 320 个像素、切换后 640 个像素不同。保留严格断言，跟踪 Ruvis CSS-42。
-- `editable.py` 对两个脚本宿主切换 readonly 和 disabled，检查编辑器、按钮的 :read-write、:read-only 与 [readonly]。不涵盖 contenteditable。
+- `editable.py` 对原生宿主切换 readonly 和 disabled，检查编辑器、按钮的 :read-write、:read-only 与 [readonly]。不涵盖 contenteditable。
 - `hue.py` 检查软件颜色矩阵，含角度、负转数、百分度与清除后恢复。硬件渲染能力未扩展。
 - 宽度媒体条件支持正反向比较、等号及同向链式区间。严格边界用宿主逻辑宽度相邻浮点值表示，媒体条件中的 em 与 rem 仍按初始字号计算。
 
@@ -117,7 +117,7 @@ Ruvis CSS-43 跟踪软件背景在可见溢出时超出盒边界。未加裁剪�
 
 分辨率接受非负的 dpi、dpcm、dppx 和 x，96dpi 等于 1dppx。提供 raw-input 1 的 Ruvis 候选宿主通过 `Scene::scale_factor()` 读取当前 f32 比例，尺寸相同但比例变化也会触发样式重算。注册表 0.2.3 宿主用断点处物理宽高除以目标比例，和 Scene 的实际逻辑宽高比较。若两个比例在两轴的 f32 逻辑尺寸上均不可区分，则按相等处理。即使逻辑尺寸未变，物理尺寸变化也会重算分辨率条件。RVUI 的 media_flags 第 4 位控制独立的可选分辨率断点表，原有高度、宽高比表保持不变。
 
-`tools/css-compat/resolution.py` 在同一逻辑窗口内按 1、1.25、1.5、2、1.25、1 倍缩放，逐帧对照 Chrome 和两个脚本宿主的整图 RGB。设置 `--ruvis-path` 指向 raw-input 1 候选时，还单独验证相邻 f32 比例在物理尺寸和逻辑尺寸均相同时能来回切换断点。相邻值按传入的比例验证。此测试使用场景调整尺寸接口，未验证跨物理显示器拖动。
+`tools/css-compat/resolution.py` 在同一逻辑窗口内按 1、1.25、1.5、2、1.25、1 倍缩放，逐帧对照 Chrome 和原生宿主的整图 RGB。设置 `--ruvis-path` 指向 raw-input 1 候选时，还单独验证相邻 f32 比例在物理尺寸和逻辑尺寸均相同时能来回切换断点。相邻值按传入的比例验证。此测试使用场景调整尺寸接口，未验证跨物理显示器拖动。
 
 `tools/css-compat/viewport_axes.py` 对照 Chrome 与两个 Rust 宿主，覆盖 320×239、320×240、320×241 和 240×240 四种初始视口。另用场景动作 `{"setViewport":{"width":320,"height":240,"scale":2}}` 在同一窗口连续调整 6 次，对照 Chrome 对应设备比例的截图。三个参数均必填，宽高为逻辑像素，按 scale 乘积取整为物理尺寸，零尺寸、非法比例和超出 Scene 表面上限均报错。关键帧单测另外验证切换范围后可重新选中原定义。
 
@@ -129,7 +129,7 @@ Ruvis CSS-43 跟踪软件背景在可见溢出时超出盒边界。未加裁剪�
 - 默认注册表 Ruvis 0.2.3 和其他 motion-tracks 1 宿主使用独立轨道，还支持带延迟的通道、相对 translate 和 transform。当前入场规则内仅接受上述五种属性。未覆盖离散 display 过渡及完整浏览器顶层行为。
 - RVUI 在有起点的运动计划前写入旧读取器无法接受的计数标志，无起点时沿用原布局。使用入场样式时需要一起重建宿主和视图。
 
-`tools/css-compat/starting_style.py` 将 Chrome 动画暂停在 0、500、1000 毫秒，在首次挂载和重新显示时与两个脚本宿主的 240×60 区域做严格 RGB 比较。第二轮在 500 毫秒隐藏，再次显示时从头验证。默认切换元素自身，`--ancestor` 切换祖先，后代保留计算后的 display。包括中途数据更新、后置覆盖和无过渡对照。`--scale` 联合验证透明度和缩放，`--translate` 叠加延迟 250 毫秒的百分比位移，`--ruvis-path` 可选择候选渲染库。浏览器在创建动画的同一任务中暂停，避免重新显示后在暂停前已经播放。
+`tools/css-compat/starting_style.py` 将 Chrome 动画暂停在 0、500、1000 毫秒，在首次挂载和重新显示时与原生宿主的 240×60 区域做严格 RGB 比较。第二轮在 500 毫秒隐藏，再次显示时从头验证。默认切换元素自身，`--ancestor` 切换祖先，后代保留计算后的 display。包括中途数据更新、后置覆盖和无过渡对照。`--scale` 联合验证透明度和缩放，`--translate` 叠加延迟 250 毫秒的百分比位移，`--ruvis-path` 可选择候选渲染库。浏览器在创建动画的同一任务中暂停，避免重新显示后在暂停前已经播放。
 
 六库原始样本在 1c5cceb 的检查和生成通过 101/101，59 个样本仍有警告。与 17c9678 相比，警告从 2189 条降至 2129 条，归类从 53 组降至 52 组。解析入场规则后，内部的 `&:target` 仍会报告未支持的伪类。以上数量不衡量视觉一致性。
 
@@ -137,9 +137,9 @@ Ruvis CSS-43 跟踪软件背景在可见溢出时超出盒边界。未加裁剪�
 
 首个元素须为唯一的 summary。其余直接子元素可以分别使用静态 hidden、绑定 :hidden 或 v-show。折叠会额外隐藏内容，展开时保留每个子元素当前的显示条件。同一个元素仍不能同时使用 hidden 和 v-show。匹配 `::details-content` 时可为 summary 之后的内容生成独立布局盒。选择器按原模板匹配后才将内容挂入该盒，收起时直接隐藏。子项从内容盒继承字号、颜色和自定义属性。选择器仍从原始 details 元素继续匹配。暂不支持离散折叠过渡和动态切换 display:contents。当选择器要求的祖先类在模板中完全不存在时，跳过候选盒。类出现在其他分支或动态状态未命中时仍可能存在无样式的盒。
 
-`tools/css-compat/disclosure.py` 对照 Chrome 的展开状态、键盘操作、焦点和静态隐藏，并在两个脚本宿主验证折叠期间更新绑定以及重新展开。
+`tools/css-compat/disclosure.py` 对照 Chrome 的展开状态、键盘操作、焦点和静态隐藏，并在原生宿主验证折叠期间更新绑定以及重新展开。
 
-`tools/css-compat/details_content.py` 对照 Chrome 和两个脚本宿主，验证仅在 [open] 下声明的内容盒、内边距、Flex 间距及直接子项、相邻兄弟与位置选择器。每次展开都严格核对两个按钮的坐标和尺寸。`--owner-state` 另行验证内容盒样式固定时子节点能按 details 原始状态匹配 [open]。 `--inherit` 在两次展开时验证 20px 字号下的 5em 和自定义属性尺寸，并将 currentColor 背景的 80×20 像素区域逐像素对照 Chrome。
+`tools/css-compat/details_content.py` 对照 Chrome 和原生宿主，验证仅在 [open] 下声明的内容盒、内边距、Flex 间距及直接子项、相邻兄弟与位置选择器。每次展开都严格核对两个按钮的坐标和尺寸。`--owner-state` 另行验证内容盒样式固定时子节点能按 details 原始状态匹配 [open]。 `--inherit` 在两次展开时验证 20px 字号下的 5em 和自定义属性尺寸，并将 currentColor 背景的 80×20 像素区域逐像素对照 Chrome。
 
 六库原始样本在 6ce7cc2 上通过 101/101 检查与生成。相较 1c5cceb，警告从 2129 条降至 2033 条，仍有 59 个样本和 52 组警告。其中 disclosure-parts 从 135 条降为 39 条，daisyUI 主样本从 66 条降至 18 条。该统计仅表示诊断变化。
 
@@ -147,13 +147,13 @@ Ruvis CSS-43 跟踪软件背景在可见溢出时超出盒边界。未加裁剪�
 
 普通非根容器可在所有样式变体中固定使用 `display:contents`，包括多层嵌套。容器保留原标签、逻辑父子关系及继承，原生布局将子项直接挂到最近生成盒的祖先。容器自身的间距、尺寸和背景不生成盒。支持 `@supports (display:contents)` 查询。RVUI 使用 media_flags 的第 3 位标示需要展平的文档，使用此功能需同时重建宿主。
 
-`tools/css-compat/contents.py` 及其 `--grid` 模式对照 Chrome 与双脚本宿主，检查 Flex 和 Grid 下的子项位置、尺寸、兄弟和序号选择器、变量继承以及 v-show 收起和恢复。媒体条件等导致 contents 与实体盒动态切换时报告诊断。暂未覆盖替换控件、完整行内排版和辅助技术的展平语义。
+媒体条件等导致 contents 与实体盒动态切换时报告诊断。暂未覆盖替换控件、完整行内排版和辅助技术的展平语义。
 
 脚本和 Rust 宿主在完整投影下使用同父节点重排。列表反转时保留具有稳定键的节点及焦点。存在弹层、身份变化或局部投影时仍走原有回退路径，不保证保留焦点。`tools/css-compat/contents_order.py` 对照 Chrome，检查 Enter 触发反转后按钮的位置、序号样式、焦点和后续 Tab 顺序。`--rust` 检查两种 Rust 宿主，`--boxed` 检查普通 Flex 容器。隐藏和恢复后的反向 Tab 顺序由 `contents.py` 验证。
 
 固定展平在 ae5b1ce 上的六库复测通过 101/101，59 个样本仍有警告，共 2033 条、52 组。
 
-`tools/css-compat/drop_shadow.py` 和 `drop_shadow_blur.py` 比较透明父盒中的子项轮廓、正负偏移、连续阴影、颜色反转顺序、4px 标准差及复选框切换后的清除和恢复。每个状态在 Chrome 与两种 Rust 宿主上对照三个 96×96 区域。零模糊用例还通过 `--script` 对照两个脚本宿主。RVUI LayerFilter 新增 tag 2，使用阴影的文档需要新版宿主。
+`tools/css-compat/drop_shadow.py` 和 `drop_shadow_blur.py` 比较透明父盒中的子项轮廓、正负偏移、连续阴影、颜色反转顺序、4px 标准差及复选框切换后的清除和恢复。每个状态在 Chrome 与两种 Rust 宿主上对照三个 96×96 区域。零模糊用例还通过 `--script` 对照原生宿主。RVUI LayerFilter 新增 tag 2，使用阴影的文档需要新版宿主。
 
 ### 软件多层背景
 

@@ -1,9 +1,8 @@
-<script setup lang="ts">
-import Entry from './parts/Entry.rv'
-import Action from './parts/Action.rv'
-const name = ref("")
-const result = ref("Ready")
-function saved(label: string, count: int) { result.value = label + " " + count }
+<script lang="rust">
+use crate::views::{Entry,Action};
+struct State { name:String, result:String }
+fn init()->State { State { name:String::new(), result:"Ready".into() } }
+fn saved(s:&mut State, label:String, count:i32) { s.result=format!("{label} {count}"); }
 </script>
 <template>
   <window width="400px" height="220px" class="page">

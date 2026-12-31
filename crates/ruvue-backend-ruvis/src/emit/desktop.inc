@@ -74,7 +74,7 @@ struct WindowState {
 }
 impl WindowState {
     fn fail(&mut self, e: impl std::fmt::Display) {
-        eprintln!("Script host: {e}");
+        eprintln!("Native host: {e}");
         self.failure = Some(e.to_string());
         self.bridge.session.worker.cancel();
     }
@@ -180,7 +180,7 @@ fn prepare(state: &Rc<RefCell<WindowState>>, scene: &mut Scene) {
     }
     // The worker may have published while the UI thread was handling host
     // requests. Merge an available model patch with interaction invalidation.
-    // Never wait for script, reorder events or cross a view commit barrier.
+    // Never wait for the worker, reorder events or cross a view commit barrier.
     let mut sampled = None;
     let pending = view.live.fixed.is_some() && view.bridge.session.worker.busy()
         && !view.bridge.session.worker.pending_commit();
@@ -369,7 +369,7 @@ fn desktop_parts(
     let endpoint = wake.clone();
     let frame_trace=FrameTrace::start(&mut scene);
     let wakes=frame_trace.as_ref().map(|t|t.wakes.clone());
-    let bridge = Bridge::start(SCRIPT, move || {
+    let bridge = Bridge::start(false, move || {
         if let Some(wakes)=&wakes {wakes.fetch_add(1,std::sync::atomic::Ordering::Relaxed);}
         if let Some(w) = endpoint.get() {
             w.update(Vec::new);

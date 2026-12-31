@@ -5,8 +5,8 @@
 Run this check against the generated host directory, before copying any files into an installer. Keep each engine and renderer in a separate, clean output directory. Use the same source revision, target, features and lockfile as the measured Release build. Keep the normal application and the diagnostic build separate.
 
 ```sh
-python tools/performance/audit_desktop.py --binary "$APP" --engine quickjs --renderer software --out target/desktop-software.json
-python tools/performance/audit_desktop.py --binary "$GPU_APP" --engine v8 --renderer gpu --out target/desktop-gpu.json
+python tools/performance/audit_desktop.py --binary "$APP" --engine native --renderer software --out target/desktop-software.json
+python tools/performance/audit_desktop.py --binary "$GPU_APP" --engine native --renderer gpu --out target/desktop-gpu.json
 python -m unittest discover -s tools/performance -p "test_audit*.py"
 ```
 
@@ -25,7 +25,7 @@ Repeat with each measured engine and renderer combination. Set `--target` explic
 | Material | Evidence to retain |
 | --- | --- |
 | Generated host and runtime | Match `LICENSE-Ruvue.txt` and `LICENSE-Ruvis.txt` to their source notices. Include the applicable component library notices when shipping component code. Check icon and other upstream asset notices separately. |
-| QuickJS and V8 | Inspect the selected bindings, bundled engine source or prebuilt archive, generated snapshots and bundled third-party code. Collect applicable notices for the exact build. |
+Collect applicable notices for the exact build. |
 | Windows ICU | Package the matching `icudtl.dat` next to each executable. |
 | Windows GPU | This snapshot exposes `skia-gpu` but lacks per-frame hardware evidence. Use the default `software` renderer. Strict GPU requests return an error. |
 | Fonts and images | Record the requested family stack and fallback behavior on a clean machine. Check rights separately before redistributing font files. Identify icons and SVG data supplied by libraries even when compiled into source. |

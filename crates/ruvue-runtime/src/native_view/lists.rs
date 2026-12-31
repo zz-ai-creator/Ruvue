@@ -594,7 +594,6 @@ impl NativeView {
             || self.previous.is_some()
             || self.has_refs
             || !self.refs.is_empty()
-            || self.scripts.is_some()
             || self.audit_instances
             || !self.pending.is_empty()
             || self.dirty.instances.len() != 1

@@ -32,12 +32,6 @@ impl State {
 </style>
 ```
 
-```html
-<script setup lang="ts">
-const active = ref(false)
-function toggle() { active.value = !active.value }
-</script>
-```
 
 ## 运行条件
 

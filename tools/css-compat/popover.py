@@ -20,9 +20,7 @@ def prepare(browser, out, options):
 <section id="box" popover="manual"><button type="button" popovertarget="box" popovertargetaction="hide">Close</button></section>
 </div>
 </window></template>
-<script setup lang="ts">
-const count=ref(0)
-</script>
+<script lang="rust">struct State {count:i32} fn init()->State {State{count:0}} impl State {}</script>
 <style>
 body {margin:0}
 .stage {display:flex;flex-direction:column;align-items:flex-start;width:120px;height:200px;overflow:clip}
@@ -36,7 +34,7 @@ section:popover-open > button {width:112px}
     if ("--autofocus" in options):
         source=source.replace('>Close',' autofocus>Close')
     if ("--rust" in options):
-        source=source.split("<script")[0]+'<script lang="rust">type State=();</script>'+source.split("</script>")[1]
+        source=source.split("<script")[0]+'<script lang="rust">type State=bool;</script>'+source.split("</script>")[1]
     (out/"App.rv").write_text(source,encoding="utf8")
     def check(opened):
         steps=[{"assertBounds":{"label":"Toggle","width":96 if opened else 80,"tolerance":0}}]

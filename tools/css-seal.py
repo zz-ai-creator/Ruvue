@@ -69,10 +69,9 @@ def revision(directory):
 
 
 def lifecycle(cli, args):
-    tsc = ["--tsc-js", args.tsc_js.resolve(strict=True)] if args.tsc_js else []
     env = os.environ.copy()
     env.setdefault("RUVUE_CACHE_DIR", str(OUT / "watch-cache"))
-    run(*PYTHON, ROOT / "tools/web-seal.py", "--cli", cli, *tsc,
+    run(*PYTHON, ROOT / "tools/web-seal.py", "--cli", cli,
         env=env if env.get("RUVUE_PART") == "web" else None)
     # The harness keeps its own sources and reuses the job's Cargo dependency artifacts.
     with tempfile.TemporaryDirectory(dir=OUT) as folder:
@@ -84,7 +83,6 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--core", action="store_true")
     parser.add_argument("--browser", type=Path)
-    parser.add_argument("--tsc-js", type=Path, help="TypeScript lib/tsc.js if tsc is not on PATH")
     args = parser.parse_args()
     head = revision(ROOT)
     evidence = dict(core=args.core, revision=head)

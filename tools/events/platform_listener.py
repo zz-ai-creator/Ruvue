@@ -19,8 +19,8 @@ for flag, name in (
     group.add_argument(flag, dest="case", action="store_const", const=name)
 args = parser.parse_args()
 case = args.case
-fixture = (here / (case+"JS.rv")).read_text(encoding="utf8")
-script = fixture.split('from "ruvue/host"', 1)[1].split("</script>", 1)[0]
+fixture = (here / (case+".browser.html")).read_text(encoding="utf8")
+script = fixture.split('<script>', 1)[1].split("</script>", 1)[0]
 scenario = json.loads((here / (case.lower()+".json")).read_text(encoding="utf8"))
 html = """<!doctype html><main id="app">
 <div id="outer" @click="bubble"><button id="leaf" @click="target">Leaf</button></div>

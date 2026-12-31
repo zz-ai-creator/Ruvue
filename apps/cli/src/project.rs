@@ -287,12 +287,8 @@ impl Options {
         Ok(opts)
     }
     pub fn validate(&self) -> Result<()> {
-        if !matches!(self.engine.as_str(), "native" | "quickjs" | "v8") {
-            return Err(format!(
-                "Unavailable engine '{}'. Choose native, quickjs or v8",
-                self.engine
-            )
-            .into());
+        if self.engine != "native" {
+            return Err(format!("Unavailable engine '{}'. Choose native", self.engine).into());
         }
         if self.renderer != "software" && !(cfg!(windows) && self.renderer == "gpu") {
             return Err("Unavailable desktop renderer".into());
@@ -304,21 +300,12 @@ pub fn create_ruvis(options: &Options) -> Result<Value> {
     let dir = &options.entry;
     let init = options.command == "init";
     let git = options.git.as_deref();
-    let lang = options
-        .lang
-        .as_deref()
-        .unwrap_or(if init { "js" } else { "rust" });
-    let engine = match (lang, options.engine.as_str()) {
-        ("rust", "" | "native") => "native",
-        ("js" | "ts", "" | "quickjs") => "quickjs",
-        ("js" | "ts", "v8") => "v8",
-        _ => {
-            return Err(
-                "Use --lang rust with --engine native or --lang js|ts with --engine quickjs|v8"
-                    .into(),
-            );
-        }
-    };
+    if options.lang.as_deref().is_some_and(|v| v != "rust")
+        || !matches!(options.engine.as_str(), "" | "native")
+    {
+        return Err("Expected --lang rust and --engine native".into());
+    }
+    let engine = "native";
     if !init && dir.exists() {
         return Err("Choose a new project directory".into());
     }
@@ -379,37 +366,19 @@ pub fn create_ruvis(options: &Options) -> Result<Value> {
                 "\n[package.metadata.ruvue.runtime]\nengine = {engine:?}\n"
             ));
         }
-        for (kind, name) in [
-            ("dependencies", "ruvue"),
-            ("build-dependencies", "ruvue-build"),
-        ] {
-            if lang == "rust" && name == "ruvue-build" {
-                continue;
-            }
-            let (key, source) = if let Some(url) = git {
-                ("git", url.to_owned())
-            } else {
-                dynamic::dependency(name)?
-            };
-            let value = toml::Value::String(source);
-            let features = match name {
-                "ruvue" if lang == "rust" => ", default-features = false".to_string(),
-                "ruvue" => format!(", default-features = false, features = [{engine:?}]"),
-                _ => String::new(),
-            };
-            text.push_str(&format!(
-                "\n[{kind}]\n{name} = {{ {key} = {value}{features} }}\n"
-            ));
-        }
+        let (key, source) = if let Some(url) = git {
+            ("git", url.to_owned())
+        } else {
+            dynamic::dependency("ruvue")?
+        };
+        let value = toml::Value::String(source);
+        text.push_str(&format!(
+            "\n[dependencies]\nruvue = {{ {key} = {value}, default-features = false }}\n"
+        ));
     }
     if native {
         text.push_str("\n[features]\nconsole = []\n");
-        if lang == "rust" {
-            text.push_str("dynamic-view = []\n");
-        }
-        if engine == "v8" {
-            text.push_str("default = [\"v8\"]\nv8 = [\"ruvue/v8\"]\n");
-        }
+        text.push_str("dynamic-view = []\n");
     }
     let data: toml::Value = toml::from_str(&text)?;
     for d in ["src", "assets"] {
@@ -418,19 +387,10 @@ pub fn create_ruvis(options: &Options) -> Result<Value> {
     if !init {
         fs::write(dir.join("AGENTS.md"), include_str!("starter-agents.md"))?;
     }
-    if native && lang == "rust" {
+    if native {
         fs::write(
             dir.join("src/main.rs"),
             "#![cfg_attr(all(windows, not(debug_assertions), not(feature = \"console\")), windows_subsystem = \"windows\")]\nruvue::prepared!();\n\nfn main() {\n    run();\n}\n",
-        )?;
-    } else if native {
-        fs::write(
-            dir.join("build.rs"),
-            "fn main() -> Result<(), Box<dyn std::error::Error>> {\n    ruvue_build::compile()\n}\n",
-        )?;
-        fs::write(
-            dir.join("src/main.rs"),
-            "#![cfg_attr(all(windows, not(debug_assertions), not(feature = \"console\")), windows_subsystem = \"windows\")]\nfn main() {\n    ruvue::run!();\n}\n",
         )?;
     } else if data.get("lib").is_none()
         && !dir.join("src/lib.rs").exists()
@@ -448,8 +408,7 @@ pub fn create_ruvis(options: &Options) -> Result<Value> {
         fs::write(dir.join(".gitignore"), "/target/\n/preview.png\n")?;
     }
     if entry.is_none() {
-        let script = if lang == "rust" {
-            r#"<script lang="rust">
+        let script = r#"<script lang="rust">
 type State = i32;
 
 fn init() -> State {
@@ -460,26 +419,12 @@ fn increment(n: &mut State) {
     *n = n.saturating_add(1);
 }
 </script>"#
-                .to_string()
-        } else {
-            r#"<script setup>
-const count = ref(0)
-function increment() { count.value++ }
-</script>"#
-                .replace(
-                    "<script setup>",
-                    if lang == "ts" {
-                        r#"<script setup lang="ts">"#
-                    } else {
-                        "<script setup>"
-                    },
-                )
-        };
+            .to_string();
         let view = r#"
 <template>
   <window title="Counter" width="320px" height="180px">
     <div class="stack">
-      <text>{{ count }}</text>
+      <text>{{ state }}</text>
       <button class="action" @click="increment()">Increment</button>
     </div>
   </window>
@@ -488,16 +433,8 @@ function increment() { count.value++ }
 .stack { display: flex; flex-direction: column; padding: 24px; gap: 16px; }
 .action { display: flex; padding: 10px; background: #5242bc; color: #fff; border-radius: 8px; }
 </style>
-"#
-        .replace(
-            "{{ count }}",
-            if lang == "rust" {
-                "{{ state }}"
-            } else {
-                "{{ count }}"
-            },
-        );
-        fs::write(dir.join(&app), script + &view)?;
+"#;
+        fs::write(dir.join(&app), script + view)?;
         if !dir.join("smoke.json").exists() {
             fs::write(
                 dir.join("smoke.json"),

@@ -111,7 +111,7 @@ fn doubled(n: &State) -> i32 {
 </details>
 
 <details>
-<summary>Rust 与 TypeScript · 对比同一个按钮的两种写法</summary>
+<summary>Rust · 按钮动作</summary>
 
 [**Rust**](languages/Rust.rv)
 
@@ -135,23 +135,7 @@ impl State {
 </script>
 ```
 
-[**TypeScript**](languages/TypeScript.rv)
-
-```vue
-<template>
-  <window title="Counter" width="320px" height="180px">
-    <button @click="add">Count {{ count }}</button>
-  </window>
-</template>
-<script setup lang="ts">
-const count = ref(0)
-function add(): void {
-    count.value++
-}
-</script>
-```
-
-两者使用[同一套测试](languages/test.json)。[更多语法对照](../docs/reference/syntax.zh-CN.md)
+[运行场景](languages/test.json)
 
 </details>
 
@@ -159,28 +143,27 @@ function add(): void {
 
 [六库样式展示](css-gallery/README.md)提供独立运行的原生示例和 Chrome 视觉对照。
 
-在仓库根目录运行。优先从 Rust 开始。对照脚本时复用同一个场景，显式选择 QuickJS 或 V8。
+在仓库根目录运行。
 
 ```sh
 ruvue run examples/hello-world/Rust.rv --watch
 ruvue test examples/events/Rust.rv --scenario examples/events/smoke.json
-ruvue test examples/events/Events.rv --engine quickjs --scenario examples/events/smoke.json
 ```
 
-| 任务 | Rust | 脚本对照 | 测试 |
-|---|---|---|---|
-| Pulse 音乐数据看板 | [App.rv](dashboard/App.rv) | Rust + daisyUI | [JSON](dashboard/test.json) |
-| Forma Studio 矢量海报编辑器 | [App.rv](studio/App.rv) | Rust + Drawing | [JSON](studio/test.json) |
-| Still 专注计时器 | [App.rv](focus/App.rv) | 纯 Rust | [JSON](focus/test.json) |
-| 首次点击 | [Rust.rv](languages/Rust.rv) | [TypeScript.rv](languages/TypeScript.rv) | [JSON](languages/test.json) |
-| 输入与重置 | [Rust.rv](hello-world/Rust.rv) | [App.rv](hello-world/App.rv) | [JSON](hello-world/smoke.json) |
-| 开关和计算值 | [Rust.rv](counter/Rust.rv) | [Counter.rv](counter/Counter.rv) | [JSON](counter/smoke.json) |
-| 两个输入框共享字段 | [Rust.rv](bindings/Rust.rv) | [Bindings.rv](bindings/Bindings.rv) | [JSON](bindings/smoke.json) |
-| 子组件事件 | [Rust.rv](events/Rust.rv) | [Events.rv](events/Events.rv) | [JSON](events/smoke.json) |
-| 组件插槽 | [Rust.rv](registry/Rust.rv) | [RegistryDemo.rv](registry/RegistryDemo.rv) | [JSON](registry/smoke.json) |
-| 搜索与筛选 | [Rust.rv](people/Rust.rv) | [People.rv](people/People.rv) | [JSON](people/smoke.json) |
-| 带键行重排 | [Rust.rv](layouts/Rust.rv) | [LayoutDemo.rv](layouts/LayoutDemo.rv) | [JSON](layouts/smoke.json) |
-| 图片加载与错误 | [Rust.rv](images/Rust.rv) | [App.rv](images/App.rv) | [JSON](images/smoke.json) |
+| 任务 | Rust | 测试 |
+|---|---|---|
+| Pulse 音乐数据看板 | [App.rv](dashboard/App.rv) | [JSON](dashboard/test.json) |
+| Forma Studio 矢量海报编辑器 | [App.rv](studio/App.rv) | [JSON](studio/test.json) |
+| Still 专注计时器 | [App.rv](focus/App.rv) | [JSON](focus/test.json) |
+| 首次点击 | [Rust.rv](languages/Rust.rv) | [JSON](languages/test.json) |
+| 输入与重置 | [Rust.rv](hello-world/Rust.rv) | [JSON](hello-world/smoke.json) |
+| 开关和计算值 | [Rust.rv](counter/Rust.rv) | [JSON](counter/smoke.json) |
+| 两个输入框共享字段 | [Rust.rv](bindings/Rust.rv) | [JSON](bindings/smoke.json) |
+| 子组件事件 | [Rust.rv](events/Rust.rv) | [JSON](events/smoke.json) |
+| 组件插槽 | [Rust.rv](registry/Rust.rv) | [JSON](registry/smoke.json) |
+| 搜索与筛选 | [Rust.rv](people/Rust.rv) | [JSON](people/smoke.json) |
+| 带键行重排 | [Rust.rv](layouts/Rust.rv) | [JSON](layouts/smoke.json) |
+| 图片加载与错误 | [Rust.rv](images/Rust.rv) | [JSON](images/smoke.json) |
 
 ## 继续学习 Rust
 
@@ -188,8 +171,8 @@ ruvue test examples/events/Events.rv --engine quickjs --scenario examples/events
 
 ## 专项示例
 
-原有回归夹具保留对应脚本引擎。录制器覆盖计时器和 JS 导入，设置和排版验证脚本组件。原生桥接和外部帧示例需要相应生产者或平台环境。位图重挂示例只提交一帧，重新挂载后仍可显示该帧。
+输入、绘制和窗口命令请参阅[原生宿主示例](../docs/guide/native-host.zh-CN.md)。
 
-[Recorder](recorder/Recorder.rv) · [JS](recorder-js/Recorder.rv) · [Settings](settings/Settings.rv) · [Typography](typography) · [Bridge](native-bridge) · [Bitmap](bitmap) · [Surface](surface) · [位图重挂](bitmap-toggle) · [Packages](source-packages) · [CSS UI](../docs/compatibility/libraries.zh-CN.md)
+[Recorder](recorder/Recorder.rv) · [Settings](settings/Settings.rv) · [Typography](typography) · [Window title](window-title) · [Bitmap](bitmap) · [Surface](surface) · [位图重挂](bitmap-toggle) · [Packages](source-packages) · [CSS UI](../docs/compatibility/libraries.zh-CN.md)
 
 [分发说明](../docs/licensing.zh-CN.md) · [MITNC-1.0](../LICENSE)

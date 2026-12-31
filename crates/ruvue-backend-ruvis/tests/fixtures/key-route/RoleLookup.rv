@@ -1,5 +1,6 @@
-<script setup>
-const value = ref("")
+<script lang="rust">
+struct State { value: String }
+fn init() -> State { State { value: "".into() } }
 </script>
 <template>
   <window width="240px" height="160px">

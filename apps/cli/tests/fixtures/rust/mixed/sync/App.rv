@@ -1,4 +1,0 @@
-<template><window width="320px" height="240px"><Group/></window></template>
-<script setup lang="ts">
-import Group from "./Group.rv"
-</script>

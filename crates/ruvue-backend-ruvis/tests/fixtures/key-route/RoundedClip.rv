@@ -1,15 +1,17 @@
-<script setup>
-const clipped = ref(true)
-const hits = ref(0)
-function toggle() { clipped.value = !clipped.value }
-function hit() { hits.value++ }
+<script lang="rust">
+struct State { clipped: bool, hits: i32 }
+fn init() -> State { State { clipped: true, hits: 0 } }
+impl State {
+    fn toggle(&mut self) { self.clipped = !self.clipped }
+    fn hit(&mut self) { self.hits += 1 }
+}
 </script>
 <template>
   <window width="200px" height="180px">
     <div class="frame" :class="{ clipped: clipped }">
-      <div class="tile" @click="hit" aria-label="Tile"/>
+      <div class="tile" @click="hit()" aria-label="Tile"/>
     </div>
-    <button @click="toggle">Toggle</button>
+    <button @click="toggle()">Toggle</button>
     <text>Hits {{ hits }}</text>
   </window>
 </template>

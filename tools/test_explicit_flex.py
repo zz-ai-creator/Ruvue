@@ -44,11 +44,11 @@ class ExplicitFlex(unittest.TestCase):
         self.assertEqual(migrate(result), result)
 
     def test_nested_template_comments_and_quoted_attributes(self):
-        source = """<script setup>const value = '<div/>'</script>
+        source = """<script lang="rust">const VALUE: &str = "<div/>";</script>
 <template><Card><template #icon><div v-if="a > b"/></template>
 <!-- <div/> --><div :class="{ flexLayout: yes }"/></Card></template>"""
         result = migrate(source)
-        self.assertIn("const value = '<div/>'", result)
+        self.assertIn('const VALUE: &str = "<div/>";', result)
         self.assertIn("<!-- <div/> -->", result)
         self.assertEqual(result.count('class="flexLayoutBase"'), 2)
         self.assertEqual(migrate(result), result)

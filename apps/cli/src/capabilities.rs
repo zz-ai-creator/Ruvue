@@ -63,20 +63,7 @@ pub(crate) fn capabilities() -> Value {
         "tasks": {"parameter":"&mut Tasks<State>", "methods":["debounce","throttle","after","every","ordered","latest","cancel","pending","on_notify","after_frame"],"checkpoint":"awaitTasks"},
         "watch": true,
         "uiCheck":{"command":"check --ui --json","compare":"--expect-host","field":"hostFingerprint","nativeChecked":false},
-        "scriptWatch":{"entry":["ts","js"],"engines":["quickjs","v8"],"optIn":"--watch","scriptState":"remount"},
-        "mixedWatch":{"languages":["ts","js"],"engines":["quickjs","v8"],"preserveRustState":true,"changedScriptState":"remount","requiresStableNativeHost":true},
         "components": ["Props", "Models", "Emit", "slot"],
-        "scriptAdapter": {
-            "engines": ["quickjs", "v8"],
-            "languages": ["ts", "js"],
-            "pureRustRequiresVm": false,
-            "directions": ["rustToScript", "scriptToRust"],
-            "componentRefs": "scalarSnapshots",
-            "scriptRefCollections": false,
-            "nativeExports": true,
-            "synchronousActions": ["directEmit", "declaredAlias", "modelWrite", "localHelper"],
-            "mixedPrepare": true,
-        },
         "listSources": ["Vec<scalar>", "Vec<record>", "row.vector", "i32 range"],
         "nestedLoops": true,
         "loopSeparators": ["in", "of"],
@@ -128,7 +115,6 @@ pub(crate) fn capabilities() -> Value {
         "dynamicSlotNames": false,
         "slotProps": true,
         "crossPackageRust": true,
-        "mixedScripts": true,
     });
     rust_view["externalRows"] =
         json!({"macro":"view_columns!","readOnly":true,"aliases":true,"types":"scalar"});
@@ -147,12 +133,10 @@ pub(crate) fn capabilities() -> Value {
             "maxBytes":33554432},
         "commands":COMMANDS,
         "starter":{"defaultLanguage":"rust",
-            "languages":{"rust":["native"],
-                "ts":["quickjs","v8"],
-                "js":["quickjs","v8"]}},
+            "languages":{"rust":["native"]}},
         "elements":TAGS,
         "elementContracts":elements::contracts(),
-        "engines":["native","quickjs","v8"],
+        "engines":["native"],
         "rustView":rust_view,
         "checkEmitRust":{"command":"check --emit-rust --json","field":"rust","checkMode":"full"},
         "batchEmission":{"command":"check --emit-rust --batch --json","request":"ndjson","firstId":0,"reply":"check","payload":"rustBytes","reuse":"rustSha256","end":"completed"},
@@ -170,14 +154,12 @@ pub(crate) fn capabilities() -> Value {
             "max":3600000},
         "resolution":{"prefixes":["./","../","@/","@assets/"],
             "component":[".rv",".vue",".ruvue"],
-            "script":[".ts",".js"],
             "native":[".rs"],
             "style":[".css"],
             "image":[".png",".jpg",".jpeg",".webp",".svg"],
-            "public":["exports","components","modules","scripts","styles","images"],
+            "public":["components","styles","images"],
             "aliases":"package.metadata.ruvue.alias"},
-        "modules":{"ruvue/bridge":["on"]},
-        "components":["defineProps","withDefaults","defineModel","defineEmits","defineExpose","slot","$slots","onUnmounted","useTemplateRef","useId","provide","inject"],
+        "components":["Props","Models","Emit","slot"],
         "directives":["v-bind","v-on","v-model","v-if","v-for","v-show"],
         "accessibility":["aria-label","accessible-label","role","aria-modal","aria-sort","aria-busy","aria-pressed","aria-expanded","aria-selected","aria-multiselectable","aria-activedescendant","aria-checked","aria-controls","aria-owns","aria-haspopup","aria-disabled","aria-valuetext","aria-invalid","id","for","required","aria-required","aria-labelledby","aria-describedby","aria-orientation","aria-valuemin","aria-valuemax","aria-valuenow","tabindex"],
         "keyboard":{"events":["keydown","keyup"],
@@ -190,36 +172,20 @@ pub(crate) fn capabilities() -> Value {
             "lengthUnits":["px","%"],
             "numericLength":"logical-px"}
     });
-    capabilities["modules"]["ruvue/host"] = json!(ruvue_compiler::HOST_EXPORTS);
-    capabilities["modules"]["ruvue/timers"] = json!([
-        "setInterval",
-        "clearInterval",
-        "setTimeout",
-        "clearTimeout",
-        "debounce",
-        "throttle",
-        "watchHost",
-        "cancel"
-    ]);
-    let view_events = ruvue_compiler::events::ALL
-        .iter()
-        .flat_map(|spec| spec.interface.split('|'))
-        .chain(["Event", "UIEvent", "CustomEvent", "MediaQueryListEvent"])
-        .collect::<std::collections::BTreeSet<_>>();
-    capabilities["scriptHost"] = json!({
+    capabilities["nativeHost"] = json!({
         "revision":10,"rust":"Tasks::host","rendererVersion":"0.2.6",
         "document":web_api::document(),
-        "scriptDispatch":{"constructors":["Event","CustomEvent"],"defaultViewConstructors":view_events,"target":"WebElement","method":"dispatchEvent","activationMethod":"click","route":"logical ancestors","synchronous":true,"trusted":false,"platformDefaultActions":false,"activation":{"event":"click","interfaces":["MouseEvent","PointerEvent"],"choice":true,"form":true},"listeners":"worker addEventListener","platformListeners":"synchronous","rustSubscription":"deferred notice"},
         "desktop":{"eventsRequires":"desktop-events 1","registryEvents":true,"instances":"same entry, independent workers","watch":false,"maxWindows":64,"eventCapacity":128,"messageBytes":65536,"ownership":"opener or direct child","close":"guard request then resolve, close bypasses guard","coordinates":"physical","observation":"windowState"},
         "input":{"listeners":["shortcut","clearShortcuts","gesture","contact","touch","dragSource","drop","events","unlisten"],"unlistenRequires":"listener-lifecycle 1","eventCapacity":128,"testActions":["contact","dragOverText","dropText"],"scope":"mounted node"},
-        "graphics":{"contextBatch":{"method":"native.submitCanvas","limit":128,"result":"boolean","commands":"CanvasStep"},"batchLimit":4096,"canvas":"full frame","drawing":"retained","export":"png up to 512x512","units":"logical px"},
-        "motion":{"layer":2147483648u32,"tracks":["opacity","translate","rotate","scale"],"rotate":"radians","time":"ms","controls":["play","update","pause","resume","sample","presented","cancel","freeze"],"requires":"motion-tracks 1"},"runtime":["native","quickjs","v8"],
+        "graphics":{"contextBatch":{"method":"WebElement::submit_canvas","limit":128,"result":"bool","commands":"Vec<Paint>"},"batchLimit":4096,"canvas":"full frame","drawing":"retained","export":"png up to 512x512","units":"logical px"},
+        "motion":{"layer":2147483648u32,"tracks":["opacity","translate","rotate","scale"],"rotate":"radians","time":"ms","controls":["play","update","pause","resume","sample","presented","cancel","freeze"],"requires":"motion-tracks 1"},"runtime":["native"],
         "rustTasks":["after","every","debounce","throttle","cancel","pending","after_frame","on_notify","after_action","set_timeout_action","watch_host","on_web_ready","listen_document","click","dispatch_event","latest","ordered"],
         "window":{"desktopOnly":true,"returns":"queued","commands":["title","minimize","maximize","restore","visible","focus","close","fullscreen","decorations","resizable","resize","limits","monitor","drag","redraw","updateInterval"]},
         "clipboard":{"methods":["readText","writeText"],"desktopOnly":true,"format":"text/plain","maxBytes":1048576,"explicit":true},
         "collection":{"target":"empty div","key":"u32","range":"zero-based half-open","maxRows":100000,"maxCells":65536},
         "diagnostics":{"scope":"window","samples":"latest","unit":"ns","default":false},
-        "native":{"collection":"Collection","profile":"boolean","listen":"Listener","canvas":"Paint[]","drawing":"Draw[]","motion":"Motion","pick":"Pair","announce":"[string,boolean]","measure":"number | null","report":null,"nextFrame":null,"cut":null,"copy":null,"paste":null},
+        "native":{"collection":"Collection","profile":"bool","listen":"Listener","paint":"Vec<Paint>","draw":"Vec<Draw>","motion":"Motion","pick":"[f32; 2]","announce":"(String, bool)","measure":"Option<f32>","report":null,"next_frame":null,"cut":null,"copy":null,"paste":null},
+        "nativeResult":"Option<u64>",
         "results":["pick","data","applied","unchanged","rejected","cancelled","unsupported","point","metrics","text"],
         "snapshots":["viewport"],"snapshotClock":"last presented frame"
     });
@@ -239,14 +205,13 @@ pub(crate) fn capabilities() -> Value {
     capabilities["keyboard"]["code"] = json!({"requires":"physical-key-listener 1","fallback":""});
     capabilities["keyboard"]["location"] =
         json!({"source":"physical code","fallback":0,"left":1,"right":2,"numpad":3});
-    capabilities["scriptHost"]["webGlobals"] = json!(ruvue_compiler::web_globals());
-    capabilities["scriptHost"]["document"]["clipboard"] =
-        capabilities["scriptHost"]["clipboard"].clone();
-    capabilities["scriptHost"]["collection"]["navigation"] = json!({
+    capabilities["nativeHost"]["document"]["clipboard"] =
+        capabilities["nativeHost"]["clipboard"].clone();
+    capabilities["nativeHost"]["collection"]["navigation"] = json!({
         "rust":["scroll_to","scroll_to_index","scroll_to_key"],
         "directRequires":"list-navigation 1","fallback":"logical offset"
     });
-    capabilities["scriptHost"]["diagnostics"]["frameTrace"] = json!({
+    capabilities["nativeHost"]["diagnostics"]["frameTrace"] = json!({
         "enable":"RUVUE_FRAME_TRACE=1","desktop":true,"output":"stderr"
     });
     capabilities["complexScripts"] = json!({"flag":"--complex-scripts","default":true,"requires":"Ruvis skia-paragraph and skia-icu-data, Skia textlayout, matching icudtl.dat on Windows","evidence":"toolchain.host.complexScripts"});

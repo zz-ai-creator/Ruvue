@@ -15,7 +15,6 @@ mod canvas;
 pub use canvas::*;
 mod canvas_batch;
 pub use canvas_batch::CanvasBatch;
-use canvas_batch::decode_paint;
 mod effects;
 mod observation;
 pub use effects::*;

@@ -1,35 +1,50 @@
-<script setup lang="ts">
-import { setTimeout, clearTimeout } from "ruvue/timers"
-const props = withDefaults(defineProps<{ message: string; label?: string }>(), { label: "" })
-const id = useId()
-const shown = ref(false)
-const active = defineModel<string>()
-let timer = 0
-function openHint() { shown.value = true; active.value = id }
-function closeHint() {
-  clearTimeout(timer)
-  shown.value = false
-  if (active.value === id) active.value = ""
+<script lang="rust">
+struct Props { message: String, label: Option<String>, hint_id: String, described_by: Option<String> }
+struct Models { model_value: String }
+enum Emit { UpdateModelValue(String) }
+#[derive(Default)]
+struct State { shown: bool }
+impl State {
+    fn description(&self, props: &Props) -> String {
+        match &props.described_by {
+            Some(id) => format!("{} {}", id, props.hint_id),
+            None => props.hint_id.clone(),
+        }
+    }
+    fn open(&mut self, props: &Props) -> Emit {
+        self.shown = true;
+        Emit::UpdateModelValue(props.hint_id.clone())
+    }
+    fn close(&mut self, props: &Props, models: &Models) -> Vec<Emit> {
+        self.shown = false;
+        if models.model_value == props.hint_id {
+            vec![Emit::UpdateModelValue(String::new())]
+        } else { vec![] }
+    }
+    fn enter(&mut self, props: &Props, models: &Models, tasks: &mut Tasks<Self>) -> Vec<Emit> {
+        tasks.cancel("hint");
+        if !models.model_value.is_empty() { return vec![self.open(props)] }
+        tasks.set_timeout_action("hint", 250, "open").unwrap();
+        vec![]
+    }
+    fn leave(&mut self, tasks: &mut Tasks<Self>) {
+        tasks.cancel("hint");
+        tasks.set_timeout_action("hint", 250, "close").unwrap();
+    }
+    fn cancel(&mut self, tasks: &mut Tasks<Self>) { tasks.cancel("hint"); }
+    fn toggled(&mut self, props: &Props, models: &Models, tasks: &mut Tasks<Self>) -> Vec<Emit> {
+        if self.shown { return vec![] }
+        self.cancel(tasks);
+        self.close(props, models)
+    }
 }
-function toggled(event: ToggleEvent) { if (event.newState === "closed") closeHint() }
-function enter() {
-  clearTimeout(timer)
-  if (active.value) openHint()
-  else timer = setTimeout(() => openHint(), 250)
-}
-function leave() {
-  clearTimeout(timer)
-  timer = setTimeout(() => closeHint(), 250)
-}
-function cancel() { clearTimeout(timer) }
-onUnmounted(() => cancel())
 </script>
 <template>
   <div class="anchor">
-    <text :id="id" v-show="false">{{ message }}</text>
-    <slot :aria-label="label" :aria-describedby="id" @focus="enter" @blur="leave" @pointerenter="enter" @pointerleave="leave"/>
-    <dialog popover="hint" width="auto" height="auto" gap="4px" v-model="shown" @toggle="toggled">
-      <div role="tooltip" @pointerenter="cancel" @pointerleave="leave"><text>{{ message }}</text></div>
+    <text :id="hint_id" v-show="false">{{ message }}</text>
+    <slot :aria-label="label" :aria-describedby="description" @focus="enter()" @blur="leave()" @pointerenter="enter()" @pointerleave="leave()"/>
+    <dialog popover="hint" width="auto" height="auto" gap="4px" v-model="shown" @toggle="toggled()">
+      <div role="tooltip" @pointerenter="cancel()" @pointerleave="leave()"><text>{{ message }}</text></div>
     </dialog>
   </div>
 </template>

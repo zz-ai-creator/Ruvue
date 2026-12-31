@@ -28,9 +28,8 @@ def audit(root):
     backend = manifest["requestedRenderer"]
     require(backend in ("software", "gpu"), "unknown renderer")
     hosts = manifest["hosts"]
-    cases = ["rust-native-native"] + [
-        f"{lang}-{path}-{engine}" for lang in ("js", "ts")
-        for path in ("legacy", "mixed") for engine in ("quickjs", "v8")]
+    cases = ["rust-native-native"]
+
     require(list(hosts) == cases, "configuration mismatch")
     fixture = runpy.run_path(str(Path(__file__).with_name("check-counter-paths.py")))
     schedule = (root / "observed.jsonl").read_bytes()
@@ -51,21 +50,15 @@ def audit(root):
             require(build["ok"] and build["desktopProbe"] and build["requestedRenderer"] == backend
                     and build["engine"] == case.split("-")[-1], case)
             lang, path, _ = case.split("-")
-            expected = fixture["RUST"] if lang == "rust" else fixture["SCRIPT"].replace("LANG", lang)
+            expected = fixture["RUST"]
             require((folder/"App.rv").read_text() == fixture["VIEW"] + expected, case)
             child = fixture["CAPTION"]
-            if path != "legacy":
-                child += '\n<script lang="rust">type State = i32;</script>'
+            child += '\n<script lang="rust">type State = i32;</script>'
             require((folder/"Caption.rv").read_text() == child, case)
-            if path == "legacy":
-                # Historical compiled-host JSON omitted requiresVm. The engine
-                # and execution fields above and below identify this path.
-                require(build["execution"] == "compiled" and build.get("requiresVm", True) is True, case)
-            else:
-                require(build["requiresVm"] == (lang != "rust") and build["execution"] == "rust-view", case)
+            require(not build["requiresVm"] and build["execution"] == "rust-view", case)
+
             files = dict(binary=Path(build["executable"]), app=folder/"App.rv", caption=folder/"Caption.rv")
-            if "legacy" not in case:
-                files["view"] = Path(build["view"])
+            files["view"] = Path(build["view"])
             for key, file in files.items():
                 require(folder in file.parents and sha256(file.read_bytes()).hexdigest() == hosts[case][key], file)
             results[case] = {k: [] for k in ("external", "start", "one", "many", "onePresent", "manyPresent")}

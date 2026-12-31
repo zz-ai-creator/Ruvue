@@ -8,7 +8,7 @@
 
 ## 模板速查与 Vue 对照
 
-Vue 官方参考包括[模板语法](https://cn.vuejs.org/guide/essentials/template-syntax.html)、[内置指令](https://cn.vuejs.org/api/built-in-directives.html)、[特殊元素](https://cn.vuejs.org/api/built-in-special-elements.html)和[特殊属性](https://cn.vuejs.org/api/built-in-special-attributes.html)。下表按 Ruvue 的 `lang="rust"` 组件列出支持范围。`.vue` 文件沿用原生模板规则。选择 TS 不会引入浏览器 DOM。
+Vue 官方参考包括[模板语法](https://cn.vuejs.org/guide/essentials/template-syntax.html)、[内置指令](https://cn.vuejs.org/api/built-in-directives.html)、[特殊元素](https://cn.vuejs.org/api/built-in-special-elements.html)和[特殊属性](https://cn.vuejs.org/api/built-in-special-attributes.html)。下表按 Ruvue 的 `lang="rust"` 组件列出支持范围。`.vue` 文件沿用原生模板规则。
 
 | Vue 官方写法 | Ruvue 原生模板 | 迁移建议 |
 | --- | --- | --- |
@@ -63,9 +63,10 @@ ruvue test examples/template-syntax/Rust.rv --engine native --scenario examples/
 | --- | --- | --- |
 | `v-text` | `<text v-text="summary"/>` | 在空的文字元素上显示值。拼接固定文字可用 `<text>合计 {{ count }}</text>`。 |
 | `v-bind` | `v-bind:disabled="busy"`、`:disabled="busy"` | 同名可写 `:disabled`。对象写法 `v-bind="{ disabled: busy }"` 的键必须静态可知。 |
-| 原生动态事件 | Rust 用 `v-on:[name].once="record($event.type)"`，TS 用 `@[name].once="record"` | 字符串字段指定注册表内的事件，空字符串解除监听。改名只重置该监听的 `.once`。TS 接收 `Event`，动态与静态标准监听均可读取下方的公共字段。 |
-| `v-on` | `v-on:click="save()"`、`@click="save()"` | 支持动作参数和 `v-on="{ click: () => save() }"`。Rust、TS 和 JS 均支持静态键的对象字面量。`<Emitter v-on="{ select: both, click: both }"/>` 将两个已声明事件的全部参数传给方法。忽略参数时使用无参箭头函数。TS 和 JS 还可用 `const listeners = { select: both }` 配合 `v-on="listeners"`。键在编译时确定，调用时读取当前函数。Rust 使用内联对象。暂不支持计算键和展开。 |
-| `v-model.lazy` | `<input aria-label="Title" v-model.lazy="title"/>` | 支持标准事件的宿主上，单行文本按 Enter 或失焦提交，多行文本失焦提交。用 `@input="observe($event.target.value)"` 读取草稿。[Rust](../../tools/events/Lazy.rv) · [TS](../../tools/events/LazyTS.rv) |
+| 动态事件 | `@[name].once="record($event.type)"` | 字符串字段选择事件，空串解除监听。 |
+| `v-on` | `@click="save()"` | 使用方法引用或静态键的内联事件表。 |
+| `v-model.lazy` | `<input aria-label="Title" v-model.lazy="title"/>` | 单行输入框回车或失焦时提交，多行输入框失焦时提交。 |
+
 | `v-model` | `<input v-model="draft"/>`、`<Editor v-model:title="title"/>` | 目标可写且类型匹配。默认子模型对应 `Models.model_value`。具名模型需要子组件声明。 |
 | `v-if` | `<template v-if="ready">…</template>` | 条件为布尔值，分支退出时卸载。不能与 `v-for` 写在同一节点。 |
 | `v-else-if` | `<text v-else-if="busy">加载中</text>` | 紧跟 `v-if` 或上一个 `v-else-if`。 |
@@ -76,11 +77,7 @@ ruvue test examples/template-syntax/Rust.rv --engine native --scenario examples/
 
 ### 原生事件快照
 
-Rust 可写 `record($event.type, $event.target.id, $event.currentTarget.id, $event.eventPhase)`。TS 和 JS 的方法监听器从事件参数读取相同字段。两条路径还提供 `timeStamp`（路由首次挂载以来的毫秒数）、`bubbles`、`cancelable`、`defaultPrevented`、`composed` 和 `isTrusted`。Rust 两项数值均使用 `f64`。匿名目标的 ID 为空字符串。
-
-UI 线程在各监听器执行修饰符后记录取消状态。同一次点击中，捕获监听可能读到 `false`，稍后的冒泡监听读到 `true`。脚本回调收到排队的快照。同步取消可用 `.prevent` 或独立的 `@click="$event.preventDefault()"`。Rust、TS 和 JS 模板还支持 `$event.stopPropagation()` 和 `$event.stopImmediatePropagation()`，多个控制调用可用分号分隔。前者允许同节点同阶段的其他监听器继续执行，后者立即停止。被动监听不能取消默认动作。需要同时调用排队的方法时使用 `@click.prevent="save()"`。工作线程方法内部不能控制已结束的派发。脚本回调结束后，`currentTarget` 清空，`eventPhase` 归零。当前路由将事件标记为不受信任。参见 [Rust](../../tools/events/Common.rv) 和 [TypeScript](../../tools/events/CommonTS.rv)。
-
-[Rust](../../tools/events/Path.rv) 可用 `@click="record($event.composedPath())"` 调用 `fn record(&mut self, path: EventPath)`。`path.ids()` 从目标排到逻辑根。`path.current_index()` 标识当前监听位置，匿名或重复 ID 也可区分。未声明 `EventPath` 参数的 Rust 方法跳过路径序列化。[TS](../../tools/events/PathTS.rv) 和 JS 每次调用 `e.composedPath()` 获得独立数组，成员为带 ID 的快照。在同一回调中，目标和当前节点与 `e.target`、`e.currentTarget` 保持对象身份一致。回调结束后该方法返回空数组。Rust 模板的 `EventPath` 参数只投影元素。文档监听的 Rust 活事件路径还包含环境目标，见[文档监听](../event-dispatch.zh-CN.md#rust-组件的文档监听)。
+通过 `$event.target.id` 和 `$event.currentTarget.id` 区分目标和当前监听对象。使用 `$event.composedPath()` 获取逻辑路径。同步取消的限制见[事件规范](../events-standard.zh-CN.md)。
 
 ### 表达式、特殊属性和 Vue 差异
 
@@ -92,11 +89,6 @@ UI 线程在各监听器执行修饰符后记录取消状态。同一次点击�
 | 循环身份 | `v-for="(n, i) of count" :key="n"` 中 `n` 从 1 开始、`i` 从 0 开始。每个范围声明每次更新累计最多 65,536 行。禁止负数、对象遍历、解构和索引键。 |
 | 组件 | `ref="panel"` 对应组件引用，读取已提交的快照。`Props` 传入、`Models` 回写、`Emit` 发事件。见[组件与插槽](components.zh-CN.md)。 |
 | 暂不支持 | `v-html`、`v-pre`、`v-once`、`v-memo`、`v-cloak`、自定义指令、除已支持的动态监听外的动态指令参数、文本 `.lazy` 以外的模型修饰符、动态插槽名、嵌套解构及插槽参数默认值、DOM 元素引用和 `<component :is="…">`。 |
-| 替代方案 | 可选链、空值合并、任意方法调用和赋值放在脚本中。复杂显示值用 Rust getter 或 TS `computed`。输入转换用 `:value` 和 `@input`。条件组件用静态导入和分支。 |
-
-### 选择脚本
-
-纯 Rust 组件无需 JS 引擎。TS 和 JS 使用 QuickJS 或 V8。两边共用插值、属性、事件和模型等基本写法。脚本入口的 CLI 通用清单列出 `v-bind`、`v-on`、`v-model`、`v-if`、`v-for`、`v-show`。使用其他能力时请核对具体入口。TS 嵌套列表可拆成子组件，派生条件可用 `computed`。参见[成对语法示例](../reference/syntax.zh-CN.md)和[完整 Rust 模板约束](../native-views.md)。
 
 运行 `ruvue capabilities --json` 查看 `rustView`，运行 `ruvue inspect input --json` 查询单个控件。验证组件时同时运行 `ruvue check` 和带交互场景的 `ruvue test`。
 
@@ -106,9 +98,9 @@ UI 线程在各监听器执行修饰符后记录取消状态。同一次点击�
 
 这是运行时的数据绑定。缩窄窗口时由 CSS 媒体查询调整布局，编辑文件后由 [`--watch` 热更新](reload.zh-CN.md)替换兼容的视图。这三种变化可以分别验证，运行时绑定无需开启监听器。
 
-### 同一模板，两种脚本
+### 原生计数器
 
-以下片段来自[纯 Rust](../../examples/counter/Rust.rv) 和 [TypeScript](../../examples/counter/Counter.rv) 组件。共用模板，脚本二选一。完整文件还包含作用域 CSS。
+完整的[计数器](../../examples/counter/Rust.rv)还包含作用域 CSS。
 
 ```vue
 <template>
@@ -148,33 +140,12 @@ impl State {
 </script>
 ```
 
-TypeScript 用 `ref` 保存可变值，用 `computed` 派生只读值。脚本内通过 `.value` 读写引用，模板直接使用名称。
-
-```vue
-<script setup lang="ts">
-const count = ref(0)
-const enabled = ref(false)
-const history = []
-const doubled = computed<number>(() => count.value * 2)
-const summary = computed<string>(() => {
-  const value = enabled.value ? doubled.value : count.value
-  return `Value: ${value}`
-})
-function increment() {
-  history.push(1)
-  count.value = history.reduce((a, b) => a + b, 0)
-}
-</script>
-```
-
 ### 如何验证
 
-在仓库根目录运行[同一个场景](../../examples/counter/smoke.json)。两种实现都应依次显示 `Value: 0` → `Value: 1` → `Value: 2` → `Value: 4`。最后一步验证开关开启后，修改计数仍能更新派生结果。
+运行[测试场景](../../examples/counter/smoke.json)，检查数值依次变为 0 → 1 → 2 → 4。
 
 ```sh
 ruvue test examples/counter/Rust.rv --engine native --scenario examples/counter/smoke.json
-ruvue test examples/counter/Counter.rv --engine quickjs --scenario examples/counter/smoke.json
-ruvue test examples/counter/Counter.rv --engine v8 --scenario examples/counter/smoke.json
 ```
 
 ## Rust 模板中如何选择绑定
@@ -188,11 +159,11 @@ ruvue test examples/counter/Counter.rv --engine v8 --scenario examples/counter/s
 | 执行动作 | `@click="toggle(task.id)"` | 调用已声明的动作，参数类型要匹配。把赋值、函数调用和复杂计算放入脚本。 |
 | 访问第一行 | `v-if="tasks.length > 0"` | 在该分支中读取 `tasks[0].title`，避免空列表越界。 |
 
-显示表达式支持字段、整数运算、同类型比较、布尔短路、字符串拼接与三元表达式。整数除法向零截断。不要在插值中写任意 JS、可选链或空值合并。详见 [Rust 视图契约](../native-views.zh-CN.md)。
+显示表达式支持字段、整数运算、同类型比较、布尔短路、字符串拼接与三元表达式。整数除法向零截断。详见 [Rust 视图契约](../native-views.zh-CN.md)。
 
 ## 列表身份与分支
 
-Rust 支持嵌套带键循环。键使用同级唯一、稳定的整数或非空字符串，不能使用索引作键，也不能双向编辑键字段。重排后子组件状态随键移动。JS/TS 的嵌套重复请拆成子组件。
+Rust 支持嵌套带键循环。键使用同级唯一、稳定的整数或非空字符串，不能使用索引作键，也不能双向编辑键字段。重排后子组件状态随键移动。
 
 ```vue
 <div v-for="(task, index) in tasks" :key="task.id">

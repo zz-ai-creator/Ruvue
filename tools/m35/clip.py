@@ -25,18 +25,16 @@ def scenario(scale):
 
 with tempfile.TemporaryDirectory(dir="target") as tmp:
     path = Path(tmp) / "clip.json"
-    for suffix, engine in [("", "native"), *[
-        (ext, vm) for ext in ("-ts", "-js") for vm in ("quickjs", "v8")
-    ]]:
+    for flags in ([], ["--release"]):
         for scale in (1, 1.25, 2):
             data = scenario(scale)
             path.write_text(json.dumps(data))
-            cmd = [sys.argv[1], "test", folder / f"Clip{suffix}.rv", "--engine", engine,
+            cmd = [sys.argv[1], "test", folder / "Clip.rv", *flags,
                    "--scenario", path, "--scale", str(scale), "--json"]
             if len(sys.argv) > 2 and sys.argv[2] != "crates.io":
                 cmd.extend(["--ruvis-path", sys.argv[2]])
             result = subprocess.run(cmd, stdout=subprocess.PIPE)
             report = json.loads(result.stdout)
-            print(suffix, engine, scale, report.get("ok"), report.get("diagnostics"), flush=True)
+            print(flags, scale, report.get("ok"), report.get("diagnostics"), flush=True)
             if result.returncode or not report["ok"] or len(report["steps"]) != len(data["steps"]):
                 raise RuntimeError(report)

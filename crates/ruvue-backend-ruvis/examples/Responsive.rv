@@ -1,7 +1,8 @@
-<script setup lang="ts">
-const raised = ref(false)
-const status = ref("Ready")
-function front() { raised.value = !raised.value; status.value = "Front" }
+<script lang="rust">
+struct State {raised:bool,status:String}
+fn init()->State{State{raised:false,status:"Ready".into()}}
+fn front(s:&mut State){s.raised=!s.raised;s.status="Front".into()}
+fn back(s:&mut State){s.status="Back".into()}
 </script>
 <template>
   <window title="Responsive" width="640px" height="360px" class="page">
@@ -12,8 +13,8 @@ function front() { raised.value = !raised.value; status.value = "Front" }
     </div>
     <div class="bar flexLayout" aria-label="Bar" />
     <div class="stage flexLayout">
-      <div class="front flexLayout" :class="{ raised: raised }" @click="front" aria-label="Card" />
-      <div class="back flexLayout" @click="status = 'Back'" aria-label="Backdrop" />
+      <div class="front flexLayout" :class="{ raised: raised }" @click="front()" aria-label="Card" />
+      <div class="back flexLayout" @click="back()" aria-label="Backdrop" />
     </div>
     <text>{{ status }}</text>
   </window>

@@ -103,7 +103,7 @@ def main():
     failed = False
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel="chrome")
-        for engine in ("quickjs","v8"):
+        for engine in ("native",):
             for theme in ("light","dark"):
                 for scale in (1,2):
                     key=f"{engine}-{theme}-{scale}"

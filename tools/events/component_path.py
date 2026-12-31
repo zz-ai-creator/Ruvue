@@ -12,8 +12,8 @@ args = parser.parse_args()
 
 
 def body(name):
-    source = (here / (name + "JS.rv")).read_text(encoding="utf8")
-    return source.split('from "ruvue/host"', 1)[1].split("</script>", 1)[0]
+    source = (here / (name + ".browser.html")).read_text(encoding="utf8")
+    return source.split('<script>', 1)[1].split("</script>", 1)[0]
 
 
 scenario = json.loads((here / "componentpath.json").read_text(encoding="utf8"))

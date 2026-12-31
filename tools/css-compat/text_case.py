@@ -11,7 +11,7 @@ template = """<template>
 <window width="320px" height="160px">
   <div class="box"><text class="sample">CONTENT</text></div>
 </window></template>
-<script lang="rust">type State=();</script>
+<script lang="rust">type State=bool;</script>
 <style>
 .box {display:flex;width:320px;height:160px;background-color:white;text-transform:CASE}
 .sample {font-family:Arial;font-size:22px;color:black;font-kerning:none;

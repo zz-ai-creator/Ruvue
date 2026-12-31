@@ -1,0 +1,13 @@
+<script lang="rust">
+struct Models { username: String, email: String }
+</script>
+<template>
+  <div class="profile">
+    <input aria-label="Name" class="field" v-model="username"/>
+    <input aria-label="Email" class="field" v-model="email"/>
+  </div>
+</template>
+<style scoped>
+.profile { display: flex; gap: 8px; }
+.field { flex: 1; height: 36px; background: #edf1f8; border-radius: 6px; }
+</style>

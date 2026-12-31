@@ -48,7 +48,7 @@ def audit(folder):
             validate_coverage(report, batch_cases)
             if report["cli"] != seal["cli"] or report["releaseCli"] != summary["cli_sha256"]:
                 raise ValueError("Wrong batch CLI")
-            for part, mode in ((report, "pooled"), (report["quickjs"], "pooled-quickjs"),
+            for part, mode in ((report, "pooled"),
                                (report["generated"], "static-rust")):
                 hosts.extend(dict(cache=h["cache"], execution=h.get("target", mode), cases=h["cases"])
                              for h in part["hosts"])

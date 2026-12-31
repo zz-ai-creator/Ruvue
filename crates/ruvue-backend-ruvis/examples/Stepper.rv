@@ -1,0 +1,19 @@
+<script lang="rust">
+struct Props {label:String,suffix:Option<String>,locked:Option<bool>}
+struct Models {count:i32,model_value:Option<String>}
+enum Emit {UpdateCount(i32),UpdateModelValue(String)}
+fn caption(p:&Props,m:&Models)->String{format!("{} {}{}",p.label,m.count,p.suffix.as_deref().unwrap_or(" units"))}
+fn hint(m:&Models)->String{m.model_value.clone().unwrap_or("No note".into())}
+fn step(m:&Models)->Vec<Emit>{vec![Emit::UpdateCount(m.count+1), Emit::UpdateModelValue("Changed".into())]}
+</script>
+<template>
+  <div class="flexLayout">
+    <button class="flexLayout" :disabled="locked" @click="step()" aria-label="Step">{{ caption }}</button>
+    <text>{{ hint }}</text>
+    <slot name="detail"/>
+  </div>
+</template>
+
+<style scoped>
+.flexLayout { display: flex; }
+</style>

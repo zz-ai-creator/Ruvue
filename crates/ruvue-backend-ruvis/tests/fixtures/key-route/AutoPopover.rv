@@ -1,7 +1,10 @@
-<script setup>
-import Floating from './Floating.rv'
-const opened = ref(false)
-const status = computed<string>(() => opened.value ? "Open" : "Closed")
+<script lang="rust">
+use crate::views::Floating;
+#[derive(Default)]
+struct State { opened: bool }
+impl State {
+    fn status(&self) -> String { if self.opened { "Open" } else { "Closed" }.into() }
+}
 </script>
 <template>
   <window width="400px" height="320px">

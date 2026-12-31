@@ -1,4 +1,4 @@
-"""Check adapter coverage without invoking Cargo."""
+"""Check native event matrix coverage without invoking Cargo."""
 import ast
 import json
 import unittest
@@ -13,12 +13,9 @@ class DispatchMatrix(unittest.TestCase):
     def test_hosts(self):
         native = {"CommonClick", "DocumentWheel", "SyncDispatch", "SyncImplicit", "SyncGuard", "SyncHelper", "SyncRemount", "NestedDispatch", "Keyboard",
                   "RebindOnce", "RebindDialog"}
-        scripts = {"PassiveDefaults", "SyncDispatch", "Keyboard", "EventBus", "Wrapper", "LocalTargets",
-                   "GlobalPhase", "CustomOrder", "Rebind", "RebindDynamic"}
         nested = {"CurrentClick", "ActiveClick", "TargetClick", "TagKeyClick"}
         edit = {"CompositionKeys", "CompositionCancel", "Form"}
         native.update(nested | edit)
-        scripts.update(edit)
         final_actions = {
             "CurrentClick": "assertFocused", "TagKeyClick": "assertFocused",
             "ActiveClick": "assertSemantics", "TargetClick": "assertSemantics",
@@ -37,21 +34,16 @@ class DispatchMatrix(unittest.TestCase):
         matrix_path = "tools/events/matrix.py"
         command, parity, *flags = desktop_args(matrix_path)
         self.assertEqual((command, parity), (matrix_path, "--require-parity"))
-        self.assertEqual(flags[::2], ["--case"] * len(native | scripts))
-        self.assertCountEqual(flags[1::2], native | scripts)
+        self.assertEqual(flags[::2], ["--case"] * len(native))
+        self.assertCountEqual(flags[1::2], native)
         combinations = 0
-        for case in sorted(native | scripts):
+        for case in sorted(native):
             with self.subTest(case=case):
                 folder = ROOT / "tools/m35" if case == "Keyboard" else HERE
                 expected = []
                 if case in native:
                     expected.extend([(case, "native", "rust-view", []),
                                      (case, "native", "static-rust", ["--release"])])
-                if case in scripts:
-                    suffixes = ("-ts", "-js") if case == "Keyboard" else ("TS", "JS")
-                    expected.extend((case + suffix, engine, mode, ["--engine", engine])
-                                    for suffix in suffixes for engine in ("quickjs", "v8")
-                                    for mode in ("shared", "compiled"))
                 self.assertCountEqual(list(hosts(case)), expected)
                 combinations += len(expected)
                 scenario = json.loads((folder / NATIVE_SCENARIOS.get(case, case.lower() + ".json")).read_bytes())
@@ -79,7 +71,7 @@ class DispatchMatrix(unittest.TestCase):
                 for name, *_ in expected:
                     self.assertTrue((folder / (name + ".rv")).is_file(), name)
 
-        self.assertEqual(combinations, 140)
+        self.assertEqual(combinations, 36)
 
     def test_listener_trace(self):
         actions = [{"tree": True}, {"click": "Insert"}, {"tree": True}]
@@ -131,14 +123,14 @@ class DispatchMatrix(unittest.TestCase):
     def test_host_parity(self):
         result = dict(engine="native", steps=[{"action": "tree", "elements": [{"id": 1}]}],
                       events=[{"name": "notify", "args": [True]}], diagnostics=[])
-        first = verify_parity(None, result, "native")
-        self.assertIs(first, verify_parity(first, dict(result, engine="v8"), "v8"))
+        first = verify_parity(None, result, "development")
+        self.assertIs(first, verify_parity(first, dict(result, engine="native"), "release"))
         for field, changed in [("steps", [{"action": "tree", "elements": [{"id": 2}]}]),
                                ("events", [{"name": "notify", "args": [False]}]),
                                ("events", [{"name": "notify", "args": [1]}]),
                                ("diagnostics", [{"code": "unexpected"}])]:
             with self.subTest(field=field), self.assertRaisesRegex(RuntimeError, field):
-                verify_parity(first, {**result, field: changed}, "v8")
+                verify_parity(first, {**result, field: changed}, "release")
 
     def test_trace(self):
         actions = ["keydown", "keyup"]

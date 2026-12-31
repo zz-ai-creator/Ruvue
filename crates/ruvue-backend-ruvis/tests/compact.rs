@@ -5,7 +5,7 @@ use std::path::Path;
 fn attribute_sharing_follows_host_lifetime() {
     let entry = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/rust-tasks/App.rv");
     let program = compile_program(&entry).unwrap();
-    let code = program.static_host("native", "software", "desktop", "");
+    let code = program.static_host("software", "desktop", "");
     let count = code.matches("Template{source_tag:").count();
     let sets = code.matches("static OPTIONS_").count();
     assert!(sets > 1 && sets < count);
@@ -17,7 +17,7 @@ fn attribute_sharing_follows_host_lifetime() {
     );
     assert_eq!(blocks, code.matches("options:&OPTIONS_").count());
     let desktop = ruvue_backend_ruvis::desktop_host(true);
-    let dynamic = program.release_host("native", "software", "desktop", desktop);
+    let dynamic = program.release_host("software", "desktop", desktop);
     assert!(dynamic.contains("options: std::sync::Arc<TemplateOptions>"));
     assert!(dynamic.contains("options.entry(("));
     assert!(dynamic.contains("attrs: std::sync::Arc<TemplateAttrs>"));
@@ -30,17 +30,12 @@ fn attribute_sharing_follows_host_lifetime() {
     assert!(dynamic.contains("document().tree.mount_capacity"));
     assert!(dynamic.contains("rows.len() > 32_768"));
     assert!(dynamic.contains("b.list.is_some() || b.condition.is_some() || b.windowed"));
-    let watch = program.development_host("native", "software", "desktop", desktop);
+    let watch = program.development_host("software", "desktop", desktop);
     assert!(!watch.contains("scene_for_template"));
     assert!(!watch.contains("struct TemplateOptions"));
     assert!(!watch.contains("struct TemplateAttrs"));
     assert!(!watch.contains("struct QueryStore"));
-    let preview = program.development_host(
-        "native",
-        "software",
-        "inspect",
-        "fn execute() -> Check<Json> {}",
-    );
+    let preview = program.development_host("software", "inspect", "fn execute() -> Check<Json> {}");
     assert!(preview.contains("struct Live<'d>"));
     assert!(preview.contains("scalars: Vec<String>"));
     assert!(preview.contains("scalars.push(name.to_owned())"));
@@ -57,12 +52,12 @@ fn attribute_sharing_follows_host_lifetime() {
 fn repeated_component_keeps_distinct_sites_in_both_hosts() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/template-pool/App.rv");
     let p = compile_program(&path).unwrap();
-    let source = p.static_host("native", "software", "desktop", "");
+    let source = p.static_host("software", "desktop", "");
     assert!(source.contains("const SUBTREE_"));
     assert!(source.matches("block:SUBTREE_").count() >= 12);
     assert!(source.contains("(site:usize)->Slot"));
     assert!(source.contains("(site:usize)->Event"));
-    let bytes = p.binary_view("native", "software", "desktop").unwrap();
+    let bytes = p.binary_view("software", "desktop").unwrap();
     let wire = ruvue_view::binary::decode(&bytes).unwrap();
     let plan = wire.bridge.as_ref().unwrap().plan.as_ref().unwrap();
     let actions: Vec<_> = plan

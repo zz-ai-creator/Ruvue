@@ -8,18 +8,18 @@ Start with the [guides](README.md). Use the CLI from the same checkout as the re
 - [Element reference](reference/elements.md) · `reference/elements.md`
 - [DOM events and component communication](reference/events.md) · `reference/events.md`
 - [Parser API](reference/parser.md) · `reference/parser.md`
-- [Rust and TypeScript syntax](reference/syntax.md) · `reference/syntax.md`
+- [Rust component syntax](reference/syntax.md) · `reference/syntax.md`
 
 ## Application guides (13)
 
 - [Components, events and lifetime](guide/components.md) · `guide/components.md`
 - [Native graphics](guide/graphics.md) · `guide/graphics.md`
 - [Install and run Ruvue 0.2](guide/install.md) · `guide/install.md`
+- [Native host API](guide/native-host.md) · `guide/native-host.md`
 - [Platforms and measurements](guide/platforms.md) · `guide/platforms.md`
 - [Live updates and recovery](guide/reload.md) · `guide/reload.md`
-- [Script host API](guide/script-host.md) · `guide/script-host.md`
-- [Choosing Rust, TS or JS](guide/scripts.md) · `guide/scripts.md`
 - [Run your first component](guide/start.md) · `guide/start.md`
+- [Rust component state](guide/state.md) · `guide/state.md`
 - [Templates and reactive values](guide/templates.md) · `guide/templates.md`
 - [Input and accessibility](guide/testing.md) · `guide/testing.md`
 - [CLI and AI workflows](guide/tooling.md) · `guide/tooling.md`
@@ -31,14 +31,14 @@ Start with the [guides](README.md). Use the CLI from the same checkout as the re
 - [原生能力与 Web 脚本契约](architecture/api-contract.zh-CN.md) · `architecture/api-contract.zh-CN.md`
 - [DOM 事件与组件通信复审](architecture/events-review.zh-CN.md) · `architecture/events-review.zh-CN.md`
 - [并行开发与合入](architecture/integration.zh-CN.md) · `architecture/integration.zh-CN.md`
-- [离线宿主验证](architecture/offline-shell.zh-CN.md) · `architecture/offline-shell.zh-CN.md`
+- [原生离线验收](architecture/offline-shell.zh-CN.md) · `architecture/offline-shell.zh-CN.md`
 - [模块、状态与标准所有权](architecture/ownership.zh-CN.md) · `architecture/ownership.zh-CN.md`
 
 ## Compatibility (1)
 
 - [CSS libraries in native views](compatibility/libraries.md) · `compatibility/libraries.md`
 
-## Components and runtime (12)
+## Components and runtime (16)
 
 - [Ruvue documentation](README.md) · `README.md`
 - [仓库内应用场景验收](application-acceptance.zh-CN.md) · `application-acceptance.zh-CN.md`
@@ -46,12 +46,16 @@ Start with the [guides](README.md). Use the CLI from the same checkout as the re
 - [DOM 事件与 Vue 组件通信](event-dispatch.zh-CN.md) · `event-dispatch.zh-CN.md`
 - [Ruvue 元素与事件标准](events-standard.zh-CN.md) · `events-standard.zh-CN.md`
 - [Ruvue language and components](language.md) · `language.md`
+- [RN5–RN7 原生派发、状态差量与布局实验](native-dispatch-experiment.zh-CN.md) · `native-dispatch-experiment.zh-CN.md`
 - [Native Rust views](native-views.md) · `native-views.md`
-- [Rust components and script hosts](rust-first.md) · `rust-first.md`
+- [Rust components and native hosts](rust-first.md) · `rust-first.md`
 - [Rust 组件迁移与回退](rust-migration.zh-CN.md) · `rust-migration.zh-CN.md`
-- [Web APIs and native extensions](script-api.md) · `script-api.md`
+- [Rust 原生化影响审计](rust-native-audit.zh-CN.md) · `rust-native-audit.zh-CN.md`
+- [Rust 原生执行基线](rust-native-baseline.zh-CN.md) · `rust-native-baseline.zh-CN.md`
+- [RO0–RO12　移除脚本运行时后的优化机会](rust-native-opportunities.zh-CN.md) · `rust-native-opportunities.zh-CN.md`
 - [subtree-observation.zh-CN.md](subtree-observation.zh-CN.md) · `subtree-observation.zh-CN.md`
 - [Ruvue Web API 标准化规范](web-api-standard.zh-CN.md) · `web-api-standard.zh-CN.md`
+- [Web APIs and native extensions](web-api.md) · `web-api.md`
 
 ## Data and schemas (4)
 
@@ -70,11 +74,10 @@ Start with the [guides](README.md). Use the CLI from the same checkout as the re
 - [Performance measurement](performance.md) · `performance.md`
 - [组件与样式池化对照](template-pool.zh-CN.md) · `template-pool.zh-CN.md`
 
-## Native integration (4)
+## Native integration (3)
 
 - [Images and resource loading](images.md) · `images.md`
 - [Layout observations](layout-events.md) · `layout-events.md`
-- [Native Bridge](native-bridge.md) · `native-bridge.md`
 - [Native presentation and layout](surface.md) · `surface.md`
 
 ## Styles and layout (9)
@@ -97,7 +100,7 @@ Start with the [guides](README.md). Use the CLI from the same checkout as the re
 - [CLI workflow](cli.md) · `cli.md`
 - [Desktop distribution inventory](desktop-distribution.md) · `desktop-distribution.md`
 - [Licensing and distribution](licensing.md) · `licensing.md`
-- [Unified modules and public interfaces](modules.md) · `modules.md`
+- [Rust modules and public components](modules.md) · `modules.md`
 - [Cargo source packages](source-packages.md) · `source-packages.md`
 - [Ruvue 验证分级与复验](verification.zh-CN.md) · `verification.zh-CN.md`
 - [Workspace layout and builds](workspace.md) · `workspace.md`

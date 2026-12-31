@@ -39,7 +39,7 @@ python -B tools/performance/template_wall/run.py --out target/wall-next --ruvis 
 - `one` 只改第一格文字，`batch` 用两个 Rust 字符串驱动所有文字，`tone` 用一个布尔值切换所有单元格及其后代文字的样式。该场景测量绑定扇出，不能外推独立数组元素的传输成本。
 - 真实按钮分别接收 Down 和 Up。汇总的交互 `total_us` 从 Up 分发前到工作队列清空、最终状态绘制完成。原始记录保留 Down 和中间帧数量。不含系统消息排队、按住时长、校验、合成器或显示器扫描输出。
 - `arrival_us` 从该次事件开始到最后一次非空 `Scene::apply` 入口。它包括前序工作及可能的中间帧。每次释放的 `after_arrival_us` 为从这个入口到完成绘制的间隔。`apply_us` 累计调用内部耗时，`layout_us` 与 `paint_us` 累计各帧的 Ruvis 统计。`sync_us`、`style_us`、工作线程耗时等可能重叠，请勿直接相加。详细分项来自单独的跟踪进程。
-- 使用真正的 Release 原生宿主与动态 RVUI 加载路径、1× 软件离屏绘制。默认静态嵌入的 Release 应用、桌面呈现、GPU、JS、浏览器 CSS 和完整发布门禁需要分别验证。
+- 使用真正的 Release 原生宿主与动态 RVUI 加载路径、1× 软件离屏绘制。默认静态嵌入的 Release 应用、桌面呈现、GPU、浏览器 CSS 和完整发布门禁需要分别验证。
 
 ## 验证与产物
 

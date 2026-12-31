@@ -12,9 +12,7 @@ fn mounted_api_is_project_independent() {
     let records = &api["contracts"];
     for key in [
         "Document.querySelector",
-        "Document.addEventListener",
-        "Window.dispatchEvent",
-        "MediaQueryList.removeEventListener",
+        "Element.addEventListener",
         "Element.querySelector",
         "Element.blur",
         "Element.getBoundingClientRect",
@@ -100,7 +98,6 @@ fn mounted_api_is_project_independent() {
         "DOMPoint.fromPoint",
         "DOMMatrix.fromMatrix",
         "DOMRectReadOnly.fromRect",
-        "AbortSignal.onabort",
         "NodeList.entries",
         "lineCap",
         "lineJoin",
@@ -111,8 +108,6 @@ fn mounted_api_is_project_independent() {
         "DOMRect.toJSON",
         "NodeList.item",
         "HTMLCollection.namedItem",
-        "AbortSignal.any",
-        "AbortSignal.timeout",
         "lineWidth",
         "performance.now",
         "performance.timeOrigin",
@@ -127,23 +122,20 @@ fn mounted_api_is_project_independent() {
     ] {
         let entry = cli(&dir, &["api", name], true);
         assert_eq!(entry["name"], name);
-        assert!(entry["jsTs"].is_string());
-        if matches!(
-            name,
-            "AbortSignal" | "AbortSignal.any" | "AbortSignal.timeout" | "AbortSignal.onabort"
-        ) {
-            assert!(entry["rust"].is_null())
-        } else {
-            assert!(entry["rust"].is_string())
-        }
+        assert!(entry.get("jsTs").is_none());
+        assert!(entry["rust"].is_string());
     }
     assert_eq!(cli(&dir, &["api", "document"], true)["kind"], "object");
-    let control = cli(&dir, &["api", "type"], true);
-    assert_eq!(control["kind"], "property");
-    assert_eq!(control["owner"], "Element");
-    assert_eq!(control["jsTs"], "WebElement.type");
-    assert_eq!(control.get("rust"), Some(&Value::Null));
-    assert_eq!(control["requiresVm"]["jsTs"], true);
+    for removed in [
+        "type",
+        "AbortSignal.any",
+        "AbortSignal.onabort",
+        "Window.dispatchEvent",
+        "Document.addEventListener",
+    ] {
+        assert!(records.get(removed).is_none());
+        cli(&dir, &["api", removed], false);
+    }
     let dispatch = cli(&dir, &["api", "dispatchEvent"], true);
     let caps = cli(&dir, &["capabilities"], true);
     let listener = &dispatch["rustListener"];
@@ -155,21 +147,13 @@ fn mounted_api_is_project_independent() {
     assert_eq!(listener["canceled"], "Ok(false)");
     assert_eq!(listener["disconnected"], "Err(WebError::Disconnected)");
     assert_eq!(dispatch["rust"], "Tasks::dispatch_event");
-    assert_eq!(dispatch["scriptSynchronous"], true);
+    assert!(dispatch.get("scriptSynchronous").is_none());
     let watch = cli(&dir, &["api", "watchHost"], true);
     assert_eq!(watch["requiresVm"]["rust"], false);
     assert_eq!(watch["timing"], "explicit sampling interval");
     for (name, contract) in api["members"].as_object().unwrap() {
         let entry = cli(&dir, &["api", name], true);
-        for key in [
-            "owner",
-            "kind",
-            "rust",
-            "jsTs",
-            "writable",
-            "type",
-            "rustOverload",
-        ] {
+        for key in ["owner", "kind", "rust", "writable", "type", "rustOverload"] {
             assert_eq!(entry[key], contract[key], "{name} {key}")
         }
     }
@@ -183,11 +167,11 @@ fn mounted_api_is_project_independent() {
         let item = cli(&dir, &["api", name], true);
         assert_eq!(item["owner"], "Window");
         assert_eq!(item["kind"], "constructor");
-        assert_eq!(item["jsTs"], format!("document.defaultView.{name}"));
+        assert!(item["rust"].is_string());
     }
     for (name, owner, kind) in [
         ("DOMMatrix.fromMatrix", "DOMMatrix", "static"),
-        ("AbortSignal.onabort", "AbortSignal", "property"),
+        ("AbortSignal.aborted", "AbortSignal", "property"),
         ("NodeList.entries", "NodeList", "method"),
     ] {
         let item = cli(&dir, &["api", name], true);
@@ -214,7 +198,7 @@ fn mounted_api_is_project_independent() {
         selector["selectorError"]
             .as_str()
             .unwrap()
-            .contains("RUVUE-DOM-0012")
+            .contains("UnsupportedSelector")
     );
     assert_eq!(
         cli(&dir, &["api", "getBoundingClientRect"], true)["level"],
@@ -307,41 +291,19 @@ fn defaults_and_explicit_selection_share_one_backend() {
     fs::remove_dir_all(dir).unwrap();
 }
 #[test]
-fn ts_components_can_import_all_three_extensions() {
-    let dir = fixture("suffixes");
-    fs::write(
-        dir.join("App.rv"),
-        r#"<script setup lang="ts">
-import First from './First.rv'
-import Second from './Second.vue'
-import Third from './Third.ruvue'
-const label = ref('Mixed')
-</script>
-<template><window><div><First :label="label"/><Second/><Third/></div></window></template>"#,
-    )
-    .unwrap();
-    fs::write(
-        dir.join("First.rv"),
-        r#"<script setup lang="ts">
-defineProps<{label: string}>()
-</script>
-<template><text>{{ label }}</text></template>"#,
-    )
-    .unwrap();
-    for file in ["Second.vue", "Third.ruvue"] {
-        fs::write(
-            dir.join(file),
-            format!("<template><text>{file}</text></template>"),
-        )
-        .unwrap();
+fn removed_script_entries_are_rejected() {
+    let root = fixture("script-rejection");
+    for lang in ["js", "ts"] {
+        cli(&root, &["new", "app", "--lang", lang], false);
+        assert!(!root.join("app").exists());
+        let src = format!(
+            r#"<script setup lang="{lang}">const n=1</script><template><window/></template>"#
+        );
+        fs::write(root.join("App.rv"), src).unwrap();
+        cli(&root, &["check", "App.rv", "--fast"], false);
     }
-    for engine in ["quickjs", "v8"] {
-        let data = cli(&dir, &["check", "--engine", engine], true);
-        assert_eq!(data["engine"], engine);
-    }
-    fs::remove_dir_all(dir).unwrap();
+    fs::remove_dir_all(root).unwrap();
 }
-
 #[test]
 fn new_application_uses_default_commands() {
     let root = fixture("rust-default");
@@ -371,38 +333,16 @@ fn new_application_uses_default_commands() {
     assert!(source.contains("fn binding_plan()"));
     assert!(!source.contains("decode_document"));
     let prepared = cli(&dir, &["prepare"], true);
-    assert_eq!(prepared["viewFormat"], "rvui-binary-v9");
+    assert_eq!(prepared["viewFormat"], "rvui-binary-v10");
     assert!(
         fs::read(generated.join("app.rvui"))
             .unwrap()
-            .starts_with(b"RVUI\x09\0\0\0")
+            .starts_with(b"RVUI\x0a\0\0\0")
     );
     let selector = fs::read_to_string(generated.join("app.rs")).unwrap();
     assert!(selector.contains("dynamic.rs") && selector.contains("static.rs"));
     let supported = cli(&root, &["capabilities"], true);
     assert_eq!(supported["starter"]["defaultLanguage"], "rust");
-    cli(
-        &root,
-        &["new", "typed", "--lang", "ts", "--engine", "v8"],
-        true,
-    );
-    let typed = root.join("typed");
-    let context = cli(&typed, &["context"], true);
-    assert_eq!(context["engine"], "v8");
-    assert_eq!(context["requiresVm"], true);
-    assert_eq!(context["behavior"], "script");
-    assert!(!context["vmSources"].as_array().unwrap().is_empty());
-    for cmd in ["check", "emit"] {
-        let data = cli(&typed, &[cmd], true);
-        for key in ["behavior", "requiresVm", "vmSources"] {
-            assert_eq!(data[key], context[key], "{cmd} {key}");
-        }
-    }
-    assert!(
-        fs::read_to_string(typed.join("Cargo.toml"))
-            .unwrap()
-            .contains("features = [\"v8\"]")
-    );
     for args in [
         vec!["new", "invalid", "--lang", "rust", "--engine", "quickjs"],
         vec!["new", "invalid", "--lang", "ts", "--engine", "native"],
@@ -415,16 +355,10 @@ fn new_application_uses_default_commands() {
 }
 
 #[test]
-#[ignore = "builds native, QuickJS and V8 hosts"]
-fn starter_engine_matrix() {
+#[ignore = "builds native host"]
+fn starter_native_host() {
     let root = fixture("starter-hosts");
-    for (name, engine, flags) in [
-        ("counter", "native", &[][..]),
-        ("js", "quickjs", &["--lang", "js"]),
-        ("ts", "quickjs", &["--lang", "ts"]),
-        ("js-v8", "v8", &["--lang", "js", "--engine", "v8"]),
-        ("ts-v8", "v8", &["--lang", "ts", "--engine", "v8"]),
-    ] {
+    for (name, engine, flags) in [("counter", "native", &[][..])] {
         let mut args = vec!["new", name];
         args.extend_from_slice(flags);
         cli(&root, &args, true);
@@ -454,43 +388,6 @@ fn starter_engine_matrix() {
             }
         }
     }
-    fs::remove_dir_all(root).unwrap();
-}
-
-#[test]
-fn explicit_js_application_uses_script_commands() {
-    let root = fixture("new");
-    cli(&root, &["new", "sample", "--lang", "js"], true);
-    let dir = root.join("sample");
-    assert!(dir.join("src/App.rv").is_file());
-    let data = cli(&dir, &["context"], true);
-    assert_eq!(data["backend"], "ruvis");
-    assert_eq!(data["engine"], "quickjs");
-    let license = fs::read_to_string(dir.join("LICENSE-Ruvue.txt")).unwrap();
-    assert_eq!(
-        license,
-        concat!(
-            include_str!("../../../LICENSE"),
-            "\n",
-            include_str!("../../../crates/ruvue-backend-ruvis/assets/chromium/NOTICE"),
-            include_str!("../../../crates/ruvue-backend-ruvis/assets/chromium/LICENSE")
-        )
-    );
-    assert!(license.starts_with("MIT + NO CLAUDE License (MITNC-1.0)"));
-    assert!(dir.join("smoke.json").is_file());
-    assert!(cli(&dir, &["emit"], true)["javascript"].is_string());
-    assert!(
-        fs::read_to_string(dir.join("build.rs"))
-            .unwrap()
-            .contains("ruvue_build::compile()")
-    );
-    assert!(
-        fs::read_to_string(dir.join("src/main.rs"))
-            .unwrap()
-            .contains("ruvue::run!()")
-    );
-    assert!(!dir.join("src/lib.rs").exists());
-    cli(&root, &["new", "sample"], false);
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -596,22 +493,17 @@ fn workspace_resolves_only_public_components_and_tracks_resources() {
     package(
         &root,
         "kit",
-        "entry='src/App.rv'\nexports='src/index.ts'",
+        "entry='src/App.rv'\ncomponents={Card='src/Card.rv'}",
         "<template><window><text>Independent</text></window></template>",
     );
     let kit = root.join("kit/src");
-    fs::write(
-        kit.join("index.ts"),
-        "export { default as Card } from './Card.rv'",
-    )
-    .unwrap();
-    fs::write(kit.join("Card.rv"),"<script setup>\nimport Label from '@/Label.rv'\n</script><template><div><Label/></div></template>").unwrap();
+    fs::write(kit.join("Card.rv"),r#"<script lang="rust">use crate::views::Label;type State=i32;</script><template><div><Label/></div></template>"#).unwrap();
     fs::write(
         kit.join("Label.rv"),
         "<template><text>FromKit</text></template>",
     )
     .unwrap();
-    let body = "<script setup lang=\"ts\">\nimport { Card as Tile } from 'my-kit'\n</script><template><window><Tile/></window></template>";
+    let body = r#"<script lang="rust">use my_kit::views::Card as Tile;type State=i32;</script><template><window><Tile/></window></template>"#;
     package(
         &root,
         "client",
@@ -621,16 +513,16 @@ fn workspace_resolves_only_public_components_and_tracks_resources() {
     let dir = root.join("client");
     fs::create_dir(dir.join("media")).unwrap();
     fs::write(dir.join("media/a.txt"), "one").unwrap();
-    let data = cli(&root, &["check", "--workspace"], true);
+    let data = cli(&root, &["check", "--workspace", "--fast"], true);
     assert_eq!(data["members"].as_array().unwrap().len(), 2);
     let src = cli(&root, &["emit", "-p", "client"], true);
-    let code = src["rust"].as_str().unwrap();
+    let code = src["view"].to_string();
     // Generated host comments can also contain words from the fixture.
     assert!(code.contains("\"FromKit\"") && !code.contains("\"Independent\""));
-    for alias in ["nav", "summary"] {
+    for alias in ["Nav", "Summary"] {
         fs::write(dir.join("src/App.rv"), body.replace("Tile", alias)).unwrap();
         let emitted = cli(&root, &["emit", "-p", "client"], true);
-        assert!(emitted["rust"].as_str().unwrap().contains("\"FromKit\""));
+        assert!(emitted["view"].to_string().contains("\"FromKit\""));
     }
     fs::write(dir.join("src/App.rv"), body).unwrap();
     let assets = cli(&dir, &["inspect", "assets"], true);
@@ -695,27 +587,20 @@ fn export_only_package_checks_nested_imports_and_rejects_bad_metadata() {
     package(
         &root,
         "kit",
-        "exports='src/index.ts'",
+        "components={View='src/View.rv'}",
         "<template><window/></template>",
     );
     let kit = root.join("kit");
-    fs::write(
-        kit.join("src/index.ts"),
-        "export { default as View } from './View.rv'",
-    )
-    .unwrap();
     let file = kit.join("src/View.rv");
     fs::write(&file, "<template><text>Hello</text></template>").unwrap();
     assert_eq!(cli(&kit, &["check"], true)["library"], true);
     cli(&kit, &["run"], false);
     fs::write(
         &file,
-        "<script setup>import Child from './View.rv'</script><template><Child/></template>",
+        r#"<script lang="rust">use crate::views::View;type State=i32;</script><template><div><View/></div></template>"#,
     )
     .unwrap();
-    assert!(cli(&kit, &["check"], false).to_string().contains("cycle"));
-    fs::write(kit.join("src/index.ts"), "export * from './View.rv'").unwrap();
-    cli(&kit, &["metadata"], false);
+    cli(&kit, &["check"], false);
     let manifest = kit.join("Cargo.toml");
     let text = fs::read_to_string(&manifest).unwrap();
     for bad in [
@@ -727,7 +612,7 @@ fn export_only_package_checks_nested_imports_and_rejects_bad_metadata() {
     ] {
         fs::write(&manifest, format!("{text}\n{bad}")).unwrap();
         let errors = cli(&kit, &["metadata"], false);
-        assert!(!errors.to_string().contains("Only component re-exports"));
+        assert_eq!(errors["ok"], false);
     }
     fs::remove_dir_all(root).unwrap();
 }
@@ -738,17 +623,12 @@ fn packaged_sources_are_consumable_without_the_original_project() {
     package(
         &root,
         "widgets",
-        "entry='src/App.rv'\nexports='src/index.ts'",
+        "entry='src/App.rv'\ncomponents={Notice='src/Notice.rv'}",
         "<template><window><text>DemoOnly</text></window></template>",
     );
     let kit = root.join("widgets");
     fs::create_dir(kit.join("assets")).unwrap();
     fs::write(kit.join("assets/logo.txt"), "example").unwrap();
-    fs::write(
-        kit.join("src/index.ts"),
-        "export { default as Notice } from './Notice.rv'",
-    )
-    .unwrap();
     fs::write(
         kit.join("src/Notice.rv"),
         "<template><text>PackagedNotice</text></template>",
@@ -770,11 +650,11 @@ fn packaged_sources_are_consumable_without_the_original_project() {
         &root,
         "reader",
         "entry='src/App.rv'\n[dependencies]\nwidgets={path='../output/package/widgets-0.1.0'}",
-        "<script setup>\nimport { Notice } from 'widgets'\n</script><template><window><Notice/></window></template>",
+        r#"<script lang="rust">use widgets::views::Notice;type State=i32;</script><template><window><Notice/></window></template>"#,
     );
     let result = cli(&root.join("reader"), &["emit"], true);
     assert_eq!(result["assets"][0]["key"], "widgets@0.1.0/@assets/logo.txt");
-    let source = result["rust"].as_str().unwrap();
+    let source = result["view"].to_string();
     assert!(source.contains("PackagedNotice") && !source.contains("DemoOnly"));
     fs::remove_dir_all(root).unwrap();
 }
@@ -785,18 +665,12 @@ fn named_text_export_projects_text_and_preserves_primitive_scope() {
     package(
         &root,
         "kit",
-        "exports='src/index.ts'",
+        "components={Text='src/Body.rv'}",
         "<template><window/></template>",
     );
     fs::write(
-        root.join("kit/src/index.ts"),
-        "export { default as Text } from './Body.rv'",
-    )
-    .unwrap();
-    fs::write(
         root.join("kit/src/Body.rv"),
-        r#"<script setup lang="ts">
-const props=defineProps<{ tone?: string }>()
+        r#"<script lang="rust">struct Props {tone:Option<String>}
 </script><template><div><text>Local primitive</text><slot/></div></template>"#,
     )
     .unwrap();
@@ -804,10 +678,8 @@ const props=defineProps<{ tone?: string }>()
         &root,
         "consumer",
         "entry='src/App.rv'\n[dependencies]\nkit={path='../kit'}",
-        r#"<script setup>
-import { Text } from 'kit'
-const count = ref(0)
-</script><template><window><Text tone="quiet">Projected</Text><Text>{{ count }}</Text></window></template>"#,
+        r#"<script lang="rust">use kit::views::Text; #[derive(Default)] struct State {count:i32}
+</script><template><window><Text tone="quiet"><text>Projected</text></Text><Text><text>{{count}}</text></Text></window></template>"#,
     );
     let dir = root.join("consumer");
     let data = cli(&dir, &["inspect", "kit::Text"], true);
@@ -815,9 +687,9 @@ const count = ref(0)
     assert!(cli(&dir, &["inspect", "text"], true)["attributes"].is_array());
     cli(&dir, &["inspect", "kit::Private"], false);
     let src = cli(&dir, &["emit"], true);
-    let code = src["rust"].as_str().unwrap();
+    let code = src["view"].to_string();
     assert!(code.contains("Local primitive") && code.contains("Projected"));
-    assert!(src["javascript"].is_string());
+    assert!(src.get("javascript").is_none());
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -852,7 +724,7 @@ fn builtin_tags_are_case_sensitive() {
         "<template><div><slot/></div></template>",
     )
     .unwrap();
-    fs::write(&app,"<script setup>import Window from './Frame.rv'</script><template><window><Window><text>Hello</text></Window></window></template>").unwrap();
+    fs::write(&app,r#"<script lang="rust">use crate::views::Frame as Window; type State=i32;</script><template><window><Window><text>Hello</text></Window></window></template>"#).unwrap();
     cli(&dir, &["emit"], true);
     fs::remove_dir_all(root).unwrap();
 }
@@ -861,17 +733,11 @@ fn builtin_tags_are_case_sensitive() {
 fn portable_starter_uses_one_git_source_for_host_and_target() {
     let root = fixture("portable");
     let url = "https://example.org/ui.git";
-    cli(
-        &root,
-        &["new", "reader", "--git", url, "--lang", "ts"],
-        true,
-    );
+    cli(&root, &["new", "reader", "--git", url], true);
     let manifest: toml::Value =
         toml::from_str(&fs::read_to_string(root.join("reader/Cargo.toml")).unwrap()).unwrap();
-    for (table, name) in [
-        ("dependencies", "ruvue"),
-        ("build-dependencies", "ruvue-build"),
-    ] {
+    {
+        let (table, name) = ("dependencies", "ruvue");
         assert_eq!(manifest[table][name]["git"].as_str(), Some(url));
         assert!(manifest[table][name].get("path").is_none());
     }
@@ -888,9 +754,7 @@ fn resolver_fixture() -> PathBuf {
     package(
         &root,
         "kit",
-        r#"exports="src/index.ts"
-[package.metadata.ruvue.scripts]
-"labels.ts"="src/labels.ts"
+        r#"components={Tile="src/Tile.rv"}
 [package.metadata.ruvue.images]
 "mark.svg"="art/mark.svg"
 [package.metadata.ruvue.styles]
@@ -902,24 +766,13 @@ root="art""#,
     let kit = root.join("kit/src");
     fs::create_dir(root.join("kit/art")).unwrap();
     fs::write(root.join("kit/art/mark.svg"),r#"<svg width="16" height="16" xmlns="http://www.w3.org/2000/svg"><rect width="16" height="16"/></svg>"#).unwrap();
-    fs::write(
-        kit.join("index.ts"),
-        "export { default as Tile } from '@/Tile.vue'",
-    )
-    .unwrap();
-    fs::write(kit.join("Tile.vue"),r#"<template><div class="tile"><img src="@assets/mark.svg" alt="Internal" width="16px" height="16px" /></div></template><style scoped src="@/theme.css"></style>"#).unwrap();
+    fs::write(kit.join("Tile.rv"),r#"<template><div class="tile"><img src="@assets/mark.svg" alt="Internal" width="16px" height="16px" /></div></template><style scoped src="@/theme.css"></style>"#).unwrap();
     fs::write(
         kit.join("theme.css"),
         "@import '@/tokens.css'; .tile {height:var(--height)}",
     )
     .unwrap();
     fs::write(kit.join("tokens.css"), ":root {--height:32px}").unwrap();
-    fs::write(kit.join("labels.ts"),"import twice from '@/twice.js'; export function label(n: number): string { return 'Count '+twice(n) }").unwrap();
-    fs::write(
-        kit.join("twice.js"),
-        "export default function twice(n) {return n*2}",
-    )
-    .unwrap();
     package(
         &root,
         "app",
@@ -928,26 +781,23 @@ root="art""#,
 ui="shared"
 [dependencies]
 tools={package="kit",path="../kit"}"#,
-        r#"<script setup>
-import {Tile} from 'tools'
-import Local from 'ui/Local.rv'
-import {label as describe} from 'tools/labels.ts'
-import start from '@/start.ts'
-import 'tools/theme.css'
-const icon=ref('tools/mark.svg')
-const caption=ref<string>(describe(start))
-function change(){caption.value=describe(3);icon.value='ui/local.svg'}
+        r#"<script lang="rust">
+use tools::views::Tile;
+use crate::views::Local;
+struct State {icon:String,caption:String}
+fn init()->State{State{icon:"tools/mark.svg".into(),caption:"Count 2".into()}}
+impl State {fn change(&mut self){self.icon="ui/local.svg".into();self.caption="Count 3".into();}}
 </script>
 <template><window width="320px" height="240px">
 <Tile/><Local/><img :src="icon" alt="Dynamic" width="16px" height="16px"/><img src="tools/mark.svg" alt="Public" width="16px" height="16px"/>
-<button class="action" @click="change">{{ caption }}</button>
-</window></template><style scoped>@import "ui/layout.css";</style>"#,
+<button class="action" @click="change()">{{ caption }}</button>
+</window></template><style scoped>@import "tools/theme.css";@import "ui/layout.css";</style>"#,
     );
     let shared = root.join("app/shared");
     fs::create_dir(&shared).unwrap();
     fs::copy(root.join("kit/art/mark.svg"), shared.join("local.svg")).unwrap();
     fs::write(
-        shared.join("Local.rv"),
+        root.join("app/src/Local.rv"),
         r#"<template><img src="ui/local.svg" alt="Local" width="16px" height="16px"/></template>"#,
     )
     .unwrap();
@@ -956,12 +806,6 @@ function change(){caption.value=describe(3);icon.value='ui/local.svg'}
         ".action { width: 128px; height: var(--height); }",
     )
     .unwrap();
-    fs::write(
-        root.join("app/src/start.ts"),
-        "import {initial} from 'ui/base.js'; export default initial",
-    )
-    .unwrap();
-    fs::write(shared.join("base.js"), "export const initial=2;").unwrap();
     root
 }
 
@@ -972,14 +816,10 @@ fn resolver_preserves_owners_and_guards_public_exports() {
     let context = cli(&app, &["context"], true);
     let files = context["files"].as_array().unwrap();
     for name in [
-        "Tile.vue",
+        "Tile.rv",
         "Local.rv",
-        "labels.ts",
-        "twice.js",
         "theme.css",
         "tokens.css",
-        "start.ts",
-        "base.js",
         "layout.css",
         "mark.svg",
         "local.svg",
@@ -992,12 +832,10 @@ fn resolver_preserves_owners_and_guards_public_exports() {
     let path = app.join("src/App.rv");
     let original = fs::read_to_string(&path).unwrap();
     for (from, to) in [
-        ("tools/labels.ts", "tools/twice.js"),
         ("tools/mark.svg", "tools/art/mark.svg"),
         ("tools/theme.css", "tools/tokens.css"),
-        ("ui/Local.rv", "tools/Tile.vue"),
+        ("tools::views::Tile", "tools::views::Private"),
         ("ui/layout.css", "ui/../src/theme.css"),
-        ("@/start.ts", "unknown/start.ts"),
     ] {
         fs::write(&path, original.replace(from, to)).unwrap();
         cli(&app, &["check"], false);
@@ -1016,234 +854,34 @@ fn resolver_preserves_owners_and_guards_public_exports() {
             .contains("Ambiguous alias")
     );
     fs::write(&manifest, config).unwrap();
-    fs::write(
-        app.join("shared/base.js"),
-        "import x from '@/start.ts';export const initial=x;",
-    )
-    .unwrap();
-    assert!(cli(&app, &["check"], false).to_string().contains("cycle"));
+    fs::write(app.join("shared/layout.css"), r#"@import "ui/layout.css";"#).unwrap();
+    cli(&app, &["check", "--fast"], false);
     fs::remove_dir_all(root).unwrap();
 }
 
 #[test]
-#[ignore = "requires both script engines and the desktop host"]
-fn resolver_executes_imported_typescript_and_javascript() {
+fn package_manifest_limits_public_names() {
     let root = resolver_fixture();
     let app = root.join("app");
-    fs::write(app.join("test.json"),r#"[{"assertVisible":"Count 4"},{"assertBounds":{"label":"Count 4","height":32,"width":128}},{"click":"Count 4"},{"assertVisible":"Count 6"}]"#).unwrap();
-    for engine in ["quickjs", "v8"] {
-        cli(
-            &app,
-            &["test", "--engine", engine, "--scenario", "test.json"],
-            true,
-        );
-    }
-    fs::remove_dir_all(root).unwrap();
-}
-
-#[test]
-fn package_index_is_a_symbol_boundary() {
-    let root = resolver_fixture();
-    let app = root.join("app");
-    let kit = root.join("kit/src");
     let manifest = root.join("kit/Cargo.toml");
-    fs::write(
-        &manifest,
-        fs::read_to_string(&manifest)
-            .unwrap()
-            .replace("exports=\"src/index.ts\"", "modules={ sub='src/sub.ts' }"),
-    )
-    .unwrap();
-    fs::write(kit.join("index.ts"),"export { default as Tile } from './Tile.vue'; export { publicName as format } from './private.ts'").unwrap();
-    fs::write(kit.join("private.ts"),"export function publicName(n:number):number{return n} export function debugDump(){return 0}").unwrap();
-    fs::write(kit.join("sub.ts"), "export { read } from './native.rs'").unwrap();
-    fs::write(
-        kit.join("native.rs"),
-        "#[ruvue::export] pub fn read()->String {String::new()} #[ruvue::export] pub fn hidden()->bool{true} pub fn private(){}",
-    )
-    .unwrap();
-    let result = cli(&app, &["exports", "tools"], true);
-    assert_eq!(result["exports"].as_array().unwrap().len(), 3);
-    for name in ["debugDump", "private.ts", "native.rs", "publicName"] {
-        assert!(!result.to_string().contains(name))
+    let src = fs::read_to_string(&manifest).unwrap();
+    let public = cli(&app, &["exports", "tools"], true);
+    assert!(public.to_string().contains("Tile"));
+    cli(&app, &["inspect", "tools::Private"], false);
+    for bad in ["../app/src/App.rv", "src/Missing.rv", "src/theme.css"] {
+        fs::write(&manifest, src.replace("src/Tile.rv", bad)).unwrap();
+        cli(&app, &["check", "--fast"], false);
     }
-    let entry = app.join("src/App.rv");
-    let source = fs::read_to_string(&entry)
-        .unwrap()
-        .replace("{Tile}", "{Tile,format as convert}")
-        .replace("describe(start)", "describe(convert(start))");
-    fs::write(&entry, &source).unwrap();
-    cli(&app, &["context"], true);
-    fs::write(
-        &entry,
-        source.replace(
-            "import Local",
-            "import {read} from 'tools/sub'\nimport Local",
-        ),
-    )
-    .unwrap();
-    let emit = cli(&app, &["emit"], true);
-    let host = emit["rust"].as_str().unwrap();
-    assert!(host.contains("_read\",Box::new"));
-    assert!(!host.contains("_hidden\",Box::new"));
-    for bad in [
-        "{Tile,debugDump} from 'tools'",
-        "{Tile,read} from 'tools'",
-        "{hidden} from 'tools/sub'",
-        "{private} from 'tools/sub'",
-        "{Tile} from 'tools/src/Tile.vue'",
-        "{read} from 'tools/native.rs'",
-        "{debugDump} from 'tools/private.ts'",
-        "{read} from 'tools/../sub'",
-    ] {
-        fs::write(
-            &entry,
-            source.replace("{Tile,format as convert} from 'tools'", bad),
-        )
-        .unwrap();
-        cli(&app, &["context"], false);
-    }
-    fs::write(kit.join("index.ts"),"export { publicName as Tile } from './private.ts'; export { default as Tile } from './Tile.vue'").unwrap();
-    assert!(
-        cli(&app, &["exports", "tools"], false)
-            .to_string()
-            .contains("duplicate")
-    );
+    fs::write(&manifest, src).unwrap();
+    cli(&app, &["exports", "ruvue/bridge"], false);
     fs::remove_dir_all(root).unwrap();
-}
-
-#[test]
-#[ignore = "compiles both native script hosts"]
-fn local_rust_module_handles_errors_and_cache_invalidation() {
-    let dir = fixture("bridge");
-    let file = dir.join("math.rs");
-    let code = r#"#[ruvue::export] pub fn pair(x:i32)->Result<(i32,i32),String>{if x<0{Err("negative".into())}else{Ok((x,7))}}
-        #[ruvue::export] pub fn seed()->i32{3}
-        pub fn private(){}"#;
-    fs::write(&file, code).unwrap();
-    fs::write(dir.join("main.ts"),"import {pair,seed} from './math.rs'; export function message(){try{pair(-1)}catch(e){return e.message+' '+pair(seed()).join('/')} return 'failed'}").unwrap();
-    fs::write(
-        dir.join("App.rv"),
-        r#"<script setup>
-import { message } from "./main.ts"
-const status=ref<string>(message())
-</script><template><window><text>{{ status }}</text></window></template>"#,
-    )
-    .unwrap();
-    for (engine, n) in [("quickjs", 3), ("v8", 3), ("quickjs", 4)] {
-        fs::write(&file, code.replace("{3}", &format!("{{{n}}}"))).unwrap();
-        fs::write(
-            dir.join("test.json"),
-            format!(r#"[{{"assertVisible":"negative {n}/7"}}]"#),
-        )
-        .unwrap();
-        cli(
-            &dir,
-            &["test", "--engine", engine, "--scenario", "test.json"],
-            true,
-        );
-    }
-    fs::remove_dir_all(dir).unwrap();
-}
-
-#[test]
-fn bridge_discovery_and_parameter_contract() {
-    let root = fixture("native-signatures");
-    let description = cli(&root, &["exports", "ruvue/bridge"], true);
-    assert_eq!(description["exports"][0]["name"], "on");
-    let adapter = root.join("adapter.rs");
-    fs::write(&adapter,"#[ruvue::export] pub async fn update(ctx: &ruvue::Context, value: i32) -> Result<(),String>{ Ok(()) }").unwrap();
-    let module = ruvue_compiler::native::Native::parse(&adapter).unwrap();
-    let entry = &module.functions["update"];
-    assert!(entry.asynchronous && entry.context && entry.fallible);
-    assert_eq!(
-        entry.parameters,
-        vec![("value".to_string(), "i32".to_string())]
-    );
-    for bad in [
-        "x:i32, ctx:ruvue::Context",
-        "x:&mut ruvue::Context",
-        "x:ruvue::Context, y:ruvue::Context",
-        "x:&String",
-    ] {
-        fs::write(
-            &adapter,
-            format!("#[ruvue::export] pub fn update({bad}) {{}}"),
-        )
-        .unwrap();
-        assert!(ruvue_compiler::native::Native::parse(&adapter).is_err());
-    }
-    fs::remove_dir_all(root).unwrap();
-}
-
-#[test]
-#[ignore = "requires QuickJS and V8 native hosts"]
-fn native_bridge_events_results_and_handles() {
-    let dir = fixture("native-bridge");
-    fs::write(
-        dir.join("adapter.rs"),
-        r#"use ruvue::{Context,Handle};
-use std::sync::atomic::{AtomicI32, Ordering};
-#[ruvue::export]
-pub fn create(initial:i32)->Handle<AtomicI32>{Handle::new(AtomicI32::new(initial))}
-#[ruvue::export]
-pub fn read(item:Handle<AtomicI32>)->i32{item.load(Ordering::SeqCst)}
-#[ruvue::export]
-pub fn wrong(_item:Handle<String>){}
-#[ruvue::export]
-pub async fn add(ctx:Context,item:Handle<AtomicI32>, step:i32)->Result<i32,String>{
-    std::thread::sleep(std::time::Duration::from_millis(12));
-    let count=item.fetch_add(step,Ordering::SeqCst)+step;
-    ctx.emit("count", count)?;
-    Ok(count)
-}
-#[ruvue::export]
-pub async fn fail()->Result<(),String>{Err("expected".into())}
-#[ruvue::export]
-pub fn ping(ctx:&Context)->Result<(),String>{ctx.emit("count",99)}
-#[ruvue::export]
-pub fn window_ready(ctx:&Context)->bool{ctx.window().is_ok()}
-"#,
-    )
-    .unwrap();
-    fs::write(dir.join("App.rv"),r#"<script setup lang="ts">
-import { on } from "ruvue/bridge"
-import { create, read, add, fail, ping, window_ready, wrong } from "./adapter.rs"
-const status = ref("Ready")
-const events = ref("Empty")
-const off = on("count", value => { events.value = "Event " + value })
-async function run() {
-    const item = create(9)
-    const count = await add(item, 4)
-    const before = read(item)
-    let errors = 0
-    try { wrong(item) } catch(e) { errors++ }
-    item.dispose()
-    item.dispose()
-    try { read(item) } catch(e) { errors++ }
-    try { await fail() } catch(e) { if (e.message === "expected") errors++ }
-    off()
-    ping()
-    status.value = count + " " + before + " " + errors + " " + window_ready()
-}
-</script>
-<template><window width="360px" height="180px"><button @click="run">Start</button><text>{{status}}</text><text>{{events}}</text></window></template>
-"#).unwrap();
-    fs::write(dir.join("test.json"),r#"[{"assertVisible":"Ready"},{"click":"Start"},{"assertVisible":"13 13 3 false"},{"assertVisible":"Event 13"}]"#).unwrap();
-    for engine in ["quickjs", "v8"] {
-        cli(
-            &dir,
-            &["test", "--engine", engine, "--scenario", "test.json"],
-            true,
-        );
-    }
-    fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]
 fn ui_only_host_contract() {
     let root = fixture("ui-only");
-    for lang in ["rust", "ts", "js"] {
+    {
+        let lang = "rust";
         cli(&root, &["new", lang, "--lang", lang], true);
         let dir = root.join(lang);
         let rules = fs::read_to_string(dir.join("AGENTS.md")).unwrap();
@@ -1270,13 +908,9 @@ fn ui_only_host_contract() {
                 .replace("ref(0)", "ref(2)"),
         )
         .unwrap();
-        let edited = cli(&dir, &guard, lang != "rust");
-        assert_eq!(edited["hostMatches"], lang != "rust");
-        if lang == "rust" {
-            assert_eq!(edited["diagnostics"][0]["code"], "RV9017");
-        } else {
-            assert_ne!(edited["viewFingerprint"], changed["viewFingerprint"]);
-        }
+        let edited = cli(&dir, &guard, false);
+        assert_eq!(edited["hostMatches"], false);
+        assert_eq!(edited["diagnostics"][0]["code"], "RV9017");
         fs::write(&entry, "<template><window>").unwrap();
         cli(&dir, &guard, false);
         fs::write(&entry, original).unwrap();

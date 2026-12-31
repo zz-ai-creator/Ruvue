@@ -1,49 +1,43 @@
-<script setup>
-import Person from './Person.rv'
-
-const dark = ref(false)
-const compact = ref(false)
-const details = ref(true)
-const count = ref(0)
-const people = ref([
-    { id: "0", name: "Ada   ·   #0" },
-    { id: "1", name: "Lin   ·   #1" }
-])
-const summary = computed<string>(() => "Count " + count.value + "     /     People " + people.value.length + " of 4")
-const names = ["Ada", "Lin", "Kai", "Mira", "Noah", "Yuki"]
-let serial = 2
-
-function increment() { count.value++ }
-function toggle() { details.value = !details.value }
-function add() {
-    if (people.value.length >= 4) return
-    const id = String(serial)
-    const name = names[serial++ % names.length] + "   ·   #" + id
-    people.value = [...people.value, { id, name }]
+<script lang="rust">
+use crate::views::Person;
+struct Row { id:String,name:String }
+#[derive(Default)]
+struct State { dark:bool,compact:bool,details:bool,count:i32,people:Vec<Row>,serial:i32 }
+fn init()->State { let mut s=State{details:true,..State::default()};s.add();s.add();s }
+impl State {
+ fn summary(&self)->String {format!("Count {}     /     People {} of 4",self.count,self.people.len())}
+ fn increment(&mut self){ self.count+=1; }
+ fn toggle(&mut self){ self.details=!self.details; }
+ fn add(&mut self){
+    if self.people.len()>=4{return;}
+    let name=["Ada","Lin","Kai","Mira","Noah","Yuki"][self.serial as usize%6];
+    self.people.push(Row{id:self.serial.to_string(),name:format!("{}   ·   #{}",name,self.serial)});
+    self.serial+=1;
+ }
+ fn reverse(&mut self){self.people.reverse();}
+ fn remove(&mut self,key:String){self.people.retain(|person|person.id!=key);}
 }
-function reverse() { people.value = [...people.value].reverse() }
-function remove(key) { people.value = people.value.filter(person => person.id !== key) }
 </script>
 <template>
   <window title="Ruvue Layout" width="740px" height="460px" class="theme" :class="{ dark: dark, compact: compact }">
     <div class="grid">
       <div class="sidebar">
         <text class="brand">Ruvue</text>
-        <switch v-model="dark" class="switch" :class="{ enabled: dark }"><text>Dark mode</text></switch>
-        <switch v-model="compact" class="switch" :class="{ enabled: compact }"><text>Compact</text></switch>
+        <input type="checkbox" role="switch" v-model="dark" aria-label="Dark mode" class="switch"/><text>Dark mode</text>
+        <input type="checkbox" role="switch" v-model="compact" aria-label="Compact" class="switch"/><text>Compact</text>
       </div>
       <div class="main">
         <text class="title">Native layout</text>
-        <text :text="summary"/>
+        <text>{{ summary }}</text>
         <div class="accent flexLayout"/>
         <div class="toolbar">
-          <div class="action flexLayout" @click="increment"><text>Count +1</text></div>
-          <div class="action flexLayout" @click="add"><text>Add</text></div>
-          <div class="action flexLayout" @click="reverse"><text>Reverse</text></div>
-          <div class="action flexLayout" @click="toggle"><text>Details</text></div>
+          <button class="action flexLayout" @click="increment()">Count +1</button>
+          <button class="action flexLayout" @click="add()">Add</button>
+          <button class="action flexLayout" @click="reverse()">Reverse</button>
+          <button class="action flexLayout" @click="toggle()">Details</button>
         </div>
         <text v-if="details" class="hint">Select a person to remove them.</text>
-        <Person v-for="person in people" :key="person.id" :label="person.name" @click="remove"/>
+        <Person v-for="person in people" :key="person.id" :label="person.name" :aria-label="person.name" @click="remove(person.id)"/>
       </div>
     </div>
   </window>

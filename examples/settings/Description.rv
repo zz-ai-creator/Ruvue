@@ -1,0 +1,5 @@
+<script lang="rust">
+struct Props { note: String }
+</script>
+<template><text class="note">{{ note }}</text></template>
+<style scoped>.note { color: #575d74; font-size: 13px; }</style>

@@ -1,24 +1,26 @@
-<script setup lang="ts">
-const value = ref("First")
-const first = computed<boolean>(() => value.value === "First")
-const second = computed<boolean>(() => value.value === "Second")
-const locked = ref(true)
-function toggle() { locked.value = !locked.value }
-const trace = ref("")
-function enterFirst() { trace.value += "A"; pickFirst() }
-function leaveFirst() { trace.value += "-" }
-function enterSecond() { trace.value += "B"; pickSecond() }
-function pickFirst() { value.value = "First" }
-function pickSecond() { value.value = "Second" }
+<script lang="rust">
+struct State { value: String, locked: bool, trace: String }
+fn init() -> State { State { value: "First".into(), locked: true, trace: String::new() } }
+impl State {
+    fn first(&self) -> bool { self.value == "First" }
+    fn second(&self) -> bool { self.value == "Second" }
+    fn third(&self) -> Option<bool> { (!self.locked).then_some(false) }
+    fn toggle(&mut self) { self.locked = !self.locked }
+    fn enter_first(&mut self) { self.trace.push('A'); self.pick_first() }
+    fn leave_first(&mut self) { self.trace.push('-') }
+    fn enter_second(&mut self) { self.trace.push('B'); self.pick_second() }
+    fn pick_first(&mut self) { self.value = "First".into() }
+    fn pick_second(&mut self) { self.value = "Second".into() }
+}
 </script>
 <template>
   <window width="240px" height="160px">
     <div class="tabs" role="tablist" aria-label="Tabs" aria-orientation="horizontal">
-      <div tabindex="0" role="tab" aria-label="First" :aria-selected="first" @focus="enterFirst" @blur="leaveFirst" @click="pickFirst"><text>First</text></div>
-      <div tabindex="0" role="tab" aria-label="Second" :aria-selected="second" @focus="enterSecond" @click="pickSecond"><text>Second</text></div>
-      <div tabindex="0" role="tab" aria-label="Third" :disabled="locked" :aria-selected="locked ? undefined : false" @click="pickFirst"><text>Third</text></div>
+      <div tabindex="0" role="tab" aria-label="First" :aria-selected="first" @focus="enter_first()" @blur="leave_first()" @click="pick_first()"><text>First</text></div>
+      <div tabindex="0" role="tab" aria-label="Second" :aria-selected="second" @focus="enter_second()" @click="pick_second()"><text>Second</text></div>
+      <div tabindex="0" role="tab" aria-label="Third" :disabled="locked" :aria-selected="third" @click="pick_first()"><text>Third</text></div>
     </div>
-    <button aria-label="Toggle" @click="toggle">Toggle</button>
+    <button aria-label="Toggle" @click="toggle()">Toggle</button>
     <text>{{ trace }}</text>
   </window>
 </template>

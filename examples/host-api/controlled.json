@@ -1,5 +1,7 @@
 [
   {"click":"Attempt"},
+  {"assertFocused":"Editor"},
+  {"type":"Bob"},
   {"assertVisible":"Requested Bob"},
   {"inspect":"Editor"}
 ]

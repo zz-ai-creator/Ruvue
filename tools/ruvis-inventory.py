@@ -49,7 +49,7 @@ def inventory(show=False):
                   features=sorted(manifest["features"]), declarations={})
     files = {}
     for crate in (LOCAL / "crates/ruvis", *(REPO / "crates" / n for n in
-            ("ruvue", "ruvue-web", "ruvue-runtime", "ruvue-quickjs", "ruvue-v8"))):
+            ("ruvue", "ruvue-web", "ruvue-runtime"))):
         files[crate.name] = sorted(path.relative_to(REPO).as_posix() for path in (crate / "src").rglob("*.rs"))
     paths = [path for group in files.values() for path in group]
     raw = subprocess.check_output(["cargo", "run", "--locked", "--quiet", "-p", "ruvue-compiler",

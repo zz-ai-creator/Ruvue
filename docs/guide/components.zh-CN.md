@@ -15,8 +15,6 @@
 
 视图同步后按子级优先调用 `mounted`。输入变化用 `props_changed`，清理用 `unmounted`。共享输入可用只读上下文，引用读取已提交的快照。可取消任务和计时器参见[任务示例](../../examples/rust-jobs/App.rv)。签名和组件包发现规则见[原生组件指南](../native-views.zh-CN.md)。
 
-[Rust 与 TS 完整写法](../reference/syntax.zh-CN.md)
-
 ## 追踪一次跨组件编辑
 
 ```vue
@@ -51,7 +49,7 @@ fn submit(title: String) -> Emit {
 1. 输入 Alpha 通过 `Models.model_value` 回写父级 `draft`。`Props.label` 只提供可访问名称。默认插槽读取父级草稿。
 2. Add 调用 `submit(model_value)`，`Emit::Submit(String)` 对应父级 `add` 动作。检查首行和清空后的草稿。
 3. 需要校验时显式绑定 `:model-value` 和 `@update:modelValue`，记录请求值。拒绝时保持父字段不变，检查编辑器恢复到已提交值。直接绑定的观察回调在写入后执行。
-4. 保留子实例并修改输入可观察 `props_changed`，移除实例可观察 `unmounted`。使用任务句柄取消未完成工作，解除外部订阅。参阅[异步任务](../../examples/rust-jobs/App.rv)和 [TS 组件对照](../reference/syntax.zh-CN.md)。
+4. 保留子实例并修改输入可观察 `props_changed`，移除实例可观察 `unmounted`。使用任务句柄取消未完成工作，解除外部订阅。
 
 ## 跨包组件的公开契约
 
@@ -86,8 +84,8 @@ fn submit(title: String) -> Emit {
 
 已声明的输入、模型和事件优先。单根组件可透传未声明的 `id`、`aria-*`、静态 `title` 和 `data-*`。后两者保留为模板元数据，动态 `data-*` 用于已有 CSS 等值选择器。不要依赖实时 DOM 属性读取。
 
-[输入示例](../../tools/events/CancelRootTS.rv) 在组件调用处使用 `@beforeinput.prevent.once`。派发时同步取消第一次编辑，第二次编辑正常触发 `input`。异步脚本回调无法追溯取消默认行为。父子组件可各自注册同一按键监听器。
+[输入示例](../../tools/events/CancelRoot.rv) 在组件调用处使用 `@beforeinput.prevent.once`。派发时同步取消第一次编辑，第二次编辑正常触发 `input`。异步脚本回调无法追溯取消默认行为。父子组件可各自注册同一按键监听器。
 
-[行提供方](../../tools/events/Records.rv) 在有键循环内输出 `<slot name="cell" :row="person" column="Name"/>`。[Rust](../../tools/events/RecordCells.rv)、[JS](../../tools/events/RecordCellsJS.rv) 和 [TS](../../tools/events/RecordCellsTS.rv) 调用方使用 `<template #cell="{ row, column: label }">`。其中 `row.name` 取当前行，`label` 取列名，`mark` 仍来自调用方。
+[行提供方](../../tools/events/Records.rv) 在有键循环内输出 `<slot name="cell" :row="person" column="Name"/>`。其中 `row.name` 取当前行，`label` 取列名，`mark` 仍来自调用方。
 
 支持字符串字面量、行字段、索引和直接传入的标量属性。别名只在投影内容中生效，不能用作模型写入目标。不支持嵌套解构、默认值、剩余参数或直接捕获提供方私有状态。脚本使用类型化组件路径，遵循混合组件的标量限制。监听器集合仍使用单参数加 `v-bind`。

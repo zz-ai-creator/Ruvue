@@ -4,8 +4,6 @@ use std::{cell::RefCell, sync::mpsc, time::Duration};
 
 enum Notice {
     Failure(String),
-    VmStart,
-    VmEnd,
     Job,
 }
 thread_local! {
@@ -35,30 +33,8 @@ impl Ticket {
     }
 }
 
-// Kept after the engine field so destruction is observed after the VM.
-#[derive(Default)]
-pub(crate) struct Vm(Ticket);
-impl Vm {
-    pub fn new() -> Self {
-        let vm = Self::default();
-        if let Some(tx) = &vm.0._sender {
-            let _ = tx.send(Notice::VmStart);
-        }
-        vm
-    }
-}
-impl Drop for Vm {
-    fn drop(&mut self) {
-        if let Some(tx) = &self.0._sender {
-            let _ = tx.send(Notice::VmEnd);
-        }
-    }
-}
-
 #[derive(Default, Debug, serde::Serialize)]
 pub struct Metrics {
-    pub vm_created: usize,
-    pub vm_dropped: usize,
     pub jobs: usize,
 }
 
@@ -99,8 +75,6 @@ pub fn scoped<T>(
     loop {
         match rx.recv_timeout(budget.saturating_sub(start.elapsed())) {
             Ok(Notice::Failure(error)) => errors.push(error),
-            Ok(Notice::VmStart) => stats.vm_created += 1,
-            Ok(Notice::VmEnd) => stats.vm_dropped += 1,
             Ok(Notice::Job) => stats.jobs += 1,
             Err(mpsc::RecvTimeoutError::Disconnected) => break,
             Err(mpsc::RecvTimeoutError::Timeout) => {
@@ -108,9 +82,6 @@ pub fn scoped<T>(
                 break;
             }
         }
-    }
-    if stats.vm_created != stats.vm_dropped {
-        errors.push("Unreleased script VM".to_owned())
     }
     if errors.is_empty() {
         return result.map(|v| (v, stats));

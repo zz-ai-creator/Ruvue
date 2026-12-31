@@ -6,8 +6,6 @@
 
 ## 发布构建
 
-`ruvue build --release` 将 Rust 视图的模板、样式和类型化绑定计划编译到应用中，运行时无需 RVUI。混合组件仍需所选脚本引擎。CLI 返回 `execution = static-rust`。发布时加 `--dynamic-view` 可继续使用外置 RVUI，分发时保留同名配套文件。开发构建和 `run --watch` 继续使用动态文档。
-
 Rust 视图显式指定 `--dynamic-view` 构建或执行普通 `prepare` 时写入 RVUI v9。所有旧格式都需要与宿主一起重新构建。调试时查看 `ruvue emit --release --dynamic-view --json` 的 `view` 字段。热更新继续使用 JSON。
 
 使用 `ruvue::prepared!()` 时，先运行 `ruvue prepare`。启用调试断言的构建读取开发文档，标准 `cargo build --release` 仅编译静态源码。新项目可通过 `--features dynamic-view` 读取项目 target 目录中的文档。仅发布时可运行 `ruvue prepare --release`，只生成独立的 `target/ruvue/app.rs`。返回开发模式前重新运行普通 `prepare`。使用 `compile_rust()` 构建脚本时，Release 默认静态，`RUVUE_DYNAMIC_VIEW=1` 可切换到内嵌文档。
@@ -58,17 +56,15 @@ ruvue run examples/rust-tasks/App.rv --watch
 ```
 
 - 在 `<script lang="rust">` 中写普通 Rust 模块，或用 `src="./state.rs"` 指向外部文件。用 `fn init() -> State` 或 `Default` 创建状态。模板读取 `i32`、`bool`、`String`、本地结构体字段和只读 getter。复杂逻辑留在 Rust。
-- 原生模板采用 Vue 表达式的一个子集。支持插值、属性绑定、对象形式的 class 和 style、条件分支、`v-show`、布尔短路、同类型比较、整数运算、字符串相加和三元表达式。条件必须是布尔值，整数除法向零截断。表达式不能执行任意 JS、赋值或调用 Rust 函数。事件处理器允许具名调用、类型匹配的参数和相应事件的 `$event`。
+- 原生模板采用 Vue 表达式的一个子集。支持插值、属性绑定、对象形式的 class 和 style、条件分支、`v-show`、布尔短路、同类型比较、整数运算、字符串相加和三元表达式。条件必须是布尔值，整数除法向零截断。事件处理器允许具名调用、类型匹配的参数和相应事件的 `$event`。
 - `v-for` 可以嵌套，数据源可用 `Vec` 标量列表、记录列表、记录中的列表或整数范围。键在同一父项内必须是唯一的非空字符串或整数，不能使用位置索引。先用 `v-if="tasks.length > 0"` 保护 `tasks[0].title`。列表重排时，子实例和表单写回跟随键。不要通过双向绑定改键。
 - `input` 与 `textarea` 绑定字符串，复选框与 `switch` 绑定布尔值。单选框的静态 `value` 为字符串，动态 `:value` 支持 `String` 或 `i32`，必须与可写模型同型。受控文本输入用 `:value="label" @input="edit($event.target.value)"`。此写法传入字符串。需要事件对象时写 `@input="edit"`，让 Rust 方法接收 `InputEvent`。原生 `change` 在提交时单独派发。
 - 在父模块中写 `use crate::views::Entry;`，支持显式别名。子组件用 `struct Props` 声明只读输入，`struct Models { model_value: String }` 接收默认双向绑定。返回 `Emit::Submit(title)` 的动作触发父组件的 `@submit`。默认和具名插槽中的绑定在调用者作用域求值。相同组件的多个实例各自持有状态。卸载后再次挂载会重新初始化。
-- `ruvue new` 默认创建 Rust 工程。纯 Rust 组件树无需 VM，支持同目录组件和已准备的跨包 Rust 组件库。可用 `--lang ts` 或 `--lang js` 显式创建脚本工程。
-- Rust 父组件可用 `use crate::views::Counter;` 引入同目录的 TS/JS 组件。脚本父组件可用 `import { ClearField } from "kit"` 引入已准备的 Rust 库组件。混合树选择 `--engine quickjs` 或 `--engine v8`，用 `check --json` 检查 `behavior` 和 `requiresVm`。`--engine native` 拒绝依赖脚本的组件树。
-- 混合路径支持标量属性、模型、事件和只读组件快照。完整 Vue 运行时和集合引用尚未开放。用 `ruvue capabilities --json` 查看 `rustView.scriptAdapter`。
+- `ruvue new` 默认创建 Rust 工程。
 
 ## Rust 组件包
 
-库直接依赖与宿主同源同版本的 `ruvue-runtime`。在 `[package.metadata.ruvue.components]` 中声明 `Counter = "src/Widget.rv"`。已有 `src/index.ts` 静态导出可以同时使用，公开名重复会报错。库的 `src/lib.rs` 根部加入 `include!("../ruvue-generated/views.rs");`。在库目录运行 `ruvue prepare`，分发时带上生成的 Rust 模块和组件源文件。Rust 行为或注册列表变化后重新准备。
+库直接依赖与宿主同源同版本的 `ruvue-runtime`。在 `[package.metadata.ruvue.components]` 中声明 `Counter = "src/Widget.rv"`。库的 `src/lib.rs` 根部加入 `include!("../ruvue-generated/views.rs");`。在库目录运行 `ruvue prepare`，分发时带上生成的 Rust 模块和组件源文件。Rust 行为或注册列表变化后重新准备。
 
 应用通过 Cargo 直接依赖 `kit`，脚本中写 `use kit::views::Counter as Editor;`，模板用 `<Editor/>`。工厂在库内编译，库的 `crate::`、特性和依赖保持原义。crate 根的 `views` 名称留给生成模块。参见[两包实测](../tools/check-rust-library.py)。
 
@@ -186,9 +182,6 @@ Rust 的 `@click="record"` 会传入事件，适用于接收活动事件的方�
 
 改动 Rust 实现、签名或组件导入时需要重新运行命令。Cargo 按编译单元增量构建，应用单元可能重新链接。使用 `ruvue::prepared!()` 的工程每次编辑后先运行 `ruvue prepare`，再执行 Cargo。只运行 Cargo 会沿用上次生成的视图。
 
-纯 TS/JS setup 与混合树使用同一套 Rust 视图更新协议。`ruvue run App.rv --engine quickjs --watch` 和 `ruvue preview --manifest-path ./Cargo.toml --engine v8 --watch` 均可直接启动，无需 Rust 包装组件。省略 `--watch` 可继续使用普通脚本入口。纯 Rust 工程无需 JS VM。
-
-模板和 CSS 编辑复用兼容的组件状态。脚本逻辑变化会重建受影响的闭包和依赖上下文，修改根脚本可重置整个根状态。候选初始化失败时旧视图仍可用，脚本对外部 I/O 和全局变量的写入无法回滚。新模式支持 Rust 视图适配器的脚本子集。更换引擎、原生能力、Cargo 依赖图或已注册的组件表需要重新启动。发布和 prepared 宿主均不带更新接收器。
 
 单份文档仍限 128 MiB，已取消会话 256 次及累计 128 MiB 的限制。旧文档可释放，符号池有独立的容量限制。
 
@@ -256,9 +249,9 @@ fn convert(state: &mut State, tasks: &mut Tasks<State>) {
      @drop.prevent="receive($event.dataTransfer)">Target</div>
 ```
 
-内联写入在事件派发期间执行，支持以字符串字面量调用 `setData`、`clearData`，或设置 `effectAllowed`、`dropEffect`。需要动态写入时，同步 Rust 路由监听器可使用 `ctx.data_transfer()`。排队执行的 Rust 处理器以 `fn receive(&mut self, data: DataTransfer)` 获取快照，读取 `data.get_data("text/plain")` 和 `data.drop_effect`。JS 或 TS 使用 `data.getData("text/plain")` 和 `data.dropEffect`。仅 dragstart 和 drop 可以读取文本，快照不包含原生文件路径。
+内联写入在事件派发期间执行，支持以字符串字面量调用 `setData`、`clearData`，或设置 `effectAllowed`、`dropEffect`。需要动态写入时，同步 Rust 路由监听器可使用 `ctx.data_transfer()`。排队执行的 Rust 处理器以 `fn receive(&mut self, data: DataTransfer)` 获取快照，读取 `data.get_data("text/plain")` 和 `data.drop_effect`。仅 dragstart 和 drop 可以读取文本，快照不包含原生文件路径。
 
-`draggable` 可使用字面量或动态绑定，取值为 true、false 或自动模式。自动模式下链接提供模板声明的 URI 和纯文本，图片提供模板声明的 URI。尚未提供 HTML 序列化、图片文件导出和自动拖动选区。参见 [Rust](../tools/events/Data.rv) 和 [TypeScript](../tools/events/DataTS.rv)。
+`draggable` 可使用字面量或动态绑定，取值为 true、false 或自动模式。自动模式下链接提供模板声明的 URI 和纯文本，图片提供模板声明的 URI。尚未提供 HTML 序列化、图片文件导出和自动拖动选区。
 
 ## 原生绘图
 
@@ -281,7 +274,6 @@ fn convert(state: &mut State, tasks: &mut Tasks<State>) {
 ## 编辑时检查与错误定位
 
 - `ruvue check App.rv --fast --json` 检查结构、模板和组件契约。返回 `checkMode: "contracts"`、`nativeChecked: false`。项目发现仍可能读取 Cargo 元数据。快速检查可以接受函数体内的类型错误。
-- `ruvue check App.rv --json` 默认使用完整检查。Rust 应用对生成的检查宿主执行 `cargo check`，成功后报告 `checkMode: "full"`、`nativeChecked: true`。该命令不会链接最终应用，发布前仍应运行 build 和 test。纯脚本应用没有原生模块时，nativeChecked 为 false。库项目先运行 prepare 保持生成模块与来源同步。
 - Rust 应用中可映射的 RV9002 错误优先返回用户脚本位置。file 指向 .rv 或外部 .rs，byte 至 endByte 为从零开始、右端不含的 UTF-8 字节范围。line 与 column 从 1 开始，列按 Unicode 标量计数。编辑器使用 range，行和 UTF-16 列从 0 开始。rustcCode 保存错误编号，related 列出可映射的其他位置，rustc 保存原始诊断对象及展开信息。依赖和生成代码中的位置可能仅有原始诊断。
 
 ### 编辑器中的 Rust 模块
@@ -291,24 +283,6 @@ fn convert(state: &mut State, tasks: &mut Tasks<State>) {
 将 text 作为 Rust 2024 模块提供给 rust-analyzer。内联模块需要编辑器在匹配的 Cargo 上下文中提供虚拟 .rs 文件。外部模块直接使用 file。将虚拟模块位置映射到原文时，行号加 range.start.line，只有模块第零行的列号需要加 range.start.character。列按 UTF-16 计数。若使用 UTF-8 字节，直接加 byte。写入前确认目标文件完整内容的 SHA-256 等于 sourceHash，再按倒序应用编辑。跨模块重命名仍需检查模板绑定和公开接口。
 
 `ruvue editor App.rv --format --json` 通过 rustfmt 生成 edit，包含原文范围和 newText，不直接写入文件。格式化保留 CRLF 或 LF。可用 `python tools/check-rust-editor.py <CLI>` 在安装了 rust-analyzer、rust-src、rustfmt 和 Clippy 的机器上测试。测试用独立 Cargo 包承载虚拟模块，验证字段补全、定义跳转、三处重命名、格式化幂等和完整检查。外部模块另跑 Clippy。实测 rust-analyzer 1.100.1，临时目录仍有文件监听警告。此接口未提供 IDE 插件或自动跨模板重命名。
-
-### 原生模式遇到脚本依赖
-
-指定 `--engine native` 后，可达组件需要脚本引擎时，CLI 在构建前返回 `RV9003`。JSON 的 `diagnostics[0].chain` 从入口列到需要引擎的组件，`file` 和 `byte` 指向脚本块正文起点，`range` 为 UTF-16 零宽位置。将链中的脚本组件逐个迁至 Rust，或显式选择 `--engine quickjs`、`--engine v8`。修复第一条链后再次检查其余依赖。
-
-当 CLI 完成行为选择并返回成功结果时，`context`、`check`、`emit`、`build` 和 `test` 的 JSON 共用以下字段。
-
-- `behavior` 为 `static`、`rust`、`script` 或 `mixed`。
-- `requiresVm` 表明所选应用入口是否需要脚本引擎。纯 Rust 入口和静态界面均为 `false`。
-- `vmSources` 对混合入口列出带脚本适配器的组件源文件，对旧脚本入口保留脚本依赖路径，无引擎时为空数组。它描述编译期依赖，实际的创建与销毁次数要用运行时记录验证。
-
-### 混合应用的 Cargo 入口
-
-在同时使用 Rust 和脚本组件的应用中，用 `[package.metadata.ruvue.runtime]` 的 `engine` 选择 `quickjs` 或 `v8`。将 `ruvue` 依赖设为 `default-features = false` 并启用同名依赖特性。例如选择 `engine = "v8"` 时用 `features = ["v8"]`，应用包自身无需声明名为 `v8` 的特性。
-
-在 crate 根保留 `ruvue::prepared!();`，从 `main` 调用 `run()`。每次先执行 `ruvue prepare` 再执行 `cargo build`。引擎选择同时写入宿主与视图文档。切换引擎需要重新准备并构建宿主。已有契约内的模板和 CSS 修改只更新视图文档。隐藏的脚本组件仍然计入引擎依赖，运行时按实际需求创建 VM。
-
-纯 Rust 仍使用 `engine = "native"` 并关闭依赖默认特性。已有纯脚本工程沿用原入口。命令不会自动改写 Cargo 清单或迁移已有构建脚本。
 
 ## 观察已挂载元素的尺寸
 
@@ -331,21 +305,6 @@ fn stop(&mut self, tasks: &mut Tasks<Self>) {
 }
 ```
 
-以下 JS 示例使用运行时的内容盒选项。当前 TypeScript 声明范围较窄，见[可通过类型检查的用法](layout-events.md)。
-
-```js
-import { document } from "ruvue/host"
-const width = ref(0)
-const observer = new document.defaultView.ResizeObserver(([entry]) => {
-  if (entry.contentRect) width.value = entry.contentRect.width
-})
-function start() {
-  const panel = document.getElementById("panel")
-  if (panel) observer.observe(panel, { box: "content-box" })
-}
-function stop() { observer.disconnect() }
-```
-
 上述内容盒与设备像素尺寸使用 Ruvis `layout-boxes 1` 和 `intersection-geometry 1`。只提供布局边界的宿主不能推断这两个值。
 引用绑定到一次挂载。重排保留订阅，替换元素后需要重新获取引用并订阅。
 
@@ -354,4 +313,3 @@ function stop() { observer.disconnect() }
 `device-pixel-content-box`，只有所选尺寸改变才触发通知。非零尺寸的目标隐藏后报告零尺寸。
 取消订阅会丢弃待交付结果。组件工作线程执行回调，变化可能合并，也可能在呈现后交付。
 尚未实现浏览器绘制前按深度迭代和尺寸观察循环错误。
-完整示例见 [Rust](../tools/events/Observe.rv) 和 [TypeScript](../tools/events/ObserveTS.rv)。

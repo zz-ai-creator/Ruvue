@@ -14,15 +14,13 @@ one_shots = {
     ("network.rs", "timeout(DEADLINE)"),
     ("network.rs", "timeout(DEADLINE, fetch("),
     ("transport.rs", "recv_timeout(deadline.saturating_duration_since(Instant::now()))"),
-    ("script.inc", "recv_timeout(deadline.saturating_duration_since(std::time::Instant::now()))"),
+    ("worker.inc", "recv_timeout(deadline.saturating_duration_since(std::time::Instant::now()))"),
     ("ruvis_probe.inc", "sleep(Duration::from_secs(1))"),
     ("ruvis_timeline.inc", "sleep(std::time::Duration::from_secs(1))"),
     ("images.inc", "recv_timeout(std::time::Duration::from_secs(15))"),
     ("worker.rs", "recv_timeout(Duration::from_secs(2))"),
-    ("lib.rs", "recv_timeout(std::time::Duration::from_millis(200))"),
 }
 pattern = re.compile(r"\b(?:park_timeout|sleep|try_wait|interval|yield_now|spin_loop|recv_timeout|timeout|wait_timeout)\s*\(")
-script_pattern = re.compile(r"\b(?:setInterval|setTimeout)\s*\(")
 
 
 def drain_deadline(text, offset):
@@ -51,10 +49,10 @@ def watch_burst(text, offset):
 errors = []
 for folder in sources:
     for file in folder.rglob("*"):
-        if file.suffix not in {".rs", ".inc", ".js"} or file.name=="tests.rs":
+        if file.suffix not in {".rs", ".inc"} or file.name=="tests.rs":
             continue
         text = file.read_text(encoding="utf8")
-        for hit in (script_pattern if file.suffix==".js" else pattern).finditer(text):
+        for hit in pattern.finditer(text):
             if file == root / "apps/cli/src/ruvis/inputs.rs" and watch_burst(text, hit.start()):
                 continue
             if file.name=="ruvis.rs" and text.startswith("recv_timeout(Duration::from_secs(3).saturating_sub(sent.elapsed()))",hit.start()):
@@ -70,8 +68,8 @@ for folder in sources:
                 # These three synchronization points are limited to the teardown tests.
                 if text.startswith(("recv_timeout(Duration::from_secs(2))","recv_timeout(Duration::from_secs(1))","sleep(\n                    deadline.saturating_duration_since"),hit.start()):
                     continue
-            if any(file.name == name and text.startswith(call,hit.start()) and
-                   (name!="lib.rs" or "ruvue-v8" in file.parts) for name,call in one_shots):
+            if any(file.name == name and text.startswith(call,hit.start()) for name,call in one_shots):
+
                 continue
             errors.append(f"{file.relative_to(root)}:{text.count(chr(10),0,hit.start())+1} {hit.group()}")
 if errors:

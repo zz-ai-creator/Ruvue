@@ -1,5 +1,6 @@
-<script setup>
-const format = ref("plain")
+<script lang="rust">
+struct State { format: String }
+fn init() -> State { State { format: "plain".into() } }
 </script>
 <template>
   <window class="page" width="222px" height="130px">

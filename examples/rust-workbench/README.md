@@ -29,7 +29,7 @@ The normal dependency graph can be inspected with `cargo tree --locked -e normal
   the old callback cannot increment the replacement row.
 
 From the repository root, run `python tools/check-rust-workbench.py PATH_TO_CLI NEW_OUTPUT_DIR`
-with a CLI supporting both QuickJS and V8. The tool copies this workspace,
+with the native CLI. The tool copies this workspace,
 replaces only the parent script, and compares each consumer with the native
 baseline at both scales and themes. It records the initial tree, the full
 scenario result and six PNGs per case. This checks parity within Ruvue.

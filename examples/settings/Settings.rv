@@ -1,25 +1,24 @@
-<script setup lang="ts">
-import Section from './components/Section.rv'
-import OptionRow from './components/OptionRow.rv'
-import Profile from './components/Profile.rv'
-const username = ref('Alex')
-const email = ref('lin@example.com')
-const autosave = ref(true)
-const formatCode = ref(false)
-const notify = ref(true)
-const dirty = computed<boolean>(() => username.value !== 'Alex' || email.value !== 'lin@example.com' || !autosave.value || formatCode.value || !notify.value)
-const status = computed<string>(() => dirty.value ? 'Unsaved changes' : 'Default settings')
-const last = ref('')
-function remember(name: string) {
-  last.value = 'Last change · ' + name
+<script lang="rust">
+use crate::views::{Section, OptionRow, Profile};
+
+struct State {
+    username: String, email: String, autosave: bool,
+    format_code: bool, notify: bool, last: String,
 }
-function reset() {
-  last.value = ''
-  username.value = 'Alex'
-  email.value = 'lin@example.com'
-  autosave.value = true
-  formatCode.value = false
-  notify.value = true
+fn init() -> State {
+    State { username: "Alex".into(), email: "lin@example.com".into(),
+        autosave: true, format_code: false, notify: true, last: String::new() }
+}
+impl State {
+    fn status(&self) -> String {
+        if self.username != "Alex" || self.email != "lin@example.com" || !self.autosave || self.format_code || !self.notify {
+            "Unsaved changes".into()
+        } else {
+            "Default settings".into()
+        }
+    }
+    fn remember(&mut self, name: String) { self.last = format!("Last change · {name}"); }
+    fn reset(&mut self) { *self = init(); }
 }
 </script>
 <template>
@@ -31,14 +30,14 @@ function reset() {
       </Section>
       <Section heading="Editor">
         <OptionRow caption="Autosave" note="Save when switching windows" @changed="remember" v-model:enabled="autosave" />
-        <OptionRow caption="Format on save" note="Use the project's formatting rules" @changed="remember" v-model:enabled="formatCode" />
+        <OptionRow caption="Format on save" note="Use the project's formatting rules" @changed="remember" v-model:enabled="format_code" />
       </Section>
       <Section heading="Notifications">
         <OptionRow caption="Build alerts" note="Show a notification when a build ends" @changed="remember" v-model:enabled="notify" />
       </Section>
       <text>{{ status }}</text>
       <text>{{ last }}</text>
-      <div class="action" aria-label="Reset" @click="reset"><text>Reset</text></div>
+      <div class="action" aria-label="Reset" @click="reset()"><text>Reset</text></div>
     </div>
   </window>
 </template>

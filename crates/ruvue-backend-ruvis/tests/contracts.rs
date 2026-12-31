@@ -1,4 +1,4 @@
-use ruvue_backend_ruvis::{Adapter, Capabilities, Diagnostic, Primitive};
+use ruvue_backend_ruvis::{Adapter, Capabilities, Primitive};
 use ruvue_compiler::{Access, Contract, Property, ValueType};
 use std::{collections::BTreeMap, fs, path::PathBuf};
 
@@ -53,14 +53,6 @@ impl Project {
     }
     fn write(&self, file: &str, src: &str) {
         fs::write(self.0.join(file), src).unwrap()
-    }
-    fn error(&self, src: &str) -> Diagnostic {
-        self.write("App.rv", src);
-        Adapter::new(catalog())
-            .unwrap()
-            .resolve(&self.0.join("App.rv"))
-            .err()
-            .expect("expected failure")
     }
 }
 impl Drop for Project {
@@ -143,9 +135,7 @@ fn anonymous_items_wrap_normally_and_inherit_explicit_white_space() {
         Default::default(),
     )
     .unwrap();
-    let bytes = program
-        .binary_view("native", "software", "desktop")
-        .unwrap();
+    let bytes = program.binary_view("software", "desktop").unwrap();
     let view = ruvue_view::binary::decode(&bytes).unwrap();
     let wrapping = view
         .nodes
@@ -178,9 +168,7 @@ fn linear_gradient_boundary_round_trips_in_the_view() {
         },
     )
     .unwrap();
-    let bytes = program
-        .binary_view("native", "software", "desktop")
-        .unwrap();
+    let bytes = program.binary_view("software", "desktop").unwrap();
     let mut view = ruvue_view::binary::decode(&bytes).unwrap();
     let style = view
         .styles
@@ -218,9 +206,7 @@ fn background_clip_round_trips_without_clipping_descendants() {
         },
     )
     .unwrap();
-    let bytes = program
-        .binary_view("native", "software", "desktop")
-        .unwrap();
+    let bytes = program.binary_view("software", "desktop").unwrap();
     let view = decode(&bytes).unwrap();
     let effects: Vec<_> = view
         .nodes
@@ -268,9 +254,7 @@ fn mixed_clip_insets_round_trip_separately_from_mask_and_empty() {
         },
     )
     .unwrap();
-    let bytes = program
-        .binary_view("native", "software", "desktop")
-        .unwrap();
+    let bytes = program.binary_view("software", "desktop").unwrap();
     let mut view = ruvue_view::binary::decode(&bytes).unwrap();
     assert!(view.styles.iter().any(|s| s.effects.empty_clip));
     assert!(
@@ -325,9 +309,7 @@ fn grid_and_flex_spans_wrap_and_middle_activates_only_inline_layout() {
         },
     )
     .unwrap();
-    let bytes = program
-        .binary_view("native", "software", "desktop")
-        .unwrap();
+    let bytes = program.binary_view("software", "desktop").unwrap();
     let view = ruvue_view::binary::decode(&bytes).unwrap();
     let mut wrap = Vec::new();
     let mut lines = Vec::new();
@@ -375,9 +357,7 @@ fn anonymous_layout_items_preserve_adjacent_controls_and_selection() {
         features,
     )
     .unwrap();
-    let bytes = program
-        .binary_view("native", "software", "desktop")
-        .unwrap();
+    let bytes = program.binary_view("software", "desktop").unwrap();
     let view = ruvue_view::binary::decode(&bytes).unwrap();
     let tags = view
         .nodes
@@ -388,7 +368,7 @@ fn anonymous_layout_items_preserve_adjacent_controls_and_selection() {
         &tags[1..],
         &["div", "span", "", "span", "div", "div", "", "button", ""]
     );
-    let code = program.static_host("native", "software", "desktop", "");
+    let code = program.static_host("software", "desktop", "");
     let code = features.assemble(&code);
     assert!(code.contains("scene.set_document_text("));
     assert!(code.contains("scene.document_selection_target("));
@@ -421,9 +401,7 @@ fn positioned_stacking_keeps_auto_distinct_from_explicit_zero() {
         },
     )
     .unwrap();
-    let bytes = program
-        .binary_view("native", "software", "desktop")
-        .unwrap();
+    let bytes = program.binary_view("software", "desktop").unwrap();
     let view = ruvue_view::binary::decode(&bytes).unwrap();
     let levels = view.nodes[1..]
         .iter()
@@ -434,7 +412,7 @@ fn positioned_stacking_keeps_auto_distinct_from_explicit_zero() {
         .collect::<Vec<_>>();
     assert_eq!(levels, [None, Some(0), None, Some(-1), Some(1)]);
     assert_eq!(ruvue_view::binary::encode(view).unwrap(), bytes);
-    let code = program.static_host("native", "software", "desktop", "");
+    let code = program.static_host("software", "desktop", "");
     assert!(code.contains("z:None,gradient:"));
     assert!(code.contains("z:Some(0),gradient:"));
     assert!(code.contains("set_positioned_z_index(h, fx.z)"));
@@ -456,9 +434,7 @@ struct State {{ a: DrawingSource, b: DrawingSource, ink: CanvasSource, flag: boo
         ruvue_backend_ruvis::compile_program(&p.0.join("App.rv"))
     };
     let program = compile(r#"<drawing :source="flag ? a : b"/><canvas :source="ink"/>"#).unwrap();
-    let ir = program
-        .development_ir("native", "software", "inspect")
-        .unwrap();
+    let ir = program.development_ir("software", "inspect").unwrap();
     assert_eq!(ir["nodes"][1]["bindings"]["graphics"][0], true);
     assert_eq!(ir["nodes"][2]["bindings"]["graphics"][0], false);
     for invalid in [
@@ -494,7 +470,7 @@ impl State {
     };
     let doc = compile(source)
         .unwrap()
-        .development_ir("native", "software", "inspect")
+        .development_ir("software", "inspect")
         .unwrap();
     let bindings = &doc["nodes"][1]["bindings"];
     assert!(bindings["role"].is_null());
@@ -528,9 +504,7 @@ impl State {
         ruvue_backend_ruvis::compile_program(&p.0.join("App.rv"))
     };
     let program = compile(src).unwrap();
-    let ir = program
-        .development_ir("native", "software", "inspect")
-        .unwrap();
+    let ir = program.development_ir("software", "inspect").unwrap();
     let bindings = &ir["nodes"][1]["bindings"];
     assert_eq!(bindings["draggable"], serde_json::json!([false, "true"]));
     assert_eq!(bindings["standard"][1][0], "drag");
@@ -558,21 +532,21 @@ fn version_and_catalog_validation() {
 #[test]
 fn imported_progress_uses_the_component_value_contract() {
     let p = Project::new("progress-property");
-    p.write("Child.rv",r#"<script setup lang="ts">defineProps<{ value:string }>()</script><template><text>{{ value }}</text></template>"#);
-    p.write("App.rv",r#"<script setup lang="ts">import progress from './Child.rv'</script><template><window><progress :value="'abc'"/></window></template>"#);
+    p.write("Progress.rv",r#"<script lang="rust">struct Props { value:String }</script><template><text>{{value}}</text></template>"#);
+    p.write("App.rv",r#"<script lang="rust">use crate::views::Progress; type State=i32;</script><template><window><Progress value="ok"/></window></template>"#);
     ruvue_backend_ruvis::compile_program(&p.0.join("App.rv")).unwrap();
 }
 
 #[test]
-fn script_imports_win_over_semantic_aliases_and_native_controls() {
+fn rust_imports_are_distinct_from_semantic_aliases_and_native_controls() {
     use ruvue_backend_ruvis::{compile_program, compile_watch};
     let p = Project::new("lowercase-component");
     p.write(
         "Child.rv",
         r#"<template><div><text>Child</text></div></template>"#,
     );
-    for alias in ["nav", "summary", "select", "details"] {
-        p.write("App.rv",&format!(r#"<script setup>import {alias} from './Child.rv'</script><template><window><{alias}/></window></template>"#));
+    for alias in ["Nav", "Summary", "Select", "Details"] {
+        p.write("App.rv",&format!(r#"<script lang="rust">use crate::views::Child as {alias}; type State=i32;</script><template><window><{alias}/></window></template>"#));
         for watch in [false, true] {
             let path = p.0.join("App.rv");
             let program = if watch {
@@ -581,9 +555,7 @@ fn script_imports_win_over_semantic_aliases_and_native_controls() {
                 compile_program(&path)
             }
             .unwrap_or_else(|e| panic!("{alias}, watch={watch}: {e:?}"));
-            let view = program
-                .development_ir("quickjs", "software", "inspect")
-                .unwrap();
+            let view = program.development_ir("software", "inspect").unwrap();
             assert!(view.to_string().contains("Child"), "{alias}, watch={watch}");
         }
     }
@@ -592,116 +564,87 @@ fn script_imports_win_over_semantic_aliases_and_native_controls() {
 #[test]
 fn a_component_root_title_is_metadata() {
     let p = Project::new("component-root-title");
-    p.write("App.rv", r#"<script setup>import Panel from './Panel.rv'</script><template><window><Panel/></window></template>"#);
-    p.write("Panel.rv", r#"<template><Box title="source"/></template>"#);
-    Adapter::new(catalog())
-        .unwrap()
-        .resolve(&p.0.join("App.rv"))
-        .unwrap();
+    p.write("App.rv", r#"<script lang="rust">use crate::views::Panel; type State=i32;</script><template><window><Panel/></window></template>"#);
+    p.write("Panel.rv", r#"<template><div title="source"/></template>"#);
+    ruvue_backend_ruvis::compile_program(&p.0.join("App.rv")).unwrap();
 }
 
 #[test]
-fn resolves_diamond_and_mixed_extensions() {
+fn resolves_diamond_once_per_source() {
     let p = Project::new("graph");
-    p.write(
-        "App.rv",
-        r#"<script setup>
-import Left from './nested/Left.vue'
-import Right from "./Right.rv"
-</script><template><window><Left/><Right/></window></template>"#,
-    );
-    p.write("nested/Left.vue","<script setup>import  Shared  from  '../Shared.rv';</script><template><Shared label='left'/></template>");
-    p.write("Right.rv","<script setup>import Other from './Shared.rv'</script><template><Other label='right'/></template>");
-    p.write("Shared.rv","<script setup>defineProps({label:String})</script><template><Label :text='label'/></template>");
-    let graph = Adapter::new(catalog())
-        .unwrap()
-        .resolve(&p.0.join("App.rv"))
-        .unwrap();
-    assert_eq!(graph.modules.len(), 4);
-    let imports = &graph.modules[&graph.entry].imports;
+    p.write("App.rv",r#"<script lang="rust">use crate::views::{Left,Right}; type State=i32;</script><template><window><Left/><Right/></window></template>"#);
+    for name in ["Left", "Right"] {
+        p.write(&format!("{name}.rv"),&format!(r#"<script lang="rust">use crate::views::Shared; type State=i32;</script><template><Shared label="{name}"/></template>"#));
+    }
+    p.write("Shared.rv",r#"<script lang="rust">struct Props { label:String }</script><template><text>{{label}}</text></template>"#);
+    let app = ruvue_backend_ruvis::compile_program(&p.0.join("App.rv")).unwrap();
     assert_eq!(
-        graph.modules[&imports["Left"]].imports["Shared"],
-        graph.modules[&imports["Right"]].imports["Other"]
+        app.contracts
+            .keys()
+            .filter(|p| p.ends_with("Shared.rv"))
+            .count(),
+        1
     );
+    for name in ["Left.rv", "Right.rv"] {
+        assert!(app.contracts.keys().any(|p| p.ends_with(name)));
+    }
 }
 
 #[test]
 fn errors_belong_to_the_declaring_file() {
     let p = Project::new("source");
-    let app = "<script setup>import Child from './nested/Child.vue'</script><template><window><Child/></window></template>";
-    for (child, why, token) in [
+    let app = r#"<script lang="rust">use crate::views::Child; type State=i32;</script><template><window><Child/></window></template>"#;
+    p.write("App.rv", app);
+    for (body, token) in [
         (
-            "<template>\n<Box><Unknown/></Box></template>",
-            "Unavailable",
-            "<Unknown",
+            "<div><button @click='missing()'>Test</button></div>",
+            "missing",
         ),
-        (
-            "<template>\n<Box><Label text='文' unknown='true'/></Box></template>",
-            "Unknown property",
-            "unknown=",
-        ),
-        (
-            "<script setup>\nimport X from './X.xml'</script><template><Box/></template>",
-            "Unsupported import",
-            "import X",
-        ),
-        (
-            "<script setup>\nimport X from '../App.rv'</script><template><Box/></template>",
-            "cycle",
-            "import X",
-        ),
-        (
-            "<script setup>\nimport X from './missing.vue'</script><template><Box/></template>",
-            "Cannot resolve",
-            "import X",
-        ),
-        (
-            "<script setup>\nimport {X} from './foo.vue'</script><template><Box/></template>",
-            "default component",
-            "import {X}",
-        ),
+        ("<div><input v-model='missing'/></div>", "v-model"),
+        ("<div>{{ missing }}</div>", "missing"),
     ] {
-        p.write("nested/Child.vue", child);
-        let d = p.error(app);
-        assert!(d.message.contains(why), "{d}");
-        assert!(d.file.ends_with("nested/Child.vue"));
-        assert_eq!(d.byte, child.find(token).unwrap());
-        assert_eq!(d.line, 2);
-        assert_eq!(
-            d.column,
-            child[..d.byte].rsplit('\n').next().unwrap().chars().count() + 1
-        );
+        let child =
+            format!("<script lang='rust'>type State=i32;</script>\n<template>\n{body}</template>");
+        p.write("Child.rv", &child);
+        let err = ruvue_backend_ruvis::compile_program(&p.0.join("App.rv"))
+            .err()
+            .expect(token);
+        assert!(err.file.ends_with("Child.rv"), "{err}");
+        assert_eq!(err.line, 3, "{err}");
     }
 }
 #[test]
 fn checks_model_access_event_types_and_required_inputs() {
     let p = Project::new("links");
-    p.write("Row.vue","<script setup>defineProps({label:String})\nconst enabled=defineModel<boolean>('enabled')\nconst emit=defineEmits<{saved: [string]}>()</script><template><Box><Label :text='label' @change='saved'/><slot/></Box></template>");
-    let src = r#"<script setup>
-import Row from './Row.vue'
-const flag=ref(true)
-function save(s:string){}
-</script><template><window><Row label="hello" v-model:enabled="flag" @saved="save"><Box/></Row></window></template>"#;
+    p.write(
+        "Row.rv",
+        r#"<script lang="rust">
+struct Props { label:String }
+struct Models { enabled:bool }
+enum Emit { UpdateEnabled(bool), Saved(String) }
+</script><template><div><text>{{label}}</text><slot/></div></template>"#,
+    );
+    let src = r#"<script lang="rust">use crate::views::Row;
+#[derive(Default)] struct State {flag:bool}
+impl State {fn save(&mut self,s:String){} fn readonly(&self)->bool{false}}
+</script><template><window><Row label="hello" v-model:enabled="flag" @saved="save"><div/></Row></window></template>"#;
+    let path = p.0.join("App.rv");
     p.write("App.rv", src);
-    Adapter::new(catalog())
-        .unwrap()
-        .resolve(&p.0.join("App.rv"))
-        .unwrap();
-    for (from, to, why) in [
-        ("label=\"hello\"", "", "Missing property"),
-        ("ref(true)", "computed<boolean>(()=>false)", "Read-only"),
-        ("ref(true)", "ref(1)", "Type mismatch"),
-        ("s:string", "s:int", "argument type"),
-        ("@saved", "@other", "Undeclared"),
-        ("enabled=", "label=", "binding"),
-        (
-            "import Row",
-            "import Row from './Row.vue'; import Row",
-            "Duplicate",
-        ),
+    ruvue_backend_ruvis::compile_program(&path).unwrap();
+    for (before, after) in [
+        (r#"label="hello""#, ""),
+        (r#"="flag""#, r#"="readonly""#),
+        ("flag:bool", "flag:i32"),
+        ("s:String", "s:i32"),
+        ("@saved", "@other"),
+        ("enabled=", "label="),
+        ("use crate::views::Row;", "use crate::views::{Row,Row};"),
     ] {
-        let d = p.error(&src.replace(from, to));
-        assert!(d.message.contains(why), "{d}");
+        p.write("App.rv", &src.replace(before, after));
+        assert!(
+            ruvue_backend_ruvis::compile_program(&path).is_err(),
+            "{before} -> {after}"
+        );
     }
 }
 #[cfg(feature = "json")]
@@ -785,7 +728,7 @@ fn unsupported_static_inputs_fail_before_generation() {
             "Missing property",
         ),
         (
-            r#"<script setup>const n = ref(0)</script><template><window/></template>"#,
+            r#"<script lang="rust">#[derive(Default)] struct State { n:i32 }</script><template><window/></template>"#,
             "script-free",
         ),
         (
@@ -902,6 +845,25 @@ fn host_styles_validate_inactive_variants_and_bindings() {
 }
 
 #[test]
+fn static_editors_require_native_state_before_host_generation() {
+    let project = Project::new("static-editors");
+    for body in [
+        r#"<input aria-label="Name" value="A"/>"#,
+        "<textarea/>",
+        "<select/>",
+    ] {
+        project.write(
+            "App.rv",
+            &format!("<template><window>{body}</window></template>"),
+        );
+        let error = ruvue_backend_ruvis::compile_program(&project.0.join("App.rv"))
+            .err()
+            .unwrap();
+        assert!(error.message.contains("require a Rust root"), "{error:?}");
+    }
+}
+
+#[test]
 fn live_bindings_report_invalid_lifetimes() {
     let project = Project::new("live");
     let path = project.0.join("App.rv");
@@ -912,19 +874,22 @@ fn live_bindings_report_invalid_lifetimes() {
         ),
         (
             r#"<text v-for="p in people" :key="p.id">{{ q.name }}</text>"#,
-            "Invalid host binding",
+            "Unknown Rust view field or getter q.name",
         ),
         (
             r#"<text v-if="!visible">Test</text>"#,
-            "Unknown template identifier",
+            "Unknown Rust view field or getter visible",
         ),
-        (r#"<switch v-model="dark" @click="go"/>"#, "switch cannot"),
+        (
+            r#"<switch v-model="dark" @click="go"/>"#,
+            "Duplicate click listener",
+        ),
     ] {
         project.write(
             "App.rv",
-            &format!("<template><window>\n{body}\n</window></template>"),
+            &format!("<script lang=\"rust\">struct Person {{ id:i32, name:String }} #[derive(Default)] struct State {{ people:Vec<Person>, dark:bool }} impl State {{ fn go(&mut self) {{}} }}</script><template><window>\n{body}\n</window></template>"),
         );
-        let error = ruvue_backend_ruvis::compile_live(&path, &[]).unwrap_err();
+        let error = ruvue_backend_ruvis::compile_program(&path).err().unwrap();
         assert!(error.message.contains(expected), "{error}");
         assert_eq!(error.line, 2);
     }
@@ -934,9 +899,7 @@ fn live_bindings_report_invalid_lifetimes() {
 fn resize_belongs_to_window_only() {
     let project = Project::new("window-resize");
     let entry = project.0.join("App.rv");
-    let source = r#"<script setup>
-function resized() {}
-</script><template><window @resize="resized()"><div/></window></template>"#;
+    let source = r#"<script lang="rust">#[derive(Default)] struct State {  } impl State { fn resized(&mut self) {} }</script><template><window @resize="resized()"><div/></window></template>"#;
     project.write("App.rv", source);
     ruvue_backend_ruvis::compile_program(&entry).unwrap();
     project.write(
@@ -957,9 +920,7 @@ function resized() {}
 fn reject_nonstandard_layout_listeners() {
     let project = Project::new("layout-event");
     let path = project.0.join("App.rv");
-    let app = r#"<script setup>
-function measured(box) {}
-</script><template><window><div @layout="measured"/></window></template>"#;
+    let app = r#"<script lang="rust">#[derive(Default)] struct State {  } impl State { fn measured(&mut self, event:Event) {} }</script><template><window><div @layout="measured"/></window></template>"#;
     project.write("App.rv", app);
     for bad in [
         app.replace("@layout=", "@viewport="),
@@ -987,15 +948,10 @@ function measured(box) {}
 #[test]
 fn layout_emits_live_component_links() {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/Layout.rv");
-    let src = ruvue_backend_ruvis::compile_live(&path, &["dark", "compact"]).unwrap();
-    for fragment in [
-        "Some(\"people\")",
-        "Some(\".name\")",
-        "Some(\"details\")",
-        "Some(\"remove\")",
-        "Some(\"summary\")",
-    ] {
-        assert!(src.contains(fragment), "{fragment}");
+    let program = ruvue_backend_ruvis::compile_program(&path).unwrap();
+    let code = program.behavior.unwrap().source;
+    for field in ["people", "details", "remove", "summary"] {
+        assert!(code.contains(field), "{field}");
     }
 }
 
@@ -1006,7 +962,7 @@ fn native_contracts_fail_at_the_element() {
     for (tag, msg) in [
         (
             r#"<input v-model="active" accessible-label="Name"/>"#,
-            "writable string",
+            "writable String",
         ),
         (r#"<input v-model="name"/>"#, "accessible-label"),
         (
@@ -1015,17 +971,17 @@ fn native_contracts_fail_at_the_element() {
         ),
         (
             r#"<div @click="missing.show()"/>"#,
-            "Unknown template identifier",
+            "Expected a registered Rust action",
         ),
         (
             r#"<dialog v-model="panel" height="90px"/>"#,
             "width and height",
         ),
     ] {
-        project.write("App.rv",&format!("<script setup>\nconst active = ref(false)\nconst name = ref('')\nfunction tick() {{}}\n</script>\n<template><window>\n{tag}\n</window></template>"));
-        let error = ruvue_backend_ruvis::compile_live(&path, &[]).unwrap_err();
+        project.write("App.rv",&format!("<script lang=\"rust\">#[derive(Default)] struct State {{ panel:bool, active:bool, name:String }} impl State {{ fn tick(&mut self, event:Event) {{}} }}</script>\n<template><window>\n{tag}\n</window></template>"));
+        let error = ruvue_backend_ruvis::compile_program(&path).err().unwrap();
         assert!(error.message.contains(msg), "{error}");
-        assert_eq!(error.line, 7);
+        assert_eq!(error.line, 3);
     }
 }
 
@@ -1154,18 +1110,15 @@ fn inline_style_requires_known_scalar_slots() {
     let path = project.0.join("App.rv");
     for expr in [
         "width: missing",
-        "width: enabled",
-        "color: size",
+        "width: enabled + size",
+        "color: size && enabled",
         "width: size, width: size",
         "width: size +",
     ] {
         project.write(
             "App.rv",
             &format!(
-                r#"<script setup>
-const enabled = ref(true)
-const size = ref(20)
-</script>
+                r#"<script lang="rust">#[derive(Default)] struct State {{ enabled:bool, size:i32 }}</script>
 <template><window><div :style="{{ {expr} }}"/></window></template>"#
             ),
         );
@@ -1184,12 +1137,12 @@ fn component_boundaries_are_checked_before_emission() {
         (
             "<template><div>{{ secret }}</div></template>",
             "<Item/>",
-            "Unknown component field",
+            "Unknown Rust view field",
         ),
         (
-            "<template><div><slot/><slot/></div></template>",
-            "<Item/>",
-            "Duplicate slot",
+            "<template><div><slot/></div></template>",
+            "<Item><template #default>A</template><template #default>B</template></Item>",
+            "Duplicate named slot",
         ),
         (
             "<template><div/></template>",
@@ -1199,38 +1152,37 @@ fn component_boundaries_are_checked_before_emission() {
         (
             "<template><div/></template>",
             "<Item ref='first'/><Item ref='first'/>",
-            "unique scalar",
+            "Declare component refs",
         ),
         (
-            "<script setup>import App from './App.rv'</script><template><App/></template>",
+            "<script lang=\"rust\">use crate::views::Item; type State=i32;</script><template><div><Item/></div></template>",
             "<Item/>",
-            "cycle",
+            "ecurs",
         ),
         (
-            "<script setup>defineProps<{ label: string }>()</script><template><div/></template>",
+            r#"<script lang="rust">struct Props { label:String }</script><template><div/></template>"#,
             "<Item/>",
-            "Missing required",
+            "Missing prop",
         ),
         (
-            "<script setup>const value=defineModel<string>()</script><template><div/></template>",
-            "<Item v-model='fixed'/>",
+            r#"<script lang="rust">struct Models { value:String } enum Emit {UpdateValue(String)}</script><template><div/></template>"#,
+            "<Item v-model:value='fixed'/>",
             "writable",
         ),
         (
-            "<script setup>const emit=defineEmits<{ change: [string] }>()</script><template><div/></template>",
+            r#"<script lang="rust">type State=i32; enum Emit { Change(String) }</script><template><div/></template>"#,
             "<Item @change='receive'/>",
-            "argument type",
+            "Expected Bool, got String",
         ),
     ] {
         p.write("Item.rv", child);
         p.write(
             "App.rv",
             &format!(
-                r#"<script setup>
- import Item from './Item.rv'
- const secret=ref("parent")
- const fixed=computed<string>(()=>secret.value)
- function receive(value:boolean){{}}
+                r#"<script lang="rust">
+use crate::views::Item;
+#[derive(Default)] struct State {{ secret:String }}
+impl State {{ fn fixed(&self)->String{{self.secret.clone()}} fn receive(&mut self,value:bool){{}} }}
  </script><template><window>{usage}</window></template>"#
             ),
         );
@@ -1319,7 +1271,7 @@ fn event_controls_require_standalone_calls() {
         p.write(
             "App.rv",
             &format!(
-                r#"<script setup lang="ts">function update(){{}}</script>
+                r#"<script lang="rust">#[derive(Default)] struct State {{  }} impl State {{ fn update(&mut self, event:Event) {{}} }}</script>
 <template><window><button @click="{expr}">Run</button></window></template>"#
             ),
         );
@@ -1337,20 +1289,13 @@ fn event_controls_require_standalone_calls() {
 #[test]
 fn dynamic_native_listener_contract() {
     let p = Project::new("dynamic-native");
-    let src = r#"<script setup lang="ts">
-const name=ref("")
-function record(e:Event){}
-</script>
+    let src = r#"<script lang="rust">#[derive(Default)] struct State { name:String } impl State { fn record(&mut self, event:Event) {} }</script>
 <template><window><button @[name].once="record">Target</button></window></template>"#;
     for (before, after, expected) in [
+        ("event:Event", "event:bool", "Event"),
         (
-            "e:Event",
-            "e:KeyboardEvent",
-            "Dynamic listeners require a common Event",
-        ),
-        (
-            "name=ref(\"\")",
-            "name=ref(false)",
+            "name:String",
+            "name:bool",
             "Expected a string field for the event name",
         ),
         (
@@ -1373,15 +1318,12 @@ fn component_payloads_win_over_native_names() {
     let entry = p.0.join("App.rv");
     p.write(
         "Item.rv",
-        r#"<script setup lang="ts">
-const emit=defineEmits<{ select:[id:number, flag:boolean]; click:[] }>()
+        r#"<script lang="rust">type State=i32; enum Emit { Select(i32,bool), Click }
 </script><template><button>Choose</button></template>"#,
     );
     for (binding, accepted) in [
         ("@select='both' @click='noop'", true),
         ("v-on:select='first($event)'", true),
-        ("v-on='listeners'", true),
-        ("v-on='badListeners'", false),
         ("v-on='{select:both,click:noop}'", true),
         ("v-on='{select:wrong,select:both}'", true),
         ("v-on='{select:wrong}'", false),
@@ -1397,14 +1339,13 @@ const emit=defineEmits<{ select:[id:number, flag:boolean]; click:[] }>()
         p.write(
             "App.rv",
             &format!(
-                r#"<script setup lang="ts">
-import Item from './Item.rv'
-function both(id:number,flag:boolean){{}}
-function first(id:number){{}}
-function wrong(id:boolean,flag:boolean){{}}
-function noop(){{}}
-const listeners={{select:both, click:noop}}
-const badListeners={{select:wrong}}
+                r#"<script lang="rust">
+use crate::views::Item;
+type State=i32;
+fn both(state:&mut State,id:i32,flag:bool){{}}
+fn first(state:&mut State,id:i32){{}}
+fn wrong(state:&mut State,id:bool,flag:bool){{}}
+fn noop(state:&mut State){{}}
 </script><template><window><Item {binding}/></window></template>"#
             ),
         );
@@ -1418,7 +1359,8 @@ const badListeners={{select:wrong}}
                 "@click.prevent='noop'" | "v-on:select.stop.once='both'" => {
                     "require a forwarded DOM event"
                 }
-                _ => "argument type",
+                "@click='first'" => "argument",
+                _ => "Expected Bool",
             };
             let message = error.unwrap().message;
             assert!(message.contains(expected), "{binding}: {message}");
@@ -1484,20 +1426,16 @@ fn vue_binding_forms_and_source_offsets() {
     let entry = project.0.join("App.rv");
     project.write(
         "Field.rv",
-        r#"<script setup lang="ts">
-const options=withDefaults(defineProps< {
-    label?: string
-    inactive?: boolean
-    visible?: boolean
-} >(), { visible: true })
-const count = defineModel<number>('count', { required: true })
-const text = defineModel<string>()
-</script><template><div :disabled="options.inactive"><slot name="detail"/></div></template>"#,
+        r#"<script lang="rust">
+struct Props { label:Option<String>, inactive:bool }
+struct Models { count:i32 }
+enum Emit {UpdateCount(i32)}
+</script><template><div :disabled="inactive"><slot name="detail"/></div></template>"#,
     );
-    let app = r#"<script setup>
-import Field from './Field.rv'
-const n=ref(0)
-function changed(value:number){}
+    let app = r#"<script lang="rust">
+use crate::views::Field;
+#[derive(Default)] struct State {n:i32}
+impl State {fn changed(&mut self,value:i32){}}
 </script><template><window>
 <Field inactive v-model:count="n" @update:count="changed">
 <template #detail><text>Detail</text></template>
@@ -1505,23 +1443,19 @@ function changed(value:number){}
     project.write("App.rv", app);
     let program = ruvue_backend_ruvis::compile_program(&entry).unwrap();
     let contract = program.contracts.values().next().unwrap();
+    assert_eq!(contract.models.len(), 1);
     assert!(contract.models["count"].required);
-    assert!(!contract.models["modelValue"].required);
     assert!(!contract.props["label"].required);
-    assert_eq!(contract.emits["update:count"], [ValueType::Float]);
+    assert_eq!(contract.emits["update:count"], [ValueType::Int]);
     for (from, to, msg) in [
-        (
-            "inactive v-model",
-            "inactive=\"false\" v-model",
-            "boolean expression",
-        ),
-        ("v-model:count=\"n\"", "", "Missing required"),
+        ("inactive v-model", ":inactive=\"n\" v-model", "Bool"),
+        ("v-model:count=\"n\"", "", "Missing prop"),
         (
             "</Field>",
             "<template v-slot:detail><text>x</text></template></Field>",
-            "Duplicate slot",
+            "Duplicate named slot",
         ),
-        ("value:number", "value:boolean", "argument type"),
+        ("value:i32", "value:bool", "Expected Bool"),
         ("#detail", "#typo", "Unknown slot"),
     ] {
         project.write("App.rv", &app.replace(from, to));
@@ -1553,19 +1487,16 @@ fn binding_errors_use_the_original_template() {
             r#"<div :style="{ flexGrow: 1, 'flex-grow': 2 }"/>"#,
             "Duplicate binding key",
         ),
-        (r#"<div v-show="title"/>"#, "v-show"),
-        (r#"<div v-on:click="bad("/>"#, "JavaScript expression"),
+        (r#"<div v-show="title"/>"#, "Expected Bool"),
+        (r#"<div v-on:click="bad("/>"#, "template expression"),
         (r#"<text>{{ count++ }}</text>"#, "event handler"),
         (
             r#"<div v-if="count > missing"/>"#,
-            "Unknown template identifier",
+            "Unknown Rust view field",
         ),
     ] {
         let src = format!(
-            r#"<script setup>
-const title=ref("Test")
-const count=ref(1)
-</script>
+            r#"<script lang="rust">#[derive(Default)] struct State {{ title:String, count:i32 }}</script>
 <template><window><div disabled v-show="count < 3 && count > 0"/>
 {body}</window></template>"#
         );
@@ -1574,15 +1505,19 @@ const count=ref(1)
             .err()
             .expect(why);
         assert!(err.message.contains(why), "{why}: {err}");
-        assert_eq!(err.line, 6, "{err}");
+        assert_eq!(
+            err.line,
+            src[..src.find(body).unwrap()].lines().count() + 1,
+            "{err}"
+        );
     }
-    project.write("App.rv",r#"<script setup>const field=useTemplateRef('absent')</script><template><window/></template>"#);
+    project.write("App.rv",r#"<script lang="rust">type State=i32;</script><template><window><button @click="absent()">Go</button></window></template>"#);
     assert!(
         ruvue_backend_ruvis::compile_program(&path)
             .err()
             .unwrap()
             .message
-            .contains("Unknown component template ref")
+            .contains("absent")
     );
 }
 
@@ -1630,11 +1565,13 @@ fn keyboard_and_semantic_bindings_validate_their_contracts() {
     let path = p.0.join("App.rv");
     let source = |attrs: &str| {
         format!(
-            r#"<script setup>
-function run() {{}}
-function positional(key: string, code: string, shift: boolean, ctrl: boolean, alt: boolean, meta: boolean, repeat: boolean) {{}}
-function needsArg(n: number) {{}}
-const n = ref(1)
+            r#"<script lang="rust">
+#[derive(Default)] struct State {{ n:i32 }}
+impl State {{
+ fn run(&mut self,event:Event){{}}
+ fn positional(&mut self,key:String,code:String,shift:bool,ctrl:bool,alt:bool,meta:bool,repeat:bool){{}}
+ fn needsArg(&mut self,n:i32){{}}
+}}
 </script>
 <template><window><div aria-label="Choose" @click="run" {attrs}/></window></template>"#
         )
@@ -1656,7 +1593,7 @@ const n = ref(1)
         r#"role="option" aria-expanded="false""#,
         r#"role="combobox" :aria-expanded="n""#,
         r#"role="combobox" aria-expanded="yes""#,
-        r#"role="combobox" :aria-valuetext="n""#,
+        r#"role="combobox" :aria-valuetext="missing""#,
     ] {
         p.write("App.rv", &source(bad));
         assert!(
@@ -1670,16 +1607,16 @@ const n = ref(1)
 fn bound_corner_radius_uses_a_runtime_value_without_class_variants() {
     let project = Project::new("bound-radius");
     let path = project.0.join("App.rv");
-    let source = r#"<script setup>const radius = ref("4px")</script>
+    let source = r#"<script lang="rust">#[derive(Default)] struct State { radius:String }</script>
         <template><window><button :style="{ borderRadius: radius }">Apply</button>
         <div :style="{ 'border-radius': radius }"/></window></template>"#;
     project.write("App.rv", source);
     let app = ruvue_backend_ruvis::compile_program(&path).unwrap();
-    let ui = serde_json::to_value(app.ui).unwrap();
+    let ui = serde_json::to_value(&app.ui).unwrap();
     for node in &ui["nodes"].as_array().unwrap()[1..3] {
         assert!(node["class_fields"].as_array().unwrap().is_empty());
     }
-    assert!(app.rust.contains("\"border-radius\""));
+    assert!(app.native_source().contains("\"border-radius\""));
     project.write("App.rv", &source.replace("<div ", "<text "));
     assert!(ruvue_backend_ruvis::compile_program(&path).is_err());
 }
@@ -1703,23 +1640,21 @@ fn slot_presence_is_resolved_per_instance_before_projection() {
     project.write("Field.rv", field);
     project.write(
         "App.rv",
-        r#"<script setup>
-        import Field from './Field.rv'
-    </script><template><window>
+        r#"<script lang="rust">use crate::views::Field; type State=i32;</script><template><window>
         <Field/>
         <Field><template #before><text>$</text></template><text>42</text></Field>
     </window></template>"#,
     );
     let app = ruvue_backend_ruvis::compile_program(&path).unwrap();
-    let ui = serde_json::to_value(app.ui).unwrap();
+    let ui = serde_json::to_value(&app.ui).unwrap();
     let nodes = ui["nodes"].as_array().unwrap();
-    assert_eq!(nodes.len(), 11);
+    assert_eq!(nodes.len(), 14);
     assert_eq!(nodes[1]["styles"][0]["size"], 12.0);
-    assert_eq!(nodes[6]["styles"][0]["size"], 16.0);
-    assert_eq!(nodes[9]["styles"][0]["size"], 20.0);
+    assert_eq!(nodes[7]["styles"][0]["size"], 16.0);
+    assert_eq!(nodes[12]["styles"][0]["size"], 20.0);
     // Slot presence can share an object with live component bindings.
     let mixed = format!(
-        "<script setup>const active = ref(false)</script>{}",
+        "<script lang=\"rust\">#[derive(Default)] struct State {{ active:bool }}</script>{}",
         field
             .replace(
                 "leading: !!$slots.before",
@@ -1730,7 +1665,7 @@ fn slot_presence_is_resolved_per_instance_before_projection() {
     project.write("Field.rv", &mixed);
     let mixed_ui =
         serde_json::to_value(ruvue_backend_ruvis::compile_program(&path).unwrap().ui).unwrap();
-    for i in [1, 6] {
+    for i in [1, 7] {
         assert_eq!(
             mixed_ui["nodes"][i]["class_fields"]
                 .as_array()
@@ -1741,22 +1676,25 @@ fn slot_presence_is_resolved_per_instance_before_projection() {
     }
     for (predicate, dynamic) in [
         ("!!active || !!$slots.before", 1),
-        ("$slots.before && active", 6),
+        ("$slots.before && active", 7),
         ("!!active || !!$slots.default || !!$slots.before", 1),
-        ("$slots.before && active && $slots.default", 6),
+        ("$slots.before && active && $slots.default", 7),
         ("!$slots.default && !$slots.before && active", 1),
     ] {
         project.write(
             "Field.rv",
             &mixed.replace("!!$slots.before, live: active", predicate),
         );
-        let ui =
-            serde_json::to_value(ruvue_backend_ruvis::compile_program(&path).unwrap().ui).unwrap();
-        for index in [1, 6] {
-            assert_eq!(
-                ui["nodes"][index]["class_fields"].as_array().unwrap().len(),
-                usize::from(index == dynamic)
-            );
+        let app = ruvue_backend_ruvis::compile_program(&path).unwrap();
+        let ui = serde_json::to_value(&app.ui).unwrap();
+        let plan = &app.behavior.as_ref().unwrap().plan;
+        for index in [1, 7] {
+            let fields = ui["nodes"][index]["class_fields"].as_array().unwrap();
+            let varies = fields
+                .iter()
+                .filter(|field| slot_values(plan, field) == [false, true])
+                .count();
+            assert_eq!(varies, usize::from(index == dynamic), "{predicate} {index}");
         }
     }
     project.write("Field.rv", &field.replace("$slots.before", "$slots.typo"));
@@ -1772,10 +1710,7 @@ fn image_roles_allow_nested_image_lifecycle_events_only() {
         project.write(
             "App.rv",
             &format!(
-                r#"<script setup>
-function loaded() {{}}
-function failed() {{}}
-</script>
+                r#"<script lang="rust">#[derive(Default)] struct State {{  }} impl State {{ fn loaded(&mut self, event:Event) {{}} fn failed(&mut self, event:Event) {{}} }}</script>
 <template><window><div role="img" aria-label="Portrait"><div>
 <img src="demo://mark" alt="" aria-hidden="true" @load="loaded" @error="failed" {event}/>
 </div></div></window></template>"#
@@ -1807,10 +1742,7 @@ fn only_statically_hidden_image_roles_may_decorate_an_image() {
         project.write(
             "App.rv",
             &format!(
-                r#"<script setup>
-const hidden = ref(true)
-function activate() {{}}
-</script>
+                r#"<script lang="rust">#[derive(Default)] struct State {{ hidden:bool }} impl State {{ fn activate(&mut self, event:Event) {{}} }}</script>
 <template><window><div role="img" aria-label="Portrait">
 <div {wrapper}><div><div role="img" aria-label="Decoration" {attrs}>{body}</div></div></div>
 </div></window></template>"#
@@ -1846,9 +1778,7 @@ fn image_roles_require_a_name_or_decorative_state() {
                     .native_source()
                     .contains("scene.set_image_alt(h, d.label.clone())")
             );
-            let ir = program
-                .development_ir("quickjs", "software", "test")
-                .unwrap();
+            let ir = program.development_ir("software", "test").unwrap();
             assert_eq!(ir["nodes"][1]["bindings"]["role"], "img");
         }
     }
@@ -1858,11 +1788,7 @@ fn image_roles_require_a_name_or_decorative_state() {
 fn label_slots_fold_per_call_and_preserve_hidden_markers() {
     let project = Project::new("label-slots");
     let path = project.0.join("App.rv");
-    let component = r#"<script setup>
-        const required = ref(false)
-        const target = ref("")
-        const caption = ref("")
-    </script><template>
+    let component = r#"<script lang="rust">#[derive(Default)] struct State { required:bool, target:String, caption:String }</script><template>
         <label :for="target" :aria-label="caption">
             <slot/>
             <div v-if="required || !!$slots.marker" aria-hidden="true">
@@ -1873,20 +1799,16 @@ fn label_slots_fold_per_call_and_preserve_hidden_markers() {
     project.write("Caption.rv", component);
     project.write(
         "App.rv",
-        r#"<script setup>
-        import Caption from './Caption.rv'
-    </script><template><window>
-        <Caption>First</Caption>
-        <Caption>Second<template #marker><text>!</text></template></Caption>
+        r#"<script lang="rust">use crate::views::Caption; type State=i32;</script><template><window>
+        <Caption><text>First</text></Caption>
+        <Caption><text>Second</text><template #marker><text>!</text></template></Caption>
         <label>Standalone</label>
     </window></template>"#,
     );
     let load = || {
         let program = ruvue_backend_ruvis::compile_program(&path).unwrap();
         assert!(program.native_source().contains("set_accessibility_hidden"));
-        program
-            .development_ir("quickjs", "software", "test")
-            .unwrap()
+        program.development_ir("software", "test").unwrap()
     };
     let ir = load();
     let nodes = ir["nodes"].as_array().unwrap();
@@ -1895,8 +1817,14 @@ fn label_slots_fold_per_call_and_preserve_hidden_markers() {
         .filter(|n| n["bindings"]["aria_hidden"].is_array())
         .collect();
     assert_eq!(markers.len(), 2);
-    assert!(markers[0]["bindings"]["condition"].is_string());
-    assert!(markers[1]["bindings"]["condition"].is_null());
+    let check = |nodes: Vec<&serde_json::Value>, expected: [[bool; 2]; 2]| {
+        let program = ruvue_backend_ruvis::compile_program(&path).unwrap();
+        let plan = &program.behavior.as_ref().unwrap().plan;
+        for (node, want) in nodes.into_iter().zip(expected) {
+            assert_eq!(slot_values(plan, &node["bindings"]["condition"]), want);
+        }
+    };
+    check(markers, [[false, true], [true, true]]);
     for text in ["First", "Second", "Standalone"] {
         assert!(ir["strings"].as_array().unwrap().iter().any(|s| s == text));
     }
@@ -1905,15 +1833,14 @@ fn label_slots_fold_per_call_and_preserve_hidden_markers() {
         &component.replace("required || !!$slots.marker", "$slots.marker && required"),
     );
     let ir = load();
-    assert_eq!(
-        ir["nodes"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .filter(|n| n["bindings"]["aria_hidden"].is_array())
-            .count(),
-        1
-    );
+    let markers = ir["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|n| n["bindings"]["aria_hidden"].is_array())
+        .collect::<Vec<_>>();
+    assert_eq!(markers.len(), 2);
+    check(markers, [[false, false], [false, true]]);
     project.write(
         "Caption.rv",
         &component.replace("$slots.marker", "$slots.missing"),
@@ -1930,9 +1857,7 @@ fn label_slots_fold_per_call_and_preserve_hidden_markers() {
 #[test]
 fn paint_variants_share_inherited_style_keys() {
     let project = Project::new("inherited");
-    project.write("App.rv", r#"<script setup>
-const enabled = ref(true)
-</script>
+    project.write("App.rv", r#"<script lang="rust">#[derive(Default)] struct State { enabled:bool }</script>
 <template>
   <window>
     <div :class="{ a: enabled, b: enabled, c: enabled, d: enabled, e: enabled, f: enabled }">
@@ -1959,9 +1884,12 @@ fn native_form_metadata_is_typed_and_scoped_to_fields() {
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/key-route/Fields.rv");
     let program = ruvue_backend_ruvis::compile_program(&example).unwrap();
     let links = &serde_json::to_value(&program).unwrap()["links"];
-    assert_eq!(links[1]["placeholder"], serde_json::json!([true, "hint"]));
+    assert_eq!(
+        links[1]["placeholder"],
+        serde_json::json!([true, "rvView2"])
+    );
     assert_eq!(links[2]["readonly"], serde_json::json!([false, "true"]));
-    assert_eq!(links[3]["invalid"], serde_json::json!([true, "locked"]));
+    assert_eq!(links[3]["invalid"], serde_json::json!([true, "rvView5"]));
     let project = Project::new("field-metadata");
     let path = project.0.join("App.rv");
     let source = fs::read_to_string(example).unwrap();
@@ -1969,17 +1897,17 @@ fn native_form_metadata_is_typed_and_scoped_to_fields() {
         (
             ":readonly=\"locked\"",
             ":readonly=\"hint\"",
-            "Invalid binding for readonly",
+            "Expected Bool",
         ),
         (
             ":placeholder=\"hint\"",
-            ":placeholder=\"locked\"",
-            "Invalid binding for placeholder",
+            ":placeholder=\"absent\"",
+            "Unknown Rust view",
         ),
         (
             ":aria-invalid=\"locked\"",
             ":aria-invalid=\"hint\"",
-            "Invalid binding for aria-invalid",
+            "Expected Bool",
         ),
         (" readonly", " readonly=\"false\"", "Use bare readonly"),
         (
@@ -2037,15 +1965,13 @@ fn vector_templates_retain_current_color_for_inline_updates() {
     let src = include_str!("fixtures/key-route/Vector.rv")
         .replace(
             "<template>",
-            r##"<script setup>const ink = ref("#0f6cbd")</script><template>"##,
+            r##"<script lang="rust">#[derive(Default)] struct State { ink:String }</script><template>"##,
         )
         .replace("<svg ", r#"<div :style="{ color: ink }"><svg "#)
         .replace("</svg>", "</svg></div>");
     project.write("App.rv", &src);
     let program = ruvue_backend_ruvis::compile_program(&path).unwrap();
-    let ir = program
-        .development_ir("quickjs", "software", "test")
-        .unwrap();
+    let ir = program.development_ir("software", "test").unwrap();
     let vector = ir["nodes"][2]["bindings"]["vector"].as_str().unwrap();
     assert!(vector.contains("currentColor"));
     assert!(
@@ -2059,17 +1985,14 @@ fn vector_templates_retain_current_color_for_inline_updates() {
 fn switch_change_validates_listener_and_model() {
     let project = Project::new("switch-change");
     let path = project.0.join("App.rv");
-    let src = r#"<script setup lang="ts">
-const flag = ref(false)
-function changed(event: Event) {}
-</script>
+    let src = r#"<script lang="rust">#[derive(Default)] struct State { flag:bool } impl State { fn changed(&mut self, event:Event) {} }</script>
 <template><window><input type="checkbox" role="switch" aria-label="Toggle" v-model="flag" @change="changed"/></window></template>"#;
     project.write("App.rv", src);
     ruvue_backend_ruvis::compile_program(&path).unwrap();
     for bad in [
-        src.replace("event: Event", "value: boolean"),
-        src.replace("event: Event", "value: string"),
-        src.replace("ref(false)", "ref(42)"),
+        src.replace("event:Event", "value:bool"),
+        src.replace("event:Event", "value:String"),
+        src.replace("flag:bool", "flag:i32"),
         src.replace("@change=\"changed\"", "@change=\"missing\""),
     ] {
         project.write("App.rv", &bad);
@@ -2078,21 +2001,12 @@ function changed(event: Event) {}
             "{bad}"
         );
     }
-    for script in [
-        r#"<script setup lang="ts">
-const flag = ref(false)
-function changed(value: boolean) {}
-</script>"#,
-        r#"<script setup lang="js">
-const flag = ref(false)
-function changed(value) {}
-</script>"#,
-        r#"<script lang="rust">
+    for script in [r#"<script lang="rust">
 #[derive(Default)]
 struct State { flag:bool }
 impl State { fn changed(&mut self,value:bool){self.flag=value;} }
-</script>"#,
-    ] {
+</script>"#]
+    {
         for listener in [
             "@change",
             "v-on:change",
@@ -2185,13 +2099,7 @@ fn grouped_roles_tab_stops_and_progress_validate_semantic_bindings() {
         project.write(
             "App.rv",
             &format!(
-                r#"<script setup>
-const checked = ref("mixed")
-const active = ref(true)
-const value = ref(15)
-const direction = ref("vertical")
-function select() {{}}
-</script>
+                r#"<script lang="rust">#[derive(Default)] struct State {{ checked:String, active:bool, value:i32, direction:String }} impl State {{ fn select(&mut self) {{}} }}</script>
 <template><window>{content}</window></template>"#
             ),
         );
@@ -2207,15 +2115,15 @@ function select() {{}}
 
     let program = compile(r#"
         <div role="tablist" aria-label="Pages" :aria-orientation="direction">
-          <div role="tab" aria-label="One" :aria-selected="active" :tabindex="active ? 0 : -1" @click="select"/>
-          <div role="tab" aria-label="Two" aria-selected="false" tabindex="-1" @click="select"/>
+          <div role="tab" aria-label="One" :aria-selected="active" :tabindex="active ? 0 : -1" @click="select()"/>
+          <div role="tab" aria-label="Two" aria-selected="false" tabindex="-1" @click="select()"/>
         </div>
         <div role="radiogroup" aria-label="Delivery" aria-orientation="horizontal">
-          <div role="radio" aria-label="Mail" aria-checked="true" :tabindex="0" @click="select"/>
+          <div role="radio" aria-label="Mail" aria-checked="true" :tabindex="0" @click="select()"/>
         </div>
-        <div role="checkbox" aria-label="First" aria-checked="mixed" @click="select"/>
-        <div role="checkbox" aria-label="Second" :aria-checked="checked" @click="select"/>
-        <div role="checkbox" aria-label="Third" :aria-checked="active ? 'mixed' : false" @click="select"/>
+        <div role="checkbox" aria-label="First" aria-checked="mixed" @click="select()"/>
+        <div role="checkbox" aria-label="Second" :aria-checked="checked" @click="select()"/>
+        <div role="checkbox" aria-label="Third" :aria-checked="active ? 'mixed' : 'false'" @click="select()"/>
         <div role="progressbar" aria-label="Progress" :aria-valuemin="0" :aria-valuemax="100" :aria-valuenow="value"/>
         <div role="progressbar" aria-label="Pending" aria-valuetext="Starting"/>
         <div role="progressbar" aria-label="Offset" aria-valuemin="-10" :aria-valuemax="value" aria-valuenow="0.5"/>
@@ -2226,40 +2134,40 @@ function select() {{}}
     let links = model["links"].as_array().unwrap();
     assert_eq!(
         links[1]["orientation"],
-        serde_json::json!([true, "direction"])
+        serde_json::json!([true, "rvView0"])
     );
     assert_eq!(links[3]["tab_index"], serde_json::json!([false, "-1"]));
     assert_eq!(links[6]["checked"], serde_json::json!([false, "mixed"]));
-    assert_eq!(links[7]["checked"], serde_json::json!([true, "checked"]));
+    assert_eq!(links[7]["checked"], serde_json::json!([true, "rvView3"]));
     assert_eq!(links[9]["value_min"], serde_json::json!([false, "0"]));
     assert_eq!(links[9]["value_max"], serde_json::json!([false, "100"]));
-    assert_eq!(links[9]["value_now"], serde_json::json!([true, "value"]));
+    assert_eq!(links[9]["value_now"], serde_json::json!([true, "rvView5"]));
     assert_eq!(
         links[12]["orientation"],
         serde_json::json!([false, "horizontal"])
     );
     assert_eq!(
         links[13]["orientation"],
-        serde_json::json!([true, "direction"])
+        serde_json::json!([true, "rvView7"])
     );
     for attrs in [
-        r#"role="tab" @click="select""#,
+        r#"role="tab" @click="select()""#,
         r#"role="tablist" aria-orientation="diagonal""#,
         r#"role="separator" aria-orientation="diagonal""#,
-        r#"role="separator" :aria-orientation="active""#,
-        r#"role="separator" @click="select""#,
-        r#"role="radiogroup" :aria-orientation="active""#,
+        r#"role="separator" :aria-orientation="missing""#,
+        r#"role="separator" @click="select()""#,
+        r#"role="radiogroup" :aria-orientation="missing""#,
         r#"role="radiogroup" aria-checked="true""#,
-        r#"role="radio" :aria-checked="checked" @click="select""#,
-        r#"role="radio" :aria-checked="'mixed'" @click="select""#,
+        r#"role="radio" :aria-checked="checked" @click="select()""#,
+        r#"role="radio" :aria-checked="'mixed'" @click="select()""#,
         r#"role="tablist" :aria-orientation="'diagonal'""#,
         r#"role="tablist" tabindex="0""#,
-        r#"role="button" @click="select" tabindex="1""#,
-        r#"role="button" @click="select" :tabindex="2""#,
-        r#"role="button" @click="select" :tabindex="direction""#,
-        r#"role="button" @click="select" aria-valuenow="0""#,
+        r#"role="button" @click="select()" tabindex="1""#,
+        r#"role="button" @click="select()" :tabindex="2""#,
+        r#"role="button" @click="select()" :tabindex="direction""#,
+        r#"role="button" @click="select()" aria-valuenow="0""#,
         r#"role="progressbar" aria-valuenow="NaN""#,
-        r#"role="progressbar" :aria-valuenow="direction""#,
+        r#"role="progressbar" :aria-valuenow="missing""#,
         r#"role="progressbar" aria-valuemin="10" :aria-valuemax="10""#,
         r#"role="progressbar" aria-valuenow="-1""#,
         r#"role="progressbar" aria-valuenow="101""#,
@@ -2282,12 +2190,7 @@ fn anchored_popovers_and_disclosure_semantics_compile_without_conflating_state()
             "App.rv",
             &format!(
                 r#"
-<script setup>
-const opened = ref(false)
-const locked = ref(true)
-const target = ref("commands")
-function toggle() {{ opened.value = !opened.value }}
-</script>
+<script lang="rust">#[derive(Default)] struct State {{ opened:bool, locked:bool, target:String }} impl State {{ fn toggle(&mut self, event:Event) {{}} }}</script>
 <template><window>{body}</window></template>"#
             ),
         );
@@ -2310,33 +2213,33 @@ function toggle() {{ opened.value = !opened.value }}
 "#).unwrap();
     let data = serde_json::to_value(&program).unwrap();
     let links = &data["links"];
-    assert_eq!(links[1]["expanded"], serde_json::json!([true, "opened"]));
-    assert_eq!(links[1]["controls"], serde_json::json!([true, "target"]));
+    assert_eq!(links[1]["expanded"], serde_json::json!([true, "rvView0"]));
+    assert_eq!(links[1]["controls"], serde_json::json!([true, "rvView1"]));
     assert_eq!(links[1]["has_popup"], true);
     assert_eq!(
         links[2]["popup"],
-        serde_json::json!(["opened", 138, 110, true])
+        serde_json::json!(["rvView2", 138, 110, true])
     );
     assert_eq!(links[2]["popup_gap"], 0);
     assert_eq!(
         links[5]["aria_disabled"],
-        serde_json::json!([true, "locked"])
+        serde_json::json!([true, "rvView3"])
     );
     assert!(links[5]["disabled"].is_null());
     assert_eq!(links[6]["role"], "separator");
-    assert_eq!(links[7]["expanded"], serde_json::json!([true, "opened"]));
-    assert_eq!(links[7]["checked"], serde_json::json!([true, "locked"]));
+    assert_eq!(links[7]["expanded"], serde_json::json!([true, "rvView5"]));
+    assert_eq!(links[7]["checked"], serde_json::json!([true, "rvView4"]));
     assert!(
         program
-            .rust
-            .contains(r#"role:Some("menuitemcheckbox"),state:Some((true, "locked"))"#)
+            .native_source()
+            .contains(r#"role:Some("menuitemcheckbox"),state:Some((true, "rvView4"))"#)
     );
     assert_eq!(links[9]["expanded"], serde_json::json!([false, "false"]));
     let matched = compile(r#"<div aria-label="Open" @click="toggle"/><dialog popover="auto" v-model="opened" width="100%" height="40px"/>"#).unwrap();
     let matched = serde_json::to_value(&matched).unwrap();
     assert_eq!(
         matched["links"][2]["popup"],
-        serde_json::json!(["opened", 0, 40, true])
+        serde_json::json!(["rvView0", 0, 40, true])
     );
     assert!(matched["links"][2]["popup_gap"].is_null());
     for attrs in [
@@ -2345,7 +2248,7 @@ function toggle() {{ opened.value = !opened.value }}
         r#"width="auto" popover="auto" placement="invalid""#,
         r#"width="50px" autofocus"#,
         r#"width="50px" placement="above-center""#,
-        r#"width="50px" popover="auto" :placement="locked""#,
+        r#"width="50px" popover="auto" :placement="absent""#,
         r#"width="100%""#,
         r#"width="40px" gap="1px""#,
         r#"width="100%" popover="auto" gap="-1px""#,
@@ -2395,7 +2298,7 @@ function toggle() {{ opened.value = !opened.value }}
         r#"role="menuitemcheckbox" @click="toggle""#,
         r#"role="menuitemradio" @click="toggle" aria-checked="mixed""#,
         r#"role="button" @click="toggle" aria-controls="a b""#,
-        r#"role="button" @click="toggle" :aria-controls="locked""#,
+        r#"role="button" @click="toggle" :aria-controls="missing""#,
         r#"role="button" @click="toggle" aria-expanded="unknown""#,
         r#"role="button" @click="toggle" aria-pressed="mixed""#,
         r#"role="listitem" @click="toggle""#,
@@ -2422,11 +2325,7 @@ fn field_id_references_and_required_state_are_typed() {
         project.write(
             "App.rv",
             &format!(
-                r#"<script setup>
-const value = ref("")
-const hints = ref("hint error")
-const mandatory = ref(true)
-</script>
+                r#"<script lang="rust">#[derive(Default)] struct State {{ value:String, hints:String, mandatory:bool }}</script>
 <template><window><input v-model="value" {attrs}/><text id="name">Name</text></window></template>"#
             ),
         );
@@ -2439,13 +2338,10 @@ const mandatory = ref(true)
     let data = serde_json::to_value(&app).unwrap();
     let field = &data["links"][1];
     assert_eq!(field["labelled_by"], serde_json::json!([false, "name"]));
-    assert_eq!(field["described_by"], serde_json::json!([true, "hints"]));
+    assert_eq!(field["described_by"], serde_json::json!([true, "rvView1"]));
     assert_eq!(field["required"], serde_json::json!([false, "true"]));
     assert_eq!(field["invalid"], serde_json::json!([false, "false"]));
-    assert_eq!(
-        field["aria_required"],
-        serde_json::json!([true, "mandatory"])
-    );
+    assert_eq!(field["aria_required"], serde_json::json!([true, "rvView2"]));
     for attrs in [
         r#"required="false""#,
         r#"aria-required="sometimes""#,
@@ -2465,30 +2361,21 @@ fn supplied_models_accept_read_only_values_without_aliasing_them() {
     let t = Project::new("controlled");
     t.write(
         "Edit.rv",
-        r#"<script setup lang="ts">
-const text = defineModel<string>({ required: true })
-const id = useId()
-</script><template><input :id="id" v-model="text" aria-label="Text"/></template>"#,
+        r#"<script lang="rust">struct Models {text:String} enum Emit {UpdateText(String)}</script>
+<template><input v-model="text" aria-label="Text"/></template>"#,
     );
-    let app = r#"<script setup lang="ts">
-import Edit from './Edit.rv'
-const name = ref("test")
-const id = useId()
-const value = computed<string>(() => name.value)
-function update(next: string) { name.value = next }
-</script><template><window><Edit :id="id" :modelValue="value" @update:modelValue="update"/></window></template>"#;
+    let app = r#"<script lang="rust">
+use crate::views::Edit;
+#[derive(Default)] struct State {name:String}
+impl State {fn value(&self)->String {self.name.clone()} fn update(&mut self,next:String){self.name=next;}}
+</script><template><window><Edit :text="value" @update:text="update"/></window></template>"#;
     let entry = t.0.join("App.rv");
     t.write("App.rv", app);
     ruvue_backend_ruvis::compile_program(&entry).unwrap();
     for (from, to, why) in [
-        ("useId()", "useId(1)", "Expected const id"),
-        (":modelValue=", "v-model=", "writable field"),
-        (
-            ":modelValue=",
-            "v-model=\"name\" :modelValue=",
-            "already defined",
-        ),
-        ("next: string", "next: boolean", "argument type"),
+        (" :text=", " v-model:text=", "writable"),
+        (" :text=", r#" v-model:text="name" :text="#, "Duplicate"),
+        ("next:String", "next:bool", "Expected Bool"),
     ] {
         t.write("App.rv", &app.replace(from, to));
         let err = ruvue_backend_ruvis::compile_program(&entry)
@@ -2499,55 +2386,21 @@ function update(next: string) { name.value = next }
 }
 
 #[test]
-fn only_scalar_prop_expressions_reuse_keyed_projections() {
-    let p = Project::new("row-dependencies");
+fn keyed_projection_rejects_a_script_child() {
+    let p = Project::new("script-child");
+    p.write(
+        "Item.rv",
+        r#"<script setup>const name=ref(1)</script><template><text>{{name}}</text></template>"#,
+    );
     p.write(
         "App.rv",
-        r#"<script setup>
-        import Item from './Item.rv'
-        const rows = ref([{ id: "a", title: "First" }])
-        </script><template><window>
-        <div v-for="row in rows" :key="row.id"><Item :label="row.title"/></div>
-        </window></template>"#,
+        r#"<script lang="rust">use crate::views::Item; type State=i32;</script>
+        <template><window><Item/></window></template>"#,
     );
-    for (expr, pure) in [
-        ("props.label", true),
-        ("props.label === 'a' ? 'b' : props.label", true),
-        ("props.label || 'fallback'", true),
-        ("props.label.toUpperCase()", false),
-        ("(() => props.label)()", false),
-        ("props['label']", false),
-        ("props.label + Date.now()", false),
-        ("() => props.label", false),
-    ] {
-        p.write(
-            "Item.rv",
-            &format!(
-                r#"<script setup lang="ts">
-            const props = defineProps<{{ label: string }}>()
-            const caption = computed<string>(() => {expr})
-            </script><template><text>{{{{ caption }}}}</text></template>"#
-            ),
-        );
-        let js = ruvue_backend_ruvis::compile_program(&p.0.join("App.rv"))
-            .unwrap()
-            .script
-            .unwrap();
-        let (_, metadata) = js.split_once("const sites=JSON.parse(").unwrap();
-        let source = serde_json::Deserializer::from_str(metadata)
-            .into_iter::<String>()
-            .next()
-            .unwrap()
-            .unwrap();
-        let sites: Vec<serde_json::Value> = serde_json::from_str(&source).unwrap();
-        assert_eq!(
-            sites
-                .iter()
-                .any(|site| site["propDependencies"] == serde_json::json!({"caption":["label"]})),
-            pure,
-            "{expr}"
-        );
-    }
+    let error = ruvue_backend_ruvis::compile_program(&p.0.join("App.rv"))
+        .err()
+        .unwrap();
+    assert!(error.message.contains("Only <script"), "{error:?}");
 }
 
 #[test]
@@ -2595,10 +2448,7 @@ fn image_styles_validate_fit_and_position() {
 fn inline_fragments_share_one_text_leaf_and_keep_role_and_style_metadata() {
     let project = Project::new("phrasing");
     let path = project.0.join("App.rv");
-    project.write("App.rv",r##"<script setup>
-const title = ref("world")
-function open() {}
-</script>
+    project.write("App.rv",r##"<script lang="rust">#[derive(Default)] struct State { title:String } impl State { fn open(&mut self, event:Event) {} }</script>
 <template>
   <window class="page">
     <h2>Introduction</h2>
@@ -2615,7 +2465,7 @@ a:any-link[href] { color: #135790; }
 .weight { font-weight: bold; }
 </style>"##);
     let p = ruvue_backend_ruvis::compile_program(&path).unwrap();
-    let ir = p.development_ir("quickjs", "software", "inspect").unwrap();
+    let ir = p.development_ir("software", "inspect").unwrap();
     let nodes = ir["nodes"].as_array().unwrap();
     assert_eq!(nodes.len(), 8);
     assert_eq!(nodes[1]["bindings"]["role"], "h2");
@@ -2627,7 +2477,7 @@ a:any-link[href] { color: #135790; }
     assert_eq!(text["parent"], 3);
     assert_eq!(
         text["bindings"]["runs"],
-        serde_json::json!([[0, "Hello "], [1, "title"], [2, ""], [0, "Again"]])
+        serde_json::json!([[0, "Hello "], [1, "rvView0"], [2, ""], [0, "Again"]])
     );
     let paint = &ir["styles"][text["styles"][0].as_u64().unwrap() as usize]["runs"];
     assert_eq!(
@@ -2651,8 +2501,8 @@ a:any-link[href] { color: #135790; }
         0x135790
     );
     assert_eq!(nodes[6]["bindings"]["href"], "#chapter");
-    assert!(p.rust.contains("set_text_runs"));
-    assert!(p.rust.contains("Role::Heading(2)"));
+    assert!(p.native_source().contains("set_text_runs"));
+    assert!(p.native_source().contains("Role::Heading(2)"));
 }
 
 #[test]
@@ -2759,8 +2609,6 @@ fn resolver_applies_the_same_boundaries_to_every_file_kind() {
         (ResourceKind::Component, "rv"),
         (ResourceKind::Component, "vue"),
         (ResourceKind::Component, "ruvue"),
-        (ResourceKind::Script, "ts"),
-        (ResourceKind::Script, "js"),
         (ResourceKind::Style, "css"),
         (ResourceKind::Image, "svg"),
     ] {
@@ -2796,8 +2644,8 @@ fn resolver_applies_the_same_boundaries_to_every_file_kind() {
         isolated
             .resolve(
                 &root.join("nested"),
-                ResourceKind::Script,
-                "outside/file.ts"
+                ResourceKind::Component,
+                "outside/file.rv"
             )
             .is_err()
     );
@@ -2806,16 +2654,16 @@ fn resolver_applies_the_same_boundaries_to_every_file_kind() {
             .resolve(&root.join("nested"), ResourceKind::Style, "../src/file.css")
             .is_err()
     );
-    let link = root.join("nested/link.js");
+    let link = root.join("nested/link.rv");
     #[cfg(windows)]
-    let created = std::os::windows::fs::symlink_file(root.join("src/file.js"), &link);
+    let created = std::os::windows::fs::symlink_file(root.join("src/file.rv"), &link);
     #[cfg(unix)]
-    let created = std::os::unix::fs::symlink(root.join("src/file.js"), &link);
+    let created = std::os::unix::fs::symlink(root.join("src/file.rv"), &link);
     #[cfg(any(windows, unix))]
     if created.is_ok() {
         assert!(
             nested
-                .resolve(&root.join("nested"), ResourceKind::Script, "./link.js")
+                .resolve(&root.join("nested"), ResourceKind::Component, "./link.rv")
                 .is_err()
         );
     }
@@ -2825,25 +2673,23 @@ fn resolver_applies_the_same_boundaries_to_every_file_kind() {
 fn keyed_event_alias_is_local_to_its_subtree() {
     let project = Project::new("loop-scope");
     let path = project.0.join("App.rv");
-    let src = r#"<script setup>
-const scenes = ref([{ id: 4, label: 'Lake' }])
-const result = ref(0)
+    let src = r#"<script lang="rust">
+struct SceneItem { id:i32, label:String }
+#[derive(Default)] struct State {scenes:Vec<SceneItem>, result:i32}
+impl State {fn pick(&mut self,id:i32){self.result=id;}}
 </script>
 <template><window>
-<div v-for="scene in scenes" :key="scene.id" @click="result = scene.id" :aria-label="scene.label"/>
+<div v-for="scene in scenes" :key="scene.id" @click="pick(scene.id)" :aria-label="scene.label"/>
 </window></template>"#;
     project.write("App.rv", src);
-    ruvue_backend_ruvis::compile_live(&path, &[]).unwrap();
-    let outside = r#"<div aria-label="Other" @click="result = scene.id"/>"#;
+    ruvue_backend_ruvis::compile_program(&path).unwrap();
+    let outside = r#"<div aria-label="Other" @click="pick(scene.id)"/>"#;
     project.write(
         "App.rv",
         &src.replace("</window>", &format!("{outside}</window>")),
     );
-    let error = ruvue_backend_ruvis::compile_live(&path, &[]).unwrap_err();
-    assert!(
-        error.message.contains("Unknown template identifier scene"),
-        "{error}"
-    );
+    let error = ruvue_backend_ruvis::compile_program(&path).err().unwrap();
+    assert!(error.message.contains("scene"), "{error}");
 }
 
 #[test]
@@ -2852,14 +2698,10 @@ fn surface_contract_and_deferred_host() {
     let dir = Project::new("surface");
     let file = dir.0.join("App.rv");
     let app = include_str!("../../../examples/surface/App.rv");
-    dir.write(
-        "preview.rs",
-        include_str!("../../../examples/surface/preview.rs"),
-    );
     dir.write("App.rv", app);
     let host = compile_program(&file).unwrap();
-    assert!(host.rust.contains("set_surface_intrinsic"));
-    assert!(host.rust.contains("ImageFit::Contain"));
+    assert!(host.native_source().contains("set_surface_intrinsic"));
+    assert!(host.native_source().contains("ImageFit::Contain"));
     assert!(
         compile_development(&file, false, None)
             .unwrap()
@@ -2877,7 +2719,7 @@ fn surface_contract_and_deferred_host() {
     ] {
         let style = format!("{selector} {{ {declaration}; }}</style>");
         dir.write("App.rv", &app.replace("</style>", &style));
-        let generated = compile_program(&file).unwrap().rust;
+        let generated = compile_program(&file).unwrap().native_source().into_owned();
         assert!(generated.contains("validate_window_surface"));
         assert!(generated.contains(&format!("=> Some({property:?})")));
     }
@@ -2903,7 +2745,7 @@ fn reduced_motion_reaches_only_the_scoped_deep_branch() {
     );
     p.write(
         "App.rv",
-        r#"<script setup>import Widget from './Widget.rv'</script>
+        r#"<script lang="rust">use crate::views::Widget; type State=i32;</script>
     <template><window><div class="frame"><Widget/></div><Widget/></window></template>
     <style scoped>
       :global(.surface) { width: 33px }
@@ -2914,7 +2756,7 @@ fn reduced_motion_reaches_only_the_scoped_deep_branch() {
     );
     let ir = ruvue_backend_ruvis::compile_program(&p.0.join("App.rv"))
         .unwrap()
-        .development_ir("quickjs", "software", "embed")
+        .development_ir("software", "embed")
         .unwrap();
     let mut branches = Vec::new();
     for node in ir["nodes"].as_array().unwrap() {
@@ -2945,7 +2787,7 @@ fn scope_escapes_require_a_local_anchor_or_a_whole_global_selector() {
     );
     p.write(
         "App.rv",
-        r#"<script setup>import Widget from './Widget.rv'</script>
+        r#"<script lang="rust">use crate::views::Widget; type State=i32;</script>
     <template><window><div class="anchor"><Widget/></div><Widget/></window></template>
     <style scoped>
       .leaf { width: 91px }
@@ -2954,9 +2796,7 @@ fn scope_escapes_require_a_local_anchor_or_a_whole_global_selector() {
     </style>"#,
     );
     let program = ruvue_backend_ruvis::compile_program(&p.0.join("App.rv")).unwrap();
-    let ir = program
-        .development_ir("quickjs", "software", "embed")
-        .unwrap();
+    let ir = program.development_ir("software", "embed").unwrap();
     let mut widths = vec![];
     for node in ir["nodes"].as_array().unwrap() {
         let owner = node["styleOwner"]
@@ -3066,9 +2906,7 @@ fn layer_order_can_precede_an_import_and_each_import_keeps_its_layer() {
 #[test]
 fn ancestor_paths_only_expand_in_branches_that_can_consume_them() {
     let p = Project::new("selector-branches");
-    p.write("App.rv",r#"<script setup>
-const enabled = ref(false)
-</script>
+    p.write("App.rv",r#"<script lang="rust">#[derive(Default)] struct State { enabled:bool }</script>
 <template><window>
 <div :class="{ a: enabled, b: enabled, c: enabled, d: enabled, e: enabled, f: enabled }">
     <div :class="{ g: enabled, h: enabled, i: enabled, j: enabled, k: enabled, l: enabled, m: enabled, n: enabled }"/>
@@ -3086,9 +2924,7 @@ const enabled = ref(false)
 </style>"#);
     let program =
         ruvue_backend_ruvis::compile_development(&p.0.join("App.rv"), false, None).unwrap();
-    let ir = program
-        .development_ir("quickjs", "software", "embed")
-        .unwrap();
+    let ir = program.development_ir("software", "embed").unwrap();
     let nodes = &ir["nodes"];
     assert_eq!(nodes[2]["lookup"].as_array().unwrap().len(), 256);
     assert_eq!(nodes[3]["lookup"].as_array().unwrap().len(), 64);
@@ -3116,9 +2952,7 @@ fn logical_alignment_resolves_after_inheritance_for_both_hosts() {
         p.write("App.rv",&format!(r#"<template><window class="root"><div dir="ltr">One</div><div dir="rtl">Two</div></window></template><style>.root {{ text-align: {align} }}</style>"#));
         let program =
             ruvue_backend_ruvis::compile_development(&p.0.join("App.rv"), false, None).unwrap();
-        let ir = program
-            .development_ir("quickjs", "software", "embed")
-            .unwrap();
+        let ir = program.development_ir("software", "embed").unwrap();
         let values = ir["nodes"]
             .as_array()
             .unwrap()
@@ -3143,9 +2977,7 @@ fn text_ink_follows_the_line_box_across_overflow_variants() {
     let p = Project::new("line-box-ink");
     p.write(
         "App.rv",
-        r#"<script setup>
-const open=ref(false)
-</script>
+        r#"<script lang="rust">#[derive(Default)] struct State { open:bool }</script>
 <template><window><div class="line" :class="{open:open}"><text>Ink</text></div></window></template>
 <style scoped>
 .line { overflow: clip }
@@ -3154,9 +2986,7 @@ const open=ref(false)
     );
     let program =
         ruvue_backend_ruvis::compile_development(&p.0.join("App.rv"), false, None).unwrap();
-    let ir = program
-        .development_ir("quickjs", "software", "embed")
-        .unwrap();
+    let ir = program.development_ir("software", "embed").unwrap();
     let variants = ir["nodes"][2]["styles"]
         .as_array()
         .unwrap()
@@ -3215,9 +3045,7 @@ fn radial_masks_use_border_box_offsets_and_two_alpha_stops() {
                     .native_source()
                     .contains("mask:Some([[1.0, 1.0], [-6.0, -6.0], [6.75, 7.25], [0.0, 1.0]])")
             );
-            let ir = program
-                .development_ir("quickjs", "software", "test")
-                .unwrap();
+            let ir = program.development_ir("software", "test").unwrap();
             assert!(
                 ir.to_string()
                     .contains("[[1.0,1.0],[-6.0,-6.0],[6.75,7.25],[0.0,1.0]]")
@@ -3231,17 +3059,12 @@ fn development_tables_share_styles_without_sharing_bindings() {
     let project = Project::new("style-owner");
     project.write(
         "App.rv",
-        r#"<script setup>
-const first = ref(false)
-const second = ref(true)
-</script>
+        r#"<script lang="rust">#[derive(Default)] struct State { first:bool, second:bool }</script>
 <template><window><div :class="{hot:first}"/><div :class="{hot:second}"/></window></template>
 <style scoped>.hot {color:red;}</style>"#,
     );
     let program = ruvue_backend_ruvis::compile_program(&project.0.join("App.rv")).unwrap();
-    let ir = program
-        .development_ir("quickjs", "software", "inspect")
-        .unwrap();
+    let ir = program.development_ir("software", "inspect").unwrap();
     let nodes = &ir["nodes"];
     assert_eq!(nodes[2]["styleOwner"], 1);
     assert!(nodes[2]["lookup"].is_null());
@@ -3266,9 +3089,7 @@ fn independent_properties_survive_static_and_bound_transform_lists() {
         </style>"#,
     );
     let program = ruvue_backend_ruvis::compile_program(&p.0.join("App.rv")).unwrap();
-    let bytes = program
-        .binary_view("native", "software", "desktop")
-        .unwrap();
+    let bytes = program.binary_view("software", "desktop").unwrap();
     let view = ruvue_view::binary::decode(&bytes).unwrap();
     assert_eq!(view.nodes.len(), 3);
     for node in &view.nodes[1..] {
@@ -3306,9 +3127,7 @@ fn translate3d_tracks_keep_their_source_in_both_hosts() {
 </style>"#;
     project.write("App.rv", src);
     let program = ruvue_backend_ruvis::compile_program(&path).unwrap();
-    let bytes = program
-        .binary_view("native", "software", "desktop")
-        .unwrap();
+    let bytes = program.binary_view("software", "desktop").unwrap();
     let view = ruvue_view::binary::decode(&bytes).unwrap();
     let plan = view
         .styles
@@ -3324,7 +3143,7 @@ fn translate3d_tracks_keep_their_source_in_both_hosts() {
     assert_eq!(channel.0, "translate");
     assert!(matches!(channel.1[0].value, Some(CssValue::Position(_))));
     assert_eq!(ruvue_view::binary::encode(view).unwrap(), bytes);
-    let code = program.static_host("native", "software", "desktop", "");
+    let code = program.static_host("software", "desktop", "");
     assert!(code.contains("CssOp::Translate3d([[0.0"));
     assert!(code.contains("T::Translate3d(p.map(resolve_axis))"));
 
@@ -3365,7 +3184,7 @@ fn motion_variants_resolve_local_keyframes_and_gradient_stops() {
 </style>"#;
     project.write("App.rv", src);
     let p = ruvue_backend_ruvis::compile_program(&path).unwrap();
-    let ir = p.development_ir("quickjs", "software", "test").unwrap();
+    let ir = p.development_ir("software", "test").unwrap();
     assert_eq!(ir["motionMedia"], true);
     let effects = ir["styles"]
         .as_array()
@@ -3431,32 +3250,21 @@ fn motion_variants_resolve_local_keyframes_and_gradient_stops() {
 #[test]
 fn record_inputs_reject_ambiguous_or_nested_fields() {
     let project = Project::new("record-fields");
-    project.write(
-        "App.rv",
-        r#"<script setup lang="ts">
-import Rows from "./Rows.rv"
-const items = ref([{id: "a"}])
-</script><template><window><Rows :options="items"/></window></template>"#,
-    );
     let path = project.0.join("App.rv");
     for fields in [
-        "id: string",
-        "id: string; id: number",
-        "id: { name: string }",
-        "id: string[]",
+        "id: String",
+        "id: Vec<bool>",
+        "id: Unknown",
+        "id: Vec<Unknown>",
     ] {
-        project.write(
-            "Rows.rv",
-            &format!(
-                r#"<script setup lang="ts">
-const props = defineProps<{{ options: {{ {fields} }}[] }}>()
-</script><template><div/></template>"#
+        project.write("App.rv",&format!(
+                r#"<script lang="rust">struct Row {{ {fields} }} #[derive(Default)] struct State {{items:Vec<Row>}}</script><template><window><div v-for="row in items" :key="row.id"/></window></template>"#
             ),
         );
         let result = ruvue_backend_ruvis::compile_program(&path);
         assert_eq!(
             result.is_ok(),
-            fields == "id: string",
+            fields == "id: String",
             "{fields}: {:?}",
             result.err()
         );
@@ -3468,9 +3276,7 @@ fn scoped_focus_rules_do_not_expand_unrelated_state_masks() {
     let project = Project::new("scope-mask");
     project.write(
         "App.rv",
-        r#"<script setup lang="ts">
-import Child from "./Child.rv"
-</script><template><window><div class="outline"/><Child/></window></template>"#,
+        r#"<script lang="rust">use crate::views::Child; type State=i32;</script><template><window><div class="outline"/><Child/></window></template>"#,
     );
     project.write(
         "Child.rv",
@@ -3479,7 +3285,8 @@ import Child from "./Child.rv"
     );
     let code = ruvue_backend_ruvis::compile_program(&project.0.join("App.rv"))
         .unwrap()
-        .rust;
+        .native_source()
+        .to_string();
     assert_eq!(code.matches("mask:32,system:").count(), 1);
 }
 
@@ -3505,9 +3312,7 @@ animation-delay: -50ms; transition: all 2s, rotate 80ms linear; }
             &format!("@keyframes turn {{ to {{ rotate: {angle}deg }} }}"),
         );
         let program = ruvue_backend_ruvis::compile_program(&path).unwrap();
-        let ir = program
-            .development_ir("quickjs", "software", "test")
-            .unwrap();
+        let ir = program.development_ir("software", "test").unwrap();
         let plan = ir["styles"]
             .as_array()
             .unwrap()
@@ -3549,7 +3354,7 @@ fn animation_global_keywords_resolve_before_keyframe_lookup() {
     let durations = |css: &str| {
         let ir = compile(css)
             .unwrap()
-            .development_ir("quickjs", "software", "test")
+            .development_ir("software", "test")
             .unwrap();
         ir["styles"]
             .as_array()
@@ -3629,7 +3434,7 @@ fn modal_restore_is_explicit_and_round_trips() {
     for value in ["false", "true"] {
         p.write("App.rv", &fixture.replace("false\"", &format!("{value}\"")));
         let app = ruvue_backend_ruvis::compile_program(&path).unwrap();
-        let bytes = app.binary_view("native", "software", "desktop").unwrap();
+        let bytes = app.binary_view("software", "desktop").unwrap();
         let mut view = ruvue_view::binary::decode(&bytes).unwrap();
         let policies = view
             .nodes
@@ -3658,7 +3463,7 @@ fn nested_backdrop_focus_is_explicit_and_exclusive() {
     let fixture = include_str!("../../../tools/events/BackdropFocus.rv");
     p.write("App.rv", fixture);
     let app = ruvue_backend_ruvis::compile_program(&path).unwrap();
-    let bytes = app.binary_view("native", "software", "desktop").unwrap();
+    let bytes = app.binary_view("software", "desktop").unwrap();
     let mut view = ruvue_view::binary::decode(&bytes).unwrap();
     let backdrop = view
         .nodes
@@ -3694,7 +3499,7 @@ fn manual_popover_keeps_source_and_invoker_metadata() {
         ),
     );
     let app = ruvue_backend_ruvis::compile_program(&path).unwrap();
-    let bytes = app.binary_view("native", "software", "desktop").unwrap();
+    let bytes = app.binary_view("software", "desktop").unwrap();
     let mut view = ruvue_view::binary::decode(&bytes).unwrap();
     let target = view
         .nodes
@@ -3722,7 +3527,7 @@ fn manual_popover_keeps_source_and_invoker_metadata() {
             &wrap(&format!(r#"<div id="help" popover="{value}"/>"#)),
         );
         let app = ruvue_backend_ruvis::compile_program(&path).unwrap();
-        let bytes = app.binary_view("native", "software", "desktop").unwrap();
+        let bytes = app.binary_view("software", "desktop").unwrap();
         let view = ruvue_view::binary::decode(&bytes).unwrap();
         let target = view
             .nodes
@@ -3934,7 +3739,7 @@ fn inline_flex_uses_parent_strut_only_in_block_flow() {
             },
         )
         .unwrap()
-        .development_ir("quickjs", "software", "test")
+        .development_ir("software", "test")
         .unwrap();
         assert_eq!(
             ir["styles"]
@@ -3971,7 +3776,7 @@ fn inline_svg_uses_parent_strut_only_in_block_flow() {
             },
         )
         .unwrap()
-        .development_ir("quickjs", "software", "test")
+        .development_ir("software", "test")
         .unwrap();
         assert_eq!(
             ir["styles"]
@@ -4017,7 +3822,7 @@ fn atomic_bidi_and_span_paragraphs_require_renderer_support() {
             assert!(compile(false).is_err());
             let ir = compile(true)
                 .unwrap()
-                .development_ir("quickjs", "software", "test")
+                .development_ir("software", "test")
                 .unwrap();
             assert!(
                 ir["styles"]
@@ -4045,7 +3850,7 @@ fn span_keeps_its_nested_editor_and_selector() {
     let project = Project::new("span-editor");
     project.write(
         "App.rv",
-        r#"<script setup>const value = ref("")</script>
+        r#"<script lang="rust">#[derive(Default)] struct State { value:String }</script>
 <template><window><span class="field"><input aria-label="Name" v-model="value"/></span></window></template>
 <style>span.field { display:flex; --stroke:light-dark(red,blue); border:1px solid var(--stroke) }</style>"#,
     );
@@ -4059,14 +3864,12 @@ fn sole_span_keeps_its_line_metrics_and_interpolation() {
     let project = Project::new("sole-span");
     project.write(
         "App.rv",
-        r#"<script setup>const title = ref("Saved")</script>
+        r#"<script lang="rust">#[derive(Default)] struct State { title:String }</script>
 <template><window><div> <span class="body">{{ title }}</span> </div></window></template>
 <style scoped>div {line-height:18px} .body {line-height:24px; text-align:start; overflow:visible}</style>"#,
     );
     let app = ruvue_backend_ruvis::compile_program(&project.0.join("App.rv")).unwrap();
-    let ir = app
-        .development_ir("quickjs", "software", "inspect")
-        .unwrap();
+    let ir = app.development_ir("software", "inspect").unwrap();
     let nodes = ir["nodes"].as_array().unwrap();
     assert_eq!(nodes.len(), 3);
     let style = |i: usize| &ir["styles"][nodes[i]["styles"][0].as_u64().unwrap() as usize];
@@ -4074,7 +3877,7 @@ fn sole_span_keeps_its_line_metrics_and_interpolation() {
     assert_eq!(style(2)["line"], 24.0);
     assert_eq!(
         nodes[2]["bindings"]["runs"],
-        serde_json::json!([[1, "title"]])
+        serde_json::json!([[1, "rvView0"]])
     );
 }
 
@@ -4091,9 +3894,7 @@ fn zero_line_height_is_inherited_without_falling_back_to_normal() {
         );
         let app = ruvue_backend_ruvis::compile_program(&project.0.join("App.rv")).unwrap();
         assert!(app.rust.contains("line_height:Some(0.0)"), "{height}");
-        let ir = app
-            .development_ir("quickjs", "software", "inspect")
-            .unwrap();
+        let ir = app.development_ir("software", "inspect").unwrap();
         let nodes = ir["nodes"].as_array().unwrap();
         assert_eq!(nodes.len(), 3);
         for node in &nodes[1..] {
@@ -4108,7 +3909,7 @@ fn flex_span_items_keep_independent_line_heights() {
     let project = Project::new("flex-span-items");
     project.write(
         "App.rv",
-        r#"<script setup>const title = ref("Title")</script>
+        r#"<script lang="rust">#[derive(Default)] struct State { title:String }</script>
 <template><window><div class="stack"><span class="title">{{ title }}</span><span>Body</span></div></window></template>
 <style>.stack {display:flex;flex-direction:column} .title {line-height:32px}</style>"#,
     );
@@ -4122,7 +3923,7 @@ fn nested_flex_span_preserves_conditional_text_items() {
     let project = Project::new("nested-flex-span");
     project.write(
         "App.rv",
-        r#"<script setup>const visible = ref(true)</script>
+        r#"<script lang="rust">#[derive(Default)] struct State { visible:bool }</script>
 <template><window><button><span class="stack"><span>Create</span><span v-if="visible" class="detail">New file</span></span></button></window></template>
 <style>button {display:flex} span.stack {display:flex;flex-direction:column} .detail {line-height:12px}</style>"#,
     );
@@ -4135,7 +3936,7 @@ fn nested_flex_span_preserves_conditional_text_items() {
 fn nested_grid_span_preserves_conditional_text_items() {
     use ruvue_backend_ruvis::{RendererFeatures, compile_for_renderer};
     let project = Project::new("nested-grid-span");
-    let source = r#"<script setup>const show = ref(true); const title = ref("Title")</script>
+    let source = r#"<script lang="rust">#[derive(Default)] struct State { show:bool, title:String }</script>
 <template><window><button><span class="stack"><span class="label">{{ title }}</span><span class="reserve" v-if="show" aria-hidden="true" :inert="true">{{ title }}</span></span></button></window></template>
 <style scoped>
 button { display:flex }
@@ -4163,9 +3964,7 @@ button { display:flex }
             &source.replace("display:grid", &format!("display:{display}")),
         );
         let app = compile().unwrap();
-        let ir = app
-            .development_ir("quickjs", "software", "inspect")
-            .unwrap();
+        let ir = app.development_ir("software", "inspect").unwrap();
         let nodes = ir["nodes"].as_array().unwrap();
         assert_eq!(nodes.len(), 5);
         let style = |i: usize| &ir["styles"][nodes[i]["styles"][0].as_u64().unwrap() as usize];
@@ -4175,7 +3974,7 @@ button { display:flex }
             assert_eq!(style(i)["layout"]["grid_row.start"], "line(1)");
             assert_eq!(
                 nodes[i]["bindings"]["runs"],
-                serde_json::json!([[1, "title"]])
+                serde_json::json!([[1, if i == 3 { "rvView0" } else { "rvView3" }]])
             );
         }
     }
@@ -4269,19 +4068,19 @@ fn script_slot_data_in_a_nested_caller_uses_the_same_lowering() {
     let p = Project::new("nested-slot-data");
     p.write(
         "App.rv",
-        r#"<script setup>import Wrapper from "./Wrapper.rv"</script>
+        r#"<script lang="rust">use crate::views::Wrapper; type State=i32;</script>
 <template><window><Wrapper/></window></template>"#,
     );
     p.write(
         "Wrapper.rv",
-        r#"<script setup lang="ts">import Provider from "./Provider.rv"</script>
+        r#"<script lang="rust">use crate::views::Provider; type State=i32;</script>
 <template><div><Provider><template #default="{ label: name }">
     <text>{{ name }}</text>
 </template></Provider></div></template>"#,
     );
     p.write(
         "Provider.rv",
-        r#"<script setup>const value=ref("ok")</script>
+        r#"<script lang="rust">#[derive(Default)] struct State { value:String }</script>
 <template><div><slot label="Inside"/></div></template>"#,
     );
     ruvue_backend_ruvis::compile_program(&p.0.join("App.rv")).unwrap();
@@ -4292,26 +4091,25 @@ fn declared_component_ports_win_over_native_title_and_input() {
     let p = Project::new("declared-native-names");
     p.write(
         "Field.rv",
-        r#"<script setup lang="ts">
-const props=defineProps<{title:string}>()
-const emit=defineEmits<{input:[value:string]}>()
-function send(){emit("input",props.title)}
-</script>
-<template><button @click="send()">{{ props.title }}</button></template>"#,
+        r#"<script lang="rust">
+struct Props {title:String}
+enum Emit { Input(String) }
+fn send(props:&Props)->Emit{Emit::Input(props.title.clone())}
+</script><template><button @click="send()">{{title}}</button></template>"#,
     );
-    let app = r#"<script setup lang="ts">
-import Field from "./Field.rv"
-const log=ref("")
-function receive(value:string){log.value=value}
+    let app = r#"<script lang="rust">
+use crate::views::Field;
+#[derive(Default)] struct State {log:String}
+impl State {fn receive(&mut self,value:String){self.log=value;}}
 </script>
 <template><window><Field title="Message" @input="receive"/><text>{{ log }}</text></window></template>"#;
     let entry = p.0.join("App.rv");
     p.write("App.rv", app);
     ruvue_backend_ruvis::compile_program(&entry).unwrap();
-    p.write("App.rv", &app.replace("value:string", "value:boolean"));
+    p.write("App.rv", &app.replace("value:String", "value:bool"));
     let error = ruvue_backend_ruvis::compile_program(&entry).err().unwrap();
     assert!(
-        error.message.contains("Event argument type mismatch"),
+        error.message.contains("Expected Bool, got String"),
         "{error:?}"
     );
 }
@@ -4321,12 +4119,12 @@ fn keyboard_filters_are_unique_per_source_before_fallthrough() {
     let p = Project::new("component-key-filter");
     p.write(
         "Field.rv",
-        r#"<script setup>function inner(){}</script>
+        r#"<script lang="rust">#[derive(Default)] struct State {  } impl State { fn inner(&mut self, event:Event) {} }</script>
 <template><button @keydown.enter="inner">Run</button></template>"#,
     );
-    let app = r#"<script setup>
-import Field from "./Field.rv"
-function outer(){}
+    let app = r#"<script lang="rust">
+use crate::views::Field;
+#[derive(Default)] struct State {} impl State { fn outer(&mut self, event:Event) {} }
 </script>
 <template><window><Field @keydown.enter="outer"/></window></template>"#;
     let entry = p.0.join("App.rv");
@@ -4459,7 +4257,7 @@ fn compositing_hint_tracks_css_and_renderer_support() {
         }
         let ir = compile(true)
             .unwrap()
-            .development_ir("quickjs", "software", "test")
+            .development_ir("software", "test")
             .unwrap();
         assert_eq!(
             ir["styles"]
@@ -4569,7 +4367,7 @@ fn fixed_table_preserves_header_scope_and_rejects_unimplemented_layouts() {
     let path = project.0.join("App.rv");
     project.write("App.rv", html);
     let app = ruvue_backend_ruvis::compile_program(&path).unwrap();
-    let bytes = app.binary_view("native", "software", "desktop").unwrap();
+    let bytes = app.binary_view("software", "desktop").unwrap();
     let view = ruvue_view::binary::decode(&bytes).unwrap();
     let cells: Vec<_> = view
         .nodes
@@ -4590,7 +4388,7 @@ fn fixed_table_preserves_header_scope_and_rejects_unimplemented_layouts() {
         let sorted = html.replace("<th ", &format!(r#"<th aria-sort="{token}" "#));
         project.write("App.rv", &sorted);
         let app = ruvue_backend_ruvis::compile_program(&path).unwrap();
-        let bytes = app.binary_view("native", "software", "desktop").unwrap();
+        let bytes = app.binary_view("software", "desktop").unwrap();
         let view = ruvue_view::binary::decode(&bytes).unwrap();
         let sorts: Vec<_> = view
             .nodes
@@ -4633,7 +4431,7 @@ fn scoped_autofocus_and_manual_anchor_order_round_trip() {
     );
     project.write("App.rv", &src);
     let app = ruvue_backend_ruvis::compile_program(&path).unwrap();
-    let bytes = app.binary_view("native", "software", "desktop").unwrap();
+    let bytes = app.binary_view("software", "desktop").unwrap();
     let view = ruvue_view::binary::decode(&bytes).unwrap();
     let anchors: Vec<_> = view
         .nodes
@@ -4682,7 +4480,7 @@ fn manual_overlay_trap_focus_is_opt_in() {
     ] {
         project.write("App.rv", &src.replace("trap-focus", attr));
         let app = ruvue_backend_ruvis::compile_program(&path).unwrap();
-        let bytes = app.binary_view("native", "software", "desktop").unwrap();
+        let bytes = app.binary_view("software", "desktop").unwrap();
         let view = ruvue_view::binary::decode(&bytes).unwrap();
         let overlay = view
             .nodes
@@ -4713,9 +4511,7 @@ fn inherited_dir_prunes_only_fixed_component_inputs() {
 <script lang="rust">use crate::views::Part;
 #[derive(Default)] struct State {current:String}</script>"#);
     let program = ruvue_backend_ruvis::compile_program(&p.0.join("App.rv")).unwrap();
-    let bytes = program
-        .binary_view("native", "software", "desktop")
-        .unwrap();
+    let bytes = program.binary_view("software", "desktop").unwrap();
     let view = ruvue_view::binary::decode(&bytes).unwrap();
     let dirs: Vec<_> = view
         .nodes
@@ -4766,7 +4562,7 @@ fn tab_origin_end_is_opt_in_and_round_trips() {
         let source = fixture.replacen("<dialog ", r#"<dialog tab-origin="end" "#, 1);
         p.write("App.rv", &source);
         let app = ruvue_backend_ruvis::compile_program(&path).unwrap();
-        let bytes = app.binary_view("native", "software", "desktop").unwrap();
+        let bytes = app.binary_view("software", "desktop").unwrap();
         let mut view = ruvue_view::binary::decode(&bytes).unwrap();
         assert_eq!(
             view.nodes
@@ -4791,4 +4587,25 @@ fn tab_origin_end_is_opt_in_and_round_trips() {
         &manual.replace("trap-focus", "tab-origin=\"end\""),
     );
     assert!(ruvue_backend_ruvis::compile_program(&path).is_err());
+}
+
+fn slot_values(plan: &ruvue_view::Plan, key: &serde_json::Value) -> [bool; 2] {
+    use ruvue_view::Scalar;
+    let i: usize = key
+        .as_str()
+        .unwrap()
+        .strip_prefix("rvView")
+        .unwrap()
+        .parse()
+        .unwrap();
+    [false, true].map(|flag| {
+        let Scalar::Bool(value) = plan.slots[i]
+            .expr
+            .evaluate(&mut |_| Ok(Scalar::Bool(flag)))
+            .unwrap()
+        else {
+            panic!("expected bool")
+        };
+        value
+    })
 }

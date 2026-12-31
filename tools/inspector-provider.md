@@ -26,10 +26,8 @@ Copy-Item tools/m38/CounterRow.rv target/live/
     Set-Content target/live/Window.rv -Encoding utf8NoBOM
 $env:RUVUE_INSPECTOR_BUILD = "1"
 target/debug/ruvue.exe build target/live/Window.rv --engine native --json >target/live/build.json
-target/debug/ruvue.exe build examples/counter/Counter.rv --engine quickjs --json >target/live/ts.json
 Remove-Item Env:RUVUE_INSPECTOR_BUILD
 python tools/inspector-provider.py target/live/build.json
-python tools/inspector-provider.py target/live/ts.json --counter
 ~~~
 
 The launcher creates a first-instance, local-only Windows named pipe
@@ -58,7 +56,7 @@ For Rust binding plans, component roots retain their expansion sites.
 Module and field ordinals replace user names. Props and state describe
 field types only. Dependencies list possible expression reads, including
 conditional branches and nested list columns. They do not identify which
-branch ran. Script hosts without a matching plan omit this metadata.
+branch ran. Native hosts without a matching plan omit this metadata.
 
 Each mounted component retains its latest observed projection update.
 The sequence advances for a changed batch. Fields describe differences in

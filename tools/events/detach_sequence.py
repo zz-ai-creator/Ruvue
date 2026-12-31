@@ -9,8 +9,8 @@ parser = argparse.ArgumentParser()
 parser.add_argument("--browser", required=True)
 args = parser.parse_args()
 here = Path(__file__).parent
-source = (here / "DetachedFocusJS.rv").read_text(encoding="utf8")
-setup = source.split('from "ruvue/host"', 1)[1].split("</script>", 1)[0]
+source = (here / "DetachedFocus.browser.html").read_text(encoding="utf8")
+setup = source.split('<script>', 1)[1].split("</script>", 1)[0]
 template = source.split("<template>", 1)[1].split("</template>", 1)[0]
 template = template.replace("<window ", "<div ").replace("</window>", "</div>")
 steps = json.loads((here / "detachedfocus.json").read_bytes())
