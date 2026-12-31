@@ -3,6 +3,8 @@ import argparse
 import json
 from pathlib import Path
 
+from api_lite_report import LITE_POLICY
+
 data = json.loads((Path(__file__).resolve().parents[1] / "docs/reference/capabilities.json")
                   .read_text(encoding="utf8"))
 parser = argparse.ArgumentParser(description=__doc__)
@@ -10,7 +12,7 @@ parser.add_argument("engine", choices=["native"])
 parser.add_argument("tag", choices=sorted(data["elementContracts"]))
 parser.add_argument("--property")
 args = parser.parse_args()
-output = {"schemaVersion": data["schemaVersion"], "engine": args.engine,
+output = {"liteContract": LITE_POLICY, "schemaVersion": data["schemaVersion"], "engine": args.engine,
           "element": data["elementContracts"][args.tag], "tag": args.tag,
           "verify": "Check the actual entry and exercise the chosen engine."}
 output["rustView"]=data["rustView"]

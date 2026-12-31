@@ -2,6 +2,22 @@
 
 **架构决策已确定，公开路径尚未迁移。** 基线为 standard-api 的 bfb7b926。当前使用方法见[挂载 API](../web-api.zh-CN.md)和[原生宿主](../guide/native-host.zh-CN.md)，现状与迁移范围见[逐项盘点](api-inventory.zh-CN.md)。本决策不解除功能冻结。
 
+## 三库共同边界：仅展示与必要交互
+
+Ruvis、Ruvue、Rufluent 只承担界面呈现、直接交互及二者必要的生命周期。此限制优先于标准对齐和已有能力迁移。新增能力默认不纳入，须说明具体界面场景、最小成员集合、资源释放点和可验证的行为。即使属于 Web 或 Electron，或底层已有实现，也不能单凭这一点纳入。
+
+| 归属 | 允许的最小职责 | 不承担 |
+|---|---|---|
+| Ruvis | 绘制、文字排版、合成、窗口、输入、无障碍所需的原生能力。按需优先委托 Skia | 浏览器环境、媒体播放引擎、通用系统服务 |
+| Ruvue | HTML、CSS、Vue 的展示子集，文档、布局、事件、编辑、动画、窗口及显示器。菜单和托盘仅评估可见界面与交互事件 | 文件读写、目录遍历、网络请求、下载、存储、进程控制、通用 IPC、后台任务平台 |
+| Rufluent | 可复用组件、主题、交互、可访问性。通过属性接收展示数据，通过事件回传意图 | 业务数据获取、持久化、账户与业务流程、代应用执行命令 |
+| 应用 | 自选 Rust 库或自行实现所有非展示能力，提供数据、资源和必要的回调 | 无须经过三库提供的文件、网络或服务包装层 |
+
+- **资源边界。** 可消费已打包资源、字节或原生句柄。CSS 的 url 仅解析到受支持的资源标识，不自动打开任意路径或发起请求。构建工具读取工程输入不构成对应用开放文件 API。字体、图片解码限渲染所需。
+- **保守纳入。** 暂不实现 `<video>`、`<audio>`、流媒体、采集或播放控制。应用可自行解码并提交已有 Surface 能消费的帧。文件选择对话框仅为待评估的交互，最多返回选择或取消，实际读写始终由应用完成。
+- **交互边界。** 保留聚焦控件的复制、剪切、粘贴、撤销和输入法。通用系统剪贴板读写、Shell、全局快捷键不纳入。App 仅管理界面启动、窗口关闭与界面循环结束。帧调度、计时和诊断只服务 UI，禁止扩展成通用执行器。
+- **迁移处置。** SA0–SA7 先按成员标明保留、暂缓或移出，再判断标准归属。SA26、SA35 移除通用剪贴板目标，SA36–SA37 只评估展示子集。SA43 报告单列范围外项，不以这些项拉低或抬高匹配度。历史实现仅作审计证据，后续移出时同步迁移调用方和测试，不留兼容别名。本次不删除代码。
+
 ## 两个标准入口
 
 应用按操作对象选入口。页面内容使用 `ruvue::web`，桌面应用和系统窗口使用 `ruvue::electron`。Lite 表示有明确边界的规范子集，不增加 lite 模块、运行时或第三个窗口入口。Vue 只规定组件、模板与响应式语法。应用仍是原生 Rust，使用同一份状态、逻辑树和渲染资源，无需浏览器、Node 或脚本引擎。
@@ -83,9 +99,9 @@ Web 和 Electron 决定术语、对象归属和可观察行为。Rust 方法、�
 | 几何与样式 | DOMRect 以视口 CSS px 表示，应用滚动和变换。当前 getBoundingClientRect 可缺失，getComputedStyle 读已有样式快照。未满足同步布局或活值要求前维持 partial，标记所属帧，不以零值补缺 |
 | 帧、计时与观察 | rAF 一次消费，同帧同时间基准，重入排下帧，取消和卸载清理。定时器不驱动固定帧轮询。Resize、Intersection、Performance 分开规定回调阶段、批次、阈值及 takeRecords 范围，现有合并记录不得声称完整队列 |
 | 绘制与动画 | Canvas2D、Path2D、Gradient、像素读写遵守状态栈、资源归属与快照语义。CanvasBatch 留原生。当前 animate 仅 opacity、2–128 个关键帧、线性与无符号毫秒。未验证的 ready、finished、滚动时间线及 CSS 动画对象不承诺 |
-| 剪贴板与性能 | Web Clipboard 用文档权限、异步结果和拒绝语义。Performance 时间以所属上下文的单调时钟为准。系统服务和 Web 入口可共享底层资源，不共享权限假设 |
+| 编辑与性能 | 仅保留编辑控件直接交互和 UI 性能观测。通用 Clipboard 不作为交付目标 |
 
-**字体作为下一项设计样例，尚未交付。** [CSS Fonts 3](https://www.w3.org/TR/css-fonts-3/) 负责声明、匹配、字重、样式与回退。[CSS Font Loading 3](https://www.w3.org/TR/css-font-loading-3/) 负责 FontFace、FontFaceSet 和加载事件。首批候选为显式本地字体字节、文档字体集合、load、check、ready、status、loading、loadingdone、loadingerror。CSS 连接的条目由样式表管理，手动注册条目由集合管理。共用字体资源不跨文档泄露注册。
+**字体作为下一项设计样例，尚未交付。** [CSS Fonts 3](https://www.w3.org/TR/css-fonts-3/) 负责声明、匹配、字重、样式与回退。[CSS Font Loading 3](https://www.w3.org/TR/css-font-loading-3/) 负责 FontFace、FontFaceSet 和加载事件。首批候选为应用提供的字体字节、文档字体集合、load、check、ready、status、loading、loadingdone、loadingerror。CSS 连接的条目由样式表管理，手动注册条目由集合管理。共用字体资源不跨文档泄露注册。
 
 check 判断给定文本是否还需要加载字体，不能证明指定字体存在或已实际命中。ready 等相关字体加载和必要布局结束，不保证全部成功。新加载周期重新取得完成信号，失败集合在 loadingdone 后报告 loadingerror。视觉验收另核对字体文件摘要、实际命中字形与回退。Ruvue 管理文档注册、匹配和失效，Ruvis 仅提供已有原生字体和绘制能力。网络、系统字体枚举、未验证格式与描述符保持未支持。
 
@@ -100,20 +116,53 @@ Electron 是桌面行为参照。以下是候选范围，当前桌面命令均�
 | 首批 [app](https://www.electronjs.org/docs/latest/api/app) | isReady、whenReady、quit、窗口全部关闭通知 | 区分应用就绪、文档挂载和首次可显示。验证退出取消、最后窗口关闭和平台差异 |
 | 首批 [BrowserWindow](https://www.electronjs.org/docs/latest/api/browser-window) 与 [BaseWindow](https://www.electronjs.org/docs/latest/api/base-window) | 创建、标题、显示隐藏、焦点、最小化、最大化、恢复、尺寸约束、全屏、close、closed、isDestroyed | 仅应用就绪后创建。窗口装载 Ruvue 内容，明确无 webContents。请求、实际状态、事件分开。全屏完成以平台事件为准 |
 | 首批 [screen](https://www.electronjs.org/docs/latest/api/screen) | 主显示器、全部显示器、Display 的 id、bounds、workArea、scaleFactor | 现有物理坐标按目标显示器转换，不能简单全局除 DPR。覆盖负原点、跨屏混合 DPI、热插拔及舍入 |
-| 后续 [nativeTheme](https://www.electronjs.org/docs/latest/api/native-theme)、[clipboard](https://www.electronjs.org/docs/latest/api/clipboard)、[dialog](https://www.electronjs.org/docs/latest/api/dialog) | 系统深浅色及变更、文本读写、父窗口关联的文件选择 | 可选深色快照不代表主题服务。异步票据不冒充同步 clipboard。取消选择与系统错误分开。平台能力缺失应诊断 |
-| 暂缓 | Menu、Tray、Notification、Shell、GlobalShortcut、NativeImage | 挂载输入监听不能代替系统全局快捷键。未确定权限、所有权和平台证据前不导出 |
+| 候选 nativeTheme、dialog | 深浅色及变更、父窗口关联的选择界面 | 仅显示与返回选择结果，取消与系统失败分开。不增加文件访问能力 |
+| 暂缓 | Menu、Tray、Notification、NativeImage | 限展示子集，托盘回调只传递点击或菜单选择，不驻留业务服务 |
 
 关闭路径必须先发出可取消 close，再按结果释放，最后一次性发出 closed。当前 request_close、guard_close、resolve_close 是协调机制，直接 close 可绕过守卫，不能直接映射 close 或 destroy。测试重复请求、取消后再关、父子窗口及关闭后调用。桌面事件按对象注册和移除，不走 DOM 捕获冒泡。保持 Rust 错误可判别，区分未就绪、已销毁、权限拒绝、平台不支持和队列拒绝。
 
-窗口命令中的 decorations、monitor、drag、redraw、updateInterval 按原生语义单独评估。post_window 等受限消息保留宿主权限边界，不仿制进程 IPC。排除 Node、Chromium、WebContents、preload、session、DevTools、remote 及 JS 进程模型。
+窗口命令中的 decorations、monitor、drag、redraw、updateInterval 按原生语义单独评估。post_window 等受限消息保留宿主权限边界，不仿制进程 IPC。仅评估 WebContents 的焦点编辑命令子集。排除 Node、Chromium、完整 WebContents、preload、session、DevTools、remote 及 JS 进程模型。
 
 ## 归属与迁移顺序
 
 遵守[模块所有权](ownership.zh-CN.md)。ruvue 只选择标准公开路径，直接导出唯一定义。ruvue-web 保持纯规则和数据，不依赖 runtime。ruvue-runtime 持有挂载句柄、监听生命周期、队列与桌面服务。ruvue-view 只传递已有视图协议。ruvue-parser、ruvue-css、ruvue-compiler 分别负责源语法、样式规则与类型化生成。ruvue-build 和 ruvue-backend-ruvis 负责交付及宿主装配。CLI 从同一契约查询。无需新增 Electron crate、二次包装、镜像数据结构或 Worker。生成端不得反向依赖应用门面。
 
-1. **冻结清单与缺口。** 以[现有契约](api-contract.zh-CN.md)和逐项盘点为起点，扩展同一 ruvue api 查询，按命名空间、接口、成员与签名定位。逐项核对标准全名与唯一 Rust 路径，先处理缩写、重载和读写冲突。记录依据版次、签名、支持级别、平台、单位、生命周期、错误、时序和测试证据。计划与已交付分离，缺证据不升级为 standard。
-2. **统一 Web 入口。** 先处理 Document、Window、Element 和事件，再处理几何、控件、Canvas 与观察器。每批同时迁移定义、导出、模板生成、两条 Rust 交付路径、示例、CLI 和文档。删除旧公开路径，不加别名、转发方法或旧格式读取。编译失败用例证明旧路径和 camelCase 方法别名不存在。通过原始 CSS、HTML、Vue 夹具验证模板与字符串未被改写。
-3. **统一桌面入口。** 按同一规则核对 Electron 方法、选项与事件原文。先校验应用就绪、窗口身份、关闭取消与坐标，再开放满足契约的成员。无法等价的能力留独立原生扩展。验证双窗口隔离、重挂载、跨屏和错误返回。桌面服务按平台逐项开放。
-4. **专项解冻后再补缺口。** 字体优先。Web 用固定规范用例、适用 WPT 行为与像素参考，桌面用固定 Electron 版本的行为轨迹与真实系统测试。比较 RVUI 和静态交付，覆盖卸载、失败及取消，不引入另一套运行时。同步检查 tools/web-contract.py、tools/web-seal.py、tools/host-api-windows.py、CLI 测试与生成清单。保留原断言和覆盖，清除过期预期。
+### 标准适配与数据所有权
 
-本轮只完成决策与审计。后续每批须以公开导出、查询结果、实际行为三者一致为完成条件。
+- **Ruvue 适配标准。** Web、Electron、CSS 的术语、对象身份、权限、事件、错误、时序及语义差异由 Ruvue 负责。多个入口复用同一份原生资源。标准要求不能直接变成对 Ruvis 的接口设计要求。
+- **Ruvis 自主实现。** 按自身渲染、布局、编辑和平台需要定义原生接口。图形、字形及像素处理优先委托 Skia，桌面焦点与窗口等交给合适的平台能力。已有能力不足时只提交原生需求和证据，由 Ruvis 自行决定是否及如何实现，不要求提供 Web IDL 或 Electron 对象。
+- **全链路尽可能零复制。** 同步只读优先借用，独占数据优先移交所有权，跨帧不可变数据优先使用已有共享句柄。避免为接口改名重建树、复制命令或经 JSON 往返。选区读取只处理所需范围，字体字节尽量直接移交解码方。共享字体数据不能共享文档注册状态。禁止为了少一次复制延长无效借用或破坏可观察的快照隔离。
+- **验收独立计量。** M0 记录数据源、所有者、释放点和现有复制次数。M1–M5 按同场景核对 Ruvue、Ruvis、Skia 边界的实际复制次数、字节数、峰值内存和耗时。区分句柄克隆、所有权移动、整块复制和格式转换。后端内部无法观测的部分标未测。必要复制注明原因并验证隔离与释放，新增无依据的全量复制阻塞合入。性能证据不与标准断言匹配度混算。
+
+### 分阶段迁移计划
+
+决策基线为 `9adfa763`。以下编号表示待实施工作，不代表已公开能力。P0 阻塞入口切换，P1 为冻结解除后的首批功能，P2 单独立项。先按依赖完成已有能力迁移，禁止把新增行为混入改名提交。
+
+| 阶段 | 优先级与依赖 | 实施范围 | 通过条件 |
+|---|---|---|---|
+| M0 契约基线 | P0，起点 | CLI 和契约负责人逐项核对[盘点](api-inventory.zh-CN.md)，记录标准名、唯一 Rust 路径、对象、参数、返回、错误、单位、时序、平台和证据。固定 Web 规范快照与 Electron 参照版本 | 278 个查询键逐项有去向，含 274 个 partial 和 4 个 native。14 个宿主操作、17 个任务、16 个窗口命令、76 个事件分别核对。无遗漏、无同名冲突，不把原生扩展升级为标准能力 |
+| M1 Web 挂载与事件 | P0，M0 后 | runtime、编译器和门面同时迁移 `web::Document`、`Element`、`Window`、查询、引用、焦点及监听器。修正按 WebElement 末段名称识别的生成逻辑 | 两条交付路径验证同名业务类型、限定路径、无匹配与语法错误、同步取消、捕获与解绑。重挂载后旧句柄失效，双窗口互不串用文档 |
+| M2 Web 其余现有能力 | P0，M1 后 | 分批迁移几何、滚动、选区、控件、样式、计时、观察、动画、Canvas 与性能接口。优先映射表单选区与替换，隔离底层资源操作 | 对照迁移前的坐标、帧序、选区、回调、像素及错误。快照和异步队列继续标 partial。原有查询键的能力变化均有解释和证据 |
+| M3 Electron 桌面核心 | P0，M1 后可准备宿主测试，M2 后切换 | 先确定 `App` 就绪和 `BrowserWindow` 身份，再迁移标题、显示、焦点、尺寸、关闭，最后处理 `Screen`、`Display` 与 DPI。桌面命令枚举留内部 | 原生双窗口验证就绪顺序、关闭取消与重试、closed 仅一次、销毁后错误。混合 DPI、负原点、跨屏及热插拔与固定 Electron 行为记录对照。队列接受不能冒充执行完成 |
+| M4 双入口封版 | P0，M2 和 M3 后 | 统一检查导出、CLI、补全、文档、生成宿主及仓库内示例。清除已迁移的旧路径与过期夹具 | RVUI 与静态交付均通过。旧路径和 camelCase 方法别名编译失败。CSS、HTML、Vue 和事件字符串保持原文。既有用例无遗漏，P0、P1 缺陷清零 |
+| M5 字体 | P1，M4 后且专项解冻 | 按 F0–F5 实施 `web::FontFace`、`web::FontFaceSet` 与 CSS 字体加载。F0 可在 M0 后提前只读核对 | 正文实际命中、加载时序、文档隔离、资源回收和视觉证据全部具备后才登记相应子集 |
+| M6 桌面展示 | P2，按场景另行批准 | 仅评估主题、菜单、托盘及对话框的最小展示子集 | 测试界面生命周期、交互与释放，业务操作由应用回调执行 |
+
+**标准能力优先。** M0 先排除非展示能力，再将范围内同类原生能力按对象、焦点、权限、参数、返回、时序、事件和错误逐项对照。M2 优先复用 Web 标准成员或其组合，M3 对仍缺失的桌面命令优先采用 Electron 语义。两者均不能表达的独有能力才保留原生扩展。不得因旧命名不同而重复造接口。详见[编辑能力与单项匹配度](api-inventory.zh-CN.md)。M4 按模块出具逐成员报告，缺少必测结果不得封版。
+
+**每批切换规则。** 同一变更同时修改唯一定义、导出、生成调用、机器登记、示例与正反例。只移除已有等价去向的旧实现。缺少等价行为的成员保留独立原生能力或明确列为未支持，不能通过删测试解决。发生回退时撤回该批变更，不增加兼容层。
+
+**验收位置。** M0 核对 `ruvue api --json`、`ruvue capabilities --json`、CLI 测试和 `tools/web-contract.py`。M1–M2 使用 `tools/host-listeners.py`、`tools/web-seal.py` 及适用的固定 WPT 行为用例。M3 使用 `tools/host-api-windows.py` 和按平台采集的桌面事件序列。M4 汇总既有完整自动化、原生宿主和文档检查。按提交记录已跑、跳过、环境限制及新增反例。未运行的平台不得标为通过。
+
+### 字体 API 实施顺序
+
+[现有样式后端](../../crates/ruvue-backend-ruvis/src/style.rs) 处理 font-family。当前固定 Ruvis 快照的 [Scene::register_web_font](../../vendor/ruvis/crates/ruvis/src/ui/text.rs) 限 wasm32。[DocumentFonts::register](../../vendor/ruvis/crates/ruvis/src/ui/authoring/document.rs) 属于文档排版对象。Canvas 和 Drawing 也有各自的注册入口。上述事实不能证明桌面 Ruvue 正文使用同一个字体上下文。
+
+1. **F0 验证桌面排版路径。** 从模板正文追踪到度量、换行和绘制。使用许可允许随库分发的字体字节与唯一族名，验证未安装该字体的机器也能命中。若现有能力不能作用于正文，先记录所缺的最小原生注册、失效或释放能力，另行评审 Ruvis 变更。此时停止对外发布字体接口，不用系统安装或 Canvas 绕过。
+2. **F1 建立文档级资源生命周期。** 先验证字节所有权、解码失败、同名不同字节、重复加载、文档销毁和重挂载。只共享可安全复用的不可变资源。注册、匹配及失效归所属文档，避免全局污染。
+3. **F2 接通 Rust 字体对象。** 先支持 FontFace 字节来源、status、load 和完成结果，再提供同一文档稳定的 `document.fonts()` 及手动条目的 add、has、delete、clear。覆盖坏数据、重复调用和卸载时在途结果。未完成时序验收前不公开半套接口。
+4. **F3 接入 CSS。** 优先随包资源的 `@font-face`、src、font-family、font-weight、font-style 和回退。两条交付路径使用相同字节及匹配规则。验证粗细、斜体、缺字、重排与样式表移除。手动删除不能破坏 CSS 连接条目。
+5. **F4 完成集合时序。** 实现 FontFaceSet 的 load、check、status、ready 与 loading、loadingdone、loadingerror。覆盖无匹配、部分失败、并发请求和第二轮加载。ready 等必要布局完成，不能作为字体命中证明。用事件序列与布局结果验证，不按固定延时判断。
+6. **F5 封版。** 运行库内 Rust 示例、适用的字体行为用例和 CSS 像素对照。Chrome、RVUI、静态交付显式指定同一字体文件和族名，记录文件摘要、字形回退、字号、DPI 与平台。对照度量、换行和像素，并用缺字反例证明能检出回退。记录冷加载、重复加载耗时、内存和字节复制次数。网络字体、系统枚举与未验证格式继续排除。
+
+本轮仅制定计划。各阶段通过后才更新实际能力登记。

@@ -1,6 +1,6 @@
 # 双入口迁移盘点
 
-对应[编程模型决策](programming-model.zh-CN.md)。固定于 standard-api 的 bfb7b926，原生宿主修订 10。本表是一次性审计记录，不参与生成、运行或能力判定。
+对应[编程模型决策](programming-model.zh-CN.md)。固定于 standard-api 的 bfb7b926，原生宿主修订 10。当前快照用于迁移审计和测试归属，不决定运行时能力。
 
 ## 命名与迁移审计
 
@@ -16,43 +16,161 @@
 
 桌面命令单独评估。例如 `title` 仅在行为满足 `BrowserWindow.setTitle` 时开放 `set_title`。`close` 的拼写相同也必须验证同步取消。选项字段按 Rust 规则分词，事件名和 CSS、HTML、Vue 源码不做重写。切换时删除旧导出，逐项核对公开签名、接收者和生成代码，禁止根据查询键批量推断可用性。
 
-## 已登记的 Web 查询键
+## 展示范围先于标准归属
 
-从同工作树现有 CLI 的 `ruvue api --json` 读取 contracts，document 数据与[随库能力清单](../reference/capabilities.json)一致。共 278 项，274 partial、4 native，未登记 standard。按迁移去向分组，逐项保留原查询键。分组不承诺所有成员已经满足目标行为。Rust 签名与时序仍查原契约。
+按[三库共同边界](programming-model.zh-CN.md)审定目标。表中的“范围外”优先于旧 CLI 登记。例如 Clipboard.readText 和 Clipboard.writeText 当前登记为 partial，但不再作为通用 API 迁移。编辑控件的复制粘贴另按交互验收。历史 278 项用于跟踪迁移，不是目标分母。托盘、菜单和选择界面暂缓，后续即使纳入也只展示并返回用户意图。
 
-| 归属或待拆分语义 | 数量 | 现有查询键 |
-|---|---:|---|
-| AbortController | 3 | `AbortController` `AbortController.abort` `AbortController.signal` |
-| AbortSignal | 4 | `AbortSignal` `AbortSignal.aborted` `AbortSignal.reason` `AbortSignal.throwIfAborted` |
-| CanvasGradient | 1 | `CanvasGradient.addColorStop` |
-| CanvasRenderingContext2D | 58 | `CanvasRenderingContext2D.arc` `CanvasRenderingContext2D.arcTo` `CanvasRenderingContext2D.beginPath` `CanvasRenderingContext2D.bezierCurveTo` `CanvasRenderingContext2D.clearRect` `CanvasRenderingContext2D.clip` `CanvasRenderingContext2D.closePath` `CanvasRenderingContext2D.createConicGradient` `CanvasRenderingContext2D.createImageData` `CanvasRenderingContext2D.createLinearGradient` `CanvasRenderingContext2D.createRadialGradient` `CanvasRenderingContext2D.drawImage` `CanvasRenderingContext2D.ellipse` `CanvasRenderingContext2D.fill` `CanvasRenderingContext2D.fillRect` `CanvasRenderingContext2D.fillStyle` `CanvasRenderingContext2D.fillText` `CanvasRenderingContext2D.font` `CanvasRenderingContext2D.getImageData` `CanvasRenderingContext2D.getLineDash` `CanvasRenderingContext2D.getTransform` `CanvasRenderingContext2D.globalAlpha` `CanvasRenderingContext2D.globalCompositeOperation` `CanvasRenderingContext2D.imageSmoothingEnabled` `CanvasRenderingContext2D.isPointInPath` `CanvasRenderingContext2D.isPointInStroke` `CanvasRenderingContext2D.lineCap` `CanvasRenderingContext2D.lineDashOffset` `CanvasRenderingContext2D.lineJoin` `CanvasRenderingContext2D.lineTo` `CanvasRenderingContext2D.lineWidth` `CanvasRenderingContext2D.measureText` `CanvasRenderingContext2D.miterLimit` `CanvasRenderingContext2D.moveTo` `CanvasRenderingContext2D.putImageData` `CanvasRenderingContext2D.quadraticCurveTo` `CanvasRenderingContext2D.rect` `CanvasRenderingContext2D.reset` `CanvasRenderingContext2D.resetTransform` `CanvasRenderingContext2D.restore` `CanvasRenderingContext2D.rotate` `CanvasRenderingContext2D.roundRect` `CanvasRenderingContext2D.save` `CanvasRenderingContext2D.scale` `CanvasRenderingContext2D.setLineDash` `CanvasRenderingContext2D.setTransform` `CanvasRenderingContext2D.shadowBlur` `CanvasRenderingContext2D.shadowColor` `CanvasRenderingContext2D.shadowOffsetX` `CanvasRenderingContext2D.shadowOffsetY` `CanvasRenderingContext2D.stroke` `CanvasRenderingContext2D.strokeRect` `CanvasRenderingContext2D.strokeStyle` `CanvasRenderingContext2D.strokeText` `CanvasRenderingContext2D.textAlign` `CanvasRenderingContext2D.textBaseline` `CanvasRenderingContext2D.transform` `CanvasRenderingContext2D.translate` |
-| Clipboard | 2 | `Clipboard.readText` `Clipboard.writeText` |
-| DOMException | 4 | `DOMException` `DOMException.code` `DOMException.message` `DOMException.name` |
-| DOMMatrix | 30 | `DOMMatrix` `DOMMatrix.a` `DOMMatrix.b` `DOMMatrix.c` `DOMMatrix.d` `DOMMatrix.e` `DOMMatrix.f` `DOMMatrix.flipX` `DOMMatrix.flipY` `DOMMatrix.fromMatrix` `DOMMatrix.inverse` `DOMMatrix.invertSelf` `DOMMatrix.is2D` `DOMMatrix.isIdentity` `DOMMatrix.multiply` `DOMMatrix.multiplySelf` `DOMMatrix.preMultiplySelf` `DOMMatrix.rotate` `DOMMatrix.rotateSelf` `DOMMatrix.scale` `DOMMatrix.scaleSelf` `DOMMatrix.skewX` `DOMMatrix.skewXSelf` `DOMMatrix.skewY` `DOMMatrix.skewYSelf` `DOMMatrix.toFloat32Array` `DOMMatrix.toFloat64Array` `DOMMatrix.transformPoint` `DOMMatrix.translate` `DOMMatrix.translateSelf` |
-| DOMMatrixReadOnly | 22 | `DOMMatrixReadOnly` `DOMMatrixReadOnly.a` `DOMMatrixReadOnly.b` `DOMMatrixReadOnly.c` `DOMMatrixReadOnly.d` `DOMMatrixReadOnly.e` `DOMMatrixReadOnly.f` `DOMMatrixReadOnly.flipX` `DOMMatrixReadOnly.flipY` `DOMMatrixReadOnly.fromMatrix` `DOMMatrixReadOnly.inverse` `DOMMatrixReadOnly.is2D` `DOMMatrixReadOnly.isIdentity` `DOMMatrixReadOnly.multiply` `DOMMatrixReadOnly.rotate` `DOMMatrixReadOnly.scale` `DOMMatrixReadOnly.skewX` `DOMMatrixReadOnly.skewY` `DOMMatrixReadOnly.toFloat32Array` `DOMMatrixReadOnly.toFloat64Array` `DOMMatrixReadOnly.transformPoint` `DOMMatrixReadOnly.translate` |
-| DOMPoint | 8 | `DOMPoint` `DOMPoint.fromPoint` `DOMPoint.matrixTransform` `DOMPoint.toJSON` `DOMPoint.w` `DOMPoint.x` `DOMPoint.y` `DOMPoint.z` |
-| DOMPointReadOnly | 8 | `DOMPointReadOnly` `DOMPointReadOnly.fromPoint` `DOMPointReadOnly.matrixTransform` `DOMPointReadOnly.toJSON` `DOMPointReadOnly.w` `DOMPointReadOnly.x` `DOMPointReadOnly.y` `DOMPointReadOnly.z` |
-| DOMRect | 11 | `DOMRect` `DOMRect.bottom` `DOMRect.fromRect` `DOMRect.height` `DOMRect.left` `DOMRect.right` `DOMRect.toJSON` `DOMRect.top` `DOMRect.width` `DOMRect.x` `DOMRect.y` |
-| DOMRectReadOnly | 11 | `DOMRectReadOnly` `DOMRectReadOnly.bottom` `DOMRectReadOnly.fromRect` `DOMRectReadOnly.height` `DOMRectReadOnly.left` `DOMRectReadOnly.right` `DOMRectReadOnly.toJSON` `DOMRectReadOnly.top` `DOMRectReadOnly.width` `DOMRectReadOnly.x` `DOMRectReadOnly.y` |
-| Document | 9 | `Document.activeElement` `Document.defaultView` `Document.fullscreenElement` `Document.getElementById` `Document.hasFocus` `Document.hidden` `Document.querySelector` `Document.querySelectorAll` `Document.visibilityState` |
-| EventTarget | 3 | `Element.addEventListener` `Element.dispatchEvent` `Element.removeEventListener` |
-| Element | 29 | `Element.animate` `Element.childElementCount` `Element.children` `Element.classList` `Element.className` `Element.closest` `Element.firstElementChild` `Element.getAttribute` `Element.getBoundingClientRect` `Element.hasAttribute` `Element.hasPointerCapture` `Element.id` `Element.lastElementChild` `Element.localName` `Element.matches` `Element.nextElementSibling` `Element.previousElementSibling` `Element.querySelector` `Element.querySelectorAll` `Element.releasePointerCapture` `Element.scrollBy` `Element.scrollHeight` `Element.scrollIntoView` `Element.scrollLeft` `Element.scrollTo` `Element.scrollTop` `Element.scrollWidth` `Element.setPointerCapture` `Element.tagName` |
-| HTMLElement | 5 | `Element.blur` `Element.click` `Element.focus` `Element.offsetHeight` `Element.offsetWidth` |
-| 表单控件分型 | 13 | `Element.checked` `Element.disabled` `Element.indeterminate` `Element.placeholder` `Element.readOnly` `Element.required` `Element.select` `Element.selectionDirection` `Element.selectionEnd` `Element.selectionStart` `Element.setSelectionRange` `Element.textLength` `Element.value` |
-| Node 语义 | 8 | `Element.contains` `Element.isConnected` `Element.isSameNode` `Element.nodeName` `Element.nodeType` `Element.ownerDocument` `Element.parentElement` `Element.textContent` |
-| HTMLCanvasElement | 3 | `Element.getContext` `Element.toBlob` `Element.toDataURL` |
-| 原生扩展 | 7 | `Element.insertText` `Element.overlayGeometry` `Element.selectedOverlayCandidate` `Element.selectedText` `Element.undo` `takeWebError` `watchHost` |
-| HTMLCollection | 1 | `HTMLCollection.namedItem` |
-| IntersectionObserver | 2 | `IntersectionObserver` `IntersectionObserver.takeRecords` |
-| NodeList | 5 | `NodeList.entries` `NodeList.forEach` `NodeList.item` `NodeList.keys` `NodeList.values` |
-| Path2D | 7 | `Path2D` `Path2D.bezierCurveTo` `Path2D.closePath` `Path2D.lineTo` `Path2D.moveTo` `Path2D.quadraticCurveTo` `Path2D.rect` |
-| Performance | 9 | `Performance.clearMarks` `Performance.clearMeasures` `Performance.getEntries` `Performance.getEntriesByName` `Performance.getEntriesByType` `Performance.mark` `Performance.measure` `Performance.now` `Performance.timeOrigin` |
-| PerformanceObserver | 2 | `PerformanceObserver` `PerformanceObserver.supportedEntryTypes` |
-| ResizeObserver | 1 | `ResizeObserver` |
-| Window | 11 | `Window.cancelAnimationFrame` `Window.clearInterval` `Window.clearTimeout` `Window.devicePixelRatio` `Window.getComputedStyle` `Window.innerHeight` `Window.innerWidth` `Window.matchMedia` `Window.requestAnimationFrame` `Window.setInterval` `Window.setTimeout` |
-| document | 1 | `document` |
+| 规范模块 | 声明接口或类别 | 状态 | 成员或查询键 | 单项匹配度 |
+|---|---|---|---|---|
+| [html](https://html.spec.whatwg.org/multipage/media.html) | 媒体播放 | 暂缓 | `HTMLVideoElement` `HTMLAudioElement` | 不适用 |
+| [fetch](https://fetch.spec.whatwg.org/) | WindowOrWorkerGlobalScope | 范围外 | `Window.fetch` | 不适用 |
+| [node/fs](https://nodejs.org/api/fs.html) | Node 文件系统 | 范围外 | `node:fs` | 不适用 |
+| [electron/net](https://github.com/electron/electron/blob/v45.8.3/docs/api/net.md) | 网络 | 范围外 | `net` | 不适用 |
 
-原生扩展组中两个 overlay 成员及 takeWebError、watchHost 已标 native。其余三个编辑操作登记为 partial，但不得按通用 Element 标准成员发布。Node 和 EventTarget 表示共享行为，不要求构造两套树或对象继承链。
+## Web API Lite
+
+[Web IDL](https://webidl.spec.whatwg.org/) 定义接口描述语言和部分基础类型。具体成员按 [WebRef](https://github.com/w3c/webref) 的 `@webref/idl@3.88.3` 快照归属到声明它的规范、接口或 mixin。链接供查阅，验收以固定快照为准。每个反引号内的键独立计量，同一行仅合并展示相同状态。当前 278 个 CLI 键中 271 项可关联到 Web 规范，另 7 项单列。没有已证实完全匹配的成员。
+
+- **部分** 表示存在 Rust 能力且 CLI 标为 partial。缺少的行为仍然不支持。**计划** 表示标准入口尚未交付。**不支持** 表示已确认缺口。**暂缓、范围外** 不承诺实现。表外成员一律未评估，不得推定支持，也不计为实测失败。
+- 查询键沿用当前 CLI 分组，声明接口列指出规范来源。表单以代表性控件归类，不表示所有 Element 可用。NodeList 的迭代操作及 FontFaceSet.has 来自 IDL 的 iterable 和 setlike。继承成员按接收对象分别验证。
+- `Window.getComputedStyle.live` 为活值行为缺口的审计标识，不是上游属性。`Element.getBoundingClientRect` 尚有上一帧、变换及可空差异。`Element.animate` 限 opacity 和线性关键帧。`Element.addEventListener` 的异步观察不能实现同步取消。详见[行为边界](programming-model.zh-CN.md)。
+- CSS Fonts 3 的 `@font-face`、描述符及字体匹配按 CSS 规则另验，不混入 CSS Font Loading 的 IDL 成员分母。字体项须经 F0–F5 才能升级。
+
+| 规范模块 | 声明接口或类别 | 状态 | 成员或查询键 | 单项匹配度 |
+|---|---|---|---|---|
+| [clipboard-apis](https://w3c.github.io/clipboard-apis/) | Clipboard | 范围外 | `Clipboard.readText` `Clipboard.writeText` | 不适用 |
+| [css-font-loading](https://drafts.csswg.org/css-font-loading-3/) | FontFace | 范围外 | `FontFace.unicodeRange` `FontFace.featureSettings` `FontFace.variationSettings` `FontFace.display` `FontFace.sizeAdjust` `FontFace.ascentOverride` `FontFace.descentOverride` `FontFace.lineGapOverride` | 不适用 |
+| [css-font-loading](https://drafts.csswg.org/css-font-loading-3/) | FontFace | 计划 | `FontFace` `FontFace.family` `FontFace.style` `FontFace.weight` `FontFace.status` `FontFace.load` `FontFace.loaded` | 未测 |
+| [css-font-loading](https://drafts.csswg.org/css-font-loading-3/) | FontFaceSet | 计划 | `FontFaceSet` `FontFaceSet.add` `FontFaceSet.has` `FontFaceSet.delete` `FontFaceSet.clear` `FontFaceSet.load` `FontFaceSet.check` `FontFaceSet.status` `FontFaceSet.ready` `FontFaceSet.onloading` `FontFaceSet.onloadingdone` `FontFaceSet.onloadingerror` | 未测 |
+| [css-font-loading](https://drafts.csswg.org/css-font-loading-3/) | FontFaceSource | 计划 | `Document.fonts` | 未测 |
+| [cssom](https://drafts.csswg.org/cssom-1/) | Window | 不支持 | `Window.getComputedStyle.live` | 不适用 |
+| [cssom](https://drafts.csswg.org/cssom-1/) | Window | 部分 | `Window.getComputedStyle` | 未测 |
+| [cssom-view](https://drafts.csswg.org/cssom-view-1/) | Document | 不支持 | `Document.elementFromPoint` | 不适用 |
+| [cssom-view](https://drafts.csswg.org/cssom-view-1/) | Element | 不支持 | `Element.clientWidth` `Element.clientHeight` | 不适用 |
+| [cssom-view](https://drafts.csswg.org/cssom-view-1/) | Element | 部分 | `Element.getBoundingClientRect` `Element.scrollBy` `Element.scrollHeight` `Element.scrollIntoView` `Element.scrollLeft` `Element.scrollTo` `Element.scrollTop` `Element.scrollWidth` | 未测 |
+| [cssom-view](https://drafts.csswg.org/cssom-view-1/) | HTMLElement | 部分 | `Element.offsetHeight` `Element.offsetWidth` | 未测 |
+| [cssom-view](https://drafts.csswg.org/cssom-view-1/) | Window | 部分 | `Window.devicePixelRatio` `Window.innerHeight` `Window.innerWidth` `Window.matchMedia` | 未测 |
+| [dom](https://dom.spec.whatwg.org/) | AbortController | 部分 | `AbortController` `AbortController.abort` `AbortController.signal` | 未测 |
+| [dom](https://dom.spec.whatwg.org/) | AbortSignal | 部分 | `AbortSignal` `AbortSignal.aborted` `AbortSignal.reason` `AbortSignal.throwIfAborted` | 未测 |
+| [dom](https://dom.spec.whatwg.org/) | Document | 不支持 | `Document.createElement` | 不适用 |
+| [dom](https://dom.spec.whatwg.org/) | Element | 不支持 | `Element.getAttributeNames` `Element.setAttribute` `Element.removeAttribute` | 不适用 |
+| [dom](https://dom.spec.whatwg.org/) | Element | 部分 | `Element.classList` `Element.className` `Element.closest` `Element.getAttribute` `Element.hasAttribute` `Element.id` `Element.localName` `Element.matches` `Element.tagName` | 未测 |
+| [dom](https://dom.spec.whatwg.org/) | EventTarget | 部分 | `Element.addEventListener` `Element.dispatchEvent` `Element.removeEventListener` | 未测 |
+| [dom](https://dom.spec.whatwg.org/) | HTMLCollection | 部分 | `HTMLCollection.namedItem` | 未测 |
+| [dom](https://dom.spec.whatwg.org/) | MutationObserver | 不支持 | `MutationObserver` | 不适用 |
+| [dom](https://dom.spec.whatwg.org/) | Node | 不支持 | `Node.appendChild` `Node.removeChild` | 不适用 |
+| [dom](https://dom.spec.whatwg.org/) | Node | 部分 | `Element.contains` `Element.isConnected` `Element.isSameNode` `Element.nodeName` `Element.nodeType` `Element.ownerDocument` `Element.parentElement` `Element.textContent` | 未测 |
+| [dom](https://dom.spec.whatwg.org/) | NodeList | 部分 | `NodeList.entries` `NodeList.forEach` `NodeList.item` `NodeList.keys` `NodeList.values` | 未测 |
+| [dom](https://dom.spec.whatwg.org/) | NonDocumentTypeChildNode | 部分 | `Element.nextElementSibling` `Element.previousElementSibling` | 未测 |
+| [dom](https://dom.spec.whatwg.org/) | NonElementParentNode | 部分 | `Document.getElementById` | 未测 |
+| [dom](https://dom.spec.whatwg.org/) | ParentNode | 部分 | `Document.querySelector` `Document.querySelectorAll` `Element.childElementCount` `Element.children` `Element.firstElementChild` `Element.lastElementChild` `Element.querySelector` `Element.querySelectorAll` | 未测 |
+| [fullscreen](https://fullscreen.spec.whatwg.org/) | DocumentOrShadowRoot | 部分 | `Document.fullscreenElement` | 未测 |
+| [geometry](https://drafts.csswg.org/geometry-1/) | DOMMatrix | 部分 | `DOMMatrix` `DOMMatrix.a` `DOMMatrix.b` `DOMMatrix.c` `DOMMatrix.d` `DOMMatrix.e` `DOMMatrix.f` `DOMMatrix.fromMatrix` `DOMMatrix.invertSelf` `DOMMatrix.multiplySelf` `DOMMatrix.preMultiplySelf` `DOMMatrix.rotateSelf` `DOMMatrix.scaleSelf` `DOMMatrix.skewXSelf` `DOMMatrix.skewYSelf` `DOMMatrix.translateSelf` | 未测 |
+| [geometry](https://drafts.csswg.org/geometry-1/) | DOMMatrixReadOnly | 部分 | `DOMMatrix.flipX` `DOMMatrix.flipY` `DOMMatrix.inverse` `DOMMatrix.is2D` `DOMMatrix.isIdentity` `DOMMatrix.multiply` `DOMMatrix.rotate` `DOMMatrix.scale` `DOMMatrix.skewX` `DOMMatrix.skewY` `DOMMatrix.toFloat32Array` `DOMMatrix.toFloat64Array` `DOMMatrix.transformPoint` `DOMMatrix.translate` `DOMMatrixReadOnly` `DOMMatrixReadOnly.a` `DOMMatrixReadOnly.b` `DOMMatrixReadOnly.c` `DOMMatrixReadOnly.d` `DOMMatrixReadOnly.e` `DOMMatrixReadOnly.f` `DOMMatrixReadOnly.flipX` `DOMMatrixReadOnly.flipY` `DOMMatrixReadOnly.fromMatrix` `DOMMatrixReadOnly.inverse` `DOMMatrixReadOnly.is2D` `DOMMatrixReadOnly.isIdentity` `DOMMatrixReadOnly.multiply` `DOMMatrixReadOnly.rotate` `DOMMatrixReadOnly.scale` `DOMMatrixReadOnly.skewX` `DOMMatrixReadOnly.skewY` `DOMMatrixReadOnly.toFloat32Array` `DOMMatrixReadOnly.toFloat64Array` `DOMMatrixReadOnly.transformPoint` `DOMMatrixReadOnly.translate` | 未测 |
+| [geometry](https://drafts.csswg.org/geometry-1/) | DOMPoint | 部分 | `DOMPoint` `DOMPoint.fromPoint` `DOMPoint.w` `DOMPoint.x` `DOMPoint.y` `DOMPoint.z` | 未测 |
+| [geometry](https://drafts.csswg.org/geometry-1/) | DOMPointReadOnly | 部分 | `DOMPoint.matrixTransform` `DOMPoint.toJSON` `DOMPointReadOnly` `DOMPointReadOnly.fromPoint` `DOMPointReadOnly.matrixTransform` `DOMPointReadOnly.toJSON` `DOMPointReadOnly.w` `DOMPointReadOnly.x` `DOMPointReadOnly.y` `DOMPointReadOnly.z` | 未测 |
+| [geometry](https://drafts.csswg.org/geometry-1/) | DOMRect | 部分 | `DOMRect` `DOMRect.fromRect` `DOMRect.height` `DOMRect.width` `DOMRect.x` `DOMRect.y` | 未测 |
+| [geometry](https://drafts.csswg.org/geometry-1/) | DOMRectReadOnly | 部分 | `DOMRect.bottom` `DOMRect.left` `DOMRect.right` `DOMRect.toJSON` `DOMRect.top` `DOMRectReadOnly` `DOMRectReadOnly.bottom` `DOMRectReadOnly.fromRect` `DOMRectReadOnly.height` `DOMRectReadOnly.left` `DOMRectReadOnly.right` `DOMRectReadOnly.toJSON` `DOMRectReadOnly.top` `DOMRectReadOnly.width` `DOMRectReadOnly.x` `DOMRectReadOnly.y` | 未测 |
+| [hr-time](https://w3c.github.io/hr-time/) | Performance | 部分 | `Performance.now` `Performance.timeOrigin` | 未测 |
+| [html](https://html.spec.whatwg.org/multipage/) | AnimationFrameProvider | 部分 | `Window.cancelAnimationFrame` `Window.requestAnimationFrame` | 未测 |
+| [html](https://html.spec.whatwg.org/multipage/) | CanvasCompositing | 部分 | `CanvasRenderingContext2D.globalAlpha` `CanvasRenderingContext2D.globalCompositeOperation` | 未测 |
+| [html](https://html.spec.whatwg.org/multipage/) | CanvasDrawImage | 部分 | `CanvasRenderingContext2D.drawImage` | 未测 |
+| [html](https://html.spec.whatwg.org/multipage/) | CanvasDrawPath | 部分 | `CanvasRenderingContext2D.beginPath` `CanvasRenderingContext2D.clip` `CanvasRenderingContext2D.fill` `CanvasRenderingContext2D.isPointInPath` `CanvasRenderingContext2D.isPointInStroke` `CanvasRenderingContext2D.stroke` | 未测 |
+| [html](https://html.spec.whatwg.org/multipage/) | CanvasFillStrokeStyles | 部分 | `CanvasRenderingContext2D.createConicGradient` `CanvasRenderingContext2D.createLinearGradient` `CanvasRenderingContext2D.createRadialGradient` `CanvasRenderingContext2D.fillStyle` `CanvasRenderingContext2D.strokeStyle` | 未测 |
+| [html](https://html.spec.whatwg.org/multipage/) | CanvasGradient | 部分 | `CanvasGradient.addColorStop` | 未测 |
+| [html](https://html.spec.whatwg.org/multipage/) | CanvasImageData | 部分 | `CanvasRenderingContext2D.createImageData` `CanvasRenderingContext2D.getImageData` `CanvasRenderingContext2D.putImageData` | 未测 |
+| [html](https://html.spec.whatwg.org/multipage/) | CanvasImageSmoothing | 部分 | `CanvasRenderingContext2D.imageSmoothingEnabled` | 未测 |
+| [html](https://html.spec.whatwg.org/multipage/) | CanvasPath | 部分 | `CanvasRenderingContext2D.arc` `CanvasRenderingContext2D.arcTo` `CanvasRenderingContext2D.bezierCurveTo` `CanvasRenderingContext2D.closePath` `CanvasRenderingContext2D.ellipse` `CanvasRenderingContext2D.lineTo` `CanvasRenderingContext2D.moveTo` `CanvasRenderingContext2D.quadraticCurveTo` `CanvasRenderingContext2D.rect` `CanvasRenderingContext2D.roundRect` `Path2D.bezierCurveTo` `Path2D.closePath` `Path2D.lineTo` `Path2D.moveTo` `Path2D.quadraticCurveTo` `Path2D.rect` | 未测 |
+| [html](https://html.spec.whatwg.org/multipage/) | CanvasPathDrawingStyles | 部分 | `CanvasRenderingContext2D.getLineDash` `CanvasRenderingContext2D.lineCap` `CanvasRenderingContext2D.lineDashOffset` `CanvasRenderingContext2D.lineJoin` `CanvasRenderingContext2D.lineWidth` `CanvasRenderingContext2D.miterLimit` `CanvasRenderingContext2D.setLineDash` | 未测 |
+| [html](https://html.spec.whatwg.org/multipage/) | CanvasRect | 部分 | `CanvasRenderingContext2D.clearRect` `CanvasRenderingContext2D.fillRect` `CanvasRenderingContext2D.strokeRect` | 未测 |
+| [html](https://html.spec.whatwg.org/multipage/) | CanvasShadowStyles | 部分 | `CanvasRenderingContext2D.shadowBlur` `CanvasRenderingContext2D.shadowColor` `CanvasRenderingContext2D.shadowOffsetX` `CanvasRenderingContext2D.shadowOffsetY` | 未测 |
+| [html](https://html.spec.whatwg.org/multipage/) | CanvasState | 部分 | `CanvasRenderingContext2D.reset` `CanvasRenderingContext2D.restore` `CanvasRenderingContext2D.save` | 未测 |
+| [html](https://html.spec.whatwg.org/multipage/) | CanvasText | 部分 | `CanvasRenderingContext2D.fillText` `CanvasRenderingContext2D.measureText` `CanvasRenderingContext2D.strokeText` | 未测 |
+| [html](https://html.spec.whatwg.org/multipage/) | CanvasTextDrawingStyles | 部分 | `CanvasRenderingContext2D.font` `CanvasRenderingContext2D.textAlign` `CanvasRenderingContext2D.textBaseline` | 未测 |
+| [html](https://html.spec.whatwg.org/multipage/) | CanvasTransform | 部分 | `CanvasRenderingContext2D.getTransform` `CanvasRenderingContext2D.resetTransform` `CanvasRenderingContext2D.rotate` `CanvasRenderingContext2D.scale` `CanvasRenderingContext2D.setTransform` `CanvasRenderingContext2D.transform` `CanvasRenderingContext2D.translate` | 未测 |
+| [html](https://html.spec.whatwg.org/multipage/) | Document | 部分 | `Document.defaultView` `Document.hasFocus` `Document.hidden` `Document.visibilityState` | 未测 |
+| [html](https://html.spec.whatwg.org/multipage/) | DocumentOrShadowRoot | 部分 | `Document.activeElement` | 未测 |
+| [html](https://html.spec.whatwg.org/multipage/) | Element | 不支持 | `Element.innerHTML` | 不适用 |
+| [html](https://html.spec.whatwg.org/multipage/) | HTMLCanvasElement | 部分 | `Element.getContext` `Element.toBlob` `Element.toDataURL` | 未测 |
+| [html](https://html.spec.whatwg.org/multipage/) | HTMLElement | 部分 | `Element.click` | 未测 |
+| [html](https://html.spec.whatwg.org/multipage/) | HTMLInputElement | 部分 | `Element.checked` `Element.disabled` `Element.indeterminate` `Element.placeholder` `Element.readOnly` `Element.required` `Element.select` `Element.selectionDirection` `Element.selectionEnd` `Element.selectionStart` `Element.setSelectionRange` `Element.value` | 未测 |
+| [html](https://html.spec.whatwg.org/multipage/) | HTMLOrSVGOrMathMLElement | 不支持 | `Element.dataset` | 不适用 |
+| [html](https://html.spec.whatwg.org/multipage/) | HTMLOrSVGOrMathMLElement | 部分 | `Element.blur` `Element.focus` | 未测 |
+| [html](https://html.spec.whatwg.org/multipage/) | HTMLTextAreaElement | 部分 | `Element.textLength` | 未测 |
+| [html](https://html.spec.whatwg.org/multipage/) | Path2D | 部分 | `Path2D` | 未测 |
+| [html](https://html.spec.whatwg.org/multipage/) | Window | 部分 | `document` | 未测 |
+| [html](https://html.spec.whatwg.org/multipage/) | WindowOrWorkerGlobalScope | 部分 | `Window.clearInterval` `Window.clearTimeout` `Window.setInterval` `Window.setTimeout` | 未测 |
+| [intersection-observer](https://w3c.github.io/IntersectionObserver/) | IntersectionObserver | 部分 | `IntersectionObserver` `IntersectionObserver.takeRecords` | 未测 |
+| [performance-timeline](https://w3c.github.io/performance-timeline/) | Performance | 部分 | `Performance.getEntries` `Performance.getEntriesByName` `Performance.getEntriesByType` | 未测 |
+| [performance-timeline](https://w3c.github.io/performance-timeline/) | PerformanceObserver | 部分 | `PerformanceObserver` `PerformanceObserver.supportedEntryTypes` | 未测 |
+| [pointerevents](https://w3c.github.io/pointerevents/) | Element | 部分 | `Element.hasPointerCapture` `Element.releasePointerCapture` `Element.setPointerCapture` | 未测 |
+| [resize-observer](https://drafts.csswg.org/resize-observer-1/) | ResizeObserver | 部分 | `ResizeObserver` | 未测 |
+| [user-timing](https://w3c.github.io/user-timing/) | Performance | 部分 | `Performance.clearMarks` `Performance.clearMeasures` `Performance.mark` `Performance.measure` | 未测 |
+| [web-animations](https://drafts.csswg.org/web-animations-1/) | Animatable | 部分 | `Element.animate` | 未测 |
+| [webidl](https://webidl.spec.whatwg.org/) | DOMException | 部分 | `DOMException` `DOMException.code` `DOMException.message` `DOMException.name` | 未测 |
+
+## Electron API Lite
+
+参照 [Electron v45.8.3](https://github.com/electron/electron/tree/v45.8.3/docs/api) 的模块和继承关系，不归入 Web IDL。`BrowserWindow` 继承的窗口成员按 BaseWindow 归类。`.event.` 是审计键，事件名取最后一段。当前没有已交付的 electron 入口。底层窗口命令已有对应能力也不能直接视为通过。close 须测同步取消与 closed 次数，screen 须测 DIP 和混合缩放，通用剪贴板不纳入。Node、Chromium、预加载及开发者工具整体排除。WebContents 整体排除，焦点编辑两个候选成员见下表。
+
+| 规范模块 | 声明接口或类别 | 状态 | 成员或查询键 | 单项匹配度 |
+|---|---|---|---|---|
+| [electron/app](https://github.com/electron/electron/blob/v45.8.3/docs/api/app.md) | 事件 | 计划 | `app.event.window-all-closed` | 未测 |
+| [electron/app](https://github.com/electron/electron/blob/v45.8.3/docs/api/app.md) | 成员 | 计划 | `app.isReady` `app.whenReady` `app.quit` | 未测 |
+| [electron/base-window](https://github.com/electron/electron/blob/v45.8.3/docs/api/base-window.md) | 事件 | 计划 | `BrowserWindow.event.closed` | 未测 |
+| [electron/base-window](https://github.com/electron/electron/blob/v45.8.3/docs/api/base-window.md) | 成员 | 计划 | `BrowserWindow.setTitle` `BrowserWindow.getTitle` `BrowserWindow.show` `BrowserWindow.hide` `BrowserWindow.isVisible` `BrowserWindow.focus` `BrowserWindow.isFocused` `BrowserWindow.minimize` `BrowserWindow.isMinimized` `BrowserWindow.maximize` `BrowserWindow.unmaximize` `BrowserWindow.isMaximized` `BrowserWindow.restore` `BrowserWindow.setBounds` `BrowserWindow.getBounds` `BrowserWindow.setSize` `BrowserWindow.getSize` `BrowserWindow.setMinimumSize` `BrowserWindow.setMaximumSize` `BrowserWindow.setResizable` `BrowserWindow.isResizable` `BrowserWindow.setFullScreen` `BrowserWindow.isFullScreen` `BrowserWindow.close` `BrowserWindow.isDestroyed` | 未测 |
+| [electron/browser-window](https://github.com/electron/electron/blob/v45.8.3/docs/api/browser-window.md) | 事件 | 计划 | `BrowserWindow.event.ready-to-show` | 未测 |
+| [electron/browser-window](https://github.com/electron/electron/blob/v45.8.3/docs/api/browser-window.md) | 成员 | 计划 | `BrowserWindow.constructor` | 未测 |
+| [electron/clipboard](https://github.com/electron/electron/blob/v45.8.3/docs/api/clipboard.md) | 成员 | 范围外 | `clipboard.readText` `clipboard.writeText` | 不适用 |
+| [electron/dialog](https://github.com/electron/electron/blob/v45.8.3/docs/api/dialog.md) | 成员 | 暂缓 | `dialog.showOpenDialog` | 不适用 |
+| [electron/global-shortcut](https://github.com/electron/electron/blob/v45.8.3/docs/api/global-shortcut.md) | 模块 | 范围外 | `global-shortcut` | 不适用 |
+| [electron/ipc-main](https://github.com/electron/electron/blob/v45.8.3/docs/api/ipc-main.md) | 模块 | 范围外 | `ipc-main` | 不适用 |
+| [electron/ipc-renderer](https://github.com/electron/electron/blob/v45.8.3/docs/api/ipc-renderer.md) | 模块 | 范围外 | `ipc-renderer` | 不适用 |
+| [electron/menu](https://github.com/electron/electron/blob/v45.8.3/docs/api/menu.md) | 模块 | 暂缓 | `menu` | 不适用 |
+| [electron/native-image](https://github.com/electron/electron/blob/v45.8.3/docs/api/native-image.md) | 模块 | 暂缓 | `native-image` | 不适用 |
+| [electron/native-theme](https://github.com/electron/electron/blob/v45.8.3/docs/api/native-theme.md) | 事件 | 计划 | `nativeTheme.event.updated` | 未测 |
+| [electron/native-theme](https://github.com/electron/electron/blob/v45.8.3/docs/api/native-theme.md) | 成员 | 计划 | `nativeTheme.shouldUseDarkColors` | 未测 |
+| [electron/notification](https://github.com/electron/electron/blob/v45.8.3/docs/api/notification.md) | 模块 | 暂缓 | `notification` | 不适用 |
+| [electron/screen](https://github.com/electron/electron/blob/v45.8.3/docs/api/screen.md) | 事件 | 计划 | `screen.event.display-added` `screen.event.display-removed` `screen.event.display-metrics-changed` | 未测 |
+| [electron/screen](https://github.com/electron/electron/blob/v45.8.3/docs/api/screen.md) | 成员 | 计划 | `screen.getPrimaryDisplay` `screen.getAllDisplays` | 未测 |
+| [electron/session](https://github.com/electron/electron/blob/v45.8.3/docs/api/session.md) | 模块 | 范围外 | `session` | 不适用 |
+| [electron/shell](https://github.com/electron/electron/blob/v45.8.3/docs/api/shell.md) | 模块 | 范围外 | `shell` | 不适用 |
+| [electron/structures/display](https://github.com/electron/electron/blob/v45.8.3/docs/api/structures/display.md) | 成员 | 计划 | `Display.id` `Display.bounds` `Display.workArea` `Display.scaleFactor` | 未测 |
+| [electron/tray](https://github.com/electron/electron/blob/v45.8.3/docs/api/tray.md) | 模块 | 暂缓 | `tray` | 不适用 |
+| [electron/web-contents](https://github.com/electron/electron/blob/v45.8.3/docs/api/web-contents.md) | 模块 | 范围外 | `web-contents` | 不适用 |
+
+## 编辑能力优先归入标准入口
+
+以下为候选去向。原查询键只记录现状，不在标准入口保留旧别名。先核对 Web 的对象与操作，再核对 Electron 的应用命令。仅以行为等价为迁移依据。
+
+| 现有键 | Web 优先路径 | Electron 对应 | 迁移判定 |
+|---|---|---|---|
+| `Element.selectedText` | [HTML 表单选区](https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#textFieldSelection) 的 value、selectionStart、selectionEnd | [context-menu 的 selectionText](https://www.electronjs.org/docs/latest/api/web-contents#event-context-menu) 仅是事件快照 | 普通 input、textarea 优先用现有控件成员和 UTF-16 边界取值。验证空选区、反向、代理对、输入法预编辑和密码保护。不能用菜单快照代替控件实时读取 |
+| `Element.insertText` | [setRangeText](https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#dom-textarea/input-setrangetext) 负责表单范围替换 | [webContents.insertText](https://www.electronjs.org/docs/latest/api/web-contents#contentsinserttexttext) 面向焦点编辑 | 范围替换与模拟输入分开。验证失焦、只读、选区、输入事件、撤销历史及完成通知。现有布尔值和 65536 字节限制不得当成异步完成保证 |
+| `Element.undo` | [Input Events](https://www.w3.org/TR/input-events-2/) 的 historyUndo 描述输入意图，不能触发撤销 | [webContents.undo](https://www.electronjs.org/docs/latest/api/web-contents#contentsundo) 或 [MenuItem 的 undo 角色](https://www.electronjs.org/docs/latest/api/menu-item) | 优先核对焦点编辑命令，验证空历史、跨窗口焦点、只读、事件顺序和撤销边界。菜单角色仅适用于菜单 |
+
+证据见[宿主编辑分派](../../crates/ruvue-backend-ruvis/src/emit/web.inc)和[控件查询](../../crates/ruvue-backend-ruvis/src/renderer.rs)。标准行为由 Ruvue 适配，底层复用同一原生编辑器与撤销历史，不复制一套编辑状态。以上仅评估必要成员，不引入浏览器进程、导航或完整 WebContents。不要为补齐命名引入过时的 execCommand。
+
+| 规范模块 | 声明接口或类别 | 状态 | 成员或查询键 | 单项匹配度 |
+|---|---|---|---|---|
+| [html](https://html.spec.whatwg.org/multipage/) | HTMLInputElement、HTMLTextAreaElement | 候选 | `HTMLInputElement.setRangeText` `HTMLTextAreaElement.setRangeText` | 未测 |
+| [electron/web-contents](https://github.com/electron/electron/blob/v45.8.3/docs/api/web-contents.md) | 焦点编辑子集 | 候选 | `webContents.insertText` `webContents.undo` | 未测 |
+
+## 原生扩展
+
+| 规范模块 | 声明接口或类别 | 状态 | 成员或查询键 | 单项匹配度 |
+|---|---|---|---|---|
+| native | Ruvue | 原生 | `Element.insertText` `Element.overlayGeometry` `Element.selectedOverlayCandidate` `Element.selectedText` `Element.undo` `takeWebError` `watchHost` | 不适用 |
+
+两个 overlay 成员、takeWebError、watchHost 在 CLI 登记为 native。其余三个编辑操作目前登记为 partial，审计排除其通用 Element 标准身份。原始 274 partial、4 native 的统计保持不变。
+
+## 单项匹配度与证据
+
+执行 `python tools/api_lite_report.py` 展开本页的分组表。每个键独立输出模块、声明来源、状态、测量状态和 score。候选为待决策的映射。未测与不适用均返回 null。运行结果不改写人工审定的支持状态，也不用于自动开放 API。
+
+1. 迁移时先提交每项的固定用例清单。`--plan plan.json` 接受对象，键为表中唯一查询键，值为非空用例 ID 数组。每个 ID 绑定一条可追溯断言及交付路径，覆盖成功、异常、参数边界、时序和生命周期。适用时 RVUI 和静态交付各有独立 ID。仅允许已实现的部分或支持项。清单须独立评审，不得见到结果后删除失败项。
+2. 同一清单加 `--run run.json` 计算。输入字段为 digest（上一步输出的清单与本页摘要）、commit（被测提交的完整 SHA）、platform、evidence（原始报告位置）、results（查询键到用例 ID 到 pass、fail 或 skip 的映射）。每个环境单独出表。调用方须验证原始报告、提交和平台，脚本只校验输入一致性。摘要变化必须重新采集。
+3. 固定清单全部执行才显示 `100 × passed / total`。漏跑或跳过标不完整，完全未跑标未测，不缩小分母。重复键、未知结果和过期摘要拒绝。报告保留通过数、已测数和计划数。100% 仅表示该版 Lite 断言全过，不证明完整上游兼容。支持率与匹配度分开，明确排除项仍在清单中可查。
 
 ## 另行登记的宿主面
 

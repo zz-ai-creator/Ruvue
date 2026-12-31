@@ -17,6 +17,7 @@ This file governs work on the Ruvue framework, its tooling, documentation and ex
 
 - Use native Rust for component behavior. Prefer typed Rust ownership and direct calls. Keep the development view and generated Rust host consistent.
 - Locate the owning package, its dependencies and tests before editing. Reuse existing mechanisms and keep a single owner for each contract. Avoid duplicate structures and unnecessary forwarding layers.
+- Read the `liteContract` in `python tools/doc_query.py native input` before generating UI calls. Web IDL Lite and Electron Lite cover only explicitly released UI subsets. Out-of-scope calls may fail. Deny missing or ambiguous members. Never infer availability from an audit row or an upstream API. See [the contract](docs/architecture/api-contract.zh-CN.md).
 - Check the matching CLI's `capabilities --json`, `inspect` and `rustView` data before assuming support. For a versioned lookup use `python tools/doc_query.py native input`. Update discovery, documentation and focused tests together when behavior changes.
 - When a local CLI build is needed, use `cargo build --locked -p ruvue-cli` and `target/debug/ruvue` (`ruvue.exe` on Windows). CLI hosts default to crates.io Ruvis unless explicitly overridden. Cargo desktop builds follow the Cargo graph.
 

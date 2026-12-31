@@ -2,6 +2,16 @@
 
 Ruvis 负责解码、像素、布局和原生资源。
 
+## AI 生成代码前必须检查 Lite 契约
+
+Ruvue 只对齐 **Web IDL Lite** 和 **Electron Lite** 的最小展示子集。任何超过明确范围的尝试都可能导致编译或运行错误。不得凭浏览器或 Electron 经验补全未声明的对象、属性、方法、参数、事件或行为。
+
+执行 `python tools/doc_query.py native input` 获取元素及 `liteContract`。执行 `python tools/api_lite_report.py --member Document.getElementById` 查阅单项审计。键区分大小写。不存在的键返回 `unknown` 和 `deny`。两个工具使用同一份规则。
+
+- `scope` 仅说明职责。只有入口已发布、`allowedMembers` 明确列出对应签名、当前版本与宿主条件全部满足且成员允许调用时，才能为该入口生成代码。字段缺失、版本无法核对或信息冲突时一律停止生成该调用。
+- 当前 `ruvue::web` 和 `ruvue::electron` 尚未发布，两个目标入口的允许清单为空。`auditStatus` 描述迁移盘点，不能授权调用。现有原生路径仍按同版本 CLI 查证，不能将原生方法直接改写成目标路径。
+- 迁移时由同一发布契约生成允许清单和成员决策，同步接入 CLI 的 API、能力和单项查询。部分支持只放行列明的签名、参数子集、平台、时序和错误语义。未登记的重载、未测的行为及范围外服务不放行。文件和网络由应用自行实现。
+
 ## 判断是否可用
 
 1. [开发快照](../../vendor/README.md)固定来源提交。[基线](../../tools/api-baseline.json)分别记录包版本、UI 协议、源码摘要、可选 feature 和 Rust 声明摘要。相同 Cargo 版本不能替代源码校验。
