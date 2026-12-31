@@ -64,8 +64,9 @@ pub(super) fn prepare(
     }
     let mixed = matches!(n.tag.as_str(), "div" | "button" | "label" | "a")
         && n.children.iter().any(|c| c.content.is_some());
-    let layout_items =
-        (explicit_runs || mixed) && matches!(n.tag.as_str(), "div" | "button" | "label" | "a") && {
+    let layout_items = (explicit_runs || mixed)
+        && matches!(n.tag.as_str(), "div" | "button" | "label" | "a")
+        && {
             let rules = display_rules.iter().collect::<Vec<_>>();
             crate::style::Style::lower(n, &rules, None, &[], 0, 0.).is_ok_and(|s| {
                 if matches!(
@@ -77,13 +78,22 @@ pub(super) fn prepare(
                 // Preserve the boxes of explicitly inline siblings. Keep mixed
                 // sentences in one shaping run, including their inter-word spaces.
                 s.block_container()
-                    && n.children.iter().all(|c| c.tag == "span")
+                    && n.children.iter().all(|c| {
+                        // Template indentation between elements does not form
+                        // an item. Preserve an authored space on the same line.
+                        c.tag == "span"
+                            || matches!(&c.content, Some(Content::Literal(v))
+                                if v.contains(['\n', '\r']) && v.bytes().all(|b| b.is_ascii_whitespace()))
+                    })
                     && rules.iter().any(|r| {
                         r.values
                             .iter()
                             .any(|d| d.source.trim().eq_ignore_ascii_case("inline"))
                     })
                     && n.children.iter().any(|c| {
+                        if c.tag != "span" {
+                            return false;
+                        }
                         // Probe the box form, since unlowered span runs intentionally
                         // reject box declarations. Selector matching uses source_tag.
                         let mut leaf = c.clone();

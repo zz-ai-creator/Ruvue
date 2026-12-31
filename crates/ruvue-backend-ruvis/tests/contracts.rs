@@ -300,7 +300,10 @@ fn explicit_inline_text_spans_keep_boxes_and_line_metrics() {
     p.write(
         "App.rv",
         r#"<template><window>
-    <label class="title"><span>Name</span><span class="mark">*</span></label>
+    <label class="title">
+        <span>Name</span>
+        <span v-if="true" class="mark" aria-hidden="true">*</span>
+    </label>
     <div class="caption" dir="rtl"><span>One</span><span>Two</span></div>
     <div class="flex"><span>A</span><span>B</span></div>
     <p>Before <span>middle</span> after</p>
