@@ -2712,6 +2712,7 @@ impl Style {
                         d.name.as_str(),
                         "color"
                             | "font-size"
+                            | "line-height"
                             | "font-weight"
                             | "font-style"
                             | "text-decoration"
@@ -3808,6 +3809,21 @@ impl Style {
         // Unitless line height inherits as a multiplier of each element's own font.
         if let Some(factor) = style.line_factor {
             style.line = Some(factor * style.size.unwrap_or(16.));
+        }
+        // A shaped sentence has a single line-height. An explicit declaration
+        // can share it only after the cascade, variables and font-relative
+        // values have been resolved, regardless of declaration order.
+        if node.tag == "span"
+            && style.line != parent.and_then(|p| p.line)
+            && let Some((_, declaration, _, _)) = cascade
+                .iter()
+                .rev()
+                .find(|(_, d, _, _)| d.name == "line-height")
+        {
+            return Err((
+                declaration.byte,
+                "Inline span requires the same computed line-height as its paragraph".into(),
+            ));
         }
         // Empty editors have no text child to measure. Reserve one line for
         // inputs and two for textareas, with a nominal twenty-column width.

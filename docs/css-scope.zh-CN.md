@@ -92,6 +92,7 @@ ruvue test crates/ruvue-backend-ruvis/examples/Styles.rv --backend ruvis --scena
 - 统一边框支持 solid、hidden 和 none。三色轴向渐变可省略方向和位置，色标须从 0 到 1 严格递增。统一边框颜色和轮廓色可显式使用 `currentColor`。
 - 普通场景文字通过 OpenType 支持字偶距、数字字形、连字与小型大写字母。显式特性标签优先，效果取决于字体。大小写变换采用 Unicode 映射和基础词首大写规则，未覆盖特定语言的特殊规则、合成小型大写及编辑器内容。
 - 块容器中的相邻文字 span 可通过显式设置 `display:inline` 保留各自的行内盒。未指定显示类型的同级文字 span 一起参与行内布局。字体的上升部和下降部决定盒高，行高控制基线间距。宽高声明不改变这些非替换行内盒的尺寸。弹性和网格项目仍按各自的布局规则计算尺寸。
+- 同一句内合并排版的 span 共用段落行高。显式 `line-height` 的计算值与段落行高一致时可直接使用。不同的行高需要独立的文字段度量，当前会报错。
 - RVUI v11 使用 IR 45。请执行 `ruvue prepare` 一起重新生成旧视图及其宿主。
 - 使用 `mask-image: radial-gradient(circle at bottom 6px right 6px, transparent 6.75px, white 7.25px)` 遮罩合成后的整个子树。圆心默认为边框盒中心，可指定 `at center` 或按任意顺序指定两条垂直的边及其像素偏移。两个颜色停点的半径须为递增的非负像素值，仅使用颜色的透明度。使用 `none` 清除遮罩。命中测试保持不变。原生子窗口不支持遮罩。
 - `z-index: auto` 允许符合条件的定位装饰参与外层的绘制排序。显式零会隔离子树。此规则限于具有正层级、不参与指针命中的定位叶子装饰，并且不能跨越裁剪或合成边界。

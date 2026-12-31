@@ -124,6 +124,60 @@ fn flex_warnings_follow_the_effective_declaration_across_matches() {
 }
 
 #[test]
+fn inline_span_shares_only_the_same_computed_line_height() {
+    let p = Project::new("inline-line-height");
+    for (value, shared) in [
+        ("20px", true),
+        ("var(--leading)", true),
+        ("1.25", true),
+        ("inherit", true),
+        ("normal", false),
+        ("19px", false),
+        ("1.5", false),
+    ] {
+        p.write(
+            "App.rv",
+            &format!(
+                r#"<template><window>
+            <div class="row"><span class="part">Start</span>End</div>
+        </window></template>
+        <script lang="rust">#[derive(Default)] struct State {{}}</script>
+        <style scoped>
+          .row {{display:block; --leading:20px; font-size:14px; line-height:20px}}
+          .part {{line-height:{value}; font-size:16px}}
+        </style>"#
+            ),
+        );
+        let result = ruvue_backend_ruvis::compile_for_renderer(
+            &p.0.join("App.rv"),
+            false,
+            None,
+            false,
+            false,
+            Default::default(),
+        );
+        if shared {
+            let program = result.unwrap();
+            let bytes = program
+                .binary_view("native", "software", "desktop")
+                .unwrap();
+            let view = ruvue_view::binary::decode(&bytes).unwrap();
+            let leaf = view
+                .nodes
+                .iter()
+                .find(|n| n.bindings.runs.len() == 2)
+                .unwrap();
+            assert_eq!(view.styles[leaf.styles[0]].line, Some(20.0));
+        } else {
+            assert!(
+                result.err().unwrap().message.contains("line-height"),
+                "{value}"
+            );
+        }
+    }
+}
+
+#[test]
 fn generated_inline_content_round_trips_without_extra_dom_spans() {
     let p = Project::new("generated-inline");
     p.write("App.rv", r#"<template><window>
