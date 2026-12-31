@@ -44,6 +44,7 @@ def capture(cli, engine, fixture):
     data = json.loads(raw)
     require(data["ok"] and data["engine"] == engine and data["requiresVm"] and not err,
             (data.get("diagnostics"), err))
+    require("offline" in data, "WPT capture requires a debug CLI with offline frame capture")
     return data, seconds
 
 

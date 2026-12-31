@@ -129,10 +129,14 @@ for suite in ("host-api", "web-pressure", "web-idle", "host-studio", "host-liste
 if os.getenv("GITHUB_ACTIONS") == "true":
     browser = os.getenv("RUVUE_BROWSER") or str(Path(os.environ["ProgramFiles"]) / "Google/Chrome/Application/chrome.exe")
     run(py, "-B", "tools/wpt/css-reftest.py", cli, "--browser", browser)
+    # Offline frame capture is debug-only. The desktop job verifies both
+    # shared binaries against the producer manifest before running this script.
+    capture_cli = (Path("target/shared/debug/ruvue.exe").resolve(strict=True)
+                   if os.getenv("RUVUE_PART") == "web" else cli)
     for engine in ("v8", "quickjs"):
-        run(py, "-B", "tools/wpt/probe.py", cli, "--engine", engine, "--rounds", "3", "--fetch")
+        run(py, "-B", "tools/wpt/probe.py", capture_cli, "--engine", engine, "--rounds", "3", "--fetch")
 
     extended = os.getenv("GITHUB_EVENT_NAME") in ("schedule", "workflow_dispatch") or os.getenv("GITHUB_REF","").startswith("refs/tags/v")
-    run(py, "-B", "tools/wpt/performance.py", cli, *(["--extended"] if extended else []))
+    run(py, "-B", "tools/wpt/performance.py", capture_cli, *(["--extended"] if extended else []))
 
 print("Frozen Web API acceptance passed")
