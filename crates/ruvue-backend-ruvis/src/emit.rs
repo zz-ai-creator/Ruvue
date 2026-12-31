@@ -1985,6 +1985,14 @@ mod reuse_tests {
         assert!(compile(".note{position:fixed;left:0}").is_err());
         assert!(compile(".note{position:fixed;opacity:0;width:0;height:0}").is_ok());
         assert!(compile(".note{position:fixed;opacity:0;width:1px;height:0}").is_err());
+        for extra in ["min-width:1px", "padding:2px", "border:1px solid red"] {
+            assert!(
+                compile(&format!(
+                    ".note{{position:fixed;opacity:0;width:0;height:0;{extra}}}"
+                ))
+                .is_err()
+            );
+        }
         assert!(
             compile(".note{position:fixed;top:0;left:0}.note:hover{position:absolute}").is_err()
         );

@@ -271,6 +271,16 @@ fn measure_collection(dir: &Path, steps: Value, prune: bool) -> Vec<Value> {
 }
 
 fn measure_options(dir: &Path, steps: Value, prune: bool, window_probe: bool) -> Vec<Value> {
+    measure_config(dir, steps, prune, window_probe, true)
+}
+
+fn measure_config(
+    dir: &Path,
+    steps: Value,
+    prune: bool,
+    window_probe: bool,
+    navigation: bool,
+) -> Vec<Value> {
     use std::{io::Write, process::Stdio};
     fs::write(dir.join("initial.json"), r#"[{"advanceMs":1}]"#).unwrap();
     let host = invoke(dir, &["test", "App.rv", "--scenario", "initial.json"], true);
@@ -285,6 +295,10 @@ fn measure_options(dir: &Path, steps: Value, prune: bool, window_probe: bool) ->
     let mut process = Command::new(host["executable"].as_str().unwrap())
         .arg(command.to_string())
         .env("RUVUE_NATIVE_PAINT_ONLY", "1")
+        .env(
+            "RUVUE_NATIVE_SCROLL_NAVIGATION",
+            if navigation { "1" } else { "0" },
+        )
         .env("RUVUE_NATIVE_PRUNE", if prune { "1" } else { "0" })
         .env("RUVUE_TRACE", "1")
         .env("RUVUE_VIEW_WATCH", "1")
@@ -1445,8 +1459,17 @@ fn native_list_viewport() {
     let stable = app.replace(".top { height:", ".top { opacity: 0.9; height:");
     assert_ne!(stable, app);
     fs::write(fixture.0.join("App.rv"), stable).unwrap();
-    let steps = serde_json::from_slice(&fs::read(source.join("test.json")).unwrap()).unwrap();
-    let painted = measure_collection(&fixture.0, steps, true);
+    let steps: Value =
+        serde_json::from_slice(&fs::read(source.join("test.json")).unwrap()).unwrap();
+    // Off-screen controls participate in keyboard navigation. Isolate the
+    // collection optimization in a second paired run without navigation.
+    let control = measure_config(&fixture.0, steps.clone(), false, false, false);
+    let painted = measure_config(&fixture.0, steps, true, false, false);
+    for (before, after) in control.iter().zip(&painted) {
+        for field in ["frame", "elements", "events", "pixels"] {
+            assert_eq!(before[field], after[field]);
+        }
+    }
     assert_ne!(painted[19]["frame"], painted[20]["frame"]);
     for entry in &painted[19..=20] {
         assert!(entry["pixels"].as_u64().unwrap() > 0);
@@ -1463,8 +1486,8 @@ fn native_list_viewport() {
     ] {
         assert_eq!(all[i]["trace"]["collected"], 4005);
         assert_eq!(all[i]["trace"]["culledRoots"], 0);
-        assert_eq!(fast[i]["trace"]["culledRoots"], skipped);
-        assert_eq!(fast[i]["trace"]["collected"], 4005 - 3 * skipped);
+        assert_eq!(painted[i]["trace"]["culledRoots"], skipped);
+        assert_eq!(painted[i]["trace"]["collected"], 4005 - 3 * skipped);
     }
 }
 

@@ -27,7 +27,8 @@ def sample(host, mode, steps, *, verify=False, theme="light", scale=1, width=360
     exe, payload, env = host
     paint, prune = MODES[mode]
     config = dict(env, RUVUE_NATIVE_FULL="0", RUVUE_NATIVE_REORDER="1",
-                  RUVUE_NATIVE_PAINT_ONLY=paint, RUVUE_NATIVE_PRUNE=prune)
+                  RUVUE_NATIVE_PAINT_ONLY=paint, RUVUE_NATIVE_PRUNE=prune,
+                  RUVUE_NATIVE_SCROLL_NAVIGATION="0")
     opts = dict(command="measure", theme=theme, scale=scale, width=width, verifyFrames=verify)
     with subprocess.Popen([exe, json.dumps(opts)], env=config, stdout=subprocess.PIPE,
                           stdin=subprocess.PIPE) as proc:
@@ -218,6 +219,9 @@ def run_size(cli, size, path, repeat, args):
             shutil.copytree(VIEWPORT, folder)
             app = folder / "App.rv"
             test = folder / "test.json"
+            # Keep hover within one stacking context for paint-only measurements.
+            app.write_text(app.read_text(encoding="utf8").replace(
+                ".top { height:", ".top { opacity: 0.9; height:"), encoding="utf8")
             if size == "10000":
                 app.write_text(app.read_text(encoding="utf8").replace("1..=1000", "1..=10000"),
                                encoding="utf8")

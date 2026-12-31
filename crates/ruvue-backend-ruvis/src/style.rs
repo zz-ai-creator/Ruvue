@@ -5091,6 +5091,15 @@ impl Style {
     // pointer target. Keep them out of flow without inventing author offsets.
     pub(crate) fn invisible_zero_box(&self) -> bool {
         self.effects.opacity == Some(0.0)
+            && self.layout.iter().all(|(name, value)| {
+                !["padding.", "border.", "min_size."]
+                    .iter()
+                    .any(|prefix| name.starts_with(prefix))
+                    || matches!(
+                        value.as_str(),
+                        "length(0.0)" | "length(0.)" | "percent(0.0)"
+                    )
+            })
             && ["size.width", "size.height"].iter().all(|key| {
                 self.layout
                     .get(*key)

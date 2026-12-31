@@ -707,7 +707,7 @@ impl RendererFeatures {
         }
         if self.scroll_navigation {
             source = Cow::Owned(source
-                .replace("// @scroll_navigation_start", "let previous_focus=self.interaction.and_then(|i|i.focus); let parked_before=self.parked_focus.as_ref().map(|(k,_)|k.clone()); scene.set_scroll_navigation(true);")
+                .replace("// @scroll_navigation_start", "let previous_focus=self.interaction.and_then(|i|i.focus); let parked_before=self.parked_focus.as_ref().map(|(k,_)|k.clone()); scene.set_scroll_navigation(!self.measure_without_navigation);")
                 .replace("// @scroll_navigation_refresh", "if self.interaction.and_then(|i|i.focus)!=scene.focused(){return true;}")
                 .replace("// @scroll_navigation_end", include_str!("emit/focus_scroll.inc"))
                 .replace("/* @inspect_layout */layout_bounds", "scroll_layout_bounds"));

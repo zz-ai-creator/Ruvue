@@ -1101,6 +1101,7 @@ struct Live {
     physical_viewport: [u32;2],
     media_scale: Option<f32>,
     logical_border_grid: bool,
+    measure_without_navigation: bool,
     appearance: ui::Appearance,
     watched: Vec<Key>,
     specs: ViewTable<Template>,
@@ -1390,6 +1391,7 @@ impl Live {
             physical_viewport: [0;2],
             media_scale: None,
             logical_border_grid: false,
+            measure_without_navigation: false,
             appearance: ui::Appearance::Light,
             watched: vec![],
             // @provider_default
