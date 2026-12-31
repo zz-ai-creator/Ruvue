@@ -150,9 +150,7 @@ fn inline_span_shares_only_the_same_computed_line_height() {
         );
         if shared {
             let program = result.unwrap();
-            let bytes = program
-                .binary_view("native", "software", "desktop")
-                .unwrap();
+            let bytes = program.binary_view("software", "desktop").unwrap();
             let view = ruvue_view::binary::decode(&bytes).unwrap();
             let leaf = view
                 .nodes
@@ -188,9 +186,7 @@ fn generated_inline_content_round_trips_without_extra_dom_spans() {
         Default::default(),
     )
     .unwrap();
-    let bytes = program
-        .binary_view("native", "software", "desktop")
-        .unwrap();
+    let bytes = program.binary_view("software", "desktop").unwrap();
     let view = ruvue_view::binary::decode(&bytes).unwrap();
     let mut runs = view
         .nodes
@@ -411,9 +407,7 @@ fn explicit_inline_text_spans_keep_boxes_and_line_metrics() {
         },
     )
     .unwrap();
-    let bytes = program
-        .binary_view("native", "software", "desktop")
-        .unwrap();
+    let bytes = program.binary_view("software", "desktop").unwrap();
     let view = ruvue_view::binary::decode(&bytes).unwrap();
     let mut boxes = Vec::new();
     for node in &view.nodes {
@@ -3912,7 +3906,7 @@ fn wrapping_text_uses_css_initial_and_inherited_break_policies() {
             },
         )
         .unwrap()
-        .development_ir("rust", "software", "test")
+        .development_ir("software", "test")
         .unwrap();
         let styles = ir["styles"].as_array().unwrap();
         let text = styles.last().unwrap();
@@ -3957,7 +3951,7 @@ fn default_button_uses_inline_metrics_only_in_normal_block_flow() {
             },
         )
         .unwrap()
-        .development_ir("rust", "software", "test")
+        .development_ir("software", "test")
         .unwrap();
         let styles = ir["styles"].as_array().unwrap();
         assert_eq!(
