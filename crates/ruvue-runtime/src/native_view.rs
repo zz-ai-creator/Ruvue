@@ -424,6 +424,7 @@ pub struct NativeView {
     full: bool,
     deps: Vec<Dependency>,
     root_reads: Vec<Vec<usize>>,
+    sparse_text: bool,
     dirty: Changes,
     last: Vec<Scalar>,
     serial: u64,
@@ -550,6 +551,7 @@ impl NativeView {
             full,
             deps: dependencies(&plan),
             root_reads: repeated_root_reads(&plan, deltas && !full),
+            sparse_text: deltas && !full && sparse_text_plan(&plan),
             dirty: Changes::default(),
             last: vec![],
             serial: 0,
@@ -1716,6 +1718,11 @@ impl Behavior for NativeView {
         // A model write can synchronously invoke a listener before action().
         self.remaining_events = crate::MAX_EVENTS;
         let slot = &self.plan.slots[i];
+        // Worker stages even a read-only edit in its mirror. Republish the
+        // authoritative flat projection at the next settlement.
+        if slot.write.is_none() && (self.sparse_text || !self.root_reads.is_empty()) {
+            self.last.clear();
+        }
         if let Some(field) = slot.write
             && self.current(slot.site, &Row::default())?
         {
@@ -1903,6 +1910,7 @@ impl NativeView {
         self.pending.clear();
         self.deps = dependencies(&self.plan);
         self.root_reads = repeated_root_reads(&self.plan, self.deltas && !self.full);
+        self.sparse_text = self.deltas && !self.full && sparse_text_plan(&self.plan);
         self.has_refs = self.plan.sites.iter().any(|s| s.reference.is_some());
         self.last.clear();
         self.dirty = Changes::default();
@@ -1993,17 +2001,59 @@ impl NativeView {
         Ok(patch)
     }
 
+    // Only the first complete settlement establishes the cache. Keep the old
+    // values intact until every affected expression has evaluated successfully.
+    fn project_sparse_text(&mut self) -> Result<Patch> {
+        let key = self.key(0, &Row::default())?;
+        let instance = self.instances.get_mut(&key).ok_or(Error::Closed)?;
+        let mut changes = Vec::new();
+        for (index, dep) in self.deps.iter().enumerate() {
+            if !dep.source.affected(&self.dirty) {
+                continue;
+            }
+            let value = instance.eval(&self.plan.slots[index].expr, &[])?;
+            if value.ty() != Type::String {
+                return Err(error("Native projection type mismatch"));
+            }
+            if self.last[index] != value {
+                changes.push((index, value));
+            }
+        }
+        let mut patch = Patch::default();
+        for (index, value) in changes {
+            patch.entries.push((index, output(value.clone())?));
+            self.last[index] = value;
+        }
+        self.profile
+            .record(|p| p.instance_visits += self.dirty.instances.len());
+        self.dirty = Changes::default();
+        Ok(patch)
+    }
+
     fn project_inner(&mut self, publish: bool) -> Result<Patch> {
         self.profile.record(|p| p.settlements += 1);
         self.serial = self.serial.checked_add(1).ok_or(Error::Busy)?;
-        if !self.root_reads.is_empty()
+        if (self.sparse_text || !self.root_reads.is_empty())
             && !self.last.is_empty()
             && self.previous.is_none()
             && !self.audit_instances
             && self.hooks.is_empty()
             && self.instances.len() == 1
         {
-            return self.project_root_reads();
+            if !self.root_reads.is_empty() {
+                return self.project_root_reads();
+            }
+            // Keep dense settlements on the original path. Stop counting as
+            // soon as half the slots are affected, before evaluating any getters.
+            if self
+                .deps
+                .iter()
+                .filter(|dep| dep.source.affected(&self.dirty))
+                .nth(self.deps.len().div_ceil(2) - 1)
+                .is_none()
+            {
+                return self.project_sparse_text();
+            }
         }
         // A clean native settlement has neither changed inputs nor a staged list.
         if !self.full
@@ -2086,6 +2136,20 @@ impl NativeView {
         self.dirty = Changes::default();
         Ok(patch)
     }
+}
+
+fn sparse_text_plan(plan: &Plan) -> bool {
+    plan.slots.len() >= 64
+        && plan.sites.len() == 1
+        && plan.sites[0].reference.is_none()
+        && plan.slots.iter().all(|slot| {
+            slot.site == 0
+                && slot.ty == Type::String
+                && slot.guard.is_none()
+                && slot.mount.is_none()
+                && slot.each.is_none()
+                && slot.write.is_none()
+        })
 }
 
 // A read-only root may bind the same field to many independent slots. Do

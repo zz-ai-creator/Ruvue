@@ -336,6 +336,7 @@
     "native_view::lists::tests::reject_wrong_base_duplicate_move_and_late_bad_cell_atomically": ["desktop", "workspace"],
     "native_view::lists::tests::shared_schema_preserves_escapes_and_rejects_corruption": ["desktop", "workspace"],
     "native_window_reference": ["hosts"],
+    "native_text_delta_keeps_order_and_falls_back_on_dense_and_guarded_views": ["workspace"],
     "nested_emissions_share_one_budget_per_input": ["workspace"],
     "nested_once_and_passive": ["workspace"],
     "nested_refs_are_scoped_to_the_owner": ["hosts"],

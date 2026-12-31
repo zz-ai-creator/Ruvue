@@ -49,32 +49,21 @@ def build(result):
     (dst / 'Cargo.toml').write_text(cargo, encoding='utf8')
     for filename, marker, expression, counter in [
         ('native_view.rs', 'self.last[i].clone()', '&self.last[i]', 0),
-        ('native_view.rs', 'output(v.clone())?', '&*v', 1),
+        ('native_view.rs', 'output(v.clone())?', 'v', 1),
         ('worker/arrays.rs', 'unwrap_or_else(|| value.clone())', 'value', 2),
     ]:
         path = dst / 'src' / filename
         text = path.read_text(encoding='utf8')
         if counter == 1:
-            text = replace_once(text, 'let values = self.evaluate(&plan.slots, &root, &[])?;', 'let mut values = self.evaluate(&plan.slots, &root, &[])?;')
-            text = replace_once(text, 'for (i, v) in values.iter().enumerate() {',
-                                'for (i, v) in values.iter_mut().enumerate() {')
-            text = replace_once(text, 'patch.entries.push((i, output(v.clone())?));', '''
-                if crate::probe::delta() && !self.last.is_empty() {
-                    if !self.deps[i].source.affected(&self.dirty) {
-                        std::mem::swap(v, &mut self.last[i]);
-                        continue;
-                    }
-                    if self.last[i] == *v { continue; }
-                }
-                patch.entries.push((i, output(v.clone())?));''')
+            # Disable only the production specialization for the paired control.
+            text = replace_once(text, 'deltas && !full && sparse_text_plan(&plan)',
+                                'deltas && !full && crate::probe::delta() && sparse_text_plan(&plan)')
+            text = replace_once(text, 'output(value.clone())?));',
+                '{ if let Scalar::String(s) = &value { crate::probe::record(1,s.len()); } output(value.clone())? }));')
         kind = 'Value' if counter == 2 else 'Scalar'
         sample = f'if let {kind}::String(s) = {expression} {{ crate::probe::record({counter},s.len()); }}'
         updated = ('unwrap_or_else(|| { ' + sample + ' value.clone() })' if counter == 2
                    else '{ ' + sample + ' ' + marker + ' }')
-        if counter == 0:
-            # Valid only for the asserted flat, read-only, unguarded string plan.
-            updated = ('if crate::probe::delta() { Scalar::String(String::new()) } else '
-                       + updated)
         path.write_text(replace_once(text, marker, updated), encoding='utf8')
     with (dst / 'src/lib.rs').open('a', encoding='utf8') as lib:
         lib.write('\npub mod probe;\n')
@@ -128,8 +117,9 @@ def measure(exe):
                     changed = {'dense': size * steps, 'sparse': 2 * steps,
                                'periodic': 2 * steps + (size - 2) * (steps // 5)}[kind]
                     cached = (size - 2) * steps if kind == 'sparse' else 0
-                    copies = [0 if mode.endswith('delta') else cached,
-                              changed if mode.endswith('delta') else size * steps,
+                    sparse = mode.endswith('delta') and size >= 64 and kind == 'sparse'
+                    copies = [0 if sparse else cached,
+                              changed if sparse else size * steps,
                               changed if mode.startswith('worker') else 0]
                     if row['copies'][:3] != copies:
                         raise RuntimeError(row)

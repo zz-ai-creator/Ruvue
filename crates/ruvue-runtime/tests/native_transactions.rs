@@ -1061,3 +1061,70 @@ fn repeated_root_reads_publish_only_changed_slots_in_order() {
     let (mut full, _) = NativeView::mount_host(&p, &[create], true).unwrap();
     assert_eq!(full.settle().unwrap().entries.len(), 4);
 }
+
+#[test]
+fn native_text_delta_keeps_order_and_falls_back_on_dense_and_guarded_views() {
+    use ruvue_runtime::Behavior;
+    let mut p = plan();
+    p.sites.truncate(1);
+    p.events.retain(|k, _| k == "inc" || k == "hide");
+    p.events.get_mut("inc").unwrap().site = 0;
+    let live = slot(0, Type::String, Expr::Text(vec![Expr::Read(0)]));
+    let fixed = slot(0, Type::String, Expr::Const(Scalar::String("fixed".into())));
+    p.slots = vec![fixed.clone(); 128];
+    p.slots[3] = live.clone();
+    p.slots[127] = live.clone();
+    let copy = p.clone();
+    let mut worker = Worker::mount(
+        move |_| NativeView::mount_host(&copy, &[create], false),
+        &[Kind::String; 128],
+        vec![text(""); 128],
+        || {},
+    )
+    .unwrap();
+    worker.checkpoint(WAIT).unwrap();
+    worker.edit(0, text("wrong")).unwrap();
+    queue(&mut worker, "__rvEdited");
+    assert_eq!(entry(&flush(&mut worker), 0), &text("fixed"));
+
+    let (mut view, initial) = NativeView::mount_host(&p, &[create], false).unwrap();
+    assert_eq!(initial.entries.len(), 128);
+    assert!(view.settle().unwrap().entries.is_empty());
+    view.action("inc", &[]).unwrap();
+    assert_eq!(
+        view.settle_intermediate().unwrap().entries,
+        [
+            (3, Value::String("x".into())),
+            (127, Value::String("x".into()))
+        ]
+    );
+    assert!(view.settle().unwrap().entries.is_empty());
+    let mut small = p.clone();
+    small.slots.truncate(4);
+    assert_eq!(view.reproject(&small).unwrap().entries.len(), 4);
+    view.finish_reproject(false).unwrap();
+    view.action("inc", &[]).unwrap();
+    assert_eq!(
+        view.settle().unwrap().entries,
+        [
+            (3, Value::String("xx".into())),
+            (127, Value::String("xx".into()))
+        ]
+    );
+    assert_eq!(view.reproject(&small).unwrap().entries.len(), 4);
+    view.finish_reproject(true).unwrap();
+    assert_eq!(view.settle().unwrap().entries.len(), 4);
+    // Full mode, guard and dense plans must retain the complete output.
+    let (mut full, _) = NativeView::mount_host(&p, &[create], true).unwrap();
+    assert_eq!(full.settle().unwrap().entries.len(), 128);
+    p.slots[0] = slot(0, Type::Bool, Expr::Read(1));
+    p.slots[3].guard = Some(0);
+    let (mut guarded, _) = NativeView::mount_host(&p, &[create], false).unwrap();
+    guarded.action("hide", &[]).unwrap();
+    assert_eq!(guarded.settle().unwrap().entries.len(), 128);
+    p.slots.fill(live);
+    p.slots[64..].fill(fixed);
+    let (mut dense, _) = NativeView::mount_host(&p, &[create], false).unwrap();
+    dense.action("inc", &[]).unwrap();
+    assert_eq!(dense.settle().unwrap().entries.len(), 128);
+}

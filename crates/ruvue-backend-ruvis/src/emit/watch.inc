@@ -25,11 +25,23 @@ fn store_document(doc: Document) -> Result<(), ()> {
 struct ViewUpdates {
     pending: Arc<std::sync::Mutex<Option<String>>>,
     revisions: u64,
+    audit_present: Option<u64>,
     snapshot_required: bool,
     session: String,
     last: Option<String>,
 }
 impl ViewUpdates {
+    // Report the first completed Ruvis presentation, never a receipt or a redraw request.
+    fn presented(&mut self, stats: &ui::Stats) {
+        if stats.present_time.is_some()
+            && let Some(last) = &mut self.audit_present
+            && *last != self.revisions
+            && let Ok(now) = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH)
+        {
+            *last = self.revisions;
+            eprintln!("ruvue-present {} {} {}", std::process::id(), self.revisions, now.as_nanos());
+        }
+    }
     fn new(wake: Arc<OnceLock<desktop::Wake>>) -> Option<Self> {
         if std::env::var_os("RUVUE_VIEW_WATCH").is_none() {
             return None;
@@ -49,6 +61,7 @@ impl ViewUpdates {
         Some(Self {
             pending,
             revisions: 0,
+            audit_present: std::env::var_os("RUVUE_WATCH_PRESENT").map(|_| u64::MAX),
             snapshot_required: false,
             last: None,
             session: std::env::var("RUVUE_WATCH_SESSION").ok()?,

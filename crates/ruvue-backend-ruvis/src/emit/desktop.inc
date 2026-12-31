@@ -477,6 +477,7 @@ fn desktop_parts(
             }
         }
         let mut view = presented.borrow_mut();
+        // @watch_present
         let mounted=view.live.mounted.len();
         let WindowState{frame_trace,bridge,..}=&mut *view;
         if let Some(trace)=frame_trace {

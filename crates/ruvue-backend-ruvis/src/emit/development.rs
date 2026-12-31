@@ -714,6 +714,7 @@ impl Program {
                     .replace("/* @revision_effects */ (t.effects)(m.variant)","self.prior.get(&m.handle).map_or_else(|| (t.effects)(m.variant), |p| p.0.clone())")
                     .replace("/* @revision_shadow */ !t.inset_shadows[m.variant].is_empty()","self.prior.get(&m.handle).map_or_else(|| !t.inset_shadows[m.variant].is_empty(),|p|p.1)")
                     .replace("// @watch_state","watch:Option<ViewUpdates>,")
+                    .replace("// @watch_present","if let Some(watch)=view.watch.as_mut(){watch.presented(stats);}")
                     .replace("// @watch_init","watch:ViewUpdates::new(wake.clone()),")
                     .replace("// @watch_update",r#"if let Err(e)=view.reload(scene){eprintln!("Ruvue view rejected: {e}");if view.failure.is_some(){return}}"#);
                 host.push_str("mod watch_wire {\n");
