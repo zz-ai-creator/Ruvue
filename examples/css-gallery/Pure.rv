@@ -1,6 +1,6 @@
 <template>
   <window width="840px" height="480px">
-    <div class="exhibit">
+    <div class="exhibit" style="font-family: Arial; font-size: 16px">
       <div class="exhibit-head">
         <div class="exhibit-mark"></div>
         <text class="exhibit-name">Pure.css</text>
