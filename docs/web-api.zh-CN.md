@@ -7,7 +7,7 @@
 
 Url 仅解析地址，不会读取文件或发起请求。new 返回 Result，parse 返回 Option，can_parse 返回 bool。省略基址用 None。search_params 返回同一个实时参数集合，UrlSearchParams::new 接收表单编码字符串。暂不开放记录、序列构造及迭代器。示例中的查询串用于演示地址操作，包内资源引用禁止查询和片段。
 
-图片可用 asset:///icons/logo.svg 或 /assets/icons/logo.svg，指向当前包的资源根。不要用 asset://icons/logo.svg，其中 icons 是主机。字体清单支持 TTF 和 OTF，FontFace::new 仍需应用传入字节。
+图片可用 asset:///icons/logo.svg 或 /assets/icons/logo.svg，指向当前包的资源根。不要用 asset://icons/logo.svg，其中 icons 是主机。字体清单支持 TTF 和 OTF，FontFace::new 接受应用传入的字节，也可以通过[资源提供器](images.zh-CN.md)构造字体。
 
 ~~~rust
 let url = ruvue::web::Url::new("../logo.svg", Some("asset:///icons/ui/"))?;

@@ -11,6 +11,21 @@ pub(super) struct Source {
     #[serde(skip)]
     entries: BTreeMap<String, (String, String)>,
 }
+impl Source {
+    pub(super) fn merge(&mut self, other: Self) -> Result<(), String> {
+        if other.paths.iter().any(|(name, path)| {
+            self.paths
+                .get(name)
+                .is_some_and(|existing| existing != path)
+        }) {
+            return Err("Ambiguous CSS resource from multiple declaring files".into());
+        }
+        self.literal = None;
+        self.paths.extend(other.paths);
+        self.entries.extend(other.entries);
+        Ok(())
+    }
+}
 fn list(root: &Path, dir: &Path, recurse: bool, files: &mut Vec<PathBuf>) -> Result<(), String> {
     if !dir.is_dir() {
         return Ok(());
@@ -80,8 +95,8 @@ pub(super) fn source(
         if name.is_empty() || name.contains(['\\', '\0']) {
             return Err("Expected an image source".into());
         }
-        if !ruvue_compiler::external_image_url(name) {
-            add(ruvue_compiler::asset_name(name)?.into_owned())?;
+        if let ruvue_compiler::Resource::Package(key) = ruvue_compiler::resolve_resource(name)? {
+            add(key.into_owned())?;
         }
     } else {
         // Resolve every possible runtime key through the same package boundary.
@@ -118,7 +133,12 @@ pub(super) fn spec(source: Option<&Source>, node: &StaticNode) -> String {
     };
     let mut arms = String::new();
     for (name, (id, expr)) in &image.entries {
-        write!(arms, "{name:?}=>Some(({id:?},|_cancelled|{expr})),").unwrap();
+        let external = image.paths[name].1.is_none();
+        write!(
+            arms,
+            "{name:?}=>Some(({id:?},{external},|_cancelled|{expr})),"
+        )
+        .unwrap();
     }
     let styles = node
         .live_styles

@@ -17,7 +17,7 @@ Embedded files use compiled bytes. CLI copy mode reads staged files. Cargo nativ
 
 ## Application image loader
 
-Register one `ImageLoader` before `run()` for HTTP(S), custom URLs or external package keys. Ruvue makes no network requests. Missing or failed providers produce an image error without fallback. Packaged copy/embed images need no registration.
+Register one image-only `ImageLoader` or a shared `ruvue::resources::ResourceProvider` before `run()` for HTTP(S), custom URLs or external package keys. Ruvue makes no network requests. Missing or failed providers produce an image error without fallback. Packaged copy/embed images need no registration.
 
 ```rust
 struct Resources;
@@ -37,3 +37,11 @@ fn main() {
 ```
 
 A loader runs synchronously on the worker. Slow calls delay subsequent images. The application must restrict schemes and origins, bound reads before allocating, enforce deadlines and validate redirects. Override `load_cancellable` to observe cancellation. Existing `load` calls run to completion.
+
+## Shared display resources
+
+Register `ruvue::resources::set_resource_provider` once before startup, instead of registering an image-only loader. Authorize each canonical URL or external package key for its `ResourceKind`. Enforce the byte limit while reading and respect the cancellation flag. The provider controls all network access.
+
+An image and a single `div` background using `background-image: url(...)`, `background-size: cover` and `background-repeat: no-repeat` share in-flight work. Only packaged local images use the persistent decoder cache. A background failure leaves the background empty and logs a diagnostic without dispatching an image element event.
+
+Use `resources::font_face(family, source, manifest, &cancel)` off the UI thread for blocking reads. The generated `ruvue_font_asset` lookup in hosts with packaged fonts exposes root font assets and direct public font exports. For external URLs alone use `|_| None`. Register the returned face with the document separately. Limits are 32 MiB for images and 16 MiB for fonts. CSS `@font-face` is outside this subset.

@@ -494,6 +494,42 @@ fn font_only_package_and_typed_assets() {
     let assets = cli(&dir, &["inspect", "assets"], true);
     assert_eq!(assets["assets"][0]["kind"], "font");
     assert_eq!(assets["assets"][0]["key"], "@assets/Brand.ttf");
+    fs::create_dir(dir.join("fonts")).unwrap();
+    fs::rename(dir.join("assets/Brand.ttf"), dir.join("fonts/Brand.ttf")).unwrap();
+    let config = dir.join("Cargo.toml");
+    fs::write(
+        &config,
+        fs::read_to_string(&config)
+            .unwrap()
+            .replace("assets/Brand", "fonts/Brand"),
+    )
+    .unwrap();
+    package(
+        &root,
+        "consumer",
+        "entry='src/App.rv'\n[dependencies]\nfaces={path='../faces'}",
+        "<script lang=\"rust\">type State=i32;</script><template><window><div/></window></template>",
+    );
+    let consumer = root.join("consumer");
+    for private in [false, true] {
+        if private {
+            fs::write(dir.join("assets/secret.ttf"), b"private").unwrap();
+        }
+        let emitted = cli(&consumer, &["emit"], true);
+        let code = emitted["rust"].as_str().unwrap();
+        let map = code
+            .split("pub fn ruvue_font_asset")
+            .nth(1)
+            .unwrap()
+            .split("_=>None")
+            .next()
+            .unwrap();
+        assert!(
+            map.contains("faces/Brand.ttf") && map.contains("faces@0.1.0/./fonts/Brand.ttf"),
+            "{map}"
+        );
+        assert!(!map.contains("secret.ttf"));
+    }
     fs::remove_dir_all(root).unwrap();
 }
 

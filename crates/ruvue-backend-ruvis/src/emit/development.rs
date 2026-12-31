@@ -508,8 +508,8 @@ impl Program {
         host = host
             .replace("enum Extras {", "#[derive(Clone)]\nenum Extras {")
             .replace(
-                "fn(&ruvue_runtime::images::ImageCancellation) -> ImageBytes",
-                "std::sync::Arc<dyn Fn(&ruvue_runtime::images::ImageCancellation) -> ImageBytes + Send + Sync>",
+                "fn(&ruvue_runtime::resources::Cancellation) -> ImageBytes",
+                "std::sync::Arc<dyn Fn(&ruvue_runtime::resources::Cancellation) -> ImageBytes + Send + Sync>",
             )
             .replace(
                 "type ViewTable<T> = &'static [T];",
@@ -519,35 +519,21 @@ impl Program {
                 "image: Option<ImageSpec>",
                 "image: Option<std::rc::Rc<ImageSpec>>",
             )
-            .replace("spec: &'static ImageSpec", "spec: std::rc::Rc<ImageSpec>")
             .replace("specs: &'static [Template]", "specs: &[Template]")
             .replace(
                 "styles: &'static [(ui::ImageFit, [f32; 2], f32, bool, Option<ui::Ink>)]",
                 "styles: ViewTable<(ui::ImageFit, [f32; 2], f32, bool, Option<ui::Ink>)>",
             )
             .replace(
-                "                spec,",
-                "                spec: spec.clone(),",
-            )
-            .replace(
                 "type ImageFile = (&'static str,",
                 "type ImageFile = (String,",
             )
-            .replace(
-                "slot.src.as_str(), |p| p.0)",
-                "slot.src.as_str(), |p| p.0.as_str())",
-            )
-            .replace("file.map_or(slot.src", "file.as_ref().map_or(slot.src")
             .replace(
                 "&self.mounted, self.specs)?",
                 "&self.mounted, &self.specs)?",
             )
             .replace("h, _layers)", "h, &_layers)")
             .replace("// @name_strings", "let strings_doc=document();")
-            .replace(
-                "                file,\n",
-                "                file:file.clone(),\n",
-            )
             .replace("STRINGS[i].to_owned()", "document().strings[i].to_string()")
             .replace("STRINGS[i]", "strings_doc.strings[i].as_str()")
             .replace("fn main() {", "fn run_document() {");

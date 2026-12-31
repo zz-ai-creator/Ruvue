@@ -1,5 +1,5 @@
 //! Package policy after CSS tokenization, distinct from general URL parsing.
-use parsec_url::Url;
+use crate::urls::parse_record;
 use std::borrow::Cow;
 
 /// Normalize package-root URL spellings only. Native package keys are already decoded.
@@ -45,28 +45,96 @@ pub fn asset_name(input: &str) -> Result<Cow<'_, str>, &'static str> {
             return Err("Unsafe package segment");
         }
     }
-    let value = Url::parse(&format!("asset:///{raw}")).map_err(|_| "Invalid asset URL")?;
-    let path = percent_encoding::percent_decode_str(&value.pathname()[1..])
-        .decode_utf8()
-        .map_err(|_| "Expected UTF-8")?;
+    let value = parse_record(
+        input,
+        if input.starts_with('/') {
+            Some("asset:///")
+        } else {
+            None
+        },
+    )
+    .map_err(|_| "Invalid asset URL")?;
+    let prefix = if input.starts_with('/') {
+        "/assets/"
+    } else {
+        "/"
+    };
+    let path = percent_encoding::percent_decode_str(
+        value
+            .pathname()
+            .strip_prefix(prefix)
+            .ok_or("Invalid asset path")?,
+    )
+    .decode_utf8()
+    .map_err(|_| "Expected UTF-8")?;
     Ok(Cow::Owned(format!("@assets/{path}")))
 }
 
-/// A failed package lookup must never be retried through the application transport.
-#[doc(hidden)]
-pub fn external_image_url(input: &str) -> bool {
-    let Some((scheme, _)) = input.split_once("://") else {
-        return false;
+/// Only authorized package keys and explicitly delegated URL schemes can reach a loader.
+#[derive(Debug, PartialEq)]
+pub enum Resource<'a> {
+    Package(Cow<'a, str>),
+    External(Cow<'a, str>),
+}
+
+pub fn resolve_resource(input: &str) -> Result<Resource<'_>, &'static str> {
+    let key = asset_name(input)?;
+    if key.is_empty() || key.contains('\\') || key.chars().any(char::is_control) {
+        return Err("Invalid resource");
+    }
+    if !key.contains(':') {
+        if key.starts_with('/') {
+            return Err("Absolute paths are not resources");
+        }
+        return Ok(Resource::Package(key));
+    }
+    let (scheme, rest) = input.split_once("://").ok_or("Expected resource URL")?;
+    if scheme.len() <= 1
+        || input.chars().any(char::is_whitespace)
+        || rest.starts_with(['/', '?', '#'])
+        || rest.is_empty()
+    {
+        return Err("Expected resource authority");
+    }
+    let u = parse_record(input, None).map_err(|_| "Invalid resource URL")?;
+    if u.protocol().len() != scheme.len() + 1
+        || !u.username().is_empty()
+        || !u.password().is_empty()
+        || matches!(
+            u.protocol(),
+            "file:" | "asset:" | "data:" | "javascript:" | "blob:" | "about:"
+        )
+    {
+        return Err("Unsupported resource URL");
+    }
+    Ok(Resource::External(if u.href() == input {
+        Cow::Borrowed(input)
+    } else {
+        Cow::Owned(u.href().to_owned())
+    }))
+}
+
+/// CSS token extraction only. The resulting address still requires resource authorization.
+pub fn css_url(value: &str) -> Option<&str> {
+    let value = value.trim();
+    if !value.get(..4)?.eq_ignore_ascii_case("url(") {
+        return None;
+    }
+    let body = value[4..].strip_suffix(')')?.trim();
+    let key = if body.starts_with(['"', '\'']) {
+        let q = body.chars().next()?;
+        let s = body.strip_prefix(q)?.strip_suffix(q)?;
+        if s.contains(q) {
+            return None;
+        }
+        s
+    } else {
+        if body.contains(char::is_whitespace) || body.contains(['(', ')', '"', '\'']) {
+            return None;
+        }
+        body
     };
-    scheme.len() > 1
-        && !input.contains('\\')
-        && !input.chars().any(|c| c.is_control() || c.is_whitespace())
-        && Url::parse(input).is_ok_and(|u| {
-            u.protocol().len() == scheme.len() + 1
-                && u.username().is_empty()
-                && u.password().is_empty()
-                && !matches!(u.protocol(), "file:" | "asset:" | "data:")
-        })
+    (!key.is_empty() && !key.contains('\\') && !key.chars().any(char::is_control)).then_some(key)
 }
 
 #[cfg(test)]
@@ -97,7 +165,30 @@ mod tests {
         ] {
             assert!(asset_name(name).is_err(), "{name}")
         }
-        assert!(Url::parse("asset://other/x").is_ok());
+        assert!(parse_record("asset://other/x", None).is_ok());
+        let external_image_url = |s| matches!(resolve_resource(s), Ok(Resource::External(_)));
+        let raw = "HTTPS://EXAMPLE.org:443/a/../logo.png?q=1#part";
+        assert_eq!(
+            resolve_resource(raw).unwrap(),
+            Resource::External(crate::Url::new(raw, None).unwrap().href().into())
+        );
+        for bad in [
+            "https://a:b@host/x",
+            "javascript://host/x",
+            "data://host/x",
+            "file:///a",
+            "C://a",
+            "https:///x",
+            "//host/x",
+            "asset:///../x",
+        ] {
+            assert!(resolve_resource(bad).is_err(), "{bad}");
+        }
+        assert_eq!(
+            css_url("URL( 'asset:///a b.svg' )"),
+            Some("asset:///a b.svg")
+        );
+        assert_eq!(css_url("url(a),url(b)"), None);
         assert!(!external_image_url("AsSeT://other/x"));
         assert!(!external_image_url(" file:///tmp/file"));
         assert!(external_image_url("custom://host/x"));

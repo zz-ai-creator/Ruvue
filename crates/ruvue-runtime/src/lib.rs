@@ -116,6 +116,7 @@ impl Scalar for f32 {
 
 pub mod images;
 mod native;
+pub mod resources;
 pub mod surface;
 pub use native::{Handle, NativeContext, NativeHub, NativePort, block_on};
 mod session;

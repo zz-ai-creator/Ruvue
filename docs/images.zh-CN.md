@@ -15,4 +15,12 @@
 
 内嵌模式读取编译进程序的数据，CLI 复制模式读取打包文件。Cargo 原生构建支持内嵌或外部模式，外部资源将包内键交给加载器。不可变资源使用 32 MiB 位图 LRU 和 SVG 弱引用，活动图片与解码内存单独计算。超过 32 MiB 的输入在解码前被拒绝。相同 URL 共享进行中的任务。
 
-在 Cargo 应用的 `run()` 前调用一次 `ruvue::set_image_loader`，见[注册示例](images.md#application-image-loader)。HTTP(S)、自定义 URL 和外部包键均要求应用注册 ImageLoader。框架不联网。未注册或加载失败时图片报错，无回退。复制或内嵌的包内图片无需注册。加载器在工作线程同步执行，慢请求会延迟后续图片。应用负责限制协议、来源、读取大小、超时和重定向。过期任务的结果会被丢弃，已有的 `load` 调用不会被强制中断，可实现 `load_cancellable` 主动响应取消。
+在 Cargo 应用的 `run()` 前调用一次 `ruvue::set_image_loader`，见[注册示例](images.md#application-image-loader)。HTTP(S)、自定义 URL 和外部包键均要求应用注册 ImageLoader 或 ResourceProvider。框架不联网。未注册或加载失败时图片报错，无回退。复制或内嵌的包内图片无需注册。加载器在工作线程同步执行，慢请求会延迟后续图片。应用负责限制协议、来源、读取大小、超时和重定向。过期任务的结果会被丢弃，已有的 `load` 调用不会被强制中断，可实现 `load_cancellable` 主动响应取消。
+
+## 共享展示资源
+
+启动前调用一次 `ruvue::resources::set_resource_provider`，与单独注册图片加载器互斥。应用按 `ResourceKind` 授权规范化 URL 或外部包键，读取时限制字节数并响应取消。图片上限 32 MiB，字体上限 16 MiB。
+
+`<img>` 与 div 上的单层 `background-image: url(...)` 可共享在途任务。背景要求 `background-size: cover` 和 `background-repeat: no-repeat`。只有本地打包图片使用持久解码缓存。背景失败时清空并输出诊断，不派发图片元素事件。
+
+`resources::font_face(family, source, manifest, &cancel)` 同步获取字体字节。可能阻塞的读取请放在应用工作线程。含字体的生成宿主内可传入 `ruvue_font_asset` 查询本包字体及直接依赖公开别名。只使用外部 URL 时传入 `|_| None`。返回后单独向文档注册。暂不支持 CSS `@font-face`。

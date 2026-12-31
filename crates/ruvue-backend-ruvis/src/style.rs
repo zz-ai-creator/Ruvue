@@ -51,6 +51,8 @@ pub(crate) struct Style {
     pub(crate) editor_rows: Option<(u16, bool)>,
     pub(crate) ua_inset: u8,
     pub(crate) relative_background: Option<String>,
+    #[serde(skip)]
+    pub(crate) background_url_byte: usize,
     pub(crate) box_media: u8,
     pub(crate) input_columns: Option<u16>,
     #[serde(default)]
@@ -4431,8 +4433,11 @@ impl Style {
                 return Some(());
             }
             "background" | "background-image"
-                if node.tag == "div" && ruvue_css::relative::parse(v).is_some_and(|g| g.repeat) =>
+                if node.tag == "div"
+                    && (ruvue_css::relative::parse(v).is_some_and(|g| g.repeat)
+                        || (key == "background-image" && ruvue_compiler::css_url(v).is_some())) =>
             {
+                self.background_url_byte = d.byte;
                 self.relative_background = Some(v.into());
                 self.effects.underlays.clear();
                 self.effects.layer_background = None;
@@ -4482,6 +4487,7 @@ impl Style {
                 }
                 self.effects.underlays.clear();
                 self.effects.layer_background = None;
+                self.background_url_byte = 0;
                 self.relative_background = None;
                 self.effects.overlay = effects::overlay(v, dark);
                 self.effects.gradient = if v == "none" || self.effects.overlay.is_some() {

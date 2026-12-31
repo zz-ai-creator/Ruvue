@@ -1,9 +1,9 @@
 use super::*;
-use std::sync::Arc;
+use std::{borrow::Cow, sync::Arc};
 
 /// An application-supplied binary face. Decode is deferred until insertion.
 #[derive(Clone)]
-pub struct FontFace(Arc<(String, Vec<u8>)>);
+pub struct FontFace(Arc<(String, Cow<'static, [u8]>)>);
 
 impl std::fmt::Debug for FontFace {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -21,6 +21,9 @@ impl FontFace {
     pub const MAX_BYTES: usize = 16 * 1024 * 1024;
     /// One non-generic ASCII identifier, no CSS syntax, URLs or descriptors.
     pub fn new(family: String, source: Vec<u8>) -> Result<Self, WebError> {
+        Self::from_bytes(family, Cow::Owned(source))
+    }
+    pub(crate) fn from_bytes(family: String, source: Cow<'static, [u8]>) -> Result<Self, WebError> {
         if source.len() > Self::MAX_BYTES {
             return Err(WebError::ResourceLimit);
         }

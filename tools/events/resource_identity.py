@@ -21,12 +21,33 @@ with tempfile.TemporaryDirectory(dir=root / "target") as tmp:
     (app / "media/a b.svg").write_text(
         '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><rect width="20" height="20" fill="#ff0033"/></svg>', encoding="utf8")
     (app / "src/App.rv").write_text("""<script lang="rust">
-#[derive(Default)]
+use ruvue_runtime::resources::{Cancellation, ResourceKind, ResourceProvider, font_face, set_resource_provider};
+use std::sync::atomic::{AtomicBool,Ordering};
+struct Provider(AtomicBool);
+impl ResourceProvider for Provider {
+    fn load(&self,kind:ResourceKind,id:&str,_:&AtomicBool)->Result<Vec<u8>,String>{
+        match (kind,id) {
+            (ResourceKind::Font,"https://example.org/font.ttf")=>Ok(vec![1,2,3]),
+            (ResourceKind::Image,"https://example.org/a.svg") if !self.0.swap(true,Ordering::AcqRel) =>
+                Ok(br##"<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20"><rect width="20" height="20" fill="#0066ff"/></svg>"##.to_vec()),
+            _=>Err("unexpected or duplicate request".into())
+        }
+    }
+}
 struct State {}
+fn init()->State{
+    set_resource_provider(Provider(AtomicBool::new(false))).unwrap();
+    let face=font_face("Brand".into(),"HTTPS://EXAMPLE.org:443/font.ttf",|_|None,&Cancellation::default()).unwrap();
+    assert_eq!(face.family(),"Brand");
+    State {}
+}
 </script>
 <template><window width="180px" height="120px">
 <img src="asset:///a%20b.svg" alt="First" width="20px" height="20px"/>
 <img src="/assets/a%20b.svg" alt="Second" width="20px" height="20px"/>
+<div style="width:20px;height:20px;background-image:url(asset:///a%20b.svg);background-size:cover;background-repeat:no-repeat"></div>
+<img src="HTTPS://EXAMPLE.org:443/dir/../a.svg" alt="Provider" width="20px" height="20px"/>
+<div style="width:20px;height:20px;background-image:url(https://example.org/a.svg);background-size:cover;background-repeat:no-repeat"></div>
 </window></template>""", encoding="utf8")
     frames = []
     for mode in ("copy", "embed"):
@@ -51,9 +72,11 @@ mode = "{mode}"
                 raise RuntimeError(str(report)[-3000:])
             with Image.open(app / name) as im:
                 frame = im.convert("RGB")
-                if sum(n for n,c in frame.getcolors(100000) if c == (255,0,51)) < 700:
-                    raise RuntimeError("Expected both SVG images")
+                if sum(n for n,c in frame.getcolors(100000) if c == (255,0,51)) < 1100:
+                    raise RuntimeError("Expected two SVG images and one CSS background")
+                if sum(n for n,c in frame.getcolors(100000) if c == (0,102,255)) < 750:
+                    raise RuntimeError("Expected one shared provider load for img and CSS")
                 frames.append(frame.tobytes())
-            print(mode, delivery, "both images rendered", flush=True)
+            print(mode, delivery, "images and CSS background rendered", flush=True)
     if any(frame != frames[0] for frame in frames):
         raise RuntimeError("Package modes or delivery paths differ")

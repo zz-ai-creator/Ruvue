@@ -18,7 +18,7 @@ pub mod native;
 mod resolver;
 mod sheets;
 pub use resolver::{PackagePaths, Resolver, ResourceKind, asset_key, asset_kind};
-pub use ruvue_web::resource::{asset_name, external_image_url};
+pub use ruvue_web::resource::{Resource, asset_name, css_url, resolve_resource};
 pub use sheets::dependencies as stylesheet_dependencies;
 mod normalize;
 mod primitive;

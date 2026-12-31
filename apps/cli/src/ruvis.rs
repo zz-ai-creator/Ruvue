@@ -211,8 +211,9 @@ fn execute_one(o: &Options, pool: Option<&mut OfflinePool>) -> Result<Value> {
             code.insert_str(0, "#![cfg_attr(windows, windows_subsystem=\"windows\")]\n");
         }
         if rust {
-            if compiled
-                && assets.iter().any(|a| a.mode == "copy")
+            if assets
+                .iter()
+                .any(|a| a.kind == "font" || (compiled && a.mode == "copy"))
                 && let Some(project) = &o.project
             {
                 project.decorate(&mut code, &assets, false)?;
@@ -631,7 +632,7 @@ fn rust_api(desktop: bool, _engine: &str) -> String {
     let mut api = String::from(
         "pub use ruvis;\npub use ruvue_runtime;\n\
          pub use ruvue_runtime::{Handle, app, events, graphics, serde, serde_json, surface};\n\
-         pub use ruvue_runtime::images::{ImageLoader, set_image_loader};\n",
+         pub use ruvue_runtime::resources;\n         pub use ruvue_runtime::images::{ImageLoader, set_image_loader};\n",
     );
     if desktop {
         api.push_str("pub type Context = ruvue_runtime::NativeContext<ruvis::desktop::Wake>;\n");

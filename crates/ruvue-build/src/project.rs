@@ -414,6 +414,23 @@ impl Project {
                 return Err(format!("Missing assets directory {}", dir.display()).into());
             }
         }
+        let resolver = self.resolver();
+        let root = &self.package().root;
+        for name in resolver.public_names(resolver.package(root)?, ResourceKind::Font) {
+            let path = resolver.resolve(root, ResourceKind::Font, &name)?;
+            let owner = resolver.package(&path)?;
+            if !path.starts_with(&owner.assets) && !out.iter().any(|a| a.path == path) {
+                let mut hash = Sha256::new();
+                std::io::copy(&mut fs::File::open(&path)?, &mut hash)?;
+                out.push(Asset {
+                    key: owner.resource_key(&path)?,
+                    kind: "font",
+                    path,
+                    mode: "embed".into(),
+                    sha256: format!("{hash:x}", hash = hash.finalize()),
+                });
+            }
+        }
         out.sort_by(|a, b| a.key.cmp(&b.key));
         if out.windows(2).any(|w| w[0].key == w[1].key) {
             return Err("Duplicate package asset key".into());
@@ -578,6 +595,12 @@ impl Project {
                         "{key:?} => Some(std::borrow::Cow::Borrowed(include_bytes!({:?}))),",
                         a.path
                     )?,
+                    "copy" if matches!(a.kind, "font" | "image" | "svg") => writeln!(
+                        source,
+                        "{key:?} => ruvue_runtime::resources::read_bounded(&std::env::current_exe().ok()?.parent()?.join(\"assets/{}\"),ruvue_runtime::resources::ResourceKind::{}).ok().map(std::borrow::Cow::Owned),",
+                        a.sha256,
+                        if a.kind == "font" { "Font" } else { "Image" }
+                    )?,
                     "copy" => writeln!(
                         source,
                         "{key:?} => std::fs::read(std::env::current_exe().ok()?.parent()?.join(\"assets/{}\")).ok().map(std::borrow::Cow::Owned),",
@@ -587,6 +610,36 @@ impl Project {
                 }
             }
             source.push_str("_ => None,\n}}\n");
+            if assets.iter().any(|a| a.kind == "font") {
+                source.push_str("pub fn ruvue_font_asset(key:&str)->Option<ruvue_runtime::resources::FontAsset>{use ruvue_runtime::resources::FontAsset; match key {\n");
+                let resolver = self.resolver();
+                let root = &self.package().root;
+                let mut allowed = BTreeMap::new();
+                for name in resolver.public_names(resolver.package(root)?, ResourceKind::Font) {
+                    let path = resolver.resolve(root, ResourceKind::Font, &name)?;
+                    allowed.insert(name, resolver.package(&path)?.resource_key(&path)?);
+                }
+                for a in assets
+                    .iter()
+                    .filter(|a| a.kind == "font" && a.key.starts_with("@assets/"))
+                {
+                    allowed.insert(a.key.clone(), a.key.clone());
+                }
+                for (name, key) in allowed {
+                    let Some(a) = assets.iter().find(|a| a.kind == "font" && a.key == key) else {
+                        return Err(format!("Missing authorized font {name}").into());
+                    };
+                    if a.mode == "external" {
+                        writeln!(source, "{name:?}=>Some(FontAsset::External({key:?})),")?;
+                    } else {
+                        writeln!(
+                            source,
+                            "{name:?}=>ruvue_asset({key:?}).map(FontAsset::Bytes),"
+                        )?;
+                    }
+                }
+                source.push_str("_=>None,}}\n");
+            }
             startup.push_str("std::hint::black_box(ruvue_asset as fn(&str)->Option<std::borrow::Cow<'static,[u8]>>);\n");
         }
         if desktop && self.native()?.is_some() {

@@ -12,6 +12,7 @@ pub fn paint_canvas(canvas: &mut ruvis::ui::Canvas2D, commands: &[app::Paint]) -
 pub use ruvue_runtime;
 pub use ruvue_runtime::Handle;
 pub use ruvue_runtime::events;
+pub use ruvue_runtime::resources;
 pub use ruvue_runtime::surface;
 pub use ruvue_runtime::{app, electron, graphics, web};
 /// Host context injected into an exported Rust adapter.

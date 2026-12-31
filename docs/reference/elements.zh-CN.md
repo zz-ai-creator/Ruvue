@@ -1185,7 +1185,7 @@ Static data-* is metadata. Bound data-* requires a matching CSS equality selecto
 
 属性 · `src` `:src` `alt` `:alt` `width` `height` `@load` `@error` `@abort` `id` `class` `style` `:class` `:style` `lang` `dir` `v-show` `data-*` `title` `aria-hidden` `aria-busy` `aria-description` `:data-*` `hidden` `:hidden` `@pointerenter` `@pointerleave` `draggable` `:draggable` `className`
 
-提供替代文本。外部图片须由应用注册 ImageLoader，框架不联网。
+提供替代文本。外部图片须由应用注册 ImageLoader 或 ResourceProvider，框架不联网。
 
 - 默认值 · `{"objectFit": "fill", "objectPosition": "50% 50%"}`
 - 内容 · `{"elements": false, "mixed": false, "text": false}`
@@ -1193,7 +1193,7 @@ Static data-* is metadata. Bound data-* requires a matching CSS equality selecto
 - 布局分类 · `img`
 - 属性别名 · `{"ariaDescription": "aria-description", "ariaHidden": "aria-hidden", "className": "class"}`
 
-Packaged copy/embed assets load locally. HTTP(S), custom URLs and external package keys require an application ImageLoader. No built-in network access or fallback.
+Packaged copy/embed assets load locally. HTTP(S), custom URLs and external package keys require an application ImageLoader or ResourceProvider. No built-in network access or fallback.
 
 Static data-* is metadata. Bound data-* requires a matching CSS equality selector. aria-current requires a semantic target. Title is metadata outside the window, without a tooltip.
 

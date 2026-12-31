@@ -2612,6 +2612,21 @@ fn image_sources_are_package_scoped_and_checked_before_generation() {
         assert!(compile(attrs).is_err(), "{attrs}");
     }
     assert!(compile(r#"src="custom://mark""#).is_ok());
+    fs::create_dir_all(project.0.join("theme")).unwrap();
+    project.write("theme/mark.svg", "<svg/>");
+    project.write("theme/site.css",".icon { background-image:url(./mark.svg); background-repeat:no-repeat; background-size:cover; }");
+    project.write("App.rv",r#"<template><window width="100px" height="100px"><div class="icon"/></window></template><style src="./theme/site.css"></style>"#);
+    let program = ruvue_backend_ruvis::compile_program(&path).unwrap();
+    assert!(
+        program
+            .sources
+            .contains(&project.0.join("theme/mark.svg").canonicalize().unwrap())
+    );
+    assert!(
+        !program
+            .sources
+            .contains(&project.0.join("mark.svg").canonicalize().unwrap())
+    );
 }
 
 #[test]

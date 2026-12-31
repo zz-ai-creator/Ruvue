@@ -89,13 +89,7 @@ enum Inline {
     AutoSize(&'static str),
     Paint(&'static str, u32, bool),
 }
-fn local_background_url(value:&str)->Option<&str>{
-    let body=value.strip_prefix("url(")?.strip_suffix(')')?.trim();
-    let key=if body.starts_with('"')||body.starts_with(char::from(39)){
-        let q=body.chars().next()?;body.strip_prefix(q)?.strip_suffix(q)?
-    }else{if body.contains(char::is_whitespace){return None} body};
-    (!key.is_empty() && !key.contains(['\x00','\\'])).then_some(key)
-}
+use ruvue_runtime::images::css_url as background_url;
 impl Inline {
     fn computed(name:&str, value:CssScalar)->Result<Self,String>{
         let key=CSS_MEASURES.iter().copied().find(|k|*k==name)
@@ -147,7 +141,7 @@ impl Inline {
         if key=="background-image" {
             if v.is_empty(){return Ok(None)}
             if v=="none"{return Ok(Some(Self::BackgroundImage(None)))}
-            if local_background_url(v).is_none() && relative_gradient::parse(v).is_none(){return Err("Unsupported bound background-image".into())}
+            if background_url(v).is_none() && relative_gradient::parse(v).is_none(){return Err("Unsupported bound background-image".into())}
             return Ok(Some(Self::BackgroundImage(Some(v.into()))))
         }
         if key=="hidden" {
@@ -3861,12 +3855,12 @@ impl Live {
             if image.is_some() || d.inline.iter().any(|i|matches!(i,Inline::BackgroundImage(_))) ||
                 prev.as_ref().is_some_and(|m|t.interaction[m.variant].9.is_some()||m.inline.iter().any(|i|matches!(i,Inline::BackgroundImage(_)))) {
                 let image=relative(variant,&d.inline);
-                let url=image.as_deref().and_then(local_background_url);
-                if url.is_some() || prev.as_ref().is_some_and(|m|relative(m.variant,&m.inline).as_deref().and_then(local_background_url).is_some()){
+                let url=image.as_deref().and_then(background_url);
+                if url.is_some() || prev.as_ref().is_some_and(|m|relative(m.variant,&m.inline).as_deref().and_then(background_url).is_some()){
                     if url.is_some() && media&6!=6{return Err("Local CSS backgrounds require cover and no-repeat".into())}
                     // @image_css
                 }
-                let image=image.filter(|s|local_background_url(s).is_none());
+                let image=image.filter(|s|background_url(s).is_none());
                 // @relative_fill
             }
             // @positioned_paint

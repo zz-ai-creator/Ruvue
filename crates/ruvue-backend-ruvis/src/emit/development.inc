@@ -261,15 +261,16 @@ fn template(node:&rvui::Node,block:std::rc::Rc<TemplateBlock>)->Template{
         for (name,(key,path)) in &image.paths {
             let key=key.clone();
             let path=path.clone();
+            let external=path.is_none();
             let resource_key=key.clone();
-            let load: std::sync::Arc<dyn Fn(&ruvue_runtime::images::ImageCancellation) -> ImageBytes + Send + Sync> =
+            let load: std::sync::Arc<dyn Fn(&ruvue_runtime::resources::Cancellation) -> ImageBytes + Send + Sync> =
                 std::sync::Arc::new(move |cancelled| {
                     let Some(path)=&path else{return ruvue_runtime::images::external_image(&resource_key,cancelled)};
-                    std::fs::read(path)
+                    ruvue_runtime::resources::read_bounded(std::path::Path::new(path),ruvue_runtime::resources::ResourceKind::Image)
                         .map(std::borrow::Cow::Owned)
                         .map_err(|_|String::from("Image resource unavailable"))
                 });
-            files.insert(name.clone(), (key, load));
+            files.insert(name.clone(), (key, external, load));
         }
         std::rc::Rc::new(ImageSpec {
             src: image.literal.bind(),

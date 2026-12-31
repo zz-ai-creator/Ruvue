@@ -231,6 +231,7 @@ impl WindowState {
         for (face,tf) in &effects.fonts {
             probe.register_font(face.family(),tf).map_err(|e|WorkerError::Script(format!("Candidate font: {e:?}")))?;
         }
+        trial.images.validate_only=true;
         trial
             .sync(&mut probe, model)
             .map_err(WorkerError::Script)?;
@@ -598,11 +599,26 @@ impl Live {
             .into_iter()
             .filter_map(|(k, g)| Some((translate(&k)?, g)))
             .collect();
+        for (k,mut slot) in std::mem::take(&mut self.images.backgrounds){
+            let Some(key)=translate(&k) else{continue};
+            if let Some(spec)=&next.specs[key.0].background_image {
+                let request=ImageRequest::new(spec,&slot.request.authored);
+                if slot.request.key()==request.key(){
+                    slot.request.file=request.file;
+                    self.images.backgrounds.insert(key,slot);
+                    continue
+                }
+            }
+            paint_background(scene,slot.handle,None)?;
+        }
         self.images.slots = std::mem::take(&mut self.images.slots)
             .into_iter()
             .filter_map(|(k, mut slot)| {
                 let key = translate(&k)?;
-                slot.spec = next.specs[key.0].image.clone()?;
+                let spec=next.specs[key.0].image.as_ref()?;
+                let request=ImageRequest::new(spec,&slot.request.authored);
+                if slot.request.key()!=request.key(){return None}
+                slot.request.file=request.file;
                 slot.variant = usize::MAX;
                 Some((key, slot))
             })

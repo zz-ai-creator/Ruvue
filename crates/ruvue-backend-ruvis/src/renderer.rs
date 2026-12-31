@@ -326,9 +326,10 @@ impl RendererFeatures {
             scene.set_border_pattern(h,if media&1!=0{ui::OutlinePattern::Dashed}else{ui::OutlinePattern::Solid}).map_err(|e|format!("Border pattern: {e:?}"))?;
         "#}else{r#"return Err("Dashed borders require border-pattern=1".into());"#})
         .replace("// @image_css",if self.background_image {r#"
-            let picture=url.map(|name|self.images.background(t,name)).transpose()?;
+        "#}else{r#"return Err("CSS backgrounds require background-image=1".into());"#})
+        .replace("// @deliver_css", if self.background_image {r#"
             scene.set_background_image(h,picture,ui::ImageFit::Cover,[0.,0.]).map_err(|e|format!("CSS background: {e:?}"))?;
-        "#}else{r#"return Err("Local CSS backgrounds require background-image=1".into());"#}));
+        "#}else{r#"let _=(scene,h,picture);"#}));
         if self.border_paint {
             source = Cow::Owned(source.replace(
                 "// @border_paint",

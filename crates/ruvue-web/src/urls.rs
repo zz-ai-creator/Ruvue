@@ -28,7 +28,7 @@ impl State {
         })
     }
 }
-fn parse_record(url: &str, base: Option<&str>) -> Result<Record, TypeError> {
+pub(crate) fn parse_record(url: &str, base: Option<&str>) -> Result<Record, TypeError> {
     match base {
         Some(base) => Record::parse_with_base(url, &Record::parse(base).map_err(|_| TypeError)?),
         None => Record::parse(url),

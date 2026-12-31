@@ -7,7 +7,7 @@ Use `ruvue api --json` for the full inventory. Look up a member with `ruvue api 
 
 Url parses addresses without file or network access. Use None for an omitted base. The constructor returns Result, parse returns Option and can_parse returns bool. search_params returns a live object. UrlSearchParams::new accepts a form-encoded string. Record and sequence constructors and iterators are outside the supported subset. The query below illustrates URL mutation only. Package resource references reject queries and fragments.
 
-Use asset:///icons/logo.svg or /assets/icons/logo.svg for an image relative to the current package asset root. An authority such as icons in asset://icons/logo.svg is rejected. Font manifests recognize TTF and OTF. FontFace::new still takes application bytes.
+Use asset:///icons/logo.svg or /assets/icons/logo.svg for an image relative to the current package asset root. An authority such as icons in asset://icons/logo.svg is rejected. Font manifests recognize TTF and OTF. FontFace::new takes application bytes. A [resource provider](images.md) can also supply the face.
 
 ~~~rust
 let url = ruvue::web::Url::new("../logo.svg", Some("asset:///icons/ui/"))?;

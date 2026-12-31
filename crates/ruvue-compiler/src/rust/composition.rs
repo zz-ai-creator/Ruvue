@@ -1239,7 +1239,11 @@ pub fn load_library(c: &mut Component, path: &Path, resolver: &Resolver) -> Resu
                     a.value.push_str(&format!("x{id}"));
                 }
             }
-            if node.tag == "img" {
+            if node.tag == "img"
+                || node.attributes.iter().any(|a| {
+                    a.spelling.contains("background-image") || a.spelling.contains("style")
+                })
+            {
                 node.origin = Some(path.into());
             }
             for child in &mut node.children {

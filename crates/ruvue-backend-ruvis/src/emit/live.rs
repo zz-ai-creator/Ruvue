@@ -1350,8 +1350,13 @@ impl Pass<'_> {
                         }
                         if key == "background-image" && link.background_image.is_none() {
                             link.background_image = Some(
-                                images::source(self.path, None, &self.resolver, &mut self.inputs)
-                                    .map_err(|msg| error(a.byte, msg))?,
+                                images::source(
+                                    n.origin.as_deref().unwrap_or(self.path),
+                                    None,
+                                    &self.resolver,
+                                    &mut self.inputs,
+                                )
+                                .map_err(|msg| error(a.byte, msg))?,
                             );
                         }
                         link.inline.push((key.into(), binding(value, a.byte)?));
@@ -2905,6 +2910,39 @@ fn compile_inner(
     let lowering = std::time::Instant::now();
     let ui = lower_with_features(&c, switches, diagnostic, features, revision.as_deref_mut())?;
     let finish = std::time::Instant::now();
+    for (link, node) in pass.links.iter_mut().zip(&ui.nodes) {
+        let mut names = BTreeSet::new();
+        for style in node.live_styles.iter() {
+            if let Some(name) = style
+                .relative_background
+                .as_deref()
+                .and_then(ruvue_compiler::css_url)
+            {
+                if style.box_media & 6 != 6 {
+                    return Err(diagnostic(
+                        link.byte,
+                        "CSS URL backgrounds require cover and no-repeat".into(),
+                    ));
+                }
+                let file = style_sources
+                    .range(..=style.background_url_byte)
+                    .next_back()
+                    .map_or(path, |(_, (file, _))| file.as_path());
+                names.insert((file, name));
+            }
+        }
+        for (file, name) in names {
+            let image = images::source(file, Some(name), &pass.resolver, &mut pass.inputs)
+                .map_err(|msg| diagnostic(link.byte, msg))?;
+            if let Some(existing) = &mut link.background_image {
+                existing
+                    .merge(image)
+                    .map_err(|msg| diagnostic(link.byte, msg))?;
+            } else {
+                link.background_image = Some(image)
+            }
+        }
+    }
     // Each dialog owns its descendants' autofocus candidates independently.
     let mut autofocus_scopes = BTreeSet::new();
     for (link, node) in pass
@@ -3786,7 +3824,7 @@ fn runtime(ui: &StaticUi, links: &[Link], shared: bool, pooled: bool) -> String 
         out.push_str(include_str!("images.inc"));
         out = out.replace(
             "// @image_sync",
-            "if self.fixed.is_none() || !self.images.slots.is_empty() {self.images.sync(scene, &self.mounted, self.specs)?;}",
+            "if self.fixed.is_none() || !self.images.slots.is_empty() || !self.images.backgrounds.is_empty() {self.images.sync(scene, &self.mounted, self.specs)?;}",
         );
     } else {
         out.push_str(include_str!("no_images.inc"));

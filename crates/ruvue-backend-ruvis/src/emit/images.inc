@@ -1,18 +1,53 @@
 type ImageBytes = Result<std::borrow::Cow<'static, [u8]>, String>;
-type ImageFile = (&'static str, fn(&ruvue_runtime::images::ImageCancellation) -> ImageBytes);
+type ImageFile = (&'static str, bool, fn(&ruvue_runtime::resources::Cancellation) -> ImageBytes);
 struct ImageSpec {
     src: Option<&'static str>,
     lookup: fn(&str) -> Option<ImageFile>,
     styles: &'static [(ui::ImageFit, [f32; 2], f32, bool, Option<ui::Ink>)],
 }
 // Only mounted subscribers keep a ticket alive. Queued jobs hold the signal alone.
-fn image_file(spec:&ImageSpec,source:&str)->Option<ImageFile>{
-    let name=ruvue_runtime::images::asset_name(source).ok()?;
-    (spec.lookup)(name.as_ref())
+struct ImageRequest {
+    authored: String,
+    file: Option<ImageFile>,
+    identity: std::sync::Arc<str>,
+    ticket: Option<std::sync::Arc<ImageTicket>>,
+    done: bool,
+}
+impl ImageRequest {
+    fn new(spec:&ImageSpec,src:&str)->Self{
+        use ruvue_runtime::images::{resolve_resource,Resource};
+        let (file,identity)=match resolve_resource(src) {
+            Ok(Resource::Package(name))=>{
+                let file=(spec.lookup)(name.as_ref());
+                let id=file.as_ref().map_or("",|p| &p.0[..]);
+                let identity=std::sync::Arc::from(id);
+                (file,identity)
+            }
+            Ok(Resource::External(url))=>(None,std::sync::Arc::from(url.as_ref())),
+            Err(_)=>(None,std::sync::Arc::from("")),
+        };
+        Self{authored:src.into(),file,identity,ticket:None,done:false}
+    }
+    fn key(&self)->(bool,std::sync::Arc<str>){(self.file.is_some(),self.identity.clone())}
+    fn finish(&mut self,id:u64)->Option<bool>{
+        if self.ticket.as_ref()?.id!=id{return None}
+        let aborted=self.ticket.take()?.cancelled.is_cancelled();
+        self.done=true;
+        Some(aborted)
+    }
+}
+struct BackgroundSlot{
+    request:ImageRequest,
+    handle:Handle,
+    generation:Option<String>,
+}
+fn paint_background(scene:&mut Scene,h:Handle,picture:Option<ui::Image>)->Result<(),String>{
+    // @deliver_css
+    Ok(())
 }
 struct ImageTicket {
     id: u64,
-    cancelled: std::sync::Arc<ruvue_runtime::images::ImageCancellation>,
+    cancelled: std::sync::Arc<ruvue_runtime::resources::Cancellation>,
 }
 impl Drop for ImageTicket {
     fn drop(&mut self) {
@@ -20,9 +55,9 @@ impl Drop for ImageTicket {
     }
 }
 struct ImageJob {
-    cancelled: std::sync::Arc<ruvue_runtime::images::ImageCancellation>,
+    cancelled: std::sync::Arc<ruvue_runtime::resources::Cancellation>,
     id: u64,
-    src: String,
+    src: std::sync::Arc<str>,
     file: Option<ImageFile>,
 }
 struct ImageWorker {
@@ -46,20 +81,21 @@ impl ImageWorker {
                         if job.cancelled.is_cancelled() {
                             return Err(String::from("Cancelled"));
                         }
-                        if let Some((key, get)) = job.file {
-                            if let Some(image) = cache.get(key.as_ref()) {
+                        if let Some((key, external, get)) = job.file {
+                            if !external && let Some(image) = cache.get(key.as_ref()) {
                                 return Ok(image);
                             }
                             let bytes = get(&job.cancelled)?;
-                            if bytes.len() > 32 * 1024 * 1024 {
+                            if bytes.len() > ruvue_runtime::resources::ResourceKind::Image.max_bytes() {
                                 return Err(String::from("Image too large"));
                             }
                             if job.cancelled.is_cancelled() {
                                 return Err(String::from("Cancelled"));
                             }
-                            cache.load(key.as_ref(), &bytes).map_err(|_|String::from("Invalid image"))
-                        } else if ruvue_runtime::images::external_image_url(&job.src) {
-                            ruvue_runtime::images::decode_external(&job.src, &job.cancelled, |bytes| ui::Image::decode(bytes).ok())
+                            if external {ui::Image::decode(&bytes).map_err(|_|String::from("Invalid image"))} else {cache.load(key.as_ref(), &bytes).map_err(|_|String::from("Invalid image"))}
+                        } else if !job.src.is_empty() {
+                            let bytes=ruvue_runtime::images::external_image(&job.src,&job.cancelled)?;
+                            ui::Image::decode(&bytes).map_err(|_|String::from("Invalid image"))
                         } else {
                             Err(String::from("Unknown image resource"))
                         }
@@ -79,15 +115,12 @@ impl ImageWorker {
 struct ImageSlot {
     text_style: Option<(f32,u16,ui::TextStyle)>,
     ink: ui::Ink,
-    spec: &'static ImageSpec,
-    src: String,
+    request:ImageRequest,
     handle: Handle,
     generation: Option<String>,
     alt: Option<String>,
     variant: usize,
-    ticket: Option<std::sync::Arc<ImageTicket>>,
     failure: Option<String>,
-    done: bool,
     image: Option<ui::Image>,
 }
 impl ImageSlot {
@@ -106,20 +139,16 @@ impl ImageSlot {
 }
 #[derive(Default)]
 struct Images {
-    backgrounds: Option<ui::ImageCache>,
+    validate_only:bool,
+    backgrounds: BTreeMap<Key, BackgroundSlot>,
     worker: Option<ImageWorker>,
     wake: Option<ImageWake>,
     slots: BTreeMap<Key, ImageSlot>,
     serial: u64,
 }
 impl Images {
-    fn background(&mut self,t:&Template,name:&str)->Result<ui::Image,String>{
-        let (key,get)=t.background_image.as_ref().and_then(|spec|image_file(spec,name)).ok_or("Unknown CSS image resource")?;
-        let cache=self.backgrounds.get_or_insert_with(||ui::ImageCache::new(32*1024*1024));
-        if let Some(image)=cache.get(key.as_ref()){return Ok(image)}
-        let data=get(&Default::default())?;
-        if data.len()>32*1024*1024{return Err("Image too large".into())}
-        cache.load(key.as_ref(),&data).map_err(|_|"Invalid CSS image".into())
+    fn requests(&self)->impl Iterator<Item=&ImageRequest>{
+        self.slots.values().map(|s|&s.request).chain(self.backgrounds.values().map(|s|&s.request))
     }
     fn failure(&self, key:&Key)->Option<&str>{
         self.slots.get(key)?.failure.as_deref()
@@ -128,7 +157,7 @@ impl Images {
         self.wake = Some(std::sync::Arc::new(f));
     }
     fn pending(&self) -> bool {
-        self.slots.values().any(|s| !s.done)
+        self.requests().any(|s| !s.done)
     }
     fn sync(
         &mut self,
@@ -141,28 +170,40 @@ impl Images {
                 .get(key)
                 .is_some_and(|m| m.handle == slot.handle && m.generation == slot.generation)
         });
+        self.backgrounds.retain(|key,slot|mounted.get(key).is_some_and(|m|m.handle==slot.handle && m.generation==slot.generation));
         for (key, m) in mounted.iter() {
+            let t=&specs[key.0];
+            if let Some(spec)=&t.background_image {
+                let value=m.inline.iter().rev().find_map(|v|match v{
+                    Inline::BackgroundImage(s)=>Some(s.as_deref()),_=>None
+                }).unwrap_or_else(||t.interaction[m.variant].9.as_deref());
+                let name=value.and_then(background_url);
+                if self.backgrounds.get(key).map(|s|s.request.authored.as_str())!=name{
+                    paint_background(scene,m.handle,None)?;
+                    self.backgrounds.remove(key);
+                    if let Some(src)=name{
+                        self.backgrounds.insert(key.clone(),BackgroundSlot{request:ImageRequest::new(spec,src),handle:m.handle,generation:m.generation.clone()});
+                    }
+                }
+            }
             let Some(spec) = &specs[key.0].image else {
                 continue;
             };
             let src = spec.src.or(m.text.as_deref()).unwrap_or("");
             let h = m.handle;
             let err = |e| format!("Image style: {e:?}");
-            if self.slots.get(key).is_some_and(|s| s.src != src) {
+            if self.slots.get(key).is_some_and(|s| s.request.authored != src) {
                 self.slots.remove(key);
             }
             let ink = specs[key.0].editor_ink(m.variant, &m.inline);
             let slot = self.slots.entry(key.clone()).or_insert_with(|| ImageSlot {
                 text_style: None, ink,
-                spec,
-                src: src.to_owned(),
+                request:ImageRequest::new(spec,src),
                 handle: h,
                 generation: m.generation.clone(),
                 alt: None,
                 variant: usize::MAX,
-                ticket: None,
                 failure: None,
-                done: false,
                 image: None,
             });
             // A new key, generation or URL can reuse a handle that still shows
@@ -209,7 +250,7 @@ impl Images {
         self.schedule()
     }
     fn schedule(&mut self) -> Result<(), String> {
-        if !self.pending() {
+        if self.validate_only || !self.pending() {
             return Ok(());
         }
         if self.worker.is_none() {
@@ -217,21 +258,15 @@ impl Images {
         }
         let worker = self.worker.as_ref().unwrap();
         let mut inflight = HashMap::new();
-        for slot in self.slots.values().filter(|s| !s.done) {
-            if let Some(ticket) = slot.ticket.clone() {
-                let file = image_file(&slot.spec,&slot.src);
-                let key = file.map_or(slot.src.as_str(), |p| p.0);
-                inflight.insert((file.is_some(), key.to_owned()), ticket);
-            }
+        for slot in self.requests() {
+            if let Some(ticket)=&slot.ticket{inflight.insert(slot.key(),ticket.clone());}
         }
-        for slot in self
-            .slots
-            .values_mut()
+        for slot in self.slots.values_mut().map(|s|&mut s.request)
+            .chain(self.backgrounds.values_mut().map(|s|&mut s.request))
             .filter(|s| !s.done && s.ticket.is_none())
         {
-            let file = image_file(&slot.spec,&slot.src);
-            let key = file.map_or(slot.src.as_str(), |p| p.0);
-            if let Some(ticket) = inflight.get(&(file.is_some(), key.to_owned())) {
+            let key=slot.key();
+            if let Some(ticket) = inflight.get(&key) {
                 slot.ticket = Some(ticket.clone());
                 continue;
             }
@@ -240,13 +275,13 @@ impl Images {
             let job = ImageJob {
                 cancelled: ticket.cancelled.clone(),
                 id: self.serial,
-                src: slot.src.clone(),
-                file,
+                src: slot.identity.clone(),
+                file:slot.file.clone(),
             };
             match worker.send.try_send(job) {
                 Ok(()) => {
                     slot.ticket = Some(ticket.clone());
-                    inflight.insert((file.is_some(), key.to_owned()), ticket);
+                    inflight.insert(key, ticket);
                 }
                 Err(std::sync::mpsc::TrySendError::Full(_)) => continue,
                 Err(_) => return Err("Image worker disconnected".into()),
@@ -272,15 +307,17 @@ impl Images {
             };
             let mut changes = Vec::new();
             let mut failed = Vec::new();
-            for slot in self.slots.values_mut() {
-                if slot.ticket.as_ref().map(|t|t.id) != Some(ticket) {
-                    continue;
+            for slot in self.backgrounds.values_mut(){
+                let Some(aborted)=slot.request.finish(ticket) else{continue};
+                if !aborted {
+                    match &image {
+                        Ok(bitmap)=>paint_background(scene,slot.handle,Some(bitmap.clone()))?,
+                        Err(e)=>eprintln!("CSS background: {e}"),
+                    }
                 }
-                // Read before releasing the ticket. Its last Drop also signals
-                // cancellation, even after success. Stale subscribers were filtered above.
-                let aborted = slot.ticket.as_ref().unwrap().cancelled.is_cancelled();
-                slot.ticket = None;
-                slot.done = true;
+            }
+            for slot in self.slots.values_mut() {
+                let Some(aborted)=slot.request.finish(ticket) else{continue};
                 use ruvue_runtime::events::Kind;
                 if aborted {
                     changes.push(Change::Visual(slot.handle,slot.alternative(scene)?));

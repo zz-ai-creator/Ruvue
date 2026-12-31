@@ -1,5 +1,5 @@
-use ruvue::ruvue_runtime::images::ImageCancellation;
-use ruvue::{ImageLoader, ruvue_runtime::images::decode_external, set_image_loader};
+use ruvue::ruvue_runtime::resources::Cancellation;
+use ruvue::{ImageLoader, ruvue_runtime::images::external_image, set_image_loader};
 
 struct Custom;
 impl ImageLoader for Custom {
@@ -24,40 +24,35 @@ impl ImageLoader for Custom {
 
 #[test]
 fn registered_loader_is_authoritative() {
-    let flag = ImageCancellation::default();
+    let flag = Cancellation::default();
     assert_eq!(
-        decode_external("https://example.invalid/allowed", &flag, |_| Some(1)).unwrap_err(),
+        external_image("https://example.invalid/allowed", &flag).unwrap_err(),
         "Missing ImageLoader. Register ruvue::set_image_loader before run()."
     );
     assert_eq!(
-        ruvue::ruvue_runtime::images::external_image("@assets/allowed", &flag).unwrap_err(),
+        external_image("@assets/allowed", &flag).unwrap_err(),
         "Missing ImageLoader. Register ruvue::set_image_loader before run()."
     );
     set_image_loader(Custom).unwrap();
-    let cancelled = ImageCancellation::default();
+    let cancelled = Cancellation::default();
     cancelled.cancel();
     assert_eq!(
-        decode_external("app://allowed", &cancelled, |_| Some(1)).unwrap_err(),
+        external_image("app://allowed", &cancelled).unwrap_err(),
         "Cancelled"
     );
-    let ticket = ImageCancellation::default();
-    assert!(ruvue::ruvue_runtime::images::external_image("@assets/abort", &ticket).is_err());
+    let ticket = Cancellation::default();
+    assert!(external_image("@assets/abort", &ticket).is_err());
     assert!(ticket.is_cancelled());
     assert!(set_image_loader(Custom).is_err());
     for url in ["app://allowed", "https://example.invalid/allowed"] {
-        assert_eq!(
-            decode_external(url, &flag, |b| b.first().copied()).unwrap(),
-            42
-        );
+        assert_eq!(external_image(url, &flag).unwrap()[0], 42);
     }
     assert_eq!(
-        decode_external("http://127.0.0.1:1/denied", &flag, |_| Some(1)).unwrap_err(),
+        external_image("http://127.0.0.1:1/denied", &flag).unwrap_err(),
         "Custom image loader failed"
     );
     assert_eq!(
-        ruvue::ruvue_runtime::images::external_image("@assets/allowed", &flag)
-            .unwrap()
-            .as_ref(),
+        external_image("@assets/allowed", &flag).unwrap().as_ref(),
         &[42]
     );
 }
