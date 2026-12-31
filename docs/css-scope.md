@@ -8,6 +8,8 @@ Ruvue implements the following CSS features for Ruvis.
 
 Text fields, textareas, buttons and selects have their own browser-style font, padding, border and background before author rules. Normal controls use Arial at 13⅓px and textareas prefer NSimSun with a monospace fallback. Intrinsic editor widths and inline button baselines approximate Windows Chrome. Specify form typography and dimensions for predictable cross-platform sizing.
 
+In normal block flow, buttons and inline-block or inline-flex containers with automatic width shrink to fit the available line, subject to their intrinsic minimum. Their text can wrap unless the inherited or explicit white-space rule prevents it. Explicit widths and flex or grid item sizing still apply.
+
 ## Basic syntax
 
 Area | Accepted subset | Boundary

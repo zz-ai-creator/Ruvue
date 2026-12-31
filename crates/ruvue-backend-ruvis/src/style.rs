@@ -2098,6 +2098,8 @@ impl Style {
                 style.line_factor = None;
             }
             "button" => {
+                // A button with no author display still has a normal text line.
+                style.wrap = style.white_space.unwrap_or(true);
                 style
                     .layout
                     .insert("align_items".into(), "AlignItems::CENTER".into());
@@ -2110,16 +2112,15 @@ impl Style {
                 style.wrap = style.white_space.unwrap_or(true);
                 style.resize = 3;
             }
-            // Anonymous text and text spans blockified as flex/grid items
-            // inherit white-space, whose initial value is normal.
+            // Text spans in normal flow inherit the same wrapping as anonymous
+            // text, including when the containing block shrinks to fit.
             "" | "span"
                 if node.tag == "text"
                     && parent.is_some_and(|p| {
-                        match p.layout.get("display").map(String::as_str) {
-                            Some("Display::Block") => node.source_tag.is_empty(),
-                            Some("Display::Flex" | "Display::Grid") => true,
-                            _ => false,
-                        }
+                        matches!(
+                            p.layout.get("display").map(String::as_str),
+                            Some("Display::Block" | "Display::Flex" | "Display::Grid")
+                        )
                     }) =>
             {
                 style.wrap = style.white_space.unwrap_or(true);
@@ -3933,6 +3934,20 @@ impl Style {
             ];
         }
         style.finish_document_style(node);
+        // Atomic inlines and buttons shrink to the available line width
+        // in normal flow. Flex and grid parents size their items separately.
+        if parent.is_some_and(Self::block_container)
+            && (node.source_tag == "button" || (node.tag == "div" && style.atomic_inline))
+            && style.layout.get("size.width").is_none_or(|x| x == "auto()")
+            && !style
+                .layout
+                .get("position")
+                .is_some_and(|x| matches!(x.as_str(), "Position::Absolute" | "Position::Fixed"))
+        {
+            style
+                .layout
+                .insert("size.width".into(), "Dimension::fit_content()".into());
+        }
         // A normal-flow auto block fills its containing block after margins.
         let fills = !style.atomic_inline
             && !node.root
@@ -6945,6 +6960,83 @@ mod selector_list_tests {
         assert!(!css_box("text-wrap-mode:nowrap").unwrap().wrap);
         assert!(css_box("text-wrap:balance").is_err());
     }
+    #[test]
+    fn constrained_spans_follow_the_parent_white_space() {
+        for tag in ["button", "div"] {
+            for (css, wrap) in [
+                ("", true),
+                ("white-space:nowrap", false),
+                ("white-space:normal", true),
+            ] {
+                let src = format!(
+                    r#"<template><window><{tag} style="{css}"><span>Open file</span></{tag}></window></template>"#
+                );
+                let c = ruvue_compiler::compile(&src, std::path::Path::new(".")).unwrap();
+                let refs = c.styles.iter().collect::<Vec<_>>();
+                let node = &c.root.children[0];
+                let parent = Style::lower(node, &refs, None, &[], 0, 640.).unwrap();
+                // emit::inline::prepare lowers a standalone span to a text box.
+                let mut leaf = node.children[0].clone();
+                leaf.tag = "text".into();
+                leaf.inline_children = std::mem::take(&mut leaf.children);
+                let child = Style::lower(&leaf, &refs, Some(&parent), &[], 0, 640.).unwrap();
+                assert_eq!(child.wrap, wrap, "{tag} {css}");
+            }
+        }
+    }
+
+    #[test]
+    fn block_flow_controls_and_atomic_boxes_use_fit_content_for_auto_width() {
+        for (outer, tag, css, expected) in [
+            ("block", "button", "", Some("Dimension::fit_content()")),
+            (
+                "block",
+                "button",
+                "display:flex;width:auto",
+                Some("Dimension::fit_content()"),
+            ),
+            (
+                "block",
+                "button",
+                "display:block",
+                Some("Dimension::fit_content()"),
+            ),
+            (
+                "block",
+                "div",
+                "display:inline-flex",
+                Some("Dimension::fit_content()"),
+            ),
+            (
+                "block",
+                "div",
+                "display:inline-block",
+                Some("Dimension::fit_content()"),
+            ),
+            ("block", "button", "width:100%", Some("percent(1.0)")),
+            ("block", "button", "width:144px", Some("length(144.0)")),
+            ("block", "button", "position:absolute", None),
+            ("block", "div", "display:flex", None),
+            ("flex", "button", "", None),
+            ("grid", "button", "display:flex", None),
+        ] {
+            let src = format!(
+                r#"<template><window><div style="display:{outer}"><{tag} style="{css}">Open file</{tag}></div></window></template>"#
+            );
+            let c = ruvue_compiler::compile(&src, std::path::Path::new(".")).unwrap();
+            let refs = c.styles.iter().collect::<Vec<_>>();
+            let node = &c.root.children[0];
+            let parent = Style::lower(node, &refs, None, &[], 0, 640.).unwrap();
+            let child =
+                Style::lower(&node.children[0], &refs, Some(&parent), &[], 0, 640.).unwrap();
+            assert_eq!(
+                child.layout.get("size.width").map(String::as_str),
+                expected,
+                "{outer} {tag} {css}"
+            );
+        }
+    }
+
     #[test]
     fn intrinsic_dimensions_keep_constraints_and_tracks_separate() {
         let child = |css: &str| {

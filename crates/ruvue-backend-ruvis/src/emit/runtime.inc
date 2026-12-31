@@ -3283,8 +3283,8 @@ impl Live {
                 continue;
             }
             let (mut layout, mut visual, mut extra) = (t.style)(variant, scene.logical_size());
-            // Buttons retain intrinsic auto width even when blockified.
-            if t.source_tag == "button" || t.input_columns[variant].is_some() {
+            // Fit-content measures its own minimum from the button contents.
+            if (t.source_tag == "button" && layout.size.width != Dimension::fit_content()) || t.input_columns[variant].is_some() {
                 layout.item_is_compressible_replaced = true;
             }
             // @watch_style
