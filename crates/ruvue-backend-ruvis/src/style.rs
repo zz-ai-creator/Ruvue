@@ -3928,6 +3928,11 @@ impl Style {
                 &mut paints,
                 false,
             )?;
+            // A run with an explicit break policy needs a CSS paragraph
+            // baseline. Without it SkParagraph may split even a normal word.
+            if paints.iter().any(|run| (run.8).1.is_some()) {
+                style.paragraph.get_or_insert_with(Default::default);
+            }
             style.runs = paints;
         } else if node.tag == "text"
             && (style.italic || style.underline || style.strike || style.overline)
@@ -5082,6 +5087,17 @@ impl Style {
         }
         fx
     }
+    // Invisible zero-size fixed controls have neither painted area nor a
+    // pointer target. Keep them out of flow without inventing author offsets.
+    pub(crate) fn invisible_zero_box(&self) -> bool {
+        self.effects.opacity == Some(0.0)
+            && ["size.width", "size.height"].iter().all(|key| {
+                self.layout
+                    .get(*key)
+                    .is_some_and(|value| matches!(value.as_str(), "length(0.0)" | "length(0.)"))
+            })
+    }
+
     pub fn needs_scene_style(&self) -> bool {
         self.cursor.is_some()
             || self

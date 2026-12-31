@@ -169,7 +169,6 @@ fn selectstart_precedes_plain_text_selection_and_can_veto_it() {
     let tree = Rc::new(InputTree::default());
     let root = tree.mount(s.root(), None).unwrap();
     let leaf = tree.mount(a, Some(root)).unwrap();
-    tree.selectable_text(a, true);
     tree.install(&mut s);
     tree.observe_selection(&mut s, true);
     let log = Rc::new(RefCell::new(Vec::new()));
@@ -229,7 +228,6 @@ fn selectstart_precedes_plain_text_selection_and_can_veto_it() {
     assert!(!s.preview_pointer(sample(Start), 0, Default::default()));
     s.preview_pointer(sample(End), 0, Default::default());
     assert_eq!(log.take(), [Selectionchange, Kind::Mousedown]);
-    tree.selectable_text(a, false);
     s.set_selectable(a, false).unwrap();
     assert!(!s.preview_pointer(sample(Start), 0, Default::default()));
     assert_eq!(log.take(), [Kind::Mousedown]);
@@ -246,9 +244,12 @@ fn selectstart_does_not_follow_a_reused_physical_handle() {
     let tree = Rc::new(InputTree::default());
     let root = tree.mount(scene.root(), None).unwrap();
     let leaf = tree.mount(old, Some(root)).unwrap();
-    tree.selectable_text(old, true);
+    scene.set_selectable(old, true).unwrap();
     tree.install(&mut scene);
     assert_eq!(tree.rebind_handle(old, new), Some(leaf));
+    // The recycled physical handle belongs to a non-selectable replacement.
+    scene.set_selectable(old, false).unwrap();
+    scene.set_selectable(new, true).unwrap();
     let replacement = tree.mount(old, Some(root)).unwrap();
     let log = Rc::new(RefCell::new(Vec::new()));
     for kind in [Kind::Pointerdown, Kind::Selectstart] {

@@ -1435,7 +1435,20 @@ fn native_list_viewport() {
     assert_eq!(row(0)["id"], row(15)["id"]);
     assert_eq!(row(0)["key"], row(15)["key"]);
     assert_ne!(fast[19]["frame"], fast[20]["frame"]);
+    // Entering and leaving an automatic stacking context can reorder descendants.
     for entry in &fast[19..=20] {
+        assert!(entry["pixels"].as_u64().unwrap() > 0);
+        assert_eq!(entry["trace"]["collected"], 4005);
+    }
+    // In a persistent opacity layer both transitions must remain paint-only.
+    let app = fs::read_to_string(source.join("App.rv")).unwrap();
+    let stable = app.replace(".top { height:", ".top { opacity: 0.9; height:");
+    assert_ne!(stable, app);
+    fs::write(fixture.0.join("App.rv"), stable).unwrap();
+    let steps = serde_json::from_slice(&fs::read(source.join("test.json")).unwrap()).unwrap();
+    let painted = measure_collection(&fixture.0, steps, true);
+    assert_ne!(painted[19]["frame"], painted[20]["frame"]);
+    for entry in &painted[19..=20] {
         assert!(entry["pixels"].as_u64().unwrap() > 0);
         assert_eq!(entry["trace"]["collected"], 0);
         assert_eq!(entry["trace"]["layoutPasses"], 0);

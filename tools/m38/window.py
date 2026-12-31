@@ -246,6 +246,8 @@ if "--memory" in sys.argv:
     host = json.loads(subprocess.check_output(
         [cli, "test", fixed, "--scenario", here / "window.json", "--json"], env=public))
     assert host["ok"] and host["execution"] == "rust-view"
+    focus_steps = json.loads((here / "focus.json").read_text())
+    measure(host["executable"], dict(public, RUVUE_TEST_ROWS="100"), 1, focus_steps)
     frames = measure(host["executable"], dict(public, RUVUE_TEST_ROWS=str(n)), 1, actions)
     for frame in [frames[2], *frames[8::2]]:
         trace = frame["trace"]["worker"]["native"]

@@ -120,7 +120,7 @@ fn raw_edges() {
                     match c.event.data() {
                         Data::Pointer(p) if k == Kind::Pointerdown => {
                             assert_eq!(
-                                input.upgrade().unwrap().client_rect(box_el),
+                                input.upgrade().unwrap().client_rect(box_el, false),
                                 Some([0., 0., 64., 64.])
                             );
                             assert_eq!(p.client_x, 12.);
@@ -172,7 +172,7 @@ fn raw_edges() {
             tilt: None,
         };
         assert!(scene.preview_pointer(edge(12., ui::PointerPhase::Start), 0, mods));
-        assert_eq!(tree.client_rect(box_el), None);
+        assert_eq!(tree.client_rect(box_el, false), None);
         assert_eq!(scene.pointer_capture(u64::MAX), Some(h));
         assert!(!scene.preview_pointer(edge(120., ui::PointerPhase::Move), -1, mods));
         assert!(!scene.preview_pointer(edge(120., ui::PointerPhase::End), 0, mods));
@@ -403,7 +403,7 @@ fn editing_fixture() -> (ui::Scene, ui::Handle, Rc<InputTree>, Element) {
     t.install_editor(&mut s);
     s.render().unwrap();
     s.focus_preserving_modality(field).unwrap();
-    t.watch_change(el);
+    t.watch_change(el, false);
     t.sync_focus(&s);
     (s, field, t, el)
 }

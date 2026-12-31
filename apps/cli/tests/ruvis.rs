@@ -328,8 +328,8 @@ fn web_keyboard_and_pointer_routes() {
     let backend = root().join("crates/ruvue-backend-ruvis");
     let dir = backend.join("tests/fixtures/key-route");
     for engine in ["quickjs", "v8"] {
-        // The pinned renderer rejects anonymous separators. Keep the diagnostic
-        // covered independently of the successful menu navigation scenario.
+        // Exercise the same keyboard navigation with an anonymous separator.
+        // The named scenario below still verifies the Separator role.
         let temp = root()
             .join("target")
             .join(format!("menu-{}", std::process::id()));
@@ -340,8 +340,12 @@ fn web_keyboard_and_pointer_routes() {
             source.replace(r#" aria-label="Divider""#, ""),
         )
         .unwrap();
-        fs::copy(dir.join("menu.json"), temp.join("menu.json")).unwrap();
-        let rejected = cli(
+        let mut menu: serde_json::Value =
+            serde_json::from_slice(&fs::read(dir.join("menu.json")).unwrap()).unwrap();
+        assert_eq!(menu[4]["assertSemantics"]["label"], "Divider");
+        menu[4] = serde_json::json!({"assertHidden":"Divider"});
+        fs::write(temp.join("menu.json"), serde_json::to_vec(&menu).unwrap()).unwrap();
+        cli(
             &temp,
             &[
                 "test",
@@ -351,13 +355,7 @@ fn web_keyboard_and_pointer_routes() {
                 "--scenario",
                 "menu.json",
             ],
-            false,
-        );
-        assert!(
-            rejected["diagnostics"][0]["message"]
-                .as_str()
-                .unwrap()
-                .contains("Unnamed separator requires unnamed-separator=1")
+            true,
         );
         for (app, file) in [
             ("App.rv", "keys.json"),
@@ -954,7 +952,10 @@ fn emit_uses_the_selected_renderer_contract() {
             String::from_utf8_lossy(&legacy.stdout),
             String::from_utf8_lossy(&legacy.stderr)
         );
-        assert!(diagnostic.contains("Expected Ruvis 0.2.6"), "{diagnostic}");
+        assert!(
+            diagnostic.contains("Expected the pinned Ruvis source tree"),
+            "{diagnostic}"
+        );
     }
     fs::remove_dir_all(old).unwrap();
 }

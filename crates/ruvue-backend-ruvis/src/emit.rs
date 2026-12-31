@@ -1520,13 +1520,14 @@ impl StaticUi {
                     s.layout
                         .get("position")
                         .is_none_or(|p| p != "Position::Fixed")
-                        || [["inset.left", "inset.right"], ["inset.top", "inset.bottom"]]
-                            .iter()
-                            .any(|axis| {
-                                !axis
-                                    .iter()
-                                    .any(|&edge| s.layout.get(edge).is_some_and(|v| v != "auto()"))
-                            })
+                        || !s.invisible_zero_box()
+                            && [["inset.left", "inset.right"], ["inset.top", "inset.bottom"]]
+                                .iter()
+                                .any(|axis| {
+                                    !axis.iter().any(|&edge| {
+                                        s.layout.get(edge).is_some_and(|v| v != "auto()")
+                                    })
+                                })
                 }))
         {
             return Err((node.byte,"Fixed layout requires a non-root box with fixed positioning and explicit offsets on both axes in every state".into()));
@@ -1982,6 +1983,8 @@ mod reuse_tests {
         );
         assert!(!ui.rust().contains("Position::Fixed"));
         assert!(compile(".note{position:fixed;left:0}").is_err());
+        assert!(compile(".note{position:fixed;opacity:0;width:0;height:0}").is_ok());
+        assert!(compile(".note{position:fixed;opacity:0;width:1px;height:0}").is_err());
         assert!(
             compile(".note{position:fixed;top:0;left:0}.note:hover{position:absolute}").is_err()
         );

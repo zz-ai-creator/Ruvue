@@ -1,6 +1,8 @@
 // Center a newly focused control only along axes where it is clipped.
 // Preserve subsequent manual scrolling while the focus remains unchanged.
 if let Some(h)=scene.focused().filter(|h|Some(*h)!=previous_focus)
+    // Restoring a parked row is not a request to scroll it into view.
+    && !parked_before.as_ref().and_then(|key|self.mounted.get(key)).is_some_and(|m|m.handle==h)
     && let Some(m)=self.mounted.values().find(|m|m.handle==h)
     && let Some([mut x,mut y,w,height])=scene.scroll_layout_bounds(h).ok().flatten()
 {

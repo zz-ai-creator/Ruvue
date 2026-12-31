@@ -21,5 +21,10 @@
  {"assertVisible": "Row 0 value 2"},
  {"wheel": {"at": [30, 80], "deltaY": 480}},
  {"assertFocused": "Row 20 value 1"},
- {"assertVisible": "Row 20 value 1"}
+ {"assertVisible": "Row 20 value 1"},
+ {"wheel": {"at": [30, 80], "deltaY": 25.5}},
+ {"assertFocused": null},
+ {"assertVisible": "Row 30 value 0"},
+ {"wheel": {"at": [30, 80], "deltaY": -25.5}},
+ {"assertFocused": "Row 20 value 1"}
 ]

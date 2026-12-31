@@ -707,7 +707,7 @@ impl RendererFeatures {
         }
         if self.scroll_navigation {
             source = Cow::Owned(source
-                .replace("// @scroll_navigation_start", "let previous_focus=self.interaction.and_then(|i|i.focus); scene.set_scroll_navigation(true);")
+                .replace("// @scroll_navigation_start", "let previous_focus=self.interaction.and_then(|i|i.focus); let parked_before=self.parked_focus.as_ref().map(|(k,_)|k.clone()); scene.set_scroll_navigation(true);")
                 .replace("// @scroll_navigation_refresh", "if self.interaction.and_then(|i|i.focus)!=scene.focused(){return true;}")
                 .replace("// @scroll_navigation_end", include_str!("emit/focus_scroll.inc"))
                 .replace("/* @inspect_layout */layout_bounds", "scroll_layout_bounds"));
@@ -1592,10 +1592,13 @@ fn element_blur_host(source: &str) -> String {
             && let Some((key, m)) = old.iter().find(|(_,m)| m.handle == focus)
             && !keep.contains(key)
             && !desired.iter().any(|d| &d.key == key && d.generation == m.generation)
-            && !self.parked_focus.as_ref().is_some_and(|(k,_)| k == key)
         {
+            // Parked rows still exist logically. Clear native focus before
+            // removal to prevent Ruvis from focusing a surviving neighbour.
             scene.blur_if_focused(focus).map_err(|e|format!("Detach focus: {e:?}"))?;
-            // @detach_origin
+            if !self.parked_focus.as_ref().is_some_and(|(k,_)| k == key) {
+                // @detach_origin
+            }
         }"#,
         )
         .replace(
