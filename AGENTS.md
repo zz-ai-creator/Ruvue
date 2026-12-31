@@ -2,6 +2,11 @@
 
 This file governs work on the Ruvue framework, its tooling, documentation and examples. For application development, start with the app's own `AGENTS.md` and [application workflow](docs/guide/workflow.md). The CLI copies [starter-agents.md](apps/cli/src/starter-agents.md) into new projects.
 
+## Local Cargo builds
+
+- Use standard Cargo commands from the workspace root. Optional local RuCache installations share dependency artifacts across worktrees of the same repository and isolate workspace builds by source fingerprint. Keep machine paths and cache setup outside the repository.
+- Preserve explicit target directories, host provenance and isolated CI/release checks. A cache hit never replaces testing. With RuCache, use `RU_CACHE_TRACE=1` to inspect routing or `RU_CACHE=off` to bypass it.
+
 ## Scope and feature freeze
 
 - Keep changes inside Ruvue. Leave Ruvis and consumer repositories unchanged. Public behavior stays frozen after integration until an explicit project decision lifts the freeze.
