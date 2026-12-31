@@ -10,6 +10,7 @@ env:
   PYTHONUTF8: '1'
   RUVUE_VISUAL_PROFILE: windows-warp-v1
   RUVUE_CI_CHROME: hosted
+  RUVUE_PIN: sha256:5320e7436bd4872a6bbfc348955e2737390a4fb4eec012e748db128b33c5d277
 jobs:
   collect:
     runs-on: windows-2025
@@ -17,17 +18,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
+      - uses: ./.github/actions/desktop
       - run: |
-          "RUVIS_PATH=$((Resolve-Path vendor/ruvis).Path)" >> $env:GITHUB_ENV
           "RUVUE_DEV_ROOT=$PWD" >> $env:GITHUB_ENV
           New-Item -ItemType Directory -Force target/css-seal
-          python -m pip install pillow playwright psutil
       - run: cargo build --locked -p ruvue-cli
       - run: python -c "import sys,runpy;sys.path.insert(0,'tools');runpy.run_path('tools/css-seal.py')['fixtures']()"
       - shell: python
@@ -36,6 +30,13 @@ jobs:
           from pathlib import Path
           sys.path.insert(0,"tools/css-compat/batch")
           import run
+          import subprocess
+          def checked(*args, **kwargs):
+              result = execute(*args, **kwargs)
+              if result.returncode: print((result.stdout or "")[-2500:],(result.stderr or "")[-1000:])
+              return result
+          execute = subprocess.run
+          subprocess.run = checked
           original = run.check_output
           errors=[]
           def inspect(name, work, paints, report, mode):
