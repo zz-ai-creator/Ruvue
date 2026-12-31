@@ -15,6 +15,7 @@ pub struct Config {
     pub components: Map<String>,
     pub styles: Map<String>,
     pub images: Map<String>,
+    pub fonts: Map<String>,
     pub assets: Assets,
     pub alias: Map<String>,
     pub runtime: Runtime,
@@ -103,7 +104,8 @@ pub fn field<'a>(v: &'a Value, k: &str) -> Result<&'a str> {
 }
 fn local_paths(root: &Path, config: &Config) -> PackagePaths {
     let mut paths = PackagePaths::new(root.to_owned());
-    paths.assets = root.join(&config.assets.root);
+    let assets = root.join(&config.assets.root);
+    paths.assets = assets.canonicalize().unwrap_or(assets);
     paths.mode = config.assets.mode.clone();
     paths.aliases.extend(
         config
@@ -160,6 +162,7 @@ fn package_from_config(
         && config.components.is_empty()
         && config.styles.is_empty()
         && config.images.is_empty()
+        && config.fonts.is_empty()
     {
         return Err(format!("{} requires an entry or public exports", root.display()).into());
     }
@@ -219,6 +222,7 @@ fn package_from_config(
     for (kind, map) in [
         (ResourceKind::Style, &config.styles),
         (ResourceKind::Image, &config.images),
+        (ResourceKind::Font, &config.fonts),
     ] {
         for (key, name) in map {
             let file = inside(&root, &root.join(name))?;
@@ -252,6 +256,22 @@ fn package_from_config(
 }
 pub fn link_exports(packages: &mut Map<Package>) -> Result<()> {
     for pkg in packages.values() {
+        for name in pkg
+            .config
+            .styles
+            .values()
+            .chain(pkg.config.images.values())
+            .chain(pkg.config.fonts.values())
+        {
+            let file = inside(&pkg.root, &pkg.root.join(name))?;
+            if packages.values().any(|p| {
+                p.root != pkg.root && p.root.starts_with(&pkg.root) && file.starts_with(&p.root)
+            }) {
+                return Err(
+                    format!("Resource export crosses a package boundary in {}", pkg.name).into(),
+                );
+            }
+        }
         for file in pkg.exports.values() {
             if packages.values().any(|p| {
                 p.root != pkg.root && p.root.starts_with(&pkg.root) && file.starts_with(&p.root)
@@ -330,6 +350,7 @@ impl Project {
             for (kind, map) in [
                 (ResourceKind::Style, &p.config.styles),
                 (ResourceKind::Image, &p.config.images),
+                (ResourceKind::Font, &p.config.fonts),
             ] {
                 paths.exports.insert(
                     kind,
@@ -381,6 +402,13 @@ impl Project {
                 } else {
                     format!("{}@{}/", p.name, p.version)
                 };
+                if self.packages.values().any(|other| {
+                    other.root != p.root
+                        && other.root.starts_with(&p.root)
+                        && (other.root.starts_with(&base) || base.starts_with(&other.root))
+                }) {
+                    return Err(format!("Asset root crosses package boundary in {}", p.name).into());
+                }
                 collect(p, &namespace, &base, &base, &mut out)?;
             } else if p.config.assets.root != "assets" && p.config.assets.mode != "external" {
                 return Err(format!("Missing assets directory {}", dir.display()).into());
@@ -406,7 +434,13 @@ impl Project {
         let pkg = self.package();
         let mut files = BTreeSet::new();
         let resolver = self.resolver();
-        files.extend(pkg.config.images.values().map(|name| pkg.root.join(name)));
+        files.extend(
+            pkg.config
+                .images
+                .values()
+                .chain(pkg.config.fonts.values())
+                .map(|name| pkg.root.join(name)),
+        );
         for name in pkg.config.styles.values() {
             let file = pkg.root.join(name);
             let dependencies = ruvue_compiler::stylesheet_dependencies(&file, &resolver)
@@ -471,6 +505,7 @@ impl Project {
 }
 #[derive(Serialize)]
 pub struct Asset {
+    pub kind: &'static str,
     pub key: String,
     pub path: PathBuf,
     pub mode: String,
@@ -492,7 +527,8 @@ fn collect(pkg: &Package, id: &str, root: &Path, dir: &Path, out: &mut Vec<Asset
             let mut hash = Sha256::new();
             std::io::copy(&mut fs::File::open(&path)?, &mut hash)?;
             out.push(Asset {
-                key: format!("{id}@assets/{rel}"),
+                key: ruvue_compiler::asset_key(id, &rel),
+                kind: ruvue_compiler::asset_kind(&path),
                 path,
                 mode: pkg.config.assets.mode.clone(),
                 sha256: format!("{:x}", hash.finalize()),
@@ -519,6 +555,7 @@ impl Project {
                     .styles
                     .values()
                     .chain(p.config.images.values())
+                    .chain(p.config.fonts.values())
                     .map(|f| p.root.join(f)),
             );
             let dir = p.root.join(&p.config.assets.root);

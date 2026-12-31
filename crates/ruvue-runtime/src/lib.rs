@@ -38,6 +38,7 @@ pub mod web {
         ScrollOptions, SelectionDirection, TextMetrics, UnsupportedSelector, WebError, Window,
     };
     pub use crate::events::{AbortController, AbortSignal, DomException};
+    pub use ruvue_web::{TypeError, Url, UrlSearchParams};
 }
 /// Desktop presentation and necessary interaction.
 pub mod electron {

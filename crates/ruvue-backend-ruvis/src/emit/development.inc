@@ -261,9 +261,11 @@ fn template(node:&rvui::Node,block:std::rc::Rc<TemplateBlock>)->Template{
         for (name,(key,path)) in &image.paths {
             let key=key.clone();
             let path=path.clone();
+            let resource_key=key.clone();
             let load: std::sync::Arc<dyn Fn() -> ImageBytes + Send + Sync> =
                 std::sync::Arc::new(move || {
-                    std::fs::read(&path)
+                    let Some(path)=&path else{return ruvue_runtime::images::external_image(&resource_key)};
+                    std::fs::read(path)
                         .map(std::borrow::Cow::Owned)
                         .map_err(|e| e.to_string())
                 });

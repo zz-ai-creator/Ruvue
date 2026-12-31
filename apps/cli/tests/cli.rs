@@ -483,6 +483,21 @@ fn package_default_scenario_does_not_conflict_with_matrix() {
 }
 
 #[test]
+fn font_only_package_and_typed_assets() {
+    let root = fixture("font-export");
+    package(&root, "faces", "fonts={'Brand.ttf'='assets/Brand.ttf'}", "");
+    let dir = root.join("faces");
+    fs::remove_file(dir.join("src/App.rv")).unwrap();
+    fs::create_dir_all(dir.join("assets")).unwrap();
+    fs::write(dir.join("assets/Brand.ttf"), b"fixture").unwrap();
+    assert_eq!(cli(&dir, &["check", "--fast"], true)["library"], true);
+    let assets = cli(&dir, &["inspect", "assets"], true);
+    assert_eq!(assets["assets"][0]["kind"], "font");
+    assert_eq!(assets["assets"][0]["key"], "@assets/Brand.ttf");
+    fs::remove_dir_all(root).unwrap();
+}
+
+#[test]
 fn workspace_resolves_only_public_components_and_tracks_resources() {
     let root = fixture("source");
     fs::write(

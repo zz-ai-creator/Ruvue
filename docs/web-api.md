@@ -3,6 +3,19 @@
 [简体中文](web-api.zh-CN.md) · [Docs](README.md) · [Host examples](guide/native-host.md)
 Use `ruvue api --json` for the full inventory. Look up a member with `ruvue api Element.getBoundingClientRect --json`. Check its Rust binding, support level and timing before using it.
 
+## URL and query parameters
+
+Url parses addresses without file or network access. Use None for an omitted base. The constructor returns Result, parse returns Option and can_parse returns bool. search_params returns a live object. UrlSearchParams::new accepts a form-encoded string. Record and sequence constructors and iterators are outside the supported subset. The query below illustrates URL mutation only. Package resource references reject queries and fragments.
+
+Use asset:///icons/logo.svg or /assets/icons/logo.svg for an image relative to the current package asset root. An authority such as icons in asset://icons/logo.svg is rejected. Font manifests recognize TTF and OTF. FontFace::new still takes application bytes.
+
+~~~rust
+let url = ruvue::web::Url::new("../logo.svg", Some("asset:///icons/ui/"))?;
+let params = url.search_params();
+params.append("label", "a b");
+assert_eq!(url.href(), "asset:///icons/logo.svg?label=a+b");
+~~~
+
 ## Document fonts
 
 Supply owned application bytes in an ordinary task. Use `font-family: BrandText` in CSS and `doc.fonts().delete(&face)?` to unregister. Membership uses object identity, preserved by cloning. Registration is acknowledged on the UI thread. Layout updates at the next presentation. Synchronous listeners can call `has` but mutations return `FontMutationDuringDispatch`.

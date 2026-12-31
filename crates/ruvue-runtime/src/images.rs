@@ -1,3 +1,6 @@
+#[doc(hidden)]
+pub use ruvue_web::resource::{asset_name, external_image_url};
+
 /// Application-supplied resource transport. Runs on the image worker.
 /// The application owns scheme policy, size limits, timeouts and redirects.
 pub trait ImageLoader: Send + Sync + 'static {

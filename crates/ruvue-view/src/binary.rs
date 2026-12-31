@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 pub const FORMAT: usize = 12;
-pub const IR_VERSION: u32 = 46;
+pub const IR_VERSION: u32 = 47;
 
 pub fn format_name() -> String {
     format!("rvui-binary-v{FORMAT}")
@@ -99,7 +99,7 @@ pub struct Node<B = Bindings> {
 #[derive(Serialize, Deserialize)]
 pub struct Image {
     pub literal: Option<String>,
-    pub paths: BTreeMap<String, (String, String)>,
+    pub paths: BTreeMap<String, (String, Option<String>)>,
 }
 #[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(transparent)]

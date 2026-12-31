@@ -314,7 +314,7 @@ impl Commands for Project {
                 entries.push(entry);
             }
             return Ok(
-                json!({"ok":true,"package":alias,"version":p.version,"exports":entries,"styles":p.config.styles.keys().collect::<Vec<_>>(),"images":p.config.images.keys().collect::<Vec<_>>() }),
+                json!({"ok":true,"package":alias,"version":p.version,"exports":entries,"styles":p.config.styles.keys().collect::<Vec<_>>(),"fonts":p.config.fonts.keys().collect::<Vec<_>>(),"images":p.config.images.keys().collect::<Vec<_>>() }),
             );
         }
         if base.command == "inspect"

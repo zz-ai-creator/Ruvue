@@ -151,7 +151,11 @@ pub(super) fn export() -> Result<()> {
         return Err("Component packages require package.links".into());
     }
     let pkg = project.package();
-    if pkg.exports.is_empty() && pkg.config.styles.is_empty() && pkg.config.images.is_empty() {
+    if pkg.exports.is_empty()
+        && pkg.config.styles.is_empty()
+        && pkg.config.images.is_empty()
+        && pkg.config.fonts.is_empty()
+    {
         return Err("Missing public component exports".into());
     }
     for file in project.inputs() {

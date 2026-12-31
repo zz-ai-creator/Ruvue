@@ -439,7 +439,7 @@ dependencies = [
  "regex",
  "rustc-hash",
  "shlex",
- "syn 2.0.119",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -2451,6 +2451,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "parsec-url"
+version = "0.4.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "43a8d8bcd2d45436f2288fcf2ebf62b2ba7ff9db61452b92abf91eaba08f0a04"
+
+[[package]]
 name = "percent-encoding"
 version = "2.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3125,7 +3131,10 @@ dependencies = [
 name = "ruvue-web"
 version = "0.2.2"
 dependencies = [
+ "parsec-url",
+ "percent-encoding",
  "serde",
+ "serde_json",
 ]
 
 [[package]]

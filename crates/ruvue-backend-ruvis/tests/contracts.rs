@@ -2577,6 +2577,25 @@ fn image_sources_are_package_scoped_and_checked_before_generation() {
         "mark.svg",
         r#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="20"/>"#,
     );
+    fs::create_dir_all(project.0.join("assets")).unwrap();
+    fs::copy(project.0.join("mark.svg"), project.0.join("assets/a b.svg")).unwrap();
+    for uri in ["asset:///a%20b.svg", "/assets/a%20b.svg", "@assets/a b.svg"] {
+        let program = compile(&format!(r#"src="{uri}" alt="Mark""#)).unwrap();
+        assert!(
+            program
+                .sources
+                .contains(&project.0.join("assets/a b.svg").canonicalize().unwrap())
+        );
+    }
+    for uri in [
+        "asset://host/a.svg",
+        "asset:///../mark.svg",
+        "asset:///%2e%2e/mark.svg",
+        "file:///mark.svg",
+        "C://mark.svg",
+    ] {
+        assert!(compile(&format!(r#"src="{uri}" alt="Mark""#)).is_err());
+    }
     let program = compile(r#"src="./mark.svg" alt="Mark" width="20px""#).unwrap();
     assert!(
         program
@@ -2773,11 +2792,31 @@ fn resolver_applies_the_same_boundaries_to_every_file_kind() {
         (ResourceKind::Component, "ruvue"),
         (ResourceKind::Style, "css"),
         (ResourceKind::Image, "svg"),
+        (ResourceKind::Font, "ttf"),
+        (ResourceKind::Font, "otf"),
     ] {
         for (prefix, dir) in [("@", "src"), ("@assets", "assets"), ("ui", "shared")] {
             let name = format!("file.{ext}");
             let file = root.join(dir).join(&name);
             fs::write(&file, "").unwrap();
+            if dir == "assets" {
+                for uri in [format!("asset:///{name}"), format!("/assets/{name}")] {
+                    let resolved = resolver.resolve(&root, kind, &uri);
+                    if matches!(kind, ResourceKind::Image | ResourceKind::Font) {
+                        let target = resolved.unwrap();
+                        assert_eq!(
+                            resolver
+                                .package(&target)
+                                .unwrap()
+                                .resource_key(&target)
+                                .unwrap(),
+                            format!("@assets/{name}")
+                        );
+                    } else {
+                        assert!(resolved.is_err())
+                    }
+                }
+            }
             for path in [format!("{prefix}/{name}"), format!("./{dir}/{name}")] {
                 assert_eq!(resolver.resolve(&root, kind, &path).unwrap(), file);
             }

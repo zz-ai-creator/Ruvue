@@ -1699,6 +1699,131 @@
     "ResizeObserver",
     "partial"
   ],
+  "URL": [
+    "url",
+    "URL",
+    "partial"
+  ],
+  "URL.canParse": [
+    "url",
+    "URL",
+    "partial"
+  ],
+  "URL.hash": [
+    "url",
+    "URL",
+    "partial"
+  ],
+  "URL.host": [
+    "url",
+    "URL",
+    "partial"
+  ],
+  "URL.hostname": [
+    "url",
+    "URL",
+    "partial"
+  ],
+  "URL.href": [
+    "url",
+    "URL",
+    "partial"
+  ],
+  "URL.origin": [
+    "url",
+    "URL",
+    "partial"
+  ],
+  "URL.parse": [
+    "url",
+    "URL",
+    "partial"
+  ],
+  "URL.password": [
+    "url",
+    "URL",
+    "partial"
+  ],
+  "URL.pathname": [
+    "url",
+    "URL",
+    "partial"
+  ],
+  "URL.port": [
+    "url",
+    "URL",
+    "partial"
+  ],
+  "URL.protocol": [
+    "url",
+    "URL",
+    "partial"
+  ],
+  "URL.search": [
+    "url",
+    "URL",
+    "partial"
+  ],
+  "URL.searchParams": [
+    "url",
+    "URL",
+    "partial"
+  ],
+  "URL.toJSON": [
+    "url",
+    "URL",
+    "partial"
+  ],
+  "URL.username": [
+    "url",
+    "URL",
+    "partial"
+  ],
+  "URLSearchParams": [
+    "url",
+    "URLSearchParams",
+    "partial"
+  ],
+  "URLSearchParams.append": [
+    "url",
+    "URLSearchParams",
+    "partial"
+  ],
+  "URLSearchParams.delete": [
+    "url",
+    "URLSearchParams",
+    "partial"
+  ],
+  "URLSearchParams.get": [
+    "url",
+    "URLSearchParams",
+    "partial"
+  ],
+  "URLSearchParams.getAll": [
+    "url",
+    "URLSearchParams",
+    "partial"
+  ],
+  "URLSearchParams.has": [
+    "url",
+    "URLSearchParams",
+    "partial"
+  ],
+  "URLSearchParams.set": [
+    "url",
+    "URLSearchParams",
+    "partial"
+  ],
+  "URLSearchParams.size": [
+    "url",
+    "URLSearchParams",
+    "partial"
+  ],
+  "URLSearchParams.sort": [
+    "url",
+    "URLSearchParams",
+    "partial"
+  ],
   "Window.cancelAnimationFrame": [
     "html",
     "AnimationFrameProvider",

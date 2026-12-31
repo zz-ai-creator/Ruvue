@@ -211,6 +211,12 @@ fn execute_one(o: &Options, pool: Option<&mut OfflinePool>) -> Result<Value> {
             code.insert_str(0, "#![cfg_attr(windows, windows_subsystem=\"windows\")]\n");
         }
         if rust {
+            if compiled
+                && assets.iter().any(|a| a.mode == "copy")
+                && let Some(project) = &o.project
+            {
+                project.decorate(&mut code, &assets, false)?;
+            }
             return Ok(code);
         }
         if let Some(project) = &o.project {
@@ -1006,7 +1012,7 @@ fn static_desktop_host(program: &Program, renderer: &str) -> String {
 
 fn host_tail(p: &Program, offline: bool, probe: bool, shared: bool) -> String {
     let mut out = String::new();
-    out.push_str("fn external_image(_: &str) -> Result<std::borrow::Cow<'static,[u8]>,String>{Err(String::from(\"No external image loader\"))}\n");
+
     if offline {
         if !shared {
             let tags: Vec<_> = p.ui.nodes().iter().map(|n| n.primitive.as_str()).collect();
@@ -1661,7 +1667,7 @@ ruvis={{path={},{defaults}features={feature_list}}}
         let resources = serde_json::to_string_pretty(
             &assets
                 .iter()
-                .map(|a| json!({"key":a.key,"mode":a.mode,"sha256":a.sha256}))
+                .map(|a| json!({"key":a.key,"kind":a.kind,"mode":a.mode,"sha256":a.sha256}))
                 .collect::<Vec<_>>(),
         )?;
         let index = host.join("resources.json");

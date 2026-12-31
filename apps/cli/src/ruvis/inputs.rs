@@ -9,7 +9,7 @@ use std::{
 
 fn kind(path: &Path) -> Option<ResourceKind> {
     use ResourceKind::*;
-    [Component, Native, Style, Image]
+    [Component, Native, Style, Image, Font]
         .into_iter()
         .find(|kind| kind.accepts(path))
 }
@@ -93,6 +93,7 @@ impl Inputs {
                     Some(Style) => "style",
                     Some(Component) => "component",
                     Some(Image) => "image",
+                    Some(Font) => "font",
                     Some(Native) => {
                         changes.reset = true;
                         "native"

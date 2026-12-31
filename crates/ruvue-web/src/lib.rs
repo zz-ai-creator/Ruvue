@@ -1,6 +1,10 @@
 //! Host-independent DOM events, Web geometry and selector matching for Ruvue.
 pub mod events;
 mod geometry;
+#[doc(hidden)]
+pub mod resource;
+mod urls;
+pub use urls::{TypeError, Url, UrlSearchParams};
 pub mod range;
 mod selectors;
 

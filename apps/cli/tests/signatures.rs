@@ -160,7 +160,9 @@ fn generated_signatures_match_rust() {
                 | "FontFaceSet::add"
                 | "FontFaceSet::has"
                 | "FontFaceSet::delete"
-        ) || k.starts_with("BrowserWindow::")
+        ) || k.starts_with("Url::")
+            || k.starts_with("UrlSearchParams::")
+            || k.starts_with("BrowserWindow::")
             || k.starts_with("ScrollOptions::")
             || k.starts_with("ScrollIntoViewOptions::")
             || v.get("variants").is_some()
@@ -223,6 +225,25 @@ fn api(args: &[&str], success: bool) -> Value {
 
 #[test]
 fn deny_unreleased_unknown_and_unreviewed_calls() {
+    for (name, args) in [
+        ("web.URL", r#"["asset:///a",null]"#),
+        ("web.URL.href", "[]"),
+        ("web.URL.href", r#"["https://example.org/"]"#),
+        ("web.URLSearchParams.has", r#"["q",null]"#),
+    ] {
+        assert_eq!(api(&[name, "--arguments", args], true)["decision"], "allow");
+    }
+    for (name, args) in [
+        ("web.URL.origin", r#"["x"]"#),
+        ("web.URL.href", "[true]"),
+        ("web.URLSearchParams", "[{}]"),
+    ] {
+        api(&[name, "--arguments", args], false);
+    }
+    for field in ["web.URL.href.value", "web.URL.search.value"] {
+        assert_eq!(api(&[field], true)["role"], "rustSetter");
+    }
+    api(&["web.URL.origin.value"], false);
     let all = api(&["native"], true);
     let base = api(&[], true);
     assert_eq!(base["liteContract"], all["liteContract"]);
@@ -231,7 +252,7 @@ fn deny_unreleased_unknown_and_unreviewed_calls() {
             .as_array()
             .unwrap()
             .len(),
-        20
+        45
     );
     for member in base["liteContract"]["allowedMembers"].as_array().unwrap() {
         let result = api(&[member.as_str().unwrap()], true);
@@ -284,6 +305,7 @@ fn deny_unreleased_unknown_and_unreviewed_calls() {
         "native.Clipboard.readText",
         "native.Element.blur",
         "native.Element.scrollTo.options.other",
+        "web.URL.createObjectURL",
         "web.FontFaceSet.ready",
         "native.Element.scrollTo.options.behavior",
         "native.Element.scrollTo.",

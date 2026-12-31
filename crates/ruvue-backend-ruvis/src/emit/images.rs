@@ -7,7 +7,7 @@ use ruvue_compiler::ResourceKind;
 pub(super) struct Source {
     pub(super) literal: Option<String>,
     #[serde(skip)]
-    pub(super) paths: BTreeMap<String, (String, PathBuf)>,
+    pub(super) paths: BTreeMap<String, (String, Option<PathBuf>)>,
     #[serde(skip)]
     entries: BTreeMap<String, (String, String)>,
 }
@@ -56,27 +56,23 @@ pub(super) fn source(
     let mut add = |name: String| -> Result<(), String> {
         let path = resolver.resolve(dir, ResourceKind::Image, &name)?;
         let scope = resolver.package(&path)?;
-        let id = format!("{}{}", scope.namespace, relative(&scope.root, &path)?);
-        let expr = if path.starts_with(&scope.assets) && scope.mode != "embed" {
-            let key = format!(
-                "{}@assets/{}",
-                scope.namespace,
-                relative(&scope.assets, &path)?
-            );
+        let id = scope.resource_key(&path)?;
+        let packaged = path.starts_with(&scope.assets);
+        let external = packaged && scope.mode == "external";
+        let expr = if packaged && scope.mode != "embed" {
+            let key = &id;
             if scope.mode == "copy" {
                 format!("ruvue_asset({key:?}).ok_or_else(||String::from(\"Missing copied image\"))")
             } else {
-                format!("external_image({key:?})")
+                format!("ruvue_runtime::images::external_image({key:?})")
             }
         } else {
             format!("Ok(std::borrow::Cow::Borrowed(&include_bytes!({path:?})[..]))")
         };
-        if !expr.starts_with("external_image(") {
-            result
-                .paths
-                .insert(name.clone(), (id.clone(), path.clone()));
-        }
-        inputs.insert(path);
+        inputs.insert(path.clone());
+        result
+            .paths
+            .insert(name.clone(), (id.clone(), (!external).then_some(path)));
         result.entries.insert(name, (id, expr));
         Ok(())
     };
@@ -84,8 +80,8 @@ pub(super) fn source(
         if name.is_empty() || name.contains(['\\', '\0']) {
             return Err("Expected an image source".into());
         }
-        if !name.contains("://") || name.to_ascii_lowercase().starts_with("file:") {
-            add(name.into())?;
+        if !ruvue_compiler::external_image_url(name) {
+            add(ruvue_compiler::asset_name(name)?.into_owned())?;
         }
     } else {
         // Resolve every possible runtime key through the same package boundary.

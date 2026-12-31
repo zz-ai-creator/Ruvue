@@ -24,7 +24,77 @@ pub(super) fn enum_names(name: &str) -> Value {
     )
 }
 
+fn url_record(key: &str) -> Option<Value> {
+    let (owner, member) = key.split_once('.').unwrap_or((key, "new"));
+    let owner = match owner {
+        "URL" => "Url",
+        "URLSearchParams" => "UrlSearchParams",
+        _ => return None,
+    };
+    let member = match member {
+        "canParse" => "can_parse",
+        "searchParams" => "search_params",
+        "toJSON" => "to_json",
+        "getAll" => "get_all",
+        name => name,
+    };
+    let mut record = json!({"rust":format!("{owner}::{member}"),"level":"partial","timing":"synchronous, no I/O","limitations":"Rust strings are Unicode scalar values. Use explicit null for Option::None. URLSearchParams accepts the string initializer only; use an empty string for empty parameters."});
+    let setter = format!("{owner}::set_{member}");
+    if RUST.get(&setter).is_some() {
+        record["rustSetter"] = setter.into();
+    }
+    Some(record)
+}
+
 fn semantics(key: &str) -> Option<Value> {
+    if INDEX[key][0] == "url" {
+        let (effect, failure) = match key {
+            "URL" => (
+                "parse URL and optional base",
+                "TypeError on invalid base or URL",
+            ),
+            "URL.href" => (
+                "serialize or replace URL and refresh parameters",
+                "TypeError leaves URL unchanged",
+            ),
+            "URL.parse" => ("parse URL and optional base", "None on failure"),
+            "URL.canParse" => (
+                "check parseability independently of resource access",
+                "false on failure",
+            ),
+            "URL.searchParams" => (
+                "same live object; changes update search and href",
+                "read-only reference",
+            ),
+            "URLSearchParams" => (
+                "parse form-urlencoded string, strip one initial question mark",
+                "sequence and record initializers not exposed",
+            ),
+            "URLSearchParams.sort" => (
+                "stable sort by UTF-16 code units and update query",
+                "infallible",
+            ),
+            "URLSearchParams.get" => ("first value by name", "None if absent"),
+            "URLSearchParams.getAll" => ("values in insertion order", "empty if absent"),
+            "URLSearchParams.has" | "URLSearchParams.delete" => (
+                "match name and optional exact value; delete updates query",
+                "absent is not an error",
+            ),
+            "URLSearchParams.set" => (
+                "replace first, remove duplicates or append; update query",
+                "infallible",
+            ),
+            "URLSearchParams.append" => ("append pair and update query", "infallible"),
+            "URLSearchParams.size" => ("count pairs including duplicates", "read only"),
+            _ => (
+                "WHATWG URL component or serialization; setters follow component state machine",
+                "no resource lookup or authorization",
+            ),
+        };
+        return Some(
+            json!({"effect":effect,"failure":failure,"host":"Rust value","lifetime":"shared object"}),
+        );
+    }
     let (effect, errors) = match key {
         "Document.fonts" => (
             "live document-local application font set",
@@ -172,8 +242,8 @@ fn native(key: &str, record: &Value) -> Value {
     }
     let behavior = semantics(key);
     let reviewed = behavior.is_some()
-        && variants.len() == 1
-        && variants[0]["parameters"].is_array()
+        && (variants.len() == 1 || (INDEX[key][0] == "url" && variants.len() == 2))
+        && variants.iter().all(|v| v["parameters"].is_array())
         && INDEX[key][2] == "partial"
         && record["level"] == "partial";
     json!({"overloads":variants,"behavior":behavior,"reviewed":reviewed,
@@ -196,6 +266,7 @@ fn validate(p: &Value, v: &Value, path: &str) -> std::result::Result<(), String>
         return Ok(());
     }
     let valid = match ty {
+        "Option<&str>" => v.is_null() || v.is_string(),
         "String" if p.get("syntax").is_some() => {
             v.as_str().is_some_and(ruvue_web::valid_font_family)
         }
@@ -336,7 +407,9 @@ pub(super) fn query(name: Option<&str>, args: Option<&str>, api: &Value) -> Resu
         out["auditStatus"] = meta[2].clone();
         out["member"] = key.as_str().into();
         reject = "unreleased or excluded member";
-        let record = if desktop {
+        let record = if module == "url" && profile == "web" {
+            url_record(key)
+        } else if desktop {
             match key.as_str() {
                 "BrowserWindow.setTitle" => Some("BrowserWindow::set_title"),
                 "BrowserWindow.setFullScreen" => Some("BrowserWindow::set_full_screen"),
@@ -360,9 +433,28 @@ pub(super) fn query(name: Option<&str>, args: Option<&str>, api: &Value) -> Resu
                 let parts = &path[key.len() + 1..];
                 let mut split = parts.split('.');
                 let top = split.next().unwrap();
-                let mut current = sig["parameters"]
+                let mut candidates = desc["overloads"]
                     .as_array()
-                    .and_then(|ps| ps.iter().find(|p| p["name"] == top));
+                    .unwrap()
+                    .iter()
+                    .filter_map(|s| {
+                        s["parameters"]
+                            .as_array()?
+                            .iter()
+                            .find(|p| p["name"] == top)
+                            .map(|param| (s, param))
+                    });
+                let Some((binding, param)) = candidates.next() else {
+                    out["reason"] = "unknown parameter".into();
+                    return Ok(out);
+                };
+                if candidates.next().is_some() {
+                    out["reason"] = "ambiguous parameter".into();
+                    return Ok(out);
+                }
+                out["binding"] = binding["binding"].clone();
+                out["role"] = binding["role"].clone();
+                let mut current = Some(param);
                 for field in split {
                     current = current.and_then(|p| p["fields"].get(field));
                 }
@@ -384,8 +476,17 @@ pub(super) fn query(name: Option<&str>, args: Option<&str>, api: &Value) -> Resu
                     .contains(&json!(format!("{profile}.{key}")));
             if (profile == "native" || declared) && desc["reviewed"] == true {
                 if let Some(args) = args {
-                    match check(sig, args) {
+                    let selected = if module == "url"
+                        && desc["overloads"].as_array().unwrap().len() == 2
+                        && serde_json::from_str::<Vec<Strict>>(args).is_ok_and(|a| !a.is_empty())
+                    {
+                        &desc["overloads"][1]
+                    } else {
+                        sig
+                    };
+                    match check(selected, args) {
                         Ok(()) => {
+                            out["binding"] = selected["binding"].clone();
                             out["decision"] = "allow".into();
                             out["ok"] = true.into();
                             return Ok(out);

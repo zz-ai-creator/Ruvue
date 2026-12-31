@@ -12,6 +12,7 @@ pub enum ResourceKind {
     Native,
     Style,
     Image,
+    Font,
 }
 impl ResourceKind {
     pub fn accepts(self, path: &Path) -> bool {
@@ -23,6 +24,7 @@ impl ResourceKind {
             Self::Component => matches!(ext, "rv" | "vue" | "ruvue"),
             Self::Native => ext == "rs",
             Self::Style => ext == "css",
+            Self::Font => matches!(ext.to_ascii_lowercase().as_str(), "ttf" | "otf"),
             Self::Image => matches!(
                 ext.to_ascii_lowercase().as_str(),
                 "png" | "svg" | "jpg" | "jpeg" | "webp"
@@ -43,7 +45,46 @@ pub struct PackagePaths {
     pub rust_names: BTreeMap<String, String>,
     pub exports: BTreeMap<ResourceKind, BTreeMap<String, PathBuf>>,
 }
+/// Stable within the owning package, independent of the delivery mode.
+pub fn asset_key(namespace: &str, relative: &str) -> String {
+    format!("{namespace}@assets/{relative}")
+}
+
+pub fn asset_kind(path: &Path) -> &'static str {
+    if ResourceKind::Font.accepts(path) {
+        "font"
+    } else if path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("svg"))
+    {
+        "svg"
+    } else if ResourceKind::Image.accepts(path) {
+        "image"
+    } else {
+        "other"
+    }
+}
+
 impl PackagePaths {
+    pub fn resource_key(&self, path: &Path) -> Result<String, String> {
+        let (base, asset) = if path.starts_with(&self.assets) {
+            (&self.assets, true)
+        } else {
+            (&self.root, false)
+        };
+        let rel = path
+            .strip_prefix(base)
+            .map_err(|_| "Outside package")?
+            .to_str()
+            .ok_or("Expected UTF-8")?
+            .replace('\\', "/");
+        Ok(if asset {
+            asset_key(&self.namespace, &rel)
+        } else {
+            format!("{}./{}", self.namespace, rel)
+        })
+    }
+
     pub fn new(root: PathBuf) -> Self {
         Self {
             assets: root.join("assets"),
@@ -144,6 +185,13 @@ impl Resolver {
         }
     }
     pub fn resolve(&self, dir: &Path, kind: ResourceKind, name: &str) -> Result<PathBuf, String> {
+        let logical;
+        let name = if matches!(kind, ResourceKind::Image | ResourceKind::Font) {
+            logical = ruvue_web::resource::asset_name(name)?;
+            logical.as_ref()
+        } else {
+            name
+        };
         if name.is_empty()
             || name.contains([':', '\\', '\0'])
             || name.starts_with('/')

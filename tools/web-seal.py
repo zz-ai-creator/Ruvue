@@ -37,6 +37,15 @@ def run(*cmd, **kwargs):
         print("Elapsed", round(time.monotonic() - start, 3), "s", *cmd[:2], flush=True)
 
 
+# Unmodified WHATWG URL vectors from web-platform-tests/wpt at
+# 52f566c6b35484e59055aabe7ec7314bc90188a1, url/resources (BSD-3-Clause).
+for filename, digest in {
+    "urltestdata.json": "3a3b289969b327a7801c62cc05001a441bb4b8acd64ef33c4b8b761f04640af3",
+    "setters_tests.json": "662918385b1998218f8bf3df324662bb61d3efa1d74f65b4777579f410126972",
+}.items():
+    if hashlib.sha256((ROOT / "crates/ruvue-web/tests/wpt" / filename).read_bytes()).hexdigest() != digest:
+        raise SystemExit(f"Unexpected URL test data: {filename}")
+
 # The syntax/value crates must remain usable without the compiler, host or VM.
 metadata = json.loads(run("cargo", "metadata", "--locked", "--no-deps", "--format-version", "1",
                           stdout=subprocess.PIPE).stdout)
@@ -83,6 +92,7 @@ if args.core:
 if not os.getenv("RUVIS_PATH") and os.getenv("RUVUE_VERIFY_REGISTRY") != "1":
     raise SystemExit("Set RUVIS_PATH to the raw-input checkout for desktop tests")
 renderer = "crates.io" if os.getenv("RUVUE_VERIFY_REGISTRY") == "1" else os.environ["RUVIS_PATH"]
+run(py, "-B", "tools/events/resource_identity.py", cli, renderer)
 run(py, "-B", "tools/events/document_fonts.py", cli, renderer)
 run(py, "-B", "tools/events/delivery.py", cli, "--extended")
 run(py, "-B", "tools/events/retired_forms.py", cli, "--renderer", renderer)

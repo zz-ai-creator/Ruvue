@@ -3,6 +3,19 @@
 [English](web-api.md) · [文档](README.zh-CN.md) · [宿主操作示例](guide/native-host.zh-CN.md)
 用 `ruvue api --json` 查看完整清单。用 `ruvue api Element.getBoundingClientRect --json` 查询单个成员，核对 `rust`、`level` 和 `timing`。Web 名称用于检索，Rust 调用以当前契约为准。
 
+## URL 与查询参数
+
+Url 仅解析地址，不会读取文件或发起请求。new 返回 Result，parse 返回 Option，can_parse 返回 bool。省略基址用 None。search_params 返回同一个实时参数集合，UrlSearchParams::new 接收表单编码字符串。暂不开放记录、序列构造及迭代器。示例中的查询串用于演示地址操作，包内资源引用禁止查询和片段。
+
+图片可用 asset:///icons/logo.svg 或 /assets/icons/logo.svg，指向当前包的资源根。不要用 asset://icons/logo.svg，其中 icons 是主机。字体清单支持 TTF 和 OTF，FontFace::new 仍需应用传入字节。
+
+~~~rust
+let url = ruvue::web::Url::new("../logo.svg", Some("asset:///icons/ui/"))?;
+let params = url.search_params();
+params.append("label", "a b");
+assert_eq!(url.href(), "asset:///icons/logo.svg?label=a+b");
+~~~
+
 ## 文档字体
 
 在普通任务中传入应用提供的字体字节。CSS 使用 `font-family: BrandText`，撤销时调用 `doc.fonts().delete(&face)?`。`has` 和 `delete` 按对象身份判断，clone 保持身份。注册和撤销在 UI 线程确认，布局在下次呈现更新。同步事件内可查询，修改会返回 `FontMutationDuringDispatch`。

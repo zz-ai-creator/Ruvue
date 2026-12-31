@@ -6,6 +6,10 @@ struct ImageSpec {
     styles: &'static [(ui::ImageFit, [f32; 2], f32, bool, Option<ui::Ink>)],
 }
 // Only mounted subscribers keep a ticket alive. Queued jobs hold the signal alone.
+fn image_file(spec:&ImageSpec,source:&str)->Option<ImageFile>{
+    let name=ruvue_runtime::images::asset_name(source).ok()?;
+    (spec.lookup)(name.as_ref())
+}
 struct ImageTicket {
     id: u64,
     cancelled: std::sync::Arc<ruvue_runtime::images::ImageCancellation>,
@@ -55,7 +59,7 @@ impl ImageWorker {
                                 return Err(String::from("Cancelled"));
                             }
                             cache.load(key.as_ref(), &bytes).map_err(|_|String::from("Invalid image"))
-                        } else if job.src.contains("://") && !job.src.to_ascii_lowercase().starts_with("file:") {
+                        } else if ruvue_runtime::images::external_image_url(&job.src) {
                             transport.decode(&job.src, &job.cancelled, |bytes| ui::Image::decode(bytes).ok())
                         } else {
                             Err(String::from("Unknown image resource"))
@@ -111,7 +115,7 @@ struct Images {
 }
 impl Images {
     fn background(&mut self,t:&Template,name:&str)->Result<ui::Image,String>{
-        let (key,get)=t.background_image.as_ref().and_then(|spec|(spec.lookup)(name)).ok_or("Unknown CSS image resource")?;
+        let (key,get)=t.background_image.as_ref().and_then(|spec|image_file(spec,name)).ok_or("Unknown CSS image resource")?;
         let cache=self.backgrounds.get_or_insert_with(||ui::ImageCache::new(32*1024*1024));
         if let Some(image)=cache.get(key.as_ref()){return Ok(image)}
         let data=get()?;
@@ -216,7 +220,7 @@ impl Images {
         let mut inflight = HashMap::new();
         for slot in self.slots.values().filter(|s| !s.done) {
             if let Some(ticket) = slot.ticket.clone() {
-                let file = (slot.spec.lookup)(&slot.src);
+                let file = image_file(&slot.spec,&slot.src);
                 let key = file.map_or(slot.src.as_str(), |p| p.0);
                 inflight.insert((file.is_some(), key.to_owned()), ticket);
             }
@@ -226,7 +230,7 @@ impl Images {
             .values_mut()
             .filter(|s| !s.done && s.ticket.is_none())
         {
-            let file = (slot.spec.lookup)(&slot.src);
+            let file = image_file(&slot.spec,&slot.src);
             let key = file.map_or(slot.src.as_str(), |p| p.0);
             if let Some(ticket) = inflight.get(&(file.is_some(), key.to_owned())) {
                 slot.ticket = Some(ticket.clone());

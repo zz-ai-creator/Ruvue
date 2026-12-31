@@ -39,6 +39,8 @@
 | 规范模块 | 声明接口或类别 | 状态 | 成员或查询键 | 单项匹配度 |
 |---|---|---|---|---|
 | [clipboard-apis](https://w3c.github.io/clipboard-apis/) | Clipboard | 范围外 | `Clipboard.readText` `Clipboard.writeText` | 不适用 |
+| [url](https://url.spec.whatwg.org/) | URL | 部分 | `URL` `URL.parse` `URL.canParse` `URL.href` `URL.origin` `URL.protocol` `URL.username` `URL.password` `URL.host` `URL.hostname` `URL.port` `URL.pathname` `URL.search` `URL.searchParams` `URL.hash` `URL.toJSON` | 未测 |
+| [url](https://url.spec.whatwg.org/) | URLSearchParams | 部分 | `URLSearchParams` `URLSearchParams.size` `URLSearchParams.append` `URLSearchParams.delete` `URLSearchParams.get` `URLSearchParams.getAll` `URLSearchParams.has` `URLSearchParams.set` `URLSearchParams.sort` | 未测 |
 | [css-font-loading](https://drafts.csswg.org/css-font-loading-3/) | FontFace | 范围外 | `FontFace.unicodeRange` `FontFace.featureSettings` `FontFace.variationSettings` `FontFace.display` `FontFace.sizeAdjust` `FontFace.ascentOverride` `FontFace.descentOverride` `FontFace.lineGapOverride` | 不适用 |
 | [css-font-loading](https://drafts.csswg.org/css-font-loading-3/) | FontFace | 部分 | `FontFace` `FontFace.family` | 未测 |
 | [css-font-loading](https://drafts.csswg.org/css-font-loading-3/) | FontFace | 计划 | `FontFace.style` `FontFace.weight` `FontFace.status` `FontFace.load` `FontFace.loaded` | 未测 |
