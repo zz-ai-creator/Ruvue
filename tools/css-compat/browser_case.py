@@ -17,8 +17,16 @@ def hosted():
     return True
 
 
+def local_warp():
+    return (hosted() and os.environ.get("GITHUB_ACTIONS") != "true"
+            and os.environ.get("RUVUE_LOCAL_WARP") == "10.0.19041.5794")
+
+
 def configure(page):
-    if hosted():
+    if hosted() and os.environ.get("GITHUB_ACTIONS") == "true":
+        cdp = page.context.new_cdp_session(page)
+        cdp.send("Page.setFontFamilies", {"fontFamilies": {"sansSerif": "Calibri", "standard": "Calibri"}})
+    elif hosted():
         cdp = page.context.new_cdp_session(page)
         families = {"sansSerif": "Calibri", "standard": "Calibri"}
         # Chinese Windows can select a script-specific default for Latin runs.
@@ -45,6 +53,8 @@ def launch(pw, path):
     raster = gpu["featureStatus"]["rasterization"]
     session.detach()
     print(PROFILE, browser.version, renderer, raster, flush=True)
+    if local_warp() and "D3D11-10.0.19041.5794)" not in renderer:
+        raise RuntimeError("Unexpected local WARP driver")
     if "Microsoft Basic Render Driver" not in renderer or not raster.startswith("enabled"):
         raise RuntimeError("Chrome failed to initialize WARP rasterization")
     probe = configure(browser.new_page())

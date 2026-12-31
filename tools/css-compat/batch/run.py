@@ -170,11 +170,23 @@ def prepare_inputs(browser, cases, work, report, layout_browser=None):
     return inputs, paints
 
 
+def visual_baseline():
+    data = json.loads((HERE / "native-goldens.json").read_bytes())
+    if browser_case.local_warp():
+        # Three independent Chrome runs of the original fixture at data["source"].
+        require(data["source"] == "2bb67fa5ce8c4adf3ad015fc97c3164a4ac56664", "Unknown capture source")
+        data["cases"]["drop_shadow_blur"]["chrome"].update({
+            "chrome-base.png": "17e04d38aa8182fc2210ef5da1ef24e81822c65384e0a2030b03df1eb0eced5a",
+            "chrome-reset.png": "2feec9c8c98571e332517cb2b3f92079fdf60e9967f59d1b5994e8c85f0004df",
+        })
+    return data
+
+
 @cache
 def goldens():
     if not browser_case.hosted():
         return {}
-    data = json.loads((HERE / "native-goldens.json").read_bytes())
+    data = visual_baseline()
     require(data["profile"] == browser_case.PROFILE, "unknown baseline")
     return data["cases"]
 
@@ -560,6 +572,7 @@ def early_inputs(cases, work, report, checksum):
 def browser_inputs(browser_path, cases, work, report, checksum=None):
     browser_path = browser_path.resolve(strict=True) if any(v["browser"] for v in cases.values()) else None
     with chrome(browser_path, raster=True) as browser:
+        report["localWarp"] = browser_case.local_warp()
         report["visualProfile"] = browser_case.PROFILE if browser_case.hosted() else None
         report["chrome"] = browser.version if browser else None
         early = early_inputs(cases, work, report, checksum) if checksum else []
@@ -626,7 +639,7 @@ def main():
             seal(cli, args.seal.resolve(strict=True), inputs, cases, out, work, paints, report)
             if browser_case.hosted() and not args.case and os.getenv("GITHUB_ACTIONS") != "true":
                 from ci_evidence import visual_receipts
-                visual_receipts(report, json.loads((HERE / "native-goldens.json").read_bytes()))
+                visual_receipts(report, visual_baseline())
         elif args.static_rust:
             generated_hosts(cli, inputs, out / "static-slot", work, paints, report, "rust")
         elif args.individual:

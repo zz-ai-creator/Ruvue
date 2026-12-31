@@ -28,6 +28,11 @@ class VisualTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 browser_case.hosted()
 
+    def test_local_warp_never_applies_to_actions(self):
+        with patch.dict(os.environ, RUVUE_VISUAL_PROFILE=browser_case.PROFILE,
+                        RUVUE_LOCAL_WARP="10.0.19041.5794", GITHUB_ACTIONS="true"):
+            self.assertFalse(browser_case.local_warp())
+
     def test_content_cache_and_eviction(self):
         from pathlib import Path
         from tempfile import TemporaryDirectory

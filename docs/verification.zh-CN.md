@@ -104,6 +104,7 @@ CSS 批次在运行前后核对 Ruvis 源文件清单，单独记录 Ruvue 提�
 主线和开发分支的 Scoped feedback 仅表示局部反馈。完整验收以对应提交的 Ruvue Gate 和 reference 为准。
 
 - 本地 Windows 复验时，将 `RUVUE_BROWSER` 指向 `native-goldens.json` 指定版本的 Chrome，并设置 `RUVUE_VISUAL_PROFILE=windows-warp-v1`。完整批次复用 CI 的双宿主凭据核验。未设置配置时仍逐像素比较。
+- 本地可显式指定 `RUVUE_LOCAL_WARP=10.0.19041.5794`，严格检查驱动。仅 `drop_shadow_blur` 的 Chrome 初始和复位帧使用原始提交 `2bb67fa5` 的 `fixture.prepare(browser, out, False)` 在该驱动下三个独立进程一致的摘要。原生图、其他帧及 CI 摘要均不变。
 - Windows 桌面使用 `windows-warp-v1`。批量绘制与 Gallery 使用 Chrome D3D11 WARP，检查实际设备和光栅化状态。布局场景及独立组件颜色取样保留软件路径，避免同色文字在底色上产生合成噪声。通用字体使用系统 Calibri，明确声明的字体保持原样。保留系统字体哈希、Chrome 版本和原始画面。
 - 计算值、布局、交互和状态断言继续独立执行。响应式六个宽度使用[两套 Chrome 记录](../tools/css-compat/responsive-colors.json)精确检查填充与边界。原生对应桌面 Chrome，托管 Chrome 对应托管参考。1024 宽度的 OKLCH 绿色通道分别为 73 和 74，记录实时相等性。Gallery 仍检查 12 帧及 6 个稳定帧，平均绝对误差上限为 1.5。
 - [16 对参考帧](../tools/css-compat/native-goldens.json)取自[同版本现场采集](https://github.com/zz-ai-creator/Ruvue/actions/runs/52884247894)。采集作业提供原始数据，不作为封版成功凭证。每次实时渲染，并分别核对源文件、场景、原生 PNG 和 Chrome PNG 的 SHA-256。Chrome 版本与采集记录不符或任一侧摘要变化均阻断。无基准时保留原有逐像素断言。

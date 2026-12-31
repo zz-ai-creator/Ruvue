@@ -19,7 +19,8 @@ def prepare(browser, out, options):
     assert hashlib.sha256(sheet).hexdigest() == (
         "7ad1b5f00731fc12a2f4300d776db1a966e7c1eaac47d7e1b5612ead5b2ba93d")
     (out / "library.css").write_bytes(sheet)
-    source = (root / "Siblings.rv").read_bytes()
+    # The frozen Windows fixture uses CRLF regardless of Git checkout settings.
+    source = (root / "Siblings.rv").read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
     if ("--flex" in options):
         # Exercise inline-grid blockification separately from inline layout.
         source = source.replace(b"<style>", b"<style>window {display:flex;flex-direction:column;align-items:flex-start;}")
