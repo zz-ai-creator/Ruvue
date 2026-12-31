@@ -27,7 +27,7 @@ def prepare(browser, out, options):
         markup = markup.replace("</window>", '<span class="validator-hint">Hint</span></window>')
     css = """:root {--color-error:#be2353;}
 body {margin:0;}
-window {font-family:Calibri}
+window {font-family:Calibri;overflow-wrap:normal}
 window,.validator {display:flex;flex-direction:column;align-items:flex-start;}
 input {margin:0;width:100px;height:32px;box-sizing:border-box;}
 .indicator {width:100px;height:32px;background:var(--input-color,#196ac4);}"""
