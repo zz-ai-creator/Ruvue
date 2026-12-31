@@ -308,15 +308,8 @@ fn doubled(n: &State) -> i32 { n * 2 }
             shutil.copy(src / "Cargo.lock", app)
             manifest = app / "Cargo.toml"
             manifest.write_text((src / "Cargo.toml").read_text().replace("../../crates", (ROOT / "crates").as_posix()))
-            # The temporary application must link the renderer selected by prepare.
-            if env.get("RUVIS_PATH"):
-                renderer = Path(env["RUVIS_PATH"]).resolve()
-                if (renderer / "crates/ruvis/Cargo.toml").is_file():
-                    renderer = renderer / "crates/ruvis"
-                with manifest.open("a", encoding="utf8") as output:
-                    output.write("\n[patch.crates-io]\nruvis = {path=" + json.dumps(renderer.as_posix()) + "}\n")
-                subprocess.run(["cargo", "update", "--offline", "-p", "ruvis", "--manifest-path", manifest],
-                               cwd=app, check=True)
+            # The facade already depends on the pinned renderer by path.
+            # Keep the fixture lock intact, including bindgen's syn major.
             # An unrelated Cargo project can have the same package and binary
             # names. Never publish this temporary app into its target directory.
             cargo_target = work / "cargo"
