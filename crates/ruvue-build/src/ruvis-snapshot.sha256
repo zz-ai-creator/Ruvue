@@ -98,7 +98,7 @@ efed0828853222d8e0535be8b2dd177b6193273c907c24310208a60d8b485b02  crates/ruvis/s
 df04e9249a318ab51c6cc2b0d4b4325d1d5c80c750c0d5335b3218c81e63531a  crates/ruvis/src/ui/drawing/effects.rs
 5262ce1e8fbc63b344580d90fa49697e5d4d6ae6e80d3413340ac6c0fe87966f  crates/ruvis/src/ui/drawing/paint_ops.rs
 c5c58460261b2e255267cc1f7b3886dd25e79fe668b687762d5630da5cdc0cf5  crates/ruvis/src/ui/drawing/spatial.rs
-07ae974315c8c05623f5976f9cfede040f6289d59de5fc94ebcbad5f7e333575  crates/ruvis/src/ui/edit.rs
+456f592de94a1580631961633dd8be8e7d3f63a0d8789a8b902ee78831c42bfb  crates/ruvis/src/ui/edit.rs
 b4330b1c22f5cb79fdea73edd31ae49065e17b0e97db270deb93093ecfa130f6  crates/ruvis/src/ui/environment.rs
 230488605948052dcaed501e747ec59a0ccfd062f8fe1d741707707be66049bb  crates/ruvis/src/ui/fixed_table.rs
 ebcc6a3fcf89ac0038a6b5411494582600558affc05ead2f969565b058b0af32  crates/ruvis/src/ui/flex.rs
@@ -123,7 +123,7 @@ bcc34093d87cb9034e36fb46ca3c1134932863a24379522e45655e523d00b0ad  crates/ruvis/s
 ece49522dce977d5e651d801322b1982edaaa57e07fcaf929ca44965442e4f25  crates/ruvis/src/ui/live/provider.rs
 952ca6147f5f14e34aaebe731b2809b9b2433ff96ebdd96a88e5e50795c5e3ed  crates/ruvis/src/ui/media.rs
 c7dc013f556541fe227145b50f3179fcde0bae88cdda3bffb861128429058b1d  crates/ruvis/src/ui/motion.rs
-8b9dfc16eb06c594d4e829964f3b20939fc1a1937a0b06925a7958e693d66e3e  crates/ruvis/src/ui/paint.rs
+6ec6811696d02849df71d90f02285ee831e42fbac7607ac446d9d2fc658a60ab  crates/ruvis/src/ui/paint.rs
 04e976373a43260fab122d18200b23e9f72bd782703ae4e883c346ea840b02f5  crates/ruvis/src/ui/paint/rotation.rs
 fc001ec0e1eea30c98cbf406326dd6be3949f69fdfbeec7f4aef7542e76b3e8c  crates/ruvis/src/ui/paint/scrolling.rs
 c80864712d12682fd3c84160148f8df893172ac5039990671183f7c59793edcb  crates/ruvis/src/ui/paint/timed.rs
@@ -146,7 +146,7 @@ a6b205029002d86a210903c6658529b2d04ac3b8f388f6cccbf7d82302af9c7b  crates/ruvis/s
 d1c231fe340fa783698a0d09b93115d316d47046acf41f4dad6829715fd8a560  crates/ruvis/src/ui/runs.rs
 0c183853b52309b1e8bcffffe963fd88696b1874528eeac2b09cbfbd89f26b7a  crates/ruvis/src/ui/scroll.rs
 8811045dc6f20a85a240318467c21899dc92ca23ff3dd02ed6de6db24c108486  crates/ruvis/src/ui/selection.rs
-5ae7ccd34574799ded40d1978f2597b5ec2af4b20cbd026857bfdd8b1f639e14  crates/ruvis/src/ui/skia_cpu.rs
+78a192e95cba5a8fe2dff32ae19d89a2c0d4958f5155a33323817e325d8a13a3  crates/ruvis/src/ui/skia_cpu.rs
 a8fa0ddc875501f5b6e1e76f05d56a49abe928b739d33586ad4a524a382443df  crates/ruvis/src/ui/skia_cpu/chord.rs
 b6023f21d2a2b2a21445a1bf52aaabed18fe264d5e40b5bffe03003351a43bc1  crates/ruvis/src/ui/skia_cpu/contour.rs
 168939c52e2c1bd821e92032907552ef090d0db6e68ccf5c84caa9bf87581162  crates/ruvis/src/ui/skia_cpu/extents.rs

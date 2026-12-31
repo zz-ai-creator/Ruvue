@@ -934,7 +934,7 @@ impl RendererFeatures {
                 "if let Ok(Some(g))=scene.intersection_geometry(h,None,[0.;4]) {return Some(g.target_rect)}"));
         }
         if self.paragraph_direction && source.contains("// @bidi_base_direction") {
-            source = Cow::Owned(source.replace("// @bidi_base_direction", r#"if is_text_visual && prev.as_ref().is_none_or(|old|old.handle!=h || old.rtl!=rtl) {
+            source = Cow::Owned(source.replace("// @bidi_base_direction", r#"if (is_text_visual || t.editor.is_some()) && prev.as_ref().is_none_or(|old|old.handle!=h || old.rtl!=rtl) {
                 let dir=if rtl {ui::taffy::Direction::Rtl}else{ui::taffy::Direction::Ltr};
                 scene.set_paragraph_direction(h,Some(dir)).map_err(|e|format!("Paragraph direction: {e:?}"))?;
             }"#));
@@ -1694,8 +1694,23 @@ fn empty_text_requires_renderer_opt_in() {
 }
 
 #[test]
+fn paragraph_direction_follows_text_and_editor_handles() {
+    let host = "// @bidi_base_direction";
+    assert_eq!(RendererFeatures::default().assemble(host), host);
+    let code = RendererFeatures {
+        paragraph_direction: true,
+        ..Default::default()
+    }
+    .assemble(host);
+    assert!(code.contains("(is_text_visual || t.editor.is_some())"));
+    assert!(code.contains("old.handle!=h || old.rtl!=rtl"));
+    assert_eq!(code.matches("scene.set_paragraph_direction(").count(), 1);
+}
+
+#[test]
 fn marker_runs_preserve_surrounding_source_and_replacement_order() {
     let features = RendererFeatures {
+        paragraph_direction: true,
         run_styles: true,
         element_blur: true,
         overlay_tab: true,
@@ -1705,6 +1720,7 @@ fn marker_runs_preserve_surrounding_source_and_replacement_order() {
     };
     let padding = "let name = \"中🙂\";\r\n".repeat(900);
     for host in [
+        format!("{padding}// @bidi_base_direction\n{padding}"),
         format!("{padding}// @run_styles\r\n{padding}// @overlay_tab\n// @run_styles\n{padding}"),
         format!("// @blur_removed_element\n{padding}// @editor_typography"),
         format!("{padding}/* @media_scale */ None\n{padding}\0// @overlay_pixel_snap"),
