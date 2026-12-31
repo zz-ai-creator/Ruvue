@@ -1,0 +1,70 @@
+name: SA12 visual evidence only
+on:
+  push:
+    branches: [codex/sa12-visual-review]
+permissions:
+  contents: read
+env:
+  CARGO_PROFILE_DEV_DEBUG: '0'
+  CARGO_INCREMENTAL: '0'
+  PYTHONUTF8: '1'
+  RUVUE_VISUAL_PROFILE: windows-warp-v1
+  RUVUE_CI_CHROME: hosted
+jobs:
+  collect:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          "RUVIS_PATH=$((Resolve-Path vendor/ruvis).Path)" >> $env:GITHUB_ENV
+          "RUVUE_DEV_ROOT=$PWD" >> $env:GITHUB_ENV
+          python -m pip install pillow playwright psutil
+      - run: cargo build --locked -p ruvue-cli
+      - run: python -c "import runpy;runpy.run_path('tools/css-seal.py')['fixtures']()"
+      - shell: python
+        run: |
+          import sys, os, traceback, json
+          from pathlib import Path
+          sys.path.insert(0,"tools/css-compat/batch")
+          import run
+          original = run.check_output
+          errors=[]
+          def inspect(name, work, paints, report, mode):
+              expected=run.goldens()[name]
+              record=report["inputs"][name]
+              for key in ("files","scenario","chrome"):
+                  assert record[key]==expected[key],(name,key)
+              import hashlib,shutil
+              dest=Path("target/review")/name
+              dest.mkdir(parents=True)
+              for file in (work/name).iterdir():
+                  if file.is_file(): shutil.copy2(file,dest)
+              observed={k:hashlib.sha256((dest/k).read_bytes()).hexdigest() for k in expected["pixels"]}
+              print(name,"native unchanged",observed==expected["pixels"],observed,flush=True)
+              # Diagnostic capture only. Run the independent Chrome oracle on the new frames.
+              try:
+                  with run.visual_policy.replay(dict(record,pixels=observed),dict(expected,pixels=observed)):
+                      paints[name](mode)
+              except Exception:
+                  errors.append(name)
+                  traceback.print_exc()
+          run.check_output=inspect
+          sys.argv=["run", "target/debug/ruvue.exe","--browser",os.environ["ProgramFiles"]+"/Google/Chrome/Application/chrome.exe"]
+          for name in run.goldens():sys.argv.extend(["--case",name])
+          run.main()
+          assert not errors,errors
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sa12-frames
+          path: |
+            target/review/
+            target/css-batch/run-*/report.json
