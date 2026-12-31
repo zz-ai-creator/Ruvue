@@ -449,6 +449,41 @@ pub(super) fn bind(root: &UiNode, rules: &[StyleRule]) -> Bound {
     }
     Ok((bound, queries))
 }
+pub(super) fn collect_tests<'a>(
+    node: &'a UiNode,
+    test: &str,
+    keys: &mut std::collections::BTreeSet<&'a str>,
+) {
+    for part in test.split('[').skip(1) {
+        if let Some((attr, _)) = part.split_once(']')
+            && let Some((key, [off, on])) = crate::style::boolean_selector(node, attr)
+            && off != on
+        {
+            keys.insert(key);
+        }
+    }
+}
+
+// A node may supply :has() or sibling evidence without matching any
+// declaration itself. Its bound attributes still need local variant bits.
+pub(super) fn collect_predicates<'a>(
+    node: &'a UiNode,
+    queries: &[Query],
+    keys: &mut std::collections::BTreeSet<&'a str>,
+) {
+    for q in queries {
+        if matches!(q.kind, 13 | 14 | 18..=29) {
+            for filter in branches(&q.source, ',').skip(3) {
+                if matches_source(node, filter, q.scope, true) {
+                    collect_tests(node, filter, keys);
+                }
+            }
+        } else if source(node, q, true) {
+            collect_tests(node, &q.source, keys);
+        }
+    }
+}
+
 pub(super) fn sources(
     node: &UiNode,
     queries: &[Query],
@@ -572,6 +607,30 @@ fn condition(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn boolean_evidence_without_a_local_declaration() {
+        let mut root = scoped_list();
+        let node = &mut root.children[0].children[0];
+        let attr = &mut node.attributes[0];
+        attr.role = Role::SelectorBool;
+        attr.name = "aria-invalid".into();
+        attr.spelling = ":aria-invalid".into();
+        attr.value = "state.invalid".into();
+        let queries = [Query {
+            kind: 1,
+            dependency: 0,
+            scope: None,
+            source: "@[aria-invalid]&@not(@[aria-invalid=false])".into(),
+        }];
+        let mut keys = std::collections::BTreeSet::new();
+        collect_predicates(node, &queries, &mut keys);
+        assert_eq!(keys.into_iter().collect::<Vec<_>>(), [":aria-invalid"]);
+        assert_eq!(
+            sources(node, &queries, &[(":aria-invalid", "state.invalid".into())]),
+            [[1 << 21, 1, 0, 1 << 13]]
+        );
+    }
 
     fn scoped_list() -> UiNode {
         let doc = ruvue_compiler::compile(

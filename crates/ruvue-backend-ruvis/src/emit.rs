@@ -862,6 +862,9 @@ impl StaticUi {
         let mut selected_rules = Vec::new();
         let mut unreachable = Vec::new();
         let mut predicates = std::collections::BTreeSet::new();
+        if node.attributes.iter().any(|a| a.role == Role::SelectorBool) {
+            relations::collect_predicates(node, relations, &mut predicates);
+        }
         let applicable: Vec<_> = rules
             .iter()
             .enumerate()
@@ -933,15 +936,7 @@ impl StaticUi {
                         // Collect comparisons only on a matching compound in
                         // the correct scope. Another component can bind the
                         // same ARIA attribute with a different value type.
-                        for part in name.split('[').skip(1) {
-                            if let Some((test, _)) = part.split_once(']')
-                                && let Some((key, [off, on])) =
-                                    crate::style::boolean_selector(node, test)
-                                && off != on
-                            {
-                                predicates.insert(key);
-                            }
-                        }
+                        relations::collect_tests(node, name, &mut predicates);
                         state_mask |= flag
                             | name
                                 .split('.')
