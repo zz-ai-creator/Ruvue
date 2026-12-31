@@ -578,7 +578,7 @@ impl StaticUi {
                 // A flex item's first baseline can leave room below the box
                 // even when it is the only item in a left-to-right line.
                 needs_line_metrics[parent] |= s.atomic_inline
-                    && (child.source_tag == "svg"
+                    && (matches!(child.source_tag.as_str(), "svg" | "button")
                         || s.inline_middle
                         || s.layout
                             .get("display")

@@ -4095,11 +4095,6 @@ impl Style {
                 .layout
                 .insert("display".into(), "Display::Block".into());
         }
-        if node.source_tag == "button"
-            && let Some(parent) = parent
-        {
-            style.button_strut(parent);
-        }
 
         // Chrome's Chinese Windows profile applies a minimum to the default
         // heading font after resolving em margins. Keep explicit sizes intact.

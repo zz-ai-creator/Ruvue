@@ -750,7 +750,9 @@ pub(crate) fn summary() -> Value {
     });
     css["atomicLines"] = json!({
         "children":["inline-block","inline-flex","inline-grid"],
-        "scope":"homogeneous in-flow children of blocks","parentFontStrut":false,"autoMargins":"zero","flexSizing":false
+        "scope":"homogeneous in-flow children of blocks","defaultAtomic":["button","svg"],
+        "parentFontStrut":true,"parentFontStrutFor":["button","svg","inline-flex","vertical-align:middle"],
+        "autoMargins":"zero","flexSizing":false
     });
     css["textBackground"] = json!({
         "renderer":"software","target":"rectangular clipped text boxes",

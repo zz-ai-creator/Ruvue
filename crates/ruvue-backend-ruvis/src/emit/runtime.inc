@@ -3283,7 +3283,10 @@ impl Live {
                 continue;
             }
             let (mut layout, mut visual, mut extra) = (t.style)(variant, scene.logical_size());
-            if t.input_columns[variant].is_some() { layout.item_is_compressible_replaced = true; }
+            // Buttons retain intrinsic auto width even when blockified.
+            if t.source_tag == "button" || t.input_columns[variant].is_some() {
+                layout.item_is_compressible_replaced = true;
+            }
             // @watch_style
             let mut bound_radius = None;
             for binding in &d.inline {

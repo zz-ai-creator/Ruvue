@@ -4078,6 +4078,50 @@ fn renderer_capabilities_gate_independent_paint_and_scroll_requests() {
 }
 
 #[test]
+fn default_button_uses_inline_metrics_only_in_normal_block_flow() {
+    use ruvue_backend_ruvis::{RendererFeatures, compile_for_renderer};
+    let project = Project::new("button-inline");
+    for (container, css, expected) in [
+        ("block", "", true),
+        ("block", "margin-top:4px", true),
+        ("block", "display:inline-block", true),
+        ("block", "display:block", false),
+        ("block", "display:flex", false),
+        ("block", "display:none", false),
+        ("block", "position:absolute", false),
+        ("flex", "", false),
+        ("grid", "", false),
+    ] {
+        project.write(
+            "App.rv",
+            &format!(
+                r#"<template><window><div style="display:{container}"><button style="{css}">Pending</button></div></window></template>"#
+            ),
+        );
+        let ir = compile_for_renderer(
+            &project.0.join("App.rv"),
+            false,
+            None,
+            false,
+            false,
+            RendererFeatures {
+                inline_direction: true,
+                ..Default::default()
+            },
+        )
+        .unwrap()
+        .development_ir("rust", "software", "test")
+        .unwrap();
+        let styles = ir["styles"].as_array().unwrap();
+        assert_eq!(
+            styles.iter().any(|s| s["inline_direction"] == false),
+            expected,
+            "{container} {css}"
+        );
+    }
+}
+
+#[test]
 fn inline_flex_uses_parent_strut_only_in_block_flow() {
     use ruvue_backend_ruvis::{RendererFeatures, compile_for_renderer};
     let project = Project::new("inline-flex-strut");

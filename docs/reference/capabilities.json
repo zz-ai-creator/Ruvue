@@ -86,8 +86,18 @@
         "inline-flex",
         "inline-grid"
       ],
+      "defaultAtomic": [
+        "button",
+        "svg"
+      ],
       "flexSizing": false,
-      "parentFontStrut": false,
+      "parentFontStrut": true,
+      "parentFontStrutFor": [
+        "button",
+        "svg",
+        "inline-flex",
+        "vertical-align:middle"
+      ],
       "scope": "homogeneous in-flow children of blocks"
     },
     "bindings": {

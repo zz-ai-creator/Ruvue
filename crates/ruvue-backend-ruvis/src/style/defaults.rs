@@ -7,8 +7,9 @@ impl Style {
     pub(super) fn browser_defaults(&mut self, node: &UiNode, state: usize) {
         let tag = node.source_tag.as_str();
         let editor = is_editor(node);
-        // Inline SVG participates as a replaced atomic box until display overrides it.
-        self.atomic_inline = tag == "svg";
+        // Inline SVG and the default inline-block button participate as
+        // atomic boxes until an author display declaration overrides them.
+        self.atomic_inline = matches!(tag, "svg" | "button");
         // Semantic aliases share the layout defaults of their box type.
         let ordinary = matches!(
             ruvue_compiler::elements::layout_tag(tag),
@@ -159,40 +160,6 @@ impl Style {
             } else if self.layout.get(name).is_some_and(|v| v.ends_with("::Clip")) {
                 self.layout
                     .insert(name.into(), "ui::taffy::Overflow::Hidden".into());
-            }
-        }
-    }
-
-    // A button in normal block flow participates in an inline line box. Ruvis
-    // lays it out as a panel, so reserve the surrounding font's baseline strut
-    // for the default Windows font pair. Flex and grid align their own items.
-    pub(super) fn button_strut(&mut self, parent: &Style) {
-        if !parent.block_container()
-            || !parent.families.is_empty()
-            || self.size != Some(CONTROL_SIZE)
-            || self.line.is_some()
-            || self.layout.contains_key("display")
-            || self.layout.contains_key("position")
-            || self.layout.contains_key("size.height")
-            || self.layout.contains_key("margin.top")
-        {
-            return;
-        }
-        let em = parent.size.unwrap_or(16.);
-        // Microsoft YaHei hhea ascent/descent and the Arial control baseline.
-        let ascent = (em * 2167. / 2048.).round();
-        let descent = (em * 536. / 2048.).round();
-        let leading = parent
-            .line
-            .map_or(0., |h| ((h - ascent - descent) / 2.).floor());
-        for (side, space) in [
-            ("top", ascent + leading - 15.),
-            ("bottom", descent + leading - 6.),
-        ] {
-            if space > 0. {
-                self.layout
-                    .entry(format!("margin.{side}"))
-                    .or_insert_with(|| format!("length({space:?})"));
             }
         }
     }
