@@ -364,7 +364,7 @@ impl Template {
 impl NativeEvents {
     // Only patch data that does not change the event tree, control state or
     // listener bindings. A later mismatch still rebuilds the complete snapshot.
-    fn patch_element(&mut self,switches:usize,t:&Template,prev:Option<&Mounted>,m:&Mounted)->bool{
+    fn patch_element(&mut self,switches:usize,t:&Template,prev:Option<&Mounted>,m:&Mounted,owner:impl FnOnce()->Option<u64>)->bool{
         let Some(p)=prev else{return false};
         if p.handle!=m.handle || p.instance!=m.instance || p.parent!=m.parent
             || p.versions!=m.versions || p.generation!=m.generation
@@ -376,6 +376,14 @@ impl NativeEvents {
             || t.html_rtl[p.variant]!=t.html_rtl[m.variant]
             || t.interaction[p.variant].1!=t.interaction[m.variant].1 {return false}
         if p.classes==m.classes && p.text==m.text {return true}
+        // Anonymous text is appended to its logical owner. Only replace a
+        // complete nonempty leaf. Mixed content and element children fall back.
+        if t.source_tag.is_empty() && t.editor.is_none() && p.classes==m.classes
+            && let (Some(before),Some(after))=(p.text.as_deref(),m.text.as_deref())
+            && !before.is_empty() && !after.is_empty() && let Some(key)=owner()
+        {
+            return self.document.borrow_mut().replace_leaf_text(key,before,after)
+        }
         t.source_element() && Self::write_content(&mut self.document.borrow_mut(),switches,t,p,m.classes,m.text.as_deref())
     }
     fn write_content(doc:&mut ruvue_runtime::app::ListenerDocument,switches:usize,t:&Template,p:&Mounted,classes:usize,text:Option<&str>)->bool{
@@ -637,7 +645,29 @@ impl Live {
             let mut spins=state.spin_attrs.borrow_mut();
             spins.clear();
             state.inline_document=false;
-            for (key,m) in ordered() {
+            // Repeated templates can be mounted column first. The document
+            // closes text ranges in preorder, so visit a row's descendants
+            // before the next row. Keep the original listener binding order.
+            let mut heads=HashMap::<Option<&Key>,usize>::new();
+            let mut links=Vec::new();
+            if order.iter().any(|k|!k.row().is_empty()) {
+                links.reserve(order.len());
+                for key in order.iter().rev() {
+                    let node=&mounted[key];
+                    links.push((key,node,heads.insert(node.parent.as_ref(),links.len())));
+                }
+            }
+            let mut pending=Vec::new();
+            let mut cursor=heads.remove(&None);
+            let mut direct=ordered();
+            let preorder=std::iter::from_fn(||{
+                if links.is_empty(){return direct.next()}
+                let (key,node,sibling)=links[cursor.take()?];
+                pending.extend(sibling);
+                cursor=heads.remove(&Some(key)).or_else(||pending.pop());
+                Some((key,node))
+            });
+            for (key,m) in preorder {
                 let spec=&self.specs[key.0];
                 let parent=m.logical_parent(&self.mounted,&self.specs)
                     .filter(|(k,_)|self.specs[k.0].source_element()).map(|(_,m)|m.instance);
@@ -716,6 +746,7 @@ impl Live {
             for target in forms.values_mut(){
                 if target.validate && let Some(group)=constrained.get(&target.owner){target.controls=group.clone();}
             }
+            if !heads.is_empty(){return Err("Unreachable document parent".into())}
             document.finish();
         }
         // @range_cleanup

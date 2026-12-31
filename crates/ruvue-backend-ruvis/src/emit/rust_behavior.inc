@@ -19,6 +19,12 @@ impl Component for Instance {
         self.1=next;
         Ok(())
     }
+    fn sparse_rows(&self,field:usize,key:usize,previous:&mut dyn ExactSizeIterator<Item=&[Scalar]>)->Option<Vec<usize>>{
+        match field {
+            // @sparse_rows
+            _=>{let _=(key,previous);None}
+        }
+    }
     fn window_rows(&self,field:usize,key:usize,range:std::ops::Range<usize>,validate:bool)->Result<Option<(usize,Scalar)>>{
         match (field,key) {
             // @window_rows

@@ -429,27 +429,7 @@ impl FixedPaint {
     fn verify_style(&mut self, t: &Template, viewport: [f32; 2]) -> Option<PaintKind> {
         let mut base = None;
         for v in 0..t.local_colors.len() {
-            let fx = (t.effects)(v);
-            if fx.plan.is_some() || fx.layers.is_some() || fx.gradient.is_some()
-                || fx.mask.is_some() || fx.overlay.is_some() || fx.text_fill.is_some()
-                || fx.background_clip.is_some()
-                || fx.clip_inset.is_some() || fx.empty_clip || !fx.clip_polygon.is_empty() || fx.z.is_some() || fx.opacity != 1.
-                || fx.transform != ui::Affine::default()
-                || [fx.opacity_ns, fx.transform_ns, fx.height_ns, fx.width_ns, fx.color_ns,
-                    fx.border_ns, t.transition[v]].iter().any(|&ns| ns != 0)
-                || t.interaction[v] != t.interaction[0] || t.typography[v] != t.typography[0]
-                || t.paragraph[v] != t.paragraph[0] || t.html_rtl[v] != t.html_rtl[0]
-                || t.inline_direction[v] != t.inline_direction[0] || t.inline_bidi[v] != t.inline_bidi[0]
-                || t.inline_middle[v] != t.inline_middle[0]
-                || t.local_colors[v] != t.local_colors[0] || t.ua_inset[v] != t.ua_inset[0]
-                || t.box_media[v] != t.box_media[0] || t.resize[v] != t.resize[0]
-                || t.input_columns[v].is_some() || t.outlines[v] != t.outlines[0]
-                || t.inset_outlines[v] != t.inset_outlines[0] || t.outer_outlines[v] != t.outer_outlines[0]
-                || t.outline_offsets[v] != t.outline_offsets[0]
-                || !t.inset_shadows[v].is_empty() || t.run_styles.get(v).is_some_and(|s| !s.is_empty())
-            {
-                return None;
-            }
+            if !plain_paint_variant(t,v) { return None; }
             let (layout, mut visual, extra) = (t.style)(v, viewport);
             let ink = match &mut visual {
                 Visual::Panel(ink, _) if t.text.is_none() => ink,

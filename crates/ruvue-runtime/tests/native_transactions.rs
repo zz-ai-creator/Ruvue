@@ -74,6 +74,42 @@ impl State {
     }
 }
 impl Component for State {
+    fn sparse_rows(
+        &self,
+        field: usize,
+        key: usize,
+        previous: &mut dyn ExactSizeIterator<Item = &[Scalar]>,
+    ) -> Option<Vec<usize>> {
+        if !self.titles || field != 2 || key != 0 || previous.len() != self.items.len() {
+            return None;
+        }
+        let mut changes = Vec::new();
+        for (i, (key, row)) in self.items.iter().zip(previous).enumerate() {
+            if !matches!(row.first(),Some(Scalar::String(k)) if k==key) {
+                return None;
+            }
+            let title = if key == "a" { &self.value } else { key };
+            if !matches!(row.get(1),Some(Scalar::String(old)) if old==title) {
+                changes.push(i);
+            }
+        }
+        Some(changes)
+    }
+    fn window_rows(
+        &self,
+        field: usize,
+        _key: usize,
+        range: std::ops::Range<usize>,
+        _validate: bool,
+    ) -> Result<Option<(usize, Scalar)>> {
+        if !self.titles || field != 2 {
+            return Ok(None);
+        }
+        let Scalar::Rows(rows) = self.read(field)? else {
+            unreachable!()
+        };
+        Ok(Some((rows.len(), Scalar::Rows(rows[range].into()))))
+    }
     fn has_hooks(&self) -> bool {
         self.trace_name.is_some()
     }
@@ -1022,6 +1058,65 @@ fn stable_source_changes_patch_cells_and_preserve_epoch_through_structural_fallb
     view.action("add", &[]).unwrap();
     let p = view.settle().unwrap();
     assert!(matches!(&p.entries[0].1,Value::String(raw) if raw.contains("rvEpoch")));
+}
+
+#[test]
+fn mixed_list_corrects_mirror_when_the_action_keeps_the_authoritative_value() {
+    fn records(_: &[Scalar]) -> Result<Box<dyn Component>> {
+        Ok(Box::new(State {
+            value: "A".into(),
+            items: (b'a'..=b'z').map(|c| char::from(c).to_string()).collect(),
+            titles: true,
+            ..Default::default()
+        }))
+    }
+    let mut p = plan();
+    let mut list = p.slots.remove(3);
+    list.each.as_mut().unwrap().columns = vec![slot(0, Type::String, Expr::Local(1, Type::String))];
+    let mut input = slot(0, Type::String, Expr::Read(0));
+    input.write = Some(Target::Field(0));
+    p.slots = vec![input, slot(0, Type::String, Expr::Read(0)), list];
+    p.events.retain(|name, _| name == "show");
+    // A read-only draft must not invalidate the accepted list delta base.
+    {
+        use ruvue_runtime::{Behavior, native_view::lists};
+        let (mut view, initial) =
+            NativeView::mount_host(&p, &[records, create, create], false).unwrap();
+        let Value::String(raw) = &initial.entries[2].1 else {
+            panic!()
+        };
+        let mut rows = serde_json::from_str(raw).unwrap();
+        let mut revision = 0;
+        for draft in ["b", "c"] {
+            view.edit(0, &text(draft)).unwrap();
+            let patch = view.settle().unwrap();
+            let Value::String(delta) = &patch.entries.iter().find(|(i, _)| *i == 2).unwrap().1
+            else {
+                panic!()
+            };
+            assert_eq!(
+                lists::apply(delta, &mut revision, &mut rows).unwrap(),
+                Some(vec![0])
+            );
+            view.edit(1, &text("wrong")).unwrap();
+            let corrected = view.settle().unwrap();
+            assert!(corrected.entries.iter().all(|(i, _)| *i != 2));
+        }
+    }
+    let plan = Box::leak(Box::new(p));
+    let mut w = Worker::mount(
+        move |_| NativeView::mount_host(plan, &[records, create, create], false),
+        &[Kind::String, Kind::String, Kind::String],
+        vec![text(""), text(""), text("")],
+        || {},
+    )
+    .unwrap();
+    w.checkpoint(WAIT).unwrap();
+    for (i, draft) in [(0, "a"), (1, "wrong")] {
+        w.edit(i, text(draft)).unwrap();
+        queue(&mut w, "show");
+        assert_eq!(entry(&flush(&mut w), i), &text("A"));
+    }
 }
 
 #[test]

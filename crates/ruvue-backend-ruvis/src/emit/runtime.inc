@@ -508,6 +508,27 @@ impl std::ops::Deref for NodeSemantics {
 impl std::ops::DerefMut for NodeSemantics {
     fn deref_mut(&mut self) -> &mut Semantics { std::rc::Rc::make_mut(&mut self.0) }
 }
+fn plain_paint_variant(t:&Template,v:usize)->bool {
+            let fx = (t.effects)(v);
+            !(fx.plan.is_some() || fx.layers.is_some() || fx.gradient.is_some()
+                || fx.mask.is_some() || fx.overlay.is_some() || fx.text_fill.is_some()
+                || fx.background_clip.is_some()
+                || fx.clip_inset.is_some() || fx.empty_clip || !fx.clip_polygon.is_empty() || fx.z.is_some() || fx.opacity != 1.
+                || fx.transform != ui::Affine::default()
+                || [fx.opacity_ns, fx.transform_ns, fx.height_ns, fx.width_ns, fx.color_ns,
+                    fx.border_ns, t.transition[v]].iter().any(|&ns| ns != 0)
+                || t.interaction[v] != t.interaction[0] || t.typography[v] != t.typography[0]
+                || t.paragraph[v] != t.paragraph[0] || t.html_rtl[v] != t.html_rtl[0]
+                || t.inline_direction[v] != t.inline_direction[0] || t.inline_bidi[v] != t.inline_bidi[0]
+                || t.inline_middle[v] != t.inline_middle[0]
+                || t.local_colors[v] != t.local_colors[0] || t.ua_inset[v] != t.ua_inset[0]
+                || t.box_media[v] != t.box_media[0] || t.resize[v] != t.resize[0]
+                || t.input_columns[v].is_some() || t.outlines[v] != t.outlines[0]
+                || t.inset_outlines[v] != t.inset_outlines[0] || t.outer_outlines[v] != t.outer_outlines[0]
+                || t.outline_offsets[v] != t.outline_offsets[0]
+                || !t.inset_shadows[v].is_empty() || t.run_styles.get(v).is_some_and(|s| !s.is_empty()))
+}
+
 impl Template {
     fn owns_binding(&self)->Option<(bool,&str)> {
         self.data_attrs.iter().find(|entry|entry.0=="aria-owns").map(|&(_,bound,value)|(bound,value))
@@ -652,7 +673,7 @@ struct TemplateBlock {
 // Most nodes are outside a repeat. None is exactly ("", 0), the
 // lowest ordered key. Nonempty rows share immutable path and epoch
 // across their children, mount metadata and event snapshots.
-#[derive(Clone, Default, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 struct Key(usize, Option<std::rc::Rc<(String,u64)>>);
 impl Key {
     fn new(index:usize,row:String,epoch:u64)->Self {
@@ -3162,6 +3183,29 @@ impl Live {
             }
             let (mut layout, mut visual, mut extra) = (t.style)(variant, scene.logical_size());
             if t.input_columns[variant].is_some() { layout.item_is_compressible_replaced = true; }
+            // Keep an undecorated color-only box on the same Ruvis paint
+            // primitive when a class removes its background.
+            if matches!(visual, Visual::Empty) && t.local_colors.len()==2
+                && t.source_tag=="div" && !t.contents && t.popup.is_none()
+                && t.image.is_none() && t.background_image.is_none() && t.vector.is_none()
+                && d.inline.is_empty() && t.text.is_none() && t.literal_text.is_none()
+                && t.editor.is_none() && t.role.is_none() && t.switch.is_none()
+                && matches!(&extra,Extras::Panel(dec,[false,false],_,None,shadows,false)
+                    if *dec==ui::Decoration::default() && shadows.is_empty())
+                && plain_paint_variant(t,0) && plain_paint_variant(t,1)
+                && d.parent==d.layout_parent
+                && std::iter::successors(t.parent,|&k|specs[k].parent).all(|k|{
+                    let p=&specs[k];
+                    p.inline.is_empty() && p.popup.is_none() && p.source_tag!="$teleport"
+                        && (0..p.local_colors.len()).all(|v|{
+                            let fx=(p.effects)(v);
+                            fx.plan.is_none() && fx.transform==ui::Affine::default() && fx.transform_ns==0
+                        })
+                })
+                && let (other,Visual::Panel(_,0.),extras)=(t.style)(1-variant,scene.logical_size())
+                && other==layout && extras==extra {
+                visual=Visual::Panel(ui::Ink::Rgba(0),0.);
+            }
             // @watch_style
             let mut bound_radius = None;
             for binding in &d.inline {

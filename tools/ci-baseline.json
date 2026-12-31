@@ -299,6 +299,7 @@
     "malformed_control_is_atomic_and_uncancelable_remains_uncanceled": ["workspace"],
     "manual_popover_keeps_source_and_invoker_metadata": ["desktop", "features", "workspace"],
     "matrix_vectors": ["desktop", "workspace"],
+    "mixed_list_corrects_mirror_when_the_action_keeps_the_authoritative_value": ["workspace"],
     "mixed_rejection_reports_native_parent_chain_and_script_position": ["cli", "workspace"],
     "motion_cascade_across_imports_is_property_local_and_recomputed": ["desktop", "features", "workspace"],
     "motion_preference_and_sampling_time": ["hosts"],

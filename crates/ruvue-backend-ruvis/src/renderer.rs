@@ -1245,7 +1245,8 @@ fn standard_input_host(source: &str, features: RendererFeatures) -> String {
         }
     "#)
     .replace("// @event_update",r#"
-        if self.native_events.patch_document && !self.native_events.patch_element(model.switches,t,prev,&next){
+        if self.native_events.patch_document && !self.native_events.patch_element(model.switches,t,prev,&next,||
+            next.logical_parent(&self.mounted,&self.specs).filter(|(key,_)|self.specs[key.0].source_element()).map(|(_,m)|m.instance)){
             self.native_events.patch_document=false;
         }
     "#)

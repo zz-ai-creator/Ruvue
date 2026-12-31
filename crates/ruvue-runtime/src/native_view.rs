@@ -88,6 +88,18 @@ pub trait Component {
     fn listener_state(&mut self, _owner: &Arc<(String, String)>) -> Option<ListenerState<'_>> {
         None
     }
+    /// Compare plain generated fields against the retained, ordered locals.
+    /// None requests normal reconciliation (including key validation).
+    #[doc(hidden)]
+    fn sparse_rows(
+        &self,
+        _field: usize,
+        _key: usize,
+        _previous: &mut dyn ExactSizeIterator<Item = &[Scalar]>,
+    ) -> Option<Vec<usize>> {
+        None
+    }
+
     /// Immutable list projection. Check all keys once, then clone only the requested slice.
     fn window_rows(
         &self,
@@ -1720,8 +1732,13 @@ impl Behavior for NativeView {
         let slot = &self.plan.slots[i];
         // Worker stages even a read-only edit in its mirror. Republish the
         // authoritative flat projection at the next settlement.
-        if slot.write.is_none() && (self.sparse_text || !self.root_reads.is_empty()) {
-            self.last.clear();
+        if slot.write.is_none() {
+            if !self.rows.is_empty() {
+                // Keep accepted list revisions while bypassing the sparse path.
+                self.dirty.lists.extend(self.rows.keys().copied());
+            } else if self.sparse_text || !self.root_reads.is_empty() {
+                self.last.clear();
+            }
         }
         if let Some(field) = slot.write
             && self.current(slot.site, &Row::default())?

@@ -1156,6 +1156,7 @@ fn component_binding(m: &ruvue_compiler::rust::Module, emitting: &BTreeSet<Strin
     let mut getters = String::new();
     let mut read = String::new();
     let mut windows = String::new();
+    let mut comparisons = String::new();
     let mut write = String::new();
     let mut rows = String::new();
     let mut actions = String::new();
@@ -1200,6 +1201,34 @@ fn component_binding(m: &ruvue_compiler::rust::Module, emitting: &BTreeSet<Strin
                     && matches!(format!("{:?}", c.ty).as_str(), "String" | "Int" | "Bool")
             })
         {
+            let fields = &m.lists[name];
+            let checks = fields.iter().enumerate().map(|(j, col)| {
+                let access = if col.name.is_empty() {
+                    "item".to_owned()
+                } else {
+                    format!("&item.{}", col.name)
+                };
+                format!("if !matches!(prev.get({j}),Some(Scalar::{:?}(v)) if v=={access}) {{ if key=={j} {{return None}} differs=true; }}", col.ty)
+            }).collect::<String>();
+            writeln!(
+                comparisons,
+                r#"{i}=>{{
+                let items=&{code};
+                if items.len()!=previous.len() || key>={} {{ return None }}
+                let mut edits=Vec::new();
+                for (index,(item,prev)) in items.iter().zip(previous).enumerate(){{
+                    let mut differs=false;
+                    {checks}
+                    if differs {{
+                        if edits.len()>=items.len()/8 {{return None}}
+                        edits.push(index);
+                    }}
+                }}
+                Some(edits)
+            }},"#,
+                fields.len()
+            )
+            .unwrap();
             let slice = value.replacen(&format!("{code}.iter()"), "items[start..end].iter()", 1);
             for (k, col) in m.lists[name].iter().enumerate() {
                 let access = if col.name.is_empty() {
@@ -1462,6 +1491,7 @@ fn component_binding(m: &ruvue_compiler::rust::Module, emitting: &BTreeSet<Strin
         .replace("/* @action_names */",&format!("{timer_actions:?}"))
         .replace("/* @getters */", &getters)
         .replace("// @read", &read)
+        .replace("// @sparse_rows",&comparisons)
         .replace("// @window_rows",&windows)
         .replace("// @optional_model", &optional_model)
         .replace("// @write", &write)

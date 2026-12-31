@@ -34,7 +34,8 @@ def save(path, data):
 
 def sample(exe, size, run, phase, log, verify=False):
     env = dict(os.environ, RO_ROWS=str(size))
-    for key in ("RUVUE_TRACE", "RUVUE_NATIVE_FULL", "RUVUE_FORCE_FULL_SYNC"):
+    for key in ("RUVUE_TRACE", "RUVUE_NATIVE_FULL", "RUVUE_FORCE_FULL_SYNC", "RUVUE_NATIVE_PRUNE",
+                "RUVUE_NATIVE_PAINT_ONLY", "RUVUE_NATIVE_SCROLL_NAVIGATION"):
         env.pop(key, None)
     if phase != "plain":
         env["RUVUE_TRACE"] = "1"
@@ -88,7 +89,7 @@ def measure(exe, out, phase, runs):
 
 
 FIELDS = "getter bridge retained output array local".split()
-VISITS = "workerSlots arraySlots evalSlots rowLoop keyLoop".split()
+VISITS = "workerSlots arraySlots evalSlots rowLoop keyLoop comparedRows inPlaceCopies inPlaceBytes".split()
 
 
 def instrument(exe, out):
@@ -111,13 +112,15 @@ def instrument(exe, out):
         f.write("""
 pub mod ro_probe {
     use std::sync::atomic::{AtomicU64,Ordering::Relaxed};
-    static N:[AtomicU64;17]=[const{AtomicU64::new(0)};17];
+    static N:[AtomicU64;20]=[const{AtomicU64::new(0)};20];
     pub fn add(i:usize,n:usize){N[i].fetch_add(n as u64,Relaxed);}
     pub fn copy(i:usize,s:&str){add(i,1);add(i+1,s.len());}
-    pub fn take()->[u64;17]{std::array::from_fn(|i|N[i].swap(0,Relaxed))}
+    pub fn take()->[u64;20]{std::array::from_fn(|i|N[i].swap(0,Relaxed))}
 }
 """)
     main = (host / "main.rs").read_text(encoding="utf8")
+    check = "for (index,(item,prev)) in items.iter().zip(previous).enumerate(){"
+    main = replace_once(main, check, check + "ruvue_runtime::ro_probe::add(17,1);")
     require(main.count("item.title.clone()") == 3, "getter drift")
     main = main.replace("item.title.clone()", "{ruvue_runtime::ro_probe::copy(0,&item.title);item.title.clone()}")
     main = replace_once(main, "Value::String(s) => s.clone(),",
@@ -135,6 +138,14 @@ pub mod ro_probe {
 
     for marker, ref, index in [("self.last[i].clone()", "&self.last[i]", 4), ("output(v.clone())?", "v", 6)]:
         patch(view, marker, f"{{if let Scalar::String(s)={ref}{{crate::ro_probe::copy({index},s);}} {marker}}}")
+    patch("native_view/lists.rs", "output(v.clone())?",
+          "{if let Scalar::String(s)=&v{crate::ro_probe::copy(6,s);} output(v.clone())?}")
+    patch("native_view/lists.rs", "=> old.clone_from(new),\n                            (old, new)",
+          "=> {crate::ro_probe::copy(18,new);old.clone_from(new)},\n                            (old, new)")
+    marker = "cells.get_mut(name).ok_or(Error::Closed)?.clone_from(text);"
+    patch("native_view/lists.rs", marker, "crate::ro_probe::copy(18,text);" + marker)
+    marker = "changed.insert(name.clone(), text.clone());"
+    patch("native_view/lists.rs", marker, "crate::ro_probe::copy(18,text);" + marker)
     patch(arrays, "unwrap_or_else(|| value.clone())",
           "unwrap_or_else(||{if let Value::String(s)=value{crate::ro_probe::copy(8,s);}value.clone()})")
     marker = "row.locals.extend_from_slice(columns);"
@@ -202,7 +213,7 @@ def summary(out):
                             t["textLayoutMs"], t["worker"]["native"]["projectionNs"])), name)
                     if phase == "count":
                         vals = t["counts"]
-                        require(len(vals) == 17 and all(type(v) is int and v >= 0 for v in vals), name)
+                        require(len(vals) == 20 and all(type(v) is int and v >= 0 for v in vals), name)
                         m = dict(zip(VISITS, vals[12:]))
                         for i, field in enumerate(FIELDS):
                             m[field] = vals[2*i]
@@ -246,16 +257,17 @@ def baseline():
     def git(*args):
         return subprocess.check_output(["git", *args], cwd=ROOT, text=True).strip()
     paths = ("apps", "crates", "Cargo.toml", "Cargo.lock", ".cargo", "rust-toolchain.toml")
-    require(not git("diff", "--name-only", BASE, "--", *paths) and
-            not git("ls-files", "--others", "--exclude-standard", "--", *paths),
-            "use the clean 6c58f046 production sources")
+    changes = subprocess.check_output(["git", "diff", "--binary", BASE, "--", *paths], cwd=ROOT)
+    require(not git("ls-files", "--others", "--exclude-standard", "--", *paths),
+            "untracked production inputs")
     sys.path.insert(0, str(HERE.parent))
     from ruvis_snapshot import LOCAL, source_revision
     require(Path(os.environ["RUVIS_PATH"]).resolve() == LOCAL.resolve(), "use vendor/ruvis")
-    return dict(head=git("rev-parse", "HEAD"), renderer=source_revision(LOCAL))
+    return dict(head=git("rev-parse", "HEAD"), renderer=source_revision(LOCAL),
+                productionDiff=hashlib.sha256(changes).hexdigest())
 
 
-def finish(cli, out, build, probe):
+def finish(cli, out, build, probe, reference):
     import platform
     revision = baseline()
     exe = Path(build["executable"])
@@ -263,19 +275,29 @@ def finish(cli, out, build, probe):
             and build["hostCache"]["profile"] == "release", "release host required")
     frames = json.loads((out/"frames.json").read_text(encoding="utf8"))
     require(all(len(frames[str(n)]) == len(CASES)*2 for n in SIZES), "missing frames")
+    before = json.loads((reference / "summary.json").read_text(encoding="utf8"))
+    require(before["base"] == BASE and before["renderer"] == revision["renderer"] and
+            before.get("productionDiff", hashlib.sha256(b"").hexdigest()) == hashlib.sha256(b"").hexdigest()
+            and "head" in before, "wrong reference")
+    subprocess.run(["git", "diff", "--quiet", BASE, before["head"], "--", "apps", "crates",
+                    "Cargo.toml", "Cargo.lock", ".cargo", "rust-toolchain.toml"], cwd=ROOT, check=True)
+    for p in (HERE/"Runtime.rv", HERE/"runtime.json", reference/"frames.json"):
+        require(before["hashes"][p.name] == sha(p), f"reference drift: {p.name}")
+    require(frames == json.loads((reference/"frames.json").read_text(encoding="utf8")), "frame regression")
     paths = [out/"frames.json", out/"build.json", exe.parent/"main.rs", exe.parent/"Cargo.lock",
              HERE/"Runtime.rv", HERE/"runtime.json", HERE/"runtime_profile.py", HERE/"native_dispatch.py",
              *(out/f"{phase}.jsonl" for phase in RUNS)]
     save(out/"summary.json", dict(base=BASE, platform=platform.platform(), cpu=platform.processor(),
          rustc=subprocess.check_output(["rustc", "-Vv"], text=True), host=build["hostCache"]["key"],
          hashes=dict({p.name: sha(p) for p in paths}, cli=sha(cli), host=sha(exe), probe=sha(probe)),
-         groups=summary(out), **revision))
+         reference=sha(reference/"summary.json"), groups=summary(out), **revision))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cli", type=Path)
     parser.add_argument("out", type=Path)
+    parser.add_argument("--reference", type=Path, required=True, help="4104d206 measurement directory")
     args = parser.parse_args()
     start = baseline()
     out = args.out.resolve()
@@ -291,7 +313,7 @@ def main():
         measure(probe if phase == "count" else exe, out, phase, runs)
     verify_frames(exe, probe, out)
     require(start == baseline(), "changed inputs")
-    finish(args.cli, out, build, probe)
+    finish(args.cli, out, build, probe, args.reference)
 
 
 if __name__ == "__main__":

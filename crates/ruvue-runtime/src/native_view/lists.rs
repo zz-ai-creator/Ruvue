@@ -385,7 +385,12 @@ impl NativeView {
     // A root Vec may be mutated anywhere in user code. Check every key and
     // local against the last publication, but keep the table and unchanged
     // rows in place. Structural edits still go through the normal reconciler.
-    fn stable_source_patch(&mut self, list: usize, publish: bool) -> Result<Option<Patch>> {
+    fn stable_source_patch(
+        &mut self,
+        list: usize,
+        publish: bool,
+        mixed: bool,
+    ) -> Result<Option<Patch>> {
         let plan = self.plan.clone();
         let slot = &plan.slots[list];
         let Some(each) = &slot.each else {
@@ -418,29 +423,86 @@ impl NativeView {
         };
         let root = self.key(0, &Row::default())?;
         let instance = self.instances.get_mut(&root).ok_or(Error::Closed)?;
-        let Scalar::Rows(source) = instance.cached_value(field)? else {
-            return Ok(None);
-        };
-        if table.page.is_some() || table.order.len() != source.len() {
+        if table.page.is_some() {
             return Ok(None);
         }
-        let mut edits = Vec::new();
-        for (i, (columns, key)) in source.iter().zip(&table.order).enumerate() {
-            let prev = &table.keyed[key];
-            let Some(id) = columns.get(each.key) else {
+        let len = table.order.len();
+        // An arbitrary Rust action can write any element. Compare plain
+        // borrowed fields, then materialize only the changed rows.
+        let sparse = if len >= 8 && Self::string_locals(&each.columns).is_some() {
+            let mut locals = table.order.iter().map(|k| {
+                let row = &table.keyed[k];
+                if row.recreated {
+                    &[][..]
+                } else {
+                    row.locals.as_slice()
+                }
+            });
+            instance.component.sparse_rows(field, each.key, &mut locals)
+        } else {
+            None
+        };
+        let mut windows = BTreeMap::new();
+        let (source, edits) = if let Some(edits) = sparse {
+            if publish {
+                for &i in &edits {
+                    if i >= len {
+                        return Ok(None);
+                    }
+                    let Some((n, Scalar::Rows(one))) =
+                        instance
+                            .component
+                            .window_rows(field, each.key, i..i + 1, false)?
+                    else {
+                        return Ok(None);
+                    };
+                    let prev = &table.keyed[&table.order[i]];
+                    if n != len
+                        || one.len() != 1
+                        || prev.locals.len() != one[0].len() + 1
+                        || prev.locals.get(each.key) != one[0].get(each.key)
+                        || windows.insert(i, one).is_some()
+                    {
+                        return Ok(None);
+                    }
+                }
+            }
+            (None, edits)
+        } else {
+            if mixed {
+                return Ok(None);
+            }
+            let Scalar::Rows(source) = instance.cached_value(field)? else {
                 return Ok(None);
             };
-            if prev.locals.len() != columns.len() + 1
-                || prev.locals.get(each.key) != Some(id)
-                || matches!(id, Scalar::F32(_) | Scalar::F64(_))
-                || prev.recreated
-            {
+            if len != source.len() {
                 return Ok(None);
             }
-            if publish && prev.locals[..columns.len()] != columns[..] {
-                edits.push(i);
+            let mut edits = Vec::new();
+            for (i, (columns, key)) in source.iter().zip(&table.order).enumerate() {
+                let prev = &table.keyed[key];
+                let Some(id) = columns.get(each.key) else {
+                    return Ok(None);
+                };
+                if prev.locals.len() != columns.len() + 1
+                    || prev.locals.get(each.key) != Some(id)
+                    || matches!(id, Scalar::F32(_) | Scalar::F64(_))
+                    || prev.recreated
+                {
+                    return Ok(None);
+                }
+                if publish && prev.locals[..columns.len()] != columns[..] {
+                    edits.push(i);
+                }
             }
-        }
+            (Some(source), edits)
+        };
+        let input_at = |i: usize| -> &[Scalar] {
+            match source {
+                Some(all) => &all[i],
+                None => &windows[&i][0],
+            }
+        };
         // Intermediate settlements still check removals, moves and key reuse.
         // Without row-scoped actions there is no reader of the new locals until
         // publication. Keep the dirty source and only project the last write.
@@ -450,7 +512,7 @@ impl NativeView {
         let mut delta = Delta {
             base: table.revision,
             revision: self.serial,
-            len: source.len(),
+            len,
             ..Default::default()
         };
         let mut bytes = table.snapshot_bytes;
@@ -481,7 +543,7 @@ impl NativeView {
             if edits.iter().any(|&i| {
                 locals
                     .iter()
-                    .any(|&k| !matches!(source[i].get(k), Some(Scalar::String(_))))
+                    .any(|&k| !matches!(input_at(i).get(k), Some(Scalar::String(_))))
             }) {
                 return Ok(None);
             }
@@ -489,7 +551,7 @@ impl NativeView {
             for i in edits {
                 let key = &table.order[i];
                 let row = Arc::make_mut(table.keyed.get_mut(key).unwrap());
-                let input = &source[i];
+                let input = input_at(i);
                 let project = !self.deps[list].columns.same_inputs(&row.locals, input);
                 for (prev, next) in row.locals.iter_mut().zip(input) {
                     if prev != next {
@@ -520,8 +582,8 @@ impl NativeView {
             let pending = edits
                 .into_iter()
                 .map(|i| {
-                    let mut locals = Vec::with_capacity(source[i].len() + 1);
-                    locals.extend_from_slice(&source[i]);
+                    let mut locals = Vec::with_capacity(input_at(i).len() + 1);
+                    locals.extend_from_slice(input_at(i));
                     locals.push(Scalar::Int(i as i32));
                     (i, locals)
                 })
@@ -610,13 +672,46 @@ impl NativeView {
             return Ok(None);
         };
         if affected.next().is_some() {
-            return Ok(None);
+            // Preserve the normal evaluation order. Only a final root list
+            // with independent scalar siblings can publish in place here.
+            let Some((tail, siblings)) = plan.slots.split_last() else {
+                return Ok(None);
+            };
+            let index = siblings.len();
+            if tail.each.is_none()
+                || !self.hooks.is_empty()
+                || self.instances.len() != 1
+                || !self.deps[index].source.affected(&self.dirty)
+                || self.deps[index].columns.affected(&self.dirty)
+                || siblings.iter().any(|s| {
+                    s.site != 0
+                        || s.guard.is_some()
+                        || s.mount.is_some()
+                        || s.each.is_some()
+                        || !matches!(s.ty, Type::Bool | Type::Int | Type::String)
+                })
+            {
+                return Ok(None);
+            }
+            let values = self.evaluate(siblings, &Row::default(), &[])?;
+            let Some(mut patch) = self.stable_source_patch(index, publish, true)? else {
+                return Ok(None);
+            };
+            let list_entry = patch.entries.pop();
+            // Input drafts may already have changed Mirror even when the
+            // handler restored the previous value. Let Mirror do the filtering.
+            for (i, v) in values.into_iter().enumerate() {
+                patch.entries.push((i, output(v.clone())?));
+                self.last[i] = v;
+            }
+            patch.entries.extend(list_entry);
+            return Ok(Some(patch));
         }
         if dependency.source.affected(&self.dirty) {
             if dependency.columns.affected(&self.dirty) {
                 return Ok(None);
             }
-            return self.stable_source_patch(list, publish);
+            return self.stable_source_patch(list, publish, false);
         }
         let slot = &plan.slots[list];
         let Some(each) = &slot.each else {
