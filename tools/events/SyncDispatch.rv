@@ -67,3 +67,9 @@ impl State {
     }
 }
 </script>
+
+<style>
+/* Fixed targets for the pointer sequence at (220, 35). */
+div { display: flex; flex-direction: column; width: 440px; height: 48px; }
+button { width: 440px; height: 24px; }
+</style>
