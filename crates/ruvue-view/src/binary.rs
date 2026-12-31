@@ -1,5 +1,7 @@
 //! RVUI. Field order, table widths and enum tags are wire ABI.
 pub mod motion;
+pub mod scalar;
+pub const SCALAR_SOURCE: &str = include_str!("binary/scalar.rs");
 pub const MOTION_SOURCE: &str = include_str!("binary/motion.rs");
 mod codec;
 use crate::Plan;
@@ -10,8 +12,8 @@ use motion::CssPlan;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-pub const FORMAT: usize = 9;
-pub const IR_VERSION: u32 = 42;
+pub const FORMAT: usize = 10;
+pub const IR_VERSION: u32 = 43;
 
 pub fn format_name() -> String {
     format!("rvui-binary-v{FORMAT}")
@@ -504,6 +506,8 @@ pub struct Effects {
 pub struct Paint {
     #[serde(default)]
     pub important: Vec<String>,
+    #[serde(default)]
+    pub measures: Vec<(String, Vec<scalar::CssStep>)>,
     pub layout: Layout,
     pub effects: Effects,
     pub background: Option<u32>,
@@ -651,6 +655,26 @@ impl<B: AsRef<Bindings>> View<B> {
             return Err(error("invalid root"));
         }
         for style in &self.styles {
+            use scalar::{CSS_MEASURES, CssScalar, CssStep};
+            if style.measures.len() > CSS_MEASURES.len() {
+                return Err(error("too many CSS measure targets"));
+            }
+            for (i, (key, code)) in style.measures.iter().enumerate() {
+                if !CSS_MEASURES.contains(&key.as_str())
+                    || style.measures[..i].iter().any(|(other, _)| other == key)
+                    || code.len() > 256
+                    || code.iter().any(|op| match op {
+                        CssStep::Literal(
+                            CssScalar::Number(n) | CssScalar::Px(n) | CssScalar::Percent(n),
+                        ) => !n.is_finite(),
+                        CssStep::Literal(CssScalar::Invalid) => true,
+                        _ => false,
+                    })
+                    || CssScalar::resolve(code, |_, _| CssScalar::Missing).is_none()
+                {
+                    return Err(error("invalid CSS measure program"));
+                }
+            }
             for (key, value) in &style.layout {
                 if let LayoutValue::Grid(grid) = value
                     && !grid.valid(key)
@@ -837,6 +861,29 @@ impl<B: AsRef<Bindings>> View<B> {
                 || node.lookup.windows(2).any(|w| w[0].0 >= w[1].0)
             {
                 return Err(error("invalid style table"));
+            }
+            for &style in &node.styles {
+                for (_, code) in &self.styles[style].measures {
+                    for op in code {
+                        if let scalar::CssStep::Read(depth, slot) = *op {
+                            let mut source = node;
+                            for _ in 0..depth {
+                                source = &self.nodes[source
+                                    .parent
+                                    .ok_or_else(|| error("invalid CSS measure scope"))?];
+                            }
+                            if !source
+                                .bindings
+                                .as_ref()
+                                .inline
+                                .get(slot)
+                                .is_some_and(|(key, _)| key.starts_with("--") && key.len() > 2)
+                            {
+                                return Err(error("invalid CSS measure slot"));
+                            }
+                        }
+                    }
+                }
             }
             if !node.text_case.is_empty()
                 && (node.text_case.len() != self.nodes[node.style_owner.unwrap_or(i)].styles.len()

@@ -84,6 +84,7 @@ enum Inline {
     Durations(Vec<u64>),
     BackgroundImage(Option<String>),
     Measure(&'static str, f32, bool),
+    Variable(usize, CssScalar),
     Hidden,
     AutoSize(&'static str),
     Paint(&'static str, u32, bool),
@@ -96,6 +97,31 @@ fn local_background_url(value:&str)->Option<&str>{
     (!key.is_empty() && !key.contains(['\x00','\\'])).then_some(key)
 }
 impl Inline {
+    fn computed(name:&str, value:CssScalar)->Result<Self,String>{
+        let key=CSS_MEASURES.iter().copied().find(|k|*k==name)
+            .ok_or_else(||format!("Invalid CSS measure target {name}"))?;
+        let (signed,auto_reset)=match key {
+            "width"|"height"|"min-width"|"min-height"|"max-width"|"max-height"|"flex-basis"=>(false,true),
+            "top"|"left"|"bottom"|"right"=>(true,true),
+            "margin-left"|"margin-right"|"margin-top"|"margin-bottom"=>(true,false),
+            "padding-left"|"padding-right"|"padding-top"|"padding-bottom"|"row-gap"|"column-gap"=>(false,false),
+            "flex-grow"|"flex-shrink"=>return Ok(Self::Measure(key,match value {
+                CssScalar::Number(n)=>n.max(0.),
+                _ if key=="flex-shrink"=>1.,
+                _=>0.,
+            },false)),
+            _=>return Err(format!("Invalid CSS measure target {key}")),
+        };
+        let (n,percent)=match value{
+            CssScalar::Percent(n)=>(n/100.,true),
+            CssScalar::Px(n)=>(n,false),
+            CssScalar::Number(0.)=>(0.,false),
+            _ if auto_reset=>return Ok(Self::AutoSize(key)),
+            _=>(0.,false),
+        };
+        Ok(Self::Measure(key,if signed{n}else{n.max(0.)},percent))
+    }
+
     fn parse(key: &str, value: &str) -> Result<Option<Self>, String> {
         // Only the supported property vocabulary is stored in a mounted inline value.
         const PROPERTIES:&[&str]=&/* @inline_style_keys */;
@@ -189,11 +215,20 @@ impl Inline {
     }
     fn apply(&self, s: &mut Style, visual: &mut Visual, important: &[&str]) {
         let (k, n, p) = match *self {
+            Self::Variable(..)=>return,
             Self::Transform(_)|Self::BackgroundImage(_)|Self::Durations(_)=>return,
             Self::AutoSize(key) => {
                 match key {
                     "max-height"=>s.max_size.height=auto(),
                     "max-width"=>s.max_size.width=auto(),
+                    "width"=>s.size.width=auto(),
+                    "min-width"=>s.min_size.width=auto(),
+                    "min-height"=>s.min_size.height=auto(),
+                    "flex-basis"=>s.flex_basis=auto(),
+                    "left"=>s.inset.left=auto(),
+                    "top"=>s.inset.top=auto(),
+                    "right"=>s.inset.right=auto(),
+                    "bottom"=>s.inset.bottom=auto(),
                     _=>s.size.height=auto(),
                 }
                 return;
@@ -236,6 +271,16 @@ impl Inline {
             "right" => set!(s.inset.right),
             "top" => set!(s.inset.top),
             "bottom" => set!(s.inset.bottom),
+            "padding-left" => set!(s.padding.left),
+            "padding-right" => set!(s.padding.right),
+            "padding-top" => set!(s.padding.top),
+            "padding-bottom" => set!(s.padding.bottom),
+            "margin-left" => set!(s.margin.left),
+            "margin-right" => set!(s.margin.right),
+            "margin-top" => set!(s.margin.top),
+            "margin-bottom" => set!(s.margin.bottom),
+            "row-gap" => set!(s.gap.height),
+            "column-gap" => set!(s.gap.width),
             "gap" => {
                 if !important.contains(&"column-gap") { set!(s.gap.width) };
                 if !important.contains(&"row-gap") { set!(s.gap.height) }
@@ -551,6 +596,7 @@ struct TemplateBlock {
     outer_outlines: ViewTable<Option<(f32, ui::Ink)>>,
     inset_shadows: ViewTable<ViewTable<(f32, ui::Ink)>>,
     important: ViewTable<ViewTable<&'static str>>,
+    measures: ViewTable<ViewTable<(&'static str, ViewTable<CssStep>)>>,
     local_colors: ViewTable<bool>,
     resize: ViewTable<u8>,
     style: fn(usize, [f32; 2]) -> (Style, Visual, Extras),
@@ -1558,11 +1604,12 @@ impl Live {
                         return Err("Expected a nonempty accessible label".into());
                     }
                     let mut inline = Vec::new();
-                    for &(key, field) in t.inline.iter() {
+                    for (slot, &(key, field)) in t.inline.iter().enumerate() {
                         if let Some(name)=key.strip_prefix("$reset=") {
                             if field.is_empty() || read(field)?=="true" {
                                 inline.retain(|item|match item {
                                     Inline::Measure(k,..)|Inline::Paint(k,..)=>*k!=name,
+                                    Inline::Variable(i,_)=>t.inline[*i].0!=name,
                                     Inline::Transform(_)=>name!="transform",
                                     Inline::Durations(_)=>name!="animation-duration",
                                     Inline::BackgroundImage(_)=>name!="background-image",
@@ -1573,7 +1620,9 @@ impl Live {
                             continue;
                         }
                         let value=read(field)?;
-                        if key=="$css" {
+                        if key.starts_with("--") {
+                            inline.push(Inline::Variable(slot,CssScalar::parse(&value)));
+                        } else if key=="$css" {
                             for decl in value.split(';').map(str::trim).filter(|s| !s.is_empty()) {
                                 let (name,raw)=decl.split_once(':').ok_or("Expected a CSS declaration")?;
                                 let key=match name.trim(){
@@ -3077,6 +3126,7 @@ impl Live {
                 d.inline.retain(|item| {
                     let name = match item {
                         Inline::Measure(key,..) | Inline::Paint(key,..) => *key,
+                        Inline::Variable(i,_)=>t.inline[*i].0,
                         Inline::Transform(_)=>"transform",
                         Inline::Durations(_)=>"animation-duration",
                     Inline::BackgroundImage(_)=>"background-image",
@@ -3085,6 +3135,30 @@ impl Live {
                     };
                     !important.contains(&name) && !(important.contains(&"inset") && matches!(name,"top"|"left"|"bottom"|"right"))
                 });
+            }
+            // A logical parent may be boxless. Read this occurrence's slots
+            // before comparing with the mounted style, even on a variant hit.
+            let rules=&t.measures[variant];
+            if !rules.is_empty(){
+                let mut evaluated=Vec::with_capacity(rules.len());
+                for (key,code) in rules.iter(){
+                    let value=CssScalar::resolve(code,|depth,slot|{
+                        let mut vars=&d.inline;
+                        let mut parent=parent_node;
+                        for _ in 0..depth {
+                            let Some(m)=parent else{return CssScalar::Missing};
+                            vars=&m.inline;
+                            parent=m.parent.as_ref().and_then(|k|self.mounted.get(k));
+                        }
+                        vars.iter().find_map(|item|match item{
+                            Inline::Variable(i,value) if *i==slot=>Some(*value),
+                            _=>None,
+                        }).unwrap_or(CssScalar::Missing)
+                    }).ok_or("Invalid CSS measure program")?;
+                    evaluated.push(Inline::computed(key,value)?);
+                }
+                evaluated.append(&mut d.inline);
+                d.inline=evaluated;
             }
             let is_popover=t.popover.is_some_and(|p|!p[0].is_empty());
             // The owner keeps the semantic range and native appearance.

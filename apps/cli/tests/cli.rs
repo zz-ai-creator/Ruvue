@@ -371,11 +371,11 @@ fn new_application_uses_default_commands() {
     assert!(source.contains("fn binding_plan()"));
     assert!(!source.contains("decode_document"));
     let prepared = cli(&dir, &["prepare"], true);
-    assert_eq!(prepared["viewFormat"], "rvui-binary-v9");
+    assert_eq!(prepared["viewFormat"], "rvui-binary-v10");
     assert!(
         fs::read(generated.join("app.rvui"))
             .unwrap()
-            .starts_with(b"RVUI\x09\0\0\0")
+            .starts_with(b"RVUI\x0a\0\0\0")
     );
     let selector = fs::read_to_string(generated.join("app.rs")).unwrap();
     assert!(selector.contains("dynamic.rs") && selector.contains("static.rs"));

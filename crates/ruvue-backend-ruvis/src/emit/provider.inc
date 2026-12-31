@@ -76,6 +76,7 @@ fn publish_provider(scene:&mut Scene,live:&mut Live,history:&mut ProviderHistory
             for inline in &m.inline {
                 let name=match inline {
                     Inline::Measure(key,..)|Inline::Paint(key,..)=>*key,
+                    Inline::Variable(i,_)=>spec.inline[*i].0,
                     Inline::AutoSize(k)=>*k,
                     Inline::Hidden=>"display",
                     Inline::Transform(_)=>"transform",

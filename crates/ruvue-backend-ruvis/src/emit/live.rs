@@ -1347,7 +1347,15 @@ impl Pass<'_> {
                     for pair in body.split(',') {
                         let (key, value) = pair.split_once(':').ok_or_else(bad)?;
                         let key = key.trim().trim_matches(char::from(39));
-                        if key != "$css" && !INLINE_STYLE_KEYS.contains(&key)
+                        if crate::style::measures::custom_name(key) {
+                            attrs.push(ruvue_compiler::Attribute {
+                                name: "$custom".into(),
+                                role: Role::Selector,
+                                value: key.into(),
+                                byte: a.byte,
+                                spelling: link.inline.len().to_string(),
+                            });
+                        } else if key != "$css" && !INLINE_STYLE_KEYS.contains(&key)
                             || n.root && (key.contains("width") || key.contains("height"))
                         {
                             return Err(bad());
@@ -3556,7 +3564,19 @@ fn append_templates(out: &mut String, ui: &StaticUi, links: &[Link]) {
             out.push_str("],");
         }
         out.push_str("],");
-        out.push_str("important:&[");
+        out.push_str("measures:&[");
+        for style in node.live_styles.iter() {
+            out.push_str("&[");
+            for (key, steps) in &style.measures {
+                write!(
+                    out,
+                    "({key:?},{{use CssStep::*;use CssScalar::*;&{steps:?}}}),"
+                )
+                .unwrap();
+            }
+            out.push_str("],");
+        }
+        out.push_str("],important:&[");
         for style in node.live_styles.iter() {
             write!(out, "&{:?},", style.important).unwrap();
         }
@@ -3995,10 +4015,11 @@ fn runtime(ui: &StaticUi, links: &[Link], shared: bool, pooled: bool) -> String 
         .flat_map(|node| node.live_styles.iter())
         .any(|style| style.inset_outline.is_some() || style.outer_outline.is_some());
     let data = if shared {
-        "use ruvue_runtime::view::binary::motion::*;".to_owned()
+        "use ruvue_runtime::view::binary::{motion::*,scalar::*};".to_owned()
     } else {
         ruvue_view::binary::MOTION_SOURCE
             .lines()
+            .chain(ruvue_view::binary::SCALAR_SOURCE.lines())
             .filter(|line| !line.trim_start().starts_with("#[serde("))
             .collect::<Vec<_>>()
             .join("\n")

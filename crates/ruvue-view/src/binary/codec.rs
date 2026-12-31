@@ -4,6 +4,7 @@ use crate::{
     Target, Type,
 };
 use motion::*;
+use scalar::{CssScalar, CssStep};
 type R<T> = Result<T, &'static str>;
 const BAD: &str = "invalid native table";
 const NODE: usize = 24;
@@ -268,6 +269,13 @@ macro_rules! variants{($name:ident{$($tag:literal => $variant:ident $(($($a:iden
  }
  }
 }}
+variants!(CssScalar {
+    0 => Missing, 1 => Invalid, 2 => Number(n), 3 => Px(n), 4 => Percent(n)
+});
+variants!(CssStep {
+    0 => Literal(n), 1 => Read(depth,slot), 2 => Fallback, 3 => Add, 4 => Sub,
+    5 => Mul, 6 => Div, 7 => Min, 8 => Max
+});
 variants!(Type {
     0 => F32,
     1 => F64,
@@ -1201,6 +1209,7 @@ impl<'a> Archive<'a> {
         let v = Paint {
             transition: row.transition,
             important: r.get()?,
+            measures: r.get()?,
             layout: r.get()?,
             effects: r.get()?,
             background: r.get()?,
@@ -1638,6 +1647,7 @@ pub fn encode(mut view: View) -> Result<Vec<u8>, String> {
         w.patch(p, w.bytes.len());
         w.bytes[p + 8..p + 16].copy_from_slice(&v.transition.to_le_bytes());
         v.important.put(&mut w);
+        v.measures.put(&mut w);
         v.layout.put(&mut w);
         v.effects.put(&mut w);
         v.background.put(&mut w);

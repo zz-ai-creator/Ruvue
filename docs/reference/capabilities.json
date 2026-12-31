@@ -12633,6 +12633,45 @@
         "f64"
       ]
     },
+    "customPropertyBindings": {
+      "form": "style object",
+      "math": [
+        "calc",
+        "min",
+        "max",
+        "clamp"
+      ],
+      "targets": [
+        "width",
+        "height",
+        "min-width",
+        "min-height",
+        "max-width",
+        "max-height",
+        "margin-left",
+        "margin-right",
+        "margin-top",
+        "margin-bottom",
+        "padding-left",
+        "padding-right",
+        "padding-top",
+        "padding-bottom",
+        "left",
+        "right",
+        "top",
+        "bottom",
+        "row-gap",
+        "column-gap",
+        "flex-grow",
+        "flex-shrink",
+        "flex-basis"
+      ],
+      "values": [
+        "number",
+        "px",
+        "percent"
+      ]
+    },
     "directives": [
       "v-if",
       "v-else-if",
@@ -12792,9 +12831,9 @@
       "native": "static",
       "size": "--size",
       "staticCrt": "--static-crt",
-      "viewFormat": "rvui-binary-v9",
+      "viewFormat": "rvui-binary-v10",
       "viewFormats": [
-        "rvui-binary-v9"
+        "rvui-binary-v10"
       ]
     },
     "scalars": [

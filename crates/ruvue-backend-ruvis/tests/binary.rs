@@ -64,6 +64,42 @@ fn placeholder_visibility_uses_a_checked_relation_flag() {
 }
 
 #[test]
+fn scalar_programs_round_trip_and_reject_invalid_references() {
+    use binary::scalar::{CssScalar::*, CssStep::*};
+    let mut view: View = binary::decode(&example()).unwrap();
+    let style = view.nodes[0].styles[0];
+    let slot = view.nodes[0].bindings.inline.len();
+    view.nodes[0]
+        .bindings
+        .inline
+        .push(("--level".into(), "level".into()));
+    let code = vec![
+        Read(0, slot),
+        Literal(Number(2.)),
+        Fallback,
+        Literal(Px(12.)),
+        Mul,
+    ];
+    view.styles[style]
+        .measures
+        .push(("padding-left".into(), code.clone()));
+    let mut view: View = binary::decode(&binary::encode(view).unwrap()).unwrap();
+    assert_eq!(view.styles[style].measures[0].1, code);
+    for bad in [
+        vec![Read(1, slot)],
+        vec![Read(0, slot + 1)],
+        vec![Mul],
+        vec![Literal(Number(1.)); 2],
+        vec![Literal(Px(f32::NAN))],
+    ] {
+        view.styles[style].measures[0].1 = bad;
+        assert!(view.validate_tables().is_err());
+    }
+    view.styles[style].measures[0] = ("color".into(), code);
+    assert!(view.validate_tables().is_err());
+}
+
+#[test]
 fn extended_paint_round_trip_and_invalid_stops() {
     use binary::{LayerField, LayerFill};
     let mut view: View = binary::decode(&example()).unwrap();
@@ -165,6 +201,8 @@ fn reject_stale_ir_and_short_or_foreign_prefixes() {
     assert!(binary::check_prefix(b"RVUI\x05\0\0\0").is_err());
     assert!(binary::check_prefix(b"RVUI\x06\0\0\0").is_err());
     assert!(binary::check_prefix(b"RVUI\x07\0\0\0").is_err());
+    assert!(binary::check_prefix(b"RVUI\x08\0\0\0").is_err());
+    assert!(binary::check_prefix(b"RVUI\x09\0\0\0").is_err());
     let mut view = binary::decode(&bytes).unwrap();
     view.version -= 1;
     assert!(binary::encode(view).unwrap_err().contains("rebuild"));
@@ -173,7 +211,7 @@ fn reject_stale_ir_and_short_or_foreign_prefixes() {
 #[test]
 fn indexed_rows_borrow_a_single_utf8_pool() {
     let bytes = example();
-    assert_eq!(&bytes[..8], b"RVUI\x09\0\0\0");
+    assert_eq!(&bytes[..8], b"RVUI\x0a\0\0\0");
     let a = binary::Archive::open(&bytes).unwrap();
     let view = binary::decode(&bytes).unwrap();
     let unique: std::collections::BTreeSet<_> = (0..a.string_count())

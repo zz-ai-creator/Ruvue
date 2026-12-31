@@ -221,6 +221,7 @@ fn templates() -> ViewTable<Template> {
         })),
         inset_shadows:table(variants.clone().map(|v|table(v.inset_shadows.iter().map(|(w,c)|(*w,ink(Some(c)).unwrap()))))),
         important:table(variants.clone().map(|v|table(v.important.iter().map(Bind::bind)))),
+        measures:table(variants.clone().map(|v|table(v.measures.iter().map(|(key,ops)|(key.bind(),table(ops.iter().copied())))))),
         local_colors:table(variants.map(|v|v.local_color)),
         effects: Box::new(move |i| effects[i].3.clone()),
         style: Box::new(move |i, vp| {

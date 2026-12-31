@@ -85,6 +85,12 @@ pub(crate) fn capabilities() -> Value {
         "fragments": ["v-if", "v-else-if", "v-else", "v-for"],
         "slotPresence": true,
         "bindingShorthand": true,
+        "customPropertyBindings": {
+            "form": "style object",
+            "values": ["number", "px", "percent"],
+            "targets": binary::scalar::CSS_MEASURES,
+            "math": ["calc", "min", "max", "clamp"],
+        },
         "staticObjectBindings": ["v-bind", "v-on"],
         "templateLiterals": true,
         "radio": {

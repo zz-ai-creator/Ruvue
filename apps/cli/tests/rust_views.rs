@@ -53,6 +53,127 @@ fn invoke(dir: &Path, args: &[&str], success: bool) -> Value {
 }
 
 #[test]
+fn native_scalar_properties_reject_invalid_names_targets_and_expressions() {
+    let f = Fixture::new();
+    for (key, decl) in [
+        ("--", "width: 12px"),
+        ("--bad name", "width: 12px"),
+        ("--x", "color: var(--x)"),
+        ("--x", "padding-left: calc(var(--x) * )"),
+    ] {
+        let source = format!(
+            r#"<script lang="rust">
+#[derive(Default)]
+struct State {{ ratio:i32 }}
+</script>
+<template><window><div :style="{{ '{key}': ratio }}" class="row">Check</div></window></template>
+<style scoped>.row {{ {decl}; }}</style>"#
+        );
+        let report = f.emit(&source, false);
+        assert!(!report["diagnostics"].as_array().unwrap().is_empty());
+    }
+}
+
+#[test]
+fn native_scalar_properties_follow_their_declaring_scope() {
+    let f = Fixture::new();
+    fs::write(
+        f.0.join("Counter.rv"),
+        r#"<script lang="rust">
+#[derive(Default)]
+struct State {
+    wide: bool,
+    ratio: i32,
+    length: String,
+}
+fn init() -> State { State { wide: false, ratio: 3, length: String::new() } }
+fn change(s: &mut State) {
+    s.wide = !s.wide;
+    s.ratio = if s.wide { 4 } else { 3 };
+    s.length = if s.wide { "40px".to_string() } else { String::new() };
+}
+</script>
+<template>
+  <window title="Scalar" width="400px" height="360px">
+    <div class="parent" :class="{ wide: wide }" :style="{ '--ratio': ratio, '--length': length }">
+      <button @click="change()">Change</button>
+      <div class="scope">
+        <div class="leaf">Leaf</div>
+        <div class="branch">Branch</div>
+        <div class="shadow">Shadow</div>
+        <div class="other">Alias</div>
+        <div class="fallback">Fallback</div>
+        <div class="missing">Absent</div>
+        <div class="limit">Limit</div>
+        <div class="sibling" :style="{ '--ratio': ratio }">Priority</div>
+        <div class="ordinary" :style="{ width: length }">Ordinary</div>
+      </div>
+    </div>
+    <div class="leaf">Outside</div>
+  </window>
+</template>
+<style scoped>
+.parent { --space: 24px; --alias: var(--ratio, 1); }
+.wide { --space: 32px; }
+.leaf { padding-inline-start: calc(var(--ratio, 1) * var(--space, 13px)); }
+.branch { padding-left: calc((var(--ratio, 1) - 1) * var(--space)); }
+.shadow { --ratio: 2; padding-left: calc(var(--ratio) * var(--space)); }
+.other { --ratio: 7; padding-left: calc(var(--alias, 1) * var(--space)); }
+.fallback { padding-left: var(--length, 17px); }
+.missing { padding-left: var(--length); }
+.limit { padding-left: clamp(20px, calc(var(--ratio) * var(--space)), 85px); }
+.sibling { --ratio: 5 !important; padding-left: calc(var(--ratio) * var(--space)); }
+.ordinary { width: calc(var(--ratio) * var(--space)); }
+</style>"#,
+    )
+    .unwrap();
+    fs::write(
+        f.0.join("steps.json"),
+        r#"[{"tree":true},{"click":"Change"},{"tree":true},{"click":"Change"},{"tree":true}]"#,
+    )
+    .unwrap();
+    let report = invoke(
+        &f.0,
+        &["test", "Counter.rv", "--scenario", "steps.json"],
+        true,
+    );
+    assert_eq!(report["requiresVm"], false);
+    for (i, expected) in [
+        (0_usize, [72, 48, 48, 72, 17, 0, 72, 120, 13]),
+        (2, [128, 96, 64, 128, 40, 40, 85, 160, 13]),
+        (4, [72, 48, 48, 72, 17, 0, 72, 120, 13]),
+    ] {
+        let layout = |label: &str| {
+            let mut matches = report["steps"][i]["elements"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|v| v["label"] == label);
+            let rect = &matches.next().unwrap()["layoutBounds"];
+            assert!(matches.next().is_none());
+            rect
+        };
+        for (label, x) in [
+            "Leaf", "Branch", "Shadow", "Alias", "Fallback", "Absent", "Limit", "Priority",
+            "Outside",
+        ]
+        .into_iter()
+        .zip(expected)
+        {
+            assert_eq!(
+                layout(label)["x"].as_f64(),
+                Some(f64::from(x)),
+                "{label} in step {i}"
+            );
+        }
+        assert_eq!(
+            layout("Ordinary")["width"].as_f64(),
+            Some(if i == 2 { 40. } else { 72. })
+        );
+    }
+}
+
+#[test]
 fn native_finish_holds_only_the_selected_transform_until_cancel() {
     use serde_json::json;
     let f = Fixture::new();

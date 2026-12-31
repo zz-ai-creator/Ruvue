@@ -16,6 +16,10 @@ pub(crate) struct Style {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) important: Vec<String>,
     #[serde(skip)]
+    variables: BTreeMap<String, Vec<ruvue_view::binary::scalar::CssStep>>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) measures: Vec<(String, Vec<ruvue_view::binary::scalar::CssStep>)>,
+    #[serde(skip)]
     pub(crate) contents: bool,
     pub(crate) layout: BTreeMap<String, String>,
     #[serde(skip)]
@@ -768,6 +772,7 @@ mod typography;
 // Quantize the 40/3 px UA control font to the 1/64 px layout grid.
 const CONTROL_SIZE: f32 = 853. / 64.;
 use ruvue_view::binary::RunPaint;
+pub(crate) mod measures;
 mod values;
 #[cfg(test)]
 mod variants_tests;
@@ -1548,6 +1553,7 @@ impl Style {
         let Some(reads) = reads else {
             return;
         };
+        self.variables.retain(|key, _| reads.contains(key));
         if self.tokens.is_empty() {
             return;
         }
@@ -1727,6 +1733,7 @@ impl Style {
             style.rem = p.rem;
             style.basis = p.content;
             style.tokens.clone_from(&p.tokens);
+            style.inherit_variables(p);
             style.token_hash = p.token_hash;
             style.language.clone_from(&p.language);
             style.html_rtl = p.html_rtl;
@@ -2456,6 +2463,7 @@ impl Style {
                 });
             }
         }
+        style.bind_variables(node, &declarations, &registrations)?;
         let mut hint_tokens = style.tokens.clone();
         apply_tokens(
             &mut hint_tokens,
@@ -2705,6 +2713,16 @@ impl Style {
                     ));
                 }
 
+                let dynamic = !hint
+                    && style.bind_measure(
+                        d,
+                        &active_fields,
+                        values::FontUnits {
+                            rem: style.rem.unwrap_or(16.),
+                            em: computed_size,
+                            font_percentage: false,
+                        },
+                    )?;
                 let v = match values::resolve_checked(
                     &d.source,
                     if hint { &hint_tokens } else { &style.tokens },
@@ -2750,6 +2768,7 @@ impl Style {
                         "unset".to_owned()
                     }
                     Ok(v) => v,
+                    Err(values::ResolutionError::MissingVariable) if dynamic => "unset".to_owned(),
                     Err(reason) => {
                         let message = format!(
                             "Unknown or cyclic CSS variable or invalid expression {}",
