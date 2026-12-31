@@ -2120,6 +2120,38 @@ mod reuse_tests {
     }
 
     #[test]
+    fn generated_focus_border_preserves_span_control_children() {
+        let src = r#"<template><window>
+            <span class="choice"><input type="checkbox"/><div class="indicator"/></span>
+            <span class="choice"><input type="radio"/><span>Label</span></span>
+            <span class="choice">Caption</span>
+        </window></template>
+        <style>.choice {display:flex;position:relative}
+            .choice:focus-within:input-modality(keyboard)::after {
+                content:""; position:absolute; inset:-2px; pointer-events:none;
+            }</style>"#;
+        let mut component = ruvue_compiler::compile(src, Path::new(".")).unwrap();
+        crate::style::prepare(&mut component.styles);
+        document_boxes(&mut component);
+        let tags: Vec<Vec<_>> = component
+            .root
+            .children
+            .iter()
+            .filter(|c| c.tag == "span")
+            .map(|node| {
+                node.children
+                    .iter()
+                    .map(|c| c.source_tag.as_str())
+                    .collect()
+            })
+            .collect();
+        assert_eq!(tags.len(), 3);
+        assert_eq!(tags[0], ["input", "div", "$after"]);
+        assert_eq!(tags[1], ["input", "span", "$after"]);
+        assert_eq!(tags[2], [""]);
+    }
+
+    #[test]
     fn generated_boxes_preserve_button_and_link_children() {
         let src = r##"<template><window>
             <button class="trigger"><span>Open</span> <span>now</span></button>

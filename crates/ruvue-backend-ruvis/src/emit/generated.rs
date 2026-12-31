@@ -316,7 +316,8 @@ pub(super) fn expand(c: &mut Component) {
                     s == side && value != raw && matches(other, *scope, true)
                 })
                 && text.is_some();
-            if inline || matches!(node.tag.as_str(), "div" | "button" | "a")
+            if inline || (matches!(node.tag.as_str(), "div" | "button" | "a")
+                || node.tag == "span" && !sentence)
                 && node.inline_children.is_empty()
                 && node.children.iter().all(|c| {
                     c.content.is_none()
