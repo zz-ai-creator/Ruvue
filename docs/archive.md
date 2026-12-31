@@ -26,13 +26,15 @@ Start with the [guides](README.md). Use the CLI from the same checkout as the re
 - [Preview .rv in VS Code](guide/vscode.md) · `guide/vscode.md`
 - [Build and test a task list](guide/workflow.md) · `guide/workflow.md`
 
-## Architecture (5)
+## Architecture (7)
 
 - [原生能力与 Web 脚本契约](architecture/api-contract.zh-CN.md) · `architecture/api-contract.zh-CN.md`
+- [双入口迁移盘点](architecture/api-inventory.zh-CN.md) · `architecture/api-inventory.zh-CN.md`
 - [DOM 事件与组件通信复审](architecture/events-review.zh-CN.md) · `architecture/events-review.zh-CN.md`
 - [并行开发与合入](architecture/integration.zh-CN.md) · `architecture/integration.zh-CN.md`
 - [原生离线验收](architecture/offline-shell.zh-CN.md) · `architecture/offline-shell.zh-CN.md`
 - [模块、状态与标准所有权](architecture/ownership.zh-CN.md) · `architecture/ownership.zh-CN.md`
+- [Ruvue 整体编程模型](architecture/programming-model.zh-CN.md) · `architecture/programming-model.zh-CN.md`
 
 ## Compatibility (1)
 

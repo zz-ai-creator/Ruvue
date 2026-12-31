@@ -1,12 +1,14 @@
 # Ruvue Web API 标准化规范
 
+[整体编程模型](architecture/programming-model.zh-CN.md) 已确定 `ruvue::web` 与 `ruvue::electron` 两个目标入口。下文涉及的窗口与显示器仍按当前原生实现说明，迁移后由桌面入口公开满足 Electron Lite 契约的子集。
+
 本文规定新接口的设计和验收门槛。已交付范围以同版本 `ruvue capabilities --json`、[挂载 API](web-api.zh-CN.md) 和[事件规范](events-standard.zh-CN.md) 为准。目标接口未通过验收时不得写入可用列表。
 
 ## 标准和分层
 
 - [DOM](https://dom.spec.whatwg.org/) 定义节点身份、查询、监听和派发。[HTML](https://html.spec.whatwg.org/) 定义元素行为、焦点、编辑控件和激活。[Selectors](https://www.w3.org/TR/selectors-4/) 定义匹配。[CSSOM View](https://drafts.csswg.org/cssom-view/) 和 [Geometry Interfaces](https://drafts.fxtf.org/geometry/) 定义坐标、滚动和矩形。Vue 负责模板语法、响应式更新与组件生命周期。
 - Ruvue 实现逻辑树、默认行为、路由和宿主适配。Ruvis 保持现有自由接口。窗口、显示器、GPU、Drawing、Surface、虚拟网格、诊断和 Tasks 留在原生扩展。
-Rust 采用 snake_case、具名结构体、枚举、Option 和 Result。语言转换必须记录数值范围、缺失值和错误映射。
+保留 Web 和 Electron 的标准术语及行为。Rust 函数、方法和字段使用 `snake_case`，类型与枚举变体使用 `PascalCase`。每项只提供唯一 Rust 拼写，不保留兼容别名。CSS、HTML、Vue 使用原始语法，事件名与协议字符串保持原文。公开类型使用具名结构体、枚举、Option 和 Result。语言转换必须记录数值范围、缺失值和错误映射。
 
 ## 兼容等级与发布
 
