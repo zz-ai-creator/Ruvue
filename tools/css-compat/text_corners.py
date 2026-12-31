@@ -25,6 +25,7 @@ body {margin:0}
     script = 'type State=bool;'
     if ("--bound" in options):
         css += """
+.stage {font-family:Calibri}
 .box {border-radius:0;border-start-start-radius:0!important}
 .stage:has(:checked) .box {border-start-start-radius:16px!important}
 """

@@ -1,6 +1,6 @@
 {
-  "artifact": 17510983958,
-  "artifactDigest": "sha256:10567f04002fea24b957c92996f5e4537c350f2f1e756b107cb99a9aa2c074b7",
+  "artifact": 18296017987,
+  "artifactDigest": "sha256:56655760f2a3bcc0773fd98a4e1158d878108d34263fa7573947d35d4edacf08",
   "cases": {
     "bound-corners": {
       "chrome": {
@@ -10,12 +10,12 @@
       },
       "comparisons": 3,
       "files": {
-        "App.rv": "4ca668d7e972081f9d222c76c1348d1f71976f8a2c2072f828d13aed75557f63"
+        "App.rv": "a1a68cd5e92d0e05a1b43a8ed2a86b0e4939c11d6f1f09983ed7a9e7354fd0e9"
       },
       "pixels": {
-        "base.png": "403752a064e7106d3d9650f9eea8088e4e1995fe44e8c7b741e83a1333f743fc",
-        "changed.png": "2aaf052e32160e11d1a69d6bb01af3725653d7bf89cc77c5289da9d6b3f1c246",
-        "reset.png": "57c79fdd996729462fe9c09802f489f6c38c5f3ed6b8b58f983867380b65fdb6"
+        "base.png": "4c63606859fe1ab9c7763a0cee0989b1a1349fa23b91272a12f4e8973f452015",
+        "changed.png": "7e609ecdd35b2c35ce1b87035c88a8994e4a6e35b31bfdba7453aab733003e6f",
+        "reset.png": "8b03d5d3fb0fd51bc1bb12537a4040fffb2fd48d84ee53ce867091d3a6efaa9c"
       },
       "scenario": "632e11e9492daf9d4a348c97229c96d44ef1d297acffbaf4c8aea3be989fce4a"
     },
@@ -30,9 +30,9 @@
         "App.rv": "65d2ee8d222a7840ff253b1af6cfcc3ac3b4811fed982cd043b2febb8c6cec77"
       },
       "pixels": {
-        "base.png": "b08d4fb8570cc08646fe3b742382dcd913a016cfe8eebf6713cdffda93f2772e",
-        "changed.png": "2649cb6cebb76db0a8560cdad7e622c8102cdd9a7c6ea69162aa52620c59cd76",
-        "reset.png": "ed5022e855cb84937d20e1e826067f7bfadd4c0749cd07dac40c6e97a5e559b6"
+        "base.png": "436dd975652413253527d8e3fedc70eaa90caf715a2910a4f3777f8dc526f821",
+        "changed.png": "c1523d64c0d12f25f9c469ec8d7447f5decaa367e6501377607a8f4655f18f30",
+        "reset.png": "435167f301efd5f5fbc9cc842c7519f0d230ffd0d2810caa332ad4d539721360"
       },
       "scenario": "632e11e9492daf9d4a348c97229c96d44ef1d297acffbaf4c8aea3be989fce4a"
     },
@@ -49,10 +49,10 @@
         "library.css": "7ad1b5f00731fc12a2f4300d776db1a966e7c1eaac47d7e1b5612ead5b2ba93d"
       },
       "pixels": {
-        "initial.png": "043694541693423281aeea3a9978402d11978215b5e010a569b267e6222ee4a1",
-        "other.png": "c720626e4e940ed2c2e4c972fe97ef3c796f6d20afe0de82a981bc9c2de2b6c0",
-        "reset.png": "8238c0e0bb65f97d2790a6a8d0aba27739bf3a44d3bfa4257b2c5db7d874eef5",
-        "selected.png": "a54aa3058984b2ca75079321fac9e59e5782df66964eb409f0ff88beb51a47a9"
+        "initial.png": "c288ab00d428e510f0e236d965bc54bacff49789f10be5f07394891b1c1292d1",
+        "other.png": "83211578f9002bf49804004b06358d8bfcb5061ac4cc871533c4cd0a35b67213",
+        "reset.png": "2632517f59d2210e2f13840d275fb3260bb85e283ce8905fa892431c5b7ed45a",
+        "selected.png": "01e415fba6b4b89faee3e1d0874a59523f70d37aa236f17a4774fb26b204dfe7"
       },
       "scenario": "82c77492407538804c289c1f09521393c6d04c4f9a04cb5794931360e9f291b6"
     },
@@ -64,13 +64,13 @@
       },
       "comparisons": 3,
       "files": {
-        "App.rv": "14446f44b91adebddbf0ce1f760f4fdae1134c9bd5507ce28f670a81737aa9fe",
+        "App.rv": "462950aaf2a3e533e91e90d9e457461481527dd359a670e7e0794e90d472a1b7",
         "tab.css": "5118f9549a2ba19bd5331468de15c4fffb2c3e5727d32bd2c975c2ebdb6eba30"
       },
       "pixels": {
-        "initial.png": "128244a3a1b11ad76f28df786448710956f849e79d72d39d1d336d22b3a8a26e",
-        "reset.png": "128244a3a1b11ad76f28df786448710956f849e79d72d39d1d336d22b3a8a26e",
-        "selected.png": "94e387bf2d6995aabadb7bff2277083ac5ef799822eac6aca70e0734aba4fbc3"
+        "initial.png": "335eec947f8c77dcc59e6ac300ecf0b182c50bb4bb8edae3482adc3bbcc7cb60",
+        "reset.png": "335eec947f8c77dcc59e6ac300ecf0b182c50bb4bb8edae3482adc3bbcc7cb60",
+        "selected.png": "742ad331af7e778b0bdb49b199bea99334332cb3bcb37519e552d81b2b037e31"
       },
       "scenario": "3d5375bf67a16aed5ae6978615ce106d6d1e5dc1b0c666f4bbb74336f1b0bc02"
     },
@@ -82,21 +82,21 @@
       },
       "comparisons": 3,
       "files": {
-        "App.rv": "3fba81b8f263c6107e9404c28e2a728d4c78cbe9d5758c9e73623c04c6d9bce3",
+        "App.rv": "7cae1eb2fec00b65401ce06558269b0e720ad6fe34f83a5f30b208818a9ae43c",
         "validator.css": "843265dd6992cd3a2abd06319d7a28dd00509b06322c9edc79a06f99efa24e42"
       },
       "pixels": {
-        "0.png": "d97958fa1f0358fc186042953db9f682ffa66f6ed4ef8df87a242ae152f94246",
-        "1.png": "02ca6bc1b146f1d34ecbf0c9ce94eb3b7a0d5772b7a7b7126ee3a35abe43d3ac",
-        "2.png": "d97958fa1f0358fc186042953db9f682ffa66f6ed4ef8df87a242ae152f94246"
+        "0.png": "ff31eef92cffd540592ccdb9229f96692b70846b2693534b3af54eaa00fd0e0a",
+        "1.png": "5df90290d3ccda0f65d7190b1a71dc516b631594e34a5bca69dbe45eb3221a78",
+        "2.png": "ff31eef92cffd540592ccdb9229f96692b70846b2693534b3af54eaa00fd0e0a"
       },
       "scenario": "b1db860cc60099694e98c27a68427bcc61530df4a6e601bb905f098abf0eb860"
     }
   },
   "chromeVersion": "159.0.8154.59",
   "profile": "windows-warp-v1",
-  "capturedRenderer": "ba032ecf143abca12459cae38510c52974174f34",
-  "renderer": "sha256:7b1b9323a05f74ba2f1c3ff98af6b583188b6227474a791824b9d73a3a4fa9fe",
-  "run": 50972006221,
-  "source": "63fe6188dbe7b1fe7d769e4bd8452db0ecd0adde"
+  "capturedRenderer": "1fc3828497d0c629df7d5eb81d6389817d809fec",
+  "renderer": "sha256:b84ab8daa23a6afe9c8a7f9b317610dec6edda72153375f4250ad0685acfbf7b",
+  "run": 52884247894,
+  "source": "2bb67fa5ce8c4adf3ad015fc97c3164a4ac56664"
 }
