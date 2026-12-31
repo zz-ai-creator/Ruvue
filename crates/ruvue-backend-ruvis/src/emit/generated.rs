@@ -3,6 +3,7 @@ use super::*;
 
 pub(super) fn expand(c: &mut Component) {
     let mut generators = Vec::new();
+    let mut box_rules = Vec::new();
     let available = template_classes(&c.root);
     let possible = |base: &str| {
         !base.split_whitespace().any(|part| {
@@ -57,12 +58,27 @@ pub(super) fn expand(c: &mut Component) {
             let Some(base) = rule.class.strip_suffix(&format!("::{side}")) else {
                 continue;
             };
+            let subject = base.split_whitespace().next_back().unwrap_or_default();
+            let selector = crate::style::selector(subject).0;
+            if base != selector
+                || rule.css_scope.is_some()
+                || rule.starting
+                || rule.media.is_some()
+                || rule.media_upper.is_some()
+                || rule.prefers_dark.is_some()
+                || rule.landscape.is_some()
+                || !rule.viewport_ranges.empty()
+                || rule.reduced_motion.is_some()
+                || rule.values.len() != 1
+                || rule.values[0].name != "content"
+            {
+                box_rules.push((selector.to_owned(), side, rule.scope));
+            }
             if let Some(d) = rule.values.iter().find(|d| d.name == "content")
                 && possible(base)
             {
-                let subject = base.split_whitespace().next_back().unwrap_or_default();
                 generators.push((
-                    crate::style::selector(subject).0.to_owned(),
+                    selector.to_owned(),
                     side,
                     rule.scope,
                     d.byte,
@@ -174,15 +190,29 @@ pub(super) fn expand(c: &mut Component) {
         return;
     }
     let mut reported = std::collections::BTreeSet::new();
-    fn visit(n: &mut UiNode, candidate: &mut impl FnMut(&UiNode) -> [Option<(String, String)>; 2]) {
+    #[derive(Default)]
+    struct Generated {
+        source: String,
+        text: String,
+        inline: bool,
+    }
+    fn visit(n: &mut UiNode, candidate: &mut impl FnMut(&UiNode) -> [Option<Generated>; 2]) {
         for child in &mut n.children {
             if child.content.is_none() {
                 visit(child, candidate);
             }
         }
         let mut sides = candidate(n);
-        for (index, side) in ["$before", "$after"].into_iter().enumerate() {
-            let Some((source, text)) = sides[index].take() else {
+        // A lone literal/interpolation is wrapped by read_source before
+        // expansion. Keep both edges in that same anonymous text item.
+        // Insert the suffix first so the original child stays at index 0.
+        for (index, side) in [(1, "$after"), (0, "$before")] {
+            let Some(Generated {
+                source,
+                text,
+                inline,
+            }) = sides[index].take()
+            else {
                 continue;
             };
             let mut child = UiNode {
@@ -202,13 +232,35 @@ pub(super) fn expand(c: &mut Component) {
                 raw_text: None,
                 origin: n.origin.clone(),
             };
-            if !text.is_empty() {
+            if inline {
+                // Shape simple, unconditional text with the originating
+                // sentence. It has no DOM span, even inside another run.
+                if text.is_empty() {
+                    continue;
+                }
+                child.source_tag = "$generated".into();
+                child.tag.clear();
+                child.content = Some(Content::Literal(text));
+                if n.tag != "span" {
+                    let leaf = &mut n.children[0];
+                    if leaf.inline_children.is_empty() {
+                        leaf.inline_children = std::mem::take(&mut leaf.children);
+                    }
+                    let runs = &mut leaf.inline_children;
+                    if index == 0 {
+                        runs.insert(0, child);
+                    } else {
+                        runs.push(child);
+                    }
+                    continue;
+                }
+            } else if !text.is_empty() {
                 let mut literal = child.clone();
-                literal.source_tag.clear();
+                literal.source_tag = "$generated".into();
                 literal.tag.clear();
                 literal.content = Some(Content::Literal(text));
                 child.tag = "text".into();
-                child.children.push(literal);
+                child.inline_children.push(literal);
             }
             child.raw_text = Some(source);
             if index == 0 {
@@ -219,32 +271,52 @@ pub(super) fn expand(c: &mut Component) {
         }
     }
     visit(&mut c.root, &mut |node| {
-        let mut sides: [Option<(String, String)>; 2] = [None, None];
+        let mut sides: [Option<Generated>; 2] = [None, None];
         if node.source_tag.is_empty() {
             return sides;
         }
-        for (selector, side, scope, byte, raw, path, base) in &generators {
-            if scope.is_some_and(|s| !node.scopes.contains(&s)) {
-                continue;
-            }
-            if !selector.split('.').all(|a| {
-                crate::style::matches_atom(node, a, |class| {
-                    node.attributes.iter().any(|attr| {
-                        (attr.role == Role::Literal
-                            && attr.name == "class"
-                            && attr.value.split_whitespace().any(|name| name == class))
-                            || (attr.role == Role::Class
-                                && attr.value.trim().trim_matches(['{', '}']).split(',').any(
-                                    |item| {
-                                        item.split_once(':').is_some_and(|(k, _)| k.trim() == class)
-                                    },
-                                ))
+        let matches = |selector: &str, scope: Option<usize>, dynamic: bool| {
+            scope.is_none_or(|s| node.scopes.contains(&s))
+                && selector.split('.').all(|a| {
+                    crate::style::matches_atom(node, a, |class| {
+                        node.attributes.iter().any(|attr| {
+                            (attr.role == Role::Literal
+                                && attr.name == "class"
+                                && attr.value.split_whitespace().any(|name| name == class))
+                                || (dynamic
+                                    && attr.role == Role::Class
+                                    && attr.value.trim().trim_matches(['{', '}']).split(',').any(
+                                        |item| {
+                                            item.split_once(':')
+                                                .is_some_and(|(k, _)| k.trim() == class)
+                                        },
+                                    ))
+                        })
                     })
                 })
-            }) {
+        };
+        for (selector, side, scope, byte, raw, path, base) in &generators {
+            if !matches(selector, *scope, true) {
                 continue;
             }
-            if matches!(node.tag.as_str(), "div" | "button" | "a")
+            let text = static_content(raw, node);
+            let sentence = match node.tag.as_str() {
+                "span" => node.children.iter().all(live::inline::phrasing),
+                "div" | "button" => {
+                    matches!(node.children.as_slice(), [leaf] if leaf.tag == "text" && leaf.source_tag.is_empty())
+                }
+                _ => false,
+            };
+            let inline = sentence
+                && matches(selector, *scope, false)
+                && !box_rules
+                    .iter()
+                    .any(|(other, s, scope)| s == side && matches(other, *scope, true))
+                && !generators.iter().any(|(other, s, scope, _, value, ..)| {
+                    s == side && value != raw && matches(other, *scope, true)
+                })
+                && text.is_some();
+            if inline || matches!(node.tag.as_str(), "div" | "button" | "a")
                 && node.inline_children.is_empty()
                 && node.children.iter().all(|c| {
                     c.content.is_none()
@@ -252,18 +324,17 @@ pub(super) fn expand(c: &mut Component) {
                 })
             {
                 let slot = &mut sides[usize::from(*side == "after")];
-                let text = static_content(raw, node);
                 if let Some(value) = text {
-                    if slot.as_ref().is_none_or(|(old, _)| old == raw) {
-                        *slot = Some((raw.clone(), value));
+                    if slot.as_ref().is_none_or(|old| old.source == *raw) {
+                        *slot = Some(Generated {source: raw.clone(), text: value, inline});
                     } else {
                         // Competing text payloads require live text replacement.
-                        *slot = Some((String::new(), String::new()));
+                        *slot = Some(Generated::default());
                     }
                 } else if slot.is_none()
                     && !matches!(raw.as_str(), "none" | "normal" | "initial" | "unset")
                 {
-                    *slot = Some((String::new(), String::new()));
+                    *slot = Some(Generated::default());
                 }
             } else if reported.insert((*byte, *side)) {
                 let offset = byte.saturating_sub(*base);
@@ -302,4 +373,48 @@ fn static_content(raw: &str, node: &UiNode) -> Option<String> {
     };
     p.expect_exhausted().ok()?;
     Some(text)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn caption(css: &str) -> UiNode {
+        let src = format!(
+            r#"<template><window><span class="caption" title="!">A</span></window></template><style scoped>{css}</style>"#
+        );
+        let mut c = ruvue_compiler::compile(&src, std::path::Path::new(".")).unwrap();
+        crate::style::prepare(&mut c.styles);
+        expand(&mut c);
+        c.root.children.remove(0)
+    }
+
+    #[test]
+    fn generated_inline_text_keeps_spaces_and_static_attributes_in_order() {
+        let span = caption(
+            r#".caption::before { content: " "; } .caption::after { content: attr(title); }"#,
+        );
+        let parts = span
+            .children
+            .iter()
+            .map(|c| match &c.content {
+                Some(Content::Literal(text)) => text.as_str(),
+                _ => panic!("expected inline text"),
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(parts, [" ", "A", "!"]);
+    }
+
+    #[test]
+    fn generated_inline_text_does_not_materialize_conditional_or_styled_content() {
+        for css in [
+            r#".caption:hover::after {content:"!"}"#,
+            r#".caption::after {content:"!"} .caption:hover::after {content:none}"#,
+            r#".caption::after {content:"!"} .caption::after {display:none}"#,
+            r#".caption::after {content:"!"} .caption::after {content:"?"}"#,
+            r#"@media (max-width:300px) { .caption::after {content:"!"} }"#,
+        ] {
+            assert_eq!(caption(css).children.len(), 1, "{css}");
+        }
+    }
 }

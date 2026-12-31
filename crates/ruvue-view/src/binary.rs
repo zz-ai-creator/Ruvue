@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 pub const FORMAT: usize = 11;
-pub const IR_VERSION: u32 = 44;
+pub const IR_VERSION: u32 = 45;
 
 pub fn format_name() -> String {
     format!("rvui-binary-v{FORMAT}")
@@ -112,6 +112,7 @@ pub struct DragMode(pub Option<(bool, String)>);
 pub struct Bindings {
     #[serde(default)]
     pub run_ids: Vec<(u32, u32, bool, String, u32, String)>,
+    /// 0 literal, 1 interpolation, 2 line break, 3 CSS-generated literal.
     pub runs: Vec<(u8, String)>,
     pub href: Option<String>,
     #[serde(default)]

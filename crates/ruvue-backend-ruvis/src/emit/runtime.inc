@@ -442,6 +442,34 @@ impl Navigation {
 type ImageEvent = (Handle, ruvue_runtime::events::Kind);
 // @decode_paragraph
 type RunPaint<S> = (f32,u16,u32,bool,bool,bool,(ViewTable<S>,Option<u32>,bool,bool),TypographySpec,(Option<S>,Option<(f32,u8,u8,u8)>));
+// Literal generated text participates in shaping, but never in DOM text.
+const GENERATED_RUN:u8=3;
+fn generated_space(run: &(u8, &str))->bool{
+    run.0==GENERATED_RUN && !run.1.is_empty() && run.1.bytes().all(|b|b.is_ascii_whitespace())
+}
+fn section_name(runs:&[(u8,&str)],sections:&[String])->String{
+    // A generated whitespace-only node contributes one separator even at
+    // the end of an IDREF, where line layout has discarded its advance.
+    let mut text=String::new();
+    for (run,s) in runs.iter().zip(sections) {
+        if s.is_empty() && generated_space(run) {
+            text.push(' ');
+        }else{
+            text.push_str(s);
+        }
+    }
+    text
+}
+fn flatten_name(text:&str,generated:bool)->String{
+    if !generated {return text.split_whitespace().collect::<Vec<_>>().join(" ")}
+    let mut name=String::new();
+    for ch in text.chars(){
+        if ch.is_ascii_whitespace(){
+            if !name.ends_with(' '){name.push(' ')}
+        }else{name.push(ch)}
+    }
+    name
+}
 // Collapse HTML whitespace across run boundaries without splitting Unicode.
 // Hard breaks are explicit fragments and do not inherit surrounding spaces.
 fn shape_content(
@@ -1193,7 +1221,10 @@ impl Mounted {
     }
     fn with_source_text(&self,t:&Template,append:impl FnOnce(&str)){
         if t.editor.is_some() || t.source_tag.starts_with('$'){return}
-        if let Some(text)=self.text.as_deref(){append(text)}
+        if t.runs.iter().any(|r|r.0==GENERATED_RUN){
+            let text:String=t.runs.iter().zip(&self.sections).filter(|(r,_)|r.0!=GENERATED_RUN).map(|(_,s)|s.as_str()).collect();
+            append(&text)
+        }else if let Some(text)=self.text.as_deref(){append(text)}
         else if let Some(index)=t.literal_text {append(&STRINGS[index])}
     }
     // Anonymous CSS boxes participate in layout and inheritance only.
@@ -1279,11 +1310,20 @@ impl Live {
                 children.entry(p).or_default().push(d);
             }
         }
+        // @name_strings
         for target in desired.iter().filter(|d| {
             d.semantics.element_id.is_some() || self.specs[d.key.0].label_for.is_some()
                 || content_label(d) && d.label.is_none()
         }) {
-            let mut parts = Vec::new();
+            let mut name=String::new();
+            let mut generated=false;
+            let mut join_next=false;
+            let mut add=|text:&str,tag:&str|{
+                if text.is_empty(){return}
+                if !name.is_empty() && !join_next && tag!="$after"{name.push(' ')}
+                name.push_str(text);
+                join_next=tag=="$before";
+            };
             let mut stack = vec![target];
             while let Some(d) = stack.pop() {
                 if d.semantics.aria_hidden && d.key != target.key { continue; }
@@ -1291,7 +1331,7 @@ impl Live {
                     match d.semantics.bound_role.or(self.specs[d.key.0].role) {
                         Some("tree") => {
                             // A distinct embedded tree contributes its own label, never its items.
-                            if let Some(label)=d.label.as_deref() {parts.push(label);}
+                            if let Some(label)=d.label.as_deref() {add(label,"");}
                             continue;
                         }
                         Some("treeitem"|"group") => continue,
@@ -1303,21 +1343,24 @@ impl Live {
                 // an ancestor's name from content, but its own label stays intact.
                 if target.key != d.key && t.role == Some("separator") && d.semantics.index.is_some()
                     && let Some(value) = d.value_text.as_deref() {
-                    parts.push(value);
+                    add(value,"");
                     continue;
                 }
                 if let Some(label) = d.label.as_deref() {
-                    parts.push(label);
+                    add(label,"");
                 } else if t.editor.is_none() {
-                    if let Some(text) = d.text.as_deref().or_else(|| t.literal_text.map(|i| STRINGS[i])) {
-                        parts.push(text);
+                    if t.runs.iter().any(|r|r.0==GENERATED_RUN) {
+                        generated=true;
+                        add(&section_name(t.runs.as_ref(),&d.sections),t.source_tag);
+                    }else if let Some(text) = d.text.as_deref().or_else(|| t.literal_text.map(|i| STRINGS[i])) {
+                        add(text,t.source_tag);
                     }
                     if let Some(nodes) = children.get(&d.key) {
                         stack.extend(nodes.iter().rev().copied());
                     }
                 }
             }
-            let text = parts.join(" ").split_whitespace().collect::<Vec<_>>().join(" ");
+            let text=flatten_name(&name,generated);
             if !text.is_empty() && let Some(id) = &target.semantics.label_for {
                 labels.entry(id.clone()).or_default().push(text.clone());
             }
@@ -1344,7 +1387,8 @@ impl Live {
                 if id.is_empty() {continue}
                 let end=start.checked_add(len).ok_or("Invalid inline span range")?;
                 let sections=d.sections.get(start as usize..end as usize).ok_or("Invalid inline span range")?;
-                let text=sections.concat().split_whitespace().collect::<Vec<_>>().join(" ");
+                let runs=self.specs[d.key.0].runs.get(start as usize..end as usize).ok_or("Invalid inline text range")?;
+                let text=flatten_name(&section_name(runs,sections),runs.iter().any(|r|r.0==GENERATED_RUN));
                 if ids.contains_key(id) || id.chars().any(char::is_whitespace) || run_names.insert(id.clone(),text).is_some(){
                     return Err(format!("Invalid or duplicate id {id}"));
                 }
@@ -2110,8 +2154,11 @@ impl Live {
                 // before mounting. An empty editor without a hint is distinct.
                 let hint=d.placeholder.is_some() && d.text.as_deref()==Some("") && self.specs[d.key.0].editor.is_some();
                 let leaf=matches!(self.specs[d.key.0].source_tag,"input"|"img"|"br"|"hr");
-                let has_text=!leaf && (d.text.as_ref().is_some_and(|v|!v.is_empty())
-                    || d.sections.iter().any(|v|!v.is_empty()) || !d.inline.is_empty());
+                let has_text=!leaf && (!d.inline.is_empty() || if d.sections.is_empty() {
+                    d.text.as_ref().is_some_and(|v|!v.is_empty())
+                }else{
+                    self.specs[d.key.0].runs.iter().zip(&d.sections).any(|(r,v)|r.0!=GENERATED_RUN && !v.is_empty())
+                });
                 let empty=needs_empty && !has_text && !parents.contains(&d.key);
                 // A missing progress value is indeterminate. A numeric zero is
                 // determinate. Do not change checkbox or ARIA semantics.

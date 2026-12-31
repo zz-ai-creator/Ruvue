@@ -761,10 +761,7 @@ impl Program {
                 "&self.mounted, &self.specs)?",
             )
             .replace("h, _layers)", "h, &_layers)")
-            .replace(
-                "let mut parts = Vec::new();",
-                "let strings_doc=document(); let mut parts = Vec::new();",
-            )
+            .replace("// @name_strings", "let strings_doc=document();")
             .replace(
                 "                file,\n",
                 "                file:file.clone(),\n",

@@ -26,7 +26,7 @@ fn span_container(n: &UiNode) -> bool {
     n.tag == "span" && n.children.iter().any(|child| !phrasing(child))
 }
 
-fn phrasing(c: &UiNode) -> bool {
+pub(in crate::emit) fn phrasing(c: &UiNode) -> bool {
     c.content.is_some()
         || c.tag == "br"
         || (c.tag == "span" && !span_container(c))
@@ -271,7 +271,10 @@ pub(super) fn prepare(
                 ));
             }
             match &c.content {
-                Some(Content::Literal(v)) => link.runs.push((0, v.clone())),
+                Some(Content::Literal(v)) => {
+                    let kind = if c.source_tag == "$generated" { 3 } else { 0 };
+                    link.runs.push((kind, v.clone()));
+                }
                 Some(Content::Interpolation(v)) => link.runs.push((1, binding(v, c.byte)?)),
                 None if c.tag == "br" => {
                     if !c.children.is_empty() {

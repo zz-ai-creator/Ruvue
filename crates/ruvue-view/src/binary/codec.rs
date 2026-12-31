@@ -1504,6 +1504,9 @@ pub fn decode_shared_measured(
 // Dynamic roles store the compiler's fallback role, not the eventual
 // bound value. This check needs the original element tag from the node row.
 fn validate_node_bindings(tag: &str, b: &Bindings) -> R<()> {
+    if b.runs.iter().any(|(kind, _)| *kind > 3) {
+        return Err(BAD);
+    }
     let role = b.role.as_deref();
     if let Some(field) = &b.role_field
         && (field.is_empty()

@@ -673,7 +673,8 @@ impl Live {
                             if len>0 {stack.push((*key,pos+len as usize));}
                             next+=1;
                         }
-                        if let Some(piece)=m.sections.get(pos){
+                        if let Some(piece)=m.sections.get(pos)
+                            && spec.runs[pos].0!=GENERATED_RUN {
                             document.append_text(stack.last().map_or(owner,|v|v.0),piece);
                         }
                     }

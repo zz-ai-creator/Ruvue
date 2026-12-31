@@ -43,7 +43,7 @@ mod form;
 #[path = "images.rs"]
 mod images;
 #[path = "inline.rs"]
-mod inline;
+pub(super) mod inline;
 use ruvue_compiler::Flow;
 use ruvue_compiler::Resolver;
 

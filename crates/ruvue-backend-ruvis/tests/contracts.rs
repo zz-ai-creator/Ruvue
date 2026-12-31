@@ -124,6 +124,49 @@ fn flex_warnings_follow_the_effective_declaration_across_matches() {
 }
 
 #[test]
+fn generated_inline_content_round_trips_without_extra_dom_spans() {
+    let p = Project::new("generated-inline");
+    p.write("App.rv", r#"<template><window>
+      <div role="group" aria-labelledby="head"><span class="title" id="head">{{ title }}</span>Next</div>
+      <div class="title">Text</div>
+      <button class="title"><span>Action</span></button>
+    </window></template>
+    <script lang="rust">#[derive(Default)] struct State { title: String }</script>
+    <style scoped>.title::after {content:" "}</style>"#);
+    let program = ruvue_backend_ruvis::compile_for_renderer(
+        &p.0.join("App.rv"),
+        false,
+        None,
+        false,
+        false,
+        Default::default(),
+    )
+    .unwrap();
+    let bytes = program
+        .binary_view("native", "software", "desktop")
+        .unwrap();
+    let view = ruvue_view::binary::decode(&bytes).unwrap();
+    let mut runs = view
+        .nodes
+        .iter()
+        .map(|n| &n.bindings)
+        .filter(|b| b.runs.iter().any(|r| r.0 == 3));
+    let title = runs.next().unwrap();
+    assert_eq!(title.run_ids.len(), 1);
+    assert_eq!(title.run_ids[0].1, 2);
+    assert_eq!(
+        title.runs,
+        [(1, "rvView0".into()), (3, " ".into()), (0, "Next".into())]
+    );
+    assert_eq!(
+        runs.next().unwrap().runs,
+        [(0, "Text".into()), (3, " ".into())]
+    );
+    assert_eq!(runs.next().unwrap().runs, [(3, " ".into())]);
+    assert!(runs.next().is_none());
+}
+
+#[test]
 fn anonymous_items_wrap_normally_and_inherit_explicit_white_space() {
     let p = Project::new("anonymous-white-space");
     p.write("App.rv", r#"<template><window>
