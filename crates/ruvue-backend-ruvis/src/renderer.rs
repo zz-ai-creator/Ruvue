@@ -1131,7 +1131,7 @@ fn standard_input_host(source: &str, features: RendererFeatures) -> String {
             "scene.on_drag_move_with_modifiers(move |h, xy, m| { tree.move_drag(h, xy, m); });"
         },
     );
-    source.replace("// @dom_route_module",&format!("use ruvue_runtime::app::{{WebValue as ListenerWebValue, OverlaySelection as ListenerOverlaySelection}};\nmod standard_input {{ {} {} {} {} }}\n{}",concat!(include_str!("emit/raw_input.rs"),"\n",include_str!("emit/toggle.rs")),clipboard_source,selection_source,format_args!("{transport}\n{drag_module}\n{callbacks}"),standard))
+    source.replace("// @dom_route_module",&format!("use ruvue_runtime::app::{{WebValue as ListenerWebValue, OverlaySelection as ListenerOverlaySelection, OverlayGeometry as ListenerOverlayGeometry}};\nmod standard_input {{ {} {} {} {} }}\n{}",concat!(include_str!("emit/raw_input.rs"),"\n",include_str!("emit/toggle.rs")),clipboard_source,selection_source,format_args!("{transport}\n{drag_module}\n{callbacks}"),standard))
     .replace("// @inline_query",r#"if live.native_events.inline_document &&
         matches!(op,W::First(_)|W::All(_)|W::ById(_)|W::Matches(_)|W::Closest(_)|W::Parent|W::Children|W::ChildCount|W::ChildAt(_)|W::LastChild|W::NamedItem(_)|W::Next|W::Previous|W::Contains(_)|W::TextContent|W::LocalName|W::Connected|W::Classes|W::Attribute(_)){
             return live.native_events.document.borrow().query(instance,op)

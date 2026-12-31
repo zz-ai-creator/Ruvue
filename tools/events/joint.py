@@ -69,7 +69,7 @@ if "--selection" in sys.argv:
 modules = [f'#[cfg(test)] #[path="../../../tools/events/{name}.rs"] mod {name};' for name in tests]
 source = "\n".join(["use ruvis::ui::{self, Scene, Handle};",
                'include!("../../../crates/ruvue-backend-ruvis/src/emit/client_bounds.inc");', "use ruvue_runtime::events;",
-               "use ruvue_runtime::app::{WebValue as ListenerWebValue, OverlaySelection as ListenerOverlaySelection};",
+               "use ruvue_runtime::app::{WebValue as ListenerWebValue, OverlaySelection as ListenerOverlaySelection, OverlayGeometry as ListenerOverlayGeometry};",
                "pub mod input {", *sources, "}", *modules, ""])
 # A shared target may reuse the last binary for packages of identical
 # name/version even when the generated module lists differ.
