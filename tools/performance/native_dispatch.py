@@ -18,6 +18,18 @@ def replace_once(text, marker, replacement):
     return text.replace(marker, replacement)
 
 
+def snapshot(dst):
+    runtime = ROOT / 'crates/ruvue-runtime'
+    # Instrument a private snapshot only. Never modify the source or the host cache.
+    shutil.copytree(runtime / 'src', dst / 'src')
+    cargo = (runtime / 'Cargo.toml').read_text(encoding='utf8')
+    cargo = '\n'.join(line for line in cargo.splitlines() if '.workspace' not in line and line not in ('[lints]', 'workspace = true'))
+    cargo = cargo.replace('[package]', '[package]\nversion="0.2.2"\nedition="2024"')
+    cargo = cargo.replace('[dependencies]', '[dependencies]\nserde_json="1"')
+    cargo = cargo.replace('path = "../', f'path = "{ROOT.as_posix()}/crates/')
+    (dst / 'Cargo.toml').write_text(cargo, encoding='utf8')
+
+
 def build(result):
     data = json.loads(Path(result).read_text(encoding='utf-8-sig'))
     if not data['ok'] or data['requiresVm'] or data['engine'] != 'native' or data['hostCache']['profile'] != 'release':
@@ -37,16 +49,8 @@ def build(result):
     manifest = replace_once(manifest, (ROOT / 'crates/ruvue-runtime').as_posix(), 'runtime')
     (OUT / 'Cargo.toml').write_text(manifest, encoding='utf8')
     shutil.copyfile(host / 'Cargo.lock', OUT / 'Cargo.lock')
-    runtime = ROOT / 'crates/ruvue-runtime'
-    # Instrument a private snapshot only. Never modify the source or the host cache.
     dst = OUT / 'runtime'
-    shutil.copytree(runtime / 'src', dst / 'src')
-    cargo = (runtime / 'Cargo.toml').read_text(encoding='utf8')
-    cargo = '\n'.join(line for line in cargo.splitlines() if '.workspace' not in line and line not in ('[lints]', 'workspace = true'))
-    cargo = cargo.replace('[package]', '[package]\nversion="0.2.2"\nedition="2024"')
-    cargo = cargo.replace('[dependencies]', '[dependencies]\nserde_json="1"')
-    cargo = cargo.replace('path = "../', f'path = "{ROOT.as_posix()}/crates/')
-    (dst / 'Cargo.toml').write_text(cargo, encoding='utf8')
+    snapshot(dst)
     for filename, marker, expression, counter in [
         ('native_view.rs', 'self.last[i].clone()', '&self.last[i]', 0),
         ('native_view.rs', 'output(v.clone())?', 'v', 1),
