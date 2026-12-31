@@ -15,12 +15,4 @@
 
 内嵌模式读取编译进程序的数据，CLI 复制模式读取打包文件。Cargo 原生构建支持内嵌或外部模式，外部资源将包内键交给加载器。不可变资源使用 32 MiB 位图 LRU 和 SVG 弱引用，活动图片与解码内存单独计算。超过 32 MiB 的输入在解码前被拒绝。相同 URL 共享进行中的任务。
 
-在 Cargo 应用的 `run()` 前调用一次 `ruvue::set_image_loader`，见[注册示例](images.md#optional-transport)。自定义加载器优先，即使失败也不会回退到内置网络客户端。加载器在工作线程同步执行，慢请求会延迟后续图片。应用负责限制协议、来源、读取大小、超时和重定向。过期任务的结果会被丢弃，已有的 `load` 调用不会被强制中断，可实现 `load_cancellable` 主动响应取消。
-
-## 网络图片
-
-默认关闭。在 Cargo 的 `ruvue` 依赖中追加 `"network-images"` 特性，或执行 `ruvue run App.rv --network-images`。build、preview、tree、render 和 test 使用相同开关。静态 src 和动态 :src 均可用。
-
-内置加载器接受 HTTP/HTTPS 的 200 响应，上限 32 MiB，检查媒体类型并解码 PNG、JPEG、WebP 和 SVG。连接超时 4 秒，总时限 10 秒，最多重定向 5 次，禁止 URL 凭据及 HTTPS 降级。只传入可信地址。需要限制来源或访问内网时，请使用自定义加载器控制。
-
-每个工作线程最多缓存 128 项、32 MiB 的成功解码响应原始数据。仅按明确的 max-age 缓存，扣除 Age 后最长 5 分钟。重定向、private、no-store、no-cache、Vary、Set-Cookie 和 Pragma 均跳过缓存。最后一个引用消失时取消内置下载，过期结果不触发事件。失败触发 `@error`，tree 中可见的失败图片带有 `imageError`。
+在 Cargo 应用的 `run()` 前调用一次 `ruvue::set_image_loader`，见[注册示例](images.md#application-image-loader)。HTTP(S)、自定义 URL 和外部包键均要求应用注册 ImageLoader。框架不联网。未注册或加载失败时图片报错，无回退。复制或内嵌的包内图片无需注册。加载器在工作线程同步执行，慢请求会延迟后续图片。应用负责限制协议、来源、读取大小、超时和重定向。过期任务的结果会被丢弃，已有的 `load` 调用不会被强制中断，可实现 `load_cancellable` 主动响应取消。

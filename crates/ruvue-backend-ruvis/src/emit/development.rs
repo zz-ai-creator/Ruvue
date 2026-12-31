@@ -508,8 +508,8 @@ impl Program {
         host = host
             .replace("enum Extras {", "#[derive(Clone)]\nenum Extras {")
             .replace(
-                "fn() -> ImageBytes",
-                "std::sync::Arc<dyn Fn() -> ImageBytes + Send + Sync>",
+                "fn(&ruvue_runtime::images::ImageCancellation) -> ImageBytes",
+                "std::sync::Arc<dyn Fn(&ruvue_runtime::images::ImageCancellation) -> ImageBytes + Send + Sync>",
             )
             .replace(
                 "type ViewTable<T> = &'static [T];",

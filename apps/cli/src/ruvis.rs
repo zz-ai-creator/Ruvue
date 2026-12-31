@@ -631,7 +631,7 @@ fn rust_api(desktop: bool, _engine: &str) -> String {
     let mut api = String::from(
         "pub use ruvis;\npub use ruvue_runtime;\n\
          pub use ruvue_runtime::{Handle, app, events, graphics, serde, serde_json, surface};\n\
-         pub use ruvue_runtime::images::{ImageLoader, external_image, set_image_loader};\n",
+         pub use ruvue_runtime::images::{ImageLoader, set_image_loader};\n",
     );
     if desktop {
         api.push_str("pub type Context = ruvue_runtime::NativeContext<ruvis::desktop::Wake>;\n");
@@ -1299,7 +1299,6 @@ fn build(
     let mut digest = Sha256::new();
     digest.update(serde_json::to_vec(&(
         "host-native-v1",
-        o.network_images,
         engine,
         mode,
         &o.renderer,
@@ -1369,9 +1368,6 @@ fn build(
         .map(|d| PathBuf::from(d).join(format!("ruvis-{mode}-{stem}-{engine}-{hash}")));
     let mut features = vec![];
     let renderer_feature = renderer_features(&o.renderer, renderer, &mut features)?;
-    if o.network_images {
-        features.push("network-images");
-    }
     if o.complex_scripts {
         features.push("ruvis/complex-scripts");
     }
@@ -1431,12 +1427,6 @@ ruvis={{path={},{defaults}features={feature_list}}}
     }
     writeln!(manifest, "[features]\nnative-view=[]\ndefault={features:?}")?;
     writeln!(manifest, "{renderer_feature}")?;
-    if o.network_images {
-        writeln!(
-            manifest,
-            "network-images=[\"ruvue-runtime/network-images\"]"
-        )?;
-    }
     if let Some((name, _)) = &facade {
         writeln!(manifest, "[lib]\nname={name:?}\npath=\"ruvue_api.rs\"")?;
     }

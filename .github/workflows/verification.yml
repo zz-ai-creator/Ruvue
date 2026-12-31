@@ -236,7 +236,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [rust, hosts, views, native, runtime, images, warm]
+        group: [rust, hosts, views, native, runtime, warm]
     runs-on: windows-2025
     timeout-minutes: 240
     env:

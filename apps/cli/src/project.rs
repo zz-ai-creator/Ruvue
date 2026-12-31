@@ -10,7 +10,6 @@ pub struct Options {
     pub project: Option<packages::Project>,
     pub engine: String,
     pub renderer: String,
-    pub network_images: bool,
     pub complex_scripts: bool,
     pub host_features: Option<Vec<String>>,
     pub backend: String,
@@ -110,14 +109,6 @@ impl Options {
                     ) && !opts.complex_scripts =>
                 {
                     opts.complex_scripts = true
-                }
-                "--network-images"
-                    if matches!(
-                        command.as_str(),
-                        "run" | "build" | "preview" | "render" | "test" | "tree"
-                    ) =>
-                {
-                    opts.network_images = true
                 }
                 "--renderer" => {
                     if !matches!(command.as_str(), "build" | "run") {

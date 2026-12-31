@@ -64,7 +64,7 @@ pub(super) fn source(
             if scope.mode == "copy" {
                 format!("ruvue_asset({key:?}).ok_or_else(||String::from(\"Missing copied image\"))")
             } else {
-                format!("ruvue_runtime::images::external_image({key:?})")
+                format!("ruvue_runtime::images::external_image({key:?},_cancelled)")
             }
         } else {
             format!("Ok(std::borrow::Cow::Borrowed(&include_bytes!({path:?})[..]))")
@@ -118,7 +118,7 @@ pub(super) fn spec(source: Option<&Source>, node: &StaticNode) -> String {
     };
     let mut arms = String::new();
     for (name, (id, expr)) in &image.entries {
-        write!(arms, "{name:?}=>Some(({id:?},||{expr})),").unwrap();
+        write!(arms, "{name:?}=>Some(({id:?},|_cancelled|{expr})),").unwrap();
     }
     let styles = node
         .live_styles

@@ -8,15 +8,10 @@ license-file = "LICENSE"
 repository.workspace = true
 publish.workspace = true
 
-[features]
-network-images = ["dep:reqwest", "dep:tokio"]
-
 [dependencies]
 scoped-tls = "1.0.1"
 ruvue-web = { version = "=0.2.2", path = "../ruvue-web" }
 ruvue-view = { version = "=0.2.2", path = "../ruvue-view" }
-reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"], optional = true }
-tokio = { version = "1", features = ["rt", "time", "net"], optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
 

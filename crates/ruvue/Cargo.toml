@@ -10,7 +10,6 @@ publish.workspace = true
 
 [features]
 default = []
-network-images = ["ruvue-runtime/network-images"]
 gpu = ["ruvis/skia-gpu"]
 
 [dependencies]

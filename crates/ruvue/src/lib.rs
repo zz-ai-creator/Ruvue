@@ -52,7 +52,7 @@ mod lite_tests {
     }
 }
 
-pub use ruvue_runtime::images::{ImageLoader, external_image, set_image_loader};
+pub use ruvue_runtime::images::{ImageLoader, set_image_loader};
 
 /// Include the self-contained application emitted by `ruvue_build::compile_rust`.
 /// Call this macro once at the crate root in `src/main.rs`.

@@ -15,19 +15,9 @@ The declaring source file owns relative paths. Static paths must stay inside its
 
 Embedded files use compiled bytes. CLI copy mode reads staged files. Cargo native builds accept embedded or external assets. External assets delegate their package key to the loader. Immutable packaged images use a 32 MiB bitmap LRU and weak SVG references. Active pictures and decoded working memory are separate. Inputs above 32 MiB are rejected before decoding. URL results share in-flight jobs and bypass the immutable cache.
 
-## Optional transport
+## Application image loader
 
-HTTP and HTTPS are off by default. Add `"network-images"` to the existing `ruvue` dependency's Cargo features or run `ruvue run App.rv --network-images` for a CLI host. Use the same switch for build, preview, tree, render and test.
-
-```vue
-<img :src="avatarUrl" width="48px" height="48px" alt="Profile" @load="loaded()" @error="failed()" />
-```
-
-The built-in worker accepts HTTP 200 responses up to 32 MiB. It checks MIME types and decodes PNG, JPEG, WebP and SVG. The connection deadline is 4 seconds and the whole request has 10 seconds including at most five redirects. Credentials in URLs and HTTPS downgrades are rejected. Only use trusted URLs. For origin restrictions, including access to local services, register a custom loader.
-
-Each worker caches successfully decoded response bytes in memory (128 entries, 32 MiB). Reuse requires explicit max-age, reduced by Age and capped at five minutes. Redirects, private, no-store, no-cache, Vary, Set-Cookie and Pragma bypass storage. Removing the last subscriber cancels a built-in transfer. Stale results never fire events. Failures trigger `@error` and visible failed images expose `imageError` in tree output.
-
-A custom loader registered once before `run()` takes precedence, even on failure.
+Register one `ImageLoader` before `run()` for HTTP(S), custom URLs or external package keys. Ruvue makes no network requests. Missing or failed providers produce an image error without fallback. Packaged copy/embed images need no registration.
 
 ```rust
 struct Resources;

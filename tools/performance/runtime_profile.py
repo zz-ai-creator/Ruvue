@@ -102,11 +102,6 @@ def instrument(exe, out):
     (work / "Cargo.toml").write_text(replace_once(
         manifest, (ROOT / "crates/ruvue-runtime").as_posix(), "runtime"), encoding="utf8")
     snapshot(work / "runtime")
-    # Keep the host lock graph. Path dependencies become workspace members here.
-    cargo = work / "runtime/Cargo.toml"
-    lines = cargo.read_text(encoding="utf8").splitlines()
-    cargo.write_text("\n".join("network-images = []" if line.startswith("network-images =") else line
-                               for line in lines if "optional = true" not in line), encoding="utf8")
     src = work / "runtime/src"
     with (src / "lib.rs").open("a", encoding="utf8") as f:
         f.write("""

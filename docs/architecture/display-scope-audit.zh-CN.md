@@ -70,7 +70,7 @@
 | 7 个原生键 | selectedText 先复用 value 和 UTF-16 选区，保留密码保护和预编辑边界。insertText、undo 按上表候选处理。overlayGeometry、selectedOverlayCandidate 留浮层诊断。takeWebError、watchHost 留错误和观测通道 |
 | [通用任务](../../crates/ruvue-runtime/src/tasks.rs)与[原生执行](../../crates/ruvue-runtime/src/native.rs) | latest、ordered 接受任意 job，创建 ruvue-task 线程。清单之外，NativePort::spawn 与 block_on 经 [runtime](../../crates/ruvue-runtime/src/lib.rs) 和 [ruvue](../../crates/ruvue/src/lib.rs) 重导出，可运行任意闭包或 Future。禁止纳入 Lite。迁移前先核对生成宿主依赖，把通用执行交给应用，仅保留界面取消、顺序回传、唤醒和资源句柄，保留取消、乱序、卸载及关闭测试 |
 | 输入、图形和扩展导出 | 挂载快捷键、手势、触摸、拖放不等于全局监听。Drawing、Surface、GPU、虚拟网格、图片解码和框架启动留原生。根层 ruvis、runtime、serde 重导出不自动进入 Lite |
-| [图片加载](../../crates/ruvue-runtime/src/images.rs) | 已有可选 network-images 通过 reqwest、tokio 处理网络和缓存。默认关闭不等于已移除。后续先保留应用注入和取消测试，再移出框架网络传输。打包与开发工具的工程读取不属于运行时文件 API |
+| [图片加载](../../crates/ruvue-runtime/src/images.rs) | 外部图片仅由应用注册的 ImageLoader 加载，框架不提供网络传输。打包与开发工具的工程读取不属于运行时文件 API |
 | [通用文字剪贴板](../../crates/ruvue-runtime/src/app.rs)、[文件剪贴板](../../crates/ruvue-runtime/src/app/file_clipboard.rs) | 现有 Host 支持票据和路径队列。禁止提升为 Lite 的通用服务，迁移时拆开控件交互与任意读写。独立应用需求交由 Rust 库 |
 | post_window、原生宿主通信 | 只保留窗口身份、父子关系和界面所需消息。现有受限通信不是通用 IPC，禁止添加文件、网络、任意执行通道 |
 

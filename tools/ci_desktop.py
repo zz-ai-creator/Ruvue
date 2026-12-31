@@ -34,8 +34,7 @@ SHARDS = {
     "rust": {"format", "workspace-tree", "runtime-tree", "features", "lint", "default-lint",
              "workspace", "cli-artifacts", "cli", "packaging", "release"},
     **{k: {"hosts"} for k in HOSTS},
-    "runtime": {"runtime-probes", "joint-default", "joint-full"},
-    "images": {"network-images"},
+    "runtime": {"runtime-probes", "joint-default", "joint-full", "image-loader"},
     "warm": {"warm-view"},
     "web": {"desktop"},
     "css": {"desktop"},
@@ -44,7 +43,7 @@ SHARDS = {
     "css-core": {"stability", "inline", "parity", "desktop"},
     "batch": {"desktop", "css-batch-contract"},
 }
-EARLY = {"rust", *HOSTS, "runtime", "images", "warm"}
+EARLY = {"rust", *HOSTS, "runtime", "warm"}
 SHARED = OUT / "shared"
 INDEX = LOG / "inputs.json"
 PART = OUT / "part"

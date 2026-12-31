@@ -379,7 +379,7 @@ notes = {
     "option": "只在 select 内使用静态文字。受控值由模型决定。",
     "progress": "提供名称。省略 value 表示进度未知。",
     "dialog": "布尔模型。全屏模态宽高均设 100%，锚定弹层可使用自动尺寸。",
-    "img": "提供替代文本。网络图片须显式启用。",
+    "img": "提供替代文本。外部图片须由应用注册 ImageLoader，框架不联网。",
     "svg": "仅单条静态 path，使用 d 和 fill=currentColor。",
     "surface": "外部帧。位图支持界面合成，原生子窗口需要 Windows 桌面。",
 }

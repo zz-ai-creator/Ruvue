@@ -1,5 +1,5 @@
 type ImageBytes = Result<std::borrow::Cow<'static, [u8]>, String>;
-type ImageFile = (&'static str, fn() -> ImageBytes);
+type ImageFile = (&'static str, fn(&ruvue_runtime::images::ImageCancellation) -> ImageBytes);
 struct ImageSpec {
     src: Option<&'static str>,
     lookup: fn(&str) -> Option<ImageFile>,
@@ -41,7 +41,6 @@ impl ImageWorker {
             .spawn(move || {
                 let _run=run;
                 let mut cache = ui::ImageCache::new(32 * 1024 * 1024);
-                let mut transport = ruvue_runtime::images::Transport::default();
                 for job in jobs {
                     let image = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                         if job.cancelled.is_cancelled() {
@@ -51,7 +50,7 @@ impl ImageWorker {
                             if let Some(image) = cache.get(key.as_ref()) {
                                 return Ok(image);
                             }
-                            let bytes = get().map_err(|_| String::from("Image resource unavailable"))?;
+                            let bytes = get(&job.cancelled)?;
                             if bytes.len() > 32 * 1024 * 1024 {
                                 return Err(String::from("Image too large"));
                             }
@@ -60,7 +59,7 @@ impl ImageWorker {
                             }
                             cache.load(key.as_ref(), &bytes).map_err(|_|String::from("Invalid image"))
                         } else if ruvue_runtime::images::external_image_url(&job.src) {
-                            transport.decode(&job.src, &job.cancelled, |bytes| ui::Image::decode(bytes).ok())
+                            ruvue_runtime::images::decode_external(&job.src, &job.cancelled, |bytes| ui::Image::decode(bytes).ok())
                         } else {
                             Err(String::from("Unknown image resource"))
                         }
@@ -118,7 +117,7 @@ impl Images {
         let (key,get)=t.background_image.as_ref().and_then(|spec|image_file(spec,name)).ok_or("Unknown CSS image resource")?;
         let cache=self.backgrounds.get_or_insert_with(||ui::ImageCache::new(32*1024*1024));
         if let Some(image)=cache.get(key.as_ref()){return Ok(image)}
-        let data=get()?;
+        let data=get(&Default::default())?;
         if data.len()>32*1024*1024{return Err("Image too large".into())}
         cache.load(key.as_ref(),&data).map_err(|_|"Invalid CSS image".into())
     }

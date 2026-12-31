@@ -31,7 +31,6 @@ ruvue editor FILE [--stdin] [--format] --json returns a mapped Rust module and o
 Ruvis is the default. Use --ruvis-path CRATE, --engine native. Build/run, prepare, emit, test, render and tree accept --release. Rust native Release defaults to static UI. Use --dynamic-view for binary RVUI, emit --json for debug JSON, --console for Windows console or --size for a compact release.
 Windows MSVC: build --release or build --size accepts --static-crt for portable apps. Otherwise Cargo controls CRT linkage.
 Use --host-features window,svg,png,clipboard-files,accessibility or ui-core,svg,png with registry Ruvis or a modular --ruvis-path. Omit for full defaults.\nUse --complex-scripts with a renderer offering compiled segmentation dictionaries.\nDesktop build/run accept --renderer software|gpu (default software). GPU rendering requires Windows and per-frame hardware evidence. See capabilities desktopRenderers.
-Use --network-images for HTTP/HTTPS images in build, run, preview, tree, render or test.
 Ruvis preview accepts --width N --height N. Ruvis run/preview accept --smoke and Rust and script --watch.
 Tree/render/test accept --width N --height N --scale N --theme light|dark|system --motion system|reduce|no-preference. Tree and render also accept --advance-ms N.
 render [--output preview.png] | test (--scenario FILE.json | --matrix CASES.json)

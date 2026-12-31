@@ -125,7 +125,7 @@ def plan(args, metadata):
         browser = os.getenv("RUVUE_BROWSER", default_browser)
     if full or "web" in domains:
         if full or "runtime" in domains:
-            add("network-images", *PY, "tools/network-images.py", "--cli", cli)
+            cargo("image-loader", "test", "-p", "ruvue", "--test", "image_loader")
         cargo("runtime-probes", "test", "--release", "-p", "ruvue-runtime", "--lib",
               "--test", "standard_events", "--test", "native_transactions", "--", "--ignored", "--test-threads=1")
         for suffix, args_ in (("default", []), ("full", ["--drag", "--effects", "--empty",

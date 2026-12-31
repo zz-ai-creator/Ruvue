@@ -232,7 +232,7 @@ pub(crate) fn inspect(tag: &str) -> Option<Value> {
             json!({
                 "defaults":{"objectFit":"fill","objectPosition":"50% 50%"},
                 "requiredAttributes":["src"],
-                "limitations":["The default loader resolves local assets. Enable network-images for HTTP/HTTPS or register an ImageLoader. Custom loaders have priority."]
+                "limitations":["Packaged copy/embed assets load locally. HTTP(S), custom URLs and external package keys require an application ImageLoader. No built-in network access or fallback."]
             }),
         ),
         _ => return None,

@@ -92,7 +92,7 @@ class Planner(unittest.TestCase):
         for flag in ("native", "web_parity"):
             hosts = dict(self.plan("L1", ["ruvue-parser"], **{flag: True})[1])["hosts"]
             self.assertIn("--include-ignored", hosts)
-        self.assertIn("network-images", dict(self.plan("L3")[1]))
+        self.assertIn("image-loader", dict(self.plan("L3")[1]))
 
     def test_revision_guard(self):
         for results in (["new"], ["pinned", " M tracked"], ["pinned", "?? new"]):

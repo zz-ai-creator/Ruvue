@@ -10,7 +10,7 @@
 - U1 使用纯 Rust parsec-url 0.4.1。原有间接依赖 url 2.5.9 在相同的 987 个解析向量中出现 59 处差异，不能直接作为标准实现。URL 与参数集合共享同一份记录，查询列表延迟解析。getter 为跨锁持有而返回自有字符串，修改参数时需重新序列化查询。公开字符串构造与属性写入，尚无序列、记录初始化器或可变迭代器。CLI 的参数验证只检查类型与签名，解析失败按对应方法报告。
 - 验收数据来自 [WPT url/resources](https://github.com/web-platform-tests/wpt/tree/52f566c6b35484e59055aabe7ec7314bc90188a1/url/resources)，两份文件及许可证在 crates/ruvue-web/tests/wpt。tools/web-seal.py 核对摘要，Rust 测试核对数量和结果。987 个解析、284 个 setter 不代表完整浏览器行为或全部 Web IDL。
 - U2 仅为图片和字体资源解析增加 /assets/ 与 asset:///。二者映射到各包实际配置的资源目录，使用同一 @assets/ 清单键，保留包命名空间。拒绝非空主机、越界、点段、查询、片段、编码分隔与二次解码。静态和动态图片沿用有限表，动态键不能触发磁盘搜索。字体导出通过 package.metadata.ruvue.fonts 声明，只识别 TTF/OTF。清单 kind 按扩展名分类，不替代解码。RVUI 47 以可选路径区分开发文件与应用提供器，旧格式需要重新生成。copy 的开发视图仍读取源文件，静态 CLI 交付使用分发目录。Cargo 应用不支持 copy。
-- 通用 URL 不触发请求。已有 network-images 为独立的可选图片传输，默认关闭。包内查询失败不能转入该传输。外部资源提供器统一、@font-face、自动下载和任意本地路径均未在本轮开放。以下规划与现行入口冲突时，以当前机器契约为准。
+- 通用 URL 不触发请求。外部图片由应用注册 ImageLoader 加载，包内查询失败不能转入该入口。外部资源提供器统一、@font-face、自动下载和任意本地路径均未在本轮开放。以下规划与现行入口冲突时，以当前机器契约为准。
 
 ## 决策
 
@@ -23,7 +23,7 @@
 | [编译器 Resolver](../../crates/ruvue-compiler/src/resolver.rs) | 相对源文件、别名、@assets、依赖包导出、真实路径与包边界检查。Image 只接收 PNG、SVG、JPEG、WebP | 拒绝冒号、前导斜线等，不是标准 URL 解析器。缺 Font 分类。组件和 Rust 导入保留原有严格规则 |
 | [构建与交付](../../crates/ruvue-build/src/project.rs) | 遍历资源目录，流式计算 SHA-256，生成包命名空间资源键。embed 借用静态数据，copy 读取安装目录 assets/摘要，external 交给应用 | 收集所有文件不等于允许各类引用。copy 使用摘要作文件名，生成读取函数未重新核实内容。应用回调与内嵌索引未共享一种返回类型 |
 | [图片生成](../../crates/ruvue-backend-ruvis/src/emit/images.rs) | 静态引用及动态有限表复用 Resolver，记录构建输入 | 字符串包含 :// 的判断不能表达 data: 等语法。external 条目仍先要求真实文件，不能据此声称支持任意外部键。使用表达式前缀判断来源易漂移 |
-| [图片传输](../../crates/ruvue-runtime/src/images.rs) | 全进程 OnceLock 注册 ImageLoader，load 返回 Vec，load_cancellable 默认回到 load。Transport 优先自定义，否则可选 network-images 提供 HTTP(S) | 无调用方、用途、版本和授权域。external_image 直接调 load，返回 Owned Cow，未走同一取消入口。旧网络功能不能静默扩展到字体、背景或 SVG 子引用 |
+| [图片传输](../../crates/ruvue-runtime/src/images.rs) | 全进程 OnceLock 注册 ImageLoader，load 返回 Vec，load_cancellable 默认回到 load。没有内置传输 | external_image 与工作线程共享加载和大小检查 |
 | [生成宿主](../../crates/ruvue-backend-ruvis/src/emit/images.inc) | 两端容量各 2 的有界队列，相同文件键或源串共享在途票据，最后订阅者释放时取消。成功解码的图片可复用 | CSS background 同步 get 和解码，有独立 32 MiB 缓存。copy 或 external 可能阻塞 UI。两个入口不能简单共享图片事件或直接统一缓存 |
 | [SVG](../../crates/ruvue-backend-ruvis/src/emit/runtime.inc) | 外部 SVG 随 Image::decode 走普通图片。内联模板经 template、painted 和 svg_for_web，依赖动态几何与当前色 | [Ruvis](../../vendor/ruvis/crates/ruvis/src/ui.rs) 两种 SVG 路径有不同的像素处理。保留禁止外部子资源的限制，内部 #id 不触发提供器 |
 | [文档字体](../../crates/ruvue-runtime/src/app/references/fonts.rs) | FontFace 消费 Vec，Arc 保持对象身份。[UI 端](../../crates/ruvue-backend-ruvis/src/emit/web.inc) 添加时解码，持有 Typeface，撤销失效。16 个对象、每份 16 MiB、同族单对象 | 无 CSS 字体来源、同族多样式或异步完成语义。当前解码在 UI 线程。不得把 URI 当成字体字节，也不能在同步监听中修改集合 |
@@ -41,7 +41,7 @@
 | 可写属性 | 分成员冻结写入。href 无效赋值应抛 TypeError，其他 setter 按各自状态机处理无效输入及无操作，不能统一吞错或统一报错 |
 | searchParams | 冻结至 URLSearchParams 能保证 SameObject、重复键顺序、双向实时同步和表单编码。不得返回 Map 或快照。对象 URL 和 Blob 注册不在此次范围 |
 
-Rust 的 &str 已是有效 Unicode 标量序列。若未来接收 UTF-16，先按 USVString 替换孤立代理。Cargo.lock 已有传递依赖 url 2.5.9，可优先验证其解析与 join。若采用，应显式声明依赖，不借用 reqwest 的可选功能，也不直接把库类型重新导出。逐项核对 IDNA、特殊与非特殊方案、空 host、默认端口、file 与盘符、反斜线、点段、编码分隔符、空查询及不透明路径。不得假定库与浏览器完全等价。
+Rust 的 &str 已是有效 Unicode 标量序列。若未来接收 UTF-16，先按 USVString 替换孤立代理。ruvue-web 使用 parsec-url 实现解析，不直接重新导出依赖类型。逐项核对 IDNA、特殊与非特殊方案、空 host、默认端口、file 与盘符、反斜线、点段、编码分隔符、空查询及不透明路径。不得假定库与浏览器完全等价。
 
 固定 WPT 仓库版本、URL 规范快照及用例摘要，从 [url/resources](https://github.com/web-platform-tests/wpt/tree/master/url/resources) 导入 urltestdata.json，后续增加 set 引用与 URLSearchParams 测试。区分 WPT 测试夹具的 null 基址与实际字符串 "null"。逐成员报告目标、通过、失败、未测和排除原因。公示前全部声明范围通过，未声明参数默认拒绝。不能将资源白名单拒绝计为 URL 解析失败或 WPT 通过。
 
@@ -58,7 +58,7 @@ Rust 的 &str 已是有效 Unicode 标量序列。若未来接收 UTF-16，先�
 | /assets/、asset:/// | 首批候选映射当前包已声明的 assets 根。前者保留标准绝对路径解析，后者只接受空 authority。禁止映射系统根。避免与已有 @assets 键形成三份资源 |
 | file:、盘符、UNC | URL 值按标准处理。资源层默认拒绝，未来 file: 仅可经应用明确授权的提供器，框架不从任意 URI 打开文件 |
 | data: | 暂缓。若开放，仅允许明确 MIME、编码及体积预算，计入解码后内存。与 SVG 内部受限嵌入策略分离 |
-| http:、https: | 不新增框架传输。现有可选图片网络路径在迁移测试后单独决定退出方式，其他用途默认拒绝 |
+| http:、https: | 图片仅通过应用注册的 ImageLoader 加载，其他用途默认拒绝 |
 | local()、#id | local() 是系统字体匹配语法，首期冻结。SVG 文档内片段保持局部解析，二者均不走文件加载 |
 
 ## 复用与零复制

@@ -2,7 +2,7 @@
 
 
 def check(run):
-    run("cargo", "test", "--locked", "-p", "ruvue-runtime", "--features", "network-images",
+    run("cargo", "test", "--locked", "-p", "ruvue-runtime",
         "--test", "event_target", "--test", "standard_events",
         "--test", "web_members", "--test", "web_geometry", "--test", "resource_teardown",
         "--lib", "-p", "ruvue-build", "-p", "ruvue-backend-ruvis", "-p", "ruvue-css", "-p", "ruvue-compiler", "-p", "ruvue-view", "-p", "ruvue-web")
