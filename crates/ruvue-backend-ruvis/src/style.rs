@@ -2562,6 +2562,7 @@ impl Style {
             });
         let mut edges = edges::Edges::from_defaults(&style);
         let mut native_frame = true;
+        let mut author_border = false;
         let mut border_current = false;
         let mut hide_indicator = false;
         let mut generated = false;
@@ -3643,7 +3644,9 @@ impl Style {
                 }
                 _ => {}
             }
-            if corner_radius(&d.name) || edges::property(&d.name) {
+            let edge = edges::property(&d.name);
+            author_border |= edge;
+            if corner_radius(&d.name) || edge {
                 native_frame = false;
             }
             let partial =
@@ -3887,6 +3890,10 @@ impl Style {
             style.plain_control |= hide_indicator;
         }
         edges.finish(&mut style, border_current);
+        if node.source_tag == "button" {
+            style.themed_button &= native_appearance;
+            style.finish_button(state, text_fill_source.is_some(), author_border);
+        }
         if style.editor_rows.is_some() {
             if native_frame {
                 // Upper bit identifies the unstyled editor. Low nibble is TRBL.
@@ -3952,7 +3959,6 @@ impl Style {
                 "Inner background clipping requires a solid background".into(),
             ));
         }
-        style.themed_button &= native_appearance;
         if style
             .effects
             .compose(translation, rotation, scaling)

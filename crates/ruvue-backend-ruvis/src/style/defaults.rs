@@ -103,7 +103,41 @@ impl Style {
             self.layout
                 .insert(format!("border.{side}"), format!("length({width}.0)"));
         }
-        self.radii = [if button { 2. } else { 1. }; 4];
+        // Button rounding belongs to the native appearance. An author
+        // longhand must not inherit that rounding on the other corners.
+        self.radii = [if button { 0. } else { 1. }; 4];
+    }
+
+    pub(super) fn finish_button(&mut self, state: usize, author_fill: bool, author_border: bool) {
+        if self.themed_button {
+            self.radii = [2.; 4];
+            return;
+        }
+        let disabled = state & 8 != 0;
+        if !author_fill {
+            if disabled {
+                self.background = None;
+                self.alpha = Some(0xefefef4d);
+            } else {
+                self.background = Some(0xf0f0f0);
+            }
+        }
+        if author_border {
+            return;
+        }
+        // Without the native theme the UA border paints the full CSS
+        // width. Its default outset becomes inset while pressed.
+        self.ua_inset &= !15;
+        let (leading, trailing) = if disabled {
+            ("#cacaca4d", "#2121214d")
+        } else if state & 2 != 0 {
+            ("#545454", "#a8a8a8")
+        } else {
+            ("#a8a8a8", "#545454")
+        };
+        self.border = ink(leading);
+        self.sides[1] = ink(trailing);
+        self.sides[2] = self.sides[1].clone();
     }
 
     // Resolve the pair after longhands and shorthands have cascaded. With a
@@ -305,6 +339,44 @@ mod tests {
         let text = style("text", "font-style:italic; text-decoration:underline", 0);
         assert_eq!(text.runs.len(), 1);
         assert!(text.runs[0].4 && text.runs[0].5);
+    }
+
+    #[test]
+    fn button_author_corners_leave_the_ua_frame_without_native_insets() {
+        for css in [
+            "border-radius:2px",
+            "border-radius:0",
+            "appearance:none",
+            "border-top-left-radius:3px",
+        ] {
+            let normal = style("button", css, 0);
+            assert!(!normal.themed_button, "{css}");
+            assert_eq!(normal.ua_inset & 15, 0, "{css}");
+            assert_eq!(normal.background, Some(0xf0f0f0));
+            assert_eq!(normal.border, ink("#a8a8a8"));
+            assert_eq!(normal.sides[1], ink("#545454"));
+            assert_eq!(normal.sides[2], normal.sides[1]);
+            assert_eq!(normal.layout["border.top"], "length(2.0)");
+            let pressed = style("button", css, 2);
+            assert_eq!(pressed.border, ink("#545454"));
+            assert_eq!(pressed.sides[1], ink("#a8a8a8"));
+            let disabled = style("button", css, 8);
+            assert_eq!(disabled.alpha, Some(0xefefef4d));
+            assert_eq!(disabled.border, ink("#cacaca4d"));
+            assert_eq!(disabled.sides[1], ink("#2121214d"));
+        }
+        assert_eq!(
+            style("button", "border-top-left-radius:3px", 0).radii,
+            [3., 0., 0., 0.]
+        );
+        let explicit = style(
+            "button",
+            "border-radius:2px;background:#efefef;border:2px solid #767676",
+            0,
+        );
+        assert_eq!(explicit.background, Some(0xefefef));
+        assert_eq!(explicit.border, ink("#767676"));
+        assert!(explicit.sides.iter().all(Option::is_none));
     }
 
     #[test]

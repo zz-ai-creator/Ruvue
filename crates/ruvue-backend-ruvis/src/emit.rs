@@ -957,6 +957,19 @@ impl StaticUi {
                 rule
             })
             .collect();
+        // Leaving native button appearance exposes an active UA border
+        // even when the author supplies no :active rule.
+        if node.source_tag == "button"
+            && applicable.iter().any(|rule| {
+                rule.values.iter().any(|d| {
+                    d.name == "appearance"
+                        || d.name.starts_with("background")
+                        || d.name.ends_with("-radius")
+                })
+            })
+        {
+            state_mask |= 2;
+        }
         // On a strict ancestor only selector paths are observable. An
         // unconditional copy already records the same paths. The descendant
         // still evaluates both rules, in order, in its own media environment.
