@@ -24,7 +24,7 @@ def prepare(browser, out, options):
   <div class="tab-content"><div class="marker"></div></div>
 </div>
 </window>"""
-    css = """body {margin:0} .marker {background:#be2353;width:56px;height:20px}"""
+    css = """body {margin:0} window {font-family:Calibri} .marker {background:#be2353;width:56px;height:20px}"""
     (out / "App.rv").write_text(f'<template>{markup}</template><script lang="rust">type State=bool;</script><style src="tab.css"></style><style>{css}</style>', encoding="utf8")
     frames = [("initial", []), ("selected", ["Tab", "Space"]), ("reset", ["Space"])]
     steps = []

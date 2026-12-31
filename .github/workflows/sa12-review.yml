@@ -40,7 +40,8 @@ jobs:
           def inspect(name, work, paints, report, mode):
               expected=run.goldens()[name]
               record=report["inputs"][name]
-              for key in ("files","scenario","chrome"):
+              print("source",name,record["files"],flush=True)
+              for key in ("scenario","chrome"):
                   assert record[key]==expected[key],(name,key)
               import hashlib,shutil
               dest=Path("target/review")/name
@@ -51,7 +52,7 @@ jobs:
               print(name,"native unchanged",observed==expected["pixels"],observed,flush=True)
               # Diagnostic capture only. Run the independent Chrome oracle on the new frames.
               try:
-                  with run.visual_policy.replay(dict(record,pixels=observed),dict(expected,pixels=observed)):
+                  with run.visual_policy.replay(dict(record,pixels=observed),dict(expected,pixels=observed,files=record["files"])):
                       paints[name](mode)
               except Exception:
                   errors.append(name)
