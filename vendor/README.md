@@ -1,6 +1,6 @@
 # Ruvis development snapshot
 
-This tree contains the Ruvis 0.2.6 development sources from commit `74d7e90690541bd21b1f60d2d3c6f765baa8fdd7`. Windows builds ship the matching icudtl.dat beside each executable. Set RUVIS_ICU_PROFILE or RUVIS_ICU_LANGUAGES at build time to change the default zh-en data profile. Use separate output directories for different profiles. The snapshot README points to the upstream revision for documents and images outside the vendored source tree. See [the upstream license](ruvis/LICENSE).
+This tree contains the Ruvis 0.2.6 development sources from commit `a8521c4b8c4a7eed7043b961d4c2a6497a2c93d6`. Windows builds ship the matching icudtl.dat beside each executable. Set RUVIS_ICU_PROFILE or RUVIS_ICU_LANGUAGES at build time to change the default zh-en data profile. Use separate output directories for different profiles. The snapshot README points to the upstream revision for documents and images outside the vendored source tree. See [the upstream license](ruvis/LICENSE).
 
 The facade and the generated hosts use the same renderer. The [input manifest](../crates/ruvue-build/src/ruvis-snapshot.sha256) covers 243 files under `crates` and `vendor` and the workspace manifest. Keep their original line endings. The SHA-256 of the manifest is pinned in the build crate and verification configuration. Cargo resolves dependencies through the consuming workspace lockfile.
 
