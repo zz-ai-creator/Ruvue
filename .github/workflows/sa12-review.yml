@@ -40,28 +40,14 @@ jobs:
           original = run.check_output
           errors=[]
           def inspect(name, work, paints, report, mode):
-              expected=run.goldens()[name]
-              record=report["inputs"][name]
-              print("source",name,record["files"],flush=True)
-              for key in ("scenario","chrome"):
-                  assert record[key]==expected[key],(name,key)
-              import hashlib,shutil
-              dest=Path("target/review")/name
-              dest.mkdir(parents=True)
-              for file in (work/name).iterdir():
-                  if file.is_file(): shutil.copy2(file,dest)
-              observed={k:hashlib.sha256((dest/k).read_bytes()).hexdigest() for k in expected["pixels"]}
-              print(name,"native unchanged",observed==expected["pixels"],observed,flush=True)
-              # Diagnostic capture only. Run the independent Chrome oracle on the new frames.
               try:
-                  with run.visual_policy.replay(dict(record,pixels=observed),dict(expected,pixels=observed,files=record["files"])):
-                      paints[name](mode)
+                  original(name, work, paints, report, mode)
               except Exception:
                   errors.append(name)
+                  print("FAILED",name,flush=True)
                   traceback.print_exc()
           run.check_output=inspect
           sys.argv=["run", "target/debug/ruvue.exe","--browser",os.environ["ProgramFiles"]+"/Google/Chrome/Application/chrome.exe"]
-          for name in run.goldens():sys.argv.extend(["--case",name])
           run.main()
           assert not errors,errors
       - uses: actions/upload-artifact@v4
@@ -69,5 +55,5 @@ jobs:
         with:
           name: sa12-frames
           path: |
-            target/review/
+            target/css-batch/run-*/**/*.png
             target/css-batch/run-*/report.json
