@@ -56,6 +56,8 @@ def compare(cli, browser, name):
     page = browser_case.configure(browser.new_page(viewport={"width": 840, "height": 480}, device_scale_factor=1))
     page.goto(reference.as_uri())
     page.evaluate("document.fonts.ready")
+    if browser_case.local_warp():
+        browser_case.check_arial_text(page, ".exhibit-label, .exhibit-name, .exhibit-version, .exhibit-index, .exhibit-row button, .exhibit-row .badge")
     if page.locator("link").evaluate_all("xs => xs.filter(x => x.sheet).length") != len(styles):
         raise RuntimeError("Missing stylesheet in Chrome")
     for state in ("base", "focus"):

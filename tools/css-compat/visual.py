@@ -199,6 +199,8 @@ def capture(cli, browser, name, theme, disabled):
     page = browser_case.configure(browser.new_page(viewport=dict(width=size[0], height=size[1]), device_scale_factor=1))
     page.goto((folder / "reference.html").as_uri())
     page.evaluate("document.fonts.ready")
+    if browser_case.local_warp() and name == "Font" and theme == "explicit":
+        browser_case.check_arial_text(page, ".sample")
     native_folder = folder
     if browser_case.local_warp() and name == "Font" and theme in ("system", "semibold", "fallback"):
         native_folder = compare_local_fonts(page, cli, folder, theme)
@@ -359,6 +361,7 @@ def main():
     parser.add_argument("--font-preflight", action="store_true")
     args = parser.parse_args()
     if args.font_preflight:
+        browser_case.check_arial_files()
         with sync_playwright() as pw:
             browser = pw.chromium.launch(executable_path=args.browser)
             for theme in FONTS:

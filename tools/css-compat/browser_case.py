@@ -95,3 +95,44 @@ def page_for(browser, width, height):
         yield configure(context.new_page())
     finally:
         context.close()
+
+
+def check_arial_files():
+    from hashlib import sha256
+    from PIL import ImageFont
+    for file, style in (("arial.ttf", "Regular"), ("arialbd.ttf", "Bold")):
+        path = Path(os.environ["WINDIR"]) / "Fonts" / file
+        face = ImageFont.truetype(str(path), 16)
+        if face.getname() != ("Arial", style):
+            raise RuntimeError(f"Unexpected Arial face: {face.getname()}")
+        print(file, sha256(path.read_bytes()).hexdigest(), flush=True)
+
+
+def check_arial_text(page, selector):
+    from PIL import ImageFont
+    faces = {}
+    session = page.context.new_cdp_session(page)
+    try:
+        session.send("DOM.enable")
+        session.send("CSS.enable")
+        root = session.send("DOM.getDocument")["root"]["nodeId"]
+        nodes = session.send("DOM.querySelectorAll", {"nodeId": root, "selector": selector})["nodeIds"]
+        styles = page.locator(selector).evaluate_all(
+            "xs => xs.map(x => [getComputedStyle(x).fontWeight, x.innerText.trim()])")
+        if not nodes or len(styles) != len(nodes):
+            raise RuntimeError(f"Missing font probe: {selector}")
+        for node, (weight, text) in zip(nodes, styles):
+            fonts = session.send("CSS.getPlatformFontsForNode", {"nodeId": node})["fonts"]
+            expected = "Arial-BoldMT" if int(weight) >= 600 else "ArialMT"
+            if expected not in faces:
+                file = "arialbd.ttf" if expected == "Arial-BoldMT" else "arial.ttf"
+                faces[expected] = ImageFont.truetype(str(Path(os.environ["WINDIR"]) / "Fonts" / file), 32)
+            face = faces[expected]
+            missing = bytes(face.getmask(chr(0x10ffff)))
+            if any(bytes(face.getmask(ch)) in (b"", missing) for ch in set(text) if not ch.isspace()):
+                raise RuntimeError(f"Missing Arial glyph in {text}")
+            if (not text or len(fonts) != 1 or fonts[0]["familyName"] != "Arial"
+                    or fonts[0]["postScriptName"] != expected or fonts[0]["glyphCount"] <= 0):
+                raise RuntimeError(f"Unexpected face for {text}: expected {expected}, got {fonts}")
+    finally:
+        session.detach()
