@@ -2025,6 +2025,14 @@ impl Style {
         }
         for attr in &node.attributes {
             if attr.role != Role::Literal {
+                // A missing binding inherits, defaulting to LTR. Represent that
+                // initial value like explicit LTR for descendant layout keys.
+                // Selector paths still distinguish the actual attribute.
+                if attr.spelling == ":dir" && !style.layout.contains_key("direction") {
+                    style
+                        .layout
+                        .insert("direction".into(), direction("ltr").unwrap());
+                }
                 continue;
             }
             match attr.name.as_str() {
