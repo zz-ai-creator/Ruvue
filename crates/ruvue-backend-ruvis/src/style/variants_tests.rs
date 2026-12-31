@@ -2,6 +2,49 @@ use super::*;
 use std::path::Path;
 
 #[test]
+fn bound_direction_shares_default_layout_but_preserves_selector_and_inheritance() {
+    let source = r#"<template><window><div class="box" :dir="side"><div class="inner"/></div></window></template>
+        <script lang="rust">#[derive(Default)] struct State {side:String}</script>
+        <style>
+            .box:hover { direction: rtl }
+            .box[dir="ltr"] .inner { color: #123456 }
+        </style>"#;
+    let mut c = ruvue_compiler::compile(source, Path::new(".")).unwrap();
+    prepare(&mut c.styles);
+    let rules = c.styles.iter().collect::<Vec<_>>();
+    let node = &c.root.children[0];
+    let child = &node.children[0];
+    let lower = |parent: Option<&Style>, selected: &[&str], flags| {
+        Style::lower(node, &rules, parent, selected, flags, 320.).unwrap()
+    };
+    let ltr = &["@[dir=ltr]"];
+    let rtl = &["@[dir=rtl]"];
+    let plain = lower(None, &[], 0);
+    let left = lower(None, ltr, 0);
+    let right = lower(None, rtl, 0);
+    assert_eq!(plain.layout, left.layout);
+    assert_ne!(left.layout, right.layout);
+    let inherited = lower(Some(&right), &[], 0);
+    assert!(inherited.html_rtl);
+    assert_eq!(inherited.layout, right.layout);
+    assert_eq!(lower(Some(&right), ltr, 0).layout, left.layout);
+    let overridden = lower(None, ltr, 1);
+    assert!(!overridden.html_rtl);
+    assert_eq!(overridden.layout, right.layout);
+
+    let parents = [plain, left, right];
+    assert_eq!(inherited_ids(child, &[], &parents, None), [0, 0, 2]);
+    assert_eq!(inherited_ids(child, &c.styles, &parents, None), [0, 1, 2]);
+    let ink = |parent| {
+        Style::lower(child, &rules, Some(parent), &[], 0, 320.)
+            .unwrap()
+            .svg_color()
+    };
+    assert_eq!(ink(&parents[1]), "#123456");
+    assert_ne!(ink(&parents[0]), ink(&parents[1]));
+}
+
+#[test]
 fn cached_cascade_keeps_current_selector_paths_and_local_inputs() {
     let src = r#"<template><window><div class="outer"><text class="inner">A</text></div></window></template>
         <style>
