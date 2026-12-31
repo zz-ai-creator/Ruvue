@@ -26,6 +26,7 @@ jobs:
       - run: |
           "RUVIS_PATH=$((Resolve-Path vendor/ruvis).Path)" >> $env:GITHUB_ENV
           "RUVUE_DEV_ROOT=$PWD" >> $env:GITHUB_ENV
+          New-Item -ItemType Directory -Force target/css-seal
           python -m pip install pillow playwright psutil
       - run: cargo build --locked -p ruvue-cli
       - run: python -c "import sys,runpy;sys.path.insert(0,'tools');runpy.run_path('tools/css-seal.py')['fixtures']()"
