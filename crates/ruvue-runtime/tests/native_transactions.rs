@@ -1087,8 +1087,24 @@ fn mixed_list_corrects_mirror_when_the_action_keeps_the_authoritative_value() {
         };
         let mut rows = serde_json::from_str(raw).unwrap();
         let mut revision = 0;
+        // A verified clean settlement must not traverse the same Vec again
+        // at publication. Changed values must still reach the final patch.
+        view.begin_profile().unwrap();
+        view.action("show", &[]).unwrap();
+        let scalar = view.settle_intermediate().unwrap();
+        assert!(scalar.entries.iter().all(|(i, _)| *i != 2));
+        assert!(view.settle().unwrap().entries.is_empty());
+        assert_eq!(view.native_profile().reused_rows, 26);
         for draft in ["b", "c"] {
             view.edit(0, &text(draft)).unwrap();
+            view.action("show", &[]).unwrap();
+            assert!(
+                view.settle_intermediate()
+                    .unwrap()
+                    .entries
+                    .iter()
+                    .all(|(i, _)| *i != 2)
+            );
             let patch = view.settle().unwrap();
             let Value::String(delta) = &patch.entries.iter().find(|(i, _)| *i == 2).unwrap().1
             else {

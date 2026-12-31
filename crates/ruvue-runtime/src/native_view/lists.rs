@@ -442,6 +442,9 @@ impl NativeView {
         } else {
             None
         };
+        // Only a complete comparison proves that the pending publication is
+        // clean. The legacy intermediate loop below compares keys alone.
+        let unchanged = sparse.as_ref().is_some_and(Vec::is_empty);
         let mut windows = BTreeMap::new();
         let (source, edits) = if let Some(edits) = sparse {
             if publish {
@@ -506,7 +509,7 @@ impl NativeView {
         // Intermediate settlements still check removals, moves and key reuse.
         // Without row-scoped actions there is no reader of the new locals until
         // publication. Keep the dirty source and only project the last write.
-        if !publish {
+        if !publish && !unchanged {
             return Ok(Some(Patch::default()));
         }
         let mut delta = Delta {

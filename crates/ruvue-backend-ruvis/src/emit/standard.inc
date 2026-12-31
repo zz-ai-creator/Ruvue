@@ -467,6 +467,31 @@ fn dispatch_form(tree:&standard_input::InputTree,h:Handle,kind:ruvue_runtime::ev
         let event=Event::new(kind,data,kind!=Kind::Invalid,true).expect("form event flags");
         !tree.router.dispatch(el,&event).is_ok_and(|o|o.target_alive&&!o.default_prevented)
     }
+// A flat repeat is emitted one template at a time. Verify each column
+// against the root keys before walking the rectangle in document order.
+// Store one range per repeat, never a second set of rows or parent links.
+fn document_blocks(order:&[Key],specs:&[Template],flat:&FlatRows)->Option<Vec<(usize,usize,usize)>> {
+    let mut blocks=Vec::new();
+    let mut i=0;
+    while i<order.len() {
+        let root=order[i].0;
+        if order[i].row().is_empty(){i+=1;continue}
+        let width=*flat.widths.get(specs[root].list?)?;
+        let count=order[i..].iter().take_while(|k|k.0==root).count();
+        let end=i.checked_add(count.checked_mul(width)?)?;
+        let columns=order.get(i..end)?;
+        if width==0 || columns[..count].iter().any(|k|k.row().is_empty()){return None}
+        for (c,column) in columns.chunks_exact(count).enumerate().skip(1) {
+            // Only direct children are known to be in source order here.
+            if specs.get(root+c)?.parent!=Some(root) || column.iter().zip(columns).any(|(k,p)|
+                k.0!=root+c || k.1!=p.1) {return None}
+        }
+        blocks.push((i,count,width));
+        i=end;
+    }
+    Some(blocks)
+}
+
 impl Live {
     fn form_event(&self,h:Handle,kind:ruvue_runtime::events::Kind,submitter:Option<Handle>)->bool{
         self.native_events.ready && dispatch_form(&self.native_events.tree,h,kind,submitter)
@@ -650,7 +675,10 @@ impl Live {
             // before the next row. Keep the original listener binding order.
             let mut heads=HashMap::<Option<&Key>,usize>::new();
             let mut links=Vec::new();
-            if order.iter().any(|k|!k.row().is_empty()) {
+            let repeats=order.iter().any(|k|!k.row().is_empty());
+            let blocks=self.flat.as_ref().filter(|_|repeats)
+                .and_then(|flat|document_blocks(order,&self.specs,flat));
+            if repeats && blocks.is_none() {
                 links.reserve(order.len());
                 for key in order.iter().rev() {
                     let node=&mounted[key];
@@ -660,7 +688,20 @@ impl Live {
             let mut pending=Vec::new();
             let mut cursor=heads.remove(&None);
             let mut direct=ordered();
+            let mut offset=0;
+            let mut ranges=blocks.as_deref().unwrap_or_default();
             let preorder=std::iter::from_fn(||{
+                if blocks.is_some(){
+                    let mut pos=offset;
+                    if let Some(&(start,count,width))=ranges.first() && offset>=start {
+                        let n=offset-start;
+                        pos=start+(n%width)*count+n/width;
+                        if n+1==count*width {ranges=&ranges[1..];}
+                    }
+                    let key=order.get(pos)?;
+                    offset+=1;
+                    return Some((key,&mounted[key]))
+                }
                 if links.is_empty(){return direct.next()}
                 let (key,node,sibling)=links[cursor.take()?];
                 pending.extend(sibling);

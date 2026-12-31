@@ -2493,13 +2493,13 @@ impl Live {
         top: Option<usize>,
         branch: bool,
         _orders: &mut Vec<(Key, Vec<Key>)>,
-    ) -> Result<(BTreeSet<Key>, MountTable<Mounted>, Option<usize>), String> {
+    ) -> Result<(std::collections::HashSet<Key>, MountTable<Mounted>, Option<usize>), String> {
         // No previous handles can be retained, retired or moved on first mount.
         if !branch && self.order.is_empty() && self.mounted.is_empty() {
-            return Ok((BTreeSet::new(), std::mem::take(&mut self.mounted), top));
+            return Ok((Default::default(), std::mem::take(&mut self.mounted), top));
         }
         // Old positions are shared by the prefix fallback and native reorder preflight.
-        let positions: BTreeMap<_, _> = self
+        let positions: std::collections::HashMap<_, _> = self
             .order
             .iter()
             .filter(|k| !branch || k.row().is_empty())
@@ -2525,25 +2525,26 @@ impl Live {
             }
         }
         let mut moved=BTreeSet::new();
-        for d in desired {
-            if let Some(old)=self.mounted.get(&d.key)
-                && old.layout_parent() != &d.layout_parent && old.generation==d.generation
-                && let Some(dest)=d.layout_parent.as_ref()
-                && let Some(parent)=self.mounted.get(dest)
-                && self.specs.iter().any(|t|t.source_tag=="$teleport")
-            {
-                if let Some(focus)=scene.focused(){
-                    let mut ancestor=Some(focus);
-                    while let Some(node)=ancestor {
-                        if node==old.handle {
-                            scene.blur_if_focused(focus).map_err(|e|format!("Teleport blur: {e:?}"))?;
-                            break
+        if self.specs.iter().any(|t|t.source_tag=="$teleport") {
+            for d in desired {
+                if let Some(old)=self.mounted.get(&d.key)
+                    && old.layout_parent() != &d.layout_parent && old.generation==d.generation
+                    && let Some(dest)=d.layout_parent.as_ref()
+                    && let Some(parent)=self.mounted.get(dest)
+                {
+                    if let Some(focus)=scene.focused(){
+                        let mut ancestor=Some(focus);
+                        while let Some(node)=ancestor {
+                            if node==old.handle {
+                                scene.blur_if_focused(focus).map_err(|e|format!("Teleport blur: {e:?}"))?;
+                                break
+                            }
+                            ancestor=scene.node_parent(node);
                         }
-                        ancestor=scene.node_parent(node);
                     }
+                    // @reparent
+                    moved.insert(dest.clone());
                 }
-                // @reparent
-                moved.insert(dest.clone());
             }
         }
         let batch = if moved.is_empty(){
@@ -2556,7 +2557,7 @@ impl Live {
             true
         };
         let mut cursor = BTreeMap::new();
-        let mut keep = BTreeSet::new();
+        let mut keep = std::collections::HashSet::with_capacity(positions.len().min(desired.len()));
         for d in desired {
             if batch {
                 if positions.contains_key(&d.key) { keep.insert(d.key.clone()); }
