@@ -34,6 +34,66 @@ def require(condition, message):
         raise ValueError(message)
 
 
+def frozen_baseline():
+    def unique(pairs):
+        data = dict(pairs)
+        require(len(data) == len(pairs), "Duplicate CI baseline key")
+        return data
+
+    return json.loads(BASE.read_bytes(), object_pairs_hook=unique)
+
+
+def check_sources(baseline, files):
+    # A cheap necessary condition only. Modules, cfg and repeated runs
+    # are verified from the actual passing test names by check().
+    # Include Rust harnesses embedded in Python acceptance scripts.
+    test_fn = re.compile(r"#\[test\]\s*(?:(?:#\[[^\n]*\]|//[^\n]*)\s*)*"
+                         r"(?:pub(?:\([^)]*\))?\s+)?fn\s+(?:r#)?(\w+)")
+    functions = set()
+    for path in files:
+        if path.suffix in (".rs", ".py"):
+            functions.update(test_fn.findall(path.read_text(encoding="utf8")))
+    errors = []
+    stages = set(baseline["stages"])
+    require(baseline["tests"], "Empty frozen test inventory")
+    for name, runs in baseline["tests"].items():
+        if not runs or not set(runs) <= stages:
+            errors.append(f"Invalid stages for {name}: {runs}")
+        if " -" in name:
+            source = (ROOT / name.split(" -", 1)[0]).resolve()
+            found = source.is_relative_to(ROOT) and source.is_file()
+        else:
+            found = name.split("::")[-1] in functions
+        if not found:
+            errors.append(f"Missing frozen test source: {name} {runs}")
+    require(not errors, "\n".join(errors))
+
+
+def check_plan(baseline, plan):
+    cases = plan["cases"]
+    groups = {name.split("/", 1)[0] for name in cases}
+    require(set(baseline["css"]) <= groups.union(plan["isolated"]), "Missing frozen CSS group")
+    require(set(baseline["groups"]) <= groups, "Missing frozen batch group")
+    require(set(baseline["quickjs"]) == {name for name, spec in baseline["cases"].items()
+                                       if spec[0] == "script"}, "QuickJS inventory drift")
+    for name, (behavior, steps, digest) in baseline["cases"].items():
+        item = cases.get(name)
+        require(item and item["behavior"] == behavior and item["steps"] >= steps > 0
+                and re.fullmatch("[0-9a-f]{64}", digest), f"Missing or reduced CSS plan: {name}")
+
+
+def preflight():
+    import subprocess
+
+    baseline = frozen_baseline()
+    paths = subprocess.check_output(["git", "ls-files", "-z", "--", "apps", "crates", "examples", "tools"],
+                                    cwd=ROOT).decode().split("\0")
+    check_sources(baseline, (ROOT / name for name in paths if name))
+    plan = subprocess.check_output([sys.executable, "tools/css-compat/batch/run.py", "--list"], cwd=ROOT)
+    check_plan(baseline, json.loads(plan))
+    print(f"Checked {len(baseline['tests'])} frozen names and {len(baseline['cases'])} CSS cases")
+
+
 def check(report, desktop, batch, baseline, revision, level):
     require(level in ("L3", "L4") and report["level"] == level and report["requested"] == level,
             "Incorrect verification level")
@@ -75,12 +135,15 @@ def check(report, desktop, batch, baseline, revision, level):
             data = run["inputs"][case]
             require(data["scenario"] == scenario and data["behavior"] == behavior and len(data["results"]) >= steps and
                     all(step["ok"] is True for step in data["results"]), f"Reduced batch case {case}")
+    missing_tests = []
     for test, expected in baseline["tests"].items():
         runs = collections.Counter(actual["tests"].get(test, []))
         if reuse and "cli" in expected:
             runs["cli"] = min(expected.count("cli"), runs["workspace"])
         missing = collections.Counter(expected) - runs
-        require(not missing, f"Missing passing test {test} {missing}")
+        if missing:
+            missing_tests.append(f"Missing passing test {test} {missing}")
+    require(not missing_tests, "\n".join(missing_tests))
     return actual
 
 
@@ -113,6 +176,9 @@ def paired_pixels(batch):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--preflight"]:
+        preflight()
+        sys.exit(0)
     out = ROOT / "target"
     report = read(out / "verification/report.json")
     desktop = read(out / "css-seal/desktop.json")
@@ -126,7 +192,7 @@ if __name__ == "__main__":
     prime = path.parent / "font-prime/alphabet.png"
     require(hashlib.sha256(prime.read_bytes()).hexdigest() == batch["fontPrime"], "Stale font prime")
     visual_receipts(batch, read(ROOT / "tools/css-compat/native-goldens.json"))
-    actual = check(report, desktop, batch, read(BASE), os.environ["GITHUB_SHA"], sys.argv[1])
+    actual = check(report, desktop, batch, frozen_baseline(), os.environ["GITHUB_SHA"], sys.argv[1])
     (out / "verification/inventory.json").write_text(json.dumps(actual, indent=2), encoding="utf8")
     (out / "verification/batch.json").write_bytes(data)
     print(f"Verified {len(actual['stages'])} stages, {len(actual['css'])} CSS groups, "

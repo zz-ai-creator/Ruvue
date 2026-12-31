@@ -11,7 +11,43 @@ from ci_batch import git, prepare
 import ci_skia
 from ruvis_snapshot import renderer_revision, source_revision, verify_source_set, verify_snapshot, LOCAL
 from verify_ci import inspector_host, renderer
-from ci_evidence import check, inventory, paired_pixels, visual_receipts
+from ci_evidence import (check, check_plan, check_sources, frozen_baseline, inventory,
+                         paired_pixels, visual_receipts)
+
+
+class BaselinePreflight(unittest.TestCase):
+    def test_frozen_names_and_stages(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "fixture.rs"
+            path.write_text("#[test]\nfn current() {}\nfn old() {}", encoding="utf8")
+            base = dict(stages=["workspace", "desktop"],
+                        tests={"module::current": ["workspace", "desktop", "desktop"]})
+            check_sources(base, [path])
+            for name, stages in [("old", ["workspace"]), ("current", []), ("current", ["removed"])]:
+                with self.subTest(name=name, stages=stages), self.assertRaisesRegex(ValueError, name):
+                    check_sources(dict(base, tests={name: stages}), [path])
+
+    def test_reject_duplicate_baseline_key(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "baseline.json"
+            path.write_text('{"tests":{"one":[],"one":["desktop"]}}', encoding="utf8")
+            with patch("ci_evidence.BASE", path), self.assertRaisesRegex(ValueError, "Duplicate"):
+                frozen_baseline()
+
+    def test_batch_coverage(self):
+        base = dict(css=["isolated", "group"], groups=["group"], quickjs=["group/item"],
+                    cases={"group/item": ["script", 3, "a" * 64]})
+        item = dict(behavior="script", steps=3)
+        plan = dict(cases={"group/item": item}, isolated=["isolated"])
+        check_plan(base, plan)
+        for change in [dict(steps=2), dict(behavior="rust")]:
+            with self.assertRaisesRegex(ValueError, "group/item"):
+                check_plan(base, dict(plan, cases={"group/item": item | change}))
+        for change in [dict(isolated=[]), dict(cases={})]:
+            with self.assertRaises(ValueError):
+                check_plan(base, plan | change)
+        with self.assertRaisesRegex(ValueError, "QuickJS"):
+            check_plan(dict(base, quickjs=[]), plan)
 
 
 class RendererSnapshot(unittest.TestCase):

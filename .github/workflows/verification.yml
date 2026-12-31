@@ -55,6 +55,7 @@ jobs:
           python tools/test_ci.py
           python tools/test_fingerprint.py
           python -m pip install pillow playwright psutil
+          python tools/ci_evidence.py --preflight
           python tools/css-compat/batch/run.py --list --case placeholder
           python tools/css-compat/test_visual_policy.py
           python tools/test_browser_defaults.py

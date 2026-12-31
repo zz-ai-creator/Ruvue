@@ -168,6 +168,8 @@ def worker(name):
         from ci_fingerprint import pooled
         cross = read(OUT / "cross-runner.json")
         receipt = read(folder / "report.json")
+        from ci_evidence import visual_receipts
+        visual_receipts(receipt, read(ROOT / "tools/css-compat/native-goldens.json"))
         hosts = list(pooled(receipt))
         packs = receipt["generated"]["packs"]
         names = [case for pack in packs for case in pack["cases"]]

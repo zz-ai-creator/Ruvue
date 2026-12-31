@@ -360,7 +360,7 @@ such as 022d2b3. For explicit roles use the newer checkout described below.
 ### ARIA and HTML activation
 
 Run `python tools/events/aria.py --browser <chrome>` and replay
-`--case Aria` on a renderer with element-behavior revision 1 (tested with dc384e3). The unindexed
+`--case Aria` with the pinned renderer. The unindexed
 div with role=button and the div with tabindex=-1 are skipped. Tab visits
 Region, Custom and Native. Enter and Space on Custom have no click default.
 On the actual button, both keys produce a single click. The last two
@@ -1043,7 +1043,7 @@ The Controlled example in `tools/host-api.py` exercises an ordered terminal clic
 
 Run `matrix.py` with `--case BoundRadio --case BoundCheck --case SwitchInput` to exercise controlled rejection, activation, change delegation and event target fields. In Rust inspect `e.target().r#type` for the native checkbox/radio type. In a JS or TS choice listener read `e.target.type`. An accessibility role of switch does not change the checkbox event type.
 
-Run `python tools/events/indicator.py <cli> <renderer>` with native-indicator revision 1. The test compares both states across roles at three scales and checks that appearance:none leaves semantics intact. Run `python tools/events/borderfade.py <cli> <renderer>` to check both Rust hosts for transitionend and intermediate pixels when the initial color comes from a border shorthand.
+Run `python tools/events/indicator.py <cli> <renderer>` with the pinned renderer. The test compares both states across roles at three scales and checks that appearance:none leaves semantics intact. Run `python tools/events/borderfade.py <cli> <renderer>` to check both Rust hosts for transitionend and intermediate pixels when the initial color comes from a border shorthand.
 
 ## Physical keyboard location
 
@@ -1766,7 +1766,7 @@ The Web gate also accepts `--event-results RESULTS`. Include the verified
 per host. For each Ruvis path package, resolve its manifest under the
 verified snapshot and record the inventory digest (`sha256:…`) as its
 source in `packages`. A null lockfile source cannot establish that identity.
-The renderer must match the current revision in tools/ci-baseline.json.
+The renderer must match the snapshot digest in `tools/ci-baseline.json`.
 The archive's renderer identifies the historical evidence only. Mixed or
 missing renderer sources and unlisted reports fail.
 RESULTS contains counts.json keyed by row ID. Each row provides group, case,
