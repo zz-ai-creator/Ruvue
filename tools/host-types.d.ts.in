@@ -142,6 +142,14 @@ declare module "ruvue/host" {
   type ListenerOptions = boolean|{capture?:boolean,once?:boolean,passive?:boolean,signal?:AbortSignal}
   type RemovalOptions = boolean|{capture?:boolean}
   export type AbortEvent = TargetEvent<AbortSignal,"abort">
+  interface DOMExceptionConstants {
+    @EXCEPTION_CONSTANTS@
+  }
+  export interface DOMException extends Error, DOMExceptionConstants {
+    readonly name:string
+    readonly message:string
+    readonly code:number
+  }
   export interface AbortSignal {
     readonly aborted:boolean; readonly reason:unknown; throwIfAborted():void
     dispatchEvent(event:Event):boolean
@@ -403,6 +411,7 @@ declare module "ruvue/host" {
       DOMMatrix:{new(init?:readonly [number,number,number,number,number,number]):DOMMatrix;fromMatrix(matrix?:MatrixInit):DOMMatrix}
       DOMRect:{new(x?:number,y?:number,width?:number,height?:number):DOMRect;fromRect(rect?:Partial<Pick<DOMRect,"x"|"y"|"width"|"height">>):DOMRect}
       AbortSignal:{readonly prototype:AbortSignal;[Symbol.hasInstance](value:unknown):boolean;abort(reason?:unknown):AbortSignal;timeout(ms:number):AbortSignal;any(signals:Iterable<AbortSignal>):AbortSignal}
+      DOMException:DOMExceptionConstants & {new(message?:string,name?:string):DOMException; readonly prototype:DOMException}
       AbortController:new()=>AbortController
       PerformanceObserver:{readonly supportedEntryTypes:readonly ("mark"|"measure")[];new(fn:(entries:Pick<Performance,"getEntries"|"getEntriesByName"|"getEntriesByType">,observer:PerformanceObserver)=>void):PerformanceObserver}
       ResizeObserver:new(fn:(entries:ResizeEntry[],observer:ResizeObserver)=>void)=>ResizeObserver

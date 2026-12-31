@@ -1,6 +1,9 @@
 //! Native event vocabulary. Flags describe UA events, not arbitrary synthetic events.
 use serde::Serialize;
 
+mod exception;
+pub use exception::DomException;
+
 /// Monotone effects of an Event control operation during one dispatch.
 /// The same rules are projected into the VM for events without a host frame.
 #[derive(Clone, Copy)]

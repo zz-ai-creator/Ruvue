@@ -52,6 +52,10 @@ function measuredWidth(element: WebElement): number | undefined {
 
 ## 回调、取消与观察记录
 
+JS 和 TS 可用 `new DOMException(message, name)`，省略参数时消息为空，名称为 `Error`。默认取消原因是 `AbortError`（编号 20），超时是 `TimeoutError`（编号 23）。`abort(undefined)` 与无参取消一致。显式传入的其他值原样保留。首次取消后，`signal.reason` 和 `throwIfAborted()` 使用同一个值。
+
+纯 Rust 使用 `ruvue::events::{AbortController, DomException}`。调用 `abort()` 或 `abort_with_reason(DomException::new("停止", "AbortError"))` 后，`signal.reason()` 和 `signal.throw_if_aborted()` 共享对首次异常的借用。Rust 自定义原因限定为 `DomException`。
+
 CLI 使用同一份能力清单解析名称。查询单个接口可见 owner、requiresVm、timing 和已知限制。示例命令为 ruvue api scrollTo --json 和 ruvue api performance.timeOrigin --json。任务仅保留 Rust 的 after、every 和脚本的 setTimeout、setInterval，允许 1 至 2147483647 毫秒。debounce、throttle 和按键取消属于任务扩展。
 
 窗口在帧、观察记录、输入、剪贴板结果或环境变化就绪时合并通知。Rust 通过 Tasks::on_web_ready(key, &[WebSource::Layout], callback) 按源注册组件回调，空切片订阅所有源，使用 Tasks::cancel 取消。监听几何变化使用 ResizeObserver 或 IntersectionObserver。通用的主动采样属于 Tasks::watch_host 与 ruvue/timers 的 watchHost 扩展，调用者显式指定周期。该原生扩展在 Rust 用 PartialEq 比较，在 JS 用 JSON.stringify 比较。跨语言应使用稳定顺序的 JSON 值，避免非有限数、循环引用和自定义相等规则。回调应读取自己持有的订阅，其他组件也可能触发同一窗口的通知。脚本由所属 Worker 分发，每轮按调度器编号批量消费帧和布局，用户设置的定时器独立执行。同批定时任务之间执行脚本微任务，允许前一个回调通过 Promise 取消后一个回调。组件卸载会释放其信号监听器，其他组件订阅的组合信号仍可接收取消。工作线程交付可晚于实际绘制，不能承诺浏览器的绘制前执行顺序。队列持续满载会推迟通知。响应式修改在批末投影，回调修改 v-if 后，尚未实际卸载的组件仍可能收到本批事件。

@@ -92,7 +92,7 @@ type WeakNodes = std::rc::Weak<RefCell<HashMap<Element, Node>>>;
 
 #[derive(Default)]
 pub(super) struct AbortState {
-    aborted: Cell<bool>,
+    reason: std::cell::OnceCell<DomException>,
     listeners: RefCell<HashMap<u64, (WeakNodes, Element)>>,
 }
 
@@ -101,7 +101,13 @@ pub(super) struct AbortState {
 pub struct AbortSignal(pub(super) Rc<AbortState>);
 impl AbortSignal {
     pub fn aborted(&self) -> bool {
-        self.0.aborted.get()
+        self.reason().is_some()
+    }
+    pub fn reason(&self) -> Option<&DomException> {
+        self.0.reason.get()
+    }
+    pub fn throw_if_aborted(&self) -> Result<(), &DomException> {
+        self.reason().map_or(Ok(()), Err)
     }
 }
 
@@ -118,7 +124,13 @@ impl AbortController {
     /// A captured value can dispatch again from its destructor. That dispatch
     /// cannot reach another listener removed by this abort.
     pub fn abort(&self) {
-        if self.0.aborted.replace(true) {
+        if self.0.reason.get().is_none() {
+            self.abort_with_reason(DomException::new("Aborted", "AbortError"));
+        }
+    }
+    /// The first reason is visible even during listener teardown.
+    pub fn abort_with_reason(&self, reason: DomException) {
+        if self.0.reason.set(reason).is_err() {
             return;
         }
         let pending = self.0.listeners.take();

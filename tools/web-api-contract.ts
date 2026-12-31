@@ -82,6 +82,11 @@ if (editor) {
   editor.watchLayout(()=>{},16)
   const point=new view.DOMPoint(1,2)
   point.matrixTransform(new view.DOMMatrix())
+  const exception=new view.DOMException("stop","AbortError")
+  const abortCode:20=view.DOMException.ABORT_ERR
+  if (exception.code===abortCode) new view.AbortController().abort(exception)
+  // @ts-expect-error Exception names are read-only.
+  exception.name="changed"
   const frozenRect=new view.DOMRectReadOnly()
   // @ts-expect-error Read-only geometry.
   frozenRect.x=0

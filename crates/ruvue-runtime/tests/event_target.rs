@@ -632,3 +632,25 @@ fn standalone_target_stop_finishes_capture_and_resets_before_redispatch() {
     assert!(router.dispatch_event(target, &event).unwrap());
     assert_eq!(&*log.borrow(), "AB/BC");
 }
+
+#[test]
+fn abort_preserves_first_dom_exception() {
+    let controller = AbortController::new();
+    let signal = controller.signal();
+    assert!(signal.reason().is_none());
+    assert_eq!(signal.throw_if_aborted(), Ok(()));
+    controller.abort();
+    let first = signal.reason().unwrap();
+    assert_eq!((first.name(), first.code()), ("AbortError", 20));
+    controller.abort_with_reason(DomException::new("late", "TimeoutError"));
+    assert!(std::ptr::eq(first, signal.throw_if_aborted().unwrap_err()));
+    let other = AbortController::new();
+    other.abort_with_reason(DomException::new("expired", "TimeoutError"));
+    other.abort();
+    let signal = other.signal();
+    let reason = signal.reason().unwrap();
+    assert_eq!(reason.code(), 23);
+    assert_eq!(reason.to_string(), "TimeoutError: expired");
+    assert_eq!(DomException::default().name(), "Error");
+    assert_eq!(DomException::new("", "Custom").code(), 0);
+}

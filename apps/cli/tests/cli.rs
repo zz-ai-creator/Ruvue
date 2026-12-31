@@ -75,7 +75,16 @@ fn mounted_api_is_project_independent() {
         "ellipse",
         "arcTo",
         "setLineDash",
+        "DOMException",
+        "DOMException.code",
+        "DOMException.name",
+        "DOMException.message",
         "AbortController",
+        "AbortController.abort",
+        "AbortController.signal",
+        "AbortSignal.reason",
+        "AbortSignal.aborted",
+        "AbortSignal.throwIfAborted",
         "AbortSignal",
         "PerformanceObserver",
         "isPointInPath",
@@ -119,7 +128,10 @@ fn mounted_api_is_project_independent() {
         let entry = cli(&dir, &["api", name], true);
         assert_eq!(entry["name"], name);
         assert!(entry["jsTs"].is_string());
-        if name.starts_with("Abort") {
+        if matches!(
+            name,
+            "AbortSignal" | "AbortSignal.any" | "AbortSignal.timeout" | "AbortSignal.onabort"
+        ) {
             assert!(entry["rust"].is_null())
         } else {
             assert!(entry["rust"].is_string())

@@ -11,7 +11,8 @@ LOCAL = {
         Element.contains Element.closest Element.matches Element.addEventListener Element.removeEventListener
         Element.dispatchEvent AbortController.abort IntersectionObserver IntersectionObserver.takeRecords
         Element.scrollBy Element.scrollTo Element.scrollTop Element.scrollHeight Element.offsetHeight""".split(),
-    "globals.js": ["Window.addEventListener", "Window.dispatchEvent"],
+    "globals.js": ["Window.addEventListener", "Window.dispatchEvent", "DOMException", "DOMException.code",
+                   "DOMException.name", "DOMException.message", "AbortSignal.any", "AbortSignal.throwIfAborted"],
     "image-data.js": ["CanvasRenderingContext2D." + n for n in ("createImageData","putImageData","getImageData")],
     "canvas-batch.js": ["CanvasRenderingContext2D.getImageData"],
 }

@@ -11,11 +11,9 @@ class Gates(unittest.TestCase):
         entries = json.loads((HERE/"manifest.json").read_bytes())["files"]
         debt = json.loads((HERE/"differences.json").read_bytes())
         runnable = [e for e in entries if "tests" in e]
-        self.assertGreaterEqual(sum(e["tests"] for e in runnable if e["path"] != debt[0]["path"]), 203)
-        self.assertEqual(len(debt), 1)
-        self.assertEqual(set(debt[0]["expected"]["v8"]),set(debt[0]["expected"]["quickjs"]))
-        self.assertEqual(len(debt[0]["expected"]["v8"]), 6)
-        self.assertIn(debt[0]["path"], {e["path"] for e in runnable})
+        self.assertGreaterEqual(sum(e["tests"] for e in runnable), 219)
+        self.assertEqual([e["tests"] for e in runnable if e["path"] == "dom/abort/event.any.js"], [16])
+        self.assertEqual(debt, [])
 
     def test_difference_is_exact(self):
         path = "dom/abort/event.any.js"

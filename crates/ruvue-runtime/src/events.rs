@@ -4,6 +4,7 @@ pub use crate::scoped_thread_local;
 pub mod dom;
 mod event_target;
 pub use event_target::{AbortController, AbortSignal, EventListener, EventName};
+pub use ruvue_web::events::DomException;
 pub use ruvue_web::events::Phase;
 use ruvue_web::events::{Control, propagation};
 mod clipboard;
