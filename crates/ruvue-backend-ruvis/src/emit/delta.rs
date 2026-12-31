@@ -113,6 +113,63 @@ impl Program {
     }
 }
 
+fn adjust_offsets(mut size: usize, left: &[Link], right: &[Link]) -> Option<usize> {
+    if left.len() != right.len() {
+        return None;
+    }
+    let digits = |n: usize| n.max(1).ilog10() as usize + 1;
+    // Byte positions are source diagnostics. Account for their exact
+    // encoded length without invalidating unchanged sibling bindings.
+    for (a, b) in left.iter().zip(right) {
+        if a == b {
+            continue;
+        }
+        if a.byte == b.byte || a.image != b.image || a.background_image != b.background_image {
+            return None;
+        }
+        if *a
+            != (Link {
+                byte: a.byte,
+                ..Default::default()
+            })
+            || *b
+                != (Link {
+                    byte: b.byte,
+                    ..Default::default()
+                })
+        {
+            let mut before = serde_json::to_value(a).ok()?;
+            before["byte"] = b.byte.into();
+            if !same_header(&before, &serde_json::to_value(b).ok()?) {
+                return None;
+            }
+        }
+        size = size
+            .checked_sub(digits(a.byte))?
+            .checked_add(digits(b.byte))?;
+    }
+    Some(size)
+}
+
+// Descend only through the named field. All other fields and their
+// serialized order must agree, without cloning either binding plan.
+fn descend<'a>(
+    a: &'a serde_json::Value,
+    b: &'a serde_json::Value,
+    key: &str,
+) -> Option<(&'a serde_json::Value, &'a serde_json::Value)> {
+    let (a, b) = (a.as_object()?, b.as_object()?);
+    if a.len() != b.len()
+        || !a
+            .iter()
+            .zip(b)
+            .all(|((k, v), (l, w))| k == l && (k == key || same_header(v, w)))
+    {
+        return None;
+    }
+    Some((a.get(key)?, b.get(key)?))
+}
+
 impl WatchFrame {
     pub fn program(&self) -> &Program {
         &self.program
@@ -127,25 +184,23 @@ impl WatchFrame {
         }
     }
     // Only replace string leaves of existing interpolation expressions.
-    // Reconstruct the candidate header from the accepted header and prove
-    // every field (including event routes and binding order) still matches.
     fn text_changes(&self, old: &WatchState) -> Option<(Vec<u8>, usize)> {
         if self.structure.runs != old.structure.runs || self.paints != old.paints {
             return None;
         }
-        old.structure
-            .header
-            .get("bridge")?
-            .get("plan")?
-            .get("slots")?;
-        let mut header = old.structure.header.clone();
-        let plan = &mut header["bridge"]["plan"];
-        if plan["sites"].as_array()?.len() != 1 {
+        let (a, b) = descend(&old.structure.header, &self.structure.header, "bridge")?;
+        let (a, b) = descend(a, b, "plan")?;
+        if a["sites"].as_array()?.len() != 1 {
+            return None;
+        }
+        let (a, b) = descend(a, b, "slots")?;
+        let (a, b) = (a.as_array()?, b.as_array()?);
+        if a.len() != b.len() {
             return None;
         }
         let mut edits = Vec::new();
-        let next = &self.structure.header["bridge"]["plan"]["slots"];
-        for (i, slot) in plan["slots"].as_array_mut()?.iter_mut().enumerate() {
+        let mut size = old.size;
+        for (i, (slot, next)) in a.iter().zip(b).enumerate() {
             if slot["ty"] != "String"
                 || ["write", "each", "guard", "mount"]
                     .iter()
@@ -153,83 +208,94 @@ impl WatchFrame {
             {
                 return None;
             }
-            let Some(parts) = slot["expr"].get_mut("Text").and_then(|v| v.as_array_mut()) else {
-                continue;
-            };
-            for (j, part) in parts.iter_mut().enumerate() {
-                if part["Const"]["String"].is_string() {
-                    let text = next[i]["expr"]["Text"][j]["Const"]["String"].as_str()?;
-                    if part["Const"]["String"] != text {
-                        edits.push((i, j, text));
-                        part["Const"]["String"] = text.into();
-                    }
-                }
-            }
-        }
-        if edits.is_empty() || !same_header(&header, &self.structure.header) {
-            return None;
-        }
-        let mut size = old
-            .size
-            .checked_sub(serde_json::to_vec(&old.structure.header).ok()?.len())?
-            .checked_add(serde_json::to_vec(&header).ok()?.len())?;
-        // Byte positions are source diagnostics. Account for their exact
-        // encoded length without invalidating unchanged sibling bindings.
-        for (a, b) in old.links.iter().zip(&self.program.links) {
-            if a == b {
+            if same_header(slot, next) {
                 continue;
             }
-            if a.byte == b.byte || a.image != b.image || a.background_image != b.background_image {
+            let (a, b) = descend(slot, next, "expr")?;
+            let (a, b) = descend(a, b, "Text")?;
+            let (a, b) = (a.as_array()?, b.as_array()?);
+            if a.len() != b.len() {
                 return None;
             }
-            if *a
-                != (Link {
-                    byte: a.byte,
-                    ..Default::default()
-                })
-                || *b
-                    != (Link {
-                        byte: b.byte,
-                        ..Default::default()
-                    })
-            {
-                let mut before = serde_json::to_value(a).ok()?;
-                before["byte"] = b.byte.into();
-                if !same_header(&before, &serde_json::to_value(b).ok()?) {
-                    return None;
+            for (j, (left, right)) in a.iter().zip(b).enumerate() {
+                if same_header(left, right) {
+                    continue;
                 }
+                let (a, b) = descend(left, right, "Const")?;
+                let (a, b) = descend(a, b, "String")?;
+                let (was, text) = (a.as_str()?, b.as_str()?);
+                size = size
+                    .checked_sub(serde_json::to_vec(was).ok()?.len())?
+                    .checked_add(serde_json::to_vec(text).ok()?.len())?;
+                edits.push((i, j, text));
             }
-            size = size
-                .checked_sub(a.byte.to_string().len())?
-                .checked_add(b.byte.to_string().len())?;
         }
-        let mut bytes = vec![b'~'];
+        if edits.is_empty() {
+            return None;
+        }
+        size = adjust_offsets(size, &old.links, &self.program.links)?;
+        // Plain text has no other binding consumers or lifecycle side effects.
+        let plain = self
+            .program
+            .ui
+            .nodes
+            .iter()
+            .zip(&self.program.links)
+            .all(|(node, link)| {
+                matches!(node.primitive.as_str(), "window" | "div" | "text")
+                    && *link
+                        == Link {
+                            byte: link.byte,
+                            text: link.text.clone(),
+                            ..Default::default()
+                        }
+            });
+        let mut bytes = vec![if plain { b'^' } else { b'~' }];
         serde_json::to_writer(&mut bytes, &edits).ok()?;
         (bytes.len() < size && bytes.len() - 1 <= 1 << 20).then_some((bytes, size))
     }
-    // Grow/shrink the final run by reference. Require one retained source
-    // occurrence, identical parent and style owner, and no per-node behavior.
-    fn tail_changes(&self, old: &WatchState) -> Option<(Vec<u8>, usize)> {
+    // One contiguous repeated leaf run may change length. All surviving
+    // rows, including the suffix, must retain their original reference IDs.
+    fn run_changes(&self, old: &WatchState) -> Option<(Vec<u8>, usize)> {
         let a = &old.links;
         let b = &self.program.links;
-        let kept = a.len().min(b.len());
-        let (old_run, old_prefix) = old.structure.runs.split_last()?;
-        let (new_run, new_prefix) = self.structure.runs.split_last()?;
-        if kept < 2
+        let before = &old.structure.runs;
+        let after = &self.structure.runs;
+        if before.len() != after.len()
             || a.len().abs_diff(b.len()) > 256
             || b.len() > 65536
-            || a[..kept] != b[..kept]
-            || old_prefix != new_prefix
-            || old_run.1 != new_run.1
             || self.paints != old.paints
             || !same_header(&old.structure.header, &self.structure.header)
         {
             return None;
         }
-        // In this protocol every root-level div without a switch belongs
-        // to the same identity group. The host retires that entire group.
+        let index = before.iter().zip(after).position(|(x, y)| x != y)?;
+        let (old_count, row) = &before[index];
+        let (new_count, new_row) = &after[index];
+        if row != new_row || before[index + 1..] != after[index + 1..] {
+            return None;
+        }
+        let start = before[..index].iter().map(|r| r.0).sum::<usize>();
+        let kept = start + old_count.min(new_count);
+        let suffix = a.len() - (start + old_count);
+        if kept < 2 || a[..kept] != b[..kept] {
+            return None;
+        }
+        let mut row = serde_json::to_value(row.as_ref()).ok()?;
+        let parent = row["parent"].as_u64()? as usize;
+        if parent >= kept - 1
+            || row["tag"] != "div"
+            || row["source_tag"] != "div"
+            || !row["literal"].is_null()
+            || !row["switch"].is_null()
+            || row["styleOwner"].as_u64()? >= (kept - 1) as u64
+            || !row["relations"].as_array()?.is_empty()
+        {
+            return None;
+        }
+        // The whole ambiguous identity group must be retired under this parent.
         for (node, link) in self.program.ui.nodes.iter().zip(b) {
-            if node.parent == Some(0)
+            if node.parent == Some(parent)
                 && node.source_tag == "div"
                 && node.primitive == "div"
                 && *link
@@ -241,20 +307,13 @@ impl WatchFrame {
                 return None;
             }
         }
-        let mut row = serde_json::to_value(new_run.1.as_ref()).ok()?;
-        if row["parent"] != 0
-            || row["tag"] != "div"
-            || row["source_tag"] != "div"
-            || !row["literal"].is_null()
-            || !row["switch"].is_null()
-            || row["styleOwner"].as_u64()? >= (kept - 1) as u64
-            || !row["relations"].as_array()?.is_empty()
-        {
-            return None;
-        }
         let longer = if a.len() > b.len() { a } else { b };
-        let mut size = old.size;
-        for (i, link) in longer.iter().enumerate().skip(kept - 1) {
+        let mut size = adjust_offsets(old.size, &a[a.len() - suffix..], &b[b.len() - suffix..])?;
+        for (i, link) in longer[..longer.len() - suffix]
+            .iter()
+            .enumerate()
+            .skip(kept - 1)
+        {
             if *link
                 != (Link {
                     byte: link.byte,
@@ -275,7 +334,7 @@ impl WatchFrame {
             };
         }
         let mut bytes = vec![b'+'];
-        serde_json::to_writer(&mut bytes, &(a.len(), b.len())).ok()?;
+        serde_json::to_writer(&mut bytes, &(a.len(), b.len(), kept)).ok()?;
         Some((bytes, size))
     }
     /// None requires the original snapshot transaction. Empty means no wire change.
@@ -284,7 +343,7 @@ impl WatchFrame {
             return None;
         }
         if old.links.len() != self.program.links.len() {
-            return self.tail_changes(old);
+            return self.run_changes(old);
         }
         if !Arc::ptr_eq(&old.structure, &self.structure) && *old.structure != *self.structure {
             return self.text_changes(old);
@@ -544,8 +603,8 @@ mod tests {
         let mut state = None;
         for (word, n, expected) in [
             ("9", 999, None),
-            ("10", 999, Some(b'~')),
-            ("中文 \"hi\"", 999, Some(b'~')),
+            ("10", 999, Some(b'^')),
+            ("中文 \"hi\"", 999, Some(b'^')),
             ("中文 \"hi\"", 1000, Some(b'+')),
             ("中文 \"hi\"", 999, Some(b'+')),
             ("new", 998, None),
@@ -572,6 +631,55 @@ mod tests {
             if let Some((_, size)) = delta {
                 assert_eq!(size, full.len());
                 assert_eq!(encoded, usize::from(expected == Some(b'+')));
+            }
+            state = Some(frame.accept(full.len()));
+            revision = next;
+        }
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn watch_nested_run_preserves_suffix_and_rejects_mixed_bindings() {
+        use std::fs;
+        let root = std::env::temp_dir().join(format!("watch-nested-{}", std::process::id()));
+        fs::create_dir_all(&root).unwrap();
+        let path = root.join("App.rv");
+        let mut revision = WatchRevision::default();
+        let mut state = None;
+        for (n, id, local) in [
+            (999, "keep", false),
+            (1000, "keep", true),
+            (999, "keep", true),
+            (1000, "change", false),
+        ] {
+            let siblings = r#"<div class="cold"/>"#.repeat(n);
+            fs::write(&path,format!(r#"<template><window><div class="hot">Revision 0 {{{{ state }}}}</div><div>{siblings}</div><button id="{id}" aria-label="End"/></window></template>
+<script lang="rust">type State=i32; fn init()->State{{0}}</script>
+<style>.cold{{width:4px;height:4px}}</style>"#)).unwrap();
+            let (p, mut next) = revision.compile(&path, None, Default::default()).unwrap();
+            let frame = p.watch_frame("software", &mut next).unwrap();
+            let count = &super::super::development::NODE_ENCODINGS;
+            count.with(|c| c.set(0));
+            let delta = state.as_ref().and_then(|s| frame.changes(s));
+            let encoded = count.with(|c| c.replace(0));
+            let full = serde_json::to_vec(
+                &frame
+                    .program()
+                    .development_ir("software", "desktop")
+                    .unwrap(),
+            )
+            .unwrap();
+            assert_eq!(count.with(|c| c.get()), n + 5);
+            if local {
+                assert_eq!(encoded, 1);
+            }
+            assert_eq!(delta.is_some(), local, "n={n} id={id}");
+            if let Some((data, size)) = delta {
+                assert_eq!(size, full.len());
+                assert_eq!(data[0], b'+');
+                let (base, total, kept): (usize, usize, usize) =
+                    serde_json::from_slice(&data[1..]).unwrap();
+                assert_eq!(kept, base.min(total) - 1);
             }
             state = Some(frame.accept(full.len()));
             revision = next;

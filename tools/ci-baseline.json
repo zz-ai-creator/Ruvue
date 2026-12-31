@@ -191,6 +191,7 @@
     "emit::live::choices::tests::select_reset_uses_last_selected_or_first_enabled_option": ["desktop", "desktop", "features", "workspace"],
     "emit::live::choices::tests::single_select_resolves_default_option_and_preserves_source_tags": ["desktop", "desktop", "features", "workspace"],
     "emit::live::delta::tests::compiler_changes_agree_with_full_wire_across_accept_and_reject": ["desktop", "desktop", "features", "workspace"],
+    "emit::live::delta::tests::watch_nested_run_preserves_suffix_and_rejects_mixed_bindings": ["desktop", "desktop", "features", "workspace"],
     "emit::live::delta::tests::watch_template_deltas_preserve_exact_sizes_and_reject_mixed_changes": ["desktop", "desktop", "features", "workspace"],
     "emit::live::delta::tests::watch_style_requires_identical_structure_and_resources": ["desktop", "desktop", "features", "workspace"],
     "emit::live::delta::tests::watch_style_scalar_and_removal": ["desktop", "desktop", "features", "workspace"],

@@ -710,8 +710,10 @@ impl Program {
                 // This lets a binding-only revision exclusively update Document.
                 host=host
                     .replace("struct Document {","#[derive(Clone)] struct Document {")
-                    .replace("nodes: Vec<rvui::Node>,","nodes: Vec<std::sync::Arc<rvui::Node>>,")
-                    .replace("nodes:data.nodes,","nodes:data.nodes.into_iter().map(std::sync::Arc::new).collect(),")
+                    .replace("nodes: Vec<rvui::Node>,","nodes: std::sync::Arc<Vec<std::sync::Arc<rvui::Node>>>,")
+                    .replace("nodes:data.nodes,","nodes:std::sync::Arc::new(data.nodes.into_iter().map(std::sync::Arc::new).collect()),")
+                    .replace("plan: ruvue_runtime::view::Plan,", "plan: std::sync::Arc<ruvue_runtime::view::Plan>,")
+                    .replace("plan:bridge.plan.ok_or(\"Missing binding plan\")?,","plan:std::sync::Arc::new(bridge.plan.ok_or(\"Missing binding plan\")?),")
                     .replace("styles: Vec<ViewPaint>,","styles: std::sync::Arc<Vec<ViewPaint>>,")
                     .replace("styles:data.styles,","styles:std::sync::Arc::new(data.styles),")
                     .replace("let layout_doc=document();","let layout_doc=doc.styles.clone();")

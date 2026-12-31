@@ -15,7 +15,7 @@ fn revision_transaction(){
     let pending=Arc::new(std::sync::Mutex::new(None));
     let (tx,rx)=std::sync::mpsc::channel();
     let mut state=WindowState{
-        watch:Some(ViewUpdates{pending:pending.clone(),revisions:0,audit_present:None,snapshot_required:false,last:None,session:"test".into()}),
+        watch:Some(ViewUpdates{probe:Default::default(),expiry:None,pending:pending.clone(),revisions:0,audit_present:None,snapshot_required:false,last:None,session:"test".into()}),
         bridge:Bridge::start(false, move||{let _=tx.send(());}).unwrap(), live:Live::new(),
         frame_trace:None,clipboard:None,watchdog:None,release_until:Default::default(),
         clocks:Default::default(),failure:None,
