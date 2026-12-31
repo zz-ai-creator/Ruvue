@@ -7,6 +7,7 @@ import subprocess
 import sys
 
 from PIL import Image, ImageChops
+from fixed_actions import fixed_actions
 
 if not __debug__:
     raise RuntimeError("Projection assertions must be enabled")
@@ -176,18 +177,7 @@ if "--memory" in sys.argv:
     import threading
     reports = []
     for n in (100, 1000, 10000, 100000):
-        actions = [{"wheel":{"at":[30,80],"deltaY":10000000}},
-            {"assertVisible":f"Row {n-1} value 0"},
-            {"click": f"Row {n-1} value 0"},
-            {"assertVisible": f"Row {n-1} value 1"},
-            {"wheel": {"at": [30,80], "deltaY": -10000000}},
-            {"assertVisible": "Row 0 value 0"},
-            {"wheel": {"at": [30,80], "deltaY": 10000000}},
-            {"assertVisible": f"Row {n-1} value 1"},
-        ]
-        for value in range(1, 12):
-            actions.extend([{"click": f"Row {n-1} value {value}"},
-                            {"assertVisible": f"Row {n-1} value {value+1}"}])
+        actions = fixed_actions(n)
         command = json.dumps({"command":"measure","theme":"light","scale":1})
         with subprocess.Popen([data["executable"], command], env=dict(env,RUVUE_TEST_ROWS=str(n),
                 RUVUE_TRACE="1",RUVUE_VIEW_WATCH="1"), stdin=subprocess.PIPE,
