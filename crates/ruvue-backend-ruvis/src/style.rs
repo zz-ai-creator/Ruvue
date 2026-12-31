@@ -1126,17 +1126,62 @@ pub(super) fn project_parents(
                         .any(|child| can_continue(child, last, scope))
             })
     };
-    // Explicit inheritance can read otherwise non-inherited layout fields.
-    // Include custom property fallbacks, which can resolve to inherit as well.
+    // Resolve layout functions only when their inputs come entirely from
+    // inherited tokens. A local override or registration can change which
+    // fallback is selected; keep the full layout key when in doubt.
+    let local_tokens = std::cell::OnceCell::new();
+    let mut names = Vec::new();
+    let mut may_inherit = |source: &str| {
+        if source.trim().eq_ignore_ascii_case("inherit") {
+            return true;
+        }
+        names.clear();
+        if !node.inline_children.is_empty() || !values::token_reads(source, &mut names) {
+            return true;
+        }
+        if !names.is_empty() {
+            let local = local_tokens.get_or_init(|| {
+                let mut keys = std::collections::BTreeSet::new();
+                for r in rules {
+                    if r.values.iter().any(|t| t.name.starts_with("--")) && matches_node(r) {
+                        keys.extend(
+                            r.values
+                                .iter()
+                                .filter(|t| t.name.starts_with("--"))
+                                .map(|t| t.name.as_str()),
+                        );
+                    }
+                    keys.extend(
+                        r.values
+                            .iter()
+                            .filter(|t| t.registration.is_some())
+                            .map(|t| t.name.as_str()),
+                    );
+                }
+                keys
+            });
+            if names.iter().any(|name| local.contains(name.as_str())) {
+                return true;
+            }
+        }
+        parents
+            .iter()
+            .any(|p| match values::resolve_checked(source, &p.tokens, None) {
+                Ok(value) => value.trim().eq_ignore_ascii_case("inherit"),
+                Err(_) => true,
+            })
+    };
     let reads_layout = rules.iter().any(|rule| {
         rule.values.iter().any(|d| {
-            (d.source.eq_ignore_ascii_case("inherit") || d.source.contains('('))
+            (d.source.trim().eq_ignore_ascii_case("inherit") || d.source.contains('('))
                 && (spacing_property(&d.name)
                     || dimension_property(&d.name)
                     || d.name.starts_with("inset")
                     || matches!(d.name.as_str(), "top" | "bottom" | "left" | "right")
                     || !layout_defaults(&d.name).1.is_empty())
-        }) && matches_node(rule)
+                && matches_node(rule)
+                && may_inherit(&d.source)
+        })
     });
     // Background is not inherited by default. Distinguish parent paints
     // only for selectors that can explicitly request the computed color.
@@ -1150,6 +1195,9 @@ pub(super) fn project_parents(
     let project = !rules.iter().any(|rule| rule.class.contains("@via("));
     let mut buckets = BTreeMap::new();
     let (reset_line, reset_align, passive) = parent_fields(node, applicable);
+    // Only intrinsic editor sizing reads the parent's column stretch.
+    // Explicit layout inheritance still keeps the full layout below.
+    let editor = crate::elements::is_editor(node);
     let mut variants = BTreeMap::new();
     let mut values = Vec::with_capacity(parents.len());
     let ids = parents
@@ -1165,7 +1213,10 @@ pub(super) fn project_parents(
             // A block parent changes the formatting context of wrapping text.
             let line_context = (node.tag == "text" || node.source_tag == "button")
                 .then(|| (style.block_container(), style.visible_overflow));
-            let editor_context = (style.block_container(), style.column_alignment());
+            let editor_context = (
+                style.block_container(),
+                editor.then(|| style.column_alignment()),
+            );
             if reset_line {
                 key.line = None;
                 key.line_factor = None;
@@ -1288,24 +1339,46 @@ struct CascadeKey {
 
 impl CascadeMemo {
     // When state rules are dormant, only the remaining declarations
-    // can observe inherited variables. Never reuse across token writers:
-    // descendants must receive the complete environment for this parent.
-    pub(super) fn base_reads(rules: &[&StyleRule]) -> Option<(Vec<String>, Vec<bool>)> {
+    // can observe inherited variables. With local writers, track all direct
+    // reads and writes so the cached result can be overlaid on this parent.
+    pub(super) fn base_reads(
+        rules: &[&StyleRule],
+        direct: Option<&UiNode>,
+    ) -> Option<(Vec<String>, Vec<bool>)> {
         let mut reads = Vec::new();
         let mut conditional_reads = Vec::new();
         for rule in rules {
-            let conditional = rule
-                .class
-                .split_whitespace()
-                .any(|part| selector(part).1 != 0);
+            // A prefix in this node can establish a descendant selector
+            // path without applying its declarations here. Keep the rule's
+            // index and refuse the shared entry if it does match directly.
+            if rule
+                .values
+                .iter()
+                .any(|d| d.registration.is_some() || d.keyframes.is_some())
+            {
+                return None;
+            }
+            if direct.is_some_and(|node| {
+                rule.class
+                    .rsplit_once(' ')
+                    .is_some_and(|(_, last)| !can_match_here(node, last, None))
+            }) {
+                conditional_reads.push(true);
+                continue;
+            }
+            let conditional = direct.is_none()
+                && rule
+                    .class
+                    .split_whitespace()
+                    .any(|part| selector(part).1 != 0);
             let start = reads.len();
             for d in &rule.values {
-                if d.name.starts_with("--")
-                    || d.registration.is_some()
-                    || d.keyframes.is_some()
-                    || d.name.starts_with("animation")
-                    || !values::token_reads(&d.source, &mut reads)
-                {
+                if d.name.starts_with("--") {
+                    direct?;
+                    // Covers inherit/unset, layer rollback and invalidation.
+                    reads.push(d.name.clone());
+                }
+                if d.name.starts_with("animation") || !values::token_reads(&d.source, &mut reads) {
                     return None;
                 }
             }
@@ -2066,11 +2139,16 @@ impl Style {
         let mut bound_direction = None;
         for (token, value) in [("@[dir=ltr]", "ltr"), ("@[dir=rtl]", "rtl")] {
             if active.contains(&token) {
-                style.html_rtl = value == "rtl";
-                bound_direction = Some(style.html_rtl);
-                style
-                    .layout
-                    .insert("direction".into(), direction(value).unwrap());
+                // The selectors below still see the explicit attribute. A
+                // matching direction need not fork the cascade when both
+                // HTML directionality and CSS layout already agree.
+                let rtl = value == "rtl";
+                let dir = direction(value).unwrap();
+                if style.html_rtl != rtl || style.layout.get("direction") != Some(&dir) {
+                    style.html_rtl = rtl;
+                    bound_direction = Some(rtl);
+                    style.layout.insert("direction".into(), dir);
+                }
             }
         }
         let mut classes = active.to_vec();
@@ -2208,11 +2286,33 @@ impl Style {
             if let Some(saved) = memo.entries.get(&key) {
                 memo.hits += 1;
                 let mut result = saved.clone();
-                result.paths = style.paths;
                 if shared.is_some() {
+                    // Only these names can differ from the incoming map. Their
+                    // previous values and all substitution inputs are in the key.
+                    // Carry through every other variable for this branch's children.
+                    let mut changed = false;
+                    for &(i, _) in &matched {
+                        for d in &rules[i].values {
+                            if d.name.starts_with("--")
+                                && style.tokens.get(&d.name) != saved.tokens.get(&d.name)
+                            {
+                                let map = Arc::make_mut(&mut style.tokens);
+                                if let Some(value) = saved.tokens.get(&d.name) {
+                                    map.insert(d.name.clone(), value.clone());
+                                } else {
+                                    map.remove(&d.name);
+                                }
+                                changed = true;
+                            }
+                        }
+                    }
+                    if changed {
+                        style.hash_tokens();
+                    }
                     result.tokens = style.tokens;
                     result.token_hash = style.token_hash;
                 }
+                result.paths = style.paths;
                 if memo.passive.pointer {
                     result.pointer_excluded = style.pointer_excluded;
                 }
@@ -2327,8 +2427,11 @@ impl Style {
 
         // Rule order and specificity are fixed here (scoped cascades do not
         // have a memo). Include all custom-property rules, even overridden ones.
-        let reusable = pending.as_mut().filter(|_| {
-            registrations.is_empty() && !token_rules.is_empty() && token_rules.len() <= 512
+        let reusable = pending.as_mut().filter(|(_, key)| {
+            !key.shared
+                && registrations.is_empty()
+                && !token_rules.is_empty()
+                && token_rules.len() <= 512
         });
         if let Some((memo, key)) = &reusable
             && let Some(saved) = &memo.tokens

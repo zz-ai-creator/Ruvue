@@ -45,6 +45,51 @@ fn bound_direction_shares_default_layout_but_preserves_selector_and_inheritance(
 }
 
 #[test]
+fn cached_direction_keeps_explicit_selectors_and_css_overrides() {
+    let src = r#"<template><window><div class="box" :dir="side"><div class="inner"/></div></window></template>
+        <script lang="rust">#[derive(Default)] struct State {side:String}</script>
+        <style>
+            .box[dir="ltr"] .inner { color: #123456 }
+            .box[dir="rtl"] { padding: 3px }
+        </style>"#;
+    let mut c = ruvue_compiler::compile(src, Path::new(".")).unwrap();
+    prepare(&mut c.styles);
+    let rules = c.styles.iter().collect::<Vec<_>>();
+    let node = &c.root.children[0];
+    for html in [false, true] {
+        for css in ["ltr", "rtl"] {
+            let mut parent = Style {
+                html_rtl: html,
+                ..Style::default()
+            };
+            parent
+                .layout
+                .insert("direction".into(), direction(css).unwrap());
+            let mut memo = CascadeMemo::for_node(node, &rules).unwrap();
+            for (bits, selected) in [vec![], vec!["@[dir=ltr]"], vec!["@[dir=rtl]"]]
+                .into_iter()
+                .enumerate()
+            {
+                let expected =
+                    Style::lower(node, &rules, Some(&parent), &selected, 0, 320.).unwrap();
+                let result = Style::lower_variant(
+                    node,
+                    &rules,
+                    Some(&parent),
+                    &selected,
+                    0,
+                    320.0.into(),
+                    Some((&mut memo, 0, bits)),
+                )
+                .unwrap();
+                assert_eq!(result, expected);
+            }
+            assert_eq!(memo.hits, usize::from(!html && css == "ltr"));
+        }
+    }
+}
+
+#[test]
 fn cached_cascade_keeps_current_selector_paths_and_local_inputs() {
     let src = r#"<template><window><div class="outer"><text class="inner">A</text></div></window></template>
         <style>
@@ -386,7 +431,7 @@ fn dormant_token_reads_preserve_descendant_values_and_active_fallbacks() {
     prepare(&mut component.styles);
     let rules: Vec<_> = component.styles.iter().collect();
     let node = &component.root.children[0];
-    let (keys, conditional) = CascadeMemo::base_reads(&rules).unwrap();
+    let (keys, conditional) = CascadeMemo::base_reads(&rules, None).unwrap();
     assert_eq!(keys, ["--gap"]);
     let mut memo = CascadeMemo::for_node(node, &rules).unwrap();
     memo.conditional_reads = conditional;
@@ -438,7 +483,7 @@ fn token_reuse_tracks_inheritance_layers_and_new_variable_rules() {
     let rules = c.styles.iter().collect::<Vec<_>>();
     let node = &c.root.children[0];
     let mut memo = CascadeMemo::for_node(node, &rules).unwrap();
-    assert!(CascadeMemo::base_reads(&rules).is_none());
+    assert!(CascadeMemo::base_reads(&rules, None).is_none());
     for (pid, v) in ["4px", "5px"].iter().enumerate() {
         let mut parent = Style::default();
         Arc::make_mut(&mut parent.tokens).insert("--parent".into(), v.to_string());
@@ -468,4 +513,208 @@ fn token_reuse_tracks_inheritance_layers_and_new_variable_rules() {
         }
     }
     assert!(memo.tokens.is_some());
+}
+
+#[test]
+fn descendant_token_writers_do_not_split_the_parent_cascade() {
+    let mut component = ruvue_compiler::compile(
+        r#"<template><window><div class="box"><div class="inner"/></div></window></template>
+        <style>
+          .box { padding: var(--gap) }
+          .box:active { color: var(--missing, var(--text, red)) }
+          .box .inner { --local: var(--space); padding: var(--local) }
+          .box:hover .inner { --local: var(--hover) }
+        </style>"#,
+        Path::new("."),
+    )
+    .unwrap();
+    prepare(&mut component.styles);
+    let rules = component.styles.iter().collect::<Vec<_>>();
+    let node = &component.root.children[0];
+    let (keys, conditional) = CascadeMemo::base_reads(&rules, Some(node)).unwrap();
+    assert_eq!(keys, ["--gap", "--missing", "--text"]);
+    let mut memo = CascadeMemo::for_node(node, &rules).unwrap();
+    memo.conditional_reads = conditional;
+    let mut parents = Vec::new();
+    for (space, gap, text) in [
+        ("4px", "3px", "red"),
+        ("7px", "3px", "red"),
+        ("7px", "5px", "red"),
+        ("7px", "3px", "blue"),
+    ] {
+        let mut parent = Style::default();
+        let tokens = Arc::make_mut(&mut parent.tokens);
+        tokens.insert("--gap".into(), gap.into());
+        tokens.insert("--space".into(), space.into());
+        tokens.insert("--text".into(), text.into());
+        tokens.insert("--hover".into(), "11px".into());
+        parent.hash_tokens();
+        parents.push(parent);
+    }
+    let base = project_parents(node, &component.styles, &parents, Some(&keys), &rules);
+    assert_eq!(base.ids, [0, 0, 2, 3]);
+    let child = &node.children[0];
+    assert!(CascadeMemo::base_reads(&rules, Some(child)).is_none());
+    for (pid, parent) in parents.iter().enumerate() {
+        memo.base_parent = Some(base.ids[pid]);
+        for flags in [0, 1, 2] {
+            let expected = Style::lower(node, &rules, Some(parent), &[], flags, 640.).unwrap();
+            let actual = Style::lower_variant(
+                node,
+                &rules,
+                Some(parent),
+                &[],
+                flags,
+                640f32.into(),
+                Some((&mut memo, pid, 0)),
+            )
+            .unwrap();
+            assert_eq!(actual, expected);
+            let inner = Style::lower(child, &rules, Some(&actual), &[], 0, 640.).unwrap();
+            assert_eq!(
+                inner.tokens["--local"],
+                if flags == 1 {
+                    "11px"
+                } else {
+                    &parent.tokens["--space"]
+                }
+            );
+        }
+    }
+    assert_eq!(memo.hits, 6);
+}
+
+#[test]
+fn direct_token_writers_share_only_with_identical_inputs() {
+    let mut c = ruvue_compiler::compile(
+        r#"<template><window><div class="row"><div class="label"/></div></window></template>
+        <style>
+        @layer base { .row { --pad: var(--gap, var(--fallback)); padding: var(--pad, 0px) } }
+        @layer later { .row { --pad: 4px } .row:hover { --pad: revert-layer } }
+        .row { --reset: initial; --keep: inherit }
+        .row:active { --gap: var(--pad); --pad: var(--gap) }
+        .row .label { --out: var(--desc); margin: var(--out) }
+        </style>"#,
+        Path::new("."),
+    )
+    .unwrap();
+    prepare(&mut c.styles);
+    let rules = c.styles.iter().collect::<Vec<_>>();
+    let node = &c.root.children[0];
+    let (keys, conditional) = CascadeMemo::base_reads(&rules, Some(node)).unwrap();
+    assert_eq!(keys, ["--fallback", "--gap", "--keep", "--pad", "--reset"]);
+    let mut memo = CascadeMemo::for_node(node, &rules).unwrap();
+    memo.conditional_reads = conditional;
+    let parents = [
+        ("1px", "5px", "8px"),
+        ("2px", "5px", "8px"),
+        ("3px", "6px", "8px"),
+        ("4px", "6px", "9px"),
+    ]
+    .map(|(desc, fallback, keep)| {
+        let mut p = Style::default();
+        for (name, value) in [
+            ("--desc", desc),
+            ("--fallback", fallback),
+            ("--keep", keep),
+            ("--reset", "3px"),
+            ("--pad", "12px"),
+        ] {
+            Arc::make_mut(&mut p.tokens).insert(name.into(), value.into());
+        }
+        p.hash_tokens();
+        p
+    });
+    let base = project_parents(node, &c.styles, &parents, Some(&keys), &rules);
+    assert_eq!(base.ids, [0, 0, 2, 3]);
+    for (pid, p) in parents.iter().enumerate() {
+        memo.base_parent = Some(base.ids[pid]);
+        for flags in 0..4 {
+            let expected = Style::lower(node, &rules, Some(p), &[], flags, 640.).unwrap();
+            let actual = Style::lower_variant(
+                node,
+                &rules,
+                Some(p),
+                &[],
+                flags,
+                640f32.into(),
+                Some((&mut memo, pid, 0)),
+            )
+            .unwrap();
+            assert_eq!(actual, expected);
+            assert_eq!(actual.tokens["--keep"], p.tokens["--keep"]);
+            assert!(!actual.tokens.contains_key("--reset"));
+            let label =
+                Style::lower(&node.children[0], &rules, Some(&actual), &[], 0, 640.).unwrap();
+            assert_eq!(label.tokens["--out"], p.tokens["--desc"]);
+        }
+    }
+    assert_eq!(memo.hits, 4);
+}
+
+#[test]
+fn parent_column_stretch_only_distinguishes_editor_and_inherited_layout() {
+    let src = r#"<template><window><div class="outer"><button>B</button><div/><input/><textarea/><div class="uses"/></div></window></template>
+        <style>
+            .outer {display:flex;flex-direction:row}
+            .outer:hover {flex-direction:column}
+            .uses {flex-direction:inherit}
+        </style>"#;
+    let mut c = ruvue_compiler::compile(src, Path::new(".")).unwrap();
+    prepare(&mut c.styles);
+    let rules = c.styles.iter().collect::<Vec<_>>();
+    let outer = &c.root.children[0];
+    let parents = [0, 1].map(|flags| Style::lower(outer, &rules, None, &[], flags, 320.).unwrap());
+    assert_ne!(parents[0].column_alignment(), parents[1].column_alignment());
+    for (i, child) in outer.children.iter().enumerate() {
+        let ids = inherited_ids(child, &c.styles, &parents, None);
+        let [row, column] = parents
+            .each_ref()
+            .map(|p| Style::lower(child, &rules, Some(p), &[], 0, 320.).unwrap());
+        assert_eq!(row == column, i < 2, "child {i}");
+        assert_eq!(ids[0] == ids[1], i < 2, "child {i}");
+    }
+}
+
+#[test]
+fn variable_layout_reads_only_reachable_inheritance() {
+    let project = |css: &str, token: Option<&str>| {
+        let src = format!(
+            r#"<template><window><div class="outer"><button class="inner">X</button></div></window></template>
+        <style>.outer {{gap:4px}}.outer:hover {{gap:12px}} .inner {{{css}}}</style>"#
+        );
+        let mut c = ruvue_compiler::compile(&src, Path::new(".")).unwrap();
+        prepare(&mut c.styles);
+        let rules = c.styles.iter().collect::<Vec<_>>();
+        let node = &c.root.children[0];
+        let child = &node.children[0];
+        let parents = [0, 1].map(|flag| {
+            let mut p = Style::lower(node, &rules, None, &[], flag, 320.).unwrap();
+            if let Some(value) = token {
+                Arc::make_mut(&mut p.tokens).insert("--distance".into(), value.into());
+                p.hash_tokens();
+            }
+            p
+        });
+        assert_ne!(parents[0].layout, parents[1].layout);
+        let ids = inherited_ids(child, &c.styles, &parents, None);
+        let lower = |p| Style::lower(child, &rules, Some(p), &[], 0, 320.).unwrap();
+        if ids[0] == ids[1] {
+            assert!(lower(&parents[0]) == lower(&parents[1]));
+        }
+        ids
+    };
+    assert_eq!(project("gap:inherit", None), [0, 1]);
+    assert_eq!(project("gap:var(--distance, inherit)", None), [0, 1]);
+    assert_eq!(project("gap:var(--distance,4px)", Some("inherit")), [0, 1]);
+    assert_eq!(
+        project("--distance:var(--none,inherit);gap:var(--distance)", None),
+        [0, 1]
+    );
+    assert_eq!(project("gap:var(--distance,4px)", None), [0, 0]);
+    assert_eq!(project("gap:var(--distance,inherit)", Some("12px")), [0, 0]);
+    assert_eq!(
+        project("padding:calc(var(--distance,6px) - 1px) 2px", None),
+        [0, 0]
+    );
 }

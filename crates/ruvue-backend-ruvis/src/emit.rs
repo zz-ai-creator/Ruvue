@@ -865,7 +865,7 @@ impl StaticUi {
         if node.attributes.iter().any(|a| a.role == Role::SelectorBool) {
             relations::collect_predicates(node, relations, &mut predicates);
         }
-        let applicable: Vec<_> = rules
+        let mut applicable: Vec<_> = rules
             .iter()
             .enumerate()
             .filter(|(index, rule)| {
@@ -957,6 +957,43 @@ impl StaticUi {
                 rule
             })
             .collect();
+        // On a strict ancestor only selector paths are observable. An
+        // unconditional copy already records the same paths. The descendant
+        // still evaluates both rules, in order, in its own media environment.
+        if !nested_styles
+            && applicable.iter().any(|r| {
+                r.class.contains(' ')
+                    && (r.reduced_motion.is_some()
+                        || r.prefers_dark.is_some()
+                        || viewport_sensitive_rule(r))
+            })
+        {
+            let unconditional = |r: &ruvue_css::StyleRule| {
+                !r.starting
+                    && r.scope_boundary.is_none()
+                    && r.css_scope.is_none()
+                    && r.reduced_motion.is_none()
+                    && r.prefers_dark.is_none()
+                    && !viewport_sensitive_rule(r)
+            };
+            let prefixes: std::collections::BTreeSet<_> = applicable
+                .iter()
+                .filter(|r| unconditional(r) && r.class.contains(' '))
+                .map(|r| (r.scope, r.local_prefix, r.class.as_str()))
+                .collect();
+            applicable.retain(|r| {
+                unconditional(r)
+                    || r.starting
+                    || r.scope_boundary.is_some()
+                    || r.css_scope.is_some()
+                    || !prefixes.contains(&(r.scope, r.local_prefix, r.class.as_str()))
+                    || r.class.split_whitespace().next_back().is_none_or(|last| {
+                        crate::style::selector(last).0.split('.').all(|atom| {
+                            crate::style::matches_atom(node, atom, |name| classes.contains(name))
+                        })
+                    })
+            });
+        }
         for attr in &node.attributes {
             if attr.role == Role::SelectorBool && predicates.contains(attr.spelling.as_str()) {
                 if local.len() >= 19 {
@@ -1182,16 +1219,21 @@ impl StaticUi {
                             > COMBINATIONS
                 })
                 .and_then(|i| {
-                    let (keys, conditional) = crate::style::CascadeMemo::base_reads(&applicable)?;
-                    let ids = crate::style::project_parents(
-                        node,
-                        rules,
-                        &self.nodes[i].live_styles,
-                        Some(&keys),
-                        &applicable,
-                    )
-                    .ids;
-                    (ids != inherited_ids).then_some((ids, conditional))
+                    // Keep the dormant-state key when available. Otherwise
+                    // project away variables read exclusively by descendants.
+                    [None, Some(node)].into_iter().find_map(|direct| {
+                        let (keys, conditional) =
+                            crate::style::CascadeMemo::base_reads(&applicable, direct)?;
+                        let ids = crate::style::project_parents(
+                            node,
+                            rules,
+                            &self.nodes[i].live_styles,
+                            Some(&keys),
+                            &applicable,
+                        )
+                        .ids;
+                        (ids != inherited_ids).then_some((ids, conditional))
+                    })
                 });
             // Local keyframes may prevent memoizing individual declarations,
             // yet whole groups remain identical if no frame selects by viewport.
@@ -1229,7 +1271,8 @@ impl StaticUi {
                     let mut memo = if state_mask.count_ones() > 1
                         || (!compact && bands > 1)
                         || local_bits.len() > 1
-                            && inherited_ids.len() * local_bits.len() > COMBINATIONS
+                            && inherited_ids.len() * local_bits.len()
+                                > COMBINATIONS / groups / (1 + usize::from(separate))
                     {
                         crate::style::CascadeMemo::for_node(node, &applicable)
                     } else {
@@ -2525,6 +2568,41 @@ mod reuse_tests {
                 n[2].live_styles[child].svg_color(),
                 if band % 3 == 0 { "#112233" } else { "#445566" }
             );
+        }
+    }
+
+    #[test]
+    fn descendant_media_reuses_only_unconditional_identical_prefixes() {
+        let src = r#"<template><window width="320px" height="200px">
+          <div class="outer"><div class="leaf"/></div>
+          <div class="single"><div class="leaf"/></div>
+        </window></template><style>
+          .outer:hover .leaf { color: #112233 }
+          @media (prefers-reduced-motion: reduce) {
+             .outer:hover .leaf { color: #445566 }
+             .single:hover .leaf { color: #778899 }
+          }
+          @media (min-width: 200px) { .outer:hover .leaf { padding: 4px } }
+        </style>"#;
+        let mut c = ruvue_compiler::compile(src, Path::new(".")).unwrap();
+        crate::style::prepare(&mut c.styles);
+        let ui = lower(&c, &[], |at, m| panic!("{at}: {m}")).unwrap();
+        let n = &ui.nodes;
+        assert!(!n[1].motion_sensitive && !n[1].viewport_sensitive);
+        assert!(n[2].motion_sensitive && n[2].viewport_sensitive);
+        assert!(n[3].motion_sensitive);
+        let root = n[0].lookup[&(0, 0, 0)];
+        for flags in [0, 1] {
+            let parent = n[1].lookup[&(0, n[1].inherited_ids[root], flags)];
+            let pid = n[2].inherited_ids[parent];
+            for (motion, color) in [(0, "#112233"), (1, "#445566")] {
+                let at = |band: usize| n[2].lookup[&((band + 3 * motion) * 2, pid, 0)];
+                assert_eq!(at(0) != at(2), flags == 1);
+                if flags == 1 {
+                    assert_eq!(n[2].live_styles[at(0)].svg_color(), color);
+                    assert_eq!(n[2].live_styles[at(2)].svg_color(), color);
+                }
+            }
         }
     }
 
