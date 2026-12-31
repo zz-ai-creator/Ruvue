@@ -446,8 +446,8 @@ button {width:80px;height:30px;}
     source = """<template>
 <window width="400px" height="400px">
   <div class="group">
-    <input type="checkbox" aria-label="Skip"/>
-    <input type="text" aria-label="Include"/>
+    <input type="checkbox" aria-label="Skip" v-model="state.skipped"/>
+    <input type="text" aria-label="Include" v-model="state.included"/>
     <button class="probe">Result</button>
   </div>
 </window>
@@ -463,7 +463,7 @@ button {width:80px;height:30px;}
         if steps:
             steps.append({"key": "Tab"})
         steps.append({"assertBounds": dict(label="Result", width=width, height=56, tolerance=0)})
-    source='<script lang="rust">type State=bool;</script>'+source
+    source='<script lang="rust">#[derive(Default)] struct State {skipped:bool,included:String}</script>'+source
     yield "exclusions", source, steps, None, {}, "relative exclusions with focus and filtered ranks passed"
 
     source = """<template>

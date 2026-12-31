@@ -1,6 +1,8 @@
 """One browser per invocation, with a new storage and document context per case."""
 from contextlib import contextmanager
+import json
 import os
+from pathlib import Path
 
 PROFILE = "windows-warp-v1"
 
@@ -9,7 +11,8 @@ def hosted():
     value = os.environ.get("RUVUE_VISUAL_PROFILE")
     if not value:
         return False
-    if value != PROFILE or os.environ.get("GITHUB_ACTIONS") != "true":
+    if value != PROFILE or (os.environ.get("GITHUB_ACTIONS") != "true" and
+                            (os.name != "nt" or not os.environ.get("RUVUE_BROWSER"))):
         raise RuntimeError("Unknown or misplaced visual profile")
     return True
 
@@ -17,7 +20,11 @@ def hosted():
 def configure(page):
     if hosted():
         cdp = page.context.new_cdp_session(page)
-        cdp.send("Page.setFontFamilies", {"fontFamilies": {"sansSerif": "Calibri", "standard": "Calibri"}})
+        families = {"sansSerif": "Calibri", "standard": "Calibri"}
+        # Chinese Windows can select a script-specific default for Latin runs.
+        cdp.send("Page.setFontFamilies", {"fontFamilies": families, "forScripts": [
+            {"script": script, "fontFamilies": families} for script in ("Hans", "Hant", "Latn")
+        ]})
     return page
 
 
@@ -27,6 +34,11 @@ def launch(pw, path):
     browser = pw.chromium.launch(executable_path=path, args=[
         "--enable-gpu", "--ignore-gpu-blocklist", "--enable-gpu-rasterization",
         "--use-gl=angle", "--use-angle=d3d11-warp", "--disable-features=SkiaGraphite"])
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        expected = json.loads(Path(__file__).with_name("native-goldens.json").read_bytes())
+        if browser.version != expected["chromeVersion"] or expected["profile"] != PROFILE:
+            browser.close()
+            raise RuntimeError("Local WARP requires the frozen Chrome version and profile")
     session = browser.new_browser_cdp_session()
     gpu = session.send("SystemInfo.getInfo")["gpu"]
     renderer = gpu["auxAttributes"]["glRenderer"]

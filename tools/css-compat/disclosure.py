@@ -71,7 +71,8 @@ def check_diagnostics(cli, out):
                                 ("<details><button>Body</button></details>", "leading summary"),
                                 ('<details name="g"><summary>Title</summary></details>', "Grouped details")):
         bad = out / "Bad.rv"
-        bad.write_text("<template><window>" + invalid + "</window></template>", encoding="utf8")
+        bad.write_text("<template><window>" + invalid + "</window></template>"
+                       '<script lang="rust">#[derive(Default)] struct State {}</script>', encoding="utf8")
         result = subprocess.run([cli, "check", bad], capture_output=True)
         assert result.returncode and diagnostic.encode() in result.stderr + result.stdout, result
 

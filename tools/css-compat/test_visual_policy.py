@@ -22,6 +22,12 @@ class VisualTests(unittest.TestCase):
         self.assertEqual(len(self.record["visual"]), 1)
         self.assertFalse(policy.reviewing())
 
+    def test_local_profile_requires_explicit_browser(self):
+        with patch.dict(os.environ, RUVUE_VISUAL_PROFILE=browser_case.PROFILE,
+                        RUVUE_BROWSER="", GITHUB_ACTIONS=""):
+            with self.assertRaises(RuntimeError):
+                browser_case.hosted()
+
     def test_content_cache_and_eviction(self):
         from pathlib import Path
         from tempfile import TemporaryDirectory

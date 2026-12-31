@@ -624,6 +624,9 @@ def main():
         report["referenceSeconds"] = time.monotonic() - start
         if args.seal:
             seal(cli, args.seal.resolve(strict=True), inputs, cases, out, work, paints, report)
+            if browser_case.hosted() and not args.case and os.getenv("GITHUB_ACTIONS") != "true":
+                from ci_evidence import visual_receipts
+                visual_receipts(report, json.loads((HERE / "native-goldens.json").read_bytes()))
         elif args.static_rust:
             generated_hosts(cli, inputs, out / "static-slot", work, paints, report, "rust")
         elif args.individual:
