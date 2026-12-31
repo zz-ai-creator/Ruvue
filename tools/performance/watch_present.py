@@ -75,6 +75,8 @@ def main():
         env["RUVUE_VERIFY_PROBE"] = "1"
     events = queue.Queue()
     hits = queue.Queue()
+    identities = queue.Queue()
+    probes = queue.Queue()
     suffix = queue.Queue()
     with (folder/"watch.log").open("wb") as log, (folder/"frames.jsonl").open("x") as frames:
         proc = psutil.Popen([args.cli.resolve(), "run", source, "--watch"], env=env,
@@ -92,6 +94,10 @@ def main():
                     events.put((*map(int, found.groups()), time.perf_counter_ns()))
                 if line.startswith(b"watch text_hash="):
                     texts.put(line.strip().split(b"=")[1].decode())
+                if line.startswith(b"watch identity="):
+                    identities.put(tuple(map(int, re.findall(rb"\d+", line))))
+                if line.startswith(b"watch probe_bytes="):
+                    probes.put(tuple(map(int, re.findall(rb"\d+", line))))
                 if line.startswith(b"watch suffix_retained="):
                     suffix.put(line.strip().endswith(b"=true"))
                 if b"probe_hit=" in line and line.startswith(b"watch bytes="):
@@ -141,12 +147,20 @@ def main():
                         raise RuntimeError("Clock discontinuity or delayed presentation notification")
                     if args.nested and not suffix.get(timeout=5):
                         raise RuntimeError("Unchanged suffix button lost its handle")
+                    retained = None
+                    if args.tail:
+                        retained, expected = identities.get(timeout=5)
+                        if retained != expected or retained != args.nodes + 2 + 2 * args.nested:
+                            raise RuntimeError(f"Lost surviving handles: {retained} of {expected}")
                     hit = hits.get(timeout=5) if kind == "template" else None
+                    pixels = probes.get(timeout=5) if kind == "template" else None
+                    if pixels and pixels[1] >= pixels[0]:
+                        raise RuntimeError(f"Probe did not release pixels: {pixels}")
                     if args.verify_probe and kind == "template" and hit != (0 < i < args.rounds):
                         raise RuntimeError(f"Unexpected probe reuse on save {i}: {hit}")
                     revision = seq
                     memory = host_process.memory_info()
-                    row = dict(case=kind, warmup=i==0, pid=pid, revision=seq, nodes=args.nodes, mounted=mounted, probe_hit=hit,
+                    row = dict(case=kind, warmup=i==0, pid=pid, revision=seq, nodes=args.nodes, mounted=mounted, probe_hit=hit, retained=retained, probe_bytes=pixels,
                                private=getattr(memory,"private",None), rss=memory.rss,
                                receipt_ms=elapsed, compile=info,
                                start_ns=start, written_ns=written, presented_ns=end,

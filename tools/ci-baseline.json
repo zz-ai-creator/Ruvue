@@ -1016,6 +1016,7 @@
     "web-seal",
     "web-idle",
     "host-studio",
+    "rust-tasks:keyed",
     "rust-tasks:ordinary",
     "rust-tasks:contents",
     "rust-tasks:reparent",

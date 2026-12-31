@@ -293,20 +293,8 @@ impl WatchFrame {
         {
             return None;
         }
-        // The whole ambiguous identity group must be retired under this parent.
-        for (node, link) in self.program.ui.nodes.iter().zip(b) {
-            if node.parent == Some(parent)
-                && node.source_tag == "div"
-                && node.primitive == "div"
-                && *link
-                    != (Link {
-                        byte: link.byte,
-                        ..Default::default()
-                    })
-            {
-                return None;
-            }
-        }
+        // Only the spliced leaves need to be inert. Prefix and suffix
+        // bindings have already been matched exactly (apart from diagnostics).
         let longer = if a.len() > b.len() { a } else { b };
         let mut size = adjust_offsets(old.size, &a[a.len() - suffix..], &b[b.len() - suffix..])?;
         for (i, link) in longer[..longer.len() - suffix]

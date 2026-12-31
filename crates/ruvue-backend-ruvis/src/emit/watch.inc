@@ -312,7 +312,16 @@ impl WindowState {
                 return Err(e.to_string());
             }
         };
-        if let Some(probe)=probe.filter(|p|p.scene.pixel_bytes()<=8<<20) {
+        if let Some(mut probe)=probe.filter(|p|p.scene.pixel_bytes()<=8<<20) {
+            // Validation is complete. Keep layout and handles, release the
+            // readback buffer and derived rasters before parking the scene.
+            let before=probe.scene.pixel_bytes();
+            probe.scene.trim_window_caches();
+            probe.scene.set_direct_present(false);
+            probe.scene.set_direct_present(true);
+            if std::env::var_os("RUVUE_WATCH_PRESENT").is_some(){
+                eprintln!("watch probe_bytes={} parked={}",before,probe.scene.pixel_bytes());
+            }
             self.watch.as_mut().unwrap().keep_probe(scene,probe);
         }
         let mut guard=lease.unwrap();
@@ -433,17 +442,20 @@ impl WindowState {
             .map_err(|e| e.to_string())?;
         let validated = start.elapsed();
         let old = document();
-        let mapping = if let Some((parent,kept,suffix))=run {
-            // The prefix stays in place. Only the surviving suffix moves.
-            let mut retained=BTreeMap::new();
-            for (i,n) in old.nodes.iter().enumerate(){
-                if i>=kept && i<old.nodes.len()-suffix {continue;}
-                if n.parent==Some(parent) && n.tag=="div" && n.source_tag=="div" && n.switch.is_none(){continue;}
-                let target=if i<kept{i}else{doc.nodes.len()-(old.nodes.len()-i)};
-                if n.parent.is_none_or(|p|retained.contains_key(&p)){retained.insert(i,target);}
-            }
-            retained
-        } else { template_mapping(&old, &doc) };
+        // Only a proved splice has positional identity. Do not infer it for
+        // arbitrary snapshots with a different count of equivalent siblings.
+        let total=doc.nodes.len();
+        let mapping=run.is_none().then(||template_mapping(&old,&doc));
+        let translate=|i:usize| match run{
+            Some((_,kept,_)) if i<kept => Some(i),
+            Some((_,_,suffix)) if i>=old.nodes.len()-suffix => Some(total-(old.nodes.len()-i)),
+            Some(_) => None,
+            None => mapping.as_ref()?.get(&i).copied(),
+        };
+        let audit=run.is_some() && std::env::var_os("RUVUE_WATCH_PRESENT").is_some();
+        let expected=audit.then(||self.live.mounted.iter().filter_map(|(k,m)|{
+            Some((Key(translate(k.0)?,k.1.clone()),m.handle))
+        }).collect::<Vec<_>>());
         let suffix_check=run.filter(|(_,_,n)|*n>0 && std::env::var_os("RUVUE_WATCH_PRESENT").is_some()).and_then(|_|{
             let before=Key(old.nodes.len()-1,None);
             self.live.mounted.get(&before).map(|m|(Key(doc.nodes.len()-1,None),m.handle))
@@ -454,15 +466,20 @@ impl WindowState {
         self.bridge.model = model;
         self.bridge.tasks.update_routes(&mut self.bridge.routes);
         self.bridge.mounted = true;
-        if let Err(reason)=self.live.revise(scene, next, &mapping) {
+        if let Err(reason)=self.live.revise(scene, next, translate,run.map(|(_,kept,_)|kept)) {
             self.fail(&reason);
             return Err(reason);
         }
+        let before_sync=self.live.mounted.len();
         self.sync(scene);
         if let Some((key,handle))=suffix_check{
             eprintln!("watch suffix_retained={}",self.live.mounted.get(&key).is_some_and(|m|m.handle==handle));
         }
-        let retained = self.live.prior.len();
+        let retained=if let Some(keys)=expected{
+            let matched=keys.iter().filter(|(k,h)|self.live.mounted.get(k).is_some_and(|m|m.handle==*h)).count();
+            eprintln!("watch identity={} expected={}",matched,keys.len());
+            matched
+        }else if run.is_some(){before_sync}else{self.live.prior.len()};
         self.live.prior.clear();
         if std::env::var_os("RUVUE_WATCH_AUDIT").is_some() {
             let prior = Arc::downgrade(&old);
@@ -565,14 +582,15 @@ impl Live {
         &mut self,
         scene: &mut Scene,
         next: Self,
-        map: &BTreeMap<usize, usize>,
+        index: impl Fn(usize)->Option<usize>,
+        stable_prefix: Option<usize>,
     ) -> Result<(), String> {
         let translate = |key: &Key| -> Option<Key> {
             let mut k = key.clone();
-            k.0 = *map.get(&k.0)?;
+            k.0 = index(k.0)?;
             Some(k)
         };
-        self.remove_graphics(scene, |k| !map.contains_key(&k.0))?;
+        self.remove_graphics(scene, |k| index(k.0).is_none())?;
         self.graphics = std::mem::take(&mut self.graphics)
             .into_iter()
             .filter_map(|(k, g)| Some((translate(&k)?, g)))
@@ -586,10 +604,14 @@ impl Live {
                 Some((key, slot))
             })
             .collect();
-        let mut retained = MountTable::default();
+        // Preserve the row key (including its generation) and move only the
+        // suffix. Stage moved entries until all old indices have been vacated.
+        let mut moved=Vec::new();
         for k in self.order.iter().rev() {
+            if stable_prefix.is_some_and(|p|k.0<p){continue;}
             let mut m = self.mounted.remove(k).unwrap();
             if let Some(key) = translate(k) {
+                if stable_prefix.is_none(){
                 let spec = &self.specs[k.0];
                 self.prior.insert(
                     m.handle,
@@ -598,12 +620,13 @@ impl Live {
                         !spec.inset_shadows[m.variant].is_empty(),
                     ),
                 );
+                }
                 m.parent = m.parent.as_ref().and_then(translate);
                 // A projected/flattened node may have distinct logical and layout parents.
                 if let Some(parent) = &mut m.projected_parent {
                     **parent = parent.as_ref().as_ref().and_then(translate);
                 }
-                retained.insert(key, m);
+                moved.push((key,m));
             } else if m.handle != scene.root() && scene.properties(m.handle).is_ok() {
                 scene
                     .remove(m.handle)
@@ -612,10 +635,20 @@ impl Live {
         }
         // Filtering translated keys can shift every retained instance's position.
         self.positions.take();
-        self.order = self.order.iter().filter_map(translate).collect();
-        self.popups = self.popups.iter().filter_map(translate).collect();
-        self.mounted = retained;
-        self.watched = self.order.clone();
+        if let MountTable::Indexed{slots,..}=&mut self.mounted{
+            slots.truncate(stable_prefix.unwrap_or(0));
+            if stable_prefix.is_some() && !moved.is_empty(){
+                for i in slots.len()..next.specs.len(){slots.push((Key(i,None),None));}
+            }
+        }
+        for (key,m) in moved.into_iter().rev(){self.mounted.insert(key,m);}
+        let remap=|k:&mut Key|{
+            if let Some(i)=index(k.0){k.0=i;true}else{false}
+        };
+        self.order.retain_mut(remap);
+        self.popups.retain_mut(remap);
+        self.editors.retain_mut(remap);
+        self.watched.clone_from(&self.order);
         self.window_parent = next.specs.iter().position(|t|t.windowed);
         self.parked_focus = None;
         self.parked_selection = None;
