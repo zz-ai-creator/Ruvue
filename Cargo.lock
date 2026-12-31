@@ -3049,15 +3049,18 @@ name = "ruvue-cli"
 version = "0.2.2"
 dependencies = [
  "notify",
+ "quote",
  "ruvue-backend-ruvis",
  "ruvue-build",
  "ruvue-compiler",
  "ruvue-parser",
  "ruvue-runtime",
+ "ruvue-web",
  "serde",
  "serde_json",
  "sha2",
  "shared_child",
+ "syn 2.0.119",
  "toml 0.8.23",
 ]
 

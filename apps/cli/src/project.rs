@@ -17,6 +17,7 @@ pub struct Options {
     pub ruvis_path: Option<PathBuf>,
     pub entry: PathBuf,
     pub tag: Option<String>,
+    pub arguments: Option<String>,
     pub release: bool,
     pub dynamic_view: bool,
     pub console: bool,
@@ -54,8 +55,14 @@ impl Options {
         let mut explicit = false;
         let mut target = None;
         while let Some(arg) = args.next() {
+            if command == "api" && arg.starts_with('-') && arg != "--arguments" {
+                return Err("api accepts only a member, --arguments and --json".into());
+            }
             let mut value = || args.next().ok_or(USAGE);
             match arg.as_str() {
+                "--arguments" if command == "api" && opts.arguments.is_none() => {
+                    opts.arguments = Some(value()?);
+                }
                 "--stdin" if command == "editor" && !opts.stdin => opts.stdin = true,
                 "--format" if command == "editor" && !opts.format => opts.format = true,
                 "--ui" if command == "check" && !opts.ui => opts.ui = true,
@@ -208,6 +215,7 @@ impl Options {
                 {
                     opts.tag = Some(arg)
                 }
+                _ if command == "api" => return Err(USAGE.into()),
                 _ if !arg.starts_with('-') && !explicit => {
                     opts.entry = arg.into();
                     explicit = true;

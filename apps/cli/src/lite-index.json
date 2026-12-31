@@ -1,0 +1,1922 @@
+{
+  "AbortController": [
+    "dom",
+    "AbortController",
+    "partial"
+  ],
+  "AbortController.abort": [
+    "dom",
+    "AbortController",
+    "partial"
+  ],
+  "AbortController.signal": [
+    "dom",
+    "AbortController",
+    "partial"
+  ],
+  "AbortSignal": [
+    "dom",
+    "AbortSignal",
+    "partial"
+  ],
+  "AbortSignal.aborted": [
+    "dom",
+    "AbortSignal",
+    "partial"
+  ],
+  "AbortSignal.reason": [
+    "dom",
+    "AbortSignal",
+    "partial"
+  ],
+  "AbortSignal.throwIfAborted": [
+    "dom",
+    "AbortSignal",
+    "partial"
+  ],
+  "BrowserWindow.close": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "planned"
+  ],
+  "BrowserWindow.constructor": [
+    "electron/browser-window",
+    "\u6210\u5458",
+    "planned"
+  ],
+  "BrowserWindow.event.closed": [
+    "electron/base-window",
+    "\u4e8b\u4ef6",
+    "planned"
+  ],
+  "BrowserWindow.event.ready-to-show": [
+    "electron/browser-window",
+    "\u4e8b\u4ef6",
+    "planned"
+  ],
+  "BrowserWindow.focus": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "planned"
+  ],
+  "BrowserWindow.getBounds": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "planned"
+  ],
+  "BrowserWindow.getSize": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "planned"
+  ],
+  "BrowserWindow.getTitle": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "planned"
+  ],
+  "BrowserWindow.hide": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "planned"
+  ],
+  "BrowserWindow.isDestroyed": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "planned"
+  ],
+  "BrowserWindow.isFocused": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "planned"
+  ],
+  "BrowserWindow.isFullScreen": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "planned"
+  ],
+  "BrowserWindow.isMaximized": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "planned"
+  ],
+  "BrowserWindow.isMinimized": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "planned"
+  ],
+  "BrowserWindow.isResizable": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "planned"
+  ],
+  "BrowserWindow.isVisible": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "planned"
+  ],
+  "BrowserWindow.maximize": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "planned"
+  ],
+  "BrowserWindow.minimize": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "planned"
+  ],
+  "BrowserWindow.restore": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "planned"
+  ],
+  "BrowserWindow.setBounds": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "planned"
+  ],
+  "BrowserWindow.setFullScreen": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "planned"
+  ],
+  "BrowserWindow.setMaximumSize": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "planned"
+  ],
+  "BrowserWindow.setMinimumSize": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "planned"
+  ],
+  "BrowserWindow.setResizable": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "planned"
+  ],
+  "BrowserWindow.setSize": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "planned"
+  ],
+  "BrowserWindow.setTitle": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "planned"
+  ],
+  "BrowserWindow.show": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "planned"
+  ],
+  "BrowserWindow.unmaximize": [
+    "electron/base-window",
+    "\u6210\u5458",
+    "planned"
+  ],
+  "CanvasGradient.addColorStop": [
+    "html",
+    "CanvasGradient",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.arc": [
+    "html",
+    "CanvasPath",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.arcTo": [
+    "html",
+    "CanvasPath",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.beginPath": [
+    "html",
+    "CanvasDrawPath",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.bezierCurveTo": [
+    "html",
+    "CanvasPath",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.clearRect": [
+    "html",
+    "CanvasRect",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.clip": [
+    "html",
+    "CanvasDrawPath",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.closePath": [
+    "html",
+    "CanvasPath",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.createConicGradient": [
+    "html",
+    "CanvasFillStrokeStyles",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.createImageData": [
+    "html",
+    "CanvasImageData",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.createLinearGradient": [
+    "html",
+    "CanvasFillStrokeStyles",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.createRadialGradient": [
+    "html",
+    "CanvasFillStrokeStyles",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.drawImage": [
+    "html",
+    "CanvasDrawImage",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.ellipse": [
+    "html",
+    "CanvasPath",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.fill": [
+    "html",
+    "CanvasDrawPath",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.fillRect": [
+    "html",
+    "CanvasRect",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.fillStyle": [
+    "html",
+    "CanvasFillStrokeStyles",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.fillText": [
+    "html",
+    "CanvasText",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.font": [
+    "html",
+    "CanvasTextDrawingStyles",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.getImageData": [
+    "html",
+    "CanvasImageData",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.getLineDash": [
+    "html",
+    "CanvasPathDrawingStyles",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.getTransform": [
+    "html",
+    "CanvasTransform",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.globalAlpha": [
+    "html",
+    "CanvasCompositing",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.globalCompositeOperation": [
+    "html",
+    "CanvasCompositing",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.imageSmoothingEnabled": [
+    "html",
+    "CanvasImageSmoothing",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.isPointInPath": [
+    "html",
+    "CanvasDrawPath",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.isPointInStroke": [
+    "html",
+    "CanvasDrawPath",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.lineCap": [
+    "html",
+    "CanvasPathDrawingStyles",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.lineDashOffset": [
+    "html",
+    "CanvasPathDrawingStyles",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.lineJoin": [
+    "html",
+    "CanvasPathDrawingStyles",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.lineTo": [
+    "html",
+    "CanvasPath",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.lineWidth": [
+    "html",
+    "CanvasPathDrawingStyles",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.measureText": [
+    "html",
+    "CanvasText",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.miterLimit": [
+    "html",
+    "CanvasPathDrawingStyles",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.moveTo": [
+    "html",
+    "CanvasPath",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.putImageData": [
+    "html",
+    "CanvasImageData",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.quadraticCurveTo": [
+    "html",
+    "CanvasPath",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.rect": [
+    "html",
+    "CanvasPath",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.reset": [
+    "html",
+    "CanvasState",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.resetTransform": [
+    "html",
+    "CanvasTransform",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.restore": [
+    "html",
+    "CanvasState",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.rotate": [
+    "html",
+    "CanvasTransform",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.roundRect": [
+    "html",
+    "CanvasPath",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.save": [
+    "html",
+    "CanvasState",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.scale": [
+    "html",
+    "CanvasTransform",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.setLineDash": [
+    "html",
+    "CanvasPathDrawingStyles",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.setTransform": [
+    "html",
+    "CanvasTransform",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.shadowBlur": [
+    "html",
+    "CanvasShadowStyles",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.shadowColor": [
+    "html",
+    "CanvasShadowStyles",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.shadowOffsetX": [
+    "html",
+    "CanvasShadowStyles",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.shadowOffsetY": [
+    "html",
+    "CanvasShadowStyles",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.stroke": [
+    "html",
+    "CanvasDrawPath",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.strokeRect": [
+    "html",
+    "CanvasRect",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.strokeStyle": [
+    "html",
+    "CanvasFillStrokeStyles",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.strokeText": [
+    "html",
+    "CanvasText",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.textAlign": [
+    "html",
+    "CanvasTextDrawingStyles",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.textBaseline": [
+    "html",
+    "CanvasTextDrawingStyles",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.transform": [
+    "html",
+    "CanvasTransform",
+    "partial"
+  ],
+  "CanvasRenderingContext2D.translate": [
+    "html",
+    "CanvasTransform",
+    "partial"
+  ],
+  "Clipboard.readText": [
+    "clipboard-apis",
+    "Clipboard",
+    "out_of_scope"
+  ],
+  "Clipboard.writeText": [
+    "clipboard-apis",
+    "Clipboard",
+    "out_of_scope"
+  ],
+  "DOMException": [
+    "webidl",
+    "DOMException",
+    "partial"
+  ],
+  "DOMException.code": [
+    "webidl",
+    "DOMException",
+    "partial"
+  ],
+  "DOMException.message": [
+    "webidl",
+    "DOMException",
+    "partial"
+  ],
+  "DOMException.name": [
+    "webidl",
+    "DOMException",
+    "partial"
+  ],
+  "DOMMatrix": [
+    "geometry",
+    "DOMMatrix",
+    "partial"
+  ],
+  "DOMMatrix.a": [
+    "geometry",
+    "DOMMatrix",
+    "partial"
+  ],
+  "DOMMatrix.b": [
+    "geometry",
+    "DOMMatrix",
+    "partial"
+  ],
+  "DOMMatrix.c": [
+    "geometry",
+    "DOMMatrix",
+    "partial"
+  ],
+  "DOMMatrix.d": [
+    "geometry",
+    "DOMMatrix",
+    "partial"
+  ],
+  "DOMMatrix.e": [
+    "geometry",
+    "DOMMatrix",
+    "partial"
+  ],
+  "DOMMatrix.f": [
+    "geometry",
+    "DOMMatrix",
+    "partial"
+  ],
+  "DOMMatrix.flipX": [
+    "geometry",
+    "DOMMatrixReadOnly",
+    "partial"
+  ],
+  "DOMMatrix.flipY": [
+    "geometry",
+    "DOMMatrixReadOnly",
+    "partial"
+  ],
+  "DOMMatrix.fromMatrix": [
+    "geometry",
+    "DOMMatrix",
+    "partial"
+  ],
+  "DOMMatrix.inverse": [
+    "geometry",
+    "DOMMatrixReadOnly",
+    "partial"
+  ],
+  "DOMMatrix.invertSelf": [
+    "geometry",
+    "DOMMatrix",
+    "partial"
+  ],
+  "DOMMatrix.is2D": [
+    "geometry",
+    "DOMMatrixReadOnly",
+    "partial"
+  ],
+  "DOMMatrix.isIdentity": [
+    "geometry",
+    "DOMMatrixReadOnly",
+    "partial"
+  ],
+  "DOMMatrix.multiply": [
+    "geometry",
+    "DOMMatrixReadOnly",
+    "partial"
+  ],
+  "DOMMatrix.multiplySelf": [
+    "geometry",
+    "DOMMatrix",
+    "partial"
+  ],
+  "DOMMatrix.preMultiplySelf": [
+    "geometry",
+    "DOMMatrix",
+    "partial"
+  ],
+  "DOMMatrix.rotate": [
+    "geometry",
+    "DOMMatrixReadOnly",
+    "partial"
+  ],
+  "DOMMatrix.rotateSelf": [
+    "geometry",
+    "DOMMatrix",
+    "partial"
+  ],
+  "DOMMatrix.scale": [
+    "geometry",
+    "DOMMatrixReadOnly",
+    "partial"
+  ],
+  "DOMMatrix.scaleSelf": [
+    "geometry",
+    "DOMMatrix",
+    "partial"
+  ],
+  "DOMMatrix.skewX": [
+    "geometry",
+    "DOMMatrixReadOnly",
+    "partial"
+  ],
+  "DOMMatrix.skewXSelf": [
+    "geometry",
+    "DOMMatrix",
+    "partial"
+  ],
+  "DOMMatrix.skewY": [
+    "geometry",
+    "DOMMatrixReadOnly",
+    "partial"
+  ],
+  "DOMMatrix.skewYSelf": [
+    "geometry",
+    "DOMMatrix",
+    "partial"
+  ],
+  "DOMMatrix.toFloat32Array": [
+    "geometry",
+    "DOMMatrixReadOnly",
+    "partial"
+  ],
+  "DOMMatrix.toFloat64Array": [
+    "geometry",
+    "DOMMatrixReadOnly",
+    "partial"
+  ],
+  "DOMMatrix.transformPoint": [
+    "geometry",
+    "DOMMatrixReadOnly",
+    "partial"
+  ],
+  "DOMMatrix.translate": [
+    "geometry",
+    "DOMMatrixReadOnly",
+    "partial"
+  ],
+  "DOMMatrix.translateSelf": [
+    "geometry",
+    "DOMMatrix",
+    "partial"
+  ],
+  "DOMMatrixReadOnly": [
+    "geometry",
+    "DOMMatrixReadOnly",
+    "partial"
+  ],
+  "DOMMatrixReadOnly.a": [
+    "geometry",
+    "DOMMatrixReadOnly",
+    "partial"
+  ],
+  "DOMMatrixReadOnly.b": [
+    "geometry",
+    "DOMMatrixReadOnly",
+    "partial"
+  ],
+  "DOMMatrixReadOnly.c": [
+    "geometry",
+    "DOMMatrixReadOnly",
+    "partial"
+  ],
+  "DOMMatrixReadOnly.d": [
+    "geometry",
+    "DOMMatrixReadOnly",
+    "partial"
+  ],
+  "DOMMatrixReadOnly.e": [
+    "geometry",
+    "DOMMatrixReadOnly",
+    "partial"
+  ],
+  "DOMMatrixReadOnly.f": [
+    "geometry",
+    "DOMMatrixReadOnly",
+    "partial"
+  ],
+  "DOMMatrixReadOnly.flipX": [
+    "geometry",
+    "DOMMatrixReadOnly",
+    "partial"
+  ],
+  "DOMMatrixReadOnly.flipY": [
+    "geometry",
+    "DOMMatrixReadOnly",
+    "partial"
+  ],
+  "DOMMatrixReadOnly.fromMatrix": [
+    "geometry",
+    "DOMMatrixReadOnly",
+    "partial"
+  ],
+  "DOMMatrixReadOnly.inverse": [
+    "geometry",
+    "DOMMatrixReadOnly",
+    "partial"
+  ],
+  "DOMMatrixReadOnly.is2D": [
+    "geometry",
+    "DOMMatrixReadOnly",
+    "partial"
+  ],
+  "DOMMatrixReadOnly.isIdentity": [
+    "geometry",
+    "DOMMatrixReadOnly",
+    "partial"
+  ],
+  "DOMMatrixReadOnly.multiply": [
+    "geometry",
+    "DOMMatrixReadOnly",
+    "partial"
+  ],
+  "DOMMatrixReadOnly.rotate": [
+    "geometry",
+    "DOMMatrixReadOnly",
+    "partial"
+  ],
+  "DOMMatrixReadOnly.scale": [
+    "geometry",
+    "DOMMatrixReadOnly",
+    "partial"
+  ],
+  "DOMMatrixReadOnly.skewX": [
+    "geometry",
+    "DOMMatrixReadOnly",
+    "partial"
+  ],
+  "DOMMatrixReadOnly.skewY": [
+    "geometry",
+    "DOMMatrixReadOnly",
+    "partial"
+  ],
+  "DOMMatrixReadOnly.toFloat32Array": [
+    "geometry",
+    "DOMMatrixReadOnly",
+    "partial"
+  ],
+  "DOMMatrixReadOnly.toFloat64Array": [
+    "geometry",
+    "DOMMatrixReadOnly",
+    "partial"
+  ],
+  "DOMMatrixReadOnly.transformPoint": [
+    "geometry",
+    "DOMMatrixReadOnly",
+    "partial"
+  ],
+  "DOMMatrixReadOnly.translate": [
+    "geometry",
+    "DOMMatrixReadOnly",
+    "partial"
+  ],
+  "DOMPoint": [
+    "geometry",
+    "DOMPoint",
+    "partial"
+  ],
+  "DOMPoint.fromPoint": [
+    "geometry",
+    "DOMPoint",
+    "partial"
+  ],
+  "DOMPoint.matrixTransform": [
+    "geometry",
+    "DOMPointReadOnly",
+    "partial"
+  ],
+  "DOMPoint.toJSON": [
+    "geometry",
+    "DOMPointReadOnly",
+    "partial"
+  ],
+  "DOMPoint.w": [
+    "geometry",
+    "DOMPoint",
+    "partial"
+  ],
+  "DOMPoint.x": [
+    "geometry",
+    "DOMPoint",
+    "partial"
+  ],
+  "DOMPoint.y": [
+    "geometry",
+    "DOMPoint",
+    "partial"
+  ],
+  "DOMPoint.z": [
+    "geometry",
+    "DOMPoint",
+    "partial"
+  ],
+  "DOMPointReadOnly": [
+    "geometry",
+    "DOMPointReadOnly",
+    "partial"
+  ],
+  "DOMPointReadOnly.fromPoint": [
+    "geometry",
+    "DOMPointReadOnly",
+    "partial"
+  ],
+  "DOMPointReadOnly.matrixTransform": [
+    "geometry",
+    "DOMPointReadOnly",
+    "partial"
+  ],
+  "DOMPointReadOnly.toJSON": [
+    "geometry",
+    "DOMPointReadOnly",
+    "partial"
+  ],
+  "DOMPointReadOnly.w": [
+    "geometry",
+    "DOMPointReadOnly",
+    "partial"
+  ],
+  "DOMPointReadOnly.x": [
+    "geometry",
+    "DOMPointReadOnly",
+    "partial"
+  ],
+  "DOMPointReadOnly.y": [
+    "geometry",
+    "DOMPointReadOnly",
+    "partial"
+  ],
+  "DOMPointReadOnly.z": [
+    "geometry",
+    "DOMPointReadOnly",
+    "partial"
+  ],
+  "DOMRect": [
+    "geometry",
+    "DOMRect",
+    "partial"
+  ],
+  "DOMRect.bottom": [
+    "geometry",
+    "DOMRectReadOnly",
+    "partial"
+  ],
+  "DOMRect.fromRect": [
+    "geometry",
+    "DOMRect",
+    "partial"
+  ],
+  "DOMRect.height": [
+    "geometry",
+    "DOMRect",
+    "partial"
+  ],
+  "DOMRect.left": [
+    "geometry",
+    "DOMRectReadOnly",
+    "partial"
+  ],
+  "DOMRect.right": [
+    "geometry",
+    "DOMRectReadOnly",
+    "partial"
+  ],
+  "DOMRect.toJSON": [
+    "geometry",
+    "DOMRectReadOnly",
+    "partial"
+  ],
+  "DOMRect.top": [
+    "geometry",
+    "DOMRectReadOnly",
+    "partial"
+  ],
+  "DOMRect.width": [
+    "geometry",
+    "DOMRect",
+    "partial"
+  ],
+  "DOMRect.x": [
+    "geometry",
+    "DOMRect",
+    "partial"
+  ],
+  "DOMRect.y": [
+    "geometry",
+    "DOMRect",
+    "partial"
+  ],
+  "DOMRectReadOnly": [
+    "geometry",
+    "DOMRectReadOnly",
+    "partial"
+  ],
+  "DOMRectReadOnly.bottom": [
+    "geometry",
+    "DOMRectReadOnly",
+    "partial"
+  ],
+  "DOMRectReadOnly.fromRect": [
+    "geometry",
+    "DOMRectReadOnly",
+    "partial"
+  ],
+  "DOMRectReadOnly.height": [
+    "geometry",
+    "DOMRectReadOnly",
+    "partial"
+  ],
+  "DOMRectReadOnly.left": [
+    "geometry",
+    "DOMRectReadOnly",
+    "partial"
+  ],
+  "DOMRectReadOnly.right": [
+    "geometry",
+    "DOMRectReadOnly",
+    "partial"
+  ],
+  "DOMRectReadOnly.toJSON": [
+    "geometry",
+    "DOMRectReadOnly",
+    "partial"
+  ],
+  "DOMRectReadOnly.top": [
+    "geometry",
+    "DOMRectReadOnly",
+    "partial"
+  ],
+  "DOMRectReadOnly.width": [
+    "geometry",
+    "DOMRectReadOnly",
+    "partial"
+  ],
+  "DOMRectReadOnly.x": [
+    "geometry",
+    "DOMRectReadOnly",
+    "partial"
+  ],
+  "DOMRectReadOnly.y": [
+    "geometry",
+    "DOMRectReadOnly",
+    "partial"
+  ],
+  "Display.bounds": [
+    "electron/structures/display",
+    "\u6210\u5458",
+    "planned"
+  ],
+  "Display.id": [
+    "electron/structures/display",
+    "\u6210\u5458",
+    "planned"
+  ],
+  "Display.scaleFactor": [
+    "electron/structures/display",
+    "\u6210\u5458",
+    "planned"
+  ],
+  "Display.workArea": [
+    "electron/structures/display",
+    "\u6210\u5458",
+    "planned"
+  ],
+  "Document.activeElement": [
+    "html",
+    "DocumentOrShadowRoot",
+    "partial"
+  ],
+  "Document.createElement": [
+    "dom",
+    "Document",
+    "unsupported"
+  ],
+  "Document.defaultView": [
+    "html",
+    "Document",
+    "partial"
+  ],
+  "Document.elementFromPoint": [
+    "cssom-view",
+    "Document",
+    "unsupported"
+  ],
+  "Document.fonts": [
+    "css-font-loading",
+    "FontFaceSource",
+    "planned"
+  ],
+  "Document.fullscreenElement": [
+    "fullscreen",
+    "DocumentOrShadowRoot",
+    "partial"
+  ],
+  "Document.getElementById": [
+    "dom",
+    "NonElementParentNode",
+    "partial"
+  ],
+  "Document.hasFocus": [
+    "html",
+    "Document",
+    "partial"
+  ],
+  "Document.hidden": [
+    "html",
+    "Document",
+    "partial"
+  ],
+  "Document.querySelector": [
+    "dom",
+    "ParentNode",
+    "partial"
+  ],
+  "Document.querySelectorAll": [
+    "dom",
+    "ParentNode",
+    "partial"
+  ],
+  "Document.visibilityState": [
+    "html",
+    "Document",
+    "partial"
+  ],
+  "Element.addEventListener": [
+    "dom",
+    "EventTarget",
+    "partial"
+  ],
+  "Element.animate": [
+    "web-animations",
+    "Animatable",
+    "partial"
+  ],
+  "Element.blur": [
+    "html",
+    "HTMLOrSVGOrMathMLElement",
+    "partial"
+  ],
+  "Element.checked": [
+    "html",
+    "HTMLInputElement",
+    "partial"
+  ],
+  "Element.childElementCount": [
+    "dom",
+    "ParentNode",
+    "partial"
+  ],
+  "Element.children": [
+    "dom",
+    "ParentNode",
+    "partial"
+  ],
+  "Element.classList": [
+    "dom",
+    "Element",
+    "partial"
+  ],
+  "Element.className": [
+    "dom",
+    "Element",
+    "partial"
+  ],
+  "Element.click": [
+    "html",
+    "HTMLElement",
+    "partial"
+  ],
+  "Element.clientHeight": [
+    "cssom-view",
+    "Element",
+    "unsupported"
+  ],
+  "Element.clientWidth": [
+    "cssom-view",
+    "Element",
+    "unsupported"
+  ],
+  "Element.closest": [
+    "dom",
+    "Element",
+    "partial"
+  ],
+  "Element.contains": [
+    "dom",
+    "Node",
+    "partial"
+  ],
+  "Element.dataset": [
+    "html",
+    "HTMLOrSVGOrMathMLElement",
+    "unsupported"
+  ],
+  "Element.disabled": [
+    "html",
+    "HTMLInputElement",
+    "partial"
+  ],
+  "Element.dispatchEvent": [
+    "dom",
+    "EventTarget",
+    "partial"
+  ],
+  "Element.firstElementChild": [
+    "dom",
+    "ParentNode",
+    "partial"
+  ],
+  "Element.focus": [
+    "html",
+    "HTMLOrSVGOrMathMLElement",
+    "partial"
+  ],
+  "Element.getAttribute": [
+    "dom",
+    "Element",
+    "partial"
+  ],
+  "Element.getAttributeNames": [
+    "dom",
+    "Element",
+    "unsupported"
+  ],
+  "Element.getBoundingClientRect": [
+    "cssom-view",
+    "Element",
+    "partial"
+  ],
+  "Element.getContext": [
+    "html",
+    "HTMLCanvasElement",
+    "partial"
+  ],
+  "Element.hasAttribute": [
+    "dom",
+    "Element",
+    "partial"
+  ],
+  "Element.hasPointerCapture": [
+    "pointerevents",
+    "Element",
+    "partial"
+  ],
+  "Element.id": [
+    "dom",
+    "Element",
+    "partial"
+  ],
+  "Element.indeterminate": [
+    "html",
+    "HTMLInputElement",
+    "partial"
+  ],
+  "Element.innerHTML": [
+    "html",
+    "Element",
+    "unsupported"
+  ],
+  "Element.insertText": [
+    "native",
+    "Ruvue",
+    "native"
+  ],
+  "Element.isConnected": [
+    "dom",
+    "Node",
+    "partial"
+  ],
+  "Element.isSameNode": [
+    "dom",
+    "Node",
+    "partial"
+  ],
+  "Element.lastElementChild": [
+    "dom",
+    "ParentNode",
+    "partial"
+  ],
+  "Element.localName": [
+    "dom",
+    "Element",
+    "partial"
+  ],
+  "Element.matches": [
+    "dom",
+    "Element",
+    "partial"
+  ],
+  "Element.nextElementSibling": [
+    "dom",
+    "NonDocumentTypeChildNode",
+    "partial"
+  ],
+  "Element.nodeName": [
+    "dom",
+    "Node",
+    "partial"
+  ],
+  "Element.nodeType": [
+    "dom",
+    "Node",
+    "partial"
+  ],
+  "Element.offsetHeight": [
+    "cssom-view",
+    "HTMLElement",
+    "partial"
+  ],
+  "Element.offsetWidth": [
+    "cssom-view",
+    "HTMLElement",
+    "partial"
+  ],
+  "Element.overlayGeometry": [
+    "native",
+    "Ruvue",
+    "native"
+  ],
+  "Element.ownerDocument": [
+    "dom",
+    "Node",
+    "partial"
+  ],
+  "Element.parentElement": [
+    "dom",
+    "Node",
+    "partial"
+  ],
+  "Element.placeholder": [
+    "html",
+    "HTMLInputElement",
+    "partial"
+  ],
+  "Element.previousElementSibling": [
+    "dom",
+    "NonDocumentTypeChildNode",
+    "partial"
+  ],
+  "Element.querySelector": [
+    "dom",
+    "ParentNode",
+    "partial"
+  ],
+  "Element.querySelectorAll": [
+    "dom",
+    "ParentNode",
+    "partial"
+  ],
+  "Element.readOnly": [
+    "html",
+    "HTMLInputElement",
+    "partial"
+  ],
+  "Element.releasePointerCapture": [
+    "pointerevents",
+    "Element",
+    "partial"
+  ],
+  "Element.removeAttribute": [
+    "dom",
+    "Element",
+    "unsupported"
+  ],
+  "Element.removeEventListener": [
+    "dom",
+    "EventTarget",
+    "partial"
+  ],
+  "Element.required": [
+    "html",
+    "HTMLInputElement",
+    "partial"
+  ],
+  "Element.scrollBy": [
+    "cssom-view",
+    "Element",
+    "partial"
+  ],
+  "Element.scrollHeight": [
+    "cssom-view",
+    "Element",
+    "partial"
+  ],
+  "Element.scrollIntoView": [
+    "cssom-view",
+    "Element",
+    "partial"
+  ],
+  "Element.scrollLeft": [
+    "cssom-view",
+    "Element",
+    "partial"
+  ],
+  "Element.scrollTo": [
+    "cssom-view",
+    "Element",
+    "partial"
+  ],
+  "Element.scrollTop": [
+    "cssom-view",
+    "Element",
+    "partial"
+  ],
+  "Element.scrollWidth": [
+    "cssom-view",
+    "Element",
+    "partial"
+  ],
+  "Element.select": [
+    "html",
+    "HTMLInputElement",
+    "partial"
+  ],
+  "Element.selectedOverlayCandidate": [
+    "native",
+    "Ruvue",
+    "native"
+  ],
+  "Element.selectedText": [
+    "native",
+    "Ruvue",
+    "native"
+  ],
+  "Element.selectionDirection": [
+    "html",
+    "HTMLInputElement",
+    "partial"
+  ],
+  "Element.selectionEnd": [
+    "html",
+    "HTMLInputElement",
+    "partial"
+  ],
+  "Element.selectionStart": [
+    "html",
+    "HTMLInputElement",
+    "partial"
+  ],
+  "Element.setAttribute": [
+    "dom",
+    "Element",
+    "unsupported"
+  ],
+  "Element.setPointerCapture": [
+    "pointerevents",
+    "Element",
+    "partial"
+  ],
+  "Element.setSelectionRange": [
+    "html",
+    "HTMLInputElement",
+    "partial"
+  ],
+  "Element.tagName": [
+    "dom",
+    "Element",
+    "partial"
+  ],
+  "Element.textContent": [
+    "dom",
+    "Node",
+    "partial"
+  ],
+  "Element.textLength": [
+    "html",
+    "HTMLTextAreaElement",
+    "partial"
+  ],
+  "Element.toBlob": [
+    "html",
+    "HTMLCanvasElement",
+    "partial"
+  ],
+  "Element.toDataURL": [
+    "html",
+    "HTMLCanvasElement",
+    "partial"
+  ],
+  "Element.undo": [
+    "native",
+    "Ruvue",
+    "native"
+  ],
+  "Element.value": [
+    "html",
+    "HTMLInputElement",
+    "partial"
+  ],
+  "FontFace": [
+    "css-font-loading",
+    "FontFace",
+    "planned"
+  ],
+  "FontFace.ascentOverride": [
+    "css-font-loading",
+    "FontFace",
+    "out_of_scope"
+  ],
+  "FontFace.descentOverride": [
+    "css-font-loading",
+    "FontFace",
+    "out_of_scope"
+  ],
+  "FontFace.display": [
+    "css-font-loading",
+    "FontFace",
+    "out_of_scope"
+  ],
+  "FontFace.family": [
+    "css-font-loading",
+    "FontFace",
+    "planned"
+  ],
+  "FontFace.featureSettings": [
+    "css-font-loading",
+    "FontFace",
+    "out_of_scope"
+  ],
+  "FontFace.lineGapOverride": [
+    "css-font-loading",
+    "FontFace",
+    "out_of_scope"
+  ],
+  "FontFace.load": [
+    "css-font-loading",
+    "FontFace",
+    "planned"
+  ],
+  "FontFace.loaded": [
+    "css-font-loading",
+    "FontFace",
+    "planned"
+  ],
+  "FontFace.sizeAdjust": [
+    "css-font-loading",
+    "FontFace",
+    "out_of_scope"
+  ],
+  "FontFace.status": [
+    "css-font-loading",
+    "FontFace",
+    "planned"
+  ],
+  "FontFace.style": [
+    "css-font-loading",
+    "FontFace",
+    "planned"
+  ],
+  "FontFace.unicodeRange": [
+    "css-font-loading",
+    "FontFace",
+    "out_of_scope"
+  ],
+  "FontFace.variationSettings": [
+    "css-font-loading",
+    "FontFace",
+    "out_of_scope"
+  ],
+  "FontFace.weight": [
+    "css-font-loading",
+    "FontFace",
+    "planned"
+  ],
+  "FontFaceSet": [
+    "css-font-loading",
+    "FontFaceSet",
+    "planned"
+  ],
+  "FontFaceSet.add": [
+    "css-font-loading",
+    "FontFaceSet",
+    "planned"
+  ],
+  "FontFaceSet.check": [
+    "css-font-loading",
+    "FontFaceSet",
+    "planned"
+  ],
+  "FontFaceSet.clear": [
+    "css-font-loading",
+    "FontFaceSet",
+    "planned"
+  ],
+  "FontFaceSet.delete": [
+    "css-font-loading",
+    "FontFaceSet",
+    "planned"
+  ],
+  "FontFaceSet.has": [
+    "css-font-loading",
+    "FontFaceSet",
+    "planned"
+  ],
+  "FontFaceSet.load": [
+    "css-font-loading",
+    "FontFaceSet",
+    "planned"
+  ],
+  "FontFaceSet.onloading": [
+    "css-font-loading",
+    "FontFaceSet",
+    "planned"
+  ],
+  "FontFaceSet.onloadingdone": [
+    "css-font-loading",
+    "FontFaceSet",
+    "planned"
+  ],
+  "FontFaceSet.onloadingerror": [
+    "css-font-loading",
+    "FontFaceSet",
+    "planned"
+  ],
+  "FontFaceSet.ready": [
+    "css-font-loading",
+    "FontFaceSet",
+    "planned"
+  ],
+  "FontFaceSet.status": [
+    "css-font-loading",
+    "FontFaceSet",
+    "planned"
+  ],
+  "HTMLAudioElement": [
+    "html",
+    "\u5a92\u4f53\u64ad\u653e",
+    "deferred"
+  ],
+  "HTMLCollection.namedItem": [
+    "dom",
+    "HTMLCollection",
+    "partial"
+  ],
+  "HTMLInputElement.setRangeText": [
+    "html",
+    "HTMLInputElement\u3001HTMLTextAreaElement",
+    "candidate"
+  ],
+  "HTMLTextAreaElement.setRangeText": [
+    "html",
+    "HTMLInputElement\u3001HTMLTextAreaElement",
+    "candidate"
+  ],
+  "HTMLVideoElement": [
+    "html",
+    "\u5a92\u4f53\u64ad\u653e",
+    "deferred"
+  ],
+  "IntersectionObserver": [
+    "intersection-observer",
+    "IntersectionObserver",
+    "partial"
+  ],
+  "IntersectionObserver.takeRecords": [
+    "intersection-observer",
+    "IntersectionObserver",
+    "partial"
+  ],
+  "MutationObserver": [
+    "dom",
+    "MutationObserver",
+    "unsupported"
+  ],
+  "Node.appendChild": [
+    "dom",
+    "Node",
+    "unsupported"
+  ],
+  "Node.removeChild": [
+    "dom",
+    "Node",
+    "unsupported"
+  ],
+  "NodeList.entries": [
+    "dom",
+    "NodeList",
+    "partial"
+  ],
+  "NodeList.forEach": [
+    "dom",
+    "NodeList",
+    "partial"
+  ],
+  "NodeList.item": [
+    "dom",
+    "NodeList",
+    "partial"
+  ],
+  "NodeList.keys": [
+    "dom",
+    "NodeList",
+    "partial"
+  ],
+  "NodeList.values": [
+    "dom",
+    "NodeList",
+    "partial"
+  ],
+  "Path2D": [
+    "html",
+    "Path2D",
+    "partial"
+  ],
+  "Path2D.bezierCurveTo": [
+    "html",
+    "CanvasPath",
+    "partial"
+  ],
+  "Path2D.closePath": [
+    "html",
+    "CanvasPath",
+    "partial"
+  ],
+  "Path2D.lineTo": [
+    "html",
+    "CanvasPath",
+    "partial"
+  ],
+  "Path2D.moveTo": [
+    "html",
+    "CanvasPath",
+    "partial"
+  ],
+  "Path2D.quadraticCurveTo": [
+    "html",
+    "CanvasPath",
+    "partial"
+  ],
+  "Path2D.rect": [
+    "html",
+    "CanvasPath",
+    "partial"
+  ],
+  "Performance.clearMarks": [
+    "user-timing",
+    "Performance",
+    "partial"
+  ],
+  "Performance.clearMeasures": [
+    "user-timing",
+    "Performance",
+    "partial"
+  ],
+  "Performance.getEntries": [
+    "performance-timeline",
+    "Performance",
+    "partial"
+  ],
+  "Performance.getEntriesByName": [
+    "performance-timeline",
+    "Performance",
+    "partial"
+  ],
+  "Performance.getEntriesByType": [
+    "performance-timeline",
+    "Performance",
+    "partial"
+  ],
+  "Performance.mark": [
+    "user-timing",
+    "Performance",
+    "partial"
+  ],
+  "Performance.measure": [
+    "user-timing",
+    "Performance",
+    "partial"
+  ],
+  "Performance.now": [
+    "hr-time",
+    "Performance",
+    "partial"
+  ],
+  "Performance.timeOrigin": [
+    "hr-time",
+    "Performance",
+    "partial"
+  ],
+  "PerformanceObserver": [
+    "performance-timeline",
+    "PerformanceObserver",
+    "partial"
+  ],
+  "PerformanceObserver.supportedEntryTypes": [
+    "performance-timeline",
+    "PerformanceObserver",
+    "partial"
+  ],
+  "ResizeObserver": [
+    "resize-observer",
+    "ResizeObserver",
+    "partial"
+  ],
+  "Window.cancelAnimationFrame": [
+    "html",
+    "AnimationFrameProvider",
+    "partial"
+  ],
+  "Window.clearInterval": [
+    "html",
+    "WindowOrWorkerGlobalScope",
+    "partial"
+  ],
+  "Window.clearTimeout": [
+    "html",
+    "WindowOrWorkerGlobalScope",
+    "partial"
+  ],
+  "Window.devicePixelRatio": [
+    "cssom-view",
+    "Window",
+    "partial"
+  ],
+  "Window.fetch": [
+    "fetch",
+    "WindowOrWorkerGlobalScope",
+    "out_of_scope"
+  ],
+  "Window.getComputedStyle": [
+    "cssom",
+    "Window",
+    "partial"
+  ],
+  "Window.getComputedStyle.live": [
+    "cssom",
+    "Window",
+    "unsupported"
+  ],
+  "Window.innerHeight": [
+    "cssom-view",
+    "Window",
+    "partial"
+  ],
+  "Window.innerWidth": [
+    "cssom-view",
+    "Window",
+    "partial"
+  ],
+  "Window.matchMedia": [
+    "cssom-view",
+    "Window",
+    "partial"
+  ],
+  "Window.requestAnimationFrame": [
+    "html",
+    "AnimationFrameProvider",
+    "partial"
+  ],
+  "Window.setInterval": [
+    "html",
+    "WindowOrWorkerGlobalScope",
+    "partial"
+  ],
+  "Window.setTimeout": [
+    "html",
+    "WindowOrWorkerGlobalScope",
+    "partial"
+  ],
+  "app.event.window-all-closed": [
+    "electron/app",
+    "\u4e8b\u4ef6",
+    "planned"
+  ],
+  "app.isReady": [
+    "electron/app",
+    "\u6210\u5458",
+    "planned"
+  ],
+  "app.quit": [
+    "electron/app",
+    "\u6210\u5458",
+    "planned"
+  ],
+  "app.whenReady": [
+    "electron/app",
+    "\u6210\u5458",
+    "planned"
+  ],
+  "clipboard.readText": [
+    "electron/clipboard",
+    "\u6210\u5458",
+    "out_of_scope"
+  ],
+  "clipboard.writeText": [
+    "electron/clipboard",
+    "\u6210\u5458",
+    "out_of_scope"
+  ],
+  "dialog.showOpenDialog": [
+    "electron/dialog",
+    "\u6210\u5458",
+    "deferred"
+  ],
+  "document": [
+    "html",
+    "Window",
+    "partial"
+  ],
+  "global-shortcut": [
+    "electron/global-shortcut",
+    "\u6a21\u5757",
+    "out_of_scope"
+  ],
+  "ipc-main": [
+    "electron/ipc-main",
+    "\u6a21\u5757",
+    "out_of_scope"
+  ],
+  "ipc-renderer": [
+    "electron/ipc-renderer",
+    "\u6a21\u5757",
+    "out_of_scope"
+  ],
+  "menu": [
+    "electron/menu",
+    "\u6a21\u5757",
+    "deferred"
+  ],
+  "native-image": [
+    "electron/native-image",
+    "\u6a21\u5757",
+    "deferred"
+  ],
+  "nativeTheme.event.updated": [
+    "electron/native-theme",
+    "\u4e8b\u4ef6",
+    "planned"
+  ],
+  "nativeTheme.shouldUseDarkColors": [
+    "electron/native-theme",
+    "\u6210\u5458",
+    "planned"
+  ],
+  "net": [
+    "electron/net",
+    "\u7f51\u7edc",
+    "out_of_scope"
+  ],
+  "node:fs": [
+    "node/fs",
+    "Node \u6587\u4ef6\u7cfb\u7edf",
+    "out_of_scope"
+  ],
+  "notification": [
+    "electron/notification",
+    "\u6a21\u5757",
+    "deferred"
+  ],
+  "screen.event.display-added": [
+    "electron/screen",
+    "\u4e8b\u4ef6",
+    "planned"
+  ],
+  "screen.event.display-metrics-changed": [
+    "electron/screen",
+    "\u4e8b\u4ef6",
+    "planned"
+  ],
+  "screen.event.display-removed": [
+    "electron/screen",
+    "\u4e8b\u4ef6",
+    "planned"
+  ],
+  "screen.getAllDisplays": [
+    "electron/screen",
+    "\u6210\u5458",
+    "planned"
+  ],
+  "screen.getPrimaryDisplay": [
+    "electron/screen",
+    "\u6210\u5458",
+    "planned"
+  ],
+  "session": [
+    "electron/session",
+    "\u6a21\u5757",
+    "out_of_scope"
+  ],
+  "shell": [
+    "electron/shell",
+    "\u6a21\u5757",
+    "out_of_scope"
+  ],
+  "takeWebError": [
+    "native",
+    "Ruvue",
+    "native"
+  ],
+  "tray": [
+    "electron/tray",
+    "\u6a21\u5757",
+    "deferred"
+  ],
+  "watchHost": [
+    "native",
+    "Ruvue",
+    "native"
+  ],
+  "web-contents": [
+    "electron/web-contents",
+    "\u6a21\u5757",
+    "out_of_scope"
+  ],
+  "webContents.insertText": [
+    "electron/web-contents",
+    "\u7126\u70b9\u7f16\u8f91\u5b50\u96c6",
+    "candidate"
+  ],
+  "webContents.undo": [
+    "electron/web-contents",
+    "\u7126\u70b9\u7f16\u8f91\u5b50\u96c6",
+    "candidate"
+  ]
+}

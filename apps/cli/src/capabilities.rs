@@ -221,6 +221,7 @@ pub(crate) fn capabilities() -> Value {
         "enable":"RUVUE_FRAME_TRACE=1","desktop":true,"output":"stderr"
     });
     capabilities["complexScripts"] = json!({"flag":"--complex-scripts","default":true,"requires":"Ruvis skia-paragraph and skia-icu-data, Skia textlayout, matching icudtl.dat on Windows","evidence":"toolchain.host.complexScripts"});
+    capabilities["liteContract"] = crate::lite::policy().clone();
     capabilities["tabBoundary"] = json!("exit");
     capabilities["tabBoundaries"] = json!(["exit", "stop", "cycle"]);
     capabilities["eventContract"] = event_contract::contract();

@@ -1,0 +1,304 @@
+//! Generate from the shipped Rust sources. No build-time access to sibling crates.
+use quote::ToTokens;
+use serde_json::{Value, json};
+use std::{collections::BTreeMap, fs, path::Path, process::Command};
+use syn::{FnArg, ImplItem, Item, ReturnType, Visibility};
+
+type Index = BTreeMap<String, Value>;
+fn tokens(t: &impl ToTokens) -> String {
+    t.to_token_stream()
+        .to_string()
+        .replace(" :: ", "::")
+        .replace(" < ", "<")
+        .replace(" >", ">")
+        .replace("& ", "&")
+        .replace(" ,", ",")
+}
+
+fn scan(dir: &Path, index: &mut Index) {
+    for entry in fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.is_dir() {
+            scan(&path, index);
+            continue;
+        }
+        if !path.extension().is_some_and(|x| x == "rs") {
+            continue;
+        }
+        let file = syn::parse_file(&fs::read_to_string(&path).unwrap()).unwrap();
+        for item in file.items {
+            match item {
+                Item::Impl(i) if i.trait_.is_none() => {
+                    let syn::Type::Path(ty) = &*i.self_ty else {
+                        continue;
+                    };
+                    let owner = &ty.path.segments.last().unwrap().ident;
+                    for it in i.items {
+                        let ImplItem::Fn(f) = it else { continue };
+                        if !matches!(f.vis, Visibility::Public(_)) {
+                            continue;
+                        }
+                        let mut parameters = Vec::new();
+                        for arg in &f.sig.inputs {
+                            if let FnArg::Typed(a) = arg {
+                                parameters.push(json!({"name":tokens(&a.pat).trim_start_matches("mut "), "type":tokens(&a.ty)}));
+                            }
+                        }
+                        let ret = match &f.sig.output {
+                            ReturnType::Default => "()".into(),
+                            ReturnType::Type(_, t) => tokens(t),
+                        };
+                        let key = format!("{owner}::{}", f.sig.ident);
+                        let v = json!({"parameters":parameters,"returns":ret,"signature":tokens(&f.sig)});
+                        index
+                            .entry(key)
+                            .and_modify(|old| {
+                                if *old != v {
+                                    *old = Value::Null
+                                }
+                            })
+                            .or_insert(v);
+                    }
+                }
+                Item::Struct(st) => {
+                    for f in &st.fields {
+                        if let Some(id) = &f.ident
+                            && matches!(f.vis, Visibility::Public(_))
+                        {
+                            index.insert(
+                                format!("{}::{id}", st.ident),
+                                json!({"field":tokens(&f.ty)}),
+                            );
+                        }
+                    }
+                }
+                Item::Enum(e)
+                    if matches!(
+                        e.ident.to_string().as_str(),
+                        "ScrollBehavior" | "ScrollAlignment" | "SelectionDirection"
+                    ) =>
+                {
+                    let values: Vec<_> = e.variants.iter().map(|v| v.ident.to_string()).collect();
+                    index.insert(e.ident.to_string(), json!({"variants":values}));
+                }
+                _ => (),
+            }
+        }
+    }
+}
+
+#[test]
+fn generated_signatures_match_rust() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut index = Index::new();
+    for dir in ["ruvue-runtime", "ruvue-web", "ruvue-view"] {
+        scan(&root.join("../../crates").join(dir).join("src"), &mut index);
+    }
+    let output = Command::new(env!("CARGO_BIN_EXE_ruvue"))
+        .args(["api", "--json"])
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let api: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let mut selected = Index::new();
+    let audit: Value = serde_json::from_str(include_str!("../src/lite-index.json")).unwrap();
+    for (member, entry) in api["contracts"].as_object().unwrap() {
+        assert!(audit.get(member).is_some(), "missing scope for {member}");
+        for source in ["rust", "rustOverload", "rustSetter"] {
+            let Some(raw) = entry[source].as_str() else {
+                continue;
+            };
+            let key = raw
+                .replace("tasks.host().document().", "Document::")
+                .replace("tasks.host().", "Host::")
+                .trim_end_matches("()")
+                .replace('.', "::");
+            if let Some(v) = index.get(&key).filter(|v| !v.is_null()) {
+                selected.insert(raw.into(), v.clone());
+            } else {
+                assert!(
+                    matches!(
+                        (member.as_str(), source, raw),
+                        ("AbortSignal", "rust", "AbortSignal")
+                            | (
+                                "DOMPoint.toJSON"
+                                    | "DOMPointReadOnly.toJSON"
+                                    | "DOMRect.toJSON"
+                                    | "DOMRectReadOnly.toJSON",
+                                "rust",
+                                "serde::Serialize"
+                            )
+                            | (
+                                "NodeList.entries"
+                                    | "NodeList.forEach"
+                                    | "NodeList.keys"
+                                    | "NodeList.values",
+                                "rust",
+                                "slice::iter"
+                            )
+                            | ("NodeList.item", "rust", "slice::get")
+                    ),
+                    "unresolved {member}.{source}: {raw}"
+                );
+            }
+        }
+    }
+    for (k, v) in index {
+        if k.starts_with("ScrollOptions::")
+            || k.starts_with("ScrollIntoViewOptions::")
+            || v.get("variants").is_some()
+        {
+            selected.insert(k, v);
+        }
+    }
+    use ruvue_runtime::app::{ScrollIntoViewOptions, ScrollOptions};
+    let a = ScrollOptions::default();
+    let b = ScrollIntoViewOptions::default();
+    for (key, value) in [
+        (
+            "ScrollOptions::behavior",
+            json!(format!("{:?}", a.behavior)),
+        ),
+        ("ScrollOptions::left", json!(a.left)),
+        ("ScrollOptions::top", json!(a.top)),
+        (
+            "ScrollIntoViewOptions::behavior",
+            json!(format!("{:?}", b.behavior)),
+        ),
+        (
+            "ScrollIntoViewOptions::block",
+            json!(format!("{:?}", b.block)),
+        ),
+        (
+            "ScrollIntoViewOptions::inline",
+            json!(format!("{:?}", b.inline)),
+        ),
+    ] {
+        selected.get_mut(key).unwrap()["default"] = value;
+    }
+    let path = root.join("src/signatures.json");
+    let generated = serde_json::to_string(&selected).unwrap() + "\n";
+    if std::env::var("RUVUE_GENERATE_SIGNATURES").as_deref() == Ok("1") {
+        fs::write(&path, &generated).unwrap();
+    }
+    assert!(
+        fs::read_to_string(path).unwrap().replace("\r\n", "\n") == generated,
+        "stale signatures, regenerate with RUVUE_GENERATE_SIGNATURES=1"
+    );
+}
+
+fn api(args: &[&str], success: bool) -> Value {
+    let out = Command::new(env!("CARGO_BIN_EXE_ruvue"))
+        .arg("api")
+        .args(args)
+        .arg("--json")
+        .output()
+        .unwrap();
+    let value: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(out.status.success(), success, "{args:?} {value}");
+    assert_eq!(value["ok"], success);
+    value
+}
+
+#[test]
+fn deny_unreleased_unknown_and_unreviewed_calls() {
+    let all = api(&["native"], true);
+    let base = api(&[], true);
+    assert_eq!(base["liteContract"], all["liteContract"]);
+    assert_eq!(base["liteContract"]["allowedMembers"], json!([]));
+    assert_eq!(
+        all["members"].as_object().unwrap().len(),
+        base["contracts"].as_object().unwrap().len()
+    );
+    assert_eq!(
+        all["members"]["Element.getAttribute"]["overloads"][0]["parameters"][0]["syntax"],
+        Value::Null
+    );
+    assert_eq!(
+        all["members"]["Element.scrollTo"]["overloads"][0]["parameters"][0]["fields"]["behavior"]["default"],
+        "Auto"
+    );
+    for key in [
+        "web.Element.scrollTo",
+        "electron.BrowserWindow.close",
+        "web.Window.fetch",
+        "native.Document.getElementByID",
+        "native.Clipboard.readText",
+        "native.Element.blur",
+        "native.Element.scrollTo.options.other",
+        "web.Document.fonts",
+        "native.Element.scrollTo.options.behavior",
+        "native.Element.scrollTo.",
+    ] {
+        assert_eq!(api(&[key, "--arguments", "[]"], false)["decision"], "deny");
+    }
+    for extra in ["--engine", "--target", "--entry", "--manifest-path"] {
+        api(
+            &[
+                "native.Element.scrollTo",
+                "--arguments",
+                "[{}]",
+                extra,
+                "bogus",
+            ],
+            false,
+        );
+    }
+    api(&["native.Element.scrollTo", "extra"], false);
+}
+
+#[test]
+fn native_calls_are_bound_to_the_actual_signature() {
+    for (key, valid, invalid) in [
+        ("Document.getElementById", r#"["editor"]"#, "[null]"),
+        ("Element.getBoundingClientRect", "[]", "[{}]"),
+        ("Document.querySelector", r#"[".hot"]"#, r#"["["]"#),
+        ("Element.scrollBy", r#"[{"left":-1.5,"top":null}]"#, "[0,0]"),
+        (
+            "Element.scrollTo",
+            r#"[{"behavior":"Smooth"}]"#,
+            r#"[{"behavior":"smooth"}]"#,
+        ),
+        ("Element.scrollIntoView", r#"[{"block":"End"}]"#, "[true]"),
+        (
+            "Element.setSelectionRange",
+            r#"[0,3,"Backward"]"#,
+            r#"[0,4294967296,"Backward"]"#,
+        ),
+    ] {
+        let member = format!("native.{key}");
+        let value = api(&[&member, "--arguments", valid], true);
+        assert_eq!(value["decision"], "allow");
+        assert_eq!(
+            api(&[&member, "--arguments", invalid], false)["decision"],
+            "deny"
+        );
+        if key == "Element.scrollIntoView" {
+            assert!(
+                value["nativeBinding"]["timing"]
+                    .as_str()
+                    .unwrap()
+                    .contains("asynchronous")
+            );
+        }
+    }
+    for bad in [
+        r#"[{"x":0}]"#,
+        r#"[{"top":0,"top":1}]"#,
+        r#"[{"top":"0"}]"#,
+        "[{},{}]",
+        "[]",
+        "{}",
+        "[null]",
+        "[1e999]",
+    ] {
+        api(&["native.Element.scrollTo", "--arguments", bad], false);
+    }
+    let value = api(&["native.Element.scrollIntoView.options.inline"], true);
+    assert_eq!(value["parameter"]["default"], "Nearest");
+    assert_eq!(value["decision"], "deny");
+    assert_eq!(
+        value["parameter"]["allowed"],
+        json!(["Start", "Center", "End", "Nearest"])
+    );
+}

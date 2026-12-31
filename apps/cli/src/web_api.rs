@@ -169,7 +169,8 @@ fn resolve(name: &str, api: &Value, element: bool) -> Result<Value> {
         entry["timing"] = json!(match name {
             "toBlob" => "synchronous snapshot",
             "animate" => "synchronous handle, asynchronous playback",
-            "scrollTo" | "scrollBy" => "synchronous acceptance, asynchronous smooth motion",
+            "scrollTo" | "scrollBy" | "scrollIntoView" =>
+                "synchronous acceptance, asynchronous smooth motion",
             "matchMedia" => "synchronous last presented viewport, readiness-driven changes",
             "requestAnimationFrame" =>
                 "before layout, asynchronous delivery. Setup requests wait for the first viewport",
@@ -208,15 +209,15 @@ fn resolve(name: &str, api: &Value, element: bool) -> Result<Value> {
             entry["rustListener"] = event_contract::nested_custom_event();
         }
         if name == "scrollIntoView" {
-            entry["parameters"] = json!(["boolean", "{block?,inline?,behavior?}"]);
-            entry["alignment"] = json!(["start", "center", "end", "nearest"]);
+            entry["upstreamParameters"] = json!(["boolean", "{block?,inline?,behavior?}"]);
+            entry["alignment"] = crate::lite::enum_names("ScrollAlignment");
             entry["scope"] = json!(
-                "horizontal writing, non-default alignment and smooth motion require visible geometry"
+                "horizontal writing; missing geometry permits reveal only for immediate Start/Nearest block and Nearest inline"
             );
         }
         if matches!(name, "scrollTo" | "scrollBy") {
-            entry["parameters"] = json!(["x,y", "{left?,top?,behavior?}"]);
-            entry["behavior"] = json!(["auto", "instant", "smooth"]);
+            entry["upstreamParameters"] = json!(["x,y", "{left?,top?,behavior?}"]);
+            entry["behavior"] = crate::lite::enum_names("ScrollBehavior");
         }
         if name == "getBoundingClientRect" {
             entry["standard"] = json!("CSSOM View");
@@ -237,6 +238,10 @@ fn resolve(name: &str, api: &Value, element: bool) -> Result<Value> {
             entry["reference"] = json!("docs/web-api.zh-CN.md");
         }
     }
+    entry["callDecision"] = json!("deny");
+    entry["validation"] = json!(
+        "Use ruvue api native.<owner>.<member> --arguments JSON_ARRAY --json. Web IDL Lite and Electron Lite do not inherit native availability."
+    );
     Ok(entry)
 }
 fn describe(name: &str, api: &Value, element: bool) -> Result<Value> {

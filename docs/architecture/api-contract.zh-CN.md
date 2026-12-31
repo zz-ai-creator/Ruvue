@@ -10,7 +10,28 @@ Ruvue 只对齐 **Web IDL Lite** 和 **Electron Lite** 的最小展示子集。�
 
 - `scope` 仅说明职责。只有入口已发布、`allowedMembers` 明确列出对应签名、当前版本与宿主条件全部满足且成员允许调用时，才能为该入口生成代码。字段缺失、版本无法核对或信息冲突时一律停止生成该调用。
 - 当前 `ruvue::web` 和 `ruvue::electron` 尚未发布，两个目标入口的允许清单为空。`auditStatus` 描述迁移盘点，不能授权调用。现有原生路径仍按同版本 CLI 查证，不能将原生方法直接改写成目标路径。
-- 迁移时由同一发布契约生成允许清单和成员决策，同步接入 CLI 的 API、能力和单项查询。部分支持只放行列明的签名、参数子集、平台、时序和错误语义。未登记的重载、未测的行为及范围外服务不放行。文件和网络由应用自行实现。
+- CLI 的 API、能力和精确查询共享同一最小策略。迁移后再按发布记录开放成员。部分支持只放行列明的签名、参数子集、平台、时序和错误语义。未登记的重载、未测的行为及范围外服务不放行。文件和网络由应用自行实现。
+
+## 参数、行为与调用判定
+
+`ruvue capabilities --json` 和 `ruvue api --json` 都提供同一 `liteContract`。`ruvue api native --json` 输出全部现有绑定的声明、重载、字段及可核验范围。`native` 只指已挂载桌面宿主的现有 Rust 绑定，不是第三个 Rust 入口。`web` 与 `electron` 仅供审计未发布的目标。大写、参数名和接收者必须精确匹配。
+
+~~~sh
+ruvue api native.Element.scrollTo.options.behavior --json
+ruvue api native.Element.scrollTo --arguments '[{"top":32,"behavior":"Instant"}]' --json
+ruvue api native.Document.querySelector --arguments '[".editor"]' --json
+ruvue api native.Element.setSelectionRange --arguments '[0,3,"Forward"]' --json
+~~~
+
+- `--arguments` 按顺序传入一个 JSON 数组。结构体用对象，字段按 Rust 命名，省略字段取报告中的默认值。枚举使用 Rust 变体名。没有参数也要传 `[]`。JSON 是验证输入，不是应用的传输协议。仅发现成员时 `ok` 可为真，`decision` 仍为 deny。
+- 只允许 `profile=native` 且 `decision=allow` 的本次参数组合。只验证输入形状与已知约束，不执行 UI 调用。必须同时检查返回类型、接收对象、作用域、时序、生命周期和失败行为。选择器复用框架解析器。选区限定到跨平台安全的 32 位无符号范围，运行时另查 UTF-16 边界。滚动只接受单个选项结构体，动画完成与命令接受分开。
+- 未审定的重载、类型、属性写入和调用一律拒绝。`upstreamParameters` 仅供区分上游语法。`unresolved` 表示类型标记、切片或序列化等没有独立 Rust 方法的记录。精确查询被拒绝时 CLI 返回非零退出码及原因。原有未限定查询提供资料，不授予调用权限。
+
+## 自动生成与一致性
+
+标准归属和审计状态取自[迁移盘点](api-inventory.zh-CN.md)。修改后运行 `python tools/api_lite_report.py --generate`，用 `--check` 核对打包索引。规则源为 `apps/cli/src/lite-policy.json`。Rust 声明由 `apps/cli/tests/signatures.rs` 解析源码并读取实际默认值。仅在更新声明时设置环境变量 `RUVUE_GENERATE_SIGNATURES=1` 运行 `cargo test --locked -p ruvue-cli --test signatures generated_signatures_match_rust`，随后取消该变量。禁止手改派生文件。
+
+执行 `cargo test --locked -p ruvue-cli --test signatures` 检查签名、缺失绑定和正反例。构建 CLI 后运行 `python tools/docs.py target/debug/ruvue --check`（Windows 使用 ruvue.exe）。行为、错误和时序必须依据宿主实现单独审定，源码类型本身不证明行为一致。变更后重新采集受影响的行为证据。
 
 ## 判断是否可用
 

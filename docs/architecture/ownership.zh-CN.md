@@ -19,7 +19,7 @@
 | `ruvue-runtime` | view、web | 运行时负责人。`native_view.rs`、`worker.rs`、`session.rs`、`app/` 管理实例与代次、提交回滚、引用、订阅、调度及释放。`events/` 管理真实派发 | 不反向依赖构建器或引擎实现，不以脚本运行规则作为 Rust 前提 |
 | `ruvue-backend-ruvis` | compiler、view | 宿主负责人。`emit.rs`、`emit/`、`style.rs`、`validate.rs` 将计划降低为 Ruvis 可执行代码。生成的宿主持有映射、场景和实际资源 | 生成器本身不需要因生成代码而新增 runtime 或 Ruvis 依赖，不重写标准语法 |
 | `ruvue-build` | backend-ruvis、compiler | 构建负责人。`project.rs`、`registry.rs`、`bindings.rs`、`host_features.rs` 和 `lib.rs` 管项目图、生成输入、依赖、能力探测和宿主装配边界 | 不决定元素默认行为或 Web 支持范围。避免各能力各写一套字符串补丁 |
-| `ruvue-cli` | backend-ruvis、build、compiler、parser | 工具负责人。`project.rs`、`dynamic.rs`、`cache.rs`、`ruvis.rs`、`elements.rs`、`web_api.rs`、`toolchain.rs` 编排命令、预览、查询、诊断与证据。runtime 是开发依赖 | CLI 展示领域决定的事实，库不得导入 CLI。既有登记在迁移前继续作为唯一记录 |
+| `ruvue-cli` | backend-ruvis、build、compiler、parser、web（复用选择器解析） | 工具负责人。`project.rs`、`dynamic.rs`、`cache.rs`、`ruvis.rs`、`elements.rs`、`web_api.rs`、`toolchain.rs` 编排命令、预览、查询、诊断与证据。runtime 是开发依赖 | CLI 展示领域决定的事实，库不得导入 CLI。既有登记在迁移前继续作为唯一记录 |
 
 **跨库但不新建包的职责。** VS Code 扩展 `editors/vscode/extension.cjs` 与预览消费匹配版本的 CLI。`tools/docs.py` 和生成参考属于发布投影。`examples/`、原生宿主和脚本场景是消费者。工具负责人保证可发现性，领域负责人签收意义，发布负责人核对实际打包内容。Ruvis 是外部原生能力提供者。Ruvue 对外承诺不足时诊断并记录，不向下要求同名 Web API。
 

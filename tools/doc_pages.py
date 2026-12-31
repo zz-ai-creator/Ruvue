@@ -176,6 +176,8 @@ def check_pages(cap, errors):
 
 
 if __name__ == "__main__":
+    import sys
+    subprocess.run([sys.executable, "-B", str(ROOT / "tools/api_lite_report.py"), "--check"], check=True)
     errors = []
 
     def check_index(path, text):

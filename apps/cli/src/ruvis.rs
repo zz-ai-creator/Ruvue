@@ -52,7 +52,11 @@ fn execute_one(o: &Options, pool: Option<&mut OfflinePool>) -> Result<Value> {
             return Ok(data);
         }
         "api" => {
-            return web_api::lookup(o.tag.as_deref(), &capabilities()["nativeHost"]["document"]);
+            return crate::lite::query(
+                o.tag.as_deref(),
+                o.arguments.as_deref(),
+                &capabilities()["nativeHost"]["document"],
+            );
         }
         "list" => {
             return Ok(if o.json {

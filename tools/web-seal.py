@@ -58,6 +58,7 @@ else:
     run("cargo", "build", "--locked", "-p", "ruvue-cli")
     cli = Path(os.environ.get("CARGO_TARGET_DIR", "target")).resolve() / "debug" / ("ruvue.exe" if os.name == "nt" else "ruvue")
 
+run(py, "-B", "tools/api_lite_report.py", "--check")
 run(py, "-B", "tools/events/test_regression_delta.py")
 run(py, "-B", "tools/wpt/test_gates.py")
 if args.event_results:
@@ -69,7 +70,7 @@ contracts = json.loads(run(cli, "api", "--json", stdout=subprocess.PIPE).stdout)
 fields = ("kind", "name", "owner", "rust", "timing", "level")
 surface = {k: [entry[field] for field in fields] for k, entry in contracts.items()}
 payload = json.dumps(surface, sort_keys=True, separators=(",", ":")).encode()
-if hashlib.sha256(payload).hexdigest() != "9234404a8728725e59f85c57f078f6a293e4b6f0488ce9bcbb7de99becf7f026":
+if hashlib.sha256(payload).hexdigest() != "408c3f9f2e7e9c567d8ee1a3fa0f8941279763e1e60510d9d1841300fb8f4306":
     raise SystemExit("Native API contract drift. Review signatures, support and timing before updating.")
 if args.core or os.getenv("RUVUE_PART") != "web" or not os.getenv("GITHUB_ACTIONS"):
     from web_workspace import check

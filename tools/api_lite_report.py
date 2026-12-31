@@ -8,31 +8,8 @@ from pathlib import Path
 DOC = Path(__file__).resolve().parents[1] / "docs/architecture/api-inventory.zh-CN.md"
 
 
-LITE_POLICY = {
-    "schemaVersion": 1,
-    "profiles": {
-        "ruvue::web": {"name": "Web IDL Lite", "released": False,
-                       "scope": ["document UI", "layout", "rendering", "direct interaction"]},
-        "ruvue::electron": {"name": "Electron Lite", "released": False,
-                            "scope": ["UI lifecycle", "windows", "displays", "desktop UI"]},
-    },
-    "warning": (
-        "Ruvue implements only Web IDL Lite and Electron Lite subsets. "
-        "Any use outside the explicitly declared minimum may cause compile-time or runtime errors. "
-        "Never infer browser, Node.js, Chromium or full Electron support."
-    ),
-    "scope": "Presentation and necessary UI interaction only",
-    "defaultDecision": "deny",
-    "allowedMembers": [],
-    "instructions": [
-        "Generate only explicitly released Rust signatures for this version, host, platform and features.",
-        "Check every receiver, overload, argument, event, timing constraint and error before use.",
-        "Audit entries, examples, test scores and upstream names do not grant availability.",
-        "If absent, ambiguous or unsupported, do not guess a method, alias or fallback.",
-        "Use application-owned Rust code or libraries for file I/O, networking and other non-UI work.",
-        "For existing native paths consult matching ruvue api --json and ruvue capabilities --json.",
-    ],
-}
+SOURCE = DOC.parents[2] / "apps/cli/src"
+LITE_POLICY = json.loads((SOURCE / "lite-policy.json").read_bytes())
 
 STATUS = {"部分": "partial", "支持": "supported", "计划": "planned", "候选": "candidate",
           "暂缓": "deferred", "范围外": "out_of_scope", "不支持": "unsupported", "原生": "native"}
@@ -63,8 +40,11 @@ def report(plan, run):
     items = unique(inventory())
     if not items or not isinstance(plan, dict):
         raise ValueError("invalid inventory or plan")
-    digest = hashlib.sha256(DOC.read_bytes().replace(b"\r\n", b"\n") +
-                            json.dumps(plan, sort_keys=True).encode()).hexdigest()
+    inputs = [DOC, SOURCE / "lite-policy.json", SOURCE / "signatures.json",
+              SOURCE / "lite.rs", SOURCE / "web_api.rs"]
+    digest = hashlib.sha256(b"\0".join(
+        [p.read_bytes().replace(b"\r\n", b"\n") for p in inputs]
+        + [json.dumps(plan, sort_keys=True).encode()])).hexdigest()
     results = {}
     if run is not None:
         if (run["digest"] != digest or not re.fullmatch("[0-9a-f]{40}", run["commit"])
@@ -96,6 +76,8 @@ def report(plan, run):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--generate", action="store_true", help="Regenerate the packaged audit index")
+    parser.add_argument("--check", action="store_true", help="Verify the packaged audit index")
     parser.add_argument("--plan", type=Path)
     parser.add_argument("--run", type=Path)
     parser.add_argument("--member", help="Exact, case-sensitive audit key")
@@ -108,6 +90,17 @@ if __name__ == "__main__":
 
     output = report(read(args.plan) if args.plan else {},
                     read(args.run) if args.run else None)
+    if args.generate or args.check:
+        index = {key: [row["module"], row["owner"], row["auditStatus"]]
+                 for key, row in output["members"].items()}
+        generated = json.dumps(index, sort_keys=True, indent=2) + "\n"
+        target = SOURCE / "lite-index.json"
+        if args.generate:
+            target.write_text(generated, encoding="utf8", newline="\n")
+        if target.read_text(encoding="utf8") != generated:
+            parser.error("stale Lite index, run tools/api_lite_report.py --generate")
+        print(f"{len(index)} audit entries checked")
+        raise SystemExit()
     if args.member is not None:
         key = args.member
         output["members"] = {key: output["members"].get(key, {

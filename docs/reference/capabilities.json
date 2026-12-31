@@ -12481,6 +12481,48 @@
     ],
     "singleCharacter": true
   },
+  "liteContract": {
+    "allowedMembers": [],
+    "defaultDecision": "deny",
+    "instructions": [
+      "Generate only explicitly released Rust signatures for this version, host, platform and features.",
+      "Check every receiver, overload, argument, event, timing constraint and error before use.",
+      "Audit entries, examples, test scores and upstream names do not grant availability.",
+      "If absent, ambiguous or unsupported, do not guess a method, alias or fallback.",
+      "Use application-owned Rust code or libraries for file I/O, networking and other non-UI work.",
+      "For existing native paths consult matching ruvue api --json and ruvue capabilities --json."
+    ],
+    "nativeQuery": "ruvue api native.<owner>.<member>[.<parameter>] --json",
+    "profiles": {
+      "ruvue::electron": {
+        "name": "Electron Lite",
+        "released": false,
+        "scope": [
+          "UI lifecycle",
+          "windows",
+          "displays",
+          "desktop UI"
+        ]
+      },
+      "ruvue::web": {
+        "name": "Web IDL Lite",
+        "released": false,
+        "scope": [
+          "document UI",
+          "layout",
+          "rendering",
+          "direct interaction"
+        ]
+      }
+    },
+    "schemaVersion": 1,
+    "scope": "Presentation and necessary UI interaction only",
+    "unknownOverloads": "deny",
+    "unknownParameters": "deny",
+    "unknownValues": "deny",
+    "validateNative": "ruvue api native.<owner>.<member> --arguments JSON_ARRAY --json",
+    "warning": "Ruvue implements only Web IDL Lite and Electron Lite subsets. Any use outside the explicitly declared minimum may cause compile-time or runtime errors. Never infer browser, Node.js, Chromium or full Electron support."
+  },
   "nativeHost": {
     "clipboard": {
       "desktopOnly": true,
