@@ -99,7 +99,11 @@ preview = json.loads(tree.stdout)["executable"]
 steps = [{"wheel": {"at": [400, 300], "deltaY": 2632}},
          {"clickAndScroll": "Row 100", "deltaY": -8, "waitForWorker": True},
          {"assertBounds": {"label": "Item 100", "y": 576}}]
-result = run(preview, '{"command":"measure"}', input=(json.dumps(steps)+"\n").encode(), stdout=subprocess.PIPE)
+emitted = run(cli, "emit", "tools/performance/App.rv", "--json", stdout=subprocess.PIPE)
+view = json.loads(emitted.stdout)["view"]
+view["mode"] = "inspect"
+result = run(preview, '{"command":"measure"}', env=dict(os.environ, RUVUE_VIEW_WATCH="1"),
+             input=(json.dumps(view)+"\n"+json.dumps(steps)+"\n").encode(), stdout=subprocess.PIPE)
 ready, samples, done = map(json.loads, result.stdout.splitlines())
 assert done["done"] and ready["readyMs"] >= 0
 assert len(samples) == len(steps) and samples[1]["workerStalled"] is True, samples
