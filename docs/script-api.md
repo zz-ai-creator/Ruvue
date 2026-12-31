@@ -51,6 +51,10 @@ For example, try `button.primary` before composing a longer selector. Unsupporte
 
 ## Events and cleanup
 
+JS and TS expose `new DOMException(message, name)`. The defaults are an empty message and the name `Error`. Calling `abort()` or `abort(undefined)` creates an `AbortError` (20). Timeouts use `TimeoutError` (23). Other explicit values pass through unchanged. The first reason is shared by `signal.reason` and `throwIfAborted()`.
+
+In Rust, import `ruvue::events::{AbortController, DomException}`. Call `abort()` or `abort_with_reason(DomException::new("stop", "AbortError"))`. Both `signal.reason()` and `signal.throw_if_aborted()` borrow the same first exception. Rust accepts a typed `DomException` as the custom reason.
+
 During a synchronous listener, `getAttribute` and `hasAttribute` read the latest mounted attributes. Supported names include `id`, `class`, `placeholder`, `disabled`, `tabindex`, `role` and button `name` and `value`. An absent placeholder returns null in scripts and None in Rust. An empty placeholder returns an empty string. See [Placeholder](../tools/events/Placeholder.rv).
 
 - For synchronous Rust cancellation, receive the active event in a [template handler](../tools/events/Snapshot.rv). A Rust `Subscription` from `add_event_listener` delivers notifications through `drain` after dispatch. Remove it with `remove_event_listener` or drop it.

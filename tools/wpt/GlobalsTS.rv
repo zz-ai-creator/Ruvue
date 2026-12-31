@@ -1,6 +1,9 @@
 <script setup lang="ts">
 const result = ref("pending")
 function check() {
+  const reason: DOMException = new DOMException("stop", "AbortError")
+  const signal = AbortSignal.abort(reason)
+  if (signal.reason !== reason || !(reason instanceof window.DOMException) || reason.code !== DOMException.ABORT_ERR) return
   const bus = new EventTarget()
   const event: Event = new Event("probe", {cancelable:true})
   bus.addEventListener("probe", e => { e.returnValue = false })

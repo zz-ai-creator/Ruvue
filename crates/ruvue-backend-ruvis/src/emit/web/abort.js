@@ -142,7 +142,7 @@ class AbortSignal {
         s.clear=()=>{tasks.delete(id);s.clear=null;cachedTimers=cachedSnapshot=undefined};
         s.expire=()=>{
             s.clear?.();
-            abort(s,Object.assign(Error("Timed out"),{name:"TimeoutError"}))
+            abort(s,new DOMException("Timed out","TimeoutError"))
         };
         signalOwners.add(s);
         tasks.set(id,{ms:s.ms,repeat:false,clear:s.clear,fn:s.expire});

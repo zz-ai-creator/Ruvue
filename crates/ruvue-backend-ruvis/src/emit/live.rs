@@ -3929,10 +3929,11 @@ pub use delta::{WatchFrame, WatchState};
 fn web_binding() -> String {
     let source = include_str!("web/scheduler.js");
     let local_steps = format!(
-        "const localPropagation={},documentOnlyEvent={},defaultPassiveTypes={};",
+        "const localPropagation={},documentOnlyEvent={},defaultPassiveTypes={},exceptionCodes={};",
         serde_json::to_string(&ruvue_compiler::events::local_steps()).unwrap(),
         serde_json::to_string(ruvue_compiler::events::DOCUMENT_ONLY_EVENT).unwrap(),
-        serde_json::to_string(&ruvue_compiler::events::DEFAULT_PASSIVE_TYPES).unwrap()
+        serde_json::to_string(&ruvue_compiler::events::DEFAULT_PASSIVE_TYPES).unwrap(),
+        serde_json::to_string(ruvue_compiler::events::DomException::CODES).unwrap()
     );
     let platform = ruvue_compiler::web_event_adapter();
     let mut out = String::with_capacity(source.len());
@@ -3940,6 +3941,7 @@ fn web_binding() -> String {
         out.push_str(match part.trim() {
             "/*WEB_LOCAL_PROPAGATION*/" => &local_steps,
             "/*WEB_CONSTANTS*/" => ruvue_view::web::SCRIPT,
+            "/*WEB:exception*/" => include_str!("web/exception.js"),
             "/*WEB:signals*/" => include_str!("web/signals.js"),
             "/*WEB:gradient*/" => include_str!("web/gradient.js"),
             "/*WEB:geometry*/" => include_str!("web/geometry.js"),

@@ -3,6 +3,8 @@
 const __newTimers=(()=>{
     const nodes=new WeakMap(),paths=new WeakMap(),gradients=new WeakMap();
     const signals=new WeakMap(),controllerSignals=new WeakMap();
+    /*WEB_LOCAL_PROPAGATION*/
+/*WEB:exception*/
 /*WEB:synthetic*/
     // Route borrowed EventTarget methods through the receiver's original
     // scope without consulting properties on the receiver or its prototype.
@@ -43,7 +45,6 @@ const __newTimers=(()=>{
     }
     const layouts=new Map(),deliveries=new Map(),observation=new WeakMap();
     /*WEB_CONSTANTS*/
-    /*WEB_LOCAL_PROPAGATION*/
     const reachesWindow=type=>type!==documentOnlyEvent;
     let mediaCache;
     function report(error){

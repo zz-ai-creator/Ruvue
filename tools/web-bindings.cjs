@@ -135,7 +135,7 @@ const {localPropagation,documentOnlyEvent,defaultPassiveTypes} = require("../doc
 assert.deepEqual(defaultPassiveTypes,["wheel","mousewheel","touchstart","touchmove"])
 assert.equal(documentOnlyEvent,"load")
 assert(Array.isArray(localPropagation))
-const source=core+fragment("scheduler").replace(/\/\*WEB:(\w+)\*\//g,(_,name)=>fragment(name)).replace("/*WEB_CONSTANTS*/",constants).replace("/*WEB_LOCAL_PROPAGATION*/","const localPropagation="+JSON.stringify(localPropagation)+",documentOnlyEvent="+JSON.stringify(documentOnlyEvent)+",defaultPassiveTypes="+JSON.stringify(defaultPassiveTypes)+";")
+const source=core+fragment("scheduler").replace(/\/\*WEB:(\w+)\*\//g,(_,name)=>fragment(name)).replace("/*WEB_CONSTANTS*/",constants).replace("/*WEB_LOCAL_PROPAGATION*/","const localPropagation="+JSON.stringify(localPropagation)+",documentOnlyEvent="+JSON.stringify(documentOnlyEvent)+",defaultPassiveTypes="+JSON.stringify(defaultPassiveTypes)+",exceptionCodes="+JSON.stringify(require("../docs/reference/capabilities.json").scriptHost.document.exceptionCodes)+";")
 // Omitted passive is target- and case-sensitive. Explicit false always wins.
 {
   const errors=[]
@@ -1345,6 +1345,8 @@ function webReadyContract(){
   const later=w.AbortSignal.timeout(5)
   clock.tick(clock.entries()[0][0][0])
   assert.equal(later.reason.name,"TimeoutError")
+  assert(later.reason instanceof w.DOMException)
+  assert.equal(later.reason.code,23)
   const perf=new w.PerformanceObserver(()=>{})
   perf.observe({entryTypes:["mark"]})
   Object.freeze(perf)
@@ -1615,6 +1617,17 @@ signalRetention().catch(e=>{console.error(e);process.exitCode=1})
     assert.equal(m.scaleSelf(x,y,1,ox,oy).multiplySelf({a:-1,d:-1}),m)
     assert.deepEqual(Object.values(m).map(n=>n||0),expected)
   }
+  assert(!Object.hasOwn(api.geometry,"DOMException"))
+  assert.equal(api.exceptionCodes.length,25)
+  for(const [key,name,code] of api.exceptionCodes){
+    assert.equal(w.DOMException[key],code)
+    const e=new w.DOMException("test",name??"custom")
+    assert.equal(e[key],code)
+    assert.equal(e.code,name===null?0:code)
+    for(const field of ["code","message","name",key]) assert.equal(Reflect.set(e,field,0),false)
+  }
+  assert.throws(()=>Reflect.get(w.DOMException.prototype,"name",{}),{name:"TypeError"})
+  assert.throws(()=>new w.DOMException(Symbol()),{name:"TypeError"})
   const instances={NodeList:document.querySelectorAll("div"),HTMLCollection:el.children,
       CanvasGradient:ctx.createLinearGradient(0,0,10,0),AbortController:new w.AbortController()}
   if(process.argv[2]){

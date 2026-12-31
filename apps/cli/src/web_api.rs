@@ -475,7 +475,7 @@ pub(crate) fn document() -> Value {
         "compatibility":{"query":"partial","eventTarget":"partial","layout":"native","style":"native","animation":"partial","observer":"partial"},
         "animate":"2-128 equally spaced linear opacity keyframes, unsigned duration ms, active currentTime/playState/pause/play/cancel",
         "attributes":["id","class","placeholder","disabled","tabindex","role","name","value"],
-        "cancellation":{"AbortController":"listener group","AbortSignal":[],"rust":"Subscription drop or remove_event_listener"},
+        "cancellation":{"AbortController":"listener group","AbortSignal":[],"rust":"AbortController::abort, Subscription drop or remove_event_listener"},
         "observers":{"PerformanceObserver":format!("mark and measure, supportedEntryTypes, JSON mark detail up to {} bytes, 512 pending",ruvue_compiler::web::WebChanges::MAX_DETAIL),"ResizeObserver":"presented content, border and device pixel content boxes","IntersectionObserver":"rectangular clip, takeRecords, time, rootBounds, element or viewport root, signed rootMargin in px or %, up to 128 thresholds","delivery":"coalesced worker"},
         "canvas":{"api":"getContext(2d)","state":["textAlign","textBaseline","font","globalAlpha","strokeStyle","lineWidth","fillStyle","lineDashOffset","lineCap","lineJoin","globalCompositeOperation","imageSmoothingEnabled","miterLimit","shadowBlur","shadowOffsetX","shadowOffsetY","shadowColor"],"methods":["createLinearGradient","createRadialGradient","createConicGradient","save","restore","beginPath","closePath","fill","stroke","clip","fillRect","strokeRect","clearRect","rect","moveTo","lineTo","translate","scale","rotate","arc","quadraticCurveTo","bezierCurveTo","reset","resetTransform","setTransform","transform","setLineDash","arcTo","ellipse","roundRect","getLineDash","getTransform","measureText","isPointInPath","isPointInStroke","getImageData","createImageData","putImageData","drawImage","fillText","strokeText"],"maxPixels":ruvue_compiler::web::WebChanges::MAX_PIXELS,"maxDash":ruvue_compiler::web::WebChanges::MAX_DASH,"scope":"initial logical size, exclusive, straight RGBA8, mounted 2D drawImage source, 2D DOMMatrix"},
         "canvasExport":["toDataURL","toBlob"],"commands":["setPointerCapture","hasPointerCapture","releasePointerCapture","focus","blur","scrollTo","scrollBy","scrollIntoView","setSelectionRange","select","insertText","undo"],
@@ -488,6 +488,7 @@ pub(crate) fn document() -> Value {
         "collections":"live read-only children with id-only namedItem, static NodeList.item, NodeList.forEach, NodeList.entries, NodeList.keys, NodeList.values, iteration snapshots membership",
         "eventFields":["type","currentTarget","target","eventPhase","bubbles","cancelable","timeStamp","isTrusted","defaultPrevented","composed"]
     });
+    doc["exceptionCodes"] = json!(ruvue_compiler::events::DomException::CODES);
     doc["contractVersion"] = json!(1);
     doc["contractLevels"] = json!({"partial":"Only the documented subset","native":"Host extension","unsupported":"Unavailable"});
     register(&mut doc);
@@ -597,9 +598,33 @@ fn register(doc: &mut Value) {
         "method",
         Some("CanvasGradient::add_color_stop"),
     );
-    add("AbortController", "", "constructor", None);
-    add("AbortController", "signal", "property", None);
-    add("AbortController", "abort", "method", None);
+    add("DOMException", "", "constructor", Some("DomException::new"));
+    for member in ["name", "message", "code"] {
+        add(
+            "DOMException",
+            member,
+            "property",
+            Some(&format!("DomException::{member}")),
+        );
+    }
+    add(
+        "AbortController",
+        "",
+        "constructor",
+        Some("AbortController::new"),
+    );
+    add(
+        "AbortController",
+        "signal",
+        "property",
+        Some("AbortController::signal"),
+    );
+    add(
+        "AbortController",
+        "abort",
+        "method",
+        Some("AbortController::abort"),
+    );
     add("AbortSignal", "", "interface", None);
     for (kind, names) in [
         ("static", &["abort", "any", "timeout"][..]),
@@ -610,7 +635,13 @@ fn register(doc: &mut Value) {
         ),
     ] {
         for name in names {
-            add("AbortSignal", name, kind, None)
+            let rust = match *name {
+                "aborted" => Some("AbortSignal::aborted"),
+                "reason" => Some("AbortSignal::reason"),
+                "throwIfAborted" => Some("AbortSignal::throw_if_aborted"),
+                _ => None,
+            };
+            add("AbortSignal", name, kind, rust)
         }
     }
     for name in ["entries", "keys", "values", "forEach", "item"] {
@@ -678,7 +709,9 @@ fn register(doc: &mut Value) {
     }
     for (key, entry) in &members {
         if let Some((owner, name)) = key.split_once('.')
-            && owner.starts_with("DOM")
+            && ["DOMRect", "DOMPoint", "DOMMatrix"]
+                .iter()
+                .any(|prefix| owner.starts_with(prefix))
         {
             let index = &mut doc["geometry"][owner];
             if index.is_null() {
@@ -693,5 +726,6 @@ fn register(doc: &mut Value) {
                 .push(json!(key.split_once('.').unwrap().1))
         }
     }
+    members["AbortController.abort"]["rustOverload"] = json!("AbortController::abort_with_reason");
     doc["members"] = Value::Object(members);
 }

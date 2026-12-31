@@ -1,9 +1,7 @@
 function checkDispatch(event) {
     const s=eventState(event);
     if(s.path || s.control){
-        const e=Error("Event already dispatching");
-        e.name="InvalidStateError";
-        throw e;
+        throw new DOMException("Event already dispatching","InvalidStateError");
     }
     return s;
 }
@@ -46,7 +44,7 @@ function readSignal(signal){
 function abort(state,reason){
     if(state.aborted)return;
     const batch=[state,...[...(state.dependents??[])].sort((a,b)=>a.created-b.created)].filter(s=>!s.aborted);
-    const cause=reason===undefined?Object.assign(Error("Aborted"),{name:"AbortError"}):reason;
+    const cause=reason===undefined?new DOMException("Aborted","AbortError"):reason;
     // Mark all reachable signals before invoking any user callback. any()
     // flattens source sets, so even deep dependency graphs take one pass.
     for(const s of batch){

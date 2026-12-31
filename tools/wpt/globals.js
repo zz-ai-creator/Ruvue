@@ -6,6 +6,7 @@ test(() => {
   assert_equals(window, document.defaultView)
   assert_equals(Event, window.Event)
   assert_equals(DOMRect, window.DOMRect)
+  assert_equals(DOMException, window.DOMException)
   let count = 0
   const handler = e => { assert_equals(e.currentTarget, window); count++ }
   addEventListener("probe", handler)
@@ -49,3 +50,22 @@ promise_test(async () => {
   await Promise.resolve()
   assert_equals(new DOMPoint(1,2).matrixTransform().y, 2)
 }, "VM microtask checkpoint")
+
+test(() => {
+  const e = new DOMException("why", "AbortError")
+  assert_true(e instanceof Error)
+  assert_equals(e.message, "why")
+  assert_equals(e.name, "AbortError")
+  assert_equals(e.code, 20)
+  assert_equals(e.ABORT_ERR, DOMException.ABORT_ERR)
+  assert_equals(new DOMException().name, "Error")
+  assert_equals(new DOMException("", "custom").code, 0)
+  assert_equals(Object.prototype.toString.call(e), "[object DOMException]")
+  const c = new AbortController()
+  const dependent = AbortSignal.any([c.signal])
+  c.abort(e)
+  c.abort()
+  assert_equals(c.signal.reason, e)
+  assert_equals(dependent.reason, e)
+  assert_throws_exactly(e, () => dependent.throwIfAborted())
+}, "DOMException identity, code and dependent signal reason")

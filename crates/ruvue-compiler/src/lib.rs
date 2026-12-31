@@ -28,6 +28,7 @@ pub fn web_globals() -> &'static std::collections::BTreeSet<&'static str> {
                     "DOMPointReadOnly",
                     "DOMMatrix",
                     "DOMMatrixReadOnly",
+                    "DOMException",
                     "AbortController",
                     "AbortSignal",
                     "ResizeObserver",
