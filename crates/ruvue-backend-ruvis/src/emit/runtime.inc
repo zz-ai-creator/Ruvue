@@ -2589,7 +2589,7 @@ impl Live {
             }
         }
         let opening = top.filter(|i| !keep.iter().any(|k| k.0 == *i));
-        let old = if branch {
+        let mut old = if branch {
             positions
                 .into_keys()
                 .map(|k| {
@@ -2611,6 +2611,16 @@ impl Live {
                     scene.remove(m.handle).map_err(|e| format!("{e:?}"))?;
                 }
             }
+        }
+        // For a plain keyed repeat, drop retired entries while the validated
+        // membership set is available. A replaced generation still needs
+        // its predecessor during reconciliation, so leave that case alone.
+        if !branch && self.flat.is_some() && self.editors.is_empty()
+            && old.len()>keep.len() && !keep.is_empty()
+            && desired.iter().all(|d|keep.contains(&d.key) || !old.contains_key(&d.key))
+            && let MountTable::Keyed(map)=&mut old
+        {
+            map.retain(|key,_|keep.contains(key));
         }
         // Retain borrowed keys only for retirement. Mount in desired order
         // with a compact positional mask, without holding another owned key set.
@@ -3015,6 +3025,13 @@ impl Live {
         let mut plain_sizes:Vec<std::rc::Rc<MountedDetails>>=Vec::new();
         let mut extras = Vec::with_capacity(if first_mount && !direct_styles {desired.len()} else {0});
         let specs=Clone::clone(&self.specs);
+        // Reuse the keyed table itself when all remaining entries survived.
+        // Read retained nodes in place, replacing only changed projections.
+        // Keep document order, interaction and listener processing unchanged.
+        let borrow_flat = !in_place && !branch && self.flat.is_some()
+            && self.mounted.is_empty() && !old.is_empty() && matches!(old,MountTable::Keyed(_))
+            && keep.as_ref().is_none_or(|mask|mask.iter().filter(|&&v|v).count()==old.len());
+        if borrow_flat { self.mounted=std::mem::take(&mut old); }
         if !in_place && self.mounted.is_empty() {
             self.mounted = MountTable::for_order(desired.iter().map(|d| &d.key));
         }
@@ -3032,11 +3049,11 @@ impl Live {
                     self.watched.push(d.key.clone());
                 }
             }
-            let detached = if in_place { None } else { old.remove(&d.key) };
+            let detached = if in_place || borrow_flat { None } else { old.remove(&d.key) };
             let prev = if in_place {
                 Some(self.mounted.get(&d.key).ok_or("Stale fixed node index")?)
             } else {
-                detached.as_ref()
+                if borrow_flat {self.mounted.get(&d.key)} else {detached.as_ref()}
             };
             let retained = keep.as_ref().is_none_or(|mask| mask[ordinal]);
             // Script values and lazy drafts survive while their original

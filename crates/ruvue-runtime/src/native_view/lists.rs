@@ -11,6 +11,9 @@ struct Delta {
     len: usize,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     remove: Vec<String>,
+    // One insertion or deletion shifts a stable suffix implicitly.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    splice: Option<usize>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     insert: Vec<(usize, Cells)>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -258,6 +261,34 @@ impl Table {
             len: old.order.len(),
             ..Default::default()
         };
+        if self.order.len().abs_diff(old.order.len()) == 1 {
+            let adding = self.order.len() > old.order.len();
+            let (long, short) = if adding { (self, old) } else { (old, self) };
+            let at = long
+                .order
+                .iter()
+                .zip(&short.order)
+                .take_while(|(a, b)| a == b)
+                .count();
+            let key = &long.order[at];
+            if !short.keyed.contains_key(key)
+                && short.order.iter().enumerate().all(|(i, k)| {
+                    let row = &short.keyed[k];
+                    long.order[i + usize::from(i >= at)] == *k
+                        && long.keyed.get(k).is_some_and(|other| {
+                            row.born == other.born && Arc::ptr_eq(&row.cells, &other.cells)
+                        })
+                })
+            {
+                changes.splice = Some(at);
+                if adding {
+                    changes.insert.push((at, (*self.keyed[key].cells).clone()));
+                } else {
+                    changes.remove.push(key.clone());
+                }
+                return Some(changes);
+            }
+        }
         for key in &old.order {
             if !self.keyed.contains_key(key) {
                 changes.remove.push(key.clone());
@@ -831,9 +862,17 @@ impl NativeView {
 
 impl Delta {
     fn structural(&self) -> bool {
-        !(self.insert.is_empty() && self.moves.is_empty() && self.remove.is_empty())
+        self.splice.is_some()
+            || !(self.insert.is_empty() && self.moves.is_empty() && self.remove.is_empty())
     }
-    fn reorder(&self, rows: &[Cells]) -> Result<Vec<Cells>> {
+    fn source<'a>(&'a self, rows: &'a [Cells], i: usize) -> &'a Cells {
+        if i < rows.len() {
+            &rows[i]
+        } else {
+            &self.insert[i - rows.len()].1
+        }
+    }
+    fn reorder(&self, rows: &[Cells]) -> Result<Vec<usize>> {
         let mut indexes = BTreeMap::new();
         for (i, row) in rows.iter().enumerate() {
             let key = row.get("rvKey").ok_or(Error::Closed)?;
@@ -841,7 +880,7 @@ impl Delta {
                 return Err(error("Invalid list keys"));
             }
         }
-        let mut ordered: Vec<_> = rows.iter().map(Some).collect();
+        let mut ordered: Vec<_> = (0..rows.len()).map(Some).collect();
         for key in &self.remove {
             let i = indexes.remove(key).ok_or(Error::Closed)?;
             ordered[i] = None;
@@ -860,17 +899,17 @@ impl Delta {
             if ordered
                 .get_mut(*i)
                 .ok_or(Error::Closed)?
-                .replace(&rows[source])
+                .replace(source)
                 .is_some()
             {
                 return Err(error("Duplicate list position"));
             }
         }
-        for (i, row) in &self.insert {
+        for (offset, (i, _)) in self.insert.iter().enumerate() {
             if ordered
                 .get_mut(*i)
                 .ok_or(Error::Closed)?
-                .replace(row)
+                .replace(rows.len() + offset)
                 .is_some()
             {
                 return Err(error("Duplicate list insertion"));
@@ -880,12 +919,13 @@ impl Delta {
         ordered
             .into_iter()
             .map(|entry| {
-                let row = entry.ok_or(Error::Closed)?;
+                let source = entry.ok_or(Error::Closed)?;
+                let row = self.source(rows, source);
                 let key = row.get("rvKey").ok_or(Error::Closed)?;
                 if key.is_empty() || !keys.insert(key) {
                     return Err(error("Duplicate list key"));
                 }
-                Ok(row.clone())
+                Ok(source)
             })
             .collect()
     }
@@ -924,22 +964,66 @@ pub fn apply(raw: &str, revision: &mut u64, rows: &mut Vec<Cells>) -> Result<Opt
     if *revision != delta.base || delta.revision <= delta.base || rows.len() != delta.len {
         return Err(error("Stale native list delta"));
     }
-    let mut reordered = delta
+    if let Some(at) = delta.splice {
+        // Validate the complete operation before moving any owned cells.
+        if !delta.columns.is_empty() || !delta.moves.is_empty() {
+            return Err(Error::Closed);
+        }
+        let mut keys = BTreeSet::new();
+        for row in rows.iter() {
+            let key = row.get("rvKey").ok_or(Error::Closed)?;
+            if key.is_empty() || !keys.insert(key) {
+                return Err(Error::Closed);
+            }
+        }
+        match (delta.insert.as_slice(), delta.remove.as_slice()) {
+            ([(i, row)], [])
+                if *i == at
+                    && at <= rows.len()
+                    && row
+                        .get("rvKey")
+                        .is_some_and(|k| !k.is_empty() && !keys.contains(k)) =>
+            {
+                rows.insert(at, delta.insert.into_iter().next().unwrap().1);
+            }
+            ([], [key]) if rows.get(at).and_then(|r| r.get("rvKey")) == Some(key) => {
+                rows.remove(at);
+            }
+            _ => return Err(Error::Closed),
+        }
+        *revision = delta.revision;
+        return Ok(None);
+    }
+    let order = delta
         .structural()
         .then(|| delta.reorder(rows))
         .transpose()?;
-    let target = reordered.as_mut().unwrap_or(rows);
-    let changed = validate_columns(&delta, |i| target.get(i))?;
+    let changed = validate_columns(&delta, |i| match &order {
+        Some(order) => order.get(i).map(|&source| delta.source(rows, source)),
+        None => rows.get(i),
+    })?;
+    // The permutation and all updates are now validated. Each source
+    // appears at most once, so transfer its map instead of cloning strings.
+    let structural = order.is_some();
+    if let Some(order) = order {
+        let mut inserted = delta.insert;
+        *rows = order
+            .into_iter()
+            .map(|i| {
+                let len = rows.len();
+                if i < len {
+                    std::mem::take(&mut rows[i])
+                } else {
+                    std::mem::take(&mut inserted[i - len].1)
+                }
+            })
+            .collect();
+    }
     for (i, _, values) in delta.columns {
-        target[i].extend(values);
+        rows[i].extend(values);
     }
     *revision = delta.revision;
-    if let Some(new_rows) = reordered {
-        *rows = new_rows;
-        Ok(None)
-    } else {
-        Ok(Some(changed))
-    }
+    Ok((!structural).then_some(changed))
 }
 
 #[cfg(test)]
@@ -968,6 +1052,30 @@ mod tests {
         assert_eq!(apply(raw, &mut rev, &mut rows).unwrap(), Some(vec![0, 1]));
         assert_eq!(rows[1]["v0"], "新");
         assert_eq!(rev, 1);
+    }
+    #[test]
+    fn stable_splice_moves_owned_cells_and_rejects_invalid_batches() {
+        let mut rev = 0;
+        let mut rows: Vec<Cells> =
+            serde_json::from_str(r#"[{"rvKey":"a"},{"rvKey":"b"}]"#).unwrap();
+        let ptr = rows[1]["rvKey"].as_ptr();
+        for invalid in [
+            r#""insert":[[1,{"rvKey":"a"}]]"#,
+            r#""remove":["a"]"#,
+            r#""remove":["b"],"moves":[[0,"a"]]"#,
+            r#""remove":["b"],"columns":[[0,"a",{}]]"#,
+        ] {
+            let raw = format!(r#"{{"base":0,"revision":1,"len":2,"splice":1,{invalid}}}"#);
+            assert!(apply(&raw, &mut rev, &mut rows).is_err());
+            assert_eq!((rev, rows.len()), (0, 2));
+        }
+        let add = r#"{"base":0,"revision":1,"len":2,"splice":1,"insert":[[1,{"rvKey":"x"}]]}"#;
+        assert_eq!(apply(add, &mut rev, &mut rows).unwrap(), None);
+        assert!(apply(add, &mut rev, &mut rows).is_err());
+        assert_eq!(ptr, rows[2]["rvKey"].as_ptr());
+        let del = r#"{"base":1,"revision":2,"len":3,"splice":1,"remove":["x"]}"#;
+        assert_eq!(apply(del, &mut rev, &mut rows).unwrap(), None);
+        assert_eq!(ptr, rows[1]["rvKey"].as_ptr());
     }
     #[test]
     fn page_changes_use_absolute_scene_indices() {
@@ -1048,10 +1156,40 @@ mod tests {
             .collect()
     }
     #[test]
+    fn stable_suffix_uses_one_edit_and_recreated_keys_do_not() {
+        let old = table(&["a", "b", "c"]);
+        for (at, keys) in [
+            ["x", "a", "b", "c"],
+            ["a", "x", "b", "c"],
+            ["a", "b", "x", "c"],
+            ["a", "b", "c", "x"],
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let mut new = table(&keys);
+            for (key, row) in &old.keyed {
+                new.keyed.insert(key.clone(), row.clone());
+            }
+            for (from, to) in [(&old, &new), (&new, &old)] {
+                let delta = to.difference(from, 1).unwrap();
+                assert_eq!(delta.splice, Some(at));
+                assert!(delta.moves.is_empty());
+                let mut rows = snapshot(from);
+                let mut rev = 0;
+                apply(&json(&delta).unwrap(), &mut rev, &mut rows).unwrap();
+                assert_eq!(rows, snapshot(to));
+            }
+            Arc::make_mut(new.keyed.get_mut("b").unwrap()).born += 1;
+            assert!(new.difference(&old, 1).is_none());
+        }
+    }
+    #[test]
     fn edits_reorder_delete_and_insert_are_relative_to_last_publication() {
         let original = table(&["a", "b", "c", "d"]);
         let mut rows = snapshot(&original);
         let mut revision = 0;
+        let original_key = rows[2]["rvKey"].as_ptr();
         let mut next = table(&["c", "a", "d", "e"]);
         Arc::make_mut(
             &mut Arc::get_mut(next.keyed.get_mut("c").unwrap())
@@ -1066,6 +1204,7 @@ mod tests {
         assert!(raw.starts_with('{'));
         assert_eq!(apply(&raw, &mut revision, &mut rows).unwrap(), None);
         assert_eq!(rows, snapshot(&next));
+        assert_eq!(original_key, rows[0]["rvKey"].as_ptr());
         assert_eq!(revision, 7);
         assert!(apply(&raw, &mut revision, &mut rows).is_err());
         let mut last = table(&["c", "a", "d", "e"]);

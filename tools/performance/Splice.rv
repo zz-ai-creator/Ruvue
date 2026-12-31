@@ -1,0 +1,31 @@
+<template>
+  <window width="520px" height="480px">
+    <button @click="clear()">Clear</button>
+    <button @click="restore()">Restore</button>
+    <div class="rows">
+      <button v-for="row in rows" :key="row.id" @click="select(row.id)" @keydown="change($event.key)">{{ row.title }}</button>
+    </div>
+    <text>{{ status }}</text>
+  </window>
+</template>
+<style>.rows { display:flex; flex-direction:column; }</style>
+<script lang="rust">
+struct Row { id:i32, title:String }
+struct State { rows:Vec<Row>, status:String }
+fn init() -> State {
+    State { rows:(0..10).map(|id| Row { id, title:format!("Item {id}") }).collect(), status:String::new() }
+}
+impl State {
+    fn select(&mut self,id:i32) { self.status=format!("Selected {id}"); }
+    fn change(&mut self,key:String) {
+        match key.as_str() {
+            "Delete" => { self.rows.remove(0); },
+            "Home" => self.rows.insert(0,Row{id:0,title:"Reborn".into()}),
+            "End" => self.rows.reverse(),
+            _ => {}
+        }
+    }
+    fn clear(&mut self) { self.rows.clear(); self.status="Empty".into(); }
+    fn restore(&mut self) { *self=init(); }
+}
+</script>

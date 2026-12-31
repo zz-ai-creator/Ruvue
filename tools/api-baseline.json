@@ -51,7 +51,7 @@
     "window"
   ],
   "protocol": 1,
-  "renderer": "sha256:2a1e6b369e0fd1158efe614a5d89a590f5173e5097bd85701c1c3dee7b6aee94",
-  "revision": "e927d93efeb4a57c54f395b45da4e2af3d70d917",
+  "renderer": "sha256:89b989aa835caff6ee05db06d2757ff561405629471ab2a7188245b314a9a4f0",
+  "revision": "d845d1e2aa5d80fdbb049446c330d8586efc0be3",
   "version": "0.2.6"
 }

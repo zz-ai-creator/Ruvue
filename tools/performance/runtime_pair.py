@@ -9,14 +9,14 @@ import psutil
 from runtime_profile import CASES, SIZES, SCOPE, HERE, require, sample, save, sha, stats
 
 
-def summarize(rows):
+def summarize(rows, rounds):
     groups = {}
     for size in SIZES:
         for case in CASES:
             subset = [r for r in rows if r["size"] == size and r["case"] == case]
             plain = [r for r in subset if r["phase"] == "plain"]
             reference = [r for r in subset if r["phase"] == "verify"]
-            require(len(plain) == 16 and len(reference) == 2, (size, case))
+            require(len(plain) == 4 * rounds and len(reference) == 2, (size, case))
             for row in subset:
                 ref = reference[row["step"] % 2]
                 require(row["pixels"] == ref["pixels"], (size, case, row["phase"]))
@@ -50,6 +50,8 @@ def main():
     for key in ("previous", "candidate", "previous_probe", "candidate_probe", "frames"):
         parser.add_argument(key, type=Path)
     parser.add_argument("--history", type=Path)
+    parser.add_argument("--rotate-all", action="store_true",
+                        help="run six plain rounds so every action starts one batch")
     args = parser.parse_args()
     hosts = {"A": args.previous.resolve(), "B": args.candidate.resolve()}
     probes = {"A": args.previous_probe.resolve(), "B": args.candidate_probe.resolve()}
@@ -88,7 +90,10 @@ def main():
         return rows
 
     # Alternate launch order, also reverse the history control's position.
-    for index, order in enumerate(("HAB", "BAH", "HBA", "ABH")):
+    orders = ("HAB", "BAH", "HBA", "ABH")
+    if args.rotate_all:
+        orders += ("AHB", "BHA")
+    for index, order in enumerate(orders):
         for size in SIZES:
             for label in order:
                 if label in hosts:
@@ -108,7 +113,7 @@ def main():
                     require(all(a["trace"][k] == b["trace"][k] for k in SCOPE), label)
     require(hashes() == initial and all(sha(p) == icu_hash for p in icu), "inputs changed")
     save(out/"comparison.json", dict(platform=platform.platform(), icu=icu_hash, inputs=initial, sequence=sequence,
-         groups={k: summarize(v) for k, v in samples.items()}))
+         groups={k: summarize(v, len(orders)) for k, v in samples.items()}))
 
 
 if __name__ == "__main__":
