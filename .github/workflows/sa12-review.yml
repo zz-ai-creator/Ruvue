@@ -28,7 +28,7 @@ jobs:
           "RUVUE_DEV_ROOT=$PWD" >> $env:GITHUB_ENV
           python -m pip install pillow playwright psutil
       - run: cargo build --locked -p ruvue-cli
-      - run: python -c "import runpy;runpy.run_path('tools/css-seal.py')['fixtures']()"
+      - run: python -c "import sys,runpy;sys.path.insert(0,'tools');runpy.run_path('tools/css-seal.py')['fixtures']()"
       - shell: python
         run: |
           import sys, os, traceback, json
