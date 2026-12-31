@@ -706,7 +706,18 @@ impl Program {
         }
         if let Some(module) = &self.behavior {
             if can_watch {
+                // Template closures retain only the immutable paint pool.
+                // This lets a binding-only revision exclusively update Document.
                 host=host
+                    .replace("struct Document {","#[derive(Clone)] struct Document {")
+                    .replace("nodes: Vec<rvui::Node>,","nodes: Vec<std::sync::Arc<rvui::Node>>,")
+                    .replace("nodes:data.nodes,","nodes:data.nodes.into_iter().map(std::sync::Arc::new).collect(),")
+                    .replace("styles: Vec<ViewPaint>,","styles: std::sync::Arc<Vec<ViewPaint>>,")
+                    .replace("styles:data.styles,","styles:std::sync::Arc::new(data.styles),")
+                    .replace("let layout_doc=document();","let layout_doc=doc.styles.clone();")
+                    .replace("let editor_doc=document();","let editor_doc=doc.styles.clone();")
+                    .replace("layout_doc.styles[","layout_doc[")
+                    .replace("editor_doc.styles[","editor_doc[")
                     .replace("// @revision_state","prior:HashMap<Handle,(Effects,bool)>,style_edits:BTreeMap<usize,StyleOverride>,")
                     .replace("// @revision_init","prior:Default::default(),style_edits:Default::default(),")
                     .replace("/* @fixed_watch */","&& self.style_edits.is_empty() && self.prior.is_empty()")

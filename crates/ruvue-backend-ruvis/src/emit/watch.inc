@@ -106,7 +106,23 @@ impl WindowState {
             return Ok(());
         }
         let result = if expected == frame {
-            if let Some(delta) = input.strip_prefix('!') {
+            if let Some(delta) = input.strip_prefix(['~','+']) {
+                if watch.snapshot_required {
+                    println!("\n@ruvue-watch {} {} snapshot", watch.session, frame);
+                    return Ok(());
+                }
+                let applied=if input.starts_with('+'){self.apply_tail(scene,delta)}else{self.apply_text_edits(scene,delta)};
+                match applied {
+                    Ok(false) => {
+                        let watch = self.watch.as_mut().unwrap();
+                        watch.snapshot_required=true;
+                        println!("\n@ruvue-watch {} {} snapshot", watch.session, frame);
+                        return Ok(());
+                    }
+                    Ok(true) => Ok(()),
+                    Err(e) => Err(e),
+                }
+            } else if let Some(delta) = input.strip_prefix('!') {
                 if watch.snapshot_required || !self.live.apply_style_edits(scene,delta,32_000_000.) {
                     // A timeout duplicate must not commit after fallback was requested.
                     watch.snapshot_required = true;
@@ -140,6 +156,129 @@ impl WindowState {
         );
         result
     }
+    fn validate_view(scene:&mut Scene,trial:&mut Live,model:&Model)->WorkerResult<()>{
+        let [w, h] = scene.physical_size();
+        let scale = scene.scale_factor();
+        let mut probe = Scene::new(w, h, scale)
+            .map_err(|e| WorkerError::Script(format!("Candidate scene: {e:?}")))?;
+        probe.set_appearance(scene.appearance());
+        trial
+            .sync(&mut probe, model)
+            .map_err(WorkerError::Script)?;
+        probe
+            .render()
+            .map_err(|e| WorkerError::Script(format!("Candidate render: {e:?}")))?;
+        Ok(())
+    }
+    fn apply_text_edits(&mut self,scene:&mut Scene,body:&str)->Result<bool,String>{
+        use ruvue_runtime::view::{Expr,Scalar};
+        let start=std::time::Instant::now();
+        if body.len()>1<<20 || self.live.window_parent.is_some() || self.live.window_id.is_some()
+            || !self.bridge.slots.borrow().dirty.is_empty() {return Ok(false);}
+        let Ok(edits)=serde_json::from_str::<Vec<(usize,usize,String)>>(body) else{return Ok(false)};
+        let doc=document();
+        if edits.is_empty() || doc.plan.sites.len()!=1 || !doc.arrays.is_empty() || !doc.flags.is_empty()
+            || doc.plan.slots.iter().any(|s|s.write.is_some() || s.each.is_some() || s.guard.is_some()
+                || s.mount.is_some() || s.ty!=ruvue_runtime::view::Type::String) {return Ok(false);}
+        let mut plan=doc.plan.clone();
+        let mut prev=None;
+        for (i,j,text) in edits {
+            if prev>=Some((i,j)) {return Ok(false);}
+            prev=Some((i,j));
+            let Some(slot)=plan.slots.get_mut(i) else{return Ok(false)};
+            let Expr::Text(parts)=&mut slot.expr else{return Ok(false)};
+            let Some(Expr::Const(Scalar::String(value)))=parts.get_mut(j) else{return Ok(false)};
+            if *value==text || !doc.nodes.iter().any(|n|n.bindings.text.as_deref()==Some(doc.slots[i])) {
+                return Ok(false);
+            }
+            *value=text;
+        }
+        let kinds=doc.kinds.clone();
+        drop(doc);
+        let decoded=start.elapsed();
+        // Claim exclusive ownership only while the worker waits for its
+        // decision. A shared snapshot forces the regular transaction.
+        let mut lease=None;
+        let result=self.bridge.session.worker.try_reproject(&plan,&kinds,|patch|{
+            if patch.len()!=kinds.len() || patch.iter().enumerate().any(|(i,(k,_,v))|i!=*k || !matches!(v,Value::String(_))){
+                return Err(WorkerError::Busy);
+            }
+            let mut model=Model{graphics:self.bridge.tasks.graphics().clone(),..Default::default()};
+            let slots=Slots{values:patch.iter().map(|(_,_,v)|v.clone()).collect(),dirty:Default::default()};
+            Bridge::project(&mut model,&mut Default::default(),&slots,(0..kinds.len()).collect())?;
+            let mut trial=Live::with_specs(self.live.specs.clone());
+            trial.style_edits=std::mem::take(&mut self.live.style_edits);
+            let checked=Self::validate_view(scene,&mut trial,&model);
+            self.live.style_edits=trial.style_edits;
+            checked?;
+            let mut guard=DOCUMENT.get().unwrap().try_write().map_err(|_|WorkerError::Busy)?;
+            Arc::get_mut(&mut guard).ok_or(WorkerError::Busy)?;
+            lease=Some(guard);
+            Ok(())
+        });
+        let patch=match result {
+            Ok(p)=>p,
+            Err(WorkerError::Busy)=>return Ok(false),
+            Err(e)=>{
+                if self.bridge.session.worker.instance().is_closed(){self.failure=Some(e.to_string());}
+                return Err(e.to_string());
+            }
+        };
+        let mut guard=lease.unwrap();
+        Arc::get_mut(&mut guard).unwrap().plan=plan;
+        drop(guard);
+        let validated=start.elapsed();
+        let changed=patch.into_iter().filter(|(i,_,v)|self.bridge.slots.borrow().values[*i]!=*v).collect::<Vec<_>>();
+        let writes=changed.len();
+        if let Err(e)=self.bridge.publish(changed){self.fail(e.to_string());return Err(e.to_string());}
+        self.sync(scene);
+        if std::env::var_os("RUVUE_WATCH_AUDIT").is_some(){
+            if std::env::var_os("RUVUE_WATCH_PRESENT").is_some(){
+                for m in self.live.mounted.values(){
+                    if let Some(text)=m.text.as_deref(){
+                        eprintln!("watch text_hash={:016x}",watch_wire::checksum(text.as_bytes()));
+                    }
+                }
+            }
+            eprintln!("watch bytes={} decode_us={} trial_us={} apply_us={} prior_refs=0 reused={} mounted={} clocks={} text_writes={}",
+                body.len()+1,decoded.as_micros(),(validated-decoded).as_micros(),(start.elapsed()-validated).as_micros(),
+                self.live.mounted.len(),self.live.mounted.len(),self.bridge.routes.deadlines.len(),writes);
+        }
+        if let Some(reason)=&self.failure{return Err(reason.clone());}
+        Ok(true)
+    }
+    fn apply_tail(&mut self,scene:&mut Scene,body:&str)->Result<bool,String>{
+        let start=std::time::Instant::now();
+        if body.len()>64 || !self.live.style_edits.is_empty() || self.live.window_parent.is_some()
+            || self.live.window_id.is_some(){return Ok(false);}
+        let Ok((base,count))=serde_json::from_str::<(usize,usize)>(body) else{return Ok(false)};
+        let old=document();
+        let kept=base.min(count);
+        if base!=old.nodes.len() || count==base || kept<2 || count>65536 || base.abs_diff(count)>256{return Ok(false);}
+        let leaf=&old.nodes[kept-1];
+        if leaf.tag!="div" || leaf.source_tag!="div" || leaf.parent!=Some(0) || leaf.literal.is_some()
+            || leaf.switch.is_some() || !leaf.relations.is_empty()
+            || !leaf.style_owner.is_some_and(|i|i<kept-1){return Ok(false);}
+        let signature=|n:&rvui::Node|{
+            let mut value=serde_json::to_value(n).ok()?;
+            let b=value.get_mut("bindings")?.as_object_mut()?;
+            b.remove("byte");
+            if b.values().any(|x|!x.is_null() && x!=false && !x.as_array().is_some_and(Vec::is_empty)){return None;}
+            Some(value)
+        };
+        let Some(key)=signature(leaf) else{return Ok(false)};
+        if old.nodes[kept..].iter().any(|n|signature(n).as_ref()!=Some(&key)){return Ok(false);}
+        let mut next=(*old).clone();
+        next.nodes.resize(count,leaf.clone());
+        let mut tags=old.tags[..kept].to_vec();
+        tags.resize(count,old.tags[kept-1]);
+        next.tags=tags.into();
+        drop(old);
+        let doc=Arc::new(next);
+        let live=candidate(doc.clone(),Live::new);
+        self.commit_view(scene,doc,live,start,body.len()+1,true)?;
+        Ok(true)
+    }
     fn apply_update(&mut self, scene: &mut Scene, input: &str) -> Result<(), String> {
         if input.len() > 128 << 20 {
             return Err("View exceeds 128 MiB.".into());
@@ -153,6 +292,9 @@ impl WindowState {
             Ok((doc, live))
         })
         .map_err(|_| "Invalid view data or binding symbol budget exceeded".to_string())??;
+        self.commit_view(scene,doc,next,start,input.len(),false)
+    }
+    fn commit_view(&mut self,scene:&mut Scene,doc:Arc<Document>,next:Live,start:std::time::Instant,bytes:usize,tail:bool)->Result<(),String>{
         // Check the same slots, native bindings and layout in an isolated scene.
         // Keep both the old handles and the worker's old instances until it succeeds.
         let mut slots = Slots {
@@ -179,18 +321,7 @@ impl WindowState {
                         &slots,
                         (0..doc.kinds.len()).collect(),
                     )?;
-                    let [w, h] = scene.physical_size();
-                    let scale = scene.scale_factor();
-                    let mut probe = Scene::new(w, h, scale)
-                        .map_err(|e| WorkerError::Script(format!("Candidate scene: {e:?}")))?;
-                    probe.set_appearance(scene.appearance());
-                    Live::with_specs(next.specs.clone())
-                        .sync(&mut probe, &model)
-                        .map_err(WorkerError::Script)?;
-                    probe
-                        .render()
-                        .map_err(|e| WorkerError::Script(format!("Candidate render: {e:?}")))?;
-                    Ok(())
+                    Self::validate_view(scene,&mut Live::with_specs(next.specs.clone()),&model)
                 })
             })
             .inspect_err(|e| {
@@ -201,7 +332,17 @@ impl WindowState {
             .map_err(|e| e.to_string())?;
         let validated = start.elapsed();
         let old = document();
-        let mapping = template_mapping(&old, &doc);
+        let mapping = if tail {
+            // The compiler proved that the common prefix is unchanged and
+            // every unswitched root div has empty bindings. As in template_mapping,
+            // a changed sibling count invalidates that whole group and its children.
+            let mut retained=BTreeMap::new();
+            for (i,n) in old.nodes.iter().take(doc.nodes.len()).enumerate(){
+                if n.parent==Some(0) && n.tag=="div" && n.source_tag=="div" && n.switch.is_none(){continue;}
+                if n.parent.is_none_or(|p|retained.contains_key(&p)){retained.insert(i,i);}
+            }
+            retained
+        } else { template_mapping(&old, &doc) };
         *DOCUMENT.get().unwrap().write().unwrap() = doc;
         self.bridge.slots = RefCell::new(slots);
         // @surface_commit
@@ -220,7 +361,7 @@ impl WindowState {
             drop(old);
             eprintln!(
                 "watch bytes={} decode_us={} trial_us={} apply_us={} prior_refs={} reused={} mounted={} clocks={}",
-                input.len(),
+                bytes,
                 decoded.as_micros(),
                 (validated - decoded).as_micros(),
                 (start.elapsed() - validated).as_micros(),

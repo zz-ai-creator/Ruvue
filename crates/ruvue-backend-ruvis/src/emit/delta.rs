@@ -126,13 +126,170 @@ impl WatchFrame {
             size,
         }
     }
+    // Only replace string leaves of existing interpolation expressions.
+    // Reconstruct the candidate header from the accepted header and prove
+    // every field (including event routes and binding order) still matches.
+    fn text_changes(&self, old: &WatchState) -> Option<(Vec<u8>, usize)> {
+        if self.structure.runs != old.structure.runs || self.paints != old.paints {
+            return None;
+        }
+        old.structure
+            .header
+            .get("bridge")?
+            .get("plan")?
+            .get("slots")?;
+        let mut header = old.structure.header.clone();
+        let plan = &mut header["bridge"]["plan"];
+        if plan["sites"].as_array()?.len() != 1 {
+            return None;
+        }
+        let mut edits = Vec::new();
+        let next = &self.structure.header["bridge"]["plan"]["slots"];
+        for (i, slot) in plan["slots"].as_array_mut()?.iter_mut().enumerate() {
+            if slot["ty"] != "String"
+                || ["write", "each", "guard", "mount"]
+                    .iter()
+                    .any(|k| !slot[*k].is_null())
+            {
+                return None;
+            }
+            let Some(parts) = slot["expr"].get_mut("Text").and_then(|v| v.as_array_mut()) else {
+                continue;
+            };
+            for (j, part) in parts.iter_mut().enumerate() {
+                if part["Const"]["String"].is_string() {
+                    let text = next[i]["expr"]["Text"][j]["Const"]["String"].as_str()?;
+                    if part["Const"]["String"] != text {
+                        edits.push((i, j, text));
+                        part["Const"]["String"] = text.into();
+                    }
+                }
+            }
+        }
+        if edits.is_empty() || !same_header(&header, &self.structure.header) {
+            return None;
+        }
+        let mut size = old
+            .size
+            .checked_sub(serde_json::to_vec(&old.structure.header).ok()?.len())?
+            .checked_add(serde_json::to_vec(&header).ok()?.len())?;
+        // Byte positions are source diagnostics. Account for their exact
+        // encoded length without invalidating unchanged sibling bindings.
+        for (a, b) in old.links.iter().zip(&self.program.links) {
+            if a == b {
+                continue;
+            }
+            if a.byte == b.byte || a.image != b.image || a.background_image != b.background_image {
+                return None;
+            }
+            if *a
+                != (Link {
+                    byte: a.byte,
+                    ..Default::default()
+                })
+                || *b
+                    != (Link {
+                        byte: b.byte,
+                        ..Default::default()
+                    })
+            {
+                let mut before = serde_json::to_value(a).ok()?;
+                before["byte"] = b.byte.into();
+                if !same_header(&before, &serde_json::to_value(b).ok()?) {
+                    return None;
+                }
+            }
+            size = size
+                .checked_sub(a.byte.to_string().len())?
+                .checked_add(b.byte.to_string().len())?;
+        }
+        let mut bytes = vec![b'~'];
+        serde_json::to_writer(&mut bytes, &edits).ok()?;
+        (bytes.len() < size && bytes.len() - 1 <= 1 << 20).then_some((bytes, size))
+    }
+    // Grow/shrink the final run by reference. Require one retained source
+    // occurrence, identical parent and style owner, and no per-node behavior.
+    fn tail_changes(&self, old: &WatchState) -> Option<(Vec<u8>, usize)> {
+        let a = &old.links;
+        let b = &self.program.links;
+        let kept = a.len().min(b.len());
+        let (old_run, old_prefix) = old.structure.runs.split_last()?;
+        let (new_run, new_prefix) = self.structure.runs.split_last()?;
+        if kept < 2
+            || a.len().abs_diff(b.len()) > 256
+            || b.len() > 65536
+            || a[..kept] != b[..kept]
+            || old_prefix != new_prefix
+            || old_run.1 != new_run.1
+            || self.paints != old.paints
+            || !same_header(&old.structure.header, &self.structure.header)
+        {
+            return None;
+        }
+        // In this protocol every root-level div without a switch belongs
+        // to the same identity group. The host retires that entire group.
+        for (node, link) in self.program.ui.nodes.iter().zip(b) {
+            if node.parent == Some(0)
+                && node.source_tag == "div"
+                && node.primitive == "div"
+                && *link
+                    != (Link {
+                        byte: link.byte,
+                        ..Default::default()
+                    })
+            {
+                return None;
+            }
+        }
+        let mut row = serde_json::to_value(new_run.1.as_ref()).ok()?;
+        if row["parent"] != 0
+            || row["tag"] != "div"
+            || row["source_tag"] != "div"
+            || !row["literal"].is_null()
+            || !row["switch"].is_null()
+            || row["styleOwner"].as_u64()? >= (kept - 1) as u64
+            || !row["relations"].as_array()?.is_empty()
+        {
+            return None;
+        }
+        let longer = if a.len() > b.len() { a } else { b };
+        let mut size = old.size;
+        for (i, link) in longer.iter().enumerate().skip(kept - 1) {
+            if *link
+                != (Link {
+                    byte: link.byte,
+                    ..Default::default()
+                })
+            {
+                return None;
+            }
+            if i == kept - 1 {
+                continue;
+            }
+            row["bindings"] = serde_json::to_value(link).ok()?;
+            let len = serde_json::to_vec(&row).ok()?.len() + 1;
+            size = if a.len() > b.len() {
+                size.checked_sub(len)?
+            } else {
+                size.checked_add(len)?
+            };
+        }
+        let mut bytes = vec![b'+'];
+        serde_json::to_writer(&mut bytes, &(a.len(), b.len())).ok()?;
+        Some((bytes, size))
+    }
     /// None requires the original snapshot transaction. Empty means no wire change.
     pub fn changes(&self, old: &WatchState) -> Option<(Vec<u8>, usize)> {
-        if !Arc::ptr_eq(&old.structure, &self.structure) && *old.structure != *self.structure
-            || old.resources != self.program.ui.resources
-            || old.links != self.program.links
-            || old.paints.len() != self.paints.len()
-        {
+        if old.resources != self.program.ui.resources || old.paints.len() != self.paints.len() {
+            return None;
+        }
+        if old.links.len() != self.program.links.len() {
+            return self.tail_changes(old);
+        }
+        if !Arc::ptr_eq(&old.structure, &self.structure) && *old.structure != *self.structure {
+            return self.text_changes(old);
+        }
+        if old.links != self.program.links {
             return None;
         }
         let mut size = old.size;
@@ -373,6 +530,51 @@ mod tests {
             };
             state = Some(frame.accept(size));
             prior = next;
+        }
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn watch_template_deltas_preserve_exact_sizes_and_reject_mixed_changes() {
+        use std::fs;
+        let root = std::env::temp_dir().join(format!("watch-template-{}", std::process::id()));
+        fs::create_dir_all(&root).unwrap();
+        let path = root.join("App.rv");
+        let mut revision = WatchRevision::default();
+        let mut state = None;
+        for (word, n, expected) in [
+            ("9", 999, None),
+            ("10", 999, Some(b'~')),
+            ("中文 \"hi\"", 999, Some(b'~')),
+            ("中文 \"hi\"", 1000, Some(b'+')),
+            ("中文 \"hi\"", 999, Some(b'+')),
+            ("new", 998, None),
+        ] {
+            let siblings = r#"<div class="cold"/>"#.repeat(n);
+            fs::write(&path,format!(r#"<template><window><div class="hot">Revision {word} {{{{ state }}}}</div>{siblings}</window></template>
+<script lang="rust">type State=i32; fn init()->State{{0}}</script>
+<style>.cold{{width:4px;height:4px}}.hot{{width:200px;height:48px}}</style>"#)).unwrap();
+            let (p, mut next) = revision.compile(&path, None, Default::default()).unwrap();
+            let frame = p.watch_frame("software", &mut next).unwrap();
+            let count = &super::super::development::NODE_ENCODINGS;
+            count.with(|c| c.set(0));
+            let delta = state.as_ref().and_then(|s| frame.changes(s));
+            assert_eq!(delta.as_ref().map(|d| d.0[0]), expected);
+            let encoded = count.with(|c| c.replace(0));
+            let full = serde_json::to_vec(
+                &frame
+                    .program()
+                    .development_ir("software", "desktop")
+                    .unwrap(),
+            )
+            .unwrap();
+            assert_eq!(count.with(|c| c.get()), n + 3);
+            if let Some((_, size)) = delta {
+                assert_eq!(size, full.len());
+                assert_eq!(encoded, usize::from(expected == Some(b'+')));
+            }
+            state = Some(frame.accept(full.len()));
+            revision = next;
         }
         fs::remove_dir_all(root).unwrap();
     }

@@ -20,7 +20,7 @@ Run one command at a time. Wait for the first interactive frame. Change a label 
 | Edit | Behavior with a compatible development host |
 |---|---|
 | CSS | The first load sends a full view. Equivalent structure, bindings and resource references can allow a paint delta. Reordered shared slots, structural changes or a rejected delta require a full view. |
-| Template | Update the view. Stable identities and keys help preserve state. Removing an instance or changing its key can reset state. |
+| Template | A single root with read-only string slots can update constants inside text interpolations locally. A final run of identical unbound root-level divs can grow or shrink by reference. The host validates layout and rendering before committing. Other changes fall back to a full view. A changed count of indistinguishable siblings can reset the entire group. |
 | Rust, Cargo dependencies, host registry or engine | Restart explicitly. Cargo compiles and links as needed. For `ruvue::prepared!()` run `ruvue prepare` again first. |
 
 After a rejected update, fix the diagnostic and save again. The old view remains usable, but external I/O cannot be rolled back. Ordinary Cargo execution has no watcher. Set `RUVUE_WATCH_AUDIT=1` to inspect `snapshot` for full candidate construction and `bytes` for payload size. Sending a full view and recompiling Rust are independent operations.
