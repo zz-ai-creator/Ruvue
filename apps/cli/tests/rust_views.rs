@@ -1565,9 +1565,14 @@ fn native_list_viewport() {
     assert_eq!(row(0)["key"], row(15)["key"]);
     assert_ne!(fast[19]["frame"], fast[20]["frame"]);
     // Entering and leaving an automatic stacking context can reorder descendants.
-    for entry in &fast[19..=20] {
+    for i in 19..=20 {
+        let entry = &fast[i];
+        assert_eq!(all[i]["trace"]["collected"], 4005);
+        assert_eq!(all[i]["trace"]["culledRoots"], 0);
         assert!(entry["pixels"].as_u64().unwrap() > 0);
-        assert_eq!(entry["trace"]["collected"], 4005);
+        // Navigation retains the button path but skips one leaf per offscreen row.
+        assert_eq!(entry["trace"]["culledRoots"], 990);
+        assert_eq!(entry["trace"]["collected"], 4005 - 990);
     }
     // In a persistent opacity layer both transitions must remain paint-only.
     let app = fs::read_to_string(source.join("App.rv")).unwrap();
