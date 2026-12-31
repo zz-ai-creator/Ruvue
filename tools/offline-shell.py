@@ -9,6 +9,7 @@ from statistics import median
 import subprocess as sp
 import time
 
+from ruvis_snapshot import source_revision
 from offline_batch import batch, digest, encode, expected, require, run, thread_growth
 
 
@@ -118,7 +119,7 @@ def main():
     require(os.environ.get("RUVIS_PATH"), "Set RUVIS_PATH to a pinned checkout")
     report = dict(status="running", inputs=[], runs=[],
                   platform=run(["rustc", "-vV"])[0].decode(),
-                  renderer=run(["git","-C",os.environ["RUVIS_PATH"],"rev-parse","HEAD"])[0].decode().strip(),
+                  renderer=source_revision(Path(os.environ["RUVIS_PATH"])),
                   git=run(["git", "rev-parse", "HEAD"])[0].decode().strip(),
                   lock=digest(Path("Cargo.lock").read_bytes()), cli=digest(args.cli.read_bytes()))
     begin = time.perf_counter()
@@ -154,9 +155,10 @@ def main():
                 order = list(range(len(frames)))
                 if label == "reverse":
                     order.reverse()
-                elif label == "seed42":
-                    random.Random(42).shuffle(order)
-                replay([order[i % len(order)] for i in range(args.count)], label)
+                sequence = [order[i % len(order)] for i in range(args.count)]
+                if label == "seed42":
+                    random.Random(42).shuffle(sequence)
+                replay(sequence, label)
             fresh, warm = [], []
             order = list(range(len(frames))) * max(1, 12 // len(frames))
             for trial in range(3):
@@ -187,6 +189,7 @@ def main():
                     item.setdefault("drift", {})[k] = drift
                     require(drift <= {"threads": 1, "handles": 2, "private": 8 << 20,
                                       "rss": 12 << 20}[k], ("growth", k, series))
+        require(report["renderer"] == source_revision(Path(os.environ["RUVIS_PATH"])), "renderer changed")
         require(report["git"] == run(["git", "rev-parse", "HEAD"])[0].decode().strip(), "revision changed")
         report["status"] = "measured" if args.count >= 1000 else "smoke"
     except BaseException as error:

@@ -79,10 +79,35 @@ def check_plan(baseline, plan):
                 and re.fullmatch("[0-9a-f]{64}", digest), f"Missing or reduced CSS plan: {name}")
 
 
+def native_inventory(root):
+    cases = read(root / "tools/offline-cases.json")
+    rows = []
+    seen = set()
+    for source, scenario in cases:
+        paths = [(root / name).resolve(strict=True) for name in (source, scenario)]
+        require(all(p.is_relative_to(root.resolve()) for p in paths), "External native fixture")
+        entry, steps_file = paths
+        require(entry not in seen, f"Duplicate native entry: {source}")
+        seen.add(entry)
+        scripts = re.findall(r"<script\b[^>]*>", entry.read_text(encoding="utf8"), re.I)
+        require(len(scripts) == 1 and re.search(r"""\slang\s*=\s*(['"])rust\1""", scripts[0]),
+                f"Expected Rust component: {source}")
+        steps = read(steps_file)
+        require(isinstance(steps, list) and steps and all(isinstance(s, dict) and len(s)==1 for s in steps),
+                f"Invalid steps: {scenario}")
+        rows.append([source, scenario, steps])
+    payload = json.dumps(rows, sort_keys=True, separators=(",", ":")).encode()
+    return dict(cases=len(rows), steps=sum(len(row[2]) for row in rows),
+                digest=hashlib.sha256(payload).hexdigest())
+
+
 def preflight():
     import subprocess
 
     baseline = frozen_baseline()
+    native = native_inventory(ROOT)
+    require(native == baseline["native"], f"Native fixture inventory changed: {native}")
+    print(f"Checked {native['cases']} native cases and {native['steps']} steps")
     paths = subprocess.check_output(["git", "ls-files", "-z", "--", "apps", "crates", "examples", "tools"],
                                     cwd=ROOT).decode().split("\0")
     check_sources(baseline, (ROOT / name for name in paths if name))

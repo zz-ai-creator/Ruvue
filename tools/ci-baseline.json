@@ -2,6 +2,7 @@
   "source": "d52c0ccd8317449969efa12b678718d2dc413df4",
   "sourceRenderer": "70b9703af1ec490d441c1bbc689b34bb336a166e",
   "renderer": "sha256:9dbb86418457c832fefd6d32d86757d010a08ef30c89bd5b039642ba3d7bde32",
+  "native": {"cases": 82, "steps": 995, "digest": "b273bcc6eb39cb639cfd258537d0386210e8f4f809b4c891c80cf4c36cd525f0"},
   "seconds": 1497.179,
   "stages": [
     "format",
@@ -442,6 +443,7 @@
     "selectors::rejects_unsupported_queries": ["desktop", "workspace"],
     "shared_cache_and_scenarios": ["hosts"],
     "shared_host_and_invalidation": ["hosts"],
+    "repeated_native_mounts_release_timers_and_graphics_before_owner_reuse": ["desktop", "workspace"],
     "shutdown_waits_for_cleanup_without_invalidating_the_script_session_early": ["desktop", "workspace"],
     "sibling_edits_reuse_the_other_instances_and_their_routes": ["workspace"],
     "signed_outline_offsets_preserve_layout": ["desktop", "features", "workspace"],

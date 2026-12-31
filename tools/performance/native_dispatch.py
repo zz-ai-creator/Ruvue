@@ -4,6 +4,7 @@ import statistics
 import psutil
 from pathlib import Path
 import shutil
+import tempfile
 import subprocess
 import sys
 
@@ -19,9 +20,9 @@ def replace_once(text, marker, replacement):
 
 def build(result):
     data = json.loads(Path(result).read_text(encoding='utf-8-sig'))
-    if not data['ok'] or data['requiresVm']:
+    if not data['ok'] or data['requiresVm'] or data['engine'] != 'native' or data['hostCache']['profile'] != 'release':
         raise ValueError("expected successful native Counter scenario")
-    host = Path(data['executable']).parent
+    host = Path(data['executable']).resolve().parent
     OUT.mkdir(parents=True, exist_ok=True)
     source = (host / 'main.rs').read_text(encoding='utf8')
     start = source.index('fn binding_plan()')
@@ -39,7 +40,7 @@ def build(result):
     runtime = ROOT / 'crates/ruvue-runtime'
     # Instrument a private snapshot only. Never modify the source or the host cache.
     dst = OUT / 'runtime'
-    shutil.copytree(runtime / 'src', dst / 'src', dirs_exist_ok=True)
+    shutil.copytree(runtime / 'src', dst / 'src')
     cargo = (runtime / 'Cargo.toml').read_text(encoding='utf8')
     cargo = '\n'.join(line for line in cargo.splitlines() if '.workspace' not in line and line not in ('[lints]', 'workspace = true'))
     cargo = cargo.replace('[package]', '[package]\nversion="0.2.2"\nedition="2024"')
@@ -54,7 +55,7 @@ def build(result):
         path = dst / 'src' / filename
         text = path.read_text(encoding='utf8')
         if counter == 1:
-            text = replace_once(text, 'let values = loop {', 'let mut values = loop {')
+            text = replace_once(text, 'let values = self.evaluate(&plan.slots, &root, &[])?;', 'let mut values = self.evaluate(&plan.slots, &root, &[])?;')
             text = replace_once(text, 'for (i, v) in values.iter().enumerate() {',
                                 'for (i, v) in values.iter_mut().enumerate() {')
             text = replace_once(text, 'patch.entries.push((i, output(v.clone())?));', '''
@@ -78,7 +79,7 @@ def build(result):
     with (dst / 'src/lib.rs').open('a', encoding='utf8') as lib:
         lib.write('\npub mod probe;\n')
     shutil.copyfile(Path(__file__).with_name('native_probe.rs'), dst / 'src/probe.rs')
-    command = ['cargo', 'build', '--release', '--offline', '--target-dir', str(OUT / 'target'),
+    command = ['cargo', 'build', '--release', '--offline', '--target-dir', str(ROOT / 'target/native-dispatch/target'),
                '--message-format=json-render-diagnostics', '-p', 'ruvue-native-probe']
     result = subprocess.run(command, cwd=OUT, check=True, stdout=subprocess.PIPE, encoding='utf8')
     exe, = (Path(msg['executable']) for msg in map(json.loads, result.stdout.splitlines())
@@ -94,7 +95,8 @@ def sample(exe, mode, size, kind, phase):
             if child.stdout.readline().strip() != 'ready':
                 raise RuntimeError(f'{mode} failed during warmup')
             process = psutil.Process(child.pid)
-            before = process.memory_info().private
+            initial = process.memory_info()
+            before = getattr(initial, "private", initial.rss)
             print('go', file=child.stdin, flush=True)
             row = json.loads(child.stdout.readline())
             if child.stdout.readline().strip() != 'ready':
@@ -107,7 +109,7 @@ def sample(exe, mode, size, kind, phase):
             if child.poll() is None:
                 child.kill()
     return dict(row, mode=mode, size=size, kind=kind, phase=phase,
-                private=memory.private, peak=memory.peak_wset, before=before)
+                private=getattr(memory, "private", None), peak=getattr(memory, "peak_wset", None), before=before)
 
 
 def measure(exe):
@@ -117,8 +119,8 @@ def measure(exe):
         layout = kind == 'list'
         modes = (['frame', 'batch', 'split'] if layout else
                  ['worker', 'direct', 'worker-delta', 'direct-delta'])
-        for run in range(6 if layout else 5):
-            phase = 'count' if not layout and run == 4 else 'time'
+        for run in range(6 if layout else 7):
+            phase = 'count' if not layout and run == 6 else 'time'
             for mode in modes[run % len(modes):] + modes[:run % len(modes)]:
                 row = sample(exe, mode, size, kind, phase)
                 if phase == 'count':
@@ -140,10 +142,18 @@ def measure(exe):
             group = [r for r in rows if (r['mode'], r['size'], r['kind']) == (mode, size, kind)]
             times = [r for r in group if r['phase'] == 'time']
             ns = [statistics.median(r['ns'][i] for r in times) for i in range(3)]
-            mb = [round(statistics.median(r[k] for r in times)/2**20, 2) for k in ['private','peak']]
+            mb = [round(statistics.median(r[k] for r in times)/2**20, 2) if times[0][k] is not None else None for k in ['private','peak']]
             print(kind, size, mode, ns, mb, group[-1]['passes'], flush=True)
     (OUT / 'results.json').write_text(json.dumps(rows, indent=2), encoding='utf8')
 
 
 if __name__ == '__main__':
+    base = OUT
+    base.mkdir(parents=True, exist_ok=True)
+    if len(sys.argv) == 3:
+        OUT = Path(sys.argv[2]).resolve()
+        OUT.mkdir(parents=True, exist_ok=False)
+    else:
+        OUT = Path(tempfile.mkdtemp(prefix='run-', dir=base))
+    print(OUT, flush=True)
     measure(build(sys.argv[1]))
