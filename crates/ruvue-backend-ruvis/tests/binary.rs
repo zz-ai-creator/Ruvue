@@ -206,6 +206,8 @@ fn reject_stale_ir_and_short_or_foreign_prefixes() {
     assert!(binary::check_prefix(b"RVUI\x07\0\0\0").is_err());
     assert!(binary::check_prefix(b"RVUI\x08\0\0\0").is_err());
     assert!(binary::check_prefix(b"RVUI\x09\0\0\0").is_err());
+    assert!(binary::check_prefix(b"RVUI\x0a\0\0\0").is_err());
+    assert!(binary::check_prefix(b"RVUI\x0b\0\0\0").is_err());
     let mut view = binary::decode(&bytes).unwrap();
     view.version -= 1;
     assert!(binary::encode(view).unwrap_err().contains("rebuild"));
@@ -214,7 +216,7 @@ fn reject_stale_ir_and_short_or_foreign_prefixes() {
 #[test]
 fn indexed_rows_borrow_a_single_utf8_pool() {
     let bytes = example();
-    assert_eq!(&bytes[..8], b"RVUI\x0a\0\0\0");
+    assert_eq!(&bytes[..8], b"RVUI\x0c\0\0\0");
     let a = binary::Archive::open(&bytes).unwrap();
     let view = binary::decode(&bytes).unwrap();
     let unique: std::collections::BTreeSet<_> = (0..a.string_count())
