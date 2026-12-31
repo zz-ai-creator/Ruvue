@@ -28,7 +28,7 @@ struct State {
 fn init() -> State {
     State { rows: vec![Row { key: "Pad".into() }], status: "Ready".into(), ..Default::default() }
 }
-fn pad(host: &app::Host) -> app::WebElement {
+fn pad(host: &app::Host) -> web::Element {
     host.document().query_selector("button.pad").unwrap().unwrap()
 }
 fn shortcut(key: &str) -> Listener {

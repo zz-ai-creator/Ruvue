@@ -6,11 +6,11 @@
     },
     "ruvue": {
       "count": 13,
-      "sha256": "fad58f4401ca4d7536295615902b47ee738e1477bb433f17feb50450eb390117"
+      "sha256": "3c06b6a6a9a81aa8a47484bc4c01425f2b8c1ec35e4d6a6570481451db4a5b4e"
     },
     "ruvue-runtime": {
-      "count": 1080,
-      "sha256": "bf1cb3baa6f0f8724566b62459ffaefe89720a781aff5065b5201f1c3bad1c5a"
+      "count": 1092,
+      "sha256": "0ccf765da1fe8e59d84fb8e2f01602ca8c8182ccdf5fc787f7d6d0427421061c"
     },
     "ruvue-web": {
       "count": 83,

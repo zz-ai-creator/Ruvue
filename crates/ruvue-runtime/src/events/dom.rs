@@ -10,7 +10,7 @@ use std::{
 /// Names available to task-aware Rust templates. Explicit local names win.
 pub mod prelude {
     pub use super::CustomEvent;
-    pub use crate::app::{WebElement, WebError};
+    pub use crate::app::WebError;
     pub use crate::events::EventInit;
 }
 
@@ -59,7 +59,7 @@ impl Target {
     }
     /// Resolve a borrowed path or payload target during its synchronous listener.
     /// Never resolve a retained target against another dispatch's document.
-    pub fn as_element(&self) -> Option<crate::app::WebElement> {
+    pub fn as_element(&self) -> Option<crate::web::Element> {
         let instance = self.instance?;
         CURRENT.with(|slot| {
             let current = slot.borrow();

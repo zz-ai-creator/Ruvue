@@ -32,7 +32,7 @@ fn mounted_api_is_project_independent() {
     }
     assert_eq!(
         records["Element.querySelector"]["rust"],
-        "WebElement.query_selector"
+        "Element.query_selector"
     );
     assert_eq!(
         records["Element.getBoundingClientRect"]["forcesLayout"],

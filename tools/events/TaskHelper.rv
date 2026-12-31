@@ -20,14 +20,14 @@ impl State {
     self.log.push(if committed && self.selected && live.checked()==Some(true) && !node.indeterminate().unwrap_or(true) {'Y'} else {'?'});
     assert_eq!(e.event_phase(),2);
  }
- fn route(&mut self,ctx:&mut Tasks<Self>,node:&WebElement)->bool{
+ fn route(&mut self,ctx:&mut Tasks<Self>,node:&web::Element)->bool{
     self.delegate(node,ctx)
  }
- fn delegate(&mut self,node:&WebElement,ctx:&mut Tasks<Self>)->bool{
+ fn delegate(&mut self,node:&web::Element,ctx:&mut Tasks<Self>)->bool{
     assert_eq!(ctx.host().document().get_element_by_id("box").unwrap().id(),node.id());
     self.activate(node)
  }
- fn activate(&mut self,node:&WebElement)->bool{
+ fn activate(&mut self,node:&web::Element)->bool{
     node.click();
     self.selected
  }

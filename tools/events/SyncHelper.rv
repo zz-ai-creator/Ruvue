@@ -26,12 +26,12 @@ impl State {
             self.log.push(if result.unwrap() { 'R' } else { 'C' });
         }
     }
-    fn forward(&mut self, node: &WebElement, request: CustomEvent) -> Result<bool, WebError> {
+    fn forward(&mut self, node: &web::Element, request: CustomEvent) -> Result<bool, WebError> {
         let accepted = self.publish(node, request);
         assert!(self.log.ends_with('B') || self.log.ends_with('A'));
         accepted
     }
-    fn publish(&mut self, node: &WebElement, request: CustomEvent) -> Result<bool, WebError> {
+    fn publish(&mut self, node: &web::Element, request: CustomEvent) -> Result<bool, WebError> {
         let result = node.dispatch_event(request);
         assert_eq!(self.log, if result == Ok(false) { "STB" } else { "STBCTA" });
         result

@@ -24,7 +24,7 @@ pub enum GradientShape {
 }
 #[derive(Clone)]
 pub struct CanvasGradient {
-    target: WebElement,
+    target: Element,
     id: u32,
 }
 impl CanvasGradient {
@@ -88,7 +88,7 @@ impl CanvasBlob {
         url
     }
 }
-impl WebElement {
+impl Element {
     pub fn to_blob(&self, format: ImageFormat, quality: Option<f32>) -> Option<CanvasBlob> {
         if let WebValue::Blob(blob) = self.call(WebOp::ExportCanvas(format, quality, false)) {
             Some(blob)
@@ -216,14 +216,14 @@ mod blob_hex {
     }
 }
 
-pub struct CanvasRenderingContext2D(WebElement);
+pub struct CanvasRenderingContext2D(Element);
 
 /// Reusable window-local path. Geometry stays in the Ruvis path builder.
 pub struct Path2D {
     host: Host,
     id: u32,
 }
-impl WebWindow {
+impl Window {
     pub fn new_path_2d(&self) -> Option<Path2D> {
         let WebValue::Number(id) = self.0.invoke(0, WebOp::NewPath) else {
             return None;
@@ -292,7 +292,7 @@ impl CanvasRenderingContext2D {
     }
 }
 
-impl WebElement {
+impl Element {
     pub fn get_context_2d(&self) -> Option<CanvasRenderingContext2D> {
         self.test(WebOp::Context(None))
             .then(|| CanvasRenderingContext2D(self.clone()))
@@ -446,7 +446,7 @@ impl CanvasRenderingContext2D {
     /// Source is a mounted 2D canvas in this window.
     pub fn draw_image(
         &self,
-        source: &WebElement,
+        source: &Element,
         crop: Option<[f32; 4]>,
         at: [f32; 2],
         size: Option<[f32; 2]>,

@@ -10,7 +10,7 @@
 </template>
 <script lang="rust">
 struct Row { id: String }
-struct State { rows: Vec<Row>, pinned: Option<app::WebElement>, status: String }
+struct State { rows: Vec<Row>, pinned: Option<web::Element>, status: String }
 fn init() -> State {
     State { rows: vec![Row { id:"A".into() }, Row { id:"B".into() }], pinned:None, status:"Ready".into() }
 }

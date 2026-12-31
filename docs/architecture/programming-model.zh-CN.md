@@ -1,6 +1,8 @@
 # Ruvue 整体编程模型
 
-**架构决策已确定，公开路径尚未迁移。** 基线为 standard-api 的 bfb7b926。当前使用方法见[挂载 API](../web-api.zh-CN.md)和[原生宿主](../guide/native-host.zh-CN.md)，现状与迁移范围见[逐项盘点](api-inventory.zh-CN.md)。本决策不解除功能冻结。
+**首批引用与桌面命令已迁移。** 原始审计基线为 standard-api 的 bfb7b926。当前文档由 tasks.host().document() 获取，默认视图由 document.default_view() 获取。当前桌面窗口由 tasks.host().browser_window() 借用，仅接受标题与全屏请求，返回值只表示投递。关闭、显示器扩展字段和文档字体仍未开放。当前使用方法见[挂载 API](../web-api.zh-CN.md)和[原生宿主](../guide/native-host.zh-CN.md)，现状与迁移范围见[逐项盘点](api-inventory.zh-CN.md)。本决策不解除功能冻结。
+
+[标准归属、所有权与字体底座审计](display-scope-audit.zh-CN.md) 记录现有能力、验证证据和迁移前置条件。
 
 ## 三库共同边界：仅展示与必要交互
 
@@ -73,9 +75,9 @@ Web 和 Electron 决定术语、对象归属和可观察行为。Rust 方法、�
 
 | 当前来源 | 实际行为及风险 | 迁移决定 |
 |---|---|---|
-| [引用](../../crates/ruvue-runtime/src/app/references.rs) | `tasks.host().document()`、Document、WebElement、WebWindow 绑定 Host 和实例身份 | 公开 Document、Element、Window，复用原句柄。节点比较依据所属文档及实例，不凭 id 或样式相等 |
-| [宿主](../../crates/ruvue-runtime/src/app.rs) | `Host::window(op)` 提交 Window 命令，NativeContext 的 window 访问宿主资源 | 命令类型留内部。窗口访问和文档视图分离，禁止把命令布尔值当成执行成功 |
-| [监听器生成](../../crates/ruvue-compiler/src/rust/listener.rs) | 识别 WebElement 末段名称且生成固定 clone 路径，模板同步监听与订阅 drain 的时机不同 | 类型识别、生成路径和运行时派发一起切换。测试限定路径、同名业务类型、捕获和同步取消 |
+| [引用](../../crates/ruvue-runtime/src/app/references.rs) | `tasks.host().document()`、Document、Element、Window 绑定 Host 和实例身份 | 公开 Document、Element、Window，复用原句柄。节点比较依据所属文档及实例，不凭 id 或样式相等 |
+| [宿主](../../crates/ruvue-runtime/src/app.rs) | `Host::browser_window()` 借用当前窗口，NativeContext 的 window 访问宿主资源 | 命令类型留内部。窗口访问和文档视图分离，禁止把命令布尔值当成执行成功 |
+| [监听器生成](../../crates/ruvue-compiler/src/rust/listener.rs) | 按 web::Element 或完整限定路径识别参数，模板同步监听与订阅 drain 的时机不同 | 类型识别、生成路径和运行时派发一起切换。测试限定路径、同名业务类型、捕获和同步取消 |
 | [桌面句柄](../../crates/ruvue-runtime/src/app/windows.rs) 与 [宿主生成](../../crates/ruvue-backend-ruvis/src/emit/desktop.inc) | WindowLease、WindowInfo、WindowSnapshot、Monitor、OpenWindow 按同入口和独立 Worker 管理。latest 快照、异步消息和受限父子关系不能直接满足 Electron | 保持单一资源所有者。基于窗口身份验证权限及关闭状态，禁止把快照当同步系统查询 |
 | [CLI](../../apps/cli/src/web_api.rs) | 接口登记混合构造器、成员、观察扩展及原生操作。同步读取可能只取上次提交值 | 标准名、Rust 路径、可用性、数值单位、时序及验证证据分别登记 |
 | [事件契约](../events-standard.zh-CN.md) | 事件清单含多个接口与宿主触发条件 | 事件字段、来源、传播与默认动作逐项验证，事件名存在不代表所有控件均能触发 |
@@ -141,7 +143,7 @@ Electron 是桌面行为参照。以下是候选范围，当前桌面命令均�
 | 阶段 | 优先级与依赖 | 实施范围 | 通过条件 |
 |---|---|---|---|
 | M0 契约基线 | P0，起点 | CLI 和契约负责人逐项核对[盘点](api-inventory.zh-CN.md)，记录标准名、唯一 Rust 路径、对象、参数、返回、错误、单位、时序、平台和证据。固定 Web 规范快照与 Electron 参照版本 | 278 个查询键逐项有去向，含 274 个 partial 和 4 个 native。14 个宿主操作、17 个任务、16 个窗口命令、76 个事件分别核对。无遗漏、无同名冲突，不把原生扩展升级为标准能力 |
-| M1 Web 挂载与事件 | P0，M0 后 | runtime、编译器和门面同时迁移 `web::Document`、`Element`、`Window`、查询、引用、焦点及监听器。修正按 WebElement 末段名称识别的生成逻辑 | 两条交付路径验证同名业务类型、限定路径、无匹配与语法错误、同步取消、捕获与解绑。重挂载后旧句柄失效，双窗口互不串用文档 |
+| M1 Web 挂载与事件 | P0，M0 后 | runtime、编译器和门面同时迁移 `web::Document`、`Element`、`Window`、查询、引用、焦点及监听器。修正按 Element 末段名称识别的生成逻辑 | 两条交付路径验证同名业务类型、限定路径、无匹配与语法错误、同步取消、捕获与解绑。重挂载后旧句柄失效，双窗口互不串用文档 |
 | M2 Web 其余现有能力 | P0，M1 后 | 分批迁移几何、滚动、选区、控件、样式、计时、观察、动画、Canvas 与性能接口。优先映射表单选区与替换，隔离底层资源操作 | 对照迁移前的坐标、帧序、选区、回调、像素及错误。快照和异步队列继续标 partial。原有查询键的能力变化均有解释和证据 |
 | M3 Electron 桌面核心 | P0，M1 后可准备宿主测试，M2 后切换 | 先确定 `App` 就绪和 `BrowserWindow` 身份，再迁移标题、显示、焦点、尺寸、关闭，最后处理 `Screen`、`Display` 与 DPI。桌面命令枚举留内部 | 原生双窗口验证就绪顺序、关闭取消与重试、closed 仅一次、销毁后错误。混合 DPI、负原点、跨屏及热插拔与固定 Electron 行为记录对照。队列接受不能冒充执行完成 |
 | M4 双入口封版 | P0，M2 和 M3 后 | 统一检查导出、CLI、补全、文档、生成宿主及仓库内示例。清除已迁移的旧路径与过期夹具 | RVUI 与静态交付均通过。旧路径和 camelCase 方法别名编译失败。CSS、HTML、Vue 和事件字符串保持原文。既有用例无遗漏，P0、P1 缺陷清零 |

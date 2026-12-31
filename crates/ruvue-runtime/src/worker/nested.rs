@@ -12,7 +12,7 @@ pub struct ListenerDispatch<B> {
 }
 impl<B> ListenerDispatch<B> {
     pub fn custom(
-        node: &crate::app::WebElement,
+        node: &crate::web::Element,
         name: &str,
         detail: String,
         init: crate::events::EventInit,
@@ -32,19 +32,19 @@ impl<B> ListenerDispatch<B> {
         )
     }
 
-    pub(crate) fn click(node: &crate::app::WebElement) -> Result<Self> {
+    pub(crate) fn click(node: &crate::web::Element) -> Result<Self> {
         Self::after_click(node, |_, _| Ok(()))
     }
 
     pub(crate) fn after_click(
-        node: &crate::app::WebElement,
+        node: &crate::web::Element,
         resume: impl FnOnce(&mut B, std::result::Result<bool, crate::app::WebError>) -> Result<()>
         + 'static,
     ) -> Result<Self> {
         Self::new(node, WebOp::Click, Box::new(resume))
     }
 
-    fn new(node: &crate::app::WebElement, operation: WebOp, resume: Resume<B>) -> Result<Self> {
+    fn new(node: &crate::web::Element, operation: WebOp, resume: Resume<B>) -> Result<Self> {
         let (host, target) = node.listener_target();
         let identity = crate::events::dom::Event::current()?.identity();
         if !REPLY.with(|slot| {

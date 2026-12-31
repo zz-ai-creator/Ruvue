@@ -474,7 +474,7 @@ impl Drop for ReplyScope {
         REPLY.with(|r| r.replace(self.0.take()));
     }
 }
-pub(crate) fn listener_element(instance: u64, identity: u64) -> Option<crate::app::WebElement> {
+pub(crate) fn listener_element(instance: u64, identity: u64) -> Option<crate::web::Element> {
     REPLY.with(|slot| {
         slot.borrow()
             .as_ref()

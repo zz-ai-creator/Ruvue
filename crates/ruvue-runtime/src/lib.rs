@@ -30,6 +30,19 @@ impl std::fmt::Display for Error {
 impl std::error::Error for Error {}
 pub type Result<T> = std::result::Result<T, Error>;
 pub mod app;
+/// Window-local document references. Only explicitly reviewed Lite members are supported.
+pub mod web {
+    pub use crate::app::references::{
+        CanvasRenderingContext2D, Document, DomMatrix, DomPoint, DomRect, Element, ImageData,
+        Path2D, ScrollAlignment, ScrollBehavior, ScrollIntoViewOptions, ScrollOptions,
+        SelectionDirection, TextMetrics, UnsupportedSelector, WebError, Window,
+    };
+    pub use crate::events::{AbortController, AbortSignal, DomException};
+}
+/// Desktop presentation and necessary interaction.
+pub mod electron {
+    pub use crate::app::browser::BrowserWindow;
+}
 mod host;
 pub use host::{HostSession, UiHost};
 pub use ruvue_view as view;

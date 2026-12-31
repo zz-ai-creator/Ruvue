@@ -4,7 +4,7 @@ struct State {
     shown:bool,
     log:String,
     visits:i32,
-    saved:Option<ruvue_runtime::app::WebElement>,
+    saved:Option<ruvue_runtime::web::Element>,
 }
 impl State {
     fn toggle(&mut self, tasks:&mut Tasks<Self>){

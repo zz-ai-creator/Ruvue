@@ -247,7 +247,7 @@ impl LayoutSubscription {
     }
 }
 pub struct LayoutObserver {
-    target: WebElement,
+    target: Element,
     id: u32,
 }
 impl LayoutObserver {
@@ -288,7 +288,7 @@ pub struct AnimationOptions {
     pub fill: AnimationFill,
 }
 pub struct WebAnimation {
-    target: WebElement,
+    target: Element,
     id: u32,
 }
 impl Drop for WebAnimation {
@@ -337,7 +337,7 @@ impl WebAnimation {
         self.target.test(WebOp::CancelAnimation(self.id))
     }
 }
-impl WebElement {
+impl Element {
     pub fn observe_intersection(
         &self,
         root: Option<&Self>,

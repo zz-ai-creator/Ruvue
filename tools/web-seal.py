@@ -70,7 +70,7 @@ contracts = json.loads(run(cli, "api", "--json", stdout=subprocess.PIPE).stdout)
 fields = ("kind", "name", "owner", "rust", "timing", "level")
 surface = {k: [entry[field] for field in fields] for k, entry in contracts.items()}
 payload = json.dumps(surface, sort_keys=True, separators=(",", ":")).encode()
-if hashlib.sha256(payload).hexdigest() != "408c3f9f2e7e9c567d8ee1a3fa0f8941279763e1e60510d9d1841300fb8f4306":
+if hashlib.sha256(payload).hexdigest() != "1c24a08d3fe879c3461a83abd7d7a2debdb7306f7b7599ae7f21764a76bb3705":
     raise SystemExit("Native API contract drift. Review signatures, support and timing before updating.")
 if args.core or os.getenv("RUVUE_PART") != "web" or not os.getenv("GITHUB_ACTIONS"):
     from web_workspace import check

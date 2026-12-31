@@ -68,13 +68,13 @@ pub struct Document(Host);
 /// The former three-argument call must fail in ordinary Rust code.
 ///
 /// ```compile_fail,E0599
-/// use ruvue_runtime::app::WebElement;
-/// fn legacy(port: &WebElement) {
+/// use ruvue_runtime::web::Element;
+/// fn legacy(port: &Element) {
 ///     port.dispatch_event("notify", String::from("detail"), true);
 /// }
 /// ```
 #[derive(Clone)]
-pub struct WebElement {
+pub struct Element {
     host: Host,
     instance: u64,
 }
@@ -82,13 +82,13 @@ impl Host {
     pub fn document(&self) -> Document {
         Document(self.clone())
     }
-    pub(crate) fn node(&self, instance: u64) -> WebElement {
-        WebElement {
+    pub(crate) fn node(&self, instance: u64) -> Element {
+        Element {
             host: self.clone(),
             instance,
         }
     }
-    fn find(&self, root: u64, op: WebOp) -> Result<Vec<WebElement>, UnsupportedSelector> {
+    fn find(&self, root: u64, op: WebOp) -> Result<Vec<Element>, UnsupportedSelector> {
         match self.invoke(root, op) {
             WebValue::Nodes(ids) => Ok(ids.into_iter().map(|id| self.node(id)).collect()),
             WebValue::InvalidSelector => Err(UnsupportedSelector),
@@ -124,24 +124,24 @@ impl ScrollOptions {
 }
 
 impl Document {
-    pub fn get_element_by_id(&self, id: &str) -> Option<WebElement> {
+    pub fn get_element_by_id(&self, id: &str) -> Option<Element> {
         self.0.find(0, WebOp::ById(id.into())).ok()?.pop()
     }
     /// The document root while its native window is in confirmed fullscreen.
-    pub fn fullscreen_element(&self) -> Option<WebElement> {
+    pub fn fullscreen_element(&self) -> Option<Element> {
         self.0.fullscreen_instance().map(|id| self.0.node(id))
     }
-    pub fn active_element(&self) -> Option<WebElement> {
+    pub fn active_element(&self) -> Option<Element> {
         self.0.find(0, WebOp::Active).ok()?.pop()
     }
-    pub fn query_selector(&self, s: &str) -> Result<Option<WebElement>, UnsupportedSelector> {
+    pub fn query_selector(&self, s: &str) -> Result<Option<Element>, UnsupportedSelector> {
         Ok(self.0.find(0, WebOp::First(s.into()))?.pop())
     }
-    pub fn query_selector_all(&self, s: &str) -> Result<Vec<WebElement>, UnsupportedSelector> {
+    pub fn query_selector_all(&self, s: &str) -> Result<Vec<Element>, UnsupportedSelector> {
         self.0.find(0, WebOp::All(s.into()))
     }
 }
-impl WebElement {
+impl Element {
     pub(crate) fn listener_target(&self) -> (&Host, u64) {
         (&self.host, self.instance)
     }

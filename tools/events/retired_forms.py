@@ -60,7 +60,7 @@ def main():
             ), encoding="utf-8")
             check(cli, current, args.renderer)
             check(cli, old, args.renderer, (
-                "RV9002", "E0599 no method named `dispatch_event` found for struct `WebElement` in the current scope",
+                "RV9002", "E0599 no method named `dispatch_event` found for struct `Element` in the current scope",
                 "node.dispatch_event("))
         else:
             current = ROOT / "tools/m35/Keyboard.rv"

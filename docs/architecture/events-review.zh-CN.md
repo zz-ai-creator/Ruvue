@@ -149,7 +149,7 @@ let accepted = port.dispatch_event(event);
 
 [SyncHelper](../../tools/events/SyncHelper.rv) 与 SyncImplicit 使用同一份操作序列。调用者把元素引用与事件传给两层固有方法，内层派发返回后两层都要读到已执行的目标与冒泡监听结果。含同步派发的辅助方法与调用链只能从可恢复的监听帧进入。普通 click 辅助方法仍保留原入口。
 
-[SyncRemount](../../tools/events/SyncRemount.rv) 在相同字符串 ID 下两次卸载并重建元素。旧 WebElement 保存的是原挂载实例的编号。访问失效实例时同步派发返回 Err(WebError::Disconnected)，恢复调用者后仍可向新实例派发。若调用者自身已卸载，恢复前须验证原 Tasks 所有者的身份，禁止把续调转交新实例。
+[SyncRemount](../../tools/events/SyncRemount.rv) 在相同字符串 ID 下两次卸载并重建元素。旧 Element 保存的是原挂载实例的编号。访问失效实例时同步派发返回 Err(WebError::Disconnected)，恢复调用者后仍可向新实例派发。若调用者自身已卸载，恢复前须验证原 Tasks 所有者的身份，禁止把续调转交新实例。
 
 这个错误反映原生宿主的句柄生命周期。浏览器中仍被引用的脱树 DOM 节点可以执行自身监听器，事件不会经已经脱离的父级传播。应分别记录两种结果，并检查两者都不会将旧事件转给同 ID 新实例。
 
@@ -159,6 +159,6 @@ let accepted = port.dispatch_event(event);
 
 ### 移除旧入口时的反例
 
-七参数键盘方法监听器在模板检查时即失败。迁移到一个 KeyboardEvent，或使用显式调用选择字段。对于接收任意 Rust 表达式的方法体，快速检查无法证明旧 WebElement 三参数派发已经移除。验收时还要执行完整 Rust 检查，单独保留三参数调用，确认唯一错误为 WebElement 找不到 dispatch_event 的 E0599，避免由无关导入错误造成假通过。另用一个 CustomEvent 的模板调用和 Tasks 回调作正向对照。普通 Rust 库代码不能调用模板编译器专用的同步表达式。
+七参数键盘方法监听器在模板检查时即失败。迁移到一个 KeyboardEvent，或使用显式调用选择字段。对于接收任意 Rust 表达式的方法体，快速检查无法证明旧 Element 三参数派发已经移除。验收时还要执行完整 Rust 检查，单独保留三参数调用，确认唯一错误为 Element 找不到 dispatch_event 的 E0599，避免由无关导入错误造成假通过。另用一个 CustomEvent 的模板调用和 Tasks 回调作正向对照。普通 Rust 库代码不能调用模板编译器专用的同步表达式。
 
 ### 监听器内再次派发

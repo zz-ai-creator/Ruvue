@@ -13,10 +13,10 @@ pub struct WebEnvironment {
     pub hidden: Option<bool>,
     pub scale: f64,
 }
-pub struct HtmlCollection(WebElement);
-pub struct DomTokenList(WebElement);
+pub struct HtmlCollection(Element);
+pub struct DomTokenList(Element);
 impl HtmlCollection {
-    pub fn iter(&self) -> std::vec::IntoIter<WebElement> {
+    pub fn iter(&self) -> std::vec::IntoIter<Element> {
         self.0
             .host
             .find(self.0.instance, WebOp::Children)
@@ -33,7 +33,7 @@ impl HtmlCollection {
     pub fn is_empty(&self) -> bool {
         self.len() == 0
     }
-    pub fn named_item(&self, name: &str) -> Option<WebElement> {
+    pub fn named_item(&self, name: &str) -> Option<Element> {
         if name.is_empty() {
             return None;
         }
@@ -43,7 +43,7 @@ impl HtmlCollection {
             .ok()?
             .pop()
     }
-    pub fn item(&self, index: usize) -> Option<WebElement> {
+    pub fn item(&self, index: usize) -> Option<Element> {
         self.0
             .host
             .find(self.0.instance, WebOp::ChildAt(index))
@@ -75,7 +75,7 @@ impl DomTokenList {
         self.iter().any(|s| s == name)
     }
 }
-impl WebElement {
+impl Element {
     pub fn set_pointer_capture(&self, id: i32) -> bool {
         self.test(WebOp::SetPointerCapture(id))
     }
@@ -267,10 +267,10 @@ impl WebElement {
     }
 }
 #[derive(Clone)]
-pub struct WebWindow(pub(super) Host);
+pub struct Window(pub(super) Host);
 impl Document {
-    pub fn default_view(&self) -> WebWindow {
-        WebWindow(self.0.clone())
+    pub fn default_view(&self) -> Window {
+        Window(self.0.clone())
     }
     pub fn has_focus(&self) -> Option<bool> {
         Some(self.0.web_environment()?.focused)
@@ -307,7 +307,7 @@ impl Host {
         self.0.lock().unwrap().origin.elapsed_at(t)
     }
 }
-impl WebWindow {
+impl Window {
     pub(super) fn host(&self) -> &Host {
         &self.0
     }

@@ -144,13 +144,18 @@ fn generated_signatures_match_rust() {
         }
     }
     for (k, v) in index {
-        if k.starts_with("ScrollOptions::")
+        if k.starts_with("BrowserWindow::")
+            || k.starts_with("ScrollOptions::")
             || k.starts_with("ScrollIntoViewOptions::")
             || v.get("variants").is_some()
         {
             selected.insert(k, v);
         }
     }
+    selected.insert(
+        "BrowserWindow::MAX_TITLE_BYTES".into(),
+        json!(ruvue_runtime::electron::BrowserWindow::MAX_TITLE_BYTES),
+    );
     use ruvue_runtime::app::{ScrollIntoViewOptions, ScrollOptions};
     let a = ScrollOptions::default();
     let b = ScrollIntoViewOptions::default();
@@ -205,7 +210,30 @@ fn deny_unreleased_unknown_and_unreviewed_calls() {
     let all = api(&["native"], true);
     let base = api(&[], true);
     assert_eq!(base["liteContract"], all["liteContract"]);
-    assert_eq!(base["liteContract"]["allowedMembers"], json!([]));
+    assert_eq!(
+        base["liteContract"]["allowedMembers"]
+            .as_array()
+            .unwrap()
+            .len(),
+        14
+    );
+    for member in base["liteContract"]["allowedMembers"].as_array().unwrap() {
+        let result = api(&[member.as_str().unwrap()], true);
+        assert_eq!(result["nativeBinding"]["reviewed"], true);
+    }
+    for (key, args) in [
+        ("web.Document.getElementById", r#"["root"]"#),
+        ("electron.BrowserWindow.setTitle", r#"["Demo"]"#),
+        ("electron.BrowserWindow.setFullScreen", "[false]"),
+    ] {
+        assert_eq!(api(&[key, "--arguments", args], true)["decision"], "allow");
+    }
+    for bad in [r#"["\u0000"]"#, "[42]"] {
+        api(
+            &["electron.BrowserWindow.setTitle", "--arguments", bad],
+            false,
+        );
+    }
     assert_eq!(
         all["members"].as_object().unwrap().len(),
         base["contracts"].as_object().unwrap().len()

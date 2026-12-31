@@ -242,7 +242,7 @@ impl Host {
     }
 }
 pub struct Subscription {
-    element: WebElement,
+    element: Element,
     id: u64,
 }
 impl Subscription {
@@ -262,7 +262,7 @@ impl Drop for Subscription {
         self.detach();
     }
 }
-impl WebElement {
+impl Element {
     pub fn add_event_listener(&self, kind: Kind, options: Options) -> Option<Subscription> {
         let id = self.host.next_subscription();
         self.test(WebOp::Subscribe(

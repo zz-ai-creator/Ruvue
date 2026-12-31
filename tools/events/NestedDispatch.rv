@@ -7,7 +7,7 @@
 </window></template>
 <script lang="rust">
 #[derive(Default)]
-struct State { log:String, hidden:bool, saved:Option<WebElement> }
+struct State { log:String, hidden:bool, saved:Option<web::Element> }
 impl State {
  fn toggle(&mut self,tasks:&mut Tasks<Self>){
     if !self.hidden {self.saved=tasks.host().document().get_element_by_id("port");}

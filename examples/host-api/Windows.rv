@@ -18,10 +18,10 @@
   </window>
 </template>
 <script lang="rust">
-use app::{Host, OpenWindow, Window, WindowEvent};
+use app::{Host, OpenWindow, WindowEvent};
 struct State { count: i32, peer: String }
 fn init() -> State { State { count: 0, peer: String::new() } }
-fn title(h: &Host, text: String) { h.window(Window::Title(text)); }
+fn title(h: &Host, text: String) { h.browser_window().set_title(text); }
 impl State {
     fn observe(&mut self, tasks: &mut Tasks<Self>) {
         let h = tasks.host();
@@ -81,7 +81,7 @@ impl State {
         self.count += 1;
         title(tasks.host(), format!("Count {}", self.count));
     }
-    fn resize(&mut self, tasks: &mut Tasks<Self>) { tasks.host().window(Window::Resize([480,480])); }
-    fn close(&mut self, tasks: &mut Tasks<Self>) { tasks.host().window(Window::Close); }
+    fn resize(&mut self, tasks: &mut Tasks<Self>) { tasks.host().resize_physical([480,480]); }
+    fn close(&mut self, tasks: &mut Tasks<Self>) { tasks.host().force_close(); }
 }
 </script>

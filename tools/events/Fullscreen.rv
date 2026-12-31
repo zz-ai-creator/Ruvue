@@ -3,7 +3,7 @@
 struct State { log: String }
 impl State {
     fn enter(&mut self, tasks: &mut Tasks<Self>) {
-        tasks.host().window(app::Window::Fullscreen(true));
+        tasks.host().browser_window().set_full_screen(true);
     }
     fn changed(&mut self) { self.log.push('C'); }
     fn rejected(&mut self, e: Event) {

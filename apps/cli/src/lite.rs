@@ -26,6 +26,14 @@ pub(super) fn enum_names(name: &str) -> Value {
 
 fn semantics(key: &str) -> Option<Value> {
     let (effect, errors) = match key {
+        "BrowserWindow.setTitle" => (
+            "submit a title for the current window",
+            "false on NUL, exceeding maxBytes in UTF-8 or rejected dispatch",
+        ),
+        "BrowserWindow.setFullScreen" => (
+            "request full screen for the current window",
+            "false on rejected dispatch; true does not confirm OS state",
+        ),
         "Document.getElementById" => (
             "first mounted match in document order",
             "None on no match or unavailable host",
@@ -85,6 +93,10 @@ fn describe_parameter(p: &mut Value, key: &str) {
         }
         "ScrollBehavior" | "ScrollAlignment" | "SelectionDirection" => {
             p["allowed"] = RUST[&ty]["variants"].clone();
+        }
+        "String" if key == "BrowserWindow.setTitle" => {
+            p["maxBytes"] = RUST["BrowserWindow::MAX_TITLE_BYTES"].clone();
+            p["nul"] = false.into();
         }
         "&str"
             if matches!(
@@ -157,6 +169,10 @@ fn validate(p: &Value, v: &Value, path: &str) -> std::result::Result<(), String>
         return Ok(());
     }
     let valid = match ty {
+        "String" => v.as_str().is_some_and(|s| {
+            p["maxBytes"].as_u64().is_some_and(|m| s.len() as u64 <= m) && !s.contains('\0')
+        }),
+        "bool" => v.is_boolean(),
         "&str" => v
             .as_str()
             .is_some_and(|s| p.get("syntax").is_none() || ruvue_web::Selector::parse(s).is_ok()),
@@ -283,7 +299,16 @@ pub(super) fn query(name: Option<&str>, args: Option<&str>, api: &Value) -> Resu
         out["auditStatus"] = meta[2].clone();
         out["member"] = key.as_str().into();
         reject = "unreleased or excluded member";
-        if !desktop && let Ok(record) = web_api::lookup(Some(key), api) {
+        let record = if desktop {
+            match key.as_str() {
+                "BrowserWindow.setTitle" => Some("BrowserWindow::set_title"),
+                "BrowserWindow.setFullScreen" => Some("BrowserWindow::set_full_screen"),
+                _ => None,
+            }.map(|binding| json!({"rust":binding,"level":"partial","timing":"dispatch only, OS completion not confirmed"}))
+        } else {
+            web_api::lookup(Some(key), api).ok()
+        };
+        if let Some(record) = record {
             let desc = native(key, &record);
             let sig = &desc["overloads"][0];
             if path != key {
@@ -307,7 +332,12 @@ pub(super) fn query(name: Option<&str>, args: Option<&str>, api: &Value) -> Resu
                 }
             }
             out["nativeBinding"] = desc.clone();
-            if profile == "native" && desc["reviewed"] == true {
+            let declared = policy()["profiles"][format!("ruvue::{profile}")]["released"] == true
+                && policy()["allowedMembers"]
+                    .as_array()
+                    .unwrap()
+                    .contains(&json!(format!("{profile}.{key}")));
+            if (profile == "native" || declared) && desc["reviewed"] == true {
                 if let Some(args) = args {
                     match check(sig, args) {
                         Ok(()) => {

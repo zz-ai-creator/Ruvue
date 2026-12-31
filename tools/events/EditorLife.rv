@@ -1,7 +1,7 @@
 <script lang="rust">
 #[derive(Default)]
 struct State {
-    shown:bool, visits:i32, model:String, saved:Option<ruvue_runtime::app::WebElement>,
+    shown:bool, visits:i32, model:String, saved:Option<ruvue_runtime::web::Element>,
     log:String, checked:String,
 }
 fn init()->State {State{model:"initial".into(),shown:true,..Default::default()}}

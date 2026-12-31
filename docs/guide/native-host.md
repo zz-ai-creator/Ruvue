@@ -28,7 +28,7 @@ fn init() -> State { State { note: "A🙂B".into(), status: "Ready".into() } }
 impl State {
     fn edit(&mut self, tasks: &mut Tasks<Self>) {
         let host = tasks.host();
-        host.window(app::Window::Title(format!("Notes on {}", app::PLATFORM)));
+        host.browser_window().set_title(format!("Notes on {}", app::PLATFORM));
         if let Some(note)=host.document().get_element_by_id("note") {
             note.focus();
             note.set_selection_range(1,3,app::SelectionDirection::Backward);

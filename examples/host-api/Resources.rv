@@ -17,7 +17,7 @@
 <script lang="rust">
 use app::{Animation, Draw, Keyframe, Motion, Paint, Reply};
 struct Row { id: String }
-struct State { rows: Vec<Row>, status: String, original: Option<app::WebElement>, frame: u64, hit: u64 }
+struct State { rows: Vec<Row>, status: String, original: Option<web::Element>, frame: u64, hit: u64 }
 fn init() -> State {
     State { rows: vec![Row { id:"a".into() }], status:"Ready".into(), original:None, frame:0, hit:0 }
 }

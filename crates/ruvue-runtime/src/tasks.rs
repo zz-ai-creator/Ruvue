@@ -420,7 +420,7 @@ impl<S> Tasks<S> {
     /// Successful completion does not indicate whether the click was canceled.
     pub fn click(
         &mut self,
-        node: &crate::app::WebElement,
+        node: &crate::web::Element,
         apply: impl FnOnce(&mut S, Result<(), crate::app::WebError>) + 'static,
     ) -> crate::Result<()>
     where
@@ -444,7 +444,7 @@ impl<S> Tasks<S> {
     /// the same event, with a fresh state borrow and dispatchEvent's result.
     pub fn dispatch_event(
         &mut self,
-        node: &crate::app::WebElement,
+        node: &crate::web::Element,
         name: &str,
         detail: String,
         init: crate::events::EventInit,

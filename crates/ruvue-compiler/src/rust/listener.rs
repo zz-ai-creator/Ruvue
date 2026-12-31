@@ -163,7 +163,16 @@ fn helper_nodes(f: &syn::ImplItemFn) -> Option<Vec<(syn::Ident, Origin)>> {
             ty => ty,
         };
         if let Type::Path(path) = ty
-            && path.path.segments.last()?.ident == "WebElement"
+            && path.qself.is_none()
+            && {
+                let mut ids = path.path.segments.iter().rev().map(|s| &s.ident);
+                ids.next()? == "Element"
+                    && ids.next().is_some_and(|i| i == "web")
+                    && ids
+                        .next()
+                        .is_none_or(|i| i == "ruvue" || i == "ruvue_runtime")
+                    && ids.next().is_none()
+            }
         {
             let Pat::Ident(id) = &*t.pat else { return None };
             nodes.push((id.ident.clone(), Origin::Node));
@@ -653,7 +662,7 @@ impl VisitMut for Lower<'_> {
             let event = &c.args[0];
             let tasks = &self.tasks;
             *e = syn::parse_quote!({
-                let __rv_target = super::ruvue_runtime::app::WebElement::clone(&(#target));
+                let __rv_target = super::ruvue_runtime::web::Element::clone(&(#target));
                 let __rv_event = #event;
                 let __rv_outcome = __rv_frame.dispatch_event(__rv_target, __rv_event).await;
                 (__rv_state, #tasks) = __rv_frame.parts();
@@ -677,7 +686,7 @@ impl VisitMut for Lower<'_> {
             *e = syn::parse_quote!({
                 // Evaluate the receiver once while State and Tasks are still
                 // borrowed. Only the owned element crosses the suspension.
-                let __rv_target=super::ruvue_runtime::app::WebElement::clone(&(#name));
+                let __rv_target=super::ruvue_runtime::web::Element::clone(&(#name));
                 __rv_frame.click(__rv_target).await;
                 (__rv_state,#tasks)=__rv_frame.parts();
                 let _=(&__rv_state, &#tasks);
@@ -903,18 +912,37 @@ mod tests {
         assert_eq!(lowered.matches("__rv_frame . click").count(), 1);
     }
     #[test]
+    fn helper_elements_require_the_web_module() {
+        let f: syn::ImplItemFn = syn::parse_quote!(
+            fn run(
+                &self,
+                a: &web::Element,
+                b: &ruvue::web::Element,
+                c: &business::Element,
+                d: &business::web::Element,
+                e: &Element,
+            ) {
+            }
+        );
+        let nodes = super::helper_nodes(&f).unwrap();
+        assert_eq!(
+            nodes.iter().map(|n| n.0.to_string()).collect::<Vec<_>>(),
+            ["a", "b"]
+        );
+    }
+    #[test]
     fn custom_dispatch_replaces_only_listener_dependent_helpers() {
         let src = r#"
         struct State { value: bool }
         impl State {
-            fn send(&mut self, node: &WebElement, payload: CustomEvent) {
+            fn send(&mut self, node: &web::Element, payload: CustomEvent) {
                 let sent = node.dispatch_event(payload);
                 self.value = sent.unwrap();
             }
-            fn forward(&mut self, node: &WebElement, payload: CustomEvent) {
+            fn forward(&mut self, node: &web::Element, payload: CustomEvent) {
                 self.send(node, payload);
             }
-            fn ordinary(&mut self, node: &WebElement) { node.click(); }
+            fn ordinary(&mut self, node: &web::Element) { node.click(); }
             fn go(&mut self, event: Event) {
                 let n = event.target().as_element().unwrap();
                 self.forward(&n, CustomEvent::new("notify", String::new(), EventInit::default()));

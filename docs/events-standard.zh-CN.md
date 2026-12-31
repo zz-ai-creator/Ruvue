@@ -169,7 +169,7 @@ DOM 的同步派发契约要求调用返回前完成监听器和取消判断。�
   `tasks.dispatch_event(&node, name, detail, init, |state, result| { ... })`。
   同一次监听登记的多条 Tasks 请求在进入内层监听前整批取出，避免内层误领外层的后续请求。
 - 宿主释放本次组件可变借用后才依次处理嵌套请求。`tools/events/CustomPort.rv` 的发送方先写入 S 和 E，再出现接收方的 1、B1、2、3、B3。第二次发送关闭冒泡。这个用例验证顺序、目标和无重入，不计为同步派发达标。
-- `WebElement::click()` 返回 `()`。Rust 活监听器提交的点击与自定义事件共用本次派发的队列。
+- `Element::click()` 返回 `()`。Rust 活监听器提交的点击与自定义事件共用本次派发的队列。
   [ClickOrder](../tools/events/ClickOrder.rv) 与 [Chrome 对照](../tools/events/target_browser.py) 验证交错提交的顺序。
   取消首次点击时复选框恢复原值，下一条自定义事件读取未选中。第二次点击依次触发 input、change，
   然后下一条自定义事件读取已选中。点击监听中对同一元素的递归点击无效，焦点保持不变。
@@ -193,9 +193,9 @@ DOM 的同步派发契约要求调用返回前完成监听器和取消判断。�
   编译器让 Rust 状态机保留控制流。每次暂停都把 State 和 Tasks 交还原实例，由原派发内核执行激活。
   恢复前核对挂载身份，卸载或同键重挂不会把旧监听器接到新实例。
   [参数快照](../tools/events/ContextClickChild.rv) 在进入监听器时复制签名中声明的 Props、Inject、Models 和 Refs 字段。
-  点击后的节点状态通过实时 WebElement 读取。组件引用仍保留本次调用入口的快照。
+  点击后的节点状态通过实时 Element 读取。组件引用仍保留本次调用入口的快照。
   CLI 通过 `eventContract.standardListener.rust.nestedClick` 列出适用条件和未识别调用的处理方式。
-  [HelperClick](../tools/events/HelperClick.rv) 将已识别的元素传给 State 固有方法的 `&WebElement` 参数。
+  [HelperClick](../tools/events/HelperClick.rv) 将已识别的元素传给 State 固有方法的 `&Element` 参数。
   该方法调用 `node.click()` 后立即读取 `self.selected`。第一次取消后读到 false，第二次提交后读到 true。
   [TaskHelper](../tools/events/TaskHelper.rv) 还覆盖辅助方法之间传递同一 `&mut Tasks<Self>` 的情形。
   [CurrentClick](../tools/events/CurrentClick.rv) 从 `current_target()` 取得当前监听目标，

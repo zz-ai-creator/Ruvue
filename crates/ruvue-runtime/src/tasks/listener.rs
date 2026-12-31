@@ -4,9 +4,9 @@
 use super::Tasks;
 use crate::{
     Error, ListenerDispatch, Result,
-    app::{WebElement, WebError},
     events::dom::CustomEvent,
     native_view::{Emissions, NativeView},
+    web::{Element, WebError},
 };
 use std::{
     cell::Cell,
@@ -38,8 +38,8 @@ impl<S> DerefMut for Slot<S> {
 type Outcome = std::result::Result<bool, WebError>;
 
 enum Request {
-    Click(WebElement),
-    Custom(WebElement, CustomEvent),
+    Click(Element),
+    Custom(Element, CustomEvent),
 }
 
 struct Exchange<S> {
@@ -58,13 +58,13 @@ impl<S> Frame<S> {
             .get_or_insert_with(|| self.exchange.values.take().expect("listener poll"));
         (s, t)
     }
-    pub async fn click(&mut self, target: WebElement) {
+    pub async fn click(&mut self, target: Element) {
         let _ = self.suspend(Request::Click(target)).await;
     }
 
     /// Resume the current listener only after the router has applied all
     /// nested listeners. A disconnected handle is distinct from cancellation.
-    pub async fn dispatch_event(&mut self, target: WebElement, event: CustomEvent) -> Outcome {
+    pub async fn dispatch_event(&mut self, target: Element, event: CustomEvent) -> Outcome {
         self.suspend(Request::Custom(target, event)).await
     }
 

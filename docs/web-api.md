@@ -25,7 +25,7 @@ Start with `tasks.host().document()` in a component action. Check `is_connected(
 
 <!-- mounted-example -->
 ```rust
-fn measured_width(element: &WebElement) -> Option<f64> {
+fn measured_width(element: &Element) -> Option<f64> {
     element.get_bounding_client_rect().map(|rect| rect.width)
 }
 ```
@@ -41,7 +41,7 @@ Call `prevent_default()` during dispatch to cancel a cancelable action. Stopping
 
 ## Native Canvas batches
 
-`WebElement::submit_canvas` transfers a `Vec<Paint>` in one request. With an owned Ruvis Canvas2D, use `ruvue::paint_canvas` to borrow a slice of commands and synchronize the scene yourself. The affine transform `[a,b,c,d,e,f]` maps a point to `(ax + cy + e, bx + dy + f)`. Canvas rotations take radians. DOMMatrix rotations take degrees.
+`Element::submit_canvas` transfers a `Vec<Paint>` in one request. With an owned Ruvis Canvas2D, use `ruvue::paint_canvas` to borrow a slice of commands and synchronize the scene yourself. The affine transform `[a,b,c,d,e,f]` maps a point to `(ax + cy + e, bx + dy + f)`. Canvas rotations take radians. DOMMatrix rotations take degrees.
 
 ## Verification
 

@@ -137,7 +137,7 @@
   "BrowserWindow.setFullScreen": [
     "electron/base-window",
     "\u6210\u5458",
-    "planned"
+    "partial"
   ],
   "BrowserWindow.setMaximumSize": [
     "electron/base-window",
@@ -162,7 +162,7 @@
   "BrowserWindow.setTitle": [
     "electron/base-window",
     "\u6210\u5458",
-    "planned"
+    "partial"
   ],
   "BrowserWindow.show": [
     "electron/base-window",

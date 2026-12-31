@@ -442,7 +442,7 @@ fn desktop_parts(
             let proxy = w.clone();
             host.bridge.app.connect(move |op| {
                 use desktop::WindowCommand as W;
-                use ruvue_runtime::app::Window::*;
+                use ruvue_runtime::app::WindowCommand::*;
                 proxy.command(match op {
                     Title(t) => W::Title(t),
                     Minimize(b) => W::Minimize(b),

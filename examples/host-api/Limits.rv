@@ -20,7 +20,7 @@ impl State {
         assert!(!doc.get_element_by_id("child").unwrap().focus());
         let locked = doc.get_element_by_id("locked").unwrap();
         assert!(locked.read_only() && !locked.insert_text("x".into()));
-        assert!(!host.window(app::Window::Redraw));
+        assert!(!host.request_redraw());
         tasks.after("cancel", 20, |s| s.status = "Unexpected".into()).unwrap();
         tasks.cancel("cancel");
         tasks.after("pending", 10, |s| s.status = "Pending".into()).unwrap();

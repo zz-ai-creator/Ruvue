@@ -140,7 +140,7 @@ fn bounded_event_delivery() {
 #[ignore = "release timing"]
 fn frame_cost() {
     let host = Host::default();
-    println!("handle={} bytes", std::mem::size_of::<WebElement>());
+    println!("handle={} bytes", std::mem::size_of::<Element>());
     for n in [10, 1000, 10000] {
         let mut publish = vec![];
         let mut query = vec![];

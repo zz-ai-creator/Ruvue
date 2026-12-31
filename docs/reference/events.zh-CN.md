@@ -28,7 +28,7 @@ Rust 方法引用 `@click="record"` 同步调用 `fn record(&mut self, e: Event)
 
 原生派发的监听顺序、取消和重入由 [EventTarget 测试](../../crates/ruvue-runtime/tests/event_target.rs) 覆盖。
 
-脚本端 `addEventListener` 和 `removeEventListener` 返回 `undefined`。`dispatchEvent` 在事件被取消时返回 false。方法监听支持有序字符串表单、纯文本剪贴板和受保护的拖放数据。自定义复制或剪切须取消默认动作。仅 dragstart 可改载荷，仅 dragstart 和 drop 可读字符串，不传原生文件路径。见[数据用例](../../tools/events/LiveStores.rv)与[拖放用例](../../tools/events/LiveDrag.rv)。脚本的 `WebElement.addEventListener` 同步参与派发，非被动监听器可以取消可取消事件。Rust 的 `Subscription::drain` 只读取事后通知。
+脚本端 `addEventListener` 和 `removeEventListener` 返回 `undefined`。`dispatchEvent` 在事件被取消时返回 false。方法监听支持有序字符串表单、纯文本剪贴板和受保护的拖放数据。自定义复制或剪切须取消默认动作。仅 dragstart 可改载荷，仅 dragstart 和 drop 可读字符串，不传原生文件路径。见[数据用例](../../tools/events/LiveStores.rv)与[拖放用例](../../tools/events/LiveDrag.rv)。脚本的 `Element.addEventListener` 同步参与派发，非被动监听器可以取消可取消事件。Rust 的 `Subscription::drain` 只读取事后通知。
 
 [编辑前事件](../../tools/events/BeforeValue.rv) 的 `target.value` 是本次修改前的已提交文本，`input` 读取修改后文本。密码框不传原文。阻止可取消的 `beforeinput` 后不会产生对应的 `input`。[父容器委托](../../tools/events/EditorParent.rv) 可从 `@input.capture`、`@input` 和 `@change` 读取后代控件的 `target.value`。复选框的 value 是提交值，勾选状态另看 checked。下拉框和复选框触发普通 Event，Rust 委托监听中缺少的 inputType 和 data 投影为空字符串，isComposing 为 false。普通文本框使用 `v-model` 或 [受控 `:value`](../../tools/events/Controlled.rv) 配合 `@input` 时，可读取 `target.value`、`inputType`、`isComposing`、`data`。删除时 `data` 在 Rust 字符串投影中为空。受控输入由处理函数决定是否写回，处理函数拒绝后恢复原值，失焦不提交被拒绝的修改。[一次性监听](../../tools/events/ControlledOnce.rv) 消耗后，后续输入保留在编辑器中，失焦仍可提交 change。普通模型在目标捕获监听后、普通输入监听前更新，`.lazy` 等到 change。参见 [Rust](../../tools/events/ModelInput.rv) 和 [TS](../../tools/events/ModelInput.rv)。[捕获阶段触发界面刷新](../../tools/events/README.md#text-input-and-model-listeners) 仍有时序差异。
 

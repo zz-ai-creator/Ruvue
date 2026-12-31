@@ -101,7 +101,7 @@ fn resolve(name: &str, api: &Value, element: bool) -> Result<Value> {
         } else if matches!(
             name,
             "getComputedStyle" | "PerformanceObserver" | "ResizeObserver" | "IntersectionObserver"
-        ) || rust.starts_with("WebWindow")
+        ) || rust.starts_with("Window")
             || entry["module"] == "ruvue/timers"
         {
             "Window"
@@ -111,7 +111,7 @@ fn resolve(name: &str, api: &Value, element: bool) -> Result<Value> {
             "Document"
         } else if matches!(name, "readText" | "writeText") {
             "Clipboard"
-        } else if rust.starts_with("WebElement") {
+        } else if rust.starts_with("Element") {
             "Element"
         } else {
             "Host"
@@ -257,7 +257,7 @@ fn describe(name: &str, api: &Value, element: bool) -> Result<Value> {
         "click" | "dispatchEvent" => {
             let (rust, completion) = if name == "click" {
                 (
-                    "WebElement::click",
+                    "Element::click",
                     "returns (). Use Tasks::click for an activation result",
                 )
             } else {
@@ -286,10 +286,10 @@ fn describe(name: &str, api: &Value, element: bool) -> Result<Value> {
             ("partial", "tasks.host().document()", "document", "queries")
         }
         "overlayGeometry" | "selectedOverlayCandidate" => {
-            ("native", "WebElement", "WebElement", "geometry")
+            ("native", "Element", "Element", "geometry")
         }
-        "getBoundingClientRect" => ("partial", "WebElement", "WebElement", "geometry"),
-        _ if listed(&api["events"]["methods"]) => ("partial", "WebElement", "WebElement", "events"),
+        "getBoundingClientRect" => ("partial", "Element", "Element", "geometry"),
+        _ if listed(&api["events"]["methods"]) => ("partial", "Element", "Element", "events"),
         "watchHost" => {
             return Ok(
                 json!({"name":name,"level":"native","owner":"Tasks","kind":"function","rust":"Tasks::watch_host","module":"ruvue/timers"}),
@@ -319,12 +319,12 @@ fn describe(name: &str, api: &Value, element: bool) -> Result<Value> {
         ),
         "toDataURL" | "toBlob" => {
             return Ok(
-                json!({"name":name,"level":"partial","kind":"method","rust":if name=="toBlob"{"WebElement::to_blob"}else{"WebElement::to_data_url"},"scope":"initialized 2D only, PNG/JPEG/WebP, bounded snapshot","maxPixels":api["canvas"]["maxPixels"]}),
+                json!({"name":name,"level":"partial","kind":"method","rust":if name=="toBlob"{"Element::to_blob"}else{"Element::to_data_url"},"scope":"initialized 2D only, PNG/JPEG/WebP, bounded snapshot","maxPixels":api["canvas"]["maxPixels"]}),
             );
         }
         "getContext" | "CanvasRenderingContext2D" => {
             return Ok(
-                json!({"name":name,"level":"partial","rust":"WebElement::get_context_2d","scope":"initial logical size, exclusive ownership, paths, #rrggbb fill"}),
+                json!({"name":name,"level":"partial","rust":"Element::get_context_2d","scope":"initial logical size, exclusive ownership, paths, #rrggbb fill"}),
             );
         }
         method
@@ -341,29 +341,29 @@ fn describe(name: &str, api: &Value, element: bool) -> Result<Value> {
                 out
             });
             return Ok(
-                json!({"name":name,"level":"partial","rust":format!("WebWindow::{rust}"),"capacity":512,"scope":"window"}),
+                json!({"name":name,"level":"partial","rust":format!("Window::{rust}"),"capacity":512,"scope":"window"}),
             );
         }
         "performance.now" => {
-            return Ok(json!({"name":name,"level":"partial","rust":"WebWindow::performance_now"}));
+            return Ok(json!({"name":name,"level":"partial","rust":"Window::performance_now"}));
         }
         "PerformanceObserver" => {
             return Ok(
-                json!({"name":name,"level":"partial","rust":"WebWindow::observe_performance","entryTypes":["mark","measure"],"delivery":"on readiness, 512 pending per observer"}),
+                json!({"name":name,"level":"partial","rust":"Window::observe_performance","entryTypes":["mark","measure"],"delivery":"on readiness, 512 pending per observer"}),
             );
         }
         "ResizeObserver" | "IntersectionObserver" => {
             return Ok(
-                json!({"name":name,"level":"partial","rust":"WebElement::observe","scope":"presented border box or clipped intersection thresholds, coalesced"}),
+                json!({"name":name,"level":"partial","rust":"Element::observe","scope":"presented border box or clipped intersection thresholds, coalesced"}),
             );
         }
         "animate" => {
             return Ok(
-                json!({"name":name,"level":"partial","rust":"WebElement::animate","scope":"2-128 equally spaced opacity keyframes, duration u32 ms, pause/play/cancel while active"}),
+                json!({"name":name,"level":"partial","rust":"Element::animate","scope":"2-128 equally spaced opacity keyframes, duration u32 ms, pause/play/cancel while active"}),
             );
         }
         _ if listed(&api["window"]["properties"]) || listed(&api["window"]["methods"]) => {
-            ("partial", "WebWindow", "document.defaultView", "window")
+            ("partial", "Window", "document.defaultView", "window")
         }
         _ if listed(&api["unsupported"]) || listed(&api["limitations"]) => {
             return Ok(
@@ -376,7 +376,7 @@ fn describe(name: &str, api: &Value, element: bool) -> Result<Value> {
                 .into_iter()
                 .find(|key| listed(&api[*key]))
                 .ok_or_else(|| format!("Unknown mounted API {name}. Run ruvue api --json."))?;
-            ("partial", "WebElement", "WebElement", group)
+            ("partial", "Element", "Element", group)
         }
     };
     let snake = match name {
@@ -454,7 +454,7 @@ pub(crate) fn document() -> Value {
         "returns":"synchronous boolean","selection":"UTF-16 offsets, explicit direction retained while endpoints match",
         "transport":{"error":"takeWebError","errors":["callbackException","queueFull","expired","disconnected","unsupportedEvent","listenerLimit","unsupportedMedia","resourceLimit","frameLimit"],"queueCapacity":256,"acceptanceDeadlineMs":1000,"afterAcceptance":"wait for UI result"},
         "identity":"window + mount id; scope-owned wrappers","delivery":"window readiness notification, batched frames and observations by owner, no periodic Web timer",
-        "events":{"rust":"WebElement::add_event_listener / Subscription::drain","requires":ruvue_build::STANDARD_INPUT,"registryAvailable":false,"methods":["addEventListener","removeEventListener","click","dispatchEvent"],"nativeInput":"Rust Router and Subscription::drain"},
+        "events":{"rust":"Element::add_event_listener / Subscription::drain","requires":ruvue_build::STANDARD_INPUT,"registryAvailable":false,"methods":["addEventListener","removeEventListener","click","dispatchEvent"],"nativeInput":"Rust Router and Subscription::drain"},
         "unsupported":["dataset","getAttributeNames","MutationObserver","innerHTML","clientWidth","clientHeight","createElement","appendChild","removeChild","setAttribute","removeAttribute","elementFromPoint"],
         "limitations":["live CSSOM"],
         "collections":"live read-only children with id-only namedItem, static NodeList.item, NodeList.forEach, NodeList.entries, NodeList.keys, NodeList.values, iteration snapshots membership",
@@ -480,7 +480,7 @@ fn register(doc: &mut Value) {
             "kind":kind,"rust":rust,"level":"partial"});
         assert!(members.insert(qualified, record).is_none());
     };
-    add("Path2D", "", "constructor", Some("WebWindow::new_path_2d"));
+    add("Path2D", "", "constructor", Some("Window::new_path_2d"));
     add("Path2D", "rect", "method", Some("Path2D::rect"));
     for (key, rust) in [
         ("moveTo", "move_to"),
@@ -639,7 +639,7 @@ fn register(doc: &mut Value) {
         "PerformanceObserver",
         "supportedEntryTypes",
         "staticProperty",
-        Some("WebWindow::observe_performance"),
+        Some("Window::observe_performance"),
     );
     // Fields are part of existing types. Preserve Rust's field access form
     // and distinguish computed edges from mutable JS coordinates.

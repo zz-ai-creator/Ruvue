@@ -10,14 +10,14 @@ impl State {
     }
     fn observe(&mut self,tasks:&mut Tasks<Self>){self.read_first(&tasks.host().document());}
     fn other(&mut self,tasks:&mut Tasks<Self>){self.read_second(&tasks.host().document());}
-    fn read_first(&mut self,doc:&app::Document){
+    fn read_first(&mut self,doc:&web::Document){
         let node=doc.get_element_by_id("first").unwrap();
         let b=node.get_bounding_client_rect().unwrap();
         let c=doc.get_element_by_id("content").unwrap().get_bounding_client_rect().unwrap();
         self.count+=1;
         self.first=format!("A {} {} {} {} {} {} {} {}",self.count,node.scroll_left().unwrap(),node.scroll_top().unwrap(),c.width-b.width,c.height-b.height,b.width,b.height,node.get_bounding_client_rect().is_some());
     }
-    fn read_second(&mut self,doc:&app::Document){
+    fn read_second(&mut self,doc:&web::Document){
         let node=doc.get_element_by_id("second").unwrap();
         self.second=format!("B {} {}",node.scroll_left().unwrap(),node.scroll_top().unwrap());
     }

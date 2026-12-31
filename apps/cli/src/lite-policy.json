@@ -3,7 +3,7 @@
   "profiles": {
     "ruvue::web": {
       "name": "Web IDL Lite",
-      "released": false,
+      "released": true,
       "scope": [
         "document UI",
         "layout",
@@ -13,7 +13,7 @@
     },
     "ruvue::electron": {
       "name": "Electron Lite",
-      "released": false,
+      "released": true,
       "scope": [
         "UI lifecycle",
         "windows",
@@ -25,7 +25,22 @@
   "warning": "Ruvue implements only Web IDL Lite and Electron Lite subsets. Any use outside the explicitly declared minimum may cause compile-time or runtime errors. Never infer browser, Node.js, Chromium or full Electron support.",
   "scope": "Presentation and necessary UI interaction only",
   "defaultDecision": "deny",
-  "allowedMembers": [],
+  "allowedMembers": [
+    "web.Document.getElementById",
+    "web.Document.querySelector",
+    "web.Element.querySelector",
+    "web.Element.closest",
+    "web.Element.querySelectorAll",
+    "web.Document.querySelectorAll",
+    "web.Element.matches",
+    "web.Element.scrollTo",
+    "web.Element.scrollBy",
+    "web.Element.scrollIntoView",
+    "web.Element.setSelectionRange",
+    "web.Element.getBoundingClientRect",
+    "electron.BrowserWindow.setTitle",
+    "electron.BrowserWindow.setFullScreen"
+  ],
   "instructions": [
     "Generate only explicitly released Rust signatures for this version, host, platform and features.",
     "Check every receiver, overload, argument, event, timing constraint and error before use.",

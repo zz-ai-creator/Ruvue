@@ -20,7 +20,7 @@ impl State {
     self.log.push(if committed && self.selected && live.checked()==Some(true) && !node.indeterminate().unwrap_or(true) {'Y'} else {'?'});
     assert_eq!(e.event_phase(),2);
  }
- fn activate(&mut self,node:&WebElement)->bool{
+ fn activate(&mut self,node:&web::Element)->bool{
     node.click();
     self.selected
  }

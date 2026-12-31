@@ -12482,7 +12482,22 @@
     "singleCharacter": true
   },
   "liteContract": {
-    "allowedMembers": [],
+    "allowedMembers": [
+      "web.Document.getElementById",
+      "web.Document.querySelector",
+      "web.Element.querySelector",
+      "web.Element.closest",
+      "web.Element.querySelectorAll",
+      "web.Document.querySelectorAll",
+      "web.Element.matches",
+      "web.Element.scrollTo",
+      "web.Element.scrollBy",
+      "web.Element.scrollIntoView",
+      "web.Element.setSelectionRange",
+      "web.Element.getBoundingClientRect",
+      "electron.BrowserWindow.setTitle",
+      "electron.BrowserWindow.setFullScreen"
+    ],
     "defaultDecision": "deny",
     "instructions": [
       "Generate only explicitly released Rust signatures for this version, host, platform and features.",
@@ -12496,7 +12511,7 @@
     "profiles": {
       "ruvue::electron": {
         "name": "Electron Lite",
-        "released": false,
+        "released": true,
         "scope": [
           "UI lifecycle",
           "windows",
@@ -12506,7 +12521,7 @@
       },
       "ruvue::web": {
         "name": "Web IDL Lite",
-        "released": false,
+        "released": true,
         "scope": [
           "document UI",
           "layout",
@@ -12759,7 +12774,7 @@
           "motion-events",
           "activation-preview"
         ],
-        "rust": "WebElement::add_event_listener / Subscription::drain"
+        "rust": "Element::add_event_listener / Subscription::drain"
       },
       "exceptionCodes": [
         [
@@ -13838,7 +13853,7 @@
           "level": "partial",
           "name": "Path2D",
           "owner": "Window",
-          "rust": "WebWindow::new_path_2d"
+          "rust": "Window::new_path_2d"
         },
         "Path2D.bezierCurveTo": {
           "kind": "method",
@@ -13887,7 +13902,7 @@
           "level": "partial",
           "name": "PerformanceObserver.supportedEntryTypes",
           "owner": "PerformanceObserver",
-          "rust": "WebWindow::observe_performance"
+          "rust": "Window::observe_performance"
         }
       },
       "observers": {
@@ -14019,7 +14034,7 @@
       "contextBatch": {
         "commands": "Vec<Paint>",
         "limit": 128,
-        "method": "WebElement::submit_canvas",
+        "method": "Element::submit_canvas",
         "result": "bool"
       },
       "drawing": "retained",

@@ -9,22 +9,23 @@ Ruvue 只对齐 **Web IDL Lite** 和 **Electron Lite** 的最小展示子集。�
 执行 `python tools/doc_query.py native input` 获取元素及 `liteContract`。执行 `python tools/api_lite_report.py --member Document.getElementById` 查阅单项审计。键区分大小写。不存在的键返回 `unknown` 和 `deny`。两个工具使用同一份规则。
 
 - `scope` 仅说明职责。只有入口已发布、`allowedMembers` 明确列出对应签名、当前版本与宿主条件全部满足且成员允许调用时，才能为该入口生成代码。字段缺失、版本无法核对或信息冲突时一律停止生成该调用。
-- 当前 `ruvue::web` 和 `ruvue::electron` 尚未发布，两个目标入口的允许清单为空。`auditStatus` 描述迁移盘点，不能授权调用。现有原生路径仍按同版本 CLI 查证，不能将原生方法直接改写成目标路径。
+- 当前 `ruvue::web` 和 `ruvue::electron` 只开放当前分支的最小清单，逐项以 CLI 返回的参数与行为为准。`auditStatus` 描述迁移盘点，不能授权调用。现有原生路径仍按同版本 CLI 查证，不能将原生方法直接改写成目标路径。
 - CLI 的 API、能力和精确查询共享同一最小策略。迁移后再按发布记录开放成员。部分支持只放行列明的签名、参数子集、平台、时序和错误语义。未登记的重载、未测的行为及范围外服务不放行。文件和网络由应用自行实现。
 
 ## 参数、行为与调用判定
 
-`ruvue capabilities --json` 和 `ruvue api --json` 都提供同一 `liteContract`。`ruvue api native --json` 输出全部现有绑定的声明、重载、字段及可核验范围。`native` 只指已挂载桌面宿主的现有 Rust 绑定，不是第三个 Rust 入口。`web` 与 `electron` 仅供审计未发布的目标。大写、参数名和接收者必须精确匹配。
+`ruvue capabilities --json` 和 `ruvue api --json` 都提供同一 `liteContract`。`ruvue api native --json` 输出全部现有绑定的声明、重载、字段及可核验范围。`native` 只指已挂载桌面宿主的现有 Rust 绑定，不是第三个 Rust 入口。`web` 与 `electron` 分别校验文档和桌面调用。大写、参数名和接收者必须精确匹配。
 
 ~~~sh
 ruvue api native.Element.scrollTo.options.behavior --json
 ruvue api native.Element.scrollTo --arguments '[{"top":32,"behavior":"Instant"}]' --json
-ruvue api native.Document.querySelector --arguments '[".editor"]' --json
+ruvue api electron.BrowserWindow.setTitle --arguments '["Notes"]' --json
+ruvue api web.Document.querySelector --arguments '[".editor"]' --json
 ruvue api native.Element.setSelectionRange --arguments '[0,3,"Forward"]' --json
 ~~~
 
 - `--arguments` 按顺序传入一个 JSON 数组。结构体用对象，字段按 Rust 命名，省略字段取报告中的默认值。枚举使用 Rust 变体名。没有参数也要传 `[]`。JSON 是验证输入，不是应用的传输协议。仅发现成员时 `ok` 可为真，`decision` 仍为 deny。
-- 只允许 `profile=native` 且 `decision=allow` 的本次参数组合。只验证输入形状与已知约束，不执行 UI 调用。必须同时检查返回类型、接收对象、作用域、时序、生命周期和失败行为。选择器复用框架解析器。选区限定到跨平台安全的 32 位无符号范围，运行时另查 UTF-16 边界。滚动只接受单个选项结构体，动画完成与命令接受分开。
+- 生成标准入口调用时只允许 `profile=web` 或 `profile=electron` 且 `decision=allow` 的本次参数组合。只验证输入形状与已知约束，不执行 UI 调用。必须同时检查返回类型、接收对象、作用域、时序、生命周期和失败行为。选择器复用框架解析器。选区限定到跨平台安全的 32 位无符号范围，运行时另查 UTF-16 边界。滚动只接受单个选项结构体，动画完成与命令接受分开。
 - 未审定的重载、类型、属性写入和调用一律拒绝。`upstreamParameters` 仅供区分上游语法。`unresolved` 表示类型标记、切片或序列化等没有独立 Rust 方法的记录。精确查询被拒绝时 CLI 返回非零退出码及原因。原有未限定查询提供资料，不授予调用权限。
 
 ## 自动生成与一致性

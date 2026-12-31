@@ -13,7 +13,7 @@ pub use ruvue_runtime;
 pub use ruvue_runtime::Handle;
 pub use ruvue_runtime::events;
 pub use ruvue_runtime::surface;
-pub use ruvue_runtime::{app, graphics};
+pub use ruvue_runtime::{app, electron, graphics, web};
 /// Host context injected into an exported Rust adapter.
 pub type Context = ruvue_runtime::NativeContext<ruvis::desktop::Wake>;
 pub use ruvue_runtime::{serde, serde_json};
@@ -33,6 +33,23 @@ macro_rules! run {
     () => {{
         include!(concat!(env!("OUT_DIR"), "/ruvue.rs"));
     }};
+}
+
+#[cfg(test)]
+mod lite_tests {
+    use super::{app::Host, electron, web};
+
+    #[test]
+    fn current_host_provides_both_entries() {
+        let host = Host::default();
+        let doc: web::Document = host.document();
+        let _: web::Window = doc.default_view();
+        let node: Result<Option<web::Element>, web::UnsupportedSelector> =
+            doc.query_selector("#root");
+        assert!(node.unwrap().is_none());
+        let window: electron::BrowserWindow<'_> = host.browser_window();
+        assert!(!window.set_title("Detached".into()));
+    }
 }
 
 pub use ruvue_runtime::images::{ImageLoader, external_image, set_image_loader};

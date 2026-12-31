@@ -54,7 +54,7 @@ Web 负责人决定查询、返回值、错误、单位、快照与回调可观�
 事件负责人维护 `ruvue-web/src/events.rs::Spec`、事件字段和传播规则。`ruvue-web/src/events.rs::propagation` 按目标到根的索引生成捕获、目标与冒泡步骤，`Phase::number` 将阶段映射为 DOM 数字。runtime 的 `events.rs::Router` 负责同步派发和监听器生命周期。宿主将原生输入映射到逻辑目标。HTML 负责人按具体元素决定默认动作的时序、是否可取消与回滚。不能假设所有默认行为都在冒泡结束后发生。
 
 
-原生输入触发的 `WebElement.addEventListener` 和模板监听由 Rust Router 同步调度，取消、停止传播及被动监听均在当前事件内生效。Rust 主动拉取的 `Subscription::drain` 返回 `EventNotice`，只供事后观察。解绑、once、捕获标志、重复登记、重入和卸载须用相同输入序列核对。
+原生输入触发的 `Element.addEventListener` 和模板监听由 Rust Router 同步调度，取消、停止传播及被动监听均在当前事件内生效。Rust 主动拉取的 `Subscription::drain` 返回 `EventNotice`，只供事后观察。解绑、once、捕获标志、重复登记、重入和卸载须用相同输入序列核对。
 
 ### Rust 原生实现
 

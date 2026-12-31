@@ -12,7 +12,8 @@ pub const DEBUG: bool = cfg!(debug_assertions);
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub enum Window {
+#[doc(hidden)]
+pub enum WindowCommand {
     Title(String),
     Minimize(bool),
     Maximize(bool),
@@ -30,10 +31,12 @@ pub enum Window {
     Redraw,
     UpdateInterval(u32),
 }
-impl Window {
+impl WindowCommand {
     fn valid(&self) -> bool {
         match self {
-            Self::Title(t) => t.len() <= 16384 && !t.contains('\0'),
+            Self::Title(t) => {
+                t.len() <= browser::BrowserWindow::MAX_TITLE_BYTES && !t.contains('\0')
+            }
             Self::Resize(size) => !size.contains(&0),
             Self::Limits(min, max) => {
                 min.iter().chain(max).all(|s| !s.contains(&0))
@@ -114,8 +117,22 @@ mod windows;
 pub use windows::*;
 mod tools;
 pub use tools::*;
-mod references;
-pub use references::*;
+pub(crate) mod references;
+pub use references::{
+    AnimationFill, AnimationFrameId, AnimationFrames, AnimationOptions, CanvasBatch, CanvasBlob,
+    CanvasGradient, CanvasRenderingContext2D, CanvasStyle, Changes, CompositeOperation, DomMatrix,
+    DomPoint, DomRect, DomTokenList, EventNotice, FillRule, GradientShape, HtmlCollection,
+    ImageData, ImageFormat, LayoutObservation, LayoutObserver, LayoutSubscription, LineCap,
+    LineJoin, ListenerDocument, MediaQueryList, NoticeData, ObservationKind, ObservationRoot,
+    OpacityKeyframe, OverlayGeometry, OverlaySelection, Path2D, PerformanceEntry,
+    PerformanceObserver, PlaybackState, Registration, Reply, RootMargin, ScrollAlignment,
+    ScrollBehavior, ScrollIntoViewOptions, ScrollOptions, SelectionDirection, Selector,
+    StyleSnapshot, Subscription, TextAlign, TextBaseline, TextMetrics, Tree, UnsupportedSelector,
+    WebAnimation, WebEnvironment, WebError, WebOp, WebValue, evaluate_media, parse_canvas_font,
+};
+use references::{Call, PerformanceQueue, TimeOrigin};
+pub(crate) mod browser;
+
 /// Window readiness bits shared with the generated worker binding.
 #[doc(hidden)]
 pub use ruvue_view::web::WebChanges;
@@ -149,7 +166,7 @@ struct State {
     reply: Option<Result<Option<String>, String>>,
     view: Option<Viewport>,
     native: VecDeque<(u64, NativeOp, u64)>,
-    window: Option<Arc<dyn Fn(Window) -> bool + Send + Sync>>,
+    window: Option<Arc<dyn Fn(WindowCommand) -> bool + Send + Sync>>,
     // Last field: the close receipt covers destructors of retained callbacks.
     _run: crate::teardown::Ticket,
 }
@@ -200,7 +217,7 @@ impl Host {
 }
 impl Host {
     #[doc(hidden)]
-    pub fn connect(&self, send: impl Fn(Window) -> bool + Send + Sync + 'static) {
+    pub fn connect(&self, send: impl Fn(WindowCommand) -> bool + Send + Sync + 'static) {
         self.0.lock().unwrap().window = Some(Arc::new(send));
     }
     pub fn read_text(&self) -> Option<u64> {
@@ -216,7 +233,10 @@ impl Host {
             || s.clipboard.is_some()
             || s.reply.is_some()
             || matches!(&op,Clipboard::Write(t) if t.len()>1048576)
-            || !s.window.as_ref().is_some_and(|send| send(Window::Redraw))
+            || !s
+                .window
+                .as_ref()
+                .is_some_and(|send| send(WindowCommand::Redraw))
         {
             return None;
         }
@@ -257,12 +277,12 @@ impl Host {
             }
         }
     }
-    pub fn window(&self, op: Window) -> bool {
+    fn submit_window(&self, op: WindowCommand) -> bool {
         if !op.valid() {
             return false;
         }
         let requested = match &op {
-            Window::Fullscreen(on) => Some(*on),
+            WindowCommand::Fullscreen(on) => Some(*on),
             _ => None,
         };
         let send = self.0.lock().unwrap().window.clone();
@@ -297,7 +317,7 @@ impl Host {
             return None;
         }
         if let Some(send) = &s.window
-            && !send(Window::Redraw)
+            && !send(WindowCommand::Redraw)
         {
             return None;
         }
@@ -378,14 +398,17 @@ mod tests {
     #[test]
     fn desktop_requests_and_stale_ids() {
         let h = Host::default();
-        assert!(!h.window(Window::Close));
+        assert!(!h.submit_window(WindowCommand::Close));
         assert!(!h.read_text().is_some());
-        h.connect(|op| !matches!(op, Window::Close));
-        assert!(h.window(Window::Redraw));
-        assert!(!h.window(Window::Close));
-        assert!(h.window(Window::Title("Demo".into())));
-        assert!(!h.window(Window::Resize([0, 50])));
-        assert!(!h.window(Window::Limits(Some([50, 30]), Some([10, 60]))));
+        h.connect(|op| !matches!(op, WindowCommand::Close));
+        assert!(h.submit_window(WindowCommand::Redraw));
+        assert!(!h.submit_window(WindowCommand::Close));
+        let win: crate::electron::BrowserWindow<'_> = h.browser_window();
+        assert!(win.set_title("Demo".into()));
+        assert!(!win.set_title("bad\0title".into()));
+        assert!(!win.set_title("x".repeat(16385)));
+        assert!(!h.submit_window(WindowCommand::Resize([0, 50])));
+        assert!(!h.submit_window(WindowCommand::Limits(Some([50, 30]), Some([10, 60]))));
         let id = h.read_text().unwrap();
         assert!(!h.read_text().is_some());
         h.service_clipboard(|_| Ok(Some("hello".into())));

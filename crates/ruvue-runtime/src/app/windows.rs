@@ -499,7 +499,7 @@ mod tests {
         s.size = [800, 600];
         h.observe_window(s.clone(), WindowEvent::Changed);
         assert!(h.query_window());
-        assert!(h.window(Window::Fullscreen(true)));
+        assert!(h.browser_window().set_full_screen(true));
         h.observe_window(s.clone(), WindowEvent::Snapshot);
         assert_eq!(
             h.take_window_events(),
@@ -510,11 +510,11 @@ mod tests {
         assert_eq!(h.take_fullscreen_events(), [Fullscreenerror]);
         assert!(h.take_window_events().is_empty());
         assert!(h.document().fullscreen_element().is_none());
-        assert!(h.window(Window::Fullscreen(true)));
+        assert!(h.browser_window().set_full_screen(true));
         s.fullscreen = true;
         h.observe_window(s.clone(), WindowEvent::Changed);
         h.observe_window(s.clone(), WindowEvent::Snapshot);
-        assert!(h.window(Window::Fullscreen(true)));
+        assert!(h.browser_window().set_full_screen(true));
         h.observe_window(s.clone(), WindowEvent::Snapshot);
         assert_eq!(h.fullscreen_instance(), Some(42));
         assert!(h.document().fullscreen_element().is_some());
@@ -524,8 +524,8 @@ mod tests {
         assert!(h.document().fullscreen_element().is_none());
         assert_eq!(h.take_fullscreen_events(), [Fullscreenchange]);
         let offline = Host::default();
-        assert!(!offline.window(Window::Fullscreen(true)));
-        assert!(!offline.window(Window::Fullscreen(false)));
+        assert!(!offline.browser_window().set_full_screen(true));
+        assert!(!offline.browser_window().set_full_screen(false));
         assert_eq!(offline.take_fullscreen_events(), [Fullscreenerror]);
         assert!(offline.take_fullscreen_events().is_empty());
     }

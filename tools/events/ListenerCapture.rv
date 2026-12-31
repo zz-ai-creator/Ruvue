@@ -1,7 +1,7 @@
 <script lang="rust">
 #[derive(Default)]
 struct State {
- log:String, saved:Option<ruvue_runtime::app::WebElement>, hide:bool, mode:String
+ log:String, saved:Option<ruvue_runtime::web::Element>, hide:bool, mode:String
 }
 impl State {
  fn mode_set(&mut self,name:String){self.mode=name;self.log.clear();}

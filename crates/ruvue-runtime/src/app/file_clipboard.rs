@@ -1,5 +1,5 @@
 //! File transfer stays on the native side so paths never pass through JSON.
-use super::{Host, Window};
+use super::{Host, WindowCommand};
 use std::path::PathBuf;
 
 /// Desktop file list. Writing does not request a cut operation.
@@ -65,7 +65,10 @@ impl Host {
             || s.files.busy()
             || s.clipboard.is_some()
             || s.reply.is_some()
-            || !s.window.as_ref().is_some_and(|send| send(Window::Redraw))
+            || !s
+                .window
+                .as_ref()
+                .is_some_and(|send| send(WindowCommand::Redraw))
         {
             return false;
         }

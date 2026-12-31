@@ -14,7 +14,7 @@ pub(crate) struct PerformanceQueue {
     pending: VecDeque<Arc<PerformanceEntry>>,
 }
 pub struct PerformanceObserver {
-    window: WebWindow,
+    window: Window,
     id: u64,
 }
 impl PerformanceObserver {
@@ -38,7 +38,7 @@ impl Drop for PerformanceObserver {
             .remove(&self.id);
     }
 }
-impl WebWindow {
+impl Window {
     pub fn observe_performance(&self, marks: bool, measures: bool) -> Option<PerformanceObserver> {
         Some(PerformanceObserver {
             window: self.clone(),

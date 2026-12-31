@@ -11,7 +11,7 @@
 
 <!-- mounted-example -->
 ```rust
-fn measured_width(element: &WebElement) -> Option<f64> {
+fn measured_width(element: &Element) -> Option<f64> {
     element.get_bounding_client_rect().map(|rect| rect.width)
 }
 ```
@@ -27,7 +27,7 @@ fn measured_width(element: &WebElement) -> Option<f64> {
 
 ## Canvas 原生批量绘制
 
-`WebElement::submit_canvas` 一次移交整个 `Vec<Paint>`。调用方已持有 Ruvis Canvas2D 时可用 `ruvue::paint_canvas` 借用绘制命令切片并自行同步场景。仿射变换 `[a,b,c,d,e,f]` 把点映射为 `(ax + cy + e, bx + dy + f)`。Canvas 旋转使用弧度，DOMMatrix 使用角度。
+`Element::submit_canvas` 一次移交整个 `Vec<Paint>`。调用方已持有 Ruvis Canvas2D 时可用 `ruvue::paint_canvas` 借用绘制命令切片并自行同步场景。仿射变换 `[a,b,c,d,e,f]` 把点映射为 `(ax + cy + e, bx + dy + f)`。Canvas 旋转使用弧度，DOMMatrix 使用角度。
 
 ## 验证
 

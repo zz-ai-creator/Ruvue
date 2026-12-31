@@ -9,10 +9,10 @@
 | 查询键 | 当前 Rust 登记 | 目标 Rust 表达式 | 迁移动作 |
 |---|---|---|---|
 | `Document.getElementById` | `tasks.host().document().get_element_by_id` | `document.get_element_by_id(id)` | 保留方法，整理对象获取路径 |
-| `Window.requestAnimationFrame` | `WebWindow.request_animation_frame` | `window.request_animation_frame(callback)` | 类型收敛到 `web::Window` |
-| `Element.getBoundingClientRect` | `WebElement.get_bounding_client_rect` | `element.get_bounding_client_rect()` | 类型收敛到 `web::Element`，保留布局时序限制 |
+| `Window.requestAnimationFrame` | `Window.request_animation_frame` | `window.request_animation_frame(callback)` | 类型收敛到 `web::Window` |
+| `Element.getBoundingClientRect` | `Element.get_bounding_client_rect` | `element.get_bounding_client_rect()` | 类型收敛到 `web::Element`，保留布局时序限制 |
 | `DOMRect` | `DomRect::new` | `web::DomRect::new(x, y, width, height)` | 保留缩写分词 |
-| `Element.toDataURL` | `WebElement::to_data_url` | `canvas.to_data_url(…)` | 保留 url 分词，限定 Canvas 类型 |
+| `Element.toDataURL` | `Element::to_data_url` | `canvas.to_data_url(…)` | 保留 url 分词，限定 Canvas 类型 |
 
 桌面命令单独评估。例如 `title` 仅在行为满足 `BrowserWindow.setTitle` 时开放 `set_title`。`close` 的拼写相同也必须验证同步取消。选项字段按 Rust 规则分词，事件名和 CSS、HTML、Vue 源码不做重写。切换时删除旧导出，逐项核对公开签名、接收者和生成代码，禁止根据查询键批量推断可用性。
 
@@ -118,7 +118,8 @@
 | [electron/app](https://github.com/electron/electron/blob/v45.8.3/docs/api/app.md) | 事件 | 计划 | `app.event.window-all-closed` | 未测 |
 | [electron/app](https://github.com/electron/electron/blob/v45.8.3/docs/api/app.md) | 成员 | 计划 | `app.isReady` `app.whenReady` `app.quit` | 未测 |
 | [electron/base-window](https://github.com/electron/electron/blob/v45.8.3/docs/api/base-window.md) | 事件 | 计划 | `BrowserWindow.event.closed` | 未测 |
-| [electron/base-window](https://github.com/electron/electron/blob/v45.8.3/docs/api/base-window.md) | 成员 | 计划 | `BrowserWindow.setTitle` `BrowserWindow.getTitle` `BrowserWindow.show` `BrowserWindow.hide` `BrowserWindow.isVisible` `BrowserWindow.focus` `BrowserWindow.isFocused` `BrowserWindow.minimize` `BrowserWindow.isMinimized` `BrowserWindow.maximize` `BrowserWindow.unmaximize` `BrowserWindow.isMaximized` `BrowserWindow.restore` `BrowserWindow.setBounds` `BrowserWindow.getBounds` `BrowserWindow.setSize` `BrowserWindow.getSize` `BrowserWindow.setMinimumSize` `BrowserWindow.setMaximumSize` `BrowserWindow.setResizable` `BrowserWindow.isResizable` `BrowserWindow.setFullScreen` `BrowserWindow.isFullScreen` `BrowserWindow.close` `BrowserWindow.isDestroyed` | 未测 |
+| [electron/base-window](https://github.com/electron/electron/blob/v45.8.3/docs/api/base-window.md) | 成员 | 部分 | `BrowserWindow.setTitle` `BrowserWindow.setFullScreen` | 未测 |
+| [electron/base-window](https://github.com/electron/electron/blob/v45.8.3/docs/api/base-window.md) | 成员 | 计划 | `BrowserWindow.getTitle` `BrowserWindow.show` `BrowserWindow.hide` `BrowserWindow.isVisible` `BrowserWindow.focus` `BrowserWindow.isFocused` `BrowserWindow.minimize` `BrowserWindow.isMinimized` `BrowserWindow.maximize` `BrowserWindow.unmaximize` `BrowserWindow.isMaximized` `BrowserWindow.restore` `BrowserWindow.setBounds` `BrowserWindow.getBounds` `BrowserWindow.setSize` `BrowserWindow.getSize` `BrowserWindow.setMinimumSize` `BrowserWindow.setMaximumSize` `BrowserWindow.setResizable` `BrowserWindow.isResizable` `BrowserWindow.isFullScreen` `BrowserWindow.close` `BrowserWindow.isDestroyed` | 未测 |
 | [electron/browser-window](https://github.com/electron/electron/blob/v45.8.3/docs/api/browser-window.md) | 事件 | 计划 | `BrowserWindow.event.ready-to-show` | 未测 |
 | [electron/browser-window](https://github.com/electron/electron/blob/v45.8.3/docs/api/browser-window.md) | 成员 | 计划 | `BrowserWindow.constructor` | 未测 |
 | [electron/clipboard](https://github.com/electron/electron/blob/v45.8.3/docs/api/clipboard.md) | 成员 | 范围外 | `clipboard.readText` `clipboard.writeText` | 不适用 |

@@ -3,7 +3,7 @@ use super::*;
 #[derive(Clone, Debug)]
 #[must_use = "Consume or cancel the frame on its originating window"]
 pub struct AnimationFrameId(u32, std::sync::Weak<std::sync::Mutex<State>>);
-impl WebWindow {
+impl Window {
     /// One Ruvis frame. Consume its timestamp once on the component worker.
     pub fn request_animation_frame(&self) -> Option<AnimationFrameId> {
         if let WebValue::Number(id) = self.host().invoke(0, WebOp::RequestFrame(0)) {
@@ -41,7 +41,7 @@ impl WebWindow {
     }
 }
 pub struct MediaQueryList {
-    window: WebWindow,
+    window: Window,
     media: String,
 }
 impl MediaQueryList {
